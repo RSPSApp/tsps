@@ -45,8 +45,14 @@ engine's step away from a player standing underneath her. This enforces the exis
 fight contract and issue #7457's movement report; it does not change normal Cerberus, her souls,
 wake/attack animations or their timing. No new Leagues VI movement capture is claimed. The focused
 real-world combat regression includes a landed hit and retaliation before the player stands under
-her, with ordinary large-NPC movement and the Echo's own attacks as controls. This is only the
-Echo immobility subcase (Refs #7457); the issue's remaining animation reports stay open.
+her, with ordinary large-NPC movement and the Echo's own attacks as controls.
+
+Her three basic attacks now all play an animation: `cerberus_fire_breath` for magic,
+`cerberus_attack_range` for ranged and `cerberus_bite` for melee. The wake already sends
+`cerberus_idle_to_stand` at the check (4486, its 60-cycle, two-tick animation finishing before the
+three-tick form change), verified from the client's ECS sequence state and against the cache.
+This covers issue #7457's Echo Cerberus movement and animation reports; its Grotesque Guardians
+intro report remains separate.
 
 ## The fight
 
@@ -55,7 +61,7 @@ Echo immobility subcase (Refs #7457); the issue's remaining animation reports st
 | Style cycle | One style for eight attacks: magic, then ranged, then melee, round again. The fourth and eighth are a lava spray instead. After the eighth she howls and changes style (Wiki) |
 | Speed | 6 ticks (Wiki); 8 after a spray and 12 after a howl (recorded: after all 27 sprays and all 10 howls an attack followed) |
 | Heads | Each shot leaves from a head, which turns with her. She faces the player's tile in one of the eight directions from her middle; the tile on that side of her 5x5 (a corner or an edge's middle) is her front. Her magic head is one place counter-clockwise round her edge from it, her ranged head one place clockwise, and the spray's flames leave from both. Recorded fits: magic 41 of 42, flames 56 of 58, ranged 26 of 35 |
-| Magic | No animation. `leagues_6_hh_hellfire_burst` from her magic head (south-west + (4, 0) with the player south of her), delay 60, ending 60 + 30 a tile, angle 16, progress 32, heights 64 to 31. `leagues_6_hh_hellfire_hit` on the player, delayed to land with it. The hit comes when the projectile lands |
+| Magic | `cerberus_fire_breath` (the normal Cerberus's magic animation; no Leagues VI sequence exists), with `leagues_6_hh_hellfire_burst` from her magic head (south-west + (4, 0) with the player south of her), delay 60, ending 60 + 30 a tile, angle 16, progress 32, heights 64 to 31. `leagues_6_hh_hellfire_hit` on the player, delayed to land with it. The hit comes when the projectile lands |
 | Ranged | `cerberus_attack_range` with `leagues_6_hh_bone_ball_spin` from her ranged head (her south-west tile with the player south of her), delay 30, ending 30 + 30 a tile, and `leagues_6_hh_bone_ball_burst` on landing |
 | Melee | `cerberus_bite`, landing on the same tick (8 of 8), from any distance: she bit from 5 tiles away in 2000319 |
 | Hits | Rolled normally, up to 79 (Wiki), and stopped by the matching protection prayer |
@@ -94,6 +100,8 @@ Where neither the Wiki nor the recordings settle it:
 
 - **Spray order after east.** With north and east both closed, west came first once (2000490 tick
   2142, with south open). That west goes before south rests on that single spray.
+- **Magic animation.** The recordings sent none on her magic attack. Her magic now plays the normal
+  Cerberus's `cerberus_fire_breath`, since the cache has no Leagues VI sequence for her.
 - **Ranged head.** 9 of the 35 recorded ranged shots left from another tile than the rule gives, all
   after the player had moved round her. Her own facing as sent (`face_coord`, `face_pathingentity`)
   fits worse (ranged 14 of 35), so live's rule for those 9 isn't known; the rule above is kept.

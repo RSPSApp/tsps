@@ -114,6 +114,7 @@
     "names": {
       "seqs": {
         "wake": "cerberus_idle_to_stand",
+        "magic": "cerberus_fire_breath",
         "ranged": "cerberus_attack_range",
         "melee": "cerberus_bite",
         "spray": "cerberus_special_attack_spray",

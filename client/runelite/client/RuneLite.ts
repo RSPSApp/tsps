@@ -14,6 +14,7 @@ import { subscribeTick } from "../../network/serverConnection/timing";
 import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui";
 import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
+import { AccountConfigSync } from "./config/AccountConfigSync";
 import { watchNotificationSettings } from "./Notifier";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
 import { MenuManager } from "./menus/MenuManager";
@@ -59,6 +60,7 @@ export class RuneLite {
     /** Plugin markers on the world map (`inject(WorldMapPointManager)`); the world map draws them. */
     readonly worldMapPointManager: WorldMapPointManager;
     private readonly widgetSources: WidgetSourceBinder;
+    private accountConfigSync?: AccountConfigSync;
 
     private constructor(
         private readonly client: OsrsClient,
@@ -160,6 +162,7 @@ export class RuneLite {
         initPerformancePolicy(this.configManager);
         // Draw tooltips after the plugins that contribute them.
         this.pluginManager.loadCorePlugins([...CORE_PLUGINS, ...HUB_PLUGINS, TooltipPlugin]);
+        this.accountConfigSync = new AccountConfigSync(this.configManager, this.pluginManager);
 
         // Keep engine hooks in registration order, including after a late install or removal.
         const desktop = getDesktopProfile() ? [new DesktopPlugin()] : [];

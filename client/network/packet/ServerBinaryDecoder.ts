@@ -2451,6 +2451,39 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
         case ServerPacketId.URL_OPEN:
             return { type: "url_open", payload: { url: reader.readString() } };
 
+        case ServerPacketId.CLIENT_CONFIG_SYNC: {
+            const rawBytes = reader.readBytes(reader.remaining);
+            try {
+                const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rawBytes));
+                if (
+                    !parsed ||
+                    typeof parsed !== "object" ||
+                    Array.isArray(parsed) ||
+                    typeof parsed.entries !== "object" ||
+                    parsed.entries === null ||
+                    Array.isArray(parsed.entries)
+                ) {
+                    console.warn("[client_config_sync] invalid JSON payload");
+                    return null;
+                }
+                const entries = Object.create(null) as Record<string, string>;
+                for (const [key, value] of Object.entries(parsed.entries)) {
+                    if (typeof value === "string") entries[key] = value;
+                }
+                const account =
+                    typeof parsed.account === "string" && parsed.account.trim().length > 0
+                        ? parsed.account.trim().toLowerCase()
+                        : undefined;
+                return {
+                    type: "client_config_sync",
+                    payload: account !== undefined ? { account, entries } : { entries },
+                };
+            } catch {
+                console.warn("[client_config_sync] failed to parse JSON payload");
+                return null;
+            }
+        }
+
         default:
             console.warn(`Unknown server packet opcode: ${opcode}`);
             return null;

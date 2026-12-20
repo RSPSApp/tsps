@@ -8,6 +8,7 @@ import type {
     WidgetOverlay,
     WidgetOverlayDrawContext,
 } from "../../../../game/plugins/ClientPluginManager";
+import type { ConfigChanged } from "@runelite/api/events";
 import type { ConfigManager } from "../../config/ConfigManager";
 import { MenuTargetType } from "../../../../rs/MenuEntry";
 import type { SimpleMenuEntry } from "../../../../ui/menu/MenuEngine";
@@ -108,6 +109,7 @@ export class OverlayRenderer implements ClientPlugin {
     private mouseY = -1;
     private revision = 0;
     private removeInputFilter?: () => void;
+    private removeConfigListener?: () => void;
 
     readonly widgetOverlay: WidgetOverlay = {
         signature: () => {
@@ -126,12 +128,15 @@ export class OverlayRenderer implements ClientPlugin {
 
     start(): void {
         this.removeInputFilter = this.client.inputManager.addInputFilter(this.onInput);
+        this.removeConfigListener = this.configManager.addListener(this.onConfigChanged);
         if (typeof window !== "undefined") window.addEventListener("blur", this.onBlur);
     }
 
     stop(): void {
         this.removeInputFilter?.();
         this.removeInputFilter = undefined;
+        this.removeConfigListener?.();
+        this.removeConfigListener = undefined;
         this.endDrag();
         if (typeof window !== "undefined") window.removeEventListener("blur", this.onBlur);
     }
@@ -310,6 +315,22 @@ export class OverlayRenderer implements ClientPlugin {
     };
 
     private readonly onBlur = () => this.setManaging(false);
+
+    private readonly onConfigChanged = (event: ConfigChanged): void => {
+        if (event.getGroup() !== RUNELITE_CONFIG_GROUP) return;
+        const key = event.getKey();
+        const suffix =
+            key.endsWith(PREFERRED_POSITION) ? PREFERRED_POSITION
+            : key.endsWith(PREFERRED_LOCATION) ? PREFERRED_LOCATION
+            : key.endsWith(ORIGIN_X) ? ORIGIN_X
+            : key.endsWith(ORIGIN_Y) ? ORIGIN_Y
+            : undefined;
+        if (!suffix) return;
+        const overlayName = key.slice(0, key.length - suffix.length);
+        if (overlayName.length > 0) this.saved.delete(overlayName);
+        else this.saved.clear();
+        this.revision++;
+    };
 
     private readonly onDragMove = (event: MouseEvent) => {
         const drag = this.drag;

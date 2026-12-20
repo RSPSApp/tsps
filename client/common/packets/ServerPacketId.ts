@@ -175,6 +175,7 @@ export const enum ServerPacketId {
     // ========================================
     SYSTEM_UPDATE = 220,
     URL_OPEN = 221, // OSRS url_open: open a web page in the player's browser
+    CLIENT_CONFIG_SYNC = 222, // account-backed web client settings snapshot (rl.config.*)
 
     // ========================================
     // DEBUG (250-255)
@@ -316,6 +317,7 @@ export const SERVER_PACKET_LENGTHS: Record<ServerPacketId, number> = {
 
     [ServerPacketId.SYSTEM_UPDATE]: 4, // remainingCentis(4, big-endian)
     [ServerPacketId.URL_OPEN]: -2, // url(string)
+    [ServerPacketId.CLIENT_CONFIG_SYNC]: -2, // utf-8 JSON { entries }
 
     [ServerPacketId.DEBUG]: -2,
 };

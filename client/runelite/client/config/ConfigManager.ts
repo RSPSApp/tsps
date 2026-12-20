@@ -13,6 +13,11 @@ import { Keybind, keybindLike } from "./Keybind";
 export const CONFIG_PREFIX = "rl.config.";
 export const HUB_STATE_GROUP = "pluginHub";
 
+export interface ConfigWriteEvent {
+    readonly key: string;
+    readonly value: string | null;
+}
+
 function keyPath(group: string, key: string): string {
     return `${CONFIG_PREFIX}${group}.${key}`;
 }
@@ -94,6 +99,8 @@ export class ConfigManager {
     private readonly descriptors = new Map<string, ConfigGroupDescriptor>();
     private readonly accessors = new Map<ConfigGroupDescriptor, ConfigOf<ConfigGroupDescriptor>>();
     private readonly listeners = new Set<(event: ConfigChanged) => void>();
+    private readonly writeListeners = new Set<(event: ConfigWriteEvent) => void>();
+    private suppressWriteNotifications = 0;
     private readonly storageEventHandler?: (event: StorageEvent) => void;
     /** Changes another tab made (localStorage `storage` events), which RuneLite's one-client config never sees. */
     private readonly fromOtherTabs = new WeakSet<ConfigChanged>();
@@ -160,7 +167,9 @@ export class ConfigManager {
         if (previous === undefined && value === undefined) return;
         const serialized = String(value);
         if (previous === serialized) return;
-        this.storage.setItem(keyPath(group, key), serialized);
+        const fullKey = keyPath(group, key);
+        this.storage.setItem(fullKey, serialized);
+        this.notifyWrite(fullKey, serialized);
         this.emit(new ConfigChanged(group, key, previous, serialized));
     }
 
@@ -190,7 +199,9 @@ export class ConfigManager {
     unsetConfiguration(group: string, key: string): void {
         const previous = this.getConfiguration(group, key);
         if (previous === undefined) return;
-        this.storage.removeItem(keyPath(group, key));
+        const fullKey = keyPath(group, key);
+        this.storage.removeItem(fullKey);
+        this.notifyWrite(fullKey, null);
         this.emit(new ConfigChanged(group, key, previous, undefined));
     }
 
@@ -213,9 +224,89 @@ export class ConfigManager {
         this.storage.setItem(`${CONFIG_PREFIX}migrated.${name}`, "true");
     }
 
+    /** Local-only metadata stored under `rl.config.migrated.<name>` (never synced to the server). */
+    getMigratedEntry(name: string): string | null {
+        return this.storage.getItem(`${CONFIG_PREFIX}migrated.${name}`);
+    }
+
+    setMigratedEntry(name: string, value: string): void {
+        this.storage.setItem(`${CONFIG_PREFIX}migrated.${name}`, value);
+    }
+
     /** Raw storage access for the legacy migration shim. */
     readStorageItem(key: string): string | null {
         return this.storage.getItem(key);
+    }
+
+    /** Returns all raw storage entries whose keys start with `prefix`. */
+    getRawEntries(prefix: string = CONFIG_PREFIX): Record<string, string> {
+        const entries = Object.create(null) as Record<string, string>;
+        for (let i = 0; i < this.storage.length; i++) {
+            const key = this.storage.key(i);
+            if (!key || !key.startsWith(prefix)) continue;
+            const value = this.storage.getItem(key);
+            if (value !== null) entries[key] = value;
+        }
+        return entries;
+    }
+
+    /**
+     * Subscribes to local configuration writes (set/unset) with full `rl.config.*` keys.
+     * Remote snapshot applications suppress these notifications so remote writes never echo.
+     */
+    onWrite(listener: (event: ConfigWriteEvent) => void): () => void {
+        this.writeListeners.add(listener);
+        return () => this.writeListeners.delete(listener);
+    }
+
+    /** Executes `fn` while suppressing `onWrite` notifications. */
+    runWithoutWriteNotifications<T>(fn: () => T): T {
+        this.suppressWriteNotifications++;
+        try {
+            return fn();
+        } finally {
+            this.suppressWriteNotifications--;
+        }
+    }
+
+    /**
+     * Applies a remote account config snapshot into storage without triggering `onWrite`,
+     * then emits `ConfigChanged` for every key whose value actually changed.
+     */
+    applyRemoteSnapshot(
+        entries: Record<string, string>,
+        keysToRemove: Iterable<string> = [],
+    ): ConfigChanged[] {
+        const changes = this.runWithoutWriteNotifications(() => {
+            const collected: ConfigChanged[] = [];
+            const migratedPrefix = `${CONFIG_PREFIX}migrated.`;
+
+            for (const fullKey of keysToRemove) {
+                if (!fullKey.startsWith(CONFIG_PREFIX) || fullKey.startsWith(migratedPrefix)) continue;
+                if (Object.prototype.hasOwnProperty.call(entries, fullKey)) continue;
+                const previous = this.storage.getItem(fullKey);
+                if (previous === null) continue;
+                this.storage.removeItem(fullKey);
+                const [group, ...rest] = fullKey.slice(CONFIG_PREFIX.length).split(".");
+                collected.push(new ConfigChanged(group, rest.join("."), previous, undefined));
+            }
+
+            for (const [fullKey, value] of Object.entries(entries)) {
+                if (!fullKey.startsWith(CONFIG_PREFIX) || fullKey.startsWith(migratedPrefix)) continue;
+                const previous = this.storage.getItem(fullKey);
+                if (previous === value) continue;
+                this.storage.setItem(fullKey, value);
+                const [group, ...rest] = fullKey.slice(CONFIG_PREFIX.length).split(".");
+                collected.push(new ConfigChanged(group, rest.join("."), previous ?? undefined, value));
+            }
+
+            return collected;
+        });
+
+        for (const event of changes) {
+            this.emit(event);
+        }
+        return changes;
     }
 
     /** Used by the plugin manager for its own keys. */
@@ -229,6 +320,12 @@ export class ConfigManager {
             window.removeEventListener("storage", this.storageEventHandler);
         }
         this.listeners.clear();
+        this.writeListeners.clear();
+    }
+
+    private notifyWrite(key: string, value: string | null): void {
+        if (this.suppressWriteNotifications > 0) return;
+        for (const listener of this.writeListeners) listener({ key, value });
     }
 
     private emit(event: ConfigChanged): void {

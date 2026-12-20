@@ -625,6 +625,18 @@ export function encodeClientMessage(msg: { type: string; payload: any }): Uint8A
             result.set(bytes, 3);
             return result;
         }
+        case "client_config_sync": {
+            const bytes = new TextEncoder().encode(JSON.stringify(payload ?? {}));
+            if (bytes.length > 65535) {
+                throw new Error("Client config sync payload exceeds packet limit");
+            }
+            const result = new Uint8Array(bytes.length + 3);
+            result[0] = ClientPacketId.CLIENT_CONFIG_SYNC;
+            result[1] = bytes.length >> 8;
+            result[2] = bytes.length & 255;
+            result.set(bytes, 3);
+            return result;
+        }
         case "movement_input":
             return clientEncoder.encodeMovementInput(payload);
 

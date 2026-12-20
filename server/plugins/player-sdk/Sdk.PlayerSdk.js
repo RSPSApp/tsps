@@ -1706,6 +1706,7 @@ const cannotReach = (chat, since) => chat.some((entry) => entry.serial > since &
 const SESSION_MESSAGES = new Set([
   "login", "login_forget", "handshake", "hello", "ping", "raw",
   "character_select", "character_create", "character_delete",
+  "client_config_sync",
 ]);
 
 /** The first value in a message no packet field could carry (`"amount = 1.5"`), or null. Fields are at most 32 bits. */

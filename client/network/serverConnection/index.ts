@@ -23,3 +23,4 @@ export * from "./subscriptions/ui";
 export * from "./subscriptions/audio";
 export * from "./subscriptions/connection";
 export * from "./domain/itemPrices";
+export * from "./domain/clientConfigSync";

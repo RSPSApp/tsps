@@ -142,6 +142,7 @@ config.setConfiguration("runelite", "TestPanelOverlay_preferredPosition", "BOTTO
 const next = new OverlayRenderer(client, config);
 const at = next.placeOverlay(panel, PANEL_W, PANEL_H, canvas)!;
 assert.deepEqual([at.x, at.y], [5, 600 - 165 - 5 - PANEL_H], "above the chatbox, 5 in");
+config.unsetConfiguration("runelite", "TestPanelOverlay_preferredPosition");
 
 // Fixed mode (548) on a widescreen canvas: the 765x503 gameframe sits between black pillarboxes.
 // Overlays stay inside it, as on RuneLite, where it is the whole canvas, and keep their place
@@ -243,6 +244,30 @@ for (const [canvasH, fy] of [[900, 198], [503, 0]]) {
 
     assert.equal(filter!("mousePressed", mouse(right.x + 1, right.y + 1, { button: 2 })), true);
     client.widgetManager.rootInterface = 161;
+}
+
+// Remote ConfigChanged (e.g. account config sync / account switch) invalidates cached overlay positions and bumps revision.
+{
+    canvas = { w: 1200, h: 600 };
+    layoutFor();
+    client.widgetManager.rootInterface = 161;
+    key("keyReleased");
+    assert.deepEqual(pass(), { x: 5, y: 20, scaleX: 1, scaleY: 1 }, "cached at default TOP_LEFT");
+    const sigBefore = renderer.widgetOverlay.signature();
+
+    // Apply remote snapshot moving TestPanelOverlay to TOP_RIGHT
+    config.applyRemoteSnapshot({
+        "rl.config.runelite.TestPanelOverlay_preferredPosition": "TOP_RIGHT",
+    });
+    const sigAfterSet = renderer.widgetOverlay.signature();
+    assert.notEqual(sigAfterSet, sigBefore, "remote overlay position update bumps revision in signature");
+    assert.deepEqual(pass(), { x: 1200 - 5 - PANEL_W, y: 5, scaleX: 1, scaleY: 1 }, "uses updated remote position immediately");
+
+    // Apply remote snapshot clearing TestPanelOverlay position (account switch to empty account)
+    config.applyRemoteSnapshot({}, ["rl.config.runelite.TestPanelOverlay_preferredPosition"]);
+    const sigAfterClear = renderer.widgetOverlay.signature();
+    assert.notEqual(sigAfterClear, sigAfterSet, "remote overlay position removal bumps revision in signature");
+    assert.deepEqual(pass(), { x: 5, y: 20, scaleX: 1, scaleY: 1 }, "reverts to default position immediately");
 }
 
 renderer.stop();

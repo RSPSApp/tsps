@@ -114,6 +114,7 @@ object TspsServerPacket {
     const val GAMEMODE_DATA = 210
     const val SYSTEM_UPDATE = 220
     const val URL_OPEN = 221
+    const val CLIENT_CONFIG_SYNC = 222
     const val DEBUG = 250
 
     val LENGTHS: Map<Int, Int> =
@@ -225,6 +226,7 @@ object TspsServerPacket {
             GAMEMODE_DATA to -2,
             SYSTEM_UPDATE to 4,
             URL_OPEN to -2,
+            CLIENT_CONFIG_SYNC to -2,
             DEBUG to -2,
         )
 }

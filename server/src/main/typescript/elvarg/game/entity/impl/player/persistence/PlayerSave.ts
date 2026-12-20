@@ -2,6 +2,7 @@ import { PrayerHandler, PrayerData } from "../../../../content/PrayerHandler";
 import { AggressionTolerance } from "../../npc/AggressionTolerance";
 import { CREATION_MENU_LAST_ITEM_ATTRIBUTE } from "../../../../../net/packet/PacketSender";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../../net/login/LoginTokens";
+import { CLIENT_CONFIG_ATTRIBUTE } from "../ClientConfigStore";
 import { normalizeSailingState, type SailingState } from "../../../../content/sailing/SailingState";
 import { COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, FightType } from "../../../../content/combat/FightType";
 import { WeaponInterfaces } from "../../../../content/combat/WeaponInterfaces";
@@ -61,6 +62,7 @@ export class PlayerSave {
         AggressionTolerance.ATTRIBUTE,
         CREATION_MENU_LAST_ITEM_ATTRIBUTE,
         LOGIN_TOKENS_ATTRIBUTE,
+        CLIENT_CONFIG_ATTRIBUTE,
         Player.STAT_RESTORE_LEFT_ATTRIBUTE,
         COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE,
     ]);
@@ -69,6 +71,7 @@ export class PlayerSave {
     private static readonly attributeDefaults = new Map<string, string>([
         ["ring-of-recoil:damage", "0"],
         [LOGIN_TOKENS_ATTRIBUTE, "[]"],
+        [CLIENT_CONFIG_ATTRIBUTE, "{}"],
         [Player.STAT_RESTORE_LEFT_ATTRIBUTE, String(Player.STAT_RESTORE_TICKS)],
         [COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, "{}"],
     ]);

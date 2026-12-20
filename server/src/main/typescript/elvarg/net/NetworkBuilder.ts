@@ -5,6 +5,11 @@ import { World } from "../game/World";
 import { CrossFloor } from "../game/CrossFloor";
 import { Player } from "../game/entity/impl/player/Player";
 import { PlayerSave } from "../game/entity/impl/player/persistence/PlayerSave";
+import {
+  CLIENT_CONFIG_ATTRIBUTE,
+  applyClientConfigDelta,
+  readPlayerClientConfig,
+} from "../game/entity/impl/player/ClientConfigStore";
 import { DisplayNames } from "../game/entity/impl/player/DisplayNames";
 import { Appearance } from "../game/model/Appearance";
 import { Flag } from "../game/model/Flag";
@@ -51,6 +56,7 @@ import {
   PlayerAppearance,
   resolveGameframeRoot,
   encodePluginMessage,
+  encodeClientConfigSync,
   encodeTriggerOnDialogAbort,
   ChatType,
 } from "./protocol/ClientProtocol";
@@ -342,6 +348,7 @@ const IMMEDIATE_PACKETS = new Set([
   "character_delete",
   "handshake",
   "plugin_message",
+  "client_config_sync",
   "movement_input",
   "logout",
 ]);
@@ -356,6 +363,7 @@ const NON_INPUT_PACKETS = new Set([
   "raw",
   "varp_transmit",
   "plugin_message",
+  "client_config_sync",
   "local_trigger",
 ]);
 
@@ -604,8 +612,12 @@ export class ClientConnection {
     player.getPacketSender().replayVarps();
   }
 
+  private static readonly CLIENT_CONFIG_SAVE_DEBOUNCE_MS = 5_000;
   private pluginMessageWindow = 0;
   private pluginMessageCount = 0;
+  private clientConfigSyncWindow = 0;
+  private clientConfigSyncCount = 0;
+  private clientConfigSaveTimer?: ReturnType<typeof setTimeout>;
   private warnedUnresolvedInventoryAction = false;
   private closed = false;
   private loginFailure?: string;
@@ -883,6 +895,24 @@ export class ClientConnection {
           const event = { player: this.player, channel: packet.channel, data: packet.data, handled: false };
           PluginManager.emitCustomEvent("network:plugin-message", event);
           if (!event.handled) this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, { type: "unavailable" }));
+          continue;
+        }
+        case "client_config_sync": {
+          if (!this.player || this.player.isPlayerBot?.() || this.control) continue;
+          const now = Date.now();
+          if (now - this.clientConfigSyncWindow >= 1000) {
+            this.clientConfigSyncWindow = now;
+            this.clientConfigSyncCount = 0;
+          }
+          if (++this.clientConfigSyncCount > 8) continue;
+          const { next, changed } = applyClientConfigDelta(
+            this.player.getAttribute(CLIENT_CONFIG_ATTRIBUTE),
+            { set: packet.set, remove: packet.remove },
+          );
+          if (changed) {
+            this.player.setAttribute(CLIENT_CONFIG_ATTRIBUTE, next);
+            this.scheduleClientConfigSave();
+          }
           continue;
         }
         case "movement_input":
@@ -1950,6 +1980,9 @@ export class ClientConnection {
       )
     );
     this.send(encodeDefaultAnimations());
+    if (!player.isPlayerBot?.() && !this.control && !player.getAttribute(NATIVE_CLIENT_ATTRIBUTE)) {
+      this.send(encodeClientConfigSync(readPlayerClientConfig(player), player.getUsername().trim().toLowerCase()));
+    }
     // 548/164/161 - what the "Game client layout" dropdown (Settings.plugin.js)
     // stores; the client maps the standard mounts onto the chosen layout.
     // Mobile clients resolve to the stock mobile toplevel (601) instead.
@@ -2255,12 +2288,36 @@ export class ClientConnection {
     this.session = undefined;
   }
 
+  private scheduleClientConfigSave(): void {
+    if (this.closed || !this.player) return;
+    if (this.clientConfigSaveTimer) clearTimeout(this.clientConfigSaveTimer);
+    const player = this.player;
+    this.clientConfigSaveTimer = setTimeout(() => {
+      this.clientConfigSaveTimer = undefined;
+      if (this.closed || this.player !== player) return;
+      try {
+        GameConstants.PLAYER_PERSISTENCE.requestSave(player, "client-config");
+      } catch (error) {
+        console.error("[network] client config save request failed", error);
+      }
+    }, ClientConnection.CLIENT_CONFIG_SAVE_DEBOUNCE_MS);
+    this.clientConfigSaveTimer.unref?.();
+  }
+
+  private clearClientConfigSaveTimer(): void {
+    if (this.clientConfigSaveTimer) {
+      clearTimeout(this.clientConfigSaveTimer);
+      this.clientConfigSaveTimer = undefined;
+    }
+  }
+
   private cleanup(source: string): void {
     if (this.closed) return;
     this.releasePlayerControl();
     this.closed = true;
     this.stalledInput = null;
     if (this.idleCheck) clearInterval(this.idleCheck);
+    this.clearClientConfigSaveTimer();
     this.clearPendingLoginTimeout();
     this.releasePendingName();
     this.endSession(this.player?.getDisconnectSource() === "logout");

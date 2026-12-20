@@ -8,6 +8,7 @@ import { state } from "./state";
 import type { GameSocket } from "./connection/GameSocket";
 import { resolveServerTransport } from "./outgoing/connectionInfo";
 import { encodeClientMessage } from "../packet/ClientBinaryEncoder";
+import { emitBeforeLogout } from "./domain/clientConfigSync";
 
 export function setAutoSendHandshake(auto: boolean): void {
     state.autoSendHandshake = auto;
@@ -191,6 +192,7 @@ export function sendLogout(): void {
         console.warn("[ws] Cannot send logout - state.socket not open");
         return;
     }
+    emitBeforeLogout();
     send({ type: "logout", payload: {} });
 }
 

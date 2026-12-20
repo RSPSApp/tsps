@@ -5,6 +5,11 @@ import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
 import { EntityInteractionMode, INTERACTION_WORLD_DEFAULT, TileInteractionMode } from "./InteractionMode";
 import { deflateSync } from "zlib";
 import { type LocMergePayload, validateLocMerge } from "./LocMerge";
+import {
+  type ClientConfigDelta,
+  CLIENT_CONFIG_MAX_JSON_BYTES,
+  sanitizeClientConfigEntries,
+} from "../../game/entity/impl/player/ClientConfigStore";
 
 export const enum ClientPacket {
   NPC_OPTION_2 = 12,
@@ -333,6 +338,7 @@ export type FriendsChatSnapshot = {
 
 export type ClientMessage =
   | { type: "plugin_message"; channel: string; data: Record<string, unknown> }
+  | { type: "client_config_sync"; set?: Record<string, string>; remove?: string[] }
   | { type: "movement_input"; seq: number; dx: number; dy: number; rotation: number; duration: number; active: boolean; running: boolean }
   /** modifierFlags is the click's key byte (OSRS: 1 Ctrl, 2 Ctrl+Shift); run forces running. */
   | { type: "move"; worldX: number; worldY: number; modifierFlags: number; run?: boolean }
@@ -548,6 +554,8 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
   switch (opcode) {
     case HighClientPacket.PLUGIN_MESSAGE:
       return { type: "plugin_message", ...decodePluginMessagePayload(reader.bytes(reader.remaining)) };
+    case HighClientPacket.CLIENT_CONFIG_SYNC:
+      return { type: "client_config_sync", ...decodeClientConfigSyncPayload(reader.bytes(reader.remaining)) };
     case NativeClientPacket.IF_BUTTON: {
       const widgetId = reader.int();
       return { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, simple: true };
@@ -1079,6 +1087,48 @@ export function encodePluginMessage(channel: string, data: Record<string, unknow
   const bytes = Buffer.from(JSON.stringify({ channel, data }), "utf8");
   decodePluginMessagePayload(bytes);
   return encodeServerPacket(ServerPacketId.PLUGIN_MESSAGE, bytes);
+}
+
+const MAX_CLIENT_CONFIG_DELTA_BYTES = CLIENT_CONFIG_MAX_JSON_BYTES + 4096;
+
+export function decodeClientConfigSyncPayload(bytes: Buffer): ClientConfigDelta {
+  if (bytes.length > MAX_CLIENT_CONFIG_DELTA_BYTES) {
+    throw new Error("Client config sync payload is too large");
+  }
+  const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid client config sync payload");
+  }
+  const out: ClientConfigDelta = {};
+  if (value.set !== undefined) {
+    if (!value.set || typeof value.set !== "object" || Array.isArray(value.set)) {
+      throw new Error("Invalid client config sync set payload");
+    }
+    const set = Object.create(null) as Record<string, string>;
+    for (const [key, entry] of Object.entries(value.set)) {
+      if (typeof entry === "string") set[key] = entry;
+    }
+    out.set = set;
+  }
+  if (value.remove !== undefined) {
+    if (!Array.isArray(value.remove)) {
+      throw new Error("Invalid client config sync remove payload");
+    }
+    out.remove = value.remove.filter((entry: unknown): entry is string => typeof entry === "string");
+  }
+  return out;
+}
+
+export function encodeClientConfigSync(entries: Record<string, string>, account?: string): Buffer {
+  const sanitized = sanitizeClientConfigEntries(entries);
+  const normalizedAccount = typeof account === "string" && account.trim().length > 0
+    ? account.trim().toLowerCase()
+    : undefined;
+  const payload = normalizedAccount !== undefined
+    ? { account: normalizedAccount, entries: sanitized }
+    : { entries: sanitized };
+  const bytes = Buffer.from(JSON.stringify(payload), "utf8");
+  return encodeServerPacket(ServerPacketId.CLIENT_CONFIG_SYNC, bytes);
 }
 
 export function encodeServerPacket(opcode: ServerPacketId, payload: Buffer): Buffer {

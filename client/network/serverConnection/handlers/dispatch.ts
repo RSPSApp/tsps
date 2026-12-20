@@ -1,4 +1,5 @@
 import { emitPluginMessage } from "../domain/pluginMessages";
+import { emitClientConfigSync } from "../domain/clientConfigSync";
 import { ClientState } from "../../../game/ClientState";
 import {
     VARP_AREA_SOUNDS_VOLUME,
@@ -50,6 +51,10 @@ export function processServerMessage(msg: any): void {
     if (handleAuthTickMessage(msg)) return;
     if (msg.type === "plugin_message") {
         emitPluginMessage(msg.payload);
+        return;
+    }
+    if (msg.type === "client_config_sync") {
+        emitClientConfigSync(msg.payload);
         return;
     }
     if (handleInboundSync(msg)) return;

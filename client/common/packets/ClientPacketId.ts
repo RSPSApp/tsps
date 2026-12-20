@@ -73,6 +73,8 @@ export const enum ClientPacketId {
     // ========================================
     TRADE_ACTION = 180,
     CLAN_CHANNEL_ACTION = 181, // action(1) + value(1) + name(string)
+    /** Account-backed web client settings delta (rl.config.*). */
+    CLIENT_CONFIG_SYNC = 182,
 
     // ========================================
     // CHAT/VARPS (190-199)
@@ -136,6 +138,7 @@ export const CLIENT_PACKET_LENGTHS: Record<ClientPacketId, number> = {
 
     [ClientPacketId.TRADE_ACTION]: -1,
     [ClientPacketId.CLAN_CHANNEL_ACTION]: -1,
+    [ClientPacketId.CLIENT_CONFIG_SYNC]: -2,
 
     [ClientPacketId.CHAT]: -1,
     [ClientPacketId.VARP_TRANSMIT]: 6, // varpId(2) + value(4)

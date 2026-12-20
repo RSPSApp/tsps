@@ -159,6 +159,39 @@ export class PluginManager {
         this.notify();
     }
 
+    /**
+     * Re-reads enabled/hub state from ConfigManager for every registered plugin and starts or
+     * stops plugins whose desired state changed, without writing back to ConfigManager.
+     */
+    async syncFromConfig(): Promise<void> {
+        const operations: Promise<void>[] = [];
+        for (const pluginClass of this.plugins.keys()) {
+            const desired = this.readEnabled(pluginClass);
+            const current = this.enabled.get(pluginClass) ?? false;
+            const plugin = this.plugins.get(pluginClass);
+            if (desired === current) {
+                if (plugin) plugin.setEnabledState(desired);
+                continue;
+            }
+            this.enabled.set(pluginClass, desired);
+            if (plugin) plugin.setEnabledState(desired);
+            if (desired && this.needsReload(pluginClass)) continue;
+            operations.push((async () => {
+                const operation = desired ? this.startPlugin(pluginClass) : this.stopPlugin(pluginClass);
+                const version = this.lifecycleVersions.get(pluginClass);
+                await operation;
+                if (this.lifecycleVersions.get(pluginClass) !== version || this.enabled.get(pluginClass) !== desired) return;
+                const activePlugin = this.plugins.get(pluginClass);
+                if (activePlugin) this.eventBus.post(new PluginChanged(activePlugin, desired));
+            })());
+        }
+        this.notify();
+        if (operations.length > 0) {
+            await Promise.all(operations);
+            this.notify();
+        }
+    }
+
     isEnabled(pluginOrClass: Plugin | PluginClass): boolean {
         const pluginClass = this.toClass(pluginOrClass);
         return pluginClass ? (this.enabled.get(pluginClass) ?? false) : false;

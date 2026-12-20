@@ -93,6 +93,7 @@ type ClientToServer =
               | { kind: "anim_snapshot"; requestId: number; snapshot: any };
       }
     | { type: "plugin_message"; payload: import("../../../common/network/PluginMessage").PluginMessagePayload }
+    | { type: "client_config_sync"; payload: { set?: Record<string, string>; remove?: string[] } }
     | { type: "logout"; payload?: Record<string, never> }
     | {
           type: "login";

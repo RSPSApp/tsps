@@ -16,12 +16,17 @@ const T = Market._test;
 let core;
 let I;
 let nextIndex = 25000;
+const starts = [];
+const obtained = [];
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const api = PluginManager.createApi("DorgeshKaanMarketTest");
   require("../plugins/npcs/NpcDialogues.plugin").register(api);
   Market.register(api);
+  const events = PluginManager.createApi("DorgeshKaanMarketTestEvents");
+  events.onCustomEvent("npc-dialogue:start", (event) => { if (typeof event.variant === "string") starts.push(event.variant); });
+  events.onCustomEvent("collection-log:obtain", (event) => obtained.push(event));
   core = PluginManager.getCoreApi();
   I = core.ItemIdentifiers;
 });
@@ -41,6 +46,8 @@ function player(t) {
 }
 
 function useItemOnNpc(p, itemId, npcId, targetIndex = 1) {
+  starts.length = 0;
+  obtained.length = 0;
   return PluginManager.emitItemOnNpc({
     player: p, target: { getId: () => npcId }, npcId,
     definition: core.NpcDefinition.forId(npcId),
@@ -346,38 +353,67 @@ test("a successful sale can reward one of the six Dorgeshuun foods", (t) => {
   assert.equal(p.getInventory().getAmount(385), 0);
   assert.equal(p.getInventory().getAmount(I.COINS), 50);
   assert.equal(p.getInventory().getAmount(10966), 1);
+  assert.deepEqual(obtained.map((event) => [event.itemId, event.amount]), [[10966, 1]]);
   assert.match(current(p).getText(), /grubs à la mode/);
 });
 
-test("Lurgon gives the fish/other estimates and the three can't-be-sold replies", (t) => {
-  const p = player(t);
-  const lurgonId = 2314;
-  const answer = (itemId) => {
-    p.getDialogueManager().reset();
-    useItemOnNpc(p, itemId, lurgonId);
-    assert.equal(current(p).getText(), "Can you tell me how much you think this would sell for?");
-    p.getDialogueManager().advance();
-    return current(p).getText();
-  };
-  assert.equal(answer(385), "I'm afraid that people don't seem to be going for fish. I'd guess you could get around 85gp for that.");
-  assert.equal(answer(2309), "You could have a go at selling that. I'd guess you could get around 36gp for it.");
-  assert.equal(answer(4620), "Eww, yuk! I don't think anyone will buy that at any price.");
-  assert.equal(answer(10967), "No, there's no point trying to sell Dorgeshuun foods in the market.");
-  assert.equal(answer(2), "I don't think you'll be able to sell that to any of the gourmets. They're only here for food.");
-});
-
-test("Gourmets refuse non-food, disgusting and Dorgeshuun foods with their own lines", (t) => {
+test("a Gourmet reward is skipped when a full inventory has no room, with no item or collection-log credit", (t) => {
   T.resetWorld();
   T.setCouncillorValue(1);
   const p = player(t);
   T.grantPermission(p);
-  for (const [itemId, expected] of [
-    [2, "That's all very well, but do you have anything edible?"],
-    [4620, "Eww! That looks disgusting! There's no way I'm buying that."],
-    [10967, "What's the point of selling me Dorgeshuun foods? I want to experience exotic surface cuisine!"],
+  const inventory = p.getInventory();
+  for (let i = 0; i < 27; i++) inventory.adds(I.BRONZE_DAGGER, 1);
+  inventory.adds(I.SHARK, 1);
+  assert.equal(inventory.getFreeSlots(), 0);
+  // No craze, very positive reaction, reward chance succeeds, first reward (grubs).
+  const values = [0.5, 0.99, 0.1, 0];
+  t.mock.method(Math, "random", () => values.shift() ?? 0.5);
+  useItemOnNpc(p, I.SHARK, 2304, 703);
+  for (let i = 0; i < 4; i++) p.getDialogueManager().advance();
+  p.getEnteredAmountAction().execute(50);
+  for (let i = 0; i < 4; i++) p.getDialogueManager().advance();
+  p.getDialogueManager().handleOption(1);
+  assert.equal(inventory.getFreeSlots(), 0);
+  assert.equal(inventory.getAmount(I.SHARK), 0);
+  assert.equal(inventory.getAmount(I.BRONZE_DAGGER), 27);
+  assert.equal(inventory.getAmount(I.COINS), 50);
+  assert.equal(inventory.getAmount(10966), 0, "no reward was added");
+  assert.deepEqual(obtained, [], "no collection-log obtain for an item that was not given");
+  assert.equal(current(p), undefined, "no reward line was shown");
+});
+
+test("Lurgon gives the generated fish/other estimates and the three can't-be-sold replies", (t) => {
+  const p = player(t);
+  const lurgonId = 2314;
+  const answer = (itemId, variant) => {
+    p.getDialogueManager().reset();
+    useItemOnNpc(p, itemId, lurgonId);
+    assert.deepEqual(starts, [variant], "plays the generated npc-dialogue variant");
+    assert.equal(current(p).getText(), "Can you tell me how much you think this would sell for?");
+    p.getDialogueManager().advance();
+    return current(p).getText();
+  };
+  assert.equal(answer(385, "using-items-on-lurgon-fish"), "I'm afraid that people don't seem to be going for fish. I'd guess you could get around 85gp for that.");
+  assert.equal(answer(2309, "using-items-on-lurgon-other-food"), "You could have a go at selling that. I'd guess you could get around 36gp for it.");
+  assert.equal(answer(4620, "using-items-on-lurgon-disgusting-food"), "Eww, yuk! I don't think anyone will buy that at any price.");
+  assert.equal(answer(10967, "using-items-on-lurgon-dorgeshuun-food"), "No, there's no point trying to sell Dorgeshuun foods in the market.");
+  assert.equal(answer(2, "using-items-on-lurgon-non-food"), "I don't think you'll be able to sell that to any of the gourmets. They're only here for food.");
+});
+
+test("Gourmets refuse non-food, disgusting and Dorgeshuun foods with their generated transcript variants", (t) => {
+  T.resetWorld();
+  T.setCouncillorValue(1);
+  const p = player(t);
+  T.grantPermission(p);
+  for (const [itemId, variant, expected] of [
+    [2, "using-items-on-them-non-food", "That's all very well, but do you have anything edible?"],
+    [4620, "using-items-on-them-disgusting-food", "Eww! That looks disgusting! There's no way I'm buying that."],
+    [10967, "using-items-on-them-dorgeshuun-food", "What's the point of selling me Dorgeshuun foods? I want to experience exotic surface cuisine!"],
   ]) {
     p.getDialogueManager().reset();
     useItemOnNpc(p, itemId, 2304);
+    assert.deepEqual(starts, [variant]);
     assert.equal(current(p).getText(), expected);
   }
 });

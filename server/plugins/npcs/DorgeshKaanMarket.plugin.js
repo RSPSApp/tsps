@@ -56,17 +56,11 @@ const PERMISSION_REQUIRED_LINE = (name) =>
   `You'll need to get permission from the council before you can sell food in the market. ` +
   `The councillor in charge of giving permission at the moment is ${name}.`;
 
-const NO_PERMISSION_FOOD_LINES = Object.freeze({
-  nonFood: "That's all very well, but do you have anything edible?",
-  disgusting: "Eww! That looks disgusting! There's no way I'm buying that.",
-  dorgeshuun: "What's the point of selling me Dorgeshuun foods? I want to experience exotic surface cuisine!",
+const ITEM_VARIANT_SUFFIX = Object.freeze({
+  nonFood: "non-food",
+  disgusting: "disgusting-food",
+  dorgeshuun: "dorgeshuun-food",
 });
-const LURGON_ESTIMATE_LINES = Object.freeze({
-  nonFood: "I don't think you'll be able to sell that to any of the gourmets. They're only here for food.",
-  disgusting: "Eww, yuk! I don't think anyone will buy that at any price.",
-  dorgeshuun: "No, there's no point trying to sell Dorgeshuun foods in the market.",
-});
-const LURGON_QUESTION_LINE = "Can you tell me how much you think this would sell for?";
 
 /** Gourmet reactions, least to most positive; multiplierX2 keeps the 0.5 steps integral. */
 const REACTIONS = Object.freeze([
@@ -325,11 +319,12 @@ function npcTarget(event) {
   return event.target ?? event.npc ?? null;
 }
 
-function sayAsLurgon(event, line) {
-  startDialogue(event.player, npcTarget(event), event.npcId, event.definition, [
-    { player: LURGON_QUESTION_LINE },
-    { npc: line },
-  ]);
+/** Plays a generated npc-dialogue variant (item-on-NPC refusals and Lurgon estimates). */
+function startVariant(event, variant) {
+  api.emitCustomEvent("npc-dialogue:start", {
+    player: event.player, npc: npcTarget(event), npcId: event.npcId, definition: event.definition,
+    variant, exact: true, handled: false,
+  });
 }
 
 function isLurgon(event) {
@@ -349,21 +344,20 @@ function onItemOnNpc(event) {
   event.handled = true;
   const itemId = originalItemId(event);
   const info = classificationOf(itemId);
+  stateOf(event.player).estimatePrice = null;
 
   if (isLurgon(event)) {
     if (info.kind !== "food") {
-      sayAsLurgon(event, LURGON_ESTIMATE_LINES[info.kind]);
+      startVariant(event, `using-items-on-lurgon-${ITEM_VARIANT_SUFFIX[info.kind]}`);
       return;
     }
-    const line = FISH_IDS.has(info.canonicalId)
-      ? `I'm afraid that people don't seem to be going for fish. I'd guess you could get around ${info.price}gp for that.`
-      : `You could have a go at selling that. I'd guess you could get around ${info.price}gp for it.`;
-    sayAsLurgon(event, line);
+    stateOf(event.player).estimatePrice = info.price;
+    startVariant(event, FISH_IDS.has(info.canonicalId) ? "using-items-on-lurgon-fish" : "using-items-on-lurgon-other-food");
     return;
   }
 
   if (info.kind !== "food") {
-    showNpcLine(event.player, npcTarget(event), event.npcId, event.definition, NO_PERMISSION_FOOD_LINES[info.kind]);
+    startVariant(event, `using-items-on-them-${ITEM_VARIANT_SUFFIX[info.kind]}`);
     return;
   }
   if (!hasPermission(event.player)) {
@@ -494,6 +488,8 @@ function sellFood(player, state, amount) {
 
   const reward = rollReward();
   if (!reward) return true;
+  // Skip the reward (no item, drop or line) when full: full-inventory wording is unrecorded.
+  if (inventory.getAddableAmount(new core.Item(reward.item, 1)) < 1) return true;
   inventory.adds(reward.item, 1);
   inventory.refreshItems?.();
   api.emitCustomEvent?.("collection-log:obtain", { player, itemId: reward.item, amount: 1 });
@@ -535,6 +531,16 @@ function fillCouncillor(event) {
   if (event.npcId !== LURGON_ID && event.definition?.getName?.() !== "Lurgon") return;
   if (!/\[councillor(?:'s name)?\]/.test(event.text)) return;
   event.text = event.text.replace(/\[councillor(?:'s name)?\]/g, worldCouncillor().name);
+}
+
+function fillEstimatePrice(event) {
+  if (!event || typeof event.text !== "string") return;
+  if (event.npcId !== LURGON_ID && event.definition?.getName?.() !== "Lurgon") return;
+  if (!event.text.includes("[X]")) return;
+  const state = stateOf(event.player);
+  if (!Number.isFinite(state.estimatePrice)) return;
+  event.text = event.text.replace(/\[X\]/g, String(state.estimatePrice));
+  state.estimatePrice = null;
 }
 
 function permissionOption() {
@@ -603,6 +609,7 @@ function register(pluginApi) {
   api.onNpcDialogueVariant?.(selectVariant);
   api.onNpcDialogueCondition?.(answerCondition);
   api.onCustomEvent?.("npc-dialogue:line", fillCouncillor);
+  api.onCustomEvent?.("npc-dialogue:line", fillEstimatePrice);
   api.onCustomEvent?.("npc-dialogue:menu", menuPermissionOption);
   api.onCustomEvent?.("npc-dialogue:choice", choiceSelected);
   // Ur-taal and Ur-vass: only override their Talk-to while they are the current councillor.

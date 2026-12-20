@@ -49,10 +49,16 @@ offer response, a partial-stock exchange if needed, and the
   and NPC instance.
 - A completed sale has a 6/20 chance to reward one of six Dorgeshuun foods: grubs a
   la mode, roast frog, mushrooms, fillets, loach or eel sushi. The recorded reward
-  lines and item IDs are in the data file.
+  lines and item IDs are in the data file. If the inventory has no room after the
+  coins take the freed slot, the reward is skipped: no item, reward line or
+  collection-log credit is given. This full-inventory case is unrecorded.
 - A food used on Lurgon gets his price estimate; fish use his fish line, other food
   his other-food line. Disgusting, Dorgeshuun and non-food items get his three
-  refusals, and the Gourmets get their own three refusal lines.
+  refusals, and the Gourmets get their own three refusal lines. All of these are the
+  generated `npc-dialogue` variants `using-items-on-lurgon-*` and
+  `using-items-on-them-*`, played through `npc-dialogue:start`; `[X]` in the fish
+  and other-food lines is filled with the food's price. Only the sale chain, which
+  the Wiki marks missing, stays in the plugin.
 
 ## Evidence and limits
 
@@ -67,6 +73,6 @@ offer response, a partial-stock exchange if needed, and the
 - Unseen wording (price-too-high refusal, Goodness, loach reward, craze discovery)
   is taken from the OSRS/RS3 dialogue pages, not an rsprox capture. The councillor
   value mapping beyond the two observed values is an implementation choice.
-- Verification: `server/tests/dorgesh-kaan-market.test.cjs` (16/16 tests, including
-  price bands, overselling decay, craze expiry, reward roll, Lurgon conditions,
-  permission options and the full sale flow).
+- Verification: `server/tests/dorgesh-kaan-market.test.cjs` (17/17 tests, including
+  price bands, overselling decay, craze expiry, reward roll and full-inventory skip,
+  Lurgon conditions, generated item-use variants, permission options and the full sale flow).

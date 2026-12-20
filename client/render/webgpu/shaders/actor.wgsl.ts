@@ -73,6 +73,8 @@ const FOG_CORNER_ROUNDING: f32 = 0.0;
 const PLANE_LAYER_EPSILON: f32 = 0.01;
 const PRIORITY_LAYER_EPSILON: f32 = 0.015;
 const TOP_PRIORITY_EXTRA_BIAS: f32 = 0.01;
+// priority-depth.glsl: a worn item's decal (vertex alpha 255 - rank) lifts one layer step per rank.
+const DECAL_RANK_BIAS: f32 = 0.015;
 
 const tileSize: i32 = 128;
 const tileSizeShift: u32 = 7u;
@@ -633,7 +635,12 @@ function placement(kind: ActorKind): string {
         actorU.u_worldEntityTransform * scene.u_viewMatrix, scene.u_projectionMatrix)`;
     const clip = player
         ? `
-    let depthViewPos = applyPriorityDepthBias(${floorView("viewPos")}, vertex.priority);
+    var depthViewPos = applyPriorityDepthBias(${floorView("viewPos")}, vertex.priority);
+    let decalRank = 255u - ((a_vertex.z >> 9u) & 0xFFu);
+    if (decalRank >= 1u && decalRank <= 3u) {
+        vertex.color.a = 1.0;
+        depthViewPos.z += f32(decalRank) * DECAL_RANK_BIAS;
+    }
     let clip = scene.u_projectionMatrix * viewPos;
     let depthClip = scene.u_projectionMatrix * depthViewPos;
     let playerZ = depthClip.z * clip.w / depthClip.w;

@@ -55,7 +55,7 @@ function getEnabledWildernessHotspots() {
 }
 
 function usesSmiteOnlyPrayers(player, state) {
-  return getWildernessHotspot(state?.pvp?.hotspotId)?.smiteOnly === true;
+  return state?.pvp?.smiteOnly === true || getWildernessHotspot(state?.pvp?.hotspotId)?.smiteOnly === true;
 }
 
 function hotspotContainsLocation(hotspot, location) {

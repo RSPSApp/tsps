@@ -16,7 +16,10 @@
  *   farming      farming/Data.Farming CROPS        magic       the combat spells (Data.PlayerSdk)
  *   construction the cache's furniture table       slayer      data/slayer-masters.json
  *   sailing      the salvage wrecks                combat      attack, strength, defence, ranged, magic, hitpoints: the
- *                                                              monsters the world spawns (kind "fight", `trains`)
+ *                                                              monsters the world spawns (kind "fight", `trains`), with
+ *                                                              `needs`: the Slayer gear a monster asks for (data/slayer-gear.json,
+ *                                                              data/slayer-finishers.json, CaveHorror.Slayer, Killerwatt.plugin;
+ *                                                              see slayerNeeds below)
  *
  * A method: `{ skill, kind, name, level, xp, tools, inputs, outputs, at, members }`. `kind`: "gather" (click a loc or NPC until the
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
@@ -406,8 +409,9 @@ function build(core) {
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};
   for (const master of Array.isArray(masters) ? masters : Object.values(masters)) {
+    // `replacesTasks`: whether its assignment replaces a task in progress (slayer-masters.json; Masters.Slayer refuses where it is not set).
     add({ skill: "slayer", kind: "task", name: master.names?.[0], level: master.slayer ?? 1, xp: null, combat: master.combat ?? 0,
-      at: { locs: [], npcs: master.names ?? [], option: "Assignment" } });
+      replacesTasks: master.replacesTasks === true, at: { locs: [], npcs: master.names ?? [], option: "Assignment" } });
   }
 
   const wrecks = new Map();
@@ -425,6 +429,64 @@ function build(core) {
     ? { ...method, quests: [...new Set([...(SKILL_QUESTS[method.skill] ?? []), ...(method.quests ?? [])])] } : method));
 }
 
+/**
+ * What a monster asks of whoever fights it, by its name, from the Slayer content's own data (data/slayer-gear.json, applied by
+ * slayer/Equipment.Slayer; data/slayer-finishers.json, by slayer/Finishers.Slayer; the witchwood icon of slayer/CaveHorror.Slayer and the
+ * insulated boots of npcs/Killerwatt.plugin, the names those plugins export), as each monster's wiki page says. On a combat row as
+ * `needs` (not planTravel's `needs`, which are a route's unmet requirements), only where there is something:
+ *   `protect`  worn names, any one, or its hits always land and punish (its unprotected max hit and/or a stat drain); each a name
+ *              prefix (case as given), except "Slayer helmet", which is any item whose name contains "slayer helmet", case ignored (every
+ *              recolour, imbued or not); `protectQuests`: `{ name: [quests] }`, an entry that counts only once those quests are done
+ *              (a Slayer helmet against a sourhog: A Porcine of Interest); `grab: true`: only its grab punishes (a wall beast).
+ *   `harmWorn` worn names (exact), any one, or its hits do no damage at all (a harpie bug swarm: a Lit bug lantern).
+ *   `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it: wielded weapon name prefixes, words in the ammunition's name
+ *              (case ignored), spell names (kurask, turoth).
+ *   `finish`   `{ threshold, items, consumed, sprays, equipped, weapons }`, item names: at `threshold` hitpoints or below it waits to be
+ *              finished with one of `items`, `consumed` (used up) or `sprays` (any charge; each use takes one) used on it; one of
+ *              `equipped` worn finishes it on the killing hit (the granite hammer), and one of `weapons` wielded lets it die outright
+ *              (a brine sabre against rockslugs).
+ * An id the cache does not name throws, so a wrong id in the data fails the export instead of vanishing.
+ */
+function slayerNeeds(core) {
+  const itemName = (id) => {
+    const name = Number.isInteger(id) && id > 0 ? core.ItemDefinition?.forId?.(id)?.getName?.() ?? null : null;
+    if (!name) throw new Error("slayer-finishers.json: no item named for id " + id);
+    return name;
+  };
+  const names = (ids) => [...new Set((ids ?? []).map(itemName))];
+  const gear = require("../plugins/skills/data/slayer-gear.json"), finishers = require("../plugins/skills/data/slayer-finishers.json").finishers ?? [];
+  const { combatSpellNameOf } = require("../plugins/player-sdk/Data.PlayerSdk");
+  const spellName = (key) => combatSpellNameOf(core.CombatSpells?.[key]) ?? key.toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  // Equipment.Slayer: a helmet protects against a monster that also takes Reinforced goggles only once A Porcine of Interest is done.
+  const GOGGLES = "Reinforced goggles", HELMET = "Slayer helmet";
+  const out = new Map(), at = (name) => out.get(name) ?? out.set(name, {}).get(name);
+  for (const monster of gear.monsters ?? []) for (const name of monster.names) {
+    Object.assign(at(name), { protect: [...monster.protection],
+      ...(monster.protection.includes(GOGGLES) && monster.protection.includes(HELMET) ? { protectQuests: { [HELMET]: ["A Porcine of Interest"] } } : {}),
+      ...(monster.grab ? { grab: true } : {}) });
+  }
+  // CaveHorror.Slayer: without the witchwood icon every attack is the unblockable scream.
+  const { WITCHWOOD_ICON, CAVE_HORRORS } = require("../plugins/skills/slayer/CaveHorror.Slayer");
+  for (const key of CAVE_HORRORS) {
+    const name = core.NpcDefinition?.forId?.(core.NpcIdentifiers?.[key])?.getName?.();
+    if (!name) throw new Error("CaveHorror.Slayer: no NPC named for " + key);
+    const entry = at(name);
+    entry.protect = [...new Set([...(entry.protect ?? []), WITCHWOOD_ICON])];
+  }
+  // Killerwatt.plugin: without insulated boots both its attacks reach 15, not 6.
+  const { KILLERWATT_NAME, INSULATED_BOOTS_NAME } = require("../plugins/npcs/Killerwatt.plugin");
+  at(KILLERWATT_NAME).protect = [...new Set([...(at(KILLERWATT_NAME).protect ?? []), INSULATED_BOOTS_NAME])];
+  for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
+  for (const name of gear.immune?.names ?? []) {
+    at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells: (gear.immune.spells ?? []).map(spellName) };
+  }
+  for (const finisher of finishers) for (const name of finisher.names) {
+    at(name).finish = { threshold: finisher.threshold, items: names(finisher.items), consumed: names(finisher.consumed), sprays: names(finisher.sprays),
+      equipped: names(finisher.equipped), weapons: names(finisher.weapons) };
+  }
+  return out;
+}
+
 /** The monsters a player trains its combat skills on, from the NPCs the world spawns (their combat level and hitpoints). */
 function combatMethods(core) {
   const seen = new Map();
@@ -435,8 +497,9 @@ function combatMethods(core) {
     const hitpoints = definition.getHitpoints?.() ?? null;
     seen.set(name, { skill: "combat", trains: ["attack", "strength", "defence", "ranged", "magic", "hitpoints"], kind: "fight", name, level: 1,
       combatLevel: level, hitpoints, xp: hitpoints ? hitpoints * 4 : null, tools: [], inputs: [], outputs: [], members: false,
-      at: { locs: [], npcs: [name], option: "Attack" } });
+      at: { locs: [], npcs: [name], option: "Attack" }, ...(needs.get(name) ? { needs: JSON.parse(JSON.stringify(needs.get(name))) } : {}) });
   };
+  const needs = slayerNeeds(core);
   // The world's spawn table only (static, what a wiki lists): never a live NPC, so another player's private instance or an event
   // spawn changes nothing here.
   for (const spawn of core.NpcSpawnDefinition?.all?.() ?? []) consider(core.NpcDefinition.forId(spawn.getId()));
@@ -455,4 +518,4 @@ function skillMethods(core, { skill, level } = {}) {
 /** The content-derived methods only (what the exporter writes); the combat ones come from the spawn table and cache at runtime (DataServer). */
 const staticMethods = (core) => (cached ??= build(core));
 
-module.exports = { staticMethods, skillMethods, SKILL_QUESTS, SMELT_QUESTS, _reset: () => { cached = null; } };
+module.exports = { staticMethods, skillMethods, slayerNeeds, SKILL_QUESTS, SMELT_QUESTS, _reset: () => { cached = null; } };

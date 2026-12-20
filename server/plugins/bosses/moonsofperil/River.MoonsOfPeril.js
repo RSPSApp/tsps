@@ -3,8 +3,9 @@
  * cache this is the shared river fishing: the spot (river_fishing_spot) is a "Fishing spot" to
  * Fish from while river_fishing_is_fishing is 0, and then it and the stream's click zones
  * (river_fishing_clickzone) are "Stream" tiles to Align-net in, which sets river_fishing_dir to
- * the zone's lane. As captured, the fish swim down the three lanes (pmoon_fish, two legs of 90
- * and 80 cycles, three ticks apart, weaving between the columns on the way); one that reaches the net's lane is caught - always one bream, a second on a
+ * the zone's lane. As captured on a normal world (rsprox 930111, rev 243), each fish swims straight down
+ * one of the three lanes (pmoon_fish, one projanim of cycles 15-195); one that reaches the net's lane is
+ * caught, by the lane the net is in once that tick's clicks are in - always one bream, a second on a
  * skilling roll ("You manage to catch an additional fish!"); 20 Fishing and a big fishing net
  * (Wiki). Fishing stops on walking away, a full inventory, or 30 seconds without a click.
  *
@@ -24,6 +25,8 @@ let task = null;
 let tick = 0;
 /** Fish on their way, per spot: { lane, arrives }. */
 const swimming = new Map();
+/** Per bream spot, the fish that reached the net this tick: { tick, lane, caught: players }. */
+const landed = new Map();
 /** Per spot with a fish pattern: the lanes still to come in the running cycle, and when the next cycle starts. */
 const rhythm = new Map();
 
@@ -139,12 +142,14 @@ function start(player, spot) {
   setFishing(player, true, lane);
   Common.animate(player, s.anim);
   ensureTask();
+  catchOnClick(player, spot, lane);
 }
 
 function align(player, fishing, lane) {
   fishing.lane = lane;
   fishing.clicked = tick;
   player.getPacketSender().sendVarbit(river().varbits.dir, lane);
+  catchOnClick(player, fishing.spot, lane);
 }
 
 // ------------------------------------------------------------------ the fish
@@ -162,6 +167,7 @@ function ensureTask() {
         task = null;
         swimming.clear();
         rhythm.clear();
+        landed.clear();
         this.stop();
         return;
       }
@@ -192,18 +198,34 @@ function process() {
     for (const swimmer of [...fish]) {
       if (swimmer.arrives > tick) continue;
       fish.splice(fish.indexOf(swimmer), 1);
+      const arrival = { tick, lane: swimmer.lane, caught: new Set() };
+      if (!spot.method) landed.set(spot, arrival);
       for (const player of watchers) {
-        if (fishers.get(player)?.lane === swimmer.lane) catchFish(player, spot);
+        if (fishers.get(player)?.lane !== swimmer.lane) continue;
+        arrival.caught.add(player);
+        catchFish(player, spot);
       }
     }
   }
 }
 
 /**
- * A fish sets off down a random lane: its two legs as captured, seen by those fishing there. A
- * spot with `wobble` has the fish start, turn and end in a column of its own choosing each time
- * (it ends in its lane, where it is caught); `legDelay` is the ticks from the first leg to the
- * second, and `arrive` the ticks until the fish is at the net.
+ * A bream spot's net set (Fish or Align-net) into the lane of the fish reaching it this tick still
+ * catches it: tasks run before the tick's clicks, and live counts the lane once the clicks are in
+ * (rsprox 930111: three catches on an Align-net into the lane on the arrival tick, one on the Fish
+ * click itself). Moving off on that tick is ours: the fish is already caught.
+ */
+function catchOnClick(player, spot, lane) {
+  const arrival = landed.get(spot);
+  if (!arrival || arrival.tick !== tick || arrival.lane !== lane || arrival.caught.has(player)) return;
+  arrival.caught.add(player);
+  catchFish(player, spot);
+}
+
+/**
+ * A fish sets off down a random lane, one projectile per leg of `path` (each `legs` entry is its
+ * end cycle, or [start, end]), seen by those fishing there; `legDelay` is the ticks between legs,
+ * and `arrive` the ticks until the fish is at the net.
  */
 function release(spot, watchers) {
   const s = methodOf(spot);
@@ -211,18 +233,18 @@ function release(spot, watchers) {
   const fish = swimming.get(spot) ?? [];
   fish.push({ lane, arrives: tick + (spot.arrive ?? s.arrive) });
   swimming.set(spot, fish);
-  const points = spot.path.map(([dx, dy], index) => {
-    const column = !spot.wobble || index === spot.path.length - 1 ? lane : Common.randomInt(0, spot.lanes.length - 1);
-    const [x, y] = spot.axis === "x" ? [spot.lanes[column], spot.tile[1]] : [spot.tile[0], spot.lanes[column]];
+  const points = spot.path.map(([dx, dy]) => {
+    const [x, y] = spot.axis === "x" ? [spot.lanes[lane], spot.tile[1]] : [spot.tile[0], spot.lanes[lane]];
     return new Common.core.Location(x + dx, y + dy, 0);
   });
-  const legs = [[points[0], points[1], s.legs[0]], [points[1], points[2], s.legs[1]]];
-  legs.forEach(([from, to, end], index) => {
+  const legs = spot.legs ?? s.legs;
+  points.slice(1).forEach((to, index) => {
+    const [start, end] = Array.isArray(legs[index]) ? legs[index] : [0, legs[index]];
     // `later` takes a tick at the least.
     Common.later(index === 0 ? 1 : 1 + (spot.legDelay ?? 0), () => {
       for (const player of watchers) {
         if (!player.isRegistered()) continue;
-        Common.projectile(player, from, to, { id: s.fish, start: 0, end, angle: 255, progress: 0, startHeight: 0, endHeight: 0 });
+        Common.projectile(player, points[index], to, { id: s.fish, start, end, angle: 255, progress: 0, startHeight: 0, endHeight: 0 });
       }
     });
   });

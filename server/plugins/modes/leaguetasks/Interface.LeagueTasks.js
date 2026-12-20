@@ -126,5 +126,7 @@ module.exports = function attach(api) {
   api.onInterfaceActionButton(uid(group, Common.data.interface.search.component), searchClick);
   api.onInterfaceActionButton(uid(group, closeChild), close);
   api.onCustomEvent("league:login", login);
+  // Shattered Relics' side panel has its own Tasks button and asks for the list this way.
+  api.onCustomEvent("league:open-tasks", open);
   api.onCustomEvent("league:modal-opening", modalOpening);
 };

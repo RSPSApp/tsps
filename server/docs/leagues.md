@@ -524,8 +524,17 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
 
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
   (`journal.sidePanelByLeague`). It draws points, tasks and Sage's Renown from varps. Its Info
-  button opens the Info panel, Tasks emits `league:open-tasks` for the task list, and Fragments and
-  Unlocks open their screens.
+  button opens the Info panel, Tasks emits `league:open-tasks` (the task list, `Interface.LeagueTasks`
+  opens it), and Fragments and Unlocks open their screens.
+- **Tasks:** `league-tasks.json` league `"3"` holds the Wiki's 1,260 tasks (`/Tasks/<tier>` pages, read from the offline
+  mirror by `server/scripts/generate-league3-tasks.mjs`, which sets only that league and its points as text; run it again
+  after `generate-league-tasks.ts`, which does not know league 3). The client's list has five tiers, so the Wiki's
+  Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
+  Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
+  requirement: Skill, a quest: Quest, else Other). **No task has a trigger yet**, so none completes except through
+  `league:complete-task`; triggers are separate batches. Whether the client draws the list for this league
+  (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
+  Shattered Relics recording.
 - **Sage's Renown:** `league:renown`, sent as varp 3276. A task award pays its tier's renown, read
   from its points (Wiki /Tasks: 5 points pay 1, 25 pay 2, 50 pay 3, 125 pay 4, 250 pay 5). Other
   amounts pay none. `::renown <amount> [player]` grants it too.
@@ -3128,7 +3137,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 
 ## Not yet
 
-Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol Heredit), the tier
+Most task triggers (see Tasks; Shattered Relics has none yet), remaining Echo encounter coverage (notably Sol Heredit), the tier
 passives left out above (clue-step progress), the boosted sources their own plugins have yet to ask
 about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).

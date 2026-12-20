@@ -176,6 +176,8 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
   const expected = {
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
     2: { tiers: [202, 254, 223, 253, 31], medium: 50, total: 115770 },
+    // Shattered Relics, from the offline Wiki (/Tasks): Beginner 61 + Easy 158 are tier 1 at 5 points, then 25 / 50 / 125 / 250.
+    3: { tiers: [219, 314, 330, 336, 61], medium: 25, total: 82695 },
     4: { tiers: [269, 390, 385, 390, 46], medium: 40, total: 145490 },
     5: { tiers: [224, 536, 437, 345, 47], medium: 30, total: 141080 },
     // Demonic Pacts: the cache's own list less its one row not in the league (Equip a Dragon Crossbow).
@@ -224,6 +226,9 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
       if (league.eraCache) {
         // The league's own cache (league-tasks-era-cache.test.cjs pins what it corrected).
         assert.equal(task.categorySource, "era", task.id);
+      } else if (type === "3") {
+        // Shattered Relics' own list has no cache; the cache's rows are another league's.
+        assert.equal(task.categorySource, "rule", task.id);
       } else {
         const cached = cacheRows.get(task.name.toLowerCase());
         assert.equal(task.categorySource, cached ? "cache" : "rule", task.id);

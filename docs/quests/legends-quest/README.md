@@ -1,14 +1,14 @@
 ---
 quest: Legends' Quest
 key: legends_quest
-status: untested
-tested:
-tester:
-model:
+status: passed-with-issues
+tested: 2026-12-19
+tester: agent
+model: claude-opus-5-5
 commit:
 cache: osrs-243
-start:
-travel:
+start: fresh
+travel: travel_to
 ---
 
 # Legends' Quest
@@ -55,6 +55,7 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 
 - Holy water weakening Nezikchened, a breaking lockpick, Enchant-Vials' amount prompt and breaking charcoal: the Wiki
   mentions them without numbers or texts.
+- Smashing the barrels by the winch: the Wiki lists monsters and items with no rates for most and no texts.
 - A failed blessing (Wiki: drains 5 Prayer points): no source has its chance or its text. The long rope rock's refusal.
 - Ranalph Devere attacking by himself while his piece is missing (Wiki).
 - The heroes' attack sound (776): `npc-combat-sounds.json` is generated.
@@ -62,8 +63,15 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 
 ## Findings
 
-- **open** None yet.
+- **open** The barrels by the winch do nothing when smashed (see Not built).
+- **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
+- **open** An item with no use on an NPC or on another item says nothing; live says "Nothing interesting happens." This is
+  the server's item handling, not the quest's.
+- **fixed** The boulders of the Viyeldi caves walked about; a full unblessed bowl could not be emptied; the bowl shown to
+  Gujuo and declined ended the talk; he stepped out where he could not walk to the player.
 
 ## Runs
 
-None on this version yet.
+- **2026-12-19**, a fresh account from stage 0 to completion through the agent MCP, following Quest Helper: no stage, varbit or
+  hitpoint setting. 338 quest points (+4), 30,000 XP for each of the four claims, once; kept after a relog and in the saved
+  player. Not played: the dark path, dying to or leaving Nezikchened. The fixes above were made after it.

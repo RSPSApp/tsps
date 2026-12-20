@@ -187,6 +187,10 @@ function define(api, common, engine) {
     } else if (state.variant === V.USE_BOWL && option === "Yes, I'd like to bless my golden bowl.") {
       // Wiki: "above", the blessing of "Yes please!" and what follows it there.
       event.steps = staged([{ player: TEXT.BLESS }, ...blessingSteps(), ...opening(event.player, variantFor(event.player))]);
+    } else if (state.variant === V.USE_BOWL && option === "No thanks, I'll wait.") {
+      // Wiki: "Continues from above", his stage's question.
+      const declined = steps(V.USE_BOWL).flatMap((step) => step.options ?? []).find((entry) => entry.text === option);
+      event.steps = staged([...(declined?.steps ?? []).filter((step) => step.type !== "action"), ...opening(event.player, variantFor(event.player))]);
     }
   }
 
@@ -208,8 +212,9 @@ function define(api, common, engine) {
     // t3190-3202: the chant runs on its own clock from the game message.
     say: () => null,
     choice,
-    // Ours: the totem is given again only while it is the player's to carry (stage 45) and they hold none.
-    hidden: (player, text) => text === "I've lost the totem pole you gave me." && (stage(player) !== STAGE.GILDED || ownsTotem(player)),
+    // Wiki: it "appears regardless if you actually lost it", and he hands over another. Ours: only at stage 45,
+    // while the totem is the player's to carry.
+    hidden: (player, text) => text === "I've lost the totem pole you gave me." && stage(player) !== STAGE.GILDED,
     alias: {
       "I want to develop friendly relations with your people.": "I've been sent by the Legends' Guild.",
       "Ok thanks for your help.": "Okay, thanks for your help.",
@@ -269,7 +274,7 @@ function define(api, common, engine) {
       [STEP.BLESSED, { items: [ITEM.BLESSED_BOWL] }],
       [STEP.SCRATCHES, statement], // t6127
       [STEP.GILDED, { items: [ITEM.GILDED_TOTEM] }], // t8172
-      [STEP.TOTEM_AGAIN, { items: [ITEM.GILDED_TOTEM], run: (player) => { if (!ownsTotem(player)) common.give(player, ITEM.GILDED_TOTEM); } }],
+      [STEP.TOTEM_AGAIN, { items: [ITEM.GILDED_TOTEM], run: (player) => common.give(player, ITEM.GILDED_TOTEM) }],
     ]),
     /** His leaving is the Jungle unit's, with the parting line; the dump's own message steps for it are not sent. */
     message: (event) => (/^Guj(uo|ou) disappears/.test(String(event.text ?? "")) ? silent : null),

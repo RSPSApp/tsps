@@ -285,12 +285,19 @@ test("the new totem without spare seeds has no seeds line; gujuoTotem opens the 
   assert.equal(L.stage(f), STAGE.GILDED);
 });
 
-test("a lost gilded totem: offered only at stage 45 with none held; he hands over another (Wiki)", async (t) => {
+test("the gold bowl used on him, \"No thanks, I'll wait.\": he goes on to his stage's question (Wiki)", async (t) => {
+  const { f, npc } = meet(t, { stage: STAGE.VESSEL, items: [ITEM.GOLD_BOWL] });
+  const said = await L.converse(f, () => L.useOn(f, ITEM.GOLD_BOWL, npc), ["No thanks, I'll wait."]);
+  assert.ok(said.includes("Gujuo: Very well, let me know when you want to try."), JSON.stringify(said));
+  assert.ok(L.menu(f).length > 1, "his usual menu");
+});
+
+test("a lost gilded totem: offered at stage 45 whether or not it is lost; he hands over another (Wiki)", async (t) => {
   const { f, npc } = meet(t, { stage: STAGE.GILDED });
   const said = await talk(f, npc, ["I've lost the totem pole you gave me."]);
   assert.ok(said.includes("ItemStatementDialogue: Gujuo hands over another totem pole."));
   assert.equal(L.count(f, ITEM.GILDED_TOTEM), 1);
-  assert.ok(!L.menu(f).includes("I've lost the totem pole you gave me."), "not twice");
+  assert.ok(L.menu(f).includes("I've lost the totem pole you gave me."), "it appears regardless (Wiki)");
   const done = meet(t, { stage: STAGE.COMPLETE });
   await talk(done.f, done.npc, []);
   assert.deepEqual(L.menu(done.f), ["Do you have any news?", "Where are all your people?", "Okay, thanks for your help."]);

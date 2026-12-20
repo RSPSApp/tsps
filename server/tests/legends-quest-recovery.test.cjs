@@ -300,3 +300,39 @@ test("Gujuo never steps out where he cannot walk to the player: the jungle's bel
     common.units.jungle.gujuoLeaves(f.player, { silent: true });
   }
 });
+
+test("a full golden bowl empties, blessed or not; its vial count starts over (Wiki: Empty)", async (t) => {
+  for (const [full, empty] of [[ITEM.BOWL_WATER, ITEM.GOLD_BOWL], [ITEM.BOWL_PURE, ITEM.GOLD_BOWL], [ITEM.BLESSED_BOWL_WATER, ITEM.BLESSED_BOWL], [ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL]]) {
+    const f = player(t, { stage: STAGE.VESSEL, at: BY_ROCK, items: [full], attrs: { [ATTR.BOWL_USES]: 4 } });
+    await H.itemOption(f, full, "Empty");
+    assert.deepEqual([count(f, full), count(f, empty)], [0, 1]);
+    if (full === ITEM.BLESSED_BOWL_PURE) assert.equal(attr(f, ATTR.BOWL_USES), 0);
+  }
+});
+
+test("the binding book on a vial enchants it; a lockpick on the locked gate is its Search (Wiki)", async (t) => {
+  const f = player(t, { stage: STAGE.BOOK_USED, at: BY_ROCK, items: [ITEM.BINDING_BOOK, ITEM.VIAL] });
+  const inventory = f.player.getInventory();
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  UseItemPacketListener.itemOnItem(f.player, inventory.getSlotForItemId(ITEM.BINDING_BOOK), inventory.getSlotForItemId(ITEM.VIAL));
+  assert.equal(count(f, ITEM.ENCHANTED_VIAL), 1);
+
+  core.RegionManager.loadMapFiles(2809, 9313);
+  let gate = null;
+  for (let y = 9300; y < 9345 && !gate; y++) if (core.MapObjects.getObjectsAt(new core.Location(2810, y, 0), null).some((o) => o.getId() === LOC.LOCK_GATE_L)) gate = [2810, y];
+  const shown = [];
+  for (const way of ["use", "search"]) {
+    const g = player(t, { stage: STAGE.VESSEL, at: [gate[0], gate[1] + 1, 0], items: [ITEM.LOCKPICK] });
+    if (way === "use") await use(g, ITEM.LOCKPICK, LOC.LOCK_GATE_L, gate, 4);
+    else await click(g, LOC.LOCK_GATE_L, gate, "Search", 4);
+    shown.push(H.shown(g)?.text);
+  }
+  assert.ok(shown[0]);
+  assert.equal(shown[0], shown[1]);
+});
+
+test("the Viyeldi caves' boulders do not walk (the recording)", () => {
+  const rows = require("../data/definitions/npc-spawns.json").filter((row) => row.id === NPC.BOULDER);
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((row) => row.wanderRadius === 0));
+});

@@ -588,6 +588,12 @@ function register(api, common, kit) {
   }
 
   api.onBeforeObjectInteraction(objectClick);
+  // Wiki (quick guide): "Use your lockpick on the gate", as its Search.
+  api.onItemOnObject((event) => {
+    if (event.handled || event.itemId !== ITEM.LOCKPICK || (event.objectId !== LOC.LOCK_GATE_L && event.objectId !== LOC.LOCK_GATE_R)) return;
+    event.handled = true;
+    searchLockGate(event);
+  }, { noted: false });
   api.onSpellOnObject(chargeGate);
 }
 

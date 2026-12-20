@@ -33,7 +33,7 @@ const SEQ = Object.freeze({
   BLOWN: 735, // the gem room's lift
   FORGE: 898,
 });
-const SFX = Object.freeze({ SMOKEPUFF: 1930, FORGE: 2721 });
+const SFX = Object.freeze({ SMOKEPUFF: 1930, FORGE: 2721, EMPTY: 2401 });
 const GFX = Object.freeze({ SMOKEPUFF: 86, SMOKEPUFF_HEIGHT: 64, SHOOTING_STAR: 185, BOOK_EFFECT: 198 });
 
 const JUNGLE_LANDING = Object.freeze([2781, 2934, 0]); // t1654
@@ -170,6 +170,7 @@ const TEXT = Object.freeze({
   // Wiki: Carved rock, with the Book of Binding held.
   GEM_BOOK: ["Nothing seems to happen...", "The 'Book of Binding' seems to vibrate in your inventory."],
   GEM_UNTOUCHABLE: "The gem seems untouchable, as if it wasn't even there.", // Wiki: Carved rock
+  BOWL_EMPTIED: "You empty the contents of the bowl on the floor.",
   GEM_GRAB: "The spell fizzles and dies for some unknown reason.",
   FORCE: "You feel a powerful force picking you up....",
   GEMS_APPEAR: "All the gems suddenly appear again...",
@@ -909,7 +910,24 @@ function register(api, common) {
     if (taken) event.handled = true;
   }
 
+  /**
+   * Wiki (Golden bowl): a full bowl has Empty. Ours: the line and sound, those live sends for a Bowl of water
+   * (EmptyContainers.plugin.js); the golden bowl's own are not recorded.
+   */
+  function emptyBowl(full, empty) {
+    return (player) => {
+      if (!common.replaceInSlot(player, full, empty, 1)) return;
+      if (full === ITEM.BLESSED_BOWL_PURE) common.setAttr(player, ATTR.BOWL_USES, 0);
+      common.sound(player, SFX.EMPTY);
+      common.message(player, TEXT.BOWL_EMPTIED);
+    };
+  }
+
   const ITEM_OPTIONS = new Map([
+    [`${ITEM.BOWL_WATER}:empty`, emptyBowl(ITEM.BOWL_WATER, ITEM.GOLD_BOWL)],
+    [`${ITEM.BOWL_PURE}:empty`, emptyBowl(ITEM.BOWL_PURE, ITEM.GOLD_BOWL)],
+    [`${ITEM.BLESSED_BOWL_WATER}:empty`, emptyBowl(ITEM.BLESSED_BOWL_WATER, ITEM.BLESSED_BOWL)],
+    [`${ITEM.BLESSED_BOWL_PURE}:empty`, emptyBowl(ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL)],
     [`${ITEM.SCRAWLED_NOTE}:read`, readScrawled],
     [`${ITEM.SCRIBBLED_NOTE}:read`, readScribbled],
     [`${ITEM.SCRUMPLED_NOTE}:read`, readScrumpled],
@@ -928,6 +946,12 @@ function register(api, common) {
   function itemOnItem(event) {
     if (event.handled) return;
     const pair = [event.usedItemId, event.usedWithItemId];
+    // Wiki (Enchanted vial): made by "using the binding book on an empty glass vial", as Enchant-Vials.
+    if (pair.includes(ITEM.BINDING_BOOK) && pair.includes(ITEM.VIAL)) {
+      event.handled = true;
+      enchantVials(event.player);
+      return;
+    }
     if (!pair.includes(ITEM.BLESSED_BOWL_PURE) || !pair.includes(ITEM.ENCHANTED_VIAL)) return;
     event.handled = true;
     fillVial(event.player);

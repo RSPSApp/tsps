@@ -592,10 +592,8 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     api.emitCustomEvent("bookcase:book-found", { player, itemId: DIARY, amount: 1 });
     run.diaryScene = true;
     Scenes.controls(player, true, true);
-    // Establish the camera above the bedroom before crossing its north wall.
-    // 1000 is a conservative clearance, not a captured retail camera height.
-    camera(player, [3187, 4632, 1000], [3179, 4621, 275], 0, 100);
-    later(run, 1, () => camera(player, [3187, 4621, 1000], [3179, 4621, 275], 4, 4));
+    // One move and look, as recorded (rsprox_transcripts/243/930044.txt:12662-12663, normal world).
+    camera(player, [3187, 4621, 400], [3179, 4621, 275], 4, 4);
     later(run, 1, () => setBusy(player, true));
     later(run, 9, () => {
       const bars = new GameObject(-1, Scenes.tileFor(player, [BARS.x, BARS.y, 0]), BARS.type, BARS.face, run.scene.area);

@@ -692,24 +692,25 @@ test('#7611 a fall cleanup preserves a newer animation and movement owner', (t) 
   assert.equal(player.getMovementQueue().isMovementBlocked(), true);
 });
 
-test('#7611 diary camera first establishes an elevated view, then crosses the wall at constant clearance', (t) => {
+test('#7623 diary camera: the one recorded move and look, height 400, rate 4/4 (930044:12662)', (t) => {
   const { player, queued, dx, dy } = enterCopy(t, 2);
   click(player, 15774, [3186 + dx, 4627 + dy, 0]); runAll(queued);
   const diary = api.core.World.getItems().find((item) => item.getItem().getId() === DIARY
     && item.getPrivateArea() === player.getPrivateArea());
-  const moves = [];
+  const moves = [], looks = [];
   const sender = player.getPacketSender();
   t.mock.method(sender, 'sendCameraMoveTo', (...args) => { moves.push(args); return sender; });
+  t.mock.method(sender, 'sendCameraLookAt', (...args) => { looks.push(args); return sender; });
   const tile = diary.getPosition();
   PluginManager.emitGroundItemPickup({ player, groundItem: diary, groundItemId: DIARY, clickType: 1,
     x: tile.getX(), y: tile.getY(), z: tile.getZ(), location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, handled: false });
-  assert.equal(moves.length, 1);
   runAll(queued);
-  assert.ok(moves.length >= 2);
-  assert.equal(moves[0][2], 1000);
-  assert.equal(moves[1][2], 1000);
-  assert.equal(moves[0][3].rate2, 100, 'the starting viewpoint is established immediately');
-  assert.equal(moves[1][3].rate2, 4, 'the crossing remains a pan');
+  assert.equal(moves.length, 1, 'a single cam_moveto');
+  assert.deepEqual([moves[0][0] - dx, moves[0][1] - dy, moves[0][2]], [3187, 4621, 400]);
+  assert.equal(moves[0][3].rate, 4);
+  assert.equal(moves[0][3].rate2, 4);
+  assert.equal(looks.length, 1);
+  assert.deepEqual([looks[0][0] - dx, looks[0][1] - dy, looks[0][2]], [3179, 4621, 275]);
 });
 
 test('#7611 first-entry transformation keeps Tarn centred and stops the human-only sequence', (t) => {

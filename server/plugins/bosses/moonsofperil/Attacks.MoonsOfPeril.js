@@ -9,12 +9,13 @@
  * - On the attack's tick and each of the two after it, the Moon loses a hundredth of its health
  *   (at least 1) of its own, with no hitsplat (captured on all three Moons).
  * - Off the glyph (burn): every 2 ticks, 1, 1, 2, 2, 4, 4, 8, 8, then 16 each time, with the
- *   curse's stacks (Blue +2 cold), whether or not the Moon is attacking; meanwhile the Moon's hits
- *   and its own loss of health pass that fighter by. From a local recording (rev 243) of the Blood
- *   and Blue Moons, stood off the glyph for 12-24 ticks at a time; the Wiki gives "1 damage per
- *   tick ... double up to 16". The count is the fight's: it does not start again after a Frost
- *   Storm or a few ticks back on the glyph, and it is 1 at the first burn of every recorded
- *   fight. When (if ever) it resets within a fight is not recorded.
+ *   curse's stacks, whether or not the Moon is attacking; meanwhile the Moon's hits and its own
+ *   loss of health pass that fighter by. League worlds only (no normal-world recording stands off
+ *   the glyph): rsprox 3276 (rev 234) ticks 29921-30221 burn 1, 1, 2, 2, 4, 4, 8 through two Blood
+ *   Rains, rsprox 1104 (rev 237) ticks 24414/24416 and 24415-24418 (hits and loss pass by). The cap
+ *   of 16 is the Wiki's ("1 damage per tick ... double up to 16"); Blue's +2 cold is only in a
+ *   local rev-243 recording that is not in the archive. Every recorded fight's first burn is 1;
+ *   when (if ever) the count resets within a fight is not recorded, so it keeps for the fight.
  */
 const Common = require("./Common.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
@@ -135,8 +136,8 @@ function burning(fight) {
 /**
  * Each tick, after the tick's attack (which moves last_focus): a fighter off their glyph burns,
  * then every 2 ticks while they stay off; back on it, the next step off burns at once. The tick's
- * task runs before players move, so this reads where the last tick left them (recording: on -2,0
- * at 505-507, off at 508, burnt at 509). A fighter still on the old glyph burns on the new glyph's
+ * task runs before players move, so this reads where the last tick left them (rsprox 1104: off at
+ * 24413, burnt at 24414). A fighter still on the old glyph burns on the new glyph's
  * attack tick itself (rsprox 3276 ticks 30010 and 30221, 29921: last_focus, the attack and a burn
  * on one tick).
  */
@@ -182,7 +183,7 @@ function landHit(fight, focus, index, maxHit, state) {
   // attack as well as its heal. Off-glyph burn remains a separate mechanic.
   if (fight.moon === "blood" && underMoon(fight)) state.thirdHitBlocked = true;
   // Off the glyph the hits pass by, with no hitsplat: the burn is all the fighter takes
-  // (recording: Blue Moon ticks 397-419, Blood Moon 186-208).
+  // (rsprox 1104 ticks 24415-24418, league; the rev-243 local recording on Blue and Blood too).
   if (offGlyph(fight, focus)) {
     state.landing = false;
     return;

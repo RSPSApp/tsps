@@ -11,7 +11,8 @@
  *   leaves at 8.
  * - 8, then every 8: an ice floor rises in one of the captured patterns around the blocks and
  *   strikes 3 ticks later, after that tick's movement (light damage; Wiki).
- * - Punching the marked block (9 a punch, 72 to break; 8 in rev 234-237) gives the weapon back: "You retrieve your
+ * - Punching the marked block (9 a punch, 72 to break: rsprox 1693, normal world; the league-world
+ *   recordings 3276 and 1104 show 8) gives the weapon back: "You retrieve your
  *   weapon from within the cracked ice.", and that block turns to cracked ice
  *   (pmoon_boss_icicle_state); "You've already retrieved your weapon!" after. Walking in partway
  *   through gives a smaller block, scaled to the time left (iceLeft).
@@ -190,7 +191,8 @@ function freezeWeapon(fight) {
   fight.state.frozen = true;
   const block = fight.state.blocks[fight.state.target];
   if (!takeWeapon(fight)) {
-    // Recording (rev 243) tick 522: the message, then a hit (9 there; the Wiki gives 3-15).
+    // Only a local rev-243 recording (not in the archive, world type unrecorded) has this: the
+    // message, then a hit (9 there; the Wiki gives 3-15).
     player.getPacketSender().sendMessage(s.noWeaponMessage);
     fight.hurt(Common.randomInt(s.noWeapon[0], s.noWeapon[1]));
     return;

@@ -170,8 +170,8 @@ for(const movement of ["stay","under","outside"])test(`third blood siphon with m
     if(tick===3)player.setLocation(glyph);
     core.TaskManager.process();player.getCombat().getHitQueue().process(cycle);
   }
-  // Under the Moon (Wiki) or off the glyph (a local recording, rev 243: the hits pass a fighter
-  // off the glyph by) the third hit and its heal never come; the off-glyph burn is Attacks.burn's.
+  // Under the Moon (Wiki) or off the glyph (rsprox 1104 ticks 24415-24418, league: the hits pass a
+  // fighter off the glyph by) the third hit and its heal never come; the off-glyph burn is Attacks.burn's.
   assert.equal(heals.some(amount=>amount>=30),movement==="stay","only a fighter who stays takes the third heal");
   assert.equal(rolls.filter(c=>c===2003).length,movement==="stay"?1:0,"stepping under or off skips the third damage/accuracy roll");
   assert.equal(stacks.filter(s=>s.cycle===2003).length,movement==="stay"?1:0,"an avoided third attack adds no curse stack");

@@ -83,7 +83,7 @@ test("the marked ice block shows the live headbar, empties on the last punch and
   assert.equal(block.isHitpointsLocked(), true);
   assert.equal(block.getHitpoints(), 72);
   const shown = [];
-  // 9 a punch, eight to break it (a local recording, rev 243: 72, 63, ... 0).
+  // 9 a punch, eight to break it (rsprox 1693, rev 226, normal world: 72, 63, ... 0; league worlds show 8).
   for (let punch = 0; punch < 8; punch++) {
     const part = { setDamage() {}, setSplatTypes() {} };
     Blue.hitBlock(block, { getHits: () => [part], getAttacker: () => player, updateTotalDamage() {} });

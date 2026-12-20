@@ -1,5 +1,6 @@
 // Run after `yarn build`: node --test tests/moons-of-peril-off-glyph-burn.test.cjs
-// Standing off the glyph, as a local recording (rev 243) of the Blood and Blue Moons shows it:
+// Standing off the glyph (docs/moons-of-peril.md; league-world rsprox 1104 and 3276, the Wiki's cap
+// of 16, and Blue's +2 cold from a local rev-243 recording that is not in the archive):
 // every 2 ticks a burn of 1, 1, 2, 2, 4, 4, 8, 8, then 16, with +2 cold a burn on the Blue Moon,
 // whether or not the Moon is attacking; meanwhile its hits and its own loss of health pass the
 // fighter by. The burn starts on the tick the fighter is given a glyph, keeps its count through the
@@ -192,7 +193,7 @@ test("just walked in: on the next glyph's first tick the outgoing glyph, then th
   assert.deepEqual(sent, [{ segment: 2, tick: 0, value: 1 }, { segment: 2, tick: 3, value: 2 }]);
 });
 
-test("Weapon Freeze with no weapon in hand: the message, then the hit (recording tick 522)", (t) => {
+test("Weapon Freeze with no weapon in hand: the message, then the hit (local rev-243 recording)", (t) => {
   const Blue = require("../plugins/bosses/moonsofperil/BlueMoon.MoonsOfPeril")._test;
   const { player, fight, burns } = fightAt(t, "blue", BLUE_FOCUS_2, OFF);
   const messages = [];

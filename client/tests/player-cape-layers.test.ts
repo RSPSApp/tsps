@@ -113,4 +113,31 @@ const strengthCapeEquip = new Array(14).fill(-1);
 strengthCapeEquip[EquipmentSlot.CAPE] = STRENGTH_CAPE_T;
 assert.ok(loader.buildStaticModelFromEquipment(female, strengthCapeEquip), "the female Strength cape model should build");
 
+// Issue 8763: a full helm's visor and the Lederhosen top's straps are decal faces drawn over the
+// base at a higher cache priority. One flat layer per item made them z-fight with the base.
+const wornLayers = (slot: EquipmentSlot, itemId: number) => {
+    const equip = new Array(14).fill(-1);
+    equip[slot] = itemId;
+    const model = loader.buildStaticModelFromEquipment(appearance, equip)!;
+    const obj = objTypeLoader.load(itemId);
+    const parts = [obj.maleModel, obj.maleModel1, obj.maleModel2]
+        .filter((id) => id !== -1)
+        .map((id) => modelLoader.getModel(id)!);
+    let start = model.faceCount - parts.reduce((sum, part) => sum + part.faceCount, 0);
+    return parts.map((part) => {
+        const byPriority = new Map<number, Set<number>>();
+        for (let f = 0; f < part.faceCount; f++) {
+            const priority = part.faceRenderPriorities?.[f] ?? -1;
+            if (!byPriority.has(priority)) byPriority.set(priority, new Set());
+            byPriority.get(priority)!.add(model.faceRenderLayers![start + f]);
+        }
+        start += part.faceCount;
+        return [...byPriority].sort((a, b) => a[0] - b[0]).map(([priority, layers]) => [priority, [...layers]]);
+    });
+};
+// Adamant full helm: 149 base faces at priority 6, the 8 visor faces at 7.
+assert.deepEqual(wornLayers(EquipmentSlot.HEAD, 1161), [[[6, [5]], [7, [7]]]], "full helm visor sits two layers over the helm");
+// Lederhosen top: shirt 2/3/4 spread like the torso kit, under the amulet (5); its arms stay flat.
+assert.deepEqual(wornLayers(EquipmentSlot.BODY, 6180), [[[2, [0]], [3, [1]], [4, [3]]], [[-1, [0]]]], "Lederhosen straps keep their order");
+
 console.log("Player cape layer tests passed");

@@ -85,6 +85,19 @@ const capeLayerByPriority = (priorities: ArrayLike<number>): Map<number, number>
     ]));
 };
 
+// Worn items draw decals (a full helm's visor, the Lederhosen top's straps, a platebody's trim)
+// over their base at a higher cache priority. One flat layer per item made the decal z-fight with
+// the base under it (issue 8763), so an item keeps its own priority order within its band, as the
+// torso kit does: the top group at the band's top layer, the rest counting up from its floor.
+const TORSO_COMPOSITION_SLOT = 4;
+const BODY_TOP_LAYER = 3; // under the amulet (5) and a cape's cloth (4 and up)
+const WORN_FLOOR_LAYER = 5; // a helm, weapon or shield base stays at or over the amulet
+const layerByPriority = (priorities: ArrayLike<number>, floor: number, top: number): Map<number, number> => {
+    const distinct = [...new Set(Array.from(priorities))].sort((a, b) => a - b);
+    const last = distinct.length - 1;
+    return new Map(distinct.map((priority, i) => [priority, i === last ? top : Math.min(floor + i, top - 1)]));
+};
+
 // Phase A: compose body from IdentityKits only (no equipment yet)
 export class PlayerModelLoader {
     private readonly defaultKitsCache = new Map<number, number[]>();
@@ -150,6 +163,7 @@ export class PlayerModelLoader {
             } catch {}
         }
 
+        const kitModelCount = modelDatas.length;
         // Merge extra wearable object models (e.g., boots, helms)
         if (extraObjTypes && extraObjTypes.length > 0) {
             const isFemale = appearance.gender === (1 as any);
@@ -289,7 +303,20 @@ export class PlayerModelLoader {
                 for (let f = 0; f < priorities.length; f++) {
                     model.faceRenderLayers[faceOffset + f] = layers.get(priorities[f])!;
                 }
-            } else if (layer !== null) model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
+            } else if (layer !== null) {
+                // Body equipment takes the torso's band (it replaces the torso kit); a top-layer
+                // item (helm, weapon, shield, gloves) keeps its decals over its base. Other layers
+                // (legs, boots, the amulet) stay flat.
+                const band = !priorities || i < kitModelCount ? null
+                    : layer === LEGS_RENDER_LAYER && modelCompositionSlots[i] === TORSO_COMPOSITION_SLOT ? [layer, BODY_TOP_LAYER]
+                    : layer === 7 ? [WORN_FLOOR_LAYER, 7] : null;
+                const layers = band && layerByPriority(priorities, band[0], band[1]);
+                if (layers && layers.size > 1) {
+                    for (let f = 0; f < priorities.length; f++) {
+                        model.faceRenderLayers[faceOffset + f] = layers.get(priorities[f])!;
+                    }
+                } else model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
+            }
             faceOffset = faceEnd;
         }
         // do not baseline-align the merged player model (PlayerComposition.getModel

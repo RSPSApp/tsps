@@ -121,7 +121,8 @@ function answerRunScript(event) {
     return;
   }
   try {
-    event.execution = startScript({ username: event.username, script, params: event.params ?? {}, createSdk, origin: event.origin ?? null });
+    event.execution = startScript({ username: event.username, script, params: event.params ?? {}, createSdk, origin: event.origin ?? null,
+      ...(Number.isFinite(event.timeoutMs) && event.timeoutMs > 0 ? { timeoutMs: event.timeoutMs } : {}) });
     announce(event);
   } catch (error) {
     event.error = error.message;

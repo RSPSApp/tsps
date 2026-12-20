@@ -136,7 +136,48 @@ const wornLayers = (slot: EquipmentSlot, itemId: number) => {
     });
 };
 // Adamant full helm: 149 base faces at priority 6, the 8 visor faces at 7.
-assert.deepEqual(wornLayers(EquipmentSlot.HEAD, 1161), [[[6, [5]], [7, [7]]]], "full helm visor sits two layers over the helm");
+assert.deepEqual(wornLayers(EquipmentSlot.HEAD, 1161), [[[6, [6]], [7, [7]]]], "full helm visor sits a layer over the helm");
+
+// An item whose base drops under its decals takes the kits it covers down with it: the hair under a
+// Robin Hood hat, the arms and hands holding a weapon, must never draw through the item's base.
+const kitLayersUnder = (slot: EquipmentSlot, itemId: number, parts: number[]) => {
+    const equip = new Array(14).fill(-1);
+    equip[slot] = itemId;
+    const model = loader.buildStaticModelFromEquipment(appearance, equip)!;
+    const obj = objTypeLoader.load(itemId);
+    const itemFaces = [obj.maleModel, obj.maleModel1, obj.maleModel2]
+        .filter((id) => id !== -1)
+        .reduce((sum, id) => sum + modelLoader.getModel(id)!.faceCount, 0);
+    const itemLayers = model.faceRenderLayers!.subarray(model.faceCount - itemFaces);
+    // An item hides the kits named by its wearpos2/wearpos3 composition slots (head 8, jaw 11,
+    // arms 6, hands 9); walk the kits the loader kept, in part order.
+    const kitPartOfSlot: Record<number, number> = { 4: 2, 6: 3, 7: 5, 8: 0, 9: 4, 10: 6, 11: 1 };
+    const hidden = new Set([obj.wearPos2, obj.wearPos3].map((s) => kitPartOfSlot[s]).filter((p) => p !== undefined));
+    for (const part of parts) assert.ok(!hidden.has(part), `item ${itemId} must leave kit part ${part} showing`);
+    const layers = new Set<number>();
+    let offset = 0;
+    for (let part = 0; part <= 6; part++) {
+        const kitId = appearance.kits[part] ?? -1;
+        if (kitId === -1 || hidden.has(part)) continue;
+        for (const id of idkTypeLoader.load(kitId).modelIds ?? []) {
+            const count = modelLoader.getModel(id)!.faceCount;
+            if (parts.includes(part)) for (let f = offset; f < offset + count; f++) layers.add(model.faceRenderLayers![f]);
+            offset += count;
+        }
+    }
+    assert.equal(offset + itemFaces, model.faceCount, `item ${itemId}: kit faces plus item faces make the model`);
+    return { item: new Set(itemLayers), kits: layers };
+};
+const ROBIN_HOOD_HAT = 2581;
+const robin = kitLayersUnder(EquipmentSlot.HEAD, ROBIN_HOOD_HAT, [0, 1]);
+assert.ok(robin.item.size > 1, "Robin Hood hat keeps its decals over its base");
+assert.ok(Math.max(...robin.kits) <= Math.min(...robin.item), `the head kit stays under the hat's base: kits ${[...robin.kits]}, hat ${[...robin.item]}`);
+const DRAGON_SQ_SHIELD = 1187;
+const shield = kitLayersUnder(EquipmentSlot.SHIELD, DRAGON_SQ_SHIELD, [3, 4]);
+assert.ok(shield.item.size > 1, "Dragon sq shield keeps its decals over its base");
+assert.ok(Math.max(...shield.kits) <= Math.min(...shield.item), `arms and hands stay under the shield's base: kits ${[...shield.kits]}, shield ${[...shield.item]}`);
+// Kits the item does not cover keep layer 7 (a hat leaves the hands alone).
+assert.deepEqual([...kitLayersUnder(EquipmentSlot.HEAD, ROBIN_HOOD_HAT, [3, 4]).kits], [7], "a hat leaves the arm and hand kits at 7");
 // Lederhosen top: shirt 2/3/4 spread like the torso kit, under the amulet (5); its arms stay flat.
 assert.deepEqual(wornLayers(EquipmentSlot.BODY, 6180), [[[2, [0]], [3, [1]], [4, [3]]], [[-1, [0]]]], "Lederhosen straps keep their order");
 

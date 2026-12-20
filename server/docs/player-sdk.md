@@ -220,7 +220,7 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
+1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables (combat rows also carry `needs`, the Slayer gear a monster asks for, from slayer-gear.json and slayer-finishers.json; Slayer task rows `replacesTasks`)
    (rows built by `scripts/player-sdk-skill-methods.cjs` and written to `plugins/player-sdk/data/skill-methods.json` by `scripts/player-sdk-data.cjs`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
    and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; bull and giant bones, which TSPS buries only where they lie, carry `at: { ground: true }`; a pottery row's `at.menu` is the label its make menu shows, the wheel's "Set of cups" for an Unfired cup; Magic lists each combat spell's runes
    as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast; Crafting lists soft clay, clay used

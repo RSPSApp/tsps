@@ -308,19 +308,20 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { NpcSpawnDefinition, NpcDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
   // The first attackable NPC of each name in the cache (the scenario world spawns none of them).
-  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Man"], found = new Map();
+  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Man"], found = new Map();
   for (let id = 0; id < 16000 && found.size < wanted.length; id++) {
     const d = NpcDefinition.forId(id), name = d?.getName?.();
     if (wanted.includes(name) && !found.has(name) && d.isAttackable?.() === true && (d.getCombatLevel?.() ?? 0) > 0) found.set(name, id);
   }
   const ids = wanted.map((n) => found.get(n));
-  assert.ok(ids.every(Number.isInteger), "cache ids " + ids);
+  assert.deepEqual(wanted.filter((n) => !Number.isInteger(found.get(n))), [], "an attackable NPC of each name in the cache");
   NpcSpawnDefinition.all = () => [...spawnsOf.call(NpcSpawnDefinition), ...ids.map((id) => ({ getId: () => id }))];
   t.after(() => { NpcSpawnDefinition.all = spawnsOf; });
   const { result } = await bot.run(async (sdk) => {
     const fights = sdk.data.server.skillMethods({ skill: "attack" });
     const of = (name) => fights.find((m) => m.name === name)?.needs ?? null;
     return { harpie: of("Harpie Bug Swarm"), banshee: of("Banshee"), kurask: of("Kurask"), gargoyle: of("Gargoyle"), rockslug: of("Rockslug"), wall: of("Wall beast"), man: of("Man"),
+      zygomite: of("Zygomite"), sourhog: of("Sourhog"),
       masters: sdk.data.server.skillMethods({ skill: "slayer" }).filter((m) => m.kind === "task").map((m) => [m.name, m.replacesTasks]) };
   }, { maxTicks: 10 });
   assert.deepEqual(result.harpie, { harmWorn: ["Lit bug lantern"] });
@@ -328,8 +329,16 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   assert.deepEqual(result.kurask.harmWith, { weapons: ["Leaf-bladed"], ammo: ["broad"], spells: ["Magic Dart"] });
   assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [9, true]);
   assert.deepEqual(result.rockslug.finish.consumed, ["Bag of salt"]);
+  assert.deepEqual(result.rockslug.finish.weapons, ["Brine sabre"], "a brine sabre wielded lets it die outright");
+  // Every charge of the spray finishes a zygomite (Finishers.Slayer accepts each), not only a full one.
+  assert.equal(result.zygomite.finish.sprays.length, 10);
+  assert.ok(result.zygomite.finish.sprays.includes("Fungicide spray 1") && result.zygomite.finish.sprays.includes("Fungicide spray 10"));
+  // A helmet protects from a sourhog only after A Porcine of Interest (Equipment.Slayer gogglesGiven).
+  assert.deepEqual(result.sourhog.protectQuests, { "Slayer helmet": ["A Porcine of Interest"] });
+  assert.equal(result.banshee.protectQuests, undefined);
   assert.equal(result.wall.grab, true);
   assert.equal(result.man, null, "an ordinary monster asks nothing");
   assert.deepEqual(result.masters.find(([n]) => n === "Turael"), ["Turael", true]);
   assert.deepEqual(result.masters.find(([n]) => n === "Vannaka"), ["Vannaka", false]);
+  assert.deepEqual(result.masters.find(([n]) => n === "Spria"), ["Spria", false], "as slayer-masters.json has it (Masters.Slayer refuses)");
 });

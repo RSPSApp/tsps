@@ -408,7 +408,7 @@ function build(core) {
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};
   for (const master of Array.isArray(masters) ? masters : Object.values(masters)) {
-    // `replacesTasks`: whether its assignment replaces a task in progress (Turael and Spria do, as the wiki says; the others refuse).
+    // `replacesTasks`: whether its assignment replaces a task in progress (slayer-masters.json; Masters.Slayer refuses where it is not set).
     add({ skill: "slayer", kind: "task", name: master.names?.[0], level: master.slayer ?? 1, xp: null, combat: master.combat ?? 0,
       replacesTasks: master.replacesTasks === true, at: { locs: [], npcs: master.names ?? [], option: "Assignment" } });
   }
@@ -431,24 +431,45 @@ function build(core) {
 /**
  * What a monster asks of whoever fights it, by its name, from the Slayer content's own data (data/slayer-gear.json, applied by
  * slayer/Equipment.Slayer; data/slayer-finishers.json, by slayer/Finishers.Slayer), as each monster's wiki page says. On a combat row as
- * `needs`, only where there is something: `protect` worn names (a name prefix: any "Slayer helmet" recolour), any one, or its hits land at
- * their unprotected max and drain stats (a wall beast's grab: `grab: true`); `harmWorn` worn names, any one, or its hits do no damage at
- * all (a harpie bug swarm: a Lit bug lantern); `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it (weapon name prefixes,
- * ammunition name words, spell names: kurask, turoth); `finish` `{ threshold, items, consumed, sprays, equipped }`, item names: at
- * `threshold` hitpoints or below it waits to be finished with one of them used on it (`consumed` used up, a spray losing a charge,
- * `equipped` worn instead: the granite hammer finishes on the killing hit).
+ * `needs` (not planTravel's `needs`, which are a route's unmet requirements), only where there is something:
+ *   `protect`  worn names, any one, or its hits always land and punish (its unprotected max hit and/or a stat drain); each a name
+ *              prefix (case as given), except "Slayer helmet", which is any item whose name contains "slayer helmet", case ignored (every
+ *              recolour, imbued or not); `protectQuests`: `{ name: [quests] }`, an entry that counts only once those quests are done
+ *              (a Slayer helmet against a sourhog: A Porcine of Interest); `grab: true`: only its grab punishes (a wall beast).
+ *   `harmWorn` worn names (exact), any one, or its hits do no damage at all (a harpie bug swarm: a Lit bug lantern).
+ *   `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it: wielded weapon name prefixes, words in the ammunition's name
+ *              (case ignored), spell names (kurask, turoth).
+ *   `finish`   `{ threshold, items, consumed, sprays, equipped, weapons }`, item names: at `threshold` hitpoints or below it waits to be
+ *              finished with one of `items`, `consumed` (used up) or `sprays` (any charge; each use takes one) used on it; one of
+ *              `equipped` worn finishes it on the killing hit (the granite hammer), and one of `weapons` wielded lets it die outright
+ *              (a brine sabre against rockslugs).
+ * An id the cache does not name throws, so a wrong id in the data fails the export instead of vanishing.
  */
 function slayerNeeds(core) {
-  const itemName = (id) => (Number.isInteger(id) && id > 0 ? core.ItemDefinition?.forId?.(id)?.getName?.() ?? null : null);
-  const names = (ids) => [...new Set((ids ?? []).map(itemName).filter(Boolean))];
+  const itemName = (id) => {
+    const name = Number.isInteger(id) && id > 0 ? core.ItemDefinition?.forId?.(id)?.getName?.() ?? null : null;
+    if (!name) throw new Error("slayer-finishers.json: no item named for id " + id);
+    return name;
+  };
+  const names = (ids) => [...new Set((ids ?? []).map(itemName))];
   const gear = require("../plugins/skills/data/slayer-gear.json"), finishers = require("../plugins/skills/data/slayer-finishers.json").finishers ?? [];
+  const { combatSpellNameOf } = require("../plugins/player-sdk/Data.PlayerSdk");
+  const spellName = (key) => combatSpellNameOf(core.CombatSpells?.[key]) ?? key.toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  // Equipment.Slayer: a helmet protects against a monster that also takes Reinforced goggles only once A Porcine of Interest is done.
+  const GOGGLES = "Reinforced goggles", HELMET = "Slayer helmet";
   const out = new Map(), at = (name) => out.get(name) ?? out.set(name, {}).get(name);
-  for (const monster of gear.monsters ?? []) for (const name of monster.names) Object.assign(at(name), { protect: [...monster.protection], ...(monster.grab ? { grab: true } : {}) });
+  for (const monster of gear.monsters ?? []) for (const name of monster.names) {
+    Object.assign(at(name), { protect: [...monster.protection],
+      ...(monster.protection.includes(GOGGLES) && monster.protection.includes(HELMET) ? { protectQuests: { [HELMET]: ["A Porcine of Interest"] } } : {}),
+      ...(monster.grab ? { grab: true } : {}) });
+  }
   for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
-  const spells = (gear.immune?.spells ?? []).map((key) => key.toLowerCase().replace(/_(\w)/g, (_, c) => " " + c.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase()));
-  for (const name of gear.immune?.names ?? []) at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells };
+  for (const name of gear.immune?.names ?? []) {
+    at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells: (gear.immune.spells ?? []).map(spellName) };
+  }
   for (const finisher of finishers) for (const name of finisher.names) {
-    at(name).finish = { threshold: finisher.threshold, items: names(finisher.items), consumed: names(finisher.consumed), sprays: names(finisher.sprays?.slice(0, 1)), equipped: names(finisher.equipped) };
+    at(name).finish = { threshold: finisher.threshold, items: names(finisher.items), consumed: names(finisher.consumed), sprays: names(finisher.sprays),
+      equipped: names(finisher.equipped), weapons: names(finisher.weapons) };
   }
   return out;
 }
@@ -463,7 +484,7 @@ function combatMethods(core) {
     const hitpoints = definition.getHitpoints?.() ?? null;
     seen.set(name, { skill: "combat", trains: ["attack", "strength", "defence", "ranged", "magic", "hitpoints"], kind: "fight", name, level: 1,
       combatLevel: level, hitpoints, xp: hitpoints ? hitpoints * 4 : null, tools: [], inputs: [], outputs: [], members: false,
-      at: { locs: [], npcs: [name], option: "Attack" }, ...(needs.get(name) ? { needs: needs.get(name) } : {}) });
+      at: { locs: [], npcs: [name], option: "Attack" }, ...(needs.get(name) ? { needs: JSON.parse(JSON.stringify(needs.get(name))) } : {}) });
   };
   const needs = slayerNeeds(core);
   // The world's spawn table only (static, what a wiki lists): never a live NPC, so another player's private instance or an event

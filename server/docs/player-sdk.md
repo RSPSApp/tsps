@@ -221,7 +221,7 @@ The clicks cover most skills; a bot still lacks what a player learns from the ma
 TSPS's own definitions (static) or the packets the client is sent:
 
 1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
-   (exported by `scripts/player-sdk-skill-methods.cjs` to `data/skill-methods.json`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
+   (rows built by `scripts/player-sdk-skill-methods.cjs` and written to `plugins/player-sdk/data/skill-methods.json` by `scripts/player-sdk-data.cjs`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
    and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; Magic lists each combat spell's runes
    as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.client.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.

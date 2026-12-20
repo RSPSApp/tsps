@@ -7,12 +7,13 @@
  *   an item box, or "Your Bone staff has no charges to remove.".
  * - Its spell: max hit floor(Magic / 3) + 5, and the rat bone +10 (it can only attack rats), 4-tick
  *   attack speed, 8 tiles (10 on Longrange, Wiki: Attack range), 35 base experience. Captured cast:
- *   animation 393, graphic 2645, area sound 7617, projectile 2647 (cycles 46 to 46 + 10 a tile, height
- *   45 to 23, angle 10, progress 64), impact 2646 (height 124), and "Your weapon has N charges
- *   remaining." with each cast.
+ *   animation 393, graphic 2645, synth 178, projectile 2647 (cycles 46 to 46 + 10 a tile, height 45 to
+ *   23, angle 10, progress 64). The impact (2646, area sound 7617) or the splash (85, 227), both at
+ *   height 124, is sent with the cast and delayed to the projectile's end, when the hit lands.
+ *   A cast spends its charge without a message.
  */
 const Common = require("./Common.RatBoneWeapons");
-const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT } = require("../PoweredStaff");
+const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, distance } = require("../PoweredStaff");
 
 const MAX_CHARGES = 20000;
 const CHARGES_META_KEY = "bone-staff-charges";
@@ -20,7 +21,9 @@ const ATTACK_SPEED = 4;
 const ATTACK_RANGE = 8;
 const LONGRANGE_EXTRA = 2;
 const BASE_EXPERIENCE = 35;
-const CAST = Object.freeze({ anim: 393, gfx: 2645, projectile: 2647, impact: 2646, sound: 7617 });
+const CAST = Object.freeze({ anim: 393, gfx: 2645, projectile: 2647, sound: 178 });
+const IMPACT = Object.freeze({ gfx: 2646, sound: 7617 });
+const SPLASH = Object.freeze({ gfx: 85, sound: 227 });
 const PROJECTILE = Object.freeze({ start: 46, perTile: 10, startHeight: 45, endHeight: 23, angle: 10, progress: 64 });
 const IMPACT_HEIGHT = 124;
 const BUSY_VARBIT = 12393;
@@ -44,31 +47,26 @@ function maxHit(player) {
 }
 
 function flightCycles(from, to) {
-  return PROJECTILE.start + Math.max(1, core.CombatPosition.projectileDistance(from, to)) * PROJECTILE.perTile;
+  return PROJECTILE.start + Math.max(1, distance(from, to, core.CombatPosition)) * PROJECTILE.perTile;
 }
 
 function look({ Animation, Graphic, Projectile }) {
   return {
     castAnimation: () => new Animation(CAST.anim),
     startGraphic: () => new Graphic(CAST.gfx),
+    castSound: () => CAST.sound,
     castProjectile: (cast, castOn) => new Projectile(
       Projectile.centreOf(cast), castOn.getLocation(), castOn, CAST.projectile, PROJECTILE.start,
       flightCycles(cast, castOn), PROJECTILE.startHeight, PROJECTILE.endHeight, cast.getPrivateArea(),
     ).withSource(cast).withAngle(PROJECTILE.angle).withProgress(PROJECTILE.progress),
-    endGraphic: () => new Graphic(CAST.impact, 0, IMPACT_HEIGHT),
   };
 }
 
-/** The captured cast's area sound, at the caster. */
-function castSound(player) {
-  const at = player.getLocation();
-  player.getPacketSender().sendAreaSound(CAST.sound, at.getX(), at.getY(), at.getZ());
-  return true;
-}
-
-/** Each cast says what is left: "Your weapon has N charges remaining." */
-function chargeUsed(player, item, left) {
-  player.sendMessage(`Your weapon has ${left.toLocaleString("en-US")} charges remaining.`);
+/** Live sends the impact (or the splash) with the cast, delayed to the projectile's end. */
+function impact(attacker, target, accurate) {
+  const end = flightCycles(attacker, target);
+  const { gfx, sound } = accurate ? IMPACT : SPLASH;
+  return { graphic: core.Graphic.delayed(gfx, end, IMPACT_HEIGHT), areaSound: { id: sound, delay: end } };
 }
 
 function defineStaff() {
@@ -86,8 +84,7 @@ function defineStaff() {
     // spellbook spell's: the Wiki gives the bone staff 35 base XP unlike other powered staves, but
     // none on a splash.
     spell: look,
-    canAttack: castSound,
-    chargeUsed,
+    impact,
     noChargesMessage: "Your Bone staff has no charges left.",
   });
 }

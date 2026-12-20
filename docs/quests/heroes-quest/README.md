@@ -60,7 +60,16 @@ steps have tests and the 2026-12-07 run below.
 - **fixed** (2026-12-18) Black Arm route (no recording; Wiki order): Grubor's hideout door
   (2626) opens after his password, the papers go to Grip, his keyring is taken off the floor
   where he dies, the chest gives the candlesticks, and Katrine hands over the armband.
-- **open** (2026-12-18) The drinks-cabinet lure with Grip (Black Arm, whisky) is not implemented.
+- **fixed, Refs #7029** (2026-12-20) Grip's drinks cabinet (2635/2636 at 2775,3196) opens and
+  shuts, and its Search plays the transcript's scene: with Grip alive and a pirate guard in the
+  mansion, the guard's warning and the choice; "He won't notice me having a quick look." has Grip
+  shout "Stay out of my drinks cabinet!" and walk to the searcher (Wiki: "Grip will then come into
+  the room"; rsprox 930071 ticks 276-282, from 2773,3191 to the tile beside the Black Arm player).
+  With nobody to stop them the searcher gets the whiskey box and a whisky. Ours (no source): what
+  "nearby" means (any living pirate guard in the mansion), Open/Shut animations and sounds (the
+  generic cupboard rows), and a whisky on every unguarded search. Grip still spawns on his recorded
+  row (2775,3197) for the solo route; live respawned him at 2774,3192 (930071 tick 238).
+  `server/tests/heroes-mansion-grip.test.cjs` covers both halves with the real object packets.
 - **open** (2026-12-18) The transcript has Achietties say "the relevant contacts" where the
   recording has "relevant contacts"; to correct at the dumper source.
 - **fixed, partial #7029** (2026-12-08) After accepting the I.D. papers, Grip's ordinary

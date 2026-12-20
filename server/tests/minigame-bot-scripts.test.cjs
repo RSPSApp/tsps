@@ -204,7 +204,7 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
 });
 
 // The minigame kits are the plan's draw (sdk.plan rollKit with `game`, plan/pvp/Minigames.PlanPvp.js), not the script's.
-test("the top Bounty Hunter band draws eligible builds and still honours an explicit index", async t => {
+test("the top Bounty Hunter band leaves room for coffer coins, draws eligible builds and honours an explicit index", async t => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
@@ -214,6 +214,7 @@ test("the top Bounty Hunter band draws eligible builds and still honours an expl
   function build(style, random, index = row.params.index) {
     roll.mock.mockImplementation(() => random);
     const { setup, params } = Plan.rollKit({ game: "bounty_hunter", band: row.params.band, profile: "tier", style, index });
+    assert.ok((setup.inventory ?? []).length < 28, "the plan adds coffer coins after the PvP kit");
     return { kit: params.fighter.kit, gear: setup.equipment };
   }
   assert.notEqual(build("hybrid", 0).kit, build("hybrid", 0.99).kit);

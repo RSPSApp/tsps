@@ -1,5 +1,5 @@
 import { runeliteImage } from "@runelite/client/ui/runeliteImages";
-import { PluginToggleButton } from "./PluginToggleButton";
+import { PluginToggleButton, WorldLock } from "./PluginToggleButton";
 
 /**
  * One row of the plugin hub, as RuneLite's `PluginListItem` draws it: a pin star, the name (its
@@ -15,6 +15,7 @@ export interface PluginListItemProps {
     onPin?: (pinned: boolean) => void;
     /** Absent for rows that can't be turned off (the client's own settings). */
     enabled?: boolean;
+    requiredBy?: string;
     onToggle?: (enabled: boolean) => void;
     /** Absent when there are no settings: no cog, and the name isn't a button. */
     onOpenConfig?: () => void;
@@ -33,6 +34,7 @@ export function PluginListItem({
     pinned,
     onPin,
     enabled,
+    requiredBy,
     onToggle,
     onOpenConfig,
 }: PluginListItemProps): JSX.Element {
@@ -88,7 +90,7 @@ export function PluginListItem({
                     ) : (
                         <span aria-hidden="true" />
                     )}
-                    {onToggle ? (
+                    {requiredBy ? <WorldLock world={requiredBy} /> : onToggle ? (
                         <PluginToggleButton name={name} enabled={!off} onToggle={onToggle} />
                     ) : (
                         <span aria-hidden="true" />

@@ -269,6 +269,11 @@
     "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
     "section": "Getting about"
   },
+  "actions_questHelper": {
+    "signature": "sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})",
+    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
+    "section": "Quest Helper"
+  },
   "actions_sailTo": {
     "signature": "sdk.client.actions.sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {})",
     "description": "Sail the boat this player is aboard to within `tolerance` tiles of (x, y): the route over open water that keeps the whole hull off the land (sdk.planSail), steered by the helm's 16 headings, planned again when the boat is blown off, blocked or runs aground. The player must be at the helm (`interactLoc(/^Helm$/, \"Navigate\")`); the first heading starts the boat as the game's own setting says. On arrival it lowers the sails (`stop`, default true). Succeeds with `{ x, y }`, the sea tile reached; fails `not_aboard`, `cant_reach`, `aground` or `timeout`.",
@@ -994,6 +999,16 @@
     "description": "The open input prompt (`{ kind: \"amount\" | \"text\", title }`) or null.",
     "section": "read"
   },
+  "read_getQuestHelper": {
+    "signature": "sdk.client.read.getQuestHelper()",
+    "description": "What the client's Quest Helper panel was told (the \"quest-helper\" plugin messages, ClientQuestHelper.PlayerSdk.js): the quest list (`catalog`), the newest step (`result`: text, targets, dialogue choices, requirements, the quest's progress) and the last few (`results`), or the `error` the server sent instead. A player who runs Quest Helper sees all of it.",
+    "section": "read"
+  },
+  "read_getQuestHelperSnapshot": {
+    "signature": "sdk.client.read.getQuestHelperSnapshot({ radius = 32 } = {})",
+    "description": "The snapshot a client's Quest Helper sends with an evaluate request, built from what this client holds: its scene (NPCs, locs and ground items in view), what it carries and wears, its skills, the variables and interface text it was sent, and its position. The same shape the agent MCP's headless snapshot has (Snapshot.QuestHelper.js); the server then puts its own vars, quest states, containers and position over it, as it does for a browser.",
+    "section": "read"
+  },
   "read_getShop": {
     "signature": "sdk.client.read.getShop()",
     "description": "The open shop: name, currency and stock (slot, name, count, price), or null.",
@@ -1562,6 +1577,11 @@
   "write_privateMessage": {
     "signature": "sdk.client.write.privateMessage(name, text)",
     "description": "A private message to any online player.",
+    "section": "write"
+  },
+  "write_questHelper": {
+    "signature": "sdk.client.write.questHelper(frame)",
+    "description": "One frame to the client's Quest Helper channel, as its panel sends it: `{ type: \"catalog\" | \"select\" | \"evaluate\" | \"close\" | \"chunk\", protocol: 1, session, ... }` (QuestHelperRuntime.receive). A frame over the plugin packet's size goes as chunks (actions.questHelper does that).",
     "section": "write"
   },
   "write_randomizeCharacterDesign": {

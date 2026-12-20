@@ -16,6 +16,7 @@ export class ConfigPlugin extends Plugin {
     static descriptor: PluginDescriptor = {
         name: "Configuration",
         hidden: true,
+        toggleable: false,
         configKey: "configplugin",
     };
 

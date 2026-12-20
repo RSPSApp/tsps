@@ -15,6 +15,16 @@ test('gameframe is optional and left out when absent', () => {
   assert.equal('gameframe' in parseWorldDefinition(world()), false);
 });
 
+test('the optional world client profile accepts only hub IDs and preserves them on save', () => {
+  const profile = required => parseWorldDefinition(world({ clientProfile: { required } })).clientProfile;
+  assert.equal(profile([]), undefined);
+  assert.equal(profile(Array.from({ length: 150 }, (_, i) => 'plugin-' + i)).required.length, 150);
+  assert.deepEqual(profile(['real-weather', 'hd', 'real-weather']), { required: ['real-weather', 'hd'] });
+  for (const bad of ['hd', [1], ['https://example.com/x.js'], [''], ['x'.repeat(97)]]) {
+    assert.throws(() => profile(bad), WorldDefinitionValidationError);
+  }
+});
+
 test('every supported gameframe is accepted', () => {
   for (const gameframe of WORLD_GAMEFRAMES) {
     assert.equal(parseWorldDefinition(world({ gameframe })).gameframe, gameframe);

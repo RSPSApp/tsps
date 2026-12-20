@@ -103,6 +103,13 @@ module.exports = function registerHeroesQuest(api) {
 
   /** The treasure room's chest (shutcandlechest / opencandlechest); Chests.plugin.js opens and shuts it. */
   const CANDLESTICK_CHEST_OPEN = CacheDefinitions.getLocId("opencandlechest");
+  /** Grip's drinks cabinet, open (gripcbopen at 2775,3196): its Search is the transcript's cabinet scene. */
+  const GRIP_CUPBOARD_OPEN = CacheDefinitions.getLocId("gripcbopen");
+  const DRINKS_CABINET_VARIANT = "master-thieves-armband-black-arm-gang-when-searching-through-his-drinks-cabinet";
+  /** The variant's "If there's no one to stop you:" condition and its "receive whisky" action. */
+  const DRINKS_CABINET_UNGUARDED = "bRJtFP";
+  const DRINKS_CABINET_WHISKY_ACTION_ID = "U02H3Y";
+  const DRINKS_CABINET_SHOUT = "Stay out of my drinks cabinet!";
   /** The Shrimp and Parrot's kitchen door (herokitchendoor at 2788,3189): the kitchen is north of it. */
   const KITCHEN_DOOR = CacheDefinitions.getLocId("herokitchendoor");
   const KITCHEN_Y = 3190;
@@ -250,6 +257,10 @@ module.exports = function registerHeroesQuest(api) {
    */
   function handleLine(request) {
     if (typeof request?.text !== "string") return;
+    if (request.text === DRINKS_CABINET_SHOUT && request.playing?.page === PAGE && request.playing.variant === DRINKS_CABINET_VARIANT) {
+      request.before = () => lureGrip(request);
+      return;
+    }
     if (ACHIETTIES_IDS.has(request.npcId) && request.text.startsWith("The three items required for entrance are")) {
       // Pt1 tick 58: the quest starts as the player continues past this line, before the hints menu.
       const { player } = request;
@@ -770,6 +781,56 @@ module.exports = function registerHeroesQuest(api) {
     return true;
   }
 
+  /** A living Grip or pirate guard in the mansion, nearest the player (none: null). */
+  function livingMansionNpc(player, npcId) {
+    let best = null;
+    for (const npc of api.getWorld()?.getNpcs?.() ?? []) {
+      if (npc?.getId?.() !== npcId || !npc.isRegistered?.() || npc.isDyingFunction?.() || npc.getHitpoints?.() <= 0) continue;
+      const at = npc.getLocation();
+      if (at.getZ() !== 0 || at.getX() < MANSION_MIN_X || at.getX() > MANSION_MAX_X || at.getY() < MANSION_MIN_Y || at.getY() > MANSION_MAX_Y) continue;
+      if (npc.getPrivateArea?.() !== player.getPrivateArea?.()) continue;
+      if (!best || at.getDistance(player.getLocation()) < best.getLocation().getDistance(player.getLocation())) best = npc;
+    }
+    return best;
+  }
+
+  /**
+   * Search on Grip's open drinks cabinet (gripcbopen at 2775,3196; Open and Shut are loc-swaps.json rows). The
+   * transcript's scene: with Grip alive and a pirate guard there, the guard's warning and the choice; else the whiskey.
+   * The variant's guarded half is not nested under its condition, so the half to play is picked here.
+   */
+  function searchGripCupboard(event) {
+    if (event.objectId !== GRIP_CUPBOARD_OPEN) return false;
+    event.handled = true;
+    const { player } = event;
+    const grip = livingMansionNpc(player, GRIP_NPC_ID);
+    const guarded = !!grip && !!livingMansionNpc(player, NpcIdentifiers.PIRATE_GUARD);
+    startTranscript(api, player, GRIP_NPC_ID, PAGE, DRINKS_CABINET_VARIANT, (steps) => guarded
+      ? steps.filter((step) => step.type !== "condition")
+      : steps.find((step) => step.type === "condition" && step.id === DRINKS_CABINET_UNGUARDED)?.steps ?? [], grip);
+    return true;
+  }
+
+  /**
+   * Grip's "Stay out of my drinks cabinet!" draws him to the searcher (Wiki, Heroes' Quest: "Grip will then come into
+   * the room"). rsprox 930071 ticks 276-282: he shouts on his first step and walks from 2773,3191 to the tile beside the
+   * Black Arm player at the cabinet, then heads back; here his wander radius walks him home.
+   */
+  function lureGrip(request) {
+    const { player, npc } = request;
+    if (!npc?.isRegistered?.() || npc.getId?.() !== GRIP_NPC_ID || npc.isDyingFunction?.()) return;
+    if (api.core.CombatFactory.inCombat(npc)) return;
+    api.core.PathFinder.calculateEntityRoute(npc, player, 1);
+  }
+
+  /** The unguarded cabinet's "receive whisky" (Transcript: "You find a bottle of whiskey in the cupboard."). */
+  function receiveCabinetWhisky(event) {
+    const { player, playing, stepId } = event;
+    if (playing?.page !== PAGE || playing.variant !== DRINKS_CABINET_VARIANT || stepId !== DRINKS_CABINET_WHISKY_ACTION_ID) return;
+    event.handled = true;
+    player.getInventory().forceAdd(player, new Item(ItemIdentifiers.WHISKY, 1));
+  }
+
   /** The player is on the far side of a wall door: north of `y`, or east of `x`. */
   const northOf = (player, y) => player.getLocation().getY() >= y;
   const eastOf = (player, x) => player.getLocation().getX() >= x;
@@ -1075,7 +1136,9 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("magic:can-telekinetic-grab", handleFeatherTelegrab);
   api.onCustomEvent("npc-drops:context", withholdFireFeather);
   api.onItemOnObject(handleKeyOnDoor, { noted: false });
+  api.onCustomEvent("npc-dialogue:action", receiveCabinetWhisky);
   api.onObjectInteraction("Chest", { Search: searchCandlestickChest });
+  api.onObjectInteraction("Cupboard", { Search: searchGripCupboard });
   api.onObjectInteraction("Wall", { Push: pushKitchenPanel });
   api.onNpcInteraction("Achietties", { "Talk-to": talkToAchietties });
   api.onItemAction(handleItemAction);

@@ -18,14 +18,25 @@ test("boot appearance applies settings and falls back on errors, timeout and sta
         let closed = 0;
         const image = { close: () => closed++ } as ImageBitmap;
         globalThis.createImageBitmap = async () => image;
-        globalThis.fetch = async () => Response.json({ jpg: "YQ==", showFlames: false, showLogo: false });
-        await renderer.refreshClientBackground();
+        const clientProfile = { name: "World", required: ["real-weather"] };
+        let profile: unknown;
+        let hidden = false;
+        const select = () => renderer.refreshClientBackground((value, hideWorldList) => {
+            profile = value;
+            hidden = hideWorldList;
+        });
+        globalThis.fetch = async () => Response.json({ clientProfile, hideWorldList: true, jpg: "YQ==", showFlames: false, showLogo: false });
+        await select();
+        assert.deepEqual(profile, clientProfile);
+        assert.equal(hidden, true);
         assert.equal(renderer.customTitleBackgroundImage, image);
         assert.equal(renderer.showLoginFlames, false);
         assert.equal(renderer.showClientLogo, false);
 
         globalThis.fetch = async () => { throw new Error("offline"); };
-        await renderer.refreshClientBackground();
+        await select();
+        assert.equal(profile, undefined);
+        assert.equal(hidden, false);
         assert.equal(closed, 1);
         assert.equal(renderer.customTitleBackgroundImage, undefined);
         assert.equal(renderer.showLoginFlames, true);
@@ -36,6 +47,15 @@ test("boot appearance applies settings and falls back on errors, timeout and sta
         assert.equal(renderer.showLoginFlames, true, "invalid image retains defaults");
 
         let finish!: (response: Response) => void;
+        globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
+        const stale = select();
+        await new Promise(resolve => setImmediate(resolve));
+        globalThis.fetch = async () => Response.json({ clientProfile: { name: "Invalid", required: ["../bad"] } });
+        await select();
+        finish(Response.json({ clientProfile, hideWorldList: true }));
+        await stale;
+        assert.equal(hidden, false);
+        assert.equal(profile, undefined);
         globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
         t.mock.timers.enable({ apis: ["setTimeout"] });
         const pending = renderer.refreshClientBackground();

@@ -22,6 +22,7 @@ beforeEach(t => {
 });
 before(async () => {
     await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+    new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load(); // the monsters' own stats and bonuses, as the server loads them
     core = PluginManager.getCoreApi();
     core.RegionManager.init();
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
@@ -384,6 +385,14 @@ test('normal lethal blow enters 140 HP enrage and only final lethal damage ends 
     assert.equal(end.preventDeath, false);
     assert.equal(f.fight.over, true);
     assert.equal(f.fight.sanity, 100);
+});
+test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
+    const f = fixture();
+    assert.equal(f.boss.getCombatXpMultiplier(), 1.825, 'the formula on her 900 hitpoints');
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    assert.equal(f.boss.getMaxHitpoints(), 140);
+    // The formula on the enrage's 140 would give 1.45.
+    assert.equal(f.boss.getCombatXpMultiplier(), 1.825);
 });
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
     const f = fixture();
@@ -2187,4 +2196,34 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     assert.deepEqual(awarded, ['Whispered']);
     assert.equal(rules[0].multiplier, 3);
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
+});
+test('an awakened fight starts with her awakened levels over her own bonuses', t => {
+    const h = recordBoard(), session = new Site.Session(h.player);
+    t.after(() => session.end());
+    session.awakened = true;
+    session.start();
+    const boss = session.fight.boss;
+    assert.equal(boss.getMaxLevel(core.Skill.ATTACK), Common.data.awakened.stats[0]);
+    assert.equal(boss.getDefenceBonus(1), 300, 'her slash defence, not the 0 of a levels-only override');
+    assert.equal(boss.getCombatXpMultiplier(), 2.5, 'the combat XP formula on her 2,700 hitpoints and bonuses');
+});
+test('the awakened enrage keeps her own bonuses under the awakened levels', () => {
+    const f = fixture();
+    f.session.awakened = true;
+    f.boss.setCombatOverride({ stats: Common.awakenedStats(Common.data.awakened) });
+    f.boss.setMaxHitpoints(Common.data.awakened.hitpoints);
+    f.boss.setHitpoints(Common.data.awakened.hitpoints);
+    const fight = f.session.fight = new Fight(f.session, f.boss);
+    f.boss.__whispererFight = fight;
+    f.boss.showHitsplat = () => {};
+    assert.equal(f.boss.getCombatXpMultiplier(), 2.5, 'the formula on her 2,700 hitpoints');
+    const event = { npc: f.boss, preventDeath: false };
+    beforeDeath(event);
+    assert.equal(event.preventDeath, true);
+    assert.equal(f.boss.getMaxHitpoints(), Common.data.awakened.enrageHitpoints);
+    assert.equal(f.boss.getMaxLevel(core.Skill.ATTACK), Common.data.awakened.stats[0]);
+    assert.equal(f.boss.getDefenceBonus(1), 300, 'her slash defence, not the 0 of a levels-only override');
+    // The enrage keeps the bonus of her full 2,700 hitpoints; the formula on its 250 would give
+    // 1.625, and without her bonuses it gives 1.
+    assert.equal(f.boss.getCombatXpMultiplier(), 2.5);
 });

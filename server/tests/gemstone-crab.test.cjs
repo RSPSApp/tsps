@@ -165,7 +165,7 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   assert.equal(crab.scripted, true, "core combat doesn't move it or attack with it");
   assert.equal(crab.max, 918, "its lifetime");
   assert.deepEqual(crab.bar, { id: 20, width: 120 });
-  assert.equal(crab.xp, 0.875);
+  assert.equal(crab.xp, undefined, "its -12.5% comes from npc-combat-xp-bonuses.json, not the plugin");
   assert.deepEqual(crab.animations, [12481]);
   assert.deepEqual(crab.graphics, [3454], "it rises with vfx_crab_boss_death");
 

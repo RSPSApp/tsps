@@ -19,6 +19,8 @@
     {"name":"dragon_slayer_qip_trapdoor_closed","id":25214,"option":"Open","op":1,"message":"That trapdoor can only be opened from below.","tick":1,"recordings":1},
     {"name":"hazeelcbshut","id":2850,"option":"Open","op":1,"becomes":2851,"anim":536,"animTick":2,"sound":58,"tick":3,"recordings":2},
     {"name":"hazeelcbopen","id":2851,"option":"Shut","op":2,"becomes":2850,"anim":535,"animTick":0,"tick":2,"source":"No recording of Shut: op from the cache options, timing from the household drawers' Shut"},
+    {"name":"gripcbshut","id":2635,"option":"Open","op":1,"becomes":2636,"anim":536,"animTick":2,"sound":58,"tick":3,"source":"No recording of Open or Shut on this loc (rsprox 930071 shows it open from tick 0): Open and Shut as the cupboard 367/370 rows, sounds 58/57; its Search is HeroesQuest.Quest.js's"},
+    {"name":"gripcbopen","id":2636,"option":"Shut","op":2,"becomes":2635,"anim":535,"animTick":0,"sound":57,"tick":2,"source":"No recording of Open or Shut on this loc (rsprox 930071 shows it open from tick 0): Open and Shut as the cupboard 367/370 rows, sounds 58/57; its Search is HeroesQuest.Quest.js's"},
     {"name":"eadgar_kitchen_drawers","id":3816,"option":"Open","op":1,"becomes":3817,"anim":536,"animTick":2,"sound":58,"revertTicks":499,"tick":3,"recordings":1},
     {"name":"eadgar_kitchen_drawers_open","id":3817,"option":"Close","op":1,"becomes":3816,"anim":535,"animTick":0,"sound":57,"revertTicks":499,"tick":2,"recordings":1},
     {"name":"drawers2","id":350,"option":"Open","op":1,"becomes":351,"anim":536,"animTick":2,"sound":64,"tick":3,"recordings":2},

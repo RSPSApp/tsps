@@ -506,3 +506,87 @@ test("the documented solo route: the Black Arm player kills Grip, whose keyring 
   assert.equal(p.getInventory().getAmount(keyring), 0, "not into the inventory");
   t.after(() => core.ItemOnGroundManager.deregister(item));
 });
+
+// Issue 7029 item 2. Wiki (Heroes' Quest): searching Grip's cupboard, "Grip will then come into the room". rsprox
+// 930071 ticks 276-282: Grip shouts "Stay out of my drinks cabinet!" and walks from 2773,3191 to beside the Black Arm
+// player at the cabinet (2775,3196). Real producers: the Open and Search object packets, the transcript's choice menu.
+const CABINET_SHUT = 2635, CABINET_OPEN = 2636, CABINET_TILE = [2775, 3196];
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+
+function cabinetAt() {
+  return MapObjects.getObjectsAt(new core.Location(CABINET_TILE[0], CABINET_TILE[1], 0), null)
+    .find((o) => o.getId() === CABINET_SHUT || o.getId() === CABINET_OPEN)?.getId() ?? null;
+}
+
+/** Real ticks for the player and the NPCs given: tasks (the overhead's countdown), then each one's walk. */
+function worldTicks(p, npcs, count) {
+  for (let i = 0; i < count; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    p.getMovementQueue().process();
+    for (const n of npcs) n.getMovementQueue().process();
+    core.TaskManager.processRemainingWalkTo();
+    p.resetUpdating();
+  }
+}
+
+test("searching Grip's drinks cabinet with a guard about draws Grip to the searcher (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11, [2776, 3197]);
+  // From his second recorded step (930071 tick 277): earlier tests leave 2774,3192 (GRIP_TILE) occupied.
+  const grip = worldNpc(t, core.NpcIdentifiers.GRIP, [2775, 3193]);
+  const guard = worldNpc(t, core.NpcIdentifiers.PIRATE_GUARD, [2777, 3199]);
+  // The client scene the overhead is said in: Grip is one of the player's local NPCs.
+  p.getLocalNpcs().push(grip);
+  const shouts = [];
+  const forceChat = grip.forceChat;
+  grip.forceChat = function (text) { shouts.push(String(text)); return forceChat.apply(this, arguments); };
+  if (cabinetAt() === CABINET_SHUT) {
+    new ObjectActionPacketListener().executeAction(p, CABINET_SHUT, CABINET_TILE[0], CABINET_TILE[1], 1);
+    worldTicks(p, [], 6);
+  }
+  assert.equal(cabinetAt(), CABINET_OPEN, "Open swaps in Grip's open cabinet");
+  new ObjectActionPacketListener().executeAction(p, CABINET_OPEN, CABINET_TILE[0], CABINET_TILE[1], 1);
+  worldTicks(p, [], 3);
+  const manager = p.getDialogueManager();
+  const lines = [];
+  let chose = false;
+  for (let i = 0; i < 40 && !chose; i++) {
+    const shown = MultiChatboxPrompt.getPending(p);
+    if (shown) {
+      const index = shown.options.findIndex((o) => String(o).startsWith("He won't notice me"));
+      assert.ok(index >= 0, "the transcript's choice is offered");
+      MultiChatboxPrompt.handleInterfaceActionClick({ player: p, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, childId: 1, slot: index + 1, action: index + 1, handled: false });
+      chose = true;
+      break;
+    }
+    assert.equal(manager.isActive(), true, "the cabinet scene is open");
+    const text = manager.getCurrent()?.getText?.();
+    if (text) lines.push(String(text));
+    manager.advance();
+  }
+  assert.ok(lines.some((line) => line.startsWith("I don't think Mr Grip will like you opening that.")), "the guard warns first");
+  assert.ok(chose, "the menu was answered");
+  for (let i = 0; i < 6 && !shouts.length; i++) {
+    if (manager.isActive() && !manager.getCurrent()?.getOptions && manager.getCurrent()?.getText?.()) manager.advance();
+    worldTicks(p, [grip], 1);
+  }
+  assert.deepEqual(shouts, ["Stay out of my drinks cabinet!"], "Grip shouts over his head");
+  worldTicks(p, [grip, guard], 12);
+  const at = grip.getLocation();
+  assert.ok(Math.max(Math.abs(at.getX() - 2776), Math.abs(at.getY() - 3197)) <= 1, `Grip came to the searcher, at ${at}`);
+  manager.reset(); p.closeInterruptibleInterfaces();
+});
+
+test("with nobody to stop them the searcher finds Grip's whisky (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11, [2776, 3197]);
+  if (cabinetAt() === CABINET_SHUT) {
+    new ObjectActionPacketListener().executeAction(p, CABINET_SHUT, CABINET_TILE[0], CABINET_TILE[1], 1);
+    worldTicks(p, [], 6);
+  }
+  new ObjectActionPacketListener().executeAction(p, CABINET_OPEN, CABINET_TILE[0], CABINET_TILE[1], 1);
+  worldTicks(p, [], 3);
+  assert.equal(p.getDialogueManager().isActive(), true, "the cabinet scene is open");
+  assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "You find a bottle of whiskey in the cupboard.", "the transcript's box");
+  readConversation(p);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.WHISKY), 1, "the whisky is received");
+});

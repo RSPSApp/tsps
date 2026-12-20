@@ -38,6 +38,8 @@ function tierKit({ tier, band = null, build = null, style = null, profileId = nu
 
 /** The crater's gear: a kit's items swapped for their Bounty Hunter versions where the bot can wear them. */
 function bountyHunterGear(kit) {
+  // The default plan adds coffer coins after the kit fills spare slots with food.
+  kit.inventory = (kit.inventory ?? []).slice(0, 27);
   const items = data().items;
   const swap = (entry) => {
     const name = Object.keys(GEAR).find((from) => items[from] === entry?.id);
@@ -45,7 +47,7 @@ function bountyHunterGear(kit) {
     return Number.isInteger(id) && data().canWearWithStats(kit.stats, id) ? { ...entry, id } : entry;
   };
   kit.equipment = (kit.equipment ?? []).map(swap);
-  kit.inventory = (kit.inventory ?? []).map(swap);
+  kit.inventory = kit.inventory.map(swap);
 }
 
 const noFood = (kit) => { kit.inventory = (kit.inventory ?? []).filter((entry) => !data().isFood(entry?.id)); };

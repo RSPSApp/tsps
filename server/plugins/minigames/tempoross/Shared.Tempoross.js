@@ -116,7 +116,7 @@ const ANIM = {
   UNTETHER: 832,
   REPAIR: 3676,
   DOUSE: 2771,
-  /** Cache `human_killerwatt_electricshock`: played on ticks +0 and +1 when a torrent shocks a loader (19/19 rev 241-243 captures). */
+  /** Cache `human_killerwatt_electricshock`: played on the targeted cannoneer at cast +4/+5 and on players within Chebyshev 1 of the crate at impact +0/+1 (31/31 rev 241-243 hits). */
   ELECTRIC_SHOCK: 3170,
   /** Cache `human_knockdown_loop`: the wave's knockdown, as the rev 241/242 captures show it. */
   KNOCKDOWN: 7211,
@@ -146,10 +146,11 @@ const GFX = {
   SPOT_SPLASH: 3,
   /**
    * Cache `stunned_thieving`, the circling stars: played on the struck cannon's cannoneer
-   * (height 124) every 2 ticks from +1 to +25 after a torrent impact (19/19 rev 241-243 captures).
+   * (height 124) every 2 ticks from +1 to +25 after a torrent impact while in viewport
+   * (5/5 full-window rev 241-243 captures).
    */
   STUNNED: 245,
-  /** Cache `skeleton_killerwatt_electricshock`: played on ticks +0 and +1 on a shocked loader. */
+  /** Cache `skeleton_killerwatt_electricshock`: played on the targeted cannoneer at cast +4/+5 and on shocked players at impact +0/+1. */
   ELECTRIC_SHOCK: 560,
   PROJECTILE_COOKED: 525,
   PROJECTILE_RAW: 528,

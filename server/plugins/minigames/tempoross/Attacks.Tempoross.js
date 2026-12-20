@@ -442,7 +442,7 @@ class Attacks {
     Shared.animate(fight.boss, ANIM.BOSS_TORRENT);
     const from = this.cove.tile([...DATA.cove.bossCentre, 0]);
     this.cove.mapGraphic(GFX.TORRENT_CAST, from);
-    // Live rev 241-243 captures (27/27 decoded impacts): cast sounds 4957/213 (range 30) and
+    // Live rev 241-243 captures (31/31 decoded impacts): cast sounds 4957/213 (range 30) and
     // projectile 1842 originate from (3047, 2855) for north cannons and (3047, 2843) for south.
     const edgeY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
     const edgeAt = this.cove.tile([DATA.cove.bossCentre[0], edgeY, 0]);

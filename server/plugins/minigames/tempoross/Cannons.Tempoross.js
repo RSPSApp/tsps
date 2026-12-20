@@ -120,7 +120,7 @@ class Cannons {
     crate.crateLoc = this.cove.replaceLoc(crate.crateLoc, crate.data.loc[look]);
   }
 
-  /** A torrent's hit: the cannon is electrified, its cannoneer is stunned, and anyone loading it is shocked. */
+  /** A torrent's hit: the cannon is electrified, its cannoneer is stunned, and players within Chebyshev 1 of its crate are shocked. */
   disable(crate) {
     const index = this.crates.indexOf(crate);
     crate.disabledUntil = this.fight.ticks + F.torrentDisabledTicks;

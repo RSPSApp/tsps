@@ -136,43 +136,31 @@ test('a rerun keeps every table entry: no entry is a sound the already-played sc
   assert.equal(run.status, 0, run.stderr);
 });
 
-test('uppercase sequence-names.json names classify as attack and rescue unnamed Barrows captures', async () => {
-  const { animationRoleByName } = await import('../src/main/typescript/elvarg/game/definition/CombatAnimationRoles.ts');
-  assert.equal(animationRoleByName('BARROW_DHAROK_CRUSH'), 'attack');
-  assert.equal(animationRoleByName('BARROW_GUTHAN_CRUSH'), 'attack');
-  assert.equal(animationRoleByName('BARROW_TORAG_CRUSH'), 'attack');
-  assert.equal(animationRoleByName('BARROWS_WAR_SPEAR_STAB'), 'attack');
-
-  // npc-captured-animations.json classes Dharok's (1673) 2067 as block-dominant ([41, 842, 166, 20]).
-  // Unnamed transcript lines ([sequence] id=2067) must still resolve 2067 as "attack" via sequence-names.json.
-  const transcriptLines = [];
+test('RECORDED_SOUNDS restores Dharok (1673) attack 1319 when diluted by silent seasonal attacks, without injecting 1673 into other runs', () => {
+  const lines = [];
   let t = 1;
-  for (let i = 0; i < 15; i++) {
-    transcriptLines.push(
-      `rec.txt:[${t++}]`,
-      'rec.txt:    [synth_sound] id=1319, delay=0',
-      'rec.txt:    [npc_info_small_v5] ',
-      'rec.txt:        [walk] npc=(index=10, id=1673, coord=(3554, 9716, 3)), newcoord=(3554, 9716, 3), step=south',
-      'rec.txt:            [sequence] id=2067',
-    );
-  }
-  const transcriptRun = mine(transcriptLines);
-  assert.equal(transcriptRun.status, 0, transcriptRun.stderr);
-  assert.deepEqual(transcriptRun.npcs['1673'], { attack: [[1319, 0]] });
-
-  // BinaryToString lines carry no gameval name either; sequence-names.json rescues them the same way.
-  const binaryLines = [
-    'rec.txt:[1] <- NpcInfo(updates={10=LowResolutionToHighResolution(x=3554, y=9716, id=1673, extendedInfo=[])})',
+  const dharok = (sounds, info) => [
+    `rec.txt:[${t++}]`,
+    ...sounds.map((s) => `rec.txt:    [synth_sound] id=${s}`),
+    'rec.txt:    [npc_info_small_v5] ',
+    'rec.txt:        [walk] npc=(index=10, id=barrows_dharok (1673), coord=(3554, 9716, 3)), newcoord=(3554, 9716, 3), step=south',
+    ...info.map((line) => `rec.txt:${line}`),
   ];
-  for (let tickNo = 2; tickNo < 17; tickNo++) {
-    binaryLines.push(
-      `rec.txt:[${tickNo}] <- SynthSound(id=1319, loops=1, delay=0)`,
-      `rec.txt:[${tickNo}] <- NpcInfo(updates={10=Active(x=3554, y=9716, extendedInfo=[SequenceExtendedInfo(id=2067, delay=0)])})`,
-    );
-  }
-  const binaryRun = mine(binaryLines);
-  assert.equal(binaryRun.status, 0, binaryRun.stderr);
-  assert.deepEqual(binaryRun.npcs['1673'], { attack: [[1319, 0]] });
+  for (let i = 0; i < 15; i++) lines.push(...dharok(['1339, delay=0'], [SEQ('human_unarmedblock', 424), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...dharok(['1338, delay=0'], [SEQ('human_death', 836), HIT]));
+  // Normal-world rev-243 attacks play 1319, but silent seasonal/non-normal attacks dilute 1319 below MIN_SHARE (12/52 = 23%).
+  for (let i = 0; i < 12; i++) lines.push(...dharok(['1319, delay=0'], [SEQ('barrow_dharok_crush', 2067)]));
+  for (let i = 0; i < 40; i++) lines.push(...dharok([], [SEQ('barrow_dharok_crush', 2067)]));
+
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['1673'], { hit: [[1339, 0]], attack: [[1319, 0]], death: [[1338, 0]] });
+  assert.deepEqual(Object.keys(npcs['1673']), ['hit', 'attack', 'death']);
+
+  // A dark-beast-only run must not emit 1673 from RECORDED_SOUNDS.
+  const beastRun = mine(fight());
+  assert.equal(beastRun.status, 0, beastRun.stderr);
+  assert.equal(beastRun.npcs['1673'], undefined);
 });
 
 test("SOUNDS_LIKE fills missing attack and death sounds on Warriors' Guild basement Cyclopes from 2140", () => {

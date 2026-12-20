@@ -41,9 +41,9 @@
 //   - a tick counts for "hit" when the NPC took a hitsplat and played no attack animation, for
 //     "attack" when it played an attack animation and took no hitsplat, for "death" when it played
 //     its death animation (animations are classed by a gameval name that says attack or death first, with
-//     NpcDefinitionLoader's rule: `dark_beast_update_attack` is an attack — falling back to
-//     data/definitions/sequence-names.json when the capture line carries only an id — then by
-//     npc-captured-animations.json);
+//     NpcDefinitionLoader's rule: `dark_beast_update_attack` is an attack; then by
+//     npc-captured-animations.json. The BinaryToString text names no animation, so there only the captured
+//     classes count);
 //   - a sound is kept for an NPC when it is in at least MIN_SHARE of that NPC's ticks of the kind,
 //     at least MIN_TICKS times;
 //   - a sound is NPC-specific only if the NPCs it was kept for account for at least
@@ -80,6 +80,18 @@ const SOUNDS_LIKE = new Map([
     // and upstairs 2463-2468 (rev-243 15a777e3384040ec96e4dc50bd78824b@4759,4763,4812,4887); public
     // captures miss attack/death ticks on some of the other five basement variants.
     [2137, 2140], [2138, 2140], [2139, 2140], [2141, 2140], [2142, 2140],
+]);
+/**
+ * Recorded combat sounds that seasonal/non-normal captures dilute below MIN_SHARE on an otherwise mined NPC
+ * (npc id -> { kind: [[sound, delay], ...] }); filled only when the NPC already appears in the run, the
+ * kind is missing, and the server does not already play the sound for that NPC.
+ */
+const RECORDED_SOUNDS = new Map([
+    // Dharok the Wretched (1673): 16 seasonal/non-normal recordings contain ~1,370 attack ticks without
+    // synth 1319, diluting it below MIN_SHARE, whereas normal-world rev-243 captures play 1319 on 46/46
+    // attacks (rsprox.com 13a4d17371a943bf84cc50321d52be97@1025-1039,
+    // 5d4fad13f5f447e281cab63cdba12507@9061-9075, 243/922226 t9061).
+    [1673, { attack: [[1319, 0]] }],
 ]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -224,10 +236,6 @@ if (process.argv.includes("--check-table")) {
     console.log("mine-npc-combat-sounds: the table agrees with the already-played scan.");
     process.exit(0);
 }
-const sequenceNames = new Map(
-    Object.entries(JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/sequence-names.json"), "utf8")))
-        .map(([id, name]) => [Number(id), name]),
-);
 const captured = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-captured-animations.json"), "utf8")).npcs;
 const animKind = new Map();
 for (const [id, npc] of Object.entries(captured)) {
@@ -247,7 +255,7 @@ for (const [id, npc] of Object.entries(captured)) {
  * scarab swarm's death, 23 captured sightings).
  */
 function animationKind(npc, anim, name) {
-    const named = animationRoleByName(name ?? sequenceNames.get(anim) ?? null);
+    const named = animationRoleByName(name ?? null);
     const role = named === "attack" || named === "death" ? named : animKind.get(npc)?.get(anim) ?? null;
     return role === "attack" || role === "death" ? role : null;
 }
@@ -466,6 +474,15 @@ for (const [variant, id] of SOUNDS_LIKE) {
     if (!npcs[id]) continue;
     const npc = (npcs[variant] ??= {});
     for (const [kind, list] of Object.entries(npcs[id])) npc[kind] ??= [...list];
+}
+for (const [id, kinds] of RECORDED_SOUNDS) {
+    const npc = npcs[id];
+    if (!npc) continue;
+    for (const [kind, list] of Object.entries(kinds)) {
+        if (npc[kind]) continue;
+        const kept = list.filter(([sound]) => !isKnown(sound, id)).map((entry) => [...entry]).sort((a, b) => a[0] - b[0]);
+        if (kept.length) npc[kind] = kept;
+    }
 }
 
 // Fixed key order, so a rerun on the same captures gives the same bytes whatever order rg read the files in.

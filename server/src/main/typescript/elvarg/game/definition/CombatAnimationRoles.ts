@@ -16,7 +16,7 @@ export const MOTION_WORDS = new Set(["idle", "ready", "walk", "run", "stand", "s
 /** An observed entrance, movement or emote is not evidence for an otherwise missing combat role. */
 export const NON_COMBAT_WORDS = new Set([...MOTION_WORDS, "emote", "tele", "teleport", "appear", "disappear", "spawn"]);
 
-export const animationWords = (name: string) => name.toLowerCase().split("_").map((word) => word.replace(/\d+$/, "")).filter(Boolean);
+export const animationWords = (name: string) => name.split("_").map((word) => word.replace(/\d+$/, "")).filter(Boolean);
 
 /**
  * The combat role an animation's gameval name gives it (`snake_death`, `specter_parry`,

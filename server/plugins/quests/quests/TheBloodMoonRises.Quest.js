@@ -18,7 +18,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
-  const Scenes = createQuestScenes(api);
+  // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
+  const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit" });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -812,6 +813,11 @@ module.exports = function registerTheBloodMoonRises(api) {
     done: (player) => {
       player.setAttribute(HIDEOUT_DEFENSE_COMPLETE, true);
       advance(player, STAGE.RETURNED);
+    },
+    // 1072: back in the hideout the player opens the talk with Ivan by themself ("Are you okay, Ivan?").
+    landed: (player) => {
+      if (stage(player) !== STAGE.RETURNED || player.getDialogueManager?.().getCurrent?.()) return;
+      startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-back-at-the-hideout");
     } });
   const CHAPTERS = [
     [STAGE.STARTED, "starting-out"],

@@ -41,7 +41,7 @@ const CROWD = [
   [9707, 3572, 3359, 3, 757], [9708, 3573, 3356, 3, 757], [9695, 3573, 3357, 3, 756], [9711, 3573, 3359, 3, 756],
   [9705, 3574, 3355, 3, 758], [9699, 3574, 3356, 3, 757], [9697, 3574, 3359, 3, 755], [9698, 3575, 3357, 3, 756],
   [8332, 3572, 3354, 3, 759], [8333, 3573, 3354, 3, 759], [8334, 3574, 3354, 3, 759], [8335, 3573, 3353, 1, 760],
-  [8333, 3572, 3352, 1, null], [16120, 3570, 3358, 3, null], [16133, 3568, 3350, 4, null], [9688, 3571, 3351, 1, null],
+  [8333, 3572, 3352, 1, null], [16120, 3570, 3358, 3, null], [16133, 3568, 3350, 0, null], [9688, 3571, 3351, 1, null],
   [16134, 3565, 3366, 6, null], [16132, 3565, 3350, 2, null],
 ];
 // The recorded spawnangles (0 north, 1 north-west, 2 north-east, 3 west, 4 south, 5 south-west, 6 south-east) as
@@ -118,10 +118,18 @@ const FIGHT = {
   lowEvery: 4,
   shock: "You try to heal Ivan, but he's in shock and doesn't respond.", // 850, before he starts casting
   noFood: "You don't have anything suitable to heal Ivan with.",
+  // Each Heal: "You heal Ivan." (spam) and a 15 heal splat on him, whatever the food: 1004, 1017, 1054, 1056 and 1057,
+  // all with manta rays, the only food in that pack.
+  healed: "You heal Ivan.",
+  heal: 15,
+  healSplat: 6,
+  // The landing (1068): the fade back in two ticks later (1070), then "Are you okay, Ivan?" by itself (1072).
+  landFade: 2,
+  landTalk: 4,
 };
 const SCENE = "blood-moon-courtyard";
 
-module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStage, speech, speechOver = () => {}, done }) {
+module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStage, speech, speechOver = () => {}, done, landed = () => {} }) {
   const { Animation, Graphic, Location, Priority, ChatType, World, Skill } = api.core;
   const runs = new Map();
 
@@ -358,9 +366,11 @@ module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStag
       runs.delete(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...COURTYARD.exit));
-      Scenes.fade(player, false);
       done(player);
     });
+    // On the player's own clock, which outlives the scene (and skips a player who has logged out).
+    Scenes.later(player, 5 + FIGHT.landFade, () => Scenes.fade(player, false));
+    Scenes.later(player, 5 + FIGHT.landTalk, () => landed(player));
   }
 
   function abandon(player, message) {
@@ -381,17 +391,18 @@ module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStag
     player.getInventory().deleteNumber(food.id, 1);
     player.performAnimation(new Animation(829)); // human_eat (on Ivan in the recording)
     npc.performAnimation(new Animation(829));
-    npc.setHitpoints(Math.min(npc.getHitpoints() + food.heal, npc.getDefinition?.()?.getHitpoints?.() ?? 90));
+    npc.setHitpoints(Math.min(npc.getHitpoints() + FIGHT.heal, npc.getDefinition?.()?.getHitpoints?.() ?? 90));
+    npc.showHitsplat?.(FIGHT.heal, { mine: FIGHT.healSplat, others: FIGHT.healSplat });
+    sender(player).sendTypedMessage?.(ChatType.SPAM, FIGHT.healed);
     return true;
   }
 
-  /** The first food in the pack and what it heals (data/food.json); a food with a special heal counts as a shark's. */
+  /** The first food in the pack (data/food.json); what it would heal the player does not matter here. */
   function findFood(player) {
     const { foodBite } = require("../../items/Food.plugin.js");
     for (const item of player.getInventory().getItems?.() ?? []) {
       const id = item?.getId?.() ?? -1;
-      const bite = id > 0 ? foodBite(id) : undefined;
-      if (bite) return { id, heal: typeof bite.food.heal === "number" ? bite.food.heal : 20 };
+      if (id > 0 && foodBite(id)) return { id };
     }
     return null;
   }

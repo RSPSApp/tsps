@@ -45,6 +45,13 @@ function hero(t, stage) {
   t.mock.method(sender, "sendMessage", (m) => { h.messages.push(m); return sender; });
   t.mock.method(sender, "sendTypedMessage", (type, m, from) => { h.chats.push([from, m]); return sender; });
   t.mock.method(sender, "sendClientScript", (id, ...args) => { h.scripts.push([id, ...args]); return sender; });
+  h.fades = [];
+  const mount = sender.mountSubInterface.bind(sender);
+  t.mock.method(sender, "mountSubInterface", (...args) => {
+    const fade = args[3]?.postScripts?.[0]?.args;
+    if (fade) h.fades.push([World.processCycle, fade[1] === 0 ? "in" : "out"]);
+    return mount(...args);
+  });
   for (const kind of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraMoveArc", "sendCameraRotateBy", "sendCameraReset"]) {
     const real = sender[kind].bind(sender);
     t.mock.method(sender, kind, (...args) => { h.cams.push([World.processCycle, kind, ...args]); return real(...args); });
@@ -197,6 +204,7 @@ test("the trip: fade, the copied courtyard, the crowd and captives, the walk, th
   assert.equal(facing(16132, 3577, 3355), F.NORTH);
   assert.equal(facing(9715, 3570, 3353), F.NORTH_WEST);
   assert.equal(facing(16132, 3565, 3350), F.NORTH_EAST);
+  assert.equal(facing(16133, 3568, 3350), F.NORTH, "4288 tick 486");
   assert.equal(facing(15896, 3566, 3361), F.EAST);
   assert.equal(facing(15860, 3595, 3357), F.WEST);
   // The walk, 491-510: through the doorway (its walls swapped for live's invisible non-blocking ones) to the crowd.
@@ -272,6 +280,28 @@ test("the fight on the recorded clock: lines, attackers, Ivan's casting, then th
   assert.deepEqual([h.p.getLocation().getX(), h.p.getLocation().getY()], [3599, 9615]);
   assert.equal(h.varbits.get(MYQ6), 14);
   assert.equal(h.p.getArea()?.toSource, undefined, "out of the copy");
+  // On the recording's clock from the escape's fade out (1066): the fade back in at 1070, the talk at 1072.
+  const out = h.fades.filter(([, kind]) => kind === "out").at(-1)[0];
+  turn(h, out + 6 - World.processCycle - 1);
+  assert.deepEqual(h.fades.filter(([at, kind]) => kind === "in" && at > out).map(([at]) => at - out), [4], "the fade back in at 1070");
+  assert.equal(h.p.getDialogueManager().getCurrent() ?? null, null, "nothing open yet at 1071");
+  turn(h, 1);
+  assert.equal(text(h), "Are you okay, Ivan?", "the talk opens by itself at 1072");
+});
+
+test("a save while the scene plays (a server stop) comes back to the hideout at login, not the copy's raw tile", (t) => {
+  const h = toFight(t);
+  turn(h, 1);
+  const saved = h.p.getLocation();
+  assert.ok(saved.getX() > 6400, "the copy's raw tile");
+  const exit = h.p.getAttribute("quest.the_blood_moon_rises.scene-exit");
+  assert.deepEqual(exit, [3599, 9615, 0], "the exit is saved with the player while the scene plays");
+  const again = hero(t, HIDEOUT);
+  again.p.setLocation(saved);
+  again.p.setAttribute("quest.the_blood_moon_rises.scene-exit", exit);
+  PM.emitPlayerLogin({ player: again.p, username: again.p.getUsername() });
+  assert.deepEqual([again.p.getLocation().getX(), again.p.getLocation().getY(), again.p.getLocation().getZ()], [3599, 9615, 0]);
+  assert.equal(again.p.getAttribute("quest.the_blood_moon_rises.scene-exit") ?? null, null, "and the exit is cleared");
 });
 
 test("the attackers may hit Ivan (90 HP to 36 by 999 with no healing); the player may not, and Ivan fights no one", (t) => {
@@ -294,10 +324,16 @@ test("Heal: before Ivan casts he is in shock; after, food from the pack heals hi
   h.ivan.setHitpoints(40);
   PM.emitNpcInteraction({ player: h.p, npc: h.ivan, npcId: 15861, definition: core.NpcDefinition.forId(15861), clickType: 3, option: "Heal", handled: false });
   assert.ok(h.messages.includes("You don't have anything suitable to heal Ivan with."));
+  const splats = [];
+  t.mock.method(h.ivan, "showHitsplat", (value, types) => { splats.push([value, types.mine]); });
+  // 15 a heal whatever the food (manta rays in 4288 at 1004, 1017, 1054-1057), with "You heal Ivan." and a heal splat.
+  h.p.getInventory().add(new core.Item(core.ItemIdentifiers.MANTA_RAY, 1));
   h.p.getInventory().add(new core.Item(core.ItemIdentifiers.SHARK, 1));
-  PM.emitNpcInteraction({ player: h.p, npc: h.ivan, npcId: 15861, definition: core.NpcDefinition.forId(15861), clickType: 3, option: "Heal", handled: false });
-  assert.equal(h.ivan.getHitpoints(), 60, "a shark's 20");
-  assert.equal(h.p.getInventory().getAmount(core.ItemIdentifiers.SHARK), 0);
+  for (const _ of [1, 2]) PM.emitNpcInteraction({ player: h.p, npc: h.ivan, npcId: 15861, definition: core.NpcDefinition.forId(15861), clickType: 3, option: "Heal", handled: false });
+  assert.equal(h.ivan.getHitpoints(), 70, "15 each");
+  assert.deepEqual(splats, [[15, 6], [15, 6]]);
+  assert.equal(h.chats.filter(([, m]) => m === "You heal Ivan.").length, 2);
+  assert.equal(h.p.getInventory().getAmount(core.ItemIdentifiers.MANTA_RAY) + h.p.getInventory().getAmount(core.ItemIdentifiers.SHARK), 0);
 });
 
 test("an acidic bloodveld that reaches Ivan bursts for 31-33 on him (4288 tick 1051) and is gone", (t) => {

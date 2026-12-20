@@ -220,6 +220,8 @@ export class TextureCache {
         width?: number,
         height?: number,
     ) => HTMLCanvasElement | undefined;
+    /** Sprites seen by a draw pass but not yet turned into textures (see peekSpriteById). */
+    private pendingSpriteIds = new Set<number>();
 
     constructor(
         glr: GLRenderer,
@@ -272,6 +274,40 @@ export class TextureCache {
         // The world's own sprites come from the server; it draws as an override once loaded.
         requestServerSprite(id);
         return undefined;
+    }
+
+    /**
+     * The cached texture for a cache sprite, or undefined after queueing it for gradual creation.
+     * Draw passes that can show many sprites at once (the minimap after a map load) use this so
+     * decoding and uploading a whole area's icons does not happen in one frame.
+     */
+    peekSpriteById(id: number): Texture | undefined {
+        const spriteId = id | 0;
+        const cached = this.glr.getTexture(`spr:${spriteId}`);
+        if (cached) return cached;
+        const override = getSpriteOverride(spriteId);
+        if (override) {
+            const overrideTex = this.glr.getTexture(`spro:${spriteId}:${override.version}`);
+            if (overrideTex) return overrideTex;
+        }
+        this.pendingSpriteIds.add(spriteId);
+        return undefined;
+    }
+
+    /**
+     * Creates queued sprite textures until `budgetMs` has elapsed. Returns true when at least one
+     * texture was created. Call once per rendered frame; the queue drains over a few frames.
+     */
+    warmPendingSprites(budgetMs = 2): boolean {
+        if (this.pendingSpriteIds.size === 0) return false;
+        const started = performance.now();
+        let created = false;
+        for (const id of this.pendingSpriteIds) {
+            this.pendingSpriteIds.delete(id);
+            if (this.getSpriteById(id)) created = true;
+            if (performance.now() - started >= budgetMs) break;
+        }
+        return created;
     }
 
     getWidgetSpriteById(

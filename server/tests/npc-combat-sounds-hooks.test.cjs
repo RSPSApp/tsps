@@ -16,6 +16,8 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
 const { PendingHit } = require('../dist/game/content/combat/hit/PendingHit');
 const { NpcCombatSounds } = require('../dist/game/definition/NpcCombatSounds');
+const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
 const { World } = require('../dist/game/World');
 const { encodeSound } = require('../dist/net/protocol/ClientProtocol');
 const Barrows = require('../plugins/minigames/Barrows.plugin');
@@ -28,6 +30,7 @@ let next = 2300;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  new NpcDefinitionLoader().load();
   core = PluginManager.getCoreApi();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...HOME);
@@ -51,9 +54,14 @@ function fighter(t, npcId = NPC_ID, playerPos = HOME, npcPos = [HOME[0] + 1, HOM
   player.setLocation(new core.Location(playerPos[0], playerPos[1], playerPos[2] ?? 0));
   player.needsPlacement = false;
   const heard = [];
+  const heardWithDelay = [];
   const sender = player.getPacketSender();
   const send = sender.sendSoundEffect.bind(sender);
-  sender.sendSoundEffect = (id, ...rest) => { heard.push(id); return send(id, ...rest); };
+  sender.sendSoundEffect = (id, ...rest) => {
+    heard.push(id);
+    heardWithDelay.push([id, rest[1] ?? 0]);
+    return send(id, ...rest);
+  };
   const npc = new core.NPC(npcId, new core.Location(npcPos[0], npcPos[1], npcPos[2] ?? 0));
   npc.setIndex(next++);
   npc.setRegistered(true);
@@ -64,7 +72,7 @@ function fighter(t, npcId = NPC_ID, playerPos = HOME, npcPos = [HOME[0] + 1, HOM
     core.TaskManager.cancelTasks(player.getIndex());
     core.TaskManager.cancelTasks(npc.getIndex());
   });
-  return { player, npc, heard, frames };
+  return { player, npc, heard, heardWithDelay, frames };
 }
 
 test('a melee hit on the NPC plays its hit sound to the attacker', (t) => {
@@ -132,4 +140,49 @@ test('Karil the Tainted (1675) sends area sound 2695 (loops=1, delay=0, range=5)
   assert.deepEqual(areaSounds(f.frames), [expectedArea], 'target hears Karil crossbow area sound at Karil tile');
   assert.deepEqual(areaSounds(bystander.frames), [expectedArea], 'nearby bystander hears Karil crossbow area sound');
   assert.deepEqual(areaSounds(far.frames), [], 'distant player does not hear Karil crossbow area sound');
+});
+
+test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), Pyrefiends/Pyrelords, Fire Giants and Turoths send private SynthSound packets (delay 0), while 3130/7932/7935 send no NpcCombatSounds attack', (t) => {
+  const cases = [
+    [2027, 399, 397, 398],
+    [7244, 399, 397, 398],
+    [7871, 399, 397, 398],
+    [104, 3719, 3717, 3718],
+    [105, 3719, 3717, 3718],
+    [135, 3719, 3717, 3718],
+    [436, 698, 696, 697],
+    [6795, 698, 696, 697],
+    [2075, 451, 447, 450],
+    [2082, 451, 447, 450],
+    [2083, 451, 447, 450],
+    [427, 875, 873, 874],
+    [429, 875, 873, 874],
+    [430, 875, 873, 874],
+  ];
+  for (const [npcId, hit, attack, death] of cases) {
+    const f = fighter(t, npcId);
+    CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+    f.npc.getCombat().setTarget(f.player);
+    assert.equal(f.npc.getCombat().performNewAttack(true), true, `npc ${npcId} should perform attack`);
+    f.npc.getCombat().addDamage(f.player, 10);
+    new NPCDeathTask(f.npc, true).execute();
+    assert.deepEqual(
+      f.heardWithDelay,
+      [[hit, 0], [attack, 0], [death, 0]],
+      `npc ${npcId} hit/attack/death private SynthSound packets (delay 0)`,
+    );
+  }
+  // POH Hellhound 135 also defines sounds.death=3718 in npc-combat-defs.json; verify NPCDeathTask plays it once.
+  const poh = fighter(t, 135);
+  assert.equal(poh.npc.getCurrentDefinition().getDeathSound(), 3718);
+  poh.npc.getCombat().addDamage(poh.player, 10);
+  new NPCDeathTask(poh.npc, true).execute();
+  assert.deepEqual(poh.heardWithDelay, [[3718, 0]], 'POH Hellhound 135 must send exactly one death sound');
+
+  // Plugin-owned attack sounds (Tstanon 3130, Revenant Pyrefiend 7932, Revenant Hellhound 7935) must not be duplicated by NpcCombatSounds.
+  for (const npcId of [3130, 7932, 7935]) {
+    const f = fighter(t, npcId);
+    NpcCombatSounds.attack(f.npc, f.player);
+    assert.deepEqual(f.heardWithDelay, [], `npc ${npcId} must not emit attack sound from NpcCombatSounds`);
+  }
 });

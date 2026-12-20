@@ -66,8 +66,13 @@ const normalize = world => {
   if (!isObject(world.plugins)) return world;
   const plugins = {};
   for (const [name, entry] of Object.entries(world.plugins)) {
-    if (!isObject(entry)) plugins[name] = entry;
-    else if (entry.enabled !== undefined) plugins[name] = entry.enabled;
+    if (!isObject(entry)) { plugins[name] = entry; continue; }
+    const { enabled, ...options } = entry;
+    if (enabled !== undefined) plugins[name] = enabled;
+    // Option keys become "plugin:key" settings; the server refuses a key or plugin name with a colon or space.
+    for (const option of Object.keys(options)) {
+      if (!/^[^:\s]+$/.test(option) || /[:\s]/.test(name)) throw new Error(`Invalid plugin setting plugins.${name}.${option}`);
+    }
   }
   return { ...world, plugins };
 };

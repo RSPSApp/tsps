@@ -286,11 +286,8 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
     switch (kind) {
       case "spot": return npc.performGraphic(Graphic.atHeight(args[1], args[2]));
       case "seq": return npc.performAnimation(new Animation(args[1]));
-      case "transform": {
-        const id = named("getNpcId", args[1]);
-        if (npc === run.actors.tarn) return transformTarn(npc, id);
-        return npc.setNpcTransformationId(id);
-      }
+      // Human to mutant keeps his tile (3186,4623) and his sequence: no move, no reset (930044:10034).
+      case "transform": return npc.setNpcTransformationId(named("getNpcId", args[1]));
       case "walk": return Scenes.walk(npc, [...args[1], 0]);
       default: return undefined;
     }
@@ -373,14 +370,10 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
 
   // ---------------------------------------------------------------------------------------------- the mutant
 
-  // A type change uses the NPC's south-west anchor. Keep the visual centre fixed
-  // when the human (1x1), mutant (3x3) and ghost (1x1) replace one another.
+  // Mutant to ghost: the south-west tile is kept and the death sequence is cleared (sequence -1); the ghost then
+  // steps east beside the player as he pursues, on the same tick (930044:11295-11299, (3188,4620) to (3189,4620)).
   function transformTarn(npc, id) {
-    const oldSize = npc.getSize();
-    const at = npc.getLocation().clone();
     npc.setNpcTransformationId(id);
-    const offset = (oldSize - npc.getSize()) / 2;
-    if (offset !== 0) npc.moveTo(new Location(at.getX() + offset, at.getY() + offset, at.getZ()));
     npc.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   }
 

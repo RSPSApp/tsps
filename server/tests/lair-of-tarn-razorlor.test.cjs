@@ -663,17 +663,26 @@ test('#7611 mutant uses melee on all touching edges and magic at distance; pendi
   assert.equal(projectiles, 1, 'only distant magic launches a projectile');
 });
 
-test('#7611 mutant-to-ghost retains centre and resets shrinking animation before the first hit', (t) => {
+test('#7623 mutant to ghost keeps his tile, clears the death sequence, then steps east beside the player (930044:11295)', (t) => {
   const { player, queued } = enterCopy(t, 1);
   const npc = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6477);
-  const centre = [npc.getLocation().getX()+1, npc.getLocation().getY()+1];
+  const [x, y, z] = at(npc);
+  // As recorded: mutant south-west (3188,4620), player on (3189,4621), the middle of his footprint.
+  player.moveTo(new api.core.Location(x + 1, y + 1, z));
+  player.setUntargetable(false); // the fight has started (startFight); its other queued steps are not run here
   queued.splice(0);
   PluginManager.emitNpcBeforeDeath({ npc, preventDeath: false });
   assert.equal(npc.getAnimation().getId(), 5619);
   runAll(queued);
   assert.equal(npc.getId(), 6476);
-  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], centre);
-  assert.equal(npc.getAnimation().getId(), 65535);
+  assert.deepEqual(at(npc), [x, y, z], 'no teleport on the change');
+  assert.equal(npc.getAnimation().getId(), 65535, 'sequence -1');
+  // The same world tick's NPC pass: the ghost pursues and steps beside the player.
+  const cycle = api.core.World.getProcessCycle() + 1;
+  t.mock.method(api.core.World, 'getProcessCycle', () => cycle);
+  player.setNeedsPlacement(false); // the update after the move above has gone out
+  npc.process();
+  assert.deepEqual(at(npc), [x + 1, y, z], 'one step east, beside the player');
 });
 
 test('#7611 a fall cleanup preserves a newer animation and movement owner', (t) => {
@@ -713,17 +722,23 @@ test('#7623 diary camera: the one recorded move and look, height 400, rate 4/4 (
   assert.deepEqual([looks[0][0] - dx, looks[0][1] - dy, looks[0][2]], [3179, 4621, 275]);
 });
 
-test('#7611 first-entry transformation keeps Tarn centred and stops the human-only sequence', (t) => {
+test('#7623 first-entry transformation keeps Tarn on his tile with no sequence reset (930044:10034)', (t) => {
   const tick = tickClock(t);
   const { player } = makePlayer(t, { stage: 0 });
   click(player, ENTRANCE, [3185, 4602, 0]);
   const npc = api.core.World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea()).find((npc) => npc.getId() === 6475);
-  const centre = [npc.getLocation().getX(), npc.getLocation().getY()];
+  const resets = [];
+  const perform = npc.performAnimation.bind(npc);
+  t.mock.method(npc, 'performAnimation', (animation) => { resets.push([npc.getId(), animation.getId()]); return perform(animation); });
+  let before = null;
+  const transform = npc.setNpcTransformationId.bind(npc);
+  t.mock.method(npc, 'setNpcTransformationId', (id) => { if (id === 6477) before = at(npc); return transform(id); });
   tick(16);
   const group = player.getPacketSender().getChatboxGroupId();
   assert.equal(player.getDialogueManager().handleResume((group << 16) | 5, -1), true);
   tick(17);
   assert.equal(npc.getId(), 6477);
-  assert.deepEqual([npc.getLocation().getX()+1, npc.getLocation().getY()+1], centre);
-  assert.equal(npc.getAnimation().getId(), 65535);
+  assert.ok(before, 'the scene changed him');
+  assert.deepEqual(at(npc), before, 'no move on the change');
+  assert.ok(!resets.some(([, seq]) => seq === 65535 || seq === -1), 'no sequence reset');
 });

@@ -52,6 +52,7 @@ const REASONS = Object.freeze({
   "actions.interactNpc": "composes actions: waitForSettle; waits",
   "actions.makeFromMenu": "composes writes: makeItem; reads: getCreationMenu, getInventory; actions: waitForCondition, waitForSettle; waits",
   "actions.mineRock": "composes actions: gather",
+  "actions.chooseXpReward": "composes writes: send, continueDialog; reads: tick, isInterfaceOpen, getVarp, getSkills, getDialog; actions: waitForTicks; waits",
   "actions.navigateDialog": "composes writes: clickDialog, continueDialog; reads: tick, getDialog; actions: waitForTicks, clickDialogByText; waits",
   "actions.offerTradeItems": "composes writes: offerItem; reads: getTradeState, countInventoryItems; actions: waitForTicks; waits",
   "actions.openDepositBox": "composes writes: interactLoc; reads: findNearbyLoc, isInterfaceOpen, getChat; actions: waitForCondition; waits",

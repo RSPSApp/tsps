@@ -255,8 +255,9 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - **Lightning:** eight strikes, one tile from each of eight recorded groups: three on the north
   island, three on the south island and one on each ship, wherever the players stand (rev
   241-243 recordings, 510 shadow events; #7131). Each tile is picked as often as it was recorded.
-  Live also lit 27 rare tiles (once or twice each, now in their nearest group) and, in 10 of 510
-  events, two tiles of one group, which ours does not. A cloud NPC is spawned over each strike for its animations (live moves its
+  Live also lit 27 rare tiles (once or twice each, now in their nearest group). With these groups,
+  35 of 510 events lit two tiles of one group (10 of them two busy tiles, the rest a rare tile beside a
+  busy one), which ours does not. A cloud NPC is spawned over each strike for its animations (live moves its
   wandering clouds there instead).
 - **Torrent:** a quarter of the gaps between attacks get one, aimed at a cannon being loaded
   if any; its message to a loader ("The surge of lightning arcs from the cannon into you...")

@@ -252,8 +252,11 @@ cooks half the catch, so their fishing is quicker than on a normal world:
   is ours, and the loss line follows the captured "to the waves." A player stood between the
   ammunition crates is not pushed (Wiki), though they still lose items.
 - **Fires:** a fire takes one tool and 1-3 harpoonfish every 2 ticks; how many fish is ours.
-- **Lightning:** 4-8 strikes, half of them near players, on tiles a player can reach (flood
-  fill from the west ship); a cloud NPC is spawned over each strike for its animations.
+- **Lightning:** eight strikes, one tile from each of eight recorded groups: three on the north
+  island, three on the south island and one on each ship, wherever the players stand (rev
+  241-243 recordings, 433 lightnings; #7131). Which tile of a group is uniform here; live favours
+  some tiles. A cloud NPC is spawned over each strike for its animations (live moves its
+  wandering clouds there instead).
 - **Torrent:** a quarter of the gaps between attacks get one, aimed at a cannon being loaded
   if any; its message to a loader ("The surge of lightning arcs from the cannon into you...")
   is the Wiki's trivia line. Its 1842 projectile has no captured heights, so it flies from the

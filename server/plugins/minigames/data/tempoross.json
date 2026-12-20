@@ -88,7 +88,17 @@
     "$torrentStunTicks": "no capture of a stunned player; the stars (spotanim 245, seq 1054) last 8 ticks, and the stun ends with them",
     "torrentStunTicks": 8,
     "lightningTicks": { "grow": 6, "charge": 11, "cast": 13, "strike": 15, "fire": 16, "shrink": 16 },
-    "strikes": [4, 8],
+    "$strikeSites": "Rev 241-243 normal-world recordings (26 with lightning, 433 lightnings; e.g. 242/920202 tick 213): every lightning puts one shadow (41006) in each of these eight groups, three on the north island, three on the south island and one on each ship. A recording sees only the islands near the player, but from a ship it sees all eight (114 of 129 lightnings 3 north + 3 south + 1 + 1). Each lightning picks one tile per group, whoever stands where. Two tiles are on the 1-wide walkways, so a strike site needs no 2x2 floor.",
+    "strikeSites": [
+      [[3044, 2862], [3044, 2863]],
+      [[3036, 2869], [3037, 2869], [3038, 2869], [3046, 2872], [3046, 2873], [3049, 2866], [3049, 2867]],
+      [[3042, 2865], [3042, 2866], [3042, 2867], [3043, 2865], [3044, 2865], [3044, 2868], [3045, 2865], [3045, 2866], [3045, 2867], [3045, 2868]],
+      [[3049, 2835]],
+      [[3035, 2833], [3036, 2833], [3037, 2833], [3044, 2826], [3044, 2827], [3047, 2830]],
+      [[3041, 2831], [3041, 2832], [3042, 2831], [3042, 2834], [3043, 2831], [3043, 2834], [3044, 2831], [3044, 2832], [3044, 2833]],
+      [[3034, 2847], [3034, 2848], [3034, 2849], [3034, 2850], [3035, 2847], [3035, 2850], [3036, 2847], [3036, 2850]],
+      [[3057, 2847], [3057, 2850], [3058, 2847], [3058, 2850], [3059, 2847], [3059, 2848], [3059, 2849], [3059, 2850]]
+    ],
     "fireSpreadTicks": 40,
     "fireBurnTicks": 2,
     "specialSpotTicks": [30, 60],

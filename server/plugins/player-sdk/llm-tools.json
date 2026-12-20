@@ -534,6 +534,11 @@
     "description": "The shop a general store keeper runs, by NPC, or null.",
     "section": "queries"
   },
+  "queries_getCombatStyle": {
+    "signature": "sdk.client.queries.getCombatStyle()",
+    "description": "The selected attack style: its combat-tab button (slot) and fight type name.",
+    "section": "queries"
+  },
   "queries_getGroup": {
     "signature": "sdk.client.queries.getGroup()",
     "description": "The Group Ironman group as its tab draws it (clan type 1): `{ name, leader, size, prestige, lives, members: [{ name, leader, online, world, prestige }] }`, or null outside a group. online/world from the clan channel; a member's prestige star is extra-info bit 28; size, group prestige and Hardcore lives are clan settings 37, 39 and 41 (gim_sidepanel's scripts).",
@@ -542,6 +547,11 @@
   "queries_getGroupStorage": {
     "signature": "sdk.client.queries.getGroupStorage()",
     "description": "The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.",
+    "section": "queries"
+  },
+  "queries_getWorldEntities": {
+    "signature": "sdk.client.queries.getWorldEntities()",
+    "description": "Boats and other world entities the client draws.",
     "section": "queries"
   },
   "queries_inLevelRange": {
@@ -574,16 +584,6 @@
     "description": "Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result.",
     "section": "queries"
   },
-  "queries_membersArea": {
-    "signature": "sdk.client.queries.membersArea(x, y)",
-    "description": "Whether the tile is members-only land on this world (a free world's land outside its f2p zones).",
-    "section": "queries"
-  },
-  "queries_membersWorld": {
-    "signature": "sdk.client.queries.membersWorld()",
-    "description": "Whether this is a members world.",
-    "section": "queries"
-  },
   "queries_movementBlocked": {
     "signature": "sdk.client.queries.movementBlocked(handle)",
     "description": "Whether something stops the player walking (a freeze, a stun, a cutscene).",
@@ -612,6 +612,11 @@
   "queries_objectsNamed": {
     "signature": "sdk.client.queries.objectsNamed(handle, names, maxTiles)",
     "description": "Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each.",
+    "section": "queries"
+  },
+  "queries_onCooldown": {
+    "signature": "sdk.client.queries.onCooldown(handle, kind)",
+    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
     "section": "queries"
   },
   "queries_planSail": {
@@ -649,6 +654,11 @@
     "description": "Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick).",
     "section": "queries"
   },
+  "queries_staffEquipped": {
+    "signature": "sdk.client.queries.staffEquipped(handle)",
+    "description": "Whether the player wields a staff (it may autocast).",
+    "section": "queries"
+  },
   "queries_strengthBonus": {
     "signature": "sdk.client.queries.strengthBonus(handle, style)",
     "description": "The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear.",
@@ -662,6 +672,11 @@
   "queries_unmetRequirements": {
     "signature": "sdk.client.queries.unmetRequirements(requirement = {})",
     "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "section": "queries"
+  },
+  "queries_weaponInterface": {
+    "signature": "sdk.client.queries.weaponInterface(handle)",
+    "description": "The attack-style tab of the weapon the player wields (\"SHORTBOW\", \"STAFF\", \"UNARMED\"...; sdk.data.item's names), or null.",
     "section": "queries"
   },
   "queries_wildernessLevel": {
@@ -744,11 +759,6 @@
     "description": "Whether the player was seen casting a combat spell in the last few ticks (the cast animation; a client never sees which spell).",
     "section": "read"
   },
-  "read_client": {
-    "signature": "sdk.client.read.client(handle)",
-    "description": "Bot-only: the client SDK a server bot clicks through when its script has none bound (the brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do. Legacy: only the PvP engine calls it. A new script never does; it uses the `sdk` it is given (tests/bot-scripts-legacy-side-doors.test.cjs).",
-    "section": "read"
-  },
   "read_componentId": {
     "signature": "sdk.client.read.componentId(name)",
     "description": "The packed widget uid of `interface:component`, from the cache, or null.",
@@ -819,11 +829,6 @@
     "description": "The nearest visible player matching a name or pattern, or null.",
     "section": "read"
   },
-  "read_forceChat": {
-    "signature": "sdk.client.read.forceChat(handle, text)",
-    "description": "Bot-only: text over the player's head, without a chat message.",
-    "section": "read"
-  },
   "read_forceMoving": {
     "signature": "sdk.client.read.forceMoving(handle)",
     "description": "Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk.",
@@ -867,11 +872,6 @@
   "read_getClientEvents": {
     "signature": "sdk.client.read.getClientEvents({ method, sinceSerial = 0, limit = 100 } = {})",
     "description": "Everything else the client was told, in order: `{ serial, tick, method, args }`.",
-    "section": "read"
-  },
-  "read_getCombatStyle": {
-    "signature": "sdk.client.read.getCombatStyle()",
-    "description": "The selected attack style: its combat-tab button (slot) and fight type name.",
     "section": "read"
   },
   "read_getConnectionState": {
@@ -1069,11 +1069,6 @@
     "description": "The last text sent to a widget (packed group << 16 | child), or null.",
     "section": "read"
   },
-  "read_getWorldEntities": {
-    "signature": "sdk.client.read.getWorldEntities()",
-    "description": "Boats and other world entities the client draws.",
-    "section": "read"
-  },
   "read_hasVengeance": {
     "signature": "sdk.client.read.hasVengeance(handle)",
     "description": "Whether the player has Vengeance cast on it (the next hit it takes is partly returned).",
@@ -1219,11 +1214,6 @@
     "description": "NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles.",
     "section": "read"
   },
-  "read_onCooldown": {
-    "signature": "sdk.client.read.onCooldown(handle, kind)",
-    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
-    "section": "read"
-  },
   "read_online": {
     "signature": "sdk.client.read.online(handle)",
     "description": "Whether the player is in the world (logged in and placed).",
@@ -1329,11 +1319,6 @@
     "description": "The player's spellbook: \"normal\", \"ancient\" or \"lunar\".",
     "section": "read"
   },
-  "read_staffEquipped": {
-    "signature": "sdk.client.read.staffEquipped(handle)",
-    "description": "Whether the player wields a staff (it may autocast).",
-    "section": "read"
-  },
   "read_takeClient": {
     "signature": "sdk.client.read.takeClient()",
     "description": "Client updates since the last call (the MCP's per-call view).",
@@ -1367,11 +1352,6 @@
   "read_vengeanceReady": {
     "signature": "sdk.client.read.vengeanceReady(handle)",
     "description": "Whether Vengeance's cooldown is over for the player.",
-    "section": "read"
-  },
-  "read_weaponInterface": {
-    "signature": "sdk.client.read.weaponInterface(handle)",
-    "description": "The attack-style tab of the weapon the player wields (\"SHORTBOW\", \"STAFF\", \"UNARMED\"...; sdk.data.item's names), or null.",
     "section": "read"
   },
   "write_acceptCharacterDesign": {

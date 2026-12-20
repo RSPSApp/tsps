@@ -133,7 +133,7 @@ function review(sdk, state, foe, profile, { nowMs, smiteOnly = false, force = fa
 function restore(sdk, profile) {
   const me = sdk.client.read.self();
   const max = sdk.client.read.maxLevel(me, "prayer");
-  if (max <= 1 || sdk.client.read.level(me, "prayer") > Math.floor(max * (profile.restoreAtPrayerRatio ?? 0.15)) || sdk.client.read.onCooldown(me, "potion")) return false;
+  if (max <= 1 || sdk.client.read.level(me, "prayer") > Math.floor(max * (profile.restoreAtPrayerRatio ?? 0.15)) || sdk.client.queries.onCooldown(me, "potion")) return false;
   const slot = sdk.client.read.inventory(me).findIndex((entry) => ["Super restore", "Prayer potion", "Sanfew serum"].includes(sdk.data.server.potionName(entry?.id)));
   return Gear.use(sdk, slot);
 }

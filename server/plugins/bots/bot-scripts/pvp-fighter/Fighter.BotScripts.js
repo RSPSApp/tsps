@@ -46,7 +46,7 @@ function engaged(sdk, me, foe) {
 function startPotion(sdk, state, combat) {
   if (state.startPotionsDone) return false;
   const me = sdk.client.read.self();
-  if (sdk.client.read.onCooldown(me, "potion")) return true;
+  if (sdk.client.queries.onCooldown(me, "potion")) return true;
   state.startPotions ??= [];
   const slot = sdk.client.read.inventory(me).findIndex((entry) => {
     const name = sdk.data.server.potionName(entry?.id);

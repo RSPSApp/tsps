@@ -532,7 +532,7 @@ class PlayerActions {
   async sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `sailTo needs numeric coordinates, got (${x}, ${y})`);
     const deadline = this.sdk.client.read.tick() + timeoutTicks;
-    const boatNow = () => this.sdk.client.read.getWorldEntities().find((entity) => entity.aboard) ?? null;
+    const boatNow = () => this.sdk.client.queries.getWorldEntities().find((entity) => entity.aboard) ?? null;
     const tileOf = (boat) => ({ x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) });
     let route = null;
     let routeAt = 0;

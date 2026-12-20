@@ -37,7 +37,7 @@ const CLIENT_READS = [
   "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running", "runToggled", "frozen",
   "inventory", "itemAmount", "inventorySlot", "inventoryFull", "equipment", "spellbook", "attribute",
   "bankAmount", "bankItems", "bankBooths", "generalStoreShop", "presetsOpen", 
-  "autoRetaliate", "membersWorld", "membersArea",
+  "autoRetaliate",
   // combat a client sees
   "target", "attacker", "interacting", "inMulti", "canAttack",
   "weaponInterface", "staffEquipped", "casting", "autocastSpell",   "special", "specialEnergy", "specialActive", "specialStyle", "maxHit",
@@ -64,7 +64,6 @@ const CLIENT_READS = [
 // WHERE EACH READ COMES FROM. A client knows two kinds of thing, and `sdk` may use only those:
 //   packets   what the server SENT the client (the mirror in ClientView: inventory, chat, varbits, interfaces...). A client can
 //             never see more than it was sent, so a read built on it cannot leak. This is the goal for all live state.
-//   static    what a client has locally (the cache and the map: where things are placed, names, collision) or looks up (the wiki).
 //   rule      a game rule worked out from the above (canAttack, maxHit, canReachObject), or a world constant.
 //   own       the script's own: its clicks, speech, notes and log.
 //   server    a live read of the server's own objects, CLASSIFIED as client-visible and guarded (OWN_ONLY, view distance) but not
@@ -74,22 +73,22 @@ const CLIENT_READS = [
 //             the mirror records, so they stay here until the mirror records them.
 const READ_SOURCES = {
   packets: [
-    "moving", "animating", "onCooldown",
+    "moving", "animating",
     "inventory", "itemAmount", "inventorySlot", "inventoryFull", "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running",
     "specialEnergy", "specialActive", "equipment",
     "name", "index", "npcId", "location", "isPlayer", "nearbyPlayers", "localPlayers", "healthRatio", "overheadPrayers", "interacting", "npcsNear",
     "online", "connected", "playerNamed", "dying", "teleporting", "forceMoving", "frozen", "prayerActive", "prayersOn", "autoRetaliate",
-    "bankAmount", "bankItems", "spellbook", "runToggled", "teleblocked", "vengeanceReady", "presetsOpen", "weaponInterface", "staffEquipped",
+    "bankAmount", "bankItems", "spellbook", "runToggled", "teleblocked", "vengeanceReady", "presetsOpen",
     "target", "attacker",
     "busy", "casting", "autocastSpell", "special", "specialStyle", "hasVengeance", "aboard", "boatAt",
   ],
-  static: [], // the charter: empty and stays empty. Static facts are sdk.data (DATA_METHODS); a rule over the map or the quests is a query.
-
   rule: [
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
     "inLevelRange", "routeExists", "questComplete", "generalStoreShop", "tileBlocked", "nearestIndexedObject", "objectExists", "objectOptions", "objectsNamed", "bankBooths", "worldTag", "findObjects", "objectOnRoute", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
-    "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
+    "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "inWilderness", "wildernessTile",
     "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti",
+    // derived from the equipment and effect packets (reads), not raw packets themselves
+    "weaponInterface", "staffEquipped", "onCooldown",
   ],
   own: ["self", "setAttribute", "attribute", "log"],
   server: [],
@@ -100,7 +99,7 @@ const READ_SOURCES = {
 // resort, facts only server content knows, exported to committed JSON by scripts/player-sdk-data.cjs; a ceiling that only goes down
 // (tests/player-sdk-data.test.cjs). Each name is also the method of the query engine that answers it.
 const DATA_METHODS = Object.freeze({
-  cache: Object.freeze(["objectSites", "water"]),
+  cache: Object.freeze(["objectSites", "water", "membersWorld", "membersArea"]),
   db: Object.freeze(["drops", "shops", "itemValue"]),
   server: Object.freeze([
     "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "logIds",

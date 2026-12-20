@@ -61,9 +61,9 @@ function styleOfInterface(weaponInterface) {
 function styleOf(sdk, handle) {
   const read = sdk.client.read;
   const own = handle === self(sdk);
-  if (own && (read.casting(handle) || (read.autocastSpell(handle) != null && read.staffEquipped(handle)))) return "magic";
-  if (!own && read.staffEquipped(handle)) return "magic";
-  return styleOfInterface(read.weaponInterface(handle));
+  if (own && (read.casting(handle) || (read.autocastSpell(handle) != null && sdk.client.queries.staffEquipped(handle)))) return "magic";
+  if (!own && sdk.client.queries.staffEquipped(handle)) return "magic";
+  return styleOfInterface(sdk.client.queries.weaponInterface(handle));
 }
 
 /** The style this fighter was built for, from what it carries: hybrid with a staff or an autocast spell and another weapon, ranged with ammo or a thrown weapon, else melee. */

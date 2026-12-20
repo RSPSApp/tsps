@@ -48,7 +48,7 @@ const choose = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
 /** What the opponent's weapon shows it fights with: "ranged", "melee", or null (magic, unarmed). */
 function styleSeen(sdk, foe) {
-  const weapon = String(sdk.client.read.weaponInterface(foe) ?? "");
+  const weapon = String(sdk.client.queries.weaponInterface(foe) ?? "");
   if (!weapon || /STAFF|WAND|UNARMED/.test(weapon)) return null;
   if (/BOW|THROWN|CHINCHOMPA|BLOWPIPE|DART|KNIFE|JAVELIN|OBBY/.test(weapon)) return "ranged";
   return "melee";

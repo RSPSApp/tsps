@@ -67,7 +67,7 @@ function eat(sdk, state, profile, { f2p = false, nowMs }) {
     } else if (hp >= state.f2pWaiting) return false;
   }
   const slots = foodSlots(sdk);
-  if (!slots.length || read.onCooldown(me, "stun")) {
+  if (!slots.length || sdk.client.queries.onCooldown(me, "stun")) {
     state.f2pFollowUp = false;
     return false;
   }
@@ -77,7 +77,7 @@ function eat(sdk, state, profile, { f2p = false, nowMs }) {
   const plain = slots.find((slot) => !sdk.data.server.isComboFood(items[slot].id));
   const combo = slots.find((slot) => sdk.data.server.isComboFood(items[slot].id));
   const biggest = slots.reduce((best, slot) => (best === undefined || heal(slot) > heal(best) ? slot : best), undefined);
-  const first = !read.onCooldown(me, "food") && (followUp ? biggest : plain) !== undefined ? (followUp ? biggest : plain) : combo;
+  const first = !sdk.client.queries.onCooldown(me, "food") && (followUp ? biggest : plain) !== undefined ? (followUp ? biggest : plain) : combo;
   if (first === undefined || !Gear.use(sdk, first)) return false;
   state.f2pWaiting = null;
   let comboed = false;

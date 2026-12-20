@@ -25,6 +25,8 @@ const INTERNAL = new Set(["player"]);
 const QUERIES = new Set([
   ...READ_SOURCES.rule, "findPath", "sendFindPath", "planTravel", "unmetRequirements", "planSail", "isDoorTemporarilyBlocked", "questComplete", "getGroup", "accountMode", "getGroupStorage",
   "questStates", "questPoints", "diaryStates",
+  // derived from the equipment varps and the world-entity packets
+  "getCombatStyle", "getWorldEntities",
 ]);
 
 /** Derived writes that live on the SDK class: waits, and clicks composed with a search or a wait. */

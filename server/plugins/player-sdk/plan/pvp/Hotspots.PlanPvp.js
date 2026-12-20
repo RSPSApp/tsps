@@ -17,7 +17,7 @@ function toHotspot(place, spot) {
   return Object.freeze({
     ...place,
     // Free worlds only have f2p gear, which can't reach members combat bands.
-    combatLevelRange: spot.combat && server().client.queries.membersWorld() ? Object.freeze({ min: spot.combat[0], max: spot.combat[1] }) : undefined,
+    combatLevelRange: spot.combat && server().data.cache.membersWorld() ? Object.freeze({ min: spot.combat[0], max: spot.combat[1] }) : undefined,
     smiteOnly: spot.smite === true,
     // How often each bot here starts a fight; null: whenever it has a target.
     fightsPerHour: Number.isFinite(spot.fightsPerHour) ? Math.max(0, spot.fightsPerHour) : null,
@@ -37,7 +37,7 @@ function registry() {
   const all = Object.freeze([...hotspots.values()]);
   // On a free-to-play world only a free-to-play hotspot with its anchor in free land is usable.
   const usable = Object.freeze(all.filter((hotspot) =>
-    (server().client.queries.membersWorld() || hotspot.f2p) && !server().client.queries.membersArea(hotspot.anchor.x, hotspot.anchor.y)));
+    (server().data.cache.membersWorld() || hotspot.f2p) && !server().data.cache.membersArea(hotspot.anchor.x, hotspot.anchor.y)));
   loaded = { hotspots, all, usable };
   return loaded;
 }

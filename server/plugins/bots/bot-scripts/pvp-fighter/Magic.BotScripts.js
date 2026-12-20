@@ -46,7 +46,7 @@ function freezeTicksLeft(sdk, state, foe, nowMs) {
 /** Its autocast back on when a switch dropped it (an ancient staff casts ice; a free-to-play kit its own spell). */
 function keepAutocast(sdk, state) {
   const me = sdk.client.read.self();
-  if (!sdk.client.read.staffEquipped(me)) return false;
+  if (!sdk.client.queries.staffEquipped(me)) return false;
   const wanted = sdk.client.read.spellbook(me) === "ancient" ? Gear.offensiveSpell(sdk) : state.autocast ?? null;
   state.autocast ??= sdk.client.read.autocastSpell(me);
   if (!wanted || sdk.client.read.autocastSpell(me) === wanted) return false;
@@ -55,13 +55,13 @@ function keepAutocast(sdk, state) {
 }
 
 function meleeOpponent(sdk, foe) {
-  return sdk.client.read.isPlayer(foe) && !sdk.client.read.staffEquipped(foe) && !Gear.RANGED_INTERFACES.has(sdk.client.read.weaponInterface(foe));
+  return sdk.client.read.isPlayer(foe) && !sdk.client.queries.staffEquipped(foe) && !Gear.RANGED_INTERFACES.has(sdk.client.queries.weaponInterface(foe));
 }
 
 function canBind(sdk) {
   const me = sdk.client.read.self();
   if (sdk.client.read.spellbook(me) !== "normal") return false;
-  if (sdk.client.read.autocastSpell(me) || sdk.client.read.staffEquipped(me)) return true;
+  if (sdk.client.read.autocastSpell(me) || sdk.client.queries.staffEquipped(me)) return true;
   return sdk.client.read.inventory(me).some((entry) => entry?.id > 0 && Gear.STAFF_INTERFACES.has(sdk.data.db.item(entry.id)?.weaponInterface));
 }
 

@@ -345,3 +345,16 @@ test("no bot script changes its own account: nothing under plugins/bots/bot-scri
   const offenders = files.filter((file) => /\b(?:S|server|sdk\.server)\.setup\(/.test(fs.readFileSync(file, "utf8")));
   assert.deepEqual(offenders, [], "a script plays as a player does: its starting kit is the plan's setup or its default plan");
 });
+
+test("no engine world door: no bindWorld, bindServer or bindData anywhere, and the collect event carries only register", () => {
+  const offenders = [];
+  for (const file of [...filesUnder(path.join(SERVER, "plugins", "bots")), ...filesUnder(SDK)].filter((f) => /\.c?js$/.test(f))) {
+    const source = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "");
+    if (/\bbind(World|Server|Data)\b/.test(source)) offenders.push(path.relative(SERVER, file));
+  }
+  assert.deepEqual(offenders, []);
+  const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+  let event = null;
+  Scripts.collectScripts((name, payload) => { if (name === "sdk:collect-scripts") event = payload; }, () => {});
+  if (event) assert.deepEqual(Object.keys(event), ["register"], "a script registers itself and gets nothing else (no world, no server)");
+});

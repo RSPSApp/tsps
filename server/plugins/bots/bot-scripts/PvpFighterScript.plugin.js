@@ -62,7 +62,7 @@ const pvpFighter = {
     const result = Fighter.turn(sdk, state, {
       profile: profileOf(state.profileId),
       combat: Gear.combatIds(sdk),
-      f2p: !sdk.client.queries.membersWorld() || /^f2p/i.test(String(params.kit ?? "")),
+      f2p: !sdk.data.cache.membersWorld() || /^f2p/i.test(String(params.kit ?? "")),
       roster: params.briefing?.bots ?? [],
       fightsPerHour: Number.isFinite(params.fightsPerHour) ? params.fightsPerHour : settings.fightsPerHour ?? null,
       retreatChance: params.retreatChance,

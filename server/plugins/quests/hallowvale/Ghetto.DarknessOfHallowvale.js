@@ -156,6 +156,9 @@ module.exports = function attachGhetto(context) {
       sides: [[3640, 3253, 0], [3640, 3252, 0]] }),
   });
 
+  /** A wall loc's rotation: the edge of its tile it stands on (west, north, east, south). */
+  const WALL_SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+
   /** Ladder rotations: the way off the ladder on its upper floor (the lower floor is the opposite side). */
   const LADDER_BACK = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
@@ -859,9 +862,23 @@ module.exports = function attachGhetto(context) {
     return true;
   }
 
-  /** The shortcut doors (t7323): the messagebox, and locked on its continue. Ours: they stay shut until the quest is done. */
+  /** The shortcut doors (t7323): the messagebox, and locked on its continue, until the quest is done. */
   function shortcutDoor(player) {
     common.mesbox(player, TEXT.shortcutLocked(), (p) => common.sound(p, SOUND.LOCKED));
+    return true;
+  }
+
+  /**
+   * After the quest the shortcut doors let the player through (the Wiki's rewards: "Access to passage through two
+   * shortcut doors within Meiyerditch"; since 24 May 2018 no key is needed). The cache has no open form of the door
+   * and no recording shows one used, so the player steps across its edge with the door's sound and the door stays.
+   */
+  function useShortcutDoor(player, object) {
+    const tile = tileOf(object?.getLocation?.());
+    if (!tile) return false;
+    const [dx, dy] = WALL_SIDE[(object.getFace?.() ?? 0) & 3];
+    common.sound(player, SOUND.DOOR_OPEN);
+    stepThrough(player, { sides: [[tile.x, tile.y, tile.z], [tile.x + dx, tile.y + dy, tile.z]] });
     return true;
   }
 
@@ -924,12 +941,12 @@ module.exports = function attachGhetto(context) {
   /** Doors asks first for the locked door, the shortcut doors and the trapdoor's Close. */
   function claimDoor(request) {
     if (request.handled || !request.player) return;
-    if (doorOwned(request.player, request.objectId, optionOf(request))) request.handled = true;
+    if (doorOwned(request.player, request.objectId, optionOf(request), request.object)) request.handled = true;
   }
 
-  function doorOwned(player, objectId, option) {
+  function doorOwned(player, objectId, option, object) {
     if (objectId === LOC.LOCKED_DOOR) return lockedDoor(player);
-    if (objectId === LOC.SHORTCUT_DOOR && !complete(player)) return shortcutDoor(player);
+    if (objectId === LOC.SHORTCUT_DOOR) return complete(player) ? useShortcutDoor(player, object) : shortcutDoor(player);
     if (objectId === LOC.RUG && option === "Close" && definitionOf(player, objectId)?.id === TRANSFORM.TRAPDOOR_OPEN) {
       return closeTrapdoor(player);
     }
@@ -937,7 +954,7 @@ module.exports = function attachGhetto(context) {
   }
 
   function doorHook(event) {
-    return doorOwned(event.player, event.objectId, optionOf(event));
+    return doorOwned(event.player, event.objectId, optionOf(event), event.object);
   }
 
   // ---------------------------------------------------------------------------

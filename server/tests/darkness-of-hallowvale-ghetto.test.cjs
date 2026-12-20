@@ -315,6 +315,26 @@ test("once unlocked (2578 = 1), Open on the ghetto door swings it open at once, 
   assert.ok(seen.sounds.some(([id]) => id === 62));
 });
 
+test("after the quest a shortcut door lets the player through both ways; before it, it is locked (the Wiki's rewards)", (t) => {
+  // Wiki, Darkness of Hallowvale rewards: "Access to passage through two shortcut doors within Meiyerditch"; since the
+  // 24 May 2018 update no key is needed. The door at (3600,3213) stands on its tile's south edge (rotation 3).
+  const walk = (p) => { for (let i = 0; i < 4; i++) { tick(); p.getMovementQueue().process(); } };
+  const { p, seen } = player(t, 320, [3600, 3212, 0]);
+  assert.ok(click(p, 17973, "Open", [3600, 3213, 0], 3, 0));
+  walk(p);
+  assert.deepEqual(where(p), [3600, 3213, 0], "north through the door");
+  assert.ok(click(p, 17973, "Open", [3600, 3213, 0], 3, 0));
+  walk(p);
+  assert.deepEqual(where(p), [3600, 3212, 0], "and back south");
+  assert.equal(p.hasFlag?.("movement:ignore-clipping") === true, false, "clipping is back afterwards");
+  assert.ok(!seen.strings.some(([, text]) => /shortcut/i.test(text)), "no locked box");
+
+  const before = player(t, 310, [3600, 3212, 0]);
+  assert.ok(click(before.p, 17973, "Open", [3600, 3213, 0], 3, 0));
+  walk(before.p);
+  assert.deepEqual(where(before.p), [3600, 3212, 0], "still shut before the quest is done");
+});
+
 test("the ladder top: the wall (2598 = 1), the broken ladder (2), the mended ladder down (t2619-2635)", (t) => {
   const { p, seen } = player(t, 65, [3625, 3241, 2]);
   const vars = { ...p.getAttribute(VARS) }; delete vars[2598]; p.setAttribute(VARS, vars);

@@ -156,3 +156,40 @@ test("an infinite-stock shop shows its fixed count, and buying never lowers it",
   const general = open("Lumbridge General Store");
   assert.ok(general.stock.every((entry) => entry.quantity < 500), "a shop with real stock keeps its own counts");
 });
+
+// The count is the inventory's, not the enum's: dt2_vault_shop is in enum 4824 with farmer_supplies,
+// yet live shows the Mysterious Bandit's ring at 1, still 1 after a purchase (rsprox 232/03168
+// t13638 and t13994, a normal world). No shop opens on it yet, so one is mapped to it here.
+test("an infinite-stock inventory shows its own count: dt2_vault_shop shows 1, not enum 4824's 500", () => {
+  const id = shopId("Bandit Bargains");
+  ShopManager.inventoryId(id);
+  ShopManager.liveInventories.set(id, "dt2_vault_shop");
+  try {
+    assert.equal(ShopManager.infiniteStockCount(id), 1);
+    const vault = open("Bandit Bargains");
+    assert.equal(vault.packetInventory, CacheDefinitions.getInventoryId("dt2_vault_shop"));
+    assert.ok(vault.stock.length > 0);
+    for (const entry of vault.stock) assert.equal(entry.quantity, 1, `item ${entry.itemId} shows 1`);
+    const { itemId, slot } = vault.stock[0];
+    vault.player.getInventory().add(new Item(995, 100000), true);
+    ShopManager.handleWidgetAction(vault.player, { groupId: 300, childId: 16, buttonNum: 2, slot: slot + 1, itemId });
+    assert.equal(vault.player.getInventory().getAmount(itemId), 1, "the item was bought");
+    assert.equal(decodeShopOpen(vault.packets.at(-1)).stock.find((entry) => entry.itemId === itemId).quantity, 1, "still 1");
+    assert.equal(ShopManager.getOpenShop(vault.player).stock.find((entry) => entry.itemId === itemId).amount, 1);
+  } finally {
+    ShopManager.liveInventories.delete(id);
+  }
+  assert.equal(ShopManager.infiniteStockCount(id), null, "unmapped, it has real stock again");
+});
+
+// The agent MCP `shop` tool lists getOpenShop's amounts: they are the counts the client is sent.
+test("getOpenShop lists the count the client is sent", () => {
+  const farming = open("Farming Supplies");
+  const listed = ShopManager.getOpenShop(farming.player).stock;
+  assert.deepEqual(listed.map((entry) => entry.amount), farming.stock.map((entry) => entry.quantity));
+  assert.ok(listed.every((entry) => entry.amount === 500), "Farming Supplies lists 500");
+  const pub = open("The Auburn Pub");
+  assert.ok(ShopManager.getOpenShop(pub.player).stock.every((entry) => entry.amount === 100), "a pub lists 100");
+  const general = open("Lumbridge General Store");
+  assert.deepEqual(ShopManager.getOpenShop(general.player).stock.map((entry) => entry.amount), general.stock.map((entry) => entry.quantity));
+});

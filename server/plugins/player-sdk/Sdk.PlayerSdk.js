@@ -697,6 +697,30 @@ class PlayerSDK {
     return track(this.player(), this.core.World).hidden.get(widgetId) === true;
   }
 
+  /**
+   * The Slayer task as the client's task overlay and Rewards interface show it, from the Slayer varps and varbits the client was
+   * sent (slayer_target, slayer_count, slayer_count_original, slayer_target_bossid, slayer_master, slayer_points,
+   * slayer_tasks_completed), the task named from the cache's slayer_task table and the master from the Slayer plugin's master list (the
+   * name a player sees): `{ task, taskId, remaining, assigned, master, masterId, points,
+   * streak }`. `task` is the lower-case task name ("birds", a boss's own name on a boss task), null when it has none.
+   */
+  getSlayerTask() {
+    const varp = (name) => { const id = this.data.cache.varp(name); return id == null ? 0 : this.getVarp(id); };
+    const varbit = (name) => { const id = this.data.cache.varbit(name); return id == null ? 0 : this.getVarbit(id); };
+    const Slayer = require("../skills/slayer/Data.Slayer"); // the cache's slayer tables and the master list: the names a client shows
+    const data = Slayer.get();
+    const remaining = varp("slayer_count");
+    let task = remaining > 0 ? data.taskById.get(varp("slayer_target")) ?? null : null;
+    if (task && task.id === Slayer.BOSS_TASK_ID) task = data.bosses.get(varbit("slayer_target_bossid")) ?? task;
+    const master = data.masters.get(varbit("slayer_master")) ?? null;
+    return {
+      task: task?.name ? String(task.name).toLowerCase() : null, taskId: task ? task.id : null,
+      remaining: task ? remaining : 0, assigned: task ? varp("slayer_count_original") : 0,
+      master: master?.names?.[0] ?? null, masterId: master?.id ?? null,
+      points: varbit("slayer_points"), streak: varbit("slayer_tasks_completed"),
+    };
+  }
+
   /** A varp's value, as the client was told it. */
   getVarp(id) {
     return track(this.player(), this.core.World).widgets.vars.varps[id] ?? 0;

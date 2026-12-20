@@ -1009,6 +1009,11 @@
     "description": "Every skill: level, base level and experience.",
     "section": "read"
   },
+  "read_getSlayerTask": {
+    "signature": "sdk.client.read.getSlayerTask()",
+    "description": "The Slayer task as the client's task overlay and Rewards interface show it, from the Slayer varps and varbits the client was sent (slayer_target, slayer_count, slayer_count_original, slayer_target_bossid, slayer_master, slayer_points, slayer_tasks_completed), the task named from the cache's slayer_task table and the master from the Slayer plugin's master list (the name a player sees): `{ task, taskId, remaining, assigned, master, masterId, points, streak }`. `task` is the lower-case task name (\"birds\", a boss's own name on a boss task), null when it has none.",
+    "section": "read"
+  },
   "read_getState": {
     "signature": "sdk.client.read.getState({ radius = DEFAULT_RADIUS } = {})",
     "description": "The whole client view in one object, as rs-sdk's getState(). Builds every part, so call the targeted reads (getInventory, findNearbyNpc, ...) in loops that run every tick.",

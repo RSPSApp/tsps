@@ -1,9 +1,11 @@
+import { recorder } from "../common/debug/FrameRecorder";
+import { ProfileWidget } from "../components/ProfileWidget";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { RenderStatsOverlay } from "../components/RenderStatsOverlay";
 import { OsrsLoadingBar } from "../components/OsrsLoadingBar";
 // Legacy CSS menu and React minimap/orbs removed in favor of widget-based rendering
-import { subscribeChatMessages, subscribeHandshake } from "../network/ServerConnection";
+import { subscribeHandshake } from "../network/ServerConnection";
 import { DownloadProgress } from "../rs/cache/CacheFiles";
 import { Canvas } from "../ui/Canvas";
 import { formatBytes } from "../common/utils/BytesUtil";
@@ -23,9 +25,11 @@ import {
     isPortraitLeftHanded, subscribePortraitHandedness, PORTRAIT_COMPONENTS,
 } from "./plugins/portraitmode/PortraitLayout";
 import { isDisplayFpsOn } from "./performance/DisplayFps";
-import { FirstPersonPlugin } from "./plugins/firstperson/FirstPersonPlugin";
+import type { Plugin } from "@runelite/client/plugins/Plugin";
 import { ProtocolNoticeBanner } from "./ProtocolNoticeBanner";
 import type { ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
+
+type FirstPersonPlugin = Plugin & { isActive(): boolean; exitCameraMode(): void };
 
 interface OsrsContainerProps {
     osrsClient: OsrsClient;
@@ -116,7 +120,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
         const safezone = manager.getWidgetByUid(PORTRAIT_COMPONENTS.safezone);
         if (safezone) manager.invalidateWidget(safezone, "portrait settings");
     }, [osrsClient, leftHanded, allowPortrait]);
-    const closeCamera = osrsClient.runeLite.pluginManager.getPlugin(FirstPersonPlugin);
+    const closeCamera = osrsClient.runeLite.pluginManager.getPluginByKey<FirstPersonPlugin>("firstpersonplugin");
     const [closeCameraActive, setCloseCameraActive] = useState(() => closeCamera?.isActive() ?? false);
     const [renderer, setRenderer] = useState<GameRenderer>(osrsClient.renderer);
 
@@ -131,11 +135,6 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
 
     const [, forceStatsOverlayRefresh] = useState(0);
 
-    const [fishingStatus, setFishingStatus] = useState<{ label: string; detail: string } | null>(
-        null,
-    );
-
-    const fishingStatusTimer = useRef<number | undefined>(undefined);
 
     // Legacy CSS menu props removed
 
@@ -159,7 +158,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                     const fps = shown ? String(Math.round(renderer.stats.frameTimeFps)) : "";
                     if (fpsCounter.textContent !== fps) fpsCounter.textContent = fps;
                 }
-                setCloseCameraActive(osrsClient.runeLite.pluginManager.getPlugin(FirstPersonPlugin)?.isActive() ?? false);
+                setCloseCameraActive(osrsClient.runeLite.pluginManager.getPluginByKey<FirstPersonPlugin>("firstpersonplugin")?.isActive() ?? false);
                 if (!hideUi && osrsClient.hoverOverlayEnabled) {
                     forceStatsOverlayRefresh(renderer.stats.frameCount | 0);
                 }
@@ -286,88 +285,6 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
         });
     }, [osrsClient]);
 
-    const updateFishingStatus = useCallback((detail?: string) => {
-        if (fishingStatusTimer.current) {
-            window.clearTimeout(fishingStatusTimer.current);
-
-            fishingStatusTimer.current = undefined;
-        }
-
-        if (!detail) {
-            setFishingStatus(null);
-
-            return;
-        }
-
-        setFishingStatus({ label: "Fishing", detail });
-
-        fishingStatusTimer.current = window.setTimeout(() => {
-            setFishingStatus(null);
-
-            fishingStatusTimer.current = undefined;
-        }, 4000);
-    }, []);
-
-    useEffect(() => {
-        const unsubscribe = subscribeChatMessages((msg) => {
-            if (!msg || msg.messageType !== "game" || typeof msg.text !== "string") {
-                return;
-            }
-
-            const normalized = msg.text.trim().toLowerCase();
-
-            const startTriggers = [
-                "attempt to catch",
-
-                "catch some",
-
-                "fail to catch anything",
-
-                "haul in",
-            ];
-
-            const stopTriggers = [
-                "stop fishing",
-
-                "run out of bait",
-
-                "run out of feathers",
-
-                "run out of karambwanji",
-
-                "too full to hold any more fish",
-
-                "you don't have any",
-            ];
-
-            if (startTriggers.some((phrase) => normalized.includes(phrase))) {
-                updateFishingStatus(msg.text);
-
-                return;
-            }
-
-            if (normalized.includes("minnow") && normalized.includes("catch")) {
-                updateFishingStatus(msg.text);
-
-                return;
-            }
-
-            if (stopTriggers.some((phrase) => normalized.includes(phrase))) {
-                updateFishingStatus(undefined);
-            }
-        });
-
-        return () => {
-            unsubscribe();
-
-            if (fishingStatusTimer.current) {
-                window.clearTimeout(fishingStatusTimer.current);
-
-                fishingStatusTimer.current = undefined;
-            }
-        };
-    }, [updateFishingStatus]);
-
     let loadingBarOverlay: JSX.Element | undefined = undefined;
 
     if (downloadProgress) {
@@ -426,13 +343,6 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                                         {osrsClient.debugText}
                                     </div>
 
-                                    {fishingStatus && (
-                                        <div className="skill-status content-text">
-                                            <div className="label">Fishing</div>
-
-                                            <div className="detail">{fishingStatus.detail}</div>
-                                        </div>
-                                    )}
                                 </>
                             )}
                         </div>
@@ -498,6 +408,8 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                     mobile={mobileGameframe}
                 />
             )}
+
+            {recorder && <ProfileWidget recorder={recorder} />}
 
             {/* Debug controls sidebar (Leva) - top-left corner, ?debug only */}
 

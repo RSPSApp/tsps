@@ -201691,7 +201691,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "uuF7Y6"
               }
             ]
@@ -201713,7 +201713,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "st00bT"
               }
             ]
@@ -226159,8 +226159,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "meN6p-"
+                              "reference": "same",
+                              "id": "6rs5An"
                             }
                           ]
                         },
@@ -226398,8 +226398,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "-k0x9t"
+                              "reference": "same",
+                              "id": "nXhZYA"
                             }
                           ]
                         },
@@ -226598,8 +226598,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "nfRiev"
+                              "reference": "same",
+                              "id": "M5EFZJ"
                             }
                           ]
                         },
@@ -226793,8 +226793,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "Wyr9m0"
+                              "reference": "same",
+                              "id": "45loUK"
                             }
                           ]
                         },
@@ -226983,8 +226983,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "OnlmLF"
+                              "reference": "same",
+                              "id": "3vTRXp"
                             }
                           ]
                         },
@@ -244771,7 +244771,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "Y93QMT"
                 }
               ]
@@ -244816,7 +244816,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "T-li_N"
                         }
                       ]
@@ -244843,7 +244843,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "zLGEJo"
                         }
                       ]
@@ -244875,7 +244875,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "UOGt-m"
                         }
                       ]
@@ -244918,7 +244918,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "dGbyUw"
                         }
                       ]
@@ -389089,7 +389089,7 @@
                       ]
                     },
                     {
-                      "text": "Ok, I'll go do that then.",
+                      "text": "Ok, I'll do that then.",
                       "steps": [
                         {
                           "player": "Ok, I'll do that then."
@@ -389198,7 +389198,7 @@
                               "steps": [
                                 {
                                   "type": "call",
-                                  "branch": "jump-aa61897514297342"
+                                  "branch": "jump-3cf0e2919a182a3e"
                                 }
                               ]
                             }
@@ -389589,7 +389589,7 @@
           "type": "end"
         }
       ],
-      "jump-aa61897514297342": [
+      "jump-3cf0e2919a182a3e": [
         {
           "player": "Ok, I'll do that then."
         },
@@ -413128,7 +413128,7 @@
         },
         {
           "type": "choice",
-          "prompt": "What would you like to say?",
+          "prompt": "What do you want to ask?",
           "options": [
             {
               "text": "Where is this place?",
@@ -413220,114 +413220,9 @@
                   "npc": "Also, beware. Those imps walking around the maze do not like the fact that their kindred spirits are being captured and will attempt to steal any full jars you have on you, setting the implings free."
                 },
                 {
-                  "type": "choice",
-                  "prompt": "What would you like to say?",
-                  "options": [
-                    {
-                      "text": "Tell me more about these jars.",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:jars"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Tell me more about these thieving imps.",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:imps"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "So what's this equipment you can give me then?",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:equipment"
-                        },
-                        {
-                          "type": "choice",
-                          "prompt": "What would you like to say?",
-                          "options": [
-                            {
-                              "text": "Tell me more about these jars.",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:jars"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Tell me more about these thieving imps.",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:imps"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Do you have some spare equipment I can use?",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:ask-equipment"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Can I buy a few impling jars?",
-                              "steps": [
-                                {
-                                  "type": "call",
-                                  "branch": "elnock:buy-jars"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "Thanks, I'll get going.",
-                              "steps": [
-                                {
-                                  "type": "end"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Do you have some spare equipment I can use?",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:ask-equipment"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Can I buy a few impling jars?",
-                      "steps": [
-                        {
-                          "type": "call",
-                          "branch": "elnock:buy-jars"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "text": "Can you tell me about the wheat?",
-              "steps": [
-                {
-                  "type": "call",
-                  "branch": "elnock:wheat"
+                  "type": "jump",
+                  "reference": "other",
+                  "id": "kCxvOd"
                 }
               ]
             },
@@ -413361,47 +413256,7 @@
       ],
       "standard-dialogue-after-learning-how-to-catch-implings-from-elnock": [
         {
-          "npc": "Ah, good day, it's you again. What can I do for you?"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has an Impling scroll in their inventory:",
-          "steps": [
-            {
-              "npc": "Ah, I notice you don't own an impling collector's scroll."
-            },
-            {
-              "type": "choice",
-              "prompt": "Do you want an impling collector's scroll?",
-              "options": [
-                {
-                  "text": "Yes, please",
-                  "steps": [
-                    {
-                      "type": "message",
-                      "text": "Elnock gives you a scroll. If you check it whilst in the maze, you will see how many of each impling you have captured.",
-                      "id": "ttn9iM"
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                },
-                {
-                  "text": "No, thanks.",
-                  "steps": [
-                    {
-                      "player": "No thanks."
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "gwksRe"
+          "npc": "Ah, good day, it's you again. Would you like to trade, or get an impling collector's scroll? Or can I help you some other way?"
         },
         {
           "type": "choice",
@@ -413416,7 +413271,7 @@
                   "npc": "Certainly."
                 },
                 {
-                  "npc": "Firstly you will need a butterfly net in which to catch them and at least one special impling jar to store an impling."
+                  "npc": "Firstly you will need an insect net in which to catch them and at least one special impling jar to store an impling."
                 },
                 {
                   "npc": "You will also require some experience as a Hunter since these creatures are elusive. The more immature implings require less experience, but some of the rarer implings are extraordinarily hard to find and catch."
@@ -413465,6 +413320,35 @@
                         },
                         {
                           "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
+                        },
+                        {
+                          "npc": "Would you like to buy some?"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "Would you like to buy some impling jars?",
+                          "options": [
+                            {
+                              "text": "Yes",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "below",
+                                  "id": "VFlOPl"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "No",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "previous",
+                                  "id": "ClzAgm"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     },
@@ -413482,6 +413366,11 @@
                         },
                         {
                           "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "previous",
+                          "id": "r2RVa4"
                         }
                       ]
                     },
@@ -413501,13 +413390,18 @@
                           "npc": "steal jarred implings from you."
                         },
                         {
-                          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
+                          "npc": "Secondly, I have magical insect nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
                         },
                         {
                           "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
                         },
                         {
                           "npc": "a limited number of charges) without having to carry a pack full of them."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "previous",
+                          "id": "upSEyN"
                         }
                       ]
                     },
@@ -413515,14 +413409,88 @@
                       "text": "Do you have some spare equipment I can use?",
                       "steps": [
                         {
-                          "player": "Do you have some spare equipment I can use?"
+                          "type": "condition",
+                          "text": "If the player has not received free equipment from Elnock before:",
+                          "steps": [
+                            {
+                              "npc": "Yes! I have some spare equipment for you."
+                            },
+                            {
+                              "npc": "There you go. You have everything you need now."
+                            },
+                            {
+                              "type": "action",
+                              "text": "(Elnock gives the player one Insect net and seven Impling jars.)",
+                              "id": "m0LY6U"
+                            }
+                          ],
+                          "id": "4Su830"
                         },
                         {
-                          "type": "call",
-                          "branch": "elnock:free-equipment"
+                          "type": "condition",
+                          "text": "If the player has already received free equipment from Elnock before:",
+                          "steps": [
+                            {
+                              "npc": "I have already given you some equipment."
+                            }
+                          ],
+                          "id": "1qUXOp"
                         },
                         {
-                          "type": "end"
+                          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
+                        },
+                        {
+                          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "What would you like to say?",
+                          "options": [
+                            {
+                              "text": "Can you tell me about the wheat?",
+                              "steps": [
+                                {
+                                  "player": "Can you tell me about the wheat?"
+                                },
+                                {
+                                  "type": "jump",
+                                  "id": "AxM-qE",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-abf90851addfbdfe"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Thanks, I'll get going",
+                              "steps": [
+                                {
+                                  "player": "Thanks, I'll get going"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Can I buy a few impling jars?",
+                      "steps": [
+                        {
+                          "player": "Can I buy a few impling jars?"
+                        },
+                        {
+                          "type": "jump",
+                          "id": "gZOGII",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8a63ab4246549b62"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -413564,14 +413532,85 @@
               "text": "Do you have some spare equipment I can use?",
               "steps": [
                 {
-                  "player": "Do you have some spare equipment I can use?"
+                  "npc": "I have already given you some equipment."
                 },
                 {
-                  "type": "call",
-                  "branch": "elnock:free-equipment"
+                  "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
                 },
                 {
-                  "type": "end"
+                  "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                },
+                {
+                  "type": "choice",
+                  "prompt": "What would you like to say?",
+                  "options": [
+                    {
+                      "text": "Can you tell me about the wheat?",
+                      "steps": [
+                        {
+                          "player": "Can you tell me about the wheat?"
+                        },
+                        {
+                          "type": "jump",
+                          "id": "8_Lfqj",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-8cde8726abc3899c"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Thanks, I'll get going",
+                      "steps": [
+                        {
+                          "player": "Thanks, I'll get going"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Can I have an impling collector's scroll, please?",
+              "steps": [
+                {
+                  "player": "Can I have an impling collector's scroll, please?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player doesn't have an impling scroll in their inventory",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "Elnock gives you a scroll. If you check it whilst in the maze you will see how many of each impling you have captured.",
+                      "id": "7FNKzx"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "initial",
+                      "id": "J1elPz"
+                    }
+                  ],
+                  "id": "Axj97G"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has an impling scroll in their inventory",
+                  "steps": [
+                    {
+                      "npc": "You've already got one with you - carrying more won't help! You can always get replacements from me if you lost it."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "initial",
+                      "id": "eUhm_h"
+                    }
+                  ],
+                  "id": "r8nOlr"
                 }
               ]
             },
@@ -413582,14 +413621,14 @@
                   "player": "Can you tell me about the wheat?"
                 },
                 {
-                  "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
+                  "npc": "The wheat here can be hard to push through and pushing through it can make you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle. I call it"
                 },
                 {
-                  "npc": "I call it the Farmer's Affinity."
+                  "npc": "the Farmer's Affinity."
                 },
                 {
                   "type": "condition",
-                  "text": "If the player turned Strengh XP on for pushing wheat:",
+                  "text": "If the player turned Strength XP on for pushing wheat:",
                   "steps": [
                     {
                       "player": "What if I didn't want to become stronger pushing through the wheat?"
@@ -413599,15 +413638,13 @@
                     },
                     {
                       "type": "choice",
-                      "prompt": "Turn wheat Strengh XP OFF?",
+                      "prompt": "Turn wheat Strength XP OFF?",
                       "options": [
                         {
                           "text": "Yes",
                           "steps": [
                             {
-                              "type": "action",
-                              "text": "You will no longer get Strength XP pushing through the wheat.",
-                              "id": "0SHgjt"
+                              "type": "end"
                             }
                           ]
                         },
@@ -413622,34 +413659,22 @@
                       ]
                     }
                   ],
-                  "id": "sGUF9g"
+                  "id": "RLcgCm"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player turned Strengh XP off for pushing wheat:",
+                  "text": "If the player turned Strength XP off for pushing wheat:",
                   "steps": [
                     {
-                      "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
-                    },
-                    {
-                      "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
-                    },
-                    {
-                      "type": "unavailable",
-                      "id": "-azHS5"
+                      "player": "I want to become stronger pushing through the wheat."
                     },
                     {
                       "type": "choice",
+                      "prompt": "Turn wheat Strengh XP ON?",
                       "options": [
                         {
                           "text": "Yes",
-                          "steps": [
-                            {
-                              "type": "action",
-                              "text": "You will once again get Strength XP pushing through the wheat.",
-                              "id": "tkBmXQ"
-                            }
-                          ]
+                          "steps": []
                         },
                         {
                           "text": "No",
@@ -413658,7 +413683,7 @@
                       ]
                     }
                   ],
-                  "id": "AttdzK"
+                  "id": "i24PKa"
                 }
               ]
             },
@@ -413686,6 +413711,20 @@
                 },
                 {
                   "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player doesn't have enough coins on them",
+                  "steps": [
+                    {
+                      "player": "I haven't got enough coins to buy any at the moment."
+                    },
+                    {
+                      "type": "unavailable",
+                      "id": "5Xogzk"
+                    }
+                  ],
+                  "id": "U0X7HU"
                 },
                 {
                   "type": "input",
@@ -413797,241 +413836,19 @@
       ]
     },
     "branches": {
-      "elnock:jars": [
+      "jump-abf90851addfbdfe": [
         {
-          "npc": "You cannot use an ordinary butterfly jar as a container as the implings will escape from them with ease. However, I have done some investigation and have come up with a solution - if a butterfly jar is coated"
-        },
-        {
-          "npc": "with a thin layer of a substance noxious to them they become incapable of escape."
-        },
-        {
-          "player": "What substance is that, then?"
-        },
-        {
-          "npc": "I have tried a few experiments with the help of a friend back home, and it turns out that a combination of anchovy oil and flowers - marigolds, rosemary or nasturtiums - will work."
-        },
-        {
-          "player": "How do you make anchovy oil then?"
-        },
-        {
-          "npc": "I'd grind up some cooked anchovies and pass them through a sieve."
-        },
-        {
-          "player": "Where do I make these jars?"
-        },
-        {
-          "npc": "Well, I believe there is a chemist in Rimmington that has a small still that you could use."
-        },
-        {
-          "player": "Is there anywhere I can buy these jars?"
-        },
-        {
-          "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
-        }
-      ],
-      "elnock:imps": [
-        {
-          "player": "Tell me more about these thieving imps."
-        },
-        {
-          "npc": "Imps and implings appear to be related, and the imps here are quite protective of their smaller relations. If you allow them to get too close then they will attempt to steal jarred implings from your pack, if you have them."
-        },
-        {
-          "npc": "They will then set them free, dropping your jar on the floor. So, if you're quick, you may be able to catch it again."
-        },
-        {
-          "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
-        }
-      ],
-      "elnock:equipment": [
-        {
-          "player": "So what's this equipment you can give me, then?"
-        },
-        {
-          "npc": "I have been given permission by my clients to give three pieces of equipment to able hunters."
-        },
-        {
-          "npc": "Firstly, I have some imp deterrent. If you bring me three baby implings, two young implings and one gourmet impling already jarred, I will give you a vial. Imps don't like the smell, so they will be less likely to"
-        },
-        {
-          "npc": "steal jarred implings from you."
-        },
-        {
-          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
-        },
-        {
-          "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
-        },
-        {
-          "npc": "a limited number of charges) without having to carry a pack full of them."
-        }
-      ],
-      "elnock:wheat": [
-        {
-          "player": "Can you tell me about the wheat?"
-        },
-        {
-          "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
-        },
-        {
-          "npc": "I call it the Farmer's Affinity."
-        },
-        {
-          "type": "condition",
-          "text": "If the player turned Strengh XP on for pushing wheat:",
+          "type": "jump",
+          "id": "8_Lfqj",
           "steps": [
             {
-              "player": "What if I didn't want to become stronger pushing through the wheat?"
-            },
-            {
-              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
-            },
-            {
-              "type": "choice",
-              "prompt": "Turn wheat Strengh XP OFF?",
-              "options": [
-                {
-                  "text": "Yes",
-                  "steps": [
-                    {
-                      "type": "action",
-                      "text": "You will no longer get Strength XP pushing through the wheat.",
-                      "id": "0SHgjt"
-                    }
-                  ]
-                },
-                {
-                  "text": "No",
-                  "steps": [
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "sGUF9g"
-        },
-        {
-          "type": "condition",
-          "text": "If the player turned Strengh XP off for pushing wheat:",
-          "steps": [
-            {
-              "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
-            },
-            {
-              "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
-            },
-            {
-              "type": "unavailable",
-              "id": "-azHS5"
-            },
-            {
-              "type": "choice",
-              "options": [
-                {
-                  "text": "Yes",
-                  "steps": [
-                    {
-                      "type": "action",
-                      "text": "You will once again get Strength XP pushing through the wheat.",
-                      "id": "tkBmXQ"
-                    }
-                  ]
-                },
-                {
-                  "text": "No",
-                  "steps": []
-                }
-              ]
-            }
-          ],
-          "id": "AttdzK"
-        }
-      ],
-      "elnock:free-equipment": [
-        {
-          "type": "condition",
-          "text": "If the player has already recieved free equiment from Elnock before:",
-          "steps": [
-            {
-              "npc": "I have already given you some equipment."
-            }
-          ],
-          "id": "pthpXb"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has not recieved free equipment from Elnock before and does not have enough inventory space:",
-          "steps": [
-            {
-              "npc": "You'd better clear some space in your inventory for a butterfly net and 7 jars and a collector's scroll, then."
-            },
-            {
-              "type": "end"
-            }
-          ],
-          "id": "elnock:no-room"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has not recieved free equipment from Elnock before:",
-          "steps": [
-            {
-              "type": "action",
-              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
-              "id": "YbxoJ0"
-            },
-            {
-              "npc": "There you go. You have everything you need now."
-            }
-          ],
-          "id": "lGubNC"
-        },
-        {
-          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
-        },
-        {
-          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
-        }
-      ],
-      "elnock:ask-equipment": [
-        {
-          "player": "Do you have some spare equipment I can use?"
-        },
-        {
-          "type": "call",
-          "branch": "elnock:free-equipment"
-        },
-        {
-          "type": "choice",
-          "prompt": "What would you like to say?",
-          "options": [
-            {
-              "text": "Can you tell me about the wheat?",
-              "steps": [
-                {
-                  "type": "call",
-                  "branch": "elnock:wheat"
-                }
-              ]
-            },
-            {
-              "text": "Thanks, I'll get going.",
-              "steps": [
-                {
-                  "type": "end"
-                }
-              ]
+              "type": "call",
+              "branch": "jump-8cde8726abc3899c"
             }
           ]
         }
       ],
-      "elnock:buy-jars": [
-        {
-          "player": "Can I buy a few impling jars?"
-        },
+      "jump-8a63ab4246549b62": [
         {
           "type": "condition",
           "text": "If the player already purchased 10 jars for the day:",
@@ -414050,6 +413867,20 @@
         },
         {
           "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player doesn't have enough coins on them",
+          "steps": [
+            {
+              "player": "I haven't got enough coins to buy any at the moment."
+            },
+            {
+              "type": "unavailable",
+              "id": "5Xogzk"
+            }
+          ],
+          "id": "U0X7HU"
         },
         {
           "type": "input",
@@ -414153,6 +413984,81 @@
             }
           ],
           "id": "gY5Fr3"
+        }
+      ],
+      "jump-8cde8726abc3899c": [
+        {
+          "npc": "The wheat here can be hard to push through and pushing through it can make you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle. I call it"
+        },
+        {
+          "npc": "the Farmer's Affinity."
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strength XP on for pushing wheat:",
+          "steps": [
+            {
+              "player": "What if I didn't want to become stronger pushing through the wheat?"
+            },
+            {
+              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strength XP OFF?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "RLcgCm"
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strength XP off for pushing wheat:",
+          "steps": [
+            {
+              "player": "I want to become stronger pushing through the wheat."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strengh XP ON?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "i24PKa"
         }
       ]
     }
@@ -425302,8 +425208,8 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "eCOg7h"
+                                  "reference": "without",
+                                  "id": "UHHQsC"
                                 }
                               ],
                               "id": "ltShnW"
@@ -425383,8 +425289,8 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "5_VNHF"
+                                  "reference": "same",
+                                  "id": "AstnMp"
                                 }
                               ],
                               "id": "Qt5SsF"
@@ -425464,8 +425370,8 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "v1wKE1"
+                                  "reference": "same",
+                                  "id": "vx60m3"
                                 }
                               ],
                               "id": "UZueD-"
@@ -425501,8 +425407,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "TtOJEI"
+                              "reference": "same",
+                              "id": "IPolu3"
                             }
                           ],
                           "id": "nP0BFo"
@@ -425535,8 +425441,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "cv-3Pn"
+                              "reference": "same",
+                              "id": "ghj2b_"
                             }
                           ],
                           "id": "jNUi7l"
@@ -425569,8 +425475,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "7RiQQ2"
+                              "reference": "same",
+                              "id": "KckBDZ"
                             }
                           ],
                           "id": "tV-rCx"
@@ -425634,8 +425540,8 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "MJ274y"
+                                  "reference": "without",
+                                  "id": "z7Hlrl"
                                 }
                               ],
                               "id": "ID2g2e"
@@ -425682,8 +425588,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "fjttSt"
+                              "reference": "same",
+                              "id": "YF2oHy"
                             }
                           ],
                           "id": "UITbMi"
@@ -425758,8 +425664,8 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "N984vL"
+                                  "reference": "without",
+                                  "id": "xuGhus"
                                 }
                               ],
                               "id": "jn7GNV"
@@ -425784,8 +425690,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "ulDVyX"
+                              "reference": "same",
+                              "id": "OSQ8dP"
                             }
                           ],
                           "id": "IjQl8E"
@@ -425881,8 +425787,8 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "Z7PQAj"
+                                  "reference": "without",
+                                  "id": "ltyFIz"
                                 }
                               ],
                               "id": "tvIsTj"
@@ -425907,8 +425813,8 @@
                             },
                             {
                               "type": "jump",
-                              "reference": "other",
-                              "id": "xKooVQ"
+                              "reference": "same",
+                              "id": "uG2A2d"
                             }
                           ],
                           "id": "_jqWMv"
@@ -427776,8 +427682,8 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "eCOg7h"
+                          "reference": "without",
+                          "id": "UHHQsC"
                         }
                       ],
                       "id": "ltShnW"
@@ -427857,8 +427763,8 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "5_VNHF"
+                          "reference": "same",
+                          "id": "AstnMp"
                         }
                       ],
                       "id": "Qt5SsF"
@@ -427938,8 +427844,8 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "v1wKE1"
+                          "reference": "same",
+                          "id": "vx60m3"
                         }
                       ],
                       "id": "UZueD-"
@@ -427975,8 +427881,8 @@
                     },
                     {
                       "type": "jump",
-                      "reference": "other",
-                      "id": "TtOJEI"
+                      "reference": "same",
+                      "id": "IPolu3"
                     }
                   ],
                   "id": "nP0BFo"
@@ -428009,8 +427915,8 @@
                     },
                     {
                       "type": "jump",
-                      "reference": "other",
-                      "id": "cv-3Pn"
+                      "reference": "same",
+                      "id": "ghj2b_"
                     }
                   ],
                   "id": "jNUi7l"
@@ -428043,8 +427949,8 @@
                     },
                     {
                       "type": "jump",
-                      "reference": "other",
-                      "id": "7RiQQ2"
+                      "reference": "same",
+                      "id": "KckBDZ"
                     }
                   ],
                   "id": "tV-rCx"
@@ -428108,8 +428014,8 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "MJ274y"
+                          "reference": "without",
+                          "id": "z7Hlrl"
                         }
                       ],
                       "id": "ID2g2e"
@@ -428156,8 +428062,8 @@
                     },
                     {
                       "type": "jump",
-                      "reference": "other",
-                      "id": "fjttSt"
+                      "reference": "same",
+                      "id": "YF2oHy"
                     }
                   ],
                   "id": "UITbMi"
@@ -428242,8 +428148,8 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "N984vL"
+                          "reference": "without",
+                          "id": "xuGhus"
                         }
                       ],
                       "id": "jn7GNV"
@@ -428268,8 +428174,8 @@
                     },
                     {
                       "type": "jump",
-                      "reference": "other",
-                      "id": "ulDVyX"
+                      "reference": "same",
+                      "id": "OSQ8dP"
                     }
                   ],
                   "id": "IjQl8E"
@@ -428375,8 +428281,8 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "Z7PQAj"
+                          "reference": "without",
+                          "id": "ltyFIz"
                         }
                       ],
                       "id": "tvIsTj"
@@ -428401,8 +428307,8 @@
                     },
                     {
                       "type": "jump",
-                      "reference": "other",
-                      "id": "xKooVQ"
+                      "reference": "same",
+                      "id": "uG2A2d"
                     }
                   ],
                   "id": "_jqWMv"
@@ -432577,7 +432483,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "Xl0nLd"
               }
             ]
@@ -432614,7 +432520,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "NGcUfp"
               }
             ]
@@ -432642,7 +432548,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "J01icz"
               }
             ]
@@ -432658,7 +432564,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "lUHMlH"
               }
             ]
@@ -524294,7 +524200,7 @@
                                                             },
                                                             {
                                                               "type": "jump",
-                                                              "reference": "other",
+                                                              "reference": "same",
                                                               "id": "rwN_dy"
                                                             }
                                                           ]
@@ -524826,7 +524732,7 @@
                                                                                     },
                                                                                     {
                                                                                       "type": "jump",
-                                                                                      "reference": "other",
+                                                                                      "reference": "same",
                                                                                       "id": "9mj98Y"
                                                                                     }
                                                                                   ]
@@ -525379,7 +525285,7 @@
                                                                     },
                                                                     {
                                                                       "type": "jump",
-                                                                      "reference": "other",
+                                                                      "reference": "same",
                                                                       "id": "AyDx1c"
                                                                     }
                                                                   ]
@@ -615078,7 +614984,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "Ht0gUA"
                 }
               ]
@@ -636467,7 +636373,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "YKUxa0"
                 }
               ]
@@ -636489,7 +636395,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "_yyvMt"
                 }
               ]
@@ -636508,7 +636414,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "7M8MEr"
                 }
               ]
@@ -636598,7 +636504,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "pYbOp5"
                 }
               ]
@@ -653684,7 +653590,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "ynlmIp"
               }
             ]
@@ -653712,7 +653618,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "GpTv1g"
               }
             ]
@@ -653734,7 +653640,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "S1Q4J8"
               }
             ]
@@ -657453,7 +657359,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "BjqN2L"
               }
             ]
@@ -661394,7 +661300,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "gNsneP"
                         }
                       ]
@@ -661428,7 +661334,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "kpBW9Z"
                         }
                       ]
@@ -661474,7 +661380,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "hxMhNz"
                         }
                       ]
@@ -661517,7 +661423,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "wuJ73P"
                         }
                       ]
@@ -675697,7 +675603,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "B7seMi"
                 }
               ],
@@ -830413,7 +830319,7 @@
             {
               "type": "line",
               "speaker": "Shipyard worker",
-              "text": "Anyway. Please step inside, [Sir/Miss].",
+              "text": "Anyway. Please step inside, [sir/miss].",
               "speaker_ids": [
                 1430,
                 5457,
@@ -830506,7 +830412,7 @@
           ]
         },
         {
-          "player": "He was plotting to start a war between Gnomes and humankind."
+          "player": "He was plotting to start a war between the Gnomes and humankind."
         },
         {
           "player": "Anyway, I am here on a separate mission. I am investigating the mysterious disappearance of the 10th squad of King Narnode's Royal Guard. They were to carry out some work in the area."
@@ -830536,7 +830442,7 @@
         {
           "type": "line",
           "speaker": "G.L.O. Caranock",
-          "text": "Decommission the shipyard... I see. Well, we have had some seriously strong southerly winds of late. They may have been blown off course during flight.",
+          "text": "Decommission the shipyard ... I see. Well, we have had some seriously strong southerly winds of late. They may have been blown off course during flight.",
           "speaker_ids": [
             1460
           ]
@@ -830544,7 +830450,7 @@
         {
           "type": "line",
           "speaker": "G.L.O. Caranock",
-          "text": "I shall personally see to the decommission. You should report to the King immediately.",
+          "text": "I shall see personally to the decommission. You should report to the King immediately.",
           "speaker_ids": [
             1460
           ]
@@ -830595,7 +830501,7 @@
           ]
         },
         {
-          "player": "He calls himself a Gnome Liaison Officer. He seemed a little... odd"
+          "player": "He calls himself a Gnome Liaison Officer. He seemed a little ... odd"
         },
         {
           "type": "line",
@@ -830607,7 +830513,7 @@
           ]
         },
         {
-          "player": "Caranock suggested they were blown off course by extreme southern winds."
+          "player": "Caranock suggested they were blown off course by extreme southerly winds."
         },
         {
           "type": "line",
@@ -830826,8 +830732,8 @@
         },
         {
           "type": "message",
-          "text": "Daero begins decoding the orders.",
-          "id": "7eRYMU"
+          "text": "Daero starts decoding the orders.",
+          "id": "FpOEvh"
         },
         {
           "type": "line",
@@ -830844,7 +830750,7 @@
         {
           "type": "line",
           "speaker": "Daero",
-          "text": "... because you are going to get one.",
+          "text": "... because you're going to get one.",
           "speaker_ids": [
             1444,
             1445
@@ -830999,7 +830905,7 @@
                         {
                           "type": "line",
                           "speaker": "Daero",
-                          "text": "The Royal Guard is composed of particularly elite soldiers who have proven themselves in battle. They are duty bound to protect the Grand Tree its King and his interests.",
+                          "text": "The Royal Guard is composed of particularly elite soldiers who have proven themselves in battle. They are duty bound to protect the Grand Tree, its King and his interests.",
                           "speaker_ids": [
                             1444,
                             1445
@@ -831113,7 +831019,7 @@
               ]
             },
             {
-              "text": "Talk about Caranock",
+              "text": "Talk about Caranock...",
               "steps": [
                 {
                   "type": "choice",
@@ -831136,7 +831042,7 @@
                         {
                           "type": "jump",
                           "reference": "other",
-                          "id": "U9hXLA"
+                          "id": "FRL9wq"
                         }
                       ]
                     },
@@ -831158,7 +831064,7 @@
                         {
                           "type": "jump",
                           "reference": "other",
-                          "id": "reww9T"
+                          "id": "iFrJgw"
                         }
                       ]
                     },
@@ -831192,7 +831098,7 @@
                         {
                           "type": "jump",
                           "reference": "other",
-                          "id": "tgpGUO"
+                          "id": "K92EQN"
                         }
                       ]
                     },
@@ -831202,7 +831108,7 @@
                         {
                           "type": "jump",
                           "reference": "previous",
-                          "id": "sYEmzc"
+                          "id": "_HyATb"
                         }
                       ]
                     }
@@ -831983,79 +831889,8 @@
       ],
       "chapter-1-the-underground-hangar-speaking-to-daero-in-the-underground-hangar-after-the-puzzle-is-complete": [
         {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "player": "I've had some practice in the past."
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are clearly a human of many talents.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Flight Commander Waydar, now that reinitialisation is complete, I order you to fly to the south of Karamja with [player name]",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Yes sir.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are to safeguard [him/her/them] on this potentially dangerous mission.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Understood.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "[player name], speak to Waydar when you are ready to leave.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "And ... good luck.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
+          "type": "call",
+          "branch": "6Pm2y6"
         }
       ],
       "chapter-1-the-underground-hangar-upon-solving-the-puzzle": [
@@ -832083,86 +831918,15 @@
       ],
       "chapter-1-speaking-to-waydar-after-solving-the-puzzle-talking-to-daero-after-solving-the-puzzle": [
         {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "player": "I've had some practice in the past."
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are clearly a human of many talents.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "Flight Commander Waydar, now that reinitialisation is complete, I order you to fly to the south of Karamja with [player name].",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Yes sir.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "You are to safeguard [him/her/them] on this potentially dangerous mission.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Waydar",
-          "text": "Understood.",
-          "speaker_ids": [
-            1446,
-            6675
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "[player name], speak to Waydar when you are ready to leave.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "Daero",
-          "text": "And ... good luck.",
-          "speaker_ids": [
-            1444,
-            1445
-          ]
+          "type": "call",
+          "branch": "6Pm2y6"
         }
       ],
       "chapter-1-speaking-to-waydar-after-solving-the-puzzle-talking-to-daero-again": [
         {
           "type": "line",
           "speaker": "Daero",
-          "text": "Speak to Waydar when you are ready to leave.",
+          "text": "[player name], speak to Waydar when you are ready to leave.",
           "speaker_ids": [
             1444,
             1445
@@ -832505,10 +832269,10 @@
               ]
             },
             {
-              "text": "Do you recognize the gnome on the beach?",
+              "text": "Do you recognise the gnome on the beach?",
               "steps": [
                 {
-                  "player": "Do you recognize the gnome on the beach?"
+                  "player": "Do you recognise the gnome on the beach?"
                 },
                 {
                   "type": "line",
@@ -834194,6 +833958,27 @@
         },
         {
           "type": "condition",
+          "text": "After getting caught 5 times:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Lumo",
+              "text": "Wow. I swear we've seen [him/her/them] five times already.",
+              "speaker_ids": [
+                1435,
+                7112,
+                7160,
+                7161
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "rDup8m"
+        },
+        {
+          "type": "condition",
           "text": "After getting caught 10 times:",
           "steps": [
             {
@@ -835527,13 +835312,16 @@
       "chapter-2-monkey-amulet-searching-the-mould-crate": [
         {
           "type": "message",
-          "text": "This crate is full of ...  monkey amulet moulds!",
-          "id": "yxebWo"
+          "text": "This crate is full of... monkey amulet moulds!  Do you wish to take one?",
+          "id": "kRBNSq"
         },
         {
           "type": "choice",
-          "prompt": "Do you wish to take one?",
           "options": [
+            {
+              "text": "No",
+              "steps": []
+            },
             {
               "text": "Yes",
               "steps": [
@@ -835541,13 +835329,9 @@
                   "type": "action",
                   "action": "receive",
                   "text": "M'amulet mould",
-                  "id": "zVVEXd"
+                  "id": "K1x01y"
                 }
               ]
-            },
-            {
-              "text": "No",
-              "steps": []
             }
           ]
         }
@@ -835584,13 +835368,16 @@
       "chapter-2-monkey-amulet-searching-the-denture-crate": [
         {
           "type": "message",
-          "text": "This crate is full of ...  magical monkey talking dentures!",
-          "id": "JYIxFw"
+          "text": "This crate is full of... magical monkey talking dentures!  Do you wish to take one?",
+          "id": "qzNzbK"
         },
         {
           "type": "choice",
-          "prompt": "Do you wish to take one?",
           "options": [
+            {
+              "text": "No",
+              "steps": []
+            },
             {
               "text": "Yes",
               "steps": [
@@ -835598,13 +835385,9 @@
                   "type": "action",
                   "action": "receive",
                   "text": "Monkey dentures",
-                  "id": "7s1ZAu"
+                  "id": "7qrIPj"
                 }
               ]
-            },
-            {
-              "text": "No",
-              "steps": []
             }
           ]
         }
@@ -838939,6 +838722,83 @@
         },
         {
           "type": "end"
+        }
+      ],
+      "6Pm2y6": [
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "Well done, adventurer. You have managed to break Glough's code. Now the process of reinitialisation is complete, you can truly begin your journey into the unknown.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "player": "I've had some practice in the past."
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "You are clearly a human of many talents.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "Flight Commander Waydar, now that reinitialisation is complete, I order you to fly to the south of Karamja with [player name].",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Waydar",
+          "text": "Yes sir.",
+          "speaker_ids": [
+            1446,
+            6675
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "You are to safeguard [him/her/them] on this potentially dangerous mission.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Waydar",
+          "text": "Understood.",
+          "speaker_ids": [
+            1446,
+            6675
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "[player name], speak to Waydar when you are ready to leave.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Daero",
+          "text": "And ... good luck.",
+          "speaker_ids": [
+            1444,
+            1445
+          ]
         }
       ]
     }
@@ -879171,7 +879031,7 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
+                  "reference": "without",
                   "id": "2EShok"
                 }
               ]
@@ -908624,8 +908484,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "tC40kr"
+                          "reference": "same",
+                          "id": "-wXszb"
                         }
                       ]
                     },
@@ -908645,8 +908505,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "CWXUnf"
+                          "reference": "same",
+                          "id": "bwQllY"
                         }
                       ]
                     },
@@ -908677,8 +908537,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "4rdacY"
+                          "reference": "same",
+                          "id": "ceEkw0"
                         }
                       ]
                     },
@@ -909807,8 +909667,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "MgXQjR"
+                          "reference": "same",
+                          "id": "qBv733"
                         }
                       ]
                     },
@@ -909894,8 +909754,8 @@
                                 },
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "2Lt4lI"
+                                  "reference": "same",
+                                  "id": "55Isn0"
                                 }
                               ]
                             },
@@ -909945,8 +909805,8 @@
                                 },
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "jlIkL3"
+                                  "reference": "same",
+                                  "id": "iCUHk0"
                                 }
                               ]
                             },
@@ -909974,8 +909834,8 @@
                                 },
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "i6do_d"
+                                  "reference": "same",
+                                  "id": "wzlq5p"
                                 }
                               ]
                             },
@@ -910036,8 +909896,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "PPeuHn"
+                          "reference": "same",
+                          "id": "jR5Uyp"
                         }
                       ]
                     },
@@ -910154,8 +910014,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "Mb-sS8"
+                          "reference": "without",
+                          "id": "yp5BBa"
                         }
                       ]
                     },
@@ -910197,8 +910057,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "viTopD"
+                          "reference": "without",
+                          "id": "SK1rWx"
                         }
                       ]
                     },
@@ -910886,8 +910746,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "WkAP66"
+                          "reference": "without",
+                          "id": "hsHt7x"
                         }
                       ]
                     },
@@ -910908,8 +910768,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "MgQ2sZ"
+                          "reference": "without",
+                          "id": "C0BoLT"
                         }
                       ]
                     },
@@ -910939,8 +910799,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "WvEv5_"
+                          "reference": "without",
+                          "id": "Xwb9WJ"
                         }
                       ]
                     },
@@ -911765,8 +911625,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "1JEAvw"
+                          "reference": "same",
+                          "id": "LeRptS"
                         }
                       ]
                     },
@@ -911808,8 +911668,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "EpjMPp"
+                          "reference": "same",
+                          "id": "I9sdEo"
                         }
                       ]
                     },
@@ -911830,8 +911690,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "feIVTH"
+                          "reference": "same",
+                          "id": "afNkiu"
                         }
                       ]
                     },
@@ -913172,8 +913032,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "ImPSGQ"
+                  "reference": "same",
+                  "id": "GiGPEe"
                 }
               ]
             },
@@ -913276,8 +913136,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "ZM2NGT"
+                  "reference": "same",
+                  "id": "_PASeY"
                 }
               ]
             },
@@ -913297,8 +913157,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "N5M1-f"
+                  "reference": "same",
+                  "id": "Jx1Lrp"
                 }
               ]
             },
@@ -913340,8 +913200,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "rmr_t1"
+                  "reference": "same",
+                  "id": "7Gy42m"
                 }
               ]
             },
@@ -913537,8 +913397,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "Ni6fhv"
+                          "reference": "same",
+                          "id": "yzRX1_"
                         }
                       ]
                     },
@@ -913558,8 +913418,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "S2sZDq"
+                          "reference": "same",
+                          "id": "kcT0or"
                         }
                       ]
                     },
@@ -913805,8 +913665,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "SCzXLE"
+                          "reference": "same",
+                          "id": "jhREd7"
                         }
                       ]
                     },
@@ -913829,8 +913689,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "F_0reY"
+                          "reference": "same",
+                          "id": "AJLmIG"
                         }
                       ]
                     },
@@ -914101,8 +913961,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "Ad0Btd"
+                          "reference": "same",
+                          "id": "qlj9f8"
                         }
                       ]
                     },
@@ -914128,8 +913988,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "He_qz0"
+                          "reference": "same",
+                          "id": "YSSXMY"
                         }
                       ]
                     },
@@ -914158,8 +914018,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "5YFNlU"
+                          "reference": "same",
+                          "id": "rWgWrK"
                         }
                       ]
                     },
@@ -914398,8 +914258,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "7bxTMZ"
+                          "reference": "same",
+                          "id": "KoaFrB"
                         }
                       ]
                     },
@@ -914425,8 +914285,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "yhFep1"
+                          "reference": "same",
+                          "id": "aJhDWw"
                         }
                       ]
                     },
@@ -914455,8 +914315,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "KyCFg-"
+                          "reference": "same",
+                          "id": "iq-dvz"
                         }
                       ]
                     },
@@ -914788,8 +914648,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "G7E5L9"
+                          "reference": "same",
+                          "id": "3bwD6G"
                         }
                       ]
                     },
@@ -914828,8 +914688,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "8rsk_P"
+                          "reference": "same",
+                          "id": "cK8mn6"
                         }
                       ]
                     },
@@ -914849,8 +914709,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "2diUfJ"
+                          "reference": "same",
+                          "id": "CPDQAU"
                         }
                       ]
                     },
@@ -915936,8 +915796,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "IYm2xF"
+                          "reference": "same",
+                          "id": "IgmodO"
                         }
                       ]
                     },
@@ -915960,8 +915820,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "qCz4I4"
+                          "reference": "same",
+                          "id": "cbiCR-"
                         }
                       ]
                     },
@@ -915984,8 +915844,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "afU0h2"
+                          "reference": "same",
+                          "id": "y0WeFW"
                         }
                       ]
                     },
@@ -916091,8 +915951,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "erZRmh"
+                  "reference": "same",
+                  "id": "Sod-WR"
                 }
               ]
             },
@@ -916113,8 +915973,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "6mtb4j"
+                  "reference": "same",
+                  "id": "2ADbIG"
                 }
               ]
             },
@@ -916135,8 +915995,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "bYlaBr"
+                  "reference": "same",
+                  "id": "cGgK-9"
                 }
               ]
             },
@@ -916258,8 +916118,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "KjQ6Sf"
+                  "reference": "same",
+                  "id": "BLqTTp"
                 }
               ]
             },
@@ -916280,8 +916140,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "D4zXSE"
+                  "reference": "same",
+                  "id": "tjM0gx"
                 }
               ]
             },
@@ -916302,8 +916162,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "ob5bDY"
+                  "reference": "same",
+                  "id": "Y13VhX"
                 }
               ]
             },
@@ -916412,8 +916272,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "3FjJ7s"
+                  "reference": "same",
+                  "id": "GhKs4w"
                 }
               ]
             },
@@ -916434,8 +916294,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "w3DF26"
+                  "reference": "same",
+                  "id": "PAa_P8"
                 }
               ]
             },
@@ -916456,8 +916316,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "TDpYV4"
+                  "reference": "same",
+                  "id": "CDSgl4"
                 }
               ]
             },
@@ -916601,8 +916461,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "2C1ofD"
+                  "reference": "same",
+                  "id": "XzlXx_"
                 }
               ]
             },
@@ -916623,8 +916483,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "ZSQJaB"
+                  "reference": "same",
+                  "id": "5lVa_6"
                 }
               ]
             },
@@ -916645,8 +916505,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "W31oIN"
+                  "reference": "same",
+                  "id": "jj1SKk"
                 }
               ]
             },
@@ -916848,8 +916708,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "45C8xJ"
+                  "reference": "same",
+                  "id": "AV5luO"
                 }
               ]
             },
@@ -916870,8 +916730,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "Skc1JI"
+                  "reference": "same",
+                  "id": "K9_nR_"
                 }
               ]
             },
@@ -916892,8 +916752,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "qgdoNo"
+                  "reference": "same",
+                  "id": "XRQvKi"
                 }
               ]
             },
@@ -916981,8 +916841,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "eC8mWV"
+                  "reference": "same",
+                  "id": "xCFsCM"
                 }
               ]
             },
@@ -917003,8 +916863,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "4QQG8X"
+                  "reference": "same",
+                  "id": "TcY-qa"
                 }
               ]
             },
@@ -917025,8 +916885,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "other",
-                  "id": "I8hJuH"
+                  "reference": "same",
+                  "id": "xDS4lD"
                 }
               ]
             },
@@ -918493,8 +918353,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "0ERZ01"
+                          "reference": "same",
+                          "id": "P4pFHG"
                         }
                       ]
                     },
@@ -918514,8 +918374,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "ei17IT"
+                          "reference": "same",
+                          "id": "h4BbKi"
                         }
                       ]
                     },
@@ -918535,8 +918395,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
-                          "id": "E90IWA"
+                          "reference": "same",
+                          "id": "Oa8SVh"
                         }
                       ]
                     },
@@ -918589,8 +918449,8 @@
                                 },
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "3h4HMw"
+                                  "reference": "same",
+                                  "id": "h50-NM"
                                 }
                               ]
                             },
@@ -918632,8 +918492,8 @@
                                         },
                                         {
                                           "type": "jump",
-                                          "reference": "other",
-                                          "id": "dIyZwE"
+                                          "reference": "same",
+                                          "id": "0IvN6e"
                                         }
                                       ]
                                     },
@@ -918760,8 +918620,8 @@
                                                 },
                                                 {
                                                   "type": "jump",
-                                                  "reference": "other",
-                                                  "id": "Wj2uT8"
+                                                  "reference": "same",
+                                                  "id": "c7yo1k"
                                                 }
                                               ]
                                             },
@@ -918781,8 +918641,8 @@
                                                 },
                                                 {
                                                   "type": "jump",
-                                                  "reference": "other",
-                                                  "id": "gtt8AA"
+                                                  "reference": "same",
+                                                  "id": "mwxUNW"
                                                 }
                                               ]
                                             },
@@ -918805,8 +918665,8 @@
                                                 },
                                                 {
                                                   "type": "jump",
-                                                  "reference": "other",
-                                                  "id": "PgZ7nA"
+                                                  "reference": "same",
+                                                  "id": "Iu8ukf"
                                                 }
                                               ]
                                             },
@@ -918847,8 +918707,8 @@
                                         },
                                         {
                                           "type": "jump",
-                                          "reference": "other",
-                                          "id": "0pbV9D"
+                                          "reference": "same",
+                                          "id": "eF6GZo"
                                         }
                                       ]
                                     },
@@ -918889,8 +918749,8 @@
                                 },
                                 {
                                   "type": "jump",
-                                  "reference": "other",
-                                  "id": "-P0kOf"
+                                  "reference": "same",
+                                  "id": "HOwFaK"
                                 }
                               ]
                             },
@@ -937004,6 +936864,67 @@
               "steps": [
                 {
                   "player": "No, thank you."
+                },
+                {
+                  "npc": "Fair enough. See you around!"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "using-a-sewn-item-on-him": [
+        {
+          "npc": "You want me te separate these two for ye?"
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Yes",
+              "steps": [
+                {
+                  "player": "Yes."
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has 600 coins in their inventory:",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "action": "give",
+                      "text": "600 coins",
+                      "id": "ykUZ8R"
+                    },
+                    {
+                      "type": "action",
+                      "action": "receive",
+                      "text": "the two items, separated",
+                      "id": "kibiuX"
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "nOTBE9"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have 600 coins in their inventory:",
+                  "steps": [
+                    {
+                      "npc": "I charge 600 coins te separate items, so if you don't have it you'll have to come back later!"
+                    }
+                  ],
+                  "id": "huJwc6"
+                }
+              ]
+            },
+            {
+              "text": "No",
+              "steps": [
+                {
+                  "player": "No."
                 },
                 {
                   "npc": "Fair enough. See you around!"
@@ -1003280,7 +1003201,7 @@
       ],
       "starting-off-talking-to-the-cook": [
         {
-          "player": "So... You don't happen to remember what I did after the Culinaromancer escaped into that magic portal thingy do you?"
+          "player": "Do you remember what I did after the Culinaromancer escaped?"
         },
         {
           "type": "line",
@@ -1003293,13 +1003214,13 @@
         {
           "type": "line",
           "speaker": "Cook",
-          "text": "You jumped in right behind him and fought him to the death!",
+          "text": "You jumped into the magic portal right behind him and fought him to the death!",
           "speaker_ids": [
             4626
           ]
         },
         {
-          "player": "...Oh yeah, that's right. And it was a really easy fight wasn't it...?"
+          "player": "... oh yeah, that's right. And it was a really easy fight wasn't it...?"
         },
         {
           "type": "line",
@@ -1003337,7 +1003258,7 @@
         {
           "type": "line",
           "speaker": "Aris",
-          "text": "Take care, I suspect the Culinaromancer will not give up so easily!",
+          "text": "Take care, I suspect the culinaromancer will not give up so easily!",
           "speaker_ids": [
             11868,
             11890,
@@ -1003602,7 +1003523,7 @@
         {
           "type": "line",
           "speaker": "Culinaromancer",
-          "text": "You've been lucky so far, but no more!",
+          "text": "You've been lucky so far... but no more!",
           "presentation": "overhead",
           "speaker_ids": [
             3400,
@@ -1006411,8 +1006332,39 @@
                           ]
                         },
                         {
-                          "type": "missing",
-                          "id": "RhhbBp"
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "The King has a real soft spot for Roasted Giant Snake stuffed with sliced banana and monkey nut paste.",
+                          "speaker_ids": [
+                            2975
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Iwazaru",
+                          "text": "GGHHMM! (Iwazaru starts jumping up and down)",
+                          "speaker_ids": [
+                            2977
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "Yup, you need to find some bananas, and some monkey nuts and stuff a Giant snake with them, It's as simple as that.  Stop hassling me Iwazaru.",
+                          "speaker_ids": [
+                            2975
+                          ]
+                        },
+                        {
+                          "player": "Where do I find this stuff then?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Mizaru",
+                          "text": "Every monkey knows where to get hold of nuts and bananas, but I believe that the snakes live on a nearby island.  Never seen one myself.",
+                          "speaker_ids": [
+                            2975
+                          ]
                         }
                       ]
                     },
@@ -1008242,10 +1008194,6 @@
           "type": "line",
           "speaker": "King Awowogei",
           "text": "N,   Nnnnn..... nghghghnmnmn ... Yes there is a spell."
-        },
-        {
-          "type": "unavailable",
-          "id": "CEJlFr"
         },
         {
           "player": "Will you let me know how to cast it?"
@@ -1010767,6 +1010715,16 @@
           ]
         },
         {
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Not just any creme brulee mind you, but a creme brulee supreme!",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
+        },
+        {
           "player": "Well that doesn't sound too hard. What's so supreme about a creme brulee supreme?"
         },
         {
@@ -1010783,6 +1010741,16 @@
           "type": "line",
           "speaker": "Aris",
           "text": "I am a fortune-teller, not a cook, and again I would suggest you speak to the cook next door who will be much more helpful on such culinary matters.",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Although I happen to know that one of the ingredients is the egg of the evil chicken.",
           "speaker_ids": [
             11868,
             11890,
@@ -1019349,23 +1019317,14 @@
       ],
       "finishing-up-using-the-brulee-supreme-on-sir-amik-varze": [
         {
-          "type": "message",
-          "text": "Congratulations, you have saved Sir Amik Varze.",
-          "id": "7aqxE8"
-        },
-        {
-          "type": "action",
-          "text": "Congratulations! Quest complete!",
-          "id": "pETa0w"
-        },
-        {
-          "type": "action",
-          "text": "(Continues with Aris dialogue after freeing a council member.)",
-          "id": "BtkYSu"
-        },
-        {
-          "type": "unavailable",
-          "id": "a41ktj"
+          "type": "line",
+          "speaker": "Aris",
+          "text": "Good work adventurer, I've teleported them away to safety! You only have [number] council members left to protect!",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
         }
       ]
     },
@@ -1023224,8 +1023183,13 @@
         },
         {
           "type": "line",
-          "speaker": "Fortuneteller",
-          "text": "Skrach needs Jubbly chompy in order to be unfrozen, you'll need to talk to Rantz about how to get that. Perhaps the cook can be more helpful."
+          "speaker": "Aris",
+          "text": "Skrach needs Jubbly chompy in order to be unfrozen, you'll need to talk to Rantz about how to get that. Perhaps the cook can be more helpful.",
+          "speaker_ids": [
+            11868,
+            11890,
+            11891
+          ]
         }
       ],
       "starting-off-talking-to-the-cook": [
@@ -1024675,13 +1024639,13 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "text": "So how is life for the goblins?"
                     }
                   ]
                 }
               ]
+            },
+            {
+              "text": "So how is life for the goblins?"
             }
           ]
         }
@@ -1038422,11 +1038386,11 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has at least 75,000 coins:",
+                  "text": "If the player has at least 10,000 coins:",
                   "steps": [
                     {
                       "type": "choice",
-                      "prompt": "Buy an escape crystal for 75000 coins?",
+                      "prompt": "Buy an escape crystal for 10000 coins?",
                       "options": [
                         {
                           "text": "Yes",
@@ -1038434,7 +1038398,7 @@
                             {
                               "type": "action",
                               "text": "Player is prompted to select how many to purchase.",
-                              "id": "2-6fPe"
+                              "id": "czUD8Y"
                             }
                           ]
                         },
@@ -1038449,17 +1038413,17 @@
                       ]
                     }
                   ],
-                  "id": "z2Tf9e"
+                  "id": "gcH_RG"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player does not have at least 75,000 coins:",
+                  "text": "If the player does not have at least 10,000 coins:",
                   "steps": [
                     {
-                      "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                      "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                     }
                   ],
-                  "id": "bI1gNt"
+                  "id": "g8OJga"
                 }
               ],
               "id": "m9d-tt"
@@ -1038498,7 +1038462,7 @@
                   "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1038514,25 +1038478,25 @@
                         },
                         {
                           "type": "condition",
-                          "text": "If the player has at least 75,000 coins:",
+                          "text": "If the player has at least 10,000 coins:",
                           "steps": [
                             {
                               "type": "action",
                               "text": "Player is prompted to select how many to purchase.",
-                              "id": "hBGD3t"
+                              "id": "Lh_qEV"
                             }
                           ],
-                          "id": "DCbFZw"
+                          "id": "--y-g5"
                         },
                         {
                           "type": "condition",
-                          "text": "If the player does not have at least 75,000 coins:",
+                          "text": "If the player does not have at least 10,000 coins:",
                           "steps": [
                             {
-                              "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                              "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                             }
                           ],
-                          "id": "j21U5J"
+                          "id": "SA5EyV"
                         }
                       ]
                     },
@@ -1038564,7 +1038528,7 @@
                   "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1038682,7 +1038646,7 @@
                           "npc": "They also now work in any place a ring of life would. Talking about rings of life, they can also act just like one if you configure them to be so."
                         },
                         {
-                          "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                          "npc": "So, would you like to buy one? They cost 10000 gold each!"
                         },
                         {
                           "type": "choice",
@@ -1038706,7 +1038670,7 @@
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-32b345d3529c8a7d"
+                                      "branch": "jump-77d0ce0ddf959996"
                                     }
                                   ]
                                 }
@@ -1038820,7 +1038784,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-10b4df790ebddca9"
+                              "branch": "jump-af19c67a3341f339"
                             }
                           ]
                         }
@@ -1038854,7 +1038818,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-10b4df790ebddca9"
+                      "branch": "jump-af19c67a3341f339"
                     }
                   ]
                 }
@@ -1038869,7 +1038833,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-32b345d3529c8a7d"
+                      "branch": "jump-77d0ce0ddf959996"
                     }
                   ]
                 }
@@ -1038989,7 +1038953,7 @@
                   "npc": "They also now work in any place a ring of life would. Talking about rings of life, they can also act just like one if you configure them to be so."
                 },
                 {
-                  "npc": "So, would you like to buy one? They cost 75000 gold each!"
+                  "npc": "So, would you like to buy one? They cost 10000 gold each!"
                 },
                 {
                   "type": "choice",
@@ -1039013,7 +1038977,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-32b345d3529c8a7d"
+                              "branch": "jump-77d0ce0ddf959996"
                             }
                           ]
                         }
@@ -1039101,7 +1039065,7 @@
           ]
         }
       ],
-      "jump-32b345d3529c8a7d": [
+      "jump-77d0ce0ddf959996": [
         {
           "player": "Which places can the Escape crystal teleport me out of?"
         },
@@ -1039112,7 +1039076,7 @@
           "npc": "Although you cannot technically take them into the Gauntlet, if you enable the feature that teleports you if you zone out and have a crystal on you when entering, it will continue to work within."
         },
         {
-          "npc": "So, would you like to buy one? They cost 75000 gold each!"
+          "npc": "So, would you like to buy one? They cost 10000 gold each!"
         },
         {
           "type": "choice",
@@ -1039128,28 +1039092,28 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has at least 75,000 coins:",
+                  "text": "If the player has at least 10,000 coins:",
                   "steps": [
                     {
                       "type": "action",
                       "text": "Player is prompted to select how many to purchase.",
-                      "id": "hBGD3t"
+                      "id": "Lh_qEV"
                     }
                   ],
-                  "id": "DCbFZw"
+                  "id": "--y-g5"
                 },
                 {
                   "type": "condition",
-                  "text": "If the player does not have at least 75,000 coins:",
+                  "text": "If the player does not have at least 10,000 coins:",
                   "steps": [
                     {
-                      "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+                      "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
                     },
                     {
                       "type": "end"
                     }
                   ],
-                  "id": "j21U5J"
+                  "id": "SA5EyV"
                 }
               ]
             },
@@ -1039194,17 +1039158,17 @@
           "id": "-IfISm"
         }
       ],
-      "jump-10b4df790ebddca9": [
+      "jump-af19c67a3341f339": [
         {
           "npc": "Yes! Of course."
         },
         {
           "type": "condition",
-          "text": "If the player has at least 75,000 coins:",
+          "text": "If the player has at least 10,000 coins:",
           "steps": [
             {
               "type": "choice",
-              "prompt": "Buy an escape crystal for 75000 coins?",
+              "prompt": "Buy an escape crystal for 10000 coins?",
               "options": [
                 {
                   "text": "Yes",
@@ -1039212,7 +1039176,7 @@
                     {
                       "type": "action",
                       "text": "Player is prompted to select how many to purchase.",
-                      "id": "2-6fPe"
+                      "id": "czUD8Y"
                     }
                   ]
                 },
@@ -1039227,20 +1039191,20 @@
               ]
             }
           ],
-          "id": "z2Tf9e"
+          "id": "gcH_RG"
         },
         {
           "type": "condition",
-          "text": "If the player does not have at least 75,000 coins:",
+          "text": "If the player does not have at least 10,000 coins:",
           "steps": [
             {
-              "npc": "It looks like you can't afford any crystals. They cost 75000 coins each."
+              "npc": "It looks like you can't afford any crystals. They cost 10000 coins each."
             },
             {
               "type": "end"
             }
           ],
-          "id": "bI1gNt"
+          "id": "g8OJga"
         }
       ],
       "jump-ad3c8a2fd25c3f2c": [
@@ -1221515,7 +1221479,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "J6zl3X"
                         }
                       ]
@@ -1221552,7 +1221516,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "FADJcj"
                         }
                       ]
@@ -1221580,7 +1221544,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "xv9rht"
                         }
                       ]
@@ -1221635,7 +1221599,7 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "other",
+                          "reference": "without",
                           "id": "PP8f61"
                         }
                       ]
@@ -1352562,7 +1352526,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Well hello there [laddie/lassie].",
+          "text": "Well hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1352823,7 +1352787,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1352834,7 +1352798,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1352921,7 +1352885,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you got Dinh's Hammer yet [laddie/lassie]?",
+                  "text": "Have you got Dinh's Hammer yet, [laddie/lassie]?",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1352946,7 +1352910,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1353129,7 +1353093,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1353216,7 +1353180,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you got Dinh's Hammer yet [laddie/lassie]?",
+                  "text": "Have you got Dinh's Hammer yet, [laddie/lassie]?",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1353313,7 +1353277,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1353324,7 +1353288,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lassie].",
+          "text": "Hello there, [laddie/lassie].",
           "speaker_ids": [
             8544,
             8545
@@ -1353424,7 +1353388,7 @@
               "steps": [
                 {
                   "type": "call",
-                  "branch": "pt-6GE"
+                  "branch": "wXOddY"
                 }
               ]
             }
@@ -1353767,14 +1353731,14 @@
           "id": "VAwwuu"
         }
       ],
-      "pt-6GE": [
+      "wXOddY": [
         {
           "player": "Goodbye."
         },
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Until next time [laddie/lass].",
+          "text": "Until next time, [laddie/lass].",
           "speaker_ids": [
             8544,
             8545
@@ -1388645,7 +1388609,7 @@
         {
           "type": "line",
           "speaker": "Scout",
-          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for the jungle and the other for the gnomes."
+          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for a jungle and the other for the gnomes."
         }
       ],
       "the-four-scouts-when-the-last-scout-is-found": [
@@ -1438096,6 +1438060,38 @@
                           "speaker_ids": [
                             923
                           ]
+                        },
+                        {
+                          "type": "message",
+                          "text": "Father Urhney hands you an amulet.",
+                          "id": "-lD7kh"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Father Urhney",
+                          "text": "It is an Amulet of Ghostspeak.",
+                          "speaker_ids": [
+                            923
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Father Urhney",
+                          "text": "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted.",
+                          "speaker_ids": [
+                            923
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Father Urhney",
+                          "text": "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now.",
+                          "speaker_ids": [
+                            923
+                          ]
+                        },
+                        {
+                          "player": "Thank you. I'll give it a try!"
                         }
                       ]
                     },
@@ -1438126,54 +1438122,17 @@
                         },
                         {
                           "type": "jump",
-                          "id": "hSn9eY",
+                          "id": "IEZ685",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-d68d752c416cf89a"
+                              "branch": "jump-2c1a95c8992d0822"
                             }
                           ]
                         }
                       ]
                     }
                   ]
-                },
-                {
-                  "type": "message",
-                  "text": "Father Urhney hands you an amulet.",
-                  "steps": [
-                    {
-                      "type": "line",
-                      "speaker": "Father Urhney",
-                      "text": "It is an Amulet of Ghostspeak.",
-                      "speaker_ids": [
-                        923
-                      ]
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "Father Urhney",
-                      "text": "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted.",
-                      "speaker_ids": [
-                        923
-                      ]
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "Father Urhney",
-                      "text": "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now.",
-                      "speaker_ids": [
-                        923
-                      ]
-                    },
-                    {
-                      "player": "Thank you. I'll give it a try!"
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ],
-                  "id": "Nn953X"
                 }
               ]
             },
@@ -1438542,11 +1438501,11 @@
                                       "steps": [
                                         {
                                           "type": "jump",
-                                          "id": "DlsSyO",
+                                          "id": "Xhl-pd",
                                           "steps": [
                                             {
                                               "type": "call",
-                                              "branch": "jump-482d9c3db8583478"
+                                              "branch": "jump-fb8102f93d61d1ba"
                                             }
                                           ]
                                         }
@@ -1438574,11 +1438533,11 @@
                                               "steps": [
                                                 {
                                                   "type": "jump",
-                                                  "id": "ght7aW",
+                                                  "id": "l14VUm",
                                                   "steps": [
                                                     {
                                                       "type": "call",
-                                                      "branch": "jump-482d9c3db8583478"
+                                                      "branch": "jump-fb8102f93d61d1ba"
                                                     }
                                                   ]
                                                 }
@@ -1438606,11 +1438565,11 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "id": "gvuWVK",
+                                  "id": "ekDvyW",
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-482d9c3db8583478"
+                                      "branch": "jump-fb8102f93d61d1ba"
                                     }
                                   ]
                                 }
@@ -1439068,7 +1439027,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-e58c957480201d7f"
+                      "branch": "jump-d426ec7aa066eaec"
                     }
                   ]
                 }
@@ -1439303,7 +1439262,7 @@
       ]
     },
     "branches": {
-      "jump-d68d752c416cf89a": [
+      "jump-2c1a95c8992d0822": [
         {
           "type": "line",
           "speaker": "Father Urhney",
@@ -1439343,6 +1439302,41 @@
           "speaker_ids": [
             923
           ]
+        },
+        {
+          "type": "message",
+          "text": "Father Urhney hands you an amulet.",
+          "id": "-lD7kh"
+        },
+        {
+          "type": "line",
+          "speaker": "Father Urhney",
+          "text": "It is an Amulet of Ghostspeak.",
+          "speaker_ids": [
+            923
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Father Urhney",
+          "text": "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted.",
+          "speaker_ids": [
+            923
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Father Urhney",
+          "text": "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now.",
+          "speaker_ids": [
+            923
+          ]
+        },
+        {
+          "player": "Thank you. I'll give it a try!"
+        },
+        {
+          "type": "end"
         }
       ],
       "jump-2bc3369259106313": [
@@ -1439442,7 +1439436,7 @@
           ]
         }
       ],
-      "jump-482d9c3db8583478": [
+      "jump-fb8102f93d61d1ba": [
         {
           "player": "Goodbye. Thanks for the chat."
         },
@@ -1439586,7 +1439580,10 @@
           "type": "end"
         }
       ],
-      "jump-e58c957480201d7f": [
+      "jump-d426ec7aa066eaec": [
+        {
+          "player": "Ooh... THAT'S interesting."
+        },
         {
           "type": "line",
           "speaker": "Restless ghost",
@@ -1439645,11 +1439642,11 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "id": "DlsSyO",
+                                  "id": "Xhl-pd",
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-482d9c3db8583478"
+                                      "branch": "jump-fb8102f93d61d1ba"
                                     }
                                   ]
                                 }
@@ -1439677,11 +1439674,11 @@
                                       "steps": [
                                         {
                                           "type": "jump",
-                                          "id": "ght7aW",
+                                          "id": "l14VUm",
                                           "steps": [
                                             {
                                               "type": "call",
-                                              "branch": "jump-482d9c3db8583478"
+                                              "branch": "jump-fb8102f93d61d1ba"
                                             }
                                           ]
                                         }
@@ -1439744,11 +1439741,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "gvuWVK",
+                          "id": "ekDvyW",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-482d9c3db8583478"
+                              "branch": "jump-fb8102f93d61d1ba"
                             }
                           ]
                         }
@@ -1520009,7 +1520006,7 @@
                 {
                   "type": "line",
                   "speaker": "Koftik",
-                  "text": "Okay traveller, I'll catch up with you by the bridge.",
+                  "text": "Very well adventurer. Head on in when you're ready. You'll soon come to a bridge, I will catch up with you there.",
                   "speaker_ids": [
                     3413,
                     8976
@@ -1520102,8 +1520099,8 @@
       "the-underground-pass-entering-the-cave-entrance": [
         {
           "type": "message",
-          "text": "You cautiously enter the cave...",
-          "id": "VnOLkq"
+          "text": "You cautiously enter the Underground Pass...",
+          "id": "Fqokbn"
         },
         {
           "type": "action",
@@ -1523390,6 +1523387,21 @@
             },
             {
               "type": "condition",
+              "text": "With the doll:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You search the remains of the tomb and find the ashes of Iban's corpse. You smear them over the doll.",
+                  "id": "EQEKyC"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "Td624O"
+            },
+            {
+              "type": "condition",
               "text": "Without open inventory space:",
               "steps": [
                 {
@@ -1523539,6 +1523551,21 @@
               "id": "5zJ9yh"
             },
             {
+              "type": "condition",
+              "text": "With the doll:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "The chest opens and inside you find a strange dark liquid. You pour it over the doll.",
+                  "id": "qZxqD_"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "T3_vks"
+            },
+            {
               "type": "message",
               "text": "The chest opens and inside you find a strange dark liquid.",
               "id": "CTTjHR"
@@ -1523618,6 +1523645,26 @@
         }
       ],
       "the-underground-pass-searching-the-cage-with-the-dove": [
+        {
+          "type": "condition",
+          "text": "With the doll while wearing the gauntlets:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "You search the cage and find Iban's dove. You smear the remains over the doll.",
+              "id": "Hv5o7l"
+            },
+            {
+              "type": "message",
+              "text": "The soulless being bites into your arm but Klank's gauntlets protect you.",
+              "id": "PgjR7D"
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "SUmfDE"
+        },
         {
           "type": "condition",
           "text": "With a full inventory:",
@@ -1525646,7 +1525693,7 @@
   "Undor": {
     "steps": [
       {
-        "npc": "Hello there [laddie/lass]."
+        "npc": "Hello there, [laddie/lass]."
       },
       {
         "type": "choice",
@@ -1525671,7 +1525718,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "wKuFux"
               }
             ]
@@ -1525693,7 +1525740,7 @@
               },
               {
                 "type": "jump",
-                "reference": "other",
+                "reference": "without",
                 "id": "EYR2Zf"
               }
             ]
@@ -1525728,7 +1525775,7 @@
                   },
                   {
                     "type": "jump",
-                    "reference": "other",
+                    "reference": "without",
                     "id": "3kDDwj"
                   }
                 ],
@@ -1525743,7 +1525790,7 @@
                   },
                   {
                     "type": "jump",
-                    "reference": "other",
+                    "reference": "without",
                     "id": "VAwwuu"
                   }
                 ],
@@ -1525758,7 +1525805,7 @@
                 "player": "Goodbye."
               },
               {
-                "npc": "Until next time [laddie/lass]."
+                "npc": "Until next time, [laddie/lass]."
               }
             ]
           }

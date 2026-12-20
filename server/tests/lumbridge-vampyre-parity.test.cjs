@@ -268,6 +268,19 @@ test("Morgan's cupboard words a second clove differently", () => {
   assert.equal(p.items.get(I.GARLIC), 2);
 });
 
+test("Morgan's cupboard with a full inventory shows the recorded no-room box and gives no garlic", () => {
+  const h = harness('VampyreSlayer'), p = player(), boxes = [];
+  p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
+  p.full = true;
+  const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
+  h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
+  assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]), [
+    ['StatementDialogue', "The cupboard contains garlic, but you don't have room to hold it at the moment."],
+  ]);
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.items.get(I.GARLIC) ?? 0, 0);
+});
+
 test('the Count regenerates without both tools; the staked death follows the captured ticks', () => {
   const h = harness('VampyreSlayer'), p = player(); h.quest.setStage(p, 2);
   const deaths = [], forms = [];
@@ -370,7 +383,7 @@ test('Count coffin controls the private fight, garlic drains, restoration, candl
   assert.deepEqual(count.anims, [3115]);
   assert.equal(count.target, undefined, 'the rising Count does not swing on its spawn tick');
   run(11);
-  assert.equal(count.target, p); assert.equal(count.xpRate, 0.025);
+  assert.equal(count.target, p); assert.equal(count.xpRate, undefined, 'his -97.5% comes from npc-combat-xp-bonuses.json');
 
   p.items.set(I.GARLIC, 1);
   const tick = () => p.area.process(count);

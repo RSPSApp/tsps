@@ -20,11 +20,12 @@ import { VertexBuffer } from "./VertexBuffer";
 import { IndexBuffer } from "./IndexBuffer";
 import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
 import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
+import { weatherLocWindFlags } from "../../game/plugins/realweather/WeatherCanopy";
 import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { HdGroundBlend, hdGroundFaceRecipe } from "../../game/plugins/hd/HdGroundBlend";
 import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
-import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData } from "./ActorNormals";
+import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, decalRankAlpha, type ActorNormalData } from "./ActorNormals";
 import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
 import { hdFaceShadeCorrection, packHdActorFaceFlags, packHdModelColor } from "../../game/plugins/hd/HdModelShading";
 import { HD_VOID_LOC_FLAG, HD_VOID_TEXTURE, hdVoidDenseLoc, hdVoidNpcProfile, hdVoidUntexturedFace } from "../../game/plugins/hd/HdVoidMaterial";
@@ -81,6 +82,7 @@ export type DrawCommand = {
 export type SceneModel = {
     model: Model;
     hdGroundTile?: [number, number];
+    weatherCanopy?: boolean;
     // ModelData can bake contouring directly into verticesY before lighting,
     // leaving contourVerticesY unset. Keep that classification for far meshes.
     groundConforming?: boolean;
@@ -98,6 +100,7 @@ export type ModelMergeGroup = {
     models: SceneModel[];
     hdVoidDense?: boolean;
     hdLocVisibility?: number;
+    wind?: DrawCommand["wind"];
 };
 
 /** Every draw command list of a SceneBuffer, in the order a SceneFragment stores them. */
@@ -743,7 +746,8 @@ export class SceneBuffer {
             this.animationBounds.set(anim, cachedBounds);
         }
         const bounds = cachedBounds ?? undefined;
-        const flags = this.hdMaterials ? hdWindFlags(loc.interactId) : 0;
+        const flags = loc.weatherCanopy ? weatherLocWindFlags(loc.interactId, true)
+            : this.hdMaterials ? hdWindFlags(loc.interactId) : 0;
         const wind = flags && bounds ? { flags, modelHeight: Math.max(1, Math.abs(bounds[1]), Math.abs(bounds[4])) } : undefined;
 
         const visibleCommands = (opaque: DrawCommand[], alpha: DrawCommand[]) => {
@@ -882,6 +886,7 @@ export class SceneBuffer {
                 elements: groupElements,
                 hdVoidDense: group.hdVoidDense,
                 hdLocVisibility: group.hdLocVisibility,
+                wind: group.wind,
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
                 roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
                 instances: [
@@ -968,6 +973,7 @@ export class SceneBuffer {
         for (const face of faces) {
             const index = face.index;
             const alpha = face.alpha;
+            const vertexAlpha = decalRankAlpha(alpha, model.faceDecalRanks?.[index]);
             const priority = face.priority;
             const renderLayer = face.renderLayer;
             const textureId = face.textureId;
@@ -1082,7 +1088,7 @@ export class SceneBuffer {
                 vya,
                 vza,
                 hslA,
-                alpha,
+                vertexAlpha,
                 u0,
                 v0,
                 textureIndex,
@@ -1102,7 +1108,7 @@ export class SceneBuffer {
                 vyb,
                 vzb,
                 hslB,
-                alpha,
+                vertexAlpha,
                 u1,
                 v1,
                 textureIndex,
@@ -1122,7 +1128,7 @@ export class SceneBuffer {
                 vyc,
                 vzc,
                 hslC,
-                alpha,
+                vertexAlpha,
                 u2,
                 v2,
                 textureIndex,
@@ -1431,12 +1437,14 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[], hdMateri
     let dataOffset = 0;
     drawCommands.forEach((cmd, index) => {
         textureData[index * 4] = drawCommands.length + dataOffset;
-        dataOffset += cmd.instances.length;
-        if (!hdMaterials) return;
+        // Wind uses spare draw-header bits in both compact vertex layouts.
         if (cmd.wind) {
             textureData[index * 4 + 1] = cmd.wind.flags;
             textureData[index * 4 + 2] = clamp(Math.round(cmd.wind.modelHeight), 1, 65535);
         }
+
+        dataOffset += cmd.instances.length;
+        if (!hdMaterials) return;
 
         const ground = cmd.instances[0]?.hdGroundColor;
         if (ground !== undefined) {

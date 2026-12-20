@@ -14,7 +14,8 @@
  *   sound 2186 under each strike; clouds grow at +6, charge at +11, Tempoross casts
  *   (`fsb_lightening_cast`) at +13, the clouds strike at +15 (NPC 10581,
  *   sound 4433) and at +16 each strike tile burns: Fire NPC 8643, spotanim 1840, loc 37582,
- *   sound 159. A fire spreads 40 ticks later with projectile 1839. Wiki (Fire (Tempoross Cove)):
+ *   sound 159. Each lightning strikes eight recorded sites, one from each group in `strikeSites`
+ *   (three on each island, one on each ship; rev 241-243 recordings), weighted as recorded. A fire spreads 40 ticks later with projectile 1839. Wiki (Fire (Tempoross Cove)):
  *   "Each fire can spread twice before stabilising", each new fire counting its own two (#2730's
  *   bug was a child inheriting its parent's count); captures 552 and 1858 also saw two.
  * - torrent: seq 8903, spotanim 1841 at Tempoross and projectile 1842 to a cannon, which is
@@ -145,6 +146,18 @@ function octantStep(dx, dy) {
   return [stepX, stepY];
 }
 
+
+/** A [x, y, weight] row, picked in proportion to its weight; null if none. */
+function weightedPick(rows) {
+  const total = rows.reduce((sum, row) => sum + (row[2] ?? 1), 0);
+  let roll = Math.random() * total;
+  for (const row of rows) {
+    roll -= row[2] ?? 1;
+    if (roll < 0) return row;
+  }
+  return rows.at(-1) ?? null;
+}
+
 class Attacks {
   constructor(fight) {
     this.fight = fight;
@@ -266,7 +279,7 @@ class Attacks {
     const fight = this.fight;
     this.cove.message(`<col=${Shared.RED}>A strong wind blows as clouds roll in...</col>`);
     this.at(L.cast, () => Shared.animate(fight.boss, ANIM.BOSS_LIGHTNING));
-    const strikes = this.strikeTiles(Shared.randomInt(...F.strikes));
+    const strikes = this.strikeTiles();
     for (const tile of strikes) {
       const shadow = this.cove.placeLoc(LOC.LIGHTNING_SHADOW, tile);
       const at = this.cove.tile([...tile, 0]);
@@ -286,31 +299,28 @@ class Attacks {
       this.at(L.fire, () => {
         this.cove.removeLoc(shadow);
         Shared.animate(cloud, ANIM.CLOUD_SHRINKING);
-        if (this.fight.phase !== "over") this.ignite(tile);
+        if (this.fight.phase !== "over") this.ignite(tile, { strike: true });
       });
       this.at(L.fire + 4, () => this.cove.removeNpc(cloud));
     }
   }
 
-  /** Strike tiles: by the players where possible, the rest anywhere walkable. */
-  strikeTiles(count) {
+  /**
+   * One tile from each of the recorded strike groups (data `strikeSites`): three on each island
+   * and one on each ship, wherever the players are, each tile as often as it was recorded (its
+   * third value). A group whose tiles all burn already is skipped.
+   */
+  strikeTiles() {
     const chosen = [];
-    const free = (tile) => this.burnable(tile) && !chosen.some(([x, y]) => Math.abs(x - tile[0]) < FIRE_SIZE && Math.abs(y - tile[1]) < FIRE_SIZE);
-    for (const player of this.fight.players) {
-      if (chosen.length >= Math.ceil(count / 2)) break;
-      const [px, py] = this.cove.templateTile(player.getLocation());
-      const tile = [px + Shared.randomInt(-3, 3), py + Shared.randomInt(-3, 3)];
-      if (free(tile)) chosen.push(tile);
-    }
-    const floor = walkableTiles(this.cove);
-    for (let attempt = 0; attempt < 200 && chosen.length < count; attempt++) {
-      const tile = Shared.pick(floor);
-      if (free(tile)) chosen.push(tile);
+    const free = (tile) => this.unburnt(tile) && !chosen.some(([x, y]) => Math.abs(x - tile[0]) < FIRE_SIZE && Math.abs(y - tile[1]) < FIRE_SIZE);
+    for (const group of F.strikeSites) {
+      const tile = weightedPick(group.filter(free));
+      if (tile) chosen.push([tile[0], tile[1]]);
     }
     return chosen;
   }
 
-  /** A 2x2 of floor players can reach, with no fire on it. */
+  /** A 2x2 of floor players can reach, with no fire on it (where a fire may spread). */
   burnable([x, y]) {
     const floor = walkableSet(this.cove);
     for (let dx = 0; dx < FIRE_SIZE; dx++) {
@@ -318,14 +328,20 @@ class Attacks {
         if (!floor.has(`${x + dx},${y + dy}`)) return false;
       }
     }
+    return this.unburnt([x, y]);
+  }
+
+  /** No fire overlaps the 2x2 at this south-west tile. */
+  unburnt([x, y]) {
     for (const fire of this.fires.values()) {
       if (Math.abs(fire.x - x) < FIRE_SIZE && Math.abs(fire.y - y) < FIRE_SIZE) return false;
     }
     return true;
   }
 
-  ignite([x, y]) {
-    if (!this.burnable([x, y])) return;
+  /** A strike lights its recorded site (some are on 1-wide walkways); a spread needs a 2x2 of floor. */
+  ignite([x, y], { strike = false } = {}) {
+    if (!(strike ? this.unburnt([x, y]) : this.burnable([x, y]))) return;
     const npc = this.cove.spawnNpc(NPC.FIRE, [x, y]);
     if (!npc) return;
     Shared.graphic(npc, GFX.FIRE_SPAWN);
@@ -450,13 +466,8 @@ function walkableSet(cove) {
       queue.push([nx, ny]);
     }
   }
-  walkable = { set, list: [...set].map((key) => key.split(",").map(Number)) };
+  walkable = { set };
   return set;
-}
-
-function walkableTiles(cove) {
-  walkableSet(cove);
-  return walkable.list;
 }
 
 /**

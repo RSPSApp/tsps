@@ -19,7 +19,7 @@ function visit(n) {
 }
 visit(source); assert.ok(rootBlock); assert.equal(methods.length,3);
 const compile = code => ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
-const prototypes = new Function('STANDARD_GAMEFRAME_ROOT','loadGameframePaneRedirect','markWidgetsLoaded',compile('class Methods {'+methods.join('\n')+'}; return Methods.prototype;'))(STANDARD_GAMEFRAME_ROOT,loadGameframePaneRedirect,()=>{});
+const prototypes = new Function('STANDARD_GAMEFRAME_ROOT','loadGameframePaneRedirect','markWidgetsLoaded','CHATBOX_MODAL_UID',compile('class Methods {'+methods.join('\n')+'}; return Methods.prototype;'))(STANDARD_GAMEFRAME_ROOT,loadGameframePaneRedirect,()=>{},(162 << 16) | 568);
 const applyRoot = new Function('VARBIT_POPOUT_OPEN','VARBIT_POPOUT_PANEL_DESKTOP_DISABLED','markWidgetsLoaded',compile('return function(payload) '+rootBlock))(13090,13982,()=>{});
 const {vm} = createCacheVm(); const wm=vm.context.widgetManager;
 wm.resize(1000,700);

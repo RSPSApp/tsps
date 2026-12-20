@@ -3,17 +3,27 @@
 /**
  * Barbarian funeral pyres (Wiki: Funeral pyre (Barbarian); Barbarian Training "Pyre ships").
  *
- * The cache places the "Pyre site" (25286) around the lake by Otto's Grotto. Its Construct
- * option carves the site; the state locs are 25263/25264 (carved log), 25265 (pyre boat),
- * 25266 (pyre boat with bones), 25267 (lit) and 25293 (floating). The Wiki's sequence is:
- * an axe and logs build the ship, bones go on it, then a tinderbox or bow lights it. Magic
- * logs need 85 Crafting and 85 Firemaking (75.9 Crafting, 303.8 Firemaking experience).
+ * The cache places "Pyre site" (25286, Construct) pairs on the shore of the lake by Otto's
+ * Grotto, each beside a "Boat station" (25287) in the water. Constructing a pyre ship needs an
+ * axe, logs, chewed or mangled bones and a tinderbox or bow (Wiki); magic logs need 85 Crafting
+ * and 85 Firemaking (75.9 Crafting, 303.8 Firemaking experience). The site itself never changes:
+ * the boat is built on its station, and eight recorded normal-world ships in five recordings
+ * (rsprox_transcripts 242/920531, 243/921356, 243/921978 (two ships), 243/923369 and 243/923548
+ * (three)) all run the same station sequence with nothing in between: carved log (25288), 4 ticks
+ * (3 in 920531, both 921978 ships and 923369, 4 in the other four), carved log (25289), 4, pyre boat
+ * (25290), 4, with bones (25291), 4, on fire (25292), 6, launched (25293), 2, ready (25294), 2,
+ * sinking (25295), 1, back to the empty station. One use of logs on the site (or Construct) runs
+ * it all; the player's own construct and light animations are not in any recording yet.
  *
- * Bones placed on a pyre boat announce "barbarian-pyre:built" { player, logsId, bonesId }: the
- * diary credits chewed bones on magic logs, Barbarian Training any chewed-bones ship. Mangled bones
- * spawn a ferocious barbarian spirit after the pyre begins to float (Wiki: Elite pyre clue and
- * Ferocious barbarian spirit); it expires after roughly 3 minutes.
- * Chewed bones also roll the peaceful spirit's item reward.
+ * The bones going on the boat announce "barbarian-pyre:built" { player, logsId, bonesId }: the
+ * diary credits chewed bones on magic logs, Barbarian Training any chewed-bones ship. Lighting it
+ * releases the spirit on the same tick (every recorded ship): chewed bones a peaceful spirit
+ * (brut_ascending_spirit, its ascend sequence, gone when the boat launches) and its item reward,
+ * on one tile per station whichever site was used (all six peaceful ships: 2503,3499 for the
+ * face-0 station at 2503,3498 and 2507,3518 for the face-1 station at 2506,3516); mangled bones a
+ * ferocious barbarian spirit (its appear sequence; Wiki: Elite pyre clue and Ferocious barbarian
+ * spirit) on the builder's own tile (both ships in 243/921978: at 2502,3498 and at 2507,3519, each
+ * the tile of the player it turns to face), which expires after roughly 3 minutes.
  * After Barbarian Training's firemaking is finished (Otto has been told), chewed bones store
  * 3× Prayer experience for the next burials. The count follows the logs: 1, 2, 3, 4, then 5,
  * and it stacks up to 200 (Wiki: Chewed bones). Mangled bones store nothing. Altars do not
@@ -22,11 +32,32 @@
  */
 
 const PYRE_SITE = 25286;
-const CARVED_LOG = 25264;
-const PYRE_BOAT = 25265;
-const PYRE_BOAT_BONES = 25266;
-const PYRE_LIT = 25267;
-const PYRE_FLOATING = 25293;
+const BOAT_STATION = 25287;
+const CARVED_LOG = 25288;
+const CARVED_LOG_SHAPED = 25289;
+const PYRE_BOAT = 25290;
+const PYRE_BOAT_BONES = 25291;
+const PYRE_LIT = 25292;
+const PYRE_LAUNCHED = 25293;
+const PYRE_READY = 25294;
+const PYRE_SINKING = 25295;
+/** A site's boat station lies within this many tiles of it (map: 2503,3498 / 2506,3516 / 2518,3517). */
+const STATION_SEARCH_RADIUS = 3;
+/** Ticks after the carving starts at which the station shows each loc (the five recordings). */
+const PYRE_TIMELINE = Object.freeze([
+  [4, CARVED_LOG_SHAPED],
+  [8, PYRE_BOAT],
+  [12, PYRE_BOAT_BONES],
+  [16, PYRE_LIT],
+  [22, PYRE_LAUNCHED],
+  [24, PYRE_READY],
+  [26, PYRE_SINKING],
+  [27, BOAT_STATION],
+]);
+/** Boat station face -> the peaceful spirit's tile, offset from the station (recorded, see above). */
+const SPIRIT_OFFSET_BY_FACE = new Map([[0, [0, 1]], [1, [1, 2]]]);
+const PEACEFUL_SPIRIT_SEQUENCE = "brut_ascending_spirit";
+const FEROCIOUS_SPIRIT_SEQUENCE = "brut_angry_spirit_appear";
 
 const CHEWED_BONES = 11338;
 const MANGLED_BONES = 11337;
@@ -99,12 +130,10 @@ const NON_FIREMAKING_BOWS = new Set([
 
 let api;
 let core;
-/** Tile key -> { player, logsId, bonesId, object }. */
+/** Boat station tile key -> { player, logsId, bonesId, spiritTile, object, spirit }. */
 const pyres = new Map();
 /** One-off pyre spirits disappear after about three minutes. */
 const spirits = new Map();
-
-const tileKey = (object) => `${object.getLocation().getX()},${object.getLocation().getY()},${object.getLocation().getZ()}`;
 
 function itemName(itemId) {
   try {
@@ -180,12 +209,12 @@ function burialBonus(request) {
   request.player.sendMessage(BURIAL_BONUS_MESSAGE);
 }
 
-function rewardPeacefulSpirit(player, object, random = Math.random) {
+function rewardPeacefulSpirit(player, location, random = Math.random) {
   const reward = rollPeacefulReward(random);
   core.ItemOnGroundManager.registerNonGlobals(
     player,
     new core.Item(reward.id, reward.amount),
-    object.getLocation().clone(),
+    location.clone(),
   );
   player.sendMessage(`A peaceful spirit leaves you ${itemName(reward.id)}.`);
   return reward;
@@ -197,9 +226,15 @@ function swap(object, id) {
   return next;
 }
 
+function removeSpirit(use) {
+  if (use.spirit?.isRegistered?.()) api.removeNpc(use.spirit);
+  use.spirit = null;
+}
+
 function resetPyre(key, use) {
   if (pyres.get(key) !== use) return;
-  swap(use.object, PYRE_SITE);
+  removeSpirit(use);
+  swap(use.object, BOAT_STATION);
   pyres.delete(key);
 }
 
@@ -216,15 +251,25 @@ function forgetSpirit(player, npc) {
   if (owned.size === 0) spirits.delete(player);
 }
 
-function spawnFerociousSpirit(player, object) {
-  if (!player.isRegistered?.()) return;
+function playSequence(npc, name) {
+  const id = core.CacheDefinitions.getSeqId(name);
+  if (Number.isInteger(id) && id >= 0) npc.performAnimation(new core.Animation(id));
+}
+
+function spawnSpirit(player, tile, npcId, sequence) {
   const npc = api.spawnNpc({
-    id: core.NpcIdentifiers.FEROCIOUS_BARBARIAN_SPIRIT,
-    x: object.getLocation().getX(), y: object.getLocation().getY(), z: object.getLocation().getZ(),
+    id: npcId, x: tile.getX(), y: tile.getY(), z: tile.getZ(),
     // Keep the public-world encounter visible to nearby players, while owner suppresses the
     // ordinary world-spawn respawn path for this one-off plugin spawn.
     owner: player, wanderRadius: 0,
   });
+  if (npc) playSequence(npc, sequence);
+  return npc;
+}
+
+function spawnFerociousSpirit(player, tile) {
+  if (!player.isRegistered?.()) return;
+  const npc = spawnSpirit(player, tile, core.NpcIdentifiers.FEROCIOUS_BARBARIAN_SPIRIT, FEROCIOUS_SPIRIT_SEQUENCE);
   if (!npc) return;
   if (!spirits.has(player)) spirits.set(player, new Set());
   spirits.get(player).add(npc);
@@ -242,6 +287,38 @@ function near(object, player) {
   return object.isWithinInteractionDistance(player.getLocation());
 }
 
+/** The site's boat station: its tile key and the loc standing there (in use: `use` is set). */
+function stationFor(site) {
+  const at = site.getLocation();
+  for (let dx = -STATION_SEARCH_RADIUS; dx <= STATION_SEARCH_RADIUS; dx++) {
+    for (let dy = -STATION_SEARCH_RADIUS; dy <= STATION_SEARCH_RADIUS; dy++) {
+      const tile = new core.Location(at.getX() + dx, at.getY() + dy, at.getZ());
+      const key = `${tile.getX()},${tile.getY()},${tile.getZ()}`;
+      if (pyres.has(key)) return { key, use: pyres.get(key) };
+      const object = core.MapObjects.getObjectsAt(tile, null).find((o) => o.getId() === BOAT_STATION);
+      if (object) return { key, object };
+    }
+  }
+  return null;
+}
+
+/** The peaceful spirit's tile beside a station; the used site for a face no station has. */
+function spiritTileFor(station, site) {
+  const offset = SPIRIT_OFFSET_BY_FACE.get(station.getFace());
+  if (!offset) return site.getLocation().clone();
+  const at = station.getLocation();
+  return new core.Location(at.getX() + offset[0], at.getY() + offset[1], at.getZ());
+}
+
+function carriedBones(inventory) {
+  if (inventory.contains(CHEWED_BONES)) return CHEWED_BONES;
+  return inventory.contains(MANGLED_BONES) ? MANGLED_BONES : null;
+}
+
+function hasLighter(inventory) {
+  return inventory.getItems().some((item) => item && (item.getId() === TINDERBOX || isBow(item.getId())));
+}
+
 function construct(event) {
   const { player, object } = event;
   if (!player || !object || object.getId() !== PYRE_SITE) return false;
@@ -256,10 +333,11 @@ function itemOnSite(event) {
   return buildPyre(player, object, itemId);
 }
 
-function buildPyre(player, object, logsId) {
-  if (!near(object, player)) return true;
-  const key = tileKey(object);
-  if (pyres.has(key)) {
+function buildPyre(player, site, logsId) {
+  if (!near(site, player)) return true;
+  const station = stationFor(site);
+  if (!station) return true;
+  if (station.use) {
     player.sendMessage("There is already a pyre here.");
     return true;
   }
@@ -277,81 +355,77 @@ function buildPyre(player, object, logsId) {
     player.sendMessage(`You need a Crafting level of at least ${row.craft} to build that pyre.`);
     return true;
   }
+  if (player.getSkillManager().getCurrentLevel(core.Skill.FIREMAKING) < row.firemaking) {
+    player.sendMessage(`You need a Firemaking level of at least ${row.firemaking} to light that pyre.`);
+    return true;
+  }
+  const bonesId = carriedBones(inventory);
+  if (bonesId == null) {
+    player.sendMessage("You need some chewed or mangled bones to put on the pyre.");
+    return true;
+  }
+  if (!hasLighter(inventory)) {
+    player.sendMessage("You need a tinderbox or a bow to light the pyre.");
+    return true;
+  }
   inventory.deleteNumber(logsId, 1);
   player.getSkillManager().addExperiences(core.Skill.CRAFTING, row.craftXp);
-  const next = swap(object, PYRE_BOAT);
-  pyres.set(key, { player, logsId, bonesId: null, object: next });
+  const spiritTile = spiritTileFor(station.object, site);
+  const use = { player, logsId, bonesId, spiritTile, object: swap(station.object, CARVED_LOG), spirit: null };
+  pyres.set(station.key, use);
   player.sendMessage("You place the logs on the pyre.");
+  core.TaskManager.submit(pyreTimeline(station.key, use));
   return true;
 }
 
-function itemOnPyre(event) {
-  const { player, objectId, itemId } = event;
-  const object = event.object;
-  if (!object || !player) return false;
-  const use = pyres.get(tileKey(object));
-  if (!use) return false;
-  if (use.player !== player) {
-    player.sendMessage("This pyre belongs to someone else.");
-    event.handled = true;
-    return true;
-  }
-  if (!near(object, player)) return false;
+/** The bones go on the boat; false when they are no longer carried (the pyre is abandoned). */
+function loadBones(use) {
+  const { player, bonesId } = use;
+  if (!player.getInventory().contains(bonesId)) return false;
+  player.getInventory().deleteNumber(bonesId, 1);
+  player.sendMessage("You place the bones on the pyre.");
+  api.emitCustomEvent("barbarian-pyre:built", { player, logsId: use.logsId, bonesId });
+  return true;
+}
 
-  if (objectId === PYRE_BOAT) {
-    if (itemId !== CHEWED_BONES && itemId !== MANGLED_BONES) return false;
-    if (player.getSkillManager().getCurrentLevel(core.Skill.FIREMAKING) < PYRE_LOGS.get(use.logsId).firemaking) {
-      player.sendMessage(`You need a Firemaking level of at least ${PYRE_LOGS.get(use.logsId).firemaking} to light that pyre.`);
-      event.handled = true;
-      return true;
-    }
-    player.getInventory().deleteNumber(itemId, 1);
-    use.bonesId = itemId;
-    use.object = swap(object, PYRE_BOAT_BONES);
-    player.sendMessage("You place the bones on the pyre.");
-    api.emitCustomEvent("barbarian-pyre:built", { player, logsId: use.logsId, bonesId: itemId });
-    event.handled = true;
-    return true;
+/** The boat is lit: Firemaking experience, and the spirit is released on the same tick. */
+function lightPyre(use) {
+  const { player } = use;
+  if (!hasLighter(player.getInventory())) return false;
+  player.getSkillManager().addExperiences(core.Skill.FIREMAKING, PYRE_LOGS.get(use.logsId).firemakingXp);
+  player.sendMessage("You light the pyre.");
+  if (use.bonesId === CHEWED_BONES) {
+    use.spirit = spawnSpirit(player, use.spiritTile, core.NpcIdentifiers.PEACEFUL_BARBARIAN_SPIRIT, PEACEFUL_SPIRIT_SEQUENCE);
+    rewardPeacefulSpirit(player, use.spiritTile);
+    addBurialCharges(player, use.logsId);
+  } else {
+    spawnFerociousSpirit(player, player.getLocation().clone());
   }
+  // `barbarian-pyre:lit` { player, logsId } (a league's "Light a Barbarian Pyre Ship").
+  api.emitCustomEvent("barbarian-pyre:lit", { player, logsId: use.logsId });
+  return true;
+}
 
-  if (objectId === PYRE_BOAT_BONES) {
-    if (itemId !== TINDERBOX && !isBow(itemId)) return false;
-    if (player.getSkillManager().getCurrentLevel(core.Skill.FIREMAKING) < PYRE_LOGS.get(use.logsId).firemaking) {
-      player.sendMessage(`You need a Firemaking level of at least ${PYRE_LOGS.get(use.logsId).firemaking} to light that pyre.`);
-      event.handled = true;
-      return true;
-    }
-    const row = PYRE_LOGS.get(use.logsId);
-    player.getSkillManager().addExperiences(core.Skill.FIREMAKING, row.firemakingXp);
-    use.object = swap(object, PYRE_LIT);
-    player.sendMessage("You light the pyre.");
-    if (use.bonesId === CHEWED_BONES) {
-      rewardPeacefulSpirit(player, use.object);
-      addBurialCharges(player, use.logsId);
-    }
-    // `barbarian-pyre:lit` { player, logsId } (a league's "Light a Barbarian Pyre Ship").
-    api.emitCustomEvent("barbarian-pyre:lit", { player, logsId: use.logsId });
-    event.handled = true;
-    core.TaskManager.submit(new (class extends core.Task {
-      constructor() { super(6); this.floating = false; }
-      execute() {
-        const key = tileKey(object);
-        if (pyres.get(key) !== use) {
-          this.stop();
-        } else if (!this.floating) {
-          use.object = swap(use.object, PYRE_FLOATING);
-          this.floating = true;
-          if (use.bonesId === MANGLED_BONES) spawnFerociousSpirit(use.player, use.object);
-        } else {
+/** Runs the station through PYRE_TIMELINE, one tick at a time, until it is empty again. */
+function pyreTimeline(key, use) {
+  return new (class extends core.Task {
+    constructor() { super(1); this.ticks = 0; this.step = 0; }
+    execute() {
+      if (pyres.get(key) !== use) { this.stop(); return; }
+      this.ticks++;
+      while (this.step < PYRE_TIMELINE.length && PYRE_TIMELINE[this.step][0] <= this.ticks) {
+        const id = PYRE_TIMELINE[this.step++][1];
+        const abandoned = (id === PYRE_BOAT_BONES && !loadBones(use)) || (id === PYRE_LIT && !lightPyre(use));
+        if (id === BOAT_STATION || abandoned) {
           resetPyre(key, use);
           this.stop();
+          return;
         }
+        if (id === PYRE_LAUNCHED) removeSpirit(use);
+        use.object = swap(use.object, id);
       }
-    })());
-    return true;
-  }
-
-  return false;
+    }
+  })();
 }
 
 function attach(registry) {
@@ -359,7 +433,6 @@ function attach(registry) {
   core = registry.core;
   registry.onObjectInteraction("Pyre site", { Construct: construct });
   registry.onItemOnObject(itemOnSite, { noted: false });
-  registry.onItemOnObject(itemOnPyre, { noted: false });
   registry.onPlayerDisconnect(disconnected);
   registry.persistAttribute(BURIAL_CHARGES, 0);
   registry.onCustomEvent("barbarian-pyre:burial-bonus", burialBonus);
@@ -371,9 +444,10 @@ module.exports = {
   members: true,
   register: attach,
   _test: {
-    PYRE_SITE, PYRE_BOAT, PYRE_BOAT_BONES, PYRE_LIT, PYRE_LOGS,
+    PYRE_SITE, BOAT_STATION, CARVED_LOG, CARVED_LOG_SHAPED, PYRE_BOAT, PYRE_BOAT_BONES, PYRE_LIT,
+    PYRE_LAUNCHED, PYRE_READY, PYRE_SINKING, PYRE_TIMELINE, PYRE_LOGS,
     PEACEFUL_SPIRIT_REWARDS, PEACEFUL_SPIRIT_REWARD_WEIGHT,
-    construct, itemOnSite, itemOnPyre, pyres, isAxe, isBow, rollPeacefulReward, rewardPeacefulSpirit,
+    construct, itemOnSite, pyres, isAxe, isBow, spiritTileFor, rollPeacefulReward, rewardPeacefulSpirit,
     BURIAL_CHARGES, MAX_BURIAL_CHARGES, BURIAL_CHARGES_BY_LOG, addBurialCharges, burialBonus,
   },
 };

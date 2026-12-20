@@ -536,3 +536,84 @@ test('q018 completing it moves The Lost Tribe\'s varbit 532 from 11 to 12, for t
   h.emit('quest:stage-changed', { player: p, key: 'death_to_the_dorgeshuun', stage: 14 });
   assert.equal(p.varbits.get(532), 3, 'not before The Lost Tribe itself is done');
 });
+
+// --- Issue #8247
+
+test('q018 two sets of robes count with one of them worn, and the set she takes is the carried one (#8247)', () => {
+  const { h, p } = dttd(1);
+  giveHamSet(p, 1);
+  wearHam(p);
+  h.action(p, N.ZANIK, 'ottYm8');
+  assert.equal(h.quest.getStage(p), 2, 'a worn set and a carried set are two sets');
+  for (const id of [I.HAM_SHIRT, I.HAM_ROBE, I.HAM_HOOD, I.HAM_CLOAK, I.HAM_LOGO, I.HAM_GLOVES, I.HAM_BOOTS]) {
+    assert.equal(p.inventory.getAmount(id), 0, `the carried ${id} is handed over`);
+  }
+  assert.equal(p.equipment.get(core.Equipment.BODY_SLOT).getId(), I.HAM_SHIRT, 'the worn set stays on');
+
+  const worn = dttd(1);
+  wearHam(worn.p);
+  worn.h.action(worn.p, N.ZANIK, 'ottYm8');
+  assert.equal(worn.h.quest.getStage(worn.p), 1, 'the worn set alone is one set');
+});
+
+test('q018 Call follower brings Zanik from afar and says she is close when she is (#8247)', () => {
+  const { h, p } = dttd(STAGE.TOURING);
+  h.login(p);
+  const zanik = h.npcs.find(npc => npc.getFollowing?.() === p);
+  assert.ok(zanik);
+  const near = { player: p, handled: false };
+  h.emit('follower:call', near);
+  assert.equal(near.handled, true);
+  assert.deepEqual(p.messages, ['Your follower is already close enough.']);
+  zanik.moveTo(new core.Location(p.getLocation().getX() + 7, p.getLocation().getY(), 0));
+  const far = { player: p, handled: false };
+  h.emit('follower:call', far);
+  assert.equal(far.handled, true);
+  assert.ok(zanik.getLocation().isWithinDistance(p.getLocation(), 1), 'she is put beside the player');
+  const taken = { player: p, handled: true };
+  zanik.moveTo(new core.Location(p.getLocation().getX() + 7, p.getLocation().getY(), 0));
+  h.emit('follower:call', taken);
+  assert.equal(zanik.getLocation().getX(), p.getLocation().getX() + 7, 'a call another follower answered is left alone');
+  const none = dttd(0), nobody = { player: none.p, handled: false };
+  none.h.emit('follower:call', nobody);
+  assert.equal(nobody.handled, false, 'without her the call is not answered');
+});
+
+test('q018 held behind something, or eight tiles behind, she is put beside the player (#8247)', () => {
+  const { h, p } = dttd(STAGE.TOURING);
+  h.login(p);
+  const zanik = h.npcs.find(npc => npc.getFollowing?.() === p);
+  const away = (n) => zanik.moveTo(new core.Location(p.getLocation().getX() + n, p.getLocation().getY(), 0));
+  away(5);
+  h.emit('movement:follow-blocked', { entity: zanik, following: p, reason: 'held-by-entity' });
+  assert.ok(zanik.getLocation().isWithinDistance(p.getLocation(), 1), 'a blocked follow brings her up');
+  away(8);
+  for (const fn of h.hooks.onPlayerProcess ?? []) fn({ player: p });
+  assert.equal(zanik.getLocation().getX(), p.getLocation().getX() + 8, 'eight tiles is still within reach');
+  away(9);
+  for (const fn of h.hooks.onPlayerProcess ?? []) fn({ player: p });
+  assert.ok(zanik.getLocation().isWithinDistance(p.getLocation(), 1), 'nine tiles is not (live never let her fall further)');
+  const other = { getFollowing: () => p };
+  away(5);
+  h.emit('movement:follow-blocked', { entity: other, following: p, reason: 'held-by-entity' });
+  assert.equal(zanik.getLocation().getX(), p.getLocation().getX() + 5, 'another follower being blocked moves nothing of hers');
+});
+
+test('q018 Zanik\'s lines show her head as she is, talking to her or to anyone else (#8247)', () => {
+  const head = ({ h, p }, name, extra = {}) => {
+    const request = { player: p, step: { type: 'line', speaker: 'Zanik', text: 'x' }, pages: [{ page: PAGE }],
+      definition: { getName: () => name }, ...extra };
+    h.emit('npc-dialogue:line', request);
+    return request.speakerId;
+  };
+  const touring = dttd(STAGE.TOURING); touring.h.login(touring.p);
+  assert.equal(head(touring, 'Man'), N.ZANIK_7, 'following, to a man on the tour (1002637 tick 754)');
+  const robed = dttd(STAGE.INFILTRATING); robed.h.login(robed.p);
+  assert.equal(head(robed, 'HAM member'), N.ZANIK_8, 'in her robes, to a HAM member (#8247)');
+  const zanik = robed.h.npcs.find(npc => npc.getFollowing?.() === robed.p);
+  assert.equal(head(robed, 'Zanik', { npc: zanik }), N.ZANIK_8, 'in her robes, talking to her');
+  assert.equal(head(robed, 'Zanik', { npc: null }), undefined, 'a scene\'s own Zanik keeps the head it was given');
+  // A scene with no follower out speaks with npc null: young Zanik keeps her own head (1002637 ticks 1236, 1290).
+  const story = dttd(STAGE.TOURING);
+  assert.equal(head(story, 'Zanik', { npc: null }), undefined, 'the mark story\'s young Zanik, with no follower out');
+});

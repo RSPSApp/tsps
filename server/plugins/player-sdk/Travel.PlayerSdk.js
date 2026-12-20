@@ -6,21 +6,16 @@
 // and closed doors on the map, with each transport's requirements checked for the player; and the
 // click a transport takes (the loc or NPC near its origin, and the option).
 const path = require("node:path");
-const { planTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
-const { scene, tile } = require("./Scene.PlayerSdk");
+const { searchTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
+const { clientWorld, tile, npcDefinitionFor } = require("./ClientWorld.PlayerSdk");
+const Messages = require("./Messages.PlayerSdk");
+const Quests = require("./ClientQuests.PlayerSdk");
 
 const DATA_FILE = path.join(__dirname, "..", "agent", "data", "transports.json");
 // Transports are clicked from their origin tile; their loc or NPC is this close.
 const CLICK_RADIUS = 10;
 // What NPC boats offer before a quest renames the option (Travel -> "Port Sarim").
 const TRAVEL_OPTIONS = ["travel", "pay-fare", "take-boat", "board", "sail"];
-
-// The table's account unlocks the server tracks, and the custom event that answers each.
-// Unlisted ones (MOR_UL_REK, DRAGONTOOTH, ...) count as not unlocked.
-const UNLOCK_QUERIES = {
-  CANOE_AXE: { event: "canoes:stored-axe", request: { stored: false }, answer: "stored" },
-  KARAMJA_ELITE: { event: "diary:is-complete", request: { diary: "karamja", tier: "elite", complete: false }, answer: "complete" },
-};
 
 let transportIndex = null;
 const transports = () => (transportIndex ??= indexTransports(require(DATA_FILE)));
@@ -44,22 +39,23 @@ function describeLeg(leg) {
 }
 
 /** The planner and click resolver over `core` (the plugin core API). */
+/** Run a generator to its end at once (a search that is not spread over ticks). */
+function drive(search) {
+  for (;;) { const next = search.next(); if (next.done) return next.value; }
+}
+
 function createTravel(core) {
   const { World, Skill, RegionManager, MapObjects, ObjectDefinition, PluginManager, CacheDefinitions, RsmodRouteFinding, ItemDefinition } = core;
-  const items = (container) => container.getItems()
-    .map((item, slot) => item && item.getId() >= 0 && item.getAmount() > 0
-      ? { slot, id: item.getId(), name: ItemDefinition?.forId?.(item.getId())?.getName?.(), amount: item.getAmount() }
-      : null)
-    .filter(Boolean);
   const nearby = (p, radius) => {
-    const { npcs, objects } = scene(core, p, radius);
+    const { npcs, objects } = clientWorld(core, p, radius);
     return { npcs, objects };
   };
+  // An NPC click: the option's slot among the five of the form the client draws, less those its enabled-ops byte hides. The slot
+  // comes from the full list, not the shown one, so a hidden or empty slot before the option does not shift the click.
   const npcClick = (p, npc, option) => {
-    const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
-    const clickType = actions.findIndex((action) => action?.toLowerCase() === option.toLowerCase()) + 1;
-    if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
-    return { type: "npc_option", index: npc.getIndex(), clickType };
+    const entry = require("./ClientScene.PlayerSdk").clientScene(core, p).npcs.find((seen) => seen.index === npc.index);
+    const definition = npcDefinitionFor(core, npc.id, require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
+    return Messages.npcOption(core, { index: npc.index, typeId: npc.id, enabledOps: entry?.enabledOps }, option, definition);
   };
 
   const opens = (transport) => /^open /i.test(transport.menu);
@@ -78,55 +74,68 @@ function createTravel(core) {
 
   // Missing map squares are off the map, not open floor.
   const regions = new Map();
-  const getFlag = (x, y, z) => {
-    const region = (x >> 6) * 256 + (y >> 6);
-    if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
-    return regions.get(region) ? RegionManager.getClipping(x, y, z, null) : BLOCKED;
+  // Collision as the player's client knows it: its scene's, and the cache map's beyond (ClientCollision).
+  const flagsOf = (p) => {
+    const known = require("./ClientCollision.PlayerSdk").flagsFor(p, { RegionManager, World });
+    return (x, y, z) => {
+      const region = (x >> 6) * 256 + (y >> 6);
+      if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
+      return regions.get(region) ? known(x, y, z) : BLOCKED;
+    };
   };
 
   // A closed door or gate on the map, for walls no transport row crosses.
-  const doorAt = (p) => (x, y, z) => {
+  // The search asks for every tile it opens: the player's client variables and the Doors module are looked up once per search (live
+  // 2026-12-20: 230 000 require calls in 10 s from here, and the variables rebuilt per object per tile).
+  const doorAt = (p) => {
+    let Doors = null, vars = null;
+    return (x, y, z) => {
     RegionManager.getClipping(x, y, z, null);
     for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), p);
+      Doors ??= require("./Doors.PlayerSdk");
+      vars ??= Doors.clientVars(p, World, CacheDefinitions);
+      const definition = ObjectDefinition.forPlayer(object.getId(), vars);
       const name = definition?.getName?.() ?? "";
-      const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
+      const option = Doors.passName(definition?.getInteractions?.());
       if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
   };
+  };
 
   // The requirements of a transport this player doesn't meet, as readable reasons.
   const unmet = (p, transport, itemGroups) => {
-    const carried = [...items(p.getInventory()), ...items(p.getEquipment())];
-    const sender = p.getPacketSender();
+    // What the client holds and was told: its inventory and worn items, its skill levels and its variables, from the packets.
+    const View = require("./ClientView.PlayerSdk");
+    const view = View.track(p, World);
+    const carried = [...View.clientInventory(p, World), ...View.clientEquipment(p, World)].filter(Boolean);
     return unmetRequirements(transport, itemGroups, {
       level: (name) => {
         const skill = Skill.values().find((s) => s.getName().toLowerCase() === name.toLowerCase());
-        return skill ? p.getSkillManager().getCurrentLevel(skill) : undefined;
+        return skill ? view.skills.get(skill.getIndex())?.level : undefined;
       },
       count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
-      unlocked: (name) => {
-        const ask = UNLOCK_QUERIES[name];
-        if (!ask) return false;
-        const request = { player: p, ...ask.request };
-        PluginManager.emitCustomEvent(ask.event, request);
-        return request[ask.answer] === true;
-      },
-      questComplete: (name) => {
-        const request = { player: p, name, complete: false };
-        PluginManager.emitCustomEvent("quest:is-complete", request);
-        return request.complete === true;
-      },
-      varbit: (id) => sender.getVarbit(id),
-      varp: (id) => sender.getVarp(id),
+      // What the client can tell: the diary tab's varbits and the quest list's varps. An unlock only the server keeps
+      // (the axe stored at a canoe station) is not known to a client, so those transports count as locked.
+      // UNLOCK_<DIARY>_<TIER> (KARAMJA_ELITE, DESERT_ELITE: the Shantay pass gates let the elite Desert Diary through): the diary
+      // tab's complete varbit.
+      unlocked: (name) => { const m = /^([A-Z]+)_(EASY|MEDIUM|HARD|ELITE)$/.exec(name); return Boolean(m) && Quests.diaryComplete(view.widgets.vars, m[1].toLowerCase(), m[2].toLowerCase()); },
+      questComplete: (name) => Quests.questComplete(core, view.widgets.vars, name) === true,
+      varbit: (id) => View.varbitOf(view.widgets.vars, id, CacheDefinitions),
+      varp: (id) => view.widgets.vars.varps[id] ?? 0,
     });
   };
 
-  const plan = (p, goal, { exact, failed, ignoreRequirements }) => {
+  // `planning` is plan as a generator: it yields while the search runs (every `slice` tiles) so a caller can spread it over ticks.
+  // `maxExpansions` bounds the search; a search stopped by it returns { limited: true } (not proven unreachable).
+  // At once: a search stopped by its bound is no route (null), as TravelRoutes.planTravel answers; only the generator says limited.
+  // The MCP's travel_to reads route.legs from this (review: { limited } threw "undefined is not iterable" there).
+  const plan = (p, goal, options) => { const route = drive(planning(p, goal, options)); return route?.limited ? null : route; };
+  function* planning(p, goal, { exact, failed, ignoreRequirements, from, maxExpansions, slice, reach: goalReach = null }) {
     const index = transports();
+    const getFlag = flagsOf(p);
     // Some annotations start on the blocked floor loc itself. Offer only a native reachable
     // approach to an Open-first multiloc, leaving all other routing edges untouched.
     const approachCache = new Map();
@@ -144,7 +153,7 @@ function createTravel(core) {
           for (const object of MapObjects.mapObjects.get(MapObjects.getHash(ox, oy, z)) ?? []) {
             const pos = object.getLocation();
             if (object.getType() !== 22 || pos.getX() !== ox || pos.getY() !== oy || pos.getZ() !== z || !family(object.getId(), row)) continue;
-            const def = ObjectDefinition.forPlayer(object.getId(), p);
+            const def = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
             // MovementQueue.buildObjectRouteSpec uses the resolved child's footprint for
             // type22, rectangle reach shape10, face, and the placed loc's access mask.
             const placed = ObjectDefinition.forId(object.getId()) ?? def;
@@ -166,13 +175,15 @@ function createTravel(core) {
       if (!reasons.has(transport)) reasons.set(transport, unmet(p, transport, itemGroups));
       return reasons.get(transport).length === 0;
     };
-    const route = planTravel({
-      from: tile(p.getLocation()), to: goal, getFlag,
+    const route = yield* searchTravel({
+      from: from ?? require("./ClientScene.PlayerSdk").ownTile(p), to: goal, getFlag,
       transportsAt: at,
-      doorAt: doorAt(p), usable, goalReach: exact ? 0 : undefined,
+      doorAt: doorAt(p), usable, goalReach: exact ? 0 : goalReach ?? undefined,
+      ...(maxExpansions ? { maxExpansions } : {}), ...(slice ? { slice } : {}),
     });
+    if (route?.limited) return route;
     return route && { legs: toLegs(route.steps), cost: route.cost };
-  };
+  }
 
   // Finds the loc or NPC a transport clicks, near the player, and the option to click.
   const resolveClick = (p, transport) => {
@@ -182,6 +193,9 @@ function createTravel(core) {
     const optionFor = (thing, fallback) => {
       const name = String(thing.name ?? "").toLowerCase();
       const options = thing.options ?? [];
+      // A row that opens a toll gate ("Open Gate" at Al Kharid) pays: its Open starts a guard dialogue.
+      const toll = /^open /.test(menu) ? options.find((o) => require("./Doors.PlayerSdk").TOLL_OPTION.test(o)) : undefined;
+      if (toll) return toll;
       const exact = options.find((o) => `${o.toLowerCase()} ${name}` === menu);
       if (exact) return exact;
       const prefix = options.filter((o) => menu.startsWith(`${o.toLowerCase()} `)).sort((a, b) => b.length - a.length)[0];
@@ -217,13 +231,25 @@ function createTravel(core) {
   };
 
   const clickPacket = (p, { kind, thing, option }) => kind === "npc"
-    ? npcClick(p, World.getNpcs().get(thing.index), option)
+    ? npcClick(p, thing, option)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
-  return { plan, resolveClick, clickPacket, unmet, family, descent, opens, nearby };
+  return { plan, planning, resolveClick, clickPacket, unmet, family, descent, opens, nearby };
 }
 
+/** The teleports a player casts from anywhere (the spells and home teleports transports.json imports): `{ type, to, name, ticks, wilderness, skills, items, quests, varbits, varps }`. */
+const teleports = () => {
+  const data = require(DATA_FILE);
+  return Object.entries(data.teleports ?? {}).flatMap(([type, rows]) => rows.map((row) => {
+    const entry = Object.fromEntries((data.teleportColumns ?? []).map((column, index) => [column, row[index] ?? null]));
+    return { type, ...entry, name: entry.info, to: asTile(entry.to) };
+  }));
+};
+
 module.exports = {
+  teleports, drive,
+  // The key of the sdk's generator form of planTravel (not a method name, so not on the script surface): actions.planRoute's.
+  PLANNING: Symbol("planTravel.planning"),
   createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS,
   // For tests: plan over these transports (the same shape as transports.json) instead of the
   // imported table; null goes back to it.

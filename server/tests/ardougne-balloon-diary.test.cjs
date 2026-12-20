@@ -101,7 +101,7 @@ function playerFixture(t, { at = [2939, 3421], registered = true, privateArea = 
       adds: (_id, amount) => { carriedLogs += amount; },
       refreshItems() {},
     }),
-    getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0) }),
+    getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0), refreshItems() {} }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
     getPacketSender: () => sender,

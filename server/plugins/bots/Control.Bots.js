@@ -22,10 +22,11 @@
 //   plans                                          the bot plans (sdk.plan), each with its running copies
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
-//   plan-deploy id, location?, variables?, players?, trigger?, ask?  run a plan (a copy, castle-wars_1): with its
+//   plan-deploy id, location?, variables?, players?, trigger?, ask?, minutes?  run a plan (a copy, castle-wars_1): with its
 //                                                   trigger it waits and logs bots in as the trigger fires; trigger "now" (or
 //                                                   none) logs them in at once; rows without a location use this one;
-//                                                   players: named players run the plan's bots (one each) instead of new bots
+//                                                   players: named players run the plan's bots (one each) instead of new bots,
+//                                                   for minutes (a row's own, or the runner's 10) when given
 //   plan-players id, players, variables?            the plan's rows with those players in the bots' places
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
@@ -42,7 +43,7 @@
 // admin surface; the deployment itself is sdk.plan's (player-sdk/plan/Plan.PlayerSdk).
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
-// run_plan) holds the script while it runs and resumes it when the run ends,
+// bot_plan op run) holds the script while it runs and resumes it when the run ends,
 // unless the run was started with then="hold". Interjections run beside and hold nothing.
 
 const Host = require("./Host.Bots");
@@ -50,7 +51,6 @@ const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRunt
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
 const Plan = require("./Startup.Bots").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
-const { listRoutines } = require("./bot-scripts/skilling/Routine.BotScripts");
 
 let openWindow = null;
 
@@ -125,7 +125,7 @@ function setParams({ username, params = {}, replace = false, restart = false }) 
   const current = entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {};
   const next = resolveParams(entry.script, replace ? params : { ...current, ...params });
   entry.player.setAttribute(PARAMS_ATTRIBUTE, next);
-  const live = !restart && applyLiveParams(require("../player-sdk/Runner.PlayerSdk").current(entry.player.getUsername()), next);
+  const live = !restart && applyLiveParams(require("../player-sdk/Runner.PlayerSdk").current(entry.player.getUsername()), Host.withWorldDefaults(entry.script, next));
   if (!live) emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New parameters" });
   return { ...describe(entry), applied: live ? "live" : "restart" };
 }
@@ -223,20 +223,20 @@ const actions = {
   "plan-categories": () => [...Plan.CATEGORIES],
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
   "plan-players": ({ id, players, variables, rows }) => Plan.players(id, players, variables, rows),
-  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask }),
+  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask, minutes }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask, minutes }),
   "plan-preview": ({ id, location, rows, players, variables, trigger, ask }) => Plan.preview(id, { location, rows, players, variables, trigger, ask }),
   "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
-  // online players (players: names, your own too). What the agent MCP's run_plan run calls.
+  // online players (players: names, your own too). What the agent MCP's bot_plan op run run calls.
   // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
-  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, source = "control" }) => {
+  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, brain, minutes, source = "control" }) => {
     // A script runs on one player: several names are one solo run each.
     if (script && players?.length > 1) {
-      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, source }));
+      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, minutes, source }));
       const first = results[0];
       return { ...first, players: results.flatMap((result) => result.players), setUp: results.flatMap((result) => result.setUp), problems: results.flatMap((result) => result.problems), ok: results.some((result) => result.ok) };
     }
-    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, source });
+    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, brain, minutes, source });
   },
   // Draft scripts: in-memory run scripts (the agent MCP's define_script). A redefined draft restarts its bots.
   "draft-define": (args) => defineDraft(args),
@@ -288,12 +288,12 @@ function play({ username, script, params = {}, origin = "control" }) {
 }
 
 /** The host's own run on one player, for sdk.plan's player rows. */
-function hostPlay({ username, script, params = {}, origin = "control" }) {
+function hostPlay({ username, script, params = {}, origin = "control", timeoutMs }) {
   const name = String(username ?? "").trim();
   if (!name) throw new Error("Name a player");
   if (!script) throw new Error("Name a script");
   if (isScriptedBot(name)) return { username: name, bot: true, ...describe(assign({ username: name, script, params })) };
-  const event = { username: name, id: script, params, origin };
+  const event = { username: name, id: script, params, origin, ...(timeoutMs ? { timeoutMs } : {}) };
   emit("sdk:run-script", event);
   if (event.error) throw new Error(event.error);
   if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
@@ -343,7 +343,7 @@ function stopPlan({ id }) {
 
 /** Once the world is up: running plans' kept rows stay full and each run's trigger runs (sdk.plan.start). */
 function startKeeper() {
-  const { worldServer } = require("../player-sdk/Server.PlayerSdk");
+  const { worldServer } = require("../player-sdk/Queries.PlayerSdk");
   return Plan.start(worldServer());
 }
 
@@ -359,6 +359,8 @@ function runs(name, script) {
 Plan.useHost({
   deployBots: hostDeploy,
   removeBot: (name) => Host.remove(name),
+  restoreLoadout: (name) => Host.restoreLoadout(name),
+  restoreWait: (name, waiting) => Host.restoreWait(name, waiting),
   setParams: (name, params, replace, restart) => setParams({ username: name, params, replace, restart }),
   entries: () => Host.entryList(),
   play: (args) => hostPlay(args),
@@ -406,8 +408,6 @@ const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; `
  * ::bot, ::bots                             the bots window: bots, scripts, plans, Auto-skill (Me)
  * ::bot help                                these commands
  * ::bot <script> [count] [name value ...]   log bots in here on a script
- * ::bot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
- * ::bot nex [count]                         up to 4 Nex teammates waiting for you in the Ancient Prison (nex_teammate)
  * ::bot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
  *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot>
  */
@@ -423,7 +423,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
+        say(player, "::bot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
         break;
       case "list": {
         const bots = list();
@@ -471,25 +471,6 @@ function command({ player, parts = [] }) {
       case "removeall":
         say(player, `Removed ${actions.removeall().removed.length} bots`);
         break;
-      case "recruit": {
-        // A companion in a PvP kit that follows you and fights beside you (follow_player).
-        const at = player.getLocation();
-        const params = { ...parseCommandParams(rest.join(" ")), owner: player.getUsername() };
-        const result = deploy({ script: "follow_player", params, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", prefix: "Recruit" });
-        say(player, result.spawned.length ? `${result.spawned[0]} is following you.` : "No recruit could log in here.");
-        break;
-      }
-      case "nex": {
-        // Teammates for Nex, melee and ranged in turn, logged in at the Ancient Prison's safe room (nex_teammate).
-        const count = Math.min(4, Math.max(1, Number(rest[0]) || 4));
-        const spawned = [];
-        for (let index = 0; index < count; index++) {
-          const params = { owner: player.getUsername(), role: index % 2 ? "ranged" : "melee" };
-          spawned.push(...deploy({ script: "nex_teammate", params, location: { x: 2904, y: 5203, z: 0 }, source: "command", prefix: "Nex" }).spawned);
-        }
-        say(player, spawned.length ? `${spawned.join(", ")} wait for you at the Ancient Barrier.` : "No Nex teammate could log in.");
-        break;
-      }
       case "params":
         say(player, summary(setParams({ username: botName(rest[0]), params: parseCommandParams(rest.slice(1).join(" ")) })));
         break;
@@ -526,13 +507,7 @@ function registerControl(pluginApi) {
     const run = actions[action];
     if (!run) throw new Error(`No bot control action '${action}'`);
     return run(args);
-  }, {
-    routines: listRoutines,
-    skillLevel: (player, skill) => {
-      const id = api.core.Skill[String(skill).toUpperCase()];
-      return id ? player.getSkillManager().getMaxLevel(id) : 1;
-    },
-  });
+  }, {});
   if (openWindow) {
     api.registerCommand("bots", ({ player }) => {
       openWindow(player);

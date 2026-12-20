@@ -23,3 +23,6 @@ export function send(msg: ClientToServer): void {
 export function isSocketOpen(): boolean {
     return !!state.socket && state.socket.readyState === WebSocket.OPEN;
 }
+
+// The host bundles the worker entry point for downloaded plugins.
+export { PluginMessageEncoder } from "./PluginMessageEncoder";

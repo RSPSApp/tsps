@@ -128,6 +128,146 @@ test("a Slayer Cave variant no capture shows fighting sounds as the ordinary mon
   assert.deepEqual(npcs['11239'], npcs['415']);
 });
 
+test('a rerun keeps every table entry: no entry is a sound the already-played scan would leave out', () => {
+  // The audit of #6949 found 132 entries (giants' hit 451 after Kolodion's form named it as a death sound,
+  // bloodvelds' 312 after Frank's petting, ...) that a rerun would have dropped for plugins added later.
+  const flags = process.features.typescript ? ['--no-warnings'] : ['--no-warnings', '--experimental-strip-types'];
+  const run = spawnSync(process.execPath, [...flags, script, '--check-table'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('RECORDED_SOUNDS restores Dharok (1673) attack 1319 when diluted by silent seasonal attacks, without injecting 1673 into other runs', () => {
+  const lines = [];
+  let t = 1;
+  const dharok = (sounds, info) => [
+    `rec.txt:[${t++}]`,
+    ...sounds.map((s) => `rec.txt:    [synth_sound] id=${s}`),
+    'rec.txt:    [npc_info_small_v5] ',
+    'rec.txt:        [walk] npc=(index=10, id=barrows_dharok (1673), coord=(3554, 9716, 3)), newcoord=(3554, 9716, 3), step=south',
+    ...info.map((line) => `rec.txt:${line}`),
+  ];
+  for (let i = 0; i < 15; i++) lines.push(...dharok(['1339, delay=0'], [SEQ('human_unarmedblock', 424), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...dharok(['1338, delay=0'], [SEQ('human_death', 836), HIT]));
+  // Normal-world rev-243 attacks play 1319, but silent seasonal/non-normal attacks dilute 1319 below MIN_SHARE (12/52 = 23%).
+  for (let i = 0; i < 12; i++) lines.push(...dharok(['1319, delay=0'], [SEQ('barrow_dharok_crush', 2067)]));
+  for (let i = 0; i < 40; i++) lines.push(...dharok([], [SEQ('barrow_dharok_crush', 2067)]));
+
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['1673'], { hit: [[1339, 0]], attack: [[1319, 0]], death: [[1338, 0]] });
+  assert.deepEqual(Object.keys(npcs['1673']), ['hit', 'attack', 'death']);
+
+  // A dark-beast-only run must not emit 1673 from RECORDED_SOUNDS.
+  const beastRun = mine(fight());
+  assert.equal(beastRun.status, 0, beastRun.stderr);
+  assert.equal(beastRun.npcs['1673'], undefined);
+});
+
+test("SOUNDS_LIKE fills missing attack and death sounds on Warriors' Guild basement Cyclopes from 2140", () => {
+  const lines = [];
+  let t = 1;
+  const cyclops = (id, index, sounds, info) => [
+    `rec.txt:[${t++}]`,
+    ...sounds.map((s) => `rec.txt:    [synth_sound] id=${s}`),
+    'rec.txt:    [npc_info_small_v5] ',
+    `rec.txt:        [walk] npc=(index=${index}, id=${id}, coord=(2912, 9968, 0)), newcoord=(2912, 9968, 0), step=south`,
+    ...info.map((line) => `rec.txt:${line}`),
+  ];
+  // 2140 has hit (451), attack (448), death (450); 2138 is only observed taking hits (451).
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['451, delay=0'], [SEQ('giant_update_defend', 4651), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['448, delay=0'], [SEQ('giant_update_attack', 4652)]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['450, delay=0'], [SEQ('giant_update_death', 4653), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2138, 21, ['451, delay=0'], [SEQ('giant_update_defend', 4651), HIT]));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['2140'], { hit: [[451, 0]], attack: [[448, 0]], death: [[450, 0]] });
+  assert.deepEqual(npcs['2138'], { hit: [[451, 0]], attack: [[448, 0]], death: [[450, 0]] });
+});
+
+test('SCOPED_SOUNDS allows 397, 3717 and 696 on Slayer families while excluding Tstanon (3130) and Revenants (7935, 7932)', () => {
+  const mk = (file, npcLabel, seqName, seqId, soundId) => {
+    const lines = [];
+    for (let t = 1; t <= 15; t++) {
+      lines.push(
+        `${file}:[${t}]`,
+        `${file}:    [synth_sound] id=${soundId}, delay=0`,
+        `${file}:    [npc_info_small_v5] `,
+        `${file}:        [walk] npc=(index=30, id=${npcLabel}, coord=(3000, 3000, 0)), newcoord=(3000, 3000, 0), step=south`,
+        `${file}:            [sequence] id=${seqName} (${seqId})`,
+      );
+    }
+    return lines;
+  };
+  const { status, stderr, npcs } = mine([
+    ...mk('gd.txt', 'greater_demon (2027)', 'demon_attack', 64, 397),
+    ...mk('ts.txt', 'tstanon_karlak (3130)', 'demon_attack', 64, 397),
+    ...mk('hh.txt', 'hellhound (105)', 'dog_update_small_dog_attack', 6562, 3717),
+    ...mk('rhh.txt', 'revenant_hellhound (7935)', 'hellhound_attack', 6579, 3717),
+    ...mk('pf.txt', 'pyrefiend (436)', 'pyrefiend_attack', 1582, 696),
+    ...mk('rpf.txt', 'revenant_pyrefiend (7932)', 'pyrefiend_attack', 1582, 696),
+  ]);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['2027']?.attack, [[397, 0]]);
+  assert.equal(npcs['3130']?.attack, undefined);
+  assert.deepEqual(npcs['105']?.attack, [[3717, 0]]);
+  assert.equal(npcs['7935']?.attack, undefined);
+  assert.deepEqual(npcs['436']?.attack, [[696, 0]]);
+  assert.equal(npcs['7932']?.attack, undefined);
+});
+
+test('RECORDED_SOUNDS runs before SOUNDS_LIKE for Fire Giants, Turoths, Greater Demons and Hellhounds (absent and partial variants) without leaking into unrelated runs', () => {
+  const lines = [];
+  let t = 1;
+  const emit = (file, id, index, sounds, info) => [
+    `${file}:[${t++}]`,
+    ...sounds.map((s) => `${file}:    [synth_sound] id=${s}`),
+    `${file}:    [npc_info_small_v5] `,
+    `${file}:        [walk] npc=(index=${index}, id=${id}, coord=(3000, 3000, 0)), newcoord=(3000, 3000, 0), step=south`,
+    ...info.map((line) => `${file}:${line}`),
+  ];
+  // Fire Giant 2078 mined hit + death (attack 447 via RECORDED_SOUNDS), copied to 2075-2077 via SOUNDS_LIKE.
+  for (let i = 0; i < 15; i++) lines.push(...emit('fg.txt', 2078, 1, ['451, delay=0'], [SEQ('giant_defend', 4664), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('fg.txt', 2078, 1, ['450, delay=0'], [SEQ('giant_death', 4668), HIT]));
+  // Turoth 429 mined hit only (attack 873 + death 874 via RECORDED_SOUNDS), copied to 427/428/430 via SOUNDS_LIKE.
+  for (let i = 0; i < 15; i++) lines.push(...emit('tur.txt', 429, 2, ['875, delay=0'], [SEQ('turoth_defend', 1596), HIT]));
+  // Greater Demon 7244 mined hit + death (attack 397 via RECORDED_SOUNDS), 7246 & 7871 hit only, 7872-7873 absent (all via SOUNDS_LIKE).
+  for (let i = 0; i < 15; i++) lines.push(...emit('gd.txt', 7244, 3, ['399, delay=0'], [SEQ('demon_defend', 65), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('gd.txt', 7244, 3, ['398, delay=0'], [SEQ('demon_death', 67), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('gd2.txt', 7246, 4, ['399, delay=0'], [SEQ('demon_defend', 65), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('gd3.txt', 7871, 9, ['399, delay=0'], [SEQ('demon_defend', 65), HIT]));
+  // Hellhounds 105 & 7256 mined hit + death (attack 3717 via RECORDED_SOUNDS), 104 & 135 hit only, 7877 absent (all via SOUNDS_LIKE).
+  for (let i = 0; i < 15; i++) lines.push(...emit('hh.txt', 105, 5, ['3719, delay=0'], [SEQ('hellhound_defend', 6578), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('hh.txt', 105, 5, ['3718, delay=0'], [SEQ('hellhound_death', 6576), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('hh2.txt', 104, 6, ['3719, delay=0'], [SEQ('hellhound_defend', 6578), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('hh3.txt', 135, 7, ['3719, delay=0'], [SEQ('hellhound_defend', 6578), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('hh4.txt', 7256, 8, ['3719, delay=0'], [SEQ('hellhound_defend', 6578), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('hh4.txt', 7256, 8, ['3718, delay=0'], [SEQ('hellhound_death', 6576), HIT]));
+
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  for (const id of [2075, 2076, 2077, 2078]) {
+    assert.deepEqual(npcs[id], { hit: [[451, 0]], attack: [[447, 0]], death: [[450, 0]] }, `fire giant ${id}`);
+  }
+  for (const id of [427, 428, 429, 430]) {
+    assert.deepEqual(npcs[id], { hit: [[875, 0]], attack: [[873, 0]], death: [[874, 0]] }, `turoth ${id}`);
+  }
+  // Partial hit-only variant 7871 still receives attack 397 and death 398 from 7244 via SOUNDS_LIKE.
+  assert.deepEqual(npcs['7871'], { hit: [[399, 0]], attack: [[397, 0]], death: [[398, 0]] });
+  for (const id of [7244, 7246, 7871, 7872, 7873]) {
+    assert.deepEqual(npcs[id], { hit: [[399, 0]], attack: [[397, 0]], death: [[398, 0]] }, `greater demon ${id}`);
+  }
+  for (const id of [104, 105, 135, 7256, 7877]) {
+    assert.deepEqual(npcs[id], { hit: [[3719, 0]], attack: [[3717, 0]], death: [[3718, 0]] }, `hellhound ${id}`);
+  }
+
+  // Absent families must not leak into an unrelated dark-beast-only run.
+  const beastRun = mine(fight());
+  assert.equal(beastRun.status, 0, beastRun.stderr);
+  for (const id of [104, 105, 135, 427, 428, 429, 430, 2075, 2078, 7244, 7246, 7256, 7871, 7877]) {
+    assert.equal(beastRun.npcs[id], undefined, `unrelated run must not include ${id}`);
+  }
+});
+
 test('input in neither format is refused', () => {
   const { status, stderr } = mine(['[tick 1] something else', 'SynthSound(id=1)']);
   assert.equal(status, 1);

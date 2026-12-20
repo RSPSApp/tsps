@@ -1,3 +1,4 @@
+import { recorder } from "../../../common/debug/FrameRecorder";
 import { ClientState } from "../../../game/ClientState";
 import { resolveMapElement } from "../../../custom/sprites/CustomMapElement";
 import { hintArrow, hintArrowTileOffset, isHintArrowBlinkOn } from "../../../game/HintArrow";
@@ -184,7 +185,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     }
     const widgetManager = opts.widgetManager;
     const widgetFlagsVersion = widgetManager?.getWidgetFlagsVersion?.() ?? 0;
-    const widgetFlagsFrameCache = new Map<number, number>();
+    const widgetFlagsFrameCache: Map<number, number> = (canvasAny.__widgetFlagsFrameCache ??= new Map());
+    widgetFlagsFrameCache.clear();
     const getCachedWidgetFlags = (w: any): number => {
         if (!widgetManager || !w) return ((w?.flags ?? 0) as number) | 0;
         const uid = typeof w.uid === "number" ? w.uid | 0 : undefined;
@@ -2428,7 +2430,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             contentType === 1338 &&
             (opts.widgetManager?.isMinimapMapVisible?.() ?? true)
         ) {
-            const minimapStartMs = profileWidgetRender ? performance.now() : 0;
+            const minimapStartMs = profileWidgetRender || recorder ? performance.now() : 0;
             const minimapTextureDrawCallsStart = profileWidgetRender
                 ? glr.getPerfCounters().textureDrawCalls
                 : 0;
@@ -2612,8 +2614,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         );
                         if (!icons || icons.length === 0) continue;
 
+                        const peekSprite = (tc as any).peekSpriteById;
                         for (const icon of icons) {
-                            const iconTex = tc.getBySpriteId(icon.spriteId | 0);
+                            // Never decode/upload a whole area's icons inside this frame: missing
+                            // ones are queued and warmed a couple of ms at a time (WidgetsOverlay).
+                            const iconTex = typeof peekSprite === "function"
+                                ? peekSprite.call(tc, icon.spriteId | 0)
+                                : tc.getBySpriteId(icon.spriteId | 0);
                             if (!iconTex) continue;
 
                             const iconWorldX = baseX + (icon.localX | 0) + 0.5;
@@ -3008,6 +3015,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 } // end if (playerState)
             }
+            recorder?.add("minimapMs", performance.now() - minimapStartMs);
             // Skip normal type-based rendering for minimap
             if (profileWidgetRender) {
                 minimapTextureDrawCalls +=

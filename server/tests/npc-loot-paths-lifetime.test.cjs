@@ -43,17 +43,22 @@ const FILLER = 1511; // logs, to fill a pack
 
 let core;
 let groundOptions;
+let placeRolled;
 const listeners = new Map();
 const hooks = new Map();
 const tasks = [];
 
-/** The plugin api the loot modules see: the real core, the real floor, NpcDrops' real ground options. */
+/**
+ * The plugin api the loot modules see: the real core, the real floor, NpcDrops' real ground options and its real
+ * "npc-drops:place" (where revenant kills hand their loot since #8575).
+ */
 const api = new Proxy({
   get core() { return core; },
   getItemOnGroundManager: () => ItemOnGroundManager,
   onCustomEvent: (name, handler) => { listeners.set(name, [...(listeners.get(name) ?? []), handler]); },
   emitCustomEvent(name, payload) {
     if (name === "npc-drops:ground-options") return groundOptions(payload);
+    if (name === "npc-drops:place") return placeRolled(payload);
     if (name === "npc-drops:roll-table") {
       const main = { section: "Main" };
       if (!payload.entryFilter || payload.entryFilter(main)) payload.drops.push(...LOOT());
@@ -83,6 +88,8 @@ before(async () => {
   }, { get: (target, key) => (key in target ? target[key] : () => undefined) }));
   groundOptions = own.get("npc-drops:ground-options");
   assert.equal(typeof groundOptions, "function");
+  placeRolled = own.get("npc-drops:place");
+  assert.equal(typeof placeRolled, "function");
   // Tasks wait for runTasks() instead of the game loop (as TaskManager.submit starts them).
   core.TaskManager.submit = (task) => {
     if (task.isRunning()) return;

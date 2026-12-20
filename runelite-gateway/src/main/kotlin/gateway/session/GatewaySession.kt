@@ -335,7 +335,16 @@ class GatewaySession(
             loginScene = rebuild
             return
         }
-        if (rebuild.canKeep(scene)) return
+        val previous = scene
+        if (rebuild.canKeep(previous)) return
+        // Reset zones replaced by a room build/remove/move before the client drops the old
+        // template: doing it after the rebuild would restore the old template over the new room
+        // and hide its hotspots. Unchanged zones are reset by rebuild below.
+        if (rebuild is MapRebuild.Region && previous is MapRebuild.Region) {
+            worldUpdates.resetChangedTemplates { x, z, level ->
+                !rebuild.sameTemplateAt(previous, level, x, z)
+            }
+        }
         scene = rebuild
         self.updateRootBuildArea(rebuild.zoneX - SCENE_RADIUS_ZONES, rebuild.zoneZ - SCENE_RADIUS_ZONES)
         send(rebuild.toMessage())
@@ -383,7 +392,7 @@ class GatewaySession(
             // Public chat goes overhead and to the chatbox through PLAYER_INFO.
             chat.isPublic && chat.playerIndex >= 0 -> mirror?.queueChat(chat.playerIndex, EntityMirror.PublicChat(chat.plainText, chat.modIcon, chat.isAutotyper, chat.style))
             social.chat(chat) -> Unit
-            chat.isGameMessage -> send(MessageGame(chat.type, chat.from.ifEmpty { null }, chat.text))
+            chat.isGameMessage -> send(MessageGame(chat.type, chat.wireName, chat.wireText))
             else -> DropCounter.down(TspsServerPacket.CHAT_MESSAGE)
         }
     }

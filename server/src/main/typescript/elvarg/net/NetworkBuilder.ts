@@ -4,6 +4,7 @@ import { GameConstants } from "../game/GameConstants";
 import { World } from "../game/World";
 import { CrossFloor } from "../game/CrossFloor";
 import { Player } from "../game/entity/impl/player/Player";
+import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PlayerSave } from "../game/entity/impl/player/persistence/PlayerSave";
 import { DisplayNames } from "../game/entity/impl/player/DisplayNames";
 import { Appearance } from "../game/model/Appearance";
@@ -21,6 +22,7 @@ import { BinaryChannel, HeadlessBinaryChannel, MAX_GAME_MESSAGE_BYTES, WebSocket
 import { BrowserHostHttpBridge, BROWSER_HOST_BRIDGE_HTML } from "./BrowserHostHttpBridge";
 import { BotPlayerSession } from "./BotPlayerSession";
 import { PlayerSession } from "./PlayerSession";
+import type { QueuedWorldClick } from "./PlayerSession";
 import { CachePipeline } from "../game/cache/CachePipeline";
 import { ContentApi } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
@@ -51,6 +53,7 @@ import {
   PlayerAppearance,
   resolveGameframeRoot,
   encodePluginMessage,
+  encodeTriggerOnDialogAbort,
   ChatType,
 } from "./protocol/ClientProtocol";
 import {
@@ -111,6 +114,7 @@ import {
   type LoginTokenEntry,
 } from "./login/LoginTokens";
 import { SessionTokens, type SessionToken } from "./login/SessionTokens";
+import { LoginLimiter, sharedAddressKey, TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE } from "./login/LoginLimiter";
 
 const OBJECT_ACTIONS = new ObjectActionPacketListener();
 const NPC_ACTIONS = new NPCOptionPacketListener();
@@ -140,20 +144,6 @@ export function dispatchClientMessages(player: Player, messages: ClientMessages)
   const connection = CONNECTIONS.get(player);
   if (!connection) return false;
   connection.inject(messages);
-  return true;
-}
-
-/**
- * Acts on decoded messages now, inside the caller's tick, through the same handlers a player's
- * turn uses (animation-stall holds, interface closing, trade lock). For server bots whose brain
- * decides and reads the result in one tick, as the PvP bots do; a player's own input waits for
- * their turn instead (dispatchClientMessages).
- */
-export function dispatchClientMessagesNow(player: Player, messages: ClientMessages): boolean {
-  if (!CONNECTIONS.has(player)) attachBotInput(player);
-  const connection = CONNECTIONS.get(player);
-  if (!connection) return false;
-  connection.dispatchNow(messages);
   return true;
 }
 
@@ -316,8 +306,42 @@ const INTERACTION_CLICKS = new Set<string>([
   "inventory_use_on",
 ]);
 
+/** A click with a red X: an interaction click, not an Examine or an item used on another in the inventory. */
+function isRedXClick(packet: ClientMessages[number]): boolean {
+  if (!INTERACTION_CLICKS.has(packet.type)) return false;
+  if (packet.type === "inventory_use_on") return packet.target.kind !== "inventory";
+  if (packet.type === "ground_item_action") return packet.option?.toLowerCase() !== "examine";
+  return true;
+}
+
+/** The NPC a red-X click is on, by its world index; undefined for any other click. */
+function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
+  switch (packet.type) {
+    case "npc_option": return packet.index;
+    case "item_on_npc":
+    case "spell_on_npc": return packet.targetIndex;
+    case "inventory_use_on": return packet.target.kind === "npc" ? packet.target.id : undefined;
+    default: return undefined;
+  }
+}
+
+/**
+ * The NPC a red-X click is on, if the click gets to it (NPCOptionPacketListener.clickDropReason):
+ * a click dropped before it is handled (an NPC that isn't there, another player's, out of sight)
+ * leaves the NPC the player last interacted with as it was.
+ */
+function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undefined {
+  const index = clickedNpcIndex(packet);
+  const npc = index === undefined ? undefined : World.getNpcs().get(index);
+  return npc && NPCOptionPacketListener.clickDropReason(player, npc) === null ? npc : undefined;
+}
+
+/** Clicks that walk the player somewhere, replacing their interaction. */
+const WALK_CLICKS = new Set<string>(["move", "world_map_click", "pathfind", "teleport"]);
+
 const WORLD_INTERACTIONS = new Set([
   "move",
+  "pathfind",
   "teleport",
   "world_map_click",
   "npc_option",
@@ -525,6 +549,8 @@ export class ClientConnection {
         !(target.getSession() instanceof BotPlayerSession || target.getSession().getChannel() instanceof HeadlessBinaryChannel) ||
         World.getRemovePlayerQueue().includes(target) || World.getRemovePlayerQueue().includes(owner) ||
         owner.busy() || target.busy()) return false;
+    // A watched bot goes on playing: its clicks keep their own connection (inject), made now if it had none.
+    if (options.readOnly) attachBotInput(target);
     this.control = { owner, target, targetSession: target.getSession(), targetConnection: CONNECTIONS.get(target), released, readOnly: options.readOnly === true };
     if (this.control.readOnly) {
       this.turnPackets = [];
@@ -585,9 +611,15 @@ export class ClientConnection {
   }
 
   /** Input only: the bot's own session stays, and runs this connection's turn queue. */
+  /** Bound to a server bot (bindBotPlayer): its input is the player SDK's clicks, not a socket. */
+  private botInput = false;
+
   public bindBotPlayer(player: Player): void {
     this.player = player;
-    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    this.botInput = true;
+    player.getSession().setTurnPacketProcessor(
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+    );
     CONNECTIONS.set(player, this);
   }
 
@@ -597,7 +629,13 @@ export class ClientConnection {
     this.player = player;
     const session = new PlayerSession(this.channel);
     session.setPlayer(player);
-    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    const watched = this.control?.readOnly ? this.control.targetConnection : undefined;
+    session.setTurnPacketProcessor(
+      () => { this.processTurnPackets(); watched?.processTurnPackets(); },
+      () => this.hasTurnInput() || watched?.hasTurnInput() === true,
+      // A watcher's own clicks are dropped: the watched player's are the ones that run.
+      () => (watched ?? this).lastQueuedWorldClick(),
+    );
     player.setSession(session);
     CONNECTIONS.set(player, this);
     player.setNeedsPlacement(true);
@@ -711,16 +749,29 @@ export class ClientConnection {
   }
 
   public inject(messages: ClientMessages): void {
+    // Watching is read-only for the viewer alone: what the watched player's own script clicks goes by its own connection.
+    if (this.control?.readOnly && this.control.targetConnection) return this.control.targetConnection.inject(messages);
+    // A server bot's clicks have no network to decode in order: they reach its turn queue now, as a client's packets that arrived
+    // before the tick do, so a click its brain makes is acted on at its turn in the same tick (the brain runs before the turns).
+    if (this.botInput) {
+      this.dispatch(messages).catch((error) => console.warn("[network] injected client packet rejected", error));
+      return;
+    }
     this.input = this.input.then(() => this.dispatch(messages)).catch((error) => {
       console.warn("[network] injected client packet rejected", error);
     });
   }
 
-  /** Runs messages as turn input at once; none of the turn handlers await, so they finish before this returns. */
-  public dispatchNow(messages: ClientMessages): void {
-    this.dispatch(messages, true).catch((error) => {
-      console.warn("[network] immediate client packet rejected", error);
-    });
+  /**
+   * A bot answers a prompt without a screen of its own; whoever watches it (the panel's Watch) drew the box, and a client
+   * closes its box only when its own player presses Enter. So once the answer is acted on, the box is closed there without
+   * answering (trigger_ondialogabort runs meslayer_ondialogabort), unless the answer opened another prompt (a PIN keypad).
+   * Sent after the answer, not when it arrives: the click that opens a prompt (Withdraw-X) comes in the same tick, before it.
+   */
+  private closeAnsweredPrompt(): void {
+    if (this.botInput && this.player && !this.player.getPacketSender().hasInputPrompt()) {
+      this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+    }
   }
 
   public idle(): Promise<void> {
@@ -745,8 +796,32 @@ export class ClientConnection {
     return this.turnPackets.length > 0 || this.stalledInput != null;
   }
 
+  /**
+   * The walk and red-X clicks waiting for this player's turn: the last one's kind, and the NPC the
+   * last NPC click that gets to its NPC is on; null when there are none, or when an animation stall
+   * holds them past it. The last click wins, as in the dispatch: a walk click after a Take replaces
+   * it, a Take after a walk click replaces the walk; an NPC click tags its NPC whatever comes after it.
+   */
+  public lastQueuedWorldClick(): QueuedWorldClick | null {
+    const player = this.player;
+    if (!player || player.getCombat().isAnimationStalled()) return null;
+    let kind: QueuedWorldClick["kind"] | undefined;
+    let npc: NPC | undefined;
+    for (const packet of this.turnPackets) {
+      if (WALK_CLICKS.has(packet.type)) kind = "walk";
+      else if (isRedXClick(packet)) {
+        kind = "interaction";
+        npc = clickedNpc(player, packet) ?? npc;
+      }
+    }
+    return kind ? { kind, npc } : null;
+  }
+
   public processTurnPackets(): void {
-    if (this.turnPackets.length === 0 && this.stalledInput == null) return;
+    if (this.turnPackets.length === 0 && this.stalledInput == null) {
+      this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
+      return;
+    }
     const packets: ClientMessages = [];
     let heldClick = this.stalledInput;
     let replayIndex = 0;
@@ -768,6 +843,7 @@ export class ClientConnection {
     this.dispatch(packets, true).catch((error) => {
       console.warn("[network] client packet rejected", error);
     });
+    this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
   }
 
   private async dispatch(packets: ClientMessages, turn = false): Promise<void> {
@@ -843,6 +919,11 @@ export class ClientConnection {
         && !(packet.type === "ground_item_action" && packet.option?.toLowerCase() === "examine")) {
         const modifierFlags = "modifierFlags" in packet ? packet.modifierFlags ?? 0 : 0;
         this.player.getMovementQueue().setClickRunOverride(clickRunOverride(this.player, modifierFlags));
+      }
+      // The NPC a red-X click gets to becomes the one the player last interacted with, reached or not.
+      if (this.player && isRedXClick(packet)) {
+        const npc = clickedNpc(this.player, packet);
+        if (npc) this.player.setLastInteractedNpc(npc);
       }
       switch (packet.type) {
         case "plugin_message": {
@@ -1111,6 +1192,7 @@ export class ClientConnection {
           if (this.player?.getEnteredAmountAction() === action) {
             this.player?.setEnteredAmountAction(null);
           }
+          this.closeAnsweredPrompt();
           continue;
         }
         case "dialogue_input": {
@@ -1121,6 +1203,7 @@ export class ClientConnection {
           if (this.player?.getEnteredSyntaxAction() === action) {
             this.player?.setEnteredSyntaxAction(null);
           }
+          this.closeAnsweredPrompt();
           continue;
         }
         case "widget_action":
@@ -1614,8 +1697,23 @@ export class ClientConnection {
       this.failLogin(4, "Your account has been disabled.");
       return;
     }
-    if (PlayerPunishment.IPBanned(this.channel.remoteAddress)) {
+    const address = this.channel.remoteAddress;
+    if (PlayerPunishment.IPBanned(address)) {
       this.failLogin(27, "Your IP address has been banned.");
+      return;
+    }
+    // The limit on wrong passwords counts a connection by where its packets come from: a relayed
+    // WebRTC player's own address is unknown (""), so its relay's. But an address that many
+    // players share (a relay, a gateway on another host, the browser host, headless clients, or
+    // none at all) names none of them, so there the limit counts that address per account, below,
+    // once the account is known: one player's guesses don't lock out the others, and forcing a
+    // relay still gets no unlimited guesses.
+    const limitAddress = this.channel.sourceAddress || address;
+    const sharedAddress = !limitAddress || this.channel.sharedAddress === true;
+    // Too many wrong passwords from this address lately (LoginLimiter): it's shut out of every
+    // account, a new one included. Tokens can't be guessed, so they still log in.
+    if (!tokenLogin && !sharedAddress && LoginLimiter.addressLocked(limitAddress, Date.now())) {
+      this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
       return;
     }
     // The typed name is the account's, or one of its characters'; either logs in to the account.
@@ -1648,6 +1746,11 @@ export class ClientConnection {
     // One account online at a time, whichever of its characters.
     const accountKeys = accountNames.map(pendingKey);
     const accountKey = pendingKey(account || typedName);
+    const limitKey = sharedAddress ? sharedAddressKey(limitAddress, accountKey) : limitAddress;
+    if (!tokenLogin && sharedAddress && LoginLimiter.addressLocked(limitKey, Date.now())) {
+      this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
+      return;
+    }
     if (
       World.getPlayers().isFull() ||
       accountNames.some((name) => World.getPlayerByName(name)) ||
@@ -1744,6 +1847,13 @@ export class ClientConnection {
         passwordHash = String(save.getPasswordHashWithSalt?.() ?? "");
       } else if (credentials) {
         const stored = String(credentials.getPasswordHashWithSalt?.() ?? "");
+        // Refused before the password is checked, so a refusal says nothing about it.
+        const attempt = await LoginLimiter.admit(limitKey, accountKey, () => this.closed);
+        if (!attempt) {
+          this.releasePendingName();
+          this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
+          return;
+        }
         // Only a save from before hashing holds the plain password. A hash must never match
         // the typed text, even though the 64-character limit happens to rule out real ones.
         let valid = !!stored && !stored.includes(":") && stored === password;
@@ -1754,6 +1864,8 @@ export class ClientConnection {
             valid = false;
           }
         }
+        // Counted even if the connection dropped during the check.
+        attempt.finish(valid || !stored, Date.now());
         if (stored && !valid) {
           this.releasePendingName();
           this.failLogin(3, "Invalid username or password.");
@@ -1832,6 +1944,9 @@ export class ClientConnection {
     this.pending = pending;
     this.startPendingLoginTimeout();
     this.send(encodeLoginResponse(true, -1, "", responseName, loginToken));
+    // However it got in, its address is now one the account's owner used (LoginLimiter). A shared
+    // one never is: anyone can reach it, so the per-account limit keeps counting there.
+    if (!sharedAddress) LoginLimiter.loggedIn(limitAddress, accountKey);
     try { this.loginExtension?.accepted?.(pending); }
     catch (error) { this.cleanup("login_extension_error"); this.channel.close(1011, "Login extension failed"); }
     console.info(`[login] accepted ${username} from ${this.channel.remoteAddress}`);
@@ -1866,7 +1981,9 @@ export class ClientConnection {
       return;
     }
     const session = new PlayerSession(this.channel);
-    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    session.setTurnPacketProcessor(
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+    );
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);
     player.setUsername(pending.username);

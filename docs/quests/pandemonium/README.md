@@ -27,6 +27,17 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   back aboard, away from the wreck.
 - **fixed** Only lowering the sails counted as arriving. Letting go of the helm at the wreck didn't,
   and the hook then said to sail there. Stage 12 was stuck if the explanation was interrupted.
+- **fixed** Cutscenes: the fade hid the push and lifted before the player lay on the beach; the beach
+  showed again on the way to the pub and the walk there was missing; the sets ended in black; boarding,
+  the shipyard trip and Old Grog's exit moved people in view. All on live's ticks now (below).
+- **fixed** The client lifted a fade on the old place while the new map was still building ("Loading -
+  please wait"). Every faded teleport had this. The fade now waits for the new
+  map, as live's does, and so does the server's close of it (for up to 10 seconds).
+- **fixed** Walking away during one of Jim's two camera shots left the camera there.
+- **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
+  from the map. Seen in a slow software-rendered client.
+- **open** The client has no packet to hide object menus (live's `hidelocops`) during Jim's shots; NPC
+  and item menus are hidden.
 - **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
   are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
@@ -42,8 +53,16 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The crew only recognised the wreck inside a fixed box north-west of it. They only ever
   said "south", and went quiet south of y 3140. So a boat that came in from the east or overshot
   got no call and no directions, and stopping there didn't arrive.
-- **open** Rev 235 gave a heading line during the boost after a trim (3651 t519, 3448 t744). Ours
-  follows rev 242 1002482, where the reply restarted the wait; no other rev 242 trim was recorded.
+- **fixed** The crew answered every trim. Rev 243 921850 (t690-691) and 921875 (t683-684) trimmed
+  the tick after the gust call and got no reply; every recorded reply (rev 242 900167 (earlier id 1002482), rev 235
+  3448 and 3651) came after a trim two or more ticks after the call. Only a spoken reply now
+  restarts the heading wait (review of #7527).
+- **open** The heading after a gust or trim still doesn't follow every recording. Rev 243 921850
+  said it during the boost (t706, 15 ticks after the trim). 921875 said it 5 ticks after the lull
+  (t709). 922364 said nothing in the 7 ticks between its untrimmed lull (t4176) and the stop call.
+  Rev 235 3651 t519 and 3448 t744 also gave it during the boost. Ours gives it 2 ticks after the
+  lull once 35 ticks have passed, which fits rev 242's 1-4 ticks after an untrimmed lull. No rule
+  found fits all of them. In 921850 the reminder due at t686 wasn't said, 4 ticks before the gust.
 - **open** Rec 3651 tick 511: live showed the stop step without a crew line, two ticks after the
   crew's trim reply. Whether a recent line holds the call back isn't known; ours always calls it.
 
@@ -118,7 +137,8 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   - gust: "...! The sails need trimming! Don't miss out on that wind!" / "The wind's picked up,
     ...! You'll need to trim the sails!" / "You need to trim the sails, ...! We need to catch that
     wind!"
-  - trimmed: "Very good!" (rev 242) / "Good work!" / "Nicely done!" (rev 235).
+  - trimmed: "Very good!" (rev 242) / "Good work!" / "Nicely done!" (rev 235), only for a trim two
+    or more ticks after the gust call (none for a trim the tick after: rev 243 921850, 921875).
   - stop: "Stop here, ...! This is where we want to be!" / "I think this is it! Let's stop here!"
     / "We're here, ...! Bring us to a stop!". The stop call comes on the first tick the boat's tile
     is within 14 tiles, square, of the wreck (loc 58208 at 3031,3035), from any side. Every rev 242
@@ -132,6 +152,18 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   the materials required to build the cargo hold." is a game message, then Jim's line.
 - **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724; the portal's Exit at stage 30 fades back
   to the docks and Jim carries on from "Okay, looks like that's you all sorted, mate".
+- **Cutscene ticks** (1001910, 1001955, 1002185, 1002482; fades are `fade_overlay` cycles):
+  - boarding: 0 fade out (15), 1 aboard, 2 fade in, 3 Will speaks.
+  - Deploy: 0 fade out (50), 2 the set, 3 camera, 4 fade in, 6 "Right then, let's give this a go".
+    The player walks up to Will on "What do you make of these?".
+  - the push: 0 the push (13083, 13084), 1 fade out and silence, 7 the shore, 8 lying down (10044) and
+    the camera, 11 fade in (80), 12 getting up (8328), 14 "Eugh...".
+  - to the pub: four steps from tick 0, 2 fade out, 4 the landing at 3049,2970, 6 fade in, two steps to
+    3050,2968, then Steve.
+  - to the shipyard: 0 fade out (15), 1 there, 2 fade in, 3 Jim speaks.
+  - Old Grog: 0 fade out, 1 minimap off, 3 gone, 4 fade in and the box's continue.
+  - During the salvage scene and Jim's shots `fov_clamp` (varbit 4606) is 3 and 4, and NPC and item menus
+    are hidden.
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate
   (picked up, delivered), and Jim's tutorials: shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera
@@ -143,6 +175,13 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   at the delivery (100 XP) and level 5 at completion (Wiki: 300 XP).
 
 ## Runs
+
+### 2026-12-16 · agent · claude-fable-5-2 (cutscenes)
+
+- **Scope:** the cutscenes, on `fix/pandemonium-cutscenes`, recorded in the vision client at about 4 fps
+  and compared with the rev 242 recordings.
+- **Result:** Deploy to the pub, the shipyard trip, Old Grog, Jim's two shots and boarding.
+- **Not checked:** how smooth the fades are; 4 fps can't show it.
 
 ### 2026-12-16 · agent · claude-fable-5-2
 

@@ -5,7 +5,7 @@
 //   test("gather chops trees and drops the logs", async (t) => {
 //     const s = await scenario(t, { at: [3165, 3415], skills: { woodcutting: 15 }, equipment: ["Bronze axe"] });
 //     const run = await s.runScript("gather", { target: "Tree", whenFull: "drop" },
-//       { until: (sdk) => sdk.getSkill("woodcutting").experience >= 75, maxTicks: 400 });
+//       { until: (sdk) => sdk.client.read.getSkill("woodcutting").experience >= 75, maxTicks: 400 });
 //     assert.equal(run.reached, true, run.why);
 //   });
 //
@@ -46,6 +46,18 @@ function boot() {
   return booted;
 }
 
+// The NPC spawn table and the shops (GameBuilder's loaders), once per test file, for a scenario that asks: the spawns as
+// definitions only (applyToWorld places nothing, as bestiary.test.cjs loads them), so no NPC walks into another test's scene.
+let spawnsLoaded = false;
+function loadSpawns() {
+  if (spawnsLoaded) return;
+  spawnsLoaded = true;
+  const loader = new (require(path.join(ROOT, "dist/game/definition/loader/impl/NpcSpawnDefinitionLoader")).NpcSpawnDefinitionLoader)();
+  loader.applyToWorld = () => 0;
+  loader.load();
+  new (require(path.join(ROOT, "dist/game/definition/loader/impl/ShopDefinitionLoader")).ShopDefinitionLoader)().load();
+}
+
 function seeded(seed) {
   let s = seed >>> 0;
   return () => {
@@ -66,13 +78,15 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /**
  * A fresh player in the world for one test, removed when the test ends.
- * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
+ * setup: at [x, y, z?], seed (number), name, spawns (true: the NPC spawn table and the shops, as GameBuilder loads them at
+ * boot, so npcClusters and shop reads see where people stand; definitions only, no NPC is placed), and any account setup field (skills, inventory,
  * equipment, bank, quests, spellbook… plugins/accounts/setup/Setup.AccountSetup.js), applied
  * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {
   const core = await boot();
-  const { at, seed, name, ...account } = setup;
+  const { at, seed, name, spawns, ...account } = setup;
+  if (spawns) loadSpawns();
   const plan = planSetup(account, core);
   const [x, y, z = 0] = at ?? [3222, 3218, 0];
   const regionKey = `${x >> 6},${y >> 6}`;
@@ -161,6 +175,8 @@ async function scenario(t, setup = {}) {
     core, player, sdk, actions, username,
     /** Run SDK code (a function body string, or async (sdk, actions, log, params, state) => ...). */
     run(code, options = {}) {
+      // Stepped ticks from the start: the run reaches its first wait inside Runner.start, before drive.
+      PlayerSDK.nextTick = nextTick;
       const execution = Runner.start({
         username, createSdk, params: options.params ?? {}, name: options.name ?? "scenario", kind: "code",
         ...(typeof code === "function" ? { run: code } : { code, sandbox: options.sandboxed === true }),
@@ -169,6 +185,7 @@ async function scenario(t, setup = {}) {
     },
     /** Run a registered bot script with parameters. */
     runScript(id, params = {}, options = {}) {
+      PlayerSDK.nextTick = nextTick;
       const event = { username, id, params };
       PM.emitCustomEvent("sdk:run-script", event);
       if (event.error) throw new Error(event.error);

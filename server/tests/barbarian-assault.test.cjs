@@ -849,3 +849,25 @@ test("an egg a Collector has no room for stays on the ground", (t) => {
   assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "and still visible");
   assert.equal(state.stats.eggsCollected, 0, "it was not counted as collected");
 });
+
+test("the Queen's yellow egg a Collector has no room for stays on the ground", (t) => {
+  const { match, collector, egg } = eggChecks(t, (m) => {
+    m.arena = data.ARENA.queen;
+    m.queen = { getHitpoints: () => 100, getLocation: () => new core.Location(1889, 5400, 0) };
+    m.wave = 10; m.queenSpawned = true; m.elapsedTicks = 1e6; m.queenNextEgg = 0; m.queenNextSpawn = Infinity;
+    m.processQueen();
+    return [...m.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
+  });
+  collector.getInventory().adds(BRONZE_SWORD, 28);
+  const take = () => match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: data.ITEM.YELLOW_EGG, handled: false });
+  assert.equal(take(), true);
+  assert.equal(take(), true, "a second click is still refused");
+  assert.ok(collector.messages.some((m) => m.includes("no room")), "the Collector is told there is no room");
+  assert.ok(match.groundItems.has(egg), "the egg is still tracked on the ground");
+  assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "and still visible");
+  assert.equal(collector.getInventory().getAmount(data.ITEM.YELLOW_EGG), 0);
+  collector.getInventory().delete(BRONZE_SWORD, 1);
+  assert.equal(take(), true);
+  assert.ok(!match.groundItems.has(egg), "with room the egg is taken");
+  assert.equal(collector.getInventory().getAmount(data.ITEM.YELLOW_EGG), 1);
+});

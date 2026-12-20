@@ -38,6 +38,19 @@ class MapRebuildTest {
         assertFalse(region(1024, 2044, reload = true).canKeep(region(1024, 2044)), "tsps asked to reload")
     }
 
+    @Test
+    fun `a room added to the palette changes only its own zone's template`() {
+        val old = region(1024, 2044)
+        val roomX = 1028
+        val roomZ = 2044
+        val added = region(1024, 2044, copy = { x, z ->
+            if (x == roomX && z == roomZ) 99 else (x shl 14) or (z shl 3)
+        })
+        assertFalse(added.sameTemplateAt(old, 1, roomX, roomZ), "the new room's zone copies another template")
+        assertTrue(added.sameTemplateAt(old, 1, 1027, 2044), "an unchanged neighbour keeps its template")
+        assertFalse(added.sameTemplateAt(old, 3, roomX, roomZ), "the template matching is per level too")
+    }
+
     /**
      * A REBUILD_REGION tsps sent in a Chambers of Xeric raid (PlayerSession, the Thieving room's
      * floor, Vasa Nistirio's room to its north). tsps asks every instance rebuild to reload, so the

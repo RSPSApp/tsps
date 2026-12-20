@@ -21,6 +21,7 @@
 // plugins/bots/plans/). Plans.PlayerSdk is the store and engine behind it.
 
 const Plans = require("./Plans.PlayerSdk");
+const Brain = require("./Brain.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
 const FillAreas = require("./FillAreas.PlayerSdk"); // the built-in fill-areas trigger
 const Prompt = require("./Prompt.PlayerSdk");
@@ -81,6 +82,18 @@ function updatedPlan(current, changes = {}) {
     if (changes.trigger === null) delete plan.trigger;
     else plan.trigger = changes.trigger;
   }
+  if (changes.onKill !== undefined) {
+    if (changes.onKill === null) delete plan.onKill;
+    else plan.onKill = changes.onKill;
+  }
+  if (changes.noBotDrops !== undefined) {
+    if (changes.noBotDrops === null) delete plan.noBotDrops;
+    else plan.noBotDrops = changes.noBotDrops;
+  }
+  if (changes.onDeath !== undefined) {
+    if (changes.onDeath === null) delete plan.onDeath;
+    else plan.onDeath = changes.onDeath;
+  }
   return plan;
 }
 
@@ -110,6 +123,9 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
     const rows = Plans.expand(saved, values);
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
+    record.onDeath = saved.onDeath ?? null;
+    record.onKill = saved.onKill ?? null;
+    record.noBotDrops = saved.noBotDrops ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
@@ -118,15 +134,20 @@ function update(id, changes, { applyToRuns = false } = {}) {
   return { ...(Plans.list().find((entry) => entry.id === saved.id) ?? plan), runs };
 }
 
-/** Deletes a plan: every copy of it running is stopped first. */
+/**
+ * Deletes a plan: every copy of it running is stopped first. Every delete (::bot, the Bots window, the panel, the agent MCP)
+ * ends here, so here it says so: "bots:plan-removed" { id } (the world-admin panel takes it out of BOT_PLANS_RUN).
+ */
 function remove(id) {
   const plan = Plans.list().find((entry) => entry.id === String(id ?? "").toLowerCase());
   if (plan?.deployed) stop(plan.id);
-  return Plans.remove(id);
+  const result = Plans.remove(id);
+  hostApi()?.emitCustomEvent?.("bots:plan-removed", { id: result.removed });
+  return result;
 }
 
 /** The plan's rows with named players in the bots' places (one each), for deploy/preview `rows`. */
-const players = (id, names, variables, rows = null) => Plans.onPlayers(id, names, coerce(id, variables), rows);
+const players = (id, names, variables, rows = null, minutes = null) => Plans.onPlayers(id, names, coerce(id, variables), rows, minutes);
 
 /**
  * How a run waits for a trigger: { id, ask, question? }, or null for a run now. `trigger` is a trigger's
@@ -148,17 +169,19 @@ function triggerSpec(plan, trigger, ask, values = null) {
  * own unless told otherwise) the run, a copy named castle-wars_1, waits and logs nothing in until it
  * fires; "now" logs its bots in at once. Rows without a location log in at `location`; `players` run
  * the plan's rows instead of new bots (now); `rows` replace its rows for this run (their script
- * parameters as set in ::bots, say).
+ * parameters as set in ::bots, say); `minutes`, with `players`, is how long the run on them lasts (in place of the rows' own).
  */
-function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask } = {}) {
+function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask, minutes } = {}) {
   const values = coerce(id, variables);
   const named = names?.length > 0;
   if (named && trigger && trigger !== "now") fail("A trigger fills with new bots: run on players now");
+  // New bots stay for the plan's run: a time limit is only for players, refused rather than silently ignored.
+  if (minutes != null && !named) fail("minutes is for a run on players (players: [names]); bots stay for the run");
   const plan = Plans.chosen(Plans.get(id), named ? null : rows);
   const spec = named ? null : triggerSpec(plan, trigger, ask, Plans.resolveVariables(plan, values));
   return Plans.deploy(id, {
     location, source: spec ? "trigger" : source, variables: values, trigger: spec,
-    rows: named ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
+    rows: named ? Plans.onPlayers(id, names, values, rows, minutes ?? null) : rows ?? null,
     deploy: deployBots,
     play: (args) => need().play(args),
     setup: setUpPlayer,
@@ -207,7 +230,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -340,8 +363,9 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, minutes, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
+  if (minutes != null && !names?.length) fail("minutes is for a run on players (players: [names]); bots stay for the run");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
   const waits = trigger && trigger !== "now" ? String(trigger) : null;
@@ -357,11 +381,11 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}), ...(minutes != null ? { minutes } : {}) });
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);
-      rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(given?.length ? { names: given } : {}) });
+      rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(brain ? { brain } : {}), ...(given?.length ? { names: given } : {}) });
     }
     if (!rows.length) fail("Log in at least one bot");
   }
@@ -483,7 +507,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name) });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name), restoreWait: (name, waiting) => need().restoreWait?.(name, waiting) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();
@@ -494,7 +518,39 @@ function start(S) {
 /** A bot logged out some other way: it is no longer part of its plan. */
 const forgetBot = (name) => Plans.forget(name);
 
+
+/** sdk.plan.brain.grant(player, { persona, tools, model, limits }): lets a bot's saved script think with a model (sdk.llm). A plan row's `brain` does the same for its bots. */
+function brainGrant(player, policy) {
+  return Brain.grant(player, policy);
+}
+
+/** sdk.plan.brain.revoke(player): takes the bot's model away; its script's next ask is refused. */
+function brainRevoke(player) {
+  return Brain.revoke(player);
+}
+
+/** sdk.plan.brain.policy(player): the bot's policy, or null. */
+function brainPolicy(player) {
+  return Brain.policy(player);
+}
+
+/** sdk.plan.brain.usage(player?): the tokens and calls a bot (or every granted bot) has used. */
+function brainUsage(player) {
+  return Brain.usage(player);
+}
+
+/** sdk.plan.brain.useProvider(provider): which model answers: { name, complete }, "env" for the one the environment names, or null. */
+function brainUseProvider(provider) {
+  return Brain.useProvider(provider);
+}
+
+/** sdk.plan.brain.provider(): the name of the provider that answers, or null. */
+function brainProvider() {
+  return Brain.provider();
+}
+
 module.exports = {
+  brain: Object.freeze({ grant: brainGrant, revoke: brainRevoke, policy: brainPolicy, usage: brainUsage, useProvider: brainUseProvider, provider: brainProvider }),
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,

@@ -438,7 +438,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     new Location(2668, 3658, 0),
   ];
   const PRISON_ENTRY = new Location(2455, 10390, 0);
-  const PRISON_TYPHOR = new Location(2458, 10380, 0);
+  // rsprox_transcripts/227/01768.txt tick 4142 (the prison rebuild, rotation-0 copy of this map): Bakuna 9294 at
+  // (2453, 10379), Typhor 9295 at (2455, 10382), Vritra 9297 at (2451, 10382); the tick-4199 copy repeats Bakuna and Vritra.
+  const PRISON_BAKUNA = new Location(2453, 10379, 0);
+  const PRISON_TYPHOR = new Location(2455, 10382, 0);
+  const PRISON_VRITRA = new Location(2451, 10382, 0);
   // rsprox_transcripts/227/01768.txt: 9289/9290/9291 all stand at (2452, 10373) (size 5, on the walled-off tiles south of
   // the floor; the player fights him from (2455, 10380)).
   const PRISON_JORMUNGAND = new Location(2452, 10373, 0);
@@ -836,8 +840,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function ensurePrisonScene(player) {
-    syncTracked(player, "bakuna", { id: BAKUNA, x: 2458, y: 10385, z: 0, wanderRadius: 0 });
-    syncTracked(player, "vritra", { id: VRITRA, x: 2452, y: 10380, z: 0, wanderRadius: 0 });
+    syncTracked(player, "bakuna", { id: BAKUNA, ...PRISON_BAKUNA, z: 0, wanderRadius: 0 });
+    syncTracked(player, "vritra", { id: VRITRA, ...PRISON_VRITRA, z: 0, wanderRadius: 0 });
     // 9295 is the non-attackable Typhor; 9296 carries the Attack option.
     syncTracked(player, "typhor", { id: TYPHOR_2, ...PRISON_TYPHOR, z: 0, wanderRadius: 0 });
   }

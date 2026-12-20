@@ -23,6 +23,7 @@ const { TEAM } = data;
 let game;
 let objectHandler;
 let prompt = null;
+const npcOptions = {};
 const submittedTasks = [];
 
 // Other plugins' events: nobody answers them here.
@@ -39,7 +40,7 @@ const registry = {
   getPluginConfig: (key, fallback) => PluginManager.getPluginConfig(key, fallback),
   emitCustomEvent: ignoreEvents,
   onObjectInteraction: (handler) => { objectHandler = handler; },
-  onNpcInteraction: () => {},
+  onNpcInteraction: (name, options) => { npcOptions[name] = options; },
   onCustomEvent: () => {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     const options = [];
@@ -210,6 +211,41 @@ test('recorded non-combat tools, a cannon part and noted ones block entry; potio
   assert.match(player.messages[0], /You have been added to/);
   assert.equal(prompt, null);
   assert.notEqual(game.getTeamId(player), null);
+});
+
+// #8020: the Grand Exchange recruiters queue the player for their own team, by option or through Talk-to's "Yes.".
+test('the recruiters send the player to their team, by Join Castle Wars or after their dialogue line', () => {
+  const { recruiterLine, answerRecruiterCondition } = Lobby._test;
+  const N = core.NpcIdentifiers;
+  const sara = fakePlayer();
+  npcOptions['Saradominist recruiter']['Join Castle Wars']({ player: sara });
+  assert.equal(game.getTeamId(sara), TEAM.SARADOMIN);
+  assert.deepEqual(sara.moves, [data.TEAM_DATA[TEAM.SARADOMIN].waitingRoom]);
+
+  const zammy = fakePlayer();
+  const line = { player: zammy, npcId: N.ZAMORAKIAN_RECRUITER, text: 'Bring death to Saradomin in his great name.' };
+  recruiterLine(line);
+  assert.equal(game.getTeamId(zammy), null, 'nothing before the player continues past the line');
+  line.after();
+  assert.equal(game.getTeamId(zammy), TEAM.ZAMORAK);
+
+  const other = { player: zammy, npcId: N.ZAMORAKIAN_RECRUITER, text: 'Fool, you\'ll regret this one day.' };
+  recruiterLine(other);
+  assert.equal(other.after, undefined);
+  assert.equal(answerRecruiterCondition({ npcId: N.SARADOMINIST_RECRUITER }), false, 'the join gives the refusals itself');
+  assert.equal(answerRecruiterCondition({ npcId: N.LANTHUS }), null);
+});
+
+test('a recruiter refuses a full team (Wiki) and a non-combat item as the portals do', () => {
+  game.waitingAreas[TEAM.SARADOMIN].players.push(fakePlayer());
+  const full = fakePlayer();
+  npcOptions['Saradominist recruiter']['Join Castle Wars']({ player: full });
+  assert.deepEqual(full.messages, ["There isn't enough space on this team!"]);
+  assert.equal(game.getTeamId(full), null);
+  const carrying = fakePlayer({ inventory: [core.ItemIdentifiers.HAMMER] });
+  npcOptions['Zamorakian recruiter']['Join Castle Wars']({ player: carrying });
+  assert.deepEqual(carrying.messages, ["You can't take non-combat items into the arena."]);
+  assert.equal(carrying.statements.length, 1);
 });
 
 test("leaving a waiting room restores stats (Wiki) but keeps the player's own skull, Tele Block, poison and boosts", () => {

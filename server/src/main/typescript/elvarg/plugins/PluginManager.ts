@@ -400,6 +400,7 @@ export class PluginManager {
   private static itemOnObjectFallbackHooks: PluginHook<PluginItemOnObjectEvent>[] = [];
   private static itemOnItemHooks: PluginHook<PluginItemOnItemEvent>[] = [];
   private static itemOnNpcHooks: PluginHook<PluginItemOnNpcEvent>[] = [];
+  private static itemOnNpcFallbackHooks: PluginHook<PluginItemOnNpcEvent>[] = [];
   private static itemOnPlayerHooks: PluginHook<PluginItemOnPlayerEvent>[] = [];
   private static itemOnGroundItemHooks: PluginHook<PluginItemOnGroundItemEvent>[] =
     [];
@@ -1983,6 +1984,9 @@ export class PluginManager {
     for (const hook of PluginManager.itemOnNpcHooks) {
       PluginManager.executeHook(hook, event, "item_on_npc", "item_on_npc");
     }
+    for (const hook of PluginManager.itemOnNpcFallbackHooks) {
+      PluginManager.executeHook(hook, event, "item_on_npc", "item_on_npc");
+    }
     return event.handled === true;
   }
 
@@ -2813,6 +2817,7 @@ export class PluginManager {
       orbsGroupFor: require("../net/protocol/ClientProtocol").orbsGroupFor,
       dataOrbsHidden: require("../net/protocol/ClientProtocol").dataOrbsHidden,
       encodeFinePosition: require("../net/protocol/ClientProtocol").encodeFinePosition,
+      encodePlayJingle: require("../net/protocol/ClientProtocol").encodePlayJingle,
       Boundary: require(`${model}/Boundary`).Boundary,
       PolygonalBoundary: require(`${model}/PolygonalBoundary`).PolygonalBoundary,
       Area: require(`${model}/areas/Area`).Area,
@@ -2908,7 +2913,6 @@ export class PluginManager {
       endPlayerControl: require("../net/NetworkBuilder").endPlayerControl,
       dispatchClientMessages: require("../net/NetworkBuilder").dispatchClientMessages,
       attachBotInput: require("../net/NetworkBuilder").attachBotInput,
-      dispatchClientMessagesNow: require("../net/NetworkBuilder").dispatchClientMessagesNow,
       connectHeadlessClient: require("../net/NetworkBuilder").connectHeadlessClient,
       CachePipeline: require("../game/cache/CachePipeline").CachePipeline,
       CacheIndexDat2: require("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2,
@@ -4290,7 +4294,8 @@ export class PluginManager {
         if (typeof handler !== "function") {
           return;
         }
-        PluginManager.itemOnNpcHooks.push({
+        const hooks = filter?.fallback ? PluginManager.itemOnNpcFallbackHooks : PluginManager.itemOnNpcHooks;
+        hooks.push({
           ...hookProfile(handler),
           handler: (event) => {
             if (!event || event.handled || !event.player || !event.target || !event.item) {

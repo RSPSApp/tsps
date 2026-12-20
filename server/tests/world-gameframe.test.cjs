@@ -15,6 +15,16 @@ test('gameframe is optional and left out when absent', () => {
   assert.equal('gameframe' in parseWorldDefinition(world()), false);
 });
 
+test('the optional world client profile accepts only hub IDs and preserves them on save', () => {
+  const profile = required => parseWorldDefinition(world({ clientProfile: { required } })).clientProfile;
+  assert.equal(profile([]), undefined);
+  assert.equal(profile(Array.from({ length: 150 }, (_, i) => 'plugin-' + i)).required.length, 150);
+  assert.deepEqual(profile(['real-weather', 'hd', 'real-weather']), { required: ['real-weather', 'hd'] });
+  for (const bad of ['hd', [1], ['https://example.com/x.js'], [''], ['x'.repeat(97)]]) {
+    assert.throws(() => profile(bad), WorldDefinitionValidationError);
+  }
+});
+
 test('every supported gameframe is accepted', () => {
   for (const gameframe of WORLD_GAMEFRAMES) {
     assert.equal(parseWorldDefinition(world({ gameframe })).gameframe, gameframe);
@@ -445,6 +455,7 @@ test('generic chests load on free-to-play worlds without members-only chest plug
     'plugins/Chests.plugin.js': fs.readFileSync(require.resolve('../plugins/objects/Chests.plugin.js'), 'utf8'),
     'plugins/ArriveDelay.js': fs.readFileSync(require.resolve('../plugins/objects/ArriveDelay.js'), 'utf8'),
     'plugins/HeldOpen.js': fs.readFileSync(require.resolve('../plugins/objects/HeldOpen.js'), 'utf8'),
+    'plugins/LocRevert.js': fs.readFileSync(require.resolve('../plugins/objects/LocRevert.js'), 'utf8'),
   };
   for (const name of ['Quests', 'Clans', 'RandomEvents', 'GiantLairs']) {
     files[`plugins/${name}.plugin.js`] = plugin(name);

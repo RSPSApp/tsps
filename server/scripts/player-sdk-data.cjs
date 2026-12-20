@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+"use strict";
+// The exporter of sdk.data.server: the ONLY code that loads content plugins for it. It boots the world headless (as the scenario
+// tests do), reads the few static facts only content knows, and writes them to committed JSON under plugins/player-sdk/data/.
+// At runtime sdk.data.server reads that JSON (DataServer.PlayerSdk.js) and requires no content plugin.
+//   node scripts/player-sdk-data.cjs           write the files
+//   node scripts/player-sdk-data.cjs --check   fail when the committed files are stale (tests/player-sdk-data.test.cjs runs this)
+const fs = require("node:fs");
+const path = require("node:path");
+
+process.env.DISABLE_PLAYER_BOTS ??= "1";
+const ROOT = path.resolve(__dirname, "..");
+const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
+
+async function build() {
+  require(path.join(ROOT, "dist/Server")).Server.installProductionPathResolver();
+  const { CachePipeline } = require(path.join(ROOT, "dist/game/cache/CachePipeline"));
+  const { PluginManager: PM } = require(path.join(ROOT, "dist/plugins/PluginManager"));
+  const { RegionManager } = require(path.join(ROOT, "dist/game/collision/RegionManager"));
+  await CachePipeline.initialize(ROOT);
+  PM.loadFromDirectory(path.join(ROOT, "plugins"));
+  PM.emitServerStartup({});
+  RegionManager.init();
+  const core = PM.getCoreApi();
+  const sdk = path.join(ROOT, "plugins", "player-sdk");
+  const req = (file) => require(path.join(ROOT, "plugins", file));
+
+  const { COURSES } = req("skills/agility/courses/Courses.Agility");
+  const agilityCourses = COURSES
+    .filter((course) => !course.anyOrder && course.obstacles.every((o) => o.object != null && o.index != null))
+    .map((course) => ({
+      key: course.key, name: course.name,
+      level: Math.max(...course.obstacles.map((o) => Number(o.level) || 1)),
+      obstacles: course.obstacles.map((o) => ({ index: o.index, objects: [o.object].flat() })),
+    }))
+    .sort((a, b) => a.level - b.level);
+
+  const { salvage } = req("skills/sailing/SailingContent.Sailing").content();
+  const salvageSites = salvage.sites.flatMap((site) => {
+    const type = salvage.wrecks[site.type];
+    return site.wrecks.map((spot) => ({ x: spot.x, y: spot.y, z: spot.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 }));
+  });
+
+  const { Sailing } = require(path.join(ROOT, "src/main/typescript/elvarg/game/content/sailing/Sailing"));
+  const Cooking = req("skills/Cooking.plugin");
+  const Woodcutting = req("skills/Woodcutting.plugin");
+  const Mining = req("skills/Mining.plugin");
+  const Smithing = req("skills/Smithing.plugin");
+
+  // The cache's options for the object names the catalogues use (ObjectCatalog resolves ids by name).
+  const catalogues = {
+    tree: (Woodcutting.TREES ?? []).map((t) => ({ name: t.name, objectNames: t.objectNames ?? [], ids: t.objectIds ?? [] })),
+    rock: (Mining.ROCKS ?? []).map((r) => ({ name: r.objectName, objectNames: r.objectName ? [r.objectName] : [], ids: r.objectIds ?? [] })),
+    range: [{ name: "range", objectNames: [...(Cooking.COOKABLE_OBJECT_NAMES ?? [])].filter((n) => !Cooking.FIRE_OBJECT_NAMES?.has(n)), ids: [] }],
+    furnace: [{ name: "furnace", objectNames: ["Furnace"], ids: [...(Smithing.FURNACE_OBJECT_IDS ?? [])].filter(Number.isInteger) }],
+  };
+  const wanted = new Set(Object.values(catalogues).flatMap((list) => list.flatMap((e) => e.objectNames)).filter(Boolean));
+  const byName = new Map();
+  const count = core.CacheDefinitions.getCounts?.().objects ?? 0;
+  for (let id = 0; id < count; id++) {
+    const cached = core.CacheDefinitions.getObject(id);
+    if (!cached?.name || !wanted.has(cached.name)) continue;
+    const list = byName.get(cached.name) ?? [];
+    list.push([id, (cached.actions ?? []).filter(Boolean).map((a) => String(a).toLowerCase())]);
+    byName.set(cached.name, list);
+  }
+  const objectCatalogues = Object.fromEntries(Object.entries(catalogues).map(([kind, list]) => [kind, list
+    .filter((e) => e.ids.length > 0 || e.objectNames.length > 0)
+    .map((e) => {
+      const found = e.objectNames.flatMap((name) => byName.get(name) ?? []);
+      // resolved by cache name; the plugin's own ids (options unknown: null) when the cache has none
+      return { name: e.name, ids: found.length > 0 ? found : e.ids.map((id) => [id, null]) };
+    })]));
+
+  const server = {
+    presetsLoadButton: req("modes/pvp/Presets.PvpMode").loadButtonUid(),
+    wildernessHotspots: req("areas/wilderness/Hotspots.Wilderness").wildernessHotspots(),
+    agilityCourses,
+    salvageSites,
+    sailingDock: { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) },
+    fishingTools: Object.keys(req("skills/Fishing.plugin").TOOLS ?? {}).sort(),
+    fireNames: [...(Cooking.FIRE_OBJECT_NAMES ?? [])].sort(),
+    logIds: (req("skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId),
+    smeltingRecipes: (Smithing.SMELTING_RECIPES ?? []).map((r) => JSON.parse(JSON.stringify(r))),
+    objectCatalogues,
+    // The Slayer gear a monster asks for, by its name (player-sdk-skill-methods.cjs slayerNeeds): the combat rows' `needs`.
+    slayerNeeds: Object.fromEntries([...require("./player-sdk-skill-methods.cjs").slayerNeeds(core)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  };
+  const skillMethods = JSON.parse(JSON.stringify(require("./player-sdk-skill-methods.cjs").staticMethods(core)));
+  return { "server.json": server, "skill-methods.json": skillMethods };
+}
+
+// Compact, one entry per line: a top-level array has one element per line; a top-level object has one key per line, and an array or
+// object under a key one element or key per line. A change to the content then shows as the entries it touches, and the file stays
+// a few thousand lines (indenting every value took the skill methods alone to 48k). The reader parses it as plain JSON.
+const lines = (open, close, parts) => (parts.length ? `${open}\n${parts.join(",\n")}\n${close}` : `${open}${close}`);
+const spread = (value) => {
+  if (Array.isArray(value)) return lines("[", "]", value.map((item) => JSON.stringify(item)));
+  if (value && typeof value === "object") return lines("{", "}", Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${JSON.stringify(item)}`));
+  return JSON.stringify(value);
+};
+const text = (value) => {
+  if (Array.isArray(value)) return `${spread(value)}\n`;
+  const parts = Object.entries(value ?? {}).map(([key, item]) => `${JSON.stringify(key)}: ${spread(item)}`);
+  return `${lines("{", "}", parts)}\n`;
+};
+
+(async () => {
+  const files = await build();
+  const stale = [];
+  for (const [name, value] of Object.entries(files)) {
+    const file = path.join(OUT, name);
+    if (process.argv.includes("--check")) {
+      if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== text(value)) stale.push(name);
+    } else {
+      fs.mkdirSync(OUT, { recursive: true });
+      fs.writeFileSync(file, text(value));
+      console.log(`wrote ${path.relative(ROOT, file)} (${text(value).length} bytes)`);
+    }
+  }
+  if (stale.length) { console.error(`stale: ${stale.join(", ")}; run node scripts/player-sdk-data.cjs`); process.exit(1); }
+  process.exit(0);
+})().catch((error) => { console.error(error); process.exit(2); });

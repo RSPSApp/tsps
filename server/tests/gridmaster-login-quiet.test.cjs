@@ -50,6 +50,36 @@ test("the thirty start quests complete without a chat or music line each", () =>
   assert.ok(lines.includes("We've Auto-completed 30 quests for you! Check your quest log for details"));
 });
 
+test("a Grid Master login sends the recorded Ironman varbit and chat icon (rsprox 234/03275)", () => {
+  const player = new Player(null);
+  player.setUsername("gmrecorded");
+  player.setProfile("gridmaster");
+  player.setLocation(new core.Location(3221, 3219, 0));
+  const varbits = new Map();
+  const ironmanValues = [];
+  const sender = new Proxy({}, { get: (_, key) => (...args) => {
+    if (key === "getVarbit" || key === "getVarp") return 0;
+    if (key === "sendVarbit") {
+      varbits.set(args[0], args[1]);
+      if (args[0] === 1777) ironmanValues.push(args[1]);
+    }
+    return sender;
+  } });
+  player.getPacketSender = () => sender;
+  player.sendMessage = () => {};
+  PluginManager.emitPlayerLogin({ player, username: "gmrecorded", isNewAccount: true, profile: "gridmaster" });
+  assert.ok(ironmanValues.length > 0 && ironmanValues.every((value) => value === 1), `the ironman varbit is 1 throughout, got ${ironmanValues}`);
+  assert.equal(varbits.get(1777), 1, "the ironman varbit is 1, as in rsprox 234/03275 line 84 and 201 other Grid Master login captures");
+  assert.equal(varbits.get(13677), 0, "no Group storage; live never sets bank_chest_access (13677)");
+  assert.deepEqual(player.getChatIcons(), [2], "the Ironman chat icon on the login handshake, as the live client draws from varbit 1777 = 1");
+  const mode = { player };
+  PluginManager.emitCustomEvent("ironman:mode", mode);
+  assert.equal(mode.mode, "ironman", "still an Ironman for the rules");
+  const icon = { player, icon: null };
+  PluginManager.emitCustomEvent("account:chat-icon", icon);
+  assert.equal(icon.icon, 2, "account chat icon is the Ironman icon, as live shows");
+});
+
 test("a played quest that announces later keeps its music line and varp (review of #7038)", () => {
   const player = new Player(null);
   player.setUsername("gmplayed");

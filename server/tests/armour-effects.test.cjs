@@ -417,7 +417,7 @@ test("barrows weapon degradation refreshes the weapon interface and stage name",
   }
 });
 
-test("barrows repair restores the base item and reports the cost", () => {
+test("barrows repair restores the base item", () => {
   const originalAssign = WeaponInterfaceManager.assign;
   let assigned = 0;
   WeaponInterfaceManager.assign = () => { assigned++; };
@@ -436,7 +436,7 @@ test("barrows repair restores the base item and reports the cost", () => {
     assert.equal(damagedHelm.getId(), 4716, "the helm returns to its base id");
     assert.equal(damagedAxe.getId(), 4718, "the weapon returns to its base id");
     assert.equal(damagedHelm.getMetaValue("barrows"), undefined, "repair clears the durability");
-    assert.ok(messages.at(-1).includes("has been repaired for"), messages.at(-1));
+    assert.deepEqual(messages, [], "the Civitas blacksmith's transcript lines speak for it");
     assert.equal(assigned, 1, "a repaired weapon reassigns the weapon interface");
     assert.ok(flags.length > 0);
     assert.equal(inventory.length, 2);

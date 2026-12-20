@@ -33,10 +33,42 @@
  *   1103 at 6 cycles per ring (00014 3240-3244, 00101 17930-2). The stomp under her: 2 ticks.
  * - Boulder phase: 9748 on her throne, scream +2 with 11780, first set +2, every 8 ticks (6 with
  *   Boulderdash: 00553, 00554, 01757), boulders 2 after each throw from (3813, 5401-5413) and gone
- *   16 ticks later, 9751 back to 11778 (11779 after the second) (234/03280 6191-6246).
+ *   16 ticks later, 9751 back to 11778 both times (234/03280 6191-6246, the transformations at 409 and
+ *   514).
  * - Sarcophagus: 45752 -> 45753; first shots after 5-6 ticks, every 3, 2-3 a time, projectile
  *   90 cycles at angle 41-44 (01757 30735-30747, 01844, 01845).
  * - Baboons: 9753; 3 ticks between shots, 2243 from height 17 at 4 cycles a tile (00014 3269-3274).
+ *
+ * Parity notes from a rev 243 solo Expert kill (one live sample unless a count says otherwise):
+ * - A destroyed boulder is removed on the tick after the killing hit and rolls that one last tile: 5 of 5 in
+ *   the capture (392-393, 396-397, 401-402, 479-480, 502-503), where ours lived five ticks and stopped.
+ * - A block rolls seven waves, not ten: 20 blocks of exactly 7 across 9 public fights, and the block is 46
+ *   ticks long against our 62.
+ * - Two baboons arrive in a solo raid, on one tick (352, 564); public parties of 3 to 8 get 2 to 6.
+ * - Her boulder phase is armed at 66% and 33% and ends on a melee hit: magic and ranged fire leaves it
+ *   running and her in the digging body, and she is targetable from her first throw of the block (not across
+ *   the leap). That rule and the one below are the player's own reading of live, not something the captures
+ *   settle: they show her targetable in the digging form but no captured attack input lands on her mid-leap.
+ * - The slam's landing covers a solid block out to its penultimate ring, corners included (the 1103s at
+ *   delay 6 x distance, diagonals such as (3806,5401) among them); its outermost ring is only the four
+ *   cardinal tips at delay 18, 2 to 4 tiles and never a corner over 23 public slams.
+ * - A rock thrown at a boulder the player has already shot dead is harmless from the launch: 10 kills, no
+ *   contact, and the player stood inside the dying boulder's box at +2 or +3 in six of them. No sample has him
+ *   there at launch or launch + 1, so "stops colliding the tick the shot is launched" is the player's rule.
+ * - The rock throw lands at message + 7, the slam's landing at its shadows + 5 and the rockfall at the mark
+ *   + 6: 3 of 3, 51 of 51 and 6 of 6. A countdown armed in the attack phase and decremented in the same tick's
+ *   room phase lost its first tick and landed each a tick early, here and in every other clock in the room.
+ * - Her body waits four ticks on its death animation and the "Challenge complete" is on that removal: hit 568,
+ *   animation 569, `del` and complete 573, and animation to `del` +4 in about 20 public kills.
+ * - The rock's impact behind cover is 1605 on the player and 1463 on the cover (3 of 3); the boulder
+ *   knockback's `human_knockdown` (7210) is sent with a delay of 20 (1 of 1), and a rolling boulder spawns
+ *   facing west.
+ * - The Mind the Gap pit: a boulder that reaches a player standing on the wall column pushes him one tile
+ *   past it; three ticks later "You're pushed straight into a deep pit! Ouch!" and a hit for his remaining
+ *   hitpoints. Nothing is animated and the fall itself is silent (a rev 243 solo Expert 345 capture).
+ * - Her aggro is armed by the descent to the lower platform - the click that also sends "Challenge started:
+ *   Ba-Ba." - so a player still on the upper platform is never her target. Also the player's reading of live:
+ *   both captured fights descend on the challenge tick, so the click and the arena cannot be told apart by them.
  *
  * Estimates (fits, from few samples):
  * - Slam by rings out, 24/15/10/6 x factor: 9 hits, raid level 0-555.
@@ -75,8 +107,18 @@ const PIT_WALL_X = 3798;
 const PIT_MIN_Y = 5406;
 const BOULDER_LIFE = 16;
 const BOULDER_SIZE = 3;
-const BOULDER_PUSH = 6;
-const BOULDER_SETS = 10;
+/** How long the pit takes to kill after the push that starts it: live's message and hit are 3 ticks on. */
+const PIT_DELAY = 3;
+/** Live's knockback is five tiles (the one captured boulder contact went (3809,5409) -> (3804,5409)). */
+const BOULDER_PUSH = 5;
+/** Live rolls seven waves per block: 20 blocks of exactly 7 across 9 public fights. */
+const BOULDER_SETS = 7;
+/**
+ * A player a boulder has knocked is not tested again for this many ticks, whichever boulder reaches him next:
+ * live's one contact was 42 at 492 and the player free at 493, where ours was tested by the boulder a wave
+ * behind on the next tick for a second hit.
+ */
+const BOULDER_GRACE = 3;
 const THROW_TO_ROLL = 2;
 const THROW_INTERVAL = 8;
 const THROW_INTERVAL_DASH = 6;
@@ -92,10 +134,12 @@ const BANANA_PEEL = 45755;
 
 const ANIMATION = {
   SPAWN: 9752, ATTACK: 9743, THROW_ROCK: 9744, FLY: 9748, THROW_BOULDERS: 9749, END_BOULDERS: 9751, PLAYER_FLYBACK: 9799,
-  PIT_FALL: 4366, SLIP: 4030, COLLISION: 7210, SLIDE: 1114, BABOON_SPAWN: 9753, BABOON_RANGED: 9745, BABOON_MELEE: 9742,
+  SLIP: 4030, COLLISION: 7210, SLIDE: 1114, BABOON_SPAWN: 9753, BABOON_RANGED: 9745, BABOON_MELEE: 9742,
 };
 const GRAPHIC = {
   SHADOW_END: 1103, SHADOW_SLOWEST: 1448, SHADOW_SLOW: 1447, SHADOW_FAST: 2111, SHADOW_RING: 1446, RUBBLE_FALL: 2250, ROCK_IMPACT: 1463,
+  // `tob_sotetseg_sharedattack_impact`, the one live puts on a player behind cover when the rock lands.
+  SHARED_IMPACT: 1605,
   SARCO_OPEN: 128, SARCO_IMPACT: 2265, SLIP: 1575, STUN: 245,
 };
 const SHADOW_RINGS = [GRAPHIC.SHADOW_SLOW, GRAPHIC.SHADOW_RING, GRAPHIC.SHADOW_FAST];
@@ -103,7 +147,22 @@ const SHADOW_RINGS_SHAKING = [GRAPHIC.SHADOW_SLOWEST, GRAPHIC.SHADOW_SLOW, GRAPH
 const SHADOW_RINGS_STOMP = [GRAPHIC.SHADOW_FAST, GRAPHIC.SHADOW_FAST, GRAPHIC.SHADOW_FAST];
 const SHADOW_RING_DELAY = 30;
 const PROJECTILE = { ROCK: 2244, BOULDER: 2245, SARCO: 2246, BABOON: 2243 };
-const SOUND = { THROW_ROCK: 6023, FLYBACK: 3201, BOULDERS: 5981, RUBBLE: 5949, ROCK_IMPACT: 5987, SLIP: 2727, COLLISION: 6033, DARKNESS: 3737, SHADOW_END: 5972 };
+// Live's sounds for the fight, one sample: the boulder-wall travel (5960) per wave, the rockfall's impact
+// (6014) at a 150-cycle delay, her defend (6017) on every hit, the baboon's shot (871), the slam's rings
+// (3737 sent four times, 0/30/60/90 cycles, range 10) and the slam's landing (5972, range 7).
+const SOUND = {
+  THROW_ROCK: 6023, FLYBACK: 3201, BOULDERS: 5981, WALL_TRAVEL: 5960, RUBBLE: 5949, ROCK_IMPACT: 5987,
+  ROCKFALL: 6014, SLIP: 2727, COLLISION: 6033, DEFEND: 6017, SHADOW_END: 5972, SHADOW_RINGS: 3737,
+  BABOON_SHOT: 871, HURT: 519, SPAWN: [5943, 6007, 6027, 5947, 6008, 6025],
+};
+/**
+ * Live's six spawn sounds arrive 9, 11, 31, 70, 102 and 109 client cycles into the spawn's tick, in the
+ * order above; the ids are the spawn scene's (5943, 6007, 6027, 5947, 6008, 6025).
+ */
+const SOUND_DELAY = { SPAWN: [9, 11, 31, 70, 102, 109], WALL_TRAVEL: 90, ROCKFALL: 150 };
+const SOUND_RADIUS = { DEFEND: 10, SLAM_RINGS: 10, SHADOW_END: 7, BABOON_SHOT: 5 };
+/** The slam's rings go out four times, 30 cycles apart, on the centre. */
+const SLAM_RING_DELAY = 30;
 
 const MAX_HIT = { MELEE: 24, ROCK_SOLO: 39, ROCK_PARTY: 24, RUBBLE: 19, SARCO: 8, BANANA: 6, BABOON: 12 };
 const SLAM_BY_RING = [24, 15, 10, 6];
@@ -122,7 +181,15 @@ const BABOON_HITPOINTS = 10;
 const BABOON_FIRST = 42;
 const BABOON_RESPAWN = 150;
 const BABOON_ATTACK_SPEED = 3;
+/**
+ * Live's baboon shot: 67 cycles out, then 5 a tile - 101 at the capture's seven-tile gap, which 67 out plus
+ * 35 is one cycle over, the closest a whole per-tile delay gets. Its arc is flat (128 start and end).
+ */
+const BABOON_DELAY = 67;
+const BABOON_PER_TILE = 5;
 const ATTACK_SPEED = 6;
+/** The boulder knockback's `human_knockdown` (7210) carries a delay of 20 client cycles on the push tick. */
+const KNOCKDOWN_DELAY = 20;
 const FIRST_ROCKFALL = 12;
 const ROCK_AFTER_FALL = 11;
 const ROCK_AGAIN = 34;
@@ -131,8 +198,20 @@ const FALL_AFTER_ROCK = 2;
 const SLAM_EVERY = 5;
 const PEEL_STUN = 5;
 const TASK = { PERFECT: "Perfect Ba-Ba", SKIP: "No skipping allowed", RUSH: "I'm in a rush", EXPERT: "Ba-Bananza" };
-const RUSH_BOULDERS = 4; // Wiki: "four or fewer"; the game's message says five.
+/** The task's own line is "More than five rolling boulders were destroyed.", so the sixth is the first to fail it. */
+const RUSH_BOULDERS = 5;
 const EXPERT_PATH_LEVEL = 4;
+
+/**
+ * `Ape-ex Predator`, Ba-Ba's own track (`data/definitions/music-areas.json`, the arena's music area), and
+ * `toa_ambience`, the raid's, outside her challenge. The ambience is named out loud rather than left to null
+ * because the arena's own map area is already her track: null would let it run from the walk in, where live runs
+ * the ambience. 730 is playing before 41 of 41 live challenge starts, her track then starts within 0-3 ticks
+ * (+0 6, +1 18, +2 12, +3 5) and 730 comes back once the room is over (+0 13, +1 10, +2 18) - 19 public
+ * rev 223-239 captures.
+ */
+const MUSIC_TRACK = 740;
+const AMBIENCE_TRACK = 730;
 
 class BaBaRoom extends Raid.Room {
   build() {
@@ -141,13 +220,14 @@ class BaBaRoom extends Raid.Room {
     this.rubble = [null, null];
     this.nextRubble = [null, null];
     this.rockTiles = [];
-    this.rubbleTicks = 0;
+    this.rubbleAt = 0;
     this.sarcophagi = SARCOPHAGI.map((tile, index) => ({ tile, index, health: SARCOPHAGUS_HEALTH, open: false, pending: 0 }));
-    this.baboons = new Array(Math.min(4, Math.ceil(this.teamSize / 2))).fill(null);
+    this.baboons = new Array(baboonSlots(this.teamSize)).fill(null);
     this.boulders = new Set();
     this.bouldersDestroyed = 0;
     this.dying = false;
     this.peels = new Map();
+    this.contacts = new Map();
     this.settingsCache = {
       shaking: this.settings.isActive("SHAKING_THINGS_UP"),
       gap: this.settings.isActive("MIND_THE_GAP"),
@@ -160,20 +240,45 @@ class BaBaRoom extends Raid.Room {
 
   onStart() {
     const { NpcIdentifiers, Animation } = Shared.core();
+    const now = Shared.cycle();
     this.baba = this.spawn(NpcIdentifiers.BA_BA, SPAWN, { points: 2, face: 3 }); // Wiki, Chest: 2 points per damage
     if (!this.baba) return;
     this.baba.__toaBaba = true;
+    // Routefinds (Combat.SMART_PATHING_FLAG), as the Path of Apmeken's soldier scarab does: her chase is the
+    // route finder's, rebuilt every tick, so a rubble pile, a baboon or the boulder wall standing in her lane
+    // is walked round instead of stopping the engine's one-checkpoint chase dead against it. No capture here
+    // shows that stall - her recorded chases are on the open floor and every step of them is on the straight
+    // lane to the player - so this is the room's rule rather than a measured defect.
+    this.baba.setFlag("combat:smart-pathing");
     this.baba.performAnimation(new Animation(ANIMATION.SPAWN));
+    // The four clocks are the cycle they fall due on, 0 for one that is not running (see `tick`).
     this.state = {
-      shadowCycle: 3, slam: null, underneath: 2, rockDue: 0, fallTicks: FIRST_ROCKFALL, rockImpact: 0, baboonTicks: BABOON_FIRST,
+      shadowCycle: 3, slam: null, underneath: 2, rockDue: 0, fallAt: now + FIRST_ROCKFALL, rockImpactAt: 0, baboonAt: now + BABOON_FIRST,
       script: [], scriptDelay: 0, cracked: Shared.random(1, 3), lastHp: this.baba.getHitpoints(),
-      boulders: false, phasesDone: 0, phasesWaiting: 0,
+      boulders: false, phasesDone: 0, phasesWaiting: 0, target: null,
     };
+    this.spawnSounds();
     this.openBossHud(this.baba);
   }
 
   lootSource() {
     return this.baba;
+  }
+
+  /**
+   * The room's music: `Ape-ex Predator` while her challenge runs (live starts it 0-3 ticks after the start, and
+   * the manager sends it a tick after), and the raid's ambience before it and once the room is over.
+   */
+  getMusicTrack() {
+    return this.isStarted() ? MUSIC_TRACK : AMBIENCE_TRACK;
+  }
+
+  /** The spawn scene's six sounds, each at its own delay into the tick she lands on (9 to 109 cycles). */
+  spawnSounds() {
+    const tile = this.baba?.getLocation() ?? Shared.loc(SPAWN);
+    SOUND.SPAWN.forEach((id, index) => {
+      Shared.areaSound(this, id, tile, { range: 10, delay: SOUND_DELAY.SPAWN[index] });
+    });
   }
 
   onComplete() {
@@ -199,7 +304,10 @@ class BaBaRoom extends Raid.Room {
     if (survivors.length > 0 && this.pathLevel() >= EXPERT_PATH_LEVEL) this.raid.completeTask(TASK.EXPERT, survivors);
   }
 
-  /** The Wiki's two boulder tasks: every boulder counts for the rush, a cracked one for its destroyer. */
+  /**
+   * The Wiki's two boulder tasks: every boulder counts for the rush, a cracked one for its destroyer. A
+   * destroyed boulder is taken off the field by `tickBoulders` itself, on the tick after the killing hit.
+   */
   boulderDestroyed(boulder) {
     this.bouldersDestroyed++;
     if (boulder.__toaBoulder.cracked && boulder.__toaLastHit?.isPlayer?.()) {
@@ -242,13 +350,36 @@ class BaBaRoom extends Raid.Room {
 
   tick() {
     const baba = this.baba;
-    if (!this.isStarted() || !baba || baba.getHitpoints() <= 0) return;
+    if (!this.isStarted() || !baba) return;
     const state = this.state;
+    // Her removal is the room's end, as live's is (see `died`); nothing else runs once she is dying.
+    if (this.dying) {
+      if (baba.isRegistered?.() === false) this.complete();
+      return;
+    }
+    if (baba.getHitpoints() <= 0) return;
     const players = this.challengePlayers();
+    const now = Shared.cycle();
+    // Every countdown is a due cycle rather than a number of ticks counted down here. A count armed in the
+    // attack phase was decremented in the same cycle's room phase, so it lost its first tick: the rock throw
+    // landed at +6 against live's +7, the slam at +4 against +5 and the rockfall at +5 against +6.
+    // Every countdown also runs before the script's short-circuit does: a running boulder phase used to
+    // freeze the baboons (and the rockfall) for its whole length, 62 ticks against live's 38 to the first pair.
+    if (state.fallAt && now >= state.fallAt) {
+      state.fallAt = 0;
+      this.dropRubble();
+    }
+    if (state.rockImpactAt && now >= state.rockImpactAt) {
+      state.rockImpactAt = 0;
+      this.landRock(players);
+    }
+    if (state.baboonAt && now >= state.baboonAt) state.baboonAt = now + (this.spawnBaboons() ? BABOON_RESPAWN : 10);
+    if (state.slam && now >= state.slam.at) this.slam(players);
     this.checkThresholds();
     this.tickRubble(players);
     this.tickBoulders(players);
     this.tickBaboons(players);
+    this.takeTarget(players);
     if (state.script.length > 0) {
       if (state.scriptDelay > 0 && --state.scriptDelay > 0) return;
       while (state.script.length > 0 && state.scriptDelay <= 0) {
@@ -263,10 +394,6 @@ class BaBaRoom extends Raid.Room {
       this.boulderPhase();
       return;
     }
-    if (state.fallTicks > 0 && --state.fallTicks <= 0) this.dropRubble();
-    if (state.rockImpact > 0 && --state.rockImpact <= 0) this.landRock(players);
-    if (state.baboonTicks > 0 && --state.baboonTicks <= 0) state.baboonTicks = this.spawnBaboons() ? BABOON_RESPAWN : 10;
-    if (state.slam && --state.slam.ticks <= 0) this.slam(players);
     const target = baba.getCombat().getTarget?.();
     if (target && !state.slam && overlaps(baba, target)) {
       if (--state.underneath <= 0) {
@@ -292,13 +419,34 @@ class BaBaRoom extends Raid.Room {
 
   // -------------------------------------------------------------- attacks
 
+  /**
+   * Who she fights: a player who has descended into the arena, and only one of those. The descent click is
+   * what starts the challenge in live too, on the same tick ("Challenge started: Ba-Ba."), so a player still
+   * on the upper platform is never her target and never pulled in by an attack of their own.
+   */
+  takeTarget(players) {
+    const baba = this.baba;
+    const state = this.state;
+    if (!baba || !state || state.boulders || state.script.length > 0 || this.busy()) return;
+    const current = baba.getCombat().getTarget?.();
+    if (current && players.includes(current)) return;
+    if (current && !players.includes(current)) baba.getCombat().reset();
+    const nearest = players.filter((player) => player.getHitpoints() > 0)
+      .sort((a, b) => a.getLocation().getDistance(baba.getLocation()) - b.getLocation().getDistance(baba.getLocation()))[0];
+    if (nearest) baba.getCombat().attack(nearest);
+  }
+
   /** One swing at her target; every few she slams the ground or throws her rock instead. */
   attack(target, method) {
     const state = this.state;
+    // She keeps her form and her boulder cadence against magic and ranged fire: only a melee hit ends the
+    // block (boulderStruck), so she never swings out of one.
     if (!state || this.busy()) return [];
+    // A player who has not descended is not fought, and an attack of theirs does not pull her.
+    if (!this.challengePlayers().includes(target)) return [];
     const { Animation } = Shared.core();
     const players = this.challengePlayers();
-    if (state.rockDue > 0 && Shared.cycle() >= state.rockDue && state.rockImpact <= 0) {
+    if (state.rockDue > 0 && Shared.cycle() >= state.rockDue && !state.rockImpactAt) {
       state.rockDue = 0;
       state.shadowCycle--;
       this.throwRock(players);
@@ -323,7 +471,9 @@ class BaBaRoom extends Raid.Room {
     const centre = underneath ? baba.getLocation().transform(2, 2) : target.getLocation().clone();
     const fast = overlaps(baba, target);
     const rings = fast ? SHADOW_RINGS_STOMP : this.settingsCache.shaking ? SHADOW_RINGS_SHAKING : SHADOW_RINGS;
-    this.state.slam = { centre, fast, target, ticks: fast ? 2 : rings.length + 1 };
+    // Live's shadows come first and the landing follows them 5 ticks on (51 of 51 slams); a countdown that
+    // this same cycle's `tick` then took one off landed at +4. The stomp under her is 2 ticks and unmeasured.
+    this.state.slam = { centre, fast, target, at: Shared.cycle() + (fast ? 2 : rings.length + 1) };
     rings.forEach((graphic, distance) => {
       const delay = distance * SHADOW_RING_DELAY;
       if (distance === 0) {
@@ -335,7 +485,11 @@ class BaBaRoom extends Raid.Room {
         if (Shared.floorFree(this.area, tile)) this.graphic(graphic, tile, { delay });
       }
     });
-    for (const player of this.challengePlayers()) Shared.sound(player, SOUND.DARKNESS);
+    // The rings sound four times, 30 cycles apart, on the middle of the slam: an area sound of range 10
+    // (rev 243 capture, 20 of them against our two per-player ones).
+    for (let repeat = 0; repeat < 4; repeat++) {
+      Shared.areaSound(this, SOUND.SHADOW_RINGS, centre, { range: SOUND_RADIUS.SLAM_RINGS, delay: repeat * SLAM_RING_DELAY });
+    }
   }
 
   /** The slam lands: hardest in the middle, weaker each ring out. */
@@ -345,12 +499,17 @@ class BaBaRoom extends Raid.Room {
     this.state.slam = null;
     this.baba.performAnimation(new Animation(ANIMATION.ATTACK));
     const length = this.settingsCache.shaking || fast ? 3 : 2;
+    Shared.areaSound(this, SOUND.SHADOW_END, centre, { range: SOUND_RADIUS.SHADOW_END });
     for (let dx = -length; dx <= length; dx++) {
       for (let dy = -length; dy <= length; dy++) {
-        if ((Math.abs(dx) === length && dy !== 0) || (Math.abs(dy) === length && dx !== 0)) continue;
         const tile = centre.transform(dx, dy);
         if (!Shared.floorFree(this.area, tile)) continue;
         const distance = Math.max(Math.abs(dx), Math.abs(dy));
+        // Rings 1 and 2 are solid squares with their corners; live's outermost ring is only its four
+        // cardinal tips: at delay 18 three or four tiles, and never a corner (23 slams over three public
+        // fights, and 3 of the 4 tips in the reference raid - the south one is off the floor). Whether a
+        // ring-3 corner takes damage with it is not measured; the damage follows the graphic here.
+        if (length === 3 && distance === 3 && dx !== 0 && dy !== 0) continue;
         this.graphic(GRAPHIC.SHADOW_END, tile, { delay: distance * 6 });
         for (const player of players) {
           if (!player.getLocation().equals(tile)) continue;
@@ -365,7 +524,8 @@ class BaBaRoom extends Raid.Room {
   /** Rock falls on each player's tile and on two piles of debris; the rock throw follows. */
   dropRubble() {
     const faster = this.pathLevel() >= 2;
-    this.rubbleTicks = faster ? 4 : 6;
+    // The mark is followed by the fall 6 ticks on (4 in the faster rooms); counting down lost the first.
+    this.rubbleAt = Shared.cycle() + (faster ? 4 : 6);
     this.rockTiles = [];
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
@@ -384,12 +544,15 @@ class BaBaRoom extends Raid.Room {
       }
     }
     for (const tile of this.rockTiles) this.graphic(faster ? GRAPHIC.RUBBLE_FALL + 1 : GRAPHIC.RUBBLE_FALL, tile, { delay: 20 });
+    // The impact follows the marks 150 client cycles on, once for the fall (range 5).
+    Shared.areaSound(this, SOUND.ROCKFALL, this.rockTiles[0] ?? this.baba.getLocation(), { delay: SOUND_DELAY.ROCKFALL });
     this.state.rockDue = Shared.cycle() + ROCK_AFTER_FALL;
   }
 
   /** Rubble lands on the marked tiles, crushing anyone there and shoving others aside. */
   tickRubble(players) {
-    if (this.rubbleTicks <= 0 || --this.rubbleTicks > 0 || this.state.script.length > 0) return;
+    if (!this.rubbleAt || Shared.cycle() < this.rubbleAt || this.state.script.length > 0) return;
+    this.rubbleAt = 0;
     for (const tile of this.rockTiles) {
       for (const player of players) {
         if (!player.getLocation().equals(tile)) continue;
@@ -445,11 +608,14 @@ class BaBaRoom extends Raid.Room {
   throwRock(players) {
     const { Animation } = Shared.core();
     this.baba.performAnimation(new Animation(ANIMATION.THROW_ROCK));
-    this.state.rockImpact = ROCK_LANDS;
+    // Live's throw lands 7 ticks after the message, its 2244 having flown 210 cycles (3 of 3 in the
+    // reference raid, 25 of 31 public throws). Counting down here lost the arm tick and landed it at 6.
+    this.state.rockImpactAt = Shared.cycle() + ROCK_LANDS;
     for (const player of players) {
-      player.sendMessage("<col=ff289d>Ba-Ba throws a large boulder at you.</col>");
+      player.sendMessage(`${Shared.highlight("mag", "Ba-Ba throws a large boulder at you.")}</col>`);
       Shared.sound(player, SOUND.THROW_ROCK, 10);
-      Shared.tileProjectile(this.area, this.baba, player, PROJECTILE.ROCK, { delay: 90, duration: 120, perTile: 0, startHeight: 100, endHeight: 31, angle: 40 });
+      // At the tile they stood on, not at the player: live's rock does not follow (2244, one throw captured).
+      Shared.tileProjectile(this.area, this.baba, player.getLocation(), PROJECTILE.ROCK, { delay: 90, duration: 120, perTile: 0, startHeight: 100, endHeight: 31, angle: 40 });
     }
   }
 
@@ -460,9 +626,15 @@ class BaBaRoom extends Raid.Room {
   landRock(players) {
     const base = this.maxHit(this.teamSize > 1 ? MAX_HIT.ROCK_PARTY : MAX_HIT.ROCK_SOLO);
     for (const player of players) {
-      player.performGraphic(Shared.gfx(GRAPHIC.ROCK_IMPACT, { height: 50 }));
+      const cover = this.coverFor(player);
+      // Behind cover live draws the shared attack's impact (1605) on the player and the rock's (1463) on the
+      // cover, 3 of 3; ours put 1463 on the player every time.
+      player.performGraphic(Shared.gfx(cover ? GRAPHIC.SHARED_IMPACT : GRAPHIC.ROCK_IMPACT, { height: 50 }));
       Shared.sound(player, SOUND.ROCK_IMPACT);
-      if (this.coverFor(player)) continue;
+      if (cover) {
+        this.graphic(GRAPHIC.ROCK_IMPACT, cover.at);
+        continue;
+      }
       const beside = players.filter((other) => other !== player && other.getLocation().getDistance(player.getLocation()) <= 1).length;
       Shared.damage(player, Math.floor(base / (1 + beside)));
       this.failPerfect(`${Shared.displayName(player)} was hit by Ba-Ba's rock.`);
@@ -489,7 +661,7 @@ class BaBaRoom extends Raid.Room {
         baboon.__toaCover.pending = 0;
       }
     }
-    if (destroyed) this.state.fallTicks = FALL_AFTER_ROCK;
+    if (destroyed) this.state.fallAt = Shared.cycle() + FALL_AFTER_ROCK;
     else this.state.rockDue = Shared.cycle() + ROCK_AGAIN;
   }
 
@@ -497,17 +669,17 @@ class BaBaRoom extends Raid.Room {
     const besides = (x, y, size) => adjacentNoDiagonal(player.getLocation(), x, y, size);
     for (const rubble of this.rubble) {
       if (rubble && besides(rubble.getLocation().getX(), rubble.getLocation().getY(), rubble.getSize()) && claim(rubble.__toaCover, rubble.getHitpoints(), COVER_COST.rubble)) {
-        return { kind: "rubble" };
+        return { kind: "rubble", at: rubble.getLocation() };
       }
     }
     for (const sarcophagus of this.sarcophagi) {
       if (!sarcophagus.open && besides(sarcophagus.tile.x, sarcophagus.tile.y, 2) && claim(sarcophagus, sarcophagus.health, COVER_COST.sarcophagus)) {
-        return { kind: "sarcophagus" };
+        return { kind: "sarcophagus", at: Shared.loc(sarcophagus.tile, 0) };
       }
     }
     for (const baboon of this.baboons) {
       if (baboon && besides(baboon.getLocation().getX(), baboon.getLocation().getY(), 1) && claim(baboon.__toaCover, baboon.getHitpoints(), COVER_COST.baboon)) {
-        return { kind: "baboon" };
+        return { kind: "baboon", at: baboon.getLocation() };
       }
     }
     return null;
@@ -628,10 +800,16 @@ class BaBaRoom extends Raid.Room {
     });
   }
 
+  /**
+   * The baboon's shot as live sends it: 2243 at a flat 146 quarter units (36.5 here, so 36), an arc of 128
+   * 1/128ths of a tile, angle 8, and 34 cycles of flight over seven tiles - and at the tile it was aimed at.
+   */
   baboonShot(npc, target, method) {
     const { Animation } = Shared.core();
     npc.performAnimation(new Animation(ANIMATION.BABOON_RANGED));
-    const ticks = Shared.tileProjectile(this.area, npc, target, PROJECTILE.BABOON, { delay: 67, duration: 0, perTile: 4, startHeight: 17, endHeight: 36, angle: 14 });
+    const aimed = target.getLocation();
+    const ticks = Shared.tileProjectile(this.area, npc, aimed, PROJECTILE.BABOON, { delay: BABOON_DELAY, duration: 0, perTile: BABOON_PER_TILE, startHeight: 36, endHeight: 36, angle: 8, progress: 128 });
+    Shared.areaSound(this, SOUND.BABOON_SHOT, npc.getLocation(), { range: SOUND_RADIUS.BABOON_SHOT });
     if (npc.__toaCover.shots > 0) npc.__toaCover.shots--;
     return [this.styledHit(npc, target, method, "ranged", MAX_HIT.BABOON, ticks, { scale: false })];
   }
@@ -672,7 +850,11 @@ class BaBaRoom extends Raid.Room {
 
   // -------------------------------------------------------------- boulders
 
-  /** She leaps back, throws everyone against the pit wall, then rolls waves of boulders. */
+  /**
+   * She leaps back, throws everyone against the pit wall, then rolls waves of boulders. She is untargetable
+   * for the leap and targetable from her first throw of the block - live's digging form carries the Attack
+   * option, but no capture here settles whether a click lands during the jump, so the leap keeps the flag.
+   */
   boulderPhase() {
     const { Animation, NpcIdentifiers } = Shared.core();
     const baba = this.baba;
@@ -684,18 +866,22 @@ class BaBaRoom extends Raid.Room {
     state.boulders = true;
     state.cracked = Shared.random(1, 3);
     state.rockDue = 0;
-    state.rockImpact = 0;
-    state.fallTicks = 0;
+    state.rockImpactAt = 0;
+    state.fallAt = 0;
     state.slam = null;
     state.underneath = 2;
     this.clearRockfall();
     const script = [];
+    state.target = baba.getCombat().getTarget?.() ?? null;
     script.push([3, () => {}]);
     script.push([2, () => {
-      baba.moveTo(Shared.loc(SPAWN));
+      // `telejump` keeps her on screen for the tick she moves and takes the animation with her; a plain
+      // `moveTo` dropped her from every view for that tick and lost the 9748 live always plays.
+      baba.telejump(Shared.loc(SPAWN));
       baba.performAnimation(new Animation(ANIMATION.FLY));
     }]);
     script.push([THROW_TO_ROLL, () => {
+      // From here on she can be attacked in the digging body, and only a melee hit ends the block.
       baba.setNpcTransformationId(NpcIdentifiers.BA_BA_3);
       this.knockToWall();
       baba.setUntargetable(false);
@@ -704,9 +890,11 @@ class BaBaRoom extends Raid.Room {
     for (let wave = 0; wave < BOULDER_SETS; wave++) {
       script.push([THROW_TO_ROLL, () => {
         for (const player of this.challengePlayers()) Shared.sound(player, SOUND.BOULDERS);
+        // The boulders' travel along the wall, 90 cycles in: live sends it once per wave (12 in one fight).
+        Shared.areaSound(this, SOUND.WALL_TRAVEL, Shared.loc(BOULDER_THROWN_FROM, 0), { range: 10, delay: SOUND_DELAY.WALL_TRAVEL });
         for (const start of BOULDER_STARTS) {
           Shared.tileProjectile(this.area, Shared.loc(BOULDER_THROWN_FROM, 0), Shared.loc({ x: start.x + 2, y: start.y }, 0), PROJECTILE.BOULDER,
-            { delay: 30, duration: 60, perTile: 0, startHeight: 50, endHeight: 5, angle: 35 });
+            { delay: 30, duration: 60, perTile: 0, startHeight: 50, endHeight: 5, angle: 35, progress: 0 });
         }
         baba.performAnimation(new Animation(ANIMATION.THROW_BOULDERS));
         // Wiki: the first in the middle three, then up to two places from the last.
@@ -721,7 +909,11 @@ class BaBaRoom extends Raid.Room {
     state.scriptDelay = 0;
   }
 
-  /** The set is over, or (Wiki) someone hit her with melee: back to fighting, the second time as 11779. */
+  /**
+   * The set is over, or (Wiki) someone hit her with melee: back to fighting. Live's first block ends in her own
+   * body (`toa_baba`, 11778) and the second in the coffin's (`toa_baba_coffin`, 11779), in which she stays until
+   * she dies: 409 then 514 in a rev 243 Expert raid, the same order in every capture of the room.
+   */
   endBoulders() {
     const { Animation, NpcIdentifiers } = Shared.core();
     const baba = this.baba;
@@ -734,15 +926,21 @@ class BaBaRoom extends Raid.Room {
     baba.setNpcTransformationId(state.phasesDone > 1 ? NpcIdentifiers.BA_BA_2 : NpcIdentifiers.BA_BA);
     baba.performAnimation(new Animation(ANIMATION.END_BOULDERS));
     baba.getMovementQueue().setBlockMovement(false);
+    baba.setUntargetable(false);
     state.shadowCycle = 3;
-    state.fallTicks = FIRST_ROCKFALL;
-    const target = Shared.randomOf(this.challengePlayers());
-    if (target) baba.getCombat().attack(target);
+    state.fallAt = Shared.cycle() + FIRST_ROCKFALL;
+    // Back to whoever she was fighting rather than a fresh random player. The re-target is a tick after the
+    // block; when her first swing then lands is her attack speed's, and no sample here separates the two.
+    const target = state.target && this.challengePlayers().includes(state.target) ? state.target : null;
+    state.target = null;
+    if (target) this.later(1, () => {
+      if (this.state === state && !state.boulders && this.challengePlayers().includes(target)) baba.getCombat().attack(target);
+    });
   }
 
   clearRockfall() {
     this.rockTiles = [];
-    this.rubbleTicks = 0;
+    this.rubbleAt = 0;
     for (let side = 0; side < 2; side++) {
       if (this.rubble[side]) this.removeRubble(this.rubble[side]);
       this.rubble[side] = null;
@@ -754,32 +952,41 @@ class BaBaRoom extends Raid.Room {
     return y >= PIT_MIN_Y && y <= PIT_MIN_Y + 4;
   }
 
+  /**
+   * The scream always ends on the wall column, x = 3798: 75 of 75 knockbacks across the public corpus and
+   * both main-game captures. It cannot kill by itself - the boulder that arrives while the player stands
+   * there does (a rev 243 capture's pit is a boulder contact, not a scream).
+   */
   knockToWall() {
     const { Animation } = Shared.core();
     for (const player of this.challengePlayers()) {
-      player.sendMessage("<col=ff289d>Ba-Ba screams and knocks you back!</col>");
+      player.sendMessage(`${Shared.highlight("mag", "Ba-Ba screams and knocks you back!")}</col>`);
       player.performAnimation(new Animation(ANIMATION.PLAYER_FLYBACK));
       player.performGraphic(Shared.gfx(GRAPHIC.STUN, { height: 124 }));
       Shared.sound(player, SOUND.FLYBACK);
       const location = player.getLocation();
-      const gap = this.settingsCache.gap && this.intoGap(location.getY());
-      const targetX = PIT_WALL_X + (gap ? -2 : 0);
-      if (targetX !== location.getX()) Shared.knockback(player, targetX - location.getX(), 0, { ticks: 1, speed: 120 });
-      if (gap) this.later(2, () => this.fallIntoPit(player));
+      if (location.getX() !== PIT_WALL_X) Shared.knockback(player, PIT_WALL_X - location.getX(), 0, { ticks: 1, speed: 120 });
     }
   }
 
+  /**
+   * The pit, as live's one deliberate capture shows it: the push happens on the contact, the body stands
+   * past the wall for two silent, animation-free ticks, and the third brings the line, the fall's sound and
+   * a hit for the player's remaining hitpoints (rev 243, solo Expert 345: pushed at 530, message and 6
+   * damage for 6 hitpoints at 533).
+   */
   fallIntoPit(player) {
-    const { Animation } = Shared.core();
-    player.performAnimation(new Animation(ANIMATION.PIT_FALL));
-    player.sendMessage("<col=ff3045>You're pushed straight into a deep pit! Ouch!</col>");
+    if (!player.isRegistered?.() || player.getHitpoints() <= 0) return;
+    player.sendMessage(`${Shared.highlight("red", "You're pushed straight into a deep pit! Ouch!")}</col>`);
+    Shared.sound(player, SOUND.HURT);
     Shared.damage(player, player.getHitpoints());
   }
 
   rollBoulder(start, cracked) {
-    const { NpcIdentifiers } = Shared.core();
+    const { NpcIdentifiers, Direction } = Shared.core();
     const id = cracked ? NpcIdentifiers.COL_00FFFF_BOULDER_COL_6 : NpcIdentifiers.COL_00FFFF_BOULDER_COL_5;
-    const boulder = this.spawn(id, { ...start, z: 0 }, { scale: false, points: 1 }); // Wiki: 1 point for most NPCs
+    // Every boulder live adds carries `spawnangle=west` before it rolls; ours spawned facing south.
+    const boulder = this.spawn(id, { ...start, z: 0 }, { scale: false, points: 1, face: Direction.WEST.getId() }); // Wiki: 1 point for most NPCs
     if (!boulder) return;
     boulder.__toaScripted = true;
     boulder.__toaBoulder = { cracked, life: BOULDER_LIFE };
@@ -791,30 +998,25 @@ class BaBaRoom extends Raid.Room {
     this.boulders.add(boulder);
   }
 
-  /** Boulders roll a tile west each tick, flattening whoever they meet, baboons and debris too. */
+  /**
+   * Boulders roll a tile west each tick, flattening whoever they meet, baboons and debris too.
+   *
+   * A contact is tested once per player: the throw is remembered, so neither the same boulder on the next
+   * tick nor the one behind it can hit him again inside the grace (live: one knockback and one splat, 42 at
+   * 492 and free at 493; ours chained to 45 then 52 within two ticks).
+   */
   tickBoulders(players) {
-    const { Animation } = Shared.core();
+    const now = Shared.cycle();
     for (const boulder of [...this.boulders]) {
-      if (boulder.getHitpoints() <= 0 || boulder.isRegistered?.() === false) {
+      if (boulder.isRegistered?.() === false) {
         this.boulders.delete(boulder);
         continue;
       }
       const location = boulder.getLocation();
-      for (const player of players) {
-        const at = player.getLocation();
-        if (at.getX() < location.getX() || at.getX() >= location.getX() + BOULDER_SIZE - 1 || at.getY() < location.getY() || at.getY() >= location.getY() + BOULDER_SIZE) continue;
-        Shared.sound(player, SOUND.COLLISION);
-        const pushTo = at.getX() - BOULDER_PUSH;
-        if (this.settingsCache.gap && pushTo < PIT_WALL_X && this.intoGap(at.getY())) {
-          Shared.knockback(player, PIT_WALL_X - 1 - at.getX(), 0, { ticks: 1, speed: 30 });
-          this.later(1, () => this.fallIntoPit(player));
-        } else {
-          player.performAnimation(new Animation(ANIMATION.COLLISION));
-          Shared.knockback(player, Math.max(PIT_WALL_X, pushTo) - at.getX(), 0, { ticks: 1, speed: 30 });
-          this.later(1, () => Shared.damage(player, Math.floor(Shared.random(COLLISION.min, COLLISION.max) * this.damageFactor())));
-        }
-        this.failPerfect(`${Shared.displayName(player)} was hit by a rolling boulder.`);
-      }
+      // A destroyed boulder still rolls its last tile: live's killing hit is followed by one more step and
+      // the `del` the tick after it, 5 of 5. It has no death animation there, so the removal is ours. A
+      // boulder already shot dead by a shot still in the air does not collide either (see `doomed`).
+      if (boulder.getHitpoints() > 0 && !doomed(boulder, players)) this.collide(boulder, players, location, now);
       for (const baboon of this.baboons) {
         if (baboon && overlaps(boulder, baboon)) Shared.kill(baboon);
       }
@@ -825,23 +1027,69 @@ class BaBaRoom extends Raid.Room {
           this.rubble[side] = null;
         }
       }
-      if (--boulder.__toaBoulder.life <= 0) {
-        this.boulders.delete(boulder);
-        this.despawn(boulder);
-        continue;
-      }
+      const lastStep = boulder.getHitpoints() <= 0 || --boulder.__toaBoulder.life <= 0;
       // No animate here: the boulder's own idle and walk animation is the roll (9518), and
       // restarting it every tick held the boulder still on the client (the sequence blocks
       // movement while it plays), however far it moved on the server.
       Shared.walkStraight(boulder, location.transform(-1, 0));
+      if (lastStep) {
+        this.boulders.delete(boulder);
+        this.despawn(boulder);
+      }
+    }
+    this.forgetContacts(now);
+  }
+
+  /** One contact, one hit: a boulder that reaches a player throws him and hits him once. */
+  collide(boulder, players, location, now) {
+    const { Animation } = Shared.core();
+    for (const player of players) {
+      const at = player.getLocation();
+      // The boulder's own three-by-three body, not two columns of it.
+      if (at.getX() < location.getX() || at.getX() >= location.getX() + BOULDER_SIZE || at.getY() < location.getY() || at.getY() >= location.getY() + BOULDER_SIZE) continue;
+      const contact = this.contacts.get(player);
+      if (contact && (contact.boulder === boulder || now < contact.until)) continue;
+      this.contacts.set(player, { boulder, until: now + BOULDER_GRACE });
+      Shared.sound(player, SOUND.COLLISION);
+      const pushTo = at.getX() - BOULDER_PUSH;
+      if (this.settingsCache.gap && at.getX() <= PIT_WALL_X && this.intoGap(at.getY())) {
+        // The player is already on the wall column: the boulder pushes him one tile past it, and the fall
+        // resolves three ticks later. From further east the push is clamped to the wall and nothing happens
+        // (the same capture's 525: standing at 3803 he survived the boulder that pushed him to 3798). The
+        // comparison is inclusive, so a player already past the wall (3797) falls without being pushed; one
+        // capture has no such case either way.
+        Shared.knockback(player, PIT_WALL_X - 1 - at.getX(), 0, { ticks: 1, speed: 30 });
+        this.later(PIT_DELAY, () => this.fallIntoPit(player));
+      } else {
+        // Live sends `human_knockdown` (7210) with its delay at 20 on the push tick (1 of 1); ours had none.
+        player.performAnimation(new Animation(ANIMATION.COLLISION, KNOCKDOWN_DELAY));
+        Shared.knockback(player, Math.max(PIT_WALL_X, pushTo) - at.getX(), 0, { ticks: 1, speed: 30 });
+        this.later(1, () => Shared.damage(player, Math.floor(Shared.random(COLLISION.min, COLLISION.max) * this.damageFactor())));
+      }
+      this.failPerfect(`${Shared.displayName(player)} was hit by a rolling boulder.`);
     }
   }
 
-  /** Her death plays out before the room is over (03280 6323-6327). */
+  /** A contact stops counting once its grace is up, so a later wave's boulder can hit the same player. */
+  forgetContacts(now) {
+    for (const [player, contact] of this.contacts) {
+      if (now < contact.until) continue;
+      this.contacts.delete(player);
+    }
+  }
+  /**
+   * Her death plays out before the room is over, and in the coffin's own form (already hers after the second
+   * block, so this is then a no-op): live's killing hit is followed by 9754 on the entity that became `toa_baba_coffin` (11779), and the `del` and "Challenge
+   * complete" share a tick, four after the animation (a rev 243 kill: hit 568, animation 569, `del` and
+   * complete 573; animation to `del` +4 in about 20 public kills). `tick` completes on that removal, so the
+   * room's end is her body's rather than a count of ours; `deathTicks` 4 for 11778-11781 is what puts the
+   * removal on live's tick.
+   */
   died() {
     if (this.dying) return;
     this.dying = true;
-    this.later(4, () => this.complete());
+    const { NpcIdentifiers } = Shared.core();
+    this.baba?.setNpcTransformationId(NpcIdentifiers.BA_BA_2);
   }
 
   graphic(id, tile, options = {}) {
@@ -852,12 +1100,37 @@ class BaBaRoom extends Raid.Room {
   }
 }
 
+/**
+ * Whether the shots already on their way to `boulder`, summed over the party, will destroy it. The rule is the
+ * player's own reading of live - "as soon as I've launched the projectile that kills it" - not a measurement:
+ * no live contact has the player inside a dying boulder's box at launch or launch + 1, and the ones at launch
+ * + 2 and + 3 are all harmless (10 kills, 0 contacts), so where in those two ticks the boulder stops counting
+ * is his. Ours collided while it still had hitpoints, which is until the shot lands at launch + 2.
+ */
+function doomed(boulder, players) {
+  const queue = boulder.getCombat?.()?.getHitQueue?.();
+  if (!queue) return false;
+  const pending = players.reduce((total, player) =>
+    total + queue.getPendingHitsFrom(player).reduce((sum, hit) => sum + hit.getTotalDamage(), 0), 0);
+  return pending > 0 && pending >= boulder.getHitpoints();
+}
+
 /** A cover soaks up to its remaining health of rock, `cost` per player sheltering. */
 function claim(holder, health, cost) {
   const pending = holder.pending ?? 0;
   if (pending >= health) return false;
   holder.pending = pending + cost;
   return true;
+}
+
+/**
+ * Baboons a wave brings, by party size: live sends two in a solo raid (352 and 564) and its parties see 2, 3,
+ * 4 and 6 at sizes 3, 3, 6 and 8. The sizes between are interpolated.
+ */
+const BABOONS_BY_TEAM = [2, 2, 3, 3, 4, 4, 5, 6];
+
+function baboonSlots(teamSize) {
+  return BABOONS_BY_TEAM[Math.min(BABOONS_BY_TEAM.length, Math.max(1, teamSize)) - 1];
 }
 
 function overlaps(npc, other) {
@@ -904,6 +1177,10 @@ function boulderStruck(event) {
   if (!room) return;
   const attacker = event.hit.getAttacker?.();
   if (npc.__toaBoulder) npc.__toaLastHit = attacker;
+  // Every hit on her plays her defend at her own tile, range 10: live sends it 46 times in one kill.
+  if (npc.__toaBaba) Shared.areaSound(room, SOUND.DEFEND, npc.getLocation(), { range: SOUND_RADIUS.DEFEND });
+  // Only melee takes her out of a block: magic and ranged fire leaves her in the digging body and the
+  // boulders rolling, as live does.
   if (npc.__toaBaba && room.state?.boulders && attacker?.isPlayer?.()
     && event.hit.getCombatType?.() === Shared.core().CombatType.MELEE) room.endBoulders();
 }
@@ -948,9 +1225,13 @@ function registerBaBaCombat(api) {
       return ATTACK_SPEED;
     }
 
+    /**
+     * She is targetable for the whole fight, the boulder phases included: live's digging form carries the
+     * Attack option (`enabled_ops 0b11111`), and only a melee hit is what interrupts the block.
+     */
     canAttack(npc) {
       const room = babaRoom(npc);
-      return !!room && room.isStarted() && !room.busy();
+      return !!room && room.isStarted();
     }
 
     hits(npc, target) {

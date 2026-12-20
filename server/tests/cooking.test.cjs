@@ -53,7 +53,8 @@ function player(cooking, carried) {
     getInventory: () => inventory,
     getStatus: () => null,
     getPacketSender: () => packet,
-    getEquipment: () => ({ getItems: () => [] }),
+    worn: [],
+    getEquipment() { return { getItems: () => this.worn.map((id) => ({ getId: () => id })), contains: (id) => this.worn.includes(id) }; },
     getSkillManager: () => ({ getCurrentLevel: () => cooking }),
     getDialogueManager: () => ({ startDialogues: (chain) => sent.statements.push(chain) }),
     performAnimation: noop,
@@ -738,6 +739,20 @@ test("potato topping bowls and kebab mix: the Wiki's levels, XP, knives and retu
     assert.equal(p.getInventory().getAmount(obj("bowl_empty")), bowl ? 1 : 0, `${product} from ${usedWith}: bowl`);
     assert.deepEqual(p.xp, xp ? [xp] : [], product);
   }
+});
+
+test("a worn Fletching knife is the knife for tuna and corn only (Wiki: Tuna and corn)", () => {
+  const FLETCHING = obj("fletching_knife");
+  const wearing = (items) => { const p = maker(67, items); p.worn = [FLETCHING]; return p; };
+  const p = wearing([[obj("tuna"), 1], [obj("bowl_sweetcorn"), 1]]);
+  assert.equal(useItems(p, "bowl_sweetcorn", "tuna").handled, true, "worn Fletching knife, no plain knife");
+  ticks(1);
+  assert.equal(p.getInventory().getAmount(obj("bowl_tuna+sweetcorn")), 1);
+  assert.equal(p.getInventory().getAmount(obj("tuna")), 0);
+  const carried = maker(67, [[FLETCHING, 1], [obj("tuna"), 1], [obj("bowl_sweetcorn"), 1]]);
+  assert.equal(useItems(carried, "bowl_sweetcorn", "tuna").handled, false, "a carried Fletching knife does not count");
+  const chop = wearing([[obj("onion"), 1], [obj("bowl_empty"), 1]]);
+  assert.equal(useItems(chop, "bowl_empty", "onion").handled, false, "other bowl foods keep the plain knife");
 });
 
 test("chilli con carne goes every tick (Wiki: 1 tick); chopping every 2 and stops when the knife goes", () => {

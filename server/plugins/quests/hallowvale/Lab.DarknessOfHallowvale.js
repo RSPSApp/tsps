@@ -465,7 +465,8 @@ module.exports = function attachLab(context) {
       event.end = true;
       return;
     }
-    // Live sends no varbit for the two shortcut doors here (2578 stays): they are not simulated.
+    // Live sends no varbit for the two shortcut doors here (2578 stays): the reward doors (18057) open on the quest's
+    // completion instead (Ghetto.DarknessOfHallowvale.js).
     state.advance(player, STAGE.SEALED_MESSAGE);
     event.handled = true;
     event.box = { items: [SEALED_MESSAGE] };

@@ -48,8 +48,8 @@ function same(a, b) {
 /** The inventory slot holding `item` (an id or a name), or -1. */
 function slotOf(ctx, item) {
   const S = ctx.sdk;
-  if (typeof item === "number") return S.inventorySlot(S.self(), item);
-  const found = ctx.sdk.findInventoryItem(new RegExp(`^${String(item).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+  if (typeof item === "number") return S.client.read.inventorySlot(S.client.read.self(), item);
+  const found = ctx.sdk.client.read.findInventoryItem(new RegExp(`^${String(item).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
   return found ? found.slot : -1;
 }
 
@@ -57,7 +57,7 @@ function slotOf(ctx, item) {
 function fight(ctx, order, nowMs) {
   const S = ctx.sdk;
   const { player, state } = ctx.minigame;
-  if (!order.target || !S.online(order.target)) return undefined;
+  if (!order.target || !S.client.read.online(order.target)) return undefined;
   if (!state.pvp) state.pvp = createPvpBehaviorState();
   if (state.pvp.targetPlayer !== order.target || state.mode !== BEHAVIOR_MODE.PVP) {
     setModePvp(player, state, order.target, nowMs, order.holdMs ?? DEFAULT_HOLD_MS, BEHAVIOR_MODE, { allowInCombatTransition: true });
@@ -73,7 +73,7 @@ function walk(ctx, order, nowMs) {
   if (same(memo.walkingTo, tile) && nowMs < memo.walkAgainAt) return;
   memo.walkingTo = tile;
   memo.walkAgainAt = nowMs + (order.retryMs ?? WALK_RETRY_MS);
-  ctx.sdk.sendWalk(order.x, order.y, order.run !== false);
+  ctx.sdk.client.write.walk(order.x, order.y, order.run !== false);
 }
 
 function travel(ctx, order) {
@@ -82,7 +82,7 @@ function travel(ctx, order) {
   if (memo.travel && same(memo.travel.to, tile)) return;
   const trip = { to: tile, done: false };
   memo.travel = trip;
-  Promise.resolve(ctx.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
+  Promise.resolve(ctx.sdk.client.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
     .catch(() => null)
     .finally(() => { if (memo.travel === trip) memo.travel = null; });
 }
@@ -92,10 +92,10 @@ function useItem(ctx, order) {
   const slot = slotOf(ctx, order.item);
   if (slot < 0) return;
   const on = order.on;
-  if (!on) ctx.sdk.sendUseItem(slot, 1);
-  else if (on.id != null && on.x != null) ctx.sdk.sendUseItemOnLoc(slot, on.x, on.y, on.id);
-  else if (S.isPlayer(on)) ctx.sdk.sendUseItemOnPlayer(slot, S.index(on));
-  else ctx.sdk.sendUseItemOnNpc(slot, S.index(on));
+  if (!on) ctx.sdk.client.write.useItem(slot, 1);
+  else if (on.id != null && on.x != null) ctx.sdk.client.write.useItemOnLoc(slot, on.x, on.y, on.id);
+  else if (S.client.read.isPlayer(on)) ctx.sdk.client.write.useItemOnPlayer(slot, S.client.read.index(on));
+  else ctx.sdk.client.write.useItemOnNpc(slot, S.client.read.index(on));
 }
 
 /** Carries out one order. Returns "stop" when the bot's game is over, "failed" if it cannot play. */
@@ -117,40 +117,40 @@ function perform(ctx, order, nowMs) {
       return fight(ctx, order, nowMs);
     case "attack":
       // An NPC the client shows is clicked by its index (sdk.getNearbyNpcs).
-      if (order.npc != null) ctx.sdk.sendInteractNpc(order.npc, order.option ?? "Attack");
+      if (order.npc != null) ctx.sdk.client.write.interactNpc(order.npc, order.option ?? "Attack");
       if (!order.target) return undefined;
-      if (S.isPlayer(order.target)) ctx.sdk.sendInteractPlayer(S.index(order.target), "Attack");
-      else ctx.sdk.sendInteractNpc(S.index(order.target), order.option ?? "Attack");
+      if (S.client.read.isPlayer(order.target)) ctx.sdk.client.write.interactPlayer(S.client.read.index(order.target), "Attack");
+      else ctx.sdk.client.write.interactNpc(S.client.read.index(order.target), order.option ?? "Attack");
       return undefined;
     case "object":
-      ctx.sdk.sendInteractLoc(order.x, order.y, order.id, order.option ?? 1);
+      ctx.sdk.client.write.interactLoc(order.x, order.y, order.id, order.option ?? 1);
       return undefined;
     case "npc":
-      if (order.index != null) ctx.sdk.sendInteractNpc(order.index, order.option ?? 1);
-      else if (order.target) ctx.sdk.sendInteractNpc(S.index(order.target), order.option ?? 1);
+      if (order.index != null) ctx.sdk.client.write.interactNpc(order.index, order.option ?? 1);
+      else if (order.target) ctx.sdk.client.write.interactNpc(S.client.read.index(order.target), order.option ?? 1);
       return undefined;
     case "use":
       return useItem(ctx, order);
     case "item": {
       const slot = slotOf(ctx, order.item);
-      if (slot >= 0) ctx.sdk.sendUseItem(slot, order.option ?? 1);
+      if (slot >= 0) ctx.sdk.client.write.useItem(slot, order.option ?? 1);
       return undefined;
     }
     case "wear":
       // The click goes out now; equipItem's wait for the result is not this turn's business.
-      Promise.resolve(ctx.actions.equipItem(order.item)).catch(() => null);
+      Promise.resolve(ctx.sdk.client.actions.equipItem(order.item)).catch(() => null);
       return undefined;
     case "retaliate":
-      if (S.autoRetaliate(S.self()) !== (order.on !== false)) ctx.sdk.sendSetAutoRetaliate(order.on !== false);
+      if (S.client.read.autoRetaliate(S.client.read.self()) !== (order.on !== false)) ctx.sdk.client.write.setAutoRetaliate(order.on !== false);
       return undefined;
     case "gear":
       pvpRuntime().controller.ensureLoadout(ctx.minigame.player, ctx.minigame.state);
       return undefined;
     case "equipment":
-      ctx.sdk.sendUseEquipmentItem(order.slot);
+      ctx.sdk.client.write.useEquipmentItem(order.slot);
       return undefined;
     case "take":
-      ctx.sdk.sendPickup(order.x, order.y, order.id);
+      ctx.sdk.client.write.pickup(order.x, order.y, order.id);
       return undefined;
     default:
       throw new Error(`Unknown minigame order '${order.do}'`);
@@ -217,7 +217,7 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     onStart(ctx) {
       Briefing.keep(ctx);
       const S = ctx.sdk;
-      const player = S.self();
+      const player = S.client.read.self();
       // A bot the host logged in has its PvP state; any other player (yours) gets one for the run.
       const { state, adopted } = pvpStateFor(S, player);
       if (adopted) state.pvp.nextActionAt = Number.MAX_SAFE_INTEGER;
@@ -250,7 +250,7 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     },
     onStop(ctx) {
       if (ctx?.minigame) PvpEffects.unbindSdk(ctx.minigame.player, ctx.sdk);
-      if (ctx?.minigame?.adopted) releasePvpState(ctx.sdk.name(ctx.minigame.player), ctx.minigame.state);
+      if (ctx?.minigame?.adopted) releasePvpState(ctx.sdk.client.read.name(ctx.minigame.player), ctx.minigame.state);
     },
   };
 }
@@ -265,24 +265,36 @@ function tileDistance(a, b) {
 /** A player or NPC that is there and standing (not dead, not dying). */
 function alive(S, handle) {
   if (!handle) return false;
-  if (S.isPlayer(handle)) return S.online(handle) && S.healthRatio(handle) > 0 && !S.dying(handle);
-  return S.healthRatio(handle) > 0;
+  if (S.client.read.isPlayer(handle)) return S.client.read.online(handle) && S.client.read.healthRatio(handle) > 0 && !S.client.read.dying(handle);
+  return S.client.read.healthRatio(handle) > 0;
 }
 
 /** Who the bot is fighting now: its target, else whoever is attacking it. */
 function fightingWith(S, self) {
-  return [S.target(self), S.attacker(self)].find((mob) => alive(S, mob)) ?? null;
+  return [S.client.read.target(self), S.client.read.attacker(self)].find((mob) => alive(S, mob)) ?? null;
 }
 
 /** Single combat: someone fighting another is not up for grabs. */
 function engagedElsewhere(S, other, self) {
-  return [S.target(other), S.attacker(other)].some((mob) => mob && mob !== self && alive(S, mob));
+  return [S.client.read.target(other), S.client.read.attacker(other)].some((mob) => mob && mob !== self && alive(S, mob));
+}
+
+/** The cape a player wears (0 for none): what team a client tells by, in the minigames that dress teams in capes. */
+function capeOf(S, handle) {
+  return S.client.read.equipment(handle)[1]?.id ?? 0;
+}
+
+/** A player of the other team: both wear a team cape and the capes differ. */
+function otherTeam(S, self, other) {
+  const mine = capeOf(S, self);
+  const theirs = capeOf(S, other);
+  return mine > 0 && theirs > 0 && mine !== theirs;
 }
 
 /** The players the bot's client shows, in its instance, standing. */
 function playersAround(S, self) {
   // The world already limits nearbyPlayers to the same instance.
-  return S.nearbyPlayers(self).filter((other) => other !== self && alive(S, other));
+  return S.client.read.nearbyPlayers(self).filter((other) => other !== self && alive(S, other));
 }
 
 /** A walk order `step` tiles at most from `from` towards `to`. */
@@ -304,21 +316,21 @@ const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1)
  * (patterns, in order of preference), else "Click here to continue". Returns true when a dialogue was open.
  */
 function answerDialog(sdk, wanted = []) {
-  const dialog = sdk.getDialog();
+  const dialog = sdk.client.read.getDialog();
   if (!dialog) return false;
   const options = dialog.options ?? [];
   if (options.length) {
     for (const pattern of wanted) {
       const index = options.findIndex((option) => (pattern instanceof RegExp ? pattern.test(option) : option === pattern));
       if (index >= 0) {
-        sdk.sendClickDialog(index);
+        sdk.client.write.clickDialog(index);
         return true;
       }
     }
-    sdk.sendClickDialog(options.length - 1);
+    sdk.client.write.clickDialog(options.length - 1);
     return true;
   }
-  sdk.sendContinueDialog();
+  sdk.client.write.continueDialog();
   return true;
 }
 
@@ -326,10 +338,10 @@ function answerDialog(sdk, wanted = []) {
 function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {}) {
   const slots = sdk.data.slots;
   const skip = new Set(skipSlots.map((name) => slots[name]));
-  const worn = sdk.equipment(sdk.self());
+  const worn = sdk.client.read.equipment(sdk.client.read.self());
   const taken = new Set();
   const wanted = [];
-  for (const item of sdk.getInventory()) {
+  for (const item of sdk.client.read.getInventory()) {
     const slot = sdk.data.item(item.id)?.equipSlot ?? -1;
     if (slot < 0 || skip.has(slot) || taken.has(slot) || worn[slot]) continue;
     taken.add(slot);
@@ -340,5 +352,5 @@ function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {
 
 module.exports = {
   defineMinigameScript, assignTierKit, assignForcedKit, perform, BEHAVIOR_MODE,
-  tileDistance, alive, fightingWith, engagedElsewhere, playersAround, stepToward, inBox, randomInt, answerDialog, findsToWear,
+  tileDistance, alive, capeOf, otherTeam, fightingWith, engagedElsewhere, playersAround, stepToward, inBox, randomInt, answerDialog, findsToWear,
 };

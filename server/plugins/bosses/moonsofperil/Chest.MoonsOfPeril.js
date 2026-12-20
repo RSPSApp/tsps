@@ -157,12 +157,21 @@ function count(player) {
   }
 }
 
-/** pmoon_reward over pmoon_rewardinv, as captured. */
+/**
+ * pmoon_reward over pmoon_rewardinv, as captured. The chest shows open (chest_sun01_open01) for
+ * `openTicks`, then closed again, whether or not the reward window is still up (data `chest`).
+ */
 function open(player, object) {
   const spec = chest();
   const sender = player.getPacketSender();
   if (object?.getLocation) {
-    Common.addLoc(player, Common.personalLoc(spec.openLoc, object.getLocation(), object.getType?.() ?? 10, object.getFace?.() ?? 0));
+    const where = object.getLocation();
+    const shape = object.getType?.() ?? 10;
+    const rotation = object.getFace?.() ?? 0;
+    Common.addLoc(player, Common.personalLoc(spec.openLoc, where, shape, rotation));
+    Common.later(spec.openTicks, () => {
+      if (player.isRegistered?.() !== false) Common.addLoc(player, Common.personalLoc(spec.loc, where, shape, rotation));
+    });
   }
   Common.sound(player, spec.openSound);
   refresh(player);

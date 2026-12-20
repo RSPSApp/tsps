@@ -16,6 +16,12 @@ let api = null;
  */
 const CLUE_AREAS = require("./data/league-clue-areas.json");
 
+/** Map squares ((x << 8) | y) only Sailing reaches: no league has Sailing, so no league player gets a step there. */
+const SAILING_SQUARES = new Set(CLUE_AREAS.sailing.squares.map(([x, y]) => (x << 8) | y));
+
+/** Step key -> its own league rule (stepRuleMet). */
+const STEP_RULES = CLUE_AREAS.steps;
+
 function init(pluginApi) {
   api = pluginApi;
 }
@@ -40,7 +46,9 @@ function unlockedAreas(player) {
 function open(player, location, unlocked) {
   if (!player || !location || !api?.emitCustomEvent) return true;
   const xy = { x: location.x, y: location.y };
-  const rule = CLUE_AREAS[leagueOf(player)];
+  const league = leagueOf(player);
+  if (league != null && SAILING_SQUARES.has(((xy.x >> 6) << 8) | (xy.y >> 6))) return false;
+  const rule = CLUE_AREAS[league];
   if (rule) {
     const base = { ...xy, base: true };
     api.emitCustomEvent("league:area-at", base);
@@ -52,19 +60,48 @@ function open(player, location, unlocked) {
 }
 
 /**
+ * Whether `player` may be given `step`. A kill step (an elite cryptic: "kill a ...") has no tile of its own:
+ * it is open when one of its NPCs' world spawns (`sites`, set by the runtime) is, and open everywhere when the
+ * NPCs are spawned only by their content.
+ */
+function stepOpen(player, step, unlocked = unlockedAreas(player)) {
+  if (!stepRuleMet(player, step)) return false;
+  if (step?.sites?.length) return step.sites.some(site => open(player, site, unlocked));
+  return open(player, step?.location, unlocked);
+}
+
+/**
+ * A step's own league rule (league-clue-areas.json `steps`), on top of where it is: live gates some steps by
+ * the areas their items or route need, step by step ("Equip Iban's Staff will now only appear if you have
+ * Tirannwn, Kandarin and Morytania areas unlocked"). `never` refuses it, `all` needs every area key, `any` one
+ * of them. The same whatever relics the player chose.
+ */
+function stepRuleMet(player, step) {
+  const rule = STEP_RULES[step?.key];
+  if (!rule || !player || !api?.emitCustomEvent) return true;
+  const league = leagueOf(player);
+  if (league == null || !rule.leagues.includes(league)) return true;
+  if (rule.never) return false;
+  const query = { player };
+  api.emitCustomEvent("league:areas", query);
+  const keys = query.unlockedKeys ?? [];
+  return (rule.all ?? []).every(key => keys.includes(key)) && (!rule.any || rule.any.some(key => keys.includes(key)));
+}
+
+/**
  * The steps the player may be given. A step with no location (a skill challenge, master's three-part step)
  * is always open. When no step is open, all of them are returned so a tier never rolls nothing.
  */
 function openSteps(player, steps) {
   const unlocked = unlockedAreas(player) ?? [];
-  const allowed = steps.filter(step => open(player, step.location, unlocked));
+  const allowed = steps.filter(step => stepOpen(player, step, unlocked));
   return allowed.length ? allowed : steps;
 }
 
 /** Whether any of the steps is open to the player: when none is, a league player is refused a new trail. */
 function anyOpen(player, steps) {
   const unlocked = unlockedAreas(player) ?? [];
-  return steps.some(step => open(player, step.location, unlocked));
+  return steps.some(step => stepOpen(player, step, unlocked));
 }
 
-module.exports = { init, unlockedAreas, open, openSteps, anyOpen };
+module.exports = { init, unlockedAreas, open, stepOpen, stepRuleMet, openSteps, anyOpen };

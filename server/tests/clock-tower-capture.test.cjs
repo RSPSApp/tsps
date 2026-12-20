@@ -418,6 +418,34 @@ test('the poisoned trough: four game messages, the rats walk over, die and come 
   assert.equal(f.p.getAttribute(BITS) & (1 << 5), 1 << 5, 'the poison is remembered');
 });
 
+for (const [name, bStart, logout] of [['one tile behind', 2580, false], ['two tiles behind', 2581, false], ['but logs out while it waits', 2580, true]]) {
+  test(`two poisoned players at the gate, the second (${name}) continues its box while the first one's crossing has the gate open`, async (t) => {
+    const a = fixture(t, [2580, 9656, 0]);
+    const b = fixture(t, [bStart, 9656, 0]);
+    for (const f of [a, b]) started(f, 4, 1 << 5);
+    await a.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    await b.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    for (let i = 0; i < 4; i++) { a.step(); b.step(); }
+    assert.equal(a.read()?.[0], 'box');
+    assert.equal(b.read()?.[0], 'box');
+    await a.cont();
+    a.step();
+    assert.ok(loc(38848, 2579, 9656), 'the first player has the gate open');
+    const waiting = b.at();
+    await b.cont();
+    if (logout) {
+      core.TaskManager.cancelTasks(b.p);
+      b.p.setRegistered(false);
+    }
+    for (let i = 0; i < 8; i++) { a.step(); b.step(); }
+    assert.deepEqual(a.at(), [2578, 9656, 0]);
+    if (logout) assert.deepEqual(b.at(), waiting, 'a player who left crosses nothing');
+    else assert.deepEqual(b.at(), [2578, 9656, 0], 'the second player is on the far side too');
+    assert.ok(loc(locId('ctratgatec'), 2579, 9656), 'the gate is back');
+    assert.equal(loc(38848, 2579, 9656), null, 'no inviswall is left on the gate tile');
+  });
+}
+
 // ----- Finishing up ----------------------------------------------------------------------------------------------
 
 test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the reward line is continued, and the scroll (ticks 11537-11560)', async (t) => {

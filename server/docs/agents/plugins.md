@@ -196,6 +196,9 @@ each exact, case-sensitive name, so a family of NPCs that share a transcript nee
 only when none of them took the use: an object's own refusal in place of "Nothing interesting
 happens." (Cooking's "You can't cook that." on a fire or range).
 
+`onItemOnNpc(handler, { fallback: true })` does the same for an item used on an NPC: a repairer's
+"Sorry friend, but I can't do anything with that." for an item no quest or repair took.
+
 `onObjectInteraction(name, actions, { fallback: true })` sorts after every object handler
 registered without it, whatever the load order: a family's plain answer that any plugin's own
 handler for the same name still beats (ScenerySearch's bookcases and sacks). Return false to

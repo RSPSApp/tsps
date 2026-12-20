@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/rfd-dragon-token-bank.test.cjs
 //
-// Recipe for Disaster (Sir Amik Varze): a black dragon in the Evil Chicken's Lair gives the dragon
-// token only to a player who owns none, so a banked one blocks a second. Real plugins, a real
-// Player, Inventory and Bank; the kill is PluginManager.emitNpcDeath. No client ran.
+// Recipe for Disaster (Sir Amik Varze): a black dragon in the Evil Chicken's Lair drops the dragon
+// token (its black_dragon table row) only to a player who owns none, so a banked one blocks a second.
+// Real plugins, a real Player, Inventory and Bank; the drop verdict is the "npc-drops:quest-item"
+// request NpcDrops sends for the row. No client ran.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -49,30 +50,31 @@ function player(t, name) {
   return p;
 }
 
-function killBlackDragon(p) {
-  const id = core.NpcIdentifiers.BLACK_DRAGON;
-  const npc = core.NPC.create(id, new core.Location(2462, 4367, 0));
-  PM.emitNpcDeath({ killer: p, npc, npcId: id });
+/** Whether the lair's black dragon table would drop the token to `p` (NpcDrops' request for the row). */
+function tokenDrops(p) {
+  const request = { player: p, npc: {}, npcId: core.NpcIdentifiers.BLACK_DRAGON, itemId: core.ItemIdentifiers.DRAGON_TOKEN,
+    requirement: { key: "quest_recipefordisasterfreeingsiramikvarze", mode: "RequiresDuring" }, allowed: undefined };
+  PM.emitCustomEvent("npc-drops:quest-item", request);
+  return request.allowed;
 }
 
-const tokens = (p) => p.getInventory().getAmount(core.ItemIdentifiers.DRAGON_TOKEN);
-
-test("a banked dragon token stops the lair's black dragons giving another", (t) => {
+test("a banked dragon token stops the lair's black dragons dropping another", (t) => {
   const fresh = player(t, "rfdtokenqa1");
-  killBlackDragon(fresh);
-  assert.equal(tokens(fresh), 1, "the first kill gives the token");
-  killBlackDragon(fresh);
-  assert.equal(tokens(fresh), 1, "no second while one is carried");
+  assert.equal(tokenDrops(fresh), true, "the first kill drops the token");
+  fresh.getInventory().adds(core.ItemIdentifiers.DRAGON_TOKEN, 1);
+  assert.equal(tokenDrops(fresh), false, "no second while one is carried");
 
   const banked = player(t, "rfdtokenqa2");
   banked.getBank(3).add(new core.Item(core.ItemIdentifiers.DRAGON_TOKEN, 1));
-  killBlackDragon(banked);
-  assert.equal(tokens(banked), 0, "the banked token is still owned");
+  assert.equal(tokenDrops(banked), false, "the banked token is still owned");
 
   const placeholder = player(t, "rfdtokenqa3");
   placeholder.getBank(0).add(new core.Item(core.ItemIdentifiers.DRAGON_TOKEN, 0));
-  killBlackDragon(placeholder);
-  assert.equal(tokens(placeholder), 1, "a placeholder is not a token");
+  assert.equal(tokenDrops(placeholder), true, "a placeholder is not a token");
+
+  const taverley = player(t, "rfdtokenqa4");
+  taverley.setLocation(new core.Location(2900, 9800, 0));
+  assert.equal(tokenDrops(taverley), false, "Taverley's black dragons never drop it");
 });
 
 // #7598: the post-feast guests are cache locs with Inspect, not the silent seated NPC rigs.
@@ -120,12 +122,14 @@ async function councilSend(f, packet, ticks = 6) {
 function councilLoc(f, row) { return core.MapObjects.getPrivateArea(f.p, row.id, new core.Location(...row.at)); }
 
 
-test("council control: Aris still offers the two eligible rescues after the feast", async t => {
+test("council control: Talk-to Aris after the feast is her own conversation, as live plays it", async t => {
   const f = councilActor(t);
-  const aris = [...core.World.getNpcs()].find(n => n.getId() === 11891 && n.getOwner() === f.p);
-  assert.ok(aris, "the normal post-feast producer spawned Aris for this player");
+  const aris = [...core.World.getNpcs()].find(n => n.getId() === 4847 && n.getOwner() === f.p);
+  assert.ok(aris, "the normal post-feast producer spawned the frozen Aris (multinpc 4847) for this player");
+  assert.equal(aris.getContentId(f.p), 11890, "varbit 1850 = 3 shows her as Aris 11890, as live does");
   await councilSend(f, { type: "npc_option", index: aris.getIndex(), clickType: 1 });
-  assert.ok(f.scripts.some(([id, title, options]) => id === 58 && title === "Which council member would you like to help?" && options === "Free the goblin generals|Free Pirate Pete"), JSON.stringify(f.scripts));
+  // RFD-Start capture: "Hi." / "Hello there adventurer. How can I assist you?"; the rescues start from Inspect.
+  assert.equal(f.p.getDialogueManager().getCurrent()?.getText?.(), "Hi.");
 });
 
 test("post-feast council exposes the cache Inspect objects at the actual seats", t => {
@@ -309,15 +313,17 @@ function diveReceipt(f) {
   for (let i = 0; i < 2; i++) core.World.process();
 }
 
-test("Murphy's canonical dive receipt lands at the cache anchor and permits an ordinary walk", async t => {
+test("Murphy's dive plays the boat scene, lands beside the cache anchor and permits an ordinary walk", async t => {
   const f = diver(t, [2668, 3161, 0]);
   diveReceipt(f);
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2963, 9477, 1]);
+  // RFD-PiratePete ticks 556-591: the boat copy at +3, the sea bed at +24, the controls back at +32.
+  for (let i = 0; i < 40; i++) core.World.process();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2964, 9478, 1]);
   const anchor = core.MapObjects.getPrivateArea(f.p, 12475, new core.Location(2963, 9477, 1));
   assert.ok(anchor, "the actual cache anchor, not an invented landing or cleared collision");
-  await councilSend(f, { type: "move", worldX: 2963, worldY: 9478, modifierFlags: 0, run: false });
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2963, 9478]);
-  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-stage"), 40);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-first-dive"), true);
+  await councilSend(f, { type: "move", worldX: 2964, worldY: 9480, modifierFlags: 0, run: false });
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2964, 9480]);
 });
 
 test("diving still refuses missing gear, insufficient bag space and a registered pet", t => {
@@ -336,51 +342,115 @@ test("diving still refuses missing gear, insufficient bag space and a registered
   }
 });
 
-test("the four authored rock piles are on the reachable cliff edge and actual Mine packets supply five rocks only", async t => {
-  const f = diver(t, [2949,9512,1]);
-  const rockIds = [12564,12565,12566,12567];
-  for (const [index,id] of rockIds.entries()) {
-    const at = [2948,9514-index,1];
-    const loc = core.MapObjects.getPrivateArea(f.p, id, new core.Location(...at));
-    assert.ok(loc, `authored pile ${id} is beside the cache cliff`);
-    await councilSend(f, { type: "object_option", id, x: at[0], y: at[1], clickType: 1 }, 10);
-    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), index+1, JSON.stringify(f.messages));
+test("the sea bed's rocks are ground items: Take puts five in the pocket, never the pack, and they come back", async t => {
+  const f = diver(t, [2949, 9509, 1]);
+  const pocket = () => f.p.getAttribute("recipe-for-disaster:pirate-rocks") ?? 0;
+  // RFD-PiratePete ticks 767-1010: the 13 captured spawns, five taken.
+  for (const [index, [x, y]] of [[2948, 9508], [2950, 9508], [2948, 9510], [2952, 9508], [2953, 9510]].entries()) {
+    await councilSend(f, { type: "ground_item_action", itemId: core.ItemIdentifiers.ROCK_7, x, y, option: "Take", optionIndex: 3 }, 10);
+    assert.equal(pocket(), index + 1, JSON.stringify(f.messages));
   }
-  await councilSend(f, { type: "object_option", id:12566, x:2948, y:9512, clickType:1 }, 10);
-  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 5);
-  await councilSend(f, { type: "object_option", id:12566, x:2948, y:9512, clickType:1 }, 10);
-  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 5, "existing five-rock cap");
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 0, "the rocks are a count, not items");
+  assert.equal(f.messages.filter(s => s === "You pick up a rock and put it in your pocket.").length, 5);
+  await councilSend(f, { type: "ground_item_action", itemId: core.ItemIdentifiers.ROCK_7, x: 2949, y: 9513, option: "Take", optionIndex: 3 }, 10);
+  assert.equal(pocket(), 5, "five-rock cap");
+  assert.ok(f.messages.includes("You have enough rocks to stand on the sea bed if you need to."));
 });
 
-test("the real pen door enters from the south approach and exits from the north, retaining its guards", async t => {
-  const f = diver(t, [2975,9513,1]);
-  f.p.setAttribute("recipe-for-disaster:pirate-state", 8);
-  f.p.getInventory().adds(core.ItemIdentifiers.ROCK_7,5);
-  const door = { type:"object_option", id:12468, x:2975, y:9514, clickType:1 };
-  assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x,door.y,1)));
+test("the real pen door: the guards' leave and five rocks step the diver in and out", async t => {
+  const f = diver(t, [2975, 9513, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-state", 2 | 8 | 32);
+  f.p.setAttribute("recipe-for-disaster:pirate-stage", 80);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
+  const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
+  assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x, door.y, 1)));
   await councilSend(f, door);
-  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()], [2975,9518], "south9513 is outside, despite being adjacent to the wall");
+  // RFD-PiratePete tick 1172: one step in; on the sea bed.
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9515]);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
+  assert.ok(f.messages.includes("With the rocks in your pocket you can quite easily land on the sea bed."));
   await councilSend(f, door);
-  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()], [2975,9512]);
-  f.p.getInventory().deleteNumber(core.ItemIdentifiers.ROCK_7,5);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9514]);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 0);
   await councilSend(f, door);
-  assert.ok(f.p.getLocation().getY()<9515, "missing rocks cannot enter");
-  assert.ok(f.messages.some(s => s.includes("five rocks")));
+  assert.ok(f.p.getLocation().getY() < 9515, "missing rocks cannot enter");
+  assert.ok(f.messages.includes("You try to enter the pen, but the current is too strong."));
 });
 
 
-test("a locked diver cannot use another player's open pen state, and a full bag preserves the rock cap state", async t => {
+test("a locked diver cannot use another player's open pen state, and a full bag still takes pocket rocks", async t => {
   const locked = diver(t, [2975,9513,1]);
   locked.p.setAttribute("recipe-for-disaster:pirate-state",0);
-  locked.p.getInventory().adds(core.ItemIdentifiers.ROCK_7,5);
+  locked.p.setAttribute("recipe-for-disaster:pirate-rocks",5);
   await councilSend(locked, { type:"object_option", id:12468, x:2975, y:9514, clickType:1 });
   assert.ok(locked.p.getLocation().getY()<9515);
-  assert.equal(locked.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7),5);
-  const full = diver(t, [2949,9512,1]);
+  assert.equal(locked.p.getAttribute("recipe-for-disaster:pirate-rocks"),5);
+  const full = diver(t, [2949,9509,1]);
   for(let slot=0;slot<28;slot++) full.p.getInventory().setItem(slot,new core.Item(core.ItemIdentifiers.LOBSTER,1));
-  const stage = full.p.getAttribute("recipe-for-disaster:pirate-stage");
-  await councilSend(full, { type:"object_option", id:12566, x:2948, y:9512, clickType:1 },10);
-  assert.equal(full.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7),0);
-  assert.equal(full.p.getAttribute("recipe-for-disaster:pirate-stage"),stage);
+  await councilSend(full, { type:"ground_item_action", itemId:core.ItemIdentifiers.ROCK_7, x:2948, y:9508, option:"Take", optionIndex:3 },10);
+  assert.equal(full.p.getAttribute("recipe-for-disaster:pirate-rocks"),1, "the pocket is not the pack");
   assert.equal(full.p.getInventory().getFreeSlots(),0);
+});
+
+// Review of #8169, finding 4: every one of RFD-PiratePete's ten del/add pairs is 7 ticks apart (769->776 ... 1566->1573).
+test("a taken sea-bed rock comes back 7 ticks after it goes, as recorded", async t => {
+  const f = diver(t, [2949, 9509, 1]);
+  const sent = [];
+  let tick = 0;
+  const sender = f.p.getPacketSender();
+  const del = sender.deleteGroundItem, add = sender.createGroundItem;
+  const at = (item) => [item.getPosition().getX(), item.getPosition().getY()].join(",");
+  t.mock.method(sender, "deleteGroundItem", function (item) { sent.push(["del", at(item), tick]); return del.apply(this, arguments); });
+  t.mock.method(sender, "createGroundItem", function (item) { sent.push(["add", at(item), tick]); return add.apply(this, arguments); });
+  await f.c.dispatch([{ type: "ground_item_action", itemId: core.ItemIdentifiers.ROCK_7, x: 2948, y: 9508, option: "Take", optionIndex: 3 }]);
+  for (tick = 1; tick <= 16; tick++) core.World.process();
+  const gone = sent.find(([kind, tile]) => kind === "del" && tile === "2948,9508");
+  const back = sent.find(([kind, tile, when]) => kind === "add" && tile === "2948,9508" && when > (gone?.[2] ?? 0));
+  assert.ok(gone && back, JSON.stringify(sent));
+  assert.equal(back[2] - gone[2], 7, JSON.stringify(sent));
+});
+
+// Review of #8169, finding 1: the Wiki's "Remember to give them to Nung before surfacing, as they will disappear!"
+test("climbing the anchor with mudskipper hides loses them on the way up", async t => {
+  const f = diver(t, [2963, 9478, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-stage", 50);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.MUDSKIPPER_HIDE, 3));
+  await councilSend(f, { type: "object_option", id: 12475, x: 2963, y: 9477, clickType: 1 }, 45);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2669, 3162, 0]);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.MUDSKIPPER_HIDE), 0);
+  assert.ok(f.messages.includes("The mudskipper hides slip away in the water. Nung wanted them before you surfaced."), JSON.stringify(f.messages));
+  assert.ok(f.messages.includes("You return to port."));
+});
+
+// Review of #8169, finding 2: out and straight back in through the pen door; the exit's kick-off must not run inside.
+test("a quick out-and-in at the pen door keeps the weapon and sends no kick-off", async t => {
+  const f = diver(t, [2975, 9513, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-state", 2 | 8 | 32);
+  f.p.setAttribute("recipe-for-disaster:pirate-stage", 80);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SWORD, 1));
+  const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
+  await councilSend(f, door);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
+  await councilSend(f, door, 1);
+  await councilSend(f, door, 8);
+  assert.equal(f.p.getLocation().getY(), 9515);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
+  assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.BRONZE_SWORD);
+  assert.ok(!f.messages.includes("You kick off from the sea bed and begin swimming again."), JSON.stringify(f.messages));
+});
+
+// Review of #8169, finding 3 (inferred: no recording dies underwater): a death leaves the sea as a teleport does.
+test("dying in the crab pen loses the pocket rocks and the sea-bed flag", async t => {
+  const f = diver(t, [2975, 9516, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
+  f.p.setAttribute("recipe-for-disaster:pirate-on-floor", true);
+  f.p.setHitpoints(0);
+  f.p.appendDeath();
+  for (let i = 0; i < 15; i++) core.World.process();
+  assert.equal(f.p.getLocation().getZ(), 0, "respawned");
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-rocks"), 0);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
+  assert.ok(f.messages.includes("You have lost all of the rocks you had collected."));
 });

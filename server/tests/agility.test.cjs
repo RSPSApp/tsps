@@ -147,7 +147,10 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
       sendSoundEffect: (id, loops, delay) => { state.sounds.push(id); (state.soundDetails ??= []).push([id, loops, delay]); },
       sendObjectAnimation() {},
       sendGlobalGraphic: (graphic, at) => { (state.tileGraphics ??= []).push([graphic.id, graphic.delay, at.getX(), at.getY(), at.getZ()]); },
+      sendTabInterface() {},
+      sendGameframeTabSetup() {},
     }), { getVarbit: (id) => state.varbits.get(id) ?? 0 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (damage) => {
         state.hits++;
@@ -160,13 +163,14 @@ function createPlayer(x, y, z, level = 99, { skills = {}, worn = [], held = [], 
     getInventory: () => ({
       isFull: () => false,
       addItem() {},
+      refreshItems() {},
       contains: (id) => held.includes(id),
       getAmount: (id) => held.filter((item) => item === id).length,
       delete: (id, amount) => {
         for (let i = 0; i < amount; i++) held.splice(held.indexOf(id), 1);
       },
     }),
-    getEquipment: () => ({ getItems: () => worn }),
+    getEquipment: () => ({ getItems: () => worn, refreshItems() {} }),
     isRegistered: () => true,
     getHitpoints: () => 99,
     getUsername: () => "agility tester",
@@ -326,7 +330,8 @@ function answerForm(form) {
   else delete hooks.answers["greegree:form"];
 }
 
-for (const course of COURSES) {
+// Dorgesh-Kaan's obstacles carry no lap index: a delivery to Turgall pays (tests/dorgesh-kaan-agility.test.cjs).
+for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
   test(`${course.name}: a full lap counts once and pays the course's lap experience`, () => {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });
@@ -725,6 +730,41 @@ test("the shortcut data refuses unknown kinds, scripts, animations and keys", ()
   assert.throws(() => build({ ...base, steps: [], colour: "red" }, 0), /unknown key "colour"/);
 });
 
+test("the shortcut data checks a quest requirement's message at load, as it does levelMessage", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { text: "no id" } } }) }, 0), /quest message needs/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "ok" }, { key: "tree_gnome_village" }]) }, 0), /quest message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", message: { npc: { id: 4373, text: "Use the path!", then: "Finish Watchtower." } } }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", message: "b" }]) }, 0));
+});
+
+test("the shortcut data checks a quest requirement's key and stage at load, and every shipped shortcut passes", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (quest) => [{ skills: { agility: 1 }, quest }];
+  // A typo'd stage used to fall through to a completion check in unmet().
+  assert.throws(() => build({ ...base, requires: requires({ key: "watchtower", stage: "start", message: "a" }) }, 0), /quest stage must be "started" or "complete"/);
+  assert.throws(() => build({ ...base, requires: requires([{ key: "grand_tree", message: "a" }, { key: "tree_gnome_village", stage: "completed", message: "b" }]) }, 0), /quest stage must be/);
+  assert.throws(() => build({ ...base, requires: requires({ key: "", message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.throws(() => build({ ...base, requires: requires({ message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.throws(() => build({ ...base, requires: requires({ key: 7, message: "a" }) }, 0), /quest key must be a non-empty string/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", stage: "started", message: "a" }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ key: "watchtower", stage: "complete", message: "a" }) }, 0));
+  SHORTCUT_DATA.shortcuts.forEach((entry, index) => assert.doesNotThrow(() => build(entry, index), entry.name));
+});
+
+test("the shortcut data checks equipped, items and diary requirement messages at load", () => {
+  const base = { name: "Test", object: ObjectIds.STILE, level: 1, steps: [] };
+  const requires = (extra) => [{ skills: { agility: 1 }, ...extra }];
+  assert.throws(() => build({ ...base, requires: requires({ equipped: [{ slot: "cape", name: "x" }] }) }, 0), /equipped message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ items: [{ ids: [1] }] }) }, 0), /items message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ diary: { key: "falador", tier: "easy" } }) }, 0), /diary message needs/);
+  assert.throws(() => build({ ...base, requires: requires({ equipped: [{ slot: "feet", ids: [3105], message: "ok" }, { slot: "cape", name: "x", message: { npc: { text: "no id" } } }] }) }, 0), /equipped message needs/);
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ equipped: [{ slot: "weapon", name: "crossbow", message: "You need a crossbow equipped to do that." }] }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ items: [{ ids: [1], message: { mesbox: "You need a rope." } }] }) }, 0));
+  assert.doesNotThrow(() => build({ ...base, requires: requires({ diary: { key: "falador", tier: "medium", claimed: true, message: "Finish the diary." } }) }, 0));
+});
+
 test("cache-rotated Kandarin stiles route to the near side and cross their long footprint (#2871)", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
@@ -802,6 +842,46 @@ test("Tenzing's stile (3730) steps onto it, walks over it and steps off, both wa
     assert.deepEqual(tileOf(player), to, `crossing from side ${side} ends off the stile`);
     assert.equal(moves.length, 1, "one exact move, over the stile");
     assert.deepEqual(player.state.messages ?? [], [], "no message");
+  }
+});
+
+test("Mount Karuulm rocks face the mountain both ways; the climbs up are as captured (issue #5158)", () => {
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  RegionManager.init();
+  RegionManager.loadMapFiles(1324, 3785);
+  const NORTH = 0; // ForceMovement direction 0 is exactmove angle 1024
+  const CLIMB_LOOP = CacheDefinitions.getSeqId("human_climbing_loop");
+  // rsprox local 1002943, 1002734 and 19 more (rev 231-243): every climb up is an exactmove at angle 1024.
+  for (const [name, id, at, from, to, moves, sounds] of [
+    ["lower, up", 34397, [1324, 3778, 0], [1324, 3777, 0], [1324, 3785, 0], [[[1324, 3777], [1324, 3785], 120]], [[2454, 5, 5]]],
+    ["lower, down", 34397, [1324, 3784, 0], [1324, 3785, 0], [1324, 3777, 0], [[[1324, 3785], [1324, 3777], 180]], []],
+    ["upper, up", 34396, [1324, 3788, 0], [1324, 3787, 0], [1324, 3795, 0],
+      [[[1324, 3787], [1324, 3790], 60], [[1324, 3791], [1324, 3795], 90]], [[2454, 3, 5], [2454, 4, 5]]],
+    ["upper, down", 34396, [1324, 3794, 0], [1324, 3795, 0], [1324, 3787, 0],
+      [[[1324, 3795], [1324, 3791], 90], [[1324, 3790], [1324, 3787], 60]], []],
+  ]) {
+    const object = MapObjects.get(id, new Location(...at), null);
+    assert.ok(object, `rocks ${id} at ${at}`);
+    const player = createPlayer(...from, 99);
+    const recorded = [];
+    const setForceMovement = player.setForceMovement;
+    player.setForceMovement = (value) => {
+      if (value) recorded.push([[value.getStart().getX(), value.getStart().getY()],
+        [value.getStart().getX() + value.getEnd().getX(), value.getStart().getY() + value.getEnd().getY()],
+        value.getReverseSpeed(), value.getDirection()]);
+      return setForceMovement(value);
+    };
+    assert.notEqual(operate(player, id, at, object.getFace()), false, name);
+    assert.deepEqual(tileOf(player), to, `${name} lands`);
+    assert.deepEqual(recorded.map(([, , , direction]) => direction), moves.map(() => NORTH), `${name}: every move faces north`);
+    assert.deepEqual(recorded.map(([start, end, cycles]) => [start, end, cycles]), moves, `${name}: the moves and their cycles`);
+    if (sounds.length) {
+      assert.deepEqual(player.state.soundDetails, sounds, `${name}: climbing_loop as captured`);
+      assert.ok(player.state.animations.includes(CLIMB_LOOP), `${name}: human_climbing_loop`);
+      assert.ok(player.state.varbitLog.some(([varbit, value]) => varbit === 12393 && value === 1), `${name}: busy while climbing`);
+      assert.equal(player.state.varbits.get(12393), 0, `${name}: busy clears`);
+    }
   }
 });
 
@@ -1122,13 +1202,18 @@ test("a grapple needs the gear and skills, or the barehanded Agility level (Wiki
 
 test("the Catherby rocks grapple needs 35 Strength (Wiki: 32 Agility, 35 Strength, 35 Ranged)", () => {
   const rocks = [2869, 3429, 0];
-  const weak = createPlayer(2869, 3428, 0, 32, { skills: { strength: 34, ranged: 35 }, worn: grappleGear() });
+  const weak = createPlayer(2864, 3429, 0, 32, { skills: { strength: 34, ranged: 35 }, worn: grappleGear() });
   operate(weak, 17042, rocks);
   assert.ok(weak.state.messages.includes("You need a Strength level of at least 35 to attempt this."), weak.state.messages.join(" | "));
-  assert.deepEqual(tileOf(weak), [2869, 3428, 0], "refused at 34 Strength");
-  const strong = createPlayer(2869, 3428, 0, 32, { skills: { strength: 35, ranged: 35 }, worn: grappleGear() });
-  operate(strong, 17042, rocks);
+  assert.deepEqual(tileOf(weak), [2864, 3429, 0], "refused at 34 Strength where the player stands on the launch tile");
+  const strong = createPlayer(2864, 3429, 0, 32, { skills: { strength: 35, ranged: 35 }, worn: grappleGear() });
+  const object = gameObject(17042, ...rocks, 0, 0);
+  const route = { player: strong, object, objectId: 17042, clickType: 1, destination: null };
+  hooks.route.forEach((handler) => handler(route));
+  strong.setLocation(new Location(route.destination.x, route.destination.y, route.destination.z));
+  hooks.click.get(17042)({ player: strong, object, objectId: 17042, clickType: 1, location: { x: 2869, y: 3429, z: 0 }, handled: false });
   assert.ok(!strong.state.messages.some((m) => /Strength level/.test(m)), "35 Strength is enough");
+  strong.getAttribute("agility.obstacle")?.stop();
 });
 
 test("Stepping stone (Champions' Guild south) hops as local captures 1002281/1002550: a stone every 2 ticks, 2.5 XP twice", () => {
@@ -1179,6 +1264,179 @@ test("logging out on the Champions' Guild south stones lands on the far shore wi
   assert.equal(player.state.xp, 5);
 });
 
+test("the Crossbow Tree grapples from the Obelisk island to the Catherby shore, as rsprox 358 (rev 230)", () => {
+  const core = agilityApi.core;
+  const saved = { getType: core.MapObjects.getType, replace: core.ObjectManager.replaceInPlace, register: core.ObjectManager.register, deregister: core.ObjectManager.deregister };
+  const key = (type, x, y) => `${type}:${x},${y}`;
+  const placed = new Map([
+    [key(10, 2841, 3434), new core.GameObject(17062, new Location(2841, 3434, 0), 10, 1, null)],
+    [key(10, 2841, 3426), new core.GameObject(17064, new Location(2841, 3426, 0), 10, 1, null)],
+    [key(22, 2841, 3433), new core.GameObject(730, new Location(2841, 3433, 0), 22, 1, null)],
+  ]);
+  const swaps = [];
+  core.MapObjects.getType = (at, type) => placed.get(key(type, at.getX(), at.getY())) ?? null;
+  core.ObjectManager.replaceInPlace = (from, to) => { swaps.push(["replace", from.getId(), to.getId(), to]); return to; };
+  core.ObjectManager.register = (object) => swaps.push(["add", object.getId(), object]);
+  core.ObjectManager.deregister = (object) => swaps.push(["del", object.getId(), object]);
+  try {
+    const player = createPlayer(2841, 3423, 0, 36, { skills: { strength: 22, ranged: 39 }, worn: grappleGear() });
+    const moves = [];
+    const setForceMovement = player.setForceMovement;
+    player.setForceMovement = (value) => { if (value) moves.push(value); return setForceMovement(value); };
+    const route = { player, object: gameObject(17062, 2841, 3434, 0, 1), objectId: 17062, clickType: 1, destination: null };
+    hooks.route.forEach((handler) => handler(route));
+    assert.deepEqual([route.destination.x, route.destination.y, route.destination.z], [2841, 3425, 0], "walks to the island launch tile");
+    hooks.events.length = 0;
+    const ticks = timeline(player, 17062, [2841, 3434, 0]);
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(4230)), [5], "xbows_human_fire_and_reload five ticks after arriving");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(4468)), [12], "xbows_water_obelisk_swimming_anim with the teleport");
+    assert.equal(moves.length, 1, "one exact swim move");
+    assert.deepEqual([moves[0].getStart().getX(), moves[0].getStart().getY()], [2841, 3425]);
+    assert.deepEqual([moves[0].getEnd().getX(), moves[0].getEnd().getY()], [0, 5], "drawn five tiles north from 2841,3425");
+    assert.equal(moves[0].getSpeed(), 0);
+    assert.equal(moves[0].getReverseSpeed(), 160);
+    assert.equal(moves[0].getDirection(), 0, "north");
+    assert.equal(moves[0].getAnimation(), 4468);
+    assert.deepEqual(player.state.soundDetails, [[2928, 1, 0], [2929, 1, 3]], "fire at the shot, swim sound delayed 3");
+    assert.deepEqual(player.state.tileGraphics, [[68, 6, 2841, 3428, 0]], "watersplash between the island and the shore");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [12, 13], "teleport to 2841,3432 then a walk to 2841,3433");
+    assert.deepEqual(tileOf(player), [2841, 3433, 0]);
+    assert.deepEqual(player.state.messages, [], "no message on a successful grapple");
+    assert.deepEqual(player.state.scripts.filter(([id]) => id === 915), [[915, 9], [915, 1]], "tabs hidden, then restored three ticks after landing");
+    assert.equal(ticksWith(ticks, (entry) => entry.animations.includes(65535)).length, 1, "the swim pose is reset at the end");
+    const swapsOf = (kind, id) => swaps.filter(([k, from]) => k === kind && from === id);
+    const treeSwap = swaps.find(([kind, from, to]) => kind === "replace" && from === 17062 && to === 17063);
+    const rockSwap = swaps.find(([kind, from, to]) => kind === "replace" && from === 17064 && to === 17065);
+    assert.ok(treeSwap, "the tree turns grappled");
+    assert.ok(rockSwap, "the island rock gains the rope");
+    for (const [entry, x, y, face] of [[treeSwap, 2841, 3434, 1], [rockSwap, 2841, 3426, 1]]) {
+      assert.deepEqual([entry[3].getLocation().getX(), entry[3].getLocation().getY()], [x, y]);
+      assert.equal(entry[3].getType(), 10);
+      assert.equal(entry[3].getFace(), face);
+    }
+    const treeRopes = swapsOf("add", 17034).map(([, , object]) => [object.getLocation().getX(), object.getLocation().getY(), object.getType(), object.getFace()]);
+    assert.deepEqual(treeRopes, [3427, 3428, 3429, 3430, 3431, 3432].map((y) => [2841, y, 22, 1]), "rope tiles at 2841,3427-3432");
+    const ropeOnDecor = swaps.find(([kind, from, to]) => kind === "replace" && from === 730 && to === 17034);
+    assert.ok(ropeOnDecor, "rope takes the 3433 ground decoration's place");
+    assert.deepEqual([ropeOnDecor[3].getLocation().getX(), ropeOnDecor[3].getLocation().getY(), ropeOnDecor[3].getType(), ropeOnDecor[3].getFace()], [2841, 3433, 22, 1]);
+    const crossed = hooks.events.find((event) => event.name === "agility:obstacle" && event.payload.shortcut === "Crossbow Tree");
+    assert.ok(crossed, "the obstacle event names the Crossbow Tree");
+    assert.equal(crossed.payload.objectId, 17062);
+    assert.equal(crossed.payload.method, "grapple");
+    assert.deepEqual(tileOf(crossed.payload.player), [2841, 3433, 0], "the event's player is on the Catherby shore landing");
+    for (let i = 0; i < 6; i++) tick();
+    assert.ok(swapsOf("del", 17034).length === 6, "the six decoration-free ropes go 14 ticks after appearing");
+    const decorBack = swaps.find(([kind, from, to]) => kind === "replace" && from === 17034 && to === 730);
+    assert.ok(decorBack, "the 3433 ground decoration comes back");
+    assert.deepEqual([decorBack[3].getLocation().getX(), decorBack[3].getLocation().getY(), decorBack[3].getType(), decorBack[3].getFace()], [2841, 3433, 22, 1]);
+    const treeBack = swaps.find(([kind, from, to]) => kind === "replace" && from === 17063 && to === 17062);
+    const rockBack = swaps.find(([kind, from, to]) => kind === "replace" && from === 17065 && to === 17064);
+    assert.ok(treeBack && rockBack, "the tree and island rock are basic again");
+    assert.deepEqual([treeBack[3].getLocation().getX(), treeBack[3].getLocation().getY(), treeBack[3].getFace()], [2841, 3434, 1]);
+    assert.deepEqual([rockBack[3].getLocation().getX(), rockBack[3].getLocation().getY(), rockBack[3].getFace()], [2841, 3426, 1]);
+
+    const shore = createPlayer(2841, 3433, 0, 36, { skills: { strength: 22, ranged: 39 }, worn: grappleGear() });
+    const shoreRoute = { player: shore, object: gameObject(17062, 2841, 3434, 0, 1), objectId: 17062, clickType: 1, destination: null };
+    hooks.route.forEach((handler) => handler(shoreRoute));
+    assert.deepEqual([shoreRoute.destination.x, shoreRoute.destination.y], [2841, 3433], "no route to the island from the shore");
+    const refused = timeline(shore, 17062, [2841, 3434, 0]);
+    assert.deepEqual(refused[0].messages, ["I can't do that from here."]);
+    assert.equal(shore.getAttribute("agility.obstacle") == null, true, "nothing plays from the shore");
+    assert.deepEqual(tileOf(shore), [2841, 3433, 0]);
+
+    const barehanded = createPlayer(2841, 3423, 0, 72);
+    operate(barehanded, 17062, [2841, 3434, 0]);
+    assert.deepEqual(tileOf(barehanded), [2841, 3433, 0], "the 72-Agility barehanded climb still crosses");
+    assert.deepEqual(barehanded.state.scripts.filter(([id]) => id === 915), [], "barehanded never hides or restores tabs");
+    const cancelledBarehanded = createPlayer(2841, 3425, 0, 72);
+    hooks.click.get(17062)({ player: cancelledBarehanded, object: gameObject(17062, 2841, 3434, 0, 1), objectId: 17062, clickType: 1, location: { x: 2841, y: 3434, z: 0 }, handled: false });
+    cancelledBarehanded.getAttribute("agility.obstacle").stop();
+    assert.deepEqual(cancelledBarehanded.state.scripts, [], "cancelling a barehanded crossing does not restore tabs");
+    const cancelledGrapple = createPlayer(2841, 3425, 0, 36, { skills: { strength: 22, ranged: 39 }, worn: grappleGear() });
+    hooks.click.get(17062)({ player: cancelledGrapple, object: gameObject(17062, 2841, 3434, 0, 1), objectId: 17062, clickType: 1, location: { x: 2841, y: 3434, z: 0 }, handled: false });
+    cancelledGrapple.getAttribute("agility.obstacle").stop();
+    assert.deepEqual(cancelledGrapple.state.scripts.filter(([id]) => id === 915), [[915, 9], [915, 1]], "cancelling a grapple crossing brings the tabs back");
+    // Restore the scenery state left by the cancelled grapple before the next assertions.
+    for (let i = 0; i < 20 && tasks.length; i++) tick();
+  } finally {
+    for (let i = 0; i < 30 && tasks.length; i++) tick();
+    core.MapObjects.getType = saved.getType;
+    core.ObjectManager.replaceInPlace = saved.replace;
+    core.ObjectManager.register = saved.register;
+    core.ObjectManager.deregister = saved.deregister;
+  }
+});
+
+test("Rocks (Catherby) grapple up the cliff as rsprox 357 (rev 230)", () => {
+  const core = agilityApi.core;
+  const saved = { getType: core.MapObjects.getType, replace: core.ObjectManager.replaceInPlace, register: core.ObjectManager.register, deregister: core.ObjectManager.deregister };
+  const key = (type, x, y) => `${type}:${x},${y}`;
+  const placed = new Map([
+    [key(10, 2869, 3429), new core.GameObject(17042, new Location(2869, 3429, 0), 10, 0, null)],
+    [key(22, 2869, 3429), new core.GameObject(17030, new Location(2869, 3429, 0), 22, 0, null)],
+  ]);
+  const swaps = [];
+  core.MapObjects.getType = (at, type) => placed.get(key(type, at.getX(), at.getY())) ?? null;
+  core.ObjectManager.replaceInPlace = (from, to) => { swaps.push(["replace", from.getId(), to.getId(), to]); return to; };
+  core.ObjectManager.register = (object) => swaps.push(["add", object.getId(), object]);
+  core.ObjectManager.deregister = (object) => swaps.push(["del", object.getId(), object]);
+  try {
+    const player = createPlayer(2864, 3429, 0, 32, { skills: { strength: 35, ranged: 35 }, worn: grappleGear() });
+    const route = { player, object: gameObject(17042, 2869, 3429, 0, 0), objectId: 17042, clickType: 1, destination: null };
+    hooks.route.forEach((handler) => handler(route));
+    assert.deepEqual([route.destination.x, route.destination.y, route.destination.z], [2866, 3429, 0], "walks to the west launch tile");
+    hooks.events.length = 0;
+    const ticks = timeline(player, 17042, [2869, 3429, 0]);
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(4460)), [2], "xbows_human_shoot_grapple_up_cliff two ticks after arriving");
+    assert.deepEqual(player.state.soundDetails, [[2928, 1, 55], [2454, 7, 55]], "fire then the rock's climb sound, both delayed 55");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [7, 9, 11], "one rope tile every two ticks");
+    assert.deepEqual(ticks.filter((entry) => entry.moved).map((entry) => entry.tile), [
+      [2867, 3429, 0], [2868, 3429, 0], [2869, 3430, 0],
+    ]);
+    assert.deepEqual(tileOf(player), [2869, 3430, 0]);
+    assert.deepEqual(player.state.scripts.filter(([id]) => id === 915), [[915, 9], [915, 1]], "tabs hidden, then restored two ticks after landing");
+    const swapsOf = (kind, id) => swaps.filter(([k, from]) => k === kind && from === id);
+    const rockSwap = swaps.find(([kind, from, to]) => kind === "replace" && from === 17042 && to === 17043);
+    const ropeUnder = swaps.find(([kind, from, to]) => kind === "replace" && from === 17030 && to === 17067);
+    assert.ok(rockSwap, "the rock turns grappled");
+    assert.ok(ropeUnder, "rope takes the 2869 ground decoration's place");
+    for (const [entry, x, y, type, face] of [[rockSwap, 2869, 3429, 10, 0], [ropeUnder, 2869, 3429, 22, 0]]) {
+      assert.deepEqual([entry[3].getLocation().getX(), entry[3].getLocation().getY()], [x, y]);
+      assert.equal(entry[3].getType(), type);
+      assert.equal(entry[3].getFace(), face);
+    }
+    const ropeAdds = swapsOf("add", 17067).map(([, , object]) => [object.getLocation().getX(), object.getLocation().getY(), object.getType(), object.getFace()]);
+    assert.deepEqual(ropeAdds, [[2867, 3429, 22, 0], [2868, 3429, 22, 0]], "rope on 2867 and 2868");
+    const crossed = hooks.events.find((event) => event.name === "agility:obstacle" && event.payload.shortcut === "Rocks (Catherby)");
+    assert.ok(crossed, "the obstacle event names Rocks (Catherby)");
+    assert.equal(crossed.payload.objectId, 17042);
+    assert.equal(crossed.payload.method, "grapple");
+    assert.deepEqual(tileOf(crossed.payload.player), [2869, 3430, 0], "the event's player is on the hilltop");
+    for (let i = 0; i < 6; i++) tick();
+    const underBack = swaps.find(([kind, from, to]) => kind === "replace" && from === 17067 && to === 17030);
+    const rockBack = swaps.find(([kind, from, to]) => kind === "replace" && from === 17043 && to === 17042);
+    assert.ok(underBack && rockBack, "the ground decoration and rock are back");
+    assert.deepEqual([underBack[3].getLocation().getX(), underBack[3].getLocation().getY(), underBack[3].getType(), underBack[3].getFace()], [2869, 3429, 22, 0]);
+    assert.deepEqual([rockBack[3].getLocation().getX(), rockBack[3].getLocation().getY(), rockBack[3].getType(), rockBack[3].getFace()], [2869, 3429, 10, 0]);
+    assert.equal(swapsOf("del", 17067).length, 2, "the two decoration-free ropes are removed");
+    const removedRopes = swapsOf("del", 17067).map(([, , object]) => [object.getLocation().getX(), object.getLocation().getY(), object.getType(), object.getFace()]);
+    assert.deepEqual(removedRopes, [[2867, 3429, 22, 0], [2868, 3429, 22, 0]]);
+
+    for (const objectId of [17042, 17043]) {
+      const landing = createPlayer(2869, 3430, 0, 32, { skills: { strength: 35, ranged: 35 }, worn: grappleGear() });
+      const refused = timeline(landing, objectId, [2869, 3429, 0]);
+      assert.deepEqual(refused[0].messages, ["You can't do that from here."], `object ${objectId} from the hilltop`);
+      assert.equal(landing.getAttribute("agility.obstacle") == null, true);
+    }
+  } finally {
+    for (let i = 0; i < 30 && tasks.length; i++) tick();
+    core.MapObjects.getType = saved.getType;
+    core.ObjectManager.replaceInPlace = saved.replace;
+    core.ObjectManager.register = saved.register;
+    core.ObjectManager.deregister = saved.deregister;
+  }
+});
+
 test("Rocks (Catherby hilltop) climb both ways at 68 Agility, as local capture 1002301 (rev 243)", () => {
   const random = Math.random;
   Math.random = () => 0.5;
@@ -1207,10 +1465,27 @@ test("Rocks (Catherby hilltop) climb both ways at 68 Agility, as local capture 1
   }
 });
 
+test("Catherby Rocks refuses off the launch row before the gear check (rsprox 357 ticks 183-202, 1196)", () => {
+  for (const [tile, message] of [
+    [[2864, 3432], "You can't do that from here."],
+    [[2860, 3429], "You can't do that from here."],
+    [[2863, 3429], "You can't do that from here."],
+  ]) {
+    const player = createPlayer(...tile, 0, 32, { skills: { strength: 35, ranged: 35 } });
+    operate(player, 17042, [2869, 3429, 0]);
+    assert.ok(player.state.messages.includes(message), `${tile}: ${player.state.messages.join(" | ")}`);
+    assert.equal(player.state.messages.includes("You need a crossbow equipped to do that."), false, `${tile}: range refusal first`);
+    assert.equal(player.getAttribute("agility.obstacle") == null, true);
+  }
+  const near = createPlayer(2864, 3429, 0, 32, { skills: { strength: 35, ranged: 35 } });
+  operate(near, 17042, [2869, 3429, 0]);
+  assert.ok(near.state.messages.includes("You need a crossbow equipped to do that."), near.state.messages.join(" | "));
+});
+
 test("the Catherby grapple rocks (17042) no longer climb barehanded: that is the hilltop rocks beside them", () => {
-  const climber = createPlayer(2869, 3428, 0, 99);
+  const climber = createPlayer(2864, 3429, 0, 99);
   operate(climber, 17042, [2869, 3429, 0]);
-  assert.deepEqual(tileOf(climber), [2869, 3428, 0]);
+  assert.deepEqual(tileOf(climber), [2864, 3429, 0], "answered where the player stands");
   assert.ok(climber.state.messages.includes("You need a crossbow equipped to do that."), climber.state.messages.join(" | "));
 });
 

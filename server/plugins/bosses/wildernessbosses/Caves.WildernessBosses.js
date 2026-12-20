@@ -217,6 +217,10 @@ function claim(player, area) {
 function meetsGate(player, lair) {
   if (!api.getPluginConfig(REQUIRE_DIARY_CONFIG, true)) return true;
   if (Common.isDiaryComplete(player, "medium")) return true;
+  // "wilderness-boss:gate" { player, open }: content may open the lairs (a league without the diary requirement).
+  const gate = { player, open: false };
+  api.emitCustomEvent("wilderness-boss:gate", gate);
+  if (gate.open) return true;
   const request = { player, task: null };
   api.emitCustomEvent("slayer:current-task", request);
   return (SLAYER_BOSSES[lair.key] ?? []).includes(String(request.task?.name ?? "").toLowerCase());
@@ -384,7 +388,7 @@ function playerDied({ player, killer }) {
   player.setAttribute(Common.FEE_AMOUNT_ATTRIBUTE, 0);
   player.setAttribute(Common.VISITED_ATTRIBUTE, false);
   sendFeeState(player);
-  if (amount > 0) {
+  if (amount > 0 && core.PlayerDeathTask.allowsLoot(player, killer, Common.COINS)) {
     // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.lootOwner).
     const owner = core.PlayerDeathTask.lootOwner(player, killer.getAsPlayer());
     core.ItemOnGroundManager.registerLocation(owner, new core.Item(Common.COINS, amount), player.getLocation().clone());

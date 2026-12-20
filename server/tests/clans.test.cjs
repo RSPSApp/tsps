@@ -368,6 +368,7 @@ beforeEach(() => {
       hooks.emitted.push([name, payload]);
       if (name === 'ironman:mode') payload.mode = payload.player.ironman ?? 'none';
       if (name === 'bank-pin:guard' && payload.player.pinLocked) payload.locked = true;
+      if (name === 'collection-log:kill-count') payload.count = hooks.killCounts?.[payload.category] ?? 0;
       // SideChannels mounting the panel at once, as it does when the tab is up.
       if (name === 'side-channels:replace-your-clan') payload.onMount?.();
     },
@@ -1738,6 +1739,35 @@ test('quests, tasks, log items, drops and PKs are told', async () => {
   const lost = (id) => [{ getId: () => id, getAmount: () => 1 }];
   hooks.deathDrops({ killer: owner, player: player('Rival'), items: lost(200000), untradeables: [] });
   assert.deepEqual(member.notices.at(-1), [43, 'Owner has defeated Rival and received (200,000 coins) worth of loot!']);
+});
+
+/** The microtasks a roll's handlers queued, the clan line's own included. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('a new pet is told under the Loot row, at its kills or XP, whatever the value row says', async () => {
+  const { owner, member, clan } = clanOfThree();
+  const npc = { getDefinition: () => ({ getName: () => 'Artio' }) };
+  // As a drop: the pet is told from inside the roll's handlers, and the kill is counted by a microtask another
+  // handler queues, here after the pet's; the line still carries the count that includes this kill.
+  hooks.killCounts = { Artio: 1233 };
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 7, npc });
+  queueMicrotask(() => { hooks.killCounts.Artio = 1234; });
+  assert.equal(member.notices.some(([, text]) => /being followed/.test(text)), false, 'not before the kill is counted');
+  await settle();
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like they're being followed: Item 7 at 1,234 kills."]);
+  owner.getAppearance = () => ({ isMale: () => true });
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 8, skill: 'Fishing', experience: 2345678 });
+  await settle();
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like he's being followed: Item 8 at 2,345,678 XP."]);
+  owner.getAppearance = () => ({ isMale: () => false });
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 9, npc: { getDefinition: () => ({ getName: () => 'Nobody' }) } });
+  await settle();
+  assert.deepEqual(member.notices.at(-1), [43, "Owner has a funny feeling like she's being followed: Item 9."], 'no count known, no suffix');
+  clan.permissions = { ...clan.permissions, 29: 100 };
+  const heard = member.notices.length;
+  hooks.custom.get('pets:obtained')({ player: owner, itemId: 7, npc });
+  await settle();
+  assert.equal(member.notices.length, heard, 'the Loot row gates it');
 });
 
 test('drops a handler edits away are never told', async () => {

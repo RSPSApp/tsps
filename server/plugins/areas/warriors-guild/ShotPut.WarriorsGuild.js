@@ -1,9 +1,10 @@
 /**
  * Warriors' Guild: the shot put room behind the heavy doors (50 Strength to push open). A shot
- * from the 18lb or 22lb pile is put in one of three styles; how far it goes, whether it lands on
- * the player's toe instead, the Strength XP and the run energy it costs all follow the Wiki's
- * X = Strength + run energy + style + dusted hands - weight (Calculator:Shot put). Tokens are the
- * distance plus 1 (18lb) or 3 (22lb). Animations and messages follow Near-Reality's port.
+ * from the 18lb or 22lb pile is put in one of three styles; how far it goes, whether it fails
+ * (onto the player's toe, or into the lane's Ref: see fumble), the Strength XP and the run energy
+ * it costs all follow the Wiki's X = Strength + run energy + style + dusted hands - weight
+ * (Calculator:Shot put). Tokens are the distance plus 1 (18lb) or 3 (22lb). Animations and the
+ * player's messages follow Near-Reality's port.
  */
 const Guild = require("./Common.WarriorsGuild");
 
@@ -53,6 +54,8 @@ function throwDistance(power) {
 
 function pushHeavyDoor({ player, object, objectId, location }) {
   const { Skill, Animation, ObjectIdentifiers } = Guild.core;
+  // Other content has doors of this name too (The Path of Glouphrie's).
+  if (objectId !== ObjectIdentifiers.HEAVY_DOOR && objectId !== ObjectIdentifiers.HEAVY_DOOR_3) return false;
   if (Guild.baseLevel(player, Skill.STRENGTH) < DOOR_STRENGTH) {
     // ponytail: unverified message; the Wiki only gives the 50 Strength requirement.
     player.sendMessage(`You need a Strength level of ${DOOR_STRENGTH} to open this door.`);
@@ -126,8 +129,7 @@ function throwShot(player, lane, style) {
     player.setRunEnergy(energy - power * 0.1);
     player.getPacketSender().sendRunEnergy();
     if (Math.random() >= power / 250) {
-      player.sendMessage("You fumble and drop the shot onto your toe. Ow!");
-      Guild.damage(player, 1);
+      fumble(player, lane, style);
       return;
     }
     const distance = throwDistance(power);
@@ -136,6 +138,28 @@ function throwShot(player, lane, style) {
     player.getPacketSender().sendProjectile(player.getLocation(), landing, 0, flight, SHOT_GRAPHIC, 30, 0, null, style.delay, 15);
     Guild.later(player, Math.ceil(flight / 30), () => landShot(player, lane, distance, power, landing));
   });
+}
+
+/**
+ * A failed throw "either drop[s] on their toe, taking one point of damage in the process, or hit[s] the referee
+ * outside the cage" (Warriors' Guild, rev 15435047), who calls out "Oi! Watch where you're throwing that [player
+ * name]!" overhead (Transcript:Ref, rev 15242058). Either way the energy is spent and no XP is given (Calculator:Shot
+ * put, rev 15211456). Neither page says how often each happens: they are even here. Returns which it was.
+ */
+function fumble(player, lane, style) {
+  const ref = Guild.npcNear(player, lane.ref);
+  if (!ref || Math.random() < 0.5) {
+    player.sendMessage("You fumble and drop the shot onto your toe. Ow!");
+    Guild.damage(player, 1);
+    return "toe";
+  }
+  // ponytail: unverified flight; the Wiki only says the shot hits the referee. This one flies as a throw does.
+  const flight = style.delay + player.getLocation().getDistance(ref.getLocation()) * 10;
+  player.getPacketSender().sendProjectile(player.getLocation(), ref.getLocation(), 0, flight, SHOT_GRAPHIC, 30, 0, null, style.delay, 15);
+  Guild.later(player, Math.ceil(flight / 30), () => {
+    if (ref.isRegistered()) ref.forceChat(`Oi! Watch where you're throwing that ${player.getDisplayName()}!`);
+  });
+  return "ref";
 }
 
 function landShot(player, lane, distance, power, landing) {
@@ -183,4 +207,4 @@ module.exports = function attachShotPut(pluginApi) {
   api.onItemOnItem("Ashes", "Pestle and mortar", grindAshes);
   api.onItemAction("Ground ashes", { "Dust-hands": dustHands });
 };
-module.exports._test = { throwPower, throwDistance, STYLES, landShot, lanes: () => LANES };
+module.exports._test = { throwPower, throwDistance, STYLES, landShot, throwShot, fumble, lanes: () => LANES };

@@ -226,6 +226,7 @@ export function handleMouseClick(
         // Server list button (bottom left, replaces world select button).
         if (
             gameState >= GameState.LOGIN_SCREEN &&
+            !state.hideWorldList && !host.loginAppearancePending &&
             host.worldSelectButtonSprite
         ) {
             const buttonPos = getServerListButtonPosition(host);

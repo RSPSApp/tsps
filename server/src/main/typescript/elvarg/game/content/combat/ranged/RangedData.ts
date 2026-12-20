@@ -602,6 +602,11 @@ export class RangedWeapon {
         return ItemAliases.lookup(RangedWeapon.rangedWeapons, weapon);
     }
 
+    /** The ranged weapon an item is (its aliases too), or undefined: what a player reads on the wiki about a bow, without wielding it. */
+    public static forItem(itemId: number): RangedWeapon | undefined {
+        return ItemAliases.lookup(RangedWeapon.rangedWeapons, Number(itemId));
+    }
+
     public static getSelfAmmo(itemId: number): Ammunition | undefined {
         return ItemAliases.lookup(RangedWeapon.selfAmmoByWeapon, Number(itemId));
     }

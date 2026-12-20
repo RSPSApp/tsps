@@ -511,6 +511,21 @@ export class CacheDefinitions {
         return id < 0 ? null : id;
     }
 
+    /** An interface's gameval name by group id (`bank`), or null. */
+    static getInterfaceName(group: number): string | null {
+        return this.getGamevals().allInterfaces().get(group)?.name ?? null;
+    }
+
+    /** Every named component of an interface group: component id to its gameval name. Empty when the cache has none. */
+    static getInterfaceComponents(group: number): Map<number, string> {
+        return this.getGamevals().allInterfaces().get(group)?.components ?? new Map();
+    }
+
+    /** `interface:component` for a packed widget uid, or null. */
+    static getComponentName(uid: number): string | null {
+        return this.getGamevals().componentName(uid);
+    }
+
     /** An interface component's packed id by its gameval name (`bankside:runepouch_top`), or null. */
     static getComponentId(name: string): number | null {
         return this.getGamevals().componentId(name);
@@ -730,7 +745,10 @@ export class CacheDefinitions {
             case "varbit":
                 return state.varbits.archive.getFile(id) !== undefined;
             case "seq":
-                return this.customSequences.has(id) || this.isCacheSeq(id);
+                // A registered sampled animation is a real sequence too (getSeq answers it), but it only
+                // plays on its own model: callers that link a sequence to another model check
+                // hasSampledAnimation as well.
+                return this.customSequences.has(id) || this.hasSampledAnimation(id) || this.isCacheSeq(id);
             case "spotanim":
                 return this.customSpotanims.has(id) || this.isCacheSpotanim(id);
             case "dbro":

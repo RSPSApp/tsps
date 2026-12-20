@@ -1091,6 +1091,12 @@ function abyssalBraceletProtects(player) {
   return true;
 }
 
+/** Worn Check: the charges in the item's name. Our wording: no recording or Wiki line. */
+function checkAbyssalBracelet({ player, itemId }) {
+  const charges = ABYSSAL_BRACELETS.length - ABYSSAL_BRACELETS.indexOf(itemId);
+  player.sendMessage(`Your abyssal bracelet has ${charges} ${charges === 1 ? "charge" : "charges"} left.`);
+}
+
 function teleportToAbyss(player, mage) {
   if (player.getAttribute(TRAVEL_ATTRIBUTE)) return;
   if (!hasCompletedEnterTheAbyss(player)) {
@@ -1307,6 +1313,23 @@ function describeTeleports({ list }) {
 
 module.exports = {
   name: "Runecrafting",
+  /** Altar loc id -> { runeId, level, xp, essence }: the altars runes are crafted at. */
+  altars: () => RUNES_BY_ALTAR_ID ?? new Map(),
+  /**
+   * Rune id -> how its altar behind Mysterious ruins is entered, as handleTalismanOnRuins and handleEnterRuins check it: `ruinsIds` (the
+   * ruins and their cache variants), `outside` (the tile beside the ruins its exit portal returns to), `talismans` (used on the ruins:
+   * its own, or the elemental or catalytic one, as matchesRuins takes them) and `tiaras` (worn, then Enter; likewise).
+   */
+  ruinsEntries: () => new Map((RUINS ?? []).map((ruins) => {
+    const talisman = TALISMANS.get(ruins.talismanId);
+    const shared = (tiara) => ruins.elemental ? (tiara ? ItemIdentifiers.ELEMENTAL_TIARA : ItemIdentifiers.ELEMENTAL_TALISMAN)
+      : (tiara ? ItemIdentifiers.CATALYTIC_TIARA : ItemIdentifiers.CATALYTIC_TALISMAN);
+    return [talisman?.runeId, { name: ruins.name, ruinsIds: [...RUINS_BY_ID].filter(([, r]) => r === ruins).map(([id]) => id),
+      outside: talisman ? { x: talisman.ruinX, y: talisman.ruinY, z: 0 } : null,
+      talismans: [ruins.talismanId, shared(false)], tiaras: [ruins.tiaraId, shared(true)] }];
+  }).filter(([runeId]) => Number.isInteger(runeId))),
+  /** The wizards whose Teleport option takes a player to the Rune Essence mine once Rune Mysteries is done (handleRuneEssenceTeleport). */
+  essenceTeleporters: () => [...RUNE_ESSENCE_TELEPORT_NPCS],
   description: "Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
   register(api) {
     require("../items/JewelleryPlaceholders")(api, [ABYSSAL_BRACELETS]);
@@ -1320,6 +1343,9 @@ module.exports = {
     api.onPlayerDeath(cancelTravelOnDeath);
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
+    for (const [index] of ABYSSAL_BRACELETS.entries()) {
+      api.onItemAction(`Abyssal bracelet(${ABYSSAL_BRACELETS.length - index})`, { Check: checkAbyssalBracelet });
+    }
     api.onItemOnObject(handleTalismanOnRuins, { noted: false });
     api.onItemOnObject(handleBindTiara, { noted: false });
     api.onItemOnObject(useDenseOnDarkAltar, { noted: false });

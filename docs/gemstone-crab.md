@@ -12,7 +12,7 @@ A timed world boss in the Tlati Rainforest (`server/plugins/bosses/GemstoneCrab.
   - Each roll is uncut dragonstone 1 in 500, otherwise by weight out of 32: opal 9, jade 9, red topaz 6, sapphire 3, emerald 2, ruby 2, diamond 1.
 - **Its attacks:** max hit 1, crush, every 7 ticks. It focuses on one side (north, east, south or west), and every player on that side, beside or under its 5×5, can be hit (Wiki: "the quadrant it is focusing its attacks on"). It changes side as it changes target. The centre tile is safe.
 - **Multi-combat:** each mine's area is multi-combat (`world.json`), so many players can fight it at once (Wiki: it "can be fought in large groups").
-- **Combat XP** against it is 87.5% of normal (3.5 per damage instead of 4).
+- **Combat XP** against it is 87.5% of normal (3.5 per damage instead of 4): its infobox's -12.5%, from `npc-combat-xp-bonuses.json` ([combat-xp-bonus.md](combat-xp-bonus.md)).
 - **Messages** (Wiki), sent to the players at the crab's mine (OpenRune sends them to the whole world; neither the Wiki nor our capture says which):
   - "The gemstone crab burrows away, leaving a piece of its shell behind.";
   - "The top three crab crushers were A, B, & C!";
@@ -24,10 +24,10 @@ A timed world boss in the Tlati Rainforest (`server/plugins/bosses/GemstoneCrab.
 | Mine | Crab (south-west tile) | Cave (57631) | Crawl lands at | Area (HUD) |
 | --- | --- | --- | --- | --- |
 | 1 | **1271, 3171** | 1278, 3167 | **1277, 3168** | 1258-1284, 3158-3184 |
-| 2 | **1351, 3110** | 1350, 3123 | 1351, 3122 | 1338-1364, 3096-3124 |
+| 2 | **1351, 3110** | 1350, 3123 | **1352, 3122** | 1338-1364, 3096-3124 |
 | 3 | **1238, 3041** | 1245, 3035 | **1246, 3038** | 1224-1250, 3029-3055 |
 
-Bold values are captured; the rest are OpenRune's. OpenRune had mine 3's crab at (1237, 3042), and its landings at mines 1 and 3 one tile off. A "Gemstone crab director" (npc 14781) stands at (1251, 3034).
+Bold values are captured; the HUD area rectangles are OpenRune's. OpenRune had mine 3's crab at (1237, 3042) and all three mine landings one tile off (Mine 2's `(1352, 3122)` confirmed on normal worlds in [rev 243 `e6a7fb89742846ab9310683e0a033f3b@1392`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1392) and [rev 241 `598f5cc8f41148bda65c723b8fa1995b@2116`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2116)). A "Gemstone crab director" (npc 14781) stands at (1251, 3034).
 
 ## From the captures
 
@@ -46,7 +46,7 @@ Bold values are captured; the rest are OpenRune's. OpenRune had mine 3's crab at
   - varbit 12401 `hpbar_hud_boss` = 1;
   - client script 2376 `hp_hud_open`, given 19 of its components;
   - the fade scripts 2887 (in) and 2889 (out) take 14 of its components and a transparency (255 and 0). Leaving the mine fades the HUD out and hides `hpbar_hud:hp` (303:5) 2 ticks later. Showing it fades it back in (2887 from 254) after 2376: a finished fade-out leaves the bar's parts at transparency 255, 2376 doesn't reset them, and 2887 (via 2888) returns at once when told to start from the transparency they already have;
-  - the bar's colours (303:13, :14 and :15 set to 25600, 576 and 800).
+  - the bar's colours (`303:14`, `:15` and `:16` set to `25600`, `576` and `800`, sent by `BossHud.plugin.js`).
 
 ### The crab burrowing at mine 2 and rising at mine 1
 
@@ -62,13 +62,13 @@ Ticks are counted from the burrow animation.
 | 29 | The next crab rises at mine 1 (1271, 3171) with 12481 and graphic 3454. Its lifetime was 1073 ticks. |
 
 - The shell's blocker stays until the shell goes.
-- The player also got varp 4825 (`total_gemstone_crab_kills`), and a "Gemstone crab director" (14782, `notimer`) was spawned; neither is built.
-- Crawling into mine 1's cave landed at (1277, 3168).
+- At burrow + 4 ticks, eligible players also receive `varp 4825` (`total_gemstone_crab_kills`, incremented by 1 and synced on login; confirmed in [rev 243 `e6a7fb89742846ab9310683e0a033f3b@1386`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1386) and [rev 241 `598f5cc8f41148bda65c723b8fa1995b@2113`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2113)). A "Gemstone crab director" (14782, `notimer`) also spawns; director dialogue is not built yet.
+- Crawling into mine 1's cave landed at (1277, 3168), mine 2's at (1352, 3122), and mine 3's at (1246, 3038).
 
 ## Guessed rather than captured
 
-- **The lifetime:** a random 918-1086 ticks. The Wiki says about ten minutes, OpenRune uses 918-967, and the captures had 1086 and 1073.
-- **Mine 2's landing and every mine's area** are OpenRune's.
+- **The lifetime bounds:** random `902-1100` ticks. Live normal-world `hpbar_hud_basehp` captures observed `902` (`243/921619@8247`, burrowing 902 ticks later at `@9149`), `903` ([rev 242 `bb9afae5127f40459476c57b3b2572cf@2135`](https://rsprox.com/recordings/bb9afae5127f40459476c57b3b2572cf/?from=2128&to=2142#t2135)), `913` ([rev 243 `e6a7fb89742846ab9310683e0a033f3b@1419`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1419)), `1028` ([rev 241 `598f5cc8f41148bda65c723b8fa1995b@3105`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=3103&to=3107#t3105)), `1073`, `1086`, `1098` ([rev 243 `e6a7fb89742846ab9310683e0a033f3b@9349`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=9347&to=9352#t9349), burrowing 1098 ticks later at `@10447`), `1099` (`243/923185@13904`), and `1100` (`241/900135@3329`); the exact server min/max formula is not confirmed.
+- **Every mine's HUD area** is OpenRune's.
 - **The sides:** each side is a wedge from the crab's centre, with the diagonals on both of their sides (OpenRune's reading of the Wiki's "quadrant"). Each player hit gets their own 0-1 roll.
 - **The multi-combat areas** are the HUD areas, so they're OpenRune's too.
 - **Timings:** the shell crumbling over its last 4 ticks, its idle graphic replayed every 14 ticks, the HUD clearing 11 ticks after the burrow, and target switching every 3-6 attacks. All from OpenRune, except the HUD clearing, which is a guess.
@@ -83,7 +83,6 @@ Ticks are counted from the burrow animation.
 
 ## Not built yet
 
-- The HUD's green colours, since there's no packet to set a component's colour.
-- The director's dialogue, and the kill count (varp 4825).
+- The director's dialogue.
 - The overkill rule ("no overkill experience loss").
 - Ruby bolt specials treating it as 300 HP.

@@ -276,6 +276,26 @@ test("air spells: a chance to max hit per prayer bonus, doubled against an air-w
   for (const other of others) assert.equal(roll(other), 3);
 });
 
+// Wiki (Demonic Pacts): "Stat boosts, attack speed increases, and melee range increases apply, but effects like
+// Thorns, Echoes, and Blindbag do not work against players."
+test("PvP: against a player, no forced air max hit, no water heal, no fire burn", () => {
+  const air = cast("pvpairmax", "talent_air_spell_max_hit_prayer_bonus").pacts;
+  air.getCombat().setCastSpell(spell("WIND_WAVE"));
+  air.getBonusManager().getOtherBonus()[core.BonusManager.PRAYER] = 10;
+  Math.random = () => 0;
+  const opponent = character("pvp-magic-victim");
+  const rolled = query("combat:hit-rolled", { attacker: air, target: opponent, combatType: core.CombatType.MAGIC, damage: 3, minimum: 0, maximum: 20 }).damage;
+  assert.equal(rolled, 3, "the roll stays");
+  const water = cast("pvpwaterheal", "talent_water_spell_bouce_heal").pacts;
+  heals.length = 0;
+  hooks.onCombatHitResolved(landed(water, character("pvp-water-victim"), "WATER_SURGE", 20));
+  assert.equal(heals.length, 0, "no heal");
+  const fire = cast("pvpfireburn", "talent_fire_spell_burn_bounce").pacts;
+  const victim = character("pvp-fire-victim");
+  hooks.onCombatHitResolved(landed(fire, victim, "FIRE_SURGE", 20));
+  assert.equal(victim.getCombat().getHitQueue().hasPendingWork(), false, "no burn");
+});
+
 test("fire casts burn up to 6% of max hitpoints for twice that in damage, never the last hitpoint", () => {
   const { pacts, others } = cast("fireburn", "talent_fire_hp_consume_for_damage");
   const castAndHit = (player, spellName = "FIRE_SURGE") => {
@@ -374,7 +394,7 @@ test("earth spell hits lower the target's Defence and Magic by 2", () => {
   assert.equal(target.getCurrentLevel(core.Skill.MAGIC), Math.max(0, magic - 2));
   const opponent = character("earthdrain-victim");
   hooks.onCombatHitResolved(landed(pacts, opponent, "EARTH_SURGE", 10));
-  assert.equal(level(opponent, core.Skill.DEFENCE), 97, "a player too");
+  assert.equal(level(opponent, core.Skill.DEFENCE), 99, "not a player: an effect, not a stat boost (Wiki, PvP)");
   for (const other of others) {
     const untouched = npc();
     hooks.onCombatHitResolved(landed(other, untouched, "EARTH_SURGE", 10));
@@ -446,20 +466,26 @@ test("powered staves attack 3 ticks faster, never below 1; a one-handed one's ma
   }
 });
 
-test("Regenerated air runes: a 15% chance to restore 1 prayer per rune", () => {
+test("Regenerated air runes: 15% per rune for one prayer point", () => {
   const { pacts, others } = cast("airregen", "talent_airrune_regen_prayer_restore");
   pacts.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 50, false);
-  Math.random = () => 0.1;
+  Math.random = () => 0.29;
+  regen(pacts, "rune", I().AIR_RUNE, 2);
+  assert.equal(level(pacts, core.Skill.PRAYER), 51, "two runes give 30% to restore one");
+  Math.random = () => 0.44;
   regen(pacts, "rune", I().AIR_RUNE, 3);
-  assert.equal(level(pacts, core.Skill.PRAYER), 53);
+  assert.equal(level(pacts, core.Skill.PRAYER), 52, "three runes give 45% to restore one");
+  Math.random = () => 0;
+  regen(pacts, "rune", I().AIR_RUNE, 7);
+  assert.equal(level(pacts, core.Skill.PRAYER), 53, "multiple runes never restore more than one");
   regen(pacts, "rune", I().AIR_RUNE, 3, false);
   assert.equal(level(pacts, core.Skill.PRAYER), 53, "not a combat spell");
-  Math.random = () => 0.2;
+  Math.random = () => 0.9;
   regen(pacts, "rune", I().AIR_RUNE, 3);
-  assert.equal(level(pacts, core.Skill.PRAYER), 53, "outside 15%");
+  assert.equal(level(pacts, core.Skill.PRAYER), 53, "outside 45%");
   Math.random = () => 0;
   regen(pacts, "rune", I().SMOKE_RUNE, 2);
-  assert.equal(level(pacts, core.Skill.PRAYER), 55, "a smoke rune is an air rune");
+  assert.equal(level(pacts, core.Skill.PRAYER), 54, "a smoke rune is an air rune");
   for (const other of others) {
     other.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 50, false);
     regen(other, "rune", I().AIR_RUNE, 3);
@@ -467,10 +493,22 @@ test("Regenerated air runes: a 15% chance to restore 1 prayer per rune", () => {
   }
 });
 
-test("Regenerated water runes heal 1 each", () => {
+test("Regenerated air rune prayer is capped at the base level", () => {
+  const { pacts } = cast("airregencap", "talent_airrune_regen_prayer_restore");
+  pacts.getSkillManager().setCurrentLevels(core.Skill.PRAYER, 98, false);
+  Math.random = () => 0.1;
+  regen(pacts, "rune", I().AIR_RUNE, 3);
+  assert.equal(level(pacts, core.Skill.PRAYER), 99);
+});
+
+test("Regenerated water runes heal 1 each and show a heal splat", () => {
   const { pacts, others } = cast("waterregen", "talent_waterrune_regen_healing");
+  pacts.setHitpoints(50);
   regen(pacts, "rune", I().WATER_RUNE, 4);
   regen(pacts, "rune", I().FIRE_RUNE, 4);
+  assert.equal(pacts.getHitpoints(), 54);
+  assert.deepEqual(pacts.getTickHits().filter((each) => each.getSplatType(true) === 6).map((each) => each.getDamage()), [4],
+    "the water-rune healing shows one heal splat for the healed amount");
   for (const other of others) regen(other, "rune", I().WATER_RUNE, 4);
   assert.deepEqual(heals.map(({ player, amount }) => [player, amount]), [[pacts, 4]]);
 });

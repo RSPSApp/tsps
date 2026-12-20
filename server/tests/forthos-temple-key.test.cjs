@@ -290,5 +290,9 @@ test("Aimeri's actual lost-key transcript gives one key and hides the option whi
   f.player.getPacketSender().sendInterfaceRemoval();
   f.player.getInventory().delete(key,1);f.player.getBank(0).add(new core.Item(key,1),false);
   talk();options=menu();assert.ok(!options.includes("Ask about the Temple Key"),"no duplicate while banked");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  const bank=f.player.getBank(0);bank.setItem(bank.getSlotForItemId(key),new core.Item(key,0));
+  assert.equal(bank.contains(key),true,"the real bank keeps the amount-0 placeholder");
+  talk();options=menu();assert.ok(options.includes("Ask about the Temple Key"),"a placeholder is no key: "+JSON.stringify(options));
 
 });

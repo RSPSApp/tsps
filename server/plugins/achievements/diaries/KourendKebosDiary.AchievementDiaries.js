@@ -97,7 +97,7 @@ function fished({ player, itemId }) {
   }
   if (itemId === api.core.ItemIdentifiers.RAW_ANGLERFISH && player.getAttribute(ANGLER_CAUGHT_ATTRIBUTE) !== true) {
     player.setAttribute(ANGLER_CAUGHT_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "catch-an-anglerfish-and-cook-it-whilst-in-great");
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "catch-an-anglerfish-and-cook-it-whilst-in-great", 1);
   }
 }
 

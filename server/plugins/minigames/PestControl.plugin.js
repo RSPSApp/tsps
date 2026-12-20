@@ -219,8 +219,8 @@ const SPAWN_WEIGHTS = [
   ["defiler", 1], ["torcher", 1], ["brawler", 1],
 ];
 const PEST_COMBAT_LEVELS = {
-  splatter: [22, 33, 44], shifter: [36, 57, 76], ravager: [36, 53, 71],
-  spinner: [37, 55, 74], torcher: [33, 49, 67], defiler: [33, 50, 66], brawler: [51, 76, 101],
+  splatter: [22, 33, 44], shifter: [38, 57, 76], ravager: [36, 53, 71],
+  spinner: [36, 55, 74], torcher: [33, 49, 66], defiler: [33, 50, 66], brawler: [51, 76, 101],
 };
 // The Wiki's hit points for each pest at those levels. Set outright: a floor of twice the level gave
 // Novice pests two to three times theirs, and it read the shared definition a Veteran game had raised.

@@ -70,3 +70,43 @@ test("the finale asks for room for both the blade and the lamp", (t) => {
   assert.equal(ask(two, COND_INV_FULL_BLADE), false, "two free slots are enough");
   assert.equal(ask(two, COND_INV_SPACE_BLADE), true);
 });
+
+const manager = () => core.ItemOnGroundManager;
+const droppedBlades = (p) => manager().ownedBy(p.getUsername()).filter((g) => g.getItem().getId() === I.ARKAN_BLADE);
+function finished(t) {
+  const p = player(t);
+  QuestRuntime.questNamed("The Final Dawn").setStage(p, 68);
+  return p;
+}
+const buy = (p) => PM.emitCustomEvent("npc-dialogue:choice", { player: p, npcId: ITZLA, option: "Yes." });
+
+test("buying a blade back deletes the one dropped on the floor", (t) => {
+  const p = finished(t);
+  p.getInventory().adds(I.COINS, 250000);
+  manager().registers(p, new core.Item(I.ARKAN_BLADE, 1));
+  assert.equal(droppedBlades(p).length, 1, "setup: blade on the floor");
+  buy(p);
+  assert.equal(p.getInventory().getAmount(I.ARKAN_BLADE), 1, "new blade bought");
+  assert.equal(p.getInventory().getAmount(I.COINS), 0, "coins paid");
+  assert.equal(droppedBlades(p).length, 0, "dropped blade deleted");
+  droppedBlades(p).forEach((g) => manager().deregister(g));
+});
+
+test("a blade still owned is not sold again", (t) => {
+  const p = finished(t);
+  p.getInventory().adds(I.COINS, 250000);
+  p.getInventory().adds(I.ARKAN_BLADE, 1);
+  buy(p);
+  assert.equal(p.getInventory().getAmount(I.ARKAN_BLADE), 1);
+  assert.equal(p.getInventory().getAmount(I.COINS), 250000, "no charge");
+});
+
+test("another player's dropped blade is left alone", (t) => {
+  const p = finished(t);
+  const other = player(t);
+  p.getInventory().adds(I.COINS, 250000);
+  manager().registers(other, new core.Item(I.ARKAN_BLADE, 1));
+  buy(p);
+  assert.equal(droppedBlades(other).length, 1);
+  droppedBlades(other).forEach((g) => manager().deregister(g));
+});

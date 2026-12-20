@@ -28,10 +28,17 @@ recording 1695 and rev 237 recording 1108 (mouse Wind outside a house).
 - **Pick-up** deletes the NPC the same tick and puts the unwound toy in the inventory, with area
   sound 941 at the toy.
 
+## Cold War's clockwork suit
+
+Recording 2598, ticks 7948-7963. The suit (`peng_suit_unwound` 10595, `peng_suit_wound` 10596) is wound and released
+like the toys: "You wind up the penguin suit." (a game message, not spam), synth 989, and on Release it walks off from
+the tile ahead as `peng_suit_multi` (9256, the same varbit), with area sound 941 at each step. Pick-up gives the unwound
+suit back and 3 Agility XP (the Wiki's figure, and the capture's stat).
+
 ## Ours
 
 - How long a walk lasts: uniform over 3-75 ticks, the captured range.
-- When the doll turns or pauses, the mouse's directions, and turning at walls.
+- When the doll or the suit turns or pauses, the mouse's directions, and turning at walls.
 - A toy whose owner logs out or leaves the area goes back to their inventory.
 - The full-inventory Pick-up message.
 - Release outside a house works (nothing captured refuses it).

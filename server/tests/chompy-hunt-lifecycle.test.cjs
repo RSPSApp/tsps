@@ -262,6 +262,19 @@ test("burst damage cannot kill the owner: skipped at 1 HP, clamped to leave 1 HP
   }
 });
 
+test("burst damage cannot kill the owner when another hit lands before it (Wiki: Bloated toad)", t => {
+  const f = setup(t);
+  t.mock.method(Math, "random", () => 0.99);
+  f.hunt.place(f.player);
+  f.player.setHitpoints(3);
+  tick(100);
+  assert.equal(f.player.getCombat().getHitQueue().getQueuedDamage(), 2, "a 2 burst is queued at 3 HP");
+  f.player.decrementHealth(new core.HitDamage(2, core.HitMask.RED));
+  assert.equal(f.player.getHitpoints(), 1);
+  f.player.getCombat().getHitQueue().process(core.World.getProcessCycle());
+  assert.equal(f.player.getHitpoints(), 1, "the queued burst is capped again as it lands");
+});
+
 test("another hunter sees placed bait and its chompy but cannot attack the bird", t => {
   const f = setup(t), g = setup(t);
   t.mock.method(Math, "random", () => 0);

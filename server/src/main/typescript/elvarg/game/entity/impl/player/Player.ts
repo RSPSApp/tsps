@@ -316,6 +316,9 @@ export class Player extends Mobile {
     constructor(playerIO: PlayerSession, spawnLocation?: Location) {
         super(spawnLocation ?? GameConstants.DEFAULT_LOCATION.clone());
         this.session = playerIO;
+        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it. A client's
+        // session is bound by its login, so only a bot's is bound here.
+        if (playerIO?.bindsPlayerOnCreate === true) playerIO.setPlayer?.(this);
     }
 
     public onAdd() {
@@ -415,7 +418,7 @@ export class Player extends Mobile {
 
     public getAttackSound(): Sound | null {
         const fightType = FightType.resolve(this.getFightType()) ?? FightType.UNARMED_PUNCH;
-        const profileSound = WeaponProfiles.get(this)?.attackSound;
+        const profileSound = WeaponProfiles.attackSound(this);
         return profileSound !== undefined ? profileSound : fightType.getAttackSound();
     }
 
@@ -614,11 +617,9 @@ export class Player extends Mobile {
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
 
-        // Process aggression
-        if (!isBot) {
-            this.aggressionTolerance.update(this.getLocation());
-            timed("npc_aggression", () => NpcAggression.process(this));
-        }
+        // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
+        this.aggressionTolerance.update(this.getLocation());
+        timed("npc_aggression", () => NpcAggression.process(this));
 
         // Process areas..
         // Bots do not need full-frequency area processing while idle.
@@ -636,7 +637,7 @@ export class Player extends Mobile {
 
         // Increase run energy every tick not spent running (Wiki: Recovery).
         const delayed = this.isDelayed();
-        if (!isBot && !delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
+        if (!delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
             && !this.getMovementQueue().didRunThisCycle()) {
             const restored = MovementQueue.runEnergyRestoreUnits(this);
             if (restored > 0) {
@@ -654,6 +655,7 @@ export class Player extends Mobile {
         if (this.getHitpoints() > 0) {
             timed("stats", () => this.processStatRestoration(World.getProcessCycle()));
         }
+        this.getPacketSender().flushAfterInterfaceRemoval();
     }
 
     /**
@@ -738,7 +740,7 @@ export class Player extends Mobile {
             skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
-        } else if (current > max && !this.isPlayerBot()) {
+        } else if (current > max) {
             // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
             const pause = { player: this, skill: "HITPOINTS", allowed: true };
             PluginManager.emitCustomEvent("stats:boost-decay", pause);
@@ -1044,9 +1046,10 @@ export class Player extends Mobile {
      * stats): on the click's tick the walk is cleared (it does not resume when the interface
      * closes), a pending object/NPC route and the combat interaction end, the face target and the
      * animation reset, and a repeating skilling action stops (tsps also ends a make-X loop, which
-     * live leaves unrecorded). rsprox captures 227/1000433 t11626,
-     * 227/01751 t3614-3620 (walk), 227/1000561 t12352 (route), 227/1000296 t5356 (face cleared),
-     * 227/1000507 t226 (mining animation reset). docs/interface-interruption.md.
+     * live leaves unrecorded). Normal-world rsprox captures 238/01227 t514 and t805 (walk),
+     * 228/00603 t270 (route), sequence and spotanim -1 on all 77 distinct normal-world opens in the index (238/01227 t805). The face
+     * and skilling stops are recorded only in Leagues V (227/1000296 t5356, 227/1000507 t226,
+     * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
         this.getCombat().clearInteraction();
@@ -1057,9 +1060,25 @@ export class Player extends Mobile {
         this.getMovementQueue().resetFollow();
         this.getSkillManager().stopSkillable();
         this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        // Live clears the spotanim with the sequence (rsprox 227/01885 t20821: spotanim -1).
+        // Live clears the spotanim with the sequence (rsprox 238/01227 t805, 228/00603 t270: spotanim -1).
         this.performGraphic(new Graphic(-1));
         this.interactionCleared("interface");
+    }
+
+    /**
+     * The NPC this player last interacted with: the last one they clicked an option on, used an item
+     * or cast a spell on, or attacked (auto-retaliate included), reached or not. Kept in memory only,
+     * so it lasts through a teleport and ends at logout. An NPC fighting this player that stands over
+     * them stays put while they are attempting an interaction, if it is this one (Combat.holdsRedX).
+     */
+    private lastInteractedNpc: NPC | null = null;
+
+    getLastInteractedNpc(): NPC | null {
+        return this.lastInteractedNpc;
+    }
+
+    setLastInteractedNpc(npc: NPC): void {
+        this.lastInteractedNpc = npc;
     }
 
     /**
@@ -1139,6 +1158,7 @@ export class Player extends Mobile {
     }
 
     public setSession(session: PlayerSession): void {
+        if (this.session) session.takeFrameTapsFrom?.(this.session);
         this.session = session;
     }
 
@@ -1810,10 +1830,11 @@ export class Player extends Mobile {
 
     /**
      * A bot no client is watching: it needs no client packets and wakes no regions. A bot an administrator drives
-     * (::botcontrol) has the admin's connection, so it gets both, as a player does.
+     * (::botcontrol) has the admin's connection, and a bot the player SDK mirrors has a frame tap, so each gets both, as a
+     * player does.
      */
     public isUnwatchedBot(): boolean {
-        return this.playerBot && this.getSession?.()?.hasNetworkClient?.() !== true;
+        return this.playerBot && this.getSession?.()?.isObserved?.() !== true;
     }
 
     public setPlayerBot(playerBot: boolean): void {

@@ -347,6 +347,37 @@ test("closing the tactic dialogue is not left busy, and invites expire on their 
   assert.equal(RatPits._test.Challenge.isBusy(f.p), false);
 });
 
+test("invite expiry and cancel close only the rat pits prompt, not another chatbox 219 prompt", async (t) => {
+  const other = PM.createApi("RatPitsOtherPrompt");
+  const g = actor(t, "ratpits-own-prompt-g", { x: 2662, y: 9640, stage: 7, cat: 5591 });
+  const h = actor(t, "ratpits-own-prompt-h", { x: 2664, y: 9640, stage: 7, cat: 5591 });
+  option(g.p, h.p);
+  assert.equal(core.MultiChatboxPrompt.getPending(h.p)?.title, Common.MESSAGES.challengePrompt);
+  // The target moves on to another plugin's multi-option prompt before the invite runs out.
+  assert.equal(other.sendMultiChatboxPrompt(h.p, "Something else?", "Yes.", () => {}, "No.", () => {}), true);
+  for (let i = 0; i < RatPits._test.Challenge.INVITE_TICKS; i++) core.TaskManager.process();
+  assert.equal(RatPits._test.Challenge.pendingFor(h.p), null, "the invite expired");
+  assert.equal(core.MultiChatboxPrompt.getPending(h.p)?.title, "Something else?", "expiry leaves the other prompt open");
+
+  // The challenger leaving cancels the invite without closing the target's other prompt.
+  const i = actor(t, "ratpits-own-prompt-i", { x: 2666, y: 9640, stage: 7, cat: 5591 });
+  const j = actor(t, "ratpits-own-prompt-j", { x: 2668, y: 9640, stage: 7, cat: 5591 });
+  option(i.p, j.p);
+  assert.equal(core.MultiChatboxPrompt.getPending(j.p)?.title, Common.MESSAGES.challengePrompt);
+  assert.equal(other.sendMultiChatboxPrompt(j.p, "Something else?", "Yes.", () => {}, "No.", () => {}), true);
+  RatPits._test.Challenge.cancelFor(i.p);
+  assert.equal(RatPits._test.Challenge.pendingFor(j.p), null, "the invite was cancelled");
+  assert.equal(core.MultiChatboxPrompt.getPending(j.p)?.title, "Something else?", "cancel leaves the other prompt open");
+
+  // With the invite prompt still showing, cancel still closes it.
+  const k = actor(t, "ratpits-own-prompt-k", { x: 2640, y: 9644, stage: 7, cat: 5591 });
+  const l = actor(t, "ratpits-own-prompt-l", { x: 2642, y: 9644, stage: 7, cat: 5591 });
+  option(k.p, l.p);
+  assert.ok(core.MultiChatboxPrompt.getPending(l.p));
+  RatPits._test.Challenge.cancelFor(k.p);
+  assert.equal(core.MultiChatboxPrompt.getPending(l.p), null, "cancel closes the invite prompt itself");
+});
+
 test("an accepted session with no match listener tells both players, as the standalone section does", (t) => {
   const a = actor(t, "ratpits-unhandled-a", { x: 2650, y: 9640, stage: 7, cat: 5591 });
   const b = actor(t, "ratpits-unhandled-b", { x: 2652, y: 9640, stage: 7, cat: 5591 });

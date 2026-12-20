@@ -1,6 +1,7 @@
 import { CacheIndexDat2 } from "./codec/rs/cache/CacheIndex";
 import { IndexType } from "./codec/rs/cache/IndexType";
 import { CachePipeline } from "./CachePipeline";
+import type { FileStore } from "./codec/rs/cache/store/FileStore";
 
 type MapData = { terrainData: Uint8Array; objectData?: Uint8Array };
 
@@ -8,12 +9,15 @@ export class CacheMaps {
   private static state?: {
     maps: CacheIndexDat2;
     named: boolean;
+    store: FileStore;
   };
 
   private static getState() {
-    if (this.state) return this.state;
-    const maps = CacheIndexDat2.fromStore(IndexType.DAT2.maps, CachePipeline.getStore());
-    return this.state = { maps, named: maps.table.named };
+    const store = CachePipeline.getStore();
+    // CachePipeline.initialize closes its store and opens a new one; an index read through the closed one fails (EBADF).
+    if (this.state?.store === store) return this.state;
+    const maps = CacheIndexDat2.fromStore(IndexType.DAT2.maps, store);
+    return this.state = { maps, named: maps.table.named, store };
   }
 
   public static getArchiveIds(regionId: number): { terrainFile: number; objectFile: number } | null {

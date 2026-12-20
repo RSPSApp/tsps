@@ -1,17 +1,20 @@
 /** Zooknock's paid tunnel exchanges. Wiki MM1/Quick guide and Transcript:Monkey Madness I.
- * Offers reserve exact carried items; only the hand-back commits. Initial scene progress
+ * Each item leaves the pack with its "You hand Zooknock ..." box and is held as a credit, as live takes it
+ * (capture local 1003132); the spell spends the credits and hands back the greegree. Initial scene progress
  * survives interruption/login. Each new repeat exchange needs a confirmed request;
  * reopening an unfinished offer resumes that same request without a second charge.
  * No retail tick cadence is inferred here. Generated transcripts remain read-only.
  */
-module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAsked,
-  talismanGiven, remainsGiven, startTranscript }) {
+module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
+  talismanGiven, remainsGiven, startTranscript, chapterThree }) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
+  const { loadTranscripts } = require("../QuestRuntime");
   const STATE_ATTRIBUTE = "monkey-madness-i:greegree-exchange";
   const PAGE = "Monkey Madness I";
   const AFTER_BOTH = "chapter-2-creating-the-monkey-gree-gree-after-using-both-items-on-zooknock";
   const TALISMAN_FIRST = "chapter-2-creating-the-monkey-gree-gree-using-the-monkey-talisman-on-zooknock-first";
   const REMAINS_FIRST = "chapter-2-creating-the-monkey-gree-gree-using-the-monkey-remains-on-zooknock-first";
+  const SPELL_SOUND = 190;
   const INITIAL_STAGE = 7, CHAPTERS_STAGE = 8;
   const products = new Map([
     [I.MONKEY_BONES, I.KARAMJAN_MONKEY_GREEGREE],
@@ -57,15 +60,18 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
       && (offer.talismanCredit || inv.getAmount(I.MONKEY_TALISMAN) > 0)
       && (offer.remainsCredit || inv.getAmount(offer.remains) > 0);
   }
+  /** The "You hand Zooknock ..." box that opens a one-item page. */
+  function handBox(variant) {
+    const step = loadTranscripts(api)?.[PAGE]?.variants?.[variant]?.[0];
+    return step?.type === "message" ? [step] : [];
+  }
   function play(event, variant, select) {
     return startTranscript(api, event.player, event.npcId, PAGE, variant, select, event.npc ?? event.target);
   }
   function completeScene(event) {
     const offer = state(event.player);
-    // The exporter has an END before the Chapter 3 marker. Select the continuous
-    // initial scene, including that canonical marker, so interrupted playback can resume.
-    return play(event, AFTER_BOTH, steps => offer.initial
-      ? steps.filter(step => step.type !== "end") : steps.slice(0, 3));
+    // The first one carries on into the cutscene that opens chapter 3.
+    return play(event, AFTER_BOTH, steps => offer.initial ? steps : steps.slice(0, 3));
   }
   function talk(event) {
     if (!owns(event)) return false;
@@ -108,38 +114,60 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
     if (itemId === I.MONKEY_TALISMAN) offer.talisman = true;
     else if (!offer.remainsCredit) offer.remains = itemId;
     save(player, offer);
-    play(event, ready(player, offer) ? AFTER_BOTH : itemId === I.MONKEY_TALISMAN ? TALISMAN_FIRST : REMAINS_FIRST,
-      ready(player, offer) ? steps => offer.initial ? steps.filter(step => step.type !== "end") : steps.slice(0, 3) : undefined);
+    const first = itemId === I.MONKEY_TALISMAN ? TALISMAN_FIRST : REMAINS_FIRST;
+    if (!ready(player, offer)) {
+      play(event, first);
+      return true;
+    }
+    // The second item is handed over with its own box too, before his praise and the spell (capture local 1003132,
+    // tick 6541): the Wiki's both-items page opens at the praise.
+    const handed = handBox(first);
+    play(event, AFTER_BOTH, steps => [...handed, ...(offer.initial ? steps : steps.slice(0, 3))]);
     return true;
+  }
+  /** The handed-over items an offer still holds: they left the pack, so a new request keeps them. */
+  function credits(offer) {
+    if (!offer) return null;
+    const kept = {};
+    if (offer.talismanCredit) Object.assign(kept, { talisman: true, talismanCredit: true });
+    if (offer.remainsCredit) Object.assign(kept, { remains: offer.remains, remainsCredit: true });
+    return Object.keys(kept).length ? kept : null;
   }
   function choice(event) {
     if (!owns(event)) return;
     if (event.option === "Can you make another monkey talisman?" || event.option === "No") {
-      if (!state(event.player)?.committed) save(event.player, null);
+      const offer = state(event.player);
+      if (!offer?.committed) save(event.player, offer && credits(offer) ? { ...credits(offer), initial: offer.initial } : null);
     }
   }
   function line(event) {
     if (!owns(event) || stageOf(event.player) < CHAPTERS_STAGE) return;
     if (event.text === "Very well. Bring me the required materials again and I will prepare for you another one.") {
-      event.after = () => { if (owns(event)) save(event.player, { initial: false }); };
+      event.after = () => { if (owns(event)) save(event.player, { ...(credits(state(event.player)) ?? {}), initial: false }); };
     }
   }
   function action(event) {
     const { player, stepId } = event;
-    if (!["RiFs2s", "uDWMj-", "-wRWky", "hOYpYN", "qNLIG9"].includes(stepId) || !owns(event)) return false;
+    if (!["RiFs2s", "uDWMj-", "-wRWky", "hOYpYN"].includes(stepId) || !owns(event)) return false;
     event.handled = true;
     const offer = state(player);
     if (!offer) { event.end = true; return true; }
     if (stepId === "RiFs2s" || stepId === "uDWMj-") {
-      event.box = { items: [stepId === "RiFs2s" ? I.MONKEY_TALISMAN : offer.remains] };
+      // Each item leaves the pack as it is handed over, with its box (capture local 1003132, ticks 6525 and 6541):
+      // from then on it is a credit the spell uses.
+      const talisman = stepId === "RiFs2s";
+      const itemId = talisman ? I.MONKEY_TALISMAN : offer.remains;
+      const credit = talisman ? "talismanCredit" : "remainsCredit";
+      if (!offer.committed && !offer[credit] && player.getInventory().getAmount(itemId) > 0) {
+        player.getInventory().deleteNumber(itemId, 1);
+        save(player, { ...offer, [credit]: true });
+      }
+      event.box = { items: [itemId] };
       return true;
     }
-    if (stepId === "hOYpYN") return true;
-    if (stepId === "qNLIG9") {
-      if (offer.initial && offer.committed) {
-        save(player, null);
-        if (stageOf(player) < CHAPTERS_STAGE) setStage(player, CHAPTERS_STAGE);
-      }
+    if (stepId === "hOYpYN") {
+      // Cut off by a logout it plays again: the exchange stays committed until the curtain falls.
+      chapterThree(event, () => save(player, null));
       return true;
     }
     event.box = { items: [products.get(offer.remains)] };
@@ -161,6 +189,7 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
     if (!offer.talismanCredit) inv.deleteNumber(I.MONKEY_TALISMAN, 1);
     if (!offer.remainsCredit) inv.deleteNumber(offer.remains, 1);
     inv.adds(products.get(offer.remains), 1);
+    player.getPacketSender().sendSoundEffect(SPELL_SOUND, 1, 0, 255);
     save(player, offer.initial ? { ...offer, committed: true } : null);
     return true;
   }

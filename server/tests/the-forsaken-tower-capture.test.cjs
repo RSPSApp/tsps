@@ -230,7 +230,7 @@ test("Undor sends them to Ignisia first; her first talk; then his briefing and s
   const undor = spawn(f, NPC.UNDOR, [1626, 3943, 0]);
   let lines = await play(f, () => h.talk(f, undor));
   assert.equal(lines.at(-1), "Undor: I just need to finish this little job. I'll be with you in a minute. While you're waiting, why not talk to that fiery lass? She'll fill you in on the situation here.");
-  assert.ok(lines.includes("Undor: Well hello there laddie."), "[laddie/lassie] filled");
+  assert.ok(lines.includes("Undor: Well hello there, laddie."), "[laddie/lassie] filled");
 
   place(f, TILE.IGNISIA);
   const ignisia = spawn(f, NPC.IGNISIA, [1634, 3948, 0]);

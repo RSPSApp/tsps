@@ -252,11 +252,12 @@ Captured buying a raft from Shipwright Sam at Port Sarim (rev 241, 2026-10-18) a
 
 From a capture of docking at Port Sarim's buoy and disembarking at its gangplank. The ports are the cache's, in `server/plugins/skills/sailing/data/sailing-ports.json`.
 
-**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 59 rows. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
+**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 62 rows in revision 243. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
 
 **Every port has a docking buoy and a gangplank**, placed by the cache map:
 - the buoy is loc **59769 + port id**, "Buoy" with op "Dock";
 - the gangplank is loc **59835 + port id**, a multiloc on varbit 19104 (Board / Disembark; ports also have Board-previous and Board-friend).
+- The Graveyard (61, revision 243) is outside both runs: its buoy is loc 63924 (`sailing_docking_buoy_the_graveyard`) and its mooring point 63925 (`sailing_mooring_the_graveyard`).
 
 Red Rock and Last Light have neither, so they're left out.
 

@@ -984,11 +984,10 @@ registerDrink({ name: "Beer", chains: [[Items.BEER]], emptyItemId: Items.BEER_GL
 
 // Beer tankard (Wiki): heals 4, Strength +(2 + 4% of base), Attack -(2 + 10% of current), the empty
 // Tankard left. rsprox captures (local 1001364 tick 3056, at 49 Attack / 63 Strength): human_eat, sound
-// 2401, two spam lines, Attack 43, Strength 67. The lines are the Wiki's ("You quaff the beer. You feel
-// slightly reinvigorated... but very dizzy too"), split as the recording splits them. Recorded difference:
-// that recording has no "slightly" ("You quaff the beer. You feel reinvigorated...").
+// 2401, two spam lines, Attack 43, Strength 67. The lines are the recording's (rev 241 910002 tick 3056: "You
+// quaff the beer. You feel reinvigorated..." / "...but very dizzy too."); the Wiki's "slightly" is not sent.
 registerDrink({ name: "Beer tankard", chains: [[Items.BEER_TANKARD]], emptyItemId: Items.TANKARD,
-  drink: { messages: () => ["You quaff the beer. You feel slightly reinvigorated...", "...but very dizzy too."] },
+  drink: { messages: () => ["You quaff the beer. You feel reinvigorated...", "...but very dizzy too."] },
   requiresFoodPermission: true, shareable: false, effect: (player) => {
     heal(player, 4);
     boostSkill(player, Skill.STRENGTH, 2, 0.04);
@@ -1516,16 +1515,18 @@ registerPotion({
 registerPotion({
   name: "Bastion potion",
   chains: [doseChain("BASTION_POTION_4_", "BASTION_POTION_3_", "BASTION_POTION_2_", "BASTION_POTION_1_")],
+  // Wiki Bastion potion: Ranged as a Ranging potion (4 + 10%), Defence as a super defence potion (5 + 15%).
   effect: (player) => {
-    boostSkill(player, Skill.RANGED, 5, 0.15);
+    boostSkill(player, Skill.RANGED, 4, 0.1);
     boostSkill(player, Skill.DEFENCE, 5, 0.15);
   },
 });
 registerPotion({
   name: "Battlemage potion",
   chains: [doseChain("BATTLEMAGE_POTION_4_", "BATTLEMAGE_POTION_3_", "BATTLEMAGE_POTION_2_", "BATTLEMAGE_POTION_1_")],
+  // Wiki Battlemage potion: Magic as a Magic potion (a flat 4), Defence as a super defence potion (5 + 15%).
   effect: (player) => {
-    boostSkill(player, Skill.MAGIC, 4, 0.15);
+    boostSkill(player, Skill.MAGIC, 4, 0);
     boostSkill(player, Skill.DEFENCE, 5, 0.15);
   },
 });
@@ -1907,7 +1908,7 @@ registerDivinePotion({
     applyDivine(
       player,
       (p) => {
-        boostSkill(p, Skill.RANGED, 5, 0.15);
+        boostSkill(p, Skill.RANGED, 4, 0.1);
         boostSkill(p, Skill.DEFENCE, 5, 0.15);
       },
       [Skill.RANGED, Skill.DEFENCE]
@@ -1920,7 +1921,7 @@ registerDivinePotion({
     applyDivine(
       player,
       (p) => {
-        boostSkill(p, Skill.MAGIC, 4, 0.15);
+        boostSkill(p, Skill.MAGIC, 4, 0);
         boostSkill(p, Skill.DEFENCE, 5, 0.15);
       },
       [Skill.MAGIC, Skill.DEFENCE]

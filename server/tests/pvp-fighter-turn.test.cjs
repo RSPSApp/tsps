@@ -39,7 +39,7 @@ function stubSdk(world) {
     get: (_, name) => (...args) => (name in world.queries ? (typeof world.queries[name] === "function" ? world.queries[name](...args) : world.queries[name]) : undefined),
   });
   const write = new Proxy({}, { get: (_, name) => (...args) => { writes.push([name, ...args]); } });
-  const sdk = { client: { read, queries, write, actions: {} }, data: { server: { isFood: () => false }, cache: {} } };
+  const sdk = { client: { read, queries, write, actions: {} }, data: { server: { isFood: () => false, slots: { weapon: 3, ammunition: 13 } }, cache: {} } };
   return { sdk, writes };
 }
 
@@ -89,4 +89,34 @@ test("a monster with no Attack option (a banker that faces it) is not clicked ag
   const state = {};
   for (let i = 0; i < 4; i++) Fighter.turn(sdk, state, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 + i * 600 });
   assert.equal(writes.filter(([name]) => name === "interactNpc").length, 1, "tried once, then left alone");
+});
+
+function rangedWorld(inventory) {
+  const { sdk, writes } = stubSdk({
+    read: { ...baseRead, attacker: MONSTER, inventory: [{ id: 1 }, ...inventory], equipment: [] },
+    queries: { inWilderness: false, canAttack: false },
+  });
+  const WEAPON = 3, AMMO = 13, CROSSBOW = 9185, BOLTS = 9242;
+  sdk.data.server.slots = { weapon: WEAPON, ammunition: AMMO };
+  sdk.data.server.isFood = (id) => id === 1;
+  sdk.data.db = { item: (id) => (id === CROSSBOW ? { ranged: { ammo: [BOLTS], selfAmmo: false } } : null) };
+  const worn = [];
+  worn[WEAPON] = { id: CROSSBOW };
+  const read = sdk.client.read;
+  sdk.client.read = new Proxy(read, { get: (target, name) => (name === "equipment" ? () => worn : target[name]) });
+  return { sdk, writes, BOLTS, WEAPON };
+}
+
+test("a ranged bot with an empty quiver wields the bolts it carries before it clicks Attack", () => {
+  const { sdk, writes, BOLTS } = rangedWorld([{ id: 9242, amount: 50 }]);
+  Gear.equip = (s, id) => { writes.push(["wield", id]); return true; };
+  assert.equal(Fighter.turn(sdk, {}, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 }), "fighting");
+  assert.deepEqual(writes.filter(([name]) => name === "wield"), [["wield", BOLTS]]);
+  assert.ok(!writes.some(([name]) => name === "interactNpc"), "no Attack click the server would refuse");
+});
+
+test("a ranged bot with no ammunition at all takes the weapon off and fights unarmed", () => {
+  const { sdk, writes, WEAPON } = rangedWorld([]);
+  Fighter.turn(sdk, {}, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 });
+  assert.deepEqual(writes.find(([name]) => name === "useEquipmentItem"), ["useEquipmentItem", WEAPON]);
 });

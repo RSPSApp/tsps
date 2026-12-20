@@ -831,7 +831,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, noBotDrops: plan.noBotDrops ?? null };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, noBotDrops: plan.noBotDrops ?? null, retry: plan.retry ?? null };
   const problems = [];
   // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
   if (trigger) {

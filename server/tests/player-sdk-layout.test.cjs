@@ -6,7 +6,7 @@
 //   client/mirror                          what the client was sent and decodes (ClientView, scene, widgets, frames, sync)
 //   client/navigation                      routes, doors, transports and reach: what a client works out about getting somewhere
 //   admin/  data/                          sdk.admin and sdk.data, in topic files too
-//   llm/  runtime/  host/  plan/           sdk.llm; the cores, classification and script runtime; the bots host's bindings; sdk.plan
+//   llm/  runtime/  core/  plan/           sdk.llm; the cores, classification and script runtime; the one door to the game's core; sdk.plan
 // and these rules hold:
 //   1. a topic file's folder is the group of every method in it (folder = group), and a topic is one file (no catch-all file);
 //   2. a method has one home (installing a second one of the same name throws);
@@ -150,13 +150,24 @@ test("requires point one way: read <- queries <- actions, write <- actions; no c
   assert.deepEqual(offenders(), []);
 });
 
+test("no client, admin or data file requires the script supervisor (runtime/ScriptRuntime is the bots host's)", () => {
+  const found = [];
+  for (const file of sourceFiles(SDK)) {
+    const rel = path.relative(SDK, file).split(path.sep).join("/");
+    if (!/^(client|admin|data)\//.test(rel)) continue;
+    const text = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    if (/require\(\s*["'][^"']*ScriptRuntime[^"']*["']\s*\)/.test(text)) found.push(rel);
+  }
+  assert.deepEqual(found, []);
+});
+
 test("the checker catches a require that points the wrong way", () => {
   // read -> queries, queries -> actions and write -> read are not in the table, and nothing client-side lists admin, plan or llm
   assert.ok(!ALLOWED["client/read"].includes("client/queries"));
   assert.ok(!ALLOWED["client/queries"].includes("client/actions"));
   assert.ok(!ALLOWED["client/write"].includes("client/read"));
   for (const folder of Object.keys(ALLOWED).filter((entry) => entry.startsWith("client/") || entry === "data")) {
-    for (const forbidden of ["admin", "plan", "llm", "runtime-host"]) assert.ok(!ALLOWED[folder].includes(forbidden), `${folder} -> ${forbidden}`);
+    for (const forbidden of ["admin", "plan", "llm", "core"]) assert.ok(!ALLOWED[folder].includes(forbidden), `${folder} -> ${forbidden}`);
   }
   // drill: loosen nothing, tighten read to nothing and the real requires show up
   const strict = { ...ALLOWED, "client/read": [] };

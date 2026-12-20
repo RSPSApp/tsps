@@ -57,9 +57,28 @@ function startPotion(sdk, state, combat) {
   return Gear.use(sdk, slot);
 }
 
+/**
+ * A bow or crossbow with nothing to fire is refused by the server on every click. As a player does: wield the ammunition it carries
+ * (a stack in the bag that the weapon fires), and with none, take the weapon off and fight unarmed. True when this turn went on it.
+ */
+function mendAmmo(sdk) {
+  const me = sdk.client.read.self();
+  const slots = sdk.data.server.slots;
+  const worn = sdk.client.read.equipment(me);
+  const weaponId = worn[slots.weapon]?.id ?? -1;
+  const ranged = weaponId > 0 ? sdk.data.db?.item(weaponId)?.ranged : null;
+  if (!ranged || ranged.selfAmmo || !ranged.ammo?.length) return false;
+  if (ranged.ammo.includes(worn[slots.ammunition]?.id)) return false;
+  const spare = sdk.client.read.inventory(me).find((entry) => entry && ranged.ammo.includes(entry.id));
+  if (spare) return Gear.equip(sdk, spare.id);
+  sdk.client.write.useEquipmentItem(slots.weapon);
+  return true;
+}
+
 function attack(sdk, foe) {
   const me = sdk.client.read.self();
   if (sdk.client.read.target(me) === foe || !sdk.client.queries.canAttack(me, foe)) return false;
+  if (mendAmmo(sdk)) return true;
   sdk.client.write.interactPlayer(sdk.client.read.index(foe), "attack");
   return true;
 }
@@ -73,6 +92,7 @@ function fightMonster(sdk, state, monster) {
   const me = sdk.client.read.self();
   const index = sdk.client.read.index(monster);
   if (sdk.client.read.target(me) === monster || state.noAttackOption?.has(index)) return false;
+  if (mendAmmo(sdk)) return true;
   try {
     sdk.client.write.interactNpc(index, "Attack");
   } catch (error) {

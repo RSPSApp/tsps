@@ -241,9 +241,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
   when the wall is not tall. Upstream's; not changed here.
 
 **The runtime and plans**
-* **The stall check is not wired.** `scriptAction` offers `madeProgress` (position, inventory, XP, hitpoints, then the script's
-  `progress`), but no host calls it: a routine that makes no progress runs until it throws (then 5/15/30/60 s back-off, failed after
-  6). Either call it from the bots host with a timeout, or drop it and the `progress` field from the docs.
+* **There is no stall check.** `madeProgress` and the scripts' `progress` field were removed: a routine that makes no progress runs until it throws, and then the plan's `retry` (`{ max, backoffSeconds }`, default 6 failures with 5/15/30/60 s waits) decides.
 * Stalled-action diagnostics: `walkTo` (across planes too) and `sailTo` time out with where they stopped; check that every waiting action
   does (a click the server ignores should end with what it waited for) and that `execution_status` shows it.
 * **Settle-waiting actions never return in a fight.** `actions.interactLoc` (and others that wait for the player to settle) wait for

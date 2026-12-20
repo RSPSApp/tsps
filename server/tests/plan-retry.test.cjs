@@ -40,3 +40,23 @@ test("the host only asks the plan: every scriptAction gets retry, and there is n
   const runtime = read("plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk.js");
   assert.doesNotMatch(runtime, /madeProgress|progressSignature|MAX_FAILURES|BACKOFF_MS/);
 });
+
+test("a deployed plan's own retry, and a row's, reach retryOf (the plan-level one is kept at deploy)", () => {
+  const fs2 = require("node:fs");
+  const os = require("node:os");
+  require("./helpers/sdk-core.cjs");
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+  let n = 0;
+  Plans.reset();
+  Plans._state.file = path.join(fs2.mkdtempSync(path.join(os.tmpdir(), "retry-")), "bot-plans.json");
+  Plan.useHost({
+    deployBots: ({ count }) => ({ spawned: Array.from({ length: count }, () => `Bot${++n}`) }),
+    removeBot: () => {}, setParams: () => {}, entries: () => [], play: () => {}, unplay: () => {}, setup: () => {},
+    scripts: () => new Map([["fighter", {}]]), runs: () => true, api: null,
+  });
+  Plan.save({ id: "crew", name: "Crew", retry: { max: 2 }, rows: [{ script: "fighter", count: 1 }, { script: "fighter", count: 1, retry: { max: 3 } }] });
+  Plan.deploy("crew", { location: { x: 3200, y: 3200, z: 0 }, trigger: "now" });
+  assert.equal(Plans.retryOf("Bot1").max, 2, "the plan's retry");
+  assert.equal(Plans.retryOf("Bot2").max, 3, "a row's wins");
+  assert.deepEqual(Plans.retryOf("Bot1").backoffSeconds, [...Plans.DEFAULT_RETRY.backoffSeconds], "a part left out keeps its default");
+});

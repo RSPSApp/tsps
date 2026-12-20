@@ -302,9 +302,13 @@ class CrabsRoom extends Raid.Room {
     const { CombatType } = Shared.core();
     const type = hit.getCombatType?.();
     const colour = type === CombatType.MAGIC ? CRAB.BLUE : type === CombatType.RANGED ? CRAB.GREEN : CRAB.RED;
+    const current = npc.getNpcTransformationId();
+    const changed = (current > 0 ? current : npc.getId()) !== colour;
     this.colour(npc, colour);
     const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.()) attacker.getCombat().reset();
+    if (changed && attacker?.isPlayer?.() && attacker.getCombat().getTarget() === npc) {
+      attacker.getCombat().clearInteraction(false);
+    }
   }
 
   colour(crab, id, ticks = COLOUR_TICKS) {
@@ -342,6 +346,18 @@ function smashCrab(event) {
   return true;
 }
 
+/** The 2023 Chambers update lets a player swing again on the next tick after attacking a crab. */
+function attackFinished({ attacker, target, method }) {
+  if (!attacker?.isPlayer?.() || !(target?.__coxRoom instanceof CrabsRoom)) return;
+  const room = target.__coxRoom;
+  if (room.completed || room.raid.destroyed || !room.crabs.includes(target)) return;
+  const { CombatType, Equipment, ItemIdentifiers } = Shared.core();
+  const weapon = attacker.getAsPlayer().getEquipment().get(Equipment.WEAPON_SLOT);
+  // The Christmas 2023 follow-up kept the normal delay for spells cast with this staff.
+  if (method.type() === CombatType.MAGIC && weapon?.getId() === ItemIdentifiers.HARMONISED_NIGHTMARE_STAFF) return;
+  attacker.getCombat().setAttackDelay(1);
+}
+
 /** Crabs nip at whoever's near for up to 10 every 4 ticks. */
 function crabCombat(api) {
   const { CombatMethod, CombatType, Animation } = api.core;
@@ -373,6 +389,7 @@ module.exports = function registerCoxCrabs(api) {
     api.onNpcInteraction(name, { Smash: smashCrab });
   }
   api.registerNpcCombatMethodProvider(Object.values(CRAB), crabCombat(api));
+  api.onCustomEvent("combat:attack-finished", attackFinished);
 };
 
 Object.assign(module.exports, { CrabsRoom, stunTicks, NEEDS });

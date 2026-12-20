@@ -288,6 +288,8 @@ Recording 820 has a whole fight (five specials), 3282 the end of one.
 
 Recordings 820 (a whole fight at the portal), 843 and 3389.
 
+Tendril interactions cross perpendicular to the barrier in the current room rotation. The clicked lane is preferred, with the other lane as a fallback if the landing is clipped. If both landing tiles are blocked, players stay on their original side.
+
 - She stings a random grub with 7454 and sound 570; swinging at the portal enrages her and closes the tendrils, and enraged she stings every 3 ticks (sound 819), dropping to flying for a tick every 21. Under attack, the portal fires projectile 1366 every 2 ticks, draining 3 prayer (or 3 hitpoints) from raiders within 8 tiles.
 - A stung grub goes to 71 of 125 hitpoints and loses one a tick. At 0 a soldier hatches (7460, gfx 1365), and the grub is healthy again 37 ticks later; soldiers heal every 5 ticks (gfx 1367, sound 808).
 - The portal falling: everything dies on that tick (7459) with "As the link to the Abyss disintegrates, the abyssal creatures perish."; 2 ticks later they are gone and the boils burst; the pillars close 2 ticks after.

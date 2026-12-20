@@ -57,7 +57,7 @@ test('Echo KBD is the normal dragon in a private lair, configured once, cleaning
   }
   const makeCombat=()=>({reset(){this.resetCount=(this.resetCount??0)+1;},getHitQueue(){return {clear:()=>{this.cleared=true;}};}});
   const api=new Proxy({
-    core:{PrivateArea,Boundary:class{},Location:class{constructor(...args){this.args=args;}},CombatMethod:class{},CombatType:{MAGIC:1,MELEE:2},NpcIdentifiers:{KING_BLACK_DRAGON:239,KING_BLACK_DRAGON_2:2642,KING_BLACK_DRAGON_3:6502},Projectile:{centreOf:n=>n},
+    core:{PrivateArea,Task:class{stop(){}},TaskManager:{submit(){}},Boundary:class{},Location:class{constructor(...args){this.args=args;}},CombatMethod:class{},CombatType:{MAGIC:1,MELEE:2},NpcIdentifiers:{KING_BLACK_DRAGON:239,KING_BLACK_DRAGON_2:2642,KING_BLACK_DRAGON_3:6502},Projectile:{centreOf:n=>n},
       // The spider room's lever, up (the real map's is checked in kbd-lair-arrival.test.cjs).
       MapObjects:{get:(id)=>id===1816?{id:1816}:null}},
     getPrayerHandler:()=>({}),getCombatFactory:()=>({}),

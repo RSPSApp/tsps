@@ -36,8 +36,9 @@ cycle, tornadoes, floor and two-part death: [echo-corrupted-hunllef.md](echo-cor
 the Hespori's fourteen praying flowers, vine wave and harvest: [echo-hespori.md](echo-hespori.md);
 Cerberus' eight-attack style cycles, lava spray, howl with its three rows of souls and half-health
 summon: [echo-cerberus.md](echo-cerberus.md)).
-**The other one, the Echo King Black Dragon, is a placeholder:** it fights exactly like the normal
-King Black Dragon; its Echo-specific attacks and special mechanics are not implemented. The
+**The Echo King Black Dragon fights as the Wiki describes** (`plugins/bosses/kingblackdragon/Echo.KingBlackDragon.js`, [king-black-dragon.md](king-black-dragon.md)): no melee,
+six breaths, four Echo black dragons at half health with the dragon invulnerable until they die, then an enrage. No
+recording of it exists, so how often each breath comes, the flight times and every graphic are ours. The
 recordings found were not searched exhaustively, so others may exist too. Each boss's module and page says what it keeps.
 
 Source: [Echo bosses and echo equipment](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Echo_bosses_and_echo_equipment)
@@ -149,8 +150,7 @@ preparation and the kit don't, since the Echo run skips the first and supplies t
 
 ## Not implemented
 
-For the placeholder (the King Black Dragon): Echo special attacks and phases, Echo floors, and anything else the
-Wiki describes that the normal fights lack. Whether an Echo kill
+Whether an Echo kill
 counts toward a Slayer task is unverified; the normal boss's rule applies.
 
 Captures of Echo mechanics, for that follow-up:

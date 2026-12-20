@@ -7,7 +7,7 @@
  * band, so a Novice game fights at low levels and a Veteran game with the full presets.
  */
 
-const { eligibleKits, kitCombatLevel } = require("./PvpKits.BotScripts");
+const { eligibleKits, kitCombatLevel, pickKit } = require("./PvpKits.BotScripts");
 const { getPvpProfile } = require("./PvpProfileRegistry.BotScripts");
 
 const TIER_PROFILE_IDS = Object.freeze({
@@ -23,7 +23,7 @@ const TIER_BANDS = Object.freeze({
 });
 
 /**
- * A deterministic kit for `tier`: the `index`th of the kits that fit, by id. `style` (melee,
+ * A deterministic kit for `tier`: the `index`th of the kits that fit, by id (-1 draws by weight). `style` (melee,
  * range, hybrid) keeps one style; `band` overrides the tier's level band (Bounty Hunter narrows
  * it to the levels a player can be matched with); `excludeF2p` leaves out the free-to-play kits
  * (members-only minigames). With no kit of the style in the band, the style's nearest levels.
@@ -33,7 +33,9 @@ function pickTierKit(tier, { index = 0, style = null, band = TIER_BANDS[tier], e
   profileId = TIER_PROFILE_IDS[tier] } = {}) {
   if (!TIER_PROFILE_IDS[tier] || !band) return null;
   const profile = getPvpProfile(profileId);
-  const styled = eligibleKits({ f2p: excludeF2p ? false : null, style, profile });
+  const options = { f2p: excludeF2p ? false : null, style, profile };
+  if (index === -1) return pickKit({ ...options, band });
+  const styled = eligibleKits(options);
   const level = (kit) => kitCombatLevel(kit, profile);
   let pool = styled.filter((kit) => level(kit) >= band.min && level(kit) <= band.max);
   if (pool.length === 0 && styled.length > 0) {

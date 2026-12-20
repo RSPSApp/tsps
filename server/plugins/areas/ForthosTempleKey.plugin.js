@@ -47,7 +47,6 @@ const FAITH_MESSAGES = [
   [50, "The shrine is cold to the touch, you do not sense any divine presence."],
   [0, "The shrine is icy to the touch, you do not sense any divine presence."],
 ];
-const BANK_TABS = 10;
 const BURNER_TILE = { x: 1810, y: 9951, z: 0 };
 const CHAMBER_LANDING = [1810, 9954, 0];
 const OUTSIDE_LANDING = [1810, 9960, 0];
@@ -83,10 +82,9 @@ function dragonstones(player) {
   return player.getInventory().getAmount(core.ItemIdentifiers.DRAGONSTONE);
 }
 
+/** Carried or banked (Bank.owns: a bank placeholder, the id at amount 0, holds nothing). */
 function holds(player, itemId) {
-  if (player.getInventory().contains(itemId)) return true;
-  for (let tab = 0; tab < BANK_TABS; tab++) if (player.getBank(tab)?.contains(itemId)) return true;
-  return false;
+  return core.Bank.owns(player, itemId);
 }
 
 /** Olbertus' transcript for the player's state: possessed until the trade, then freed (the coin again if it is lost). */

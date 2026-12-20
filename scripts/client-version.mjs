@@ -6,10 +6,52 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-// Directories that are never source: dependencies, build output and generated interface files.
-// A download without .git cannot ask git which files are ignored, so these stand in for .gitignore.
-const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "build"]);
-const SKIPPED_PATHS = new Set(["client/public/browser-host/interfaces"]);
+// Directories that are never source: dependencies, build output, Yarn state and generated interface files.
+// A download without .git cannot ask git which files are ignored, so these stand in for .gitignore and
+// keep its anchoring: the root file's "/node_modules", "/client/build" and the rest name one directory each,
+// so a tracked source folder called "build" elsewhere is hashed, as git hashes it.
+const SKIPPED_PATHS = new Set([
+    ".git",
+    "node_modules",
+    "build",
+    "client/node_modules",
+    "client/build",
+    "client/.yarn",
+    "client/.plugin-preview",
+    "client/tests/artifacts",
+    "client/public/browser-host/interfaces",
+    // server/.gitignore: ".yarn/*" (install-state.gz after every yarn install).
+    "server/.yarn",
+    ".github/scripts/client-release/node_modules",
+]);
+
+// .gitignore patterns with no slash match a file or folder name at any depth. A zip user can have any of
+// these (an .env.local override, a Finder .DS_Store, a failed install's yarn-error.log), and git never lists them.
+const IGNORED_NAMES = new Set([
+    ".DS_Store", ".pnp.js", "tmp", ".tmp", "logs", ".claude", ".codex", ".idea", ".vercel",
+    "references", "toolkit", "AGENT.md", "AGENTS.md", "CLAUDE.md", "FEATURE_PROMPT.txt", "cs2src",
+]);
+const IGNORED_NAME_PATTERNS = [/^\.env/, /^npm-debug\.log/, /^yarn-debug\.log/, /^yarn-error\.log/, /\.jar$/, /\.discord\.md$/];
+// "caches/" and ".dev-notes/" end in a slash, so they match folders only.
+const IGNORED_DIRECTORY_NAMES = new Set(["caches", ".dev-notes"]);
+// server/.gitignore's names with no slash, which match at any depth below server/.
+const IGNORED_SERVER_NAMES = new Set(["node_modules", "dist", "Function", "Server", "package-lock.json"]);
+const IGNORED_SERVER_DIRECTORY_NAMES = new Set(["logs", "caches"]);
+
+function ignoredName(path, name, directory) {
+    // "!.env.example" re-includes it at any depth; "!/AGENTS.md" and "!/CLAUDE.md" only at the root.
+    if (name === ".env.example" || (!path.includes("/") && (name === "AGENTS.md" || name === "CLAUDE.md"))) return false;
+    if (IGNORED_NAMES.has(name) || IGNORED_NAME_PATTERNS.some(pattern => pattern.test(name))) return true;
+    if (directory && IGNORED_DIRECTORY_NAMES.has(name)) return true;
+    // "**/.vitepress/cache" and "**/.vitepress/dist".
+    if (directory && /(?:^|\/)\.vitepress\/(?:cache|dist)$/.test(path)) return true;
+    if (!path.startsWith("server/")) return false;
+    return IGNORED_SERVER_NAMES.has(name) || (directory && IGNORED_SERVER_DIRECTORY_NAMES.has(name));
+}
+
+function skippedDirectory(path, name) {
+    return SKIPPED_PATHS.has(path) || ignoredName(path, name, true);
+}
 
 // The release workflow lists plain files, "dir/", "dir/**" and "name*.ext" patterns.
 function pathPattern(spec) {
@@ -34,8 +76,8 @@ function listFilesWithoutGit(repositoryRoot, paths) {
         for (const entry of entries) {
             const child = relative ? posix.join(relative, entry.name) : entry.name;
             if (entry.isDirectory()) {
-                if (!SKIPPED_DIRECTORIES.has(entry.name) && !SKIPPED_PATHS.has(child)) walk(child);
-            } else if (entry.isFile() && patterns.some(pattern => pattern.test(child))) {
+                if (!skippedDirectory(child, entry.name)) walk(child);
+            } else if (entry.isFile() && !ignoredName(child, entry.name, false) && patterns.some(pattern => pattern.test(child))) {
                 found.add(child);
             }
         }
@@ -47,7 +89,9 @@ function listFilesWithoutGit(repositoryRoot, paths) {
         const parent = posix.dirname(fixed);
         return parent === "." ? "" : parent;
     }));
-    for (const start of starts) walk(start);
+    for (const start of starts) {
+        if (!skippedDirectory(start, posix.basename(start))) walk(start);
+    }
     return [...found];
 }
 

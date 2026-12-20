@@ -1,11 +1,11 @@
 ---
 quest: Heroes' Quest
 key: heroes_quest
-status: in-progress
-tested: 2026-12-07
+status: passed-with-issues
+tested: 2026-12-18
 tester: agent
 model: claude-opus-5-5
-commit:
+commit: ef806810e7
 cache: osrs-242_2026-11-03
 start: checkpoint
 travel: manual
@@ -13,8 +13,11 @@ travel: manual
 
 # Heroes' Quest
 
-No native playthrough recorded. A checkpoint run checked the fire feather and ice gloves drops, taking
-the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplayed.
+The Phoenix Gang route was played from the start to the guild door (2026-12-18), with the stages,
+dialogue boxes, journal and reward scroll matched to two RSProx recordings of a Phoenix run. The
+Black Arm route has no recording; it follows the Wiki and was played up to Trobert, with the rest
+covered by tests. The feather and lava eel were given by setup for the final hand-in; their own
+steps have tests and the 2026-12-07 run below.
 
 ## Deviations
 
@@ -27,9 +30,39 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
   the chest gives them a candlestick, and there is no misc. key or candlestick hand-over. Reason: a
   partner from the other gang is often not online on a low-population server, so requiring one
   would block the quest. See the header of `server/plugins/quests/quests/HeroesQuest.Quest.js`.
+  Since 2026-12-18 the keyring falls on the tile where Grip dies, as in the recording (where the
+  Black Arm partner picks it up), instead of going into the killer's bag. A Phoenix killer who
+  owns no candlestick is handed one with "A rival gang member collects a candlestick from the
+  Treasure Room for you." (our line; live has the partner's hand-over), and Pete's side door
+  opens for a Phoenix member at stages 4 and 5 without the misc. key (live: the key from the
+  Black Arm partner).
 
 ## Findings
 
+- **fixed** (2026-12-18) Closing the chat on "You hand Straven the candlestick." lost the candlestick
+  without the armband. The armband now replaces the candlestick, in its slot and with stage 6, on the
+  armband box (HeroesQuest-PhoenixGangPt2 tick 469); Katrine's hand-in works the same way. #8297
+- **fixed** (2026-12-18) Phoenix route against the recordings HeroesQuest-PhoenixGangPt1 and
+  HeroesQuest-PhoenixGangPt2: the stage now moves on the recorded line each time (Achietties'
+  item list 1, Straven's "gherkin" line 2, Alfonse's wink 3, Charlie's side-entrance line 4,
+  Grip's death 5, Straven's armband 6, the reward 15), not on menu choices. The candlestick,
+  armband and misc. key hand-ins are the recorded statement and item boxes; Straven gives a spare
+  armband to a player who lost theirs; Blamish snail slime gives a sample bottle with the Herblore
+  message; oil on the rod returns the vial. The journal is rebuilt from the recorded pages, and
+  the reward scroll shows the recorded rewards text and the dragon battleaxe, with no item given.
+  Achietties answers the guild door for a player who has not finished.
+- **fixed** (2026-12-18) Scarface Pete's mansion: the kitchen door (Alfonse refuses before the
+  password), the kitchen wall panel (Push), Pete's side door (locked; the misc. key opens it), the
+  treasure room door (needs Grip's keyring) and the candlestick chest (opens and closes; Search
+  gives two candlesticks with two free slots) now work. Grip spawned at 2774,3192 and wandered out
+  of sight of the side room, so the Phoenix player could not attack him; he now spawns on
+  2775,3197 and paces 2774-2775, as recorded.
+- **fixed** (2026-12-18) Black Arm route (no recording; Wiki order): Grubor's hideout door
+  (2626) opens after his password, the papers go to Grip, his keyring is taken off the floor
+  where he dies, the chest gives the candlesticks, and Katrine hands over the armband.
+- **open** (2026-12-18) The drinks-cabinet lure with Grip (Black Arm, whisky) is not implemented.
+- **open** (2026-12-18) The transcript has Achietties say "the relevant contacts" where the
+  recording has "relevant contacts"; to correct at the dumper source.
 - **fixed, partial #7029** (2026-12-08) After accepting the I.D. papers, Grip's ordinary
   Talk-to uses his canonical repeat duty menu instead of the drinks-cabinet scene. The initial
   and repeat miscellaneous-key receive actions give one carried key, refuse a full bag without
@@ -69,6 +102,25 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
 - **open** The solo route above is a documented deviation from live, not a defect to fix. #4305
 
 ## Runs
+
+### 2026-12-18 · agent · claude-opus-5-5
+
+- **Start:** fresh accounts set up through the agent MCP (prerequisite quests complete, skills
+  set, Shield of Arrav gang attribute, Heroes' Quest at 0), placed at the Heroes' Guild; a
+  Black Arm account placed outside Grubor's door at stage 7.
+- **Route:** Achietties (start), `travel_to` the Phoenix hideout under Varrock (Straven), ship
+  from Ardougne to Brimhaven, Alfonse (gherkin), kitchen door, Charlie, kitchen panel, garden,
+  side door with the misc. key not carried, killed Grip with Fire Strike from the side room,
+  Port Sarim boat and `travel_to` back to Straven, then Achietties with the feather and cooked
+  lava eel given by setup; the guild door. Black Arm: Grubor's door, password, Trobert.
+- **Result:** varp 188 went 0, 1 (after the item list line), 2, 3 (with the wink), 4 (on
+  Charlie's line), 5 (Grip's death, candlestick handed over), 6 (armband item box), 15. The
+  reward took the feather, eel and armband, gave 3,075 Attack XP once and the other skills'
+  XP, and the guild door let the player in. Grubor's door refused at stage 7 and, after "Four
+  leaved clover.", stage 8 opened it; Trobert's briefing played.
+- **Not checked:** the feather and eel steps in this run (tests and the 2026-12-07 run), the
+  Black Arm route past Trobert in game (tests cover Garv, Grip, the treasure room and Katrine),
+  a two-player hand-over, the drinks cabinet.
 
 ### 2026-12-07 · agent · claude-opus-5-5
 

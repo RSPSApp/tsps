@@ -321,7 +321,7 @@ function stepTrap(player, span, previous = null) {
     }
   }
   state.lastTrap = kind;
-  const outcome = !underLevel && rollTrap(kind, level) ? "pass" : "fail";
+  const outcome = !underLevel && Shared.trapRoll(player, kind, rollTrap(kind, level)) ? "pass" : "fail";
   const at = player.getLocation();
   const dir = heading(span, { x: at.getX(), y: at.getY() }, previous);
   const core = Shared.core();

@@ -74,7 +74,7 @@ function onAgilityObstacle({ player, objectId, method, location }) {
   if (GRAPPLE_IDS.has(objectId) && method === "grapple" && atNorthWall(location, 0)) {
     const previous = Number(player.getAttribute(GRAPPLE_ATTRIBUTE) ?? 0);
     player.setAttribute(GRAPPLE_ATTRIBUTE, Date.now());
-    if (!previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.grapple);
+    if (!previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.grapple, 1);
     return;
   }
   if (!JUMP_DOWN_IDS.has(objectId) || !atNorthWall(location, 1)) return;

@@ -6,7 +6,7 @@ relies on. Behaviour the [Wiki](https://oldschool.runescape.wiki/w/Alchemical_Hy
 states (max hits, damage, poison, the phase thresholds) follows the Wiki. Where a recording
 disagrees with a Wiki value, the Wiki is used and the recording is listed as a **recorded
 difference** (chosen under the Wiki-first rule before #7980; see
-[sources.md](../server/docs/agents/sources.md)).
+[sources.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/sources.md)).
 
 The recordings are the user's own rsprox captures 1000143, 1000471, 1000473, 1000480 and 1000497
 (revision 227, December 2024, 150+ kills from kill counts 1 to 99, two accounts). They are indexed in

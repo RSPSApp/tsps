@@ -351,7 +351,7 @@ export class MapRegionReplacementManager {
 
     const sourcePath = this.resolveSourcePath(source);
     if (sourcePath.toLowerCase().endsWith(".pack")) {
-      return this.readPackSource(regionId, sourcePath);
+      return this.readRegionPack(regionId, sourcePath);
     }
 
     throw new Error(
@@ -359,7 +359,7 @@ export class MapRegionReplacementManager {
     );
   }
 
-  private static readPackSource(
+  public static readRegionPack(
     regionId: number,
     packPath: string
   ): { terrainData: Uint8Array; objectData: Uint8Array | null; resolvedSource: string } {

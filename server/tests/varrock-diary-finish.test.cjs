@@ -7,6 +7,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Item } = require("../dist/game/model/Item");
 const diary = require("../plugins/achievements/diaries/VarrockDiaryFinish.AchievementDiaries");
+const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const apothecary = require("../plugins/npcs/Apothecary.plugin");
 const gertrude = require("../plugins/npcs/Gertrude.plugin");
 const asyff = require("../plugins/npcs/Asyff.plugin");
@@ -48,6 +49,7 @@ function diaryFixture(t) {
   const api = {
     core,
     persistAttribute() {},
+    onPlayerLogin() {},
     onNpcInteraction() {},
     onCustomEvent(name, handler) {
       const handlers = events.get(name) ?? [];
@@ -58,6 +60,7 @@ function diaryFixture(t) {
       for (const handler of events.get(name) ?? []) handler(event);
     },
   };
+  Progress(api);
   diary.register(api);
   api.onCustomEvent("diary:task", (event) => { tasks.push(event); taskKeys.add(event.task); });
   return { player, api, messages, tasks, taskKeys };
@@ -119,8 +122,13 @@ test("the spottier cape task needs Asyff's trade and then the cape worn", (t) =>
   f.player.getEquipment().setItem(core.Equipment.CAPE_SLOT, null);
   f.api.emitCustomEvent("asyff:spottier-cape-traded", { player: f.player, capeId: Y.SPOTTIER_CAPE });
   assert.equal(f.taskKeys.has(D.TASK.spottierCape), false, "traded but not worn");
+  assert.deepEqual(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [
+    "<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>",
+  ], "trading the spottier cape is stage 1");
 
   wear(f, core.Equipment.CAPE_SLOT, Y.SPOTTIER_CAPE);
+  assert.equal(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1,
+    "equipping completes without another stage line");
   assert.equal(f.taskKeys.has(D.TASK.spottierCape), true);
 });
 

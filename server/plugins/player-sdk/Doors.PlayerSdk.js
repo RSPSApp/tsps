@@ -12,10 +12,18 @@ const DOOR_NAMES = new Set([
 
 const TOLL_OPTION = /^pay-toll\((\d+)gp\)$/i;
 
-/** The object as this player sees it: multi-locs (Al Kharid's toll gate) resolve per player. */
-function definitionFor(object, player) {
+/** What the client was told of its variables (the packet mirror), shaped as the cache's multi-loc lookup reads them. */
+function clientVars(player, World = core().World, cache = undefined) {
+  const View = require("./ClientView.PlayerSdk");
+  const vars = View.track(player, World).widgets.vars;
+  const sender = { getVarbit: (id) => View.varbitOf(vars, id, cache), getVarp: (id) => vars.varps[id] ?? 0 };
+  return { getPacketSender: () => sender };
+}
+
+/** The object as this player sees it: multi-locs (Al Kharid's toll gate) resolve per player, from the variables it was sent. */
+function definitionFor(object, player, World) {
   try {
-    return (player && core().ObjectDefinition.forPlayer(object.getId(), player)) ?? object?.getDefinition?.();
+    return (player && core().ObjectDefinition.forPlayer(object.getId(), clientVars(player, World))) ?? object?.getDefinition?.();
   } catch {
     return object?.getDefinition?.();
   }
@@ -32,13 +40,17 @@ function passOption(object, player) {
     return 0;
   }
   const options = definition.getInteractions?.() ?? [];
-  const tollIndex = options.findIndex((action) => TOLL_OPTION.test(String(action ?? "")));
-  if (tollIndex >= 0) {
-    return tollIndex + 1;
-  }
-  // Some gates (60760/60763 in the Lumbridge cow field) offer "Release" instead.
-  const openIndex = options.findIndex((action) => /^(open|release)$/i.test(String(action ?? "")));
-  return openIndex + 1;
+  return options.indexOf(passName(options)) + 1;
+}
+
+/**
+ * Of a door's or gate's options, the one that gets a player through: a toll ("Pay-toll(10gp)") before "Open",
+ * which on a toll gate starts a guard dialogue instead (Al Kharid lists Open first); else "Open", or "Release"
+ * (gates 60760/60763 in the Lumbridge cow field). undefined when it has none.
+ */
+function passName(options) {
+  const list = (options ?? []).map((action) => String(action ?? ""));
+  return list.find((action) => TOLL_OPTION.test(action)) ?? list.find((action) => /^(open|release)$/i.test(action));
 }
 
 /** Whether the object is a closed door or gate this player can get through. */
@@ -46,4 +58,4 @@ function isClosedDoor(object, player) {
   return passOption(object, player) > 0;
 }
 
-module.exports = { DOOR_NAMES, TOLL_OPTION, definitionFor, passOption, isClosedDoor };
+module.exports = { DOOR_NAMES, TOLL_OPTION, clientVars, definitionFor, passOption, passName, isClosedDoor };

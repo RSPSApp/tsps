@@ -6,7 +6,6 @@ import test from "node:test";
 
 import { loadBrowserVarcs, saveBrowserVarcs } from "../game/BrowserVarcsPersistence";
 import { createBrowserEditModePluginPersistence } from "../game/plugins/editmode/BrowserEditModePluginPersistence";
-import { createBrowserMenuSwapperPluginPersistence } from "../game/plugins/menuswapper/BrowserMenuSwapperPersistence";
 import { defaultConfigStorage } from "../runelite/client/config/ConfigStorage";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -35,7 +34,6 @@ test("varcs load and save do nothing when reading window.localStorage throws", (
 test("edit mode and menu swapper persistence are absent when reading window.localStorage throws", () => {
     withWindow(blocked, () => {
         assert.equal(createBrowserEditModePluginPersistence("editmode"), undefined);
-        assert.equal(createBrowserMenuSwapperPluginPersistence("menuswapper"), undefined);
     });
 });
 

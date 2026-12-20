@@ -132,6 +132,11 @@ function defineAreas() {
       return "The Hueycoatl (private)";
     }
 
+    /** A copy of the Varlamore arena: league tasks judge its tiles as the arena's (Common.LeagueTasks sourceTile). */
+    countsAsSourceMap() {
+      return true;
+    }
+
     isMulti() {
       return true;
     }

@@ -437,7 +437,9 @@ function rakeStep(player, work) {
 function rake(player, patch) {
     const state = stateFor(player, patch);
     if (state.crop || state.scarecrow || !state.weeds) return false;
-    if (!give(player, Data.itemId("Weeds"))) return false;
+    // A full inventory does not stop the rake: the weed is lost without a message, the XP is still given
+    // (rsprox capture 2026-12-17, two Civitas illa Fortis allotments, ticks 162-194; GardenOfTraquility ticks 196, 200).
+    if (!player.getInventory().isFull()) give(player, Data.itemId("Weeds"));
     state.weeds--;
     state.nextAt = Model.nextGrowth(Date.now(), Data.FORMULAS.growth.tickMinutes, farmFor(player).offset, 1);
     award(player, 4, patch);
@@ -554,7 +556,7 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
             if (barbarian?.smashing && barbarian.autoSmash) {
                 player.sendMessage("You smash the empty plant pot to dust.");
                 if (barbarian.smashing === 1 && crop.type !== "SPIRIT_TREE") barbarian.smashing = 2;
-            } else player.getInventory().addItem(new core.Item(Data.itemId("Plant pot")));
+            } else player.getInventory().addItem(new core.Item(Data.itemId("Empty plant pot"))); // rsprox local 1001562 (rev 241): plantpot_empty
         }
         if (bareHanded && barbarian.planting === 1) {
             barbarian.planting = 2;
@@ -875,12 +877,14 @@ function harvest(player, patch) {
     const left = pickedAmount - (Number.isSafeInteger(pick.stored) ? Math.min(pickedAmount, Math.max(0, pick.stored)) : 0);
     const sack = crop.type === "HERB" && picked === produce && Guild.openHerbSack(player);
     if (left > 0 && !(sack && Guild.storeCrop(player, sack, produce, left)) && !give(player, picked, left)) return false;
-    // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss").
-    core.PluginManager.emitCustomEvent("farming:harvested", { player, crop: crop.key, patch, itemId: picked, amount: pickedAmount, region: ((patch.x >> 6) << 8) | (patch.y >> 6) });
+    // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss"); `experience`: the pick's Farming XP;
+    // `baseExperience`: its XP before the `farming:pick` modifiers (Soul Harvest's shards, Wiki: "prior to XP multipliers").
+    const harvestXp = Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience;
+    core.PluginManager.emitCustomEvent("farming:harvested", { player, crop: crop.key, patch, itemId: picked, amount: pickedAmount, experience: harvestXp, baseExperience: experience, region: ((patch.x >> 6) << 8) | (patch.y >> 6) });
     if (blessing) player.getInventory().deleteNumber(Data.itemId("Bologa's blessing"), 1);
     if (pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
-    award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
+    award(player, harvestXp, patch);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
     const chance = saveLifeChance(player, patch, crop, level, attas);
     if (!variableYield(crop) || Math.random() >= chance) {
@@ -1185,8 +1189,10 @@ function itemOnObject(event) {
         if (!hasLevel(player, SCARECROW_LEVEL, "scarecrow")) return;
         player.getInventory().deleteNumber(id, 1); state.scarecrow = true;
         core.PluginManager.emitCustomEvent("farming:scarecrow", { player, patch });
-    } else if (id === Data.itemId("Plant pot")) fillPlantPot(player, patch, state, id);
-    else player.sendMessage("Nothing interesting happens.");
+    } else if (id === Data.itemId("Empty plant pot") || id === Data.itemId("Plant pot")) {
+        // "Plant pot" (5356) is an unused cache item that planting a sapling used to return here: saves may still hold some.
+        fillPlantPot(player, patch, state, id);
+    } else player.sendMessage("Nothing interesting happens.");
     syncPatch(player, patch);
 }
 function itemOnItem(event) {
@@ -1432,6 +1438,10 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         plantExperiencePending: true };
     syncAutomaticPatch(player, patch);
     if (usedSeed) Vault.refreshOpen(player);
+    // Live (rsprox 227/910264): the relic's line, when the seed was kept, then the Leprechaun's, both spam, on the replant's tick.
+    if (typeof rules.message === "string") spam(player, rules.message);
+    const planted = core.ItemDefinition.forId(stock.id)?.getName?.();
+    if (planted) spam(player, `The Leprechaun planted your ${planted}.`);
 }
 
 function advanceFarm(player, now = Date.now()) {

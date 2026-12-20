@@ -11,9 +11,16 @@ import { FontType } from "./FontType";
 import { Keybind, keybindLike } from "./Keybind";
 
 export const CONFIG_PREFIX = "rl.config.";
+export const HUB_STATE_GROUP = "pluginHub";
 
 function keyPath(group: string, key: string): string {
     return `${CONFIG_PREFIX}${group}.${key}`;
+}
+
+// A new hub choice always wins, including an explicit removal.
+export function readHubState(storage: ConfigStorage, key: string): string | undefined {
+    const saved = storage.getItem(keyPath(HUB_STATE_GROUP, key)) ?? storage.getItem(keyPath("runelite", key));
+    return saved === "true" || saved === "false" || saved === "removed" ? saved : undefined;
 }
 
 function itemKey(item: ConfigItemDef, property: string): string {
@@ -139,6 +146,10 @@ export class ConfigManager {
         return config;
     }
 
+    getHubState(key: string): string | undefined {
+        return readHubState(this.storage, key);
+    }
+
     getConfiguration(group: string, key: string): string | undefined {
         const raw = this.storage.getItem(keyPath(group, key));
         return raw === null ? undefined : raw;
@@ -207,7 +218,7 @@ export class ConfigManager {
         return this.storage.getItem(key);
     }
 
-    /** Used by the plugin manager for its own keys (group "runelite"). */
+    /** Used by the plugin manager for its own keys. */
     addListener(listener: (event: ConfigChanged) => void): () => void {
         this.listeners.add(listener);
         return () => this.listeners.delete(listener);

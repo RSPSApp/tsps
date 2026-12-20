@@ -37,7 +37,7 @@ From rsprox 233/00468:
 
 - **A spade already in the inventory:** the Wiki (Spade (scenery), revision 15319265) gives a spade only "if the player does not currently have one in their inventory". No source has a message for it. Ours: "You already have a spade.", a tick after the arrival like the full-inventory line, after "You already have an axe.", the refusal of the logs with a bronze axe in them (Wiki, Transcript:Logs (bronze axe), revision 15371890). Similar scenery that refuses answers with a line of its own (the Camdozaal pickaxe barrel, the sled).
 - **Other placements:** the Wiki (revision 15319265) also has the loc at Battlefront (three) and in Civitas illa Fortis, where rsprox 237/01105 shows its empty version. They are handled the same way. Other spades with a Take option belong to their quests: Corsair Curse handles the one on the Corsair Cove beach (`sand_withspade`), and Beneath Cursed Sands the one in the Ruins of Ullek.
-- **Respawn:** 50 ticks after the take, from the Wiki's "roughly 30 seconds" (revision 15319265). In 00468 the spade came back 77 ticks after the take (tick 326), a single sample. The Wiki's Item spawn page (revision 15320105) scales item respawns by world population, which might explain the difference; nothing in TSPS scales respawns by population.
+- **Respawn:** 77 ticks after the take: in 00468 the empty loc replaced the spade on tick 249 and the spade came back on tick 326, a single sample. The Wiki says "roughly 30 seconds" (50 ticks, revision 15319265) and its Item spawn page (revision 15320105) scales item respawns by world population, which might explain the difference; a normal-world recording outranks the Wiki, so 77 is used, and nothing in TSPS scales respawns by population.
 
 ## Chicken coops
 

@@ -157,7 +157,7 @@ export class IntMinHeap {
     private heap: Int32Array;
     private count = 0;
 
-    constructor(private readonly graph: NodeGraph, initialCapacity: number) {
+    constructor(private readonly graph: Pick<NodeGraph, "compareCost">, initialCapacity: number) {
         this.heap = new Int32Array(Math.max(1, initialCapacity));
     }
 

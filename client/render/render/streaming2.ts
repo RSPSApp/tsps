@@ -236,6 +236,7 @@ export async function queueLoadMap(host: WebGLOsrsRendererHost,
         const input: SdMapLoaderInput = snapshotMapInput({
             mapProfileEnabled: isMapProfileEnabled(),
             persistentCache: true,
+            weatherGround: !!host.osrsClient.clientPlugins.realWeather()?.weather,
             minimapLevel: host.getPlayerRawPlane(),
             mapX,
             mapY,

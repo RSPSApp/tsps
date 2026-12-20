@@ -26,6 +26,15 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 // Matthias's transcript (npc-dialogues.json): the line that shows the falcon landing on the lent glove.
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
+// The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox 920669, rev 243, t5812/t5818):
+// current_hint_arrow 5, a reset and the NPC arrow with the catch line, before the falcon is drawn (the
+// client resolves the NPC index each frame); 0 and a reset when it is retrieved.
+const CATCH_MESSAGE = "The falcon successfully swoops down and captures the kebbit.";
+// rsprox 920669 (rev 243): the fur and bones fit (t5818), or the pack is full and nothing is given (t6067).
+const RETRIEVE_MESSAGE = "You retrieve the falcon as well as the fur of the dead kebbit.";
+const RETRIEVE_EMPTY_MESSAGE = "You retrieve the falcon.";
+const HINT_ARROW_VARBIT = "current_hint_arrow";
+const HINT_ARROW_NPC = 5;
 const NO_SPACE_MESSAGE = "You'll need to clear some space in your pack to catch this impling without a jar.";
 // A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051) or one netted without a jar
 // (capture 1001961, rev 242): the grab or throw, the creature's out-of-hands graphic and sound 7870
@@ -34,6 +43,10 @@ const RELEASE_SOUND = 7870;
 const RELEASE_DELAY = 45;
 const RELEASE_HEIGHT = 190;
 const RELEASED_TICKS = 1;
+// A caught butterfly is back 7 ticks after it is gone (rsprox captures, rev 240-243: ruby, sapphire and snowy, 7,391
+// of 7,397). No recording shows a moth come back: the previous 10 is kept.
+const BUTTERFLY_RESPAWN_TICKS = 7;
+const MOTH_RESPAWN_TICKS = 10;
 // A missed net throw at a butterfly or moth plays flapping_1 on the throw tick, says nothing and is
 // followed by another try 4 ticks later (rsprox captures 1001961, 1001959, rev 242, as reported in
 // review). No capture has a barehanded miss: ours does the same.
@@ -157,7 +170,8 @@ function catchFalcon(player, npc, def) {
     falcons.set(player, state); caught.set(falcon, state);
     npc.performGraphic(H.core.Graphic.delayed(FALCON_HIT_GRAPHIC, hitDelay));
     hide(npc, 10, hitTicks);
-    player.sendMessage("Your falcon catches the kebbit. Retrieve it to collect the catch.");
+    pointAtFalcon(state);
+    player.sendMessage(CATCH_MESSAGE);
   }, cancel)) { cancel(); return; }
   hit = chance(player, def);
   gloves(player, I.FALCONERS_GLOVE);
@@ -197,8 +211,12 @@ function prey(def) {
 function collect(player, npc, def) {
   const generated = { player, npc, npcId: def.npc, drops: prey(def), handled: false };
   H.api.emitCustomEvent("npc-drops:generated", generated);
-  if (generated.handled) return;
-  for (const drop of generated.drops) catchExchange(player, [], [[drop.itemId, drop.amount]]);
+  if (generated.handled) return true;
+  let fur = false;
+  for (const drop of generated.drops) {
+    if (catchExchange(player, [], [[drop.itemId, drop.amount]]) && drop.itemId === def.fur) fur = true;
+  }
+  return fur;
 }
 
 function retrieve({ player, npc }) {
@@ -208,15 +226,34 @@ function retrieve({ player, npc }) {
   if (!npc.isVisible() || !nearby(player, npc)) return true;
   begin(player, 1, ANIM.PICKUP, () => {
     if (caught.get(npc) !== state) return;
-    collect(player, npc, state.def);
+    player.sendMessage(collect(player, npc, state.def) ? RETRIEVE_MESSAGE : RETRIEVE_EMPTY_MESSAGE);
     xp(player, state.def.xp, "falconry", state.def.npc);
     removeFalcon(state);
   });
   return true;
 }
 
+function pointAtFalcon(state) {
+  const sender = state.player.getPacketSender();
+  const varbit = H.core.CacheDefinitions.getVarbitId(HINT_ARROW_VARBIT);
+  if (varbit != null) sender.sendVarbit(varbit, HINT_ARROW_NPC);
+  sender.clearHintArrow();
+  sender.sendEntityHint(state.falcon);
+  state.hinted = true;
+}
+
+function clearFalconHint(state) {
+  if (!state.hinted) return;
+  state.hinted = false;
+  const sender = state.player.getPacketSender();
+  const varbit = H.core.CacheDefinitions.getVarbitId(HINT_ARROW_VARBIT);
+  if (varbit != null) sender.sendVarbit(varbit, 0);
+  sender.clearHintArrow();
+}
+
 function removeFalcon(state) {
   caught.delete(state.falcon); falcons.delete(state.player);
+  clearFalconHint(state);
   H.api.removeNpc(state.falcon);
   state.falcon.getPrivateArea()?.detach(state.falcon);
   if (hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
@@ -277,7 +314,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
     releaseCatch(player, npc, def);
     player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
   } else {
-    hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+    hideCaught(npc, def);
     player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
   }
 }
@@ -318,7 +355,12 @@ function releaseCatch(player, npc, def) {
   const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
   if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
   player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
-  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+  hideCaught(npc, def);
+}
+
+function hideCaught(npc, def) {
+  const respawn = creatureName(def).endsWith(" moth") ? MOTH_RESPAWN_TICKS : BUTTERFLY_RESPAWN_TICKS;
+  hide(npc, RELEASED_TICKS + respawn, RELEASED_TICKS);
 }
 
 function catchBarehanded(player, npc, npcId, def, name) {

@@ -205,6 +205,28 @@ test("speaking to Konar and Krystilia's first task set the varbits that unlock t
   } finally { h.close(); }
 });
 
+test("Krystilia warns before the first Wilderness task only, not after a skip resets the streak (#8215)", async () => {
+  const WARNING = /^Before I assign you anything, I want to make something clear\./;
+  const h = harness(7663);
+  try {
+    await h.option("Assignment");
+    await h.toMenu();
+    assert.ok(h.lines.some((line) => WARNING.test(line)), "the first task brings the warning");
+    await h.choose("Yes, I understand I must kill it in the Wilderness.");
+    await h.toMenu();
+    assert.ok(Tasks.current(h.player), "and a task");
+    h.player.getPacketSender().sendInterfaceRemoval();
+    // Turael's skip: the task goes and the Wilderness streak is 0 again (Masters.replaceTask).
+    Tasks.clear(h.player);
+    State.setVarbit(h.player, "slayer_wilderness_tasks_completed", 0);
+    h.lines.length = 0;
+    await h.option("Assignment");
+    await h.toMenu();
+    assert.ok(Tasks.current(h.player), "a new task");
+    assert.ok(!h.lines.some((line) => WARNING.test(line)), h.lines.join(" | "));
+  } finally { h.close(); }
+});
+
 test("Aya's replacement of another master's task is followed by the same menu", async () => {
   const h = harness(13619);
   try {
@@ -263,5 +285,190 @@ test("the equipment shop's title has no ' (shop)'", async () => {
     const init = scripts.find(([scriptId]) => scriptId === 1074);
     assert.ok(init, "the shop opened");
     assert.equal(init[1][1], "Slayer Equipment");
+  } finally { h.close(); }
+});
+
+// --- Hot Stuff (#7974): TzTok-Jad, or TzKal-Zuk after a kill, in place of a TzHaar task (rsprox 75, Mazchna;
+// 198, Duradel). The test makes TzHaar the only task its master can give, and answers the Zuk kill count and the
+// Combat Achievement tiers the way the Combat Achievements plugin would.
+
+const TZHAAR = 96;
+const OFFER_JAD = "Ah... Tzhaar... as you are undertaking this task alone, for an extra reward you could choose to slay TzTok-Jad instead of the TzHaar.";
+const OFFER_BOTH = "Ah... Tzhaar... as you are undertaking this task alone, for an extra reward you could choose to slay TzTok-Jad or TzKal-Zuk instead of the TzHaar.";
+const SWITCH_ZUK = "Switch task to TzKal-Zuk.";
+const SWITCH_JAD = "Switch task to TzTok-Jad.";
+const KEEP = "Keep current Tzhaar task.";
+const CA_TIER_NAMES = ["easy", "medium", "hard", "elite", "master", "grandmaster"];
+/** Chaeldar, Nieve, Steve, Duradel and Kuradal: the masters with a TzHaar row, as their Assignment NPCs. */
+const HOT_STUFF_MASTERS = [404, 6797, 6798, 13622, 13623];
+const hotStuffPlayers = new Map();
+let hotStuffHooks = false;
+
+/** Hot Stuff bought, TzHaar the only task, `zukKills` TzKal-Zuk kills and the first `tiers` Combat Achievement tiers claimed. */
+function hotStuff(h, { zukKills = 0, tiers = 0 } = {}) {
+  if (!hotStuffHooks) {
+    hotStuffHooks = true;
+    const api = PluginManager.createApi("HotStuffTest");
+    api.onCustomEvent("slayer:task-available", (request) => {
+      if (hotStuffPlayers.has(request.player) && request.task?.id !== TZHAAR) request.available = false;
+    });
+    api.onCustomEvent("combat-achievements:count", (request) => {
+      const answer = hotStuffPlayers.get(request.player);
+      if (answer && request.monster === "TzKal-Zuk") request.total = answer.zukKills;
+    });
+    api.onCustomEvent("combat-achievements:tier", (request) => {
+      const answer = hotStuffPlayers.get(request.player);
+      if (!answer) return;
+      const index = CA_TIER_NAMES.indexOf(String(request.tier).toLowerCase());
+      request.claimed = index >= 0 && index < answer.tiers;
+      request.currentThresholdMet = true;
+    });
+  }
+  hotStuffPlayers.set(h.player, { zukKills, tiers });
+  const unlock = [...require("../plugins/skills/slayer/Data.Slayer").get().unlocks.values()].find((entry) => entry.name === "Hot Stuff");
+  State.setVarp(h.player, "slayer_rewards_unlocks", 1 << unlock.bit);
+}
+
+/** What the player is sent: game messages and amount prompts. */
+function sentTo(player) {
+  const sent = { messages: [], prompts: [] };
+  const sender = player.getPacketSender();
+  const message = sender.sendMessage.bind(sender);
+  sender.sendMessage = (text, ...rest) => { sent.messages.push(String(text)); return message(text, ...rest); };
+  const prompt = sender.sendEnterAmountPrompt.bind(sender);
+  sender.sendEnterAmountPrompt = (title, ...rest) => { sent.prompts.push(String(title)); return prompt(title, ...rest); };
+  return sent;
+}
+
+const shown = (h) => h.player.getDialogueManager().getCurrent()?.getText?.();
+const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
+
+test("Hot Stuff: a TzHaar task is offered as TzTok-Jad; keeping it says the task line and the menu", async () => {
+  const h = harness(DURADEL, { points: 37 });
+  try {
+    hotStuff(h);
+    await h.option("Assignment");
+    const task = Tasks.current(h.player);
+    assert.equal(task?.taskId, TZHAAR, "the TzHaar task is set before the offer");
+    assert.equal(h.lines.at(-1), OFFER_JAD, "in place of the task line (rsprox 75)");
+    assert.deepEqual(await h.toMenu(), [SWITCH_JAD, KEEP], "no TzKal-Zuk before a kill of him");
+    await h.choose(KEEP);
+    assert.equal(h.lines.at(-1), `Your new task is to kill ${task.count} Tzhaar.`);
+    assert.deepEqual(await h.toMenu(), MENU);
+    assert.equal(Tasks.current(h.player).taskId, TZHAAR);
+  } finally { h.close(); }
+});
+
+test("Switch task to TzTok-Jad.: Good luck!, 1 TzTok-Jad from the same master, the menu and his tip", async () => {
+  const h = harness(DURADEL, { points: 37 });
+  try {
+    hotStuff(h);
+    State.setVarbit(h.player, "slayer_tasks_completed", 9);
+    await h.option("Assignment");
+    await h.toMenu();
+    await h.choose(SWITCH_JAD);
+    assert.equal(h.lines.at(-1), "Good luck!", "no line of the player's first (rsprox 75, 198)");
+    assert.deepEqual(await h.toMenu(), MENU);
+    assert.equal(h.lines.at(-1), "Your new task is to kill 1 TzTok-Jad.");
+    const task = Tasks.current(h.player);
+    assert.deepEqual([task.taskId, task.count, task.original, task.masterId], [97, 1, 1, 5]);
+    assert.equal(State.varbit(h.player, "slayer_tasks_completed"), 9, "the streak is untouched");
+    await h.choose(MENU[0]);
+    await h.toMenu();
+    assert.equal(h.lines.at(-2), "You must complete the entire Fight Cave, including TzTok-Jad. Beware, only those skilled in combat should attempt this and death will cancel your task.");
+  } finally { h.close(); }
+});
+
+test("after a TzKal-Zuk kill all five masters with a TzHaar row offer him first; his tip is the recorded one", async () => {
+  for (const npcId of HOT_STUFF_MASTERS) {
+    const h = harness(npcId, { points: 37 });
+    try {
+      hotStuff(h, { zukKills: 1 });
+      await h.option("Assignment");
+      assert.equal(h.lines.at(-1), OFFER_BOTH, `npc ${npcId}`);
+      assert.deepEqual(await h.toMenu(), [SWITCH_ZUK, SWITCH_JAD, KEEP], "rsprox 198's order");
+      await h.choose(SWITCH_ZUK);
+      assert.equal(h.lines.at(-1), "Good luck!");
+      assert.deepEqual(await h.toMenu(), MENU);
+      assert.equal(h.lines.at(-1), "Your new task is to kill 1 TzKal-Zuk.");
+      assert.equal(Tasks.current(h.player).taskId, 105);
+      if (npcId !== DURADEL) continue;
+      await h.choose(MENU[0]);
+      await h.toMenu();
+      assert.equal(h.lines.at(-2), "You must complete the entire Inferno, including TzKal-Zuk. Beware, only those skilled in combat should attempt this and death will cancel your task.");
+    } finally { h.close(); }
+  }
+});
+
+test("with the Master rewards a swap asks how many, up to 2; with the Grandmaster ones up to 3; out of range keeps TzHaar", async () => {
+  for (const [tiers, max] of [[5, 2], [6, 3]]) {
+    const refused = harness(DURADEL, { points: 37 });
+    try {
+      hotStuff(refused, { tiers });
+      const sent = sentTo(refused.player);
+      await refused.option("Assignment");
+      await refused.toMenu();
+      await refused.choose(SWITCH_JAD);
+      await nextTurn();
+      assert.equal(refused.player.getDialogueManager().isActive(), false, "the talk ends for the prompt");
+      assert.deepEqual(sent.prompts, [`How many would you like to slay? (1-${max})`]);
+      refused.player.getEnteredAmountAction().execute(max + 1);
+      assert.equal(sent.messages.at(-1), `You must choose an amount between 1 and ${max}.`);
+      refused.player.getEnteredAmountAction().execute(0);
+      assert.equal(sent.messages.at(-1), `You must choose an amount between 1 and ${max}.`);
+      assert.equal(Tasks.current(refused.player).taskId, TZHAAR, "the TzHaar task is kept");
+    } finally { refused.close(); }
+
+    const taken = harness(DURADEL, { points: 37 });
+    try {
+      hotStuff(taken, { tiers });
+      await taken.option("Assignment");
+      await taken.toMenu();
+      await taken.choose(SWITCH_JAD);
+      await nextTurn();
+      taken.player.getEnteredAmountAction().execute(max);
+      assert.equal(shown(taken), "Good luck!", "the talk goes on after the count");
+      assert.deepEqual(await taken.toMenu(), MENU);
+      assert.equal(taken.lines.at(-1), `Your new task is to kill ${max} TzTok-Jad.`);
+      const task = Tasks.current(taken.player);
+      assert.deepEqual([task.taskId, task.count, task.original], [97, max, max]);
+    } finally { taken.close(); }
+  }
+});
+
+test("Talk-to's assignment offers it too, without the praise", async () => {
+  const h = harness(DURADEL, { points: 40 });
+  try {
+    hotStuff(h);
+    await h.talkToAssignment();
+    assert.deepEqual(await h.toMenu(), [SWITCH_JAD, KEEP]);
+    assert.equal(h.lines.at(-1), OFFER_JAD);
+    assert.equal(h.lines.at(-2), ASSIGNMENT);
+  } finally { h.close(); }
+});
+
+test("Aya replaces a Krystilia task even on a monster she assigns, with the captured lines (#8216)", async () => {
+  const h = harness(13619);
+  try {
+    const masters = [...require("../plugins/skills/slayer/Data.Slayer").get().masters.values()];
+    const named = (name) => masters.find((master) => master.names.includes(name));
+    const skeletons = named("Krystilia").tasks.find((row) => row.task.displayName === "Skeletons");
+    assert.ok(named("Aya").tasks.some((own) => own.task.id === skeletons.task.id), "skeletons are on Aya's own list");
+    Tasks.assignPicked(h.player, named("Krystilia"), skeletons, 0, 85);
+    State.setVarbit(h.player, "slayer_tasks_completed", 192);
+    await h.option("Assignment");
+    assert.deepEqual(await h.toMenu(), ["Yes, please.", "No, thanks."]);
+    // User capture (rev 243), Aya on Krystilia's 85 skeletons:
+    assert.deepEqual(h.lines, [
+      "You're still hunting skeletons in the Wilderness on assignment from Krystilia, with 85 to go.",
+      "Slaying in the Wilderness is hard - I could give you a new assignment, if you'd like.",
+      "If I replace your assignment, you will reset your current Wilderness task streak of 0. Is that okay? It won't affect your standard task streak of 192.",
+    ]);
+    await h.choose("Yes, please.");
+    await h.toMenu();
+    const task = Tasks.current(h.player);
+    assert.equal(task.masterId, named("Aya").id, "Aya's own task now");
+    assert.equal(h.lines.at(-1), `Your new task is to kill ${task.count} ${task.task.displayName}.`);
+    assert.equal(State.varbit(h.player, "slayer_tasks_completed"), 192, "the standard streak stays");
   } finally { h.close(); }
 });

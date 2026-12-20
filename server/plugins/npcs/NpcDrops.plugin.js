@@ -432,20 +432,36 @@ function correctMadAngel(table) {
 }
 
 const SKOTIZO_TOTEMS = new Set([19679, 19681, 19683, 19685]);
+/** Skotizo's main roll, ten times the Wiki's 100 so that his gem sub-table's rows stay whole numbers. */
+const SKOTIZO_MAIN_ROLL = 1000;
 
 /**
  * Skotizo (Wiki, Drops): one guaranteed roll of the ancient shard table (75/15/5/4/1 in 100) on
  * top of a main table out of 100 - the export folded the shards into the main roll out of 199.
+ * The main table's own 1/100 calls his gem sub-table: 9/10 ten noted uncut dragonstones, 1/10 an
+ * uncut onyx (Mod Ash, 3 January 2021, quoted on the Wiki page). The export rolls the two gems
+ * beside the main roll, so a kill could drop a gem with a main item and 1 main roll in 100 dropped
+ * nothing. Out of 1,000 the gems go back into the main roll: each 7/100 row 70, the shield left
+ * half 10, the dragonstones 9 and the onyx 1.
  * His totem table (4/128: a whole totem or the piece the player lacks) is the Skotizo plugin's,
  * so the four flat totem tertiaries go.
  */
 function correctSkotizo(table) {
-  if (!table) return;
+  // Already corrected: scaling the weights again would make each row ten times likelier.
+  if (!table || table.main_max_roll === SKOTIZO_MAIN_ROLL) return;
+  const scale = SKOTIZO_MAIN_ROLL / 100;
   for (const entry of table.entries || []) {
-    if (entry.section === "Ancient shards") Object.assign(entry, { separate_roll: true, roll_group: "skotizo_shards", out_of: 100 });
-    else if (Number.isInteger(entry.out_of) && entry.out_of === table.main_max_roll) entry.out_of = 100;
+    if (entry.section === "Ancient shards") {
+      Object.assign(entry, { separate_roll: true, roll_group: "skotizo_shards", out_of: 100 });
+    } else if (entry.section === "Gemstones") {
+      // The export's 9/1000 and 1/1000 are the sub-table's effective rates: rows of the main roll.
+      delete entry.separate_roll;
+      entry.out_of = SKOTIZO_MAIN_ROLL;
+    } else if (Number.isInteger(entry.out_of) && entry.out_of === table.main_max_roll) {
+      Object.assign(entry, { weight: entry.weight * scale, out_of: SKOTIZO_MAIN_ROLL });
+    }
   }
-  table.main_max_roll = 100;
+  table.main_max_roll = SKOTIZO_MAIN_ROLL;
   table.tertiary = (table.tertiary || []).filter((entry) => !SKOTIZO_TOTEMS.has(entry.item_id));
 }
 
@@ -1280,8 +1296,11 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   // and `public` gives it to everyone at once (the Chambers of Xeric).
   const where = { player, npc, npcId, location, public: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
+  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
   reportLoot(player, npcId, drops);
+  // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
+  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
+  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
   return drops.length;
 }
 
@@ -1323,9 +1342,10 @@ function droppedItemId(drop) {
  * Puts rolled drops on the ground for `player` (noted where the table says), or currency in the
  * pack when a worn ring of wealth has Coin collection on. A drop may carry its own `ground`
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
- * that lies longer or stays the killer's; every other drop keeps the placement's options.
+ * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles.
  */
 function placeDrops(player, drops, location, placement = {}) {
+  const placed = [];
   for (const drop of drops) {
     if (!validDrop(drop)) {
       continue;
@@ -1347,13 +1367,16 @@ function placeDrops(player, drops, location, placement = {}) {
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
-      itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      // A stackable drop merges into the player's own stack on that tile: only a pile the kill made is reported.
+      const pile = itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      if (pile?.getItem?.() === item) placed.push(pile);
     } else {
       for (let i = 0; i < amount; i++) {
-        itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime);
+        placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime));
       }
     }
   }
+  return placed;
 }
 
 /**

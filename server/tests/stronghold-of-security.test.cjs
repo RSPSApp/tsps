@@ -448,6 +448,18 @@ test("Solztun offers the imbue with the boots worn, not only carried", () => {
   assert.equal(ask("DM2B8U"), true);
 });
 
+test("Solztun: banked fancy or fighting boots count, a boots placeholder in a real bank does not", () => {
+  const player = new Player(null);
+  const definition = { getName: () => "Solztun" };
+  const ask = (stepId) => Sceptre.solztunCondition({ player, definition, stepId });
+  const bank = player.getBank(0);
+  bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FIGHTING_BOOTS, 0));
+  assert.equal(bank.contains(Ids.FIGHTING_BOOTS), true, "the real bank keeps the amount-0 placeholder");
+  assert.deepEqual(["rctGRz", "Jvhok1"].map(ask), [false, true], "a placeholder is no boots");
+  bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FIGHTING_BOOTS, 1));
+  assert.deepEqual(["rctGRz", "Jvhok1"].map(ask), [true, false], "banked boots count");
+});
+
 test("transcript: Solztun's imbue needs the sceptre and boots, and imbues every sceptre the player has", () => {
   const player = sceptrePlayer([[Ids.SKULL_SCEPTRE], [Ids.FIGHTING_BOOTS]], { bank: [[Ids.SKULL_SCEPTRE]] });
   const definition = { getName: () => "Solztun" };

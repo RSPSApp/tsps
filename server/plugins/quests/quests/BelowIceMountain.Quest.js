@@ -682,7 +682,23 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const variant = selectAtlasVariant(player);
     if (!variant) return false;
     event.handled = true;
-    return startTranscript(api, player, ATLAS_NPC_ID, quest.isComplete(player) ? ATLAS_PAGE : PAGE, variant);
+    if (quest.isComplete(player)) return startTranscript(api, player, ATLAS_NPC_ID, ATLAS_PAGE, variant);
+    return startTranscript(api, player, ATLAS_NPC_ID, PAGE, variant, ATLAS_REPEAT_VARIANTS.has(variant) ? atlasRepeatSteps : undefined);
+  }
+
+  // The second and later mid-quest workouts' "Yes" only says "same as above"; on this shared quest page the generic
+  // resolution found Willow's quest-offer "Yes". "Above" is the first repeat's paid "Yes" (coin check, then training).
+  const ATLAS_REPEAT_VARIANTS = new Set([
+    "checkal-the-strongman-talking-to-atlas-again-after-second-training-session",
+    "checkal-the-strongman-subsequent-training-sessions",
+  ]);
+
+  function atlasRepeatSteps(steps) {
+    const first = require("../QuestRuntime").loadTranscripts(api)[PAGE]
+      .variants["checkal-the-strongman-talking-to-atlas-again-after-first-training-session"];
+    const paid = first.find((step) => step.type === "choice")?.options.find((option) => option.text === "Yes")?.steps;
+    return steps.map((step) => step.type !== "choice" ? step : { ...step, options: step.options.map((option) =>
+      option.text === "Yes" && paid ? { ...option, steps: paid } : option) });
   }
 
   function handleStageChanged({ player, key }) {

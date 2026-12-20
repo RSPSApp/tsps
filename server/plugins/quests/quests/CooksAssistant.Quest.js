@@ -86,6 +86,12 @@ module.exports = function registerCooksAssistantQuest(api) {
       (deliveredIngredients(player) & (1 << index)) === 0 && carries(player, requirement.itemId));
   }
 
+  /** Nothing handed in yet and all three carried: the only return the recordings show. */
+  function carriesEveryIngredient(player) {
+    return deliveredIngredients(player) === 0
+      && REQUIRED_ITEMS.every((requirement) => carries(player, requirement.itemId));
+  }
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
@@ -183,10 +189,11 @@ module.exports = function registerCooksAssistantQuest(api) {
         event.player.sendMessage(questStartMessage(event.player, "Cook's Assistant"));
       };
     }
-    // Coming back with an ingredient, live skips the Cook's question and opens on the first
-    // "Here's a ..." line (rsprox 100656 tick 2495, 105335 tick 2452, 105381 tick 1506).
+    // Coming back with all three ingredients, live skips the Cook's question and opens on the first
+    // "Here's a ..." line (rsprox 100656 tick 2495, 105335 tick 2452, 105381 tick 1506). No recording
+    // shows a partial return, so that keeps the Wiki's question ("Talking to the Cook again").
     if (event.text === RETURN_GREETING && event.playing?.variant === "talking-to-the-cook-again"
-      && hasAnyIngredient(event.player)) {
+      && carriesEveryIngredient(event.player)) {
       event.skip = true;
     }
     const itemId = HANDOVER_LINE_ITEMS.get(event.text);

@@ -229,7 +229,7 @@ function plans(api) {
 
 function savePlan(api, body) {
   if (body?.remove === true) {
-    const result = control(api, "plan-delete", { id: body.id });
+    const result = control(api, "plan-delete", { id: body.id }); // sdk.plan's "bots:plan-removed" takes it out of BOT_PLANS_RUN
     return { removed: result.removed };
   }
   const rows = (body?.rows ?? []).map(({ routine, script, team, ...row }) => ({ ...row, script: routine ?? script }));
@@ -421,7 +421,7 @@ function planSave(api, body) {
 }
 
 function planDelete(api, body) {
-  control(api, "plan-delete", { id: body?.id });
+  control(api, "plan-delete", { id: body?.id }); // sdk.plan's "bots:plan-removed" takes it out of BOT_PLANS_RUN
   return overview(api);
 }
 
@@ -493,11 +493,12 @@ const SERVER_ROOT = path.resolve(__dirname, "../../..");
 let envFilesOverride = null; // tests point the .env at a temporary folder
 const envFiles = () => envFilesOverride ?? [path.join(SERVER_ROOT, ".env"), path.join(REPO_ROOT, ".env")];
 const KEY = "BOT_PLANS_RUN";
+const startup = () => require("../../bots/Startup.Bots"); // read when asked, as the Bots plugin may be off
+const deletedPlans = new Set(); // plans deleted here: a startup list the panel read before the delete still names them
 
 /** { run: [{ id, now }], set: whether the .env sets it (else the built-in default runs), file } */
 function startupGet(api) {
-  const { startupPlans } = require("../../bots/Startup.Bots");
-  const { run } = startupPlans(process.env);
+  const { run } = startup().startupPlans(process.env);
   const file = envFiles().find((candidate) => fs.existsSync(candidate) && new RegExp(`^\\s*${KEY}\\s*=`, "m").test(fs.readFileSync(candidate, "utf8")));
   return { run, set: process.env[KEY] !== undefined, file: file ?? null, plans: control(api, "plans").filter((plan) => !plan.auto).map((plan) => plan.id), note: "Changes take effect the next time the server starts." };
 }
@@ -507,13 +508,41 @@ function startupSet(api, body) {
   const entries = Array.isArray(body?.run) ? body.run : null;
   if (!entries) throw new HttpError(400, "Send { run: [{ id, now? }] } (an empty list runs nothing).");
   const known = new Set(control(api, "plans").map((plan) => plan.id));
-  const parts = entries.map((entry) => {
+  // A deleted plan the list still names (the .env's or the built-in default's, or the panel's copy read before
+  // the delete) is dropped, not refused: the panel sends the whole list back, so one stale id would block every change.
+  const stale = new Set([...startup().startupPlans(process.env).run.map((entry) => entry.id), ...deletedPlans]);
+  const parts = entries.flatMap((entry) => {
     const id = String(entry?.id ?? "").toLowerCase();
     if (!/^[a-z0-9][a-z0-9_-]*$/.test(id)) throw new HttpError(400, `'${entry?.id}' is not a plan id.`);
-    if (!known.has(id)) throw new HttpError(404, `No plan '${id}'.`);
-    return entry.now === true ? `${id}:now` : id;
+    if (!known.has(id)) {
+      if (stale.has(id)) return [];
+      throw new HttpError(404, `No plan '${id}'.`);
+    }
+    return [entry.now === true ? `${id}:now` : id];
   });
-  const value = parts.join(",");
+  writeStartup(parts.join(","));
+  return startupGet(api);
+}
+
+/**
+ * "bots:plan-removed" (sdk.plan's remove, whichever surface deleted it): the plan leaves BOT_PLANS_RUN when the .env sets
+ * it (the built-in default is left alone).
+ */
+function forgetStartupPlan({ id } = {}) {
+  if (!id) return;
+  deletedPlans.add(id);
+  const value = process.env[KEY];
+  if (value === undefined) return;
+  const run = startup().entriesOf(value);
+  if (!run.some((entry) => entry.id === id)) return;
+  try {
+    writeStartup(run.filter((entry) => entry.id !== id).map((entry) => (entry.now ? `${entry.id}:now` : entry.id)).join(","));
+  } catch (error) {
+    console.warn(`[WorldAdmin] could not take ${id} out of ${KEY}: ${error.message}`); // the plan is gone either way; a later save drops it
+  }
+}
+
+function writeStartup(value) {
   const [serverEnv, rootEnv] = envFiles();
   const file = [serverEnv, rootEnv].find((candidate) => fs.existsSync(candidate) && new RegExp(`^\\s*${KEY}\\s*=`, "m").test(fs.readFileSync(candidate, "utf8"))) ?? rootEnv;
   const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
@@ -523,7 +552,6 @@ function startupSet(api, body) {
   fs.writeFileSync(temporary, next);
   fs.renameSync(temporary, file);
   process.env[KEY] = value;
-  return startupGet(api);
 }
 
 // ---- the world: every player, where they are, where they have been; one player's details ----------------
@@ -645,4 +673,9 @@ async function scriptBotRoutes(request, response, url, api) {
   throw new HttpError(405, "Method not allowed");
 }
 
-module.exports = { scriptBotRoutes, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };
+/** WorldAdmin's register: a plan deleted anywhere leaves BOT_PLANS_RUN. */
+function registerBotScripts(api) {
+  api.onCustomEvent("bots:plan-removed", forgetStartupPlan);
+}
+
+module.exports = { scriptBotRoutes, registerBotScripts, forgetStartupPlan, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };

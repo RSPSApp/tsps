@@ -124,6 +124,13 @@ export class Player extends Mobile {
     private hitpointsTimerStart = -1;
     private rapidHealWasActive = false;
     private rejuvenationWasActive = false;
+    /**
+     * Rapid Heal or Rejuvenation was switched on or off, and Rapid Restore switched on, since the last
+     * restore check: a click restarts the timer even when a second click the same tick put the prayer
+     * back as it was (a 1-tick flick), which comparing the state tick to tick can't see.
+     */
+    private hitpointsPrayerSwitched = false;
+    private rapidRestoreSwitchedOn = false;
     private hitpointsRegen: { player: Player; fast: boolean; amount: number } | null = null;
     private localPlayers: Player[] = [];
     private localNpcs: NPC[] = [];
@@ -309,6 +316,9 @@ export class Player extends Mobile {
     constructor(playerIO: PlayerSession, spawnLocation?: Location) {
         super(spawnLocation ?? GameConstants.DEFAULT_LOCATION.clone());
         this.session = playerIO;
+        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it. A client's
+        // session is bound by its login, so only a bot's is bound here.
+        if (playerIO?.bindsPlayerOnCreate === true) playerIO.setPlayer?.(this);
     }
 
     public onAdd() {
@@ -607,11 +617,9 @@ export class Player extends Mobile {
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
 
-        // Process aggression
-        if (!isBot) {
-            this.aggressionTolerance.update(this.getLocation());
-            timed("npc_aggression", () => NpcAggression.process(this));
-        }
+        // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
+        this.aggressionTolerance.update(this.getLocation());
+        timed("npc_aggression", () => NpcAggression.process(this));
 
         // Process areas..
         // Bots do not need full-frequency area processing while idle.
@@ -629,7 +637,7 @@ export class Player extends Mobile {
 
         // Increase run energy every tick not spent running (Wiki: Recovery).
         const delayed = this.isDelayed();
-        if (!isBot && !delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
+        if (!delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
             && !this.getMovementQueue().didRunThisCycle()) {
             const restored = MovementQueue.runEnergyRestoreUnits(this);
             if (restored > 0) {
@@ -647,6 +655,7 @@ export class Player extends Mobile {
         if (this.getHitpoints() > 0) {
             timed("stats", () => this.processStatRestoration(World.getProcessCycle()));
         }
+        this.getPacketSender().flushAfterInterfaceRemoval();
     }
 
     /**
@@ -676,6 +685,8 @@ export class Player extends Mobile {
      *   ("stats:hitpoints-regen", which also lets a regen bracelet double the amount), and Hitpoints
      *   above base drop a point a minute; switching Rapid Heal on or off restarts that countdown
      *   (Wiki: Hitpoints, Rapid Heal). Player bots keep their boosts.
+     * Each switch counts, even two in one tick: 1-tick flicking Rapid Heal stops Hitpoints regenerating
+     * (Wiki: Prayer 15424031, Prayer flicking), and Rapid Restore counts from when it was last switched on.
      */
     public processStatRestoration(cycle: number): void {
         const skills = this.getSkillManager();
@@ -685,11 +696,13 @@ export class Player extends Mobile {
 
         const rapidRestore = PrayerHandler.isActivated(this, PrayerHandler.RAPID_RESTORE);
         const rapidRestoreWasOn = this.rapidRestoreDue >= 0;
+        const rapidRestoreSwitchedOn = this.rapidRestoreSwitchedOn;
+        this.rapidRestoreSwitchedOn = false;
         if (!rapidRestore) this.rapidRestoreDue = -1;
-        else if (this.rapidRestoreDue < 0) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
+        else if (this.rapidRestoreDue < 0 || rapidRestoreSwitchedOn) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
         const rapidRestoreDue = rapidRestore && cycle >= this.rapidRestoreDue;
         if (rapidRestoreDue) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
-        if (!this.isPlayerBot()) this.sendRestoreTimers(cycle, rapidRestore && (!rapidRestoreWasOn || rapidRestoreDue), rapidRestoreWasOn && !rapidRestore);
+        if (!this.isPlayerBot()) this.sendRestoreTimers(cycle, rapidRestore && (!rapidRestoreWasOn || rapidRestoreSwitchedOn || rapidRestoreDue), rapidRestoreWasOn && !rapidRestore);
 
         if (restoreDue || rapidRestoreDue) {
             // An area can pause non-Hitpoints restoration (Rogues' Den holds a drained Agility/
@@ -709,7 +722,8 @@ export class Player extends Mobile {
 
         const rapidHeal = PrayerHandler.isActivated(this, PrayerHandler.RAPID_HEAL);
         const rejuvenation = PrayerHandler.isActivated(this, PrayerHandler.REJUVENATION);
-        if (this.hitpointsTimerStart < 0 || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
+        if (this.hitpointsTimerStart < 0 || this.hitpointsPrayerSwitched || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
+        this.hitpointsPrayerSwitched = false;
         this.rapidHealWasActive = rapidHeal;
         this.rejuvenationWasActive = rejuvenation;
         // Gear answers once per countdown, again after an equipment change: { fast } halves it,
@@ -726,7 +740,7 @@ export class Player extends Mobile {
             skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
-        } else if (current > max && !this.isPlayerBot()) {
+        } else if (current > max) {
             // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
             const pause = { player: this, skill: "HITPOINTS", allowed: true };
             PluginManager.emitCustomEvent("stats:boost-decay", pause);
@@ -789,6 +803,12 @@ export class Player extends Mobile {
     private restartHitpointsTimer(cycle: number): void {
         this.hitpointsTimerStart = cycle;
         this.hitpointsRegen = null;
+    }
+
+    /** PrayerHandler: a prayer was switched on or off. The next restore check restarts the timers it runs. */
+    public notePrayerSwitched(prayerId: number, on: boolean): void {
+        if (prayerId === PrayerHandler.RAPID_HEAL || prayerId === PrayerHandler.REJUVENATION) this.hitpointsPrayerSwitched = true;
+        else if (prayerId === PrayerHandler.RAPID_RESTORE && on) this.rapidRestoreSwitchedOn = true;
     }
 
     /** Ticks after the last hit taken before the logout button works: "10 seconds" (rsprox captures). */
@@ -1026,9 +1046,10 @@ export class Player extends Mobile {
      * stats): on the click's tick the walk is cleared (it does not resume when the interface
      * closes), a pending object/NPC route and the combat interaction end, the face target and the
      * animation reset, and a repeating skilling action stops (tsps also ends a make-X loop, which
-     * live leaves unrecorded). rsprox captures 227/1000433 t11626,
-     * 227/01751 t3614-3620 (walk), 227/1000561 t12352 (route), 227/1000296 t5356 (face cleared),
-     * 227/1000507 t226 (mining animation reset). docs/interface-interruption.md.
+     * live leaves unrecorded). Normal-world rsprox captures 238/01227 t514 and t805 (walk),
+     * 228/00603 t270 (route), sequence and spotanim -1 on all 77 distinct normal-world opens in the index (238/01227 t805). The face
+     * and skilling stops are recorded only in Leagues V (227/1000296 t5356, 227/1000507 t226,
+     * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
         this.getCombat().clearInteraction();
@@ -1039,7 +1060,7 @@ export class Player extends Mobile {
         this.getMovementQueue().resetFollow();
         this.getSkillManager().stopSkillable();
         this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        // Live clears the spotanim with the sequence (rsprox 227/01885 t20821: spotanim -1).
+        // Live clears the spotanim with the sequence (rsprox 238/01227 t805, 228/00603 t270: spotanim -1).
         this.performGraphic(new Graphic(-1));
         this.interactionCleared("interface");
     }
@@ -1121,6 +1142,7 @@ export class Player extends Mobile {
     }
 
     public setSession(session: PlayerSession): void {
+        if (this.session) session.takeFrameTapsFrom?.(this.session);
         this.session = session;
     }
 
@@ -1792,10 +1814,11 @@ export class Player extends Mobile {
 
     /**
      * A bot no client is watching: it needs no client packets and wakes no regions. A bot an administrator drives
-     * (::botcontrol) has the admin's connection, so it gets both, as a player does.
+     * (::botcontrol) has the admin's connection, and a bot the player SDK mirrors has a frame tap, so each gets both, as a
+     * player does.
      */
     public isUnwatchedBot(): boolean {
-        return this.playerBot && this.getSession?.()?.hasNetworkClient?.() !== true;
+        return this.playerBot && this.getSession?.()?.isObserved?.() !== true;
     }
 
     public setPlayerBot(playerBot: boolean): void {

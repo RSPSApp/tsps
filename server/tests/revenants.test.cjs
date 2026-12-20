@@ -349,22 +349,22 @@ test("a killer who already owns a looting bag gets no second one; the other roll
   assert.deepEqual(owner, bag.filter((drop) => drop.itemId !== LOOTING_BAG));
 });
 
-test("loot: under the revenant for the killer, ether absorbed, avarice notes", () => {
-  const registered = [];
+test("loot: under the revenant for the killer through npc-drops:place, ether absorbed, avarice notes", () => {
+  const placed = [];
   const obtains = [];
-  const tracked = [];
   Revenants.init({
-    core: { ...core, ItemOnGroundManager: { registerLocation: (owner, i, at) => registered.push([i.getId(), i.getAmount()]) } },
+    core,
     emitCustomEvent: (name, event) => {
       if (name === "collection-log:obtain") obtains.push(event);
-      if (name === "loot-tracker:add-npc") tracked.push(event);
+      if (name === "npc-drops:place") placed.push(event);
     },
   });
   const bracelet = item(ITEMS.BRACELET_CHARGED);
   bracelet.setMetaValue("charges", 10);
   const killer = player({ hands: bracelet, amulet: item(ITEMS.AMULET_OF_AVARICE) });
   killer.setAttribute(Bracelet.ABSORB_ATTRIBUTE, true);
-  const npc = { getDefinition: () => ({ getCombatLevel: () => 135 }), getLocation: () => new Location(3240, 10200, 0) };
+  const at = new Location(3240, 10200, 0);
+  const npc = { getDefinition: () => ({ getCombatLevel: () => 135 }), getLocation: () => at };
   const random = Math.random;
   Math.random = () => 0.999;
   try {
@@ -372,20 +372,20 @@ test("loot: under the revenant for the killer, ether absorbed, avarice notes", (
   } finally {
     Math.random = random;
   }
-  assert.ok(!registered.some(([id]) => id === ITEMS.ETHER), "the ether went into the bracelet");
+  assert.equal(placed.length, 1, "one placement per kill, so NpcDrops reports it to the Loot Tracker as the kill's");
+  const [{ player: owner, drops, location, npcId }] = placed;
+  assert.equal(owner, killer);
+  assert.equal(npcId, 7940);
+  assert.ok(location.equals(at) && location !== at, "under the revenant, on a copy of its tile");
+  assert.ok(!drops.some((drop) => drop.itemId === ITEMS.ETHER), "the ether went into the bracelet");
   assert.ok(Bracelet.charges(bracelet) > 10);
-  const [id] = registered[0];
-  assert.ok(CacheDefinitions.getItem(id).noteTemplate > 0 || CacheDefinitions.getItem(id).stackable, "noted by the amulet");
+  assert.ok(drops.length > 0 && drops.every((drop) => drop.noted === true), "noted by the amulet");
+  assert.ok(drops.every((drop) => Number.isInteger(drop.itemId) && drop.amount > 0));
   assert.ok(obtains.length > 0 && obtains.every((event) => event.player === killer), "each drop is credited to the killer");
   assert.ok(obtains.some((event) => event.itemId === ITEMS.ETHER), "ether is credited even when the bracelet absorbs it");
-  assert.equal(tracked.length, 1, "one Loot Tracker NPC entry per kill");
-  assert.equal(tracked[0].player, killer);
-  assert.equal(tracked[0].npcId, 7940);
-  assert.ok(!tracked[0].items.some(([itemId]) => itemId === ITEMS.ETHER), "absorbed ether is not reported to Loot Tracker (live 234/03276)");
-  assert.deepEqual(tracked[0].items, registered, "Loot Tracker receives the noted ids that land on the ground");
 });
 
-test("revenant deaths skip generic loot while other NPCs still roll their tables", (t) => {
+test("revenant deaths skip generic loot while other NPCs still roll their tables; a ring of wealth collects their coins (#8338)", (t) => {
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   const registered = [];
   const genericKills = [];
@@ -416,6 +416,30 @@ test("revenant deaths skip generic loot while other NPCs still roll their tables
   }
   kill(Data.MALEDICTUS_ID);
   assert.deepEqual(genericKills, [chicken]);
+
+  // #8338: the revenant's loot goes through NpcDrops' placement, so a worn ring of wealth with Currency
+  // collection on takes the coins into the pack as it does for any other monster. An imp's roll at
+  // 0.999 lands on the coins row (the Drops test above).
+  const RING_OF_WEALTH = 2572;
+  const imp = { ...revenant(7881), getLocation: () => at };
+  const killWithRing = ({ ring, collect }) => {
+    const wearer = player({ at });
+    wearer.getPacketSender = () => ({ sendClientScript() {} });
+    const equipment = wearer.getEquipment().getItems();
+    equipment[12] = ring;
+    wearer.getEquipment = () => ({ getItems: () => equipment, get: (slot) => equipment[slot] ?? null, refreshItems() {} });
+    if (collect === false) wearer.setAttribute("ring-of-wealth-auto-collect", false);
+    const inventory = wearer.getInventory();
+    inventory.getAddableAmount = (i) => i.getAmount();
+    wearer.getInventory = () => inventory;
+    registered.length = 0;
+    PluginManager.emitNpcDeath({ killer: wearer, npc: imp, npcId: 7881 });
+    return { packed: inventory.getItems().filter((x) => x?.getId() === ITEMS.COINS).length, ground: registered.filter((id) => id === ITEMS.COINS).length };
+  };
+  assert.deepEqual(killWithRing({ ring: item(RING_OF_WEALTH) }), { packed: 1, ground: 0 }, "ring worn, collection on: coins in the pack");
+  assert.ok(registered.includes(ITEMS.ETHER), "the other drops still land under the revenant");
+  assert.deepEqual(killWithRing({ ring: item(RING_OF_WEALTH), collect: false }), { packed: 0, ground: 1 }, "collection off: coins on the ground");
+  assert.deepEqual(killWithRing({ ring: null }), { packed: 0, ground: 1 }, "no ring: coins on the ground");
 });
 
 // ------------------------------------------------------------------ spawns
@@ -617,4 +641,34 @@ test("the amulet of avarice: +20% against revenants in the caves, and Forinthry 
   const outside = player({ amulet: item(ITEMS.AMULET_OF_AVARICE), at: new Location(3200, 3600, 0) });
   outside.getCombat = () => ({ getTarget: () => target });
   assert.equal(Avarice.boost(outside, 1000), 1000, "outside the caves");
+});
+
+// Issue 8086: worn, both bracelets offer "Check" and "Toggle absorption" (cache params 451-452,
+// no hyphen); the inventory spells it "Toggle-absorption".
+test("a worn bracelet's Check and Toggle absorption work, charged or not", () => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  Bracelet(PluginManager.createApi("RevenantBraceletWornTest"));
+  for (const id of [ITEMS.BRACELET_CHARGED, ITEMS.BRACELET_UNCHARGED]) {
+    const p = new Player(null);
+    p.setUsername("etherworn");
+    p.getSession = () => ({ sendClientPacket: () => true });
+    const messages = [];
+    p.sendMessage = (message) => messages.push(message);
+    const bracelet = new core.Item(id, 1);
+    if (id === ITEMS.BRACELET_CHARGED) bracelet.setMetaValue("charges", 100);
+    p.getEquipment().setItem(core.Equipment.HANDS_SLOT, bracelet);
+    const worn = [0, 1, 2, 3, 4].map((i) => CacheDefinitions.getItem(id).params?.get?.(451 + i));
+    assert.deepEqual(worn.slice(0, 2), ["Check", "Toggle absorption"], `${id}'s worn options (cache)`);
+    const click = (option) => ItemActionPacketListener.handleAction(
+      p, core.Equipment.INVENTORY_INTERFACE_ID, id, core.Equipment.HANDS_SLOT, 2 + worn.indexOf(option));
+    click("Toggle absorption");
+    assert.equal(messages.at(-1), "Your bracelet will now automatically absorb ether from defeated revenants.", `${id} toggles on`);
+    click("Check");
+    const amount = id === ITEMS.BRACELET_CHARGED ? "100 (<col=007f00>0.6%</col>)" : "0 (<col=007f00>0.0%</col>)";
+    assert.equal(messages.at(-1), `The bracelet has ${amount} charges, it will absorb ether from defeated revenants.`, `${id} checks`);
+    click("Toggle absorption");
+    assert.equal(messages.at(-1), "Your bracelet will no longer automatically absorb ether from defeated revenants.", `${id} toggles off`);
+    assert.ok(!messages.includes("Nothing interesting happens."), `${id}: ${messages.join(" | ")}`);
+  }
 });

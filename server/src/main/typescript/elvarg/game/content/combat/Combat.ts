@@ -94,6 +94,8 @@ export class Combat {
     /** Cycle of the last hit a player landed on this character (any damage, splashes included), -1 when never. */
     private lastAttackedByPlayerCycle = -1;
     private specialAttackQueued = false;
+    // A second bar click in the same turn can cancel a target acquired by the first.
+    private homingPending = false;
     private method: CombatMethod | null = null;
     private castSpell: CombatSpell | null = null;
     private autoCastSpell: CombatSpell | null = null;
@@ -339,6 +341,7 @@ export class Combat {
         if (!target || (this.character.isNpc() && !this.character.getAsNpc().getDefinition().doesFightBack())) {
             return;
         }
+        this.homingPending = false;
         const previousTarget = this.target;
         if (previousTarget !== target) {
             this.manualMovementUntilCycle = -1;
@@ -380,6 +383,7 @@ export class Combat {
         const cycle = World.getProcessCycle();
         if (this.lastPreMovementCycle === cycle) return;
         this.lastPreMovementCycle = cycle;
+        this.homingPending = false;
 
         if (this.attacker) {
             // Wiki (PJ timer): 8 ticks of protection while a monster is attacking; a kill ends
@@ -496,9 +500,7 @@ export class Combat {
                 return;
             }
             if (movement.size() > 0) return;
-            if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                this.character.getAsPlayer().sendMessage("I can't reach that!");
-            }
+            if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
             this.cancelIfCurrent(target, generation);
             return;
         }
@@ -536,9 +538,7 @@ export class Combat {
             // A frozen player's attack on a target out of reach ends there, as live answers it,
             // still turned to the target for that tick (rsprox 2238 OpPlayer, 3391 OpNpc).
             if (this.character.isPlayer() && this.character.getTimers().has(TimerKey.FREEZE)) {
-                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                    this.character.getAsPlayer().sendMessage("I can't reach that!");
-                }
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
                 const current = this.target === target && this.generation === state.generation;
                 this.cancelIfCurrent(target, state.generation);
                 if (current) this.character.faceMobileBriefly(target);
@@ -648,9 +648,7 @@ export class Combat {
             if (this.character.isNpc()) return;
             if (movement.size() > 0) return;
             if (this.character.isPlayer() && (state.routeRequested || movement.wasRouteEvaluated())) {
-                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                    this.character.getAsPlayer().sendMessage("I can't reach that!");
-                }
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
                 this.cancelIfCurrent(target, generation);
             }
             return;
@@ -706,10 +704,27 @@ export class Combat {
         return CombatRange.canReach(this.character, method, target);
     }
 
-    /** What plugins say about the attack timer for an attack on `target` (PluginAttackTimingEvent). */
     /** Who the last attack went at (PluginAttackTimingEvent.newTarget). */
     private lastAttackTarget: Mobile | null = null;
+    private lastSwingCycle = -Infinity;
 
+    /** Queue a special against the last opponent actually struck at, within ordinary melee reach. */
+    public tryHomeSpecial(ticks: number): boolean {
+        const target = this.lastAttackTarget;
+        if (!target || World.getProcessCycle() - this.lastSwingCycle > ticks) return false;
+        const method = this.resolveMethodForCurrentCycle();
+        if (CombatFactory.canAttackPermission(this.character, target, false, method) !== CanAttackResponse.CAN_ATTACK ||
+            !CombatRange.canReach(this.character, method, target)) return false;
+        this.attack(target);
+        this.homingPending = true;
+        return true;
+    }
+
+    public cancelPendingHoming(): void {
+        if (this.homingPending) this.clearInteraction();
+    }
+
+    /** What plugins say about the attack timer for an attack on `target` (PluginAttackTimingEvent). */
     private attackTiming(method: CombatMethod, target: Mobile): { ignoreDelay: boolean; keepDelay: boolean; minimumDelay: number } {
         const event = {
             attacker: this.character, target, method, ignoreDelay: false, keepDelay: false, minimumDelay: 0,
@@ -787,6 +802,7 @@ export class Combat {
         const previousTarget = this.target;
         this.generation++;
         this.target = null;
+        this.homingPending = false;
         this.autoRetaliating = false;
         this.cycleState = null;
         if (previousTarget && this.method) this.method.onCombatEnded(this.character, previousTarget);
@@ -962,7 +978,7 @@ export class Combat {
 
     /**
      * An opponent (target or attacker) that has started dying: live still counts the fight until
-     * it is removed (rsprox 227/01885 t20818-20821, 240/1001355 t1962-1969). NPC.appendDeath notes it.
+     * it is removed (rsprox 240/1001355 t1962-1969; 227/01885 t20818-20821 is Leagues V, corroboration only). NPC.appendDeath notes it.
      */
     public noteDyingOpponent(opponent: Mobile): void {
         if (this.target === opponent || this.attacker === opponent) this.dyingOpponent = opponent;
@@ -1163,9 +1179,7 @@ export class Combat {
             return false;
         }
         this.trace("bail=unreachableDeadline", target);
-        if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
-            this.character.getAsPlayer().sendMessage("I can't reach that!");
-        }
+        if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
         this.resetUnreachableTracking();
         this.cancelIfCurrent(target, generation);
         return true;
@@ -1212,6 +1226,7 @@ export class Combat {
         // The first real swing at an own superior in single-way combat (the cycle already accepted the permission and
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
+        CombatFactory.interruptMonsterFight(this.character, target);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));
@@ -1234,6 +1249,7 @@ export class Combat {
             }
         }
         this.lastAttackTarget = target;
+        this.lastSwingCycle = cycle;
         if (target.isPlayer?.()) Combat.of(target)?.noteRecordedIn(this);
 
         // The swing's own animation is what may stall the character; specials override start() and
@@ -1253,8 +1269,11 @@ export class Combat {
             return false;
         }
         this.trace(`hits=${hits.length} dmg=[${hits.map((h: any) => h?.getTotalDamage?.()).join(",")}]`, target);
-        // A block animation of -1 means the target doesn't block (e.g. the Gemstone Crab).
-        if (hits.length > 0 && method.type() === CombatType.MELEE && target.getBlockAnim() >= 0 && method.playsBlockAnimation?.() !== false) {
+        // A block animation of -1 means the target doesn't block (e.g. the Gemstone Crab). A target in
+        // a content-held full stall (an agility obstacle, see `holdFullStall`) keeps its pose: the
+        // block would replace the jump or crossing animation mid-run; the hit itself is unaffected.
+        if (hits.length > 0 && method.type() === CombatType.MELEE && target.getBlockAnim() >= 0 && method.playsBlockAnimation?.() !== false &&
+            !target.getCombat().isHeldStall()) {
             target.performAnimation(new Animation(target.getBlockAnim()));
         }
         for (const hit of hits) CombatFactory.addPendingHit(hit);

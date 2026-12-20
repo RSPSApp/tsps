@@ -658,7 +658,8 @@ test('native Felkrash training control reaches naming interface after quest comp
   await send({type:'inventory_action', itemId, slot:heldSlot, widgetId:149 << 16, option:'Drop', optionIndex:5});
   for (let i=0; i<4; i++) tick();
   assert.equal(p.getAttribute('pets:current')?.getId(), core.NpcIdentifiers.LAZY_HELLCAT, 'cat is resummoned');
-  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, null);
+  // An empty worn slot holds the empty item, as unequipping leaves it; a null there breaks every plugin that scans the worn items.
+  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
   await openRename();
   await send(enter);
   assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /So cat, what do you think/i,

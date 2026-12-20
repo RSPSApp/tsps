@@ -84,6 +84,7 @@ const api = {
     DialogueChainBuilder: class { add(entry) { this.entry = entry; return this; } },
     TeleportHandler: { checkReqs: () => true, destinationAllowed: () => true, teleport: () => assert.fail("a ferry must not cast a teleport") },
     TeleportType: { NORMAL: "NORMAL" },
+    WeaponInterfaceManager: { sendCategoryText: (player) => player.sent.tabs.push(["category", 0, 593]) },
   },
   // Named hooks (Andras's Travel) are tested in andras-boat.test.cjs.
   sendMultiChatboxPrompt: (player, title, ...pairs) => prompts.push({ player, title, pairs }),
@@ -286,6 +287,9 @@ test("landing re-mounts each side tab on its slot, re-sends its setup and announ
   }
   assert.deepEqual(mounted, [320, 629, 149, 387, 182, 116, 216, 239],
     "one tab-mounted event per re-mounted content tab");
+  const combatAt = player.sent.tabs.findIndex(([kind, tab, group]) => kind === "mount" && tab === 0 && group === 593);
+  assert.deepEqual(player.sent.tabs[combatAt + 1], ["category", 0, 593],
+    "the combat tab's category text follows its re-mount (rsprox 239/04283 t113)");
 });
 
 test("a back-to-back trip keeps its own fade when the previous trip's delayed close fires", () => {

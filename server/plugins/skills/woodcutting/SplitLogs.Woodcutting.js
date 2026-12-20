@@ -200,8 +200,14 @@ function interruptSplitting({ player }) {
   stopSplitting(player);
 }
 
-function interruptForInterface({ player, type }) {
-  if (type === 0) stopSplitting(player);
+/**
+ * A main modal stops the batch even if it closes before the next tick; a panel declared
+ * `lifecycle.blocksGameplay: false` does not, as with Player.hasBlockingInterface and Crafting.
+ */
+function interruptForInterface({ player, groupId, type }) {
+  if (type !== 0) return;
+  if (core.CustomInterfaceRegistry?.get(groupId)?.lifecycle?.blocksGameplay === false) return;
+  stopSplitting(player);
 }
 
 function attach(pluginApi, woodcutting) {

@@ -90,6 +90,7 @@ test('diplomacy and food progress reach the client in varbits 262 and 263', t =>
 
 test('the dead tree by the cave is a passage: no logs, two tiles past the stump', t => {
   const f = actor(t, 2801, 3703);
+  t.mock.method(Math, 'random', () => 0); // the first woodcutting roll succeeds
   f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
   const logsBefore = f.p.getInventory().getAmount(core.ItemIdentifiers.LOGS);
   const xpBefore = f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING);
@@ -112,12 +113,50 @@ test('the dead tree by the cave is a passage: no logs, two tiles past the stump'
 
 test('the stump steps a second player directly across while the tree is down', t => {
   const a = actor(t, 2801, 3703), b = actor(t, 2803, 3703);
+  t.mock.method(Math, 'random', () => 0);
   a.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
   PluginManager.emitObjectInteraction(objectEvent(a.p, core.ObjectIdentifiers.DEAD_TREE_20, 2802, 3703));
   for (let i = 0; i < 3; i++) core.World.process();
   assert.equal(PluginManager.emitObjectInteraction(objectEvent(b.p, core.ObjectIdentifiers.TREE_STUMP_28, 2802, 3703)), true);
   assert.ok(b.messages.includes('You step over the tree stump.'));
   assert.deepEqual([b.p.getLocation().getX(), b.p.getLocation().getY()], [2801, 3703]);
+  for (let i = 0; i < 11; i++) core.World.process(); // let the tree come back for the next test
+});
+
+// rsprox 923175 (rev 243, Woodcutting 55, bronze axe): splinters 10, 2, 6 and 2 ticks after the swing; the misses
+// replay the axe animation (t507: 879 at +0, +2, +6, splinter at +10).
+test('the passage tree falls on a woodcutting roll: first at 2 ticks, then every 4, misses replay the swing', t => {
+  const f = actor(t, 2806, 3703);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 55);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
+  const Woodcutting = require('../plugins/skills/Woodcutting.plugin');
+  const cutChance = Woodcutting.calculateCutChance;
+  // Each roll asks Woodcutting for the normal-tree chance at the player's level and axe; the test scripts miss, miss, hit.
+  const outcomes = [0, 0, 1];
+  const asked = [];
+  t.mock.method(Woodcutting, 'calculateCutChance', (level, tree, axe) => {
+    asked.push(cutChance(level, tree, axe));
+    return outcomes.shift() ?? 0;
+  });
+  const anims = [];
+  const perform = f.p.performAnimation.bind(f.p);
+  t.mock.method(f.p, 'performAnimation', (a) => { anims.push([tick, a.getId()]); return perform(a); });
+  let tick = 0;
+  const event = objectEvent(f.p, core.ObjectIdentifiers.DEAD_TREE_20, 2807, 3703);
+  assert.equal(PluginManager.emitObjectInteraction(event), true);
+  // A second click on the same tree while chopping neither re-swings nor starts a second roll.
+  assert.equal(PluginManager.emitObjectInteraction(objectEvent(f.p, core.ObjectIdentifiers.DEAD_TREE_20, 2807, 3703)), true);
+  assert.equal(f.messages.filter(m => m === 'You swing your axe at the tree.').length, 1);
+  let splitAt = null;
+  for (tick = 1; tick <= 12 && splitAt === null; tick++) {
+    core.World.process();
+    if (f.messages.includes('The dead wood splinters into useless pieces.')) splitAt = tick;
+  }
+  assert.equal(splitAt, 10);
+  assert.deepEqual(anims, [[0, 879], [2, 879], [6, 879], [10, -1]]);
+  assert.deepEqual(asked, [139 / 256, 139 / 256, 139 / 256], 'three rolls on the normal chart, bronze axe, level 55');
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2808, 3703]);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
   for (let i = 0; i < 11; i++) core.World.process(); // let the tree come back for the next test
 });
 

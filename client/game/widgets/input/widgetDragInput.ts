@@ -88,6 +88,7 @@ export function processWidgetDragInput(
             if (typeof heldItemId === "number" && (heldItemId | 0) >= 0) {
                 const varManager = deps.getVarManager?.();
                 const codes: number[] = frame.input?.keyDownCodes ?? deps.getInputManager?.()?.keyDownCodes ?? [];
+                threshold = Math.max(threshold, deps.getItemDragDelay?.(codes) ?? 0);
                 const fromSetting = varManager
                     ? antiDragHoldCycles(
                         varManager.getVarbit(VARBIT_ANTIDRAG_ENABLED) | 0,

@@ -13,17 +13,18 @@ const Run = require("./Run.RoguesDen");
 
 /** Cache sequences (roguesden_*, rogue_*, agilityarena_*). */
 const ANIM = {
-  contortion: 2240, dive: 1115, balance: 762, spiked: 1113, choke: 2241, explosion: 2242, spring: 2239,
+  contortion: 2240, dive: 1115, balance: 762, spiked: 1113, choke: 2241, explosion: 2242, spring: 2239, crushed: 1379,
   disarmFloor: 2244, disarmWall: 2246,
   // [left-hand travel, right-hand travel] along the wall being faced.
   handholdsFirst: [1121, 1117], handholdsMiddle: [1122, 1118], handholdsLast: [1124, 1120],
 };
 const LOC_ANIM = {
-  bladeSpin: 1103, floorSpikes: 1111, gas: 2200, explosion: 2202, spring: 2207, saw: 2208, scythe: 2197, crush: 2211,
+  bladeSpin: 1103, floorSpikes: 1111, wallSpikes: 2195, gas: 2200, explosion: 2202, spring: 2207, saw: 2208, scythe: 2197,
+  crush: 2211,
 };
 const SOUND = {
   squeeze: 1241, dive: 1233, blades: 1234, grate: 84, balance: 2470, disarm: 2387,
-  grab: 2456, swing: 2459, letGo: 2460, spiked: 1383, gas: 1150,
+  grab: 2456, swing: 2459, letGo: 2460, spiked: 1383, gas: 1150, crusher: 1182, crushed: 1181,
 };
 const DIVE_DELAY = 10;
 const GRATE_TICKS = 2;
@@ -297,27 +298,43 @@ function hurtSteps(object, messageKey) {
 }
 
 /**
- * A trap going off under the player. Floor spikes and gas are recorded; ours: the rest, from the
- * cache's sequences named for them, without a synth.
+ * A crusher and the one facing it two tiles on (5032 r1 and 5034 r3) close together: rsprox 920449
+ * tick 28246 animates both, whichever of the two corridor tiles the player stood on.
+ */
+function crusherPair(trap) {
+  const at = trap.object.getLocation();
+  const face = trap.object.getFace() & 3;
+  const [dx, dy] = Common.FACING[face];
+  const facing = (Common.objectsById.get(trap.id) ?? []).find((other) => other !== trap.object
+    && (other.getFace() & 3) === ((face + 2) & 3) && other.getLocation().getZ() === at.getZ()
+    && other.getLocation().getX() === at.getX() + 2 * dx && other.getLocation().getY() === at.getY() + 2 * dy);
+  return facing ? [trap.object, facing] : [trap.object];
+}
+
+/**
+ * A trap going off under the player. Floor spikes, gas, wall spikes and crushers are recorded
+ * (wall spikes and crushers: rsprox 920449 ticks 9176 and 28246); ours: springs and explosives,
+ * from the cache's sequences named for them, without a synth.
  */
 function springTrap(run, trap, delay) {
   const { ids, DATA } = Common;
-  const [anim, locAnim, sound] = {
-    [ids.floorSpikes]: [ANIM.spiked, LOC_ANIM.floorSpikes, SOUND.spiked],
+  const [anim, locAnim, sounds = []] = {
+    [ids.floorSpikes]: [ANIM.spiked, LOC_ANIM.floorSpikes, [SOUND.spiked]],
     [ids.floorSpring]: [ANIM.spring, LOC_ANIM.spring],
     [ids.floorExplosive]: [ANIM.explosion, LOC_ANIM.explosion],
-    [ids.wallSpikes]: [ANIM.spiked, null, SOUND.spiked],
-    [ids.wallGas]: [ANIM.choke, LOC_ANIM.gas, SOUND.gas],
-    [ids.wallCrusher]: [ANIM.spiked, LOC_ANIM.crush],
+    [ids.wallSpikes]: [ANIM.spiked, LOC_ANIM.wallSpikes, [SOUND.spiked]],
+    [ids.wallGas]: [ANIM.choke, LOC_ANIM.gas, [SOUND.gas]],
+    [ids.wallCrusher]: [ANIM.crushed, LOC_ANIM.crush, [SOUND.crusher, SOUND.crushed]],
   }[trap.id];
+  const locs = trap.id === ids.wallCrusher ? crusherPair(trap) : [trap.object];
   // Wiki (Temporary skill drain): a crusher that gets the player takes 5 Agility too.
   if (trap.id === ids.wallCrusher) run.drain("AGILITY", DATA.drains.wallCrusherFail);
   Run.leave(run.player, { lead: [
     { wait: delay },
     { msg: { spam: Common.message(trap.wall ? "wallTrap" : "floorTrap") } },
     { anim },
-    ...(sound ? [{ sound }] : []),
-    ...(locAnim ? [{ run: () => animateLoc(trap.object, locAnim) }] : []),
+    ...(locAnim ? [{ run: () => locs.forEach((object) => animateLoc(object, locAnim)) }] : []),
+    ...sounds.map((sound) => ({ sound })),
   ] });
 }
 

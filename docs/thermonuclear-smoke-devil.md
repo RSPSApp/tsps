@@ -167,9 +167,10 @@ walked); the normal boss's attack turn does nothing for it.
 
 **Entering** (29 recorded entries, ticks from the orb's Yes): the screen fades and "You enter the
 Smokey Cave." is sent at once, the minimap goes a tick later, the player is moved in at 2 (29 of 29),
-the screen fades back in at 3 and the Echo appears at 4. It appeared at 4 in 16 entries, at 5 in 12
-and 6 in 1, with no cause found; the commonest is used. Live also shows that line in a message box
-for a tick; only the chat line is sent here.
+the screen fades back in at 3, when the line is sent again (32 of 32 entries), and the Echo appears at
+4. It appeared at 4 in 16 entries, at 5 in 12 and 6 in 1, with no cause found; the commonest is used.
+Live also shows that line in a message box for a tick (and opens and closes it again within the tick
+of the second line); only the chat lines are sent here.
 
 **Respawning**: with the player still in the room, the next Echo appears 25 ticks after the last one
 dies (6 of 6 recorded). Each is its own Echo encounter: a new claim (the orb still carried, its own

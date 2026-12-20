@@ -93,3 +93,32 @@ test("shrinking and changing parameters together only changes the bots that stay
   assert.equal(out.instances[0].bots.length, 1);
   assert.equal(run(name).bots.length, 1);
 });
+
+// Two runs that name the same player: the newer run's play replaces the older's on that player. Stopping or editing the older run
+// must not stop what the newer run started (the player's current script is the newer run's).
+test("stopping an older run leaves a newer run's script on a named player it shared", () => {
+  Plan.save({ id: "older", name: "Older", rows: [{ script: "skilling", players: ["Alice", "Bob"], params: {} }] });
+  Plan.save({ id: "newer", name: "Newer", rows: [{ script: "roam", players: ["Alice"], params: {} }] });
+  const first = Plan.deploy("older", { trigger: "now" }).instance;
+  const second = Plan.deploy("newer", { trigger: "now" }).instance;
+  log.length = 0;
+  Plan.stop(first);
+  assert.deepEqual(log.filter(([kind]) => kind === "unplay"), [["unplay", "Bob"]], "only the player still running the older run's script stops");
+  log.length = 0;
+  Plan.stop(second);
+  assert.deepEqual(log.filter(([kind]) => kind === "unplay"), [["unplay", "Alice"]], "the newer run stops its own");
+});
+
+test("editing an older run that drops a shared player leaves the newer run's script on it", () => {
+  Plan.save({ id: "older", name: "Older", rows: [{ script: "skilling", players: ["Alice", "Bob"], params: {} }] });
+  const first = Plan.deploy("older", { trigger: "now" }).instance;
+  Plan.save({ id: "newer", name: "Newer", rows: [{ script: "roam", players: ["Alice"], params: {} }] });
+  Plan.deploy("newer", { trigger: "now" });
+  log.length = 0;
+  Plan.update("older", { rows: [{ script: "skilling", players: ["Bob"], params: {} }] }, { applyToRuns: true });
+  assert.deepEqual(log.filter(([kind]) => kind === "unplay"), [], "Alice runs the newer run's script: nothing stops");
+  assert.deepEqual(run(first).players, ["Bob"], "the older run no longer counts Alice");
+  log.length = 0;
+  Plan.stop(first);
+  assert.deepEqual(log.filter(([kind]) => kind === "unplay"), [["unplay", "Bob"]], "its own player still stops");
+});

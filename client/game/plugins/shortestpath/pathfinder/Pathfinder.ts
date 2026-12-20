@@ -1,3 +1,5 @@
+import { AStarFrontier } from "./AStarFrontier";
+import type { AStarSession } from "./AStarHeuristic";
 import {
     distanceBetween,
     EUCLIDEAN_SQUARED_DISTANCE_METRIC,
@@ -63,6 +65,7 @@ export class Pathfinder {
     private readonly hasViableGoal: boolean;
     private readonly graph = new NodeGraph(1 << 14);
     private readonly boundary = new IntDeque(4096);
+    private readonly astar?: AStarFrontier;
     private readonly pending: IntMinHeap;
     private readonly visited: VisitedTiles;
     private readonly targetInWilderness: boolean;
@@ -95,11 +98,17 @@ export class Pathfinder {
      */
     private readonly wildernessLevel = [31, 31];
 
-    constructor(private readonly config: PathfinderConfig, readonly start: number, targets: Iterable<number>) {
+    constructor(private readonly config: PathfinderConfig, readonly start: number, targets: Iterable<number>, session?: AStarSession) {
         this.targets = new Set(targets);
         this.map = config.map;
         this.goals = TargetGoals.resolve(config, start, this.targets);
         this.hasViableGoal = this.goals.hasViableGoal();
+        // Legacy resolves proximity across multiple targets in travel-cost order.
+        // Preserve that ordering and its closest-reachable fallback.
+        if (session && this.hasViableGoal && !(this.targets.size > 1 && config.unreachableTargetDistance > 0)) {
+            const h = session.prepare(config, this.goals.goals, start);
+            if (h && Number.isFinite(h.carried.estimate(start))) this.astar = new AStarFrontier(this.graph, h);
+        }
         this.pending = new IntMinHeap(this.graph, 256);
         this.visited = new VisitedTiles(this.map.flags);
         this.targetInWilderness = anyInWilderness(this.targets);
@@ -127,11 +136,13 @@ export class Pathfinder {
         if (!this.started) {
             this.started = true;
             this.startTime = this.lastProgress = now();
-            this.boundary.addFirst(this.graph.createStart(this.start));
+            const root = this.graph.createStart(this.start);
+            if (this.astar) this.astar.add(root);
+            else this.boundary.addFirst(root);
         }
         const sliceEnd = now() + millis;
         let checks = 0;
-        while (!this.cancelled && this.hasViableGoal && (!this.boundary.isEmpty() || !this.pending.isEmpty())) {
+        while (!this.cancelled && this.hasViableGoal && (this.astar ? !this.astar.isEmpty() : !this.boundary.isEmpty() || !this.pending.isEmpty())) {
             if ((++checks & 1023) === 0 && now() >= sliceEnd) return false;
             if (this.step()) break;
         }
@@ -140,7 +151,16 @@ export class Pathfinder {
     }
 
     /** One node; true when the search must stop. */
-    private step(): boolean {
+    private poll(): number {
+        if (this.astar) {
+            const node = this.astar.poll();
+            if (node === NO_NODE) return NO_NODE;
+            // Delayed transports bypass the visited check when queued. Apply
+            // the same map bounds and settlement check as the legacy heap.
+            if (this.graph.isTransport(node) && this.visited.getNode(node, this.graph)) return NO_NODE;
+            this.visited.setNode(node, this.graph);
+            return node;
+        }
         const graph = this.graph;
         const boundaryHead = this.boundary.peekFirst();
         const pendingHead = this.pending.peek();
@@ -153,11 +173,17 @@ export class Pathfinder {
             // the cheapest wins, duplicates drop here.
             const packed = graph.packed(node);
             const banked = graph.isBanked(node);
-            if (this.visited.get(packed, banked)) return false;
+            if (this.visited.get(packed, banked)) return NO_NODE;
             this.visited.set(packed, banked);
         } else {
             node = this.boundary.pollFirst();
         }
+        return node;
+    }
+
+    private step(): boolean {
+        const graph = this.graph;
+        const node = this.poll();
         if (node === NO_NODE) return false;
 
         const nodeIsTile = graph.isTile(node);
@@ -189,13 +215,24 @@ export class Pathfinder {
         return false;
     }
 
+    private enqueueWalk(id: number): void {
+        if (this.astar) {
+            this.astar.add(id);
+        } else {
+            this.visited.setNode(id, this.graph);
+            this.boundary.addLast(id);
+        }
+        this.nodesChecked++;
+    }
+
     private addNeighbors(node: number, nodeIsTile: boolean, nodePacked: number, banked: boolean): void {
         if (banked) {
             this.addBankedNeighbors(node, nodeIsTile, nodePacked);
             return;
         }
         const graph = this.graph;
-        const neighbors = this.map.getNeighbors(node, this.visited, this.config, this.wildernessLevel[0], this.targetInWilderness, graph);
+        const neighbors = this.map.getNeighbors(node, this.visited, this.config, this.wildernessLevel[0],
+            this.targetInWilderness, graph, this.astar);
         for (const neighbor of neighbors) {
             const neighborIsTile = graph.isTile(neighbor);
             if (nodeIsTile && neighborIsTile && avoidWilderness(this.config, nodePacked, graph.packed(neighbor), this.targetInWilderness)) {
@@ -204,16 +241,14 @@ export class Pathfinder {
             if (graph.isTransport(neighbor)) {
                 // Queued by cost; marked visited when dequeued, so a pricier queued transport can't
                 // shadow a cheaper route found later.
-                this.pending.add(neighbor);
+                (this.astar ?? this.pending).add(neighbor);
                 this.transportsChecked++;
             } else {
-                this.visited.setNode(neighbor, graph);
-                this.boundary.addLast(neighbor);
-                this.nodesChecked++;
+                this.enqueueWalk(neighbor);
             }
         }
         if (nodeIsTile && this.hasBankRouting && this.bankLocations.has(nodePacked) && !this.visited.get(nodePacked, true)) {
-            this.pending.add(graph.createBankVisit(nodePacked, node, this.bankVisitCost));
+            (this.astar ?? this.pending).add(graph.createBankVisit(nodePacked, node, this.bankVisitCost));
         }
     }
 
@@ -235,9 +270,7 @@ export class Pathfinder {
         const kind = abstractKindFromWildernessLevel(this.wildernessLevel[1]);
         if (!this.visited.getAbstract(kind, true)) {
             const abs = graph.createAbstract(kind, node, true);
-            this.visited.setNode(abs, graph);
-            this.boundary.addLast(abs);
-            this.nodesChecked++;
+            this.enqueueWalk(abs);
         }
 
         const map = this.map;
@@ -273,12 +306,10 @@ export class Pathfinder {
         for (let i = 0; i < 8; i++) {
             const [dx, dy] = ORDINAL[i];
             const neighbor = packWorldPoint(x + dx, y + dy, z);
-            if (this.visited.get(neighbor, true)) continue;
+            if (this.visited.get(neighbor, true) || this.astar?.skipWalk(node, neighbor, true)) continue;
             if (t[i]) {
                 if (avoidWilderness(this.config, nodePacked, neighbor, this.targetInWilderness)) continue;
-                this.visited.set(neighbor, true);
-                this.boundary.addLast(graph.createTile(neighbor, node, true));
-                this.nodesChecked++;
+                this.enqueueWalk(graph.createTile(neighbor, node, true));
             } else if (Math.abs(dx + dy) === 1 && map.isBlocked(x + dx, y + dy, z)) {
                 this.enqueueBankedBlockedOrigin(node, nodePacked, neighbor, this.config.transports.get(neighbor));
                 this.enqueueBankedBlockedOrigin(node, nodePacked, neighbor, this.bankedTransports.get(neighbor));
@@ -292,7 +323,7 @@ export class Pathfinder {
         for (const transport of list) {
             if (!transport.delayedVisit && this.visited.get(transport.destination, true)) continue;
             const chainPenalty = transport.delayedVisit && inherited > 0 ? inherited : 0;
-            this.pending.add(graph.createTransport(transport.destination, node, transport.duration,
+            (this.astar ?? this.pending).add(graph.createTransport(transport.destination, node, transport.duration,
                 transport.additionalCost + chainPenalty, transport.delayedVisit,
                 transport.delayedVisit ? transport.differentialCost : 0, transport, true));
             this.transportsChecked++;
@@ -305,7 +336,7 @@ export class Pathfinder {
             if (!transport.delayedVisit && this.visited.get(transport.destination, true)) continue;
             if (!isUsableAtWildernessLevel(transport, maxWildernessLevel)) continue;
             if (avoidWilderness(this.config, sourceTile, transport.destination, this.targetInWilderness)) continue;
-            this.pending.add(graph.createTransport(transport.destination, node, transport.duration,
+            (this.astar ?? this.pending).add(graph.createTransport(transport.destination, node, transport.duration,
                 transport.additionalCost, transport.delayedVisit,
                 transport.delayedVisit ? transport.differentialCost : 0, transport, true));
             this.transportsChecked++;
@@ -317,9 +348,7 @@ export class Pathfinder {
         for (const transport of list) {
             if (!isUsableAtWildernessLevel(transport, this.wildernessLevel[1]) || this.visited.get(transport.origin, true)) continue;
             if (avoidWilderness(this.config, nodePacked, transport.origin, this.targetInWilderness)) continue;
-            this.visited.set(transport.origin, true);
-            this.boundary.addLast(this.graph.createTile(transport.origin, node, true));
-            this.nodesChecked++;
+            this.enqueueWalk(this.graph.createTile(transport.origin, node, true));
             return;
         }
     }
@@ -363,7 +392,9 @@ export class Pathfinder {
 
     private updateWildernessLevel(packed: number, banked: boolean): void {
         const idx = banked ? 1 : 0;
-        let level = this.wildernessLevel[idx];
+        // A* expands out of travel-cost order. Only the current tile can
+        // authorize a teleport from this state.
+        let level = this.astar ? 31 : this.wildernessLevel[idx];
         if (level <= 0) return;
         // Overlapping boundaries: outside level 30 means 0-29, outside level 20 means 0-19.
         if (level > 30 && !isInLevel30Wilderness(packed)) level = 30;

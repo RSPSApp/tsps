@@ -1,3 +1,4 @@
+import { AStarSession } from "./AStarHeuristic";
 import type { CollisionMap } from "./CollisionMap";
 import type { PathStep } from "./NodeGraph";
 import { Pathfinder, type PathfinderResult } from "./Pathfinder";
@@ -10,6 +11,7 @@ import {
 
 /** A search request as it crosses to the worker: the config without the map, which the worker holds. */
 export type PathSearchRequest = {
+    readonly useAStar?: boolean;
     readonly start: number;
     readonly targets: readonly number[];
     /** Every usable transport; origin -1 marks a teleport. */
@@ -87,6 +89,33 @@ export function toPathfinderConfig(map: CollisionMap, request: PathSearchRequest
     };
 }
 
+/** One session per backend. The account graph follows the immutable request arrays. */
+export class SearchSession {
+    private readonly astar = new AStarSession();
+    private last?: { request: PathSearchRequest; config: PathfinderConfig };
+
+    create(map: CollisionMap, request: PathSearchRequest): Pathfinder {
+        const previous = this.last?.request;
+        let config: PathfinderConfig;
+        if (previous && this.last?.config.map === map && previous.transports === request.transports
+            && previous.bankedTransports === request.bankedTransports && previous.bankLocations === request.bankLocations
+            && previous.transportDestinations === request.transportDestinations) {
+            config = {
+                ...this.last.config,
+                bankVisitCost: Math.max(0, request.bankVisitCost ?? DEFAULT_BANK_VISIT_COST),
+                avoidWilderness: request.avoidWilderness,
+                unreachableTargetDistance: request.unreachableTargetDistance,
+                collisionAwareBlockedTargets: request.collisionAwareBlockedTargets,
+                calculationCutoffMillis: request.calculationCutoffMillis,
+            };
+        } else {
+            config = toPathfinderConfig(map, request);
+            this.last = { request, config };
+        }
+        return new Pathfinder(config, request.start, request.targets, request.useAStar ? this.astar : undefined);
+    }
+}
+
 /** How long a slice runs before the partial path is posted and messages are read. */
 const SLICE_MILLIS = 40;
 
@@ -95,8 +124,8 @@ const SLICE_MILLIS = 40;
  * them, as upstream's render thread polls the running search. Returns its cancel.
  */
 export function runSliced(map: CollisionMap, request: PathSearchRequest, listener: PathSearchListener,
-    schedule: (next: () => void) => void = (next) => setTimeout(next, 0)): () => void {
-    const pathfinder = new Pathfinder(toPathfinderConfig(map, request), request.start, request.targets);
+    schedule: (next: () => void) => void = (next) => setTimeout(next, 0), session = new SearchSession()): () => void {
+    const pathfinder = session.create(map, request);
     let cancelled = false;
     let lastLength = -1;
     const slice = () => {
@@ -121,6 +150,7 @@ export function runSliced(map: CollisionMap, request: PathSearchRequest, listene
 
 /** A backend searching on the calling thread (tests, and browsers without Web Workers). */
 export class InProcessSearchBackend implements PathSearchBackend {
+    private readonly session = new SearchSession();
     readonly ready: Promise<void>;
     private loaded: CollisionMap | undefined;
 
@@ -138,11 +168,11 @@ export class InProcessSearchBackend implements PathSearchBackend {
         const map = this.loaded;
         if (!map) throw new Error("collision map not loaded");
         if (this.synchronous) {
-            const pathfinder = new Pathfinder(toPathfinderConfig(map, request), request.start, request.targets);
+            const pathfinder = this.session.create(map, request);
             listener.done(pathfinder.run());
             return () => {};
         }
-        return runSliced(map, request, listener);
+        return runSliced(map, request, listener, undefined, this.session);
     }
 
     dispose(): void {}

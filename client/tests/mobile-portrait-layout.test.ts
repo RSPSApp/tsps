@@ -92,10 +92,10 @@ test("portrait moves the mobile gameframe's panes and turns the tab columns into
         assert.equal(byChild.get(111)?.x, 2, "left-handed inventory on the left");
         assert.deepEqual(rect(byChild.get(64)), [39, 0, 40, 40], "button order and icons are not mirrored");
 
-        // Turning the phone sideways restores the cache layout.
+        // Turning sideways restores columns and keeps them bottom-aligned.
         setMobilePortraitLayoutActive(false);
         layoutWidgets(root, 1055, 488, children);
-        assert.deepEqual(rect(byChild.get(50)), [680 - 85, ((488 - 280) >> 1) + 87, 85, 280]);
+        assert.deepEqual(rect(byChild.get(50)), [680 - 85, 488 - 280 - 2, 85, 280]);
         assert.deepEqual(rect(byChild.get(63)), [0, 0, 40, 40]);
         assert.deepEqual(rect(byChild.get(64)), [0, 39, 40, 40]);
         assert.equal(byChild.get(110)?.spriteAngle, 0, "landscape keeps the native left/right arrows");
@@ -122,7 +122,7 @@ test("enabled Portrait Mode keeps landscape inventory and tab columns bottom-ali
         setPortraitModeEnabled(false);
         const { root, byChild, children } = gameframe();
         layoutWidgets(root, 765, 621, children);
-        assert.equal(byChild.get(50)?.y, ((621 - 280) >> 1) + 87, "disabled plugin retains native alignment");
+        assert.equal(byChild.get(50)?.y, ((621 - 280) >> 1) + 87, "disabled setting retains native alignment");
     } finally {
         setPortraitModeEnabled(false);
         setWidgetLayoutAdjuster(null);
@@ -182,38 +182,30 @@ test("on a short screen the modal covers the chat, never the bottom HUD", () => 
     }
 });
 
-test("the Portrait Mode plugin is off by default and switches the layout state", async () => {
-    const { PortraitModePlugin, PortraitModeConfig } = await import("../game/plugins/portraitmode/PortraitModePlugin");
-    const { isPortraitModeEnabled, subscribePortraitModeEnabled } = await import(
+test("client settings control portrait mode and the toolbar owns handedness", async () => {
+    const { ConfigManager } = await import("@runelite/client/config/ConfigManager");
+    const { RuneLiteConfig } = await import("@runelite/client/config/RuneLiteConfig");
+    const { bindPortraitSettings, isPortraitModeEnabled, isPortraitLeftHanded } = await import(
         "../game/plugins/portraitmode/PortraitLayout"
     );
-    assert.equal(PortraitModePlugin.descriptor.enabledByDefault, false);
-    assert.equal(isPortraitModeEnabled(), false, "nothing stored: off");
-
-    const plugin = new PortraitModePlugin();
-    let changes = 0;
-    const unsubscribe = subscribePortraitModeEnabled(() => changes++);
-    await plugin.start();
+    const config = new ConfigManager();
+    const unbind = bindPortraitSettings(config);
     assert.equal(isPortraitModeEnabled(), true);
-    const { ConfigChanged } = await import("@runelite/api/events");
-    const { ConfigManager } = await import("@runelite/client/config/ConfigManager");
-    const { inject } = await import("@runelite/client/plugins/PluginInjector");
-    const { isPortraitLeftHanded } = await import("../game/plugins/portraitmode/PortraitLayout");
-    const config = inject(ConfigManager);
-    assert.equal(isPortraitLeftHanded(), false, "right-handed by default");
-    config.setConfigValue(PortraitModeConfig, "leftHanded", true);
-    plugin.onConfigChanged(new ConfigChanged("portraitmode", "leftHanded", "false", "true"));
-    assert.equal(isPortraitLeftHanded(), true, "plugin settings update handedness");
-    assert.equal(config.getConfiguration("portraitmode", "leftHanded"), "true", "choice is saved");
-    await plugin.stop();
+    config.setConfigValue(RuneLiteConfig, "portraitMode", false);
     assert.equal(isPortraitModeEnabled(), false);
-    unsubscribe();
-    assert.equal(changes, 2, "the landscape lock hears both switches");
-    setPortraitLeftHanded(false);
-    const restarted = new PortraitModePlugin();
-    await restarted.start();
-    assert.equal(isPortraitLeftHanded(), true, "re-enabling restores the saved choice");
-    await restarted.stop();
-    config.setConfigValue(PortraitModeConfig, "leftHanded", false);
-    setPortraitLeftHanded(false);
+    config.setConfiguration("portraitmode", "leftHanded", true);
+    assert.equal(isPortraitLeftHanded(), true);
+    unbind();
+    config.setConfiguration("pluginHub", "portraitmode", "true");
+    const stop = bindPortraitSettings(config);
+    assert.equal(isPortraitModeEnabled(), true);
+    assert.equal(config.getConfig(RuneLiteConfig).portraitMode(), true);
+    assert.equal(isPortraitLeftHanded(), true);
+    config.setConfigValue(RuneLiteConfig, "portraitMode", false);
+    stop();
+    const cleanup = bindPortraitSettings(config);
+    assert.equal(isPortraitModeEnabled(), false);
+    config.unsetConfiguration("runelite", "portraitmode");
+    assert.equal(isPortraitModeEnabled(), true);
+    cleanup();
 });

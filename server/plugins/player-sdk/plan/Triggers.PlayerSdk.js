@@ -25,6 +25,8 @@
 // triggers there are live in the plans' own JSON (`uses: "fill-areas"` with `args`, FillAreas.PlayerSdk) and are registered when the
 // shipped plans load (sdk.plan.configure); a content plugin never defines one and a script never carries one.
 
+const Llm = require("./Llm.PlayerSdk");
+
 const SOURCE = "trigger:";
 // One line of the chatbox: keep a question short (about 40 characters).
 const QUESTION = "Fill the game with bots?";
@@ -147,6 +149,7 @@ function context({ S, deps, run, trigger, record }) {
         if (name) {
           planRecord.bots.push(name);
           planRecord.rowOf.set(name, row);
+          if (given.brain) Llm.grant(name, given.brain, { by: planRecord.source }); // the row's model comes with its bots, however they log in
         } else S.log("bot_scripts_trigger_deploy_empty", { plan: planId, run: runName, trigger: trigger.id, row });
         return name ?? null;
       } catch (error) {
@@ -155,6 +158,7 @@ function context({ S, deps, run, trigger, record }) {
       }
     },
     remove(name) {
+      Llm.revoke(name, { by: planRecord.source });
       planRecord.rowOf.delete(name);
       planRecord.bots = planRecord.bots.filter((bot) => bot.toLowerCase() !== String(name).toLowerCase());
       try {

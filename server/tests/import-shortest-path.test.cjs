@@ -270,3 +270,32 @@ test("Captain Barnaby's East Ardougne rows start and end at the dock end of the 
   assert.equal(ardougne.length, 4);
   for (const row of ardougne) assert.deepEqual(row[2].startsWith('Ardougne') ? row[1] : row[0], dock);
 });
+
+test('teleport rows: destination, needs and Wilderness level read by header; no-destination rows, spell options and a name on two books skipped', () => {
+  const { readTeleports, format } = require('../scripts/import-shortest-path.cjs');
+  const tsv = [
+    '# A comment line',
+    '# Destination\tItems\tSkills\tQuests\tDuration\tDisplay info\tWilderness level\tVarbits\tVarPlayers',
+    '3213 3424 0\tAIR_RUNE=3&&FIRE_RUNE=1&&LAW_RUNE=1\t25 Magic\t\t4\tVarrock Teleport\t20\t4070=0\t',
+    '3165 3479 0\tAIR_RUNE=3&&FIRE_RUNE=1&&LAW_RUNE=1\t25 Magic\t\t4\tVarrock Teleport: Grand Exchange\t20\t4070=0;4480=1\t',
+    '1858 7051 0\tAIR_RUNE=1\t40 Magic\t\t4\tTeleport to House (Inside)\t20\t4070=0;4744=1\t',
+    '2797 2798 1\tLAW_RUNE=2\t64 Magic\tRecipe for Disaster - King Awowogei\t4\tApe Atoll Teleport\t20\t4070=0\t',
+    '2771 9102 0\tLAW_RUNE=2\t90 Magic\tMonkey Madness I\t4\tApe Atoll Teleport\t20\t4070=3\t',
+    'not a tile\t\t\t\t4\tBroken\t20\t\t',
+    '3222 3218 0\t\t\t\t\t\t\t\t',
+  ].join('\n');
+  const skipped = [];
+  const rows = readTeleports(tsv, 'spells', skipped);
+  // TELEPORT_COLUMNS order: to, skills, items, quests, varbits, varps, ticks, info, wilderness.
+  assert.deepEqual(rows, [
+    [[3213, 3424, 0], '25 Magic', 'AIR_RUNE=3&&FIRE_RUNE=1&&LAW_RUNE=1', null, '4070=0', null, 4, 'Varrock Teleport', 20],
+    [[2797, 2798, 1], '64 Magic', 'LAW_RUNE=2', 'Recipe for Disaster - King Awowogei', '4070=0', null, 4, 'Ape Atoll Teleport', 20],
+  ]);
+  assert.equal(skipped.length, 5);
+  assert.equal(skipped.filter((line) => /spell option/.test(line)).length, 2);
+  assert.equal(skipped.filter((line) => /another spellbook/.test(line)).length, 1);
+  assert.throws(() => readTeleports('3213 3424 0\tx', 'spells', []), /no "# Destination" header/);
+  const text = format({ a: 1, transports: { t: [[1]] }, teleportColumns: ['to'], teleports: { spells: rows } });
+  assert.deepEqual(JSON.parse(text).teleports.spells, rows);
+  assert.match(text, /\n {6}\[\[3213,3424,0\]/, 'one row a line');
+});

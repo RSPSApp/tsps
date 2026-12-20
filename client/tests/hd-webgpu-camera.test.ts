@@ -59,6 +59,24 @@ for (const backend of ["WebGL", "WebGPU"]) {
         }
         assert.equal(angles.size, 20, "rendered pitch must retain every fractional control change");
         assert.equal(views.size, 20, "the actual scene view must move on every input frame");
+
+        const renderPitch = (delta: number) => {
+            camera.updatePitch(camera.pitch, delta);
+            if (backend === "WebGPU") updateFollowCamera(renderer, 1, 16);
+            else updateCameraFollow(renderer, 16, 1);
+            camera.update(800, 600);
+            return camera.getScenePitchAngle();
+        };
+        const before = renderPitch(0);
+        camera.setPitchRelaxed(true);
+        assert.equal(renderPitch(0), before, "no jump when enabled");
+        assert.equal(renderPitch(-2000), 0, "horizon");
+        camera.setPitchRelaxed(false);
+        assert.equal(renderPitch(0), 128);
+        camera.setPitchRelaxed(true);
+        assert.equal(renderPitch(2000), 512, "directly overhead");
+        camera.setPitchRelaxed(false);
+        assert.equal(renderPitch(0), 383);
     });
 
     test(`${backend} finishes login during a scripted camera without moving the shot`, () => {

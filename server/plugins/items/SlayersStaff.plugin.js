@@ -111,11 +111,48 @@ function enchant(event) {
   inventory.refreshItems();
 }
 
+function chargesText(charges) {
+  return charges === 1 ? "1 charge" : `${charges.toLocaleString("en-US")} charges`;
+}
+
+/**
+ * Check, in the inventory and worn (Wiki infobox: options "Wield, Check, Revert", worn option "Check"). Ours: the
+ * wording, in the "Your <item> has N charges remaining." form the other charged staves use; no source records it.
+ */
+function checkCharges({ player, item }) {
+  if (!isEnchanted(item)) return false;
+  player.sendMessage(`Your Slayer's staff (e) has ${chargesText(chargesOf(item))} remaining.`);
+  return true;
+}
+
+/**
+ * Revert: back to a Slayer's staff. Transcript:Slayer's enchantment: "Reverting it will not give your spell parchment
+ * back." The charges are lost with it, as the infobox's destroy text warns ("That staff contains [x] charges. You
+ * will not be able to get them back."). Ours: asking first, the prompt and the reply wording.
+ */
+function revertStaff({ player, item, slot }) {
+  if (!isEnchanted(item)) return false;
+  const charges = chargesOf(item);
+  api.sendMultiChatboxPrompt(player, `Revert the staff? Its ${chargesText(charges)} will be lost.`,
+    "Yes.", () => confirmRevert(player, item, slot),
+    "No.", () => {});
+  return true;
+}
+
+function confirmRevert(player, item, slot) {
+  const inventory = player.getInventory();
+  // The staff may have been wielded, dropped or moved while the prompt was open.
+  if (inventory.get(slot) !== item || !isEnchanted(item)) return;
+  inventory.setItem(slot, new core.Item(core.ItemIdentifiers.SLAYERS_STAFF, 1));
+  inventory.refreshItems();
+  player.sendMessage("You revert your staff to a Slayer's staff.");
+}
+
 module.exports = {
   name: "SlayersStaff",
   description: "Adds Magic Dart for 55 Slayer with staves such as the Slayer's staff, plus the Slayer's staff (e)'s charges and Slayer's enchantment.",
   members: true,
-  _test: { refuseDart, dartMaximum, spendCharge, enchant, chargesOf, setCharges, castsDart, CHARGES_META_KEY },
+  _test: { refuseDart, dartMaximum, spendCharge, enchant, chargesOf, setCharges, castsDart, checkCharges, revertStaff, confirmRevert, CHARGES_META_KEY },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
@@ -123,5 +160,6 @@ module.exports = {
     api.onCustomEvent("combat:magic-base-max-hit", dartMaximum);
     api.onCustomEvent("magic:hit-effects-applied", spendCharge);
     api.onItemOnItem("Slayer's enchantment", "Slayer's staff", enchant, { noted: false });
+    api.onItemAction("Slayer's staff (e)", { Check: checkCharges, Revert: revertStaff });
   },
 };

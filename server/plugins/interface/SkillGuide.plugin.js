@@ -15,8 +15,10 @@ const { hasQuestJournal, openQuestJournal } = require("../quests/QuestRuntime");
  * 214) instead: the floater, its icons with no events, and skill_guide_content_init with the same
  * arguments. Its own scripts draw it; the server only closes it.
  *
- * Before opening, a click is offered to other plugins as `skills:stat-clicked` (payload
- * { player, childId, handled }): SetSkillLevel claims it on PvP worlds for its level prompt.
+ * Before opening, a View guide click (op 2) is offered to other plugins as `skills:stat-clicked`
+ * (payload { player, childId, handled }): SetSkillLevel claims it on PvP worlds for its level
+ * prompt, and relabels op 2 "Set <skill> level" there so the hover text matches, with View guide
+ * moved to op 3 (MOVED_VIEW_GUIDE_OP), which always opens the guide.
  *
  * Level-ups (rsprox captures, docs/skill-guide.md "New unlocks"): announcing one whose levels
  * unlock something sets the skill's levelup_list varbit to the first new level, unless one is
@@ -33,6 +35,8 @@ const GUIDE = 860;
 const FLOATER_UID = (161 << 16) | 18;
 const OVERLAY = 1;
 const VIEW_GUIDE_OP = 2;
+/** Where SetSkillLevel moves View guide on a stat whose op 2 it relabels "Set <skill> level". */
+const MOVED_VIEW_GUIDE_OP = 3;
 
 const GUIDE_CLOSE = 4;
 const GUIDE_TABS = 7;
@@ -76,7 +80,29 @@ const GUIDE_SKILL_BY_STAT = new Map([
 ]);
 const GUIDE_SKILLS = new Set(GUIDE_SKILL_BY_STAT.values());
 
+/** Enum 108: a stat's name as script 393 labels it ("Runecraft"), keyed by its guide number. */
+const STAT_NAMES_ENUM = 108;
+
 let api;
+
+/** A Skills tab stat's skill name as its ops spell it. `core` is the calling plugin's api.core. */
+function statName(core, childId) {
+  return core.CacheDefinitions.getEnumValues(STAT_NAMES_ENUM).get(GUIDE_SKILL_BY_STAT.get(Number(childId)));
+}
+
+/**
+ * The ops cache script 393 gives a Skills tab stat: op1 "Toggle <skill> XP" where proc 1972 holds
+ * (a mobile client, or osm_simulate) and blank elsewhere, op2 "View <skill> guide". IF_SETACTIONS
+ * replaces all of a component's ops, so a plugin relabelling one rebuilds the rest from these,
+ * passing its own api.core.
+ */
+function statOps(core, player, childId) {
+  const name = statName(core, childId);
+  const osmSimulate = core.CacheDefinitions.getVarbitId("osm_simulate");
+  const toggleXp = player.getAttribute?.(core.MOBILE_CLIENT_ATTRIBUTE) === true ||
+    (osmSimulate != null && player.getPacketSender().getVarbit?.(osmSimulate) === 1);
+  return [toggleXp ? `Toggle <col=ff981f>${name}</col> XP` : "", `View <col=ff981f>${name}</col> guide`];
+}
 
 const uid = (child) => (GUIDE << 16) | child;
 
@@ -155,14 +181,21 @@ function openGuide(player, guideSkill, statChild) {
   sender.sendInterfaceScript(SKILL_GUIDE_V2_INIT, [guideSkill, ...highlight]);
 }
 
-/** The stats' "View <skill> guide", unless another plugin claims the click first. */
+/**
+ * The stats' "View <skill> guide": op 2 unless another plugin claims the click first (the PvP
+ * level prompt), or op 3 where SetSkillLevel moved it.
+ */
 function viewGuide(event) {
   const guideSkill = GUIDE_SKILL_BY_STAT.get(Number(event.childId));
-  if (guideSkill === undefined || Number(event.opId ?? event.action) !== VIEW_GUIDE_OP) return;
+  const op = Number(event.opId ?? event.action);
+  if (guideSkill === undefined || (op !== VIEW_GUIDE_OP && op !== MOVED_VIEW_GUIDE_OP)) return;
   event.handled = true;
-  const offer = { player: event.player, childId: Number(event.childId), handled: false };
-  api.emitCustomEvent("skills:stat-clicked", offer);
-  if (!offer.handled) openGuide(event.player, guideSkill, Number(event.childId));
+  if (op === VIEW_GUIDE_OP) {
+    const offer = { player: event.player, childId: Number(event.childId), handled: false };
+    api.emitCustomEvent("skills:stat-clicked", offer);
+    if (offer.handled) return;
+  }
+  openGuide(event.player, guideSkill, Number(event.childId));
 }
 
 /** A link inside the guide to another skill's guide: the skill comes as the trigger's one int. */
@@ -220,6 +253,11 @@ function onInterfaceClick(event) {
 module.exports = {
   name: "SkillGuide",
   description: "Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), and opens a quest's journal from the Quest XP tab.",
+  STATS,
+  SKILLS_TAB_STONES,
+  MOVED_VIEW_GUIDE_OP,
+  statName,
+  statOps,
   register(pluginApi) {
     api = pluginApi;
     pluginApi.onInterfaceActionClick(onInterfaceClick);

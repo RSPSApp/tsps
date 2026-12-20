@@ -101,3 +101,16 @@ test("a veteran game does not leave its hit points on a pest id the novice lande
   applyPestStats(novice, "shifter", 0);
   assert.equal(novice.getHitpoints(), 23);
 });
+
+test("every pest gets the combat level the cache gives its first id at each lander's tier", () => {
+  const { PEST_IDS, applyPestStats } = plugin._test;
+  // Cache combat levels of the first id per tier (Novice shifter 38, Novice spinner 36, Veteran torcher 66; the Wiki agrees).
+  const expected = { shifter: [38, 57, 76], spinner: [36, 55, 74], torcher: [33, 49, 66] };
+  for (const [type, levels] of Object.entries(expected)) {
+    for (let tier = 0; tier < TIERS.length; tier++) {
+      const npc = new core.NPC(PEST_IDS[type][tier][0], new Location(2657, 2592, 0));
+      applyPestStats(npc, type, tier);
+      assert.equal(npc.getDefinition().combatLevel, levels[tier], `${TIERS[tier]} ${type}`);
+    }
+  }
+});

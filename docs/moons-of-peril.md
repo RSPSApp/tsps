@@ -150,8 +150,54 @@ south:
 | 6 | (+5, +3) | capture |
 | 7 | (+5, 0) | capture |
 
-Standing off the glyph during a standard attack does 1 damage, then doubling each tick up to 16,
-and adds a curse stack (Wiki). The captures don't separate these hits from the attack's own.
+Standing off the glyph burns. The recordings that show it are all on league worlds: rsprox 1104
+(rev 237, world flags 1073741825) and rsprox 3276 (rev 234, flags 67110913). The two normal-world
+recordings with Moons fights, rsprox 1693 (rev 226) and rsprox 2278 (rev 228, both flags 1), never
+stand off the glyph, so the burn's amounts and cadence have no normal-world support yet. A local
+recording (rev 243) is not in the shared archive; its id and world type aren't recorded, and
+nothing below rests on it alone except where it says so.
+
+- A burn every 2 ticks, whether or not the Moon is attacking: 1104 ticks 24414 and 24416, 3276
+  ticks 30053/30055 (league).
+- The amounts go 1, 1, 2, 2, 4, 4, 8 within a fight: 3276 ticks 29921, 30010, 30053, 30055, 30065,
+  30210 and 30221 (league). 30208 also hits 4 (+4 heal), which would make three 4s before the 8;
+  it is unexplained, doesn't fit the count and isn't modelled (below). That count went on across
+  two Blood Rains, and every recorded fight's first burn is 1. When, if ever, it starts again
+  within a fight isn't recorded; ours keeps it for the fight. The cap of 16 is the Wiki's ("1
+  damage per tick" doubling to 16, and a curse stack); no archive recording burns past 8.
+- On the Blood Moon each burn heals the Moon by the same amount (`pmoon_boss_hp` +1, +2, +4, +8 on
+  the burn's tick in 1104 and 3276, league).
+- Each Blue Moon burn adds +2 cold. Only the rev-243 local recording shows this: no archive
+  recording has a Blue Moon burn. Eclipse's 1 is the Wiki's curse stack.
+- Two glyphs are safe: the lit one (`pmoon_boss_current_focus`) and the one of the fighter's last
+  attack (`pmoon_boss_last_focus`, which moves with each glyph's first attack). A fighter who
+  steps onto the new glyph as it lights takes no burn (1104 ticks 24418-24420: on glyph 2 from the
+  tick it lit, last_focus still 1). One who stays on the old glyph is safe until the new glyph's
+  first attack, and burns on that attack's tick (3276 ticks 30007-30010 and 30218-30221, 29918-29921;
+  1104 ticks 24430-24432 crosses over without a burn). All league.
+- A fighter who has just walked in, or come out of a special, has no last attack yet, and nothing
+  burns until they are given one. `pmoon_boss_last_focus` is set then. When that tick is also an
+  attack's, the burn can start on it (3276 tick 30053, league: last_focus, the attack and a burn
+  of 2 on one tick); otherwise the first burn is the tick after (the rev-243 local recording only:
+  armed at 185 and 396 with no attack, first burns at 186 and 397):
+  - Out of a special, 3 ticks before the glyph's first attack, but never inside the glyph's first 3
+    ticks: with the attack itself after the Blood Moon's jaguars (1693 ticks 2954/2957, normal
+    world; 1104 ticks 24406/24409 and 24562/24565), at 12 of Blue's glyph after Frost Storm
+    (attack at 15; 1693 ticks 2663/2675) and at 5 of Eclipse's after its clones (attack at 8;
+    1693 ticks 3241/3246, 1104 ticks 25462/25467).
+  - Just walked in, on the next glyph's first tick, set to the glyph going out; the attack then
+    moves it on (3276: in at 30559, 1 at 30571 as focus goes 1 to 2, 2 with the attack at 30574;
+    league).
+  - Not modelled: 3276 tick 30208 hits 4 (+4 heal) on the third tick (offset 2) of Blood's glyph
+    after Blood Rain, before last_focus moves at 30209 (league; one case). Only 30050-30051
+    (offsets 0-1) in the same recording compare, with no such hit; at 30052, the matching offset 2,
+    the fighter stands on the special's own tile (1390, 9635).
+- Nothing burns during a special.
+- While the fighter is off the glyph, the Moon's three hits pass them by (no hitsplats), and the Moon
+  loses none of its own health (1104 ticks 24415-24418: an attack with no hits on the fighter and no
+  1/100 loss, against 24409's 446 to 442; league).
+- Stepping back off burns at once, a tick after the step, since the burn reads where the last tick
+  left the fighter (1104: off at 24413, burnt at 24414; league).
 
 ### Standard attack
 
@@ -245,35 +291,46 @@ Crossing a threshold sends a message:
 | First stack | spam: "The Blue Moon pierces your defence and chills your joints!" |
 | ≥3 | "<col=00e6e6>The Blue Moon pierces your defence. The cold is starting to get in...</col>" |
 | ≥9 | "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" |
-| ≥18, on the next attack | "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>". The attack is cancelled, spotanim 502 (slot 2, height 60) plays on the player, and stacks drop by 16 (18 to 2 in every capture; the Wiki says 18). |
+| ≥18, on the next attack | "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>". The attack is cancelled, spotanim 502 (slot 2, height 60) plays on the player, and the cold drops to 2 (data `curses.cold.lockLeaves`): rsprox 1693 tick 2703 (rev 226, normal world) goes 22→2, its only lock. The Wiki says 18 stacks are removed. 3276 (Grid Master) and 1104 (Leagues VI) lock from 18 to 2 and take 16 above 18 (1104: 22→6 at tick 24301, 24→8 at 26709, 26→10 at 26779; 3276: 30→14 at tick 30388); being other game modes, they rank below 1693. |
 
-Stacks fall by 2 every 5 ticks (Wiki), and relighting both braziers clears them.
+The cold never wears off on its own. This follows rsprox 1693 (rev 226, normal world) over the
+Wiki: there the cold holds 2 from tick 2703 to 2772 (69 ticks, Weapon Freeze included) and 10
+from 2778 to 2790, while the Eclipse Moon's blinding later in the same recording falls by 2
+every 5 ticks (22, 20, 18, 16 at ticks 3272, 3277, 3282). The Wiki (Moons of Peril/Strategies,
+Standard attacks) says the curse "slowly degrades by 2 every 5 ticks" for every Moon; its one
+cold-related Changes row (27 March 2024) predates rev 226 and is not about decay. 3276 (rev 234,
+Grid Master) and 1104 (rev 237, Leagues VI) hold the cold for 68 and 76 ticks too; being other
+game modes, they are corroboration only. Only the lock and the second brazier take it away. So
+one full attack (2, 4, 10) followed by the next attack's first two hits (2, 4) reaches the lock
+at 22, as in 1693 ticks 2684-2703 (data `curses.cold.decays`).
+Off the glyph during an attack, the Grid Master and Leagues recordings show a single 1 with +2
+cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 
 ### Weapon Freeze (Full Moon)
 
 | Tick | What happens | Source |
 | ---: | --- | --- |
-| 0 | Focus 4, then the target block's index (1 or 2 seen). `blue_wearprevent` 1. `ad_hp` 72. The Moon is not attackable. | capture (7 freezes) |
-| 2 | `hide_npc` 1. Three ice blocks spawn at the same tiles every time: `pmoon_boss_icicle_1` (13022) at (-4,0), `_2` (13023) at (+5,-2) and `_3` (13024) at (+3,+7). Each has a blocking floor loc (`overlay_new_blocking`, `quarter_waxing_blocking`, `half_waxing_blocking`), and each plays area sound 8914. A stand-in tracking NPC shows spotanim 2785 (`pmoon_boss_fake_blue_magic`). | capture |
+| 0 | Focus 4, then the target block's index (0, 1 or 2; 5 freezes in 1693, 3276 and 1104, each the block later broken). Each block's floor loc is a multiloc on `pmoon_boss_current_focus` (52981: [51042, 51043], 52983: [51043, 51042, 51043], 52985: [51043, 51043, 51042, 51043]), so the glyph under the target block lights up (Wiki: "punch the ice with Eyatlalli's glyph under it"). `blue_wearprevent` 1. `ad_hp` 72. The Moon is not attackable. | capture (7 freezes) |
+| 2 | `hide_npc` 1. Three ice blocks spawn at the same tiles every time: `pmoon_boss_icicle_1` (13022) at (-4,0), `_2` (13023) at (+5,-2) and `_3` (13024) at (+3,+7). Each has a blocking floor loc (`overlay_new_blocking`, `quarter_waxing_blocking`, `half_waxing_blocking`; 2x2, clipType 1, so nobody walks through a block), and each plays area sound 8914. A stand-in tracking NPC shows spotanim 2785 (`pmoon_boss_fake_blue_magic`). | capture |
 | 4 | The weapon leaves the hands: `combat_weapon_category` becomes 0, then "Category: Unarmed". Spam "<col=00e6e6>Your weapon freezes over. You're forced to let go!</col>". Player animation 3170, spotanim 2754. Projectile 2756 (0-90, angle 150) from the player to the target block, and the block plays 11031 after 90 cycles. Sound 8918. Until the weapon is retrieved every block shows as "Frozen weapons" (13025). | capture |
 | 5-8 | The stand-in fades (2787). The Moon disappears (11012) and is removed. | capture |
 | 8, then every 8 | Ice floor waves: map animations `vfx_djinn_ice_floor_spawn_01`, then `_idle_01` (delay 30) and `_attack_01` (delay 90), on 27-132 tiles in crosses around the blocks. Area sounds 8925 and 8909 (delay 70) at each block. A shard hit does light damage, on wave+3, judged after wave+2's movement: captured players step off on wave+2 unharmed, and the one captured hit lands on wave+3. | capture; Wiki |
 | - | The block's bar is headbar 22, 160 wide, empty after the last punch; the cracked block stays. | capture |
-| - | Punching the target block (unarmed, animation 422) does 8 per hit (9 at rev 226, hitsplat 43) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
+| - | Punching the target block (unarmed, animation 422) does 9 per hit (hitsplat 43; rsprox 1693, rev 226, normal world: 72 to 0 in eight, ticks 2719-2748; the rev-243 local recording too). The league-world recordings show 8 (rsprox 3276, rev 234; rsprox 1104, rev 237, ticks 24219-24235) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
 | - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
 | 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
 
-Not breaking the block in time does up to 28 damage. With no weapon equipped, the player takes 3-15
-damage and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
+Not breaking the block in time does up to 28 damage. With no weapon equipped, the player gets "With no weapon in hand, your hands
+begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recording, the only one with this message: no archive recording has it), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
 
 ### Frost Storm (New Moon)
 
 | Tick | What happens | Source |
 | ---: | --- | --- |
 | 0 | Focus 0. Moon not attackable. Area sound 8926 (radius 10, size 15). The Moon loses `floor(hp / 5)` at once, with a heal hitsplat of 0 (59 to 48, 183 to 147). | capture (4 storms) |
-| 1 | `pmoon_boss_blue_fire` (51053) along the north and south edges (32 locs, corner-first fire animations). | capture |
+| 1 | `pmoon_boss_blue_fire` (51053, "Moonfire") along the north and south edges (32 locs, corner-first fire animations). It is clipType 1 in the cache, so it blocks movement: the rows run wall to wall (y=+10 and y=-6), closing the arena's north and south ends. Ours blocks the tiles while any fighter's fire stands (the fighters share the map). | capture; cache |
 | 2- | `pmoon_boss_winter_storm` NPCs (13027) spawn at the north or south edge (y=+10/+11 facing south, y=-6/-7 facing north), each with spawn animation 10970 and area sound 8900. They walk straight across one tile a tick, through each other and the player, and despawn at the far side (10972). Several spawn per tick, at random columns between x=-10 and +14. | capture |
 | 3 | The player is knocked back to (+2, -1). Moon animation 11007, spotanim 2783 (delay 30, height 255). Projectile 2780 from the Moon to (-12, +2) and (+16, +2) (80-150, heights 830 to 50). | capture |
 | 7 | Both braziers out: `brazier_lit_left` and `_right` 1. Sound 8903. | capture |
@@ -351,7 +408,7 @@ sends unprotected items to a grave outside, and anything left on the arena floor
 | Exit stairs (`pmoon_boss_exit_stairs`, 53003; Quick-escape / Escape) | Leaves the arena, used from where the player stands (capture 2278 tick 335: from 8 tiles). Quick-escape is the default since 3 April 2024 (Wiki). Ours: an approach range of 10. | capture (rev 228, 4 attempts); Wiki |
 | Tunnels (`pmoon_telebox`, `_3x3`, `_diagonal`, `_cave`, 51375-51378, Pass-through) | `fade_overlay` [0, 255, 0, 0, 15], the boss HUD cleared, the move about 2 ticks later with spam "You follow a long and winding tunnel before emerging on the other side.", then fade back in [0, 0, 0, 255, 15], `busy` 1 meanwhile, and music 785 (Lost to Time). Destinations from captures: (1439, 9509, 1), (1440, 9615, 1), (1423, 9615, 1), (1513, 9596, 0), (1510, 9675, 0), (1355, 9538, 0). | capture (126 attempts) |
 | Moon rooms (#6937) | The Blood Moon's doorway is two stacked locs, 51375 at (1388, 9589) and (1388, 9591); both lead to (1418, 9632). Blue (1404, 9703) leads to (1440, 9653) and Eclipse (1509, 9673) to (1461, 9632). The ways back: (1419, 9631) to (1387, 9591), (1439, 9650) to (1403, 9704), (1458, 9631) to (1510, 9675). | rsprox 1104, 1135, 1137, 1140, 1150, 1693, 2278, 3276 |
-| Between the caverns (#6937) | (1521, 9720) to (1390, 9676); (1345, 9590) to (1374, 9667) and (1373, 9664) to (1347, 9590); (1512, 9597) to (1526, 9671). A cavern's exit comes up beside its antechamber door: (1423, 9615, 1) from the Ancient Prison, (1457, 9649, 1) from Streambound, and for Earthbound (1423, 9649, 1), which no capture shows. | rsprox 1104, 1162, 1693, 3128, 3276 |
+| Between the caverns (#6937) | (1521, 9720) to (1390, 9676); (1345, 9590) to (1374, 9667) and (1373, 9664) to (1347, 9590); (1512, 9597) to (1526, 9671). A cavern's exit comes up beside its antechamber door: (1423, 9615, 1) from the Ancient Prison, (1457, 9649, 1) from Streambound, and for Earthbound (1423, 9649, 1) (1693, tick 1503). | rsprox 1104, 1162, 1693, 3128, 3276 |
 
 ## The quest's camp caverns
 
@@ -422,7 +479,7 @@ and 3088); that is not implemented.
 
 | Tick | What happens |
 | ---: | --- |
-| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player. `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
+| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player for 4 ticks, then `chest_sun01_default01` again, whether or not the reward window is still open (1693 tick 3604-3608; 1104 ticks 24762-24766, 26839-26843, 27157-27161; 3276 ticks 30822-30826). `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
 | - | Withdraw-1 / Withdraw-all ("You take the items from the chest." once it is empty). `bank_all` (868:20): "You deposit your items into the bank." Uniques and loot go to the collection log as they are rolled. Loot left in the chest waits for the next Claim. |
 
 With nothing subdued: "You need to subdue at least one of the Moons before you can claim a
@@ -441,6 +498,7 @@ Loot (Wiki):
   - Blood: dual macuahuitl and Blood Moon helm, chestplate, tassets.
   - Blue: Blue Moon spear and helm, chestplate, tassets.
   - Eclipse: Eclipse atlatl and Eclipse Moon helm, chestplate, tassets.
+- The armour's wear, Check, breaking and repair are in [Moon equipment](moon-equipment.md).
 
 Eyatlalli (Wiki): a Moon armour piece used on her asks "Sacrifice your <item>?" and, on Yes, is a
 1/50 chance at any of the twelve pieces, the same one too, with no duplicate protection;
@@ -556,9 +614,9 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
   the ritual (stage 27): the monolith (51379) animates 11052 then 11053, with a camera shake and
   sound 1678.
 - **The Moons:** a kill plays no conversation; two ticks later "Eyatlalli's voice echoes through the
-  surrounding earth." as a game message and Eyatlalli's overhead line for that Moon (another once
-  all three are dead). The words are the Wiki transcript's; rec 1693 ends the message "..."
-  instead. The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
+  surrounding earth..." as a game message and Eyatlalli's overhead line for that Moon (another once
+  all three are dead). Recs 226/01693 (three times) and 228/02278 end the message "..."; the Wiki prints a full stop.
+  The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
   been heard it is 31.
   Completion fades out and in before the scroll.
 

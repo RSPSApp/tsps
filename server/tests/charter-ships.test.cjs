@@ -467,7 +467,8 @@ test("the plugin persists the last destination and the warning, and hooks by nam
 test("the transcripts play the crew's current-port question as an exact variant, by name", () => {
   const starts = new Map();
   require("../plugins/npcs/NpcDialogues.plugin").register(new Proxy({
-    core: {},
+    // The transcript lookup reads a clicked NPC's transform children from the cache definitions.
+    core: { CacheDefinitions: { getNpc: () => undefined } },
     onCustomEvent: (name, handler) => starts.set(name, handler),
   }, { get: (target, key) => target[key] ?? (() => {}) }));
   const shown = [];

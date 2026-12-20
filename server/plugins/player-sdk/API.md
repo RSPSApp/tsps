@@ -429,11 +429,16 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 | `async sdk.client.actions.buyFromShop(target, amount = 1)` | script + draft + MCP | composes writes: shopBuy; reads: getShop, countInventoryItems; actions: waitForTicks; waits | Buy `amount` of a stock item in 50/10/5/1 clicks. |
 | `async sdk.client.actions.sellToShop(target, amount = 1)` | script + draft + MCP | composes writes: shopSell; reads: getShop, countInventoryItems; actions: waitForTicks; waits | Sell an amount of an inventory item to the open shop. |
 
+### sdk.client.actions.* Quest Helper
+
+| Signature | Who | Why here | Description |
+|---|---|---|---|
+| `async sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})` | script + draft + MCP | composes writes: questHelper; reads: getQuestHelper, getQuestHelperSnapshot, tick; actions: waitForCondition; waits | Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's). |
+
 ### sdk.client.actions.* Trading with players
 
 | Signature | Who | Why here | Description |
 |---|---|---|---|
-| `async sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})` | script + draft + MCP | composes writes: questHelper; reads: getQuestHelper, getQuestHelperSnapshot, tick; actions: waitForCondition; waits | Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. |
 | `async sdk.client.actions.tradeWith(target, { timeoutTicks = 30 } = {})` | script + draft + MCP | composes writes: tradeRequest; reads: getTradeState; actions: waitForCondition; waits | Ask a player to trade; succeeds once the trade screen opens. |
 | `async sdk.client.actions.offerTradeItems(items)` | script + draft + MCP | composes writes: offerItem; reads: getTradeState, countInventoryItems; actions: waitForTicks; waits | Offer items on the open trade screen: `[{ item, amount }]` (amount "all" for every one). |
 | `async sdk.client.actions.acceptTrade({ timeoutTicks = 50 } = {})` | script + draft + MCP | composes reads: tick, getTradeState; actions: waitForTicks; waits | Accept both trade screens; succeeds when the trade completes. |

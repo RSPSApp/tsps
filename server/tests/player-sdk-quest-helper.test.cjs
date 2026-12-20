@@ -77,7 +77,8 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity } = {}) {
       },
     },
   } };
-  return { actions: new PlayerActions(sdk), sent, evaluated, state };
+  // Another run on the same player (a new SDK: each execute_code call, each script run) has a session of its own.
+  return { actions: new PlayerActions(sdk), another: () => new PlayerActions(sdk), sent, evaluated, state, runtime, player, tick: () => tick, advance: (n) => { tick += n; } };
 }
 
 test("actions.questHelper asks for the quest list, selects the quest and reads the step back from the packets", async () => {
@@ -118,4 +119,36 @@ test("actions.questHelper for another quest reads that quest's step, not the las
 test("a script stopped while actions.questHelper waits is stopped, not told \"no reply\"", async () => {
   const { actions } = roundTrip({ stopAfter: 0 });
   await assert.rejects(actions.questHelper("cooks_assistant"), /Script stopped/);
+});
+
+test("a second run on the same player asks the quest list under its own session first, so its first ask is answered (review: run 2 failed 'Select a quest')", async () => {
+  const { actions, another, sent } = roundTrip();
+  assert.equal((await actions.questHelper("cooks_assistant")).success, true);
+  const next = another();
+  const r = await next.questHelper("cooks_assistant");
+  assert.equal(r.success, true, JSON.stringify(r));
+  const second = sent.slice(3);
+  assert.deepEqual(second.map((f) => f.type), ["catalog", "select", "evaluate"]);
+  assert.ok(second.every((f) => f.session === second[0].session && f.session !== sent[0].session));
+});
+
+test("an error from an earlier call, even the same tick, does not answer the next one (review: 'Unknown quest' answered Cook's Assistant)", async () => {
+  const { actions } = roundTrip();
+  const bad = await actions.questHelper("no_such_quest");
+  assert.equal(bad.success, false);
+  assert.match(bad.message, /Unknown quest/);
+  const good = await actions.questHelper("cooks_assistant");
+  assert.equal(good.success, true, JSON.stringify(good));
+});
+
+test("the player's own Quest Helper panel open: the bot sends nothing and fails as panel_open; once it is shut, the bot asks", async () => {
+  const { actions, sent, runtime, player, advance } = roundTrip();
+  // The owner's browser panel: its quest list and a step, under the browser's session.
+  await runtime.receive(player, { type: "catalog", protocol: 1, session: "browser-1" });
+  await new Promise((r) => setImmediate(r));
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.reason, "panel_open", JSON.stringify(r));
+  assert.equal(sent.length, 0, "nothing sent: the panel's session stays open");
+  advance(20);
+  assert.equal((await actions.questHelper("cooks_assistant")).success, true);
 });

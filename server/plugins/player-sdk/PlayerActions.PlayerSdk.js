@@ -13,6 +13,8 @@ const GE_GROUP = 465;
 const GE_SIDE_ITEMS = 467 << 16;
 // How many of the nearest same-named locs a name target weighs by walking distance (a route plan each).
 const LOC_WALK_CANDIDATES = 6;
+// A Quest Helper reply to another session this recent means that player's own panel is open (it evaluates about once a tick).
+const PANEL_RECENT_TICKS = 10;
 const ge = (child) => (GE_GROUP << 16) | child;
 const GE_OFFER_SLOT_FIRST_CHILD = 7;
 const GE_SETUP_CHILD = 34;
@@ -1171,7 +1173,7 @@ class PlayerActions {
   }
 
   // ---------------------------------------------------------------------------------------
-  // Trading with players
+  // Quest Helper
   // ---------------------------------------------------------------------------------------
 
   /**
@@ -1180,6 +1182,8 @@ class PlayerActions {
    * client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the
    * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the
    * whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
+   * Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the
+   * server keeps one session a player, so each would close the other's).
    */
   async questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {}) {
     if (typeof questKey !== "string" || !questKey) return fail("no_quest", "Name a quest by its Quest Helper key");
@@ -1188,13 +1192,23 @@ class PlayerActions {
     const session = qh.session;
     const send = (data) => { for (const frame of encodeChunkedPluginMessage(data)) this.sdk.client.write.questHelper(frame); };
     const read = () => this.sdk.client.read.getQuestHelper();
-    const errorSince = (tick) => { const error = read().error; return error && error.tick >= tick && (!error.session || error.session === session) ? error : null; };
+    // Only an error that came after this request was sent answers it: the mirror's error is a new object for each one sent, so the
+    // error there before the send (an earlier call's, even this tick) is never read as this call's.
+    const errorAfter = (before) => { const error = read().error; return error && error !== before && (!error.session || error.session === session) ? error : null; };
     // No reply in time is false; a stopped script's stop goes on up (#waitUntil), it is never read as "no reply".
-    const wait = (done, since) => this.#waitUntil(() => errorSince(since) ?? done(), timeoutTicks);
-    if (!read().catalog) {
-      const since = this.sdk.client.read.tick();
+    const wait = (done, before) => this.#waitUntil(() => errorAfter(before) ?? done(), timeoutTicks);
+    // The player's own panel (a browser's session; an SDK run's begin "sdk-") answered lately: asking now would close its session.
+    const now = this.sdk.client.read.tick();
+    const { catalog: shown, results: lately } = read();
+    const panel = [shown, ...lately].find((m) => m?.session && m.session !== session && !String(m.session).startsWith("sdk-") && now - (m.tick ?? -Infinity) <= PANEL_RECENT_TICKS);
+    if (panel) return fail("panel_open", "The player's own Quest Helper panel is open (its session would be closed); ask when it is shut");
+    // The quest list is asked under this session, so the server has switched to it before a quest is selected: a catalog another
+    // run asked for (an earlier SDK, a relogin's) does not count, and what this run selected before is selected again.
+    if (read().catalog?.session !== session) {
+      qh.questKey = null;
+      const before = read().error;
       send({ type: "catalog", protocol: 1, session });
-      const got = await wait(() => read().catalog, since);
+      const got = await wait(() => read().catalog?.session === session && read().catalog, before);
       if (!got || got.code) return fail("unavailable", "Quest Helper did not answer: " + (got?.message ?? got?.code ?? "no reply"), { error: got ?? null });
     }
     if (qh.questKey !== questKey || qh.variant !== variant) {
@@ -1204,14 +1218,18 @@ class PlayerActions {
       Object.assign(qh, { questKey, variant });
     }
     const sequence = (qh.sequence += 1);
-    const since = this.sdk.client.read.tick();
+    const before = read().error;
     send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence,
       snapshot: this.sdk.client.read.getQuestHelperSnapshot({ radius }), events });
-    const reply = await wait(() => read().results.find((r) => r.session === session && r.sequence === sequence), since);
+    const reply = await wait(() => read().results.find((r) => r.session === session && r.sequence === sequence), before);
     if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
     if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
     return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step: reply.activeStep ?? null, result: reply });
   }
+
+  // ---------------------------------------------------------------------------------------
+  // Trading with players
+  // ---------------------------------------------------------------------------------------
 
   /** Ask a player to trade; succeeds once the trade screen opens. */
   async tradeWith(target, { timeoutTicks = 30 } = {}) {

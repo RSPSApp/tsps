@@ -266,8 +266,8 @@
   },
   "actions_questHelper": {
     "signature": "sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})",
-    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.",
-    "section": "Trading with players"
+    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
+    "section": "Quest Helper"
   },
   "actions_sailTo": {
     "signature": "sdk.client.actions.sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {})",

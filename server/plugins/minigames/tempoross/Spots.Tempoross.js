@@ -62,7 +62,8 @@ class Spots {
     /** { npc, group, site, moveAt } */
     this.regular = [];
     this.special = null;
-    this.nextSpecialAt = 0;
+    /** When the next jumping spot comes; -1 while Tempoross is not up. */
+    this.nextSpecialAt = -1;
     this.pools = [];
     this.poolsOpenAt = -1;
   }
@@ -77,7 +78,6 @@ class Spots {
       }
     }
     for (const tile of DATA.cove.spiritPools) this.pools.push(this.cove.spawnNpc(NPC.POOL_INACTIVE, tile));
-    this.nextSpecialAt = Shared.randomInt(...F.specialSpotTicks);
   }
 
   stop() {}
@@ -87,12 +87,12 @@ class Spots {
     for (const spot of this.regular) {
       if (now >= spot.moveAt) this.move(spot);
     }
-    if (this.special && now >= this.special.until) {
-      this.cove.removeNpc(this.special.npc);
-      this.special = null;
-      this.nextSpecialAt = now + Shared.randomInt(...F.specialSpotTicks);
+    if (this.special && now >= this.special.until) this.removeSpecial();
+    // Recorded: one every 70-80 ticks from the last one's appearance, only while Tempoross is up.
+    if (this.fight.phase === "surfaced" && this.nextSpecialAt >= 0 && now >= this.nextSpecialAt) {
+      this.nextSpecialAt = now + Shared.randomInt(...F.specialSpotEveryTicks);
+      if (!this.special) this.spawnSpecial();
     }
-    if (!this.special && now >= this.nextSpecialAt && this.fight.phase !== "over") this.spawnSpecial();
     if (this.special && now % 2 === 0) this.cove.mapGraphic(GFX.SPOT_SPLASH, this.special.npc.getLocation());
   }
 
@@ -114,7 +114,13 @@ class Spots {
     const site = Shared.pick(sites);
     const npc = this.cove.spawnNpc(NPC.SPOT_SPECIAL, site);
     if (!npc) return;
-    this.special = { npc, site, until: this.fight.ticks + F.specialSpotLifeTicks };
+    this.special = { npc, site, until: this.fight.ticks + Shared.randomInt(...F.specialSpotLifeTicks) };
+  }
+
+  removeSpecial() {
+    if (!this.special) return;
+    this.cove.removeNpc(this.special.npc);
+    this.special = null;
   }
 
   tickSubmerged() {
@@ -124,17 +130,26 @@ class Spots {
     }
   }
 
+  /** Recorded: the jumping spot goes as Tempoross submerges (Wiki: "these disappear when Tempoross goes under"). */
   onSubmerge() {
     this.poolsOpenAt = this.fight.ticks + F.poolsActiveAfter;
+    this.removeSpecial();
+    this.nextSpecialAt = -1;
   }
 
   onSurface() {
-    this.poolsOpenAt = -1;
-    for (const pool of this.pools) pool?.setNpcTransformationId(NPC.POOL_INACTIVE);
+    this.resetPools();
+    this.nextSpecialAt = this.fight.ticks + Shared.randomInt(...F.specialSpotFirstTicks);
   }
 
   onOver() {
-    this.onSurface();
+    this.resetPools();
+    this.nextSpecialAt = -1;
+  }
+
+  resetPools() {
+    this.poolsOpenAt = -1;
+    for (const pool of this.pools) pool?.setNpcTransformationId(NPC.POOL_INACTIVE);
   }
 
   poolsOpen() {

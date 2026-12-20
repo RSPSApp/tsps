@@ -269,8 +269,10 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - **Energy regeneration for a crew:** every captured fight is solo (35 a tick of 2683). Ours
   scales it with the maximum, so any crew gets the same 77 ticks; a flat 35 gave a crew of
   several minutes of essence fishing.
-- **The jumping spot:** watched from start to end in captures 552 and 1858 it lasts 41-44
-  ticks; ours lasts 44.
+- **The jumping spot:** rev 241-243 recordings (~1,400 spawns; #7131): the first comes 5-17
+  ticks after Tempoross surfaces, the next 70-80 ticks after the last one appeared, each lasts
+  40-45 ticks, and it goes when Tempoross submerges (Wiki: "these disappear when Tempoross goes
+  under"); none comes while it is under. Ours does the same, uniform in each range.
 - **Enraged storm:** 12 a tick, so the loss comes ~30 ticks after the enrage, as captured.
 - **Messages with no capture:** "You have no harpoonfish to load.", "The crate holds <n>
   harpoonfish waiting to be fired." / "The crate is empty.", "You need a rope to tether

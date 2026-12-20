@@ -28,5 +28,23 @@ test("getSlayerTask: none, then the task, count and master the server sent; a bo
 
   const [bossId, boss] = [...Slayer.get().bosses.entries()][0];
   varp("slayer_target", Slayer.BOSS_TASK_ID); varp("slayer_count", 3); varbit("slayer_target_bossid", bossId);
-  assert.equal(s.sdk.client.read.getSlayerTask().task, String(boss.name).toLowerCase());
+  const bossTask = s.sdk.client.read.getSlayerTask();
+  // taskId is slayer_target as sent (98 for every boss), bossId says which boss (Finding: a boss row's own id is -1).
+  assert.deepEqual([bossTask.task, bossTask.taskId, bossTask.bossId], [String(boss.name).toLowerCase(), Slayer.BOSS_TASK_ID, bossId]);
+  assert.equal(birdsTask().bossId, null);
+
+  // A Konar task's area: the overlay's Area line, from slayer_area and the cache's slayer_area table.
+  const area = [...Slayer.get().areas.values()].find((row) => row.id > 0 && (row.name || row.text));
+  varp("slayer_target", birds.id); varp("slayer_count", 5); varp("slayer_area", area.id);
+  assert.equal(s.sdk.client.read.getSlayerTask().area, area.name || area.text);
+  varp("slayer_area", 0);
+  assert.equal(s.sdk.client.read.getSlayerTask().area, null);
+
+  // The streak the overlay shows: Krystilia's tasks count on the Wilderness streak (helper_slayer_streak: slayer_master 7).
+  varbit("slayer_tasks_completed", 4); varbit("slayer_wilderness_tasks_completed", 9);
+  assert.equal(s.sdk.client.read.getSlayerTask().streak, 4, "Vannaka: the standard streak");
+  varbit("slayer_master", Slayer.masterForNpcName("Krystilia").id);
+  assert.equal(s.sdk.client.read.getSlayerTask().streak, 9, "Krystilia: the Wilderness streak");
+
+  function birdsTask() { varp("slayer_target", birds.id); varp("slayer_count", 5); return s.sdk.client.read.getSlayerTask(); }
 });

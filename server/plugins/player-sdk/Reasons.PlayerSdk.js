@@ -277,7 +277,7 @@ const REASONS = Object.freeze({
   "read.getTemplateTile": "packets: the map, hint, projectile, graphic and event packets (ClientView)",
   "read.getTradeState": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",
   "read.getVarbit": "packets: the varp and varbit packets (ClientView widgets.vars)",
-  "read.getSlayerTask": "packets: the Slayer varps and varbits the client was sent (ClientView widgets.vars); the task named from the cache's slayer_task table as the client's overlay draws it, the master from the Slayer plugin's master list (slayer-masters.json, the names a player sees)",
+  "read.getSlayerTask": "packets: the Slayer varps and varbits the client was sent (ClientView widgets.vars); the task named from the cache's slayer_task table and the area from its slayer_area table as the client's overlay draws them, the master from the Slayer plugin's master list (slayer-masters.json, the names a player sees)",
   "read.getVarp": "packets: the varp and varbit packets (ClientView widgets.vars)",
   "read.getWidgetActions": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",
   "read.getWidgetItems": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",

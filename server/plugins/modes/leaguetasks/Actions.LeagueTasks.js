@@ -224,14 +224,26 @@ function countTasks(player, type, tasks, amount = 1, location) {
   const progress = { ...progressOf(player) };
   const reached = [];
   for (const task of open) {
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + amount;
-    if (total >= (Number(task.trigger.count) || 1)) {
-      delete progress[task.id];
-      reached.push(task);
-    } else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(PROGRESS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached, PROGRESS_ATTRIBUTE);
+}
+
+/**
+ * Completes each task and only then drops its kept progress: a task its locked area refuses
+ * (Complete) keeps its progress, at its count, so the next deed after the unlock completes it.
+ */
+function completeAndClear(player, type, tasks, attribute) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...(player.getAttribute(attribute) ?? {}) };
+    delete kept[task.id];
+    player.setAttribute(attribute, kept);
+  }
 }
 
 /**
@@ -244,9 +256,11 @@ function inArea(player, type, task, location) {
   if (task.trigger.area === undefined && task.trigger.place === undefined) return true;
   const at = location ?? player.getLocation?.();
   if (!at) return false;
-  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, at.getX(), at.getY())) return false;
+  // A private fight's instance tile counts as the map tile it copies.
+  const tile = Common.sourceTile(player, at.getX(), at.getY(), at.getZ?.() ?? 0);
+  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, tile.x, tile.y)) return false;
   if (task.trigger.area === undefined) return true;
-  const query = { x: at.getX(), y: at.getY(), league: type, area: null };
+  const query = { x: tile.x, y: tile.y, league: type, area: null };
   Common.api.emitCustomEvent("league:area-at", query);
   return query.area === task.trigger.area;
 }
@@ -426,6 +440,7 @@ function checkWorn(player) {
   const worn = wornIndexOf(player);
   const done = new Set(Common.completedIds(player));
   let store = null;
+  const completed = [];
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(player, type, task) || !conditionsMet(player, task)) continue;
     const { kind, items, sets, count } = task.trigger;
@@ -465,10 +480,11 @@ function checkWorn(player) {
       ? counted >= Math.max(1, Number(count) || 1)
       : counted === items.length)
       || alternatives.some((unit) => wornUnit(worn, unit));
-    if (reached) { delete store[task.id]; Complete.complete(player, task.id, type); }
-    else store[task.id] = seen;
+    store[task.id] = seen;
+    if (reached) completed.push(task);
   }
   if (store) player.setAttribute(WORN_ATTRIBUTE, store);
+  completeAndClear(player, type, completed, WORN_ATTRIBUTE);
 }
 
 function equipmentChanged({ player }) {
@@ -588,10 +604,9 @@ function picked({ player, plant }) {
     const counts = { ...(progress[task.id] && typeof progress[task.id] === "object" ? progress[task.id] : {}) };
     counts[wanted[0]] = Math.min(Number(wanted[1]), (Number(counts[wanted[0]]) || 0) + 1);
     const complete = Object.entries(task.trigger.plants).every(([name, need]) => (Number(counts[name]) || 0) >= Number(need));
-    if (complete) delete progress[task.id];
-    else progress[task.id] = counts;
+    progress[task.id] = counts;
     player.setAttribute(PROGRESS_ATTRIBUTE, progress);
-    if (complete) Complete.complete(player, task.id, type);
+    if (complete) completeAndClear(player, type, [task], PROGRESS_ATTRIBUTE);
   }
 }
 
@@ -781,6 +796,7 @@ function checkObtainAll(player, itemId) {
   if (!name) return;
   const done = new Set(Common.completedIds(player));
   let store = null;
+  const completed = [];
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(player, type, task)) continue;
     const items = task.trigger.items ?? [];
@@ -788,10 +804,11 @@ function checkObtainAll(player, itemId) {
     store ??= { ...obtainedStoreOf(player) };
     const seen = { ...(store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {}) };
     items.forEach((unit, index) => { if (key(unit) === name) seen[index] = 1; });
-    if (items.every((_unit, index) => seen[index] === 1)) { delete store[task.id]; Complete.complete(player, task.id, type); }
-    else store[task.id] = seen;
+    store[task.id] = seen;
+    if (items.every((_unit, index) => seen[index] === 1)) completed.push(task);
   }
   if (store) player.setAttribute(OBTAINED_ATTRIBUTE, store);
+  completeAndClear(player, type, completed, OBTAINED_ATTRIBUTE);
 }
 
 /** Kinds counted once per event, a filter on the event's payload (temple-trek's difficulty, pest-control's boat). */
@@ -1034,6 +1051,13 @@ function login({ player, league }) {
   checkCollectionLog(player, league);
 }
 
+/** An area unlocked: what is worn and logged is checked again for the tasks its lock refused (Complete). */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkWorn(player);
+  checkCollectionLog(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(PROGRESS_ATTRIBUTE, {});
   api.persistAttribute(WORN_ATTRIBUTE, {});
@@ -1119,6 +1143,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("potions:drunk", drank);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
   // Obtain: each source event, told apart so a deed is only ever credited from the right one.
   api.onCustomEvent("collection-log:obtain", (event) => obtained("logged", event));
   api.onCustomEvent("npc-drops:roll", (event) => rolled("drop", event));

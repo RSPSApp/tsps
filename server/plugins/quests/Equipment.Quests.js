@@ -7,6 +7,9 @@
  * the right to wear this yet." ("wield" for an item whose option is Wield), then "You need to
  * complete the <quest> quest first."
  *
+ * `alsoNeeds` is a custom event `{ player, complete }` asked once the quest is done, for an item that
+ * needs something after it (the heavy ballista: Duke's combat training).
+ *
  * world.json pluginConfig `"quests:equipment-requirements": false` disables the check;
  * it defaults to true when the Quests plugin is active, independently of PvP mode.
  *
@@ -16,7 +19,7 @@ const DATA = require("./data/quest-equipment.json");
 const EQUIPMENT_REQUIREMENTS_CONFIG = "quests:equipment-requirements";
 
 let pluginApi;
-/** Item id -> { quest, message } once built from the data file. */
+/** Item id -> { quest, message, alsoNeeds } once built from the data file. */
 let requirementByItem = null;
 
 function requirements() {
@@ -40,6 +43,14 @@ function questComplete(player, quest) {
   return request.complete !== false;
 }
 
+/** True when the entry has no further need, it is met, or nothing on this server answers for it. */
+function furtherNeedMet(player, entry) {
+  if (!entry.alsoNeeds) return true;
+  const request = { player, complete: null };
+  pluginApi.emitCustomEvent(entry.alsoNeeds, request);
+  return request.complete !== false;
+}
+
 function verbFor(itemId) {
   const actions = pluginApi.core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [];
   return actions.includes("Wield") ? "wield" : "wear";
@@ -59,7 +70,7 @@ function checkEquipment(event) {
   const itemId = item?.getId?.();
   const entry = requirements().get(itemId);
   if (!entry) return;
-  if (questComplete(player, entry.quest)) return;
+  if (questComplete(player, entry.quest) && furtherNeedMet(player, entry)) return;
   event.allow = false;
   event.messages = refusalMessages(itemId, entry);
 }

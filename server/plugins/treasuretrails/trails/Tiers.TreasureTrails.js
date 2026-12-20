@@ -31,4 +31,19 @@ function sharedCompletedCount(player) {
   return TIERS.reduce((sum, tier) => sum + (Number(player.getAttribute(completedAttribute(tier))) || 0), beginner);
 }
 
-module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount };
+/** "treasure-trails:trail-started" { player, tier }: a new clue's trail began, at no steps done. */
+function trailStarted(api, player, tier) {
+  if (player) api?.emitCustomEvent?.("treasure-trails:trail-started", { player, tier });
+}
+
+/** "treasure-trails:step-done" { player, tier, completed, casket }: a step was finished; `casket` when it ended the trail. */
+function stepDone(api, player, tier, completed, casket) {
+  api?.emitCustomEvent?.("treasure-trails:step-done", { player, tier, completed, casket });
+}
+
+/** Check steps' line: "1 step" (rsprox 1034, a master clue), "N steps" otherwise. */
+function stepsLine(completed, tier) {
+  return `You have completed ${completed} ${completed === 1 ? "step" : "steps"} on this ${tier} clue scroll.`;
+}
+
+module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine };

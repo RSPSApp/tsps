@@ -675,13 +675,13 @@ function unmet(player, requirement, levelMessage) {
     }
   }
   const worn = player.getEquipment().getItems();
-  for (const item of requirement.equipped ?? []) {
+  for (const item of [].concat(requirement.equipped ?? [])) {
     const held = worn[core.Equipment[`${item.slot.toUpperCase()}_SLOT`]];
     const name = String(held?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
     const matches = item.ids ? item.ids.includes(held?.getId?.()) : item.name ? name.includes(item.name) : false;
     if (!matches) return item.message;
   }
-  for (const item of requirement.items ?? []) {
+  for (const item of [].concat(requirement.items ?? [])) {
     if (!item.ids.some((id) => player.getInventory().contains(id))) return item.message;
   }
   for (const { key, stage = "complete", message } of [].concat(requirement.quest ?? [])) {
@@ -730,18 +730,33 @@ function usable(player, obstacle, level) {
   return { refusal };
 }
 
+/** A precondition's refusal: a game message, or any message ObstacleRunner.sendMessage plays (`{ mesbox }`, ...). */
+function refuse(player, blocked) {
+  if (typeof blocked === "string") player.sendMessage(blocked);
+  else ObstacleRunner.sendMessage(player, blocked);
+}
+
 function attemptObstacle(player, context, entry) {
   const objectId = context.obj.id;
   const level = resolve(entry.level, context);
+  if (entry.refuseFirst) {
+    const blocked = entry.precondition?.(context);
+    if (blocked) {
+      refuse(player, blocked);
+      return;
+    }
+  }
   const { obstacle, refusal } = usable(player, entry, level);
   if (refusal) {
     ObstacleRunner.sendMessage(player, refusal);
     return;
   }
-  const blocked = obstacle.precondition?.(context);
-  if (blocked) {
-    player.sendMessage(blocked);
-    return;
+  if (!entry.refuseFirst) {
+    const blocked = obstacle.precondition?.(context);
+    if (blocked) {
+      refuse(player, blocked);
+      return;
+    }
   }
   if (obstacle.confirm && !context.confirmed) {
     confirmObstacle(player, context, entry, obstacle.confirm);
@@ -843,7 +858,8 @@ function routeToObstacle(event) {
   if (!obstacle || interactionClickType(obstacle, event.definition ?? event.object.getDefinition?.()) !== event.clickType) return;
   if (obstacle.refusalTiming === "click" && !ObstacleRunner.isBusy(event.player)) {
     const context = objectContext(event.player, event.object);
-    if (usable(event.player, obstacle, resolve(obstacle.level, context)).refusal) {
+    const preconditionRefusal = obstacle.refuseFirst ? obstacle.precondition?.(context) : null;
+    if (!preconditionRefusal && usable(event.player, obstacle, resolve(obstacle.level, context)).refusal) {
       clickRefusals.set(event.player, obstacle);
       // Already in reach: answered where the player stands (rsprox_transcripts/227/910392.txt tick 14761, the Shilo
       // stepping stone from 5 tiles, idle); otherwise on the step that brings them in reach (227/910356.txt
@@ -985,6 +1001,9 @@ module.exports = {
   register(api) {
     pluginApi = api;
     core = api.core;
+    // The River Lum raft and the Kandarin shortcut call QuestScenes.restoreSideTabs, which needs api.core for the
+    // combat tab's category line even when the Quests plugin is off.
+    require("../quests/QuestScenes").init(api.core);
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);

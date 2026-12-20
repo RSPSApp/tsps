@@ -68,7 +68,7 @@ const START_BAREHAND = "You start to lure the fish.";
 
 // Missing bait is a message box (rsprox captures 75, 1149, 1710, 1718, 1757, 1858, 3275).
 const NO_FISHING_BAIT = "You don't have any fishing bait.";
-const NO_FEATHERS = "You don't have any feathers left.";
+const NO_FEATHERS = "You don't have any suitable feathers left.";
 const NO_BARBARIAN_BAIT = "You don't have any suitable bait left.";
 // Ours: no capture or Wiki quote has the refusal at a lantern spot without a lit lantern, or at a boat
 // spot from off a boat or from a boat bigger than the raft it needs.
@@ -1447,6 +1447,7 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
+  SPOT_TOOLS_BY_OPTIONS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;

@@ -43,6 +43,20 @@ const WORN_SLOT_IDS = [0, 1, 2, 3, 4, 5, 7, 9, 10]; // the equipment slots a cli
 const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const EFFECT_VENGEANCE = 157;
 const EFFECT_TELE_BLOCK = 161;
+// The prayer book's unlock varbits (cache names), as PrayerUnlocks sends them: [PrayerData name, varbit, value when unlocked].
+const KNIGHT_WAVES_COMPLETE = 8;
+const UNLOCK_VARBITS = [
+  ["CHIVALRY", 3909, KNIGHT_WAVES_COMPLETE], // kr_knightwaves_state
+  ["PIETY", 3909, KNIGHT_WAVES_COMPLETE], // kr_knightwaves_state
+  ["RIGOUR", 5451], // prayer_rigour_unlocked
+  ["AUGURY", 5452], // prayer_augury_unlocked
+  ["PRESERVE", 5453], // prayer_preserve_unlocked
+];
+// [PrayerHandler slot, varbit, Prayer level]: the scroll upgrades that replace a slot (Wiki: Deadeye 62, Mystic Vigour 63).
+const SLOT_UPGRADE_VARBITS = [
+  ["EAGLE_EYE", 16097, 62], // prayer_deadeye_unlocked
+  ["MYSTIC_MIGHT", 16098, 63], // prayer_mystic_vigour_unlocked
+];
 
 /** A player as a client knows it: only what the SDK built from the packets, anything else throws instead of reaching a server object. */
 function clientPlayer(known) {
@@ -159,8 +173,15 @@ let boundBotWorld = null;
 function bindBotWorld(services) {
   boundBotWorld = services;
 }
+// The SDK's own world, one object while the core and the object index stay the same: the NPC cluster index is cached per world,
+// so a new object on every call rebuilt it from every spawn and every live NPC on every npcClusters query.
+let ownBotWorld = null;
 function botWorld() {
-  return boundBotWorld ?? { core: coreApi(), objectSearch: require("./ObjectIndex.PlayerSdk").objectIndex() };
+  if (boundBotWorld) return boundBotWorld;
+  const core = coreApi();
+  const objectSearch = require("./ObjectIndex.PlayerSdk").objectIndex();
+  if (ownBotWorld?.core !== core || ownBotWorld.objectSearch !== objectSearch) ownBotWorld = { core, objectSearch };
+  return ownBotWorld;
 }
 
 /** A map object as a script sees it: `{ id, x, y, z }`. */
@@ -217,8 +238,93 @@ function generalStoreKeepers() {
   return keepers;
 }
 
+// Every shop a keeper opens (shops.json, the game's own shop list): its name, currency and stock. Shop name (lower case) by keeper id.
+let shopList = null;
+let shopNamesByKeeper = null;
+// The wiki's drop tables (npc-drops.json, with the shared tables in npc-drop-subtables.json), read once: per NPC id the items it
+// can drop with the chance per kill as the wiki gives it (a shared table's item: the table's chance times the item's share; extra rolls
+// are not counted; an "Always" row is 1, and rows of one item on one table add up, capped at 1). An NPC's several tables are
+// alternatives (members' or free-to-play worlds, on or off task, MVP or not), so each item takes its highest chance among them, as a
+// name takes it among same-name NPCs. Each table's tertiary rows (clue scrolls, ensouled heads, pets, the looting bag) are included,
+// flagged `tertiary` with every row's wiki `notes` (many are conditional: "only if you have an elite clue"); repeated tertiary rows of
+// one item are alternatives too (highest chance, notes kept). Static wiki knowledge, as `shops`, not the server's loot rolls.
+let dropList = null;
+// Several drop lists of the same kind of thing (an NPC's alternative tables, same-name NPCs): each item at its highest chance, tertiary
+// only when every list that has it has it as tertiary, with the notes of all of them.
+function mergeDrops(lists) {
+  const merged = new Map();
+  for (const list of lists) {
+    for (const item of list) {
+      const was = merged.get(item.id), best = !was || (item.rarity ?? -1) > (was.rarity ?? -1) ? item : was;
+      const tertiary = item.tertiary === true && (!was || was.tertiary === true);
+      const notes = tertiary ? [...new Set([...(was?.notes ?? []), ...(item.notes ?? [])])] : [];
+      merged.set(item.id, { id: item.id, name: item.name, rarity: best.rarity, ...(tertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+    }
+  }
+  return [...merged.values()];
+}
+function dropCatalogue() {
+  if (!dropList) {
+    const read = (file) => JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, file), "utf8"));
+    const dump = read("npc-drops.json"), shared = read("npc-drop-subtables.json");
+    const share = (raw) => { const m = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(String(raw ?? "")); return m ? Number(m[1]) / Number(m[2]) : null; };
+    const itemsOf = (entries, chance, into, seen, tertiary = false) => {
+      for (const entry of entries ?? []) {
+        if (entry.nothing) continue;
+        const own = entry.always ? 1 : typeof entry.rarity === "number" ? entry.rarity : share(entry.rarity_raw);
+        if (entry.shared_table) {
+          const table = shared[entry.shared_table];
+          if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]), tertiary);
+          continue;
+        }
+        if (entry.item_id == null) continue;
+        const p = own == null ? null : chance * own, was = into.get(entry.item_id);
+        // An item also on the main table is not a tertiary drop. Repeated tertiary rows are alternatives ("Always, only on an elite clue
+        // step" and the ordinary 1/100): the higher chance, every row's notes. Main-table rows of one item add up.
+        const isTertiary = (was ? was.tertiary === true : true) && tertiary;
+        const rarity = p == null ? was?.rarity ?? null : isTertiary && was ? Math.max(was.rarity ?? 0, p) : Math.min(1, (was?.rarity ?? 0) + p);
+        const notes = isTertiary ? [...new Set([...(was?.notes ?? []), ...(entry.notes ?? [])])] : [];
+        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity, ...(isTertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+      }
+      return into;
+    };
+    dropList = new Map();
+    for (const npc of Object.values(dump.npcs ?? {})) {
+      // One map per table (rows within it add up), then the tables merged as alternatives.
+      const items = mergeDrops((npc.tables ?? []).map((key) => {
+        const table = new Map();
+        itemsOf(dump.tables?.[key]?.entries, 1, table, new Set());
+        itemsOf(dump.tables?.[key]?.tertiary, 1, table, new Set(), true);
+        return [...table.values()];
+      }));
+      if (items.length) dropList.set(npc.npc_id, { id: npc.npc_id, name: npc.name, items });
+    }
+  }
+  return dropList;
+}
+
+function shopCatalogue() {
+  if (!shopList) {
+    const raw = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "shops.json"), "utf8"));
+    shopList = (Array.isArray(raw) ? raw : raw.shops ?? []).filter((shop) => shop.npcInteractions?.length);
+    shopNamesByKeeper = new Map();
+    for (const shop of shopList) {
+      for (const link of shop.npcInteractions) for (const npcId of link.npcIds ?? []) {
+        const names = shopNamesByKeeper.get(npcId) ?? [];
+        names.push(String(shop.name).toLowerCase());
+        shopNamesByKeeper.set(npcId, names);
+      }
+    }
+  }
+  return { shops: shopList, byKeeper: shopNamesByKeeper };
+}
+
 // How each NPC cluster kind groups an NPC definition (null: not one).
 const UNFIGHTABLE = new Set(["duck", "duckling"]);
+// Kinds that send a player somewhere to fight: a multi-NPC counts by the form a fresh account sees, not by a form one quest stage
+// shows (Elvarg, a hidden guard); the other kinds take every form a player could see (NpcClusters formsOf).
+const DEFAULT_FORM_KINDS = new Set(["attackableNames", "combatLevels", "slayerTask"]);
+const clusterForms = (kind) => ({ forms: DEFAULT_FORM_KINDS.has(kind) ? "default" : "all" });
 const NPC_CLUSTER_KINDS = {
   fishingSpots: (definition) => {
     const Fishing = require("../skills/Fishing.plugin");
@@ -227,6 +333,8 @@ const NPC_CLUSTER_KINDS = {
     return tools.length ? tools : null;
   },
   generalStoreKeepers: (definition) => (generalStoreKeepers().has(definition?.getId?.()) ? "keeper" : null),
+  // Shopkeepers by the shop they open, lower case ("bob's brilliant axes."): where to find the keeper `read.shops` names.
+  shops: (definition) => shopCatalogue().byKeeper.get(definition?.getId?.()) ?? null,
   // Opponents to train on, keyed by combat level (ducks swim where a bot cannot fight them).
   attackableNames: (definition) => {
     const name = String(definition?.getName?.() ?? "").toLowerCase();
@@ -245,7 +353,13 @@ const NPC_CLUSTER_KINDS = {
     return names.length ? names : null;
   },
   // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
-  names: (definition) => String(definition?.getName?.() ?? "").toLowerCase() || null,
+  // A type with no name of its own (the cache's "null": a multi-NPC parent, its forms indexed instead) is no name.
+  names: (definition) => { const name = String(definition?.getName?.() ?? "").toLowerCase(); return name && name !== "null" ? name : null; },
+  // Any NPC by what it offers, lower case ("bank" finds every banker, whatever its name; "trade", "pickpocket").
+  options: (definition) => {
+    const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
+    return options.length ? [...new Set(options)] : null;
+  },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
     return definition?.isAttackable?.() === true && level > 0 && !UNFIGHTABLE.has(String(definition.getName?.()).toLowerCase()) ? String(level) : null;
@@ -891,14 +1005,28 @@ class ClientQueries {
   }
 
   /**
-   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the level,
-   * and whatever else the prayer asks (a quest, an unlock, the world's rules).
+   * Whether the player could switch a prayer (by id) on now: it has Prayer points, the Prayer and Defence levels, and the
+   * unlock its slot needs as the prayer book shows it (the Knight Waves, a prayer scroll).
    */
   canPray(handle, prayerId) {
-    const data = this.core.PrayerData.prayerData.get(prayerId);
+    const { PrayerData, PrayerHandler } = this.core;
+    const data = PrayerData.prayerData.get(prayerId);
     if (!data || this.level(handle, "prayer") <= 0) return false;
-    if (this.maxLevel(handle, "prayer") < data.requirement) return false;
-    const defence = data === this.core.PrayerData.CHIVALRY ? 65 : [this.core.PrayerData.PIETY, this.core.PrayerData.RIGOUR, this.core.PrayerData.AUGURY].includes(data) ? 70 : 0;
+    // The unlocks the prayer book greys slots out by: the varbits the server sends this client
+    // (PrayerUnlocks syncUnlocks, which also sends "unlocked" wherever a mode hands them out).
+    // Area and fight bans are left to the game's refusal when the player clicks.
+    const view = this.#clientState(handle);
+    const varbit = (id) => require("./ClientView.PlayerSdk").varbitOf(view.widgets.vars, id);
+    let requirement = data.requirement;
+    if (view) {
+      const locked = UNLOCK_VARBITS.find(([name]) => PrayerData[name] === data);
+      if (locked && varbit(locked[1]) !== (locked[2] ?? 1)) return false;
+      // A read Deadeye / Mystic Vigour scroll turns the Eagle Eye / Mystic Might slot into the upgrade, at its level.
+      const upgrade = SLOT_UPGRADE_VARBITS.find(([slot]) => PrayerHandler[slot] === data.prayerId);
+      if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
+    }
+    if (this.maxLevel(handle, "prayer") < requirement) return false;
+    const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }
 
@@ -967,8 +1095,10 @@ class ClientQueries {
   /** The special attack of the weapon the player wields (sdk.data.special's record), or null. */
   special(handle) {
     const weapon = this.#wornWeapon(handle);
-    if (weapon !== undefined) return weapon > 0 ? specialRecord(this.core, this.core.CombatSpecial.getForWeaponId(weapon)) : null;
-    return specialRecord(this.core, this.#srv(handle)?.getCombatSpecial?.() ?? null);
+    if (weapon !== undefined) return weapon > 0 ? specialRecord(this.core, this.core.CombatSpecial.getForWeaponId(weapon), weapon) : null;
+    const player = this.#srv(handle);
+    const special = player?.getCombatSpecial?.();
+    return special ? specialRecord(this.core, special, player.getEquipment().get(this.core.Equipment.WEAPON_SLOT)?.getId()) : null;
   }
 
   /** The player's special attack energy, in percent. */
@@ -1562,7 +1692,8 @@ class ClientQueries {
     const tile = this.location(handle);
     if (!tile) return null;
     const at = locationOf(this.core, tile);
-    return { getLocation: () => at, ...this.#mapActor(handle) };
+    const layer = this.#region(handle);
+    return { getLocation: () => at, ...this.#mapActor(handle), routeFrom: () => ({ x: tile.x, y: tile.y, z: tile.z ?? 0, layer }) };
   }
 
   /** Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). */
@@ -1573,7 +1704,7 @@ class ClientQueries {
     const npc = this.npcId(other);
     const size = npc >= 0 ? Number(this.core.NpcDefinition.forId(npc)?.getSize?.() ?? 1) : 1;
     const at = locationOf(this.core, tile);
-    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size });
+    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size, seenAt: { x: tile.x, y: tile.y } });
   }
 
   /**
@@ -1618,19 +1749,25 @@ class ClientQueries {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it;
+   * the fighting kinds ("attackableNames", "combatLevels", "slayerTask") count only the form a fresh account sees (not a quest boss).
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");
     const keyOf = NPC_CLUSTER_KINDS[kind];
     if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
-    return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf), keys, from);
+    return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf, clusterForms(kind)), keys, from);
   }
 
   /**
    * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
-   * `distance` with `near`). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
+   * `distance` with `near`; `quests` on a site the game refuses until those quests are done, such as Doric's anvils, or Cam Torum's Forge before Perilous Moons). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
+   * An exact `name` that no clickable loc has also finds locs with no option that a player uses items on (the Cauldron of Thunder);
+   * a RegExp finds clickable ones. A multiloc with no name of its own (the Restless Ghost's altar) is listed under its variants' names,
+   * and a site listed by a look other than its default carries `variant: true`: a player may see another there (the Bush-or-Bank-chest
+   * at 3220,3217).
    */
   objectSites(query = {}) {
     return require("./MapIcons.PlayerSdk").objectSites(query);
@@ -1641,7 +1778,7 @@ class ClientQueries {
     const clusters = require("./NpcClusters.PlayerSdk");
     const keyOf = NPC_CLUSTER_KINDS[kind];
     if (!keyOf) throw new Error(`No NPC cluster kind '${kind}'`);
-    return [...clusters.npcClustersFor(botWorld(), kind, keyOf).keys()];
+    return [...clusters.npcClustersFor(botWorld(), kind, keyOf, clusterForms(kind)).keys()];
   }
 
   /** The names of the monsters that count for a Slayer task ("birds": chicken, duck...), as the game lists their spawns. */
@@ -1785,6 +1922,66 @@ class ClientQueries {
       require("../skills/Firemaking.plugin").isFireTileBlocked?.(at, area) !== true;
   }
 
+  /**
+   * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
+   * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
+   * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
+   */
+  skillMethods(query = {}) {
+    return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
+  }
+
+  /**
+   * The game's shops, as the wiki lists them: `{ id, name, currency, generalStore, keepers: [{ id, name }], stock: [{ id, name, amount }] }`.
+   * `query`: `item` (an item id or name: shops that stock it), `name` (the shop's name, or a RegExp). Where a keeper stands is
+   * `npcClusters("shops", [shopName.toLowerCase()])`. The price is the shop's own: read it in the shop interface (its Value option).
+   */
+  shops(query = {}) {
+    const itemName = (id) => this.core.ItemDefinition.forId(id)?.getName?.() ?? null;
+    const want = query.item === undefined ? null : typeof query.item === "number" ? query.item : String(query.item).toLowerCase();
+    const out = [];
+    for (const shop of shopCatalogue().shops) {
+      if (query.name instanceof RegExp ? !query.name.test(shop.name) : query.name && String(shop.name).toLowerCase() !== String(query.name).toLowerCase()) continue;
+      const stock = (shop.originalStock ?? []).map(({ id, amount }) => ({ id, name: itemName(id), amount }));
+      if (want !== null && !stock.some((item) => (typeof want === "number" ? item.id === want : String(item.name).toLowerCase() === want))) continue;
+      const keeperIds = [...new Set(shop.npcInteractions.flatMap((link) => link.npcIds ?? []))];
+      out.push({
+        id: shop.id,
+        name: shop.name,
+        currency: String(shop.currency ?? "COINS").toLowerCase(),
+        generalStore: shop.generalStore === true || /general store/i.test(shop.name ?? ""),
+        keepers: keeperIds.map((id) => ({ id, name: this.core.NpcDefinition?.forId?.(id)?.getName?.() ?? null })),
+        stock,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * What monsters drop, as the wiki lists it (static: npc-drops.json and its shared tables). `query.npc` (an NPC id or name): that NPC's
+   * drops, `[{ id, name, rarity, tertiary?, notes? }]`, likeliest first; a name covers every NPC of that name (a Zombie of each level),
+   * each item at its highest chance among them, as an NPC's alternative tables (members' or free-to-play worlds, on or off task) are.
+   * `query.item` (an item id or name): who drops it, `[{ npc: { id, name }, rarity }]`,
+   * likeliest first. `rarity` is the chance per kill (null when the wiki gives none; "Always" is 1); a shared table's extra rolls are not
+   * counted. A tertiary drop (a clue scroll, an ensouled head, a pet) has `tertiary: true` and the wiki's `notes` on when it drops.
+   */
+  drops(query = {}) {
+    const byName = (value) => (typeof value === "number" ? (x) => x.id === value : (x) => String(x.name ?? "").toLowerCase() === String(value).toLowerCase());
+    const likeliest = (a, b) => (b.rarity ?? -1) - (a.rarity ?? -1);
+    if (query.npc !== undefined) {
+      // Each item at its highest chance among the variants (mergeDrops; fresh copies, the catalogue is not shared out).
+      return mergeDrops([...dropCatalogue().values()].filter(byName(query.npc)).map((npc) => npc.items)).sort(likeliest);
+    }
+    if (query.item === undefined) return [];
+    const isItem = byName(query.item), out = [];
+    for (const npc of dropCatalogue().values()) {
+      const item = npc.items.find(isItem);
+      if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity, ...(item.tertiary ? { tertiary: true, ...(item.notes ? { notes: [...item.notes] } : {}) } : {}) });
+    }
+    return out.sort(likeliest);
+  }
+
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */
   smeltingRecipe({ bar, barId } = {}) {
     const recipes = require("../skills/Smithing.plugin").SMELTING_RECIPES ?? [];
@@ -1798,8 +1995,12 @@ class ClientQueries {
     return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
   }
 
-  /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
-  bestTool(handle, kind) {
+  /**
+   * The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. Of the tools it holds (worn or
+   * carried); with `{ among: [itemIds] }`, of those instead, held or not: which of the tools it could get (a shop's stock) it could
+   * use, as a player reads the wiki's tool table before buying (a level-36 woodcutter buys an adamant axe, not a bronze one).
+   */
+  bestTool(handle, kind, { among = null } = {}) {
     // What the client has: the tool tables are the game's (wiki) data, the worn and carried items and the skill levels are what
     // the server sent it, members items need a members world (the cache says which items are).
     const table = kind === "axe" ? require("../skills/Woodcutting.plugin").AXES_BEST_FIRST
@@ -1809,7 +2010,8 @@ class ClientQueries {
     const held = new Set([...this.inventory(handle), ...Object.values(this.equipment(handle) ?? {})].filter(Boolean).map((item) => item.id));
     const level = (skill) => this.level(handle, skill);
     const members = this.membersWorld();
-    const useful = (tool) => held.has(tool.id)
+    const pool = Array.isArray(among) ? new Set(among.map(Number)) : held;
+    const useful = (tool) => pool.has(tool.id)
       && level(kind === "axe" ? "woodcutting" : "mining") >= tool.requiredLevel
       && level("agility") >= (tool.requiredAgility ?? 1)
       && level("firemaking") >= (tool.requiredFiremaking ?? 1)
@@ -1947,4 +2149,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };
+module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS, clusterForms };

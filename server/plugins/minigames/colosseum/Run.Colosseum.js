@@ -28,6 +28,7 @@ const Rewards = require("./Rewards.Colosseum");
 const { ModifierSet, byKey } = require("./Modifiers.Colosseum");
 const CombatAchievements = require("./CombatAchievements.Colosseum");
 const Scoreboard = require("./Scoreboard.Colosseum");
+const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
 const ATTR_RUN = "colosseum:run";
 const WAVE_START_DELAY = 5;
@@ -577,6 +578,13 @@ class ColosseumRun {
       });
       this.refreshIn = Shared.MUSIC_REFRESH_TICKS;
     }
+    // Volatility keeps the Solarflare orbs past Sol's kill, and live they keep walking until the
+    // chest tick (231/911282 t11392-t11398, removed with the chest at t11399): the wave's clock runs
+    // on for them alone - the wave's and run's durations were already counted on the kill tick.
+    if (this.stage === "won" && this.solarflare) {
+      this.waveTicks++;
+      Hazards.tendKeptSolarflare(this);
+    }
     if (this.stage !== "wave") return true;
     this.waveTicks++;
     for (const npc of [...this.npcs]) {
@@ -689,7 +697,7 @@ class ColosseumRun {
     const best = Number(player.getAttribute(Scoreboard.ATTR.BEST)) || 0;
     const waves = Number(player.getAttribute(Scoreboard.ATTR.WAVES)) || 0;
     const ticks = this.totalTicks;
-    player.sendMessage(`Your Sol Heredit kill count is: <col=ff0000>${kills}</col>.`);
+    sendBossKillCount(player, `Your Sol Heredit kill count is: <col=ff0000>${kills}</col>.`);
     // Live, in this order (1150 t14991): the lifetime kill count, the run time as the latest kill's
     // and, when it beats the previous one, as the best, then the lifetime wave count (wave 12's, the
     // one completeWave leaves out), and only then the lines.
@@ -786,6 +794,10 @@ class ColosseumRun {
     Hazards.cleared(this);
     Hazards.removeSolGib(this);
     Sol.cleared(this);
+    // Every recorded way out hides the boss bar's hp and empties its container (2249) on the exit
+    // tick, with or without a bar up: deaths at 231/911282 t3791 and t7285 (the teleport tick), the
+    // leave at 243/930008 t5403 (the confirm) and t5405 (the teleport).
+    Shared.api().emitCustomEvent("boss-hud:reset", { player });
     Effects.ended(this);
     this.removeMinimus();
     if (this.sol) Shared.api().removeNpc(this.sol);
@@ -817,6 +829,7 @@ class ColosseumRun {
       player.getSession?.()?.setCurrentMusicTrack?.(Shared.MUSIC.COLOSSEUM);
       Shared.fadeMove(player, () => {
         player.moveTo(Shared.loc(Shared.LOBBY_RESPAWN));
+        Shared.api().emitCustomEvent("boss-hud:reset", { player });
         Shared.sound(player, Shared.SOUND.MODIFIER_GLORY);
         // Capture (R1 5407): civitas_illa_fortis_2 (811) three times on the way out - once
         // without fades, then twice fading out and in - and nothing else (no 782, no 787).

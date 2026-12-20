@@ -15,6 +15,7 @@
  * - The temple seen from the bridge: t5617-5641. The temple doors (3333/3334), Iban's line and his
  *   fire: t5708-5743. The doll thrown into the well (3359): t5743-5761.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const path = require("path");
 
 const TALE = require(path.join(__dirname, "..", "data", "underground-pass-tale-of-iban.json"));
@@ -844,7 +845,7 @@ function register(api, common) {
     player.getInventory().delete(ITEM.DOLL, 1);
     heldBox(player, "You throw the doll of Iban into the pit.");
     common.later(player, 1, () => iban?.forceChat("What's happening? It's dark here... so dark!"));
-    common.later(player, 4, () => player.getPacketSender().sendCameraShake(0, 8, 0, 0));
+    common.later(player, 4, () => CameraShake.send(player.getPacketSender(), "atmospheric", 0, 8, 0, 0));
     common.later(player, 5, () => heldBox(player, "A huge roar comes from the well as the temple starts to collapse."));
     common.later(player, 6, () => {
       iban?.forceChat("Noooooooo!");

@@ -97,3 +97,8 @@ for (const [name, end] of Object.entries(ENDS)) {
     assert.deepEqual(at(player), end.to);
   });
 }
+
+test("one guide stands at each end (rsprox 237/01098, 01105, 01108, 01140)", () => {
+  const spawns = require("../data/definitions/npc-spawns.json").filter((spawn) => spawn.id === 14529);
+  assert.deepEqual(spawns.map(({ x, y }) => [x, y]), [[1360, 3309], [1487, 3231]]);
+});

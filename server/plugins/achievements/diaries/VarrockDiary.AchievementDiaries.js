@@ -107,7 +107,7 @@ function chopped({ player, object, success }) {
   } else if (name === "Yew tree" && publicAt(player, VARROCK_CITY)) {
     if (player.getAttribute(YEW_CHOPPED_ATTRIBUTE) !== true) {
       player.setAttribute(YEW_CHOPPED_ATTRIBUTE, true);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewBurn);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewBurn, 1);
     }
   }
 }
@@ -134,7 +134,7 @@ function potteryMade({ player, itemId, kind }) {
   const ids = api.core.ItemIdentifiers;
   if (itemId === ids.UNFIRED_BOWL && player.getAttribute(BOWL_SPUN_ATTRIBUTE) !== true) {
     player.setAttribute(BOWL_SPUN_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bowl);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bowl, 1);
   }
   if (itemId === ids.BOWL && player.getAttribute(BOWL_SPUN_ATTRIBUTE) === true) {
     player.setAttribute(BOWL_SPUN_ATTRIBUTE, false);
@@ -225,7 +225,7 @@ function emote({ player, slot }) {
   seen.add(slot);
   player.setAttribute(SOS_EMOTES_ATTRIBUTE, [...seen]);
   if (seen.size === STRONGHOLD_EMOTES.size) done(player, TASK.emotes);
-  else if (!alreadySeen) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.emotes);
+  else if (!alreadySeen) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.emotes, seen.size);
 }
 
 function burned({ player, itemId }) {
@@ -265,10 +265,11 @@ function countDarts(player, attribute, amount = 1) {
   const previous = Number(player.getAttribute(attribute)) || 0;
   const next = Math.min(DART_TARGET, (Number(player.getAttribute(attribute)) || 0) + amount);
   player.setAttribute(attribute, next);
-  const complete = (Number(player.getAttribute(DART_TIPS_ATTRIBUTE)) || 0) >= DART_TARGET
-    && (Number(player.getAttribute(DARTS_ATTRIBUTE)) || 0) >= DART_TARGET;
+  const tips = Number(player.getAttribute(DART_TIPS_ATTRIBUTE)) || 0;
+  const darts = Number(player.getAttribute(DARTS_ATTRIBUTE)) || 0;
+  const complete = tips >= DART_TARGET && darts >= DART_TARGET;
   if (complete) done(player, TASK.runeDarts);
-  else if (next > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.runeDarts);
+  else if (next > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.runeDarts, tips + darts);
 }
 
 /** Plank Make's repeat task: one event per genuine log conversion, an end event on interruption. */
@@ -280,7 +281,7 @@ function lunarPlank({ player, plankId }) {
     done(player, TASK.lunarPlanks);
   } else {
     player.setAttribute(LUNAR_PLANKS_ATTRIBUTE, made);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.lunarPlanks);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.lunarPlanks, made);
   }
 }
 

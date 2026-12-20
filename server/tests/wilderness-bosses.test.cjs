@@ -150,6 +150,23 @@ test('the shield bash covers the captured shapes', (t) => {
   assert.equal(Vetion._test.bashTiles(npc, at(1883, 11545)).length, 16);
 });
 
+// Issue 8339: the shadows never cover his own 3x3 (his body hides them, as captured), but the Wiki
+// has the bash hit anyone "standing underneath him" too, so the struck set adds his footprint.
+test('the shield bash strikes the tiles under him as well as the shown shape', (t) => {
+  const npc = { getLocation: () => new core.Location(1884, 11544, 1), getSize: () => 3 };
+  const at = (x, y) => ({ getLocation: () => new core.Location(x, y, 1) });
+  t.mock.method(Math, 'random', () => 0.9);
+  const tiles = Vetion._test.bashTiles(npc, at(1883, 11545));
+  assert.ok(tiles.every(({ distance }) => distance >= 1), 'no shadow is shown under him');
+  const struck = Vetion._test.struckTiles(npc, tiles);
+  assert.equal(struck.size, tiles.length + 9);
+  for (let x = 1884; x <= 1886; x++) {
+    for (let y = 11544; y <= 11546; y++) assert.ok(struck.has(`${x},${y}`), `${x},${y} under him is struck`);
+  }
+  assert.ok(struck.has('1883,11545'), 'the shown side tile is still struck');
+  assert.ok(!struck.has('1887,11545'), 'the far side, with no shadow, is not');
+});
+
 test('rebirth restores the combat stats the first form drained', () => {
   const restored = new Map();
   Vetion._test.restoreStats({

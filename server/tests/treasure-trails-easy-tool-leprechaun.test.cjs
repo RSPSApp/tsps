@@ -27,7 +27,7 @@ before(async () => {
   assert.ok(step, 'the easy catalogue has the Belladonna clue step');
 });
 
-const DRAYNOR_TILE = { x: 3087, y: 3352, level: 0 };
+const DRAYNOR_TILE = { x: 3088, y: 3357, level: 0 };
 const SPAWN = () => {
   const row = SPAWNS.find(entry => entry.name === 'Tool Leprechaun'
     && entry.x === DRAYNOR_TILE.x && entry.y === DRAYNOR_TILE.y && entry.level === DRAYNOR_TILE.level);

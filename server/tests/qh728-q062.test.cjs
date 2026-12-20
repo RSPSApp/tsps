@@ -71,7 +71,7 @@ function makePlayer() {
     getAsPlayer() { return this; },
     performGraphic: noop,
     setUntargetable: noop,
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,

@@ -28,6 +28,8 @@ const BOUGHT_ATTRIBUTE = "impetuous-impulses:jars-bought";
 const INPUT_STEP = "nXXs7J";
 const ASK_AGAIN_STEP = "HFK9OP";
 const SOLD_OUT_TODAY_CONDITION = "_D5iJJ";
+/** "If the player doesn't have enough coins on them", before the prompt: not even one jar's worth. */
+const NO_COINS_ON_THEM_CONDITION = "U0X7HU";
 const NONE_CONDITION = "53Ut-5";
 const SOME_CONDITION = "RAupkr";
 const TOO_MANY_CONDITION = "gY5Fr3";
@@ -125,6 +127,7 @@ function dialogueCondition({ player, npcId, stepId }) {
   if (npcId !== ELNOCK_NPC_ID) return null;
   switch (stepId) {
     case SOLD_OUT_TODAY_CONDITION: return remaining(player) === 0;
+    case NO_COINS_ON_THEM_CONDITION: return player.getInventory().getAmount(core.ItemIdentifiers.COINS) < PRICE;
     case NONE_CONDITION: return order(player).quantity === 0;
     case SOME_CONDITION: return order(player).quantity >= 1 && order(player).quantity <= remaining(player);
     case TOO_MANY_CONDITION: return order(player).quantity > remaining(player);
@@ -225,7 +228,7 @@ Object.assign(module.exports, {
     ELNOCK_NPC_ID, PAGE, AFTER_LEARNING, BUY_OPTION, PRICE, DAILY_LIMIT, BOUGHT_ATTRIBUTE,
     INPUT_STEP, ASK_AGAIN_STEP, NO_ROOM_MESSAGE,
     CONDITIONS: {
-      SOLD_OUT_TODAY_CONDITION, NONE_CONDITION, SOME_CONDITION, TOO_MANY_CONDITION, NO_COINS_CONDITION,
+      SOLD_OUT_TODAY_CONDITION, NO_COINS_ON_THEM_CONDITION, NONE_CONDITION, SOME_CONDITION, TOO_MANY_CONDITION, NO_COINS_CONDITION,
       PAID_CONDITION, BOUGHT_THE_LAST_CONDITION,
     },
     LINES: { TOTAL_LINE, NO_COINS_LINE, TOO_MANY_LINE },

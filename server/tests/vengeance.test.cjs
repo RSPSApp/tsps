@@ -94,6 +94,17 @@ test("Vengeance gives 112 Magic XP and no chat message", () => {
   assert.equal(player.timer.finished(), false);
 });
 
+// rsprox 236/911325 tick 8167 (normal world): seq 8316 and spotanim 726 at height 92.
+test("Vengeance plays its animation and graphic at the recorded height", () => {
+  const player = lunarPlayer();
+  const animations = [], graphics = [];
+  player.performAnimation = (animation) => animations.push(animation.getId());
+  player.performGraphic = (graphic) => graphics.push([graphic.getId(), graphic.getHeight()]);
+  castVengeance(player);
+  assert.deepEqual(animations, [8316]);
+  assert.deepEqual(graphics, [[726, 92]]);
+});
+
 test("a vengeance spell on cooldown gives the live message", () => {
   const player = lunarPlayer();
   castVengeance(player);

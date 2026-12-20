@@ -61,7 +61,7 @@ function harness(t) {
   return { player, said, menu, choose, count, play };
 }
 
-const TOPICS = ['Talk about the journey...', 'Talk about the 10th squad...', 'Talk about Caranock', 'Leave...'];
+const TOPICS = ['Talk about the journey...', 'Talk about the 10th squad...', 'Talk about Caranock...', 'Leave...'];
 
 async function toTopics(f) {
   for (let i = 0; i < 10; i++) {

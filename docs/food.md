@@ -75,6 +75,7 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
 | `bites` | The bite names, first to last (`["Cake", "2/3 cake", "Slice of cake"]`), or a number when every bite has the same name: that name's ids, lowest first, are the bites (giant crab meat). |
 | `heal` | A number, `{ "min", "max" }` (a roll), `{ "flat", "percent" }` of the Hitpoints level (strawberry, sweetcorn, watermelon slice), or `{ "lowestOf": { skill: divisor }, "round"? }`: the lowest of those base levels divided by their numbers, rounded down or `"nearest"` (the Neypotzli foods: cooked bream the lower of Cooking/3 and Fishing/3, to the nearest, as the Wiki's 7 at 20 Fishing shows; cooked moss lizard the lower of Cooking/3 and Hunter/2, down). |
 | `eatDelay` | Ticks until the next bite, per bite or for all (default 3). |
+| `attackDelay` | Ticks the bite delays the next attack (default 3; the Stymphike tartare 4). |
 | `combo` | A combo food. |
 | `leaves` | The item left after the last bite (`Pie dish`, `Bowl`). |
 | `keeps` | `true`: the bite doesn't use the item up (the corrupted shark). |

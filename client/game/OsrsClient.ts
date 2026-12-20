@@ -1,3 +1,4 @@
+import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
 import {
@@ -1871,6 +1872,7 @@ export class OsrsClient {
             getCs2Vm: () => this.cs2Vm,
             getVarManager: () => this.varManager,
             getWorldMap: () => this.worldMap,
+            getItemDragDelay: keys => this.clientPlugins.itemDragDelay(keys),
             getChatKeyboard: () => this.mobileChatKeyboard,
             getCustomInterfaces: () => this.customInterfaces,
             getPlayerDesign: () => this.playerDesign,
@@ -7128,7 +7130,9 @@ export class OsrsClient {
                     0,
                     this.clientTickAccumulatedMs - ticksToRun * OsrsClient.CLIENT_TICK_MS,
                 );
+                const started = recorder ? performance.now() : 0;
                 this.runClientTicks(ticksToRun);
+                recorder?.noteTicks(ticksToRun, performance.now() - started);
             }
 
             // Use a small delay so we approximate 20ms cadence without busy looping. Browsers

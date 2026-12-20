@@ -318,8 +318,15 @@ function blessAtShrine(event) {
   return true;
 }
 
+/** The quiver's saving tier: the applied Ava's device, or content's ("dizanas-quiver:ava-recovery" { player, recovery }, a league). */
+function savingTier(player) {
+  const request = { player, recovery: Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0 };
+  pluginApi?.emitCustomEvent?.("dizanas-quiver:ava-recovery", request);
+  return request.recovery;
+}
+
 function sendAvaVarbit(player) {
-  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const tier = savingTier(player);
   const value = tier >= 80 ? 2 : tier >= 72 ? 1 : 0;
   player.getPacketSender?.()?.sendVarbit?.(VARBIT_AMMO_SAVE, value);
 }
@@ -693,7 +700,7 @@ function spendCharge({ attacker, hit }) {
 
 function avaRecovery(player) {
   if (!wornQuiver(player)) return null;
-  const tier = Number(player.getAttribute?.(AVA_ATTRIBUTE)) || 0;
+  const tier = savingTier(player);
   return tier > 0 ? tier : null;
 }
 

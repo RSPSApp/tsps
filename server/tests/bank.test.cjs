@@ -1473,7 +1473,7 @@ test("price checking quantities and closing returns every item", () => {
     assert.equal(player.__priceCheckerContainer.getAmount(LAVA_BATTLESTAFF_NOTE), 5);
     assert.equal(snapshots.at(-1)[0], 90);
     assert.equal(snapshots.at(-1)[2][0].amount, 5);
-    assert.equal(scripts.at(-1)[1][0], 2500n, 'market price times quantity');
+    assert.equal(scripts.at(-1)[1][0], 500n, 'CS2 785 takes the unit price; script 787 multiplies by quantity');
     assert.ok(scripts.some(([id, args]) => id === 149 && args[0] === (238 << 16) && args[1] === 93), 'build the inventory side panel');
     buttons.get(238 << 16)({ player, itemId: TRIDENT, slot: 1, action: 3 });
     assert.equal(player.__priceCheckerContainer.getAmount(TRIDENT), 3, 'quantity operations include separate unstackable slots');

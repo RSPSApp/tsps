@@ -3,8 +3,11 @@
 ## Specimen cleaning
 
 Take on the specimen rocks gives one uncleaned find and plays `human_pickuptable` (832).
-Clean on a specimen table, or using a find on it, starts the same cancellable action:
-`vm_player_use_specimen_brush` (6217), then one ordinary cleaning roll every six ticks.
+Clean on a specimen table, or using a find on it, starts the same cancellable action, then one
+ordinary cleaning roll every six ticks. The start and each roll that leaves a find to clean pick a
+tool at random: the rock pick (`vm_player_use_rockpick` 6459, spotanim 1076, synth 3593, spam "You
+clean the find with your rock pick.") or the brush (`vm_player_use_specimen_brush` 6217, spotanim
+1054, synth 3594, "You clean the find with your brush."), as rsprox 923136 and 921773 (rev 243, normal worlds) show. The first result comes 5 ticks after the first swing, then one every 6; every result line is spam except the five unique finds, which are game messages.
 Each roll consumes one carried find; the existing dust, unique and common reward tables stay in use.
 Walking, another interaction, relocation, logout, death or losing a required tool stops the action
 before another find is consumed. Both the starting reach and the player's original tile/instance
@@ -14,7 +17,11 @@ Using a clean necklace on any of the six archaeologists selects that item's exis
 Its three narrative steps appear as necklace item dialogue boxes, with the normal one-box-at-a-time
 continues and chat echoes. The hand-in consumes one necklace at the canonical taking step and
 remembers the discovery; subsequent cleaning cannot award another necklace after it is known.
-The generated transcript is unchanged.
+The lesson also unlocks enchanting ruby necklaces into Digsite pendants with Lvl-3 Enchant:
+before it, a ruby necklace cast is refused with "You have not yet discovered the secret to
+enchanting ruby necklaces." without spending runes or XP. The generated transcript is unchanged.
+No live recording covers that enchant refusal or its precedence over level/rune checks; those
+follow the Wiki only.
 
 Sources: the reporter's [video](https://www.youtube.com/watch?v=Ex2EkL8Q4BE), Take at 12:23,
 Clean at 12:28 and the necklace hand-in at 13:13–13:20; the accelerated cleaning segment's in-game
@@ -22,10 +29,13 @@ clock and inventory changes support the six-tick cadence. The sequence names/ids
 revision-242 cache. The [Uncleaned find](https://oldschool.runescape.wiki/w/Uncleaned_find) page
 confirms the cleaning kit, existing reward probabilities and necklace consumption/no further drops.
 The [Barnabus Hurma transcript](https://oldschool.runescape.wiki/w/Transcript:Barnabus_Hurma)
-supplies the item-box words. `server/tests/qh728-museum.test.cjs` covers the registered actions,
-canonical dialogue, input costs, repeated use and interrupted cleaning. Existing museum display,
-Kudos and storage-crate behavior remains covered by its neighboring suites. The content inventory
-has no separate Museum entry; no content-task completion status changes with this repair.
+supplies the item-box words. The [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace)
+and [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant) pages supply the
+enchantment lesson and its refusal message. `server/tests/qh728-museum.test.cjs` covers the
+registered actions, canonical dialogue, input costs, repeated use and interrupted cleaning. Existing
+museum display, Kudos and storage-crate behavior remains covered by its neighboring suites. The
+content inventory has no separate Museum entry; no content-task completion status changes with
+this repair.
 
 ## Cleaning-area entrance
 

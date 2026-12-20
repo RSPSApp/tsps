@@ -31,14 +31,38 @@ function spellbookName(core, book) {
 }
 
 /** A special attack as data: its style, energy drain and damage multipliers. */
-function specialRecord(core, special) {
+function specialRecord(core, special, weaponId) {
   if (!special) return null;
   const finisher = Number(special.getMetadata?.()?.finisherDamageMultiplier ?? 1);
   return Object.freeze({
     style: styleName(core, special.getCombatMethod?.()?.type?.()),
-    drain: special.getDrainAmount(),
+    drain: special.getDrainAmountForWeaponId(weaponId),
     strengthMultiplier: special.getStrengthMultiplier(),
     finisherDamageMultiplier: Number.isFinite(finisher) && finisher > 0 ? finisher : 1,
+  });
+}
+
+/**
+ * A ranged weapon as the wiki describes it: `ammo`, the distinct ids of the ammunition it fires (RangedData, the table ranged combat
+ * fires from; empty for none listed); `selfAmmo`, it is its own ammunition (darts, knives, thrown axes); `distance` and `longRange`,
+ * its attack range in tiles on the other styles and on Longrange, as combat works it out for the wielder (WeaponProfiles: the
+ * item's profile, the cache's attack range, its weapon type; Longrange adds 2, capped at 10, only for a weapon that has a Longrange
+ * style: a salamander reaches 1 on every style). Null for an item that is not one, and for an id that cannot be wielded (a noted
+ * crossbow, a bank placeholder): RangedWeapon follows item aliases, but such an id has no weapon slot, cache range or weapon type.
+ */
+function rangedRecord(core, itemId) {
+  const weapon = core.RangedWeapon?.forItem?.(itemId);
+  if (!weapon) return null;
+  const definition = core.ItemDefinition.forId(itemId);
+  if (definition?.getEquipmentType?.()?.getSlot?.() !== core.Equipment.WEAPON_SLOT) return null;
+  const weaponInterface = definition.getWeaponInterface?.();
+  const distance = core.WeaponProfiles.itemAttackDistance(itemId, weaponInterface, 6);
+  return Object.freeze({
+    // Several RangedWeapon entries share a bolt list (the dragon-tier crossbows), so an id can repeat: each is listed once.
+    ammo: Object.freeze([...new Set((weapon.getAmmunitionData?.() ?? []).map((ammo) => ammo.getItemId()).filter((id) => Number.isInteger(id)))]),
+    selfAmmo: Boolean(core.RangedWeapon.getSelfAmmo?.(itemId)),
+    distance,
+    longRange: core.WeaponProfiles.itemLongRangeDistance(itemId, weaponInterface, distance),
   });
 }
 
@@ -118,7 +142,7 @@ function build(core) {
     /**
      * Ids by their cache name, as a client's cache has them (null when unknown): `varbit("br_saferadius")`,
      * `varp(name)`, `component("br_overlay:kill_count")` (packed group << 16 | child), `interface(name)`,
-     * `loc(name)`, `npc(name)`, `obj(name)`. For reading what the game shows (getVarbit, getWidgetText)
+     * `loc(name)`, `npc(name)`, `obj(name)`, `inv(name)` (an inventory, for getWidgetItems). For reading what the game shows (getVarbit, getWidgetText)
      * and finding its locs, NPCs and items.
      */
     cache: Object.freeze({
@@ -129,6 +153,7 @@ function build(core) {
       loc: (name) => core.CacheDefinitions.getLocId?.(name) ?? null,
       npc: (name) => core.CacheDefinitions.getNpcId?.(name) ?? null,
       obj: (name) => core.CacheDefinitions.getObjId?.(name) ?? null,
+      inv: (name) => core.CacheDefinitions.getInventoryId?.(name) ?? null,
     }),
     /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
     objects: core.ObjectIdentifiers,
@@ -142,7 +167,9 @@ function build(core) {
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
-     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null.
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; ranged is a ranged weapon's
+     * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
+     * arrows), else null.
      */
     item(itemId) {
       // Read fresh: plugins fill definitions in (weapon interfaces) after the cache loads.
@@ -158,6 +185,7 @@ function build(core) {
         value: Number(definition.getGrandExchangeValue?.() ?? 0),
         actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
         members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
+        ranged: rangedRecord(core, itemId),
       } : null;
     },
     /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */
@@ -179,7 +207,7 @@ function build(core) {
      * finisherDamageMultiplier }` (drain: special energy it takes, in percent); null if none.
      */
     special(weaponId) {
-      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId)) : null;
+      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId), weaponId) : null;
     },
     /** A combat spell's name by its id, or null. */
     combatSpellName(spellId) {
@@ -228,5 +256,7 @@ function gameData() {
 }
 
 module.exports = {
-  gameData, STYLES, combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
+  gameData, STYLES, combatSpellObject, combatSpellNameOf,
+  /** Every combat spell's name, as combatSpellObject knows them. */
+  combatSpellNames: () => { gameData(); return [...tables.byName.keys()]; }, weaponInterfaceName, spellbookName, specialRecord, styleName,
 };

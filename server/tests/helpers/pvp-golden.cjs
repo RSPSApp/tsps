@@ -69,6 +69,11 @@ const SCENARIOS = {
     bots: [{ at: [3100, 3800], params: { profile: "novice", kit: "granite_fifty_def", hotspot: "roaming" } }],
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
+  ornate_maul: {
+    seed: 6, ticks: 28,
+    bots: [{ at: [3100, 3660], params: { profile: "veteran", kit: "gmaul_rusher", hotspot: "roaming" } }],
+    humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
+  },
   rusher_specs: {
     seed: 41, ticks: 200,
     bots: [{ at: [3100, 3660], params: { profile: "veteran", kit: "dds_rusher", hotspot: "roaming" } }],
@@ -109,6 +114,9 @@ async function play(name) {
   delete process.env.DISABLE_PLAYER_BOTS;
   const req = (file) => require(path.join(ROOT, file));
   req("dist/Server").Server.installProductionPathResolver();
+  // Recorded on the shipped world (PvpMode off), not each machine's gitignored world.local.json:
+  // PvP mode hands out the locked prayers and pays blood money for a kill.
+  require("./pvp-mode-off.cjs");
   const { CachePipeline } = req("dist/game/cache/CachePipeline");
   const { PluginManager: PM } = req("dist/plugins/PluginManager");
   const { RegionManager } = req("dist/game/collision/RegionManager");

@@ -193,6 +193,13 @@ export interface PluginObjectRouteEvent {
   operateBeforeMovement?: boolean;
   /** Extra pre-movement passes to wait after an approach reaches the object; in-reach clicks stay immediate. */
   operateBeforeMovementApproachDelay?: number;
+  /**
+   * Run this operation on the tick the walk into the loc's reach completes, rather than on the
+   * tick after it: live answers a click made from a distance on the arrival tick, so a Scabaras
+   * matching plate turns as the player steps beside it. Unset, an operation that arrives on the
+   * tick it stepped still waits for the next one, as every other object click in the game does.
+   */
+  operateOnArrival?: boolean;
   /** Keep local facing unchanged until an opted-in delayed approach reaches its captured wait turn. */
   deferInitialFaceUntilApproachDelay?: boolean;
 }
@@ -220,6 +227,13 @@ export interface PluginNpcRouteEvent extends PluginNpcInteractionEvent {
   itemId?: number;
   /** A plugin-owned interaction that ignores the normal projectile clip within `range`. */
   ignoreProjectileClip?: boolean;
+  /**
+   * One tile's reach with the corners in it: the interaction fires from a diagonal tile beside
+   * the NPC when both tiles beside that corner can be walked onto, while the walk still aims at
+   * a side tile (a Zebak jug pushed from the corner the player already stands on). Unset, a
+   * one-tile reach is the route finder's own side adjacency.
+   */
+  reachDiagonal?: boolean;
 }
 
 /**
@@ -779,8 +793,9 @@ export interface PluginItemUseFilter {
   /** Omit to accept both noted and unnoted items. */
   noted?: boolean;
   /**
-   * Item on object only: run after every other handler, and only when none handled the use. For an
-   * object's own refusal in place of "Nothing interesting happens." ("You can't cook that.").
+   * Item on object or NPC only: run after every other handler, and only when none handled the use.
+   * For an object's or NPC's own refusal ("You can't cook that.", a repairer's "Sorry friend, but I
+   * can't do anything with that.").
    */
   fallback?: boolean;
   /**
@@ -953,6 +968,9 @@ export interface PluginItemDropEvent {
   itemId: number;
   slot: number;
   dropToGround: boolean;
+  /** How the dropped stack lies on the floor, if not as an ordinary drop: a policy may keep it the owner's
+   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour). */
+  ground?: { goesGlobal?: boolean; despawnDelay?: number };
   handled: boolean;
 }
 

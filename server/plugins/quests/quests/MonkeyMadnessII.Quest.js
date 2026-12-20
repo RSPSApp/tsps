@@ -82,8 +82,7 @@
  *    checked; Enlightened Journey completion stands in for it.
  *  - The jungle-grass trapdoor now reaches the start of the real agility dungeon;
  *    the player reaches Kruk through the cache's cavern entrance after traversing
- *    it. The cached hazards, maze routes and shortcut are left to their normal
- *    world interactions and have not been verified in a live run. The lab passage
+ *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
  *    and the holding-area Use action is required before the device can be reached.
  *    Airship satchels are filled at the barrel and each ship target consumes a
@@ -485,6 +484,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   let quest;
   let gloughEncounter;
+  let dukeTraining;
 
   // ==========================================================================
   // Small helpers
@@ -1084,6 +1084,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (optionOf(event) !== "Talk-to") return;
+    if (dukeTraining.handleTalk(event)) return;
     if (NARNODE_IDS.has(npcId) && handleNarnodeTalk(event)) return;
     if (ANITA_IDS.has(npcId) && handleAnitaTalk(event)) return;
     if (LORI_IDS.has(npcId) && handleLoriTalk(event)) return;
@@ -2280,6 +2281,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   });
 
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
+
+  dukeTraining = require("../monkeymadnessii/Training.MonkeyMadnessII")(api, {
+    isComplete: player => quest.isComplete(player),
+    experienceWithheld: player => quest.experienceWithheld(player),
+  });
+
+  require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
+    hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,
+    entry: DUNGEON_ENTRY,
+  });
 
   api.onCustomEvent("monkey-madness-ii:zooknock-ownership", answerZooknockOwnership);
   api.onNpcDialogueVariant(selectNarnodeVariant);

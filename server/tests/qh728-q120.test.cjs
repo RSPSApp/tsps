@@ -526,6 +526,22 @@ test('cell doors free each player\'s own prisoners and lock again', () => {
   assert.equal(second.items.get(I.CELL_KEY_1) ?? 0, 0);
 });
 
+test("Dunstan's spikes (tsps#8561): the refusal without an iron bar or the boots; with both, spiked boots on the spot", () => {
+  const h = harness();
+  const p = makePlayer();
+  const text = "If the player doesn't have an iron bar in their inventory:";
+  assert.equal(condition(h, p, text), true, 'no bar: "Sorry, I\'ll need an Iron bar to make the spikes."');
+  p.items.set(I.IRON_BAR, 1);
+  assert.equal(condition(h, p, text), true, 'a bar but no climbing boots: the same refusal');
+  assert.equal(p.items.get(I.IRON_BAR), 1, 'nothing taken');
+  p.items.set(I.CLIMBING_BOOTS, 1);
+  assert.equal(condition(h, p, text), false, 'the page has no other branch: the hand-over is the condition\'s answer');
+  assert.equal(p.items.get(I.IRON_BAR), 0);
+  assert.equal(p.items.get(I.CLIMBING_BOOTS), 0);
+  assert.equal(p.items.get(I.SPIKED_BOOTS), 1);
+  assert.deepEqual(p.messages.slice(-2), ['You give Dunstan an iron bar and the climbing boots.', 'Dunstan has given you the spiked boots.']);
+});
+
 test('post-quest speakers defer to their canonical pages and Dunstan re-sells the talisman', () => {
   const h = harness();
   const p = makePlayer();

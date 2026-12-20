@@ -1,6 +1,6 @@
 /**
  * What a freeze does after it lands (OSRS Wiki: Freeze; rsprox captures, docs/freezes.md):
- * ice spells say so in red, Ice and Bind-type freezes warn the frozen player shortly
+ * ice spells say so in red (spam from a player, a game message from an NPC), Ice and Bind-type freezes warn the frozen player shortly
  * before they end, and a freeze one player puts on another only holds while the two stay
  * within 10 tiles of each other (X and Y only, so a ladder keeps it).
  */
@@ -62,14 +62,32 @@ function watch(target, source, timer, warning) {
   return true;
 }
 
+/**
+ * Live sends "You have been frozen!" as spam when a player's ice spell lands (normal-world rsprox
+ * 243/922282 t384, 242/911931 t2222, 241/911664 t15645: Wilderness ice barrages) and as a game message
+ * when an NPC's does (the Lunar Isle Suqahs' ice barrage: 241/911550 t8739, 243/930045 t4470). Those are
+ * the only NPC casters recorded saying it; ours sends the game message for every NPC ice freeze (the Ice
+ * Troll King, Mage Arena followers, sea-charting trolls) the same way.
+ */
+function appliedChatType(source) {
+  return byNpc(source) ? core.ChatType.GAME : core.ChatType.SPAM;
+}
+
+function byNpc(source) {
+  return source?.isNpc?.() === true;
+}
+
 function frozen({ target, source, kind }) {
   if (!target?.isPlayer?.()) return;
   const messages = KINDS[kind] ?? null;
   if (messages?.applied) {
-    target.getPacketSender().sendTypedMessage(core.ChatType.SPAM, messages.applied);
+    target.getPacketSender().sendTypedMessage(appliedChatType(source), messages.applied);
   }
   const holder = heldByPlayer(target, source) ? source : null;
-  const warning = messages?.warning ?? null;
+  // An NPC's ice freeze ends unannounced: the Suqahs' 37 freezes in 241/911550, 241/911554 and 243/930045 sent
+  // no thaw line, and every other NPC ice freeze does the same as ours. An NPC's bind still warns: the Chaos
+  // druid's recorded bind says the holding effect is fading (ChaosDruid.plugin.js).
+  const warning = kind === "ice" && byNpc(source) ? null : messages?.warning ?? null;
   if (!holder && !warning) return;
   const timer = target.getTimers().timers().get(core.TimerKey.FREEZE);
   core.TaskManager.submit(new FreezeWatch(target, holder, timer, warning));

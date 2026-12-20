@@ -49,11 +49,11 @@ function seeded(seed) {
   };
 }
 
-function deployBot() {
+function deployBot(kit = "main_whip", profile = "standard") {
   Math.random = seeded(7); // the same bot behaviour every run
   const event = {
     action: "deploy", script: "pvp_fighter", count: 1, names: [`NpcBot${nextName++}`], source: "test",
-    params: { profile: "standard", kit: "main_whip", hotspot: "roaming", fightsPerHour: 0 },
+    params: { profile, kit, hotspot: "roaming", fightsPerHour: 0 },
     location: { x: AT.x, y: AT.y, z: 0 },
   };
   PM.emitCustomEvent("bots:control", event);
@@ -116,6 +116,64 @@ test("an NPC with no Attack option that faces the bot is ignored: no click, no e
     for (let tick = 0; tick < 10; tick++) step();
     const effects = Effects.stopTrace().filter((e) => e.player === bot.getUsername() && e.effect === "attack");
     assert.deepEqual(effects, [], "no Attack click on a banker");
+  } finally {
+    stopBot(bot, npc);
+  }
+});
+
+for (const scenario of ["spare bolts", "no bolts", "frozen without food", "blocked retreat"]) {
+  test(`a maxed PKer defends against a skeleton (${scenario})`, () => {
+    const bot = deployBot("max_range_tank", "elite");
+    const npc = spawnNpc(core.NpcIdentifiers.SKELETON, bot);
+    try {
+      bot.setAutoRetaliate(false);
+      // Recoil damage would make a passive bot look like it fought back.
+      bot.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
+      const bag = bot.getInventory();
+      const retreating = scenario === "frozen without food" || scenario === "blocked retreat";
+      if (retreating) {
+        bag.resetItems();
+        bot.getTimers().registers(core.TimerKey.FREEZE, 30);
+        if (scenario === "frozen without food") bot.performGraphic(new core.Graphic(369)); // Ice Barrage, visible to the client
+      } else {
+        bot.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(-1, 0));
+        if (scenario === "no bolts") bag.delete(core.ItemIdentifiers.DRAGONSTONE_BOLTS_E_, 100);
+      }
+      bot.getEquipment().refreshItems();
+      bag.refreshItems();
+      bot.setHitpoints(14);
+      bot.getPacketSender().sendSkill(core.Skill.HITPOINTS);
+      const start = npc.getHitpoints();
+      npc.getCombat().attack(bot);
+      for (let tick = 0; tick < 22 && npc.getHitpoints() === start; tick++) step();
+      assert.ok(npc.getHitpoints() < start, "the skeleton took damage");
+      if (scenario === "spare bolts") assert.equal(bot.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getId(), core.ItemIdentifiers.DRAGONSTONE_BOLTS_E_);
+      if (scenario === "no bolts") assert.equal(bot.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "unarmed after the quest-locked dagger was refused");
+      if (!retreating) assert.ok(bot.getHitpoints() > 14, "ate when injured");
+    } finally {
+      stopBot(bot, npc);
+    }
+  });
+}
+
+test("a PKer re-engages a skeleton after losing its target with Auto Retaliate off", () => {
+  const bot = deployBot("max_range_tank", "elite");
+  const npc = spawnNpc(core.NpcIdentifiers.SKELETON, bot);
+  try {
+    assert.equal(bot.autoRetaliateReturn(), false);
+    bot.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
+    bot.getEquipment().refreshItems();
+    npc.getCombat().attack(bot);
+    for (let i = 0; i < 8 && bot.getCombat().getTarget() !== npc; i++) step();
+    assert.equal(bot.getCombat().getTarget() === npc, true);
+    bot.getCombat().reset();
+    assert.equal(bot.getCombat().getTarget() == null, true);
+    Effects.startTrace();
+    for (let i = 0; i < 8 && bot.getCombat().getTarget() !== npc; i++) step();
+    const actions = Effects.stopTrace();
+    assert.ok(actions.some(e => e.player === bot.getUsername() && e.effect === "attack"));
+    assert.equal(bot.getCombat().getTarget() === npc, true);
+    assert.equal(bot.autoRetaliateReturn(), false);
   } finally {
     stopBot(bot, npc);
   }

@@ -31,6 +31,11 @@ function areaClass() {
       return "Amoxliatl's chamber";
     }
 
+    /** Her own chamber's copy: league tasks judge its tiles as map square 5446's (Common.LeagueTasks sourceTile). */
+    countsAsSourceMap() {
+      return true;
+    }
+
     /** As captured: the multiway indicator comes on with the move in. */
     isMulti() {
       return true;
@@ -335,4 +340,4 @@ function attachChamber(api) {
   api.onObjectInteraction("Ice blockage", { Exit: exit, "Quick-exit": quickExit });
 }
 
-module.exports = { attachChamber, sessionOf, leave };
+module.exports = { attachChamber, sessionOf, leave, _test: { get AreaClass() { return areaClass(); } } };

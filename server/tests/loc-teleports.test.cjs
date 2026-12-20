@@ -1158,6 +1158,54 @@ test("the Tlati dragon nest cave plays as captured: crawl, sound and fade, then 
   ]);
 });
 
+for (const [stop, end] of [
+  ["walks off after the fade out", (player) => player.setLocation(new core.Location(1290, 3136, 0))],
+  ["dies after the fade out", (player) => { player.getHitpoints = () => 0; }],
+]) {
+  test(`a loc teleport stopped when the player ${stop} closes its fade overlay and gives the minimap back`, () => {
+    // The overlay (174) and the minimap otherwise come back only on the scheduled ticks after the move,
+    // which a stopped crossing never reaches.
+    const object = locAt(57591, 1288, 3133, 0);
+    const visit = explorer([1289, 3136, 0]);
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true);
+    runTicks(visit, 2);
+    end(visit.player);
+    runTicks(visit, 5);
+    assert.deepEqual(visit.ticks, [
+      [],
+      ["anim 11580", "sound 2454", "open 174"],
+      ["varbit 6719=2"],
+      ["varbit 6719=0", "close overlay"],
+      [], [], [], [],
+    ]);
+    assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test("a loc teleport whose player dies on its final tick still closes the fade overlay", () => {
+  // tick++ runs before the death check, so the stop on the last tick comes before that tick's own close step.
+  const object = locAt(57591, 1288, 3133, 0);
+  const visit = explorer([1289, 3136, 0]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  runTicks(visit, 5);
+  visit.player.getHitpoints = () => 0;
+  runTicks(visit, 3);
+  assert.deepEqual(visit.ticks, [
+    [],
+    ["anim 11580", "sound 2454", "open 174"],
+    ["varbit 6719=2"],
+    ["move 1245,9527,0"],
+    ["varbit 6719=0", "open 174"],
+    [],
+    ["close overlay"],
+    [], [],
+  ]);
+  assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("Araxxor's lair web tunnel out crawls, fades and teleports out of the instance, then fades back in", () => {
   // Captured: crawl (844), sound 2454 and the fade out a tick after arriving, the minimap off a tick
   // later, the teleport to (3658, 9815) on tick 3, the fade back in a tick after it.
@@ -1317,6 +1365,34 @@ test("the Isle of Souls tower basement ladders go down as captured and back up b
   const up = climb(40746, 1941, 9451, [1940, 9451, 0]);
   assert.deepEqual(up.at, [2132, 2994, 0], "back where the climb down was clicked from");
   for (const [x, y, z] of [down.at, up.at]) assert.equal(core.RegionManager.getClipping(x, y, z, null) & 0x1200100, 0, `${x},${y} is walkable`);
+});
+
+test("Jatizso's wall tower ladders skip the middle floor both ways, as the captured tower does", () => {
+  // The captured tower at 2373,3800 goes from plane 0 to plane 2 and back. The other four use the same
+  // locs; their middle floor's ladder only climbs up, so landing there left no way down but a teleport.
+  const climb = (id, x, y, z, from) => {
+    const object = locAt(id, x, y, z);
+    const visit = explorer(from);
+    const request = { player: visit.player, object, objectId: id, clickType: 1, handled: false };
+    hooks["ladders:climb"](request);
+    assert.equal(request.handled, true, `loc ${id} at ${x},${y},${z} is taken`);
+    runTicks(visit, 4);
+    const at = visit.player.getLocation();
+    const log = visit.ticks.map((tick) => tick.map((entry) => (entry.startsWith("move ") ? "move" : entry)));
+    return { at: [at.getX(), at.getY(), at.getZ()], log };
+  };
+  const captured = { up: climb(21395, 2373, 3800, 0, [2372, 3800, 0]), down: climb(21396, 2373, 3800, 2, [2372, 3800, 2]) };
+  assert.deepEqual([captured.up.at, captured.down.at], [[2372, 3800, 2], [2372, 3800, 0]]);
+  for (const [x, y, landX, landY] of [[2388, 3793, 2387, 3793], [2388, 3804, 2387, 3804], [2410, 3823, 2410, 3824], [2421, 3823, 2421, 3824]]) {
+    const up = climb(21395, x, y, 0, [landX, landY, 0]);
+    assert.deepEqual(up.at, [landX, landY, 2], `up the tower at ${x},${y}`);
+    assert.deepEqual(up.log, captured.up.log, `up the tower at ${x},${y} plays as the captured one`);
+    const down = climb(21396, x, y, 2, [landX, landY, 2]);
+    assert.deepEqual(down.at, [landX, landY, 0], `down the tower at ${x},${y}`);
+    assert.deepEqual(down.log, captured.down.log, `down the tower at ${x},${y} plays as the captured one`);
+    for (const [tx, ty, tz] of [up.at, down.at]) assert.equal(core.RegionManager.getClipping(tx, ty, tz, null) & 0x1200100, 0, `${tx},${ty},${tz} is walkable`);
+  }
+  assert.ok(captured.up.log.flat().includes("anim 828") && captured.down.log.flat().includes("anim 828"));
 });
 
 test("another tile or option isn't claimed: the click falls through to whoever handles it", () => {

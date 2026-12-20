@@ -1,6 +1,8 @@
 // Drink crates (rsprox, 24 recordings): a sealed crate (59283) at each drink task's spot, pried
 // open from the deck with a crowbar for that spot's drink; drinking it charts the task (75 XP).
-//   Pry-open: the helm let go of; with no crowbar: "You require a crowbar to do that."; else
+//   Pry-open: the helm let go of; before Prying Times is complete: "Steve Beanie on the Pandemonium
+//   might be able to help you with prying open crates." (rsprox 3455 tick 1821, quest started, no
+//   crowbar); with no crowbar: "You require a crowbar to do that."; else
 //   sound 67 and the drink with "You pry open the crate and take a bottle of {drink} to sample.",
 //   or the drink in an item box with "The crate contains a bottle of {drink}, but you don't take it
 //   as you've already sampled it before." (charted, and not one of the few drinks that can be
@@ -42,6 +44,7 @@ const NO_WARNING_ATTRIBUTE = "charting:drink-no-warning";
 const WARNING_SETTING = 455;
 
 const NO_CROWBAR = "You require a crowbar to do that.";
+const NO_PRYING_TIMES = "Steve Beanie on the Pandemonium might be able to help you with prying open crates.";
 const WARNING = "This drink has been sealed in a crate for an unknown amount of time. It could do anything to you, good or bad. Are you sure you want to drink it?";
 const CHOICE = "Are you sure you want to drink this?";
 
@@ -104,12 +107,17 @@ function pryOpen(event) {
   const { player } = event;
   drinks();
   common.leaveHelm(player);
+  // Prying Times unlocks the crates (rsprox 3455: refused without a crowbar; ours: with one too).
+  if (!questComplete(player, "prying_times")) {
+    common.core().StatementDialogue.send(player, NO_PRYING_TIMES);
+    return;
+  }
   if (!player.getInventory().contains(ITEM_CROWBAR)) {
     common.core().StatementDialogue.send(player, NO_CROWBAR);
     return;
   }
-  // Prying Times unlocks the crates; ours: under it or 12 Sailing, the crate stays shut.
-  if (!questComplete(player, "prying_times") || player.getSkillManager().getCurrentLevel(common.core().Skill.SAILING) < LEVEL) {
+  // Ours: under 12 Sailing the crate stays shut.
+  if (player.getSkillManager().getCurrentLevel(common.core().Skill.SAILING) < LEVEL) {
     common.core().StatementDialogue.send(player, NO_CROWBAR);
     return;
   }

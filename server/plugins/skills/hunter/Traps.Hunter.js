@@ -169,7 +169,8 @@ function setState(trap, state, creature = null, animatedId = null, ticks = TRAP_
   const base = trap.base;
   if (def.tree && (state === "idle" || state === "failed")) {
     // A set net trap stands as the set tree and its net. Since the 7 October 2026 update a missed one stands as the reset
-    // tree and net (Dismantle, Reset) for the same minute, then collapses: rsprox 241/911545, 242/911710, 242/912180.
+    // tree and net (Dismantle, Reset) two ticks after the failing loc (rsprox 241/911545, 242/911710, 242/912180), then
+    // collapses after the Wiki's minute (no recording shows the collapse).
     spawn(trap, state === "idle" ? def.idleTree : def.failTree, base.getLocation(), base.getType(), base.getFace());
     spawn(trap, id, netTile(trap), base.getType(), base.getFace());
   } else if (def.tree) {
@@ -341,6 +342,11 @@ function collect(event, reset = false, check = true) {
   const items = returnedItems(trap).concat(rewards);
   if (!catchExchange(player, [], items, false)) { catchRefusal(player, [], items); return true; }
   const def = H.data.traps[trap.kind];
+  // Content's lines for the catch (`hunter:rewards` `lines`), sent once, when it is collected: never on a refused Check.
+  const rewardLines = () => {
+    for (const line of trap.rewardLines ?? []) player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, line);
+    trap.rewardLines = null;
+  };
   if (!begin(player, def.dismantleTicks ?? 2, def.dismantle ?? ANIM.TAKE, () => {
     if (!H.traps.has(trap) || !owned(player, object) || !catchExchange(player, [], items)) return;
     if (trap.state === "caught") recoverBait(player, trap);
@@ -353,6 +359,7 @@ function collect(event, reset = false, check = true) {
       { catches: trap.catches ?? 1, partRolled: def.partBeforeLines === true });
     if (caught && def.partBeforeLines) Rumours.rollPart({ player, method: trap.kind, npcId: trap.creature.npc });
     if (caught && def.successBeforeLines) success();
+    if (caught && def.dismantleTicks !== 1) rewardLines();
     for (const line of dismantleLines(trap).slice(def.dismantleTicks === 1 ? 1 : 0)) {
       player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, line);
     }
@@ -362,7 +369,10 @@ function collect(event, reset = false, check = true) {
       () => lay(player, kind, location, base, null, def.resetLayTicks ?? null, def.resetSettingLead ?? 0), undefined, { reset: !def.keepsAnimation });
   }, undefined, { reset: !def.keepsAnimation })) return true;
   if (def.dismantleSoundFirst) player.getPacketSender().sendSound(DISMANTLE_SOUND, 1, trap.state === "caught" ? NET_DISMANTLE_SOUND_DELAY : 0);
-  if (def.dismantleTicks === 1) player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, "You dismantle the trap.");
+  if (def.dismantleTicks === 1) {
+    if (trap.state === "caught") rewardLines();
+    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, "You dismantle the trap.");
+  }
   return true;
 }
 
@@ -515,7 +525,6 @@ function eligible(trap, npc, creature) {
   if (trap.kind === "box" && !boxTrapsUnlocked(trap.player)) return false;
   if (trap.player.getLocation().equals(trap.location)) return false;
   if (trap.base && trap.kind === "pit" && !H.core.CacheDefinitions.getObject(trap.base.getId()).transforms?.includes(creature.caught)) return false;
-  if (trap.kind === "deadfall" && (creature.npc === H.core.NpcIdentifiers.PYRE_FOX) !== (trap.location.getX() < 2000)) return false;
   if (npc.getCombat().getTarget() || npc.getCombat().getAttacker()) return false;
   return distance(npc.getLocation(), trap.location) <= (H.data.traps[trap.kind].lureRange ?? 3);
 }
@@ -638,9 +647,11 @@ function process() {
 
 /** The catch's loot and XP, as content may change them ("hunter:rewards", a league relic's doubled box traps). */
 function rewardsFor(player, trap) {
-  const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp, catches: 1 };
+  const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp, catches: 1, lines: [] };
   H.api.emitCustomEvent("hunter:rewards", request);
   trap.xp = request.xp;
+  // `lines`: chat lines content adds for the catch (Woodsman's seed and banked lines), sent when it is collected, before "You dismantle the trap.".
+  trap.rewardLines = request.lines;
   // `catches`: how many creatures the catch counts as (a league relic's doubled box traps; rsprox 120: the task count rises by 2).
   trap.catches = request.catches;
   return request.rewards;

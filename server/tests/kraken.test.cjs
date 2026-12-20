@@ -1050,6 +1050,35 @@ test("leaving the public room before the wake keeps the explosive spent and allo
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.FISHING_EXPLOSIVE), 0);
 });
 
+for (const leave of ["logout", "teleport"]) {
+  test(`a public wake abandoned by ${leave} does not swallow another player's throw`, async t => {
+    const { core, PluginManager, actor, player, boss, tentacles, throwExplosive } =
+      await explosiveFixture(t, 2280, 10031, "public");
+    const { WHIRLPOOL_2, KRAKEN, ENORMOUS_TENTACLE } = core.NpcIdentifiers;
+    const { FISHING_EXPLOSIVE } = core.ItemIdentifiers;
+    const other = nativeActor(t, core, actor.errors).player;
+    other.getInventory().adds(FISHING_EXPLOSIVE, 1);
+    other.moveTo(new core.Location(2281, 10031, 0));
+    other.setNeedsPlacement(false);
+    throwExplosive();
+    if (leave === "logout") {
+      core.World.getRemovePlayerQueue().push(player);
+    } else {
+      player.moveTo(new core.Location(3222, 3218, 0));
+    }
+    core.World.process();
+    assert.equal(leave === "logout" ? player.isRegistered() : player.getArea() === other.getArea(), false);
+    assert.equal(boss.getId(), WHIRLPOOL_2);
+    const slot = other.getInventory().getSlotForItemId(FISHING_EXPLOSIVE);
+    const item = other.getInventory().get(slot);
+    PluginManager.emitItemOnNpc({ player: other, target: boss, item, slot,
+      itemId: item.getId(), npcId: boss.getId(), handled: false });
+    assert.equal(other.getInventory().getAmount(FISHING_EXPLOSIVE), 0, "the second throw is accepted and spent");
+    tickUntil(core, () => boss.getId() === KRAKEN, 12, "the second player's throw wakes the boss");
+    assert.deepEqual(tentacles.map(npc => npc.getId()), Array(4).fill(ENORMOUS_TENTACLE));
+  });
+}
+
 for (const [roomType, random, delay] of [["public", 0, 10], ["private", 1 - Number.EPSILON, 14]]) {
   test(`the ${roomType} boss and all four tentacle whirlpools return together on removal +${delay}`, async t => {
     const { core, actor, npcDeaths, encounter, boss, tentacles } = await nativeKrakenEncounter(t, roomType);

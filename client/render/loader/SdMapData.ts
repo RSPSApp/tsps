@@ -1,3 +1,4 @@
+import type { WeatherObjectTopData } from "./WeatherObjectTopData";
 import { CollisionData } from "../../rs/scene/CollisionMap";
 import { DrawRange } from "../DrawRange";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
@@ -102,6 +103,7 @@ export type SdMapData = {
     tileRenderFlags: Uint8Array[][];
     /** Where ground items stand on a loc: see collectObjSurfaceHeights. */
     objSurfaceHeights?: Int16Array[][];
+    weatherObjectTops?: WeatherObjectTopData;
     tileOverlays?: Int16Array[][];
     /** Per-level, per-tile HD ground recipe grid, same [level][x][y] indexing as tileRenderFlags. */
     groundMaterials?: Uint8Array[][];

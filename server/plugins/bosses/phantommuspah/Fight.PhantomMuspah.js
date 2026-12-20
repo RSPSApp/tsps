@@ -1,5 +1,7 @@
 /**
- * One fight with the Phantom Muspah (docs/phantom-muspah.md), as captured:
+ * One fight with the Phantom Muspah, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources):
  * - It appears in ranged or melee form (Wiki: either) with seq 9938 and two spikes near the edge,
  *   the darkness overlay and its music; the HUD comes up a tick later and it can be attacked three
  *   ticks in. Its first attack is seven ticks in.
@@ -186,7 +188,8 @@ class Fight {
 
   /** The specials, in the order its first form sets (Wiki). */
   special() {
-    // The Strange Creature's order is fixed (its one capture: clouds, then homing spikes).
+    // The Strange Creature's order is fixed (its one recording, normal-world 226/1694: clouds,
+    // then homing spikes).
     const first = this.data.specials.first ?? (this.startForm === "ranged" ? "clouds" : "homing");
     const which = this.specialsDone === 0 ? first : (first === "clouds" ? "homing" : "clouds");
     this.specialsDone++;
@@ -386,12 +389,14 @@ class Fight {
   /** The kill has been counted: spikes sink, the HUD goes, and the next one is on its way. */
   finished() {
     this.spikes.clear();
-    // Captured: the HUD fades 4 ticks after the kill count and clears 4 ticks after that.
+    // Captured: the HUD fades 4 ticks after the kill count and clears 4 ticks after that. The hide
+    // names this Muspah's npc, so a boss HUD the player opened meanwhile is left alone.
     if (this.hud) {
       const { player } = this;
+      const { npcId } = this.hud;
       this.hud = null;
       Common.later(HUD_HIDE_DELAY_TICKS, () => {
-        if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player });
+        if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player, npcId });
       });
     }
     Common.overlayFade(this.player, this.data.overlay.clear);

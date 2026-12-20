@@ -149,6 +149,43 @@ test("the full sword has the special attack as well as the partly used one", () 
   assert.equal(CombatSpecial.getForWeaponId(ItemIds.SARADOMINS_BLESSED_SWORD), special);
 });
 
+// Wiki Saradomin's blessed sword, Special attack: Saradomin's Lightning "increases the player's max hit by 25%" and rolls
+// against Magic defence; Mod Ash: the hit "counts as *melee*". The special used to read the selected spell's max hit,
+// which is 1 with no spell selected. A real player with the sword and 99 Strength: 25 normally, floor(25 x 1.25) = 31.
+test("the special hits up to the melee max hit plus 25%, not the selected spell's max hit", async () => {
+  const path = require("node:path");
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
+  const core = PluginManager.getCoreApi();
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  if (!CombatSpecial.getById("saradomins_blessed_sword")) {
+    require("../plugins/combat/specials/SaradominsBlessedSword.SpecialAttack")({ core, registerCombatSpecial: CombatSpecial.register });
+  }
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const target = new core.NPC(core.NpcIdentifiers.GREEN_DRAGON, new core.Location(3223, 3218, 0));
+  for (const [strength, normal, special] of [[99, 25, 31], [70, 19, 23]]) {
+    const player = new Player(new PlayerSession(channel), new core.Location(3222, 3218));
+    player.getSkillManager().setMaxLevel(core.Skill.STRENGTH, strength);
+    player.getSkillManager().setCurrentLevels(core.Skill.STRENGTH, strength);
+    player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(ItemIds.SARADOMINS_BLESSED_SWORD, 1));
+    core.WeaponInterfaceManager.assign(player);
+    core.BonusManager.update(player);
+    assert.equal(core.DamageFormulas.calculateMaxMeleeHit(player), normal, `${strength} Strength, no special`);
+    player.setCombatSpecial(CombatSpecial.getForWeaponId(ItemIds.SARADOMINS_BLESSED_SWORD));
+    player.setSpecialPercentage(100);
+    player.setSpecialActivated(true);
+    assert.equal(core.DamageFormulas.sourceMaxHit(player, core.CombatType.MELEE), special, `${strength} Strength, special`);
+    const random = Math.random;
+    Math.random = () => 0.999999;
+    try {
+      assert.equal(core.CombatFactory.rollHitDamage(player, target, core.CombatType.MELEE).getDamage(), special, "the top damage roll");
+    } finally {
+      Math.random = random;
+    }
+  }
+});
+
 test("an unprotected death fully degrades the sword into the tear; a kept one stays", () => {
   const lost = item(ItemIds.SARAS_BLESSED_SWORD_FULL_);
   const event = { item: lost, kept: false, shouldDropItems: true, dropEligible: false };

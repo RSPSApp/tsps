@@ -33,6 +33,7 @@
  * player's. RSPS-only facts are marked there in docs/fortis-colosseum.md.
  */
 
+const CameraShake = require("../../interface/CameraShake.plugin");
 const Shared = require("./Shared.Colosseum");
 const Patterns = require("./SolPatterns.Colosseum");
 const Hazards = require("./Hazards.Colosseum");
@@ -434,7 +435,7 @@ function land(run) {
   sender.setBusyModal(false);
   sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
   Shared.later(run, 1, () => {
-    for (const axis of [0, 1, 2]) sender.sendCameraShake(axis, CAMERA_SHAKE);
+    for (const axis of [0, 1, 2]) CameraShake.send(sender, "combat", axis, CAMERA_SHAKE);
   });
   Shared.later(run, CAMERA_RESET_TICKS, () => sender.sendCameraReset());
   run.stage = "wave";
@@ -901,7 +902,7 @@ function tick(run) {
     fight.npc.setFlag?.("interaction:keep", true);
     fight.npc.setMobileInteraction?.(run.player);
   }
-  Hud.update(run);
+  Hud.tick(run);
   if (fight.phase === ENRAGED && --fight.enragedSandIn <= 0) {
     fight.enragedSandIn = SAND.enragedEvery;
     placeSand(run, Patterns.sandTargets(tileOf(run.player), 1, run.random, (tile) => Hazards.hasSand(run, tile)));

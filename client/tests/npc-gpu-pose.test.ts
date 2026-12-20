@@ -135,6 +135,13 @@ try {
 assert.equal(loader.getFrameGeometry(...keyframeRequest), snapped, "the original pose is safe to reuse after switching back");
 const contextRequest: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [3106, movement.walk, 0, -1, -1, { base: { next: 1, alpha: 0.5 } }];
 let previous = poses.resolve(contextRequest, false)!;
+assert.equal(previous.snowContact, undefined, "a dry cached pose did no contact scan");
+const snowy = poses.resolve(contextRequest, false, true)!;
+assert.ok(snowy.snowContact && Number.isFinite(snowy.snowContact.height));
+assert.equal(snowy.matrices, previous.matrices, "enabling contact reuses the warm pose");
+assert.equal(poses.resolve(contextRequest, false, true)!.snowContact, snowy.snowContact);
+assert.equal(poses.resolve(contextRequest, false)!.snowContact, undefined);
+assert.equal(poses.resolve(contextRequest, false, true)!.snowContact, snowy.snowContact);
 for (const invalidate of [() => loader.clear(), () => CustomModelRegistry.clear(), () => loader.setTextureIdIndexMap(new Map(textureIds))]) {
     invalidate();
     const fresh = poses.resolve(contextRequest, false)!;

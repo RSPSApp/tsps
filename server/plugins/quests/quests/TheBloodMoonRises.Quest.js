@@ -1920,6 +1920,8 @@ module.exports = function registerTheBloodMoonRises(api) {
       if (!hunt.firstBloodDefeated) {
         startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
           PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+      } else if (sotfaForest.resume(player)) {
+        return;
       } else if (!hunt.firstBloodFleeDialogueComplete && Number(hunt.nativeStage) < 98) {
         // The threshold transcript ends in a second, separately-started scene.
         // Resume it if logout happened after cleanup but before the scene opened.
@@ -5972,17 +5974,17 @@ module.exports = function registerTheBloodMoonRises(api) {
       player.setAttribute(FIRST_BLOOD_DEFEATED_ATTRIBUTE, true);
       player.setAttribute(HUNT_ATTRIBUTE, { ...(player.getAttribute(HUNT_ATTRIBUTE) ?? {}),
         firstBloodDefeated: true, nativeStage: 94 });
-      // RSProx records this post-fight teleport at the ruined camp.
-      player.moveTo(new Location(2730, 7852, 0));
-      startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE,
-        "blood-hunt-fleeing-through-the-woods");
+      // rsprox 4288 (tick 19508-19510): the flight through the Sotfa Forest starts at the ruined camp;
+      // its last door starts Lowerniel's ambush.
+      sotfaForest.begin(player);
       event.handled = true;
       event.end = true;
       return;
     }
     if (event.stepId === "iPqujl" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 96);
-      player.moveTo(new Location(2730, 7852, 0));
+      // rsprox 4288 (tick 21153): the ambush plays at the forest's far end, not at the camp.
+      player.moveTo(new Location(2991, 7828, 0));
     }
     if (event.stepId === "kfvYPl" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 98);
@@ -8816,6 +8818,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   function cleanupPalaceActors({ player }) {
     if (player) palace.cleanup(player);
   }
+  const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage, STAGE, nativeStage: setBloodHuntNativeStage,
+    startAmbush: (player) => startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-fleeing-through-the-woods") });
   const bridge = require("../bmr/Bridge.TheBloodMoonRises")({ api, stage, attribute: SIEGE_DEFENCE_ATTRIBUTE,
     sync: player => quest.setStage(player, STAGE.SIEGE),
     ready: preparationReady,

@@ -1,0 +1,113 @@
+// Run after `yarn build`: node --test tests/sotfa-forest.test.cjs
+//
+// The Blood Moon Rises, the Sotfa Forest (docs/sotfa-forest.md, #8586, rsprox 4288): the end of First
+// Blood puts the player at the ruined camp instead of straight into Lowerniel's ambush, and the doors carry
+// them on section by section. Real quest plugin, real player, real object events; no client ran.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+process.env.DISABLE_PLAYER_BOTS = "1";
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { World } = require("../dist/game/World");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const QuestRuntime = require("../plugins/quests/QuestRuntime");
+
+const HUNT = "quest.the_blood_moon_rises.blood-hunt";
+const FOREST = "quest.the_blood_moon_rises.sotfa-forest";
+const MYQ6 = 15464, IN_FOREST = 15604, SECTION = 15605;
+const DOOR_ID = 61047;
+let core, next = 9100;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(2960, 7820);
+  core.RegionManager.loadMapFiles(2960, 7856);
+});
+after(() => PM.emitServerShutdown({}));
+
+function flee(t) {
+  const spawned = [];
+  const spawn = PM.spawnNpc;
+  t.mock.method(PM, "spawnNpc", (...args) => { const npc = spawn.apply(PM, args); if (npc) spawned.push(npc); return npc; });
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++); p.setUsername("sotfa" + p.getIndex()); p.setRegistered(true);
+  p.setLocation(new core.Location(2712, 7840, 0));
+  const sender = p.getPacketSender();
+  const f = { p, spawned, varbits: new Map(), messages: [] };
+  t.mock.method(sender, "sendVarbit", (id, value) => { f.varbits.set(id, value); return sender; });
+  t.mock.method(sender, "sendMessage", (m) => { f.messages.push(m); return sender; });
+  t.after(() => {
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    p.setRegistered(false);
+    core.TaskManager.cancelTasks(p.getIndex());
+    core.TaskManager.cancelTasks(p);
+  });
+  f.quest = QuestRuntime.getRegisteredQuests().find((e) => e.key === "the_blood_moon_rises");
+  f.quest.setStage(p, 50);
+  p.setAttribute(HUNT, { drawbridgeRepaired: true, firstBloodThresholdReached: true, nativeStage: 92 });
+  PM.emitCustomEvent("npc-dialogue:action", { player: p, stepId: "OD8Uux" });
+  return f;
+}
+
+function useDoor(f, x, y) {
+  const object = new core.GameObject(DOOR_ID, new core.Location(x, y, 0), 10, 0);
+  const event = { player: f.p, object, objectId: DOOR_ID, location: object.getLocation(), clickType: 1, option: "Enter" };
+  PM.emitObjectInteraction(event);
+  return event;
+}
+
+const tile = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
+
+test("the end of First Blood lands at the ruined camp in the forest, not in the ambush", (t) => {
+  const f = flee(t);
+  assert.deepEqual(tile(f), [2960, 7820]);
+  assert.equal(f.varbits.get(MYQ6), 94);
+  assert.equal(f.varbits.get(IN_FOREST), 1);
+  assert.equal(f.varbits.get(SECTION), 0);
+  assert.equal(f.p.getAttribute(FOREST).section, 0);
+  assert.equal(f.p.getAttribute(HUNT).nativeStage, 94);
+});
+
+test("the camp door leads to the vyres, which fight the player and swap places", async (t) => {
+  const f = flee(t);
+  assert.equal(useDoor(f, 2951, 7821).handled, true);
+  assert.deepEqual(tile(f), [2961, 7850]);
+  assert.equal(f.varbits.get(SECTION), 1);
+  assert.ok(f.messages.includes("You delve deeper into the forest..."));
+  const vyres = () => f.spawned.filter((n) => n.getId() >= 16229 && n.getId() <= 16232);
+  assert.deepEqual(vyres().map((n) => n.getId()).sort(), [16229, 16230]);
+  const area = f.p.getPrivateArea();
+  assert.ok(area, "the player is in the forest's private area");
+  const start = World.processCycle;
+  for (let i = 0; i < 40; i++) { World.processCycle++; AreaManager.process(f.p); }
+  assert.deepEqual(vyres().map((n) => n.getId()).sort(), [16229, 16230, 16231, 16232], "two more join");
+  assert.ok(World.processCycle > start);
+});
+
+test("a door out of turn does nothing", (t) => {
+  const f = flee(t);
+  useDoor(f, 2960, 7864);
+  assert.deepEqual(tile(f), [2960, 7820]);
+  assert.equal(f.varbits.get(SECTION), 0);
+});
+
+test("the last door ends the section and starts the ambush at quest step 96", (t) => {
+  const f = flee(t);
+  const state = f.p.getAttribute(FOREST);
+  f.p.setAttribute(FOREST, { ...state, section: 6 });
+  f.p.moveTo(new core.Location(3041, 7884, 0));
+  useDoor(f, 3041, 7885);
+  assert.equal(f.varbits.get(MYQ6), 96);
+  assert.equal(f.varbits.get(SECTION), 0);
+  assert.equal(f.varbits.get(IN_FOREST), 0);
+  assert.deepEqual(tile(f), [2991, 7828]);
+  assert.equal(f.p.getAttribute(FOREST), null);
+});

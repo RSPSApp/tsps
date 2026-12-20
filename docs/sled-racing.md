@@ -10,7 +10,8 @@ finish area on level 0. The way in and out is the loc-teleport pair in
 ## Sources
 
 Only one recording takes the sled: rsprox 911355 (revision 240, world 435, flags 0, a normal
-world; the same recording is 930024). No recording shows a race, so the race itself follows the
+world; the same recording is 930024). No recording shows a race (812 recordings, revisions
+223-238, show only what login sends for it), so the race itself follows the
 Wiki's [Transcript:2020 Christmas event](https://oldschool.runescape.wiki/w/Transcript:2020_Christmas_event),
 the versions "after a game update on 6 January 2021 (post-event)" where it has several.
 
@@ -27,6 +28,7 @@ the versions "after a game update on 6 January 2021 (post-event)" where it has s
 | Enter with a sled worn | Wiki transcript | Yes./No.; Yes starts the race: the player is taken just down the slope, and varbit 11731 (`xmas20_time`) counts every tick from 0 until the Jump. |
 | Jump on the slope end (40894) | Wiki transcript | "New personal best: X:XX" or "You completed the race in: X:XX. Personal best: X:XX" (the time in red), the overhead "Woohoo!", then "You land softly in a pile of snow at the bottom of the slope." The best is varbit 11732 (`xmas20_time_pb`), saved as `sled-racing:personal-best`. The sled stays worn (the post-event version takes nothing off). |
 | Leaving early | Wiki transcript | "You make it back to the top of the slope.", at 1964,6226,3. |
+| Login | rsprox 223/01411 tick 0 (world 367, flags 1) and 810 more; 911270 (rev 231) | Varbit 11731 holds the last run's time, sent again at login: 123 on an account whose best (11732) is 0, as the event ran before bests existed, so it is not the best; 132 beside a best of 132 on another. It is saved as `sled-racing:last-time`, and the best is sent after it. |
 | Logging out on the course | Wiki: Sled Racing | The player logs back in in the lobby (1964,6226,3). A save on the course level (a crash) is moved there at login too. |
 | Squeeze-through on the crevice (40889) | Wiki: Crevice (Scrubfoot's cave) | Back up to the lobby; the transcript says the crevice gives no message. |
 | Scrubfoot (10559) | `npc-dialogues.json` | Talk-to plays the imported "inside the sled racing cave" variant (his three questions) instead of the first one, which only holds an "unavailable" marker. |
@@ -47,6 +49,12 @@ the versions "after a game update on 6 January 2021 (post-event)" where it has s
   each tick of the race.
 - **The time:** minutes and seconds of 0.6-second ticks (`m:ss`, seconds rounded down). The
   Wiki gives only "X:XX".
+- **An unfinished run's time:** leaving early, logging out or dying keeps the time the timer had
+  reached, as the varbit would hold it; no recording shows which value live keeps then.
+- **Dying on the course:** no source shows it (the course has no monsters, but poison or a
+  league effect can kill). The run ends as the death animation starts, as a logout ends it: the
+  timer stops, `sledding_hud` closes and run is no longer switched off. The respawn is the usual
+  one, and the sled follows the usual death rules (kept and back in the pack in the test).
 - Animations and sounds on the course: none are played; the cache has sled sounds
   (`sled_start`, `sled_loop`, `sled_jump`, `sled_move`, `sled_rocks` …) but nothing says when.
 

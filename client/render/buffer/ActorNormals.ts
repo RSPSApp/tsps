@@ -7,6 +7,10 @@ export const ACTOR_AUTHORED_MATERIAL_OFFSET = 20;
 // no HD actor material. This code selects the shader's geometric face normal.
 export const ACTOR_FACE_NORMAL = 1;
 export const FIRST_PACKED_ACTOR_NORMAL = 0x100;
+// An opaque player face carries its decal rank (Model.faceDecalRanks, 1..3) as vertex alpha 255 - rank.
+// The player shaders read alpha 252..254 back as opaque and lift the face that many decal steps.
+export const decalRankAlpha = (alpha: number, rank: number | undefined): number =>
+    alpha === 0xff && rank ? 0xff - rank : alpha;
 
 export type ActorNormalData = { smooth: Uint16Array; vanillaFlat?: Uint16Array; bakedModel?: Model };
 

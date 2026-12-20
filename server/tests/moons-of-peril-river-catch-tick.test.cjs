@@ -1,11 +1,10 @@
 // Run after `yarn build`: node --test tests/moons-of-peril-river-catch-tick.test.cjs
 //
-// When a Neypotzli bream is caught (#7050 item 3), against rsprox recording 1104 (rev 237, the eastern
-// spot, ticks 23438-23465, 24001-24039, 25175-25209, 25801-25835, 26461-26525). There every catch came on
-// the third tick after the fish's second leg (the 80-cycle projanim) was sent, when the net was in that
-// leg's end row as the tick began: 55 of 57 catches, the other two on the tick fishing started (lane 1).
-// An Align-net on the catch tick itself is too late (23455: lane 0 -> 1, the fish in row 9689, no catch)
-// and moving off on it too late to lose the fish (23463: lane 1 -> 0, the fish in row 9689, caught).
+// When a Neypotzli bream is caught (#7050 item 3), against rsprox recording 930111 (rev 243, normal world,
+// after the Wiki's 30 June 2026 river fishing update; the eastern spot, ticks 529-1051). Each fish is one
+// projanim straight down its lane, and every catch (61 of 61) came 6 ticks after it, by the lane the net was
+// in once that tick's clicks were in: an Align-net into the lane on that tick catches it (ticks 709, 1035,
+// 1045), and so does the Fish click itself (1033).
 // Real Player, PlayerSession and ClientConnection, the real plugins and map, object_option packets;
 // each tick runs in World.process order. No client ran.
 const assert = require("node:assert/strict");
@@ -63,7 +62,7 @@ function actor(t) {
   const sender = player.getPacketSender();
   const projectile = sender.sendProjectile.bind(sender);
   t.mock.method(sender, "sendProjectile", function (from, to, angle, end) {
-    if (end === 80) f.legs.push({ tick: f.tick, lane: ROWS.indexOf(to.getY()) });
+    if (end === 195) f.legs.push({ tick: f.tick, lane: ROWS.indexOf(to.getY()) });
     return projectile(...arguments);
   });
   t.after(() => {
@@ -104,7 +103,7 @@ async function fishing(t) {
   return f;
 }
 
-test("a bream is caught on the third tick after its second leg, by the net's lane as that tick begins (rec 1104)", async (t) => {
+test("a bream is caught 6 ticks after its projanim, by the net's lane once that tick's clicks are in (rec 930111)", async (t) => {
   let state = 7050;
   t.mock.method(Math, "random", () => { state = (state * 1103515245 + 12345) & 0x7fffffff; return state / 0x80000000; });
   const f = await fishing(t);
@@ -113,42 +112,33 @@ test("a bream is caught on the third tick after its second leg, by the net's lan
     if (i % 7 === 3) await align(f, (i >> 1) % 3);
     tick(f);
     lanes[f.tick] = lane(f);
+    f.player.getInventory().delete(RAW_BREAM, f.player.getInventory().getAmount(RAW_BREAM)); // keep room
   }
-  const expected = f.legs.filter((leg) => lanes[leg.tick + 2] === leg.lane && leg.tick + 3 <= f.tick).map((leg) => leg.tick + 3);
+  // The lane once the landing tick's clicks are in; moving off on that tick still catches it (ours, no recording).
+  const inLane = (leg) => lanes[leg.tick + 6] === leg.lane || lanes[leg.tick + 5] === leg.lane;
+  const expected = f.legs.filter((leg) => inLane(leg) && leg.tick + 6 <= f.tick).map((leg) => leg.tick + 6);
   assert.ok(expected.length >= 10, `catches expected: ${expected.length}`);
-  assert.deepEqual(f.catches, expected, `second legs ${JSON.stringify(f.legs.slice(0, 12))}`);
+  assert.deepEqual(f.catches, expected, `fish ${JSON.stringify(f.legs.slice(0, 12))}`);
 });
 
-test("an Align-net on the catch tick is too late, one on the tick before is in time (rec 1104 ticks 23451, 23455)", async (t) => {
+test("an Align-net into the fish's lane on the tick it lands catches it (rec 930111 ticks 709, 1035, 1045)", async (t) => {
   const f = await fishing(t);
-  // Wait for a second leg that ends out of lane 1, then line up with it on the tick before it lands.
   let leg = null;
   for (let i = 0; i < 40 && !leg; i++) {
     tick(f);
     leg = f.legs.find((one) => one.tick === f.tick && one.lane !== lane(f)) ?? null;
   }
   assert.ok(leg, "a fish heading for another lane");
-  tick(f); // +1
-  await align(f, leg.lane);
-  tick(f); // +2: the net moves over
-  assert.equal(lane(f), leg.lane);
-  const caught = f.catches.length;
-  tick(f); // +3
-  assert.deepEqual(f.catches.slice(caught), [leg.tick + 3], "in time");
-
-  // A fish heading for another lane again: this time the net moves on the tick it lands.
-  leg = null;
-  for (let i = 0; i < 40 && !leg; i++) {
-    tick(f);
-    leg = f.legs.find((one) => one.tick === f.tick && one.lane !== lane(f)) ?? null;
-  }
-  assert.ok(leg, "a second fish heading for another lane");
-  ticks(f, 2); // +2
+  ticks(f, 5); // +5
+  assert.notEqual(lane(f), leg.lane);
   const before = f.catches.length;
   await align(f, leg.lane);
-  tick(f); // +3
+  tick(f); // +6: the net moves over on the tick the fish lands
   assert.equal(lane(f), leg.lane);
-  assert.equal(f.catches.slice(before).includes(leg.tick + 3), false, "too late on the catch tick");
+  assert.deepEqual(f.catches.slice(before), [leg.tick + 6], "caught on the catch tick");
+  const bream = f.player.getInventory().getAmount(RAW_BREAM);
+  await align(f, leg.lane); // a second click on the same tick's lane takes nothing more
+  assert.equal(f.player.getInventory().getAmount(RAW_BREAM), bream);
 });
 
 function ticks(f, count) {

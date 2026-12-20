@@ -116,6 +116,13 @@ export function appearanceSkillLevel(player: Player): number {
   return (GameConstants.WORLD_TYPE.flags & SKILL_TOTAL_WORLD_FLAG) !== 0 ? player.getSkillManager().getTotalLevel() : 0;
 }
 
+/**
+ * The world clicks waiting for the player's turn: `kind`, the last of them, a walk click or a click
+ * with a red X (an NPC, an object, a ground item, a player, an item or spell used on one); `npc`, the
+ * NPC the last NPC click among them that gets to its NPC is on, if any.
+ */
+export type QueuedWorldClick = { kind: "walk" | "interaction"; npc?: NPC };
+
 /** Gets every frame a session is sent; `onRestart` says its stream starts again, as at a login, on this new session. */
 export type FrameTap = ((frame: Buffer) => void) & { onRestart?: (session: PlayerSession) => void };
 
@@ -253,14 +260,27 @@ export class PlayerSession {
   private turnPacketProcessor?: () => void;
   /** Set with it: whether input is waiting for the player's next turn. */
   private turnInputPending?: () => boolean;
+  /** Set with it: the world clicks waiting for the player's next turn. */
+  private queuedWorldClick?: () => QueuedWorldClick | null;
 
   constructor(channel: SessionChannel) {
     this.channel = channel;
   }
 
-  public setTurnPacketProcessor(processor: () => void, pending?: () => boolean): void {
+  public setTurnPacketProcessor(
+    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null,
+  ): void {
     this.turnPacketProcessor = processor;
     this.turnInputPending = pending;
+    this.queuedWorldClick = lastWorldClick;
+  }
+
+  /**
+   * The world clicks waiting for the player's next turn, or null: what NPCs, which take their
+   * turns before the players', see of the clicks this tick (Combat.holdsRedX).
+   */
+  public getQueuedWorldClick(): QueuedWorldClick | null {
+    return this.queuedWorldClick?.() ?? null;
   }
 
   /** Input is waiting for this player's next turn (a server bot's SDK clicks, for one). */

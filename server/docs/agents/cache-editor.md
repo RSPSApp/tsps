@@ -295,7 +295,10 @@ On the page: **Extract** is a tab on those five kinds, an NPC has an **Animation
 bodies (the client's NPC model builder, so a player animation is shown on an NPC built on the
 player skeleton). The first animation request indexes every animation's skeleton, about 20 s; the
 index is saved in the temp folder for later starts. A custom animation is one of your assets, so
-it is exported from the Assets tab rather than extracted.
+it is exported from the Assets tab rather than extracted. `Extract.CacheEditor.cjs` requires the
+extractor from `server/scripts` lazily: browser-hosted worlds don't ship that folder and never
+open the local authoring service, and an extraction request where it is missing answers 503 with
+a clear message instead of stopping the Cache Editor plugin from loading.
 
 ## What not to do
 
@@ -311,6 +314,8 @@ it is exported from the Assets tab rather than extracted.
 ## Verification
 
 `server/tests/cache-editor-assets.test.cjs` covers animation and graphic assets, the asset library, export and replace, the extractor and the authoring routes, against real exports in `data/models`.
+`server/tests/cache-editor-browser-host-load.test.cjs` covers loading the authoring plugin when
+`server/scripts` is absent and the clear 503 for a requested extraction.
 
 `server/tests/cache-editor.test.cjs` runs against the real cache (needs `yarn build`): the field
 table's internal consistency, a loc's links and names, a multi-loc's gated children, an item's noted

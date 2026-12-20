@@ -7,7 +7,6 @@
 // authoring service: indexing every animation's skeleton takes a while the first time, and writing
 // files is a local development choice.
 
-const { ModelExtractor, fileRows } = require("../../../scripts/model-extractor/ModelExtractor.cjs");
 const Assets = require("./Assets.CacheEditor.cjs");
 
 /** The editor's definition kinds, as the extractor names them. */
@@ -17,13 +16,30 @@ const BODY_LIMIT = 12;
 
 const error = (message, status = 400) => Object.assign(new Error(message), { status });
 
+let modelExtractorModule = null;
+/**
+ * The standalone extractor lives in server/scripts, outside the plugins a browser-hosted world
+ * ships. Require it only when extraction is asked for, so loading the plugin there still works
+ * (the local authoring service is disabled there anyway).
+ */
+function modelExtractor() {
+  if (modelExtractorModule) return modelExtractorModule;
+  try {
+    modelExtractorModule = require("../../../scripts/model-extractor/ModelExtractor.cjs");
+  } catch (failure) {
+    if (failure?.code !== "MODULE_NOT_FOUND" || !String(failure.message).includes("model-extractor")) throw failure;
+    throw error("The Model Extractor is not available in this world.", 503);
+  }
+  return modelExtractorModule;
+}
+
 function createExtract(core, root) {
   let extractor = null;
   const assetOf = (kind, id) => Assets.assetsOf(root).find((row) => row.kind === kind && row.id === id);
 
   function get() {
     if (!extractor) {
-      extractor = ModelExtractor.attach(core, root);
+      extractor = modelExtractor().ModelExtractor.attach(core, root);
       // A custom animation's frames aren't in the cache's archive; its asset row names its skeleton.
       extractor.customSkeleton = (id) => assetOf("animation", id)?.framemaps?.[0];
     }
@@ -59,7 +75,7 @@ function createExtract(core, root) {
           unsupported: `This is your ${custom.kind} asset ${custom.name}: export it to data/models from the Assets tab` };
       }
       const info = get().details(mapped, id);
-      return { ...info, kind, rows: fileRows(info.files), files: undefined, infos: undefined };
+      return { ...info, kind, rows: modelExtractor().fileRows(info.files), files: undefined, infos: undefined };
     },
 
     extract(kind, rawId, folder, overwrite) {

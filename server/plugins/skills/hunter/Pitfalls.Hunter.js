@@ -177,7 +177,7 @@ function antelope(creature) {
  * before the first creature falls, and for one more creature.
  */
 function trickOpen(trap) {
-  if (trap.state !== "closing" || trap.trick) return false;
+  if (trap.state !== "closing" || trap.trick || trap.extra) return false;
   return [...runs.values()].some(r => r.trap === trap && r.kind === "catch" && !r.fallen && !r.second);
 }
 
@@ -373,7 +373,12 @@ function advance(npc, r) {
     if (r.kind === "catch" && !r.fallen) {
       abort(npc, r);
       if (!r.second && H.traps.has(r.trap) && r.trap.state === "closing") Traps.setPitState(r.trap, "idle");
-    } else runs.delete(npc);
+    } else {
+      runs.delete(npc);
+      // A trap-trick creature that had already fallen is the pit's: it holds the catch rather than leave the pit
+      // refusing Dismantle for good.
+      if (r.kind === "catch" && r.second && H.traps.has(r.trap)) holdSecond(r);
+    }
     return;
   }
   if (r.kind === "catch") {
@@ -388,14 +393,11 @@ function advance(npc, r) {
     const step = r.steps.indexOf(elapsed);
     if (step >= 0) moveTowards(npc, r.walk[step]);
     if (elapsed === r.fallAt) { moveTowards(npc, r.base); fall(npc, r); }
-    if (elapsed === r.fullAt && r.second) {
-      // The pit keeps showing the first catch; this one is dismantled after it. Wiki (Pitfall, Trivia): a pit
-      // holding a trap-trick catch doesn't decay until the player logs out.
-      r.trap.trick = false;
-      r.trap.extra = r.state.creature;
-      r.trap.expires = Infinity;
-    } else if (elapsed === r.fullAt) {
+    if (elapsed === r.fullAt && r.second) holdSecond(r);
+    else if (elapsed === r.fullAt) {
       Traps.setPitState(r.trap, "caught", r.state.creature, r.value);
+      // The second creature (on a shorter walk) may already hold its catch: the pit still doesn't decay.
+      if (r.trap.extra) r.trap.expires = Infinity;
       const sound = Object.entries(FULL_SOUNDS).find(([key]) => H.core.NpcIdentifiers[key] === r.state.creature.npc)?.[1];
       if (sound) pitSound(r.trap, sound, r.trap.base.getLocation());
     }
@@ -407,6 +409,17 @@ function advance(npc, r) {
   }
   if (elapsed === LEAP_TICK) leap(npc, r);
   if (elapsed >= LAND_TICK) land(npc, r);
+}
+
+/**
+ * The trap trick's creature fills the pit: it keeps showing the first catch, and this one is dismantled after it.
+ * Wiki (Pitfall, Trivia): a pit holding a trap-trick catch doesn't decay until the player logs out. While the first
+ * creature still crosses, its own fill keeps that (`advance`).
+ */
+function holdSecond(r) {
+  r.trap.trick = false;
+  r.trap.extra = r.state.creature;
+  if (r.trap.state === "caught") r.trap.expires = Infinity;
 }
 
 function leap(npc, r) {

@@ -2,7 +2,7 @@
 
 const mapLayer = (player) => require("./ObjectReach.PlayerSdk").mapLayer(player); // the instance map the client's scene was built from
 const { ownTile } = require("../mirror/ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
-const { core } = require("../../host/Core.PlayerSdk");
+const { core } = require("../../core/Core.PlayerSdk");
 const { isClosedDoor } = require("./Doors.PlayerSdk");
 const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
 

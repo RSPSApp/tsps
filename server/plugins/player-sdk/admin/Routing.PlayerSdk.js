@@ -5,7 +5,7 @@ const { ownTile } = require("../client/mirror/ClientScene.PlayerSdk"); // the cl
 // route segments (long walks follow a planned route past fences and rivers). sdk.admin's
 // queueRoute, requestMove, pendingMove and clearMove are this module.
 
-const { core } = require("../host/Core.PlayerSdk");
+const { core } = require("../core/Core.PlayerSdk");
 const { nextWaypoint } = require("../client/navigation/LongRoutes.PlayerSdk");
 
 const MAX_ROUTE_SEGMENT_TILES = 24;

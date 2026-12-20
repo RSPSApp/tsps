@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
-const { retryPolicy, retryDelayMs, gaveUp } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+const { retryPolicy, retryDelayMs, gaveUp } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
@@ -37,6 +37,6 @@ test("the supervisor uses the plan's policy, else the default, and the last wait
 test("the host only asks the plan: every scriptAction gets retry, and there is no stall check or retry constant left in the runtime", () => {
   const host = read("plugins/bots/Host.Bots.js");
   assert.equal((host.match(/scriptAction\(/g) ?? []).length, (host.match(/retry: retryOf/g) ?? []).length, "each scriptAction call passes retry");
-  const runtime = read("plugins/player-sdk/host/ScriptRuntime.PlayerSdk.js");
+  const runtime = read("plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk.js");
   assert.doesNotMatch(runtime, /madeProgress|progressSignature|MAX_FAILURES|BACKOFF_MS/);
 });

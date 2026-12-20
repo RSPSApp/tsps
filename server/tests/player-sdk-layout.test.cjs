@@ -11,7 +11,7 @@
 //   1. a topic file's folder is the group of every method in it (folder = group), and a topic is one file (no catch-all file);
 //   2. a method has one home (installing a second one of the same name throws);
 //   3. requires point one way: read <- queries <- actions, write <- actions; no client file requires admin/, plan/ or llm/, and the one
-//      door from the client folders to the game's core is host/Core.PlayerSdk;
+//      door from the client folders to the game's core is core/Core.PlayerSdk;
 //   4. nothing but the plugin file and the generated reference sits beside the folders.
 
 const assert = require("node:assert/strict");
@@ -47,7 +47,7 @@ function groupOf(owner, name) {
     return where ? `client/${where.group}` : "data";
   }
   if (DATA_NAMES.includes(name)) return "data";
-  if (PLAN_READS.includes(name)) return "host";
+  if (PLAN_READS.includes(name)) return "plan";
   return "admin";
 }
 
@@ -91,7 +91,7 @@ test("every top-level file is the plugin or a generated reference: the rest sits
   const top = fs.readdirSync(SDK, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
   assert.deepEqual(top, ["API.md", "PlayerSdk.plugin.js", "llm-tools.json"]);
   const folders = fs.readdirSync(SDK, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  assert.deepEqual(folders, ["admin", "client", "data", "host", "llm", "plan", "runtime"]);
+  assert.deepEqual(folders, ["admin", "client", "core", "data", "llm", "plan", "runtime"]);
   const client = fs.readdirSync(path.join(SDK, "client"), { withFileTypes: true }).map((entry) => entry.name).sort();
   assert.deepEqual(client, ["actions", "mirror", "navigation", "queries", "read", "write"]);
 });
@@ -110,16 +110,16 @@ test("every method is installed once, so a method has exactly one file", () => {
 
 // What a folder's files may require from another folder (a require inside its own folder is always fine). The core's helpers are runtime/.
 const ALLOWED = {
-  "client/read": ["client/mirror", "data", "runtime", "host/Core"],
-  "client/queries": ["client/read", "client/mirror", "client/navigation", "data", "runtime", "host/Core"],
-  "client/write": ["client/mirror", "client/navigation", "runtime", "host/Core"],
-  "client/actions": ["client/read", "client/queries", "client/write", "client/mirror", "client/navigation", "data", "runtime", "host/Core"],
-  "client/mirror": ["client/navigation", "host/Core"],
-  "client/navigation": ["client/mirror", "client/write", "host/Core"],
-  admin: ["client/read", "client/queries", "client/write", "client/actions", "client/mirror", "client/navigation", "data", "runtime", "host/Core"],
-  data: ["client/mirror", "client/navigation", "runtime", "host/Core"],
+  "client/read": ["client/mirror", "data", "runtime", "core/Core"],
+  "client/queries": ["client/read", "client/mirror", "client/navigation", "data", "runtime", "core/Core"],
+  "client/write": ["client/mirror", "client/navigation", "runtime", "core/Core"],
+  "client/actions": ["client/read", "client/queries", "client/write", "client/mirror", "client/navigation", "data", "runtime", "core/Core"],
+  "client/mirror": ["client/navigation", "core/Core"],
+  "client/navigation": ["client/mirror", "client/write", "core/Core"],
+  admin: ["client/read", "client/queries", "client/write", "client/actions", "client/mirror", "client/navigation", "data", "runtime", "core/Core"],
+  data: ["client/mirror", "client/navigation", "runtime", "core/Core"],
 };
-const KNOWN = [...Object.keys(ALLOWED), "runtime", "host", "llm", "plan"];
+const KNOWN = [...Object.keys(ALLOWED), "runtime", "core", "llm", "plan"];
 
 function folderOf(rel) {
   return KNOWN.filter((entry) => rel === entry || rel.startsWith(`${entry}/`)).sort((a, b) => b.length - a.length)[0] ?? null;
@@ -156,7 +156,7 @@ test("the checker catches a require that points the wrong way", () => {
   assert.ok(!ALLOWED["client/queries"].includes("client/actions"));
   assert.ok(!ALLOWED["client/write"].includes("client/read"));
   for (const folder of Object.keys(ALLOWED).filter((entry) => entry.startsWith("client/") || entry === "data")) {
-    for (const forbidden of ["admin", "plan", "llm", "host"]) assert.ok(!ALLOWED[folder].includes(forbidden), `${folder} -> ${forbidden}`);
+    for (const forbidden of ["admin", "plan", "llm", "runtime-host"]) assert.ok(!ALLOWED[folder].includes(forbidden), `${folder} -> ${forbidden}`);
   }
   // drill: loosen nothing, tighten read to nothing and the real requires show up
   const strict = { ...ALLOWED, "client/read": [] };

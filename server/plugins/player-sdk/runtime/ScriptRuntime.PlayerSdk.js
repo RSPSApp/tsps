@@ -1,7 +1,7 @@
 "use strict";
 
-const Runner = require("../runtime/Runner.PlayerSdk");
-const { runScript, getScript, resolveParams, scriptView } = require("../runtime/Script.PlayerSdk");
+const Runner = require("./Runner.PlayerSdk");
+const { runScript, getScript, resolveParams, scriptView } = require("./Script.PlayerSdk");
 
 // Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script

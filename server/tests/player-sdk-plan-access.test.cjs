@@ -27,7 +27,7 @@ test("sdk.plan throws for a script, a define_script draft, a sandboxed run and a
     assert.throws(() => make(allowAnyPlayer).plan, /sdk\.plan is for the agent MCP/, String(allowAnyPlayer));
   }
   // The script runtime hands scripts allowAnyPlayer: true unless the run came from the MCP (execute_code); a draft is not an MCP run.
-  const runtime = fs.readFileSync(path.join(__dirname, "..", "plugins", "player-sdk", "host", "ScriptRuntime.PlayerSdk.js"), "utf8");
+  const runtime = fs.readFileSync(path.join(__dirname, "..", "plugins", "player-sdk", "runtime", "ScriptRuntime.PlayerSdk.js"), "utf8");
   assert.match(runtime, /allowAnyPlayer: origin === "mcp" \? "any" : true/);
   // A sandbox sees the four client groups only.
   const { API } = require("../plugins/player-sdk/llm/Sandbox.PlayerSdk");

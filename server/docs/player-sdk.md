@@ -508,9 +508,9 @@ some profiles (`minimumProfileIds`).
 | `client/navigation/` | what a client works out about getting somewhere: routes, doors, transports, reach |
 | `admin/`, `data/` | `sdk.admin` and `sdk.data`, in topic files too (`data/` also holds the data buckets and the static lookups) |
 | `llm/` | `sdk.llm`: the script's model, its tools, the sandbox |
-| `runtime/` | the three cores (`Sdk`, `Queries`, `PlayerActions`: the class, its state and shared helpers), `Install` (joins the topics on), `Groups`, `Reads`, `Reasons`, `Script`, `Runner` |
-| `host/` | the bots host's bindings: `Core` (the one door to the game's core), `Handles`, `ScriptRuntime`, `Movement` |
-| `plan/` | `sdk.plan` |
+| `runtime/` | the three cores (`Sdk`, `Queries`, `PlayerActions`: the class, its state and shared helpers), `Install` (joins the topics on), `Groups`, `Reads`, `Reasons`, `Script`, `Runner`, and `ScriptRuntime` (keeps a deployed script running, built on `Runner` and `Script`) |
+| `core/` | `Core`: the one door to the game's core (binds the plugin's `api.core`). It stays free of dependencies so every client file can require it |
+| `plan/` | `sdk.plan`, and `Handles` (the plan side's views of the world) |
 
 A topic file holds one class per core it is installed on (raw reads of `PlayerSDK` and handle reads of `ClientQueries` about skills are both `read/Skills`) and exports `{ Sdk, Queries, Actions }`; `runtime/Install.PlayerSdk.js` joins them onto the cores once all three are loaded. Rules, each a test (`tests/player-sdk-layout.test.cjs`): a file's folder is the group of every method in it; one topic is one file (no catch-all file, no topic in two files); a method has one home (a second one of the same name throws at load); requires point one way (read, then queries, then actions; write, then actions; no client file requires `admin/`, `plan/` or `llm/`, and the only door from a client folder to the game's core is `host/Core`); only the plugin file and the generated reference sit beside the folders. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`), and `scripts/player-sdk-sources.cjs` is the one place that knows the layout (the generators and the ratchet tests share it).
 

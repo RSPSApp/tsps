@@ -395,7 +395,7 @@ function playerServer(player) {
 
 /** The plugin core API: the one bound here, else the SDK's (Core.PlayerSdk). */
 function coreApi() {
-  return boundCore ?? require("../host/Core.PlayerSdk").core();
+  return boundCore ?? require("../core/Core.PlayerSdk").core();
 }
 
 /** A skill by its name ("attack", "hitpoints") as the game numbers it. */

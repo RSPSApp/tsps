@@ -213,7 +213,7 @@ test("a model cannot make the bot type a command: '::' text is refused as a tool
 });
 
 test("a tick script a bot runs at its turn gets the script view: no server player, no flat methods, and sdk.llm", async () => {
-  const { startTurnScript } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+  const { startTurnScript } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
   const seen = {};
   const raw = { ...botSdk(), player: { server: true }, core: {}, getInventory: () => [] };
   const script = Script.defineBotScript({

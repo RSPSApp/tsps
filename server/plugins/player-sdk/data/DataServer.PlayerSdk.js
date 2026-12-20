@@ -78,7 +78,7 @@ const DataServer = {
   listCatalogObjectIds: () => [...new Set(Object.keys(server().objectCatalogues).flatMap((kind) => server().objectCatalogues[kind].flatMap((entry) => entry.ids.map(([id]) => id))))],
   skillMethods({ skill, level } = {}) {
     const want = skill ? String(skill).toLowerCase() : null;
-    return copy([...json("skill-methods.json"), ...combatMethods(require("../host/Core.PlayerSdk").core())]
+    return copy([...json("skill-methods.json"), ...combatMethods(require("../core/Core.PlayerSdk").core())]
       .filter((method) => (!want || method.skill === want || method.trains?.includes(want)) && (level == null || method.level == null || method.level <= level))
       .sort((a, b) => (a.level ?? 0) - (b.level ?? 0)));
   },

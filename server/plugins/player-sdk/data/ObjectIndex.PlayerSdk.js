@@ -7,7 +7,7 @@ const ownLocation = (player) => {
 };
 const fs = require("fs");
 const path = require("path");
-const { core } = require("../host/Core.PlayerSdk");
+const { core } = require("../core/Core.PlayerSdk");
 
 // Bump when the dump shape or its inputs change; older dumps are rescanned.
 const INDEX_FORMAT_VERSION = 2;

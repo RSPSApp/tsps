@@ -61,7 +61,7 @@ test("a stopped run takes nothing live", () => {
 // ---------------------------------------------------------------------------------------
 
 const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
-const { startScript, startTurnScript } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+const { startScript, startTurnScript } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let botCount = 0;
@@ -219,7 +219,7 @@ test("the host's setParams with a new briefing is applied live to an opted-in sc
   const Control = require("../plugins/bots/Control.Bots");
   const Host = require("../plugins/bots/Host.Bots");
   const Briefing = { PARAM: { type: "json", label: "Briefing from the plan", hidden: true, default: {} } };
-  const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+  const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
   const seen = [];
   const briefed = liveScript({
     liveParams: true, params: { target: { type: "string", default: "cow" }, briefing: Briefing.PARAM },

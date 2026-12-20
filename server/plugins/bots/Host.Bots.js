@@ -14,7 +14,7 @@
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
-const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/host/ScriptRuntime.PlayerSdk");
+const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 // What the plan says a failing script does (its `retry`): the supervisor asks, the host decides nothing.
 const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");

@@ -66,7 +66,7 @@ test("a script imports only the SDK's script surface, never a way to build anoth
 });
 
 test("no turn machinery and no handle maker on the plan's views: a script passes its own sdk to its helpers", () => {
-  const views = require("../plugins/player-sdk/host/Handles.PlayerSdk");
+  const views = require("../plugins/player-sdk/plan/Handles.PlayerSdk");
   assert.deepEqual(Object.keys(views).sort(), ["NPC_CLUSTER_KINDS", "planView", "worldView"]);
   assert.ok(!fs.existsSync(path.join(SDK, "Turn.PlayerSdk.js")), "asTurn / currentTurnServer are gone");
   const Queries = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");

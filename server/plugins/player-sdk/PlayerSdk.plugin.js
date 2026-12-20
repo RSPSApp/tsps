@@ -5,9 +5,9 @@ const { PlayerActions } = require("./runtime/PlayerActions.PlayerSdk");
 const ClientView = require("./client/mirror/ClientView.PlayerSdk");
 const Runner = require("./runtime/Runner.PlayerSdk");
 const Scripts = require("./runtime/Script.PlayerSdk");
-const { startScript, scriptAction } = require("./host/ScriptRuntime.PlayerSdk");
+const { startScript, scriptAction } = require("./runtime/ScriptRuntime.PlayerSdk");
 const ServerFacts = require("./runtime/Queries.PlayerSdk");
-const { bindCoreApi } = require("./host/Core.PlayerSdk");
+const { bindCoreApi } = require("./core/Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and
 // sends the clicks a client sends; `actions` (PlayerActions) builds whole actions from them. The agent

@@ -10,9 +10,9 @@
 //   PvP and minigames:   instance (its own; a client draws only its own instance's players)
 // Everything a client shows (who attacks whom, prayers, health bars, deaths, the world's type) a script notices itself.
 
-const { planView } = require("../player-sdk/host/Handles.PlayerSdk");
+const { planView } = require("../player-sdk/plan/Handles.PlayerSdk");
 const { ClientQueries } = require("../player-sdk/runtime/Queries.PlayerSdk");
-const { PARAMS_ATTRIBUTE } = require("../player-sdk/host/ScriptRuntime.PlayerSdk");
+const { PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 
 /**
  * Every briefing field, with the reason no client could see it. **A field is added only with a reason**

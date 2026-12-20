@@ -1,6 +1,6 @@
 "use strict";
 
-const { core } = require("../../host/Core.PlayerSdk");
+const { core } = require("../../core/Core.PlayerSdk");
 
 // Same names the Doors plugin opens; a matching object whose definition still
 // offers "Open" is a closed door or gate.

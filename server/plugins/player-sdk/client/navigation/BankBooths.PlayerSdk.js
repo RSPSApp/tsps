@@ -1,6 +1,6 @@
 "use strict";
 
-const { core } = require("../../host/Core.PlayerSdk");
+const { core } = require("../../core/Core.PlayerSdk");
 
 const BANK_BOOTH_IDS = new Set(
   Object.entries(core().ObjectIdentifiers)

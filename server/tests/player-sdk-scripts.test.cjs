@@ -4,7 +4,7 @@ const { test } = require('node:test');
 
 const Scripts = require('../plugins/player-sdk/runtime/Script.PlayerSdk');
 const Runner = require('../plugins/player-sdk/runtime/Runner.PlayerSdk');
-const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/player-sdk/host/ScriptRuntime.PlayerSdk');
+const { scriptAction, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require('../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk');
 const gather = require('../plugins/bots/bot-scripts/GatherScript.plugin.js').script;
 const walkTo = require('../plugins/bots/bot-scripts/WalkToScript.plugin.js').script;
 

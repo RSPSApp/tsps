@@ -180,7 +180,7 @@ async function play(name) {
     return player;
   });
 
-  const { STATUS_ATTRIBUTE } = require("../../plugins/player-sdk/host/ScriptRuntime.PlayerSdk");
+  const { STATUS_ATTRIBUTE } = require("../../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
   const PRAYERS = Object.entries(PrayerHandler).filter(([key, value]) => /^[A-Z_]+$/.test(key) && Number.isInteger(value));
   const ids = (container) => container.getItems().filter((item) => item && item.getId() > 0).map((item) => [item.getId(), item.getAmount()]);
   const look = (player, isBot) => {

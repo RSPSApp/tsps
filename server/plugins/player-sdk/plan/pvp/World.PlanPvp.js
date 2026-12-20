@@ -7,7 +7,7 @@ const { gameData } = require("../../data/Data.PlayerSdk");
 
 /** The world as the plan sees it, in the grouped shape the kit modules read. */
 function server() {
-  const view = require("../../host/Handles.PlayerSdk").planView();
+  const view = require("../Handles.PlayerSdk").planView();
   return { client: { queries: view, read: view }, data: require("../../data/DataBuckets.PlayerSdk").dataOf() };
 }
 

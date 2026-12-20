@@ -102,7 +102,7 @@ function playerOption(index, option) {
 
 // The clicks read what the client was sent (the ClientView mirror), never the server's containers.
 const clientView = () => require("../mirror/ClientView.PlayerSdk");
-const world = () => require("../../host/Core.PlayerSdk").core().World;
+const world = () => require("../../core/Core.PlayerSdk").core().World;
 const sentItem = (slots, slot) => {
   const item = slots[slot];
   return item && item.id >= 0 && item.amount > 0 ? { id: item.id, amount: item.amount, getId: () => item.id, getAmount: () => item.amount } : null;
@@ -146,7 +146,7 @@ function useItemOn(p, slot, target) {
     const other = inventoryItem(p, target.slot);
     return { type: "inventory_use_on", slot, itemId: item.getId(), target: { kind: "inventory", slot: target.slot, itemId: other.getId() } };
   }
-  const level = require("../mirror/ClientScene.PlayerSdk").clientScene(require("../../host/Core.PlayerSdk").core(), p).self.z ?? 0; // the plane the client is on
+  const level = require("../mirror/ClientScene.PlayerSdk").clientScene(require("../../core/Core.PlayerSdk").core(), p).self.z ?? 0; // the plane the client is on
   return {
     type: "inventory_use_on", slot, itemId: item.getId(),
     target: target.kind === "npc" || target.kind === "player"

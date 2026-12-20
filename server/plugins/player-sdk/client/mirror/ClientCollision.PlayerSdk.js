@@ -9,7 +9,7 @@
 // client has only the map, the same everywhere for everyone (a wiki map): a door someone opened in another town, a tree felled out
 // of view, are not known there. The walk itself is pathed by the server, as a client's walk click is, for a bot as for a player.
 
-const { core } = require("../../host/Core.PlayerSdk");
+const { core } = require("../../core/Core.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Scene = require("./Scene.PlayerSdk");
 

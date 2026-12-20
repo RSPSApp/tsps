@@ -84,6 +84,19 @@ function build(core) {
       members: rock.members === true });
   }
 
+  // The Rune Essence mine's outcrops (Mining.plugin ESSENCE_ROCKS, `runeEssence`): reached only by a wizard's Teleport (Aubury, Sedridor,
+  // ...; Runecrafting.plugin refuses it until Rune Mysteries is done), so the row names them in `at.via` and carries the quest. Wiki (Rune
+  // Essence mine): free players, and members under 30 Mining, get rune essence; members at 30 get pure essence, a members row of its own.
+  const outcrops = [...new Set((Mining.ESSENCE_ROCKS ?? []).filter((rock) => rock.runeEssence).map((rock) => rock.objectName))];
+  if (outcrops.length) {
+    const essenceRock = (Mining.ESSENCE_ROCKS ?? []).find((rock) => rock.runeEssence);
+    const via = { npcs: require("../plugins/skills/Runecrafting.plugin").essenceTeleporters?.() ?? [], option: "Teleport" };
+    const essence = (name, level, members) => add({ skill: "mining", kind: "gather", name, level, xp: essenceRock.xp ?? null, tools: [pickaxes],
+      outputs: [name], at: { locs: outcrops, npcs: [], option: "Mine", via }, members, quests: questNamesOf(["rune_mysteries"]) });
+    essence("Rune essence", essenceRock.level ?? 1, false);
+    essence("Pure essence", 30, true);
+  }
+
   const Fishing = require("../plugins/skills/Fishing.plugin");
   const seen = new Set();
   // Bait: any one of these is used per catch (`any`), named by the first.

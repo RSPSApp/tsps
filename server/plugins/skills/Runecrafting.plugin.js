@@ -1328,6 +1328,8 @@ module.exports = {
       outside: talisman ? { x: talisman.ruinX, y: talisman.ruinY, z: 0 } : null,
       talismans: [ruins.talismanId, shared(false)], tiaras: [ruins.tiaraId, shared(true)] }];
   }).filter(([runeId]) => Number.isInteger(runeId))),
+  /** The wizards whose Teleport option takes a player to the Rune Essence mine once Rune Mysteries is done (handleRuneEssenceTeleport). */
+  essenceTeleporters: () => [...RUNE_ESSENCE_TELEPORT_NPCS],
   description: "Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
   register(api) {
     require("../items/JewelleryPlaceholders")(api, [ABYSSAL_BRACELETS]);

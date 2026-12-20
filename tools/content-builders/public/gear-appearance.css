@@ -1,5 +1,5 @@
-/* The embedded gear editor starts with one task. Advanced tools retain their full layout. */
-body:is([data-gear-screen="picker"], [data-gear-screen="appearance"]) :is(.origin-pages, .modes, .mobile-panels, #create-set, #gear-set, .toolstrip, .assembly, #mesh-count) { display: none; }
+/* The gear inspector shares a preview across its three editing sections. */
+body[data-gear-screen]:not([data-gear-screen=""]) :is(.origin-pages, .modes, .mobile-panels, .toolstrip, #mesh-count) { display: none; }
 body[data-gear-screen="picker"] :is(#name, #save-state, #save, #export, #new, .gear-construction, #source-kind, #library-split, .source-parts, .inspector) { display: none; }
 body[data-gear-screen="picker"] main { display: flex; flex-direction: column; }
 body[data-gear-screen="picker"] .library { position: static; transform: none; width: 100%; max-width: 980px; align-self: center; flex: 1; box-shadow: none; border: 0; padding: 12px clamp(10px, 4vw, 48px); }
@@ -9,18 +9,18 @@ body[data-gear-screen="picker"] .workspace { height: auto; }
 body[data-gear-screen="picker"] .workspace > :not(footer), body[data-gear-screen="picker"] footer .help { display: none; }
 body[data-gear-screen="picker"] footer:has(#status:not([data-error="true"])) { display: none; }
 .gear-loading #results { opacity: .6; cursor: progress; }
-body[data-gear-screen="appearance"] main { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(160px, 23%); }
-body[data-gear-screen="appearance"] .library { display: none; }
-body[data-gear-screen="appearance"] .workspace { grid-area: 1 / 1; }
-body[data-gear-screen="appearance"] .inspector { grid-area: 1 / 2; position: static; transform: none; width: auto; overflow: auto; box-shadow: none; }
+.gear-editing main { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 32%, 440px); }
+.gear-editing .library { display: none; }
+.gear-editing .workspace { grid-area: 1 / 1; }
+.gear-editing .inspector { grid-area: 1 / 2; position: static; transform: none; width: auto; overflow: auto; box-shadow: none; }
 #gear-preview-toggle { align-self: flex-start; margin: 6px; }
-body[data-gear-screen="appearance"]:not(.gear-preview-open) :is(.viewbar, .view-options > :not(.undo)) { display: none !important; }
-body[data-gear-screen="appearance"] .view-options { justify-content: flex-end; }
+.gear-editing:not(.gear-preview-open) :is(.viewbar, .view-options > :not(.undo)) { display: none !important; }
+.gear-editing .view-options { justify-content: flex-end; }
 .gear-swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .gear-swatches input { cursor: pointer; }
 @media (max-width: 620px) {
-    body[data-gear-screen="appearance"] main { grid-template: minmax(0, 1fr) auto / 100%; }
-    body[data-gear-screen="appearance"] .inspector { grid-area: 2 / 1; max-height: 28dvh; }
+    .gear-editing main { grid-template: minmax(0, 1fr) auto / 100%; }
+    .gear-editing .inspector { grid-area: 2 / 1; max-height: 44dvh; }
 }
 
 body[data-workspace="gear"].embedded .topbar > #new {
@@ -30,3 +30,24 @@ body[data-workspace="gear"].embedded .topbar > #new {
     color: var(--gold);
     font-weight: 600;
 }
+
+#gear-inspector-nav { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+#gear-inspector-nav [role="tablist"] { display: flex; gap: 2px; }
+#gear-inspector-nav button { flex: 1; padding: 8px 3px; }
+#gear-inspector-nav [aria-selected="true"] { border-bottom: 2px solid var(--gold); color: var(--gold); }
+#gear-settings { padding: 8px 0; }
+#gear-job { width: 100%; margin-bottom: 8px; }
+#gear-add-part { margin: 6px 0; }
+#gear-add-part summary { padding: 6px; }
+#gear-add-part #build-library { height: min(480px, 60vh); overflow: auto; }
+#gear-settings:has(#gear-job option:checked[value="data"]) #job-tools,
+#gear-settings:has(#gear-job option:checked[value="appearance"]) :is(.assembly, #job-tools, #inspector-title) { display: none; }
+body[data-gear-screen="picker"] #create-set { display: none; }
+
+body.combat-mode[data-gear-screen="gameplay"] main > .workspace { display: flex; }
+body.combat-mode[data-gear-screen="gameplay"] main > .inspector { display: block; }
+body.combat-mode #gear-settings > :is(#job-tools, #properties, #inspector-title, .assembly) { display: none; }
+#gear-settings .combat-workspace { height: auto; overflow: visible; }
+#gear-settings .combat-layout { display: flex; flex-direction: column; }
+#gear-settings .combat-resizer { display: none; }
+#gear-settings :is(.combat-behaviour, .combat-visuals, .combat-stage-panel) { overflow: visible; }

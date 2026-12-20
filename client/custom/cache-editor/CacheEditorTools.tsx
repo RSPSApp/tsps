@@ -67,6 +67,7 @@ function ToolFrame({ tool, visible, selection }: { tool: Tool; visible: boolean;
 /** Optional plugin entries join the native section tabs. All feature metadata comes from the plugin. */
 export function CacheEditorTools({ contentBase, selection, onReturn }: { contentBase?: string; selection: CacheDefinition | null; onReturn?: (mode: 'definitions' | 'assets') => void }) {
     const [tools, setTools] = useState<Tool[]>([]), [active, setActive] = useState<string | null>(null), [visited, setVisited] = useState<string[]>([]);
+    const gearOpen = active === 'gear-editor';
     const [container, setContainer] = useState<HTMLElement | null>(null), [nativeTabs, setNativeTabs] = useState<HTMLElement | null>(null), [top, setTop] = useState(60);
     const anchor = useRef<HTMLSpanElement>(null), toolbar = useRef<HTMLDivElement>(null);
     const choose = useCallback((tool?: Tool) => {
@@ -112,7 +113,7 @@ export function CacheEditorTools({ contentBase, selection, onReturn }: { content
         const covered = Array.from(container.children).filter((child): child is HTMLElement => child instanceof HTMLElement && !child.matches('.cache-editor-header, [data-cache-tool-overlay]'));
         const previous = covered.map(child => child.inert);
         covered.forEach(child => child.inert = true);
-        toolbar.current?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
+        toolbar.current?.querySelector<HTMLButtonElement>('[aria-selected=true], [data-back-to-editor]')?.focus();
         return () => covered.forEach((child, index) => child.inert = previous[index]);
     }, [active, container]);
     const open = (tool: Tool) => {
@@ -130,12 +131,15 @@ export function CacheEditorTools({ contentBase, selection, onReturn }: { content
     return <>
         <span ref={anchor} hidden />
         {tools.length > 0 && nativeTabs ? createPortal(buttons, nativeTabs) : null}
-        {tools.length > 0 && container && visited.length > 0 ? createPortal(<section data-cache-tool-overlay hidden={!active} aria-label="Cache editor tools" style={{ position: 'absolute', top, right: 0, bottom: 0, left: 0, display: active ? 'flex' : 'none', flexDirection: 'column', background: '#17181b', zIndex: 5 }}>
-            <div ref={toolbar} role="tablist" aria-label="Cache editor sections" onKeyDown={tabKeys} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderBottom: '1px solid #caa95e42', background: '#121315' }}>
+        {tools.length > 0 && container && visited.length > 0 ? createPortal(<section data-cache-tool-overlay data-gear-open={gearOpen || undefined} hidden={!active} aria-label="Cache editor tools" style={{ position: 'absolute', top: gearOpen ? 0 : top, right: 0, bottom: 0, left: 0, display: active ? 'flex' : 'none', flexDirection: 'column', background: '#17181b', zIndex: 5 }}>
+            {gearOpen ? <div ref={toolbar} className="cache-editor-gear-heading">
+                <button type="button" data-back-to-editor onClick={() => back('definitions')} style={tabStyle()}>← Cache editor</button>
+                <strong>{tools.find(tool => tool.id === active)?.label}</strong>
+            </div> : <div ref={toolbar} role="tablist" aria-label="Cache editor sections" onKeyDown={tabKeys} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderBottom: '1px solid #caa95e42', background: '#121315' }}>
                 <button type="button" role="tab" aria-selected={false} onClick={() => back('definitions')} style={tabStyle()}>Definitions</button>
                 <button type="button" role="tab" aria-selected={false} onClick={() => back('assets')} style={tabStyle()}>Assets</button>
                 {buttons}
-            </div>
+            </div>}
             {tools.filter(tool => visited.includes(tool.id)).map(tool => <ToolFrame key={tool.id} tool={tool} visible={active === tool.id} selection={selection} />)}
         </section>, container) : null}
     </>;

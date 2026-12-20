@@ -73,8 +73,21 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         await screenshot('gear-appearance');
         await clickText('Preview options');
         assert.ok(await evaluate("document.querySelector('.camera').getClientRects().length"));
-        await clickText('Advanced tools');
-        assert.ok(await evaluate("document.querySelector('.modes').getClientRects().length"));
+        for (const [section, jobs] of Object.entries({
+            Model: ['build', 'sculpt', 'animate'], Gameplay: ['data', 'special', 'set-effects'], Appearance: ['appearance', 'paint', 'visuals'],
+        })) {
+            await clickText(section);
+            assert.equal(await evaluate("document.querySelector('#gear-inspector-nav [aria-selected=true]').textContent"), section);
+            for (const job of jobs) {
+                await evaluate(`var select=document.querySelector('#gear-job'); select.value=${JSON.stringify(job)}; select.dispatchEvent(new Event('change'))`);
+                assert.equal(await evaluate("document.querySelector('.inspector').dataset.job"), job);
+                assert.ok(await evaluate("document.getElementById('view').getBoundingClientRect().height > 150 && document.getElementById('save').getClientRects().length"));
+                if (job === 'build') {
+                    await evaluate("document.querySelector('#gear-add-part summary').click()");
+                    assert.ok(await evaluate("document.querySelector('#gear-add-part #search').getClientRects().length"));
+                }
+            }
+        }
         await clickText('Appearance');
         await clickText('Start new item');
         await waitFor("document.body.dataset.gearScreen === 'picker' && !document.querySelector('#results button[aria-selected=true]')");
@@ -89,6 +102,8 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         const countBeforeReferences=await evaluate(`document.getElementById('mesh-count').textContent`);
         await evaluate(`(async()=>{const {Viewport}=await import('/viewport.mjs'),original=Viewport.prototype.setItems;Viewport.prototype.setItems=function(items){if(this.canvas.id==='view')window.referenceOpacity=items.find(i=>i.id==='reference')?.opacity;return original.call(this,items);};})()`);
         await field('Reference body','dummy');await waitFor(`window.referenceOpacity===.4`);
+        // setItems updates the reference before the viewport paints its next frame.
+        await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
         await evaluate(`window.dummyBody=document.getElementById('view').toDataURL()`);
         await field('Reference body','character');
         await waitFor(`document.getElementById('view').toDataURL()!==window.dummyBody && JSON.parse(localStorage.getItem('creator:view')).referenceStyle==='character'`);

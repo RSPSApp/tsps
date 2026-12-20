@@ -1310,3 +1310,6 @@
     image-rendering: pixelated;
     background: repeating-conic-gradient(#36383c 0% 25%, #25272a 0% 50%) 0 / 8px 8px;
 }
+
+.cache-editor:has([data-gear-open]) .cache-editor-header { visibility: hidden; }
+.cache-editor-gear-heading { display: flex; align-items: center; gap: 12px; padding: 5px 10px; border-bottom: 1px solid #caa95e42; }

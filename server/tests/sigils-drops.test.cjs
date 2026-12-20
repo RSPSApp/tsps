@@ -152,6 +152,32 @@ test("a real hill giant kill puts a sigil on the ground for the killer and annou
   assert.equal(sent.length, 1);
 });
 
+test("a real revenant kill (loot claimed by Revenants) puts a sigil on the ground; with the flag off it emits no drop events", (t) => {
+  const player = actor(t);
+  const sent = [];
+  t.mock.method(core.World, "sendMessage", (message) => sent.push(message));
+  const revenant = NPC.create(7881 /* Revenant imp */, new core.Location(3160, 10114, 0));
+  t.mock.method(Math, "random", () => 0);
+  PluginManager.emitNpcDeath({ killer: player, damagers: [player], lastDamager: player, npc: revenant, npcId: revenant.getId(), location: { x: 3160, y: 10114, z: 0 }, remains: null });
+  const sigil = World.getItems().find((item) => DATA.sigils.some((entry) => entry.unattuned === item.getItem().getId()) && item.getOwner() === player.getUsername());
+  t.after(() => sigil && require("../dist/game/entity/impl/grounditem/ItemOnGroundManager").ItemOnGroundManager.deregister(sigil));
+  assert.ok(sigil, "the sigil is on the ground, the killer's");
+  assert.equal(sent.length, 1);
+
+  const Revenants = require("../plugins/npcs/revenants/Common.Revenants");
+  const Loot = require("../plugins/npcs/revenants/Loot.Revenants");
+  const emitted = [];
+  const flagOff = new Proxy({ core, emitCustomEvent: (name) => { emitted.push(name); }, getPluginConfig: (_key, fallback) => fallback }, {
+    get: (target, name) => (name in target ? target[name] : () => {}),
+  });
+  const live = Revenants.api;
+  t.after(() => Revenants.init(live));
+  Revenants.init(flagOff);
+  player.isSkulled = () => false;
+  Loot.dropLoot({ killer: player, npc: revenant, npcId: 7881 });
+  assert.ok(!emitted.includes("npc-drops:add") && !emitted.includes("npc-drops:generated"), "flag off: nothing new is emitted");
+});
+
 test("ordinary world unchanged: no Sigil Shop in the custom shops, and no sigil shop id 29", () => {
   const shops = require("../data/definitions/custom-shops.json");
   assert.ok(!shops.some((shop) => shop.name === "Sigil Shop" || shop.id === 29));

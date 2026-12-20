@@ -231,9 +231,22 @@ Two halves, and only these two:
 
 ## The host allowlist: what the bots host may do
 
-The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is the hands of `sdk.plan`: it carries out what the plan asks and decides nothing. So that gameplay logic cannot settle there by accident, `tests/bot-host-allowlist.test.cjs` pins:
+The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is a **dumb operator**: the hands of `sdk.plan`. It carries out what the plan asks and decides nothing: no *when*, no *what for*, no *whether*. Everything about how a bot is deployed is the plan's data, including whether it has already finished the welcome screen and Death's tutorial.
 
-- **The events it listens to** (server startup, logout, `sdk:run-started`, the two onboarding skips, `bots:control`): bookkeeping and surfaces. No combat, death, kill, hit or item hook; the plan keeper listens to `player:defeated` (`onDeath`, `onKill`), not the host.
+**Who decides what**
+
+| Question | Plan (`sdk.plan`, data) | Host (operator) |
+| --- | --- | --- |
+| Who plays which script, where, how many, when | rows, variables, trigger | logs the bots in and out (`deployBots`, `removeBot`) |
+| What a bot carries and its levels at login | the row's `setup`, a kit draw (`rollKit`) | applies the setup it was handed (`setup`) |
+| What happens after a death or a kill | `onDeath`, `onKill` | puts the loadout back **when asked** (`restoreLoadout`) |
+| Whether a new bot is onboarded (welcome screen, Death's tutorial done) | the `onboarded` setup field, default true for new bots | sets it before login, nothing more |
+| A changed goal for a running script | `params`, live edits | hands the parameters in (`setParams`) |
+| Anything about combat, items, hits, restocking | the plan, or the script as a player | **nothing**: no hook, no refill, no restock |
+
+A rule of thumb: if you are about to write an `if` in the host that looks at the game, it belongs in a plan option. The host only does what a plan row, a trigger or an operator (`::bots`, the panel, the agent MCP) asked for, one thing at a time. So that gameplay logic cannot settle there by accident, `tests/bot-host-allowlist.test.cjs` pins:
+
+- **The events it listens to** (server startup, logout, `sdk:run-started`, `bots:control`; the welcome-screen and Death's-tutorial skips are no longer the host's: the plan's `onboarded` option covers them): bookkeeping and surfaces. No combat, death, kill, hit or item hook; the plan keeper listens to `player:defeated` (`onDeath`, `onKill`), not the host.
 - **The primitives the plan drives** (`Plan.useHost` in `Control.Bots.js`): log in (`deployBots`), log out (`removeBot`), apply a setup (`setup`), restore a loadout (`restoreLoadout`), change a running script's parameters, run or stop a script on a player, and reads (`entries`, `scripts`, `runs`, `api`).
 - **A mutation ceiling**: the writes to inventory, equipment, hitpoints, teleports, run energy and the special bar in the bots plugin outside scripts (today `Host.Bots.js` 3, for `restoreLoadout`, and `Spawn.Bots.js` 2, for login placement). It only goes down; never raise it.
 - **No refill, restock or "after a kill" code** in the host or the plugin: that is the plan's `onKill`.

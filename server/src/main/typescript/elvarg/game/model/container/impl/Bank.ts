@@ -195,7 +195,7 @@ export class Bank extends ItemContainer {
     public static readonly WORN_SLOT_LAST_CHILD = 78;
     public static readonly WORN_SLOT_BANK_OP = 2;
     public static readonly WORN_SLOT_EXAMINE_OP = 10;
-    /** bankmain:incinerator_target (0x36), a drop target that destroys the dragged bank stack. */
+    /** bankmain:incinerator_target (0x36), the drop target: dropping a bank stack on it burns nothing; the client then shows incinerator_confirm. */
     public static readonly INCINERATOR_CHILD = 54;
     /**
      * bankmain:incinerator_confirm (0x37): the client shows it itself once a stack is dropped on the

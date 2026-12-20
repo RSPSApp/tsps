@@ -12,17 +12,18 @@ const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const { Cove } = require("../plugins/minigames/tempoross/Cove.Tempoross");
 const { Attacks } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
 
-// Every lightning-shadow (41006) tile in the recordings, by the group it never shares a lightning with.
+// Every lightning-shadow (41006) tile in the recordings, by group: the busy tiles by the group they
+// never share a lightning with, the 27 rare ones (1-2 sightings) by the nearest group.
 const RECORDED = {
   north: [
-    ["3044,2862", "3044,2863"],
-    ["3036,2869", "3037,2869", "3038,2869", "3046,2872", "3046,2873", "3049,2866", "3049,2867"],
-    ["3042,2865", "3042,2866", "3042,2867", "3043,2865", "3044,2865", "3044,2868", "3045,2865", "3045,2866", "3045,2867", "3045,2868"],
+    ["3044,2862", "3044,2863", "3046,2860", "3046,2861", "3046,2862", "3046,2863"],
+    ["3036,2869", "3037,2869", "3038,2869", "3046,2872", "3046,2873", "3047,2864", "3047,2865", "3047,2866", "3047,2867", "3047,2868", "3047,2869", "3048,2866", "3049,2866", "3049,2867"],
+    ["3042,2865", "3042,2866", "3042,2867", "3043,2865", "3044,2865", "3044,2868", "3045,2865", "3045,2866", "3045,2867", "3045,2868", "3046,2867", "3046,2869", "3047,2863"],
   ],
   south: [
-    ["3049,2835"],
-    ["3035,2833", "3036,2833", "3037,2833", "3044,2826", "3044,2827", "3047,2830"],
-    ["3041,2831", "3041,2832", "3042,2831", "3042,2834", "3043,2831", "3043,2834", "3044,2831", "3044,2832", "3044,2833"],
+    ["3047,2835", "3048,2833", "3049,2833", "3049,2835"],
+    ["3035,2833", "3036,2833", "3037,2833", "3043,2829", "3044,2826", "3044,2827", "3044,2828", "3044,2829", "3047,2830", "3047,2832", "3048,2832"],
+    ["3041,2831", "3041,2832", "3041,2836", "3042,2831", "3042,2834", "3042,2836", "3043,2830", "3043,2831", "3043,2834", "3044,2831", "3044,2832", "3044,2833", "3045,2831", "3045,2832"],
   ],
   west: [["3034,2847", "3034,2848", "3034,2849", "3034,2850", "3035,2847", "3035,2850", "3036,2847", "3036,2850"]],
   east: [["3057,2847", "3057,2850", "3058,2847", "3058,2850", "3059,2847", "3059,2848", "3059,2849", "3059,2850"]],
@@ -74,4 +75,16 @@ test("a strike lights its walkway site, but a spread still needs a 2x2 of floor"
   attacks.ignite([3049, 2835], { strike: true });
   assert.equal(attacks.fires.size, 2);
   assert.ok(!attacks.strikeTiles().map(String).includes("3049,2835"));
+});
+
+test("each tile of a group is struck about as often as it was recorded", (t) => {
+  const attacks = new Attacks({ cove, players: [], ticks: 0 });
+  const counts = new Map();
+  for (let run = 0; run < 3000; run++) {
+    for (const tile of attacks.strikeTiles()) counts.set(String(tile), (counts.get(String(tile)) ?? 0) + 1);
+  }
+  // 3049,2835 was 325 of the 328 shadows of its group; 3044,2862 213 of 408.
+  assert.ok((counts.get("3049,2835") ?? 0) > 2900, `3049,2835: ${counts.get("3049,2835")}`);
+  assert.ok((counts.get("3046,2860") ?? 0) < 60, `3046,2860: ${counts.get("3046,2860")}`);
+  t.diagnostic(`3044,2862 ${counts.get("3044,2862")}, 3046,2860 ${counts.get("3046,2860") ?? 0}`);
 });

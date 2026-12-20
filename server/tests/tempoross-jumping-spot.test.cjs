@@ -1,9 +1,10 @@
 // Run after `yarn build`: node --test tests/tempoross-jumping-spot.test.cjs
 // #7131: the spot with jumping fish keeps to Tempoross' surfacings, as rev 241-243 recordings show it
 // (e.g. 242/920202: surfaced t107, spots at t117, t192, t268, t342): the first 5-17 ticks after it
-// surfaces, then one every 70-80 ticks from the last one's appearance, each for 40-45 ticks, gone
-// when it submerges and none while it is under. Ours came 30-60 ticks after the fight began (in the
-// intro), then every 74-104 ticks whatever the boss did.
+// first surfaces, then one every 70-80 ticks, each for 40-45 ticks, gone 1-4 ticks after it
+// submerges. The timer keeps running while it is under and skips what falls due then (920202: spot
+// t1261, submerged t1264, surfaced t1352, next spot t1405). Ours came 30-60 ticks after the fight
+// began (in the intro), then every 74-104 ticks whatever the boss did.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { Server } = require("../dist/Server");
@@ -68,13 +69,20 @@ test("the first jumping spot comes 5-17 ticks after Tempoross surfaces, then eve
   }
 });
 
-test("the jumping spot goes when Tempoross submerges, none comes while it is under, and a resurfacing restarts it", () => {
+test("the jumping spot goes 1-4 ticks after Tempoross submerges and none comes while it is under", () => {
   for (let run = 0; run < 100; run++) {
     // 59 + 5..17 = 64..76: still up at 100, so the submerge cuts it short.
-    const log = simulate({ surfaceAt: 59, submergeAt: 100, resurfaceAt: 300, until: 330 });
-    assert.equal(log[0].gone, 100, JSON.stringify(log));
+    const log = simulate({ surfaceAt: 59, submergeAt: 100, resurfaceAt: 300, until: 400 });
+    assert.ok(log[0].gone >= 101 && log[0].gone <= 104, JSON.stringify(log));
     assert.equal(log.filter((spot) => spot.at > 100 && spot.at < 300).length, 0, JSON.stringify(log));
-    const next = log.find((spot) => spot.at >= 300);
-    assert.ok(next && next.at >= 305 && next.at <= 317, JSON.stringify(log));
   }
+});
+
+test("after a resurfacing the next spot comes when its running timer next falls due, not 5-17 ticks later", (t) => {
+  // Every range at its lowest: the first spot at 59 + 5 = 64, then due at 134, 204, 274 (all under)
+  // and 344, the first due after the resurfacing at 300.
+  t.mock.method(Shared, "randomInt", (low) => low);
+  const log = simulate({ surfaceAt: 59, submergeAt: 100, resurfaceAt: 300, until: 400 });
+  assert.deepEqual(log.map((spot) => spot.at), [64, 344], JSON.stringify(log));
+  assert.equal(log[0].gone, 101);
 });

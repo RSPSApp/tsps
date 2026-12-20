@@ -15,7 +15,7 @@
  *   (`fsb_lightening_cast`) at +13, the clouds strike at +15 (NPC 10581,
  *   sound 4433) and at +16 each strike tile burns: Fire NPC 8643, spotanim 1840, loc 37582,
  *   sound 159. Each lightning strikes eight recorded sites, one from each group in `strikeSites`
- *   (three on each island, one on each ship; rev 241-243 recordings). A fire spreads 40 ticks later with projectile 1839. Wiki (Fire (Tempoross Cove)):
+ *   (three on each island, one on each ship; rev 241-243 recordings), weighted as recorded. A fire spreads 40 ticks later with projectile 1839. Wiki (Fire (Tempoross Cove)):
  *   "Each fire can spread twice before stabilising", each new fire counting its own two (#2730's
  *   bug was a child inheriting its parent's count); captures 552 and 1858 also saw two.
  * - torrent: seq 8903, spotanim 1841 at Tempoross and projectile 1842 to a cannon, which is
@@ -144,6 +144,18 @@ function octantStep(dx, dy) {
   if (x > y * OCTANT_EDGE) return [stepX, 0];
   if (y > x * OCTANT_EDGE) return [0, stepY];
   return [stepX, stepY];
+}
+
+
+/** A [x, y, weight] row, picked in proportion to its weight; null if none. */
+function weightedPick(rows) {
+  const total = rows.reduce((sum, row) => sum + (row[2] ?? 1), 0);
+  let roll = Math.random() * total;
+  for (const row of rows) {
+    roll -= row[2] ?? 1;
+    if (roll < 0) return row;
+  }
+  return rows.at(-1) ?? null;
 }
 
 class Attacks {
@@ -295,14 +307,15 @@ class Attacks {
 
   /**
    * One tile from each of the recorded strike groups (data `strikeSites`): three on each island
-   * and one on each ship, wherever the players are. A group whose tiles all burn already is skipped.
+   * and one on each ship, wherever the players are, each tile as often as it was recorded (its
+   * third value). A group whose tiles all burn already is skipped.
    */
   strikeTiles() {
     const chosen = [];
     const free = (tile) => this.unburnt(tile) && !chosen.some(([x, y]) => Math.abs(x - tile[0]) < FIRE_SIZE && Math.abs(y - tile[1]) < FIRE_SIZE);
     for (const group of F.strikeSites) {
-      const tile = Shared.pick(group.filter(free));
-      if (tile) chosen.push([...tile]);
+      const tile = weightedPick(group.filter(free));
+      if (tile) chosen.push([tile[0], tile[1]]);
     }
     return chosen;
   }

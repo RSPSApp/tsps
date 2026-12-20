@@ -254,8 +254,9 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - **Fires:** a fire takes one tool and 1-3 harpoonfish every 2 ticks; how many fish is ours.
 - **Lightning:** eight strikes, one tile from each of eight recorded groups: three on the north
   island, three on the south island and one on each ship, wherever the players stand (rev
-  241-243 recordings, 433 lightnings; #7131). Which tile of a group is uniform here; live favours
-  some tiles. A cloud NPC is spawned over each strike for its animations (live moves its
+  241-243 recordings, 510 shadow events; #7131). Each tile is picked as often as it was recorded.
+  Live also lit 27 rare tiles (once or twice each, now in their nearest group) and, in 10 of 510
+  events, two tiles of one group, which ours does not. A cloud NPC is spawned over each strike for its animations (live moves its
   wandering clouds there instead).
 - **Torrent:** a quarter of the gaps between attacks get one, aimed at a cannon being loaded
   if any; its message to a loader ("The surge of lightning arcs from the cannon into you...")
@@ -269,10 +270,13 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - **Energy regeneration for a crew:** every captured fight is solo (35 a tick of 2683). Ours
   scales it with the maximum, so any crew gets the same 77 ticks; a flat 35 gave a crew of
   several minutes of essence fishing.
-- **The jumping spot:** rev 241-243 recordings (~1,400 spawns; #7131): the first comes 5-17
-  ticks after Tempoross surfaces, the next 70-80 ticks after the last one appeared, each lasts
-  40-45 ticks, and it goes when Tempoross submerges (Wiki: "these disappear when Tempoross goes
-  under"); none comes while it is under. Ours does the same, uniform in each range.
+- **The jumping spot:** rev 241-243 recordings (~1,400 spawns; #7131): the first of a game comes
+  5-17 ticks after Tempoross first surfaces, the next 70-80 ticks after the last fell due, and each
+  lasts 40-45 ticks. The timer keeps running while Tempoross is under and a spot that falls due
+  then is skipped, so after a resurfacing the next comes when the timer next falls due (156
+  resurfacings: 141-158 or 219-229 ticks after the last spot before the submerge). A spot that is up
+  goes 1-4 ticks after "Tempoross is vulnerable!" (142 cases; Wiki: "these disappear when Tempoross
+  goes under"). Ours does the same, uniform in each range.
 - **Enraged storm:** 12 a tick, so the loss comes ~30 ticks after the enrage, as captured.
 - **Messages with no capture:** "You have no harpoonfish to load.", "The crate holds <n>
   harpoonfish waiting to be fired." / "The crate is empty.", "You need a rope to tether

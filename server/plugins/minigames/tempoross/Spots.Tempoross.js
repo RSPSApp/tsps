@@ -62,8 +62,9 @@ class Spots {
     /** { npc, group, site, moveAt } */
     this.regular = [];
     this.special = null;
-    /** When the next jumping spot comes; -1 while Tempoross is not up. */
+    /** When the next jumping spot falls due; -1 before the first surfacing and after the game. */
     this.nextSpecialAt = -1;
+    this.surfacedBefore = false;
     this.pools = [];
     this.poolsOpenAt = -1;
   }
@@ -88,10 +89,11 @@ class Spots {
       if (now >= spot.moveAt) this.move(spot);
     }
     if (this.special && now >= this.special.until) this.removeSpecial();
-    // Recorded: one every 70-80 ticks from the last one's appearance, only while Tempoross is up.
-    if (this.fight.phase === "surfaced" && this.nextSpecialAt >= 0 && now >= this.nextSpecialAt) {
+    // Recorded: one falls due every 70-80 ticks, and the timer keeps running while Tempoross is
+    // under; one that falls due then is skipped.
+    if (this.nextSpecialAt >= 0 && now >= this.nextSpecialAt) {
       this.nextSpecialAt = now + Shared.randomInt(...F.specialSpotEveryTicks);
-      if (!this.special) this.spawnSpecial();
+      if (this.fight.phase === "surfaced" && !this.special) this.spawnSpecial();
     }
     if (this.special && now % 2 === 0) this.cove.mapGraphic(GFX.SPOT_SPLASH, this.special.npc.getLocation());
   }
@@ -130,15 +132,22 @@ class Spots {
     }
   }
 
-  /** Recorded: the jumping spot goes as Tempoross submerges (Wiki: "these disappear when Tempoross goes under"). */
+  /**
+   * Recorded: the jumping spot goes 1-4 ticks after Tempoross submerges (Wiki: "these disappear
+   * when Tempoross goes under"); its 70-80 tick timer keeps running.
+   */
   onSubmerge() {
     this.poolsOpenAt = this.fight.ticks + F.poolsActiveAfter;
-    this.removeSpecial();
-    this.nextSpecialAt = -1;
+    if (this.special) {
+      this.special.until = Math.min(this.special.until, this.fight.ticks + Shared.randomInt(...F.specialSpotGoneAfterSubmergeTicks));
+    }
   }
 
+  /** Recorded: the first jumping spot of a game comes 5-17 ticks after Tempoross first surfaces. */
   onSurface() {
     this.resetPools();
+    if (this.surfacedBefore) return;
+    this.surfacedBefore = true;
     this.nextSpecialAt = this.fight.ticks + Shared.randomInt(...F.specialSpotFirstTicks);
   }
 

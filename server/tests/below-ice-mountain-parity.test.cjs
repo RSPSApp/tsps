@@ -76,7 +76,7 @@ function setup({ nativeSpawns = false } = {}) {
       forceAdd(owner, item) { inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()); },
       deleteNumber(id, count) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)); },
       adds(id, count) { inventory.set(id, (inventory.get(id) ?? 0) + count); }, refreshItems() {} }),
-    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSkillManager: () => ({ getCurrentLevel: skill => skill === core.Skill.MINING ? miningLevel : 99,
       addExperiences(skill, amount) { xp.push({ skill, amount }); } }),
     setPositionToFace(value) { player.facing = value; },

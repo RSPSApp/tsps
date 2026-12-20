@@ -1,0 +1,22 @@
+{
+  "id": "default-pvp_fighter",
+  "name": "PvP fighter (default behaviour)",
+  "description": "What the plan does for every PvP fighter: after a kill, once it has been out of combat for 30 seconds (50 ticks, restarted by an attack on it), it is put back as it logged in (its kit, full health). A fighter that kills another bot is paid no coins or blood money, and the dead bot drops none to it (noBotDrops). A death changes nothing here (add onDeath to a plan to regear a fighter after one).",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "pvp_fighter"
+    ]
+  },
+  "onKill": [
+    "restore"
+  ],
+  "noBotDrops": true,
+  "rows": [
+    {
+      "script": "pvp_fighter",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

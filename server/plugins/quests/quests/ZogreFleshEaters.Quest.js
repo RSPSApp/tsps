@@ -69,6 +69,9 @@ module.exports = function registerZogreFleshEatersQuest(api) {
   const SITHIKS_CUPBOARD_ID = ObjectIdentifiers.CUPBOARD_30;
   const SITHIKS_WARDROBE_ID = ObjectIdentifiers.WARDROBE_7;
   const SITHIK_TEA_TILE = { x: 2593, y: 3103, z: 1 };
+  const TAKE_TEA_VARIANT = "standard-dialogue-attempting-to-take-his-cup-of-tea";
+  /** chatang2: Sithik's head when the player reaches for his tea (capture 930040 tick 1134). */
+  const TEA_REFUSAL_EXPRESSION = 615;
   const CUP_OF_TEA_OBJECT_ID = 4838; // zogre_cup_of_tea_sithix: no ObjectIdentifiers entry, ground object fallback
   /** Sithik's ladder down (laddertop2 at 2597,3107,1): going down it after the tea transforms him (tick 1558). */
   const SITHIK_LADDER = { id: ObjectIdentifiers.LADDER_193, x: 2597, y: 3107, z: 1 };
@@ -936,7 +939,15 @@ module.exports = function registerZogreFleshEatersQuest(api) {
   function protectTeaPickup(event) {
     if (event.handled || !isSithiksTea(event.groundItem)) return;
     event.handled = true;
-    startTranscript(api, event.player, sithikSpeakerId(event.player), "Sithik Ints", "standard-dialogue-attempting-to-take-his-cup-of-tea");
+    // Live turns to the tea's tile on the tick the refusal shows (capture 930040 tick 1134).
+    const at = event.groundItem.getPosition();
+    const here = event.player.getLocation();
+    if (here.getX() !== at.getX() || here.getY() !== at.getY()) event.player.setPositionToFace(at);
+    startTranscript(api, event.player, sithikSpeakerId(event.player), "Sithik Ints", TAKE_TEA_VARIANT);
+  }
+
+  function teaRefusalExpression(event) {
+    if (event.playing?.page === "Sithik Ints" && event.playing.variant === TAKE_TEA_VARIANT) event.expression = TEA_REFUSAL_EXPRESSION;
   }
 
   function protectTeaTelegrab(request) {
@@ -1294,6 +1305,7 @@ module.exports = function registerZogreFleshEatersQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnGroundItem(handleItemOnGroundItem);
   api.onGroundItemPickup(protectTeaPickup);
+  api.onCustomEvent("npc-dialogue:line", teaRefusalExpression);
   api.onCustomEvent("magic:can-telekinetic-grab", protectTeaTelegrab);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(tomb.handleNpcDeath);

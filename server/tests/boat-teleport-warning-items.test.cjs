@@ -107,6 +107,10 @@ function pick(f, pattern) {
 const questComplete = (keys) => PM.createApi("BoatTeleportWarningQuests" + next).onCustomEvent("quest:is-complete", (query) => {
   if (keys.includes(query.key)) query.complete = true;
 });
+/** Every Combat Achievements tier's rewards claimed, its points met, for one player. */
+const caTiers = (player) => PM.createApi("BoatTeleportWarningTiers" + next).onCustomEvent("combat-achievements:tier", (query) => {
+  if (query.player === player) Object.assign(query, { unlocked: true, claimed: true, currentThresholdMet: true });
+});
 
 /**
  * Each teleport: `give` sets the player up (and returns the item to use), `start` begins it up to the point the
@@ -143,6 +147,14 @@ const CASES = [
   },
   {
     name: "a diary cloak", give: (f) => give(f, I.ARDOUGNE_CLOAK_1), start: (f, id) => use(f, id, "Monastery Teleport"),
+  },
+  {
+    name: "a Ghommal's hilt",
+    give: (f) => { caTiers(f.p); return give(f, I.GHOMMALS_HILT_1); }, start: (f, id) => use(f, id, "Trollheim"),
+  },
+  {
+    name: "a Ghommal's avernic defender's Destinations", give: (f) => { caTiers(f.p); return give(f, I.GHOMMALS_AVERNIC_DEFENDER_6); },
+    start: (f, id) => { use(f, id, "Destinations"); pick(f, /^Trollheim/); },
   },
   {
     name: "the Amulet of the Eye", give: (f) => give(f, I.AMULET_OF_THE_EYE), start: (f, id) => use(f, id, "Teleport"),

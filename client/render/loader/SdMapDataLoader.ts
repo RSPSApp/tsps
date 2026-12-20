@@ -1,5 +1,6 @@
 import { HEIGHT_MAP_LAYERS, TILE_SURFACE_NONE, TILE_SURFACE_PLAIN, TILE_SURFACE_SHAPED } from "../../game/scene/TileSurface";
 import { resolveInstanceSourceTile } from "../../common/instance/InstanceTypes";
+import { isWeatherCanopyTree, WEATHER_MERGED_CANOPY, weatherLocWindFlags } from "../../game/plugins/realweather/WeatherCanopy";
 import { BuildSteps } from "../../common/utils/BuildSteps";
 import { customMapElement } from "../../custom/sprites/CustomMapElement";
 import { nextSequenceFrame } from "../../rs/model/seq/FrameInterpolation";
@@ -50,8 +51,10 @@ import {
     ModelFace,
     ModelMergeGroup,
     SceneBuffer,
+    SceneChunk,
     SceneFragment,
     SceneModel,
+    countModelFaces,
     getModelFaces,
     modelRoofTile,
     isModelFaceTransparent,
@@ -67,6 +70,12 @@ import {
     npcOwnerMapId,
 } from "../npc/NpcRenderTemplate";
 import { isKnownWaterTextureId } from "../water/WaterTextureIds";
+import {
+    buildWeatherObjectTops,
+    findWeatherBasinFaces,
+    isWeatherLocWaterTexture,
+    type WeatherTopModel,
+} from "./WeatherObjectTopData";
 import { NpcGeometryData } from "./NpcGeometryData";
 import { type LocGeometryData, type MinimapIcon, SdMapData } from "./SdMapData";
 import { SdMapLoaderInput } from "./SdMapLoaderInput";
@@ -630,6 +639,7 @@ function createModelGroups(
     transparent: boolean,
     hdMaterials: boolean,
     roofCutawayGeometry: boolean,
+    allowCanopy = false,
 ): void {
     for (const sceneModel of sceneModels) {
         const planeCullLevel = sceneModel.planeCullLevel ?? sceneModel.level;
@@ -645,9 +655,18 @@ function createModelGroups(
         const isLoc = hdMaterials && sceneModel.interactType === InteractType.LOC;
         const hdVoidDense = isLoc && hdVoidDenseLoc(sceneModel.interactId);
         const hdLocVisibility = isLoc ? hdLocVisibilityFlags(sceneModel.interactId, sceneModel.hdFaceProfile) : 0;
+        let weatherCanopy: DrawCommand["wind"];
+        if (allowCanopy && sceneModel.weatherCanopy) {
+            sceneModel.model.calculateBoundsCylinder();
+            // Group comparable crown heights so terrain-contoured trees can stay batched.
+            weatherCanopy = {
+                flags: WEATHER_MERGED_CANOPY | (hdMaterials ? hdWindFlags(sceneModel.interactId) : 0),
+                modelHeight: Math.max(192, (Math.floor(sceneModel.model.height / 192) + 0.5) * 192),
+            };
+        }
         // The native draw filter needs one placement tile per upper-plane range.
         const tileKey = roofCutawayGeometry && planeCullLevel > 0 ? `:${modelRoofTile(sceneModel).join(":")}` : "";
-        const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}${tileKey}`;
+        const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}:${weatherCanopy?.flags ?? 0}:${weatherCanopy?.modelHeight ?? 0}${tileKey}`;
         const group = modelGroupMap.get(chunkKey);
         if (group) {
             group.models.push(sceneModel);
@@ -661,6 +680,7 @@ function createModelGroups(
                 models: [sceneModel],
                 hdVoidDense,
                 hdLocVisibility,
+                wind: weatherCanopy,
             });
         }
     }
@@ -695,6 +715,17 @@ function onlySingleCopyGroups(models: SceneModel[]): boolean {
         if (group.length > 1) return false;
     }
     return true;
+}
+
+/** getModelFaces split by isModelFaceTransparent, each in model order. */
+function splitModelFaces(model: Model, textureLoader: TextureLoader): { opaque: ModelFace[]; transparent: ModelFace[] } {
+    const opaque: ModelFace[] = [];
+    const transparent: ModelFace[] = [];
+    for (const face of getModelFaces(model)) {
+        if (isModelFaceTransparent(textureLoader, face)) transparent.push(face);
+        else opaque.push(face);
+    }
+    return { opaque, transparent };
 }
 
 function addWindModels(sceneBuf: SceneBuffer, models: SceneModel[], opaque: ModelFace[], transparent: ModelFace[], flags: number): void {
@@ -735,17 +766,25 @@ export function* addSceneModels(
     minimizeDrawCalls: boolean,
     far: boolean = false,
     farOnly: boolean = false,
+    weatherGround: boolean = false,
 ): Generator<void> {
     if (farOnly) {
         yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
         return;
     }
     const { hdMaterials, roofCutawayGeometry } = sceneBuf;
+    const weatherCanopy = weatherGround && !far;
+    const windFlags = (model: SceneModel): number => {
+        if (far || model.forceMerge) return 0;
+        if (weatherCanopy && minimizeDrawCalls && model.weatherCanopy) return 0;
+        if (weatherCanopy && !minimizeDrawCalls) return weatherLocWindFlags(model.interactId, !!model.weatherCanopy);
+        return hdMaterials ? hdWindFlags(model.interactId) : 0;
+    };
     const groupedModels = new Map<string, SceneModel[]>();
     for (const sceneModel of sceneModels) {
         const model = sceneModel.model;
         const lightId = hdMaterials && HD_OBJECT_LIGHTS_BY_ID[sceneModel.interactId] ? sceneModel.interactId : -1;
-        const wind = hdMaterials && !far && !sceneModel.forceMerge ? hdWindFlags(sceneModel.interactId) : 0;
+        const wind = windFlags(sceneModel);
         const isLoc = hdMaterials && sceneModel.interactType === InteractType.LOC;
         const faceProfile = isLoc
             ? sceneModel.hdFaceProfile ?? hdAuthoredFaceProfileIndex("loc", sceneModel.interactId) : -1;
@@ -769,22 +808,16 @@ export function* addSceneModels(
         yield;
         const model = sceneModels[0].model;
         const doubleSided = sceneModels[0].doubleSided;
-        const faces = getModelFaces(model);
-
-        const opaqueFaces: ModelFace[] = [];
-        const transparentFaces: ModelFace[] = [];
-        for (const face of faces) {
-            if (isModelFaceTransparent(textureLoader, face)) {
-                transparentFaces.push(face);
-            } else {
-                opaqueFaces.push(face);
-            }
-        }
+        // Most groups are merged and only need the counts: the face lists are made when packed here.
+        const counts = countModelFaces(model, textureLoader);
+        const opaqueCount = counts[0], transparentCount = counts[1];
+        let split: { opaque: ModelFace[]; transparent: ModelFace[] } | undefined;
+        const faceLists = () => split ??= splitModelFaces(model, textureLoader);
 
         const first = sceneModels[0];
-        const wind = hdMaterials && !far && !first.forceMerge ? hdWindFlags(first.interactId) : 0;
+        const wind = windFlags(first);
         if (wind) {
-            addWindModels(sceneBuf, sceneModels, opaqueFaces, transparentFaces, wind);
+            addWindModels(sceneBuf, sceneModels, faceLists().opaque, faceLists().transparent, wind);
             continue;
         }
 
@@ -802,9 +835,9 @@ export function* addSceneModels(
             }
         }
 
-        createModelGroups(modelGroupMap, mergeModels, false, hdMaterials, roofCutawayGeometry);
-        if (transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, mergeModels, true, hdMaterials, roofCutawayGeometry);
+        createModelGroups(modelGroupMap, mergeModels, false, hdMaterials, roofCutawayGeometry, weatherCanopy);
+        if (transparentCount > 0) {
+            createModelGroups(modelGroupMap, mergeModels, true, hdMaterials, roofCutawayGeometry, weatherCanopy);
         }
 
         const instanceCount = instancedModels.length;
@@ -812,12 +845,12 @@ export function* addSceneModels(
         const mergeOpaque =
             instanceCount === 1 ||
             singleCopies ||
-            instanceCount * opaqueFaces.length < MERGE_INSTANCED_FACES ||
+            instanceCount * opaqueCount < MERGE_INSTANCED_FACES ||
             minimizeDrawCalls;
         const mergeTransparent =
             instanceCount === 1 ||
             singleCopies ||
-            instanceCount * transparentFaces.length < MERGE_INSTANCED_FACES ||
+            instanceCount * transparentCount < MERGE_INSTANCED_FACES ||
             minimizeDrawCalls;
         const singleOpaque: SceneModel[] = [];
         const singleTransparent: SceneModel[] = [];
@@ -826,10 +859,10 @@ export function* addSceneModels(
         // mergeTransparent = false;
 
         if (mergeOpaque) {
-            createModelGroups(modelGroupMap, instancedModels, false, hdMaterials, roofCutawayGeometry);
-        } else if (opaqueFaces.length > 0) {
+            createModelGroups(modelGroupMap, instancedModels, false, hdMaterials, roofCutawayGeometry, weatherCanopy);
+        } else if (opaqueCount > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
-            sceneBuf.addModel(model, opaqueFaces, undefined, true, undefined, doubleSided,
+            sceneBuf.addModel(model, faceLists().opaque, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
@@ -863,11 +896,11 @@ export function* addSceneModels(
             }
         }
 
-        if (mergeTransparent && transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, instancedModels, true, hdMaterials, roofCutawayGeometry);
-        } else if (transparentFaces.length > 0) {
+        if (mergeTransparent && transparentCount > 0) {
+            createModelGroups(modelGroupMap, instancedModels, true, hdMaterials, roofCutawayGeometry, weatherCanopy);
+        } else if (transparentCount > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
-            sceneBuf.addModel(model, transparentFaces, undefined, true, undefined, doubleSided,
+            sceneBuf.addModel(model, faceLists().transparent, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
@@ -899,8 +932,8 @@ export function* addSceneModels(
                 }
             }
         }
-        if (singleOpaque.length > 0) createModelGroups(modelGroupMap, singleOpaque, false, hdMaterials, roofCutawayGeometry);
-        if (singleTransparent.length > 0) createModelGroups(modelGroupMap, singleTransparent, true, hdMaterials, roofCutawayGeometry);
+        if (singleOpaque.length > 0) createModelGroups(modelGroupMap, singleOpaque, false, hdMaterials, roofCutawayGeometry, weatherCanopy);
+        if (singleTransparent.length > 0) createModelGroups(modelGroupMap, singleTransparent, true, hdMaterials, roofCutawayGeometry, weatherCanopy);
     }
 
     for (const group of modelGroupMap.values()) {
@@ -909,6 +942,17 @@ export function* addSceneModels(
     }
     sceneBuf.splitHdSceneryDrawCommands();
     if (!far) yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
+}
+
+const CHUNK_SIGNATURE_HEADER = 5;
+const CHUNK_SIGNATURE_WORDS = 26;
+let chunkSignatureScratch = new Float64Array(1024);
+
+/** Whether a stored chunk signature equals the first `words` of `scratch` (NaN never matches: a repack). */
+function sameSignature(stored: Float64Array | string, scratch: Float64Array, words: number): stored is Float64Array {
+    if (!(stored instanceof Float64Array) || stored.length !== words) return false;
+    for (let i = 0; i < words; i++) if (stored[i] !== scratch[i]) return false;
+    return true;
 }
 
 /** Scenery chunks packed by loc-only builds, per worker state (a new cache gets an empty one). */
@@ -933,11 +977,11 @@ export function* addSceneModelsByChunk(
     minimizeDrawCalls: boolean,
     cache: SceneChunkCache,
     squareId: number,
+    weatherGround: boolean = false,
 ): Generator<void> {
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}:${Number(sceneBuf.roofCutawayGeometry)}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -949,11 +993,20 @@ export function* addSceneModelsByChunk(
 
     const modelSignatures = new Map<Model, number>();
     const previous = cache.chunksOf(squareId);
-    const next = new Map<number, { signature: string; fragment: SceneFragment;
-        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
+    const placed: { key: number; signature: Float64Array; chunk: SceneChunk }[] = [];
+    let signatureBytes = 0;
     for (const [key, models] of byChunk) {
         yield;
-        const parts: string[] = [context];
+        // Every input the packing reads, as numbers (a string per chunk was garbage, then kept).
+        const words = CHUNK_SIGNATURE_HEADER + models.length * CHUNK_SIGNATURE_WORDS;
+        if (chunkSignatureScratch.length < words) chunkSignatureScratch = new Float64Array(Math.max(words, chunkSignatureScratch.length * 2));
+        const sig = chunkSignatureScratch;
+        sig[0] = minimizeDrawCalls ? 1 : 0;
+        sig[1] = textureSlots;
+        sig[2] = sceneBuf.vertexBuf.stride;
+        sig[3] = Number(sceneBuf.roofCutawayGeometry);
+        sig[4] = Number(weatherGround);
+        let at = CHUNK_SIGNATURE_HEADER;
         for (const sm of models) {
             const model = sm.model;
             let hash = modelSignatures.get(model);
@@ -962,27 +1015,44 @@ export function* addSceneModelsByChunk(
                 modelSignatures.set(model, hash);
             }
             const ground = sm.hdGroundColor;
-            const groundKey = ground === undefined ? "none" : `${ground.rule}:${ground.hsl}:${Number(ground.winterOnly)}`;
-            parts.push(
-                `${hash},${model.faceCount},${model.verticesCount},${sm.interactId},${sm.interactType},${sm.level},` +
-                `${sm.planeCullLevel ?? sm.level},${sm.priority},${sm.sceneX},${sm.sceneZ},${sm.sceneHeight},` +
-                `${sm.roofTile?.join(":") ?? ""},${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
-                `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${groundKey}`,
-            );
+            sig[at++] = hash; sig[at++] = model.faceCount; sig[at++] = model.verticesCount;
+            sig[at++] = sm.interactId; sig[at++] = sm.interactType; sig[at++] = sm.level;
+            sig[at++] = sm.planeCullLevel ?? sm.level; sig[at++] = sm.priority;
+            sig[at++] = sm.sceneX; sig[at++] = sm.sceneZ; sig[at++] = sm.sceneHeight;
+            sig[at++] = sm.roofTile ? 1 : 0; sig[at++] = sm.roofTile?.[0] ?? 0; sig[at++] = sm.roofTile?.[1] ?? 0;
+            sig[at++] = sm.heightOffset; sig[at++] = sm.doubleSided ? 1 : 0; sig[at++] = sm.lowDetail ? 1 : 0;
+            sig[at++] = sm.forceMerge ? 1 : 0; sig[at++] = sm.groundConforming ? 1 : 0; sig[at++] = sm.contourGround;
+            sig[at++] = sm.hdFaceProfile ?? 0;
+            sig[at++] = ground ? 1 : 0; sig[at++] = ground?.rule ?? 0; sig[at++] = ground?.hsl ?? 0;
+            sig[at++] = ground ? Number(ground.winterOnly) : 0;
+            sig[at++] = Number(!!sm.weatherCanopy);
         }
-        const signature = parts.join(";");
         const stored = previous?.get(key);
-        let fragment = stored?.signature === signature ? stored.fragment : undefined;
-        if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
-            yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
-            fragment = chunkBuf.toFragment();
-        }
+        const kept = stored !== undefined && sameSignature(stored.signature, sig, words) ? stored.signature : undefined;
+        const signature = kept ?? sig.slice(0, words);
+        signatureBytes += signature.byteLength;
         // Animated geometry may already precede these chunks in the destination buffer.
-        next.set(key, { signature, fragment, vertexByteOffset: sceneBuf.vertexBuf.byteOffset(),
-            vertexOffset: sceneBuf.vertexCount(), indexOffset: sceneBuf.indices.length });
-        sceneBuf.appendFragment(fragment);
+        const chunk = stored && kept
+            ? sceneBuf.appendFragment(stored.fragment)
+            : yield* sceneBuf.buildChunk(addSceneModels(modelHashBuf, textureLoader, sceneBuf, models, minimizeDrawCalls, false, false, weatherGround));
+        placed.push({ key, signature, chunk });
     }
+    // The destination's own buffers keep growing and are handed off: keep one compact copy of the
+    // chunks for the next build, unless the cache would refuse it anyway.
+    const last = placed[placed.length - 1]?.chunk;
+    const geometryBytes = !last ? 0 : (last.vertexOffset + last.vertexCount - placed[0].chunk.vertexOffset) * sceneBuf.vertexBuf.stride +
+        (last.indexOffset + last.indexCount - placed[0].chunk.indexOffset) * 4;
+    if (!cache.fits(geometryBytes + signatureBytes)) {
+        cache.forget(squareId);
+        return;
+    }
+    const fragments = sceneBuf.chunkFragments(placed.map((entry) => entry.chunk));
+    const next = new Map<number, { signature: Float64Array; fragment: SceneFragment;
+        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
+    placed.forEach(({ key, signature, chunk }, i) => next.set(key, {
+        signature, fragment: fragments[i],
+        vertexByteOffset: chunk.vertexOffset * sceneBuf.vertexBuf.stride, vertexOffset: chunk.vertexOffset, indexOffset: chunk.indexOffset,
+    }));
     cache.store(squareId, next);
 }
 
@@ -997,7 +1067,7 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
     return {
         vertexStride: sceneBuf.vertexBuf.stride,
         vertices: sceneBuf.vertexBuf.byteArray().slice(),
-        indices: new Int32Array(sceneBuf.indices),
+        indices: sceneBuf.indices.slice(),
 
         modelTextureData: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommands),
         modelTextureDataAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
@@ -1034,11 +1104,6 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
  */
 const SMOOTHED_STEPS_PER_FRAME = 4;
 
-/**
- * Each keyframe's baked frames when smoothed (Animation Smoothing), as [keyframe, cycles into
- * it]: evenly spaced through its length, one per client cycle up to SMOOTHED_STEPS_PER_FRAME.
- * A final keyframe blends only when the object has a valid loop target.
- */
 function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: TextureLoader,
     sceneBuf: SceneBuffer, sceneModels: SceneModel[]): Generator<void> {
     const simplified = new Map<Model, Model>();
@@ -1054,6 +1119,11 @@ function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: Tex
     sceneBuf.appendFarScenery(farBuffer);
 }
 
+/**
+ * Each keyframe's baked frames when smoothed (Animation Smoothing), as [keyframe, cycles into
+ * it]: evenly spaced through its length, one per client cycle up to SMOOTHED_STEPS_PER_FRAME.
+ * A final keyframe blends only when the object has a valid loop target.
+ */
 function smoothedFrameRuns(
     locModelLoader: LocModelLoader,
     seqType: SeqType,
@@ -1187,6 +1257,7 @@ export function addLocEntities(
     staticOnly: boolean = false,
     groundColorAt?: (id: number, x: number, y: number, plane: number) => HdGroundObjectColor | undefined,
     faceProfileAt?: (id: number, x: number, y: number, plane: number) => number,
+    waterBearingLocs?: WeatherTopModel[],
 ): Iterable<LocAnimatedGroup> {
     const locAnimatedGroupMap = new Map<string, LocAnimatedGroup>();
     const basinFacesByModel = new Map<Model, ReadonlySet<number>>();
@@ -1235,6 +1306,7 @@ export function addLocEntities(
 
         const isDoor = isDoorLocType(locType);
         const ground = groundColorAt?.(locType.id, tileX, tileY, entity.level);
+        const weatherCanopy = !!waterBearingLocs && type === LocModelType.NORMAL && isWeatherCanopyTree(locType);
 
         let startX = (sizeX >> 1) + tileX;
         let endX = ((sizeX + 1) >> 1) + tileX;
@@ -1322,6 +1394,7 @@ export function addLocEntities(
                 ...sceneLocEntity,
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
+                weatherCanopy,
                 entity: animatedEntity,
                 preparedOrigin: preparedSequence !== undefined ? {
                     tileX: (sceneLocEntity.sceneX - (sizeX << 6)) >> 7,
@@ -1357,6 +1430,22 @@ export function addLocEntities(
                     locs: [loc],
                 });
             }
+            if (waterBearingLocs) {
+                // Fountain/stream fixtures keep their stone shell while water animates.
+                // Use the unposed model as the static exposure source for that shell.
+                const model = locModelLoader.getModelAnimated(locType, type, rotation, -1, -1, contourGroundInfo);
+                if (model) {
+                    let basinFaces = basinFacesByModel.get(model);
+                    if (!basinFaces) {
+                        basinFaces = findWeatherBasinFaces(model);
+                        basinFacesByModel.set(model, basinFaces);
+                    }
+                    if (basinFaces.size > 0 || weatherCanopy ||
+                        model.faceTextures?.some(isWeatherLocWaterTexture)) {
+                        waterBearingLocs.push({ ...sceneLocEntity, model, sceneHeight: centerHeight, basinFaces, weatherCanopy });
+                    }
+                }
+            }
         } else {
             const model = locModelLoader.getModelAnimated(
                 locType,
@@ -1374,6 +1463,7 @@ export function addLocEntities(
                 ...sceneLocEntity,
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
+                weatherCanopy,
                 model,
                 groundConforming: locType.contourGroundType > 0,
                 sceneHeight: centerHeight,
@@ -1439,8 +1529,15 @@ function addNpcStaticFrame(
     npcType: NpcType,
 ): AnimationFrames | undefined {
     let model;
+    let staticType = npcType;
     try {
-        model = npcModelLoader.getModel(npcType, -1, -1);
+        for (let depth = 0; staticType.transforms && depth < 32; depth++) {
+            const transformed = staticType.transform(npcModelLoader.varManager, npcModelLoader.npcTypeLoader);
+            if (!transformed) return undefined;
+            staticType = transformed;
+        }
+        if (staticType.transforms) return undefined;
+        model = npcModelLoader.getModel(staticType, -1, -1);
     } catch {
         return undefined;
     }
@@ -1454,6 +1551,7 @@ function addNpcStaticFrame(
     return {
         frames: [frame],
         framesAlpha: alphaFrame[1] > 0 ? [alphaFrame] : undefined,
+        staticNpcTypeId: staticType.id,
     };
 }
 
@@ -1601,6 +1699,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         {
             mapProfileEnabled = false,
             farOnly: requestedFarOnly = false,
+            weatherGround = false,
             mapX,
             mapY,
             maxLevel,
@@ -1939,9 +2038,12 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             usedBorderSize,
             faceProfileAt,
             roofCutawayGeometry,
+            weatherGround && !farOnly && !overrideRenderPos,
         );
         const sceneModels: SceneModel[] = [];
         const doorSceneModels: SceneModel[] = [];
+        const waterBearingLocs: WeatherTopModel[] | undefined =
+            weatherGround && !farOnly && !shouldLoadDoorOnly && !overrideRenderPos ? [] : undefined;
         if (!shouldLoadDoorOnly) {
             for (const locModel of sceneLocs.locs) {
                 if (locModel.hdGroundTile) {
@@ -1980,6 +2082,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             farOnly,
             groundColorAt,
             faceProfileAt,
+            waterBearingLocs,
         );
 
         // Npcs
@@ -2036,6 +2139,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     minimizeDrawCalls,
                     chunkCache,
                     getMapSquareId(mapX, mapY),
+                    weatherGround,
                 )
                 : addSceneModels(
                     this.modelHashBuf!,
@@ -2045,6 +2149,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     minimizeDrawCalls,
                     false,
                     farOnly,
+                    weatherGround,
                 ));
         }
         if (!shouldLoadLocOnly && !farOnly) {
@@ -2054,6 +2159,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 doorSceneBuf,
                 doorSceneModels,
                 minimizeDrawCalls,
+                false,
+                false,
+                weatherGround,
             ));
         }
 
@@ -2361,11 +2469,11 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             : buildTerrainPickData(scene, usedBorderSize, maxLevel, coreSize, usedBorderSize);
 
         const vertices = sceneBuf.vertexBuf.byteArray().slice();
-        const indices = new Int32Array(sceneBuf.indices);
+        const indices = sceneBuf.indices.slice();
         const doorVertices = doorSceneBuf.vertexBuf.byteArray().slice();
-        const doorIndices = new Int32Array(doorSceneBuf.indices);
+        const doorIndices = doorSceneBuf.indices.slice();
         const npcVertices = npcSceneBuf.vertexBuf.byteArray().slice();
-        const npcIndices = new Int32Array(npcSceneBuf.indices);
+        const npcIndices = npcSceneBuf.indices.slice();
 
         const minimapBlobs: Blob[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
         if (!shouldLoadPartial && !farOnly) {
@@ -2473,12 +2581,24 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             }
         }
 
-        if (mapProfileEnabled) console.timeEnd(`load map ${mapX},${mapY}`);
-
         const objSurfaceHeights = collectObjSurfaceHeights(scene);
+        const weatherObjectTops = waterBearingLocs
+            ? await build.run(buildWeatherObjectTops([...sceneModels, ...waterBearingLocs], coreSize, textureLoader,
+                { scene, border: usedBorderSize, maxLevel }))
+            : undefined;
+        if (mapProfileEnabled) console.timeEnd(`load map ${mapX},${mapY}`);
 
         const transferables = [
             ...objSurfaceHeights.flat().map((buf) => buf.buffer),
+            ...(weatherObjectTops ? [weatherObjectTops.cells.buffer, weatherObjectTops.samples.buffer,
+                weatherObjectTops.terrainWaterTiles.buffer] : []),
+            ...(weatherObjectTops?.sceneryEdges ? [weatherObjectTops.sceneryEdges.buffer] : []),
+            ...(weatherObjectTops?.terrainSurfacePlanes ? [weatherObjectTops.terrainSurfacePlanes.buffer] : []),
+            ...(weatherObjectTops?.terrainPartialPlanes ? [weatherObjectTops.terrainPartialPlanes.buffer] : []),
+            ...(weatherObjectTops?.terrainRoofCoverage ? [weatherObjectTops.terrainRoofCoverage.buffer] : []),
+            ...(weatherObjectTops?.sceneryRoofCoverage ? [weatherObjectTops.sceneryRoofCoverage.buffer] : []),
+            ...(weatherObjectTops?.sceneryOverhangCoverage ? [weatherObjectTops.sceneryOverhangCoverage.buffer] : []),
+            ...(weatherObjectTops?.terrainWallCoverage ? [weatherObjectTops.terrainWallCoverage.buffer] : []),
             ...scene.tileRenderFlags.flat().map((buf) => buf.buffer),
             ...scene.tileOverlays.flat().map((buf) => buf.buffer),
             ...(sceneBuf.groundMaterials?.flat().map((column) => column.buffer) ?? []),
@@ -2591,6 +2711,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 renderPosY,
                 tileRenderFlags: scene.tileRenderFlags,
                 objSurfaceHeights,
+                weatherObjectTops,
                 tileOverlays: scene.tileOverlays,
                 groundMaterials: sceneBuf.groundMaterials,
                 groundColors: sceneBuf.groundColors,
@@ -2745,7 +2866,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         );
 
         const vertices = npcSceneBuf.vertexBuf.byteArray().slice();
-        const indices = new Int32Array(npcSceneBuf.indices);
+        const indices = npcSceneBuf.indices.slice();
 
         const loadedTextures = new Map<number, Int32Array>();
         for (const textureId of npcSceneBuf.usedTextureIds) {

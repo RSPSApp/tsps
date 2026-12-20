@@ -1,3 +1,4 @@
+import { recorder } from "../../common/debug/FrameRecorder";
 import Denque from "denque";
 import { hdMsaaSamples } from "../../game/plugins/hd/HdConfig";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -306,7 +307,19 @@ export function finishRenderFrame(host: WebGLOsrsRendererHost,
             host.stats.playerLevel = host.osrsClient.playerEcs.getLevel(debugPlayerIndex) | 0;
         }
 
+        if (recorder) {
+            recorder.set("sceneWidth", host.stats.sceneWidth);
+            recorder.set("sceneHeight", host.stats.sceneHeight);
+            recorder.set("textures", host.stats.texturesLoaded);
+            if (debugPlayerIndex !== undefined) {
+                recorder.set("x", host.stats.playerTileX);
+                recorder.set("y", host.stats.playerTileY);
+                recorder.set("plane", host.stats.playerLevel);
+            }
+        }
         if ((showDebugTimer || profileGpuTimer) && host.timer.ready()) {
+            // PicoGL can return CPU-only readiness. GPU samples arrive asynchronously.
+            if (host.timer.gpuTime > 0) recorder?.set("gpuSampleMs", host.timer.gpuTime);
             profiler.recordGpuTime(host.timer.gpuTime);
         }
 

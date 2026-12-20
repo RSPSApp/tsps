@@ -33,11 +33,9 @@ const SLEPEY_GUARANTEE_KILL = 25;
 /** DrakansMedallion.plugin.js's flag for a tablet used on the medallion. */
 const SLEPE_UNLOCKED_ATTRIBUTE = "drakans-medallion:slepe-unlocked";
 
-/** Holding a Slepey tablet, or keeping one in a bank tab (the search tab only mirrors the others). */
+/** Holding a Slepey tablet, or keeping one in a bank tab (the search tab only mirrors the others; a placeholder, the id at amount 0, is no tablet). */
 function hasSlepeyTablet(player, tabletId) {
-  if (player.getInventory().contains(tabletId)) return true;
-  const searchTab = Common.core.Bank?.BANK_SEARCH_TAB_INDEX;
-  return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(tabletId));
+  return Common.core.Bank.owns(player, tabletId);
 }
 
 /** A Phosani's kill owes the tablet on top of her table's roll: this kill (counted after the loot) is the 25th or later. */

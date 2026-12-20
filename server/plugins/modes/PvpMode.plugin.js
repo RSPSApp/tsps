@@ -50,7 +50,7 @@ class OpenPresetsAfterDeath extends Task {
 }
 
 function openPresetsAfterDeath({ victim }) {
-  if (!victim || victim.isPlayerBot?.() || !Presets.shouldOpenOnDeath(victim) || !Presets.canUsePresets(victim, true)) return;
+  if (!victim || !Presets.shouldOpenOnDeath(victim) || !Presets.canUsePresets(victim, true)) return;
   TaskManager.submit(new OpenPresetsAfterDeath(victim));
 }
 
@@ -74,8 +74,8 @@ module.exports = {
     pluginApi = api;
     TaskManager = api.getTaskManager();
     Presets.register(api);
-    api.registerCommand("presets", openPresets, undefined, "Open the presets interface");
-    api.registerCommand("kits", openPresets, undefined, "Open the presets interface");
+    api.registerCommand("presets", openPresets, api.core.PlayerRights.NONE, "Open the presets interface");
+    api.registerCommand("kits", openPresets, api.core.PlayerRights.NONE, "Open the presets interface");
     api.onPlayerDefeated(openPresetsAfterDeath);
     api.onCustomEvent("presets:open", openPresets);
     api.onCustomEvent("prayer:unlocks-bypass", bypassPrayerUnlocks);

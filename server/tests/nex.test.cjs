@@ -403,6 +403,7 @@ test("an eligible Ironman keeps a personal Nex reward after a shared kill", asyn
   fight.pickTarget = () => {}; fight.move = () => {}; fight.act = () => {}; fight.blast = () => {};
   for (let i = 0; i <= Common.data.spawn.firstAttackTick && (fight.stage === "spawning" || fight.tick < fight.immuneUntil); i++) fight.process();
   assert.equal(fight.stage, "fighting");
+  assert.equal(fight.boss.hasFlag("combat:smart-pathing"), true, "Nex routefinds, in every form");
   assert.ok(fight.tick >= fight.immuneUntil);
   const method = new (class extends core.CombatMethod { type() { return core.CombatType.RANGED; } })();
   let nextPlayer = 0;

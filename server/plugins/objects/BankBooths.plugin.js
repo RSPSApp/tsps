@@ -58,15 +58,6 @@ function openBank(api, player) {
     return true;
   }
 
-  if (player.isPlayerBot?.() === true) {
-    // Bots do not need full interface/container refresh work just to use bank
-    // operations. They only need banking state + interface marker.
-    player.setStatus?.(PlayerStatus.BANKING);
-    player.setEnteredSyntaxAction?.(null);
-    player.setInterfaceId?.(Bank.MAIN_INTERFACE_ID);
-    return true;
-  }
-
   player.getBank(player.getCurrentBankTab()).open();
   return true;
 }

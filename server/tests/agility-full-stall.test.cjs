@@ -16,6 +16,7 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { World } = require("../dist/game/World");
 const { ObjectIds } = require("../dist/util/IdEnums");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 
 let core;
 let nextIndex = 1900;
@@ -164,4 +165,90 @@ test("an attack's hit held by the crossing still keeps the crosser from logging 
   }
   tick(player);
   assert.equal(landed.mock.callCount(), 1, "the hit lands once across");
+});
+
+test("a server shutdown lands everyone mid-obstacle before the save, with the XP paid once", (t) => {
+  const previousCycle = World.processCycle;
+  t.after(() => { World.processCycle = previousCycle; });
+  t.mock.method(Math, "random", () => 0); // a success
+  const broken = actor(t, 3002, 3945);
+  const player = actor(t, 3002, 3945);
+  for (const online of [broken, player]) {
+    online.setRegistered(false); // the world's list registers it
+    assert.equal(World.getPlayers().add(online, false), true);
+    t.after(() => World.getPlayers().remove(online));
+    walkOnLog(online);
+    tick(online);
+  }
+  t.mock.method(broken.getSkillManager(), "addExperiences", () => { throw new Error("broken"); });
+  const errors = t.mock.method(console, "error", () => {});
+  const xp = () => player.getSkillManager().getExperience(core.Skill.AGILITY);
+  const before = xp();
+  // Some plugins set the runner up at their first use, which may come mid-run.
+  require("../plugins/skills/agility/ObstacleRunner.Agility").init({ core, getTaskManager: () => TaskManager });
+
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2994, 3945], "landed across the log");
+  assert.equal(player.getAttribute("agility.obstacle"), null, "and free");
+  assert.equal(player.getCombat().isAnimationStalled(), false);
+  const paid = xp() - before;
+  assert.ok(paid > 0, "the crossing's XP is paid");
+  assert.ok(errors.mock.calls.some(({ arguments: [message] }) => message.includes("[Agility]")), "the failed landing is logged");
+  for (let i = 0; i < 20; i++) tick(player);
+  assert.equal(xp() - before, paid, "no second payment");
+});
+
+test("a server shutdown lands a lever's puller and lets go of them, as it may still be cancelled", (t) => {
+  const player = actor(t, 3090, 3956);
+  player.setRegistered(false); // the world's list registers it
+  assert.equal(World.getPlayers().add(player, false), true);
+  t.after(() => World.getPlayers().remove(player));
+  player.setNeedsPlacement(false); // placed by an earlier update, or the pull is refused
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3090, 3956, true);
+  const id = CacheDefinitions.getLocId("magearena_lever_to_cellar");
+  const lever = core.MapObjects.get(id, new core.Location(3090, 3956, 0), null);
+  assert.ok(lever, "the Mage Arena's lever");
+  const clickType = core.ObjectDefinition.forPlayer(id, player).getInteractions().indexOf("Pull") + 1;
+  assert.equal(PM.emitObjectInteraction({
+    player, object: lever, objectId: id, clickType, location: { x: 3090, y: 3956, z: 0 }, handled: false,
+  }), true, "the pull starts");
+  for (let i = 0; i < 3; i++) tick(player);
+  assert.equal(player.isTeleportingReturn(), true, "mid-pull");
+
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.notDeepEqual([player.getLocation().getX(), player.getLocation().getY()], [3090, 3956], "landed");
+  assert.deepEqual([player.getAttribute("agility.obstacle"), player.isTeleportingReturn(), player.isUntargetable()], [null, false, false]);
+});
+
+test("a server shutdown while the Rogues' Den's maze safe is cracked pays the kit and the XP once, in the lobby", (t) => {
+  const [Common, Run, Safes] = ["Common", "Run", "Safes"].map((unit) => require(`../plugins/minigames/roguesden/${unit}.RoguesDen`));
+  core.RegionManager.init();
+  Common.scan();
+  t.mock.method(Math, "random", () => 0); // the safe opens, with a kit
+  const player = actor(t, 3016, 5045);
+  player.setLocation(new core.Location(3016, 5045, 1)); // beside a safe
+  player.setRegistered(false); // the world's list registers it
+  assert.equal(World.getPlayers().add(player, false), true);
+  t.after(() => World.getPlayers().remove(player));
+  player.getSkillManager().setMaxLevel(core.Skill.THIEVING, 99).setCurrentLevel(core.Skill.THIEVING, 99);
+  const run = Run.start(player);
+  run.pastFirstPendulum = true;
+  assert.equal(run.drain("THIEVING", 20), true);
+  const xp = () => player.getSkillManager().getExperience(core.Skill.THIEVING);
+  const before = xp();
+  const outcome = () => [
+    player.getInventory().getAmount(Common.itemIds.rogueKit), xp() - before,
+    [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()],
+  ];
+  Safes.crackMaze({ player, object: Common.mazeSafes[0] });
+  tick(player);
+  assert.notEqual(player.getAttribute("agility.obstacle"), null, "mid-crack");
+
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  const saved = [1, 12 * 20, [3056, 4988, 1]]; // 12 XP for each drained level
+  assert.deepEqual(outcome(), saved);
+  assert.equal(player.getAttribute("agility.obstacle"), null, "and free");
+  for (let i = 0; i < 20; i++) tick(player);
+  assert.deepEqual(outcome(), saved, "nothing comes twice");
 });

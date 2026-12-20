@@ -3,7 +3,7 @@
  * close, played as live OSRS does (docs/loc-teleports.md):
  * - plugins/world/data/loc-teleports.json: where a loc placement takes the player
  *   (scripts/sync-loc-teleports.cjs writes it from the rsprox capture database);
- * - plugins/world/data/loc-swaps.json: trapdoors and household drawers whose Open/Close swaps the loc
+ * - plugins/world/data/loc-swaps.json: trapdoors, household drawers and cupboards whose Open/Close swaps the loc
  *   for its other state (and an open drawer's Search, which only answers "The drawers are empty."),
  *   and (`toggles`) per-player multiloc trapdoors whose Open/Close sets the varbit showing the other
  *   state, kept across logins (Evil Dave's cellar trapdoor).
@@ -46,6 +46,7 @@
 const fs = require("fs");
 const path = require("path");
 const { listWarps, warpForObject, warpMenuActions, warpArrival } = require("./MapWarps");
+const LocRevert = require("../objects/LocRevert");
 
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_OFF = 2;
@@ -93,8 +94,20 @@ function loadEntries() {
   return new Map(readDefinitions("loc-teleports.json").locs.map((entry) => [keyOf(entry.x, entry.y, entry.z, entry.op), entry]));
 }
 
+/** A swap row's key: "id:op", or "id:op@x,y,z" for a row that is one placement's alone (`at`). */
+function swapKey(id, op, at = null) {
+  return at ? `${id}:${op}@${at[0]},${at[1]},${at[2]}` : `${id}:${op}`;
+}
+
 function loadSwaps() {
-  return new Map(readDefinitions("loc-swaps.json").swaps.map((swap) => [`${swap.id}:${swap.op}`, swap]));
+  return new Map(readDefinitions("loc-swaps.json").swaps.map((swap) => [swapKey(swap.id, swap.op, swap.at), swap]));
+}
+
+/** The swap for this click: the placement's own row first (locked drawers), else the loc's. */
+function swapFor(object, op) {
+  const location = object.getLocation();
+  return swaps.get(swapKey(object.getId(), op, [location.getX(), location.getY(), location.getZ()]))
+    ?? swaps.get(swapKey(object.getId(), op));
 }
 
 function loadToggles() {
@@ -135,9 +148,9 @@ function fade(player, out) {
  * Runs `steps` (tick from the click -> actions) one tick at a time, with the player's movement
  * blocked until the last (or from tick `release` on, when given: the overlay can close after the
  * player may walk again). Steps due on the click's own tick run now. Stops if the player leaves,
- * dies or is moved off their tile before `holdUntil`.
+ * dies or is moved off their tile before `holdUntil`; `onCancel` runs when it stops before the last step.
  */
-function runSteps(player, steps, holdUntil, release = Infinity) {
+function runSteps(player, steps, holdUntil, release = Infinity, onCancel = null) {
   const { Task, TaskManager } = core;
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return;
@@ -145,6 +158,7 @@ function runSteps(player, steps, holdUntil, release = Infinity) {
   const privateArea = player.getPrivateArea();
   const last = Math.max(...steps.keys());
   let tick = 0;
+  let finished = false;
   const run = () => {
     for (const step of steps.get(tick) ?? []) step();
   };
@@ -167,10 +181,19 @@ function runSteps(player, steps, holdUntil, release = Infinity) {
       }
       if (tick >= release) movement.setBlockMovement(false);
       run();
-      if (tick >= last) this.stop();
+      if (tick >= last) {
+        finished = true;
+        this.stop();
+      }
     }
     stop() {
       movement.setBlockMovement(false);
+      // Not tick < last: tick++ runs before the stop check, so a stop on the final tick comes before its steps.
+      if (!finished && onCancel) {
+        const cancel = onCancel;
+        onCancel = null;
+        cancel();
+      }
       super.stop();
     }
   })());
@@ -326,12 +349,22 @@ function travel(player, entry, destination, answer = null) {
   // move is on its captured tick (the Sorcerer's Tower Portal on the tick after arriving, local 1001616).
   const sharesTick = answer ? true : playsNothingFirst(entry);
   const moveTick = Math.max(sharesTick ? animTick : animTick + 1, answer ? answer.tick : fromClick(entry.tick));
+  // What a crossing stopped part way (death, moved off the tile, logout) must undo: the fade overlay and
+  // the minimap, which otherwise close and come back only on the scheduled ticks after the move.
+  let overlayOpen = false;
+  let minimapOff = false;
   at(animTick, () => {
     animateAndSound(player, entry);
-    if (entry.fade) fade(player, true);
+    if (entry.fade) {
+      fade(player, true);
+      overlayOpen = true;
+    }
     if (entry.mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, entry.mesbox)));
   });
-  if (entry.fade) at(animTick + 1, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+  if (entry.fade) at(animTick + 1, () => {
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+    minimapOff = true;
+  });
   if (entry.message) at(moveTick, () => sayCrossed(player, entry));
   const lines = entry.messages ?? [];
   // Lines up to the move: before it on its tick, none before the click is handled (tick 0).
@@ -355,24 +388,37 @@ function travel(player, entry, destination, answer = null) {
     if (entry.fadeInTicks !== undefined) release = fadeInTick + 1;
     at(fadeInTick, () => {
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+      minimapOff = false;
       fade(player, false);
     });
-    at(fadeInTick + 2, () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
+    at(fadeInTick + 2, () => {
+      player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+      overlayOpen = false;
+    });
   }
-  runSteps(player, steps, moveTick, release);
+  runSteps(player, steps, moveTick, release, () => {
+    if (!player.isRegistered()) return;
+    if (minimapOff) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    if (overlayOpen) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  });
 }
 
-/** Puts `id` in place of the loc, for everyone (the game sends it as a zone update). */
-function replaceLoc(object, id) {
+/**
+ * Puts `id` in place of the loc, for everyone (the game sends it as a zone update). The map's loc
+ * comes back `revertTicks` later (LocRevert's 299 when the row has none).
+ */
+function replaceLoc(object, id, revertTicks) {
   const { GameObject, Location, ObjectManager } = core;
   const location = object.getLocation();
+  const next = new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), null);
   ObjectManager.deregister(object, true);
-  ObjectManager.register(new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), null), true);
+  ObjectManager.register(next, true);
+  LocRevert.swapped(core, object, next, revertTicks);
 }
 
 /**
  * A trapdoor's or drawer's Open or Close: the message, the animation and sound, then the swap.
- * A row without `becomes` (an open drawer's Search) only sends its message.
+ * A row without `becomes` (an open drawer's Search, Melzar's Maze's trapdoor) only sends its message.
  */
 function swapLoc(player, object, swap) {
   const { steps, at } = schedule();
@@ -381,7 +427,7 @@ function swapLoc(player, object, swap) {
   const swapTick = fromClick(swap.tick);
   if (swap.becomes != null) at(swapTick, () => {
     // Someone else may have opened or closed it meanwhile.
-    if (core.MapObjects.get(swap.id, object.getLocation(), object.getPrivateArea?.() ?? null) === object) replaceLoc(object, swap.becomes);
+    if (core.MapObjects.get(swap.id, object.getLocation(), object.getPrivateArea?.() ?? null) === object) replaceLoc(object, swap.becomes, swap.revertTicks);
   });
   runSteps(player, steps, swapTick);
 }
@@ -393,7 +439,7 @@ function swapLoc(player, object, swap) {
  */
 function answerStates(request) {
   if (!request || !Array.isArray(request.states)) return;
-  const row = swaps.get(`${request.objectId}:${request.clickType}`);
+  const row = swaps.get(swapKey(request.objectId, request.clickType));
   if (!row || row.becomes != null) return;
   for (const swap of swaps.values()) {
     if (swap.id === request.objectId && swap.becomes != null && !request.states.includes(swap.becomes)) request.states.push(swap.becomes);
@@ -609,7 +655,7 @@ function play(player, object, clickType) {
     travel(player, entry, destination);
     return true;
   }
-  const swap = object ? swaps.get(`${object.getId()}:${clickType}`) : null;
+  const swap = object ? swapFor(object, clickType) : null;
   if (!swap) return false;
   swapLoc(player, object, swap);
   return true;

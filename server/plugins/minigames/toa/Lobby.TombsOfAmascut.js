@@ -125,6 +125,12 @@ function enterTombs({ player }) {
       "Cancel.", () => {});
     return true;
   }
+  if (lobby.raid?.finished() && !lobby.raid.players.includes(player)) {
+    // The party is kept after a completion, but the finished raid is not one to walk back into:
+    // a new run waits until the last raider has left the vault. tsps wording; no capture shows it.
+    Shared.statement(player, "Your party is still in the tombs. Wait for them to leave before entering again.");
+    return true;
+  }
   if (Rewards.hasRewards(player) && !player.__toaWarnedOfRewards) {
     // 227/01852 tick 15775: the warning, once; going in after it destroys them (Wiki).
     player.__toaWarnedOfRewards = true;
@@ -166,6 +172,9 @@ function goInside(player, lobby) {
   player.__toaWarnedOfRewards = false;
   const raid = lobby.raid ?? Raid.begin(player);
   if (!raid) return;
+  // The party overlay (773) is the lobby's HUD: live closes it on the entry tick (rev 243 captures,
+  // t=64 and t=115) and reopens it on the way back (enterLobby). A refused start keeps it.
+  player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
   raid.add(player);
   raid.enterRoom(player, "MAIN_HALL", { leaderOnly: !raid.room });
   Parties.stateOf(player).current = lobby;
@@ -350,6 +359,11 @@ function enterLobby({ player }) {
   else Parties.sendEmptyPartyOverlay(player);
 }
 
+/**
+ * Leaving the lobby's rectangle: the overlay (773) closes and the player drops their party. A raider
+ * already in the tombs keeps both - the overlay is the lobby's HUD and `goInside` closes it on the
+ * way in, while the party stays theirs until the run ends.
+ */
 function leaveLobby({ player }) {
   if (Raid.raidOf(player) && Shared.inTombs(player.getLocation())) return;
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
@@ -374,7 +388,8 @@ function openOverview(player) {
   const state = Parties.stateOf(player);
   state.viewing = null;
   const sender = player.getPacketSender();
-  sender.sendConfig(VARP.CURRENT_PARTY, state.current ? 0 : -1);
+  // Varp 3603 is TOA_MYCONTROLLER, the client's raid controller: live writes instance ids into it
+  // and keeps the party in TOA_CLIENT_PARTYSTATUS (14345) alone, so nothing goes here.
   sender.sendInterface(INTERFACE.PARTY_OVERVIEW);
   sendPartyList(player);
   // The list's buttons and rows are pause buttons (resume_pausebutton), as OSRS sets them;
@@ -867,9 +882,11 @@ function savePreset(player, party) {
     refreshManagement(player);
   };
   if (presets[slot].some((word) => word !== 0)) {
-    Shared.options(player, "You already have a preset saved in this slot.",
+    // Live's overwrite prompt, word for word (rev 243 capture, tick 3396: chatbox_multi_init 58 with
+    // "You already have a preset saved to this slot." and "Save and overwrite this preset.|Cancel.").
+    Shared.options(player, "You already have a preset saved to this slot.",
       "Save and overwrite this preset.", save,
-      "Cancel", () => refreshManagement(player));
+      "Cancel.", () => refreshManagement(player));
   } else {
     save();
   }

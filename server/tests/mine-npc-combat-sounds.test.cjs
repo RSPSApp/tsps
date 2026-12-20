@@ -128,6 +128,62 @@ test("a Slayer Cave variant no capture shows fighting sounds as the ordinary mon
   assert.deepEqual(npcs['11239'], npcs['415']);
 });
 
+test('a rerun keeps every table entry: no entry is a sound the already-played scan would leave out', () => {
+  // The audit of #6949 found 132 entries (giants' hit 451 after Kolodion's form named it as a death sound,
+  // bloodvelds' 312 after Frank's petting, ...) that a rerun would have dropped for plugins added later.
+  const flags = process.features.typescript ? ['--no-warnings'] : ['--no-warnings', '--experimental-strip-types'];
+  const run = spawnSync(process.execPath, [...flags, script, '--check-table'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('RECORDED_SOUNDS restores Dharok (1673) attack 1319 when diluted by silent seasonal attacks, without injecting 1673 into other runs', () => {
+  const lines = [];
+  let t = 1;
+  const dharok = (sounds, info) => [
+    `rec.txt:[${t++}]`,
+    ...sounds.map((s) => `rec.txt:    [synth_sound] id=${s}`),
+    'rec.txt:    [npc_info_small_v5] ',
+    'rec.txt:        [walk] npc=(index=10, id=barrows_dharok (1673), coord=(3554, 9716, 3)), newcoord=(3554, 9716, 3), step=south',
+    ...info.map((line) => `rec.txt:${line}`),
+  ];
+  for (let i = 0; i < 15; i++) lines.push(...dharok(['1339, delay=0'], [SEQ('human_unarmedblock', 424), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...dharok(['1338, delay=0'], [SEQ('human_death', 836), HIT]));
+  // Normal-world rev-243 attacks play 1319, but silent seasonal/non-normal attacks dilute 1319 below MIN_SHARE (12/52 = 23%).
+  for (let i = 0; i < 12; i++) lines.push(...dharok(['1319, delay=0'], [SEQ('barrow_dharok_crush', 2067)]));
+  for (let i = 0; i < 40; i++) lines.push(...dharok([], [SEQ('barrow_dharok_crush', 2067)]));
+
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['1673'], { hit: [[1339, 0]], attack: [[1319, 0]], death: [[1338, 0]] });
+  assert.deepEqual(Object.keys(npcs['1673']), ['hit', 'attack', 'death']);
+
+  // A dark-beast-only run must not emit 1673 from RECORDED_SOUNDS.
+  const beastRun = mine(fight());
+  assert.equal(beastRun.status, 0, beastRun.stderr);
+  assert.equal(beastRun.npcs['1673'], undefined);
+});
+
+test("SOUNDS_LIKE fills missing attack and death sounds on Warriors' Guild basement Cyclopes from 2140", () => {
+  const lines = [];
+  let t = 1;
+  const cyclops = (id, index, sounds, info) => [
+    `rec.txt:[${t++}]`,
+    ...sounds.map((s) => `rec.txt:    [synth_sound] id=${s}`),
+    'rec.txt:    [npc_info_small_v5] ',
+    `rec.txt:        [walk] npc=(index=${index}, id=${id}, coord=(2912, 9968, 0)), newcoord=(2912, 9968, 0), step=south`,
+    ...info.map((line) => `rec.txt:${line}`),
+  ];
+  // 2140 has hit (451), attack (448), death (450); 2138 is only observed taking hits (451).
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['451, delay=0'], [SEQ('giant_update_defend', 4651), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['448, delay=0'], [SEQ('giant_update_attack', 4652)]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['450, delay=0'], [SEQ('giant_update_death', 4653), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2138, 21, ['451, delay=0'], [SEQ('giant_update_defend', 4651), HIT]));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['2140'], { hit: [[451, 0]], attack: [[448, 0]], death: [[450, 0]] });
+  assert.deepEqual(npcs['2138'], { hit: [[451, 0]], attack: [[448, 0]], death: [[450, 0]] });
+});
+
 test('input in neither format is refused', () => {
   const { status, stderr } = mine(['[tick 1] something else', 'SynthSound(id=1)']);
   assert.equal(status, 1);

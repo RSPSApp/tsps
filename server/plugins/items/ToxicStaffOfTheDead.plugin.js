@@ -239,10 +239,6 @@ module.exports = {
     api.onItemOnItem(chargeStaff, { noted: false });
     api.onCustomEvent("item:fill-charges", fillCharges);
     api.onCombatHitResolved(onHitResolved);
-    api.onPlayerProcess(({ player }) => {
-      if (!player?.isPlayerBot?.()) {
-        processCombatUpkeep(player);
-      }
-    });
+    api.onPlayerProcess(({ player }) => processCombatUpkeep(player));
   },
 };

@@ -247,6 +247,9 @@ function clearSpeed(boat) {
   boat.speedBonuses.clear();
   boat.burstBonuses.clear();
   boat.speedLimits.clear();
+  // The rapids' stacks and a pool's slow would put theirs back on the next tick (rsprox 908: a
+  // restart 4 ticks after a rapids sails off at the base speed).
+  require("../Rapids.Sailing").reset(boat);
 }
 
 function inBounds(trial, x, y) {

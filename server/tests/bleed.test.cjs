@@ -112,7 +112,7 @@ test('running adds a hit two ticks after each tick run, at most one a tick and n
   assert.deepEqual(bleedHits(f).map(([at]) => at - start), expected, 'rsprox: all 32 extra hits up to the 16th tick come two ticks after a run tick');
 });
 
-test('a teleport adds no hit and the bleed goes on; a bot counts a two-tile step as a run', (t) => {
+test('a teleport adds no hit and the bleed goes on', (t) => {
   const f = fixture(t);
   const start = f.now();
   bleed(f, 2);
@@ -123,32 +123,6 @@ test('a teleport adds no hit and the bleed goes on; a bot counts a two-tile step
   tick(17);
   assert.deepEqual(bleedHits(f).map(([at]) => at - start), [6, 11, 16]);
 
-  const bot = fixture(t);
-  t.mock.method(bot.player, 'isPlayerBot', () => true);
-  const botStart = bot.now();
-  const move = (dx, dy = 0, dz = 0) => {
-    const at = bot.player.getLocation();
-    bot.player.setLocation(new core.Location(at.getX() + dx, at.getY() + dy, at.getZ() + dz));
-  };
-  bleed(bot, 2);
-  tick(1);
-  move(1); // two walking steps on two ticks: no run
-  tick(1);
-  move(1);
-  tick(5);
-  move(2); // a run step: seen at 8, hit at 9
-  tick(2);
-  move(1, 1); // a diagonal walking step
-  tick(1);
-  move(2, 0, 1); // two tiles onto another plane
-  tick(2);
-  move(40); // a teleport
-  tick(2);
-  move(2); // seen at 15, its hit falls on the scheduled 16: one hit a tick
-  tick(1);
-  move(2); // seen at 16, after which nothing hits
-  tick(4);
-  assert.deepEqual(bleedHits(bot).map(([when]) => when - botStart), [6, 9, 11, 16]);
 });
 
 test('a new bleed while one runs starts nothing: no line or sound, the first schedule and damage go on (rsprox 1156, 3285)', (t) => {

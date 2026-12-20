@@ -27,8 +27,9 @@ module.exports = function attachDialogue(api, osf) {
   /** The vane part a player is fixing or fitting, for the conditions of the section that says so. */
   const pendingPart = new WeakMap();
 
-  const onPage = (event) => (event.pages ?? []).some((entry) => String(entry?.page ?? entry).replace(/^Transcript:/, "") === PAGE)
-    || String(event.playing?.page ?? "").replace(/^Transcript:/, "") === PAGE;
+  const isPage = (page) => String(page ?? "").replace(/^Transcript:/, "") === PAGE;
+  // `pages` lists every page that reaches the NPC (the Apothecary's eight); once a transcript plays, only it counts.
+  const onPage = (event) => (event.playing ? isPage(event.playing.page) : (event.pages ?? []).some((entry) => isPage(entry?.page ?? entry)));
   const idOf = (event) => event.definition?.getId?.() ?? event.npcId;
   const is = (set, id) => (set instanceof Set ? set.has(id) : set === id);
   const otherQuest = (player, key, what) => {
@@ -55,8 +56,9 @@ module.exports = function attachDialogue(api, osf) {
       if (stage === STAGE.STARTED) return ask;
       if (stage < STAGE.BRIAN) return holds(ITEM.BLUNT_AXE) ? `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`
         : `${ask}-returning-to-the-jungle-forester-after-losing-the-blunt-axe`;
-      if (stage < STAGE.SHARP_AXE) return `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
-      if (stage === STAGE.SHARP_AXE) return holds(ITEM.SHARPENED_AXE) ? `${B}jungle-forester-with-the-sharpened-axe`
+      if (stage < STAGE.WITNESS) return `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
+      // Brian's box hands the axe over before its continue moves 265 to 270; a player who closed it there still holds the axe.
+      if (stage === STAGE.WITNESS || stage === STAGE.SHARP_AXE) return holds(ITEM.SHARPENED_AXE) ? `${B}jungle-forester-with-the-sharpened-axe`
         : `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
       if (stage === STAGE.MAHOGANY) return holds(ITEM.RED_MAHOGANY_LOG) ? `${B}jungle-forester-with-the-red-mahogany`
         : `${B}jungle-forester-losing-the-red-mahogany-logs`;
@@ -357,7 +359,11 @@ module.exports = function attachDialogue(api, osf) {
   // Menus
   // ==========================================================================
 
-  const findOption = (options, text) => (options ?? []).find((option) => option.text === text);
+  // OSF's copies of an option can differ from the NPC's own page by punctuation alone (Aggie's
+  // "Can you make dyes for me, please?" vs her page's "Can you make dyes for me please?").
+  const bare = (text) => (typeof text === "string" ? text.replace(/[,.!?]/g, "").trim() : text);
+  const findOption = (options, text) => (options ?? []).find((option) => option.text === text)
+    ?? (options ?? []).find((option) => bare(option.text) === bare(text));
   function nestedOption(option, text) {
     for (const step of option?.steps ?? []) {
       if (step?.type !== "choice") continue;
@@ -444,6 +450,16 @@ module.exports = function attachDialogue(api, osf) {
 
   const DECLINES = new Set(["I'm okay, thanks.", "Ok, thanks.", "Hmm, sorry, not interested."]);
 
+  /**
+   * The NPC's own copy of the option picked: in its first menu or one menu down ("Talk about something else." >
+   * "Talk about Romeo & Juliet."), else in a menu under a condition (the Apothecary's follows his Combat path voucher check).
+   */
+  function ownOption(steps, text) {
+    const inMenu = (menu) => findOption(menu?.options, text) ?? (menu?.options ?? []).map((entry) => nestedOption(entry, text)).find(Boolean);
+    const menus = (list) => (list ?? []).flatMap((step) => (step?.type === "choice" ? [step] : step?.type === "condition" ? menus(step.steps) : []));
+    return inMenu(steps.find((step) => step?.type === "choice")) ?? menus(steps).map(inMenu).find(Boolean) ?? null;
+  }
+
   function handOver(event) {
     const { player, npc, option } = event;
     const npcId = event.npcId;
@@ -453,8 +469,7 @@ module.exports = function attachDialogue(api, osf) {
       const request = {
         player, npc, npcId, handled: false,
         select: (steps) => {
-          const menu = steps.find((step) => step?.type === "choice");
-          const own = findOption(menu?.options, option);
+          const own = ownOption(steps, option);
           if (own) return own.steps;
           // A way out of the menu ("I'm okay, thanks.") that the NPC's own page doesn't have just ends the chat.
           return DECLINES.has(option) ? [] : steps;
@@ -682,7 +697,7 @@ module.exports = function attachDialogue(api, osf) {
     ["do1_2-", { box: item(ITEM.CHICKEN_CAGE) }],
     ["QI-MkK", { box: item(ITEM.CHICKEN_CAGE), stage: [STAGE.CHICKEN_CAGES, STAGE.CAGES_DELIVERED] }],
     ["unKHdm", { box: item(ITEM.SHARPENED_AXE), give: ITEM.SHARPENED_AXE, stage: [STAGE.WITNESS, STAGE.SHARP_AXE] }],
-    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), stage: [STAGE.SHARP_AXE, STAGE.MAHOGANY] }],
+    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), stage: [STAGE.WITNESS, STAGE.MAHOGANY] }],
     ["0DCnZC", { box: item(ITEM.RED_MAHOGANY_LOG), pay: 200, give: ITEM.RED_MAHOGANY_LOG }],
     ["-A_EOB", { box: item(ITEM.STEEL_KEY_RING) }],
     ["YJ8qFw", { box: pair(ITEM.ANTIQUE_LAMP, ITEM.ANTIQUE_LAMP) }],
@@ -840,7 +855,7 @@ module.exports = function attachDialogue(api, osf) {
     player.sendMessage(questStartMessage(player, osf.NAME));
   }
 
-  /** Rantz's live id (14793) has no transcript of its own, so his Talk-to is taken here at the quest's stages. */
+  /** Rantz's live ids (14793, 14794) have no transcript of their own, so his Talk-to is taken here at the quest's stages. */
   function talkRantz(event) {
     const { player } = event;
     if (passing.has(player)) return false;

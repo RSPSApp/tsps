@@ -40,8 +40,17 @@ export async function fetchContent(path: string): Promise<any> {
     return response.json();
 }
 
+export type WorldClientProfile = { name: string; required: string[] };
+
+export function readClientProfile(profile: any): WorldClientProfile | undefined {
+    if (typeof profile?.name !== "string" || !profile.name.trim() || profile.name.length > 64 ||
+        !Array.isArray(profile.required) || !profile.required.length ||
+        !profile.required.every((id: unknown) => typeof id === "string" && /^[a-z0-9-]{1,96}$/.test(id))) return;
+    return { name: profile.name, required: [...new Set<string>(profile.required)] };
+}
+
 /** Login art is available from the selected world before an authenticated game session. */
-type LoginScreenAppearance = { jpg?: string; showFlames?: boolean; showLogo?: boolean };
+type LoginScreenAppearance = { hideWorldList?: boolean; clientProfile?: unknown; jpg?: string; showFlames?: boolean; showLogo?: boolean };
 
 export async function fetchLoginScreenAppearance(signal: AbortSignal): Promise<LoginScreenAppearance | undefined> {
     const path = "/api/login-screen";

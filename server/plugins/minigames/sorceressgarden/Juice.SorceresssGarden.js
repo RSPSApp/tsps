@@ -89,6 +89,8 @@ function handIn(event) {
     .map((season) => ({ season, amount: inventory.getAmount(season.juiceId) }))
     .filter(({ amount }) => amount > 0);
   const xp = handed.reduce((sum, { season, amount }) => sum + season.handInXp * amount, 0);
+  // The juice stays when the experience can't land (::lockxp, a world mode, the cap).
+  if (!player.getSkillManager().canGainExperience(core.Skill.THIEVING, xp)) return void player.sendMessage("You cannot gain experience in that skill right now.");
   for (const { season, amount } of handed) inventory.delete(season.juiceId, amount);
   inventory.refreshItems();
   player.getSkillManager().addExperiences(core.Skill.THIEVING, xp);

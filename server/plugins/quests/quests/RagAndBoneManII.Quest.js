@@ -4,8 +4,8 @@
  * The words come from the "Rag and Bone Man II" transcript page and, for the start
  * and post-quest reclaim/exchange conversations, the "Odd Old Man" page
  * (npc-dialogues.json). This plugin owns the variant selector, the prose-condition
- * answers, the 27-bone wish list, the hand-in, the 1/4 drop rolls, the
- * vinegar/pot-boiler cleaning chain and the reward.
+ * answers, the 27-bone wish list, the hand-in, the quest's drop condition, the
+ * vinegar and cleaning chain and the reward.
  *
  * Durable stages stay 1 started / 2 complete. The cache's progress reader
  * (script 4024) reads varp 714 for this quest, and the quest DB row (115,
@@ -17,13 +17,16 @@
  * SPECIES order below); the chosen reward(s) in
  * "quest.rag_and_bone_man_ii.rewards" (bit 1 ram skull helm, bit 2 bonesack).
  *
- * Drops (OSRS Wiki, each bone's "Item sources"): npc-drops.json lists the dirty bone 1/4 from
- * the monster ids on the Wiki, while the quest is in progress and the bone has not been handed
+ * Drops (OSRS Wiki, each bone's "Item sources"): npc-drops.json lists the dirty bone as a
+ * guaranteed drop from the monster ids on the Wiki (osrsreboxed-db #228; three rows the Wiki still
+ * lists at 1/4: Basilisk bone from the Bloodthirsty basilisk and its sentinel, and Rat bone in the
+ * level 26 Giant rat's tertiary table), while the quest is in progress and the bone has not been handed
  * in. This plugin answers the table's quest condition (`npc-drops:quest-item`), so the rows are
  * the single source of the drop and nothing drops before the quest starts or after it ends.
- * The pot-boiler is the map object 14004 at 3360,3505,0 (its client
- * states are 14005-14009); the Wish-list is object 14010 at 3361,3507,0 and the
- * Odd Old Man is npc 1259 at 3361,3505,0.
+ * The Wish-list is object 14010 at 3361,3507,0 and the Odd Old Man is npc 1259 at 3361,3505,0.
+ *
+ * Cleaning (OSRS Wiki, oldid 15413780; the update of 18 November 2026 removed the pot-boiler):
+ * "Use the bone on any fire or range to clean it."
  *
  * Rewards (OSRS Wiki): 1 Quest point, 5,000 Prayer XP, and a bonesack and/or a ram
  * skull helm chosen in the transcript's finishing dialogue. The post-quest
@@ -36,16 +39,16 @@
  *   claim replays the right page/variant through QuestRuntime.startTranscript.
  *   The claim defers while Bone Voyage's Odd Old Man lucky-charm step is active,
  *   so BoneVoyage.Quest.js's variant selector keeps NPC 1259.
- * - RagAndBoneManI.Quest.js owns the shared pot-boiler state machine. This quest
- *   passes its vinegar/clean bone ids to that handler, so both quests use the
- *   normal put-bone, light, wait, Remove-Bone and logout-refund lifecycle. The
- *   shared Wish-list object's Read is also theirs; after Rag and Bone Man I it
- *   lists this quest's species, so no separate handler is registered here.
+ * - RagAndBoneManI.Quest.js cleans both quests' bones on a fire or range: this quest passes its
+ *   vinegar/clean bone ids to it. The shared Wish-list object's Read is also theirs; after Rag and
+ *   Bone Man I it lists this quest's species, so no separate handler is registered here.
+ * - The Wiki's walkthrough gives both rewards at once since that update, but its transcript still
+ *   has the choice and is marked unchecked, so the choice ("both" included) stays.
  * - npc-drops.json writes the Wiki's quest condition for each bone as free text; the plugin
  *   answers it rather than rolling a second drop, so a kill cannot drop the bone twice.
  * - Post-quest replacement/reward ownership counts inventory, equipment and the
  *   bank; an exchange removes the item from whichever container holds it.
- * - Pot-boiler/action messages are this plugin's wording; the transcript has none.
+ * - Action messages are this plugin's wording; the transcript has none.
  *
  * Source: https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_II and
  * https://oldschool.runescape.wiki/w/Transcript:Rag_and_Bone_Man_II
@@ -72,7 +75,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   const STAGE_STARTED = 1;
   const STAGE_COMPLETE = 2;
   const PRAYER_XP = 5000;
-  const LOAD_SHARED_VINEGAR_BONE_EVENT = "rag-and-bone-man-i:load-vinegar-bone";
+  const CLEAN_BONES_EVENT = "rag-and-bone-man-i:clean-bones";
 
   const BONES_ATTRIBUTE = "quest.rag_and_bone_man_ii.bones";
   const REWARDS_ATTRIBUTE = "quest.rag_and_bone_man_ii.rewards";
@@ -114,7 +117,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
 
   /**
    * The 27 wish-list species in cache id order: the dirty bone the monsters drop, and the bone
-   * in vinegar / polished bone the pot-boiler makes of it. The drop sources themselves are the
+   * in vinegar / polished bone a fire or range makes of it. The drop sources themselves are the
    * quest-conditioned rows in npc-drops.json (see the header).
    */
   const SPECIES = [
@@ -152,7 +155,8 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
   });
   const ALL_BONES_MASK = (1 << SPECIES.length) - 1;
   const SPECIES_BY_DIRTY_ID = new Map(SPECIES.map((species) => [species.dirty, species]));
-  const SPECIES_BY_VINEGAR_ID = new Map(SPECIES.map((species) => [species.vinegar, species]));
+  const VINEGAR_BONES = SPECIES.map((species) => ({ vinegar: species.vinegar, cleaned: species.clean }));
+  const VINEGAR_BONE_IDS = new Set(SPECIES.map((species) => species.vinegar));
 
   let quest;
   const rewardChoices = new WeakMap();
@@ -463,16 +467,10 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
     player.sendMessage("You put the bone in the pot of vinegar.");
   }
 
-  /** The first quest's boiler handler owns logs, tinderbox, timer, Remove-Pot and Remove-Bone. */
+  /** Rag and Bone Man I's plugin cleans the bones of both quests on a fire or range. */
   function handleItemOnObject(event) {
-    const { player, itemId } = event;
-    const species = SPECIES_BY_VINEGAR_ID.get(itemId);
-    if (!species) return;
-    if (!questActive(player)) return;
-    api.emitCustomEvent(LOAD_SHARED_VINEGAR_BONE_EVENT, {
-      event,
-      bone: { vinegar: species.vinegar, cleaned: species.clean },
-    });
+    if (!VINEGAR_BONE_IDS.has(event.itemId) || !questActive(event.player)) return;
+    api.emitCustomEvent(CLEAN_BONES_EVENT, { event, bones: VINEGAR_BONES });
   }
 
   function buildJournal(player, questHandle) {
@@ -493,7 +491,7 @@ module.exports = function registerRagAndBoneManIIQuest(api) {
       for (const species of SPECIES) {
         lines.push(hasBit(player, species.bit) ? `<str>${species.label}</str>` : species.label);
       }
-      lines.push("", "I should clean the bones in his pot-boiler and", "bring them back to him.");
+      lines.push("", "I should put each bone in a pot of vinegar, clean it on", "a fire or range, and bring it back to him.");
       return lines;
     }
     return [

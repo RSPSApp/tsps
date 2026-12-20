@@ -93,13 +93,27 @@ function recordBests(player, ticks, points) {
   };
 }
 
-/** 0.6 seconds a tick, shown as m:ss.cc like the captures' "3:25.80". */
-function formatTicks(ticks) {
+/** Whether the player has precise timing on (the "option_precise_timing" varbit, 11866). */
+function preciseTiming(player) {
+  const id = Shared.core()?.CacheDefinitions?.getVarbitId?.("option_precise_timing");
+  return Number.isInteger(id) && player?.getPacketSender?.()?.getVarbit?.(id) === 1;
+}
+
+/**
+ * 0.6 seconds a tick: m:ss.cc with precise timing on, else m:ss to the nearest second. The setting
+ * decides, not the revision: rev 241 rsprox_transcripts/241/911544.txt (option_precise_timing 1)
+ * prints "5:52.20" at tick 719, while 241/911514.txt (never set) prints "6:07" at tick 738; all 26
+ * normal-world Tempoross recordings follow the varbit. Off rounds: 241/911538.txt's 606-tick trip
+ * (363.6 s) shows "6:04" and 241/911548.txt's 633-tick one (379.8 s) "6:20".
+ */
+function formatTicks(ticks, precise = true) {
+  const pad = (value) => String(value).padStart(2, "0");
+  if (!precise) {
+    const total = Math.round(ticks * 0.6);
+    return `${Math.floor(total / 60)}:${pad(total % 60)}`;
+  }
   const hundredths = ticks * 60;
-  const minutes = Math.floor(hundredths / 6000);
-  const seconds = Math.floor((hundredths % 6000) / 100);
-  const rest = hundredths % 100;
-  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(rest).padStart(2, "0")}`;
+  return `${Math.floor(hundredths / 6000)}:${pad(Math.floor((hundredths % 6000) / 100))}.${pad(hundredths % 100)}`;
 }
 
 /** The collection log's Tempoross page: kills, then reward permits claimed (cache script 2735). */
@@ -129,5 +143,5 @@ function attachRecords(api) {
 
 module.exports = {
   attachRecords, kills, permits, totalPermits, permitsClaimed, bestTime, bestPoints, addKill, setPermits, addPermits,
-  addPermitClaimed, permitsFor, recordBests, formatTicks, syncVars, collectionLogCount,
+  addPermitClaimed, permitsFor, recordBests, formatTicks, preciseTiming, syncVars, collectionLogCount,
 };

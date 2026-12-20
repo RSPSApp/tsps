@@ -1610,7 +1610,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   }
 
   function ensureBoss(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const misc = royalMisc(player);
     if (misc < MISC_KIDS || misc >= MISC_BOSS || quest.isComplete(player)) return;
     if (bosses.has(player)) return;

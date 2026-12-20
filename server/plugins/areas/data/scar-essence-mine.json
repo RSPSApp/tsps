@@ -1,0 +1,39 @@
+{
+  "_source": "Wiki: Scar essence mine, Amalgamation, Ventriculus opening, Extract orifice, Essence orifice, Coffer (Scar essence mine), Transcript:Hagus; cache enums 5179 (costs) and 5180 (extracts). No RSProx capture of the mine exists.",
+  "essencePerChunk": 5,
+  "essenceCapacity": 500000,
+  "essencePerPureEssence": 2,
+  "cofferCapacity": 2000000000,
+  "refundPercent": 90,
+  "wrathRuneLimit": 1000,
+  "extracts": [
+    {
+      "item": "WARPED_EXTRACT", "name": "Warped extract", "key": "warped", "cost": 1250,
+      "notes": "Fundamental. Seems to enhance the creation of the elemental runes: air, water, earth and fire. Interestingly also mind and body runes."
+    },
+    {
+      "item": "TWISTED_EXTRACT", "name": "Twisted extract", "key": "twisted", "cost": 6000,
+      "notes": "Stronger, but strangely formed. Implies chaos, cosmic and combination runes."
+    },
+    {
+      "item": "MANGLED_EXTRACT", "name": "Mangled extract", "key": "mangled", "cost": 12000,
+      "notes": "Calculations imply use for nature, law, astral and death runes."
+    },
+    {
+      "item": "SCARRED_EXTRACT", "name": "Scarred extract", "key": "scarred", "cost": 24000,
+      "notes": "Extremely powerful. Save for the most precious runes. Blood, soul... And dare I hope... Wrath."
+    }
+  ],
+  "rock": { "level": 64, "xp": 6 },
+  "_rock": "Wiki Amalgamation: 64 Mining, 6 XP, every attempt succeeds; 1-3 chunks, the most depending on the visible level.",
+  "amountByLevel": [{ "from": 80, "min": 1, "max": 3 }, { "from": 64, "min": 1, "max": 2 }],
+  "_amountByLevel": "Estimated: no source gives the levels or the odds, only that the amount 'depends very heavily on the level' (Mod Ash).",
+  "sizes": {
+    "AMALGAMATION": { "respawnTicks": 25, "yield": { "min": 5, "max": 10 } },
+    "AMALGAMATION_2": { "pace": [2, 3], "respawnTicks": 59, "yield": { "min": 15, "max": 25 } },
+    "AMALGAMATION_3": { "pace": [2], "respawnTicks": 70, "yield": { "min": 25, "max": 35 } }
+  },
+  "_sizes": "Wiki Amalgamation: small at the pickaxe's speed, medium alternating 2 and 3 ticks, large 2 ticks; respawns of 15, ~35.4 and ~42 seconds. `yield` (successes before it is mined out) is estimated: the Wiki gives no number.",
+  "stone": { "x": 2041, "y": 6427, "north": 6429, "south": 6425 },
+  "entrance": { "passage": [2040, 6423], "arrive": [1952, 6349], "leave": [2040, 6424] }
+}

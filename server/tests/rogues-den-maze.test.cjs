@@ -374,6 +374,32 @@ test('wall traps act on the corridor: vents under themselves, spikes in front of
   }
 });
 
+test('wall spikes and crushers going off send what rsprox 920449 recorded', (t) => {
+  const locAnims = [];
+  for (const id of [7228, 7249]) {
+    for (const object of Common.objectsById.get(id)) {
+      const location = object.getLocation();
+      t.mock.method(object, 'performAnimation', (animation) => locAnims.push(
+        [id, location.getX(), location.getY(), animation.getId()]));
+    }
+  }
+  // Tick 9176: spikes in the wall at 2990,5053 catch a player stopped at 2991,5053.
+  // Tick 28246: the crusher pair at 3027,5032 and 3027,5034 closes on a player stopped at 3027,5034;
+  // standing on the other crusher's tile (3027,5033) closes both too.
+  for (const [tile, anims, synths, locs] of [
+    [[2991, 5053, 1], [1113], [1383], [[7228, 2990, 5053, 2195]]],
+    [[3027, 5034, 1], [1379], [1182, 1181], [[7249, 3027, 5032, 2211], [7249, 3027, 5034, 2211]]],
+    [[3027, 5033, 1], [1379], [1182, 1181], [[7249, 3027, 5032, 2211], [7249, 3027, 5034, 2211]]],
+  ]) {
+    locAnims.length = 0;
+    const player = account(t, tile);
+    ticks(player, 3);
+    assert.deepEqual(spam(player), ['You triggered a wall trap!'], `${tile}`);
+    assert.deepEqual([player.anims, sounds(player)], [anims, synths], `${tile}`);
+    assert.deepEqual(locAnims.sort((a, b) => a[2] - b[2]), locs, `${tile}`);
+  }
+});
+
 test('searching a trap costs 1 Thieving and keeps its tile safe until the player leaves it', (t) => {
   const trap = [...Common.wallTraps.values()].find((entry) => entry.id === 7249);
   const [tile] = trap.tiles;

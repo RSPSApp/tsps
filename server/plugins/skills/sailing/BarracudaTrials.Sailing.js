@@ -12,7 +12,6 @@ module.exports = {
     require("./barracudatrials/Supplies.BarracudaTrials")(api);
     require("./barracudatrials/Master.BarracudaTrials")(api);
     require("./barracudatrials/Cutscene.BarracudaTrials")(api);
-    require("./barracudatrials/Hazards.BarracudaTrials")(api);
     require("./barracudatrials/StormClouds.BarracudaTrials")(api);
     require("./barracudatrials/Tempor.BarracudaTrials")(api);
     require("./barracudatrials/Jubbly.BarracudaTrials")(api);

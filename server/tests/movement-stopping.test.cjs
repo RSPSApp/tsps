@@ -11,6 +11,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
+const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { Location } = require('../dist/game/model/Location');
 const Spade = require('../plugins/items/Spade.plugin');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
@@ -19,13 +20,33 @@ const { Boundary } = require('../dist/game/model/Boundary');
 const { RegionManager } = require('../dist/game/collision/RegionManager');
 const { World } = require('../dist/game/World');
 const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
-const { ClientConnection } = require('../dist/net/NetworkBuilder');
 
 const SPADE = 952;
 const actions = new Map();
 const fallbacks = new Map();
 
 const refusers = [];
+
+test('an intercepted keyboard move never reaches the movement controller', async t => {
+  const connection = new ClientConnection({ isOpen: () => true, send: () => true, onData() {}, onError() {}, onClose() {} });
+  const player = new Player(null);
+  connection.player = player;
+  const events = [];
+  let handled = true;
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
+    if (name === 'player:before-movement-input') event.handled = handled;
+    if (name === 'player:movement-input') events.push(event.packet.seq);
+    return emit.call(PluginManager, name, event);
+  });
+  const packet = { type: 'movement_input', seq: 1, dx: 1, dy: 0, rotation: 0, duration: 1, active: true, running: false };
+  await connection.dispatch([packet]);
+  handled = false;
+  await connection.dispatch([{ ...packet, seq: 2 }]);
+  connection.processTurnPackets();
+  assert.deepEqual(events, [2]);
+});
+
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   RegionManager.init();
@@ -270,6 +291,44 @@ test('the NPC-only step policy never runs for a player sharing that area', t => 
   f.queue.addCheckpoint(target); f.queue.process();
   assert.ok(f.mobile.getLocation().equals(target)); assert.equal(calls, 0);
   assert.ok(f.writes.length > 0, 'real player movement reaches the session write transport');
+});
+
+test('a stepWhileHeld step waits out external movement and is walked once it ends, hold still on', t => {
+  const f = stepActor(t, undefined, { player: true });
+  const target = f.start.transform(1, 0);
+  assert.equal(f.queue.canWalkTo(target), true);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  f.queue.holdStepsFor(10);
+  assert.equal(f.queue.stepWhileHeld(1, 0), true);
+  f.queue.setExternalMovement(true);
+  f.queue.process();
+  assert.ok(f.mobile.getLocation().equals(f.start), 'no step while external movement runs');
+  now += 1000;
+  assert.equal(f.queue.hasPendingWork(), true, 'the held step is still pending');
+  f.queue.process();
+  assert.ok(f.mobile.getLocation().equals(target), 'the held step is walked after the external movement');
+  assert.equal(f.queue.isStepHeld(), true);
+});
+
+test('free movement input cannot walk a player whose steps are held (stepWhileHeld: no click moves the player between steps)', t => {
+  const FreeMovement = require('../plugins/world/FreeMovement.plugin');
+  let input;
+  FreeMovement.register({ core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => { if (name === 'player:movement-input') input = handler; },
+    onPlayerProcess() {}, onPlayerLogout() {},
+  });
+  const f = stepActor(t, undefined, { player: true });
+  let clock = performance.now();
+  t.mock.method(performance, 'now', () => clock);
+  f.queue.holdStepsFor(10);
+  assert.equal(f.queue.isStepHeld(), true);
+  for (let seq = 0; seq < 10; seq++) {
+    clock += 600;
+    input({ player: f.mobile, packet: { seq, dx: 32767, dy: 0, rotation: 512, duration: 40, active: true } });
+    f.queue.process();
+  }
+  assert.ok(f.mobile.getLocation().equals(f.start), 'a held player stays on the tile');
 });
 
 test('the inherited neutral area policy preserves ordinary and scripted queued NPC walking', t => {

@@ -15,6 +15,8 @@ Live (rsprox recordings 3021, 3160, 3165, 3175):
   You can renew them by applying camel dung.` (3021).
 - Check-charge (inventory) on an empty Camulet sends the game message `Your Camulet has no
   charges left.<br>You can recharge it by applying camel dung.` (3021).
+- Worn Check on an unlimited Camulet sends `The Camulet has unlimited charges.` (3021, ticks
+  5719 and 5943). Check-charge and the worn Check share one handler here.
 
 Wiki (https://oldschool.runescape.wiki/w/Camulet, https://oldschool.runescape.wiki/w/Ugthanki_dung):
 
@@ -33,6 +35,6 @@ Wiki (https://oldschool.runescape.wiki/w/Camulet, https://oldschool.runescape.wi
 ## Not covered
 
 - Entrance landing tile scatter (live varies within two tiles).
-- A remaining-charges message after teleporting, and the Check-charge text with charges left:
-  no recording shows either.
+- A remaining-charges message after teleporting: no recording shows it. The Check line with
+  charges left (`Your Camulet has N charges left.`) is ours.
 - Dung recharge animation/sound/message: no capture.

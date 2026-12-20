@@ -174,6 +174,24 @@ test("Ava's assembler recovers darts with Eclipse armour, while the 20% break ch
   assert.equal(p.items[E.AMMUNITION_SLOT].getAmount(), 9);
   assert.deepEqual(drops, []);
 });
+
+test("ammo-saving sees the ordinary attack target and omits it for a marked special", t => {
+  const target = npc();
+  const seen = [];
+  const emitCustom = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "ranged:ammo-saving") seen.push(event.target);
+    return emitCustom.call(PluginManager, name, event);
+  });
+  for (const special of [false, true]) {
+    const p = player();
+    const method = normalMethod(p);
+    p.activated = special;
+    method.start(p, target);
+    method.finished(p, target);
+  }
+  assert.deepEqual(seen, [target, undefined]);
+});
 function targetLocation() { return new core.Location(3001, 3000); }
 
 test("shots given back on top of a kept shot (ranged:ammo-saving extra) go back on the worn darts", t => {
@@ -260,9 +278,9 @@ test("full-set hits have a 20% burn chance; partial sets and misses do not burn"
   hit = method.hits(p, target)[0]; method.handleAfterHitEffects(hit); assert.equal(remaining(target), 10);
 });
 
-test("special requires intact, degraded or LMS full armour, works without darts and costs 50% once", () => {
+test("special requires intact, degraded, broken or LMS full armour, works without darts and costs 50% once", () => {
   const method = specialMethod();
-  for (const variant of ["", "_4", "_6"]) {
+  for (const variant of ["", "_4", "_BROKEN_", "_6"]) {
     const p = player({ ammo: -1, amount: 0 }), target = npc(); p.activated = true;
     assert.equal(method.canAttack(p, target), false);
     assert.equal(p.energy, 100);
@@ -273,9 +291,26 @@ test("special requires intact, degraded or LMS full armour, works without darts 
     assert.equal(p.items[E.AMMUNITION_SLOT].getId(), -1);
     method.finished(p, target);
   }
+  // Ours, as the Blue Moon spear's and dual macuahuitl's specials: a broken piece still counts.
   const p = player(); fullSet(p);
   p.items[E.HEAD_SLOT] = new core.Item(I.ECLIPSE_MOON_HELM_BROKEN_);
-  assert.equal(method.canAttack(p, npc()), false);
+  assert.equal(method.canAttack(p, npc()), true);
+  p.items[E.HEAD_SLOT] = new core.Item(-1);
+  assert.equal(method.canAttack(p, npc()), false, "a missing piece is no set");
+});
+
+// Wiki (Eclipse Moon armour, revision 15347390): "It is possible for the set effect to activate even if one or more of
+// the armour pieces are broken."
+test("broken pieces still make the set: the effects panel text and the burn chance", t => {
+  const p = player(), target = npc(), method = normalMethod(p);
+  fullSet(p, "_BROKEN_");
+  const request = { player: p, setTexts: [] };
+  emit("equipment:effects", request);
+  assert.deepEqual(request.setTexts, [43]);
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  t.mock.method(Math, "random", () => 0.199);
+  const hit = method.hits(p, target)[0]; method.handleAfterHitEffects(hit);
+  assert.equal(remaining(target), 10);
 });
 
 test("special consumes the remaining burn and adds its damage to the max and half to the minimum", t => {

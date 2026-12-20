@@ -182,7 +182,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const MACHINE_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_MACHINE_2; // 49662
   const EXCHANGER_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_EXCHANGER; // 49663
   const LECTERN_OBJECT_ID = ObjectIdentifiers.LECTERN_16; // 49673
-  const HEAVY_DOOR_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_10; // 49600
+  // The map's multiloc 49909 (1521,4319,1 and 1393,4383,1), by VARBIT_POG_STAGE: Peek up to 46, Open from 47.
+  const HEAVY_DOOR_PEEK_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_10; // 49600
+  const HEAVY_DOOR_OPEN_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_9; // 49599
   const HAZELMERE_HOUSE_TILE = new Location(2678, 3086, 1);
   const SEWER_ENTRANCE_OBJECT_ID = ObjectIdentifiers.SEWER_ENTRANCE; // 49868
   const SEWER_LADDER_UP_OBJECT_ID = 49700; // pog_sewer_pipe_side_ladder
@@ -308,7 +310,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const SPIRIT_TREE_TILE = new Location(2339, 3111, 0);
   const LONGRAMBLE_TILE = new Location(2340, 3094, 0);
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
-  const HEAVY_DOOR_TILE = new Location(1521, 4319, 1);
   const TERRORBIRD_TILES = [
     new Location(1508, 4322, 1),
     new Location(1512, 4324, 1),
@@ -350,10 +351,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   let quest;
   let treeObject = null;
-  let heavyDoorObject = null;
   let treeHealed = false;
   let gateUnlocked = false;
-  let heavyDoorInstalled = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
   const monolithsByPlayer = new Map();
@@ -496,12 +495,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     treeObject = null;
     treeHealed = true;
     treeObject = ensureObject(HEALTHY_SPIRIT_TREE_OBJECT_ID, SPIRIT_TREE_TILE, 10, 0);
-  }
-
-  function ensureHeavyDoor() {
-    if (heavyDoorInstalled) return;
-    heavyDoorInstalled = true;
-    heavyDoorObject = ensureObject(HEAVY_DOOR_OBJECT_ID, HEAVY_DOOR_TILE, 0, 0);
   }
 
   function ensureQuestObjects() {
@@ -1797,9 +1790,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return BIRD_BITS.reduce((count, bit) => count + (hasBit(player, bit) ? 1 : 0), 0);
   }
 
-  function handleHeavyDoorPeek(event) {
-    const { player, objectId } = event;
-    if (objectId !== HEAVY_DOOR_OBJECT_ID) return false;
+  function handleHeavyDoor(event) {
+    const { player } = event;
+    // A map multiloc is clicked by its own id and shows the child its varbit picks.
+    const objectId = event.definition?.id ?? event.objectId;
+    if (objectId !== HEAVY_DOOR_PEEK_OBJECT_ID && objectId !== HEAVY_DOOR_OPEN_OBJECT_ID) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_BIRDS_DEAD) {
       player.sendMessage("You can hear muffled squawking beyond the heavy door.");
@@ -1902,7 +1897,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (count >= TERRORBIRD_TILES.length) {
       const stage = quest.getStage(owner);
       if (stage >= STAGE_TREE_CHIMED && stage < STAGE_COMPLETE) quest.setStage(owner, STAGE_BIRDS_DEAD);
-      ensureHeavyDoor();
       owner.sendMessage("The last terrorbird falls. The heavy door to the east is unguarded.");
     }
   }
@@ -1952,7 +1946,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_SEWER) quest.setStage(player, STAGE_WARPED_DEPTHS);
     if (stage < STAGE_BIRDS_DEAD) ensureBirds(player);
-    if (stage >= STAGE_BIRDS_DEAD) ensureHeavyDoor();
   }
 
   /** Old 1..12 stages -> captured even stages; idempotent by version. */
@@ -2006,7 +1999,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (stage >= STAGE_GOLRIE_TOLD && stage < STAGE_MACHINE_ACTIVATED && stage >= STAGE_STOREROOM) ensureMonoliths(player);
     if (stage >= STAGE_SENT_FOR_LONGRAMBLE) ensureLongramble(player);
     if (stage >= STAGE_TREE_CHIMED && stage < STAGE_BIRDS_DEAD) ensureBirds(player);
-    if (stage >= STAGE_BIRDS_DEAD) ensureHeavyDoor();
   }
 
   function handleLogout({ player }) {
@@ -2079,7 +2071,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onInterfaceActionButton(LECTERN_CHAPTER_BUTTONS.map((child) => (LECTERN_INTERFACE << 16) | child), handleLecternChapter);
   api.onCustomEvent("interface:closed", handleMachineClosed);
   api.onObjectInteraction("Yewnock's exchanger", { Use: handleExchangerUse });
-  api.onObjectInteraction("Heavy door", { Peek: handleHeavyDoorPeek, Open: handleHeavyDoorPeek });
+  api.onObjectInteraction("Heavy door", { Peek: handleHeavyDoor, Open: handleHeavyDoor });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemFirstAction(handleLampAction);
   api.onNpcDeath(handleNpcDeath);

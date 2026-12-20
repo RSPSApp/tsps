@@ -836,3 +836,13 @@ test("a level gained from the contract waits for the conversation to end", (t) =
   core.TaskManager.process();
   assert.ok(log.messages.some(line => line.startsWith("Congratulations, you've just advanced your Construction level.")));
 });
+
+test("a league character's contract clients are limited to unlocked areas (Wiki, Trailblazer Reloaded)", () => {
+  const { openHomes, HOMES } = require("../plugins/skills/construction/MahoganyHomes.Construction");
+  const attributes = { "league:type": 4, "league:areas": [1, 2] };
+  const league = { getAttribute: (key) => attributes[key], setAttribute: () => {}, getProfile: () => "league", isPlayer: () => true };
+  const cities = new Set(openHomes(league).map((home) => home.city));
+  assert.deepEqual([...cities], ["varrock"]);
+  attributes["league:areas"] = [1, 2, 3, 4, 20];
+  assert.equal(openHomes(league).length, HOMES.length);
+});

@@ -182,3 +182,57 @@ export function getBitmapFontAtlas(glr: GLRenderer, font: BitmapFont): BitmapFon
     atlasTextures?.register(font, { glr: new WeakRef(glr), key: textureKey });
     return atlas;
 }
+
+/** One axis of a glyph quad: screen start and end, and how many texels it reaches past the glyph. */
+function glyphAxis(origin: number, start: number, end: number, scale: number, smooth: boolean): [number, number, number] {
+    if (smooth && scale > 1 && !Number.isInteger(scale)) {
+        return [origin + start * scale - 0.5, origin + end * scale + 0.5, 0.5 / scale];
+    }
+    const x0 = origin + Math.round(start * scale);
+    const x1 = origin + Math.round(end * scale);
+    return [x0, end > start && x1 <= x0 ? x0 + 1 : x1, 0];
+}
+
+/**
+ * Writes one glyph's quad (x, y, u, v per corner) for a glyph at `left`/`top` in unscaled pixels from
+ * the origin; false if it is empty. At a fractional scale rounding each glyph's edges would draw equal
+ * strokes 1 or 2 px wide, so when the renderer blends texel steps (`smooth`) the glyph keeps its exact
+ * place and size. Its quad then reaches half a pixel into the atlas's gap, where its edge fades out.
+ */
+export function writeGlyphQuad(
+    data: Float32Array,
+    offset: number,
+    glyph: GlyphAtlasEntry,
+    originX: number,
+    originY: number,
+    left: number,
+    top: number,
+    scaleX: number,
+    scaleY: number,
+    smooth: boolean,
+): boolean {
+    const [x0, x1, padX] = glyphAxis(originX, left, left + glyph.w, scaleX, smooth);
+    const [y0, y1, padY] = glyphAxis(originY, top, top + glyph.h, scaleY, smooth);
+    if (x1 <= x0 || y1 <= y0) return false;
+    const du = (padX * (glyph.u1 - glyph.u0)) / glyph.w;
+    const dv = (padY * (glyph.v1 - glyph.v0)) / glyph.h;
+    const u0 = glyph.u0 - du, u1 = glyph.u1 + du;
+    const v0 = glyph.v0 - dv, v1 = glyph.v1 + dv;
+    data[offset + 0] = x0;
+    data[offset + 1] = y0;
+    data[offset + 2] = u0;
+    data[offset + 3] = v0;
+    data[offset + 4] = x1;
+    data[offset + 5] = y0;
+    data[offset + 6] = u1;
+    data[offset + 7] = v0;
+    data[offset + 8] = x1;
+    data[offset + 9] = y1;
+    data[offset + 10] = u1;
+    data[offset + 11] = v1;
+    data[offset + 12] = x0;
+    data[offset + 13] = y1;
+    data[offset + 14] = u0;
+    data[offset + 15] = v1;
+    return true;
+}

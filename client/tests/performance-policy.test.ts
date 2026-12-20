@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ConfigManager } from "../runelite/client/config/ConfigManager";
-import { PerformanceConfig, PerformanceMode, isWebGPURendererActive } from "../game/performance/PerformanceConfig";
+import { PerformanceConfig, PerformanceMode } from "../game/performance/PerformanceConfig";
 import {
     computePerformancePolicy,
     getWorkerPerformancePolicy,
@@ -115,14 +115,5 @@ assert.deepEqual(getWorkerPerformancePolicy(), {
     sceneChunkMaxSquares: 2,
     sceneChunkMaxBytes: 64 << 20,
 });
-
-// WebGPU has no scene-resolution scaling yet: the control is disabled and says so.
-(globalThis as any).__osrsClient = { renderer: { type: "webgpu" } };
-assert.equal(isWebGPURendererActive(), true);
-assert.equal(PerformanceConfig.items.sceneResolution.disabled?.(), true);
-assert.match(PerformanceConfig.items.sceneResolution.disabledReason ?? "", /follow-up/);
-(globalThis as any).__osrsClient = { renderer: { type: "webgl" } };
-assert.equal(PerformanceConfig.items.sceneResolution.disabled?.(), false);
-delete (globalThis as any).__osrsClient;
 
 console.log("performance policy: tier table, Auto rule, overrides and worker payload");

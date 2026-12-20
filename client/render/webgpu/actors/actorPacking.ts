@@ -76,6 +76,7 @@ export function shouldRenderServerNpc(
     const ecs = client.npcEcs;
     if (!ecs.isActive(ecsId) || !ecs.isLinked(ecsId)) return false;
     if ((ecs.getWorldViewId(ecsId) | 0) >= 0) return false;
+    if (client.clientPlugins?.hideActor?.("npc", ecsId)) return false;
     if (!getEffectiveNpcType(client, ecs.getNpcTypeId(ecsId) | 0)) return false;
     return (
         (ecs.getMapX(ecsId) | 0) === (map.mapX | 0) && (ecs.getMapY(ecsId) | 0) === (map.mapY | 0)
@@ -287,7 +288,7 @@ export function getRenderPlayersForMap(
         const pid = activePid | 0;
         if (!renderSelf && controlledPid !== undefined && pid === controlledPid) continue;
         if ((pe.getWorldViewId(pid) | 0) >= 0) continue;
-        if (pe.getIsHidden(pid)) continue;
+        if (pe.getIsHidden(pid) || client.clientPlugins?.hideActor?.("player", pid)) continue;
 
         const px = pe.getX(pid) | 0;
         const py = pe.getY(pid) | 0;
@@ -527,17 +528,15 @@ export function stepNpcSequenceTrack(
     let frameAdvanced = false;
     let cleared = false;
 
-    if (fi >= safeFrameCount) {
-        fi = 0;
-    }
-
     if (!seqType) {
-        const currLen = ((lengths ? lengths[fi] : 0) ?? 0) | 0;
         tick = (tick + 1) | 0;
-        if (tick > currLen) {
-            tick = 1;
-            fi++;
-            frameAdvanced = true;
+        if (fi < safeFrameCount) {
+            const currLen = ((lengths ? lengths[fi] : 0) ?? 0) | 0;
+            if (tick > currLen) {
+                tick = 1;
+                fi++;
+                frameAdvanced = true;
+            }
         }
         if (fi >= safeFrameCount) {
             if (clearOnFinish) {
@@ -589,12 +588,14 @@ export function stepNpcSequenceTrack(
     const frameStep = (seqType.frameStep ?? -1) | 0;
     const maxLoops = (seqType.maxLoops ?? 0) | 0;
     tick = (tick + 1) | 0;
-    const safeFrameIndex = lengths ? Math.min(fi, Math.max(0, lengths.length - 1)) : fi;
-    const currLen = ((lengths ? lengths[safeFrameIndex] : 0) ?? 0) | 0;
-    if (tick > currLen) {
-        tick = 1;
-        fi++;
-        frameAdvanced = true;
+    if (fi < safeFrameCount) {
+        const safeFrameIndex = lengths ? Math.min(fi, Math.max(0, lengths.length - 1)) : fi;
+        const currLen = ((lengths ? lengths[safeFrameIndex] : 0) ?? 0) | 0;
+        if (tick > currLen) {
+            tick = 1;
+            fi++;
+            frameAdvanced = true;
+        }
     }
 
     if (fi >= safeFrameCount) {
@@ -774,39 +775,51 @@ function stepNpcClient(client: OsrsClient, id: number, stepCycle: number): void 
     const seqId = ecs.getSeqId(id) | 0;
     const seqDelay = ecs.getSeqDelay?.(id) | 0;
     const { movementSeqId } = resolveNpcMovementSequenceIds(client, ecs, id);
+    const nextMovementSeqId = movementSeqId | 0;
     const currentMovementSeqId = ecs.getMovementSeqId?.(id) | 0;
-    if ((movementSeqId | 0) !== (currentMovementSeqId | 0)) {
-        ecs.setMovementSeqId?.(id, movementSeqId | 0);
-        ecs.setMovementFrameIndex?.(id, 0);
-        ecs.setMovementAnimTick?.(id, 0);
-        ecs.setMovementLoopCount?.(id, 0);
+    if (nextMovementSeqId !== currentMovementSeqId) {
+        // OSRS: movement frames are NOT reset on seq change between valid sequences;
+        // bounds checks in stepping reset if needed.
+        ecs.setMovementSeqId?.(id, nextMovementSeqId);
     }
 
-    const movementInfo = resolveNpcSequenceFrameInfo(client, movementSeqId | 0);
-    const movementStep = stepNpcSequenceTrack(
-        ecs.getMovementFrameIndex?.(id) | 0,
-        ecs.getMovementAnimTick?.(id) | 0,
-        ecs.getMovementLoopCount?.(id) | 0,
-        movementInfo.frameCount,
-        movementInfo.lengths,
-        movementInfo.seqType,
-        false,
-    );
-    ecs.setMovementFrameIndex?.(id, movementStep.frameIndex | 0);
-    ecs.setMovementAnimTick?.(id, movementStep.animTick | 0);
-    ecs.setMovementLoopCount?.(id, movementStep.loopCount | 0);
+    if (nextMovementSeqId < 0) {
+        if (
+            (ecs.getMovementFrameIndex?.(id) | 0) !== 0 ||
+            (ecs.getMovementAnimTick?.(id) | 0) !== 0 ||
+            (ecs.getMovementLoopCount?.(id) | 0) !== 0
+        ) {
+            ecs.setMovementFrameIndex?.(id, 0);
+            ecs.setMovementAnimTick?.(id, 0);
+            ecs.setMovementLoopCount?.(id, 0);
+        }
+    } else {
+        const movementInfo = resolveNpcSequenceFrameInfo(client, nextMovementSeqId);
+        const movementStep = stepNpcSequenceTrack(
+            ecs.getMovementFrameIndex?.(id) | 0,
+            ecs.getMovementAnimTick?.(id) | 0,
+            ecs.getMovementLoopCount?.(id) | 0,
+            movementInfo.frameCount,
+            movementInfo.lengths,
+            movementInfo.seqType,
+            false,
+        );
+        ecs.setMovementFrameIndex?.(id, movementStep.frameIndex | 0);
+        ecs.setMovementAnimTick?.(id, movementStep.animTick | 0);
+        ecs.setMovementLoopCount?.(id, movementStep.loopCount | 0);
 
-    if (movementStep.frameAdvanced && movementInfo.seqType?.frameSounds?.size) {
-        try {
-            client.handleSeqFrameSounds(movementInfo.seqType, movementStep.frameIndex | 0, {
-                position: {
-                    x: npcWorldX,
-                    y: npcWorldY,
-                    z: (ecs.getLevel(id) | 0) * 128,
-                },
-                isLocalPlayer: false,
-            });
-        } catch {}
+        if (movementStep.frameAdvanced && movementInfo.seqType?.frameSounds?.size) {
+            try {
+                client.handleSeqFrameSounds(movementInfo.seqType, movementStep.frameIndex | 0, {
+                    position: {
+                        x: npcWorldX,
+                        y: npcWorldY,
+                        z: (ecs.getLevel(id) | 0) * 128,
+                    },
+                    isLocalPlayer: false,
+                });
+            } catch {}
+        }
     }
 
     if (seqId >= 0 && seqDelay === 0 && ecs.hasSeqStartedBy(id, stepCycle)) {
@@ -935,7 +948,7 @@ export class ActorTileSelection {
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        if (pe.getIsHidden(pid | 0)) {
+        if (pe.getIsHidden(pid | 0) || client.clientPlugins?.hideActor?.("player", pid)) {
             return false;
         }
         if (!isPlayerSceneTileMarkerCandidate(client, pid)) {
@@ -1052,7 +1065,7 @@ export class ActorTileSelection {
 
     private registerPlayer(client: OsrsClient, pid: number, priority: number): void {
         const pe = client.playerEcs;
-        if (pe.getIsHidden(pid | 0)) return;
+        if (pe.getIsHidden(pid | 0) || client.clientPlugins?.hideActor?.("player", pid)) return;
         this.register(
             "player",
             pid | 0,

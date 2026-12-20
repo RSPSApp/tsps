@@ -136,6 +136,9 @@ module.exports = function createTrail(ctx) {
       const evelot = scenes.actor(scene, EVELOT_FIGHT, EVELOT_START, [2647, 3202]);
       // "Ancient Magicks will not freeze her." (Wiki, Evelot)
       evelot?.setFlag?.("combat:unfreezable");
+      // "she uses routefinding and therefore cannot be safespotted" (Wiki, Evelot;
+      // Combat.SMART_PATHING_FLAG).
+      evelot?.setFlag?.("combat:smart-pathing");
       fights.set(player, { npc: evelot, attacks: 0, engaged: false, won: false });
       scenes.controls(player, true, false);
       ctx.cutsceneWalk(player, [2640, 3202, 0]);

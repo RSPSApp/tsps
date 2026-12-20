@@ -69,7 +69,7 @@ test("rows listed under the Wiki's Scenery object spawns heading are never groun
  assert.equal(result.report.counts["scenery-object-spawn"],1);
 });
 test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
- const owned=[row({page:"Saw",id:8794,x:1212,y:3093,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
+ const owned=[row({page:"Death rune",id:560,x:2500,y:2967,members:true}),row({page:"Knife",id:946,x:1646,y:3095,members:true}),
   row({page:"Wine of Zamorak",id:245,x:3018,y:10353,members:true}),
   row({page:"Tinderbox",id:590,x:3280,y:5347,members:true,location:"[[Chambers of Xeric]]"})];
  const result=importSpawns(source(owned),[]);
@@ -77,6 +77,17 @@ test("quest-owned tiles and instanced raid rows stay with their plugins",()=>{
  assert.equal(result.report.counts["area-owned-or-instance-integration"],4);
  assert.ok(result.report.rows.every(r=>typeof r.owner==="string"&&r.owner.length));
  assert.equal(importSpawns(source([row({page:"Saw",id:8794,x:2865,y:2327,members:true})]),[]).report.counts.added,1);
+});
+test("Scrambled!'s hammer, saw and second plank are world spawns the importer writes (#8550)",()=>{
+ // rsprox 231/03072 (tick 452, before the quest starts at 536) and 237/01106 (tick 4485, quest at 4587) add all three
+ // on zone loads, public and permanent, so they are not Scrambled.Quest.js's to lay.
+ const rows=[row({page:"Hammer",id:2347,x:1207,y:3108,members:true,location:"[[Tal Teklan]]"}),
+  row({page:"Saw",id:8794,x:1212,y:3093,members:true,location:"[[Tal Teklan]]"}),
+  row({page:"Plank",id:960,x:1238,y:3076,members:true,location:"[[Tlati Rainforest]]"})];
+ const result=importSpawns(source(rows),[]);
+ assert.equal(result.report.counts.added,3);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn,d.members]),
+  [[2347,1207,3108,100,true],[8794,1212,3093,100,true],[960,1238,3076,100,true]]);
 });
 test("known owners/instances deferred without banning every quest region",()=>{
  const result=importSpawns(source([row({id:560,x:2500,y:2967,page:"Death rune"}),
@@ -344,6 +355,39 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a capture-measured respawn replaces the infobox timer on its own row only",()=>{
+ const blue=row({page:"Blue cog",id:22,x:2574,y:9633,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const black=row({page:"Black cog",id:21,x:2613,y:9639,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy=(id,x,y)=>({id,location:{x,y,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"});
+ const result=importSpawns(source([blue,black]),[legacy(22,2574,9633),legacy(21,2613,9639)]);
+ assert.deepEqual(result.definitions.map(d=>d.respawn),[91,100]);
+ assert.deepEqual(importSpawns(source([blue,black]),result.definitions).definitions,result.definitions);
+});
+
+test("committed blue cog and rat poison respawn in the 91 ticks the recording measures",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(id,x,y)=>data.filter(d=>d.id===id&&d.location.x===x&&d.location.y===y&&d.location.z===0);
+ assert.deepEqual(at(22,2574,9633).map(d=>d.respawn),[91]);
+ assert.deepEqual(at(24,2564,9662).map(d=>d.respawn),[91]);
+ assert.deepEqual([[21,2613,9639],[23,2583,9613]].flatMap(([i,x,y])=>at(i,x,y).map(d=>d.respawn)),[100,100]);
+});
+
+test("a capture-confirmed tile moves the source row and its legacy spawn together, once",()=>{
+ const white=row({page:"White cog",id:20,x:2578,y:9655,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
+ const legacy={id:20,location:{x:2578,y:9655,z:0},amt:1,respawn:100,members:true,description:"UNDIFINED"};
+ const result=importSpawns(source([white]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,location:{x:2577,y:9655,z:0}}]);
+ assert.equal(result.report.counts["existing-exact"],1);
+ assert.deepEqual(importSpawns(source([white]),result.definitions).definitions,result.definitions);
+ const elsewhere={...legacy,location:{x:2600,y:9655,z:0}};
+ assert.deepEqual(importSpawns(source([white]),[elsewhere]).definitions.find(d=>d.location.x===2600),elsewhere,"another tile is not moved");
+});
+
+test("committed white cog spawns where the recordings add it",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.id===20).map(d=>d.location),[{x:2577,y:9655,z:0}]);
+});
+
 test("committed swapped tiles hold only the item the captures show",()=>{
  const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
  const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
@@ -352,6 +396,13 @@ test("committed swapped tiles hold only the item the captures show",()=>{
  assert.deepEqual(at(2691,3203),[1895]);
  assert.deepEqual(at(2691,3218),[1895]);
  assert.deepEqual(at(3042,3952),[2333]);
+});
+
+test("committed Kalphite Hive cactus sits at 3470,9502 as recording 224/01511 shows, not 9500",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual(at(3470,9502),[3138]);
+ assert.deepEqual(at(3470,9500),[]);
 });
 
 
@@ -374,12 +425,12 @@ test("audited dungeon display coordinates project before legacy matching, withou
 });
 
 
-test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors",async()=>{
+test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive's real floors (3470,9502 per recording 224/01511)",async()=>{
  const areas=await loadProjectedMapAreas();
  const display=[[3179,9421],[3182,9428],[3186,9437],[3191,9411],[3198,9445],[3172,9484],[3173,9480],[3177,9477]];
  const rows=display.map(([x,y])=>row({id:3138,x,y,plane:0,members:true,row_parameters:[{name:"mapID",value:"42"}]}));
  const result=projectMapSpawns(source(rows),[],areas);
  assert.deepEqual(result.source.rows.map(r=>[r.x,r.y,r.plane]),[
-  [3467,9493,0],[3470,9500,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
+  [3467,9493,0],[3470,9502,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
   [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
 });

@@ -18,6 +18,7 @@
  *
  * Not played: the vault's walk-in camera beyond its first shot.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
@@ -280,6 +281,9 @@ module.exports = function createOpening(api, ctx) {
     guardian.setFlag?.("combat:unfreezable");
     guardian.setMaxHitpoints?.(GUARDIAN.shieldMax);
     guardian.setHitpoints?.(GUARDIAN.shieldMax);
+    // rsprox 1703 (revision 226) [1035-1203]: x1.00 combat and Hitpoints XP in both forms, through
+    // every swap, where the formula on the body's 200 hitpoints gives 2.5%.
+    guardian.setCombatXpMultiplier?.(1);
     const cycle = api.core.World.getProcessCycle?.() ?? 0;
     guardian.__dt2Guardian = {
       shielded: true, bodyHp: GUARDIAN.bodyMax, lastDamage: cycle, nextAttack: cycle + GUARDIAN.attackTicks,
@@ -376,7 +380,7 @@ module.exports = function createOpening(api, ctx) {
           }
         }
         sender.sendAreaSound?.(GUARDIAN.rockSound, centre.x, centre.y, centre.z, 1, GUARDIAN.rockSoundDelay, 3);
-        for (const slot of [0, 1, 2]) sender.sendCameraShake?.(slot, 5, 0, 0);
+        for (const slot of [0, 1, 2]) CameraShake.send(sender, "combat", slot, 5, 0, 0);
         sender.sendSoundEffect(GUARDIAN.rockShake, 5, 0, 255);
       });
     } else {

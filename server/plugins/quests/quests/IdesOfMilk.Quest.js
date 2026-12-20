@@ -678,7 +678,6 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (!npc) return;
     arena.bull = npc;
     arena.bossMusic = true;
-    npc.setCombatXpMultiplier(2);
     arena.meleeRemaining = quest.isComplete(arena.player) ? 4 + Math.floor(Math.random() * 2) : 3;
     arena.nextSpecial = quest.isComplete(arena.player) && Math.random() < 0.5 ? "stomp" : "charge";
     arena.stompsRemaining = 0;
@@ -860,7 +859,6 @@ module.exports = function registerIdesOfMilkQuest(api) {
       arena.detach(target);
       api.removeNpc(target);
       demonic.__skipDefaultRespawn = true;
-      demonic.setCombatXpMultiplier(2);
       demonic.setStatDrainImmune(true); // Wiki: Demonic Brutus is immune to stat drains
       arena.bull = demonic;
       arena.demonic = true;

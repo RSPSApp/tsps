@@ -62,8 +62,14 @@ function pieces(image) {
   return Array.from({ length: CELLS - 1 }, (_, index) => byIndex.get(index));
 }
 
-function boxTrail(player, slot = null) {
+/**
+ * The trail whose puzzle box the player holds: the box in inventory `slot` when given, or the box
+ * of `session` (the one on the interface). A player can carry one box per tier, so without either
+ * this is the first box in inventory order.
+ */
+function boxTrail(player, { slot = null, session = null } = {}) {
   for (const trail of Runtime.trails(player)) {
+    if (session && (trail.tier.name !== session.tier || trail.state.token !== session.token)) continue;
     const boxSlot = Runtime.puzzleSlot(player, trail);
     if (boxSlot < 0 || slot != null && boxSlot !== slot) continue;
     const item = player.getInventory().getItems()[boxSlot];
@@ -73,7 +79,8 @@ function boxTrail(player, slot = null) {
 }
 
 function sameBox(session, trail) {
-  return session?.token === trail.state.token && session.completed === trail.state.completed && session.row === trail.state.row;
+  return session?.tier === trail.tier.name && session.token === trail.state.token &&
+    session.completed === trail.state.completed && session.row === trail.state.row;
 }
 
 /** Reopening a box keeps its board; a later step in the same trail gets a new one. */
@@ -81,7 +88,7 @@ function boardFor(player, trail) {
   const session = boards.get(player);
   if (sameBox(session, trail)) return session.board;
   const board = trail.state.solved ? solvedBoard() : scramble();
-  boards.set(player, { token: trail.state.token, completed: trail.state.completed, row: trail.state.row, board });
+  boards.set(player, { tier: trail.tier.name, token: trail.state.token, completed: trail.state.completed, row: trail.state.row, board });
   return board;
 }
 
@@ -93,7 +100,7 @@ function sendBoard(player, image, board) {
 
 function open(event) {
   const { player } = event;
-  const trail = boxTrail(player, event.slot);
+  const trail = boxTrail(player, { slot: event.slot });
   if (!trail) return false;
   if (trail.state.solved) { Dialogue.mesbox(player, ALREADY_SOLVED); return true; }
   // The interface is shared with other puzzles (Monkey Madness I's reinitialisation panel): drop their claim on it.
@@ -111,8 +118,11 @@ function open(event) {
 
 function click({ player, slot }) {
   if (!shown.has(player)) return;
-  const trail = boxTrail(player);
+  // The box on the interface, not the first box in the inventory: a player holding a hard and a
+  // master box who opened the later one had every click dropped here while the client, which
+  // predicts each slide, still drew the piece moving (issue 8558).
   const session = boards.get(player);
+  const trail = session && boxTrail(player, { session });
   if (!trail || !sameBox(session, trail) || !Number.isInteger(slot)) return;
   if (!trail.state.solved && slide(session.board, slot) && isSolved(session.board)) {
     trail.item.setMetaValue(Runtime.metaKey(trail.tier), { ...trail.state, solved: true });

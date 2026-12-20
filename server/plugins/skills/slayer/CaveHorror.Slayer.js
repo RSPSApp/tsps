@@ -21,6 +21,8 @@ const ICON_ATTACK_SPEED = { kick: 4, scream: 5 };
 const UNPROTECTED_ATTACK_SPEED = 4;
 const SCREAM_CHANCE_WITH_ICON = 0.5;
 const WITCHWOOD_ICON = "Witchwood icon";
+/** The cave horrors, by NpcIdentifiers name (the player SDK's skillMethods reads these and the icon for its `needs`). */
+const CAVE_HORRORS = ["CAVE_HORROR", "CAVE_HORROR_2", "CAVE_HORROR_3", "CAVE_HORROR_4", "CAVE_HORROR_5"];
 
 let core = null;
 /** NPC -> whether its next attack is the scream, decided when its attack speed is asked for (icon only). */
@@ -99,14 +101,8 @@ function createMethod() {
 
 function attach(api) {
   const { NpcIdentifiers } = api.core;
-  const ids = [
-    NpcIdentifiers.CAVE_HORROR,
-    NpcIdentifiers.CAVE_HORROR_2,
-    NpcIdentifiers.CAVE_HORROR_3,
-    NpcIdentifiers.CAVE_HORROR_4,
-    NpcIdentifiers.CAVE_HORROR_5,
-  ];
+  const ids = CAVE_HORRORS.map((key) => NpcIdentifiers[key]);
   api.registerNpcCombatMethodProvider(ids, createMethod(), { singleton: false });
 }
 
-module.exports = { init, attach, screamDamage, wearsIcon };
+module.exports = { init, attach, screamDamage, wearsIcon, WITCHWOOD_ICON, CAVE_HORRORS };

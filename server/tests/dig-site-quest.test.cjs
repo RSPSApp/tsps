@@ -242,7 +242,7 @@ test("the examiner replaces a lost trowel, and only a lost one", async (t) => {
   assert.equal(count(f, I.TROWEL), 1);
 });
 
-test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task (rsprox 90 t7651)", async (t) => {
+test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task as that line shows (rsprox 227/00090 t7651)", async (t) => {
   const f = actor(t, 0);
   const I = core.ItemIdentifiers;
   const tasks = [];
@@ -256,6 +256,59 @@ test("a belt buckle shown to Terry gets his line, stays, and completes the Leagu
   assert.deepEqual(tasks, ["provide-terry-a-buckle"]);
 });
 
+test("the belt buckle task waits for the player's Continue, and a dismissed chat never awards it", async (t) => {
+  const I = core.ItemIdentifiers;
+  const tasks = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PM, name, request, ...rest); };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  const start = (f) => {
+    const npc = core.NPC.create(TERRY, f.player.getLocation().clone());
+    const slot = f.player.getInventory().getSlotForItemId(I.BELT_BUCKLE);
+    PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId: TERRY, targetIndex: 0,
+      item: f.player.getInventory().forSlot(slot), itemId: I.BELT_BUCKLE, slot, interfaceId: 149, handled: false });
+  };
+  const waiting = actor(t, 0);
+  waiting.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  start(waiting);
+  assert.match(waiting.player.getDialogueManager().getCurrent().getText(), /unusual item/, "the player's line first");
+  assert.deepEqual(tasks, [], "not at the item use");
+  await resume(waiting);
+  assert.match(waiting.player.getDialogueManager().getCurrent().getText(), /belt buckle/, "Terry's line");
+  assert.deepEqual(tasks, ["provide-terry-a-buckle"], "as his line shows");
+  tasks.length = 0;
+  const leaving = actor(t, 0);
+  leaving.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  start(leaving);
+  leaving.player.closeInterruptibleInterfaces();
+  assert.deepEqual(tasks, [], "closed on the player's line");
+  assert.equal(count(leaving, I.BELT_BUCKLE), 1);
+});
+
+test("Terry takes the talisman and gives the letter on his last line; closing the chat sooner keeps the talisman", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = actor(t, 5);
+  f.player.getInventory().adds(I.ANCIENT_TALISMAN, 1);
+  const npc = core.NPC.create(TERRY, f.player.getLocation().clone());
+  f.messages.length = 0;
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: TERRY, action: "Talk-to", clickType: 1, handled: false });
+  // 243/920849 t3469, 923068 t13770, 923372 t5387: talisman, letter and flag all change on the last Continue.
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 1, "still held while Terry is talking");
+  assert.equal(count(f, I.INVITATION_LETTER), 0, "not while Terry is still talking");
+  f.player.closeInterruptibleInterfaces();
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 1, "closing early keeps the talisman");
+  assert.equal(count(f, I.INVITATION_LETTER), 0);
+  assert.notEqual(f.player.getAttribute("dig-site:expert-letter"), true, "no letter flag");
+  assert.deepEqual(f.messages, []);
+  const shafts = require("../plugins/quests/digsite/Shafts.DigSite");
+  assert.equal(shafts.answerCondition({ player: f.player, npcId: TERRY, stepId: "15z9zB" }), false, "no lost-letter answer");
+  await talk(f, TERRY);
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 0, "shown again, Terry takes it on his last line");
+  assert.equal(count(f, I.INVITATION_LETTER), 1);
+  assert.equal(f.player.getAttribute("dig-site:expert-letter"), true);
+  assert.deepEqual(f.messages, ["The expert hands you a letter."]);
+});
+
 test("Terry takes only what he is shown, and the finale runs from invitation to gold bars", async (t) => {
   const f = actor(t, 5);
   const I = core.ItemIdentifiers;
@@ -266,9 +319,11 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   assert.equal(quest().getStage(player), 5, "talking alone advances nothing");
 
   player.getInventory().adds(I.ANCIENT_TALISMAN, 1);
+  f.messages.length = 0;
   await talk(f, TERRY);
   assert.equal(count(f, I.ANCIENT_TALISMAN), 0);
   assert.equal(count(f, I.INVITATION_LETTER), 1);
+  assert.deepEqual(f.messages, ["The expert hands you a letter."], "243/920849 tick 3469");
   assert.equal(quest().getStage(player), 5);
 
   await useOnNpc(f, I.INVITATION_LETTER, WORKMAN);
@@ -286,22 +341,40 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
   assert.ok(f.messages.includes("You need a Herblore level of 6 to mix these."));
   player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, 10, false);
+  f.messages.length = 0;
+  const mixSounds = [];
+  const mixAnims = [];
+  t.mock.method(player.getPacketSender(), "sendSound", (id) => { mixSounds.push(id); return player.getPacketSender(); });
+  t.mock.method(player, "performAnimation", (a) => { mixAnims.push(a.getId()); });
   mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
   mix(f, I.MIXED_CHEMICALS, I.GROUND_CHARCOAL);
   mix(f, I.ARCENIA_ROOT, I.MIXED_CHEMICALS_2);
   assert.equal(count(f, I.CHEMICAL_COMPOUND), 1);
+  // 243/920849 ticks 3885, 3893, 3899.
+  assert.deepEqual(f.messages, ["You mix the nitrate powder into the liquid.", "It has produced a foul mixture.",
+    "You mix the charcoal into the liquid.", "It has produced an even fouler mixture.",
+    "You mix the root into the mixture.", "You produce a potentially explosive compound."]);
+  assert.deepEqual(mixSounds, [2412, 2412, 2608]);
+  assert.deepEqual(mixAnims, [363, 363, 363]);
+  t.mock.restoreAll();
 
   player.closeInterruptibleInterfaces();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3378, 9825);
+  core.RegionManager.loadMapFiles(3366, 9767);
+  player.setLocation(new core.Location(3378, 9825, 0));
   assert.equal(useOnObject(f, I.CHEMICAL_COMPOUND, 2362, 3378, 9824), true);
   assert.equal(quest().getStage(player), 7);
   await play(f);
   assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
-  for (let i = 0; i < 40 && quest().getStage(player) !== 8; i++) {
-    if (player.getDialogueManager().getCurrent()?.getText?.()) await resume(f);
-    core.TaskManager.process();
-  }
   assert.equal(quest().getStage(player), 8);
-  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3369, 9763]);
+  await resume(f);
+  player.getMovementQueue().process();
+  for (let i = 0; i < 11; i++) {
+    core.TaskManager.process();
+    player.getMovementQueue().process();
+  }
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3366, 9767]);
   await play(f);
 
   PM.emitObjectInteraction({ player, object: { getId: () => 17367, getLocation: () => new core.Location(3373, 9746, 0) },
@@ -320,6 +393,28 @@ test("Terry takes only what he is shown, and the finale runs from invitation to 
   await talk(f, TERRY, ["No thanks."]);
   assert.equal(count(f, I.GOLD_BAR), 2, "a repeat visit pays nothing");
   assert.equal(count(f, I.ANCIENT_TALISMAN), 0);
+});
+
+test("the museum shows the talisman and tablet once the quest is complete, at once and after a relog (#7366)", async (t) => {
+  const f = actor(t, 8);
+  const sent = new Map();
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendVarbit", (varbit, value) => { sent.set(varbit, value); return sender; });
+  const cases = () => [sent.get(3644), sent.get(3643)];
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(cases(), [0, 0], "vm_digsite_talisman and vm_digsite_tablet before the quest is done");
+  f.player.getInventory().adds(core.ItemIdentifiers.STONE_TABLET, 1);
+  await useOnNpc(f, core.ItemIdentifiers.STONE_TABLET, TERRY);
+  assert.equal(quest().getStage(f.player), 9);
+  assert.deepEqual(cases(), [1, 1]);
+  // Completed away from Terry (::quest, a quest pack): onReward still sends them.
+  quest().setStage(f.player, 8);
+  sent.clear();
+  quest().complete(f.player);
+  assert.deepEqual(cases(), [1, 1]);
+  sent.clear();
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(cases(), [1, 1]);
 });
 
 test("a lost stone tablet is back on its plinth", (t) => {
@@ -422,28 +517,54 @@ function chemicalChest(t, stage = 6) {
       core.TaskManager.process();
     }
   };
+  // One World cycle in its order: tasks first, then the player's turn (movement, then walk-to).
+  const cycle = () => {
+    core.TaskManager.process();
+    f.player.getMovementQueue().process();
+    core.TaskManager.processWalkTo(f.player.getIndex());
+  };
   const use = async (itemId, objectId = 2361, slot = f.player.getInventory().getSlotForItemId(itemId), target = at) => {
     await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16,
       objectId, itemId, slot, x: target.getX(), y: target.getY() }]);
     f.connection.processTurnPackets();
   };
-  return { ...f, chest, tick, use, at };
+  return { ...f, chest, tick, cycle, use, at };
 }
 
 test("the Dig Site chest key item packet opens the chemical chest and permits Search", async (t) => {
   const f = chemicalChest(t);
   const I = core.ItemIdentifiers;
   f.player.getInventory().adds(I.CHEST_KEY_2, 1);
+  const sounds = [];
+  const anims = [];
+  t.mock.method(f.player.getPacketSender(), "sendSound", (id) => { sounds.push(id); return f.player.getPacketSender(); });
+  t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
   await f.use(I.CHEST_KEY_2);
-  f.tick();
+  // 243/920849 ticks 3741-3743 (and 923068, 923198, 923372): message and locked sound, then the
+  // opening animation and chest sound, then the open chest with the key gone.
+  for (let i = 0; i < 12 && !f.messages.includes("You use the key in the chest."); i++) f.cycle();
+  assert.ok(f.messages.includes("You use the key in the chest."));
+  assert.deepEqual(sounds, [2402]);
+  assert.deepEqual(anims, []);
+  assert.ok(f.chest(2361), "still shut on the message tick");
+  assert.equal(count(f, I.CHEST_KEY_2), 1);
+  f.cycle();
+  assert.deepEqual(sounds, [2402, 52]);
+  assert.deepEqual(anims, [536]);
+  assert.ok(f.chest(2361), "still shut on the animation tick");
+  f.cycle();
   assert.ok(f.chest(2360), "key-on-chest opens the real map object");
   assert.equal(f.chest(2361), null, "the closed chest is replaced");
-  assert.equal(count(f, I.CHEST_KEY_2), 1, "the existing reusable key is retained");
+  assert.equal(count(f, I.CHEST_KEY_2), 0, "the key is used up");
+  t.mock.restoreAll();
   clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
   assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing Search grants the powder");
   f.player.closeInterruptibleInterfaces();
   clickLoc(f, 2360, f.at.getX(), f.at.getY(), "Search", f.chest(2360));
   assert.equal(count(f, I.CHEMICAL_POWDER), 1, "existing duplicate guard remains");
+  f.player.closeInterruptibleInterfaces();
+  await talk(f, 3629, ["How could I move a large pile of rocks?"]);
+  assert.equal(count(f, I.CHEST_KEY_2), 1, "Doug hands over another key");
 });
 
 test("chemical chest item packets reject the wrong or missing key and another chest ID", async (t) => {
@@ -568,23 +689,58 @@ function level3Soil(t, stage = 5, [minX, minY, maxX, maxY] = [3350, 3404, 3357, 
       x: soil.getLocation().getX(), y: soil.getLocation().getY()}]);
     core.World.process();
   };
-  const tick = (n = 4) => { for (let i = 0; i < n; i++) core.World.process(); };
+  const tick = (n = 6) => { for (let i = 0; i < n; i++) core.World.process(); };
   return {...f, soil, use, tick};
 }
 
-test("level-3 soil ordinary loot comes from the item packet after four World ticks", async (t) => {
+// Recordings 243/923372 tick 4024-4030 (level 3) and 243/923406 tick 1684-1690 (level 1).
+const digLines = f => f.messages.filter(m => !m.startsWith("You have unlocked a new music track"));
+test("level-3 soil says it digs and gives the XP at once, then names and cleans the find six ticks later", async (t) => {
   const f = level3Soil(t);
   const I = core.ItemIdentifiers;
   t.mock.method(Math, "random", () => 2.5 / 20); // Belt buckle, not the talisman slot.
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  const busyId = core.CacheDefinitions.getVarbitId("busy"), busy = [];
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { if (id === busyId) busy.push(value); return sendVarbit(id, value); });
   const beforeXp = f.player.getSkillManager().getExperience(core.Skill.MINING);
   await f.use();
-  f.tick(3);
-  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the existing work delay");
-  f.tick();
-  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "the actual dig completed");
+  assert.deepEqual(digLines(f), ["You dig through the earth..."]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8, "XP on the click");
+  assert.deepEqual(busy, [], "not busy on the click tick");
+  f.tick(1);
+  assert.deepEqual(busy, [1], "busy the tick after the click");
+  f.tick(4);
+  assert.deepEqual(busy, [1], "still busy before the find");
+  assert.equal(count(f, I.BELT_BUCKLE), 0, "not before the sixth tick");
+  assert.equal(digLines(f).length, 1);
+  f.tick(1);
+  assert.deepEqual(busy, [1, 0], "busy clears on the find tick");
   assert.equal(count(f, I.BELT_BUCKLE), 1, "ordinary soil loot, not just the quest talisman");
+  assert.deepEqual(digLines(f), ["You dig through the earth...", "You find a belt buckle.",
+    "You carefully clean your find with the specimen brush."]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.MINING) - beforeXp, 8);
+  assert.deepEqual(sounds, [], "no digsite_dig_trowel at a level 3 dig");
 });
 
+test("level-1 soil names its find without the brush line and plays digsite_dig_trowel", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = level3Soil(t, 3, [3367, 3403, 3372, 3414]);
+  [I.LEATHER_GLOVES, I.LEATHER_BOOTS].forEach((id, i) => f.player.getEquipment().setItem(i, new core.Item(id, 1)));
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  for (const [slot, text] of [[5, "You find an old tooth."], [9, "You find some bones."], [11, "You find nothing."]]) {
+    t.mock.method(Math, "random", () => (slot + 0.5) / 12);
+    f.messages.length = 0;
+    await f.use();
+    f.tick();
+    assert.deepEqual(digLines(f), ["You dig through the earth...", text]);
+  }
+  assert.deepEqual(sounds, [2376, 2376, 2376]);
+});
 
 test("level-3 soil has the exact twenty ordinary/quest slots and quantities", async (t) => {
   const f = level3Soil(t);
@@ -602,7 +758,7 @@ test("level-3 soil has the exact twenty ordinary/quest slots and quantities", as
     await f.use();
     f.tick();
     if (reward) assert.equal(count(f, reward[0]) - before, reward[1], `slot ${slot}`);
-    else assert.equal(f.messages.at(-1), "You find nothing of interest.");
+    else assert.equal(f.messages.at(-1), "You find nothing.");
     f.player.closeInterruptibleInterfaces();
     // Keep the next independent sample eligible; recovery before Terry is unchanged.
     if (slot === 0) f.player.getInventory().deleteNumber(I.ANCIENT_TALISMAN, 1);
@@ -785,4 +941,282 @@ test("from a tile outside the digging region the tools only say to try another (
   assert.ok(!f.messages.includes("Nothing interesting happens."), f.messages.join(" | "));
   assert.ok(said.some((m) => m.includes("Maybe I should try my trowel")), said.join(" | "));
   assert.ok(said.some((m) => m.includes("Maybe I should try my rock pick")), said.join(" | "));
+});
+
+/** Shared setup for the cavern chemical compound explosion sequence (#7366 item 6). */
+function blastActor(t, stage = 6) {
+  const f = actor(t, stage);
+  const I = core.ItemIdentifiers;
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3378, 9825);
+  core.RegionManager.loadMapFiles(3366, 9767);
+  f.player.setLocation(new core.Location(3378, 9825, 0));
+  f.player.getInventory().adds(I.CHEMICAL_COMPOUND, 1).adds(I.TINDERBOX, 1);
+  const sender = f.player.getPacketSender();
+  const anims = [];
+  const sounds = [];
+  const shakes = [];
+  let cameraResets = 0;
+  let runEnergyCalls = 0;
+  let runStatusCalls = 0;
+  t.mock.method(f.player, "performAnimation", (a) => { anims.push(a.getId()); });
+  t.mock.method(sender, "sendSound", (id, vol, delay) => { sounds.push([id, vol, delay]); return sender; });
+  t.mock.method(sender, "sendCameraShake", (...args) => { shakes.push(args); return sender; });
+  t.mock.method(sender, "sendCameraReset", () => { cameraResets++; return sender; });
+  t.mock.method(sender, "sendRunEnergy", () => { runEnergyCalls++; return sender; });
+  t.mock.method(sender, "sendRunStatus", () => { runStatusCalls++; return sender; });
+  const at = () => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
+  return {
+    ...f,
+    anims,
+    sounds,
+    shakes,
+    getCameraResets: () => cameraResets,
+    getRunEnergyCalls: () => runEnergyCalls,
+    getRunStatusCalls: () => runStatusCalls,
+    at,
+  };
+}
+
+test("pouring the compound and lighting the bricks play rev-243 animations, sound 1488 and advance varp 131 (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 6);
+  const I = core.ItemIdentifiers;
+
+  assert.equal(useOnObject(f, I.CHEMICAL_COMPOUND, 2362, 3378, 9824), true);
+  assert.deepEqual(f.anims, [827], "kneel/pour animation on spreading the mixture");
+  assert.equal(quest().getStage(f.player), 7);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 0);
+  await play(f);
+
+  f.anims.length = 0;
+  f.sounds.length = 0;
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  assert.deepEqual(f.anims, [733], "human_createfire on lighting the fuse");
+  assert.deepEqual(f.sounds, [[1488, 1, 0]], "strike sound 1488");
+  assert.equal(quest().getStage(f.player), 8, "varp 131 advances 7 -> 8 on strike");
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Whoa! This is going to blow!/);
+  assert.deepEqual(f.at(), [3378, 9825, 0], "no movement before continuing the dialogue");
+
+  // Re-using the tinderbox once stage 8 is set does not re-trigger the strike.
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), false);
+  assert.deepEqual(f.anims, [733]);
+  assert.deepEqual(f.sounds, [[1488, 1, 0]]);
+});
+
+test("continuing the blast runs north then west along the corridor, shakes at +7 and lands at (3366, 9767) at +11 (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 7);
+  const I = core.ItemIdentifiers;
+  // Run starts off with zero energy to verify the scripted run steps at run speed without changing either.
+  f.player.setRunning(false);
+  f.player.setRunEnergyUnits(0);
+
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  f.sounds.length = 0;
+
+  // Tick t+0: player continues "Whoa! This is going to blow! I'd better run!", then movement processes on that tick.
+  await resume(f);
+  assert.notDeepEqual(f.at(), [3369, 9827, 0], "must not instantly teleport to the old entrance tile");
+  f.player.getMovementQueue().process();
+
+  const positions = [f.at()];
+  for (let tick = 1; tick <= 11; tick++) {
+    core.TaskManager.process();
+    if (tick === 4) {
+      const worldInput = { player: f.player, packet: { type: "move" }, handled: false };
+      PM.emitCustomEvent("player:world-input", worldInput);
+      assert.equal(worldInput.handled, true, "player clicks are locked out during the blast run");
+      const tp = { player: f.player, destination: new core.Location(3222, 3222, 0), allow: null };
+      PM.emitCustomEvent("teleport:can-start", tp);
+      assert.equal(tp.allow, false, "teleports are locked out during the blast run");
+    }
+    if (tick === 6) {
+      assert.deepEqual(f.sounds, [], "rumble sound does not fire before tick +7");
+      assert.deepEqual(f.shakes, [], "camera shake does not fire before tick +7");
+    }
+    if (tick === 7) {
+      assert.deepEqual(f.sounds, [[1487, 1, 0]], "sound 1487 fires on tick +7");
+      assert.deepEqual(f.shakes, [
+        [0, 20, 0, 0],
+        [1, 20, 0, 0],
+        [2, 20, 0, 0],
+        [3, 20, 0, 0],
+        [4, 20, 0, 0],
+      ], "camera shake axes 0..4 with random=20 fire on tick +7");
+    }
+    if (tick === 9 || tick === 10) {
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `movement held on tick +${tick}`);
+    }
+    f.player.getMovementQueue().process();
+    positions.push(f.at());
+  }
+
+  // Exact rev-243 path (97746f92 ticks 1070-1081): north to (3378, 9828), pause, west to (3367, 9830), teleport to (3366, 9767).
+  assert.deepEqual(positions, [
+    [3378, 9827, 0], // t+0
+    [3378, 9828, 0], // t+1
+    [3378, 9828, 0], // t+2
+    [3376, 9829, 0], // t+3
+    [3374, 9829, 0], // t+4
+    [3372, 9830, 0], // t+5
+    [3370, 9830, 0], // t+6
+    [3368, 9830, 0], // t+7
+    [3367, 9830, 0], // t+8
+    [3367, 9830, 0], // t+9
+    [3367, 9830, 0], // t+10
+    [3366, 9767, 0], // t+11
+  ]);
+  assert.equal(f.getCameraResets(), 1, "sendCameraReset fires on tick +11");
+  assert.deepEqual(f.sounds, [[1487, 1, 0], [1687, 1, 0]], "explosion sound 1687 fires on tick +11");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "movement is unblocked on tick +11");
+  assert.equal(f.player.getMovementQueue().isScriptedRun(), false, "scripted run clears on tick +11");
+  assert.equal(f.player.isDelayed(), false, "blast delay clears on tick +11");
+  assert.equal(f.player.isRunningReturn(), false, "run toggle stays off");
+  assert.equal(f.player.getRunEnergyUnits(), 0, "run energy stays 0");
+  assert.equal(f.getRunEnergyCalls(), 0, "zero sendRunEnergy packets during scripted run");
+  assert.equal(f.getRunStatusCalls(), 0, "zero sendRunStatus packets during scripted run");
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Wow, that was a big explosion!/);
+  // Continuing the post-explosion line finishes cleanly without re-triggering the blast.
+  await play(f);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+});
+
+test("blast scripted run at 6329 energy emits zero sendRunEnergy drain packets and keeps energy intact (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 7);
+  const I = core.ItemIdentifiers;
+  f.player.setRunning(true);
+  f.player.setRunEnergyUnits(6329);
+
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  await resume(f);
+  assert.equal(f.player.getMovementQueue().isScriptedRun(), true, "scripted run enabled on Continue");
+  assert.equal(f.player.isDelayed(), true, "player delayed during the blast");
+  f.player.getMovementQueue().process();
+
+  const positions = [f.at()];
+  assert.equal(f.player.getRunEnergyUnits(), 6329, "energy unchanged at t+0");
+  for (let tick = 1; tick <= 11; tick++) {
+    core.TaskManager.process();
+    if (tick < 11) assert.equal(f.player.isDelayed(), true, `player stays delayed at t+${tick}`);
+    f.player.getMovementQueue().process();
+    positions.push(f.at());
+    assert.ok(f.player.getRunEnergyUnits() >= 6329, `energy never drops below 6329 at t+${tick}`);
+  }
+
+  assert.deepEqual(positions, [
+    [3378, 9827, 0], // t+0
+    [3378, 9828, 0], // t+1
+    [3378, 9828, 0], // t+2
+    [3376, 9829, 0], // t+3
+    [3374, 9829, 0], // t+4
+    [3372, 9830, 0], // t+5
+    [3370, 9830, 0], // t+6
+    [3368, 9830, 0], // t+7
+    [3367, 9830, 0], // t+8
+    [3367, 9830, 0], // t+9
+    [3367, 9830, 0], // t+10
+    [3366, 9767, 0], // t+11
+  ]);
+  assert.equal(f.getRunEnergyCalls(), 0, "zero sendRunEnergy packets across t+0..t+11");
+  assert.equal(f.getRunStatusCalls(), 0, "zero sendRunStatus packets across t+0..t+11");
+  assert.equal(f.player.getRunEnergyUnits(), 6329, "energy never drained");
+  assert.equal(f.player.isRunningReturn(), true, "run toggle stays on");
+  assert.equal(f.player.getMovementQueue().isScriptedRun(), false, "scripted run cleared after blast");
+  assert.equal(f.player.isDelayed(), false, "delay cleared after blast");
+});
+
+test("toggling run off mid-blast still runs the full corridor to (3367, 9830) and lands at (3366, 9767) (#7366 item 6)", async (t) => {
+  for (const toggleTick of [2, 4]) {
+    const f = blastActor(t, 7);
+    const I = core.ItemIdentifiers;
+    f.player.setRunning(true);
+    f.player.setRunEnergyUnits(6329);
+
+    assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+    await resume(f);
+    f.player.getMovementQueue().process();
+
+    const positions = [f.at()];
+    for (let tick = 1; tick <= 11; tick++) {
+      core.TaskManager.process();
+      if (tick === toggleTick) f.player.setRunning(false);
+      f.player.getMovementQueue().process();
+      positions.push(f.at());
+    }
+
+    assert.deepEqual(positions[8], [3367, 9830, 0], `still reaches (3367, 9830) at t+8 when orb toggled off at t+${toggleTick}`);
+    assert.deepEqual(positions[11], [3366, 9767, 0], `still lands at (3366, 9767) at t+11 when orb toggled off at t+${toggleTick}`);
+    assert.equal(f.player.isRunningReturn(), false, `player's run-off choice preserved after t+${toggleTick} toggle`);
+    assert.equal(f.player.getRunEnergyUnits(), 6329, `energy untouched after t+${toggleTick} toggle`);
+    assert.equal(f.getRunEnergyCalls(), 0, `zero sendRunEnergy packets after t+${toggleTick} toggle`);
+    assert.equal(f.getRunStatusCalls(), 0, `zero sendRunStatus packets after t+${toggleTick} toggle`);
+    assert.equal(f.player.getMovementQueue().isScriptedRun(), false, `scripted run cleared after t+${toggleTick} toggle`);
+  }
+});
+
+test("blast camera shake respects atmospheric camera-shake varbit 16110 = 1 (#7366 item 6)", async (t) => {
+  const f = blastActor(t, 7);
+  const I = core.ItemIdentifiers;
+  f.player.getPacketSender().sendVarbit(16110, 1);
+
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  f.sounds.length = 0;
+  await resume(f);
+  f.player.getMovementQueue().process();
+  for (let tick = 1; tick <= 11; tick++) {
+    core.TaskManager.process();
+    f.player.getMovementQueue().process();
+  }
+
+  assert.deepEqual(f.shakes, [], "atmospheric camera shake suppressed when varbit 16110 = 1");
+  assert.deepEqual(f.sounds, [[1487, 1, 0], [1687, 1, 0]], "blast sounds still play");
+  assert.deepEqual(f.at(), [3366, 9767, 0]);
+  assert.equal(f.getCameraResets(), 1);
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /Wow, that was a big explosion!/);
+});
+
+test("logging out mid-blast cancels pending tasks and resets movement and camera without throwing (#7366 item 6)", async (t) => {
+  for (const [logoutTick, startEnergy] of [[4, 0], [9, 500]]) {
+    const f = blastActor(t, 7);
+    const I = core.ItemIdentifiers;
+    f.player.setRunning(false);
+    f.player.setRunEnergyUnits(startEnergy);
+
+    assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+    f.sounds.length = 0;
+    await resume(f);
+    f.player.getMovementQueue().process();
+    for (let tick = 1; tick <= logoutTick; tick++) {
+      core.TaskManager.process();
+      f.player.getMovementQueue().process();
+    }
+    const beforeLogout = f.at();
+    const soundsBefore = f.sounds.length;
+    const shakesBefore = f.shakes.length;
+
+    assert.equal(f.getCameraResets(), 0, `no camera reset before logout at t+${logoutTick}`);
+    assert.doesNotThrow(() => {
+      PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    });
+    f.player.setRegistered(false);
+
+    const resetsAfterLogout = f.getCameraResets();
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `movement unblocked on logout at t+${logoutTick}`);
+    assert.equal(f.player.getMovementQueue().isScriptedRun(), false, `scripted run cleared on logout at t+${logoutTick}`);
+    assert.equal(f.player.isDelayed(), false, `delay cleared on logout at t+${logoutTick}`);
+    assert.ok(resetsAfterLogout >= 1, `camera reset on logout at t+${logoutTick}`);
+    assert.equal(f.player.isRunningReturn(), false, `run toggle untouched on logout at t+${logoutTick}`);
+    assert.equal(f.player.getRunEnergyUnits(), startEnergy, `run energy untouched on logout at t+${logoutTick}`);
+    assert.equal(f.getRunEnergyCalls(), 0, `zero sendRunEnergy packets on logout at t+${logoutTick}`);
+    assert.equal(f.getRunStatusCalls(), 0, `zero sendRunStatus packets on logout at t+${logoutTick}`);
+
+    for (let tick = 0; tick < 15; tick++) {
+      core.TaskManager.process();
+      f.player.getMovementQueue().process();
+    }
+    assert.deepEqual(f.at(), beforeLogout, `no delayed teleport after logout at t+${logoutTick}`);
+    assert.equal(f.sounds.length, soundsBefore, `no delayed blast sounds after logout at t+${logoutTick}`);
+    assert.equal(f.shakes.length, shakesBefore, `no delayed camera shake after logout at t+${logoutTick}`);
+    assert.equal(f.getCameraResets(), resetsAfterLogout, `no delayed camera reset after logout at t+${logoutTick}`);
+    assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), undefined, `dialogue does not resume after logout at t+${logoutTick}`);
+  }
 });

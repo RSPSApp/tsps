@@ -19,7 +19,7 @@
  */
 const DATA = require("./data/bones.json");
 const ASHES = require("./data/ashes.json");
-const { pauseForLevelUp } = require("./SkillActions");
+const { pauseForLevelUp, actionExperience } = require("./SkillActions");
 const BURY_WITHOUT_ASKING_ATTRIBUTE = "giant-lairs:bury-without-asking";
 
 const BURY_DELAY_MS = 1200; // Two OSRS game ticks.
@@ -96,9 +96,6 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
 }
 
-/** SkillManager preserves tenths; do not round up bone or bonecrusher rewards here. */
-const experience = (xp, scale) => xp * scale;
-
 function restorePrayer(player, itemId, bone) {
   if (!bone.restore) return;
   const event = { player, itemId, points: bone.restore, restore: 0 };
@@ -111,8 +108,8 @@ function restorePrayer(player, itemId, bone) {
   skills.increaseCurrentLevel(Skill.PRAYER, event.restore, max);
 }
 
-function award(player, itemId, bone, scale) {
-  player.getSkillManager().addExperiences(api.core.Skill.PRAYER, experience(bone.xp, scale));
+function award(player, itemId, bone, xp) {
+  player.getSkillManager().addExperiences(api.core.Skill.PRAYER, xp);
   restorePrayer(player, itemId, bone);
 }
 
@@ -132,7 +129,7 @@ function buryRequest(request) {
     api.emitCustomEvent("barbarian-pyre:burial-bonus", bonus);
     if (bonus.scale === 3) scale *= 3;
   }
-  award(request.player, request.itemId, bone, scale);
+  award(request.player, request.itemId, bone, bone.xp * scale);
   request.handled = true;
 }
 
@@ -180,7 +177,8 @@ function buryGroundOnlyBone(event) {
     api.core.ItemOnGroundManager.deregister(groundItem);
     player.performAnimation(new api.core.Animation(BURY_ANIMATION));
     api.core.Sounds.sendSound(player, api.core.Sound.BURY_BONES);
-    player.getSkillManager().addExperiences(api.core.Skill.PRAYER, groundBone.bone.xp);
+    const xp = actionExperience(api, player, "PRAYER", groundBone.itemId, groundBone.bone.xp);
+    player.getSkillManager().addExperiences(api.core.Skill.PRAYER, xp);
   };
   if (event.player.getAttribute(BURY_WITHOUT_ASKING_ATTRIBUTE) === true) {
     bury();
@@ -252,7 +250,8 @@ function consumeBone(player, itemId, slot, bone) {
   spam(player, DIG_MESSAGE);
   const bonus = { player, scale: 1 };
   api.emitCustomEvent("barbarian-pyre:burial-bonus", bonus);
-  award(player, itemId, bone, bonus.scale === 3 ? 3 : 1);
+  const xp = actionExperience(api, player, "PRAYER", itemId, bone.xp * (bonus.scale === 3 ? 3 : 1));
+  award(player, itemId, bone, xp);
   // "prayer:buried" { player, itemId }: a bone buried by hand (a league's "Bury 6 bones").
   api.emitCustomEvent("prayer:buried", { player, itemId });
   return true;
@@ -358,11 +357,15 @@ function scatterAshes({ player, itemId, slot }) {
 
   player.getSkillManager().stopSkillable();
   player.getPacketSender().sendInterfaceRemoval();
-  inventory.deleteAtSlot(slot, 1);
+  const consumption = { player, itemId, keep: false };
+  api.emitCustomEvent("prayer:scatter-consumption", consumption);
+  if (!consumption.keep) inventory.deleteAtSlot(slot, 1);
   player.performAnimation(new core.Animation(SCATTER_ANIMATION));
   core.Sounds.sendSound(player, new core.Sound(SCATTER_SOUND, 1, 0, 0));
   spam(player, "You scatter the ashes.");
-  player.getSkillManager().addExperiences(core.Skill.PRAYER, ash.xp);
+  if (consumption.keep) spam(player, "Some of the ashes remain.");
+  const xp = actionExperience(api, player, "PRAYER", itemId, ash.xp);
+  player.getSkillManager().addExperiences(core.Skill.PRAYER, xp);
   // "prayer:scattered" { player, itemId, region }: ashes scattered, and the map square it was in.
   const at = player.getLocation();
   api.emitCustomEvent("prayer:scattered", { player, itemId, region: ((at.getX() >> 6) << 8) | (at.getY() >> 6) });

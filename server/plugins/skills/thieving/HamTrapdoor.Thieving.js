@@ -10,8 +10,11 @@ const SUCCESS_SOUND = 52;
 const ATTEMPT_MESSAGE = "You attempt to pick the lock on the trap door.";
 // rsprox 227/01723.txt:186365 (spam), Thieving 16 -> 15 at :186387.
 const NUMB_MESSAGE = "You fail to pick the lock - your fingers get numb from fumbling with the lock.";
-// shortcut: Wiki gives a nine-tick normal unlock; calibrate retry cadence with an uninterrupted normal-world capture.
-const ATTEMPT_TICKS = 9;
+// The rolls come seven ticks apart, with no click in between: on normal worlds in Bandit-HaxUnit's local rsprox
+// recordings 1000108 (revision 225, ticks 618, 625, 632), 1002284 (revision 242, 1134, 1141, 1148) and 1002634
+// (revision 243, 1265, 1272), and on Leagues in rsprox 1723 (8598 to 8626). The Wiki's Tick manipulation page
+// conflicts: it "usually takes 9 ticks".
+const ATTEMPT_TICKS = 7;
 const attempts = new WeakMap();
 
 function isEntrance(objectId, location) {

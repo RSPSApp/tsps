@@ -71,6 +71,7 @@ export class Camera {
     forcedAngleChanges = 0;
 
     private targetPos: vec3;
+    private pitchRelaxed = false;
     private targetPitch: number;
     private targetYaw: number;
     private scenePitchOverride: number | undefined;
@@ -160,9 +161,9 @@ export class Camera {
         );
     }
 
-    static rawPitchToScenePitchAngle(rawPitch: number): number {
-        const normalizedPitch = clamp(Number(rawPitch) || 0, 0, 512);
-        return 128 + (normalizedPitch * 255) / 512;
+    static rawPitchToScenePitchAngle(rawPitch: number, relaxed = false): number {
+        const angle = 128 + ((Number(rawPitch) || 0) * 255) / 512;
+        return relaxed ? clamp(angle, 0, 512) : clamp(angle, 128, 383);
     }
 
     snapToPosition(x?: number, y?: number, z?: number): void {
@@ -466,8 +467,22 @@ export class Camera {
         return normalized;
     }
 
+    get isPitchRelaxed(): boolean { return this.pitchRelaxed; }
+
+    // Extend the raw input range so toggling the limit preserves the angle and turn speed.
+    get minRawPitch(): number { return this.pitchRelaxed ? -128 * 512 / 255 : 0; }
+    get maxRawPitch(): number { return this.pitchRelaxed ? (512 - 128) * 512 / 255 : 512; }
+
+    setPitchRelaxed(enabled: boolean): void {
+        if (this.pitchRelaxed === enabled) return;
+        this.pitchRelaxed = enabled;
+        this.pitch = clamp(this.pitch, this.minRawPitch, this.maxRawPitch);
+        this.targetPitch = clamp(this.targetPitch, this.minRawPitch, this.maxRawPitch);
+        this.updated = true;
+    }
+
     getControlPitchAngle(): number {
-        return Camera.rawPitchToScenePitchAngle(this.pitch);
+        return Camera.rawPitchToScenePitchAngle(this.pitch, this.pitchRelaxed);
     }
 
     getScenePitchAngle(): number {
@@ -608,7 +623,7 @@ export class Camera {
                 step = Math.min(pitchAbs, minStep);
             }
             const delta = Math.sign(pitchDiff) * step;
-            this.pitch = clamp(this.pitch + delta, 0, 512);
+            this.pitch = clamp(this.pitch + delta, this.minRawPitch, this.maxRawPitch);
             if (Math.abs(this.targetPitch - this.pitch) <= this.angleEpsilon) {
                 this.pitch = this.targetPitch;
             }
@@ -669,8 +684,7 @@ export class Camera {
     }
 
     updatePitch(_pitch: number, deltaPitch: number): void {
-        // Positive-down pitch in RS units: 0 (level) .. 512 (≈90° down)
-        const next = clamp(this.targetPitch + deltaPitch, 0, 512);
+        const next = clamp(this.targetPitch + deltaPitch, this.minRawPitch, this.maxRawPitch);
         this.pitch = next;
         this.targetPitch = next;
         this.updated = true;

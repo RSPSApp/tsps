@@ -193,7 +193,7 @@ export function clearSceneFramebuffer(host: WebGLOsrsRendererHost, viewportRect:
         y: number;
         width: number;
         height: number;
-    }): void {
+    }, skyColor: ArrayLike<number> = host.skyColor): void {
 
         host.app.clearColor(0.0, 0.0, 0.0, 1.0);
         host.app.clear();
@@ -216,7 +216,7 @@ export function clearSceneFramebuffer(host: WebGLOsrsRendererHost, viewportRect:
 
         host.gl.enable(host.gl.SCISSOR_TEST);
         host.gl.scissor(left, (host.sceneRenderHeight | 0) - bottom, width, height);
-        host.gl.clearColor(host.skyColor[0], host.skyColor[1], host.skyColor[2], host.skyColor[3]);
+        host.gl.clearColor(skyColor[0], skyColor[1], skyColor[2], skyColor[3]);
         host.gl.clear(host.gl.COLOR_BUFFER_BIT | host.gl.DEPTH_BUFFER_BIT);
         host.gl.disable(host.gl.SCISSOR_TEST);
     

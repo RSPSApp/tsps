@@ -30,6 +30,15 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
   const BLOCKED_LANDING = RegionManager.BLOCKED_MASK;
   const baits = new Map(), birds = new Map(), carcasses = new Map(), departures = new Map();
   let task = null;
+  /**
+   * Burst hits still waiting in their owner's hit queue. Wiki (Bloated toad): the burst "cannot kill
+   * players", so each is capped again as it lands: another hit can take hitpoints between the queue and
+   * the impact (a pending hit lands ahead of queued damage on the owner's turn).
+   */
+  const bursts = new WeakSet();
+  api.onCustomEvent("combat:damage-apply", ({ target, hit }) => {
+    if (bursts.delete(hit)) hit.capTo(target.getHitpoints() - 1);
+  });
 
   function sequence(name) {
     const id = CacheDefinitions.getSeqId(name);
@@ -155,11 +164,14 @@ module.exports = function createChompyHunt(api, callbacks = {}) {
         radius: BURST_SOUND_RANGE, source: bait.npc });
       if (player.isRegistered() && player.getPrivateArea() === bait.area && player.getLocation().isWithinDistance(bait.at, 16)) {
         player.getPacketSender().sendGraphic(new Graphic(burstGraphic, EFFECT_DELAY), bait.at);
-        // The burst cannot kill: damage is clamped to leave the owner at 1 HP, and skipped at 1 HP.
+        // The burst cannot kill: damage is clamped to leave the owner at 1 HP, and skipped at 1 HP; the
+        // cap is applied again at impact (bursts).
         const damage = player.getLocation().isWithinDistance(bait.at, 1)
           ? Math.min(1 + Math.floor(Math.random() * 2), player.getHitpoints() - 1) : 0;
         if (damage >= 1) {
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+          const hit = new HitDamage(damage, HitMask.RED);
+          bursts.add(hit);
+          player.getCombat().getHitQueue().addPendingDamage([hit]);
           player.sendMessage(BURST_MESSAGE);
         }
       }

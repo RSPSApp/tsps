@@ -52,6 +52,10 @@ test("full inventory preserves recovery; the last free slot succeeds without los
 test("a different skilling-pet colour in the bank prevents duplicate family reclaim",async t=>{
   const f=actor(t,[20667]);f.p.getBank(0).add(new core.Item(20691),false);open(f);await click(f,11,row(31));await click(f,37);assert.equal(f.p.getInventory().getAmount(20667),0);assert.equal(f.p.getBank(0).getAmount(20691),1);
 });
+test("a skilling-pet placeholder in the bank (amount 0) does not prevent reclaim",async t=>{
+  const f=actor(t,[20667]);f.p.getBank(0).setItem(0,new core.Item(20691,0));assert.equal(f.p.getBank(0).contains(20691),true,"the real bank keeps the placeholder");
+  open(f);await click(f,11,row(31));await click(f,37);assert.equal(f.p.getInventory().getAmount(20667),1);
+});
 test("reclaim preserves the recorded rift guardian colour",async t=>{
   const f=actor(t,[20691]);open(f);await click(f,11,row(31));await click(f,37);assert.equal(f.p.getInventory().getAmount(20691),1);assert.equal(f.p.getInventory().getAmount(20667),0);
 });

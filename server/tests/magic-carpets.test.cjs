@@ -82,6 +82,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     getUpdateFlag: () => ({ flag() {} }),
     getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getWeapon: () => core.WeaponInterfaces.UNARMED,
     getEquipment: () => ({ get: (slot) => (slot === core.Equipment.RING_SLOT && ring > 0 ? { getId: () => ring } : null), refreshItems() {} }),
     getInventory: () => ({
       getAmount: (id) => (id === COINS ? coinCount : 0),
@@ -209,6 +210,9 @@ test("a ride flies the captured path, lands on the walk-off tile and counts the 
   assert.ok(player.log.includes("interacting none"), "stops facing the merchant on setting off");
   assert.ok(player.log.includes("sendJingle 132 45909"));
   assert.ok(player.log.includes("unlock"));
+  const combatAt = player.log.indexOf("sendTabInterface 0 593");
+  assert.equal(player.log[combatAt + 1], `sendString Category: Unarmed ${(593 << 16) | 5}`,
+    "the re-mounted combat tab gets its category text back");
   const diary = events.find((event) => event.name === "diary:task");
   assert.equal(diary?.payload.task, "travel-from-the-shantay-pass-to-pollnivneach-by");
   const arrived = events.find((event) => event.name === "magic-carpets:arrived");

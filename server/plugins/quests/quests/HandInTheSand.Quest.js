@@ -130,6 +130,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   const LANTERN_LENS = ItemIdentifiers.LANTERN_LENS;
   const EARTH_RUNE = ItemIdentifiers.EARTH_RUNE;
   const BUCKET_OF_SAND = ItemIdentifiers.BUCKET_OF_SAND;
+  const COINS = ItemIdentifiers.COINS;
 
   const SANDYS_DESK = ObjectIdentifiers.SANDYS_DESK; // 10805
   const SANDYS_COFFEE_MUG = ObjectIdentifiers.SANDYS_COFFEE_MUG; // 10807
@@ -194,6 +195,12 @@ module.exports = function registerHandInTheSandQuest(api) {
   const SCROLL_EXCHANGE_MESSAGE = "FaLLxx";
   const BETTY_TELEPORT_ACTION = "AkVFLg";
   const BETTY_VIAL_MESSAGE = "sB80ti";
+  /**
+   * Betty's standard dialogue after the quest, "Could I buy some more pink dye?": rsprox 226/01698.txt t2792 and
+   * 230/02884.txt t7411 (normal worlds) take 20 coins and give the dye (6955) as the objectbox opens with it.
+   */
+  const PINK_DYE_SALE_MESSAGE = "cbITuD";
+  const PINK_DYE_PRICE = 20;
   const LENS_COUNTER_MESSAGE = "qbH1_c";
   const SERUM_SAND_MESSAGE = "UUCsu7";
   const NEW_SERUM_MESSAGE = "zSmspN";
@@ -227,6 +234,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     [SCROLL_EXCHANGE_MESSAGE, MAGICAL_ORB],
     [LENS_MADE_MESSAGE, ROSE_TINTED_LENS],
     [BETTY_VIAL_MESSAGE, VIAL],
+    [PINK_DYE_SALE_MESSAGE, PINK_DYE],
     [LENS_COUNTER_MESSAGE, TRUTH_SERUM],
     [SERUM_SAND_MESSAGE, SAND],
     [NEW_SERUM_MESSAGE, TRUTH_SERUM],
@@ -725,6 +733,13 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     const value = String(text).toLowerCase().replace(/[‘’]/g, "'");
     const has = (itemId) => held(player, itemId);
+    const coins = player.getInventory().getAmount(COINS);
+    // Her standard page's "Could I buy some more pink dye?" (Transcript:Betty: "After The Hand in the Sand:").
+    if (npcId === BETTY_NPC_ID && value.includes("after the hand in the sand")) return quest.getStage(player) >= STAGE_COMPLETE;
+    if (value.includes("has 20 coins and open inventory space")) {
+      return coins >= PINK_DYE_PRICE && freeSlots(player) >= 1;
+    }
+    if (value.includes("doesn't have 20 coins")) return coins < PINK_DYE_PRICE;
     if (value.includes("inventory space")) return freeSlots(player) < 1;
     if (value.includes("speaking to zavistic rarve via the bell")) return atTheBell.has(player);
     if (value.includes("speaking to zavistic rarve inside the guild")) return !atTheBell.has(player);
@@ -894,6 +909,25 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     if (stepId === BETTY_VIAL_MESSAGE) {
       setCounter(player, true);
+      return;
+    }
+    if (stepId === PINK_DYE_SALE_MESSAGE) {
+      const inventory = player.getInventory();
+      // Her standard page offers the dye only once the quest is done (answerCondition hides the option before then);
+      // should the sale still be reached there before completion, nothing is sold. Ethically Acquired Antiquities'
+      // Betty pages play the same sale (branch JcQibM) on their own terms, so they are left alone.
+      // A quest page arrives with its variant (EAA: "clues-in-port-sarim-talking-to-betty..."); her own page has none.
+      const variant = event.playing?.variant;
+      const standardPage = !variant || variant === "standard-dialogue";
+      const preQuest = standardPage && quest.getStage(player) < STAGE_COMPLETE;
+      // The page checked both a step earlier; without them now there is no sale and no box.
+      if (preQuest || inventory.getAmount(COINS) < PINK_DYE_PRICE || freeSlots(player) < 1) {
+        event.handled = true;
+        event.box = undefined;
+        return;
+      }
+      inventory.deleteNumber(COINS, PINK_DYE_PRICE);
+      inventory.adds(PINK_DYE, 1);
       return;
     }
     if (stepId === LENS_COUNTER_MESSAGE) {

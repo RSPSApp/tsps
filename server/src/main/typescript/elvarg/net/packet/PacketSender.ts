@@ -221,6 +221,7 @@ export class PacketSender {
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
   private chatboxGroupId = -1;
+  private afterInterfaceRemovalCallbacks: Array<() => void> = [];
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
   private busyModalHeld = false;
@@ -338,6 +339,11 @@ export class PacketSender {
       this.player.getSession().sendClientPacket(packet);
     }
     return this;
+  }
+
+  /** Every varp the client has been sent, by id (what a reconnecting client is replayed): the packets' own state. */
+  public sentVarps(): ReadonlyMap<number, number> {
+    return this.varps;
   }
 
   public replayVarps(): void {
@@ -993,6 +999,18 @@ export class PacketSender {
     return this;
   }
 
+  /**
+   * A player action closes an open chat dialogue, and only the chatbox: live aborts the dialogue on
+   * the action's tick (trigger_ondialogabort, if_closesub) for inventory and worn options other than
+   * Examine, prayers, the quick-prayer and run toggles, spell casts and emotes, while tab stones and
+   * client-view buttons (world map, wiki, XP drops) leave it (server/docs/dialogue-click-close.md). The action
+   * runs after the close, so a dialogue it opens itself (a Rub menu) is the one left showing.
+   */
+  public closeChatForPlayerAction(): this {
+    if (this.chatboxGroupId >= 0) this.closeInterface(this.chatboxGroupId);
+    return this;
+  }
+
   public isChatboxInterface(groupId: number): boolean {
     return groupId === this.chatboxGroupId;
   }
@@ -1034,6 +1052,30 @@ export class PacketSender {
     return this;
   }
 
+  /**
+   * Queues `callback` to run after the current interface removal has fully returned.
+   * A chatbox-close event fires while `sendInterfaceRemoval` is still unwinding; content
+   * that reacts by opening another modal (a quest completion scroll) waits for the turn's
+   * interface changes to settle instead, still on the same tick.
+   */
+  public afterInterfaceRemoval(callback: () => void): this {
+    this.afterInterfaceRemovalCallbacks.push(callback);
+    return this;
+  }
+
+  /** Runs the callbacks queued by afterInterfaceRemoval; called at turn boundaries. */
+  public flushAfterInterfaceRemoval(): void {
+    if (this.afterInterfaceRemovalCallbacks.length === 0) return;
+    const callbacks = this.afterInterfaceRemovalCallbacks.splice(0);
+    for (const callback of callbacks) {
+      try {
+        callback();
+      } catch (error) {
+        console.error("[interfaces] after-removal callback failed", error);
+      }
+    }
+  }
+
   /** World interactions preserve an opted-in main panel while closing transient interfaces. */
   sendInterfaceRemoval(worldInteraction = false): this {
     if (worldInteraction) {
@@ -1049,12 +1091,7 @@ export class PacketSender {
     const closed = this.closeTrackedInterfaces();
     this.endBankSearch(interfaceId);
     this.emitInterfaceClosed(interfaceId);
-    if (closed) {
-      if (interfaceId === 300 || interfaceId === 334 || interfaceId === 335) {
-        this.sendSubInterface((161 << 16) | 79, MAIN_INVENTORY_GROUP_ID, 1);
-      }
-      return this;
-    }
+    if (closed) return this;
     if (interfaceId >= 0) {
       this.player.getSession().sendClientPacket(encodeWidgetClose(interfaceId));
     }
@@ -1654,6 +1691,11 @@ export class PacketSender {
 
   isWorldMapOpen(): boolean {
     return this.subInterfaceTargets.has(WORLD_MAP_GROUP_ID);
+  }
+
+  /** Every group mounted as a sub-interface right now, with where and how (read-only copies). */
+  getOpenSubInterfaces(): SubInterfaceMount[] {
+    return [...this.subInterfaceTargets.values()];
   }
 
   /** Whether `groupId` is mounted as a sub-interface (modal or overlay) right now. */

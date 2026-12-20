@@ -225,6 +225,53 @@ test("the top Bounty Hunter band leaves room for coffer coins and honours the bu
   }
 });
 
+test("Bounty Hunter follows distant targets and only picks a free rogue in range", () => {
+  const here = { x: 3422, y: 4119, z: 0 };
+  const hint = { kind: "tile", x: 3372, y: 4098, z: 0 };
+  const next = { x: 3411, y: 4118, z: 0 };
+  let assigned = "Away";
+  const flat = {
+    self: () => "Me", location: () => here, healthRatio: () => 1, dying: () => false,
+    equipment: () => [{ id: 1 }], target: () => null, attacker: () => null, moving: () => false,
+    getWidgetText: () => assigned, getHintArrow: () => hint, playerNamed: name => name === "Away" ? null : name,
+    findPath: (x, y) => {
+      assert.deepEqual([x, y], [hint.x, hint.y]);
+      return { waypoints: [next] };
+    },
+    getPlayer: () => ({ combatLevel: 114 }),
+    getNearbyPlayers: () => [
+      { ...here, name: "Too low", combatLevel: 108 },
+      { ...here, name: "Busy", combatLevel: 115 },
+      { ...here, name: "Free", combatLevel: 119 },
+    ],
+    canAttack: (_, other) => other !== "Busy",
+    isPlayer: () => true, online: () => true,
+  };
+  const ctx = { sdk: require("./helpers/grouped.cjs")(flat), minigame: { memo: {} } };
+  assert.deepEqual(BH._test.play(ctx, 0), { do: "walk", x: next.x, y: next.y, run: true });
+  assigned = "";
+  assert.equal(BH._test.play(ctx, 3000).target, "Free");
+  assigned = "Too low";
+  assert.equal(BH._test.play(ctx, 6000).target, "Too low", "assigned fights ignore the rogue range");
+  flat.location = () => centre(BH.FORT);
+  flat.equipment = () => [];
+  assert.equal(BH._test.defensive(ctx, { player: "Me" }).handled, false);
+  assert.equal(BH._test.play(ctx, 9000), "stop", "a respawn ends the round before trying to re-gear");
+});
+
+test("Bounty Hunter lets a retreat reach the exit click and finish the round", () => {
+  let here = { x: 3423, y: 4052, z: 0 };
+  const flat = {
+    self: () => 1, location: () => here, healthRatio: () => 1, dying: () => false,
+    equipment: () => [{ id: 1 }], getNearbyLocs: () => [{ id: 47344, name: "Arena", options: ["Exit"], x: 3423, y: 4053 }],
+  };
+  const ctx = { sdk: require("./helpers/grouped.cjs")(flat), minigame: { memo: { entered: true, retreat: here } } };
+  assert.equal(BH._test.defensive(ctx, { player: 1 }).handled, false);
+  assert.equal(BH._test.play(ctx, 0)[1].option, "Exit");
+  here = centre(BH.FORT);
+  assert.equal(BH._test.play(ctx, 3000), "stop");
+});
+
 test("Castle Wars login leaves food, headgear and capes out without requesting another preset", async () => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);

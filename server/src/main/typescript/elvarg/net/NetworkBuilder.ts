@@ -4,6 +4,7 @@ import { GameConstants } from "../game/GameConstants";
 import { World } from "../game/World";
 import { CrossFloor } from "../game/CrossFloor";
 import { Player } from "../game/entity/impl/player/Player";
+import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PlayerSave } from "../game/entity/impl/player/persistence/PlayerSave";
 import { DisplayNames } from "../game/entity/impl/player/DisplayNames";
 import { Appearance } from "../game/model/Appearance";
@@ -21,6 +22,7 @@ import { BinaryChannel, HeadlessBinaryChannel, MAX_GAME_MESSAGE_BYTES, WebSocket
 import { BrowserHostHttpBridge, BROWSER_HOST_BRIDGE_HTML } from "./BrowserHostHttpBridge";
 import { BotPlayerSession } from "./BotPlayerSession";
 import { PlayerSession } from "./PlayerSession";
+import type { QueuedWorldClick } from "./PlayerSession";
 import { CachePipeline } from "../game/cache/CachePipeline";
 import { ContentApi } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
@@ -304,6 +306,39 @@ const INTERACTION_CLICKS = new Set<string>([
   "inventory_use_on",
 ]);
 
+/** A click with a red X: an interaction click, not an Examine or an item used on another in the inventory. */
+function isRedXClick(packet: ClientMessages[number]): boolean {
+  if (!INTERACTION_CLICKS.has(packet.type)) return false;
+  if (packet.type === "inventory_use_on") return packet.target.kind !== "inventory";
+  if (packet.type === "ground_item_action") return packet.option?.toLowerCase() !== "examine";
+  return true;
+}
+
+/** The NPC a red-X click is on, by its world index; undefined for any other click. */
+function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
+  switch (packet.type) {
+    case "npc_option": return packet.index;
+    case "item_on_npc":
+    case "spell_on_npc": return packet.targetIndex;
+    case "inventory_use_on": return packet.target.kind === "npc" ? packet.target.id : undefined;
+    default: return undefined;
+  }
+}
+
+/**
+ * The NPC a red-X click is on, if the click gets to it (NPCOptionPacketListener.clickDropReason):
+ * a click dropped before it is handled (an NPC that isn't there, another player's, out of sight)
+ * leaves the NPC the player last interacted with as it was.
+ */
+function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undefined {
+  const index = clickedNpcIndex(packet);
+  const npc = index === undefined ? undefined : World.getNpcs().get(index);
+  return npc && NPCOptionPacketListener.clickDropReason(player, npc) === null ? npc : undefined;
+}
+
+/** Clicks that walk the player somewhere, replacing their interaction. */
+const WALK_CLICKS = new Set<string>(["move", "world_map_click", "pathfind", "teleport"]);
+
 const WORLD_INTERACTIONS = new Set([
   "move",
   "pathfind",
@@ -582,7 +617,9 @@ export class ClientConnection {
   public bindBotPlayer(player: Player): void {
     this.player = player;
     this.botInput = true;
-    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    player.getSession().setTurnPacketProcessor(
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+    );
     CONNECTIONS.set(player, this);
   }
 
@@ -596,6 +633,8 @@ export class ClientConnection {
     session.setTurnPacketProcessor(
       () => { this.processTurnPackets(); watched?.processTurnPackets(); },
       () => this.hasTurnInput() || watched?.hasTurnInput() === true,
+      // A watcher's own clicks are dropped: the watched player's are the ones that run.
+      () => (watched ?? this).lastQueuedWorldClick(),
     );
     player.setSession(session);
     CONNECTIONS.set(player, this);
@@ -757,6 +796,27 @@ export class ClientConnection {
     return this.turnPackets.length > 0 || this.stalledInput != null;
   }
 
+  /**
+   * The walk and red-X clicks waiting for this player's turn: the last one's kind, and the NPC the
+   * last NPC click that gets to its NPC is on; null when there are none, or when an animation stall
+   * holds them past it. The last click wins, as in the dispatch: a walk click after a Take replaces
+   * it, a Take after a walk click replaces the walk; an NPC click tags its NPC whatever comes after it.
+   */
+  public lastQueuedWorldClick(): QueuedWorldClick | null {
+    const player = this.player;
+    if (!player || player.getCombat().isAnimationStalled()) return null;
+    let kind: QueuedWorldClick["kind"] | undefined;
+    let npc: NPC | undefined;
+    for (const packet of this.turnPackets) {
+      if (WALK_CLICKS.has(packet.type)) kind = "walk";
+      else if (isRedXClick(packet)) {
+        kind = "interaction";
+        npc = clickedNpc(player, packet) ?? npc;
+      }
+    }
+    return kind ? { kind, npc } : null;
+  }
+
   public processTurnPackets(): void {
     if (this.turnPackets.length === 0 && this.stalledInput == null) {
       this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
@@ -859,6 +919,11 @@ export class ClientConnection {
         && !(packet.type === "ground_item_action" && packet.option?.toLowerCase() === "examine")) {
         const modifierFlags = "modifierFlags" in packet ? packet.modifierFlags ?? 0 : 0;
         this.player.getMovementQueue().setClickRunOverride(clickRunOverride(this.player, modifierFlags));
+      }
+      // The NPC a red-X click gets to becomes the one the player last interacted with, reached or not.
+      if (this.player && isRedXClick(packet)) {
+        const npc = clickedNpc(this.player, packet);
+        if (npc) this.player.setLastInteractedNpc(npc);
       }
       switch (packet.type) {
         case "plugin_message": {
@@ -1916,7 +1981,9 @@ export class ClientConnection {
       return;
     }
     const session = new PlayerSession(this.channel);
-    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    session.setTurnPacketProcessor(
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+    );
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);
     player.setUsername(pending.username);

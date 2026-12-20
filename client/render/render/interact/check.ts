@@ -413,7 +413,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             // PERF: Reuse cached arrays/sets instead of allocating new ones each frame
             const locIds = host.cachedLocIds;
             locIds.clear();
-            const worldEntityIds = new Set<number>();
+            const worldEntityIds = ((host as any).cachedWorldEntityIds ??= new Set<number>());
+            worldEntityIds.clear();
             const objIds = host.cachedObjIds;
             objIds.clear();
             const npcIds = host.cachedNpcIds;
@@ -423,7 +424,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             // OSRS draws one actor per tile centre, so a stack is in the menu once: the drawn actor
             // lists its tile-mates, which are never hit on their own. Owners are player ECS
             // indices, and NPCs as -1 - server id.
-            const stackedTileOwners = new Map<number, number>();
+            const stackedTileOwners = ((host as any).cachedStackedTileOwners ??= new Map<number, number>());
+            stackedTileOwners.clear();
             const claimStackedTile = (worldSubX: number, worldSubY: number, owner: number): boolean => {
                 const key = ((worldSubX >> 7) << 15) | (worldSubY >> 7);
                 const current = stackedTileOwners.get(key);
@@ -517,7 +519,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     .trim()
                     .toLowerCase();
             };
-            const clanMemberNames = new Set<string>();
+            const clanMemberNames = ((host as any).cachedClanMemberNames ??= new Set<string>());
+            clanMemberNames.clear();
             try {
                 const cs2Ctx: any = host.osrsClient.cs2Vm?.context;
                 const addName = (raw: unknown): void => {

@@ -34,18 +34,25 @@ const CAVE = 57631;
 
 /**
  * The three mines: the crab's south-west tile, the mine's cave, where crawling to it lands, and
- * the area whose players see the crab's HUD. Captured: every crab tile but none is a guess
- * (mines 1 and 2 match OpenRune's), and the landings at mines 1 and 3 (OpenRune's were a tile
- * off). Mine 2's landing and every area are OpenRune's.
+ * the area whose players see the crab's HUD. Captured: every crab tile and all three crawl
+ * landings (Mine 2's `(1352, 3122)` verified in rev 243 `e6a7fb89742846ab9310683e0a033f3b@1392`
+ * and rev 241 `598f5cc8f41148bda65c723b8fa1995b@2116`, one tile east of OpenRune's `1351, 3122`).
+ * The HUD area rectangles remain OpenRune's.
  */
 const SPOTS = [
   { crab: [1271, 3171], cave: [1278, 3167], exit: [1277, 3168], area: { minX: 1258, maxX: 1284, minY: 3158, maxY: 3184 } },
-  { crab: [1351, 3110], cave: [1350, 3123], exit: [1351, 3122], area: { minX: 1338, maxX: 1364, minY: 3096, maxY: 3124 } },
+  { crab: [1351, 3110], cave: [1350, 3123], exit: [1352, 3122], area: { minX: 1338, maxX: 1364, minY: 3096, maxY: 3124 } },
   { crab: [1238, 3041], cave: [1245, 3035], exit: [1246, 3038], area: { minX: 1224, maxX: 1250, minY: 3029, maxY: 3055 } },
 ];
 
-/** Its lifetime in ticks: about ten minutes (Wiki); captured 1073 and 1086, OpenRune 918-967. */
-const LIFETIME_TICKS = [918, 1086];
+/**
+ * Its lifetime in ticks: about ten minutes (Wiki); captured `hpbar_hud_basehp` values span
+ * 902 (rev 243 `243/921619@8247`, burrow `@9149`), 903 (rev 242 `bb9afae5127f40459476c57b3b2572cf@2135`),
+ * 913 (rev 243 `e6a7fb89...@1419`), 1028 (rev 241 `598f5cc8...@3105`), 1073, 1086,
+ * 1098 (rev 243 `e6a7fb89...@9349`, burrow `@10447`), 1099 (rev 243 `243/923185@13904`),
+ * and 1100 (rev 241 `241/900135@3329`).
+ */
+const LIFETIME_TICKS = [902, 1100];
 /**
  * After it burrows (as captured): 2 ticks to the announcement and the shell's blocking loc,
  * 4 to the shell and who may mine it, 8 to the HUD fading, and 29 to the next crab rising
@@ -79,6 +86,9 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const SCRIPT_FADE = 948;
 const VARBIT_MINIMAP_STATE = 6719;
+/** Cache varp `total_gemstone_crab_kills`, incremented at burrow + 4 ticks for eligible miners. */
+const VARP_TOTAL_KILLS = 4825;
+const KILLS_ATTRIBUTE = "gemstone-crab:kills";
 
 /** Uncut gems: 3 rolls, uncut dragonstone 1/500, else by weight out of 32 (Wiki). */
 const GEMS = [[1625, 9], [1627, 9], [1629, 6], [1623, 3], [1621, 2], [1619, 2], [1617, 1]];
@@ -200,8 +210,22 @@ function leaveShell(burrow) {
   shell.expiresAt = state.tick + SHELL_TICKS;
   shell.nextSpotAt = state.tick + SHELL_SPOT_FIRST;
   for (const name of shell.eligible) {
-    World.getPlayerByName(name)?.sendMessage("<col=005f00>You gained enough understanding of the crab to mine from its remains.");
+    const eligiblePlayer = World.getPlayerByName(name);
+    if (!eligiblePlayer) continue;
+    eligiblePlayer.sendMessage("<col=005f00>You gained enough understanding of the crab to mine from its remains.");
+    incrementKills(eligiblePlayer);
   }
+}
+
+function incrementKills(player) {
+  const next = (Number(player.getAttribute?.(KILLS_ATTRIBUTE)) || 0) + 1;
+  player.setAttribute?.(KILLS_ATTRIBUTE, next);
+  player.getPacketSender?.().sendConfig?.(VARP_TOTAL_KILLS, next);
+}
+
+function syncKillsOnLogin({ player }) {
+  const kills = Number(player?.getAttribute?.(KILLS_ATTRIBUTE)) || 0;
+  if (kills > 0) player.getPacketSender?.().sendConfig?.(VARP_TOTAL_KILLS, kills);
 }
 
 function removeShell() {
@@ -488,9 +512,11 @@ module.exports = {
   _test: { state, tick, attack, inReach, rollGem, spawnCrab, startBurrow, topDealers, recordDamage, locate, pickSpot, SPOTS },
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
+    api.persistAttribute(KILLS_ATTRIBUTE, 0);
     pluginApi = api;
     ItemOnGroundManager = api.getItemOnGroundManager();
     api.onServerStartup(start);
+    api.onPlayerLogin?.(syncKillsOnLogin);
     api.onPlayerDealtDamage(recordDamage);
     api.onNpcInteraction(mineShell);
     api.onObjectInteraction("Cave", { "Crawl-through": crawl });

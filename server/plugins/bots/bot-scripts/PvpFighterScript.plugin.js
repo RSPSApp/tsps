@@ -35,8 +35,6 @@ const pvpFighter = {
     "The plan draws its kit (pin the profile, kit, style or hotspot; 'any' draws one).",
   // The plan keeps its briefing (which players are the plan's bots) current while it fights.
   liveParams: true,
-  // A fight is progress though the bot stands still (frozen, trading blows that miss).
-  progress: (sdk) => !!sdk.client.read.target(sdk.client.read.self()) || !!sdk.client.read.attacker(sdk.client.read.self()),
   params: {
     profile: { type: "choice", label: "Profile (skill)", choices: [ANY, ...PROFILE_IDS], default: ANY },
     kit: { type: "string", label: "Kit (a kit id, or 'any')", default: ANY },

@@ -24,7 +24,6 @@ const {
   combatSpellObject, combatSpellNameOf, weaponInterfaceName, spellbookName, specialRecord, styleName,
 } = require("../data/Data.PlayerSdk");
 // The bots' movement requests; loaded on first use (it loads the PvP script's hotspots, which ask this).
-const navigation = () => require("../host/Movement.PlayerSdk");
 
 /** The player attribute naming the player a recruited bot follows and fights for. */
 const ATTR_BOT_OWNER = "bots:owner-username";
@@ -867,7 +866,7 @@ function tokenOf(object) {
 module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS, clusterForms };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
-Object.defineProperty(module.exports, "shared", { value: { ANIMATION_RECENT, ATTR_BOT_OWNER, ATTR_CLAN_CHANNEL, BANK_GROUP, CHATBOX_MODAL_UID, CORE_EVENTS, CURRENT_PRESET_ATTRIBUTE, ClientQueries, DEFAULT_FORM_KINDS, DEFINITIONS, EFFECT_TELE_BLOCK, EFFECT_VENGEANCE, HACKS, KNIGHT_WAVES_COMPLETE, MAIN_MODAL_UID, MULTI_ICON_VARBIT, NPC_CLUSTER_KINDS, PLAYER_ACTIONS, SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNFIGHTABLE, UNLOCK_VARBITS, WORN_SLOT_IDS, areaManager, bindBotWorld, bindCore, botWorld, canAttackByWildernessLevel, checkersByCore, clientPlayer, clusterForms, coreApi, dropCatalogue, entitiesOf, eventApi, gameObject, gameObjectIn, generalStoreKeepers, handles, hostServer, isEntity, itemsOf, locationOf, mergeDrops, navigation, objectRecord, path, payloadOf, plain, playerServer, players, reachCheckers, serverPerf, setHandlesArePlayers, shopCatalogue, skillOf, skillSessions, styleOf, subscribe, tileOf, tokenOf, tokens, worldServer }, enumerable: false });
+Object.defineProperty(module.exports, "shared", { value: { ANIMATION_RECENT, ATTR_BOT_OWNER, ATTR_CLAN_CHANNEL, BANK_GROUP, CHATBOX_MODAL_UID, CORE_EVENTS, CURRENT_PRESET_ATTRIBUTE, ClientQueries, DEFAULT_FORM_KINDS, DEFINITIONS, EFFECT_TELE_BLOCK, EFFECT_VENGEANCE, HACKS, KNIGHT_WAVES_COMPLETE, MAIN_MODAL_UID, MULTI_ICON_VARBIT, NPC_CLUSTER_KINDS, PLAYER_ACTIONS, SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNFIGHTABLE, UNLOCK_VARBITS, WORN_SLOT_IDS, areaManager, bindBotWorld, bindCore, botWorld, canAttackByWildernessLevel, checkersByCore, clientPlayer, clusterForms, coreApi, dropCatalogue, entitiesOf, eventApi, gameObject, gameObjectIn, generalStoreKeepers, handles, hostServer, isEntity, itemsOf, locationOf, mergeDrops, objectRecord, path, payloadOf, plain, playerServer, players, reachCheckers, serverPerf, setHandlesArePlayers, shopCatalogue, skillOf, skillSessions, styleOf, subscribe, tileOf, tokenOf, tokens, worldServer }, enumerable: false });
 
 // The methods of ClientQueries, by group and topic (docs/player-sdk.md, "Where the code lives").
 require("./Install.PlayerSdk").register("Queries", ClientQueries);

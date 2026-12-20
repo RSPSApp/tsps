@@ -3,7 +3,9 @@
 // The `admin` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Movement (bot-only: the bots' own movement requests, one route a turn)
 
-const { ClientQueries, gameObject, navigation, path, reachCheckers } = require("../runtime/Queries.PlayerSdk").shared;
+const { ClientQueries, gameObject, path, reachCheckers } = require("../runtime/Queries.PlayerSdk").shared;
+// The bot-only route and approach machinery (admin/Routing): only this file reaches it, nothing in a script or the plan.
+const navigation = () => require("./Routing.PlayerSdk");
 
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesAdminMovement {

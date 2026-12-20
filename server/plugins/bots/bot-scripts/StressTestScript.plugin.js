@@ -18,7 +18,6 @@ const stressTest = {
   params: {
     radius: { type: "number", label: "How far it wanders from where it logged in", default: 12, min: 1, max: 50 },
   },
-  progress: () => true,
   onStart(ctx) {
     const at = ctx.sdk.client.read.getPlayer();
     const now = ctx.sdk.client.read.tick();

@@ -59,8 +59,6 @@ const CEILINGS = {
     events: [1, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],
   },
   "ScriptRuntime.PlayerSdk.js": {
-    ownTile: [1, "the bot host's progress watchdog (is a deployed bot moving), not a script read"],
-    liveSkills: [1, "the bot host's progress watchdog (is a deployed bot gaining experience), not a script read"],
     botFlag: [1, "the bot host deploys a script with its saved parameters (a persisted attribute)"],
   },
   "Sdk.PlayerSdk.js": {

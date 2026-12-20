@@ -477,6 +477,37 @@ function normalizeOnDeath(given, where) {
   return out;
 }
 
+/** What a failing script does when nothing says: start again after these waits (the last repeats), give up after this many in a row. */
+const DEFAULT_RETRY = Object.freeze({ max: 6, backoffSeconds: Object.freeze([5, 15, 30, 60]) });
+const MAX_RETRIES = 1000;
+const MAX_BACKOFF_SECONDS = 3600;
+const MAX_BACKOFF_STEPS = 10;
+
+/**
+ * `retry` checked: `{ max?, backoffSeconds? }` (or nothing: undefined, the option is not set at that level). `max` is how many
+ * failures in a row end the bot's run (1-${MAX_RETRIES}); `backoffSeconds` is the wait before each next start (a list, or one
+ * number; the last wait repeats). Either alone is fine: the other keeps its default.
+ */
+function normalizeRetry(given, where) {
+  if (given === undefined || given === null) return undefined;
+  if (typeof given !== "object" || Array.isArray(given)) fail(`${where}: retry is { max, backoffSeconds }`);
+  const unknown = Object.keys(given).filter((key) => key !== "max" && key !== "backoffSeconds");
+  if (unknown.length) fail(`${where}: retry has max and backoffSeconds, not ${unknown.join(", ")}`);
+  const out = {};
+  if (given.max !== undefined) {
+    if (!Number.isInteger(given.max) || given.max < 1 || given.max > MAX_RETRIES) fail(`${where}: retry.max is a whole number 1-${MAX_RETRIES}`);
+    out.max = given.max;
+  }
+  if (given.backoffSeconds !== undefined) {
+    const list = [].concat(given.backoffSeconds);
+    if (!list.length || list.length > MAX_BACKOFF_STEPS || list.some((seconds) => typeof seconds !== "number" || !(seconds >= 1) || seconds > MAX_BACKOFF_SECONDS)) {
+      fail(`${where}: retry.backoffSeconds is 1-${MAX_BACKOFF_STEPS} numbers, each 1-${MAX_BACKOFF_SECONDS} seconds`);
+    }
+    out.backoffSeconds = list;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** `noBotDrops` checked: true or false (or nothing: undefined, the option is not set at that level). */
 function normalizeNoBotDrops(given, where) {
   if (given === undefined || given === null) return undefined;
@@ -524,13 +555,14 @@ function normalizeLeaf(row, where, known, declared) {
     const onDeath = normalizeOnDeath(row.onDeath, where);
     const onKill = normalizeOnKill(row.onKill, where);
     const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
+    const retry = normalizeRetry(row.retry, where);
     // How long the run on each player lasts (a player run otherwise stops after the runner's default, 10 minutes).
     let minutes;
     if (row.minutes != null) {
       minutes = Number(row.minutes);
       if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_MINUTES) fail(`${where}: minutes must be more than 0 and at most ${MAX_MINUTES}`);
     }
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(noBotDrops !== undefined ? { noBotDrops } : {}) };
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(noBotDrops !== undefined ? { noBotDrops } : {}), ...(retry ? { retry } : {}) };
   }
   // `minutes` is a player row's: new bots stay for the plan's run, so a bot row that names one is refused, not silently ignored.
   if (row.minutes != null) fail(`${where}: minutes is for a row of players (players: [names]); bots stay for the run`);
@@ -555,6 +587,8 @@ function normalizeLeaf(row, where, known, declared) {
   if (onKill) out.onKill = onKill;
   const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
   if (noBotDrops !== undefined) out.noBotDrops = noBotDrops;
+  const retry = normalizeRetry(row.retry, where);
+  if (retry) out.retry = retry;
   if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
   if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
   if (row.activity) out.activity = String(row.activity).slice(0, 32);
@@ -579,6 +613,7 @@ function normalize(given, known = {}) {
   const onDeath = normalizeOnDeath(given.onDeath, `Plan ${id}`);
   const onKill = normalizeOnKill(given.onKill, `Plan ${id}`);
   const noBotDrops = normalizeNoBotDrops(given.noBotDrops, `Plan ${id}`);
+  const retry = normalizeRetry(given.retry, `Plan ${id}`);
   if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
   const scopes = new Set();
   const tidy = (list, scope, prefix, depth) => list.map((row, index) => {
@@ -619,6 +654,7 @@ function normalize(given, known = {}) {
     ...(onDeath ? { onDeath } : {}),
     ...(onKill ? { onKill } : {}),
     ...(noBotDrops !== undefined ? { noBotDrops } : {}),
+    ...(retry ? { retry } : {}),
     rows: tidied,
   };
 }
@@ -1336,6 +1372,26 @@ function killActions(username) {
 }
 
 /**
+ * `retry`: what the supervisor does when the script of the bot `username` fails: its row, else its plan, else the script's default
+ * plan, else the built-in default. Each part (`max`, `backoffSeconds`) is looked up on its own, so a row can change one.
+ */
+function retryOf(username) {
+  const key = String(username ?? "").toLowerCase();
+  for (const [, record] of state.deployed) {
+    const bot = [...(record.bots ?? [])].find((name) => name.toLowerCase() === key);
+    if (!bot) continue;
+    let row = record.rowOf.get(bot);
+    if (typeof row === "number") row = record.rows[row];
+    const levels = [row?.retry, record.retry, scriptDefault(row?.script)?.retry];
+    return {
+      max: levels.find((level) => level?.max !== undefined)?.max ?? DEFAULT_RETRY.max,
+      backoffSeconds: levels.find((level) => level?.backoffSeconds !== undefined)?.backoffSeconds ?? DEFAULT_RETRY.backoffSeconds,
+    };
+  }
+  return { ...DEFAULT_RETRY };
+}
+
+/**
  * `noBotDrops`: whether the run the bot `username` plays in withholds currency (coins, blood money) from bot-versus-bot kills: its row,
  * else its plan, else the script's default plan. Off (false) when nothing says so.
  */
@@ -1387,6 +1443,6 @@ function reset() {
 module.exports = {
   useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, normalizeNoBotDrops, noBotDrops, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, normalizeNoBotDrops, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

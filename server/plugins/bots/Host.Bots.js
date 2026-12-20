@@ -15,6 +15,8 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/host/ScriptRuntime.PlayerSdk");
+// What the plan says a failing script does (its `retry`): the supervisor asks, the host decides nothing.
+const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
@@ -134,7 +136,7 @@ function newEntry(player, script, params, { home, source, setup }) {
   // A bot with an `owner` (follow_player) belongs to that player: sdk.admin.owner, its kills' blood money.
   player.setAttribute(ATTR_BOT_OWNER, typeof params.owner === "string" && params.owner ? params.owner : null);
   const entry = {
-    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) }),
+    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script), retry: retryOf }),
     source, setup, deployedAt: Date.now(), held: null, ready: false, playing: null,
   };
   host.entries.set(username, entry);
@@ -156,7 +158,7 @@ function directNext(entry, nowMs) {
   const child = scriptById(pick.script);
   if (child.style === "director") throw new Error(`${entry.script.id} cannot play another director (${child.id})`);
   const params = resolveParams(child, pick.params ?? {});
-  entry.action = scriptAction(child, createSdk, { params: () => withWorldDefaults(child, params) });
+  entry.action = scriptAction(child, createSdk, { params: () => withWorldDefaults(child, params), retry: retryOf });
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
@@ -307,7 +309,7 @@ function assign(username, scriptId, params = {}) {
   if (entry.script !== script) leaveHook(entry);
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
-  entry.action = script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) });
+  entry.action = script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script), retry: retryOf });
   entry.playing = null;
   if (entry.ready) rememberLoadout(entry);
   return entry;

@@ -13,8 +13,6 @@ const llmChat = {
     persona: { type: "string", label: "Who it is (blank: the plan's persona)", default: "" },
     pause: { type: "number", label: "Seconds between looks at the chat", default: 3, min: 1, max: 60 },
   },
-  // Standing and listening is what it is for: never a stall.
-  progress: () => true,
   async run(ctx) {
     const S = ctx.sdk;
     if (!S.llm) {

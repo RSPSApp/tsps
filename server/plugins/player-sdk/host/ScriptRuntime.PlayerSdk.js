@@ -5,8 +5,7 @@ const { runScript, getScript, resolveParams, scriptView } = require("../runtime/
 
 // Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
-// that fails starts again after a back-off, and its status is kept on the bot for ::bots, list_bots and the MCP. The action
-// also offers `madeProgress` (a stall check, with the script's `progress`), which no host calls yet (handoff, Open).
+// that fails starts again after a back-off (the plan's `retry`), and its status is kept on the bot for ::bots, list_bots and the MCP.
 //
 // A tick script deployed as a routine runs inside the bot's turn: the routine's Brain action calls
 // `tick(ctx)` itself, once per update, in the tick slot the bot's brain has. Its clicks queue and are
@@ -16,8 +15,19 @@ const { runScript, getScript, resolveParams, scriptView } = require("../runtime/
 
 const PARAMS_ATTRIBUTE = "bots:params";
 const STATUS_ATTRIBUTE = "bots:status";
-const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000];
-const MAX_FAILURES = 6;
+// What a failing script does when the plan says nothing (sdk.plan's `retry`: a row, the plan or the script's default plan):
+// start again after these waits (the last one repeats), and give up after this many failures in a row.
+const DEFAULT_RETRY = Object.freeze({ max: 6, backoffSeconds: Object.freeze([5, 15, 30, 60]) });
+
+/** The retry policy the plan gave this player (`retry(player)` returns `{ max, backoffSeconds }` or nothing), else the default. */
+function retryPolicy(retry, player) {
+  const given = typeof retry === "function" ? retry(player) : null;
+  return { max: given?.max ?? DEFAULT_RETRY.max, backoffSeconds: given?.backoffSeconds?.length ? given.backoffSeconds : DEFAULT_RETRY.backoffSeconds };
+}
+/** How long to wait before the start after `failures` failures in a row (the list's last wait repeats). */
+const retryDelayMs = (policy, failures) => policy.backoffSeconds[Math.min(failures - 1, policy.backoffSeconds.length - 1)] * 1000;
+/** Whether `failures` in a row is the end of it. */
+const gaveUp = (policy, failures) => failures >= policy.max;
 const ROUTINE_PREFIX = "script_";
 
 /** Start `script` for a player through the Runner (the MCP's bot_plan op run and the routine both use it). */
@@ -86,21 +96,14 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   return execution;
 }
 
-// What a deployed bot script shows as progress: moving, items, experience or hitpoints changing.
-function progressSignature(player) {
-  const at = player.getLocation?.();
-  const items = player.getInventory?.()?.getItems?.() ?? [];
-  const xp = player.getSkillManager?.()?.getTotalExp?.() ?? 0;
-  return `${at?.getX?.()},${at?.getY?.()},${at?.getZ?.()}|${items.map((item) => (item ? `${item.getId()}x${item.getAmount()}` : "")).join(",")}|${xp}|${player.getHitpoints?.()}`;
-}
-
 /**
  * The Brain action running `script` for one deployed bot. Its parameters are the bot's own (set at
  * deploy, changed with bot_plan params) unless the action fixes them (`params`, a JSON routine's
  * botScript action, such as pvp_engage). `params` may be a function of the player, read at each start (the bots host's
- * parameters with the world's defaults filled in).
+ * parameters with the world's defaults filled in). `retry` is a function of the player that answers the plan's retry policy
+ * (`{ max, backoffSeconds }`, sdk.plan's `retry`); without one the default above applies.
  */
-function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
+function scriptAction(script, createSdk, { params: fixedParams = null, retry = null } = {}) {
   const runs = new WeakMap();
   const setStatus = (player, run, extra = {}) => player.setAttribute?.(STATUS_ATTRIBUTE, {
     script: script.id, status: run.execution?.status ?? "starting", failures: run.failures,
@@ -111,7 +114,7 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
     update(ctx) {
       const player = ctx.player;
       let run = runs.get(player);
-      if (!run) runs.set(player, run = { execution: null, failures: 0, retryAt: 0, signature: progressSignature(player) });
+      if (!run) runs.set(player, run = { execution: null, failures: 0, retryAt: 0 });
       const execution = run.execution;
       if (execution?.status === "running") {
         execution.turn?.(ctx.nowMs);
@@ -130,9 +133,10 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
         // Failed, cancelled or timed out: count and back off.
         run.execution = null;
         run.failures += 1;
-        run.retryAt = ctx.nowMs + BACKOFF_MS[Math.min(run.failures - 1, BACKOFF_MS.length - 1)];
+        const policy = retryPolicy(retry, player);
+        run.retryAt = ctx.nowMs + retryDelayMs(policy, run.failures);
         setStatus(player, run, { status: execution.status, error: execution.error });
-        if (run.failures >= MAX_FAILURES) return "failed";
+        if (gaveUp(policy, run.failures)) return "failed";
       }
       if (ctx.nowMs < run.retryAt) return "running";
       try {
@@ -146,16 +150,6 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
       }
       return "running";
     },
-    madeProgress(ctx) {
-      const run = runs.get(ctx.player);
-      if (!run) return true;
-      const signature = progressSignature(ctx.player);
-      const moved = signature !== run.signature;
-      run.signature = signature;
-      if (moved || !script.progress) return moved;
-      const { ClientQueries, coreApi } = require("../runtime/Queries.PlayerSdk");
-      return script.progress(new ClientQueries(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
-    },
     stop(ctx) {
       const run = runs.get(ctx.player);
       if (run?.execution?.status === "running") run.execution.stop("cancelled", "The bot's routine ended");
@@ -164,4 +158,4 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
   };
 }
 
-module.exports = { startScript, startTurnScript, scriptAction, progressSignature, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE, ROUTINE_PREFIX };
+module.exports = { startScript, startTurnScript, scriptAction, retryPolicy, retryDelayMs, gaveUp, PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE, ROUTINE_PREFIX };

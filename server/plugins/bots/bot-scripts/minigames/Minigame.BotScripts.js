@@ -173,8 +173,6 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
     liveParams: true,
     activity: activity ?? id,
     style: "tick",
-    // A game has its waits (a waiting area, a countdown): never a stall.
-    progress: () => true,
     onStart(ctx) {
       ctx.state.minigame = { walkingTo: null, walkAgainAt: 0, travel: null, memo: {}, fought: false };
       ctx.minigame = ctx.state.minigame;

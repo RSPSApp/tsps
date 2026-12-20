@@ -14,8 +14,6 @@ const roam = {
     radius: { type: "number", label: "Tiles from the place it wanders", default: 6, min: 0, max: 30 },
     pause: { type: "number", label: "Longest pause between walks (seconds)", default: 12, min: 1, max: 120 },
   },
-  // Standing about is what it is for: never a stall.
-  progress: () => true,
   onStart(ctx) {
     const S = ctx.sdk;
     const at = S.client.read.location(S.client.read.self());

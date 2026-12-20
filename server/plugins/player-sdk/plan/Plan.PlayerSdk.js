@@ -90,6 +90,10 @@ function updatedPlan(current, changes = {}) {
     if (changes.noBotDrops === null) delete plan.noBotDrops;
     else plan.noBotDrops = changes.noBotDrops;
   }
+  if (changes.retry !== undefined) {
+    if (changes.retry === null) delete plan.retry;
+    else plan.retry = changes.retry;
+  }
   if (changes.onDeath !== undefined) {
     if (changes.onDeath === null) delete plan.onDeath;
     else plan.onDeath = changes.onDeath;
@@ -126,6 +130,7 @@ function update(id, changes, { applyToRuns = false } = {}) {
     record.onDeath = saved.onDeath ?? null;
     record.onKill = saved.onKill ?? null;
     record.noBotDrops = saved.noBotDrops ?? null;
+    record.retry = saved.retry ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
@@ -230,7 +235,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -555,6 +560,9 @@ function start(S) {
 /** A bot logged out some other way: it is no longer part of its plan. */
 const forgetBot = (name) => Plans.forget(name);
 
+/** What the supervisor does when this bot's script fails: `{ max, backoffSeconds }` from its row, its plan or the script's default plan (a plan's `retry`). */
+const retryOf = (username) => Plans.retryOf(username);
+
 
 /** sdk.plan.brain.grant(player, { persona, tools, model, limits }): lets a bot's saved script think with a model (sdk.llm). A plan row's `brain` does the same for its bots. */
 function brainGrant(player, policy) {
@@ -593,6 +601,6 @@ module.exports = {
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
-  expandSetup, rollKit, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
+  expandSetup, rollKit, retryOf, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
   QUESTION: Triggers.QUESTION, YES: Triggers.YES, NO: Triggers.NO,
 };

@@ -86,7 +86,7 @@ function shouldUseFreeze(player, profile, magicCandidate, pressureContext) {
   if (!magicCandidate || !isVeteranOrEliteProfile(profile)) {
     return false;
   }
-  if (server().client.read.spellbook(player) !== "normal") {
+  if (!server().client.queries.canCast(player, FREEZE_SPELLS[profile.id])) {
     return false;
   }
   if (!pressureContext?.targetLikelyMeleeThreat) {

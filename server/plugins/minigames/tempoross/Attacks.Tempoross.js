@@ -442,18 +442,27 @@ class Attacks {
     Shared.animate(fight.boss, ANIM.BOSS_TORRENT);
     const from = this.cove.tile([...DATA.cove.bossCentre, 0]);
     this.cove.mapGraphic(GFX.TORRENT_CAST, from);
-    // Live rev 241-243 captures (19/19): cast sounds 4957 and 213 emit at (3047, 2855) for north
-    // cannons (y >= bossCentre.y) and (3047, 2843) for south cannons, range 30.
-    const soundY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
-    const soundAt = this.cove.tile([DATA.cove.bossCentre[0], soundY, 0]);
-    this.cove.areaSound(SOUND.TORRENT_APPEAR, soundAt, 30);
-    this.cove.areaSound(SOUND.TORRENT_CAST, soundAt, 30);
-    // The capture gives no heights for 1842. It leaves the boss's water pillar and falls to the
-    // cannon, so use the captured cannon shot's ends the other way round (90 at Tempoross to
-    // the deck). The 127 slope threw it high out of view.
-    this.cove.projectile(GFX.TORRENT, from, cannonAt, { cycles: 120, startHeight: 90, endHeight: 0 });
+    // Live rev 241-243 captures (27/27 decoded impacts): cast sounds 4957/213 (range 30) and
+    // projectile 1842 originate from (3047, 2855) for north cannons and (3047, 2843) for south.
+    const edgeY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
+    const edgeAt = this.cove.tile([DATA.cove.bossCentre[0], edgeY, 0]);
+    this.cove.areaSound(SOUND.TORRENT_APPEAR, edgeAt, 30);
+    this.cove.areaSound(SOUND.TORRENT_CAST, edgeAt, 30);
+    // Live sends startheight=0, endheight=0, angle=127, which threw the projectile out of view in
+    // our renderer; keep startHeight=90, endHeight=0 so the arc stays visible down to the deck.
+    this.cove.projectile(GFX.TORRENT, edgeAt, cannonAt, { cycles: 120, startHeight: 90, endHeight: 0 });
+    this.at(F.torrentTicks - 2, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_1));
+    this.at(F.torrentTicks - 1, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_2));
     this.at(F.torrentTicks, () => fight.cannons.disable(crate));
   }
+}
+
+/** Cast +4/+5 (impact -2/-1): the targeted cannoneer is electrocuted with sounds 577 then 581 (range 5). */
+function shockCannoneer(cove, crate, soundId) {
+  if (!crate.cannoneer) return;
+  Shared.animate(crate.cannoneer, ANIM.ELECTRIC_SHOCK);
+  Shared.graphic(crate.cannoneer, GFX.ELECTRIC_SHOCK);
+  cove.areaSound(soundId, crate.cannoneer.getLocation(), 5);
 }
 
 /**

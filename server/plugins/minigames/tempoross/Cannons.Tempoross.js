@@ -142,8 +142,14 @@ class Cannons {
       }
       return true;
     });
+    const crateAt = crate.npc?.getLocation?.()
+      ?? (crate.data?.tile ? this.cove.tile([...crate.data.tile, 0]) : null);
     for (const player of this.fight.players) {
-      if (player.__temporossLoading === crate && Shared.actionOf(player) === "load") {
+      const at = player.getLocation?.();
+      const nearCrate = crateAt != null && at != null
+        && Math.max(Math.abs(at.getX() - crateAt.getX()), Math.abs(at.getY() - crateAt.getY())) <= 1;
+      const loadingFallback = crateAt == null && player.__temporossLoading === crate && Shared.actionOf(player) === "load";
+      if (nearCrate || loadingFallback) {
         Shared.stopAction(player);
         player.sendMessage("The surge of lightning arcs from the cannon into you...");
         CombatAchievements.hit(this.fight, player);
@@ -164,17 +170,22 @@ function clearStun(player) {
     player.__temporossShock.stop();
     player.__temporossShock = null;
   }
-  if (player.__temporossStun) {
-    player.__temporossStun.stop();
+  const active = player.__temporossStun;
+  if (active) {
+    active.task.stop();
     player.__temporossStun = null;
-    player.getMovementQueue().setBlockMovement(false);
+    const queue = player.getMovementQueue();
+    if (active.hold !== null && (active.hold === undefined || queue.getBlockMovementGeneration?.() === active.hold)) {
+      queue.setBlockMovement(false);
+    }
   }
 }
 
 /**
- * The electric shock the torrent leaves on a loader (19/19 rev 241-243 normal-world captures):
+ * The electric shock the torrent leaves on players around the crate (all 31 rev 241-243 hits):
  * `human_killerwatt_electricshock` (3170) + `skeleton_killerwatt_electricshock` (560) on ticks
- * +0 and +1, holding movement for 4 ticks before the player can move or load again on +4.
+ * +0 and +1, holding movement for 4 ticks before releasing on +4 without clobbering another
+ * owner's movement lock (such as an active tether or death).
  */
 function stun(player) {
   clearStun(player);
@@ -188,14 +199,23 @@ function stun(player) {
     Shared.graphic(player, GFX.ELECTRIC_SHOCK);
   });
   player.__temporossShock = shock;
-  player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement(true);
-  const until = Shared.later(player, F.torrentStunTicks, () => {
-    if (player.__temporossStun !== until) return;
+  const queue = player.getMovementQueue();
+  const alreadyBlocked = queue.isMovementBlocked?.() === true;
+  let hold = null;
+  if (!alreadyBlocked) {
+    queue.reset();
+    queue.setBlockMovement(true);
+    hold = queue.getBlockMovementGeneration?.();
+  }
+  const entry = { task: null, hold };
+  entry.task = Shared.later(player, F.torrentStunTicks, () => {
+    if (player.__temporossStun !== entry) return;
     player.__temporossStun = null;
-    if (player.isRegistered()) player.getMovementQueue().setBlockMovement(false);
+    if (hold !== null && player.isRegistered() && (hold === undefined || queue.getBlockMovementGeneration?.() === hold)) {
+      queue.setBlockMovement(false);
+    }
   });
-  player.__temporossStun = until;
+  player.__temporossStun = entry;
 }
 
 // ------------------------------------------------------------------ filling

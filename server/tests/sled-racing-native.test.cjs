@@ -134,6 +134,9 @@ test("the slope needs a sled worn; the race times every tick, walks, and the slo
   assert.match(slower, /^You completed the race in: <col=ef1020>\d+:\d\d<\/col>\. Personal best: \d+:\d\d$/);
   assert.ok(slower.endsWith(`Personal best: ${Sled.formatTime(first)}`));
   assert.equal(s.sdk.read.getVarbit(Sled.Varbit.PERSONAL_BEST), first, "the best stands");
+  const last = s.sdk.read.getVarbit(Sled.Varbit.TIME);
+  assert.ok(last > first, "the time shown is the last run's, not the best");
+  assert.equal(s.player.getAttribute(Sled.LAST_TIME_ATTRIBUTE), last, "kept for the next login");
 });
 
 test("the HUD's Exit leaves the race at the top of the slope; logging out does the same", async (t) => {
@@ -148,9 +151,42 @@ test("the HUD's Exit leaves the race at the top of the slope; logging out does t
   await s.ticks(1);
 
   await startRace(s);
+  await s.ticks(2);
+  const reached = s.sdk.read.getVarbit(Sled.Varbit.TIME);
   s.player.onLogout();
   assert.equal(Sled.racing.has(s.player), false);
   assert.deepEqual(at(s), Sled.LOBBY);
+  assert.equal(s.player.getAttribute(Sled.LAST_TIME_ATTRIBUTE), reached, "the time the run reached is the one kept");
+});
+
+test("dying on the course ends the run as the death animation starts: timer, HUD and walk-only stop", async (t) => {
+  const { s } = await cave(t, { equipment: [SLED] });
+  await startRace(s);
+  await s.ticks(3);
+  s.player.setHitpoints(0);
+  for (let i = 0; i < 5 && Sled.racing.has(s.player); i++) await s.ticks(1);
+  assert.equal(s.player.isDying, true, "the run ends during the death animation, before the respawn");
+  assert.equal(Sled.racing.has(s.player), false);
+  assert.equal(s.sdk.read.isInterfaceOpen(438), false, "sledding_hud closes");
+  const stopped = s.sdk.read.getVarbit(Sled.Varbit.TIME);
+  assert.ok(stopped >= 3, `time ${stopped}`);
+  assert.equal(s.player.getAttribute(Sled.LAST_TIME_ATTRIBUTE), stopped);
+  for (let i = 0; i < 10 && s.player.isDying; i++) await s.ticks(1);
+  assert.deepEqual(at(s), [3222, 3218, 0], "the usual respawn");
+  s.player.setRunning(true);
+  await s.ticks(3);
+  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.TIME), stopped, "the timer stopped");
+  assert.equal(s.player.isRunningReturn(), true, "run is no longer switched off");
+});
+
+test("login sends the last run's time with the best, as recorded", async (t) => {
+  // rsprox 223/01411 tick 0: xmas20_time 123 on an account with no best (the event ran before bests existed).
+  const { s } = await cave(t, { at: [3222, 3218, 0] });
+  s.player.setAttribute(Sled.LAST_TIME_ATTRIBUTE, 123);
+  PluginManager.emitCustomEvent("player:bootstrap-complete", { player: s.player, username: s.player.getUsername() });
+  await s.ticks(1);
+  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.TIME), 123);
+  assert.equal(s.sdk.read.getVarbit(Sled.Varbit.PERSONAL_BEST), 0);
 });
 
 test("the cave exit takes a worn sled off", async (t) => {

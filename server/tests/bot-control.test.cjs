@@ -195,7 +195,6 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
 
 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
-  const { createInitialState } = require("../plugins/bots/bot-scripts/BotState.BotScripts");
   const entered = [];
   const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
@@ -214,7 +213,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   const { control } = world();
   Host.host.entries.clear();
   const player = Object.assign(fakeBot("lw1"), { requestLogout() { this.loggedOut = true; } });
-  const entry = { player, username: "lw1", script: director, state: createInitialState({ x: 1, y: 1, z: 0 }, Host.BEHAVIOR_MODE), action: null, source: "test", held: null, ready: true, playing: null };
+  const entry = { player, username: "lw1", script: director, state: { home: { x: 1, y: 1, z: 0 } }, action: null, source: "test", held: null, ready: true, playing: null };
   Host.host.entries.set("lw1", entry);
 
   Host.directNext(entry, 1_000);

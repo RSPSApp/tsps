@@ -1187,7 +1187,7 @@ function keepPlans(S, deps, nowMs = Date.now()) {
 function runKills(S, deps) {
   for (const [key, kill] of [...keeper.kills]) {
     const player = S.resolve(kill.killer);
-    if (!player || player.isRegistered?.() === false) { keeper.kills.delete(key); deps.restoreWait?.(kill.name, false); continue; }
+    if (!player || player.isRegistered?.() === false) { keeper.kills.delete(key); continue; }
     if (S.worldCycle() < kill.at || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) continue;
     const combat = player.getCombat?.();
     if (combat && (combat.getTarget() || combat.getAttacker() || combat.ticksSinceAttacked() < KILL_QUIET_TICKS || combat.getHitQueue().hasIncomingPlayerHit())) continue;
@@ -1196,9 +1196,6 @@ function runKills(S, deps) {
       runKill(kill.name, deps);
     } catch (error) {
       S.log("plan_onkill_failed", { player: kill.name, error: error.message });
-    } finally {
-      // A failed restock must not leave the fighter waiting: release it either way, once.
-      deps.restoreWait?.(kill.name, false);
     }
   }
 }
@@ -1213,13 +1210,12 @@ function startKeeper(S, deps) {
     const name = victim ? S.name(victim) : null;
     if (!name) return;
     keeper.died.add(name.toLowerCase());
-    if (keeper.kills.delete(name.toLowerCase())) deps.restoreWait?.(name, false);
+    keeper.kills.delete(name.toLowerCase());
     if (deathActions(name)) keeper.dead.set(name.toLowerCase(), { name, victim, since: Date.now() });
     // onKill: a bot of a run that names it has killed a player; it runs once the bot has been out of combat long enough.
     const killerName = killer ? S.name(killer) : null;
     if (killerName && killer !== victim && S.resolve(victim)?.isPlayer?.() && killActions(killerName)) {
       keeper.kills.set(killerName.toLowerCase(), { name: killerName, killer, at: S.worldCycle() + KILL_QUIET_TICKS });
-      deps.restoreWait?.(killerName, true);
     }
   });
   // noBotDrops: the death's currency is not paid or dropped to a bot that kills a bot (the game's own two hooks, answered from the plan).

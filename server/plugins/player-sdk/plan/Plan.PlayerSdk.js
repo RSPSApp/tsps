@@ -535,7 +535,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name), restoreWait: (name, waiting) => need().restoreWait?.(name, waiting) });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();

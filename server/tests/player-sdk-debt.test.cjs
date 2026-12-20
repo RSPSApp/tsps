@@ -46,7 +46,6 @@ const CEILINGS = {
     liveSkills: [1, "a stat packet's values, recorded as the sender sends them (what the packet carries), and the snapshot the client got at login before the mirror started"],
   },
   "Messages.PlayerSdk.js": { botFlag: [1, "a stand-in for the prayer table's Ruinous Powers book lookup, answered from the client's own varbit: no server read"] },
-  "Movement.PlayerSdk.js": { liveMovement: [1, "an own-player admin action for the agent MCP (HACKS: it throws for a script)"] },
   "NpcClusters.PlayerSdk.js": Object.fromEntries(["entities", "instance", "ownTile"].map((kind) => [kind, [1,
     "the NPC map: where the world's NPCs spawn (the content plugins' startup spawns are not in the spawn files), read once as static world knowledge, like the wiki's; never an NPC's live state"]])),
   "ObjectReach.PlayerSdk.js": { instance: [1,

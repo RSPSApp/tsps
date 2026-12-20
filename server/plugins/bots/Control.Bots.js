@@ -359,7 +359,6 @@ Plan.useHost({
   deployBots: hostDeploy,
   removeBot: (name) => Host.remove(name),
   restoreLoadout: (name) => Host.restoreLoadout(name),
-  restoreWait: (name, waiting) => Host.restoreWait(name, waiting),
   setParams: (name, params, replace, restart) => setParams({ username: name, params, replace, restart }),
   entries: () => Host.entryList(),
   play: (args) => hostPlay(args),

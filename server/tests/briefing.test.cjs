@@ -3,43 +3,25 @@
 // The plan's briefing and the client-only view: what reaches a script as an argument, and what a script's own
 // client does not show. See docs/agents/bot-scripts.md ("Insider knowledge").
 
-const grouped = require("./helpers/grouped.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
 require("../dist/Server").Server.installProductionPathResolver();
 const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const Briefing = require("../plugins/bots/bot-scripts/Briefing.BotScripts");
-const DamageMemory = require("../plugins/bots/bot-scripts/pvp/DamageMemory.BotScripts");
+// The briefing parameter as scripts declare it (pvp_fighter, the minigame scripts): hidden json, read from ctx.params.briefing.
+const BRIEFING = Object.freeze({ type: "json", label: "Briefing from the plan", hidden: true, default: {} });
 const { viewOfServer, planViewOf } = require("../plugins/player-sdk/Reads.PlayerSdk");
 
 test("the briefing is a hidden json parameter the plan can change while the script runs", () => {
-  const script = Scripts.defineBotScript({ id: "briefed", name: "Briefed", params: { briefing: Briefing.PARAM }, liveParams: true, tick() {} });
+  const script = Scripts.defineBotScript({ id: "briefed", name: "Briefed", params: { briefing: BRIEFING }, liveParams: true, tick() {} });
   assert.deepEqual(Scripts.resolveParams(script, {}).briefing, {});
   assert.deepEqual(Scripts.resolveParams(script, { briefing: { bots: ["a"] } }).briefing, { bots: ["a"] });
   assert.throws(() => Scripts.resolveParams(script, { briefing: [1] }), /must be an object/);
   assert.equal(Scripts.describeParams(script, { briefing: { bots: ["a"] } }), "Default", "a hidden parameter is not listed");
   const ctx = { params: Scripts.resolveParams(script, {}) };
-  const flat = { name: () => "Bot", self: () => "me" };
-  const sdk = grouped(flat);
-  Briefing.keep({ sdk, params: ctx.params });
-  assert.equal(Briefing.isBot(sdk, "x"), false);
   const execution = { status: "running", live: { script, ctx } };
   assert.equal(Scripts.applyLiveParams(execution, { briefing: { bots: ["x"], instance: 7 } }), true);
-  assert.equal(Briefing.isBot(grouped({ ...flat, name: (h) => (h === "x" ? "X" : "Bot") }), "x"), true);
-  assert.equal(Briefing.of(sdk).instance, 7);
-});
-
-test("what a script saw of the fights is its own memory, not the server's damage map", () => {
-  DamageMemory.reset();
-  const names = { me: "Me", a: "Alice", b: "Bob" };
-  const S = grouped({
-    self: () => "me", name: (h) => names[h], isPlayer: () => true, nearbyPlayers: () => ["a", "b"],
-    target: (h) => (h === "a" ? "b" : null), attacker: (h) => (h === "b" ? "a" : null),
-  });
-  DamageMemory.observe(S, 1000);
-  assert.deepEqual(DamageMemory.damagersOf(S, "b", 2000).map((e) => e.name), ["alice"]);
-  assert.deepEqual(DamageMemory.damagersOf(S, "b", 1000 + 91_000), [], "forgotten after a while");
+  assert.deepEqual(ctx.params.briefing, { bots: ["x"], instance: 7 }, "the script reads the new briefing from ctx.params");
 });
 
 test("a script's client shows another player only on screen, and none of their private state", () => {

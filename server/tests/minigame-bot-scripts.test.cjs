@@ -203,19 +203,18 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
   }
 });
 
+// The minigame kits are the plan's draw (sdk.plan rollKit with `game`, plan/pvp/Minigames.PlanPvp.js), not the script's.
 test("the top Bounty Hunter band draws eligible builds and still honours an explicit index", async t => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
-  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
   const { rows } = require("../plugins/bots/plans/bounty-hunter.json");
   const row = rows.find(row => row.params.band === "121-126");
   const roll = t.mock.method(Math, "random", () => 0);
   function build(style, random, index = row.params.index) {
     roll.mock.mockImplementation(() => random);
-    const state = { home: centre(BH.FORT), pvp: {} };
-    BH.bountyHunter.prepare({ state, params: { ...row.params, profile: "tier", style, index } });
-    const setup = stateKitSetup(state, BH.bountyHunter.adjustKit);
-    return { kit: state.pvp.kitId, gear: setup.equipment };
+    const { setup, params } = Plan.rollKit({ game: "bounty_hunter", band: row.params.band, profile: "tier", style, index });
+    return { kit: params.fighter.kit, gear: setup.equipment };
   }
   assert.notEqual(build("hybrid", 0).kit, build("hybrid", 0.99).kit);
   assert.equal(build("hybrid", 0, 0).kit, build("hybrid", 0.99, 0).kit);
@@ -224,15 +223,12 @@ test("the top Bounty Hunter band draws eligible builds and still honours an expl
   }
 });
 
-test("Castle Wars login leaves food, headgear and capes out without requesting another preset", async () => {
+test("Castle Wars kits leave food, headgear and capes out", async () => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
-  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
-  const data = require(DIR + "../pvp/Game.BotScripts").data();
-  const state = { pvp: {} };
-  CW.castleWars.prepare({ state, params: { tier: "novice" } });
-  const setup = stateKitSetup(state, CW.castleWars.adjustKit);
-  assert.equal(state.pvp.loadoutPending, false);
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+  const data = require("../plugins/player-sdk/plan/pvp/World.PlanPvp").data();
+  const { setup } = Plan.rollKit({ game: "castle_wars", tier: "novice" });
   assert.ok(setup.equipment.length > 0);
   assert.ok(setup.equipment.every(([id]) => ![data.slots.head, data.slots.cape].includes(data.item(id).equipSlot)));
   assert.ok(setup.inventory.every(([id]) => !data.isFood(id)));

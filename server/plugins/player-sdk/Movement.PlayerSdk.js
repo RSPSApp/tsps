@@ -68,40 +68,17 @@ function segmentKey(x, y, z) {
   return `${x},${y},${z}`;
 }
 
-/**
- * Movement rules a bot behaviour adds (the PvP bots' keep-out areas), applied to requests made with
- * a bot state they restrict:
- * - `restricted(state)`: whether requests with this bot state follow the rules;
- * - `rows`: tile rows (y) a restricted request never targets;
- * - `stepCheck(state)`: a test every tile of a restricted walk must pass, or null for none.
- */
-let rules = null;
-
-/** Sets the movement rules (null: none). */
-function setMovementRules(next) {
-  rules = next ?? null;
-}
-
-/** Whether a request made with this bot state follows the movement rules. */
-function isRestricted(state) {
-  return rules?.restricted?.(state) === true;
-}
-
-function isForbiddenTargetY(y, restricted = false) {
+function isForbiddenTargetY(y) {
   if (!Number.isFinite(y)) {
     return false;
   }
-  const normalizedY = Math.floor(y);
-  if (FORBIDDEN_TARGET_Y.has(normalizedY)) {
-    return true;
-  }
-  return restricted === true && rules?.rows?.has(normalizedY) === true;
+  return FORBIDDEN_TARGET_Y.has(Math.floor(y));
 }
 
 function sanitizeTargetTile(player, restricted, targetX, targetY) {
   const safeX = Math.floor(targetX);
   const y = Math.floor(targetY);
-  if (!isForbiddenTargetY(y, restricted)) {
+  if (!isForbiddenTargetY(y)) {
     return { x: safeX, y };
   }
   const currentY = player ? ownTile(player)?.y : undefined;
@@ -200,7 +177,7 @@ function requestMovement(player, targetX, targetY, options = {}) {
     return false;
   }
   const z = Number.isFinite(options.z) ? Math.floor(options.z) : ownTile(player)?.z;
-  const restricted = isRestricted(options.state ?? null);
+  const restricted = false;
   const target = sanitizeTargetTile(player, restricted, targetX, targetY);
   const requestedAtMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const maxRouteSegmentTiles =
@@ -365,27 +342,6 @@ function dispatchMovementRequest(player, request, state = request?.state) {
     request.basicPather === true
       ? calculateWalkRoute(player, segmentTarget.x, segmentTarget.y)
       : calculateStrictWalkRoute(player, segmentTarget.x, segmentTarget.y);
-  const stepAllowed = isRestricted(state) ? rules.stepCheck?.(state) ?? null : null;
-  if (stepAllowed) {
-    // Check intermediate tiles too: the queue can contain distant checkpoints.
-    const queue = player.getMovementQueue();
-    let x = ownTile(player).x;
-    let y = ownTile(player).y;
-    route: for (const point of queue.pointsReturn()) {
-      const destination = point.position;
-      while (x !== destination.getX() || y !== destination.getY()) {
-        x += Math.sign(destination.getX() - x);
-        y += Math.sign(destination.getY() - y);
-        if (!stepAllowed({ x, y, z: destination.getZ() })) {
-          queue.reset();
-          steps = 0;
-          if (state.roaming) state.roaming.target = null;
-          clearMovementRequest(player);
-          break route;
-        }
-      }
-    }
-  }
   const hasRoute = Number.isFinite(steps) ? steps > 0 : false;
   if (
     process.env.BOT_NAV_DEBUG === "1" &&
@@ -490,8 +446,6 @@ module.exports = {
   dispatchMovementRequest,
   isAtTarget,
   isForbiddenTargetY,
-  isRestricted,
-  setMovementRules,
   peekMovementRequest,
   queueRouteAndFlagAppearance,
   randomInRange,

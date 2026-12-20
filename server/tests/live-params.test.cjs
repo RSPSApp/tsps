@@ -218,7 +218,7 @@ test("the host's setParams with a new briefing is applied live to an opted-in sc
   require("./helpers/sdk-core.cjs");
   const Control = require("../plugins/bots/Control.Bots");
   const Host = require("../plugins/bots/Host.Bots");
-  const Briefing = require("../plugins/bots/bot-scripts/Briefing.BotScripts");
+  const Briefing = { PARAM: { type: "json", label: "Briefing from the plan", hidden: true, default: {} } };
   const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
   const seen = [];
   const briefed = liveScript({

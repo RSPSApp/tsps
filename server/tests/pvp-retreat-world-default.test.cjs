@@ -22,7 +22,6 @@ const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.Player
 const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
 const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighterScript.plugin").script;
 const BotsPlugin = require("../plugins/bots/Bots.plugin");
-const { createInitialState } = require("../plugins/bots/bot-scripts/BotState.BotScripts");
 
 function fakeBot(username) {
   const attributes = new Map();
@@ -44,7 +43,7 @@ function botOnHost(t, worldChance) {
   Host.host.scripts = new Map([[pvpFighter.id, pvpFighter]]);
   Host.host.entries.clear();
   const player = fakeBot("retreater");
-  const entry = { player, username: "retreater", script: pvpFighter, state: createInitialState({ x: 3094, y: 3520, z: 0 }, Host.BEHAVIOR_MODE), action: null, source: "test", held: null, ready: false, playing: null };
+  const entry = { player, username: "retreater", script: pvpFighter, state: { home: { x: 3094, y: 3520, z: 0 } }, action: null, source: "test", held: null, ready: false, playing: null };
   entry.world = world;
   Host.host.entries.set("retreater", entry);
   Control.registerControl({ core: { PlayerRights: { ADMINISTRATOR: 2 } }, emitCustomEvent() {}, onCustomEvent() {}, registerCommand() {} });

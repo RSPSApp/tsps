@@ -19,6 +19,7 @@ const GRACE_TICKS = 100;
 // Wiki: the skull timer does not deplete in an instance or "when standing on the same tile for over around a minute".
 const STILL_TICKS = 100;
 const GRACE_ATTRIBUTE = "deadman:grace-until";
+const GUARDED_TOWN_MESSAGE = "The guards might get annoyed at you if you did that here."; // Wiki: Guard (Deadman Mode), trivia
 
 let api;
 let core;
@@ -62,8 +63,12 @@ function canAttack(event) {
     event.allow = false;
     return;
   }
+  if (Safezones.zoneAt(attacker.getLocation()) || Safezones.zoneAt(target.getLocation())) {
+    event.allow = false;
+    event.message = GUARDED_TOWN_MESSAGE;
+    return;
+  }
   event.allow = bracketOf(attacker) === bracketOf(target)
-    && !Safezones.zoneAt(attacker.getLocation()) && !Safezones.zoneAt(target.getLocation())
     && riskOf(attacker) >= ATTACK_RISK
     && !underProtection(attacker) && !underProtection(target);
 }

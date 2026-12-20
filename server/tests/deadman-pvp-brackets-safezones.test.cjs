@@ -94,6 +94,29 @@ test("nobody in a guarded town can be attacked, nor attack, and nobody outside c
   assert.equal(verdict(outside, fighter(t, OPEN_GROUND)), core.CanAttackResponse.CAN_ATTACK);
 });
 
+test("a refused attack into or out of a guarded town says why (Wiki: Guard (Deadman Mode), trivia)", (t) => {
+  const inside = fighter(t, VARROCK_SQUARE), outside = fighter(t, OPEN_GROUND);
+  for (const [from, to] of [[outside, inside], [inside, outside]]) {
+    assert.equal(verdict(from, to), core.CanAttackResponse.CANT_ATTACK_IN_AREA);
+    assert.equal(CombatFactory.takePluginDenialMessage(from), "The guards might get annoyed at you if you did that here.");
+  }
+  const open = fighter(t, OPEN_GROUND);
+  assert.equal(verdict(outside, open), core.CanAttackResponse.CAN_ATTACK);
+  assert.equal(CombatFactory.takePluginDenialMessage(outside), null, "no line when the attack is allowed");
+});
+
+test("Rooftop Agility Courses (plane 3) inside a town are no safezone (Wiki: Town protection)", (t) => {
+  const Safezones = require("../plugins/modes/deadman/Safezones.DeadmanMode");
+  const at = (x, y, z) => Safezones.zoneAt(new core.Location(x, y, z))?.name ?? null;
+  assert.deepEqual([at(3220, 3414, 3), at(3036, 3342, 3), at(2671, 3299, 3)], [null, null, null], "Varrock, Falador and Ardougne rooftop tiles");
+  assert.equal(at(3220, 3414, 0), "Varrock", "the street below is still guarded");
+  assert.equal(at(3213, 3428, 0), "Varrock");
+  const roof = fighter(t, OPEN_GROUND), other = fighter(t, OPEN_GROUND);
+  roof.setLocation(new core.Location(3220, 3414, 3));
+  other.setLocation(new core.Location(3221, 3414, 3));
+  assert.equal(verdict(roof, other), core.CanAttackResponse.CAN_ATTACK, "two players on the Varrock rooftops can fight");
+});
+
 test("the Wilderness boundary and level range do not decide a Deadman fight", (t) => {
   // Same bracket (76-85) but a level apart is allowed even in Wilderness level 1; one side outside it is allowed too.
   const a = fighter(t, WILDERNESS, { combat: 99 }), b = fighter(t, WILDERNESS, { combat: 90 });

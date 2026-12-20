@@ -4,7 +4,9 @@
  * The guarded towns of permanent Deadman (Wiki: Deadman Mode#Town protection). Nobody inside can be
  * attacked, nor from outside, and a skulled player who is in one is attacked on sight by level-1337
  * guards and frozen by Wizguards (Wiki: Guard (Deadman Mode), Wizguard).
- * Polygons: data/safezones.json, taken from the Wiki page by scripts/general/wiki-deadman-safezones.py.
+ * Polygons: data/safezones.json, the 17 `{{Map}}` safezone polygons copied from the Wiki's Deadman Mode page.
+ * Rooftop Agility Courses (plane 3) are no safezone even inside a town (Wiki: "No dungeons or Rooftop Agility Courses
+ * are considered safezones, even if accessible from safe city limits").
  */
 const ZONES = require("./data/safezones.json");
 
@@ -39,6 +41,9 @@ const GUARD_ATTACK_TICKS = 2; // Wiki: attack speed 1.2 seconds
 const START_PERCENT = 0.2; // Wiki: the first hit is 20% of the player's hitpoints level
 const DAMAGE_RAMP = 2; // Wiki: +2 damage on each following hit
 const SEERS_BANK_PLANE = 0; // Wiki: "Seers' Village bank (Floor 0)"
+const ROOFTOP_PLANE = 3;
+/** The towns whose polygon holds a Rooftop Agility Course's plane-3 tiles (Varrock, Falador, Ardougne and Rellekka's). */
+const ROOFTOP_TOWNS = new Set(["Varrock", "Falador", "East Ardougne", "Rellekka"]);
 
 let api;
 let core;
@@ -65,6 +70,7 @@ function zoneAt(location) {
     const { minX, maxX, minY, maxY } = zone.bounds;
     if (x < minX || x > maxX || y < minY || y > maxY) continue;
     if (zone.name === "Seers' Village" && location.getZ() !== SEERS_BANK_PLANE) continue;
+    if (location.getZ() === ROOFTOP_PLANE && ROOFTOP_TOWNS.has(zone.name)) continue;
     if (zone.polygon.inside(location)) return zone;
   }
   return null;

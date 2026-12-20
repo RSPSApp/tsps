@@ -41,7 +41,10 @@ function flee(t) {
   p.setIndex(next++); p.setUsername("sotfa" + p.getIndex()); p.setRegistered(true);
   p.setLocation(new core.Location(2712, 7840, 0));
   const sender = p.getPacketSender();
-  const f = { p, spawned, varbits: new Map(), messages: [] };
+  const f = { p, spawned, varbits: new Map(), messages: [], boxes: [] };
+  const dialogues = p.getDialogueManager();
+  const start = dialogues.startDialogues.bind(dialogues);
+  t.mock.method(dialogues, "startDialogues", (chain, ...rest) => { f.boxes.push(...chain.getDialogues().values()); return start(chain, ...rest); });
   t.mock.method(sender, "sendVarbit", (id, value) => { f.varbits.set(id, value); return sender; });
   t.mock.method(sender, "sendMessage", (m) => { f.messages.push(m); return sender; });
   t.after(() => {
@@ -56,6 +59,9 @@ function flee(t) {
   PM.emitCustomEvent("npc-dialogue:action", { player: p, stepId: "OD8Uux" });
   return f;
 }
+
+/** The box that showed this text (a messagebox, or an objectbox with its item). */
+const boxed = (f, text) => f.boxes.find((d) => d.getText?.() === text);
 
 /** The player's copy of the forest and a source tile in it. */
 const copy = (f) => f.p.getArea();
@@ -149,12 +155,14 @@ test("the stump gives a bronze axe once, and says so when the bag is full", (t) 
   for (let i = inv.getFreeSlots(); i > 0; i--) inv.adds(1265, 1); // bronze pickaxes: one slot each
   assert.equal(inv.getFreeSlots(), 0, "control: the bag is full");
   interact(f, stump);
-  assert.ok(f.messages.includes("You don't have enough room for the axe."));
+  const full = boxed(f, "You don't have enough room for the axe.");
+  assert.ok(full instanceof core.StatementDialogue, "a messagebox, as at 19723");
+  assert.ok(!f.messages.includes("You don't have enough room for the axe."), "not a chat line");
   assert.equal(inv.contains(BRONZE_AXE), false);
   assert.ok(locAt(f, 2960, 7890, [61961]), "the stump still holds its axe");
   inv.delete(1265, 1);
   interact(f, locAt(f, 2960, 7890, [61961]));
-  assert.ok(f.messages.includes("You take an axe from the stump."));
+  assert.ok(boxed(f, "You take an axe from the stump.") instanceof core.StatementDialogue);
   assert.equal(inv.contains(BRONZE_AXE), true);
   assert.ok(locAt(f, 2960, 7890, [61962]), "the stump is empty now");
 });
@@ -184,29 +192,41 @@ test("a dense tree is cut from one side, then felled from another, then climbed 
   assert.deepEqual(tile(f), [2967, 7896], "three tiles across, as in the recording");
 });
 
-test("an odd tree swings for 6 the tick after the player steps next to it, then every 5 ticks", (t) => {
-  // rsprox 4288: the tree at (2977,7902) hit at 19843/19848/19853 (player west of it), 20121 (south-west),
-  // 20212/20219/20435 (north-east), each the tick after the step; never from two tiles away.
+/** One game tick in the server's order: tasks, the player's hits, their step, then the area (Player.process). */
+function turn(f, to) {
+  World.processCycle++;
+  core.TaskManager.process();
+  f.p.getCombat().getHitQueue().process(World.processCycle);
+  if (to) f.p.moveTo(inCopy(f, ...to));
+  AreaManager.process(f.p);
+}
+
+test("an odd tree swings the tick after the player ends a tick next to it, and the 6 lands with the swing", (t) => {
+  // rsprox 4288: the tree at (2977,7902) swung (14277, the player's parry 4177, a hit of 6, all one tick) at
+  // 19843/19848/19853 with the player west of it, 20121 (south-west) and 20212/20219/20435 (north-east), each the
+  // tick after the step; at 20212 and 20435 the player had already run on out of reach.
   const f = maze(t);
-  const hits = [];
-  t.mock.method(f.p.getCombat().getHitQueue(), "addPendingDamage", (list) => { for (const d of list) hits.push(d.getDamage()); });
-  f.p.moveTo(inCopy(f, 2976, 7902)); // west of it
-  tickScene(f, 1);
-  assert.equal(hits.length, 0, "not on the tick the player arrives");
-  tickScene(f, 1);
-  assert.deepEqual(hits, [6], "the next tick");
-  tickScene(f, 4);
-  assert.equal(hits.length, 1, "then nothing for four ticks");
-  tickScene(f, 1);
-  assert.deepEqual(hits, [6, 6], "and again five ticks after the first");
-  f.p.moveTo(inCopy(f, 2976, 7905)); // two tiles north of its footprint
-  tickScene(f, 8);
-  assert.equal(hits.length, 2, "out of reach two tiles away");
-  f.p.moveTo(inCopy(f, 2979, 7904)); // diagonal to its north-east corner
-  tickScene(f, 1);
-  assert.equal(hits.length, 2);
-  tickScene(f, 1);
-  assert.equal(hits.length, 3, "a step back into reach starts it again");
+  const anims = [];
+  t.mock.method(f.p, "performAnimation", (a) => anims.push([World.processCycle, a.getId()]));
+  f.p.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 99).setCurrentLevel(core.Skill.HITPOINTS, 99);
+  const hp = () => f.p.getHitpoints();
+  const full = hp();
+  turn(f, [2976, 7902]); // west of it
+  const arrived = World.processCycle;
+  assert.equal(hp(), full, "not on the tick the player arrives");
+  turn(f);
+  assert.equal(hp(), full - 6, "the next tick");
+  assert.deepEqual(anims, [[arrived + 1, 4177]], "the parry on the same tick as the hit");
+  for (let i = 0; i < 4; i++) turn(f);
+  assert.equal(hp(), full - 6, "nothing for four ticks");
+  turn(f);
+  assert.equal(hp(), full - 12, "again five ticks after the first");
+  turn(f, [2976, 7906]); // three tiles north: out of reach
+  for (let i = 0; i < 8; i++) turn(f);
+  assert.equal(hp(), full - 12, "out of reach");
+  turn(f, [2979, 7904]); // diagonal to its north-east corner, then straight on out of reach (20211 -> 20212)
+  turn(f, [2981, 7903]);
+  assert.equal(hp(), full - 18, "hit on the next tick although the player ran on");
 });
 
 test("the diary tree gives the rotten diary on its first wedge", (t) => {
@@ -218,7 +238,31 @@ test("the diary tree gives the rotten diary on its first wedge", (t) => {
   interact(f, tree);
   wait();
   assert.equal(f.varbits.get(15606), 1);
-  assert.ok(f.messages.includes("You find a disgusting, mouldy diary buried within the tree as you cut it."));
+  const box = boxed(f, "You find a disgusting, mouldy diary buried within the tree as you cut it.");
+  assert.ok(box instanceof core.ItemStatementDialogue, "an objectbox, as at 19982");
+  assert.equal(box.getItemId(), 33795, "showing the rotten diary");
+});
+
+test("dying in the forest wakes the player at the start of their section with everything they carried", (t) => {
+  // The Wiki (Vampyrium): "respawn at predetermined checkpoints with all your items kept". No recording shows it.
+  const f = cave(t);
+  const old = copy(f);
+  f.p.getInventory().adds(385, 3);
+  const items = f.p.getInventory().getItems().filter(Boolean).map((i) => i.getId()).sort();
+  f.p.moveTo(inCopy(f, 2910, 7910));
+  f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0);
+  f.p.appendDeath();
+  assert.notEqual(f.p.isDying, true, "no death task: no grave, no trip home");
+  assert.notEqual(copy(f), old, "a fresh copy");
+  assert.deepEqual(tile(f), [2904, 7916], "section 3's arrival");
+  assert.equal(f.p.getAttribute(FOREST).section, 3);
+  assert.equal(f.varbits.get(SECTION), 3);
+  assert.equal(f.varbits.get(IN_FOREST), 1);
+  assert.equal(f.p.getHitpoints(), f.p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.deepEqual(f.p.getInventory().getItems().filter(Boolean).map((i) => i.getId()).sort(), items, "items kept");
+  assert.equal(beasts(f).filter((n) => n.isRegistered?.()).length, 3, "the section starts again");
+  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1), objectId: 61992, location: inCopy(f, 2928, 7892), clickType: 1 });
+  assert.equal(f.varbits.get(SECTION), 4, "and the way on still works");
 });
 
 // ---------------------------------------------------------------- the maxilla beasts and the cave (ticks 20603-20844)
@@ -318,6 +362,7 @@ test("three dead serpents make a rope, which ties to the swing tree and carries 
   const items = f.p.getInventory().getItems();
   PM.emitItemOnItem({ player: f.p, usedItem: items[0], usedItemId: 33791, usedItemSlot: 0, usedWithItem: items[1], usedWithItemId: 33791, usedWithItemSlot: 1 });
   assert.equal(count(f, 33792), 1, "a rope");
+  assert.ok(boxed(f, "You fashion a length of rope from the dead serpents.") instanceof core.StatementDialogue, "a mesbox, as at 21111");
   assert.equal(count(f, 33791), 0);
   const body = locAt(f, 3041, 7895, [61951]);
   assert.ok(body, "the tree's body is in the copy");

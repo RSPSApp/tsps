@@ -38,11 +38,14 @@ unlocks.
 
 ## Recorded mechanics (rsprox 4288)
 
-- **Odd trees**: a hit of 6 (tree anim 14277, player parry 4177) the tick after the player ends a step within a tile of the 2x2 footprint, then every 5 ticks while they stay: 19843/48/53, 20121, 20212, 20219, 20435, all from the tree at (2977,7902). Two tiles away is never hit.
-- **Ticks**: none in the ~20 cuts before the diary (19982), 14 in the 29 cuts after it (on the cut's own tick), 2 from 3 grabbed serpents, none from 2 lashes: modelled as 0.5 a cut or grab after the diary. Bites of 1 every 18 ticks (20750, 20768; 21041, 21059). Unexplained: a tick at 19566 (camp shop) and at 21147 (last door).
+- **Odd trees**: a hit of 6 (tree anim 14277, player parry 4177, all on one tick) the tick after the player ends a tick within a tile of the 2x2 footprint, even if they have moved on by then (20212, 20435), then every 5 ticks while they stay: 19843/48/53, 20121, 20212, 20219, 20435, all from the tree at (2977,7902). Two tiles away is never hit.
+- **Ticks**: none in the ~20 cuts before the diary (19982), 14 in the 29 cuts after it (on the cut's own tick), 2 from 3 grabbed serpents (each with the crawl message): modelled as 0.5 a cut or grab after the diary. One more appeared in the bag on the lash at 21061 with no message (plucked 21066) and is not modelled. Bites of 1 every 18 ticks (20750, 20768; 21041, 21059). Unexplained: a tick at 19566 (camp shop) and at 21147 (last door).
 - **Serpents**: a Wrangle shows pick-up 827 and settles the next tick; 3 grabs in 5 tries; a lash is the message plus bite anim 14159, then 5 damage the next tick (21034/35, 21061/62).
 - **Nylocas waves** (arrival 20845): +12 m W, +16 m E, +20 r E r W, +32 m E r W, +36 r E m W, +56 four m, +68 m r m r, +76 r E, +80 m W, +84 r E, +96 m W (W = x 2902, E = x 2923; y 7846/7847). Each turns from incoming to fighting the next tick. The door was used at 20998, after the last died at 20974.
 - **Maxilla beasts**: patrols as recorded; the player was never caught, so no knock-down evidence.
+
+- **Boxes**: the axe stump's two lines are a messagebox (19723), the diary an objectbox with the diary (19982), the rope a mesbox (21111).
+- **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again.
 
 ## Tree locs
 

@@ -31,10 +31,10 @@ const DIARY_TREE = Object.freeze({ x: 2982, y: 7915 });
 const CHOP_ANIMATION = 879, CLIMB_ANIMATION = 840, CHOP_TICKS = 3;
 const NASTY_TREES = Object.freeze([[2977, 7902], [2992, 7898], [2984, 7913], [2964, 7892], [2988, 7923], [2960, 7922]]);
 const NASTY_TREE_ID = 16239;
-// The "odd trees" (sotfa_forest_nasty_tree, 2x2) swing at a player who ends a step within a tile of them: the hit
-// lands the next tick, then every 5 ticks while the player stays (rsprox 4288: the tree at (2977,7902) hit for 6 at
+// The "odd trees" (sotfa_forest_nasty_tree, 2x2) swing at a player who ends a tick within a tile of them: the swing
+// and its hit land together the next tick, wherever the player has gone by then, then every 5 ticks (rsprox 4288: the tree at (2977,7902) hit for 6 at
 // 19843, 19848 and 19853 while the player stood west of it, and at 20121, 20212, 20219 and 20435, each the tick
-// after the player stepped next to it; tree animation 14277, the player's parry 4177). Only that tree came into
+// after the player stepped next to it, 20212 and 20435 as the player ran on out of reach; tree animation 14277, the player's parry 4177). Only that tree came into
 // reach in the recording; the other five are given the same swing.
 const NASTY_TREE_HIT = 6, NASTY_TREE_EVERY = 5, NASTY_TREE_ANIMATION = 14277, PARRY_ANIMATION = 4177;
 const TREE_MESSAGES = Object.freeze({
@@ -66,7 +66,8 @@ const DOORS = Object.freeze([
 // (30-50 to a player who is too close); the hearing range, the reach and the cooldown are this module's choice.
 // Ticks (item 33793): after the diary, about half the cuts put one in the bag (rsprox 4288: none in the ~20 cuts
 // before the diary at 19982, then 14 in the 29 cuts after it, each on the cut's own tick) and so did 2 of 3
-// grabbed serpents (none from the 2 that lashed out). It bites for 1 every 18 ticks until plucked (bites at 20750,
+// grabbed serpents, each with its message. A tick also turned up in the bag at 21061, on a lash, with no message
+// (plucked at 21066); that one is not modelled. It bites for 1 every 18 ticks until plucked (bites at 20750,
 // 20768; 21041, 21059). Two more ticks in the recording have no clear cause (19566 in the camp shop, 21147 on the
 // last door) and are not modelled.
 const TICK_ITEM = 33793, TICK_BITE_EVERY = 18, TICK_CHANCE = 0.5;
@@ -207,7 +208,12 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
 
   const hasRoom = (inventory, itemId) => (inventory.getAddableAmount?.(new Item(itemId, 1)) ?? inventory.getFreeSlots?.() ?? 1) >= 1;
 
-  function tellBox(player, text) { player.sendMessage(text); }
+  /** The recording's boxes: a messagebox (the axe stump 19723, the rope 21111) or an objectbox with an item (the diary 19982). */
+  function tellBox(player, text, itemId = null) {
+    const { DialogueChainBuilder, EndDialogue, ItemStatementDialogue, StatementDialogue } = api.core;
+    const box = itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box).add(new EndDialogue(1)));
+  }
 
   function chop(scene, event, object) {
     const player = scene.owner;
@@ -244,7 +250,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     sender(player)?.sendVarbit?.(DIARY_VARBIT, 1);
     save(player, { ...state(player), diary: true });
     api.getItemOnGroundManager?.()?.registerLocation?.(player, new Item(ROTTEN_DIARY, 1), player.getLocation());
-    tellBox(player, TREE_MESSAGES.diary);
+    tellBox(player, TREE_MESSAGES.diary, ROTTEN_DIARY);
   }
 
   function climb(scene, object) {
@@ -279,7 +285,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   }
 
   function startTrees(scene) {
-    runOf(scene).nastyTrees = NASTY_TREES.map(([x, y]) => ({ npc: Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]), since: null, next: 0 }))
+    runOf(scene).nastyTrees = NASTY_TREES.map(([x, y]) => ({ npc: Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]), next: 0 }))
       .filter((tree) => tree.npc);
   }
 
@@ -295,13 +301,16 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
       const size = tree.npc.size?.() || 2;
       const dx = Math.max(at.getX() - here.getX(), here.getX() - (at.getX() + size - 1), 0);
       const dy = Math.max(at.getY() - here.getY(), here.getY() - (at.getY() + size - 1), 0);
-      if (Math.max(dx, dy) > 1) { tree.since = null; continue; }
-      if (tree.since === null) { tree.since = now; tree.next = now + 1; continue; }
-      if (now < tree.next) continue;
-      tree.next = now + NASTY_TREE_EVERY;
-      tree.npc.performAnimation(new api.core.Animation(NASTY_TREE_ANIMATION));
-      player.performAnimation(new api.core.Animation(PARRY_ANIMATION));
-      player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(NASTY_TREE_HIT, api.core.HitMask.RED).setSource(tree.npc)]);
+      if (Math.max(dx, dy) > 1 || now + 1 < tree.next) continue;
+      // The area runs after the player's hits this tick, so the swing is a task for the next one: tasks run before
+      // the player's turn, and the hit lands with the animation.
+      tree.next = now + 1 + NASTY_TREE_EVERY;
+      Scenes.later(scene, 1, () => {
+        if (!tree.npc.isRegistered?.() || sceneOf(player) !== scene) return;
+        tree.npc.performAnimation(new api.core.Animation(NASTY_TREE_ANIMATION));
+        player.performAnimation(new api.core.Animation(PARRY_ANIMATION));
+        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(NASTY_TREE_HIT, api.core.HitMask.RED).setSource(tree.npc)]);
+      });
     }
   }
 
@@ -576,6 +585,23 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     startAmbush(player);
   }
 
+  /**
+   * A death in the forest is not one: the player wakes at the start of the section they were in, in a fresh copy,
+   * with everything they carried (the Wiki, Vampyrium: "respawn at predetermined checkpoints with all your items
+   * kept"). No recording shows a death here, so there is no message.
+   */
+  function playerDied(event) {
+    const player = event?.player;
+    const scene = player && sceneOf(player);
+    if (!scene || !state(player)?.started) return;
+    event.preventDeath = true;
+    player.getCombat()?.getHitQueue?.()?.clear?.();
+    player.getCombat()?.reset?.();
+    Scenes.end(player, false);
+    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
+    resume(player);
+  }
+
   function door(event) {
     const player = event.player;
     const current = player && state(player);
@@ -605,6 +631,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   api.persistAttribute(STATE_ATTRIBUTE);
   api.onNpcHitModify(nylocasHit);
   api.onNpcDeath(vyreDied);
+  api.onPlayerBeforeDeath(playerDied);
   api.onNpcInteraction("Blood serpent", { Wrangle: wrangle });
   api.onItemOnItem("Dead blood serpent", "Dead blood serpent", makeRope);
   api.onItemOnObject("Serpent rope", "Long branched tree", tieRope);

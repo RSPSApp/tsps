@@ -12,8 +12,8 @@ until the section ends. `sotfa_forest_encounter_completed` (15605) is the sectio
 
 | 15605 | Entry (door loc 61047 "Delve") | Arrival | What is there |
 | --- | --- | --- | --- |
-| 0 -> 1 | camp door (2951,7821) tick 19592 | (2961,7850) | vyres 16229 at (2958,7856) and 16230 at (2962,7856); two more (16231, 16232) join at +25 ticks; pairs swap tiles at (2961,7852) / (2962,7851) |
-| 1 -> 2 | (2960,7864) tick 19709 | (2960,7885) | darkwood tree maze; stump 61961 (2960,7890) gives an axe; six spiked trees (npc 16239) at (2977,7902) (2992,7898) (2984,7913) (2964,7892) (2988,7923) (2960,7922) |
+| 0 -> 1 | camp door (2951,7821) tick 19592 | (2961,7850) | vyres 16229 at (2958,7856) and 16230 at (2962,7856); two more (16231 at (2958,7856), 16232 at (2962,7856)) are added on the tick the first of the pair dies (19619); pairs swap tiles at (2961,7852) / (2962,7851) |
+| 1 -> 2 | (2960,7864) tick 19709 | (2960,7885) | darkwood tree maze; stump 61961 (2960,7890) gives an axe; six odd trees (npc 16239, 2x2) at (2977,7902) (2992,7898) (2984,7913) (2964,7892) (2988,7923) (2960,7922) |
 | 2 -> 3 | (2993,7924) tick 20596 | (2904,7916) | maxilla beasts 16233 at (2917,7905) (2907,7915) (2916,7893) |
 | 3 -> 4 | cave entrance 61992 (2928,7892) | "You enter the cave..." | |
 | 4 -> 5 | cave exit 61995 (2993,7866) | (2913,7835) "You exit the cave..." | 50 spines (item 33790, `sotfa_forest_talon`) on (2908,7837); nylocas 16234 (melee) / 16235 (ranged) arrive at (2902,7846) and (2923,7846-7847) in waves |
@@ -36,6 +36,14 @@ unlocks.
 - Cave: "You enter the cave..." / "You exit the cave...".
 - Rotten diary: "You find a disgusting, mouldy diary buried within the tree as you cut it." (varbit 15606).
 
+## Recorded mechanics (rsprox 4288)
+
+- **Odd trees**: a hit of 6 (tree anim 14277, player parry 4177) the tick after the player ends a step within a tile of the 2x2 footprint, then every 5 ticks while they stay: 19843/48/53, 20121, 20212, 20219, 20435, all from the tree at (2977,7902). Two tiles away is never hit.
+- **Ticks**: none in the ~20 cuts before the diary (19982), 14 in the 29 cuts after it (on the cut's own tick), 2 from 3 grabbed serpents, none from 2 lashes: modelled as 0.5 a cut or grab after the diary. Bites of 1 every 18 ticks (20750, 20768; 21041, 21059). Unexplained: a tick at 19566 (camp shop) and at 21147 (last door).
+- **Serpents**: a Wrangle shows pick-up 827 and settles the next tick; 3 grabs in 5 tries; a lash is the message plus bite anim 14159, then 5 damage the next tick (21034/35, 21061/62).
+- **Nylocas waves** (arrival 20845): +12 m W, +16 m E, +20 r E r W, +32 m E r W, +36 r E m W, +56 four m, +68 m r m r, +76 r E, +80 m W, +84 r E, +96 m W (W = x 2902, E = x 2923; y 7846/7847). Each turns from incoming to fighting the next tick. The door was used at 20998, after the last died at 20974.
+- **Maxilla beasts**: patrols as recorded; the player was never caught, so no knock-down evidence.
+
 ## Tree locs
 
 Dense tree ids come in pairs by facing: 61952/61953 (chopped once) ... 61955/61956/61957 and
@@ -45,9 +53,11 @@ to its `_chopped` loc with a new rotation, and the second chop from the other si
 
 ## Still unsettled (not in the recording)
 
-Tree layout after 8 July 2026 (fewer misleading trees), maxilla detection range and knock-down
-damage (30-50 on the Wiki), the tick's bite interval and damage, the spiked trees' damage,
-nylocas wave timing past one run, and where a venator's extra spines come from.
+Tree layout after 8 July 2026 (fewer misleading trees); the maxilla chase and knock-down
+(30-50 on the Wiki; the hearing range of 6, reach and 10-tick cooldown are guesses); whether
+the other five odd trees swing as the recorded one does; the tick and grab chances (one run);
+whether the vyre pair calls the others on death or on a timer that happened to match; the
+two unexplained ticks; nylocas waves past one run; where a venator's extra spines come from.
 
 ## Plan
 

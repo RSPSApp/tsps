@@ -31,6 +31,12 @@ const DIARY_TREE = Object.freeze({ x: 2982, y: 7915 });
 const CHOP_ANIMATION = 879, CLIMB_ANIMATION = 840, CHOP_TICKS = 3;
 const NASTY_TREES = Object.freeze([[2977, 7902], [2992, 7898], [2984, 7913], [2964, 7892], [2988, 7923], [2960, 7922]]);
 const NASTY_TREE_ID = 16239;
+// The "odd trees" (sotfa_forest_nasty_tree, 2x2) swing at a player who ends a step within a tile of them: the hit
+// lands the next tick, then every 5 ticks while the player stays (rsprox 4288: the tree at (2977,7902) hit for 6 at
+// 19843, 19848 and 19853 while the player stood west of it, and at 20121, 20212, 20219 and 20435, each the tick
+// after the player stepped next to it; tree animation 14277, the player's parry 4177). Only that tree came into
+// reach in the recording; the other five are given the same swing.
+const NASTY_TREE_HIT = 6, NASTY_TREE_EVERY = 5, NASTY_TREE_ANIMATION = 14277, PARRY_ANIMATION = 4177;
 const TREE_MESSAGES = Object.freeze({
   wedge: "You cut a deep wedge into the tree, but it doesn't fall. It will need cutting from a different angle.",
   again: "The tree has already been chopped from this direction. It now needs cutting from a different angle.",
@@ -56,10 +62,14 @@ const DOORS = Object.freeze([
 ]);
 
 // Maxilla beasts (blind, 2x2; rsprox 4288, ticks 20604-20810): two patrol a line, one wanders; they cannot be
-// attacked. The Wiki has them chase a running player and knock down one who is too close for 30-50.
-// Ticks (item 33793): after the diary, a cut or a grabbed serpent can put one in the bag; it bites for 1 about
-// every 18 ticks until plucked (rsprox 4288: bites at 20750 and 20768, plucks 3 ticks after each arrival).
-const TICK_ITEM = 33793, TICK_BITE_EVERY = 18;
+// attacked. The player was never caught in the recording, so the chase and the knock-down are the Wiki's
+// (30-50 to a player who is too close); the hearing range, the reach and the cooldown are this module's choice.
+// Ticks (item 33793): after the diary, about half the cuts put one in the bag (rsprox 4288: none in the ~20 cuts
+// before the diary at 19982, then 14 in the 29 cuts after it, each on the cut's own tick) and so did 2 of 3
+// grabbed serpents (none from the 2 that lashed out). It bites for 1 every 18 ticks until plucked (bites at 20750,
+// 20768; 21041, 21059). Two more ticks in the recording have no clear cause (19566 in the camp shop, 21147 on the
+// last door) and are not modelled.
+const TICK_ITEM = 33793, TICK_BITE_EVERY = 18, TICK_CHANCE = 0.5;
 const TICK_MESSAGES = Object.freeze({
   crawl: "<col=ff3045>You feel something crawl into your inventory...",
   full: "You don't have enough inventory space.",
@@ -68,7 +78,9 @@ const TICK_MESSAGES = Object.freeze({
 // Blood serpents (16238), grabbed with Wrangle; three dead ones make a rope for the swing tree (ticks 21003-21151).
 const SERPENT_ID = 16238, DEAD_SERPENT = 33791, SERPENT_ROPE = 33792;
 const SERPENTS = Object.freeze([[3040, 7914], [3037, 7904], [3027, 7902]]);
-const SERPENT_GRAB_CHANCE = 0.6;
+// 3 grabs in 5 tries in the recording (21032-21092). A try shows the pick-up animation (827) and settles the next
+// tick; a serpent that lashes out bites (14159) and hits for 5 one tick after (21034/21035, 21061/21062).
+const SERPENT_GRAB_CHANCE = 0.6, SERPENT_BITE = 5, SERPENT_BITE_ANIMATION = 14159, PICKUP_ANIMATION = 827;
 const ROPE_TREE_BODY = 61951, ROPE_TREE_BARE = 61950, ROPE_TREE_TIED = 61949;
 const ROPE_TREE_TILE = Object.freeze({ x: 3040, y: 7894 });
 const SWING_TO = Object.freeze({ x: 3040, y: 7890 });
@@ -79,6 +91,18 @@ const SERPENT_MESSAGES = Object.freeze({
   tie: "You tie the rope to the tree...",
   swing: "You swing across the gap...",
 });
+// Spines (item 33790): 50 on the floor on arrival; nylocas come in from both sides in waves, grey (melee) and
+// green (ranged), and only a hit of their own style hurts them (the Wiki: as in the Theatre of Blood).
+const SPINE_ITEM = 33790, SPINE_COUNT = 50, SPINE_TILE = Object.freeze({ x: 2908, y: 7837 });
+const NYLOCAS = Object.freeze({ melee: { incoming: 16234, fighting: 16236 }, ranged: { incoming: 16235, fighting: 16237 } });
+const NYLOCAS_TURN_TICKS = 1;
+const NYLOCAS_WAVES = Object.freeze([ // [tick after arrival, style, x, y] (rsprox 4288: arrival 20845, adds 20857-20941)
+  [12, "melee", 2902, 7846], [16, "melee", 2923, 7847], [20, "ranged", 2923, 7846], [20, "ranged", 2902, 7847],
+  [32, "melee", 2923, 7847], [32, "ranged", 2902, 7846], [36, "ranged", 2923, 7846], [36, "melee", 2902, 7847],
+  [56, "melee", 2923, 7846], [56, "melee", 2923, 7847], [56, "melee", 2902, 7846], [56, "melee", 2902, 7847],
+  [68, "melee", 2923, 7846], [68, "ranged", 2923, 7847], [68, "melee", 2902, 7846], [68, "ranged", 2902, 7847],
+  [76, "ranged", 2923, 7847], [80, "melee", 2902, 7846], [84, "ranged", 2923, 7846], [96, "melee", 2902, 7847],
+]);
 const MAXILLA_ID = 16233;
 const MAXILLA = Object.freeze([
   { x: 2907, y: 7915, patrol: { axis: "x", min: 2907, max: 2923, dir: 1 } },
@@ -89,10 +113,11 @@ const MAXILLA_HEARS = 6;
 const MAXILLA_HIT = Object.freeze([30, 50]);
 const MAXILLA_COOLDOWN = 10;
 
-// Ancient feral vyres: two fight, two more join; every SWAP_EVERY ticks the front one swaps
-// with the one waiting, who heals while away (ticks 19607, 19625, 19642, 19664; heals of 14 at +4).
+// Ancient feral vyres: two fight; when the first of them dies the other two come (rsprox 4288: vyre 2 goes at
+// 19619 and vyres 3 and 4 are added that tick; one recording, so a timer at +24 is not ruled out). Every
+// VYRE_SWAP_EVERY ticks the front one swaps with one waiting, who heals while away (swaps 19607, 19625, 19642,
+// 19664; heals of 14 four ticks after, 19629 and 19646).
 const VYRES = Object.freeze({ first: [[16229, 2958, 7856], [16230, 2962, 7856]], later: [[16231, 2958, 7856], [16232, 2962, 7856]] });
-const VYRE_JOIN_TICKS = 24;
 const VYRE_SWAP_EVERY = 18;
 const VYRE_HEAL_DELAY = 4;
 const VYRE_HEAL = 14;
@@ -135,13 +160,6 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const v = runOf(scene).vyre;
     if (!v) return;
     const now = World.getProcessCycle();
-    if (!v.joined && now - v.startedAt >= VYRE_JOIN_TICKS) {
-      v.joined = true;
-      for (const [id, x, y] of VYRES.later) {
-        const npc = Scenes.actor(scene, id, [x, y, 0], [VYRE_FRONT.x, VYRE_FRONT.y]);
-        if (npc) { attack(scene, npc); v.reserve.push(npc); }
-      }
-    }
     for (const heal of [...v.heals]) {
       if (now < heal.at) continue;
       v.heals.splice(v.heals.indexOf(heal), 1);
@@ -201,7 +219,8 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const done = run.trees.get(mark);
     const side = sideOf(player, object);
     if (fresh < 0 && done?.side === side) { player.sendMessage(TREE_MESSAGES.again); return; }
-    if (!hasAxe(player)) { player.sendMessage("You need an axe to chop down this tree."); return; }
+    // The Woodcutting plugin's line for a tree with no axe (no recording shows this case here).
+    if (!hasAxe(player)) { player.sendMessage("You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use."); return; }
     player.performAnimation(new api.core.Animation(CHOP_ANIMATION));
     Scenes.later(player, CHOP_TICKS, () => {
       if (sceneOf(player) !== scene) return;
@@ -260,13 +279,36 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   }
 
   function startTrees(scene) {
-    for (const [x, y] of NASTY_TREES) Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]);
+    runOf(scene).nastyTrees = NASTY_TREES.map(([x, y]) => ({ npc: Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]), since: null, next: 0 }))
+      .filter((tree) => tree.npc);
+  }
+
+  function tickNastyTrees(scene) {
+    const trees = runOf(scene).nastyTrees;
+    if (!trees) return;
+    const player = scene.owner;
+    const now = World.getProcessCycle();
+    const here = Scenes.toSource(player);
+    for (const tree of trees) {
+      if (!tree.npc.isRegistered?.()) continue;
+      const at = Scenes.toSource(player, tree.npc.getLocation());
+      const size = tree.npc.size?.() || 2;
+      const dx = Math.max(at.getX() - here.getX(), here.getX() - (at.getX() + size - 1), 0);
+      const dy = Math.max(at.getY() - here.getY(), here.getY() - (at.getY() + size - 1), 0);
+      if (Math.max(dx, dy) > 1) { tree.since = null; continue; }
+      if (tree.since === null) { tree.since = now; tree.next = now + 1; continue; }
+      if (now < tree.next) continue;
+      tree.next = now + NASTY_TREE_EVERY;
+      tree.npc.performAnimation(new api.core.Animation(NASTY_TREE_ANIMATION));
+      player.performAnimation(new api.core.Animation(PARRY_ANIMATION));
+      player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(NASTY_TREE_HIT, api.core.HitMask.RED).setSource(tree.npc)]);
+    }
   }
 
   // ---------------------------------------------------------------- ticks
 
   function giveTick(player) {
-    if (!state(player)?.diary) return;
+    if (!state(player)?.diary || Math.random() >= TICK_CHANCE) return;
     const inv = player.getInventory();
     if (!hasRoom(inv, TICK_ITEM)) { player.sendMessage(TICK_MESSAGES.full); return; }
     inv.adds(TICK_ITEM, 1);
@@ -302,13 +344,26 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const player = event.player, npc = event.npc;
     const scene = player && sceneOf(player);
     if (!scene || !runOf(scene).serpents?.includes(npc)) return false;
-    if (Math.random() >= SERPENT_GRAB_CHANCE) { player.sendMessage(SERPENT_MESSAGES.lash); return true; }
-    if (!hasRoom(player.getInventory(), DEAD_SERPENT)) { player.sendMessage("You don't have enough inventory space."); return true; }
-    player.sendMessage(SERPENT_MESSAGES.grab);
-    runOf(scene).serpents.splice(runOf(scene).serpents.indexOf(npc), 1);
-    Scenes.removeActor(scene, npc);
-    player.getInventory().adds(DEAD_SERPENT, 1);
-    giveTick(player);
+    player.performAnimation(new api.core.Animation(PICKUP_ANIMATION));
+    Scenes.later(player, 1, () => {
+      const serpents = runOf(scene).serpents;
+      if (sceneOf(player) !== scene || !serpents?.includes(npc)) return;
+      if (Math.random() >= SERPENT_GRAB_CHANCE) {
+        player.sendMessage(SERPENT_MESSAGES.lash);
+        npc.performAnimation(new api.core.Animation(SERPENT_BITE_ANIMATION));
+        Scenes.later(player, 1, () => {
+          if (sceneOf(player) !== scene) return;
+          player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(SERPENT_BITE, api.core.HitMask.RED).setSource(npc)]);
+        });
+        return;
+      }
+      if (!hasRoom(player.getInventory(), DEAD_SERPENT)) { player.sendMessage("You don't have enough inventory space."); return; }
+      player.sendMessage(SERPENT_MESSAGES.grab);
+      serpents.splice(serpents.indexOf(npc), 1);
+      Scenes.removeActor(scene, npc);
+      player.getInventory().adds(DEAD_SERPENT, 1);
+      giveTick(player);
+    });
     return true;
   }
 
@@ -344,6 +399,51 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const player = scene.owner;
     player.sendMessage(SERPENT_MESSAGES.swing);
     Scenes.place(player, [SWING_TO.x, SWING_TO.y, 0]);
+  }
+
+  // ---------------------------------------------------------------- spines and nylocas
+
+  function startNylocas(scene) {
+    const player = scene.owner;
+    api.getItemOnGroundManager?.()?.registerLocation?.(player, new Item(SPINE_ITEM, SPINE_COUNT), Scenes.tileFor(player, [SPINE_TILE.x, SPINE_TILE.y, 0]));
+    runOf(scene).nylocas = { startedAt: World.getProcessCycle(), next: 0, incoming: [] };
+  }
+
+  /**
+   * The waves land on their recorded ticks; each comes in as the incoming form and turns into its fighting form
+   * the next tick (rsprox 4288: added 20865, transformation 20866; added 20877, transformation 20878), then walks
+   * in and fights as any monster does: the grey ones up close, the green ones from range.
+   */
+  function tickNylocas(scene) {
+    const run = runOf(scene).nylocas;
+    if (!run) return;
+    const now = World.getProcessCycle();
+    for (const entry of [...run.incoming]) {
+      if (now < entry.turnAt) continue;
+      run.incoming.splice(run.incoming.indexOf(entry), 1);
+      if (!entry.npc.isRegistered?.()) continue;
+      entry.npc.setNpcTransformationId(NYLOCAS[entry.style].fighting);
+      attack(scene, entry.npc);
+    }
+    const age = now - run.startedAt;
+    while (run.next < NYLOCAS_WAVES.length && NYLOCAS_WAVES[run.next][0] <= age) {
+      const [, style, x, y] = NYLOCAS_WAVES[run.next++];
+      const npc = Scenes.actor(scene, NYLOCAS[style].incoming, [x, y, 0]);
+      if (!npc) continue;
+      npc.__sotfaStyle = style;
+      run.incoming.push({ npc, style, turnAt: now + NYLOCAS_TURN_TICKS });
+    }
+  }
+
+  /** Grey nylocas take melee, green ones ranged; any other hit does nothing. */
+  function nylocasHit(event) {
+    const npc = event?.npc, hit = event?.hit;
+    const style = npc?.__sotfaStyle;
+    if (!style || !hit) return;
+    const want = style === "melee" ? api.core.CombatType.MELEE : api.core.CombatType.RANGED;
+    if (hit.getCombatType?.() === want) return;
+    for (const part of hit.getHits?.() ?? []) part.setDamage(0);
+    hit.updateTotalDamage?.();
   }
 
   // ---------------------------------------------------------------- maxilla beasts
@@ -395,6 +495,18 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     }
   }
 
+  function vyreDied({ npc }) {
+    const owner = npc?.__questSceneOwner;
+    const scene = owner && sceneOf(owner);
+    const v = scene && runOf(scene).vyre;
+    if (!v || v.joined || ![v.front, v.waiting].includes(npc)) return;
+    v.joined = true;
+    for (const [id, x, y] of VYRES.later) {
+      const fresh = Scenes.actor(scene, id, [x, y, 0], [VYRE_FRONT.x, VYRE_FRONT.y]);
+      if (fresh) { attack(scene, fresh); v.reserve.push(fresh); }
+    }
+  }
+
   // ---------------------------------------------------------------- sections
 
   const SECTIONS = {
@@ -402,7 +514,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     2: { arrive: [2960, 7885], start: startTrees },
     3: { arrive: [2904, 7916], start: startMaxilla },
     4: { arrive: [2997, 7848] },
-    5: { arrive: [2913, 7835] },
+    5: { arrive: [2913, 7835], start: startNylocas },
     6: { arrive: [3032, 7912], start: startSerpents },
   };
 
@@ -410,7 +522,9 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = Scenes.get(mobile);
     if (!scene || scene.name !== SCENE_NAME || mobile !== scene.owner) return;
     tickVyres(scene);
+    tickNastyTrees(scene);
     tickMaxilla(scene);
+    tickNylocas(scene);
     tickBites(scene);
   }
 
@@ -489,6 +603,8 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   }
 
   api.persistAttribute(STATE_ATTRIBUTE);
+  api.onNpcHitModify(nylocasHit);
+  api.onNpcDeath(vyreDied);
   api.onNpcInteraction("Blood serpent", { Wrangle: wrangle });
   api.onItemOnItem("Dead blood serpent", "Dead blood serpent", makeRope);
   api.onItemOnObject("Serpent rope", "Long branched tree", tieRope);

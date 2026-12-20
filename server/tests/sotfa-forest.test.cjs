@@ -85,7 +85,7 @@ test("the end of First Blood lands at the ruined camp in the forest, not in the 
   assert.equal(f.p.getAttribute(HUNT).nativeStage, 94);
 });
 
-test("the camp door leads to the vyres, which fight the player and swap places", async (t) => {
+test("the camp door leads to the vyres; the first death brings two more", async (t) => {
   const f = flee(t);
   assert.equal(useDoor(f, 2951, 7821).handled, true);
   assert.deepEqual(tile(f), [2961, 7850]);
@@ -96,8 +96,13 @@ test("the camp door leads to the vyres, which fight the player and swap places",
   assert.ok(copy(f)?.toSource, "the player is in a copy of the forest");
   const start = World.processCycle;
   for (let i = 0; i < 40; i++) { World.processCycle++; AreaManager.process(f.p); }
-  assert.deepEqual(vyres().map((n) => n.getId()).sort(), [16229, 16230, 16231, 16232], "two more join");
   assert.ok(World.processCycle > start);
+  assert.equal(vyres().length, 2, "no more come while both live");
+  const first = vyres().find((n) => n.getId() === 16230);
+  PM.emitNpcDeath({ npc: first, killer: f.p });
+  assert.deepEqual(vyres().map((n) => n.getId()).sort(), [16229, 16230, 16231, 16232], "the first death brings the other two (rsprox 4288, 19619)");
+  PM.emitNpcDeath({ npc: vyres().find((n) => n.getId() === 16229), killer: f.p });
+  assert.equal(vyres().length, 4, "and only once");
 });
 
 test("a door out of turn does nothing", (t) => {
@@ -179,6 +184,31 @@ test("a dense tree is cut from one side, then felled from another, then climbed 
   assert.deepEqual(tile(f), [2967, 7896], "three tiles across, as in the recording");
 });
 
+test("an odd tree swings for 6 the tick after the player steps next to it, then every 5 ticks", (t) => {
+  // rsprox 4288: the tree at (2977,7902) hit at 19843/19848/19853 (player west of it), 20121 (south-west),
+  // 20212/20219/20435 (north-east), each the tick after the step; never from two tiles away.
+  const f = maze(t);
+  const hits = [];
+  t.mock.method(f.p.getCombat().getHitQueue(), "addPendingDamage", (list) => { for (const d of list) hits.push(d.getDamage()); });
+  f.p.moveTo(inCopy(f, 2976, 7902)); // west of it
+  tickScene(f, 1);
+  assert.equal(hits.length, 0, "not on the tick the player arrives");
+  tickScene(f, 1);
+  assert.deepEqual(hits, [6], "the next tick");
+  tickScene(f, 4);
+  assert.equal(hits.length, 1, "then nothing for four ticks");
+  tickScene(f, 1);
+  assert.deepEqual(hits, [6, 6], "and again five ticks after the first");
+  f.p.moveTo(inCopy(f, 2976, 7905)); // two tiles north of its footprint
+  tickScene(f, 8);
+  assert.equal(hits.length, 2, "out of reach two tiles away");
+  f.p.moveTo(inCopy(f, 2979, 7904)); // diagonal to its north-east corner
+  tickScene(f, 1);
+  assert.equal(hits.length, 2);
+  tickScene(f, 1);
+  assert.equal(hits.length, 3, "a step back into reach starts it again");
+});
+
 test("the diary tree gives the rotten diary on its first wedge", (t) => {
   const f = maze(t);
   f.p.getInventory().adds(BRONZE_AXE, 1);
@@ -214,7 +244,7 @@ test("the third door leaves three maxilla beasts that patrol and cannot be attac
   assert.equal(copy(f).canAttack?.(f.p, a), false, "they cannot be attacked");
 });
 
-test("a beast next to the player knocks them down for 30-50, once per cooldown", (t) => {
+test("a beast next to the player knocks them down for 30-50, once per cooldown (the Wiki's; never seen in 4288)", (t) => {
   const f = cave(t);
   const hits = [];
   const queue = f.p.getCombat().getHitQueue();
@@ -259,9 +289,27 @@ test("wrangling a blood serpent takes it from the world and puts a dead one in t
   t.mock.method(Math, "random", () => 0); // a grab
   const npc = serpentNpcs(f)[0];
   PM.emitNpcInteraction?.({ player: f.p, npc, npcId: npc.getId(), clickType: 1, definition: npc.getDefinition?.(), option: "Wrangle" });
+  assert.equal(count(f, 33791), 0, "the try settles the next tick (rsprox 4288: 21044 pick-up, 21045 grab)");
+  wait(1);
   assert.equal(count(f, 33791), 1);
   assert.ok(f.messages.includes("You grab the serpent!"));
   assert.equal(serpentNpcs(f).length, 2);
+});
+
+test("a serpent that sees the player coming lashes out and hits for 5 a tick later", (t) => {
+  const f = serpents(t);
+  t.mock.method(Math, "random", () => 0.99); // a miss
+  const hits = [];
+  t.mock.method(f.p.getCombat().getHitQueue(), "addPendingDamage", (list) => { for (const d of list) hits.push(d.getDamage()); });
+  const npc = serpentNpcs(f)[0];
+  PM.emitNpcInteraction?.({ player: f.p, npc, npcId: npc.getId(), clickType: 1, definition: npc.getDefinition?.(), option: "Wrangle" });
+  wait(1);
+  assert.ok(f.messages.includes("<col=ff3045>The serpent sees you coming and lashes out!</col>"));
+  assert.deepEqual(hits, [], "the bite lands the tick after the message (21034 -> 21035)");
+  wait(1);
+  assert.deepEqual(hits, [5]);
+  assert.equal(serpentNpcs(f).length, 3, "it stays");
+  assert.equal(count(f, 33791), 0);
 });
 
 test("three dead serpents make a rope, which ties to the swing tree and carries the player over", (t) => {
@@ -283,13 +331,19 @@ test("three dead serpents make a rope, which ties to the swing tree and carries 
   assert.ok(f.messages.includes("You swing across the gap..."));
 });
 
-test("a tick comes with a cut once the diary is found, bites, and is plucked", (t) => {
+test("after the diary about half the cuts bring a tick, which bites and is plucked", (t) => {
   const f = maze(t);
   f.p.getInventory().adds(BRONZE_AXE, 1);
   f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), diary: true });
+  const roll = t.mock.method(Math, "random", () => 0.5); // the other half of the cuts: no tick
   const tree = locAt(f, 2965, 7896, [61955]);
   f.p.moveTo(inCopy(f, 2965, 7895));
   interact(f, tree);
+  wait();
+  assert.equal(count(f, 33793), 0, "about half the cuts bring none");
+  roll.mock.mockImplementation(() => 0.49);
+  f.p.moveTo(inCopy(f, 2964, 7896));
+  interact(f, locAt(f, 2965, 7896, [61956]));
   wait();
   assert.equal(count(f, 33793), 1);
   assert.ok(f.messages.includes("<col=ff3045>You feel something crawl into your inventory..."));
@@ -300,4 +354,62 @@ test("a tick comes with a cut once the diary is found, bites, and is plucked", (
   PM.emitItemAction?.({ player: f.p, item: f.p.getInventory().getItems().find((i) => i?.getId?.() === 33793), itemId: 33793, slot: f.p.getInventory().getItems().findIndex((i) => i?.getId?.() === 33793), clickType: 5 });
   assert.equal(count(f, 33793), 0);
   assert.ok(f.messages.includes("You pluck the tick from your flesh."));
+});
+
+// ---------------------------------------------------------------- spines and nylocas (ticks 20845-20990)
+
+const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
+
+function nylocas(t) {
+  const f = flee(t);
+  f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 4 });
+  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3), objectId: 61995, location: inCopy(f, 2993, 7866), clickType: 1 });
+  assert.equal(f.varbits.get(SECTION), 5);
+  return f;
+}
+const ny = (f, ids) => f.spawned.filter((n) => ids.includes(n.getId()) && n.isRegistered?.());
+const landed = (attacker, target, style) => {
+  const hit = new PendingHit(attacker, target, style);
+  hit.getHits()[0].setDamage(9);
+  return target.manipulateHit(hit).getHits()[0].getDamage();
+};
+
+test("the spines lie at the arrival and the nylocas come in on the recorded ticks", (t) => {
+  const f = nylocas(t);
+  assert.deepEqual(tile(f), [2913, 7835]);
+  assert.equal(ny(f, [16234, 16235]).length, 0);
+  tickScene(f, 12);
+  assert.equal(ny(f, [16234, 16235]).length, 1, "the first at +12");
+  tickScene(f, 8);
+  assert.equal(ny(f, [16234, 16235, 16236, 16237]).length, 4, "four by +20");
+  const all = () => f.spawned.filter((n) => [16234, 16235, 16236, 16237].includes(n.getId())).length;
+  tickScene(f, 35);
+  assert.equal(all(), 8, "eight by +55");
+  tickScene(f, 1);
+  assert.equal(all(), 12, "four grey ones at once at +56 (20901)");
+  tickScene(f, 39);
+  assert.equal(all(), 19, "nineteen by +95");
+  tickScene(f, 1);
+  assert.equal(all(), 20, "the twentieth and last at +96 (20941)");
+  tickScene(f, 40);
+  assert.equal(all(), 20, "no more come");
+});
+
+const form = (n) => n.getId(); // the form it wears (NPC.getId follows the transformation)
+
+test("a nylocas turns into its fighting form the tick after it lands, and only its own style hurts it", (t) => {
+  const f = nylocas(t);
+  tickScene(f, 12);
+  const first = ny(f, [16234])[0];
+  assert.ok(first, "the first wave is the incoming melee one (rsprox 4288, 20857)");
+  assert.equal(form(first), 16234, "still incoming on the tick it lands");
+  tickScene(f, 1);
+  assert.equal(form(first), 16236, "fighting the next tick");
+  tickScene(f, 9);
+  const ranged = ny(f, [16237])[0]; // getId() reports the form it wears
+  assert.ok(ranged, "the green ones of +20 have turned by +21");
+  assert.equal(landed(f.p, first, core.CombatFactory.MELEE_COMBAT), 9, "melee hurts the grey one");
+  assert.equal(landed(f.p, first, core.CombatFactory.RANGED_COMBAT), 0, "ranged does not");
+  assert.equal(landed(f.p, ranged, core.CombatFactory.RANGED_COMBAT), 9, "ranged hurts the green one");
+  assert.equal(landed(f.p, ranged, core.CombatFactory.MELEE_COMBAT), 0, "melee does not");
 });

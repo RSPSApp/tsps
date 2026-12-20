@@ -92,19 +92,36 @@ function arm(arena, { segment, offset }) {
 /** A glyph to stand on (1-3, 5-7); 0 and 4 are the specials' moons. */
 const isGlyph = (focus) => focus != null && focus !== 0 && focus !== 4 && Common.data.glyphs[focus] != null;
 
-/** Whether the fighter stands off the glyph of their last attack (the burn's glyph). */
-function offGlyph(fight, focus = fight.lastFocus) {
+/** Whether the fighter stands off glyph `focus` (the one an attack was aimed at). */
+function offGlyph(fight, focus) {
   return isGlyph(focus) && !Common.onGlyph(fight.moon, focus, fight.player.getLocation());
 }
 
 /**
- * Each tick, before the attacks: a fighter off their glyph burns, then every 2 ticks while they
- * stay off; back on it, the next step off burns at once. The tick's task runs before players
- * move, so this reads where the last tick left them (recording: on -2,0 at 505-507, off at 508,
- * burnt at 509).
+ * Whether an armed fighter is burning: off the lit glyph, and off the glyph of their last attack
+ * too. So the newly lit glyph is safe from its first tick (rsprox 1104 ticks 24418-24420: on glyph
+ * 2 from the tick it lit, last_focus still 1, no burn), and so is the old one until the new glyph's
+ * first attack moves last_focus (rsprox 3276 ticks 30007-30010 and 30218-30221, rsprox 1104 ticks
+ * 24430-24432: on the old glyph or stepping over, no burn until that attack).
+ */
+function burning(fight) {
+  if (fight.lastFocus == null) return false;
+  const lit = fight.arena.focus();
+  const at = fight.player.getLocation();
+  if (!isGlyph(lit) || Common.onGlyph(fight.moon, lit, at)) return false;
+  return !(isGlyph(fight.lastFocus) && Common.onGlyph(fight.moon, fight.lastFocus, at));
+}
+
+/**
+ * Each tick, after the tick's attack (which moves last_focus): a fighter off their glyph burns,
+ * then every 2 ticks while they stay off; back on it, the next step off burns at once. The tick's
+ * task runs before players move, so this reads where the last tick left them (recording: on -2,0
+ * at 505-507, off at 508, burnt at 509). A fighter still on the old glyph burns on the new glyph's
+ * attack tick itself (rsprox 3276 ticks 30010 and 30221, 29921: last_focus, the attack and a burn
+ * on one tick).
  */
 function burn(fight, { segment }) {
-  if (fight.ended || fight.killed || fight.special || segment.special || !Common.alive(fight.player) || !offGlyph(fight)) {
+  if (fight.ended || fight.killed || fight.special || segment.special || !Common.alive(fight.player) || !burning(fight)) {
     fight.burnWait = 0;
     return;
   }
@@ -184,4 +201,4 @@ function bloodHeal(fight, index, damage) {
   fight.heal(amount);
 }
 
-module.exports = { warn, attack, strike, miss, arm, burn, offGlyph };
+module.exports = { warn, attack, strike, miss, arm, burn, offGlyph, burning };

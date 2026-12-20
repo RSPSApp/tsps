@@ -2,9 +2,9 @@
 // Standing off the glyph, as a local recording (rev 243) of the Blood and Blue Moons shows it:
 // every 2 ticks a burn of 1, 1, 2, 2, 4, 4, 8, 8, then 16, with +2 cold a burn on the Blue Moon,
 // whether or not the Moon is attacking; meanwhile its hits and its own loss of health pass the
-// fighter by. The burn starts the tick after the fighter is given a glyph (3 ticks before a glyph's
-// first attack), keeps its count through the fight (a Frost Storm, a few ticks back on the
-// glyph), and stops for the specials. Real engine: the arena's own loop, every plugin loaded, a
+// fighter by. The burn starts on the tick the fighter is given a glyph, keeps its count through the
+// fight (a Frost Storm, a few ticks back on the glyph), and stops for the specials. The lit glyph
+// and the last attack's glyph are both safe. Real engine: the arena's own loop, every plugin loaded, a
 // real Player; only the world's tick is driven by the test.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -76,10 +76,10 @@ const OFF = [-6, 2];
 test("off the Blue Moon's glyph: a burn every 2 ticks, 1, 1, 2, 2, 4, 4, 8, 8, then 16, +2 cold each", (t) => {
   const { fight, burns, hits, stacks, tick } = fightAt(t, "blue", BLUE_FOCUS_2, OFF);
   const hp = fight.hp;
-  // Two glyphs (24 ticks): given focus 2 on its first tick (3 before the attack at 3), burnt from the next.
+  // Two glyphs (24 ticks): given focus 2 on its first tick (3 before the attack at 3), burnt from then.
   for (let i = 0; i < 24; i++) tick();
   assert.deepEqual(burns.map((b) => b.amount), [1, 1, 2, 2, 4, 4, 8, 8, 16, 16, 16, 16]);
-  assert.deepEqual(burns.slice(0, 6).map((b) => b.tick), [1, 3, 5, 7, 9, 11]);
+  assert.deepEqual(burns.slice(0, 6).map((b) => b.tick), [0, 2, 4, 6, 8, 10]);
   assert.deepEqual(stacks, Array(12).fill(2), "+2 cold a burn, and none from the Moon's hits");
   assert.equal(hits.length, 0, "the Moon's hits pass the fighter by");
   assert.equal(fight.hp, hp, "and the Moon loses no health of its own meanwhile");
@@ -92,7 +92,7 @@ test("nothing burns before the fighter is given a glyph (just walked in, mid-gly
   for (let i = 0; i < 7; i++) tick();
   assert.equal(burns.length, 0, "no burn on focus 1's last ticks: the fighter had no glyph yet");
   for (let i = 0; i < 4; i++) tick();
-  assert.deepEqual(burns.map((b) => [b.segment, b.tick]), [[2, 1], [2, 3]]);
+  assert.deepEqual(burns.map((b) => [b.segment, b.tick]), [[2, 0], [2, 2]]);
 });
 
 test("the count keeps across a few ticks back on the glyph; stepping off again burns at once", (t) => {
@@ -124,11 +124,12 @@ test("Frost Storm stops the burn; after it the count goes on from where it was",
   assert.ok(burnt > 0);
   for (let i = 0; i < blue[storm].ticks; i++) { tick(); move([-6, 0]); }
   assert.equal(burns.length, burnt, "no burn during the storm");
-  // The glyph after it: given at 12 (its first attack is at 15), burnt from 13.
+  // The glyph after it: given at 12 (its first attack is at 15), burnt from then (rsprox 3276
+  // tick 30053: last_focus and the first burn on one tick).
   for (let i = 0; i < 16; i++) tick();
   const after = burns.slice(burnt);
   assert.equal(arena.position().index, (storm + 1) % blue.length);
-  assert.deepEqual(after.map((b) => b.tick), [13, 15]);
+  assert.deepEqual(after.map((b) => b.tick), [12, 14]);
   const last = burns[burnt - 1].amount;
   assert.ok(after.every((b) => b.amount >= last), `the count goes on (${last} before the storm)`);
 });
@@ -141,6 +142,23 @@ test("the Blood Moon's burn follows the same count, with no curse", (t) => {
   assert.deepEqual(burns.map((b) => b.amount), [1, 1, 2, 2, 4, 4, 8, 8, 16, 16, 16, 16]);
   assert.equal(fight.condition, 0);
   assert.equal(hits.length, 0);
+});
+
+test("following the highlight: onto the newly lit glyph as it lights, no burn (rsprox 1104 ticks 24418-24420)", (t) => {
+  const { burns, tick, move } = fightAt(t, "blue", BLUE_FOCUS_2, Common.data.glyphs[BLUE_FOCUS_2]);
+  for (let i = 0; i < 12; i++) tick(); // all of focus 2 on its glyph; the next tick lights focus 3
+  move(Common.data.glyphs[3]);
+  for (let i = 0; i < 6; i++) tick(); // focus 3's ticks 0-5, its attack at 3
+  assert.deepEqual(burns, []);
+});
+
+test("on the old glyph after the change: no burn until the new glyph's attack, then a burn on that tick (rsprox 3276 ticks 30007-30010)", (t) => {
+  const { burns, tick } = fightAt(t, "blue", BLUE_FOCUS_2, Common.data.glyphs[BLUE_FOCUS_2]);
+  for (let i = 0; i < 12; i++) tick();
+  for (let i = 0; i < 3; i++) tick(); // focus 3's ticks 0-2: still on glyph 2, the last attack's
+  assert.deepEqual(burns, []);
+  tick(); // tick 3: focus 3's first attack moves the burn's glyph to 3
+  assert.deepEqual(burns, [{ tick: 3, segment: 3, amount: 1 }]);
 });
 
 test("Weapon Freeze with no weapon in hand: the message, then the hit (recording tick 522)", (t) => {

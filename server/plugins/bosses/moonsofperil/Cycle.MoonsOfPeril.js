@@ -216,7 +216,6 @@ class MoonArena {
     if (attackable && !this.attackable && segment.special) this.faceGlyph(this.next(index).focus);
     this.attackable = attackable;
 
-    for (const fight of [...this.fights.values()]) Attacks.burn(fight, where);
     if (special) {
       special.shared?.(this, offset);
       for (const fight of this.fights.values()) fight.tickSpecial(special, offset);
@@ -227,6 +226,8 @@ class MoonArena {
       }
       Attacks.arm(this, where);
     }
+    // After the attack: it moves the burn's glyph on its tick (Attacks.burning).
+    for (const fight of [...this.fights.values()]) Attacks.burn(fight, where);
     for (const fight of [...this.fights.values()]) fight.process(where);
     spectators.process(this, special, where.offset);
   }

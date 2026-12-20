@@ -190,3 +190,52 @@ test("the diary tree gives the rotten diary on its first wedge", (t) => {
   assert.equal(f.varbits.get(15606), 1);
   assert.ok(f.messages.includes("You find a disgusting, mouldy diary buried within the tree as you cut it."));
 });
+
+// ---------------------------------------------------------------- the maxilla beasts and the cave (ticks 20603-20844)
+
+function cave(t) {
+  const f = flee(t);
+  f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 2 });
+  useDoor(f, 2993, 7924);
+  assert.equal(f.varbits.get(SECTION), 3);
+  return f;
+}
+const beasts = (f) => f.spawned.filter((n) => n.getId() === 16233);
+const tickScene = (f, n = 1) => { for (let i = 0; i < n; i++) { World.processCycle++; AreaManager.process(f.p); } };
+
+test("the third door leaves three maxilla beasts that patrol and cannot be attacked", (t) => {
+  const f = cave(t);
+  assert.deepEqual(tile(f), [2904, 7916]);
+  assert.equal(beasts(f).length, 3);
+  const a = beasts(f)[0];
+  const before = copy(f).toSource(a.getLocation()).getX();
+  for (let i = 0; i < 6; i++) { tickScene(f, 1); a.getMovementQueue().process(); } // the NPC phase moves what was queued
+  assert.notEqual(copy(f).toSource(a.getLocation()).getX(), before, "the patrolling beast walks");
+  assert.equal(copy(f).canAttack?.(f.p, a), false, "they cannot be attacked");
+});
+
+test("a beast next to the player knocks them down for 30-50, once per cooldown", (t) => {
+  const f = cave(t);
+  const hits = [];
+  const queue = f.p.getCombat().getHitQueue();
+  t.mock.method(queue, "addPendingDamage", (list) => { for (const d of list) hits.push(d.getDamage?.() ?? d.damage); });
+  f.p.moveTo(beasts(f)[0].getLocation());
+  tickScene(f, 1);
+  tickScene(f, 1);
+  assert.equal(hits.length, 1, "one hit, then the cooldown");
+  assert.ok(hits[0] >= 30 && hits[0] <= 50, `damage ${hits[0]}`);
+});
+
+test("the cave entrance and exit carry the player through sections 4 and 5", (t) => {
+  const f = cave(t);
+  f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 3 });
+  assert.equal(PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1), objectId: 61992, location: inCopy(f, 2928, 7892), clickType: 1 }), true);
+  assert.equal(f.varbits.get(SECTION), 4);
+  assert.deepEqual(tile(f), [2997, 7848]);
+  assert.ok(f.messages.includes("You enter the cave..."));
+  assert.equal(beasts(f).filter((n) => n.isRegistered?.()).length, 0, "the beasts stay behind");
+  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3), objectId: 61995, location: inCopy(f, 2993, 7866), clickType: 1 });
+  assert.equal(f.varbits.get(SECTION), 5);
+  assert.deepEqual(tile(f), [2913, 7835]);
+  assert.ok(f.messages.includes("You exit the cave..."));
+});

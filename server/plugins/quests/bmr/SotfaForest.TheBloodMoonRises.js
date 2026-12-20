@@ -44,13 +44,28 @@ const DELVE_MESSAGE = "You delve deeper into the forest...";
 
 // rsprox 4288: tiles of the doors (id 61047) and where each leads; `from` is the section the
 // player must have reached (the 15605 value) to use it.
+const CAVE_ENTRANCE_ID = 61992, CAVE_EXIT_ID = 61995;
 const DOORS = Object.freeze([
-  { x: 2951, y: 7821, from: 0, to: 1 },
-  { x: 2960, y: 7864, from: 1, to: 2 },
-  { x: 2993, y: 7924, from: 2, to: 3 },
-  { x: 2912, y: 7852, from: 5, to: 6 },
-  { x: 3041, y: 7885, from: 6, to: 7 },
+  { id: DOOR_ID, x: 2951, y: 7821, from: 0, to: 1 },
+  { id: DOOR_ID, x: 2960, y: 7864, from: 1, to: 2 },
+  { id: DOOR_ID, x: 2993, y: 7924, from: 2, to: 3 },
+  { id: CAVE_ENTRANCE_ID, x: 2928, y: 7892, from: 3, to: 4, message: "You enter the cave..." },
+  { id: CAVE_EXIT_ID, x: 2993, y: 7866, from: 4, to: 5, message: "You exit the cave..." },
+  { id: DOOR_ID, x: 2912, y: 7852, from: 5, to: 6 },
+  { id: DOOR_ID, x: 3041, y: 7885, from: 6, to: 7 },
 ]);
+
+// Maxilla beasts (blind, 2x2; rsprox 4288, ticks 20604-20810): two patrol a line, one wanders; they cannot be
+// attacked. The Wiki has them chase a running player and knock down one who is too close for 30-50.
+const MAXILLA_ID = 16233;
+const MAXILLA = Object.freeze([
+  { x: 2907, y: 7915, patrol: { axis: "x", min: 2907, max: 2923, dir: 1 } },
+  { x: 2916, y: 7893, patrol: { axis: "x", min: 2903, max: 2923, dir: -1 } },
+  { x: 2917, y: 7905, wander: { minX: 2913, maxX: 2921, minY: 7904, maxY: 7909 } },
+]);
+const MAXILLA_HEARS = 6;
+const MAXILLA_HIT = Object.freeze([30, 50]);
+const MAXILLA_COOLDOWN = 10;
 
 // Ancient feral vyres: two fight, two more join; every SWAP_EVERY ticks the front one swaps
 // with the one waiting, who heals while away (ticks 19607, 19625, 19642, 19664; heals of 14 at +4).
@@ -223,12 +238,63 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     for (const [x, y] of NASTY_TREES) Scenes.actor(scene, NASTY_TREE_ID, [x, y, 0]);
   }
 
+  // ---------------------------------------------------------------- maxilla beasts
+
+  function startMaxilla(scene) {
+    const run = runOf(scene);
+    run.maxilla = MAXILLA.map((spec) => ({ spec, npc: Scenes.actor(scene, MAXILLA_ID, [spec.x, spec.y, 0]), dir: spec.patrol?.dir ?? 0, nextWander: 0 }))
+      .filter((beast) => beast.npc);
+    run.lastAt = null;
+    run.hitAt = -MAXILLA_COOLDOWN;
+  }
+
+  function tickMaxilla(scene) {
+    const run = runOf(scene);
+    const beasts = run.maxilla;
+    if (!beasts) return;
+    const player = scene.owner;
+    const now = World.getProcessCycle();
+    const here = Scenes.toSource(player);
+    const moved = run.lastAt ? Math.max(Math.abs(here.getX() - run.lastAt[0]), Math.abs(here.getY() - run.lastAt[1])) : 0;
+    run.lastAt = [here.getX(), here.getY()];
+    const noisy = moved >= 2;
+    for (const beast of beasts) {
+      if (!beast.npc.isRegistered?.()) continue;
+      const at = Scenes.toSource(player, beast.npc.getLocation());
+      const dx = here.getX() - at.getX(), dy = here.getY() - at.getY();
+      const near = Math.max(Math.abs(dx - 0.5), Math.abs(dy - 0.5));
+      if (near <= 1.5 && now - run.hitAt >= MAXILLA_COOLDOWN) {
+        run.hitAt = now;
+        const damage = MAXILLA_HIT[0] + Math.floor(Math.random() * (MAXILLA_HIT[1] - MAXILLA_HIT[0] + 1));
+        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).setSource(beast.npc)]);
+        continue;
+      }
+      if (noisy && near <= MAXILLA_HEARS) {
+        Scenes.walk(beast.npc, [at.getX() + Math.sign(dx), at.getY() + Math.sign(dy), 0]);
+        continue;
+      }
+      const { patrol, wander } = beast.spec;
+      if (patrol) {
+        let next = at.getX() + beast.dir;
+        if (next > patrol.max || next < patrol.min) { beast.dir = -beast.dir; next = at.getX() + beast.dir; }
+        Scenes.walk(beast.npc, [next, patrol.axis === "x" ? beast.spec.y : at.getY(), 0]);
+      } else if (wander && now >= beast.nextWander) {
+        beast.nextWander = now + 6;
+        const x = wander.minX + Math.floor(Math.random() * (wander.maxX - wander.minX + 1));
+        const y = wander.minY + Math.floor(Math.random() * (wander.maxY - wander.minY + 1));
+        Scenes.walk(beast.npc, [x, y, 0]);
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- sections
 
   const SECTIONS = {
     1: { arrive: [2961, 7850], start: startVyres },
     2: { arrive: [2960, 7885], start: startTrees },
-    3: { arrive: [2904, 7916] },
+    3: { arrive: [2904, 7916], start: startMaxilla },
+    4: { arrive: [2997, 7848] },
+    5: { arrive: [2913, 7835] },
     6: { arrive: [3032, 7912] },
   };
 
@@ -236,11 +302,13 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = Scenes.get(mobile);
     if (!scene || scene.name !== SCENE_NAME || mobile !== scene.owner) return;
     tickVyres(scene);
+    tickMaxilla(scene);
   }
 
   function open(player, at) {
     return Scenes.open(player, SCENE_NAME, [[BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0]],
-      { multi: true, canTeleport: () => false, process: tick },
+      { multi: true, canTeleport: () => false, process: tick,
+        canAttack: (attacker, target) => (runOf(Scenes.get(attacker) ?? Scenes.get(target.__questSceneOwner) ?? {}).maxilla?.some((b) => b.npc === target) ? false : null) },
       { instance: { sourceChunk: [Math.floor(BOUNDS.minX / 8), Math.floor(BOUNDS.minY / 8)], size: [COPY_CHUNKS_X, COPY_CHUNKS_Y] },
         at, exit: [CAMP.x, CAMP.y, 0] });
   }
@@ -291,14 +359,15 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = player && sceneOf(player);
     if (!current?.started || !scene || stage(player) !== STAGE.BLOOD_HUNT) return false;
     const id = event.definition?.id ?? event.objectId;
-    if (id !== DOOR_ID || !event.location) return false;
+    if (!event.location) return false;
     const at = Scenes.toSource(player, event.location);
-    const entry = DOORS.find((d) => d.x === at.getX() && d.y === at.getY());
+    const entry = DOORS.find((d) => d.id === id && d.x === at.getX() && d.y === at.getY());
     if (!entry) return false;
     event.handled = true;
     if (current.section !== entry.from) return true;
-    player.sendMessage(DELVE_MESSAGE);
+    if (!entry.message) player.sendMessage(DELVE_MESSAGE);
     if (entry.to === 7) { finish(player); return true; }
+    if (entry.message) player.sendMessage(entry.message);
     for (const npc of scene.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
     scene.run = {};
     setSection(player, entry.to);
@@ -311,7 +380,9 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   }
 
   api.persistAttribute(STATE_ATTRIBUTE);
-  api.onObjectInteraction("Darkwood trees", { Enter: door });
-  api.onObjectInteraction(treeEvent);
+  api.onObjectInteraction((event) => {
+    if (event.handled || event.clickType !== 1 || !event.player) return;
+    if (!door(event)) treeEvent(event);
+  });
   return { begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS };
 };

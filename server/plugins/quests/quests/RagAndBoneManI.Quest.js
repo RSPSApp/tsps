@@ -42,12 +42,14 @@
  *    own the drop and it stops as soon as the bone is handed in or the quest completes.
  *  - The cleaning was not checked against a recording made after the update: its pace and animation are ordinary
  *    cooking's (Cookers.Cooking.js), and it sends no message.
+ *  - Pouring vinegar into a pot and adding a bone to the pot of vinegar send filtered (spam) messages on the click's tick (recording 923124).
  *  - The item's Empty option (the wiki's bone-loss warning) is not implemented, so bones cannot be
  *    destroyed here.
  *  - A bone left in the old pot-boiler by an earlier save is handed back, still in vinegar, at login.
  */
 module.exports = function registerRagAndBoneManIQuest(api) {
   const {
+    ChatType,
     CountdownTask,
     DialogueChainBuilder,
     EndDialogue,
@@ -80,6 +82,10 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   const JUG_OF_VINEGAR_ITEM_ID = ItemIdentifiers.JUG_OF_VINEGAR; // 7810
   const POT_OF_VINEGAR_ITEM_ID = ItemIdentifiers.POT_OF_VINEGAR; // 7811
   const POT_ITEM_ID = ItemIdentifiers.POT; // 1931
+  // synth_sound on the click's own tick (recording 923124 rev 243: 1737 at t1240, 1741 at t1254); delay 0, one loop.
+  const POUR_VINEGAR_SOUND = 1737; // rag_pour_vinegar
+  const BONE_IN_POT_SOUND = 1741; // rag_put_in_pot
+
   const WINE_SHOP_ID = 1383; // shops.json "Wine Shop." (Fortunato, npc 1260)
 
   // Ordinary cooking's pace: the first bone two ticks after the click, then one every four.
@@ -97,14 +103,14 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   const ALL_BONES = (1 << 8) - 1;
 
   const BONES = [
-    { bit: BIT_GOBLIN, label: "Goblin", raw: ItemIdentifiers.GOBLIN_SKULL, vinegar: ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.GOBLIN_SKULL_2 },
-    { bit: BIT_BEAR, label: "Bear", raw: ItemIdentifiers.BEAR_RIBS, vinegar: ItemIdentifiers.BEAR_RIBS_IN_VINEGAR, cleaned: ItemIdentifiers.BEAR_RIBS_2 },
-    { bit: BIT_BIG_FROG, label: "Big Frog", raw: ItemIdentifiers.BIG_FROG_LEG, vinegar: ItemIdentifiers.BIG_FROG_LEG_IN_VINEGAR, cleaned: ItemIdentifiers.BIG_FROG_LEG_2 },
-    { bit: BIT_RAM, label: "Ram", raw: ItemIdentifiers.RAM_SKULL, vinegar: ItemIdentifiers.RAM_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.RAM_SKULL_2 },
-    { bit: BIT_UNICORN, label: "Unicorn", raw: ItemIdentifiers.UNICORN_BONE, vinegar: ItemIdentifiers.UNICORN_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.UNICORN_BONE_2 },
-    { bit: BIT_MONKEY, label: "Monkey", raw: ItemIdentifiers.MONKEY_PAW, vinegar: ItemIdentifiers.MONKEY_PAW_IN_VINEGAR, cleaned: ItemIdentifiers.MONKEY_PAW_2 },
-    { bit: BIT_GIANT_RAT, label: "Giant Rat", raw: ItemIdentifiers.GIANT_RAT_BONE, vinegar: ItemIdentifiers.GIANT_RAT_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_RAT_BONE_2 },
-    { bit: BIT_GIANT_BAT, label: "Giant Bat", raw: ItemIdentifiers.GIANT_BAT_WING, vinegar: ItemIdentifiers.GIANT_BAT_WING_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_BAT_WING_2 },
+    { bit: BIT_GOBLIN, label: "Goblin", item: "goblin skull", raw: ItemIdentifiers.GOBLIN_SKULL, vinegar: ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.GOBLIN_SKULL_2 },
+    { bit: BIT_BEAR, label: "Bear", item: "bear ribs", raw: ItemIdentifiers.BEAR_RIBS, vinegar: ItemIdentifiers.BEAR_RIBS_IN_VINEGAR, cleaned: ItemIdentifiers.BEAR_RIBS_2 },
+    { bit: BIT_BIG_FROG, label: "Big Frog", item: "big frog leg", raw: ItemIdentifiers.BIG_FROG_LEG, vinegar: ItemIdentifiers.BIG_FROG_LEG_IN_VINEGAR, cleaned: ItemIdentifiers.BIG_FROG_LEG_2 },
+    { bit: BIT_RAM, label: "Ram", item: "ram skull", raw: ItemIdentifiers.RAM_SKULL, vinegar: ItemIdentifiers.RAM_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.RAM_SKULL_2 },
+    { bit: BIT_UNICORN, label: "Unicorn", item: "unicorn bone", raw: ItemIdentifiers.UNICORN_BONE, vinegar: ItemIdentifiers.UNICORN_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.UNICORN_BONE_2 },
+    { bit: BIT_MONKEY, label: "Monkey", item: "monkey paw", raw: ItemIdentifiers.MONKEY_PAW, vinegar: ItemIdentifiers.MONKEY_PAW_IN_VINEGAR, cleaned: ItemIdentifiers.MONKEY_PAW_2 },
+    { bit: BIT_GIANT_RAT, label: "Giant Rat", item: "giant rat bone", raw: ItemIdentifiers.GIANT_RAT_BONE, vinegar: ItemIdentifiers.GIANT_RAT_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_RAT_BONE_2 },
+    { bit: BIT_GIANT_BAT, label: "Giant Bat", item: "giant bat wing", raw: ItemIdentifiers.GIANT_BAT_WING, vinegar: ItemIdentifiers.GIANT_BAT_WING_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_BAT_WING_2 },
   ];
   const RAW_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.raw, bone]));
   const VINEGAR_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.vinegar, bone]));
@@ -343,6 +349,9 @@ module.exports = function registerRagAndBoneManIQuest(api) {
       player.getInventory().deleteNumber(JUG_OF_VINEGAR_ITEM_ID, 1);
       player.getInventory().deleteNumber(POT_ITEM_ID, 1);
       player.getInventory().adds(POT_OF_VINEGAR_ITEM_ID, 1);
+      // Recording 923124 (rev 243): both messages are filtered (spam) and arrive on the click's own tick.
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You pour some vinegar into the pot.");
+      player.getPacketSender().sendSound(POUR_VINEGAR_SOUND, 1, 0);
       return;
     }
     const bone = RAW_BONE_BY_ITEM.get(usedItemId) ?? RAW_BONE_BY_ITEM.get(usedWithItemId);
@@ -353,6 +362,10 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     player.getInventory().deleteNumber(bone.raw, 1);
     player.getInventory().deleteNumber(POT_OF_VINEGAR_ITEM_ID, 1);
     player.getInventory().adds(bone.vinegar, 1);
+    player
+      .getPacketSender()
+      .sendTypedMessage(ChatType.SPAM, `You add the ${bone.item} to the pot of vinegar.`);
+    player.getPacketSender().sendSound(BONE_IN_POT_SOUND, 1, 0);
   }
 
   function stopCleaning({ player }) {

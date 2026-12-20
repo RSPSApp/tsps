@@ -15,6 +15,10 @@ const CAMP = Object.freeze({ x: 2960, y: 7820 });
 const JOURNAL_ITEM = 33794;
 const JOURNAL_TILE = Object.freeze({ x: 2961, y: 7820 });
 const AMBUSH_ARRIVAL = Object.freeze({ x: 2991, y: 7828 });
+const SCENE_NAME = "Sotfa Forest";
+// The copy holds the forest's chunks: x 362-381 and y 976-991 (tiles 2896-3055, 7808-7935).
+const COPY_CHUNKS_X = 20;
+const COPY_CHUNKS_Y = 16;
 const DELVE_MESSAGE = "You delve deeper into the forest...";
 
 // rsprox 4288: tiles of the doors (id 61047) and where each leads; `from` is the section the
@@ -29,7 +33,7 @@ const DOORS = Object.freeze([
 
 // Ancient feral vyres: two fight, two more join; every SWAP_EVERY ticks the front one swaps
 // with the one waiting, who heals while away (ticks 19607, 19625, 19642, 19664; heals of 14 at +4).
-const VYRES = Object.freeze({ first: [[16229, 2958, 7856], [16230, 2962, 7856]], later: [[16231, 2962, 7856], [16232, 2962, 7856]] });
+const VYRES = Object.freeze({ first: [[16229, 2958, 7856], [16230, 2962, 7856]], later: [[16231, 2958, 7856], [16232, 2962, 7856]] });
 const VYRE_JOIN_TICKS = 24;
 const VYRE_SWAP_EVERY = 18;
 const VYRE_HEAL_DELAY = 4;
@@ -37,108 +41,67 @@ const VYRE_HEAL = 14;
 const VYRE_FRONT = Object.freeze({ x: 2961, y: 7852 });
 const VYRE_BACK = Object.freeze({ x: 2962, y: 7851 });
 
-module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, startAmbush }) {
-  const { PrivateArea, Boundary, Location, World, Item } = api.core;
-  const areas = new WeakMap();
+module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, startAmbush, Scenes }) {
+  const { Location, World, Item } = api.core;
 
   const state = (player) => player.getAttribute(STATE_ATTRIBUTE) ?? null;
   const save = (player, next) => player.setAttribute(STATE_ATTRIBUTE, next);
   const sender = (player) => player.getPacketSender?.();
-  const here = (player) => player.getLocation?.();
-  const insideForest = (player) => {
-    const l = here(player);
-    return !!l && l.getZ() === 0 && l.getX() >= BOUNDS.minX && l.getX() <= BOUNDS.maxX && l.getY() >= BOUNDS.minY && l.getY() <= BOUNDS.maxY;
+  const sceneOf = (player) => {
+    const scene = Scenes.get(player);
+    return scene?.name === SCENE_NAME ? scene : null;
   };
-
-  class ForestArea extends PrivateArea {
-    constructor(player) {
-      super([new Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
-      this.player = player;
-      this.cast = new Set();
-      this.vyre = null;
-    }
-    isMulti() { return true; }
-    process(member) {
-      if (member !== this.player) return;
-      if (this.vyre) tickVyres(this, member);
-    }
-    postLeave(member, logout) {
-      if (member === this.player) {
-        clearCast(this);
-        areas.delete(member);
-      }
-      super.postLeave(member, logout);
-    }
-  }
-
-  function clearCast(area) {
-    for (const npc of area.cast) api.removeNpc(npc);
-    area.cast.clear();
-    area.vyre = null;
-  }
-
-  function spawn(area, id, x, y) {
-    const npc = api.spawnNpc({ id, x, y, z: 0, wanderRadius: 0, owner: area.player, ownerOnly: true });
-    if (!npc) return null;
-    area.enter(npc);
-    area.cast.add(npc);
-    return npc;
-  }
-
-  function attack(area, npc) {
-    npc.setMultiCombat?.(true);
-    npc.getCombat?.().attack?.(area.player);
-  }
+  /** Per-run data of the scene (monsters, timers); the scene is the player's copy of the forest. */
+  const runOf = (scene) => (scene.run ??= {});
 
   // ---------------------------------------------------------------- vyres
 
-  function startVyres(area) {
-    const vyre = { startedAt: World.getProcessCycle(), front: null, waiting: null, heals: [], nextSwap: 0, joined: false, killed: 0 };
-    area.vyre = vyre;
-    const [a, b] = VYRES.first.map(([id, x, y]) => spawn(area, id, x, y));
-    for (const npc of [a, b]) if (npc) attack(area, npc);
-    vyre.front = a;
-    vyre.waiting = b;
-    vyre.nextSwap = vyre.startedAt + 12;
+  function attack(scene, npc) {
+    npc.setMultiCombat?.(true);
+    npc.getCombat?.().attack?.(scene.owner);
   }
 
-  function tickVyres(area, player) {
-    const v = area.vyre;
+  function startVyres(scene) {
+    const run = runOf(scene);
+    const v = run.vyre = { startedAt: World.getProcessCycle(), front: null, waiting: null, reserve: [], heals: [], nextSwap: 0, joined: false };
+    const [a, b] = VYRES.first.map(([id, x, y]) => Scenes.actor(scene, id, [x, y, 0], [VYRE_FRONT.x, VYRE_FRONT.y]));
+    for (const npc of [a, b]) if (npc) attack(scene, npc);
+    v.front = a;
+    v.waiting = b;
+    v.nextSwap = v.startedAt + 12;
+  }
+
+  const alive = (npc) => !!npc && npc.isRegistered?.() && npc.getHitpoints() > 0;
+
+  function tickVyres(scene) {
+    const v = runOf(scene).vyre;
+    if (!v) return;
     const now = World.getProcessCycle();
     if (!v.joined && now - v.startedAt >= VYRE_JOIN_TICKS) {
       v.joined = true;
-      const [c, d] = VYRES.later.map(([id, x, y]) => spawn(area, id, x, y));
-      for (const npc of [c, d]) if (npc) { attack(area, npc); v.reserve = [...(v.reserve ?? []), npc]; }
+      for (const [id, x, y] of VYRES.later) {
+        const npc = Scenes.actor(scene, id, [x, y, 0], [VYRE_FRONT.x, VYRE_FRONT.y]);
+        if (npc) { attack(scene, npc); v.reserve.push(npc); }
+      }
     }
     for (const heal of [...v.heals]) {
       if (now < heal.at) continue;
       v.heals.splice(v.heals.indexOf(heal), 1);
-      if (heal.npc.isRegistered?.() && heal.npc.getHitpoints() > 0) {
-        heal.npc.setHitpoints(Math.min(heal.npc.getMaxHitpoints(), heal.npc.getHitpoints() + VYRE_HEAL));
-      }
+      if (alive(heal.npc)) heal.npc.setHitpoints(Math.min(heal.npc.getMaxHitpoints(), heal.npc.getHitpoints() + VYRE_HEAL));
     }
     if (now < v.nextSwap) return;
     v.nextSwap = now + VYRE_SWAP_EVERY;
-    const alive = (npc) => npc && npc.isRegistered?.() && npc.getHitpoints() > 0;
-    if (!alive(v.front)) v.front = [v.waiting, ...(v.reserve ?? [])].find(alive) ?? null;
-    const other = [v.waiting, ...(v.reserve ?? [])].find((npc) => alive(npc) && npc !== v.front);
+    if (!alive(v.front)) v.front = [v.waiting, ...v.reserve].find(alive) ?? null;
+    const other = [v.waiting, ...v.reserve].find((npc) => alive(npc) && npc !== v.front);
     if (!alive(v.front) || !other) return;
     const frontTile = v.front.getLocation();
     const otherTile = other.getLocation();
-    v.front.moveTo(new Location(otherTile.getX(), otherTile.getY(), 0));
-    other.moveTo(new Location(frontTile.getX(), frontTile.getY(), 0));
+    v.front.moveTo(new Location(otherTile.getX(), otherTile.getY(), otherTile.getZ()));
+    other.moveTo(new Location(frontTile.getX(), frontTile.getY(), frontTile.getZ()));
     v.heals.push({ npc: v.front, at: now + VYRE_HEAL_DELAY });
-    other.getCombat?.().attack?.(player);
+    attack(scene, other);
     v.waiting = v.front;
     v.front = other;
-  }
-
-  function onNpcDeath({ npc }) {
-    const owner = npc?.getOwner?.();
-    const area = owner && areas.get(owner);
-    if (!area || !area.cast.has(npc)) return;
-    area.cast.delete(npc);
-    if (area.vyre) area.vyre.killed++;
   }
 
   // ---------------------------------------------------------------- sections
@@ -150,20 +113,22 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     6: { arrive: [3032, 7912] },
   };
 
-  function setSection(player, section) {
-    const next = { ...(state(player) ?? {}), section };
-    save(player, next);
-    sender(player)?.sendVarbit?.(SECTION_VARBIT, section);
+  function tick(mobile) {
+    const scene = Scenes.get(mobile);
+    if (!scene || scene.name !== SCENE_NAME || mobile !== scene.owner) return;
+    tickVyres(scene);
   }
 
-  function enterArea(player) {
-    let area = areas.get(player);
-    if (!area) {
-      area = new ForestArea(player);
-      areas.set(player, area);
-      area.enter(player);
-    }
-    return area;
+  function open(player, at) {
+    return Scenes.open(player, SCENE_NAME, [[BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0]],
+      { multi: true, canTeleport: () => false, process: tick },
+      { instance: { sourceChunk: [Math.floor(BOUNDS.minX / 8), Math.floor(BOUNDS.minY / 8)], size: [COPY_CHUNKS_X, COPY_CHUNKS_Y] },
+        at, exit: [CAMP.x, CAMP.y, 0] });
+  }
+
+  function setSection(player, section) {
+    save(player, { ...(state(player) ?? {}), section });
+    sender(player)?.sendVarbit?.(SECTION_VARBIT, section);
   }
 
   /** The end of First Blood: arrive at the ruined camp (rsprox 4288, tick 19510). */
@@ -171,29 +136,28 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     save(player, { section: 0, started: true });
     sender(player)?.sendVarbit?.(SECTION_VARBIT, 0);
     sender(player)?.sendVarbit?.(IN_FOREST_VARBIT, 1);
-    const area = enterArea(player);
-    player.moveTo(new Location(CAMP.x, CAMP.y, 0));
+    const scene = open(player, [CAMP.x, CAMP.y, 0]);
     const manager = api.getItemOnGroundManager?.();
-    if (manager?.registerLocation && !state(player).journalTaken) {
-      manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), new Location(JOURNAL_TILE.x, JOURNAL_TILE.y, 0));
+    if (manager?.registerLocation) {
+      manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0]));
     }
-    return area;
+    return scene;
   }
 
-  /** Back in the forest after a logout: the private area and the section's monsters return. */
+  /** Back after a logout (saved at the camp): a fresh copy, at the section's own start. */
   function resume(player) {
     const current = state(player);
-    if (!current?.started || stage(player) !== STAGE.BLOOD_HUNT || !insideForest(player)) return false;
+    if (!current?.started || stage(player) !== STAGE.BLOOD_HUNT || sceneOf(player)) return false;
+    const section = SECTIONS[current.section];
     sender(player)?.sendVarbit?.(IN_FOREST_VARBIT, 1);
     sender(player)?.sendVarbit?.(SECTION_VARBIT, current.section);
-    const area = enterArea(player);
-    SECTIONS[current.section]?.start?.(area);
+    const scene = open(player, section ? [section.arrive[0], section.arrive[1], 0] : [CAMP.x, CAMP.y, 0]);
+    section?.start?.(scene);
     return true;
   }
 
   function finish(player) {
-    const area = areas.get(player);
-    if (area) { clearCast(area); area.leave?.(player, false); }
+    Scenes.end(player, false);
     save(player, null);
     sender(player)?.sendVarbit?.(SECTION_VARBIT, 0);
     sender(player)?.sendVarbit?.(IN_FOREST_VARBIT, 0);
@@ -205,31 +169,29 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   function door(event) {
     const player = event.player;
     const current = player && state(player);
-    if (!current?.started || stage(player) !== STAGE.BLOOD_HUNT) return false;
+    const scene = player && sceneOf(player);
+    if (!current?.started || !scene || stage(player) !== STAGE.BLOOD_HUNT) return false;
     const id = event.definition?.id ?? event.objectId;
-    const tile = event.location;
-    if (id !== DOOR_ID || !tile) return false;
-    const tx = tile.x ?? tile.getX?.(), ty = tile.y ?? tile.getY?.();
-    const entry = DOORS.find((d) => d.x === tx && d.y === ty);
+    if (id !== DOOR_ID || !event.location) return false;
+    const at = Scenes.toSource(player, event.location);
+    const entry = DOORS.find((d) => d.x === at.getX() && d.y === at.getY());
     if (!entry) return false;
     event.handled = true;
     if (current.section !== entry.from) return true;
-    const area = areas.get(player) ?? enterArea(player);
-    clearCast(area);
     player.sendMessage(DELVE_MESSAGE);
     if (entry.to === 7) { finish(player); return true; }
+    for (const npc of scene.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
+    scene.run = {};
     setSection(player, entry.to);
     const section = SECTIONS[entry.to];
     if (section) {
-      player.moveTo(new Location(section.arrive[0], section.arrive[1], 0));
-      section.start?.(area);
+      Scenes.place(player, [section.arrive[0], section.arrive[1], 0]);
+      section.start?.(scene);
     }
     return true;
   }
 
   api.persistAttribute(STATE_ATTRIBUTE);
   api.onObjectInteraction("Darkwood trees", { Enter: door });
-  api.onNpcDeath(onNpcDeath);
-  api.onPlayerLogout((player) => { const area = areas.get(player); if (area) clearCast(area); });
-  return { begin, resume, finish, door, state, areas, SECTIONS, DOORS };
+  return { begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS };
 };

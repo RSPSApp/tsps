@@ -57,14 +57,23 @@ function flee(t) {
   return f;
 }
 
+/** The player's copy of the forest and a source tile in it. */
+const copy = (f) => f.p.getArea();
+const inCopy = (f, x, y) => { const a = copy(f); return new core.Location(x - a.sourceX + a.getBaseX(), y - a.sourceY + a.getBaseY(), 0); };
+
 function useDoor(f, x, y) {
-  const object = new core.GameObject(DOOR_ID, new core.Location(x, y, 0), 10, 0);
+  const object = new core.GameObject(DOOR_ID, inCopy(f, x, y), 10, 0);
   const event = { player: f.p, object, objectId: DOOR_ID, location: object.getLocation(), clickType: 1, option: "Enter" };
   PM.emitObjectInteraction(event);
   return event;
 }
 
-const tile = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
+const tile = (f) => {
+  const area = copy(f);
+  if (!area?.toSource) return [f.p.getLocation().getX(), f.p.getLocation().getY()];
+  const at = area.toSource(f.p.getLocation());
+  return [at.getX(), at.getY()];
+};
 
 test("the end of First Blood lands at the ruined camp in the forest, not in the ambush", (t) => {
   const f = flee(t);
@@ -84,8 +93,7 @@ test("the camp door leads to the vyres, which fight the player and swap places",
   assert.ok(f.messages.includes("You delve deeper into the forest..."));
   const vyres = () => f.spawned.filter((n) => n.getId() >= 16229 && n.getId() <= 16232);
   assert.deepEqual(vyres().map((n) => n.getId()).sort(), [16229, 16230]);
-  const area = f.p.getPrivateArea();
-  assert.ok(area, "the player is in the forest's private area");
+  assert.ok(copy(f)?.toSource, "the player is in a copy of the forest");
   const start = World.processCycle;
   for (let i = 0; i < 40; i++) { World.processCycle++; AreaManager.process(f.p); }
   assert.deepEqual(vyres().map((n) => n.getId()).sort(), [16229, 16230, 16231, 16232], "two more join");
@@ -103,7 +111,7 @@ test("the last door ends the section and starts the ambush at quest step 96", (t
   const f = flee(t);
   const state = f.p.getAttribute(FOREST);
   f.p.setAttribute(FOREST, { ...state, section: 6 });
-  f.p.moveTo(new core.Location(3041, 7884, 0));
+  f.p.moveTo(inCopy(f, 3041, 7884));
   useDoor(f, 3041, 7885);
   assert.equal(f.varbits.get(MYQ6), 96);
   assert.equal(f.varbits.get(SECTION), 0);

@@ -431,13 +431,27 @@ class Attacks {
     const loading = crates.filter((crate) => [...fight.players].some((player) => player.__temporossLoading === crate
       && Shared.actionOf(player) === "load"));
     const crate = Shared.pick(loading.length > 0 ? loading : crates);
+    const cannonAt = crate.cannonLoc.getLocation();
+    const warnRange = F.torrentWarnRange;
+    fight.forEachPlayer((player) => {
+      const at = player.getLocation();
+      if (Math.max(Math.abs(at.getX() - cannonAt.getX()), Math.abs(at.getY() - cannonAt.getY())) <= warnRange) {
+        player.sendMessage(`<col=${Shared.RED}>A charged torrent of water surges towards a nearby cannon...</col>`);
+      }
+    });
     Shared.animate(fight.boss, ANIM.BOSS_TORRENT);
     const from = this.cove.tile([...DATA.cove.bossCentre, 0]);
     this.cove.mapGraphic(GFX.TORRENT_CAST, from);
+    // Live rev 241-243 captures (19/19): cast sounds 4957 and 213 emit at (3047, 2855) for north
+    // cannons (y >= bossCentre.y) and (3047, 2843) for south cannons, range 30.
+    const soundY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
+    const soundAt = this.cove.tile([DATA.cove.bossCentre[0], soundY, 0]);
+    this.cove.areaSound(SOUND.TORRENT_APPEAR, soundAt, 30);
+    this.cove.areaSound(SOUND.TORRENT_CAST, soundAt, 30);
     // The capture gives no heights for 1842. It leaves the boss's water pillar and falls to the
     // cannon, so use the captured cannon shot's ends the other way round (90 at Tempoross to
     // the deck). The 127 slope threw it high out of view.
-    this.cove.projectile(GFX.TORRENT, from, crate.cannonLoc.getLocation(), { cycles: 120, startHeight: 90, endHeight: 0 });
+    this.cove.projectile(GFX.TORRENT, from, cannonAt, { cycles: 120, startHeight: 90, endHeight: 0 });
     this.at(F.torrentTicks, () => fight.cannons.disable(crate));
   }
 }

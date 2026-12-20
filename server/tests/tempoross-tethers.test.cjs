@@ -174,3 +174,37 @@ test("blocked continuous input discards inactive coordinates from before a telep
   assert.equal(queue.hasPendingWork(), false);
   assert.equal(tethers.siteOf(player), site);
 });
+
+test("tethering without a rope or full Spirit Angler outfit sends the live game message and OBJECTBOX_DOUBLE (954, 25592)", (t) => {
+  const { player, tethers, messages } = fixture();
+  tethers.untether(player, { quiet: true });
+  messages.length = 0;
+  const totem = { data: { kind: "totem pole", varbit: 1, tile: [3202, 3199] }, loc: { getLocation: () => new Location(3202, 3199, 0) } };
+  tethers.sites.push(totem);
+
+  const sentItems = [];
+  const sentStrings = [];
+  const typedMessages = [];
+  const sender = player.getPacketSender();
+  t.mock.method(sender, "sendItemOnInterfaces", (uid, itemId, zoom) => { sentItems.push([uid, itemId, zoom]); return sender; });
+  t.mock.method(sender, "sendString", (text, uid) => { sentStrings.push([uid, text]); return sender; });
+  t.mock.method(sender, "sendTypedMessage", (type, text) => { typedMessages.push([type, text]); return sender; });
+
+  const handled = objects.get("Totem pole").Tether({
+    player,
+    object: { getLocation: () => new Location(3202, 3199, 0) },
+  });
+  assert.equal(handled, true);
+  assert.equal(tethers.siteOf(player), null, "not tethered without rope or outfit");
+  assert.deepEqual(messages, [
+    "You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the totem pole.",
+  ]);
+  assert.deepEqual(sentItems, [
+    [(11 << 16) | 1, 954, 400],
+    [(11 << 16) | 3, 25592, 400],
+  ]);
+  assert.ok(sentStrings.some(([uid, text]) => uid === ((11 << 16) | 2)
+    && text === "You need a rope or must be wearing a complete Spirit<br>Angler outfit to tether yourself to the totem pole."));
+  assert.ok(typedMessages.some(([_type, text]) =>
+    text === "You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the totem pole."));
+});

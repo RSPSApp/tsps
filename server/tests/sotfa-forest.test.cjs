@@ -126,7 +126,7 @@ test("the last door ends the section and starts the ambush at quest step 96", (t
   useDoor(f, 3041, 7885);
   assert.equal(f.varbits.get(MYQ6), 96);
   assert.equal(f.varbits.get(SECTION), 0);
-  assert.equal(f.varbits.get(IN_FOREST), 0);
+  assert.equal(f.varbits.get(IN_FOREST), 1, "in_sotfa_forest_instance holds through the ambush (0 only at the hideout, 21573)");
   assert.deepEqual(tile(f), [2991, 7828]);
   assert.equal(f.p.getAttribute(FOREST), null);
 });
@@ -375,8 +375,14 @@ test("three dead serpents make a rope, which ties to the swing tree and carries 
   const tied = locAt(f, 3040, 7894, [61949]);
   assert.ok(tied, "the bare tree is now the tied one");
   f.p.moveTo(inCopy(f, 3040, 7898));
+  const anims = [];
+  const perform = f.p.performAnimation.bind(f.p);
+  t.mock.method(f.p, "performAnimation", (a, ...rest) => { anims.push(a?.getId?.()); return perform(a, ...rest); });
   interact(f, tied);
   assert.deepEqual(tile(f), [3040, 7890]);
+  assert.ok(anims.includes(751), "human_ropeswing_long (21144)");
+  assert.ok(!f.messages.includes("You swing across the gap..."), "the line follows the landing by a tick (21144 -> 21145)");
+  wait(1);
   assert.ok(f.messages.includes("You swing across the gap..."));
 });
 
@@ -461,4 +467,71 @@ test("a nylocas turns into its fighting form the tick after it lands, and only i
   assert.equal(landed(f.p, first, core.CombatFactory.RANGED_COMBAT), 0, "ranged does not");
   assert.equal(landed(f.p, ranged, core.CombatFactory.RANGED_COMBAT), 9, "ranged hurts the green one");
   assert.equal(landed(f.p, ranged, core.CombatFactory.MELEE_COMBAT), 0, "melee does not");
+});
+
+// ---------------------------------------------------------------- follow-up (#8586): exits, the axe stump, 15604
+
+const kill = (f, npc) => { PM.emitNpcDeath({ npc, killer: f.p }); PM.removeNpc(npc); };
+
+test("the vyres' exit waits until all four are dead", (t) => {
+  const f = flee(t);
+  useDoor(f, 2951, 7821);
+  const vyres = () => f.spawned.filter((n) => n.getId() >= 16229 && n.getId() <= 16232 && n.isRegistered?.());
+  useDoor(f, 2960, 7864);
+  assert.equal(f.varbits.get(SECTION), 1, "not past two living vyres");
+  assert.ok(f.messages.includes("The vyres block your way. You'll have to fight them off first."));
+  kill(f, vyres()[0]);
+  assert.equal(vyres().length, 3, "the first death brought the other two");
+  for (const npc of vyres().slice(0, 2)) kill(f, npc);
+  useDoor(f, 2960, 7864);
+  assert.equal(f.varbits.get(SECTION), 1, "not past the last one");
+  kill(f, vyres()[0]);
+  useDoor(f, 2960, 7864);
+  assert.equal(f.varbits.get(SECTION), 2, "through once all four are down");
+});
+
+test("the nylocas' exit waits until every wave has come and died", (t) => {
+  const f = nylocas(t);
+  const all = () => f.spawned.filter((n) => [16234, 16235, 16236, 16237].includes(n.getId()) && n.isRegistered?.());
+  useDoor(f, 2912, 7852);
+  assert.equal(f.varbits.get(SECTION), 5, "not before the waves");
+  assert.ok(f.messages.includes("The nylocas swarm around you. You'll have to fight them off first."));
+  tickScene(f, 60);
+  for (const npc of all()) kill(f, npc);
+  useDoor(f, 2912, 7852);
+  assert.equal(f.varbits.get(SECTION), 5, "not while waves are still to come (the last at +96)");
+  tickScene(f, 40);
+  for (const npc of all()) kill(f, npc);
+  useDoor(f, 2912, 7852);
+  assert.equal(f.varbits.get(SECTION), 6, "through once all twenty are down");
+});
+
+test("the stump's axe comes back 149 ticks after it is taken (19729 -> 19878)", (t) => {
+  const f = maze(t);
+  interact(f, locAt(f, 2960, 7890, [61961]));
+  assert.ok(locAt(f, 2960, 7890, [61962]), "empty once taken");
+  tickScene(f, 148);
+  assert.ok(locAt(f, 2960, 7890, [61962]), "still empty at +148");
+  tickScene(f, 1);
+  assert.ok(locAt(f, 2960, 7890, [61961]), "an axe again at +149");
+});
+
+test("in_sotfa_forest_instance holds through the ambush and clears as the hideout loads (21573)", (t) => {
+  const f = flee(t);
+  f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 6 });
+  useDoor(f, 3041, 7885);
+  assert.equal(f.varbits.get(IN_FOREST), 1);
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, stepId: "0I1l4O" });
+  assert.equal(f.varbits.get(IN_FOREST), 0);
+});
+
+test("forest kills drop nothing: the vyres' Vampyre dust only comes after the quest (the Wiki)", (t) => {
+  const f = flee(t);
+  useDoor(f, 2951, 7821);
+  const vyres = f.spawned.filter((n) => n.getId() === 16229 || n.getId() === 16230);
+  assert.equal(vyres.length, 2);
+  for (const npc of vyres) { npc.setHitpoints(0); PM.emitNpcDeath({ npc, npcId: npc.getId(), killer: f.p, damagers: [] }); }
+  wait(5);
+  const dropped = core.World.getItems().filter((i) => i.getOwner?.() === f.p.getUsername() && i.getItem().getId() === 3325);
+  assert.equal(dropped.length, 0, "no Vampyre dust");
 });

@@ -602,6 +602,18 @@ later and the screen closes the tick after, when the viewer opens again (capture
 through a staircase or trapdoor ask Yes/No instead (captures). No room build sends a "You build"
 line.
 
+The gateway's official client keeps loc changes across `REBUILD_REGION`, and
+`UPDATE_ZONE_FULL_FOLLOWS` restores a zone's loc changes to the locs stored before each change.
+Before an instance rebuild, the gateway resets every changed zone whose template chunk the new
+scene replaces while the old template is still loaded, so a removed, moved or turned room's
+furniture and preview locs are cleared on the old template and nothing carries into the new one.
+Unchanged-template zones are reset after the rebuild, before tsps's replay and the ground items,
+or a removed POH chair stayed until the player left the house. Resetting a changed zone after the
+rebuild would restore the old template's locs over the new template, hiding a new room's
+template-chunk hotspots until the next rebuild (issue #8183's outdoor menagerie). The browser
+client drops its loc overrides on `REBUILD_REGION` itself. Building mode sends no hotspot loc
+packets, as rev 243 normal-world recordings 923728, 923299, 923725 and 930053 show.
+
 Refusals (captures, rev 229-235): "You can't afford to build that room." is a chat line on the
 pick, and the room list opens again (recordings 2549, 2572); the rest are message boxes: "You can only build 38 rooms with your Construction level."
 (the player's cap), "That room can only be built underground." / "... on ground level.", "You

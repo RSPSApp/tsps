@@ -17,6 +17,8 @@ let quest;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   new NpcDefinitionLoader().load();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(1631, 5735); // the ship's deck, for real walking
   // Real core, every hook a no-op: only the fight code is exercised.
   const noop = () => {};
   const api = new Proxy({ core, getPluginConfig: (_key, fallback) => fallback }, {
@@ -46,6 +48,7 @@ function fight(t, { hitpoints = 1200, at = [1631, 5730] } = {}) {
   const queue = player.getCombat().getHitQueue();
   let cycle = 1000;
   const tick = () => {
+    player.getMovementQueue().process(); // the player moves before his area processes, as in the world
     quest._test.galvek.processGalvek(area, player, galvek);
     queue.process(++cycle);
   };
@@ -143,4 +146,52 @@ test('standing in the tsunami gap lets the wall pass, and it despawns at the far
   tick();
   assert.equal(area.galvekWave, null, 'gone after its despawn');
   assert.ok(npcs.every((npc) => !area.entities.includes(npc)));
+});
+
+test('a player on the start row of the tsunami is not hit on its spawn tick, only as it moves off them', (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  const { northY } = quest._test.galvek.tsunami;
+  const { player, area, tick } = fight(t, { hitpoints: 599, at: [1630, northY] });
+  tick();
+  nextSpecial(area, true);
+  tick();
+  area.galvekNextSpecial = 1e9;
+  assert.ok(area.galvekWave, 'the wall spawned on the player\'s row');
+  assert.equal(player.getHitpoints(), 99, 'no hit on the spawn tick');
+  tick();
+  assert.equal(player.getHitpoints(), 29, 'hit when it first moves');
+});
+
+test('running two tiles through the tsunami does not jump it', (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  const { player, area, tick } = fight(t, { hitpoints: 599, at: [1630, 5728] });
+  tick();
+  nextSpecial(area, true);
+  tick();
+  area.galvekNextSpecial = 1e9;
+  const wave = area.galvekWave;
+  while (wave.y > 5730) tick();
+  assert.equal(player.getHitpoints(), 99, 'south of the wall, not yet reached');
+  player.getMovementQueue().setBlockMovement?.(false);
+  player.setRunning(true);
+  player.getMovementQueue().requestWalk(new Location(1630, 5730, 2), true);
+  tick();
+  assert.deepEqual([player.getLocation().getY(), wave.y], [5730, 5729], 'ran two tiles north as the wall moved one south');
+  assert.equal(player.getHitpoints(), 29, 'hit passing through it');
+});
+
+test('stepping off the gap behind the tsunami is safe', (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  const { player, area, tick } = fight(t, { hitpoints: 599, at: [1626, 5730] });
+  tick();
+  nextSpecial(area, true);
+  tick();
+  area.galvekNextSpecial = 1e9;
+  const wave = area.galvekWave;
+  while (wave.y > 5730) tick();
+  player.getMovementQueue().setBlockMovement?.(false);
+  player.getMovementQueue().requestWalk(new Location(1627, 5730, 2), false);
+  tick();
+  assert.deepEqual([player.getLocation().getX(), wave.y], [1627, 5729]);
+  assert.equal(player.getHitpoints(), 99, 'the wall had already passed');
 });

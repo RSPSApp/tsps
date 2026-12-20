@@ -1861,8 +1861,8 @@ module.exports = function registerDragonSlayerII(api) {
       npcs.push(npc);
     }
     const at = player.getLocation();
+    // No hit on the spawn tick: the recorded waves only appear then, and move from the next tick.
     area.galvekWave = { y, step, z, gapX, npcs, hit: false, endY: south ? t.southY : t.northY, playerY: at.getY(), done: false };
-    checkGalvekTsunami(area.galvekWave, player, y);
   }
   function advanceGalvekTsunami(area, player) {
     const wave = area.galvekWave;
@@ -1879,11 +1879,18 @@ module.exports = function registerDragonSlayerII(api) {
     for (const npc of wave.npcs) npc.moveTo(new Location(npc.getLocation().getX(), wave.y, wave.z));
     checkGalvekTsunami(wave, player, from);
   }
-  /** Hit once, when the wall reaches the player's row away from the gap, or the two swap rows this tick. */
+  /**
+   * Hit once, away from the gap, when the wall and the player meet or pass each other this tick: on its
+   * row before or after the move, or on the other side of it than before (walking or running through).
+   */
   function checkGalvekTsunami(wave, player, from) {
     const here = player.getLocation();
     const py = here.getY(), px = here.getX();
-    const crossed = py === wave.y || (wave.playerY === wave.y && py === from);
+    const before = Math.sign(wave.playerY - from), after = Math.sign(py - wave.y);
+    // On the wall's old row last tick the player was judged then (as on its row), so that counts only on
+    // the first move, the spawn tick having no check: otherwise stepping off the gap behind it would hit.
+    const crossed = after === 0 || (before !== 0 && before !== after) || (before === 0 && !wave.moved);
+    wave.moved = true;
     wave.playerY = py;
     if (wave.hit || !crossed || here.getZ() !== wave.z || px === wave.gapX) return;
     if (px < GALVEK_TSUNAMI.minX || px > GALVEK_TSUNAMI.maxX) return;

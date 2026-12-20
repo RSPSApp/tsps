@@ -5,7 +5,7 @@
  * facts, never live state). Each method is read from the skill plugin's table or data file the game itself uses, so a fix or a new
  * method there shows here unchanged:
  *
- *   woodcutting  Woodcutting.plugin TREES            mining      Mining.plugin ROCKS
+ *   woodcutting  Woodcutting.plugin TREES            mining      Mining.plugin ROCKS, ESSENCE_ROCKS
  *   fishing      Fishing.plugin SPOT_TOOLS_BY_OPTIONS firemaking  Firemaking LIGHTABLE_LOGS
  *   cooking      data/cooking.json cookables       smithing    smithing/Data.Smithing (smelting; anvil from the cache's enums)
  *   herblore     data/herblore.json                prayer      data/bones.json (burying), data/bone-altars.json
@@ -26,7 +26,8 @@
  * sdk.data.server.npcClusters), or null when it is done from the inventory; `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
  * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
- * `at.menu`, the label the make menu shows when it is not the product's name (Pottery: the wheel's "Set of cups" makes an Unfired cup).
+ * `at.menu`, on a pottery row, the label its make menu shows (the wheel's "Set of cups" makes an Unfired cup; else the recipe's name).
+ * `at.via`, on the essence rows, how the mine is reached: `{ npcs, option }`, a wizard's Teleport.
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
  * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards).
  * `at.entry`, on a rune behind Mysterious ruins, how its altar is entered: `{ locs, locIds, tile, use, wear }`, the ruins, the tile
@@ -86,7 +87,8 @@ function build(core) {
 
   // The Rune Essence mine's outcrops (Mining.plugin ESSENCE_ROCKS, `runeEssence`): reached only by a wizard's Teleport (Aubury, Sedridor,
   // ...; Runecrafting.plugin refuses it until Rune Mysteries is done), so the row names them in `at.via` and carries the quest. Wiki (Rune
-  // Essence mine): free players, and members under 30 Mining, get rune essence; members at 30 get pure essence, a members row of its own.
+  // Essence mine): free players, and members under 30 Mining, get rune essence; members at 30 get pure essence, a members row of its own,
+  // as Mining.plugin gives it (PURE_ESSENCE_LEVEL, on a members world).
   const outcrops = [...new Set((Mining.ESSENCE_ROCKS ?? []).filter((rock) => rock.runeEssence).map((rock) => rock.objectName))];
   if (outcrops.length) {
     const essenceRock = (Mining.ESSENCE_ROCKS ?? []).find((rock) => rock.runeEssence);
@@ -94,7 +96,7 @@ function build(core) {
     const essence = (name, level, members) => add({ skill: "mining", kind: "gather", name, level, xp: essenceRock.xp ?? null, tools: [pickaxes],
       outputs: [name], at: { locs: outcrops, npcs: [], option: "Mine", via }, members, quests: questNamesOf(["rune_mysteries"]) });
     essence("Rune essence", essenceRock.level ?? 1, false);
-    essence("Pure essence", 30, true);
+    essence("Pure essence", Mining.PURE_ESSENCE_LEVEL ?? 30, true);
   }
 
   const Fishing = require("../plugins/skills/Fishing.plugin");

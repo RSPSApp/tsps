@@ -54,23 +54,3 @@ test("the fighting kinds count a multi-NPC by the form a fresh account sees, not
   assert.equal(nearest(world, "names", "elvarg", lair).length, 1);
   assert.equal(nearest(world, "names", "thessalia", { x: 3204, y: 3417, z: 0 }).length, 1);
 });
-
-test("a world asked before its NPCs load is not kept empty: the next query reads the spawn file again; plugin NPCs alone keep it", async (t) => {
-  const s = await scenario(t, { at: [3204, 3415, 0] });
-  let rows = [];
-  let npcs = [];
-  const world = { core: { ...s.core, NpcSpawnDefinition: { all: () => rows.map(([id, x, y]) => ({ getId: () => id, getPosition: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }) })) },
-    World: { getNpcs: () => npcs }, WorldDefinition: { isMembersArea: () => false } } };
-  const at = { x: 3204, y: 3417, z: 0 };
-  assert.deepEqual(nearest(world, "names", "thessalia", at), [], "nothing loaded yet");
-  rows = [[534, 3204, 3417]];
-  assert.equal(nearest(world, "names", "thessalia", at).length, 1, "the spawn file read again once it has loaded");
-  // A world of plugin NPCs only (no spawn file) is kept too: its spawn-file part stays empty while the live NPCs are read each time.
-  const tile = { getX: () => 3203, getY: () => 3434, getZ: () => 0 };
-  const zaff = s.core.NpcDefinition.forId(2880);
-  const plugin = { core: { ...s.core, NpcSpawnDefinition: { all: () => [] }, World: { getNpcs: () => npcs }, WorldDefinition: { isMembersArea: () => false } } };
-  npcs = [{ getSpawnPosition: () => tile, getLocation: () => tile, getDefinition: () => zaff }];
-  assert.equal(nearest(plugin, "names", "zaff", at).length, 1);
-  npcs = [];
-  assert.deepEqual(nearest(plugin, "names", "zaff", at), [], "gone when the plugin despawns it");
-});

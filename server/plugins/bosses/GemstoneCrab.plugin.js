@@ -6,7 +6,8 @@
  * leaving a shell (npc 14780) that the 16 players who dealt it the most damage may mine once
  * each for three uncut gems, and rises at another mine. Each mine's cave leads to the crab.
  * It hits for at most 1 (crush, every 7 ticks), switching between players in reach; the
- * centre tile of its 5x5 is safe. Combat XP against it is 87.5%.
+ * centre tile of its 5x5 is safe. Combat XP against it is 87.5%, the Wiki's -12.5%
+ * (data/definitions/npc-combat-xp-bonuses.json).
  *
  * Behaviour from the OSRS Wiki; the cave crawl, animations, HUD and one spot from a live
  * capture (docs/gemstone-crab.md); the rest of the design follows OpenRune-Server's
@@ -61,7 +62,6 @@ const ATTACK_TICKS = 7;
 const MAX_HIT = 1;
 const HOLD_ATTACKS = [3, 6];
 const SIZE = 5;
-const COMBAT_XP_MULTIPLIER = 0.875;
 /** Headbar 20 is 120 wide; the crab's bar is its time left. */
 const HEALTH_BAR = { id: 20, width: 120 };
 
@@ -150,7 +150,6 @@ function spawnCrab() {
   npc.setMaxHitpoints(state.lifetime);
   npc.setHitpoints(state.lifetime);
   npc.setHealthBar(HEALTH_BAR);
-  npc.setCombatXpMultiplier(COMBAT_XP_MULTIPLIER);
   npc.performAnimation(new Animation(ANIM.spawn));
   npc.performGraphic(new Graphic(GRAPHIC.burrowOrRise));
   state.crab = npc;

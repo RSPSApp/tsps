@@ -1,8 +1,9 @@
 "use strict";
 
 // The PvP engine began as a server-side brain and still reaches the SDK through side doors a new script must not use
-// (docs/agents/bot-scripts.md, "Building a new script"): requiring SDK internals (Handles, Turn, Data, Movement), and
-// `sdk.client.read.client(handle)`, which hands out an SDK for another player. This test grandfathers the files that
+// (docs/agents/bot-scripts.md, "Building a new script"): requiring any module under plugins/player-sdk/ (with or without
+// its extension) or the PvP engine's `pvp/Game.BotScripts` (its `server()` door), and `sdk.client.read.client(handle)`,
+// which hands out an SDK for another player. This test grandfathers the files that
 // do it today and fails any other script. The lists only shrink: removing a file from a list is always fine, adding one
 // is not allowed (a new script takes `sdk` from its context and passes it down).
 
@@ -31,7 +32,7 @@ const LEGACY_READ_CLIENT = new Set([
   "pvp/PvpValidateEngagementNode.BotScripts.js",
 ]);
 
-const INTERNALS = /require\(\s*["'][^"']*player-sdk\/(Handles|Turn|Data|Movement)\.PlayerSdk["']\s*\)/;
+const INTERNALS = /require\(\s*["'](?:[^"']*player-sdk\/\w+\.PlayerSdk|[^"']*pvp\/Game\.BotScripts)(\.c?js)?["']\s*\)/;
 const READ_CLIENT = /\bread\.client\s*\(/;
 const COMMENT = /^\s*(\/\/|\/?\*)/;
 
@@ -56,7 +57,7 @@ function offenders(pattern, allowed) {
   return { found, stale: [...allowed].filter((rel) => !seen.has(rel)) };
 }
 
-test("a new script requires no SDK internals (Handles, Turn, Data, Movement); it takes sdk from its context", () => {
+test("a new script requires no SDK module and not pvp/Game.BotScripts; it takes sdk from its context", () => {
   assert.deepEqual(offenders(INTERNALS, LEGACY_REQUIRES).found, []);
 });
 

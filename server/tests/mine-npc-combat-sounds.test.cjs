@@ -136,6 +136,66 @@ test('a rerun keeps every table entry: no entry is a sound the already-played sc
   assert.equal(run.status, 0, run.stderr);
 });
 
+test('uppercase sequence-names.json names classify as attack and rescue unnamed Barrows captures', async () => {
+  const { animationRoleByName } = await import('../src/main/typescript/elvarg/game/definition/CombatAnimationRoles.ts');
+  assert.equal(animationRoleByName('BARROW_DHAROK_CRUSH'), 'attack');
+  assert.equal(animationRoleByName('BARROW_GUTHAN_CRUSH'), 'attack');
+  assert.equal(animationRoleByName('BARROW_TORAG_CRUSH'), 'attack');
+  assert.equal(animationRoleByName('BARROWS_WAR_SPEAR_STAB'), 'attack');
+
+  // npc-captured-animations.json classes Dharok's (1673) 2067 as block-dominant ([41, 842, 166, 20]).
+  // Unnamed transcript lines ([sequence] id=2067) must still resolve 2067 as "attack" via sequence-names.json.
+  const transcriptLines = [];
+  let t = 1;
+  for (let i = 0; i < 15; i++) {
+    transcriptLines.push(
+      `rec.txt:[${t++}]`,
+      'rec.txt:    [synth_sound] id=1319, delay=0',
+      'rec.txt:    [npc_info_small_v5] ',
+      'rec.txt:        [walk] npc=(index=10, id=1673, coord=(3554, 9716, 3)), newcoord=(3554, 9716, 3), step=south',
+      'rec.txt:            [sequence] id=2067',
+    );
+  }
+  const transcriptRun = mine(transcriptLines);
+  assert.equal(transcriptRun.status, 0, transcriptRun.stderr);
+  assert.deepEqual(transcriptRun.npcs['1673'], { attack: [[1319, 0]] });
+
+  // BinaryToString lines carry no gameval name either; sequence-names.json rescues them the same way.
+  const binaryLines = [
+    'rec.txt:[1] <- NpcInfo(updates={10=LowResolutionToHighResolution(x=3554, y=9716, id=1673, extendedInfo=[])})',
+  ];
+  for (let tickNo = 2; tickNo < 17; tickNo++) {
+    binaryLines.push(
+      `rec.txt:[${tickNo}] <- SynthSound(id=1319, loops=1, delay=0)`,
+      `rec.txt:[${tickNo}] <- NpcInfo(updates={10=Active(x=3554, y=9716, extendedInfo=[SequenceExtendedInfo(id=2067, delay=0)])})`,
+    );
+  }
+  const binaryRun = mine(binaryLines);
+  assert.equal(binaryRun.status, 0, binaryRun.stderr);
+  assert.deepEqual(binaryRun.npcs['1673'], { attack: [[1319, 0]] });
+});
+
+test("SOUNDS_LIKE fills missing attack and death sounds on Warriors' Guild basement Cyclopes from 2140", () => {
+  const lines = [];
+  let t = 1;
+  const cyclops = (id, index, sounds, info) => [
+    `rec.txt:[${t++}]`,
+    ...sounds.map((s) => `rec.txt:    [synth_sound] id=${s}`),
+    'rec.txt:    [npc_info_small_v5] ',
+    `rec.txt:        [walk] npc=(index=${index}, id=${id}, coord=(2912, 9968, 0)), newcoord=(2912, 9968, 0), step=south`,
+    ...info.map((line) => `rec.txt:${line}`),
+  ];
+  // 2140 has hit (451), attack (448), death (450); 2138 is only observed taking hits (451).
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['451, delay=0'], [SEQ('giant_update_defend', 4651), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['448, delay=0'], [SEQ('giant_update_attack', 4652)]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2140, 20, ['450, delay=0'], [SEQ('giant_update_death', 4653), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...cyclops(2138, 21, ['451, delay=0'], [SEQ('giant_update_defend', 4651), HIT]));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['2140'], { hit: [[451, 0]], attack: [[448, 0]], death: [[450, 0]] });
+  assert.deepEqual(npcs['2138'], { hit: [[451, 0]], attack: [[448, 0]], death: [[450, 0]] });
+});
+
 test('input in neither format is refused', () => {
   const { status, stderr } = mine(['[tick 1] something else', 'SynthSound(id=1)']);
   assert.equal(status, 1);

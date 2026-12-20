@@ -41,9 +41,9 @@
 //   - a tick counts for "hit" when the NPC took a hitsplat and played no attack animation, for
 //     "attack" when it played an attack animation and took no hitsplat, for "death" when it played
 //     its death animation (animations are classed by a gameval name that says attack or death first, with
-//     NpcDefinitionLoader's rule: `dark_beast_update_attack` is an attack; then by
-//     npc-captured-animations.json. The BinaryToString text names no animation, so there only the captured
-//     classes count);
+//     NpcDefinitionLoader's rule: `dark_beast_update_attack` is an attack — falling back to
+//     data/definitions/sequence-names.json when the capture line carries only an id — then by
+//     npc-captured-animations.json);
 //   - a sound is kept for an NPC when it is in at least MIN_SHARE of that NPC's ticks of the kind,
 //     at least MIN_TICKS times;
 //   - a sound is NPC-specific only if the NPCs it was kept for account for at least
@@ -74,7 +74,13 @@ const SOUNDS_AS = new Map([[11239, 415], [11241, 437]]);
  * (7702-7704) are only ever met inside TzKal-Zuk's fight, which no public capture reaches, so none of the
  * three is seen dying - live plays the death sound the same monster plays in the waves.
  */
-const SOUNDS_LIKE = new Map([[7702, 7698], [7703, 7699], [7704, 7700]]);
+const SOUNDS_LIKE = new Map([
+    [7702, 7698], [7703, 7699], [7704, 7700],
+    // Warriors' Guild basement Cyclopes (2137-2142) share the same hit/attack/death sounds as 2140
+    // and upstairs 2463-2468 (rev-243 15a777e3384040ec96e4dc50bd78824b@4759,4763,4812,4887); public
+    // captures miss attack/death ticks on some of the other five basement variants.
+    [2137, 2140], [2138, 2140], [2139, 2140], [2141, 2140], [2142, 2140],
+]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -218,6 +224,10 @@ if (process.argv.includes("--check-table")) {
     console.log("mine-npc-combat-sounds: the table agrees with the already-played scan.");
     process.exit(0);
 }
+const sequenceNames = new Map(
+    Object.entries(JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/sequence-names.json"), "utf8")))
+        .map(([id, name]) => [Number(id), name]),
+);
 const captured = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-captured-animations.json"), "utf8")).npcs;
 const animKind = new Map();
 for (const [id, npc] of Object.entries(captured)) {
@@ -237,7 +247,7 @@ for (const [id, npc] of Object.entries(captured)) {
  * scarab swarm's death, 23 captured sightings).
  */
 function animationKind(npc, anim, name) {
-    const named = animationRoleByName(name ?? null);
+    const named = animationRoleByName(name ?? sequenceNames.get(anim) ?? null);
     const role = named === "attack" || named === "death" ? named : animKind.get(npc)?.get(anim) ?? null;
     return role === "attack" || role === "death" ? role : null;
 }

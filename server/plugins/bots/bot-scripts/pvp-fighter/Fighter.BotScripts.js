@@ -1,0 +1,182 @@
+"use strict";
+
+// One turn of a PvP fighter: the building block the pvp_fighter script and the minigame scripts share.
+// Everything it knows comes from its client (sdk.client) and the game's static data (sdk.data); everything it
+// remembers is in `state` (the script's ctx.state). Whatever a player could not do itself (its kit, a
+// restock, a re-gear after a death) is the plan's.
+//
+// The order of a turn:
+//   dead → its autocast back on → eat → retreat (no food) → find or keep its opponent →
+//   prayer restore, start-of-fight potions, prayers → special → freeze → Vengeance → attack → a step between hits,
+//   or, with nobody to fight, wander.
+
+const Gear = require("./Gear.BotScripts");
+const Prayers = require("./Prayers.BotScripts");
+const Eat = require("./Eat.BotScripts");
+const Special = require("./Special.BotScripts");
+const Magic = require("./Magic.BotScripts");
+const Movement = require("./Movement.BotScripts");
+const Seek = require("./Seek.BotScripts");
+const Chatter = require("./Chatter.BotScripts");
+
+const FIGHT_MS = [18000, 50000];
+const COOLDOWN_MS = [35000, 110000];
+const DEFAULT_RETREAT_CHANCE = 25;
+const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
+
+/** The player on its screen with this name, or null. */
+function onScreen(sdk, name) {
+  if (!name) return null;
+  const me = sdk.client.read.self();
+  return sdk.client.read.nearbyPlayers(me).find((handle) => sdk.client.read.name(handle) === name) ?? null;
+}
+
+/** Whom it fights now: whom it attacks, who attacks it, or the opponent it chose (if still on screen and alive). */
+function currentFoe(sdk, state) {
+  const me = sdk.client.read.self();
+  const candidates = [sdk.client.read.target(me), sdk.client.read.attacker(me), onScreen(sdk, state.foeName)];
+  return candidates.find((handle) => handle && sdk.client.read.isPlayer(handle) && Seek.alive(sdk, handle)) ?? null;
+}
+
+function engaged(sdk, me, foe) {
+  return [sdk.client.read.target(me), sdk.client.read.attacker(me)].includes(foe) || [sdk.client.read.target(foe), sdk.client.read.attacker(foe)].includes(me);
+}
+
+/** Drinks the next start-of-fight potion it carries (one a turn, each name once a fight); true when it drank. */
+function startPotion(sdk, state, combat) {
+  if (state.startPotionsDone) return false;
+  const me = sdk.client.read.self();
+  if (sdk.client.read.onCooldown(me, "potion")) return true;
+  state.startPotions ??= [];
+  const slot = sdk.client.read.inventory(me).findIndex((entry) => {
+    const name = sdk.data.server.potionName(entry?.id);
+    return combat.startPotions.has(name) && !state.startPotions.includes(name);
+  });
+  if (slot < 0) return !(state.startPotionsDone = true);
+  state.startPotions.push(sdk.data.server.potionName(sdk.client.read.inventory(me)[slot].id));
+  return Gear.use(sdk, slot);
+}
+
+function attack(sdk, foe) {
+  const me = sdk.client.read.self();
+  if (sdk.client.read.target(me) === foe || !sdk.client.queries.canAttack(me, foe)) return false;
+  sdk.client.write.interactPlayer(sdk.client.read.index(foe), "attack");
+  return true;
+}
+
+function beginFight(sdk, state, foe, nowMs) {
+  state.foeName = sdk.client.read.name(foe);
+  state.fightEndsAt = nowMs + between(FIGHT_MS);
+  state.startPotionsDone = false;
+  state.startPotions = [];
+  state.biggestHit = 0;
+  state.hadFight = true;
+}
+
+function endFight(sdk, state, nowMs, cooldown) {
+  state.foeName = null;
+  state.fightEndsAt = 0;
+  state.pendingSpec = null;
+  if (cooldown) state.restUntil = nowMs + between(COOLDOWN_MS);
+  Prayers.allOff(sdk, state);
+}
+
+/**
+ * One turn. `options`:
+ *   profile        the PvP profile (Profiles.profileOf)
+ *   combat         Gear.combatIds(sdk), computed once a run
+ *   f2p            free-to-play rules (no freeze, no Vengeance, the F2P eating)
+ *   roster         the plan's bots (the briefing), fought only at fightsPerHour
+ *   fightsPerHour  how often it starts a fight with one of the plan's bots; null: whenever it can
+ *   retreatChance  percent chance it teleports when it retreats (default 25)
+ *   bounds         where it wanders while it looks for a fight ({ minX, maxX, minY, maxY, z, wilderness })
+ *   seek           false: it fights only who attacks it (a minigame that hands it a target says so)
+ *   target         a name to fight first, when on screen (a minigame's assigned target)
+ *   chatter        false: it says nothing
+ *   nowMs
+ * Returns "dead", "retreating", "resting" (no food, out of danger: it waits for the plan's restock),
+ * "fighting" or "idle".
+ */
+function turn(sdk, state, options) {
+  const { profile, combat, f2p = false, nowMs } = options;
+  const me = sdk.client.read.self();
+  const talk = options.chatter !== false;
+  if (sdk.client.read.hitpoints(me) <= 0 || sdk.client.read.dying(me)) {
+    if (talk) Chatter.tick(sdk, state, null, { nowMs, dead: true });
+    state.foeName = null;
+    state.retreat = null;
+    return "dead";
+  }
+  state.home ??= sdk.client.read.location(me);
+  state.kitStyle ??= Gear.kitStyle(sdk);
+  Gear.rememberMainWeapon(sdk, state, combat);
+  if (Magic.keepAutocast(sdk, state)) return "fighting";
+
+  let foe = currentFoe(sdk, state);
+  Eat.eat(sdk, state, profile, { f2p, nowMs });
+
+  // No food: it runs (or, out of danger, waits for the plan to restock it).
+  if (!state.retreat && Movement.shouldRetreat(sdk)) {
+    const danger = !!sdk.client.read.attacker(me) || (sdk.client.queries.inWilderness(me) && !!foe);
+    if (!danger && !sdk.client.queries.inWilderness(me)) return "resting";
+    if (danger || sdk.client.queries.inWilderness(me)) {
+      const chance = Number.isFinite(options.retreatChance) ? options.retreatChance : DEFAULT_RETREAT_CHANCE;
+      Movement.beginRetreat(sdk, state, chance, nowMs);
+      endFight(sdk, state, nowMs, false);
+    }
+  }
+  if (state.retreat) {
+    const result = Movement.retreat(sdk, state, foe, nowMs);
+    if (result === "safe") return "resting";
+    if (result !== "trapped") return "retreating";
+    // Trapped (frozen, cornered): it fights whoever is on it.
+    foe = sdk.client.read.attacker(me) ?? foe;
+    if (!foe) return "retreating";
+  }
+
+  // A minigame's assigned target, when on screen.
+  const assigned = options.target ? onScreen(sdk, options.target) : null;
+  if (assigned && Seek.alive(sdk, assigned) && !sdk.client.read.attacker(me)) foe = assigned;
+
+  if (foe && state.foeName !== sdk.client.read.name(foe)) beginFight(sdk, state, foe, nowMs);
+  if (foe && nowMs >= state.fightEndsAt && !engaged(sdk, me, foe)) {
+    endFight(sdk, state, nowMs, options.fightsPerHour != null);
+    foe = null;
+  }
+  if (!foe && state.foeName) endFight(sdk, state, nowMs, options.fightsPerHour != null);
+
+  if (!foe) {
+    if (talk) Chatter.tick(sdk, state, null, { nowMs });
+    if (options.seek !== false && nowMs >= (state.restUntil ?? 0) && nowMs >= (state.nextSeekAt ?? 0)) {
+      const found = Seek.pick(sdk, state, { profile, roster: options.roster ?? [], fightsPerHour: options.fightsPerHour ?? null, nowMs });
+      if (found) {
+        beginFight(sdk, state, found, nowMs);
+        if (!Magic.maybeFreeze(sdk, state, found, profile, { f2p, nowMs })) attack(sdk, found);
+        return "fighting";
+      }
+      state.nextSeekAt = nowMs + between([600, 1800]);
+    }
+    Movement.wander(sdk, state, options.bounds, nowMs);
+    return "idle";
+  }
+
+  if (talk) Chatter.tick(sdk, state, foe, { nowMs });
+  if (sdk.client.read.runEnergy(me) > 0 && !sdk.client.read.runToggled(me)) Movement.setRun(sdk, true);
+  if (Prayers.restore(sdk, profile) || startPotion(sdk, state, combat)) return "fighting";
+  Prayers.review(sdk, state, foe, profile, { nowMs, smiteOnly: options.smiteOnly === true });
+  if (Special.maybeSpec(sdk, state, foe, profile, combat, nowMs)) return "fighting";
+  if (Magic.maybeFreeze(sdk, state, foe, profile, { f2p, nowMs })) return "fighting";
+  Magic.maybeVengeance(sdk, state, foe, profile, { f2p, nowMs });
+  if (attack(sdk, foe)) return "fighting";
+  Movement.stepBetweenHits(sdk, state, foe, profile);
+  return "fighting";
+}
+
+/** Everything it turned on for a fight turned off (the script stops). */
+function stop(sdk, state) {
+  Prayers.allOff(sdk, state);
+  state.foeName = null;
+  state.retreat = null;
+}
+
+module.exports = { turn, stop, currentFoe, onScreen };

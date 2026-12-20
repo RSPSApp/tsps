@@ -1,48 +1,30 @@
 "use strict";
 
-// Bot script: PvP. The PvP engine (pvp/: the controller, nodes and policies)
-// decides every turn; each decision reaches the game as the click a player's client sends
-// (PvpEffects, through this script's SDK). It is a tick script, so as a deployed routine it runs
-// inside the bot's turn and its clicks act at once: it reads the result in the same tick (a prayer
-// switched on, a brew drunk) as the brain always has.
+// Bot script: PvP. One player's brain, built like any other script: it is given `sdk` and passes it to
+// its helpers (pvp-fighter/), keeps what it remembers in ctx.state, and plays with what a client sees
+// and clicks. Its kit (levels, gear, spellbook) is the plan's: the script's default plan draws one per
+// new bot (`pvpKit`) and pins the profile and kit it drew on that bot's parameters; a restock, a re-gear
+// after a death and the restore after a kill are the plan's too (`onDeath`, `onKill`).
 //
-// Deploy it like any script (::bots, the panel, bot_plan op run). A bot deployed on
-// it starts as a PvP bot: a profile, a kit and a hotspot are drawn for it, and the parameters
-// below pin any of them. On a bot that was not a PvP bot it fights with what it has, unless a
-// kit is named.
+// Deploy it like any script (::bots, the panel, bot_plan op run). On a player that was not given a kit it
+// fights with what it has.
 
-const { pvpTurn, pvpRuntime } = require("./pvp/PvpFight.BotScripts");
-const { pvpStateFor, releasePvpState } = require("./pvp/PvpRuntime.BotScripts");
-const PvpEffects = require("./pvp/PvpEffects.BotScripts");
-const { listPvpProfiles } = require("./pvp/PvpProfileRegistry.BotScripts");
-const { getKit, kitStyle, listKits } = require("./pvp/PvpKits.BotScripts");
-const { listWildernessHotspots } = require("./pvp/WildernessHotspotRegistry.BotScripts");
-const {
-  assignPvpMetadata, buildPvpMetadata, getWildernessHotspot,
-} = require("./pvp/PvpAssignment.BotScripts");
-
-const Briefing = require("./Briefing.BotScripts");
+const Fighter = require("./pvp-fighter/Fighter.BotScripts");
+const Gear = require("./pvp-fighter/Gear.BotScripts");
+const { PROFILE_IDS, profileOf } = require("./pvp-fighter/Profiles.BotScripts");
+const HOTSPOT_SETTINGS = require("./pvp-fighter/data/hotspots.json");
 
 const ANY = "any";
+const settingsOf = (id) => HOTSPOT_SETTINGS.find((spot) => spot.id === id) ?? {};
 
-/** The bot's PvP assignment with the parameters' pins applied over what it has (or a fresh draw); true when its kit changed. */
-function assign(state, params) {
-  state.pvp.fightsPerHour = params.fightsPerHour ?? null; // null: the hotspot's
-  const pinned = (name) => params[name] != null && params[name] !== ANY;
-  if (state.pvp.kitId && !["profile", "kit", "style", "hotspot"].some(pinned)) return false;
-  const hotspotId = params.hotspot === "roaming" ? null : pinned("hotspot") ? params.hotspot : state.pvp.hotspotId ?? null;
-  // Keep what the bot was given; only the pinned parts change (another hotspot draws afresh).
-  const keep = state.pvp.kitId != null && hotspotId === (state.pvp.hotspotId ?? null);
-  const current = keep ? getKit(state.pvp.kitId) : null;
-  const metadata = buildPvpMetadata({
-    hotspotId,
-    profileId: pinned("profile") ? params.profile : keep ? state.pvp.profileId ?? null : null,
-    kitId: pinned("kit") ? params.kit : current && (!pinned("style") || kitStyle(current) === params.style) ? current.id : null,
-    style: pinned("style") ? params.style : null,
-  });
-  const kitChanged = metadata.kitId !== state.pvp.kitId;
-  assignPvpMetadata(state, { metadata });
-  return kitChanged;
+/** Where it wanders while it looks for a fight: its hotspot's square, or the 64-tile map square it started in. */
+function boundsFor(sdk, hotspotId, home) {
+  const hotspot = hotspotId && hotspotId !== ANY && hotspotId !== "roaming"
+    ? sdk.data.server.wildernessHotspots().find((spot) => spot.id === hotspotId) : null;
+  if (hotspot?.area) return { ...hotspot.area, z: hotspot.area.z ?? 0, wilderness: true };
+  if (!home) return null;
+  const minX = home.x & ~63, minY = home.y & ~63;
+  return { minX, maxX: minX + 63, minY, maxY: minY + 63, z: home.z ?? 0, wilderness: true };
 }
 
 const pvpFighter = {
@@ -50,92 +32,63 @@ const pvpFighter = {
   name: "PvP fighter",
   description:
     "Fights players in the Wilderness: seeks a target, then prays, eats, switches gear, specs, freezes and kites as its profile plays. " +
-    "Pin the profile (skill), kit (stats and gear), style or hotspot; 'any' keeps the bot's own or draws one.",
-  pvpEngine: true,
-  // The plan keeps its briefing (who is a bot, who hurt whom, who is in the Wilderness) current while it fights.
+    "The plan draws its kit (pin the profile, kit, style or hotspot; 'any' draws one).",
+  // The plan keeps its briefing (which players are the plan's bots) current while it fights.
   liveParams: true,
-  // A fight is progress though the bot stands still (frozen, trading blows that miss), as it was
-  // for the pvpCombat action this script replaced.
-  progress: (server) => !!server.target(server.self()) || !!server.attacker(server.self()),
-  // Read when the script is collected (the hotspots come from the sites and the world config).
-  get params() {
-    return {
-    profile: { type: "choice", label: "Profile (skill)", choices: [ANY, ...listPvpProfiles().map((profile) => profile.id)], default: ANY },
-    kit: { type: "choice", label: "Kit", choices: [ANY, ...listKits().map((kit) => kit.id)], default: ANY },
+  // A fight is progress though the bot stands still (frozen, trading blows that miss).
+  progress: (sdk) => !!sdk.client.read.target(sdk.client.read.self()) || !!sdk.client.read.attacker(sdk.client.read.self()),
+  params: {
+    profile: { type: "choice", label: "Profile (skill)", choices: [ANY, ...PROFILE_IDS], default: ANY },
+    kit: { type: "string", label: "Kit (a kit id, or 'any')", default: ANY },
     style: { type: "choice", label: "Style", choices: [ANY, "melee", "range", "hybrid"], default: ANY },
-    hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...listWildernessHotspots().map((hotspot) => hotspot.id)], default: ANY },
+    hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...HOTSPOT_SETTINGS.map((spot) => spot.id)], default: ANY },
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
-    briefing: Briefing.PARAM,
+    briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
     retreatChance: { type: "number", label: "Chance (percent) it teleports away when it retreats; empty for the default", min: 0, max: 100 },
-    fightsPerHour: { type: "number", label: "Fights it starts per hour; empty for its hotspot's", min: 0, max: 3600, integer: false },
-    };
-  },
-  // At deploy, before its first turn: the bot's profile, kit and hotspot (its roaming bounds),
-  // and its kit, put on at its first turn (the PvP engine's loadout restore).
-  prepare({ state, params }) {
-    if (!state.pvp) return;
-    if (assign(state, params)) state.pvp.loadoutPending = true;
-    const area = getWildernessHotspot(state.pvp.hotspotId)?.area;
-    if (area) {
-      state.roaming = state.roaming ?? {};
-      state.roaming.roamBounds = { id: state.pvp.hotspotId, minX: area.minX, maxX: area.maxX, minY: area.minY, maxY: area.maxY, z: area.z ?? 0 };
-    } else if (state.home) {
-      // The plan maintains a roaming population per 64-tile map square.
-      const { x, y, z } = state.home;
-      const minX = x & ~63, minY = y & ~63;
-      state.roaming.roamBounds = { minX, maxX: minX + 63, minY, maxY: minY + 63, z: z ?? 0 };
-    }
-  },
-  // Once it is in the world, before its first turn: it puts its kit on, so it does not start its
-  // first fight (or its retreat check) naked.
-  enter({ player, state }) {
-    if (state.pvp) pvpRuntime().controller.ensureLoadout(player, state);
-  },
-  // After the plan restored the bot's loadout (its `onKill` or `onDeath` "restore"): what the engine remembered of the gear it wore is stale.
-  afterRestore({ state }) {
-    if (state.pvp) state.pvp.runtimeCombatSnapshot = null;
-  },
-  // The plan is waiting to restore this bot after a kill (`onKill`): it stays put, available for a PJ, instead of seeking its next target.
-  restoreWait({ state }, waiting) {
-    if (state.pvp) state.pvp.restoreWaiting = waiting === true;
+    fightsPerHour: { type: "number", label: "Fights it starts per hour with the plan's bots; empty for its hotspot's", min: 0, max: 3600, integer: false },
   },
   onStart(ctx) {
-    Briefing.keep(ctx);
-    const S = ctx.sdk;
-    const player = S.client.read.self();
-    // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.
-    const { state, adopted } = pvpStateFor(S, player);
-    // A bot defending itself (until "fight over", the pvp_engage overlay) fights the target its
-    // reaction seeded; it has no PvP state otherwise, and the tick fails as the brain's did.
-    if (!state.pvp && ctx.params.until === "forever") state.pvp = { phase: "seeking", nextActionAt: ctx.nowMs ?? Date.now() };
-    if (state.pvp && assign(state, ctx.params)) state.pvp.loadoutPending = true;
-    PvpEffects.bindSdk(player, ctx.sdk);
-    ctx.pvp = { player, state, adopted };
+    const { sdk, state } = ctx;
+    state.home ??= sdk.client.read.location(sdk.client.read.self());
+    // A profile the plan did not draw (run on a player with no kit): it plays as a standard player.
+    state.profileId = PROFILE_IDS.includes(ctx.params.profile) ? ctx.params.profile : state.profileId ?? "standard";
+    state.kitStyle = null;
+    state.mainWeapon = null;
+    state.hadFight = false;
   },
   tick(ctx) {
-    const { player, state } = ctx.pvp;
-    const result = pvpTurn({
-      player, state, controller: pvpRuntime().controller, nowMs: ctx.nowMs ?? Date.now(),
-      exitWhenIdle: ctx.params.until === "fight over",
+    const { sdk, state, params, nowMs } = ctx;
+    const settings = settingsOf(params.hotspot);
+    const result = Fighter.turn(sdk, state, {
+      profile: profileOf(state.profileId),
+      combat: Gear.combatIds(sdk),
+      f2p: !sdk.client.queries.membersWorld() || /^f2p/i.test(String(params.kit ?? "")),
+      roster: params.briefing?.bots ?? [],
+      fightsPerHour: Number.isFinite(params.fightsPerHour) ? params.fightsPerHour : settings.fightsPerHour ?? null,
+      retreatChance: params.retreatChance,
+      smiteOnly: settings.smite === true,
+      bounds: boundsFor(sdk, params.hotspot, state.home),
+      nowMs: nowMs ?? Date.now(),
     });
-    if (result === "failed") throw new Error("The bot has no PvP state");
-    return result === "success" ? "stop" : undefined;
+    // "fight over": it ends once it has fought and nobody is on it.
+    if (params.until === "fight over" && state.hadFight && (result === "idle" || result === "resting")) return "stop";
+    return undefined;
   },
   onStop(ctx) {
-    if (ctx?.pvp) PvpEffects.unbindSdk(ctx.pvp.player, ctx.sdk);
-    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.client.read.name(ctx.pvp.player), ctx.pvp.state);
+    try {
+      if (ctx?.sdk && ctx.state) Fighter.stop(ctx.sdk, ctx.state);
+    } catch {
+      // Logged out: nothing to turn off.
+    }
   },
 };
-
-function registerScript(event) {
-  event.register(pvpFighter);
-}
 
 module.exports = {
   name: "PvpFighterScript",
   description: "Bot script: the PvP bots' fighting, as a configurable script.",
   script: pvpFighter,
+  boundsFor,
   register(api) {
-    api.onCustomEvent("sdk:collect-scripts", registerScript);
+    api.onCustomEvent("sdk:collect-scripts", (event) => event.register(pvpFighter));
   },
 };

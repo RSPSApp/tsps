@@ -57,11 +57,10 @@ test('a hotspot bot starts fights at its hotspot fightsPerHour, or its own rate 
   assert.equal(decide(bot('edge_mid', 3600), 0.99), true, 'its own rate wins: 3600 always starts one');
 });
 
-test('a roaming PvP fighter wanders within its assigned map square', () => {
-  const { script } = require('../plugins/bots/bot-scripts/PvpFighterScript.plugin');
-  const state = { pvp: {}, home: { x: 3095, y: 3497, z: 0 }, roaming: {} };
-  script.prepare({ state, params: { hotspot: 'roaming', kit: 'zerker_venge_ags' } });
-  assert.deepEqual(state.roaming.roamBounds, { minX: 3072, maxX: 3135, minY: 3456, maxY: 3519, z: 0 });
+test('a roaming PvP fighter wanders within the map square it started in', () => {
+  const { boundsFor } = require('../plugins/bots/bot-scripts/PvpFighterScript.plugin');
+  const sdk = { data: { server: { wildernessHotspots: () => [] } } };
+  assert.deepEqual(boundsFor(sdk, 'roaming', { x: 3095, y: 3497, z: 0 }), { minX: 3072, maxX: 3135, minY: 3456, maxY: 3519, z: 0, wilderness: true });
 });
 
 test('a queued special clears autocast before clicking the spec bar and attacking', (t) => {

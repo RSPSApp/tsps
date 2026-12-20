@@ -315,7 +315,8 @@ function holds(condition, value) {
  * first (for new bots always; for players only when the row's setup says "default"), then the row's own,
  * each with its `when` parts resolved against the script's parameters (defaults filled in):
  *   { when: [{ params: { style: "melee", kit: { not: "none" } }, setup: { ... } }], skills: { ... } }
- * `pvpKit` (a kit id or "random") and `generate` (an account maker, `{ id: "living", persona: "$persona" }`) are rolled per bot by the host.
+ * `pvpKit` (a kit id or "random", or a draw `{ kit, profile, style, hotspot }` whose drawn values are pinned on the
+ * bot's parameters) and `generate` (an account maker, `{ id: "living", persona: "$persona" }`) are rolled per bot by the host.
  */
 function expandSetup({ script, params = {}, setup, players = false }) {
   const given = [].concat(setup ?? []);
@@ -330,6 +331,14 @@ function expandSetup({ script, params = {}, setup, players = false }) {
     // "$name" in pvpKit is the script's parameter of that name (empty: a random kit).
     const ref = typeof rest.pvpKit === "string" ? /^\$(\w+)$/.exec(rest.pvpKit)?.[1] : null;
     if (ref) rest.pvpKit = values[ref] || "random";
+    // A PvP draw (`{ kit, profile, style, hotspot }`, each "$name" or a value): the host draws the rest per bot,
+    // and pins what it drew on that bot's parameters. Empty or "any" is drawn.
+    if (rest.pvpKit && typeof rest.pvpKit === "object") {
+      rest.pvpKit = Object.fromEntries(Object.entries(rest.pvpKit).map(([key, value]) => {
+        const resolved = typeof value === "string" && /^\$\w+$/.test(value) ? values[value.slice(1)] : value;
+        return [key, resolved == null || resolved === "" || resolved === "any" ? null : resolved];
+      }));
+    }
     // "$name" in a generator's arguments is the script's parameter of that name.
     if (rest.generate) rest.generate = Object.fromEntries(Object.entries(rest.generate).map(([key, value]) => [key, typeof value === "string" && /^\$\w+$/.test(value) ? values[value.slice(1)] ?? "" : value]));
     if (Object.keys(rest).length) out.push(rest);

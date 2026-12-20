@@ -15,9 +15,9 @@ before(() => CachePipeline.initialize(path.resolve(__dirname, "..")));
 const Host = require("../plugins/bots/Host.Bots");
 const Control = require("../plugins/bots/Control.Bots");
 const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const Briefing = require("../plugins/bots/bot-scripts/Briefing.BotScripts");
-const { bindServer } = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts");
-const { PvpDefensiveActionNode } = require("../plugins/bots/bot-scripts/pvp/PvpDefensiveActionNode.BotScripts");
+const Fighter = require("../plugins/bots/bot-scripts/pvp-fighter/Fighter.BotScripts");
+const Gear = require("../plugins/bots/bot-scripts/pvp-fighter/Gear.BotScripts");
+const Movement = require("../plugins/bots/bot-scripts/pvp-fighter/Movement.BotScripts");
 const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
 const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
 const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighterScript.plugin").script;
@@ -68,24 +68,34 @@ function running(t, entry) {
   return ctx;
 }
 
-/** Whether a bot with these params, out of food, decides to teleport when Math.random() gives `roll`. */
+/**
+ * Whether a bot with these params, out of food, decides to teleport when Math.random() gives `roll`: the script hands its
+ * `retreatChance` to the fighter's turn, and the retreat rolls by it (pvp-fighter/Movement.BotScripts.js).
+ */
 function triesTeleport(t, botParams, roll) {
-  const self = { id: "retreater" };
-  Briefing.keep({ sdk: { client: { read: { name: () => "retreater", self: () => self } } }, params: botParams });
-  bindServer({
-    self: () => self, name: () => "retreater", hitpoints: () => 10, dying: () => false, inventory: () => [],
-    autoRetaliate: () => false, forceMoving: () => false,
-  });
+  let chance;
+  const turn = t.mock.method(Fighter, "turn", (sdk, state, options) => { chance = options.retreatChance; return "idle"; });
+  const self = {};
+  const sdk = {
+    client: {
+      read: { self: () => self, location: () => ({ x: 3094, y: 3700, z: 0 }), autoRetaliate: () => false },
+      queries: { membersWorld: () => true },
+      write: { setAutoRetaliate() {} },
+    },
+    data: { server: { wildernessHotspots: () => [] }, cache: { items: {} } },
+  };
+  t.mock.method(Gear, "combatIds", () => ({}));
+  const ctx = { sdk, state: {}, params: { ...botParams }, nowMs: 0 };
+  pvpFighter.onStart(ctx);
+  pvpFighter.tick(ctx);
+  turn.mock.restore();
   const random = t.mock.method(Math, "random", () => roll);
   try {
-    const node = new PvpDefensiveActionNode({ setPhase() {} });
-    node.retreat = () => ({ handled: true, status: "running" });
-    const state = { pvp: {}, home: { x: 3094, y: 3520, z: 0 } };
-    node.tick({ player: self, state, nowMs: 0 });
-    return state.pvp.retreat.tryTeleport;
+    const state = {};
+    Movement.beginRetreat(sdk, state, Number.isFinite(chance) ? chance : 25, 0);
+    return state.retreat.tryTeleport;
   } finally {
     random.mock.restore();
-    bindServer(null);
   }
 }
 

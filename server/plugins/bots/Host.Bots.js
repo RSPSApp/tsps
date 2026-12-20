@@ -27,6 +27,7 @@ const POOL_ATTRIBUTE = "bots:pool";
 const TRAITS_ATTRIBUTE = "bots:traits";
 const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
 const { kitAccountSetup, stateKitSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+const { buildPvpMetadata } = require("./bot-scripts/pvp/PvpAssignment.BotScripts");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -235,13 +236,14 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const spawned = [];
   for (let i = 0; i < count; i++) {
     const returning = names?.[i] ? null : saved.shift() ?? null;
-    const rolled = returning ? { plans: [], name: null } : rollSetups(setup, host.api.core);
+    const rolled = returning ? { plans: [], name: null, params: {} } : rollSetups(setup, host.api.core);
     const username = returning ?? names?.[i] ?? rolled.name ?? freeName(prefix);
     const player = spawnBot(host.api.core, username, openTile(at), { persistent, resume: !!returning });
     if (!player) continue;
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
-    const entry = newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
+    // What a setup roll drew for this bot (a PvP draw's profile and kit) is pinned on its parameters.
+    const entry = newEntry(player, script, { ...resolved, ...rolled.params }, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
     // A PvP bot's kit is its assignment's: the account it logs in with (never the script's doing), unless the plan names a `pvpKit`.
     if (!loaded && script.pvpEngine === true && ![].concat(setup ?? []).some((part) => part?.pvpKit !== undefined)) {
       entry.setup = [planSetup(stateKitSetup(entry.state, script.adjustKit), host.api.core), ...entry.setup];
@@ -285,6 +287,7 @@ function resumeSetups(given, username, core) {
  */
 function rollSetups(given, core) {
   let name = null;
+  const params = {};
   const plans = [].concat(given ?? []).filter((part) => part && typeof part === "object").map((part) => {
     const { pvpKit, generate, ...rest } = part;
     let made = null;
@@ -294,10 +297,15 @@ function rollSetups(given, core) {
       made = maker(generate, { taken: takenName });
       name ??= made.name;
     }
-    const kit = pvpKit === undefined ? {} : kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit);
+    let kit = {};
+    if (pvpKit && typeof pvpKit === "object") {
+      const drawn = buildPvpMetadata({ hotspotId: pvpKit.hotspot, profileId: pvpKit.profile, kitId: pvpKit.kit, style: pvpKit.style });
+      kit = kitAccountSetup(drawn.kitId, drawn.profileId);
+      Object.assign(params, { profile: drawn.profileId, kit: drawn.kitId });
+    } else if (pvpKit !== undefined) kit = kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit);
     return planSetup({ ...(made?.setup ?? {}), ...kit, ...rest }, core);
   });
-  return { plans, name };
+  return { plans, name, params };
 }
 
 const setupPlans = (given, core) => rollSetups(given, core).plans;

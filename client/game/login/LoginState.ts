@@ -362,6 +362,7 @@ export class LoginState {
     // ========== Server List ==========
 
     /** Server list overlay open */
+    hideWorldList = false;
     serverListOpen: boolean = false;
 
     /** Currently hovered server index (-1 = none) */

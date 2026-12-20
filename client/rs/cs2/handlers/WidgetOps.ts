@@ -536,7 +536,9 @@ function invalidateWidgetLayout(ctx: HandlerContext, w: WidgetNode): void {
  * but don't affect widget size/position.
  */
 function invalidateWidgetRender(ctx: HandlerContext, w: WidgetNode): void {
-    ctx.widgetManager.invalidateWidgetRender(w);
+    const manager = ctx.widgetManager as any;
+    if (typeof manager.invalidateWidgetContent === "function") manager.invalidateWidgetContent(w);
+    else manager.invalidateWidgetRender(w);
 }
 
 function applySetArc(ctx: HandlerContext, w: WidgetNode | null, start: number, end: number): void {
@@ -2054,8 +2056,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const angle = ctx.intStack[--ctx.intStackSize];
         const w = getTargetWidget(ctx, intOp);
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 
@@ -2064,8 +2068,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getWidgetFromStack(ctx);
         const angle = ctx.intStack[--ctx.intStackSize];
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 

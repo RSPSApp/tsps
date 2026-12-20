@@ -357,6 +357,16 @@ function expandSetup({ script, params = {}, setup, players = false }) {
  */
 function rollKit(pvpKit) {
   const { drawSetup } = require("./pvp/Loadout.PlanPvp");
+  // A minigame's draw (`{ game, ...its script's parameters }`): the game's tier, band and gear rules; the script is handed
+  // what was drawn as its `fighter` parameter.
+  if (pvpKit && typeof pvpKit === "object" && pvpKit.game) {
+    const game = require("./pvp/Minigames.PlanPvp").GAMES[pvpKit.game];
+    if (!game) throw new Error(`No PvP kit draw for the game '${pvpKit.game}'`);
+    const chosen = game(pvpKit);
+    if (!chosen) return { setup: {}, params: {} };
+    const { setup, params } = drawSetup(chosen.draw, chosen.adjust);
+    return { setup, params: { fighter: params } };
+  }
   if (pvpKit && typeof pvpKit === "object") return drawSetup(pvpKit);
   const { setup } = drawSetup({ kit: pvpKit === "random" || pvpKit == null ? null : pvpKit, profile: "standard" });
   return { setup, params: {} };

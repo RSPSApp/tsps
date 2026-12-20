@@ -10,7 +10,7 @@
 // trigger (bounty-hunter-crater, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
-const GEAR = require("./data/bounty-hunter-gear.json");
+const { profileOf } = require("../pvp-fighter/Profiles.BotScripts");
 
 const ARENA = [3328, 3968, 3519, 4159];
 const FORT = [3417, 4057, 3430, 4070];
@@ -19,8 +19,6 @@ const FEROX_PORTAL_STAND = { x: 3140, y: 3626, z: 0 };
 const EXITS = [{ x: 3413, y: 4063 }, { x: 3423, y: 4053 }, { x: 3423, y: 4074 }, { x: 3434, y: 4063 }];
 const TARGET_NAME = (90 << 16) | 15;
 const BANDS = { "32-80": "novice", "81-100": "intermediate", "101-110": "veteran", "111-120": "veteran", "121-126": "veteran" };
-// ponytail: our estimate of the crater's mix; no published figure exists. Each band keeps it.
-const STYLE_WEIGHTS = { melee: 45, range: 30, hybrid: 25 };
 const TARGET_HOLD_MS = 30 * 60 * 1000;
 const ROGUE_HOLD_MS = 2 * 60 * 1000;
 const DECIDE_MS = 1800;
@@ -108,7 +106,7 @@ function fort(ctx, nowMs) {
     memo.depositing = coins;
     return clickLoc(ctx, nowMs, "Coffer", "Use") ?? { do: "wait" };
   }
-  if (wearsNothing(sdk)) return [{ do: "gear" }, { do: "retaliate", on: true }];
+  if (wearsNothing(sdk)) return { do: "retaliate", on: true };
   const refused = sdk.client.read.getNewChat({ types: ["game"] }).some((line) => /coins in your coffer to enter/.test(line.text));
   if (refused) return "stop"; // no coins left for the coffer: done
   return clickLoc(ctx, nowMs, "Arena", "Enter") ?? { do: "travel", ...FORT_ARRIVAL, tolerance: 2 };
@@ -130,7 +128,9 @@ function play(ctx, nowMs) {
     return [{ do: "retaliate", on: false }, exit ?? M.stepToward(here, memo.retreat, CHASE_STEP)];
   }
   if (inArena(here)) {
-    if (wearsNothing(sdk)) return [{ do: "gear" }, { do: "retaliate", on: true }];
+    // Its kit back after a death is the plan's (onDeath "restore"): it waits for it.
+    if (wearsNothing(sdk)) return { do: "retaliate", on: true };
+    if (wantsOut(ctx, here)) return { do: "retaliate", on: false };
     return hunt(ctx, here, nowMs);
   }
   if (inFort(here)) return fort(ctx, nowMs);
@@ -141,48 +141,22 @@ function play(ctx, nowMs) {
 }
 
 /**
- * The engine's retreat check, the crater's way: never a teleport or a refit in the arena. With food
- * left it fights on; low on food it may commit (by its profile's risk) to the nearest gate.
+ * Low on food, the crater's way: never a teleport or a refit in the arena. With food left it fights on; low on food
+ * it may commit (by its profile's risk) to the nearest gate. True when it starts for a gate.
  */
-function defensive(ctx, { player, state }) {
+function wantsOut(ctx, here) {
   const { sdk } = ctx;
-  const S = sdk;
   const memo = ctx.minigame.memo;
-  const here = S.client.read.location(player);
-  if (!inArena(here) && !inFort(here)) return null;
-  if (memo.retreat || wearsNothing(sdk)) return { handled: true, status: "running" };
+  if (!inArena(here) || memo.retreat || wearsNothing(sdk)) return false;
   const left = food(sdk);
   if (left > RETREAT_FOOD_RESERVE) {
     memo.flee = undefined;
-    return { handled: false, status: "running" };
+    return false;
   }
-  if (memo.flee === undefined) memo.flee = Math.random() >= Number(state?.pvp?.riskTolerance ?? 0.5);
-  if (left > 0 && !memo.flee) return { handled: false, status: "running" };
-  if (!inArena(here)) return { handled: false, status: "running" };
+  if (memo.flee === undefined) memo.flee = Math.random() >= (profileOf(ctx.params.fighter?.profile ?? "standard").riskTolerance ?? 0.5);
+  if (left > 0 && !memo.flee) return false;
   memo.retreat = EXITS.reduce((best, next) => (M.tileDistance(here, next) < M.tileDistance(here, best) ? next : best));
-  return { handled: true, status: "running" };
-}
-
-/** The crater's gear: a kit's items swapped for their Bounty Hunter versions where the bot can wear them. */
-function adjustKit({ data, home: here }, kit) {
-  const items = data.items;
-  if (!inArena(here) && !inFort(here)) return;
-  const swap = (entry) => {
-    const name = Object.keys(GEAR).find((from) => items[from] === entry?.id);
-    const id = name ? items[GEAR[name]] : undefined;
-    return Number.isInteger(id) && data.canWearWithStats(kit.stats, id) ? { ...entry, id } : entry;
-  };
-  kit.equipment = (kit.equipment ?? []).map(swap);
-  kit.inventory = (kit.inventory ?? []).map(swap);
-}
-
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-/** A style by the crater's mix (STYLE_WEIGHTS): the script's own choice when its style is "any", so a plan needs no spread of its own. */
-function weightedStyle() {
-  let roll = Math.random() * Object.values(STYLE_WEIGHTS).reduce((sum, weight) => sum + weight, 0);
-  for (const [style, weight] of Object.entries(STYLE_WEIGHTS)) if ((roll -= weight) < 0) return style;
-  return "melee";
+  return true;
 }
 
 const bountyHunter = M.defineMinigameScript({
@@ -191,7 +165,7 @@ const bountyHunter = M.defineMinigameScript({
   description:
     "Plays Bounty Hunter: through the Ferox portal into the fort, coins into the Coffer, through a gate into the crater; hunts " +
     "the target its overlay names (or goes rogue on the nearest free player), fights on the PvP engine, and may leave through a gate " +
-    "when out of food. Kitted for its combat band and style.",
+    "when out of food. The plan kits it for its combat band and style.",
   activity: "bounty-hunter",
   params: {
     band: { type: "choice", label: "Combat band", choices: ["any", ...Object.keys(BANDS)], default: "any" },
@@ -199,19 +173,7 @@ const bountyHunter = M.defineMinigameScript({
     profile: { type: "choice", label: "Skill", choices: ["tier", "elite", "any"], default: "tier" },
     index: { type: "number", label: "Build (-1 for random)", default: 0, min: -1, max: 999 },
   },
-  prepare({ state, params }) {
-    const band = params.band === "any" ? pick(Object.keys(BANDS)) : params.band;
-    const [min, max] = band.split("-").map(Number);
-    M.assignTierKit(state, {
-      tier: BANDS[band], band: { min, max }, build: params.style === "any" ? weightedStyle() : params.style,
-      // "any": the top bands are half elite, the rest tier.
-      profileId: params.profile === "elite" || (params.profile === "any" && Number(band.split("-")[0]) >= 111 && Math.random() < 0.5) ? "elite" : null,
-      index: params.index, excludeF2p: true,
-    });
-  },
   play,
-  defensive,
-  adjustKit,
 });
 
-module.exports = { bountyHunter, ARENA, FORT, _test: { play, defensive, adjustKit, overlayTarget, weightedStyle } };
+module.exports = { bountyHunter, ARENA, FORT, _test: { play, wantsOut, overlayTarget } };

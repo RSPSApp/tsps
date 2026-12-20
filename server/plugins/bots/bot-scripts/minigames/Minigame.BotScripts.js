@@ -10,7 +10,7 @@
 //   wait                                    nothing this turn (the bot still eats, as every bot)
 //   walk   { x, y, run? }                   a walk click towards the tile
 //   travel { x, y, z, tolerance? }          a long walk (doors, stairs, transports on the way)
-//   fight  { target, holdMs? }              the PvP engine fights that player: prayers, specs, food, gear
+//   fight  { target, holdMs? }              the PvP fighter (pvp-fighter/Fighter) fights that player: prayers, specs, food, gear
 //   attack { target } or { npc: index }     one attack click on a player (a handle) or an NPC (its index)
 //   object { id, x, y, z, option? }         an object's option (number, or its name: "Climb-up")
 //   npc    { target or index, option? }     an NPC's option
@@ -20,26 +20,22 @@
 //   equipment { slot }                      a worn item's first option (Remove)
 //   retaliate { on }                        Auto Retaliate on or off (the combat tab's button)
 //   take   { x, y, id }                     Take a ground item
-//   gear                                    put its PvP kit back on (after a death), as a fresh bot gets it
 //   leave                                   the script ends; the game is over for the bot
 //
 // or "stop" (the script ends), or nothing (wait). Players and NPCs in an order are SDK handles.
-// A script may also give the PvP engine its own say: `defensive(ctx, request)` (no teleport out of
-// an arena), `adjustKit({ data, home }, kit)` (the crater's gear). When bots log in for a game is never the
-// script's business: that is a plan's trigger (its JSON in plans).
+// A minigame's bot never retreats or teleports on its own when its food runs out (there is no way out of an
+// arena but the game's); a game that has its own way out (Bounty Hunter's gates) does it in `play`. Its kit is the
+// plan's: the game's default plan draws it (`pvpKit: { game, ... }`) and hands the script what it drew as its hidden
+// `fighter` parameter ({ profile, kit }). When bots log in for a game is never the script's business either: that is a
+// plan's trigger (its JSON in plans).
 
-const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
-const Briefing = require("../Briefing.BotScripts");
-const { pvpStateFor, releasePvpState } = require("../pvp/PvpRuntime.BotScripts");
-const PvpEffects = require("../pvp/PvpEffects.BotScripts");
-const { setModePvp, createPvpBehaviorState } = require("../BotState.BotScripts");
-const { pickTierKit, TIER_BANDS, TIER_PROFILE_IDS } = require("../pvp/PvpTierLoadouts.BotScripts");
-const { getKit, kitCombatLevel } = require("../pvp/PvpKits.BotScripts");
-const { assignPvpMetadata, buildPvpMetadata, getPvpProfile } = require("../pvp/PvpAssignment.BotScripts");
+const Fighter = require("../pvp-fighter/Fighter.BotScripts");
+const Gear = require("../pvp-fighter/Gear.BotScripts");
+const Eat = require("../pvp-fighter/Eat.BotScripts");
+const Prayers = require("../pvp-fighter/Prayers.BotScripts");
+const { PROFILE_IDS, profileOf } = require("../pvp-fighter/Profiles.BotScripts");
 
-const DEFAULT_HOLD_MS = 2 * 60 * 1000;
 const WALK_RETRY_MS = 600;
-const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
 
 function same(a, b) {
   return !!a && !!b && a.x === b.x && a.y === b.y && (a.z ?? 0) === (b.z ?? 0);
@@ -53,17 +49,23 @@ function slotOf(ctx, item) {
   return found ? found.slot : -1;
 }
 
-/** The PvP engine fights `target`: its state is pointed at it (as a bot that picked the fight). */
+/** The PvP profile the plan drew for this bot (its `fighter` parameter), else a standard player's. */
+function profile(ctx) {
+  const drawn = ctx.params.fighter?.profile;
+  return profileOf(PROFILE_IDS.includes(drawn) ? drawn : "standard");
+}
+
+/** The PvP fighter fights `target`: one turn of pvp-fighter/Fighter with that player as its opponent. */
 function fight(ctx, order, nowMs) {
   const S = ctx.sdk;
-  const { player, state } = ctx.minigame;
   if (!order.target || !S.client.read.online(order.target)) return undefined;
-  if (!state.pvp) state.pvp = createPvpBehaviorState();
-  if (state.pvp.targetPlayer !== order.target || state.mode !== BEHAVIOR_MODE.PVP) {
-    setModePvp(player, state, order.target, nowMs, order.holdMs ?? DEFAULT_HOLD_MS, BEHAVIOR_MODE, { allowInCombatTransition: true });
-  }
-  const result = pvpTurn({ player, state, controller: pvpRuntime().controller, nowMs, exitWhenIdle: true });
-  return result === "failed" ? "failed" : undefined;
+  ctx.state.fighter ??= {};
+  Fighter.turn(S, ctx.state.fighter, {
+    profile: profile(ctx), combat: Gear.combatIds(S), target: S.client.read.name(order.target),
+    seek: false, retreat: false, roster: ctx.params.briefing?.bots ?? [], nowMs,
+  });
+  ctx.minigame.fought = true;
+  return undefined;
 }
 
 function walk(ctx, order, nowMs) {
@@ -98,7 +100,7 @@ function useItem(ctx, order) {
   else ctx.sdk.client.write.useItemOnNpc(slot, S.client.read.index(on));
 }
 
-/** Carries out one order. Returns "stop" when the bot's game is over, "failed" if it cannot play. */
+/** Carries out one order. Returns "stop" when the bot's game is over. */
 function perform(ctx, order, nowMs) {
   const S = ctx.sdk;
   if (order.do !== "travel") ctx.minigame.travel = null;
@@ -143,9 +145,6 @@ function perform(ctx, order, nowMs) {
     case "retaliate":
       if (S.client.read.autoRetaliate(S.client.read.self()) !== (order.on !== false)) ctx.sdk.client.write.setAutoRetaliate(order.on !== false);
       return undefined;
-    case "gear":
-      pvpRuntime().controller.ensureLoadout(ctx.minigame.player, ctx.minigame.state);
-      return undefined;
     case "equipment":
       ctx.sdk.client.write.useEquipmentItem(order.slot);
       return undefined;
@@ -158,99 +157,53 @@ function perform(ctx, order, nowMs) {
 }
 
 /**
- * A PvP kit of a tier for a minigame bot (Bounty Hunter's crater, Castle Wars' and Soul Wars'
- * teams): its profile and kit go into its PvP state and the engine puts the kit on at its first
- * turn (and again after a death, on a `gear` order). `band` narrows the tier's levels. `style`
- * (melee, range, hybrid) keeps a style, at the nearest levels when the band has none of it;
- * `build` prefers a style but keeps the band. Returns the kit or null.
+ * A minigame's bot script. `play(ctx, nowMs)` is the game's own decision (see the top of this file); `params` its
+ * parameters (a team, a role, a tier); `activity` the game's id in the world's bot settings (Bots:allowedActivities).
  */
-function assignTierKit(state, { tier, band = null, build = null, style = null, profileId = null, index = 0, excludeF2p = false, emptySlots = ["cape"] }) {
-  if (!state?.pvp || !TIER_PROFILE_IDS[tier]) return null;
-  const profile = profileId ?? TIER_PROFILE_IDS[tier];
-  const levels = band ?? TIER_BANDS[tier];
-  let kit = pickTierKit(tier, { index, style: build ?? style, band: levels, profileId: profile, excludeF2p });
-  const level = kit && kitCombatLevel(kit, getPvpProfile(profile));
-  if (build && !(level >= levels.min && level <= levels.max)) {
-    kit = pickTierKit(tier, { index, style, band: levels, profileId: profile, excludeF2p });
-  }
-  if (!kit) return null;
-  return assignForcedKit(state, { kitId: kit.id, profileId: profile, band: levels, emptySlots });
-}
-
-/**
- * A PvP kit chosen by the game (Castle Wars' archers and mages keep their post's style): like
- * assignTierKit, with the kit named. `tier` names the profile and the level band when it has one.
- */
-function assignForcedKit(state, { kitId, tier = null, profileId = null, band = null, emptySlots = ["cape"] }) {
-  if (!state?.pvp) return null;
-  const metadata = buildPvpMetadata({
-    kitId, profileId: profileId ?? (tier ? TIER_PROFILE_IDS[tier] ?? null : null), band: band ?? (tier ? TIER_BANDS[tier] : null),
-  });
-  assignPvpMetadata(state, { metadata });
-  state.pvp.loadoutPending = true;
-  // A minigame's bot wears no cape (and no hat where the game hands out its own): its team shows.
-  state.pvp.emptySlots = [...emptySlots];
-  return getKit(kitId);
-}
-
-/**
- * A minigame's bot script. `play(ctx, nowMs)` is the game's own decision (see the top of this file);
- * `params` its parameters (a team, a role, a tier); `prepare` and `enter` the host's hooks (a kit
- * before the first turn); `defensive`, `adjustKit` the PvP engine's;
- * `activity` the game's id in the world's bot settings (Bots:allowedActivities).
- */
-function defineMinigameScript({ id, name, description, params = {}, prepare, enter, play, defensive, adjustKit, activity, onStart: start }) {
-  const hook = (ctx) => {
-    const pvp = ctx.minigame.state.pvp;
-    if (!pvp) return;
-    if (defensive) pvp.defensive = (request) => defensive(ctx, request);
-  };
+function defineMinigameScript({ id, name, description, params = {}, play, activity, onStart: start }) {
   return {
-    id, name, description, params: { ...params, briefing: Briefing.PARAM }, prepare, enter, adjustKit,
-    // The plan keeps its briefing (who is a bot, which instance) current while it plays.
+    id, name, description,
+    params: {
+      ...params,
+      // What the plan drew for its kit ({ profile, kit }), and its briefing (which players are the plan's bots, which instance).
+      fighter: { type: "json", label: "Kit the plan drew", hidden: true, default: {} },
+      briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
+    },
+    // The plan keeps its briefing current while it plays.
     liveParams: true,
     activity: activity ?? id,
     style: "tick",
-    pvpEngine: true,
     // A game has its waits (a waiting area, a countdown): never a stall.
     progress: () => true,
     onStart(ctx) {
-      Briefing.keep(ctx);
-      const S = ctx.sdk;
-      const player = S.client.read.self();
-      // A bot the host logged in has its PvP state; any other player (yours) gets one for the run.
-      const { state, adopted } = pvpStateFor(S, player);
-      if (adopted) state.pvp.nextActionAt = Number.MAX_SAFE_INTEGER;
-      // A minigame bot picks its own fights: the engine fights the target it is given, and never
-      // seeks one of its own (it would head for the Wilderness).
-      if (state.pvp) state.pvp.nextActionAt = Number.MAX_SAFE_INTEGER;
-      PvpEffects.bindSdk(player, ctx.sdk);
-      ctx.minigame = { player, state, adopted, walkingTo: null, walkAgainAt: 0, travel: null, memo: {} };
-      hook(ctx);
+      ctx.state.minigame = { walkingTo: null, walkAgainAt: 0, travel: null, memo: {}, fought: false };
+      ctx.minigame = ctx.state.minigame;
       start?.(ctx);
     },
     tick(ctx) {
       const nowMs = ctx.nowMs ?? Date.now();
-      // Its own upkeep first (eating when hit, boosts): the turn goes to that when it acts.
-      const { player, state } = ctx.minigame;
-      // Its kit (and the levels that go with it) on before anything else: in the lobby, as a player
-      // gears up before a game, not first at its first fight.
-      if (state?.pvp?.loadoutPending && pvpRuntime().controller.ensureLoadout(player, state)) return undefined;
-      if (pvpRuntime().controller.tickSupport({ player, state, nowMs })?.skip === true) return undefined;
-      hook(ctx);
+      ctx.minigame = ctx.state.minigame;
+      ctx.minigame.fought = false;
+      const S = ctx.sdk;
+      ctx.state.fighter ??= {};
+      // Its own upkeep first: it eats when hit, as every player does.
+      if (S.client.read.hitpoints(S.client.read.self()) > 0) Eat.eat(S, ctx.state.fighter, profile(ctx), { nowMs });
       const answer = play(ctx, nowMs);
       if (answer === "stop") return "stop";
       const orders = Array.isArray(answer) ? answer : [answer ?? { do: "wait" }];
       for (const order of orders) {
-        const result = perform(ctx, order ?? { do: "wait" }, nowMs);
-        if (result === "stop") return "stop";
-        if (result === "failed") throw new Error(`${id}: the bot cannot fight (no PvP state)`);
+        if (perform(ctx, order ?? { do: "wait" }, nowMs) === "stop") return "stop";
       }
+      // No fight this turn: the prayers it fought with go off.
+      if (!ctx.minigame.fought && ctx.state.fighter.foeName) Fighter.stop(S, ctx.state.fighter);
       return undefined;
     },
     onStop(ctx) {
-      if (ctx?.minigame) PvpEffects.unbindSdk(ctx.minigame.player, ctx.sdk);
-      if (ctx?.minigame?.adopted) releasePvpState(ctx.sdk.client.read.name(ctx.minigame.player), ctx.minigame.state);
+      try {
+        if (ctx?.sdk && ctx.state?.fighter) Prayers.allOff(ctx.sdk, ctx.state.fighter);
+      } catch {
+        // Logged out: nothing to turn off.
+      }
     },
   };
 }
@@ -336,13 +289,13 @@ function answerDialog(sdk, wanted = []) {
 
 /** The worn-slot items in the inventory with nothing worn in their slot (what a player puts on as found). */
 function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {}) {
-  const slots = sdk.data.slots;
+  const slots = sdk.data.server.slots;
   const skip = new Set(skipSlots.map((name) => slots[name]));
   const worn = sdk.client.read.equipment(sdk.client.read.self());
   const taken = new Set();
   const wanted = [];
   for (const item of sdk.client.read.getInventory()) {
-    const slot = sdk.data.item(item.id)?.equipSlot ?? -1;
+    const slot = sdk.data.db.item(item.id)?.equipSlot ?? -1;
     if (slot < 0 || skip.has(slot) || taken.has(slot) || worn[slot]) continue;
     taken.add(slot);
     wanted.push(item.id);
@@ -351,6 +304,6 @@ function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {
 }
 
 module.exports = {
-  defineMinigameScript, assignTierKit, assignForcedKit, perform, BEHAVIOR_MODE,
+  defineMinigameScript, perform,
   tileDistance, alive, capeOf, otherTeam, fightingWith, engagedElsewhere, playersAround, stepToward, inBox, randomInt, answerDialog, findsToWear,
 };

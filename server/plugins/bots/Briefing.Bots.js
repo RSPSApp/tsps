@@ -34,7 +34,7 @@ function briefingFor(entry, entries) {
   const brief = {
     bots: entries.map((each) => lower(each.username)),
   };
-  if (entry.script.pvpEngine === true) brief.instance = view.instance(self) ?? null;
+  brief.instance = view.instance(self) ?? null;
   return brief;
 }
 

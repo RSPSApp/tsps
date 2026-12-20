@@ -89,6 +89,7 @@ function endFight(sdk, state, nowMs, cooldown) {
  *   roster         the plan's bots (the briefing), fought only at fightsPerHour
  *   fightsPerHour  how often it starts a fight with one of the plan's bots; null: whenever it can
  *   retreatChance  percent chance it teleports when it retreats (default 25)
+ *   retreat        false: it never runs when its food is gone (a minigame's arena has no way out)
  *   bounds         where it wanders while it looks for a fight ({ minX, maxX, minY, maxY, z, wilderness })
  *   seek           false: it fights only who attacks it (a minigame that hands it a target says so)
  *   target         a name to fight first, when on screen (a minigame's assigned target)
@@ -116,7 +117,7 @@ function turn(sdk, state, options) {
   Eat.eat(sdk, state, profile, { f2p, nowMs });
 
   // No food: it runs (or, out of danger, waits for the plan to restock it).
-  if (!state.retreat && Movement.shouldRetreat(sdk)) {
+  if (options.retreat !== false && !state.retreat && Movement.shouldRetreat(sdk)) {
     const danger = !!sdk.client.read.attacker(me) || (sdk.client.queries.inWilderness(me) && !!foe);
     if (!danger && !sdk.client.queries.inWilderness(me)) return "resting";
     if (danger || sdk.client.queries.inWilderness(me)) {

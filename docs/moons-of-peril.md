@@ -247,13 +247,18 @@ Crossing a threshold sends a message:
 | ≥9 | "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" |
 | ≥18, on the next attack | "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>". The attack is cancelled, spotanim 502 (slot 2, height 60) plays on the player, and stacks drop by 16 (18 to 2 in every capture; the Wiki says 18). |
 
-The cold never wears off on its own. In rsprox 1693, 3276 and 1104 it holds for 69, 68 and 76
-ticks without changing, while the Eclipse Moon's blinding in the same recordings falls by 2
-every 5 ticks (the Wiki's rate, which the Strategies page gives for every Moon). Only the lock
-and the second brazier take it away. So two attacks whose first two hits land (2 + 4 each) and a
-third hit of 10 reach the lock, as in 3276 ticks 30286-30316 (data `curses.cold.decays`).
-Off the glyph during an attack, the recordings show a single 1 with +2 cold (3276 tick 30293,
-1104 tick 24201), not damage every tick.
+The cold never wears off on its own. This follows rsprox 1693 (rev 226, normal world) over the
+Wiki: there the cold holds 2 from tick 2703 to 2772 (69 ticks, Weapon Freeze included) and 10
+from 2778 to 2790, while the Eclipse Moon's blinding later in the same recording falls by 2
+every 5 ticks (22, 20, 18, 16 at ticks 3272, 3277, 3282). The Wiki (Moons of Peril/Strategies,
+Standard attacks) says the curse "slowly degrades by 2 every 5 ticks" for every Moon; its one
+cold-related Changes row (27 March 2024) predates rev 226 and is not about decay. 3276 (rev 234,
+Grid Master) and 1104 (rev 237, Leagues VI) hold the cold for 68 and 76 ticks too; being other
+game modes, they are corroboration only. Only the lock and the second brazier take it away. So
+two attacks whose first two hits land (2 + 4 each) and a third hit of 10 reach the lock, as in
+1693 ticks 2684-2703 (data `curses.cold.decays`).
+Off the glyph during an attack, the Grid Master and Leagues recordings show a single 1 with +2
+cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 
 ### Weapon Freeze (Full Moon)
 

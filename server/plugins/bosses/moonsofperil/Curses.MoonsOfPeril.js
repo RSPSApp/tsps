@@ -43,8 +43,10 @@ function clear(fight) {
 
 /**
  * Blinding: 2 every 5 ticks (Wiki), as the captures' condition shows it falling. The Blue Moon's
- * cold stays put: rsprox 1693, 3276 and 1104 hold it for 69, 68 and 76 ticks with no change while
- * the Eclipse Moon's blinding in the same recordings falls by 2 every 5.
+ * cold stays put, following rsprox 1693 (rev 226, normal world) over the Wiki's "slowly degrades
+ * by 2 every 5 ticks" (Moons of Peril/Strategies): it holds 2 for ticks 2703-2772 while the Eclipse
+ * blinding in the same recording falls 2 every 5 ticks (3272, 3277, 3282). 3276 (Grid Master) and
+ * 1104 (Leagues VI) agree, as corroboration only.
  */
 function decay(fight) {
   if (fight.condition <= 0 || !Common.data.curses[curseOf(fight)]?.decays) {

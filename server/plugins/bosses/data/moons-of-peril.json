@@ -243,7 +243,7 @@
         { "at": 9, "message": "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" }
       ],
       "decays": false,
-      "$decays": "capture 1693 (rev 226), 3276 (rev 234), 1104 (rev 237): the cold never falls on its own; only the lock (lockRemoves) and the second brazier take it. The Wiki's 2 every 5 ticks (Moons of Peril/Strategies) holds for the Eclipse Moon's blinding",
+      "$decays": "capture 1693 (rev 226, normal world): the cold holds 2 from tick 2703 to 2772 (Weapon Freeze included) and 10 from 2778 to 2790, never falling on its own; only the lock (lockRemoves) and the second brazier take it. This departs from Moons of Peril/Strategies, Standard attacks: the curse 'slowly degrades by 2 every 5 ticks', which holds for the Eclipse Moon's blinding (1693 ticks 3272, 3277, 3282: 22, 20, 18, 16). 3276 (rev 234, Grid Master) and 1104 (rev 237, Leagues VI) agree, as corroboration only",
       "lockAt": 18,
       "lockRemoves": 16,
       "lockMessage": "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>",

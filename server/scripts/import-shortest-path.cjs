@@ -235,11 +235,14 @@ function applyCorrections(transports, input) {
       updates.push(...moveCorrection(transports, correction, moved, targets, validTile));
       continue;
     }
+    // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
+    // for the pass (bought from Shantay on the way), but the gate itself takes only a pass.
     const duration = Object.hasOwn(correction, "ticks");
-    const field = duration ? "ticks" : "quests";
-    const expected = duration ? correction.expectedTicks : correction.expectedQuest;
-    const replacement = duration ? correction.ticks : correction.quest;
-    const keys = duration ? ["expectedTicks", "ticks"] : ["expectedQuest", "quest"];
+    const items = Object.hasOwn(correction, "items");
+    const field = duration ? "ticks" : items ? "items" : "quests";
+    const expected = duration ? correction.expectedTicks : items ? correction.expectedItems : correction.expectedQuest;
+    const replacement = duration ? correction.ticks : items ? correction.items : correction.quest;
+    const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"] : ["expectedQuest", "quest"];
     if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys])
         || !FILES.includes(`${correction.table}.tsv`)
         || !validTile(correction.from) || !validTile(correction.to)

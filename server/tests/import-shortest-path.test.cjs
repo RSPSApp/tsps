@@ -299,3 +299,48 @@ test('teleport rows: destination, needs and Wilderness level read by header; no-
   assert.deepEqual(JSON.parse(text).teleports.spells, rows);
   assert.match(text, /\n {6}\[\[3213,3424,0\]/, 'one row a line');
 });
+
+const itemInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'items' in c) };
+function itemRows() {
+  return { transports: itemInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, c.expectedItems, null, null, null, 2]) };
+}
+
+test('item corrections: every desert-bound Shantay pass gate takes the pass alone, as Gate.ShantayPass does', () => {
+  assert.equal(itemInput.corrections.length, 6, 'the main gate and both Ruins of Unkah gates, two lanes each');
+  const data = itemRows();
+  const expected = clone(data);
+  for (const row of expected.transports) row[5] = 'SHANTAY_PASS=1';
+  applyCorrections(data, itemInput);
+  assert.deepEqual(data, expected);
+  for (const mutate of [
+    (d) => { d.transports[2][5] = 'SHANTAY_PASS=1'; },
+    (d) => d.transports.pop(),
+  ]) {
+    const stale = itemRows();
+    mutate(stale);
+    const before = clone(stale);
+    assert.throws(() => applyCorrections(stale, itemInput), /Stale|exactly one match/);
+    assert.deepEqual(stale, before);
+  }
+  for (const mutation of [(c) => { c.items = c.expectedItems; }, (c) => { c.items = ''; }, (c) => { delete c.expectedItems; }, (c) => { c.quest = 'A quest'; }]) {
+    const invalid = clone(itemInput);
+    mutation(invalid.corrections[0]);
+    assert.throws(() => applyCorrections(itemRows(), invalid), /Malformed/);
+  }
+});
+
+test('the generated gates refuse a player with 5 coins and no pass, and pass one with a pass', () => {
+  const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const generated = require('../plugins/agent/data/transports.json');
+  const byOrigin = indexTransports(generated);
+  const pass = generated.itemGroups.SHANTAY_PASS ?? [];
+  assert.ok(pass.length, 'the pass item group');
+  const player = (held) => ({ level: () => 99, count: (ids) => ids.reduce((sum, id) => sum + (held[id] ?? 0), 0), unlocked: () => false,
+    questComplete: () => true, varbit: () => 0, varp: () => 0 });
+  for (const correction of itemInput.corrections) {
+    const gate = (byOrigin.get(key(...correction.from)) ?? []).find((t) => t.id === correction.id && t.menu === correction.menu);
+    assert.ok(gate, 'the corrected row is indexed');
+    assert.deepEqual(unmetRequirements(gate, generated.itemGroups, player({ 995: 5 })), ['items SHANTAY_PASS=1']);
+    assert.deepEqual(unmetRequirements(gate, generated.itemGroups, player({ [pass[0]]: 1 })), []);
+  }
+});

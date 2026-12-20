@@ -1462,6 +1462,24 @@ test("a chest reward that overflows to the floor keeps its own ground options; o
   }
 });
 
+test('the chest gives the cape over a cape placeholder in a real bank, and not over a banked cape', () => {
+  bindHooks();
+  const { Item } = Shared.core();
+  const sender = new Proxy({}, { get: (_target, key) => key === 'getVarbit' || key === 'getVarp' ? () => 0 : () => sender });
+  const open = (amount) => {
+    const player = new Player(null);
+    player.setUsername('CapePlaceholder' + amount);
+    player.getPacketSender = () => sender;
+    player.getBank(0).setItem(0, new Item(Rewards.ID.GAUNTLET_CAPE, amount));
+    assert.equal(player.getBank(0).contains(Rewards.ID.GAUNTLET_CAPE), true, 'the real bank holds the cape id');
+    Rewards.setReward(player, 'corrupted', 'completed');
+    Rewards.openChest(player, seeded(6));
+    return player.getInventory().contains(Rewards.ID.GAUNTLET_CAPE);
+  };
+  assert.equal(open(0), true, 'a placeholder (amount 0) is no cape');
+  assert.equal(open(1), false, 'a banked cape is owned');
+});
+
 // ------------------------------------------------------------------ the Echo (Leagues VI)
 
 const EchoHunllef = require('../plugins/minigames/gauntlet/EchoHunllef.Gauntlet');

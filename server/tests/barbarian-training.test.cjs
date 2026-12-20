@@ -121,6 +121,7 @@ function pick(who, shown, option) {
 }
 
 const otto = { getLocation: () => ({}) };
+const INTRO_OPENING = "Good day! You seem a hearty warrior. Maybe even some barbarian blood in that body of yours?";
 const NOTES = "Do you have anything for me?";
 const SPIRITS = "Could you tell me more of these spirits you continually refer to?";
 
@@ -130,6 +131,8 @@ function talk(who) {
   for (const handler of hooks.before) handler(event);
   assert.equal(event.handled, true);
   const greeting = read(who);
+  // A new player hears the first-time introduction; "You think so?" leads to the topics.
+  if (greeting.said[0] === INTRO_OPENING) return pick(who, greeting, T.INTRO.youThinkSo);
   assert.deepEqual(greeting.said, ["Good day to you, hearty warrior! May the spirits guide you."]);
   return greeting;
 }
@@ -173,7 +176,7 @@ test("each topic's lines come from the Barbarian Training transcript, its player
 test("Otto teaches rod fishing first; the bed gives the rod and a leaping fish completes it", () => {
   const who = player();
   let shown = talk(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.rod, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.rod);
   assert.ok(shown.said.includes("Certainly. Take the rod from under my bed and fish in the lake. When you have caught a few fish, I am sure you will be ready to talk more with me."));
   assert.deepEqual(stages(who), { fishingRod: 1, herblore: 0 });
@@ -198,10 +201,10 @@ test("Otto teaches rod fishing first; the bed gives the rod and a leaping fish c
   assert.deepEqual(read(who).said, [T.LEARNED]);
 
   shown = topicsOf(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rodDone, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.rodDone, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   pick(who, shown, T.TOPIC.rodDone);
   assert.equal(stages(who).fishingRod, 3);
-  assert.deepEqual(topicsOf(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(topicsOf(who).options, [T.TOPIC.harpoon, T.TOPIC.herblore, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
 });
 
 test("barehanded fishing waits for Otto's harpoon lesson; a barehanded catch completes it", () => {
@@ -250,13 +253,93 @@ test("barehanded fishing waits for Otto's harpoon lesson; a barehanded catch com
   assert.equal(T.state(who).harpoon, 2);
 
   shown = topicsOf(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoonDone, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoonDone, T.TOPIC.rod, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.harpoonDone);
   assert.ok(shown.said.includes("I sense you have more understanding of harpoons through your studies."));
   assert.equal(T.state(who).harpoon, 3);
   assert.equal(who.sent.varbits.get(T.VARBITS.harpoon), 3);
   assert.equal(allowed(), true);
-  assert.deepEqual(topicsOf(who).options, [T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(topicsOf(who).options, [T.TOPIC.rod, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
+});
+
+// Normal-world rsprox 243/923998 (world 532): brut_miniquest 9613 is 1 at login with the rod section
+// at 2, and rises by one on the tick each section goes 2 to 3 (harpoon at tick 1268: 3 to 4).
+// Finished accounts log in at 10 with all nine sections at 3 (e.g. 239/00002).
+test("brut_miniquest counts every section told to Otto, the Farming two included", () => {
+  const who = player();
+  const miniquest = () => who.sent.varbits.get(T.MINIQUEST_VARBIT);
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 0, "untouched: 0");
+
+  who.setAttribute(T.STATE_ATTRIBUTE, { fishingRod: T.DONE, herblore: T.TOLD, harpoon: T.DONE });
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 2, "begun, herblore told");
+
+  const shown = pick(who, topicsOf(who), T.TOPIC.harpoonDone);
+  assert.ok(shown.said.includes("I sense you have more understanding of harpoons through your studies."));
+  assert.equal(who.sent.varbits.get(T.VARBITS.harpoon), 3);
+  assert.equal(miniquest(), 3, "the harpoon section told: one more");
+
+  who.setAttribute("farming:state", { barbarian: { planting: 3, smashing: 1, autoSmash: true } });
+  api.emitCustomEvent("barbarian-training:farming-stage", { player: who });
+  assert.equal(miniquest(), 4, "Farming's planting section told");
+
+  who.setAttribute("farming:state", { barbarian: { planting: 3, smashing: 3, autoSmash: true } });
+  who.setAttribute(T.STATE_ATTRIBUTE, Object.fromEntries(Object.keys(T.VARBITS).map((section) => [section, T.TOLD])));
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 10, "all nine told: 10 at login");
+
+  const farmingFirst = player();
+  farmingFirst.setAttribute("farming:state", { barbarian: { planting: 1, smashing: 0, autoSmash: false } });
+  api.emitCustomEvent("barbarian-training:farming-stage", { player: farmingFirst });
+  assert.equal(farmingFirst.sent.varbits.get(T.MINIQUEST_VARBIT), 1, "begun with Farming: 1");
+});
+
+// Normal-world rsprox 243/920851 tick 215 (and 242/920531): brut_miniquest 0 to 1 as Otto's
+// first-time "These secrets must, however, wait until you have mastered the basics." opens.
+test("Otto's first-time introduction sets brut_miniquest to 1, and it stays 1 with no section begun", () => {
+  const who = player();
+  const miniquest = () => who.sent.varbits.get(T.MINIQUEST_VARBIT) ?? 0;
+  const definition = core.NpcDefinition.forId(core.NpcIdentifiers.OTTO_GODBLESSED);
+  const event = () => ({ player: who, npc: otto, npcId: core.NpcIdentifiers.OTTO_GODBLESSED, definition, clickType: 1, handled: false });
+  const open = () => { const e = event(); for (const handler of hooks.before) handler(e); return read(who); };
+
+  let shown = open();
+  assert.deepEqual(shown.said, [INTRO_OPENING]);
+  assert.deepEqual(shown.options, [T.INTRO.youThinkSo, T.INTRO.whoAreYou, T.INTRO.notRelated, T.INTRO.tooBusy]);
+  shown = pick(who, shown, T.INTRO.tooBusy);
+  assert.deepEqual(shown.said, [T.INTRO.tooBusy, "Well then, we will talk when you learn to be less impetuous."]);
+  assert.equal(miniquest(), 0, "turned away: still 0");
+  shown = pick(who, open(), T.INTRO.notRelated);
+  assert.deepEqual(shown.said, [T.INTRO.notRelated, "Your scepticism will be your loss."]);
+  assert.equal(miniquest(), 0, "sceptical: still 0");
+
+  shown = open();
+  shown = pick(who, shown, T.INTRO.whoAreYou);
+  // Wiki transcript; Leagues VI rsprox 237/01149 tick 8673 shows the same menu (corroboration only).
+  assert.deepEqual(shown.options, [T.INTRO.youThinkSo, T.INTRO.notRelated]);
+  const refused = pick(who, shown, T.INTRO.notRelated);
+  assert.deepEqual(refused.said, [T.INTRO.notRelated, "Your scepticism will be your loss."]);
+  assert.equal(refused.options, null);
+  assert.equal(miniquest(), 0, "refused after \"Who are you...\": still 0");
+  shown = pick(who, open(), T.INTRO.whoAreYou);
+  // Closed before the last line: not yet.
+  who.chain = null;
+  shown.menu.execute(1);
+  const chain = who.chain;
+  who.chain = null;
+  assert.ok(chain, "the introduction started");
+  assert.equal(miniquest(), 0, "left before \"These secrets must...\": still 0");
+
+  shown = pick(who, open(), T.INTRO.youThinkSo);
+  assert.equal(shown.said.at(-1), "These secrets must, however, wait until you have mastered the basics.");
+  assert.equal(miniquest(), 1, "set as the line opens");
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.rod, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
+  pick(who, shown, T.TOPIC.leave);
+
+  T.loggedIn({ player: who });
+  assert.equal(miniquest(), 1, "no section begun: 1 at login");
+  assert.deepEqual(talk(who).said, ["Good day to you, hearty warrior! May the spirits guide you."], "the introduction only once");
 });
 
 test("a full inventory leaves the rod under the bed", () => {
@@ -290,7 +373,7 @@ test("Herblore: Otto asks for an attack mix, takes it, and every mix is learned"
   assert.equal(who.inv.count("brutal_2doserangerspotion"), 0);
 
   let shown = topicsOf(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herbloreDone, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.herbloreDone, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   shown = pick(who, shown, T.TOPIC.herbloreDone);
   assert.ok(shown.said.includes("I will take that off your hands now. I will say no more than that I am eternally grateful."));
   assert.equal(who.inv.count("brutal_2dose1attack"), 0);
@@ -318,7 +401,7 @@ test("the attack mix hand-in needs the mix carried", () => {
   T.setStage(who, "fishingRod", 3);
   T.setStage(who, "herblore", 2);
   const shown = topicsOf(who);
-  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(shown.options, [T.TOPIC.harpoon, T.TOPIC.herblore, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   assert.ok(pick(who, shown, T.TOPIC.herblore).said.includes("Do you have my potion?"));
   assert.equal(stages(who).herblore, 2);
 });
@@ -351,7 +434,7 @@ test("Otto takes only an attack mix that keeps no restriction", () => {
   who.inv.getItems()[0].setMetaValue(core.Item.UNTRADEABLE_META, true);
   T.setStage(who, "fishingRod", 3);
   T.setStage(who, "herblore", 2);
-  assert.deepEqual(topicsOf(who).options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.herblore, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(topicsOf(who).options, [T.TOPIC.harpoon, T.TOPIC.herblore, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   who.inv.addItem(new core.Item(obj("brutal_2dose1attack"), 1));
   pick(who, topicsOf(who), T.TOPIC.herbloreDone);
   assert.equal(stages(who).herblore, 3);
@@ -443,7 +526,7 @@ test("no menu of Otto's has more than five options", () => {
   const newbie = player();
   const fresh = talk(newbie);
   within(fresh.options, "early training");
-  assert.deepEqual(fresh.options, [T.TOPIC.harpoon, T.TOPIC.firemaking, T.TOPIC.rod, T.TOPIC.farming, T.TOPIC.leave]);
+  assert.deepEqual(fresh.options, [T.TOPIC.harpoon, T.TOPIC.rod, T.TOPIC.firemaking, T.TOPIC.farming, T.TOPIC.leave]);
   const trained = player();
   T.setStage(trained, "pyreShips", 1);
   const later = talk(trained);

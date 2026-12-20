@@ -48,6 +48,6 @@ test("every door path of the SDK takes its option from passName", () => {
   for (const file of ["Sdk.PlayerSdk.js", "Travel.PlayerSdk.js"]) {
     const source = fs.readFileSync(path.join(ROOT, "plugins/player-sdk", file), "utf8");
     assert.doesNotMatch(source, /pay-toll\\\(\\d\+gp\\\)\)\$/i, `${file} picks a door option itself`);
-    assert.match(source, /Doors\.PlayerSdk"\)\.passName\(/, `${file} uses passName`);
+    assert.match(source, /Doors(\.PlayerSdk"\))?\.passName\(/, `${file} uses passName`);
   }
 });

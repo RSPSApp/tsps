@@ -139,7 +139,8 @@ page holds are literals in the units.
 - Symbol 18146 Press: seq 832, loc_anim 4743, sound 1714; +1 "You push the symbol in... You hear a click." and 2590 = 1. Rug 18120 Open: "You open the secret trapdoor.", 2590 = 2, sound 91.
 - Climb-down: "You climb down through the trapdoor.", seq 827, fade out; +3 (t2748) 3626,9618,0, down_stone_stairs 1952, fade in, 2590 = 1 (and stage 80 the first time); 2590 = 0 ten ticks on.
 - Ladder 17986 up (t7298-7315): 2590 = 2, seq 828, fade, sound 1956, +4 3638,3249,0 with "You climb up the ladder.", then 2590 1 and 0.
-- Shortcut door 17973: messagebox "This door is locked." and sound 2402 on its continue (t7323).
+- Shortcut door 17973: messagebox "This door is locked." and sound 2402 on its continue (t7323). It stays locked after the quest (rsprox 395, rev 231, normal world, myq3 320: the same box at (3600,3213), tick 13010).
+- The quest's reward doors 18057 (`myq3_door_shortcut_reward`), the only two placements: (3594,3219) on its tile's south edge and (3625,3223) on its north edge. After the quest Open swaps the door for inviswall 38848 and the open leaf 18058 on the tile across, plays door_open 62 and steps the player through; both are back two ticks later (rsprox 395, 13250-13254, the (3594,3219) door from the south).
 
 ## Errands: Vertida, Veliaf, Drezel, the bush scene, Roald, Aeonisig (80-180)
 
@@ -244,7 +245,7 @@ Where they disagree on rules, the Wiki wins; where the capture shows exact text 
 - Repairs lock movement; the walk to the repair tile is dropped after 12 ticks.
 - A logout mid-push counts as pushed; mid-ride lands at the dock with 40. Climb-down 17960 is Climb-up backwards. After the quest and before Sins of the Father, Board is the fade trip; without the ferries plugin a plain move. The push copies 5x5 chunks (live about 4x5).
 - Route: reverse obstacles' timings (tunnel 18085, shelves 18096/18106/18108, floors, line); the line's walk anim 762 (rsprox hides live's BAS); the 25-Agility refusal text; the 22-Thieving line; a click near a landing walks and is refused; obstacles below 65 give "You're pretty sure you'll get lost..." (Wiki/dump).
-- The pots give no second key once the door is unlocked or a key is held. The rug's Close puts it back. Citizens' sector names are rough bounds. The shortcut doors stay locked.
+- The pots give no second key once the door is unlocked or a key is held. The rug's Close puts it back. Citizens' sector names are rough bounds. The reward door at (3625,3223) opens as the recorded one does, turned to its north edge (no recording of it), and before the quest the reward doors are left to the generic door handling (no recording of either before the quest).
 - A destroyed ladder top resets 2598 to 0 while the ladder is still broken, so the wall gives a new one; one banked or held elsewhere is left alone.
 - Errands: full-bag refusals (message, runes); at 100 the handed-in variant sets 110 after "Hey there. What should I do now?"; a bush scene cut short after its last line counts as seen (130); the busy-Roald talk for 110-139; Aeonisig's Talk-to plays Roald's again-talk for 150-169; a one-option menu gets a Goodbye; Drezel's 180 talk skips its leading `unavailable` marker; the caster is the nearest Aeonisig within 15 tiles.
 - Hassle: notice chance 1 in 150 a tick within 8 tiles, 20 ticks to reach the player, 100-tick cooldown; an unanswered menu is the tithe after 30 ticks (the dump's "after some time"); a walk-off counts on 2583 and the fourth is the tithe; the vyre stays down 6 ticks, then takeoff form and flies; 2580 = 2 means left alone until it drops; no tithe anim; a fight lasts up to 30 ticks or 10 tiles; untimed lines 3 ticks (5 for two-line ones); a teleport out of the mine empties the cart two ticks on; a logout ends the encounter; never for bots.
@@ -279,7 +280,6 @@ Fix these in the dumper or its source overrides, then regenerate; none are patch
 - The music unlocks rely on the area music; the mine's music is left to it.
 - 2577 `myq3_electric_shock` and the inner door's later states are not used.
 - 18145 "Decorated wall" Search, the second table 18084's end, the sector-four bed, cracked wall and fountain stairs (no loc ids), Trader Sven and the cat/juvinate/juvenile talks.
-- The Meiyerditch shortcut doors after completion (live sent no varbit when Safalaan taught them).
 - The Meiyerditch boat 17961 back to Burgh.
 - Post-quest Safalaan and Vertida talks, post-quest lab access, and the hideout chest's tome replacement after A Taste of Hope.
 - The cart deposit's timing against walking; the book's respawn is the ground spawn's, not checked against live's ~7 ticks (t7464).

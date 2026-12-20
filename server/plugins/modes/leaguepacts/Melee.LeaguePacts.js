@@ -134,7 +134,6 @@ const BLOCK_PRAYER = 2;
  * healed with `leagues_6_health_regen`, as hitsplat 6 has no pair for others.
  */
 const REFLECT_SPLAT = Object.freeze({ mine: 18, others: 19 });
-const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
 const REFLECT_SPOTANIM = "leagues_6_fire_shield";
 const HEAL_SPOTANIM = "leagues_6_health_regen";
 /** Heavy melee weapons that are no Blindbag weapon (Wiki, 6 May 2026). */
@@ -442,7 +441,7 @@ function recoilBonus(player) {
 function thornsExperience(player, attacker, damage) {
   if (damage <= 0) return;
   const { Skill } = core;
-  const rate = 4 * (attacker.getCombatXpMultiplier?.() ?? 1);
+  const rate = 4 * (attacker.getCombatXpMultiplier?.(player) ?? 1);
   const held = weapon(player);
   const melee = player.getCombat().getAutocastSpell?.() == null && (held === null || isMeleeWeapon(held));
   const indices = melee ? player.getFightType().getStyle().skill(core.CombatType.MELEE) : [Skill.ATTACK.getIndex()];
@@ -514,10 +513,9 @@ function blockHeal(player, hit) {
   const points = value(player, "shieldBlockHeal");
   // A reflected hit's 0 is no block: on live it never heals (238/04190: 29 of 29 reflects alone).
   if (!points || hit.getTotalDamage() > 0 || reflectedHits.has(hit) || !hasTwoHandedShieldOrOffhand(player)) return;
-  const healed = heal(player, BLOCK_HEAL * points);
-  // The splat only when something healed; the ring every time, at full or capped hitpoints too
-  // (237/04092: the ring with no heal splat on a full bar; review of #6909).
-  if (healed > 0) player.showHitsplat(healed, HEAL_SPLAT);
+  heal(player, BLOCK_HEAL * points);
+  // General.pactHeal shows the splat only when something healed; the ring plays every time, at
+  // full or capped hitpoints too (237/04092: the ring with no heal splat on a full bar; review of #6909).
   graphic(player, HEAL_SPOTANIM);
   const skills = player.getSkillManager();
   const { PRAYER } = core.Skill;

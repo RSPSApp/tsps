@@ -46,7 +46,7 @@
   - **blighted secondary:** `100/(250 − combat)`;
   - **looting bag**, and the imp, goblin and hobgoblin champion scrolls (1/5000).
 - **Ether:** always, 2 to `(⌊√combat⌋ + 1) × 2`, in even amounts.
-- **Placement:** drops land under the revenant for the killer. An amulet of avarice notes everything that can be noted.
+- **Placement:** drops land under the revenant for the killer, put down by NpcDrops (`npc-drops:place`) like any other kill's loot, so a worn ring of wealth with Currency collection on takes the coins into the pack (#8338). An amulet of avarice notes everything that can be noted.
 - **Not included:**
   - the Wilderness Slayer tertiaries (keys, totems);
   - the Ironman "most damage" rule.

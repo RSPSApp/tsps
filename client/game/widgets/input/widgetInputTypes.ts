@@ -21,6 +21,8 @@ export type WidgetInputState = {
     lastHoverHitX: number;
     lastHoverHitY: number;
     lastHoverHitRebuild?: number;
+    /** WidgetManager.scrollCount when the cached hits were taken. */
+    lastHoverHitScroll?: number;
     cachedHoverHits: any[] | null;
     lastHoverListenerCycle: number;
     /** The client cycle the held-widget handlers last ran in. */

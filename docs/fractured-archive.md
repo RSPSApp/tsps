@@ -362,6 +362,7 @@ From the captures of four fights (two to four players) and the Wiki's strategy, 
   - "Divine consequence!": a cross, one vertical lane (both ends) and one horizontal;
   - "Divine judgement!": three in a row from the north, flying a tick apart west to east; or two vertical lanes, both ends.
 - A player walking out of a sword's lane as it flies rolls clear (`tfa_ezekiel_roll`, Wiki and user).
+- **Special attack energy for dodges** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710); 5% since 11 November 2026, [Ezekiel](https://oldschool.runescape.wiki/w/Ezekiel?oldid=15421824)): a roll out of a flying sword's lane restores 5%, once for the swords that fly on the same tick (four swords: 5%; three a tick apart, each dodged: 15%). In the finale, each strike a player rolls clear of restores 5%: a roll since the strike before it (the first: since the barrage began) that ends off the struck tiles. Standing on a tile a strike spares, without rolling, restores nothing. *Estimate:* what "timed correctly" means beyond that; a spectator sees no energy.
 - The finale's blocked tiles are walkable again once he is dead.
 - Players' hits on a sword charge it instead of hurting it (hitsplat 23 and a second bar, headbar 42); the charge raises its damage (Wiki).
 - A sword flying through him: "Agh!", `idle_to_weaken01` and the weakened stance (`weaken01`) for eight ticks, without attacking. All swords missing him heal him (Wiki; 5% here, *estimate*).
@@ -403,6 +404,7 @@ From the captures of five fights (four to five players).
   - ranged attacks seven and eleven ticks in;
   - then a 21-tick cycle from 15: two magic attacks two ticks apart (three for five players) at edge tiles, four ranged attacks four ticks apart from five, three more fires at twelve.
   - Three ticks after each magic attack a Corpse (16687, 62 hitpoints) fades in there (0 to 30 cycles) and walks a tile a tick to him. One that reaches him is absorbed (`xarth_corpse_absorbed_01`, gone two ticks later) and heals him twice the hitpoints it has left (hitsplat 6: 124 for an unhurt one). One killed plays `xarth_corpse_death_01` with the doused flame and goes four ticks later.
+- **His fire shield** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710)): in phase one he is "immune to melee attacks"; melee lands for 0 until phase two, where he "will now also take regular damage from melee attacks". The five recorded fights cannot show it: a spectator sees his hitsplats but not who hit him with what.
 - **Death:** `xarth_death_01` with its graphic. Six ticks later he and the corpses go, his footprint becomes `invisible_type8_nonblocking`, and the room is won.
 - *Estimates:* every damage figure, the fires' burn, whether the smaller explosions hurt (here they don't), where on the edge the corpses rise.
 
@@ -412,7 +414,7 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 
 - The room (level 1) centres on 4127,5673. The hooded figure (16671; met or not by `tfa_ocellus_met`, saved) stands at 4126,5669. "Talk-to" or "Proceed" asks "Begin the challenge?" (*estimate*).
 - **The start:** "Now... ascension...", the entrance closes behind the party, and it becomes the first phase (16674).
-- **Headbars and hitsplats** (captured): in the first phase his headbar is the blue one (headbar 10, 100 wide), and damage on him shows cyan (hitsplats 18 for your own hits, 19 for others'; blocks stay 12 and 13). From the third phase it is headbar 19 (100 wide), showing the shared pool the HUD shows, with the usual hitsplats. Heals show as hitsplat 6: on a player intercepting a crack line, and on him from his soulsplit. Not built: the small heals (2-6) live shows on him in the first phase, whose cause the captures don't show.
+- **Headbars and hitsplats** (captured): in the first phase his headbar is the blue one (headbar 10, 100 wide), and damage on him shows cyan (hitsplats 18 for your own hits, 19 for others'; blocks stay 12 and 13). From the third phase it is headbar 19 (100 wide), showing the shared pool the HUD shows, with the usual hitsplats. Heals show as hitsplat 6: on a player intercepting a crack line, and on him in the final stand after `melee_hybrid` and the Soul Split switch (in `rsprox_transcripts/241/900111, 900112, 900114, 900115, 900116`, zero heals occur at orb expiry +18/+47, while later heals land at +26..+28, +51 and +56 from the first `soul_fragment_start`; spectator views hide owner-only orbs and cannot attribute those later heals between uncollected orbs and unprayed hybrid blasts, so following the Wiki's order we apply any unretrieved Soul Fragment heal on the Soul Split switch at loop ticks 25 and 53, i.e. +22/+50, ahead of the blast heal at +24/+52). Not built: the small heals (2-6) live shows on him in the first phase, whose cause the captures don't show.
 
 **First phase** (blue bar, and a second bar of 96 for his charge):
 - He walks corner to corner anticlockwise, SE (4132,5666), NE (4132,5678), NW (4120,5678), SW (4120,5666), from a random first corner. He shows Protect from Melee while walking (melee does nothing then), and every five ticks throws a fireball (ranged: `phase1_basic_projectile_start`, 4231/4232) or a water ball (magic: `_end`, 4228/4229) at everyone.
@@ -468,7 +470,7 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 
 **The final stand** (one quadrant left, "End..."), a 60-tick loop from three ticks after he arrives (captured):
 - **0:** he rises (`deflect_in`, his stance `deflect_loop` as live's base animation change) with Deflect Melee (head icon 440:15; melee hits on him turn back on the attacker). The "range" arena graphic shows round him (start, its loop again every three ticks, end), and the tiles next to him are void. **2:** `deflect_loop`.
-- **3:** `soul_fragment_start`: he takes half of everyone's health into an orb a few tiles away (shown only to its player; *estimate*), which gives it back once grown (12 ticks). Void bursts mark each player's tile every two ticks, six times, and hit two ticks later anyone still on it (15-16). He takes half damage meanwhile. His levitating fragment graphic (slot 2) shows until he lands, sent again every two ticks as live loops it.
+- **3:** `soul_fragment_start`: he takes half of everyone's health into an orb a few tiles away (shown only to its player; *estimate*), which gives it back once grown (12 ticks); any unretrieved orb despawns when the fragment ends (+18 / +47, loop ticks 21 / 50) without healing then, and heals his pool for the health siphoned into it when he switches to Soul Split after `melee_hybrid` at loop ticks 25 and 53 (+22 / +50 from the first `soul_fragment_start`, following the Wiki's order in [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710), hitsplat 6; `rsprox_transcripts/241/900111, 900112, 900114, 900115, 900116` rule out an expiry-tick heal at +18/+47, while their later heals at +26..+28, +51 and +56 against our +22/+50 orb heal and +24/+52 blast heal cannot be attributed between orbs and blasts because spectator views hide owner-only orbs). Void bursts mark each player's tile every two ticks, six times, and hit two ticks later anyone still on it (15-16). He takes half damage meanwhile. His levitating fragment graphic (slot 2) shows until he lands, sent again every two ticks as live loops it.
 - **21:** he lands (`deflect_out`), the arena graphic ends, the fragment graphic is cleared. No `soul_fragment_end` while risen.
 - **24:** his charged attack, a style at random: the cog (melee), the black hole (magic) or arrows (ranged). Protected, 6-7; otherwise 40-50. A tick on, Soul Split (440:11, until his next deflect): the blast heals him a fifth of what it deals (*estimate*).
 - **31:** on the ground, no deflect animation: Deflect Range (440:16), the "melee" arena graphic, everywhere but next to him void. **34:** the orbs and bursts again (his ground fragment graphic). **50:** `soul_fragment_end`, the arena ends.
@@ -569,6 +571,12 @@ What is left, and what a capture needs to show (as a fighter this time):
 | The items: Obligator's and Zorya's tome's weapon types, Leftovers, the Ascension crossbows and bolts, the elemental fragments, Horn of Bran and Zeal, the Archivist's folio, Rondache, the Living records, and what the shards are for | each item used |
 
 Also missing:
+- The end of the miniquest (#8061): its "Finishing up" conversation, its journal and whatever completes it. The Wiki
+  (The Fractured Archive (miniquest), oldid 15422374) says a full run is needed to complete it, but the run itself does
+  not: in rsprox 241/900111 the completion message (ticks 2690 and 7209) changes neither `tfa_miniquest` (16426) nor
+  `miniquests_completed_count` (14162), and the same account still logs in at 4 and 11 in 241/900112, 900114, 900115 and
+  900116. The recording wins, so a win leaves `tfa_miniquest` at 4. The cache quest row's `endstate` is 8; what sets it
+  needs a capture, likely of the closing conversation.
 - The banker's and the wizard apprentice's dialogue.
 - Mining experience.
 - Practice mode, out on live since 18 November 2026.

@@ -9,7 +9,7 @@
  *   21 (12 with Protect from Missiles), the first at its maximum when it hits.
  * - Below 90% Dawn flies in from the east: three stone blasts every 12 ticks, one on the player's
  *   tile and two near it, up to 12 (1 with Protect from Missiles) and frozen for 4 ticks; a kick
- *   beside her. Below about 65% Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
+ *   beside her. Below two thirds Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
  *   rock on one tile, 10-17 and knocked out for 12.
  * - On the hit that takes him below a third Dusk jumps 3 tiles south and flings the player against
  *   the bell. From then on every attack also sends echoing flames toward the player: a line of

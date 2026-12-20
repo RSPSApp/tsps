@@ -294,10 +294,10 @@ async function play(name) {
       const foe = player.getCombat().getAttacker?.() ?? nearestBot(player);
       if (foe) player.getCombat().attack(foe);
     }
-    if (client && tick === 2) client.write.interactPlayer(bots[0].getIndex(), "Attack");
+    if (client && tick === 2) client.client.write.interactPlayer(bots[0].getIndex(), "Attack");
     if (client && tick === 4) {
       if (name === "frozen_click") humans[0].player.getTimers().registers(core.TimerKey.FREEZE, 25);
-      client.write.walk(3100, 3798);
+      client.client.write.walk(3100, 3798);
     }
     step();
     await new Promise((resolve) => setImmediate(resolve));

@@ -1,5 +1,7 @@
 /**
- * The Phantom Muspah's lair, one per player, as captured: past Secrets of the North the crevice in
+ * The Phantom Muspah's lair, one per player, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources): past Secrets of the North the crevice in
  * the Ghorrock Dungeon (ghorrock_dungeon_cave_entry) copies the lair's map square into an instance
  * and moves the player in behind a fade; three ticks later the Muspah appears, and the escape
  * crevice with it. Leaving it any way - the escape crevice, a teleport, death, logging out - ends

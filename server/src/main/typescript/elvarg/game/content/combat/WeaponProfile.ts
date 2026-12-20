@@ -47,6 +47,8 @@ export interface WeaponCombatProfile {
     doubleStartGraphic?: boolean;
     /** null: none sent, the attack animation carries its own (the cache's frame sounds). */
     attackSound?: Sound | null;
+    /** Swing sounds for a weapon whose sound follows the style's attack type; ahead of `attackSound`. */
+    attackSoundByType?: Partial<Record<AttackTypeName, Sound>>;
     fireSound?: Sound;
     /** The fire sound when a several-arrow weapon looses only one (the dark bow's darkbow_fire). */
     singleFireSound?: Sound;
@@ -120,7 +122,7 @@ export class WeaponProfiles {
      */
     public static attackAnimation(player: Player, fallback: number, againstNpc = false): number {
         const weapon = this.equippedWeapon(player);
-        const attackType = ATTACK_TYPE_NAMES[FightType.resolve(player.getFightType())?.getBonusType() ?? -1];
+        const attackType = this.attackType(player);
         const itemAnimation = weapon.getId() > 0 ? weapon.getDefinition().getAttackAnim(attackType) : -1;
         const fromProfile = (profile: WeaponCombatProfile | undefined) =>
             (againstNpc ? profile?.npcAttackAnimation : undefined) ?? profile?.attackAnimation;
@@ -141,6 +143,16 @@ export class WeaponProfiles {
             ?? (cacheSpeed > 0 ? cacheSpeed : undefined)
             ?? this.byWeapon.get(player.getWeapon())?.attackSpeed
             ?? fallback;
+    }
+
+    /** The profile's swing sound for the style in use: null for none, undefined when it names none. */
+    public static attackSound(player: Player): Sound | null | undefined {
+        const profile = this.get(player);
+        return profile?.attackSoundByType?.[this.attackType(player)] ?? profile?.attackSound;
+    }
+
+    private static attackType(player: Player): AttackTypeName | undefined {
+        return ATTACK_TYPE_NAMES[FightType.resolve(player.getFightType())?.getBonusType() ?? -1];
     }
 
     private static equippedWeapon(player: Player) {

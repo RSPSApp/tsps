@@ -195,9 +195,16 @@ export class Bank extends ItemContainer {
     public static readonly WORN_SLOT_LAST_CHILD = 78;
     public static readonly WORN_SLOT_BANK_OP = 2;
     public static readonly WORN_SLOT_EXAMINE_OP = 10;
-    /** bankmain:incinerator_target (0x36), a drop target that destroys the dragged bank stack. */
+    /** bankmain:incinerator_target (0x36), the drop target: dropping a bank stack on it burns nothing; the client then shows incinerator_confirm. */
     public static readonly INCINERATOR_CHILD = 54;
-    /** `{ player, item, tab, slot, handled }`: a bank stack dropped on the incinerator. */
+    /**
+     * bankmain:incinerator_confirm (0x37): the client shows it itself once a stack is dropped on the
+     * incinerator, and its op 1 (sub = display slot + 1, obj = the stack) is the confirmation. Live
+     * (rsprox_transcripts/232/03219.txt ticks 12202 and 12218): the drag gets no reply, the confirm
+     * click empties the slot. The bank opens it for subs 1-1410 (rev 243, 243/923846.txt line 3028).
+     */
+    public static readonly INCINERATOR_CONFIRM_CHILD = 55;
+    /** `{ player, item, tab, slot, handled }`: a bank stack confirmed on the incinerator. */
     public static readonly INCINERATE_EVENT = "bank:incinerate";
     /** Drops on the empty space after tab N's items report item-grid slot 1428 + N. */
     public static readonly TAB_DROP_SLOT_OFFSET = 1410 + 9 * 2;
@@ -730,9 +737,9 @@ export class Bank extends ItemContainer {
         if (tab !== undefined && (tab < 0 || tab > 9)) return true;
 
         if (targetGroup === Bank.MAIN_INTERFACE_ID && targetChild === Bank.INCINERATOR_CHILD) {
-            // The incinerator destroys bank stacks only. A dragged inventory item must not fall
-            // through to the deposit branch and disappear into the bank instead.
-            if (fromBank) Bank.incinerateDragged(player, drag.sourceSlot, drag.sourceItemId);
+            // Live, the drop only shows the client's own confirm button (INCINERATOR_CONFIRM_CHILD):
+            // nothing burns until that is clicked. A dragged inventory item must not fall through to
+            // the deposit branch and disappear into the bank instead.
             return true;
         }
 
@@ -758,8 +765,8 @@ export class Bank extends ItemContainer {
         return true;
     }
 
-    /** Publishes the bank stack a drag released on the incinerator for the destroy confirmation. */
-    private static incinerateDragged(player: Player, clientSlot: number, itemId: number): void {
+    /** Publishes the bank stack the incinerator's confirm button names, for DestroyItem to burn. */
+    private static incinerate(player: Player, clientSlot: number, itemId: number): void {
         let entry: { tab: number; slot: number; item: Item } | undefined;
         if (player.isSearchingBank()) {
             // Search results are their own display list, not the bank layout: find the actual
@@ -1123,6 +1130,11 @@ export class Bank extends ItemContainer {
         }
 
         if (packet.groupId !== Bank.MAIN_INTERFACE_ID) return false;
+        if (packet.childId === Bank.INCINERATOR_CONFIRM_CHILD) {
+            const { slot, itemId } = packet;
+            if (packet.buttonNum === 1 && slot != null && slot >= 1 && itemId != null) Bank.incinerate(player, slot - 1, itemId);
+            return true;
+        }
         if (packet.childId >= Bank.WORN_SLOT_FIRST_CHILD && packet.childId <= Bank.WORN_SLOT_LAST_CHILD) {
             Bank.wornSlotAction(player, packet.childId, packet.buttonNum);
             return true;
@@ -1545,6 +1557,7 @@ export class Bank extends ItemContainer {
             // drag a tab to reorder. The official client only allows what is enabled here.
             .sendInterfaceFlagsRange((Bank.MAIN_INTERFACE_ID << 16) | Bank.TABS_CHILD,
                 Bank.TAB_BUTTON_SLOT_OFFSET, Bank.TAB_BUTTON_SLOT_OFFSET + 9, Bank.TAB_BUTTON_FLAGS)
+            .sendInterfaceFlagsRange((Bank.MAIN_INTERFACE_ID << 16) | Bank.INCINERATOR_CONFIRM_CHILD, 1, Bank.MAX_SLOTS, 1 << 1)
             .sendInterfaceFlagsRange((Bank.SIDE_INTERFACE_ID << 16) | 3, 0, 27, 3278846)
             .sendInterfaceFlagsRange((Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_WORN_CHILD, 0, 27, Bank.SIDE_WORN_FLAGS)
             .sendVarbit(12393, 1)

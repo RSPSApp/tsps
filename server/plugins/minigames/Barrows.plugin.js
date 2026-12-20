@@ -43,7 +43,10 @@ const FAREWELL_LEASH_TICKS = 1;
 const NO_RETREAT_FLAG = "combat:no-retreat";
 const KEEP_TARGET_FLAG = "combat:keep-target";
 const { MagicCombatMethod } = require("../../src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod");
+const { RangedCombatMethod } = require("../../src/main/typescript/elvarg/game/content/combat/method/impl/RangedCombatMethod");
 const { CombatSpells } = require("../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
+const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
+const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { decodeRegionObjects, initRegionBuildingAnalysisCoreAccess } = require("../world/procedural/RegionBuildingAnalysisUtil.ProceduralRegionStream");
 const CameraShake = require("../interface/CameraShake.plugin");
@@ -778,6 +781,20 @@ class AhrimCombat extends MagicCombatMethod {
   }
 }
 
+class KarilCombat extends RangedCombatMethod {
+  playsOwnAttackSound() {
+    return true;
+  }
+
+  start(npc, target) {
+    super.start(npc, target);
+    // Live sends Karil's crossbow shot as a range-5 area sound at his tile (rev-243 normal
+    // recordings 13a4d17371a943bf84cc50321d52be97 and 31a9052e37cf465e86c9ec9226ab5ea1:
+    // sound_area_v2 id=2695, loops=1, delay=0, range=5).
+    Sounds.playAreaSoundAt(npc, Sound.SHOOT_CROSSBOW, 5);
+  }
+}
+
 /**
  * The chest's rolls. `boost(itemId)` (a league's boosted drops, "drops:chance" with source
  * "Barrows") makes an equipment piece that many times as likely: the equipment roll's chance
@@ -1392,8 +1409,9 @@ module.exports = {
     api.onPlayerDisconnect(cleanupPlayer);
     api.onPlayerLogout(cleanupPlayer);
     api.registerNpcCombatMethodProvider(Npcs.AHRIM_THE_BLIGHTED, AhrimCombat);
+    api.registerNpcCombatMethodProvider(Npcs.KARIL_THE_TAINTED, KarilCombat);
   },
   _test: { rollRewards, searchChest, searchCrypt, chestCount, phaseOf, syncMinimap, processPlayer, dig, useDoor, doorSides, getTunnelMap, getRun, IGNORE_CLIPPING_FLAG,
     answerPuzzle, enterTunnel, doorLeaves, session, trackBrotherAttack, trackBrotherHit, BROTHERS, roomAt,
-    useLockpickOnDoor, inspectLockpick, refuseMoundDig, WARNINGS_ATTRIBUTE, playerDeath, crumbleWarnedLockpickOnDeath, crumbleKeptLockpicksOnDeath },
+    useLockpickOnDoor, inspectLockpick, refuseMoundDig, WARNINGS_ATTRIBUTE, playerDeath, crumbleWarnedLockpickOnDeath, crumbleKeptLockpicksOnDeath, KarilCombat },
 };

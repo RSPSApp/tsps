@@ -82,7 +82,7 @@
   {"id":24774,"location":{"x":3603,"y":3317,"z":0},"amt":1,"respawn":100,"members":true,"description":"Darkmeyer"},
   {"id":22430,"location":{"x":3749,"y":3295,"z":0},"amt":1,"respawn":100,"members":true,"description":"Slepe"},
   {"id":22420,"location":{"x":3722,"y":9733,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
-  {"id":22,"location":{"x":2574,"y":9633,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
+  {"id":22,"location":{"x":2574,"y":9633,"z":0},"amt":1,"respawn":91,"members":true,"description":"UNDIFINED"},
   {"id":243,"location":{"x":2912,"y":9786,"z":0},"amt":1,"respawn":30,"members":true,"description":"UNDIFINED"},
   {"id":243,"location":{"x":2902,"y":9784,"z":0},"amt":1,"respawn":30,"members":true,"description":"UNDIFINED"},
   {"id":243,"location":{"x":2908,"y":9789,"z":0},"amt":1,"respawn":30,"members":true,"description":"UNDIFINED"},
@@ -1327,7 +1327,7 @@
   {"id":10562,"location":{"x":2584,"y":5273,"z":0},"amt":1,"respawn":10,"members":true,"description":"UNDIFINED"},
   {"id":10562,"location":{"x":2584,"y":5276,"z":0},"amt":1,"respawn":10,"members":true,"description":"UNDIFINED"},
   {"id":5341,"location":{"x":2852,"y":10191,"z":0},"amt":1,"respawn":100,"members":true,"description":"Keldagrim"},
-  {"id":24,"location":{"x":2564,"y":9662,"z":0},"amt":1,"respawn":100,"members":true,"description":"East Ardougne"},
+  {"id":24,"location":{"x":2564,"y":9662,"z":0},"amt":1,"respawn":91,"members":true,"description":"East Ardougne"},
   {"id":345,"location":{"x":2861,"y":3928,"z":0},"amt":1,"respawn":100,"members":true,"description":"Weiss"},
   {"id":2134,"location":{"x":3728,"y":3361,"z":0},"amt":1,"respawn":100,"members":true,"description":"Slepe"},
   {"id":2134,"location":{"x":3617,"y":3387,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
@@ -2706,5 +2706,8 @@
   {"id":1944,"location":{"x":1730,"y":3054,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
   {"id":1944,"location":{"x":1735,"y":3056,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
   {"id":1944,"location":{"x":1737,"y":3055,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
-  {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"}
+  {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":2347,"location":{"x":1207,"y":3108,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Hammer — [[Tal Teklan]]"},
+  {"id":960,"location":{"x":1238,"y":3076,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Plank — [[Tlati Rainforest]]"},
+  {"id":8794,"location":{"x":1212,"y":3093,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Saw — [[Tal Teklan]]"}
 ]

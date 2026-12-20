@@ -468,6 +468,11 @@ test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only wher
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a stick trap is no tripwire");
   emit(away, "regicide:trap-passed", { trap: "tripwire" });
   assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), true);
+  // A leaves jump on its own (fresh character, so the stick pass above cannot have done it).
+  const leaves = pactsCharacter(t);
+  emit(leaves, "regicide:trap-passed", { trap: "jump" });
+  assert.equal(done(leaves, "cross-a-trap-in-isafdar"), true, "a leaves jump crosses a trap");
+  assert.equal(done(leaves, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a leaves jump is no tripwire");
   emit(away, "chests:opened", { chest: "Grubby Chest", key: "grubby" });
   assert.equal(done(away, "open-the-varlamore-moon-chest"), false);
   emit(away, "chests:opened", { chest: "Chest", key: "moon" });
@@ -4648,14 +4653,41 @@ test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
   assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
 });
 
-test("a Penguin Agility lap needs all four sections in order", (t) => {
-  const f = pactsCharacter(t, [2634, 4054, 0], [8]);
-  const I = core.ObjectIdentifiers;
-  const hop = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: f.player.getLocation(), object: { getId: () => id, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
-  for (const id of [I.STEPPING_STONE_18, I.ICE, I.SNOW_JUMP]) hop(id);
-  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the icicles were skipped");
-  for (const id of [I.STEPPING_STONE_18, I.STEPPING_STONE_19, I.ICICLES, I.ICE, I.SNOW_JUMP]) hop(id);
+test("a Penguin Agility lap needs its sections in order: the pool, the stones, the ice, then the fence door", async (t) => {
+  const f = pactsCharacter(t, [2653, 4039, 1], [8]);
+  f.player.setAttribute("quest.cold_war.stage", 105);
+  const at = (x, y, z = 1) => { f.player.moveTo(new core.Location(x, y, z)); f.player.needsPlacement = false; };
+  const click = (id, x, y) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: { x, y, z: 1 },
+    object: { getId: () => id, getDefinition: () => undefined, getLocation: () => new core.Location(x, y, 1) }, handled: false });
+  // The fence gate is a pass-through gate in Doors, which asks the quest first (door:toggle).
+  const gate = () => PM.emitCustomEvent("door:toggle", { player: f.player, objectId: 21172, clickType: 1, location: { x: 2652, y: 4039, z: 1 },
+    object: { getId: () => 21172, getLocation: () => new core.Location(2652, 4039, 1) }, handled: false });
+  const random = Math.random;
+  Math.random = () => 0.99; // no slip
+  t.after(() => { Math.random = random; });
+  at(2653, 4039);
+  gate();
+  await ticks(f, 3);
+  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the door alone is no lap");
+  // Out of the crusher pool's exit: section 1.
+  at(2630, 4057, 0);
+  const exit = new core.Location(2629, 4057, 0);
+  f.player.moveTo(exit);
+  PM.emitPlayerLocationChange({ player: f.player, previous: new core.Location(2630, 4057, 0), location: exit });
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()}`);
+  // The last jump stone: section 2.
+  at(2635, 4063);
+  click(21133, 2635, 4065);
+  await ticks(f, 4);
+  // The last glitter: section 3.
+  at(2665, 4070);
+  click(21155, 2664, 4070);
+  await ticks(f, 4);
+  at(2653, 4039);
+  gate();
+  await ticks(f, 3);
   assert.ok(done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+  assert.equal(f.player.getAttribute("cold-war:penguin-laps"), 1);
 });
 
 test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
@@ -4685,6 +4717,44 @@ test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
   assert.equal(inventory.getAmount(31018), 0);
   assert.ok([5074, 22798, 5070, 5071, 5072].some((id) => inventory.getAmount(id) === 1));
   assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+});
+
+// Wiki (Ent seed): one of six results is a clue nest. It names no tier, so the nest is a beginner one; a player
+// who already owns that tier's clue gets another nest, and the other results still come at the other draws.
+test("an ent seed can be exchanged for a clue nest, or another nest for a player who owns that clue", (t) => {
+  const f = pactsCharacter(t);
+  const inventory = f.player.getInventory();
+  const I = core.ItemIdentifiers;
+  const ent = core.NPC.create(core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"), f.player.getLocation().clone());
+  const exchange = () => PM.emitItemOnNpc({ player: f.player, target: ent, item: new core.Item(31018), itemId: 31018,
+    definition: ent.getCurrentDefinition(f.player), npcId: ent.getContentId(f.player), slot: 0, handled: false });
+  const nests = () => [5074, 22798, 5070, 5071, 5072].filter((id) => inventory.getAmount(id) > 0);
+  const nestOrBox = () => [I.CLUE_NEST_BEGINNER_, I.SCROLL_BOX_BEGINNER_].filter((id) => inventory.getAmount(id) > 0);
+  const random = t.mock.method(Math, "random", () => 0.99);
+  inventory.adds(31018, 2);
+  exchange();
+  assert.equal(inventory.getAmount(31018), 1);
+  assert.equal(nestOrBox().length, 1, `the sixth result is a beginner clue nest or scroll box: ${inventory.getItems().map((i) => i?.getId())}`);
+  assert.deepEqual(nests(), [], "no other nest with it");
+  assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+  exchange();
+  assert.equal(inventory.getAmount(31018), 0);
+  assert.equal(nests().length, 1, "owning that tier's clue, the next clue-nest draw gives another nest");
+
+  // After X Marks the Spot the clue nest is a scroll box, and its empty nest falls to the ground.
+  inventory.resetItems();
+  inventory.adds(31018, 1);
+  const dropped = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, payload) => {
+    emit(name, payload);
+    if (name === "quest:is-complete" && payload.key === "x_marks_the_spot") payload.complete = true;
+  });
+  t.mock.method(core.ItemOnGroundManager, "registers", (_player, item) => dropped.push(item.getId()));
+  exchange();
+  assert.deepEqual(nestOrBox(), [I.SCROLL_BOX_BEGINNER_]);
+  assert.deepEqual(dropped, [I.BIRD_NEST_6], "the empty nest drops");
+  random.mock.restore();
 });
 
 test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
@@ -6274,11 +6344,16 @@ test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/ki
 
   const partial=fresh();Storage.store(partial.player,Knapsack.family,cooked,139);
   partial.player.getInventory().adds(item('Logs'),27);
+  const floor=[];
+  t.mock.method(core.ItemOnGroundManager,'registers',(player,dropped)=>{floor.push([player,dropped.getId(),dropped.getAmount()]);});
   catchFish(partial,3);
   assert.equal(Storage.amountOf(partial.player,Knapsack.family,cooked),140);
-  assert.equal(progress(partial),1,'only one accepted; the two rejected leftovers do not count');
+  assert.deepEqual(floor,[[partial.player,cooked,2]],'the two the Knapsack and inventory refuse go on the floor, not lost');
+  assert.equal(progress(partial),3,'one accepted + two on the floor; the old 139 do not count');
   for(let i=0;i<100;i++)catchFish(partial);
-  assert.equal(progress(partial),1,'full container + full inventory emits no further products');
+  assert.equal(progress(partial),3,'full container + full inventory: nothing is cooked, no further products');
+  assert.equal(floor.length,1,'nor dropped');
+  core.ItemOnGroundManager.registers.mock.restore();
   assert.equal(done(partial,task),false);
 
   const rawStored=fresh();

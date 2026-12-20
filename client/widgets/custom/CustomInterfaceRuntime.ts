@@ -595,7 +595,10 @@ export class CustomInterfaceRuntime {
 
     /** The server can drive the query too - prefill, clear, or correct it. */
     handleSetText(uid: number, text: string): boolean {
-        if (this.declaration?.targetComponents?.some((component) => uid === this.uid(component))) {
+        // A declared target names its row, whether the modal or an open overlay declares it.
+        const overlay = this.overlays.get(uid >>> 16)?.declaration;
+        if (this.declaration?.targetComponents?.some((component) => uid === this.uid(component))
+            || overlay?.targetComponents?.includes(uid & 0xffff)) {
             const widget = this.deps.widgetManager.getWidgetByUid(uid);
             if (widget) {
                 const name = sanitize(text);

@@ -100,9 +100,26 @@ export class ShopManager {
     private static liveInventories: Map<number, string> | null = null;
     /**
      * Enums script 5022 (shop_hide_quantity) reads: an inventory marked in either has infinite
-     * stock, drawn with no counts. Such a shop also has no "Buy 50" (script 1074's boolean).
+     * stock, drawn with no counts, and a purchase never lowers its stock. Such a shop also has no
+     * "Buy 50" (script 1074's boolean).
      */
     private static readonly INFINITE_STOCK_INVENTORY_ENUMS = [4824, 5412];
+    /**
+     * The fixed count live still sends each item of an infinite-stock inventory. The enums only say
+     * it never goes down; the number is the inventory's own, all from normal-world recordings:
+     * farmer_supplies 500 (rsprox 231/03030 t3339: a compost bought leaves it at 500),
+     * efaritay_weapon_shop 500 (239/04273), dt2_vault_shop 1 (232/03168 t13638, still 1 after the
+     * t13994 purchase; enum 4824 like the other two).
+     */
+    private static readonly INFINITE_STOCK_COUNTS = new Map([
+        ["farmer_supplies", 500], ["efaritay_weapon_shop", 500], ["dt2_vault_shop", 1],
+    ]);
+    /**
+     * Every pub inventory (enum 5412) sends 100: pub_auburnvale 232/03127, pub_deepfin 235/00935,
+     * pub_pandemonium_2 235/00910, normal worlds; the unrecorded pubs share their enum.
+     */
+    private static readonly PUB_INVENTORY_ENUM = 5412;
+    private static readonly PUB_STOCK_COUNT = 100;
     private static readonly QUANTITY_BY_MODE = [0, 1, 5, 10, 50];
     private static readonly QUANTITY_MODE_ATTRIBUTE = "shop:quantity-mode";
     private static readonly POINTS_ATTRIBUTE = "shop:points";
@@ -397,7 +414,7 @@ export class ShopManager {
             // must still hold the item the client showed there.
             if (!item || (packet.itemId != null && packet.itemId > 0 && packet.itemId !== item.itemId)) return true;
             if (examine) {
-                examineItem(player, item.itemId, item.amount);
+                examineItem(player, item.itemId, this.infiniteStockCount(shop!.definition.getId()) ?? item.amount);
             } else {
                 this.handleItemContainerAction(player, {
                     kind: amount != null ? "buy_sell" : "value",
@@ -435,11 +452,14 @@ export class ShopManager {
     } | null {
         const shop = this.currentShop(player);
         if (!shop) return null;
+        // The count the client is sent (an infinite-stock shop's fixed one), not the stored stock.
+        const fixedCount = this.infiniteStockCount(shop.definition.getId());
         return {
             name: shop.definition.getName(),
             currency: this.currencyName(shop.definition.getCurrency()),
             stock: this.displayEntries(shop, player).map((entry) => ({
-                ...entry, price: this.buyPrice(player, shop, ItemDefinition.forId(entry.itemId)),
+                ...entry, amount: fixedCount ?? entry.amount,
+                price: this.buyPrice(player, shop, ItemDefinition.forId(entry.itemId)),
             })),
         };
     }
@@ -553,12 +573,13 @@ export class ShopManager {
         const opening =
             !this.isOpen(player);
 
+        const fixedCount = this.infiniteStockCount(shop.definition.getId());
         const stock = this.displayEntries(shop, player).map((entry, slot) => {
             const definition = ItemDefinition.forId(entry.itemId);
             const price = definition ? this.buyPrice(player, shop, definition) : 0;
             return {
-                slot, itemId: entry.itemId, quantity: entry.amount,
-                defaultQuantity: shop.originalAmounts.get(entry.itemId) ?? 0,
+                slot, itemId: entry.itemId, quantity: fixedCount ?? entry.amount,
+                defaultQuantity: fixedCount ?? shop.originalAmounts.get(entry.itemId) ?? 0,
                 priceEach: price, sellPrice: definition ? this.sellPrice(shop, definition, player) : 0,
             };
         });
@@ -607,9 +628,27 @@ export class ShopManager {
      * (script 5022's enums), as in the recorded Farming Supplies and The Pandemonium calls.
      */
     public static offersBuyFifty(shopId: number): boolean {
+        return !this.hasInfiniteStock(shopId);
+    }
+
+    /** Whether a shop's inventory is in script 5022's enums: infinite stock that never sells down. */
+    public static hasInfiniteStock(shopId: number): boolean {
         const inventoryId = this.inventoryId(shopId);
-        if (inventoryId === this.SHOP_WIRE_INVENTORY) return true;
-        return !this.INFINITE_STOCK_INVENTORY_ENUMS.some((id) => CacheDefinitions.getEnumValues(id).get(inventoryId) === 1);
+        if (inventoryId === this.SHOP_WIRE_INVENTORY) return false;
+        return this.INFINITE_STOCK_INVENTORY_ENUMS.some((id) => CacheDefinitions.getEnumValues(id).get(inventoryId) === 1);
+    }
+
+    /**
+     * The fixed count an infinite-stock shop sends for every item (its inventory's, see
+     * INFINITE_STOCK_COUNTS and PUB_STOCK_COUNT), or null when it shows its own stock: a shop
+     * with real stock, or an infinite-stock inventory with no recorded count.
+     */
+    public static infiniteStockCount(shopId: number): number | null {
+        if (!this.hasInfiniteStock(shopId)) return null;
+        const inventoryId = this.inventoryId(shopId);
+        const count = this.INFINITE_STOCK_COUNTS.get(CacheDefinitions.getInventoryNames().get(inventoryId) ?? "");
+        if (count != null) return count;
+        return CacheDefinitions.getEnumValues(this.PUB_INVENTORY_ENUM).get(inventoryId) === 1 ? this.PUB_STOCK_COUNT : null;
     }
 
     /**
@@ -1039,6 +1078,10 @@ export class ShopManager {
      * asks the same event with `selling: true` (sellItem).
      */
     private static takeStock(player: any, shop: RuntimeShop, itemId: number, amount: number): number {
+        // An infinite-stock shop never sells down (script 5022's enums, INFINITE_STOCK_INVENTORY_ENUMS).
+        if (this.hasInfiniteStock(shop.definition.getId())) {
+            return Math.min(shop.stock.get(itemId) ?? 0, this.normalizeAmount(amount));
+        }
         const request = { player, shopId: shop.definition.getId(), itemId, amount, keep: false };
         PluginManager.emitCustomEvent("shop:keep-stock", request);
         if (!request.keep) return this.removeStock(shop, itemId, amount);

@@ -24,6 +24,7 @@ import { GameConstants } from "../../../GameConstants";
 import { Animation } from "../../../model/Animation";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import type { NpcSpawnLineage } from "./NpcSpawnLineage";
+import { measuredRegenTicks } from "./NpcRegenRates";
 import type { NpcTypeCustomisationView } from "../../../../net/protocol/ClientProtocol";
 
 /**
@@ -202,8 +203,8 @@ export class NPC extends Mobile {
     private hitpointsLocked: boolean = false;
     /** The headbar (healthbar config id and its width) shown over this NPC, when not the default. */
     private healthBarOverride: { id: number; width: number } | null = null;
-    /** Scales the combat XP players get for damaging this NPC (OSRS gives some bosses less). */
-    private combatXpMultiplier: number = 1;
+    /** A plugin's own combat XP multiplier for this NPC, in place of getCombatXpMultiplier's default; null for none. */
+    private combatXpMultiplier: number | null = null;
     private readonly drainedLevels = new Map<Skill, { level: number; cycle: number }>();
     private statDrainImmune = false;
     /** Optional encounter-owned minimum combat levels; the default remains zero. */
@@ -215,6 +216,8 @@ export class NPC extends Mobile {
     private hitpointRegenClock = 0;
     /** Ticks per level a drained stat, or a hitpoint, comes back; a boss can restore faster (the Corporeal Beast). */
     private statRestoreTicks = NPC.STAT_RESTORE_TICKS;
+    /** The cycle regeneration was paused at (pauseRegeneration), or null while it runs. */
+    private regenerationPausedAt: number | null = null;
 
     constructor(id: number, position: Location) {
         super(position)
@@ -225,6 +228,10 @@ export class NPC extends Mobile {
             this.setHitpoints(this.hitpoints = 10);
         } else {
             this.setHitpoints(this.getDefinition().getHitpoints());
+            // A monster with a measured regen interval (Greater Nechryael 5, lesser demon 20...);
+            // an encounter plugin may still set its own after spawn.
+            const measured = measuredRegenTicks(this.getDefinition().getName());
+            if (measured !== undefined) this.statRestoreTicks = measured;
         }
     }
     private static NPC_IMPLEMENTATION_MAP: Map<number, any>;
@@ -462,9 +469,12 @@ export class NPC extends Mobile {
             // doing - fighting, walking home or idle - so a reset monster keeps its damage. The
             // interval is the stat one: measured NPC regen rates list the same hitpoint and stat
             // rate for every NPC that regenerates both, 100 ticks unless listed (Wiki,
-            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly").
+            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly"); the
+            // listed ordinary monsters are in data/definitions/npc-regen-rates.json, encounter
+            // rates in their plugins.
             // "combat:no-regen": an NPC that doesn't regenerate hitpoints (Nex, Vet'ion's hounds).
-            if (++this.hitpointRegenClock >= this.statRestoreTicks) {
+            // A paused NPC (pauseRegeneration: Zulrah under the swamp) keeps its clock where it stopped.
+            if (this.regenerationPausedAt === null && ++this.hitpointRegenClock >= this.statRestoreTicks) {
                 this.hitpointRegenClock = 0;
                 if (this.hitpoints > 0 && !this.hitpointsLocked && !this.hasFlag("combat:no-regen")
                     && this.hitpoints < this.getMaxHitpoints()) {
@@ -680,7 +690,7 @@ export class NPC extends Mobile {
         const base = this.getMaxLevel(skill);
         const drained = this.drainedLevels.get(skill);
         if (!drained) return base;
-        const restored = Math.max(0, Math.floor((World.getProcessCycle() - drained.cycle) / this.statRestoreTicks));
+        const restored = Math.max(0, Math.floor((this.regenerationCycle() - drained.cycle) / this.statRestoreTicks));
         drained.level = Math.min(base, drained.level + restored);
         drained.cycle += restored * this.statRestoreTicks;
         if (drained.level === base) this.drainedLevels.delete(skill);
@@ -706,7 +716,7 @@ export class NPC extends Mobile {
         const base = this.getMaxLevel(skill);
         if (this.statDrainImmune && level < base) return;
         this.getCurrentLevel(skill);
-        const cycle = this.drainedLevels.get(skill)?.cycle ?? World.getProcessCycle();
+        const cycle = this.drainedLevels.get(skill)?.cycle ?? this.regenerationCycle();
         level = this.previewCurrentLevel(skill, level);
         if (level === base) this.drainedLevels.delete(skill);
         else this.drainedLevels.set(skill, { level, cycle });
@@ -739,6 +749,32 @@ export class NPC extends Mobile {
 
     public setStatRestoreTicks(ticks: number): void {
         this.statRestoreTicks = Math.max(1, Math.trunc(ticks));
+    }
+
+    /**
+     * Stops hitpoint and drained-stat regeneration where it stands until resumeRegeneration,
+     * which carries on from the same point (Wiki, User:Orion/Regen: Zulrah's regen pauses
+     * during its phase transitions). Pausing twice keeps the first pause.
+     */
+    public pauseRegeneration(): void {
+        if (this.regenerationPausedAt === null) this.regenerationPausedAt = World.getProcessCycle();
+    }
+
+    /** Resumes regeneration: drained stats owe nothing for the paused cycles. */
+    public resumeRegeneration(): void {
+        if (this.regenerationPausedAt === null) return;
+        const paused = Math.max(0, World.getProcessCycle() - this.regenerationPausedAt);
+        for (const drained of this.drainedLevels.values()) drained.cycle += paused;
+        this.regenerationPausedAt = null;
+    }
+
+    public isRegenerationPaused(): boolean {
+        return this.regenerationPausedAt !== null;
+    }
+
+    /** The cycle drained stats restore against: the pause's own while regeneration is paused. */
+    private regenerationCycle(): number {
+        return this.regenerationPausedAt ?? World.getProcessCycle();
     }
 
     /** Wiki NPC damage formula; configured caps still bound scripted attacks. */
@@ -1367,12 +1403,35 @@ export class NPC extends Mobile {
         return this.healthBarOverride;
     }
 
-    public setCombatXpMultiplier(multiplier: number): void {
+    /** Replaces this NPC's default combat XP multiplier (never multiplies it); null goes back to the default. */
+    public setCombatXpMultiplier(multiplier: number | null): void {
         this.combatXpMultiplier = multiplier;
     }
 
-    public getCombatXpMultiplier(): number {
-        return this.combatXpMultiplier;
+    /**
+     * What the per-damage combat and Hitpoints XP a player gets for damaging this NPC is multiplied
+     * by (docs/combat-xp-bonus.md): a plugin's own value, else its current form's hand-set bonus
+     * (npc-combat-xp-bonuses.json), else the Wiki's formula on the stats of that form
+     * (Combat, revision 15419318, "PvM bonus experience", Mod Ash's
+     * correction of 19 April 2025). A result below 1 becomes 1: the Wiki gives 0% to the weak
+     * monsters whose result is negative, Cow (Nightmare Zone) Hard Mode (-2.5% if truncated) too.
+     * Levels and bonuses are the form's own, or its combat override's; drains do not change them.
+     * `player` resolves the form a multi-NPC shows that player (a nameless parent spawned in the world).
+     * osrsreboxed-db's scripts/monsters/combat_xp_bonuses.py picks the hand-set rows with the same
+     * formula, so a change to it needs the same change there.
+     */
+    public getCombatXpMultiplier(player?: Player): number {
+        if (this.combatXpMultiplier !== null) return this.combatXpMultiplier;
+        const definition = (player && this.getCurrentDefinition(player)) || this.getCurrentDefinition();
+        const handSet = definition?.getCombatXpBonus?.();
+        if (handSet != null) return (100 + handSet) / 100;
+        const stats = definition?.getStats();
+        if (!stats) return 1;
+        const level = (slot: number) => stats[slot] ?? 0;
+        const averageLevel = Math.floor((level(0) + level(1) + level(2) + Math.min(this.getMaxHitpoints(), 2000)) / 4);
+        const averageDefenceBonus = Math.floor((level(10) + level(11) + level(12)) / 3);
+        const steps = Math.floor((39 * averageLevel * (averageDefenceBonus + level(6) + level(5))) / 200000);
+        return steps > 0 ? 1 + steps / 40 : 1;
     }
 
     /**

@@ -138,7 +138,11 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
       sir/madam.
     - **Whose patches:** a Farming Guild gardener whose Pay option names its patch ("Pay (Redwood tree)") looks after
       that patch type only. Any other patch belongs to the nearest gardener who could look after it, so Alan, Nikkie,
-      Taylor, Alexandra and each Fossil Island squirrel keep to their own.
+      Taylor, Alexandra and each Fossil Island squirrel keep to their own. A gardener reaches patches within 10 tiles,
+      except Alan, who looks after the Guild's allotments, cactus and bush only and reaches 15 tiles (the cactus is
+      13 tiles from his spawn, the southern allotment 11; Wiki, Alan (Farming Guild)). His question is "I might -
+      which patch were you thinking of?" with "The Cactus Patch|The Northern Allotment Patch|The Southern Allotment
+      Patch|The Bush Patch" (Transcript:Alan (Farming Guild)).
     - **Wiki answers** (Transcript:Kragen, Transcript:Fayeth): "No, that's too much." and an empty inventory give
       "Well, I'm not wasting my time for free.", after "I'm afraid I don't have any (enough) of those at the
       moment." when the player has none (or not enough). Other states have their own lines:

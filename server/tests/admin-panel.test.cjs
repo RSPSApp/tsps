@@ -564,6 +564,16 @@ test("Character uses canonical prayer unlocks and protects delayed actions and o
   assert.equal(f.other.getHitpoints(), 10);
 });
 
+test("Testing refuses an unknown spellbook key with the standard message, not a prototype lookup", async t => {
+  const f = fixture(t, Rights.OWNER);
+  const Testing = require("../plugins/tools/adminpanel/Testing.AdminPanel");
+  const api = { ...PluginManager.createApi("AdminPanelTesting"), core };
+  for (const key of ["book:toString", "book:constructor", "book:__proto__", "book:NOPE"]) {
+    await assert.rejects(Testing.apply(api, f.actor, f.target, { testing: key, option: 0 }),
+      error => error.status === 400 && error.message === "Choose an available testing action.", key);
+  }
+});
+
 test("Testing opens only the actor's bank and obeys its command permission", async t => {
   const f = fixture(t, Rights.OWNER); f.open(); f.tab(TAB.TESTING);
   let opened = 0; f.actor.getBank = () => ({ open() { opened++; f.actor.setInterfaceId(12); } });
@@ -995,6 +1005,27 @@ function dragContainer(f, source, destination, sourceItemId, targetItemId=65535)
   const event={player:f.actor,packet:{type:'widget_drag',sourceWidgetId:uid(source),targetWidgetId:uid(destination),sourceSlot:-1,targetSlot:-1,sourceItemId,targetItemId},handled:false};
   f.events.get('player:widget-action')(event); assert.equal(event.handled,true);
 }
+test("an admin cannot view a higher-ranked player's inventory, equipment or bank", t => {
+  const f = fixture(t);
+  f.target.setRights(Rights.OWNER);
+  f.target.getInventory().setItem(0, new core.Item(I.BRONZE_ARROW, 8));
+  f.target.getBank(0).setItem(0, new core.Item(I.COINS, 1234));
+  f.open(); f.choose("TargetOne");
+  for (const [section, start] of [[SECTION.INVENTORY, V.INVENTORY_START], [SECTION.EQUIPMENT, V.EQUIPMENT_START], [SECTION.BANK, V.BANK_START]]) {
+    f.actor.messages.length = 0;
+    f.section(section);
+    assert.equal(f.actor.items.has(uid(start)), false);
+    assert.equal(f.actor.hidden.get(uid(section === SECTION.BANK ? V.BANK_VIEW : V.VIEW)), true);
+    assert.match(f.actor.messages.at(-1), /cannot view a higher-ranked player's inventory, equipment or bank/);
+  }
+  f.target.setRights(Rights.ADMINISTRATOR);
+  f.section(SECTION.BANK);
+  assert.deepEqual(f.actor.items.get(uid(V.BANK_START)), [I.COINS, 0, 1234], "equal rank still sees the bank");
+  f.target.setRights(Rights.OWNER);
+  f.section(SECTION.SKILLS); f.section(SECTION.BANK);
+  assert.equal(f.actor.items.has(uid(V.BANK_START)), false, "a promoted target's shown items are cleared");
+});
+
 test('native inventory empty slots, quantities, slot actions and metadata-preserving drags work', async t => {
   const f=fixture(t,Rights.OWNER); f.open(); f.choose('TargetOne'); f.section(SECTION.INVENTORY);
   f.click(V.INVENTORY_START+9); f.socket('Bronze arrow');

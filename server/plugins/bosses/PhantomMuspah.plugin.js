@@ -1,7 +1,9 @@
 /**
  * The Phantom Muspah (https://oldschool.runescape.wiki/w/Phantom_Muspah), from
- * plugins/bosses/data/phantom-muspah.json, as captured: its lair past Secrets of the North (an
- * instance of the player's own), its five forms, spikes, Homing spikes, Lightning clouds, the
+ * plugins/bosses/data/phantom-muspah.json, as the Leagues V and Grid Master recordings show
+ * (special-world, corroboration only: no normal-world recording of the boss exists;
+ * docs/phantom-muspah.md, Sources): its lair past Secrets of the North (an instance of the player's
+ * own), its five forms, spikes, Homing spikes, Lightning clouds, the
  * shockwave and prayer shield, corruption, and the loot. Each part lives in ./phantommuspah/.
  * Secrets of the North's Strange Creature is the same fight (StrangeCreature.PhantomMuspah).
  * See docs/phantom-muspah.md.

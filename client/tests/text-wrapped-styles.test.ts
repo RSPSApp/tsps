@@ -40,6 +40,15 @@ assert.equal(styled[1][0].shadow, 0x00ff00);
 assert.equal(styled[1][0].underline, 0x0000ff);
 assert.equal(styled[1][0].strikethrough, 0x800000);
 
+// <str=colour> strikes through in that colour and draws no tag. Grid Master's reward popup (client
+// script 8167) crosses out the mastery effects a player already has this way.
+const owned = parseWrappedOsrsMarkup(["<col=9f9f9f><str=9f9f9f>Every 5th Ranged hit, heal 5", "hitpoints.</str></col> new"], DEFAULT);
+assert.equal(textOf(owned[0]), "Every 5th Ranged hit, heal 5");
+assert.equal(owned[0][0].strikethrough, 0x9f9f9f);
+assert.equal(textOf(owned[1]), "hitpoints. new");
+assert.equal(owned[1][0].strikethrough, 0x9f9f9f, "the strikethrough carries to the next line");
+assert.equal(owned[1][1].strikethrough, -1, "</str> ends it");
+
 // Separate calls still start from the default: only lines of one text share styles.
 assert.equal(colourOf(parseWrappedOsrsMarkup(["fresh"], DEFAULT)[0], "fresh"), DEFAULT);
 

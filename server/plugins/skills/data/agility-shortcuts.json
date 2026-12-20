@@ -1178,7 +1178,7 @@
       "requires": [
         {
           "skills": {"agility":79},
-          "quest": {"key":"legends_quest","message":"You need to complete Legends' Quest to use this shortcut."}
+          "quest": {"key":"legends_quest","message":{"mesbox":"The vine looks extremely weak. It's not going to be able to support you."}}
         }
       ],
       "script": "karamjaVines",
@@ -2569,8 +2569,11 @@
       "object": 34397,
       "at": [1324,3778,0],
       "level": 29,
+      "busy": true,
+      "note": "rsprox local 1002943, 1002734 and 19 more (rev 231-243): exactmove 3777->3785 over 120 cycles facing north (angle 1024), human_climbing_loop, climbing_loop x5 delay 5, BUSY on; the animation resets and BUSY clears 5 ticks after the move starts",
       "steps": [
-        {"move":[1324,3785],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
+        {"sound":2454,"loops":5,"delay":5},
+        {"move":[1324,3785],"anim":"CLIMB_LOOP","speed":[0,120],"ticks":5,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2579,8 +2582,9 @@
       "object": 34397,
       "at": [1324,3784,0],
       "level": 29,
+      "unverified": "no recording climbs down; the player faces the mountain (north) as on the way up, as players report (issue #5158) and the Wyrmscraig cliff is captured both ways",
       "steps": [
-        {"move":[1324,3777],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
+        {"move":[1324,3777],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2590,10 +2594,14 @@
       "at": [1324,3788,0],
       "level": 62,
       "levelMessage": "You need an Agility level of 62 to climb these rocks.",
+      "busy": true,
+      "note": "rsprox local 1002943 and 5 more (rev 231-243): exactmove 3787->3790 over 60 cycles with climbing_loop x3, the walk to 3791, exactmove 3791->3795 over 90 cycles with climbing_loop x4, both facing north (angle 1024) with human_climbing_loop, BUSY for the climb",
       "steps": [
-        {"move":[1324,3790],"anim":"CLIMB_ROCKS","speed":[0,60]},
+        {"sound":2454,"loops":3,"delay":5},
+        {"move":[1324,3790],"anim":"CLIMB_LOOP","speed":[0,60],"dir":"north"},
         {"walk":[[1324,3791]]},
-        {"move":[1324,3795],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2},
+        {"sound":2454,"loops":4,"delay":5},
+        {"move":[1324,3795],"anim":"CLIMB_LOOP","speed":[0,90],"ticks":2,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2603,10 +2611,11 @@
       "at": [1324,3794,0],
       "level": 62,
       "levelMessage": "You need an Agility level of 62 to climb these rocks.",
+      "unverified": "no recording climbs down; the player faces the mountain (north) as on the way up, as players report (issue #5158) and the Wyrmscraig cliff is captured both ways",
       "steps": [
-        {"move":[1324,3791],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2},
+        {"move":[1324,3791],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2,"dir":"north"},
         {"walk":[[1324,3790]]},
-        {"move":[1324,3787],"anim":"CLIMB_ROCKS","speed":[0,60]},
+        {"move":[1324,3787],"anim":"CLIMB_ROCKS","speed":[0,60],"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -3939,8 +3948,8 @@
       "at": [3334,10119,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3333,10119,0],[3336,10119,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3334,10118,0],[3334,10122,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (2)",
@@ -3948,8 +3957,8 @@
       "at": [3334,10121,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3334,10118,0],[3334,10123,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3334,10118,0],[3334,10122,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (3)",
@@ -3957,8 +3966,8 @@
       "at": [3342,10149,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10153,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3342,10148,0],[3342,10154,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (4)",
@@ -3966,8 +3975,8 @@
       "at": [3342,10153,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10155,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3342,10148,0],[3342,10154,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (5)",
@@ -3975,8 +3984,8 @@
       "at": [3434,10091,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10093,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3434,10090,0],[3434,10094,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (6)",
@@ -3984,8 +3993,8 @@
       "at": [3434,10093,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10095,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3434,10090,0],[3434,10094,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (7)",
@@ -3993,8 +4002,8 @@
       "at": [3435,10112,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10112,0],[3436,10112,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3435,10111,0],[3435,10116,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (8)",
@@ -4002,8 +4011,8 @@
       "at": [3435,10115,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3435,10111,0],[3435,10117,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3435,10111,0],[3435,10116,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Tight gap (North Iorwerth Dungeon)",

@@ -230,6 +230,11 @@ function setupCost(f, kind, name) {
   return cost;
 }
 
+/** The runes nexus destination `id` costs, put in the inventory (an add is refused without them). */
+function giveRunes(f, id) {
+  for (const [item, amount] of Nexus.destinations().get(id).runes) f.p.getInventory().add(new core.Item(item, amount), false);
+}
+
 test('chamber: 99 noted bananas cannot pay the 100-banana cost', async t => {
   const f = actor(t, 'chamber', { rescued: true }), existing = seedExisting(f, 'chamber');
   const cost = setupCost(f, 'chamber', 'ape atoll teleport');
@@ -347,6 +352,7 @@ test('nexus: a destination dropped on the slotted panel (no row) is added after 
   const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
   const panel = core.CacheDefinitions.getComponentId('telenexus:list2');
   const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  giveRunes(f, first); giveRunes(f, second);
   // A live client dragging onto an empty nexus reports the list's panel and no slot (65535).
   for (const id of [second, first]) {
     await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: panel,
@@ -368,10 +374,75 @@ test('nexus: a destination dropped on a slotted row with no gap open goes in the
   const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
   const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
   const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  giveRunes(f, d);
   await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
     sourceSlot: rowOf(d), targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
   f.conn.processTurnPackets();
   assert.deepEqual([temp(1), temp(2), temp(3), temp(4)], [a, b, c, d]);
+});
+
+// rsprox 238/04248 tick 209 (rev 238, normal world 367, no runes held): dropping Waterbirth Island
+// on slotted row 5 printed the refusal below and changed no temp slot.
+test('nexus: a destination dropped without its runes is refused and changes no slot', async t => {
+  const f = actor(t, 'nexus');
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  const [a, b] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  const waterbirth = [...Nexus.destinations().values()].find(d => d.name === 'Waterbirth Island');
+  assert.ok(waterbirth);
+  f.p.setAttribute('construction:nexus', { slots: [a, b], left: 0 });
+  nexusOpen(f);
+  const rowOf = id => [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === id)?.[0];
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  const drop = async () => {
+    await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
+      sourceSlot: rowOf(waterbirth.id), targetSlot: 2, sourceItemId: -1, targetItemId: -1 }]);
+    f.conn.processTurnPackets();
+  };
+  await drop();
+  assert.deepEqual(messages, ['To use Waterbirth Island as a destination:<br>You need 1000 x law runes.<br>'
+    + 'You need 2000 x astral runes.<br>You need 1000 x water runes.<br>']);
+  assert.deepEqual([temp(1), temp(2), temp(3)], [a, b, 0]);
+  // Ours: with some of the runes held, only the short ones are listed.
+  messages.length = 0;
+  f.p.getInventory().add(new core.Item(563, 1000), false);
+  f.p.getInventory().add(new core.Item(9075, 1999), false);
+  await drop();
+  assert.deepEqual(messages, ['To use Waterbirth Island as a destination:<br>You need 2000 x astral runes.<br>'
+    + 'You need 1000 x water runes.<br>']);
+  assert.deepEqual([temp(1), temp(2), temp(3)], [a, b, 0]);
+  messages.length = 0;
+  f.p.getInventory().add(new core.Item(9075, 1), false);
+  f.p.getInventory().add(new core.Item(555, 1000), false);
+  await drop();
+  assert.deepEqual(messages, []);
+  assert.deepEqual([temp(1), temp(2), temp(3)], [a, b, waterbirth.id]);
+});
+
+test('nexus: a saved destination removed and dropped back needs no runes (Done charges nothing for it)', async t => {
+  const f = actor(t, 'nexus');
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  const waterbirth = [...Nexus.destinations().values()].find(d => d.name === 'Waterbirth Island');
+  const [a] = [...core.CacheDefinitions.getEnumValues(1375).values()];
+  f.p.setAttribute('construction:nexus', { slots: [a, waterbirth.id], left: 0 });
+  nexusOpen(f);
+  const rowOf = id => [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === id)?.[0];
+  const slotted = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const unslotted = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const panel = core.CacheDefinitions.getComponentId('telenexus:list1');
+  const temp = n => f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(`poh_nexus_tele_${n}_temp`));
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: slotted, targetWidgetId: panel,
+    sourceSlot: 2, targetSlot: 65535, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual([temp(1), temp(2)], [a, 0]);
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: unslotted, targetWidgetId: slotted,
+    sourceSlot: rowOf(waterbirth.id), targetSlot: 2, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual(messages, []);
+  assert.deepEqual([temp(1), temp(2)], [a, waterbirth.id]);
 });
 
 // rsprox 238/04248 line 9437 and 230/02894 ticks 849-850, 927: a slotted row dropped on the

@@ -155,6 +155,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const BIT_CREWMEMBER_FAVOUR_ASKED = 1 << 5;
   const BIT_CRAFTING_FAVOUR_ASKED = 1 << 6;
   const BIT_BETTY_TOLD = 1 << 7;
+  // Her standard page's one-time option after the quest, and its condition's step id in the dialogue export.
+  const BETTY_DECIPHER_OPTION = "I managed to decipher those notes.";
+  const BETTY_DECIPHER_OPTION_ID = "G1IsnU";
   const BIT_GIVEN_SAILS = 1 << 8;
   const BIT_FIXED_SAILS = 1 << 9;
   const BIT_GIVEN_NOTES = 1 << 10;
@@ -559,6 +562,11 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Answers the wiki prose conditions from the player's quest state. */
   function answerCondition(event) {
+    // Betty's standard page: "I managed to decipher those notes." (Transcript:Betty: "One time after Ethically Acquired
+    // Antiquities:"); rsprox 226/01698 t2773 and 230/02884 t7361 offer it with the quest done. Choosing it sets 11202.
+    if (event.npcId === NpcIdentifiers.BETTY && event.stepId === BETTY_DECIPHER_OPTION_ID) {
+      return quest.isComplete(event.player) && !hasFlag(event.player, BIT_BETTY_TOLD);
+    }
     if (!isQuestPage(event.pages)) return null;
     const { player, stepId } = event;
     switch (stepId) {
@@ -621,6 +629,9 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
+    if (npcId === NpcIdentifiers.BETTY && option === BETTY_DECIPHER_OPTION && quest.isComplete(player)) {
+      setFlag(player, BIT_BETTY_TOLD, BETTY_TOLD_VARBIT);
+    }
     if (isCrew(npcId) && quest.getStage(player) === STAGE_CREW && option === "Not right now.") {
       player.setAttribute(DECLINED_FAVOUR_ATTRIBUTE, true);
     }

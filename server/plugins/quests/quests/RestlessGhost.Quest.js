@@ -348,7 +348,6 @@ module.exports = function registerRestlessGhostQuest(api) {
     if (!skeleton) return;
     const npc = skeleton;
     npc.__skipDefaultRespawn = true;
-    npc.setCombatXpMultiplier(0.025);
     npc.performAnimation(new Animation(4017));
     later(npc, 2, () => { if (npc.isRegistered()) npc.getCombat().attack(player); });
     later(npc, 100, () => { if (skeleton === npc) { api.removeNpc(npc); skeleton = null; } });

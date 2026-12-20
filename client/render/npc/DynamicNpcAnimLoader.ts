@@ -110,7 +110,7 @@ export class DynamicNpcAnimLoader {
     private contentContext?: string;
     private contextKey?: string;
     private readonly contextInputs = {
-        textures: -1, customModels: "", models: -1, revision: -1,
+        textures: -1, customModels: -1, sampledAnimations: -1, models: -1, revision: -1,
         removeVertexSnapping: false, preserveVanillaNormals: false, collectSnowContact: false,
     };
     private opaqueSceneBuf: SceneBuffer | undefined;
@@ -170,7 +170,8 @@ export class DynamicNpcAnimLoader {
     getContextKey(): string {
         // Read for every actor every frame: the strings are rebuilt only when an input changes.
         const textures = this.textureIdIndexMap?.size ?? 0;
-        const customModels = `${CustomModelRegistry.revision}:${SampledAnimationRegistry.revision}`;
+        const customModels = CustomModelRegistry.revision;
+        const sampledAnimations = SampledAnimationRegistry.revision;
         const models = (this.modelLoader ?? this.npcModelLoader?.modelLoader)?.revision ?? 0;
         const inputs = this.contextInputs;
         const options = this.readHdGeometryOptions?.();
@@ -180,6 +181,7 @@ export class DynamicNpcAnimLoader {
             this.contextKey !== undefined &&
             inputs.textures === textures &&
             inputs.customModels === customModels &&
+            inputs.sampledAnimations === sampledAnimations &&
             inputs.models === models &&
             inputs.removeVertexSnapping === removeVertexSnapping &&
             inputs.preserveVanillaNormals === preserveVanillaNormals &&
@@ -188,11 +190,12 @@ export class DynamicNpcAnimLoader {
         ) {
             return this.contextKey;
         }
-        const content = `${textures}:${customModels}:${models}`;
+        const content = `${textures}:${customModels}:${sampledAnimations}:${models}`;
         if (this.contentContext !== undefined && this.contentContext !== content) this.clear();
         this.contentContext = content;
         inputs.textures = textures;
         inputs.customModels = customModels;
+        inputs.sampledAnimations = sampledAnimations;
         inputs.models = models;
         inputs.revision = this.revision;
         inputs.removeVertexSnapping = removeVertexSnapping;

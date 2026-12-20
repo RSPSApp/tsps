@@ -140,6 +140,7 @@ function tickEnts(ents, paths, tick) {
   for (const ent of ents) {
     const tiles = paths[ent.destination - 1];
     moveEnt(ent, tiles, phase);
+    if (ent.pair && tick === ent.pair.removeAt - 1) Trails.despawnPair(ent.pair);
     if (ent.pair && tick === ent.pair.removeAt) {
       Trails.removePair(ent.pair);
       ent.pair = null;

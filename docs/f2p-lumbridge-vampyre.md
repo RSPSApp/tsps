@@ -41,7 +41,7 @@ From `server/`, after building:
 node --test tests/lumbridge-vampyre-parity.test.cjs tests/climb-links.test.cjs tests/npc-dialogues.test.cjs tests/cooking-gauntlets.test.cjs
 ```
 
-The focused tests cover delayed rewards, partial ingredient deliveries and interrupted conversations, duplicate prevention, partial wool deliveries, sheep regrowth, native spinning amount selection, Harlow's beer/stake progression and banked stake checks, tools required to finish the Count, his private coffin sequence, garlic stat reductions, regeneration, reduced combat XP, remaining in the basement, and the special range's quest gate and food-specific burn levels.
+The focused tests cover delayed rewards, partial ingredient deliveries and interrupted conversations, duplicate prevention, partial wool deliveries, sheep regrowth, native spinning amount selection, Harlow's beer/stake progression and banked stake checks, tools required to finish the Count, his private coffin sequence, garlic stat reductions, regeneration, remaining in the basement, and the special range's quest gate and food-specific burn levels. The Count's -97.5% combat XP bonus comes from `npc-combat-xp-bonuses.json` ([combat-xp-bonus.md](combat-xp-bonus.md)).
 
 ## Shearing sheep
 

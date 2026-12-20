@@ -578,7 +578,12 @@ module.exports = function registerRumDealQuest(api) {
     if (SWABS.has(npcId) && clickType === 3) return intimidate(event, player, npc, npcId);
   }
 
-  /** Intimidate: the Wiki's insult for each swab, once per swab. */
+  /**
+   * Intimidate: the Wiki's insult for each swab, once per swab. Out of combat it "permanently stops them from
+   * attacking you" (Wiki Rum Deal: "walk out of combat and right-click to Intimidate"), so an intimidated swab
+   * never attacks that player again (`swabSpared`). Mid-fight it "does not work between attacks" (Wiki Zombie
+   * swab): the insult plays, the fight goes on, and the swab can be intimidated later once out of combat.
+   */
   function intimidate(event, player, npc, npcId) {
     event.handled = true;
     let done = intimidated.get(player);
@@ -587,8 +592,19 @@ module.exports = function registerRumDealQuest(api) {
       player.sendMessage("I don't think he will be causing any more trouble.");
       return;
     }
-    if (npc) done.add(npc);
+    if (npc && !inFightWith(player, npc)) done.add(npc);
     startTranscript(api, player, npcId, PAGE, `blinding-the-weed-intimidating-the-zombie-swabs-zombie-swab-${npcId - NPCS.SWABS[0] + 1}`, undefined, npc);
+  }
+
+  function inFightWith(player, npc) {
+    return npc.getCombat().getTarget() === player || player.getCombat().getTarget() === npc;
+  }
+
+  /** A swab intimidated out of combat does not attack that player again (Wiki Rum Deal). */
+  function swabSpared(event) {
+    const { attacker, target } = event;
+    if (!attacker?.isNpc?.() || !SWABS.has(attacker.getId()) || !target?.isPlayer?.()) return;
+    if (intimidated.get(target)?.has(attacker)) event.allow = false;
   }
 
   function handleNpcDeath({ killer, npcId, npc }) {
@@ -715,6 +731,7 @@ module.exports = function registerRumDealQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("door:toggle", guardGate);
   api.onCustomEvent("npc-drops:quest-item", questDrop);
+  api.onCanAttack(swabSpared);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);

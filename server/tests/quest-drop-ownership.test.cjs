@@ -82,7 +82,7 @@ test('Rag and Bone Man bones only drop while their quest still needs them', asyn
     const giantRatBone = core.ItemIdentifiers.GIANT_RAT_BONE;
     const bones = core.ItemIdentifiers.BONES;
 
-    // Regular rats drop no bones at all; their row is the 1/4 rat bone, and only during II.
+    // Regular rats drop no bones at all; their row is the rat bone, on every kill, and only during II.
     const idle = player();
     assert.ok(!itemIds(withLuckyDrops(() => roll(idle, 'rat', core.NpcIdentifiers.RAT_6))).includes(ratBone),
         'a rat does not drop its bone before Rag and Bone Man II');

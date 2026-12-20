@@ -15,7 +15,7 @@ before(async () => {
   });
   try {
     await h.setup([[2517, 9148], [2597, 9176], [2506, 9082], [2316, 9159],
-      [2653, 9163], [2610, 9195], [2534, 9240], [2714, 2787]]);
+      [2653, 9163], [2610, 9195], [2534, 9240], [2714, 2787], [2555, 9152], [2380, 9168]]);
   } finally {
     config.mock.restore();
   }
@@ -62,7 +62,7 @@ test("Pass approaches the pressure pad and crosses from either bank", async (t) 
 test("Climb on a middle section of the wall support reaches the far bank", async (t) => {
   const f = actor(t, [2596, 9176, 1]);
   t.mock.method(Math, "random", () => 0.5);
-  await click(f, 28756, 2599, 9176, "Climb", 12);
+  await click(f, 28756, 2599, 9176, "Climb", 16);
   assert.deepEqual(position(f), [2603, 9176, 1]);
 });
 
@@ -91,14 +91,25 @@ for (const run of [false, true]) {
   });
 }
 
-test("the bronze chest needs Unlock before Open and the door consumes its key", async (t) => {
+test("the bronze chest opens on Unlock, gives its key on Search, and the door consumes the key", async (t) => {
   const key = h.core.ItemIdentifiers.BRONZE_KEY_4;
+  const tile = new h.core.Location(2653, 9163, 1);
   const f = actor(t, [2652, 9163, 1]);
+  const other = actor(t, [2652, 9164, 1]);
   await click(f, 28792, 2653, 9163, "Open");
   assert.equal(f.player.getInventory().getAmount(key), 0);
+  assert.equal(h.core.MapObjects.getPrivateArea(f.player, 28793, tile), null);
   await click(f, 28792, 2653, 9163, "Unlock");
+  // The open chest is the unlocker's own: the other player still sees the closed one.
+  assert.ok(h.core.MapObjects.getPrivateArea(f.player, 28793, tile));
+  assert.equal(h.core.MapObjects.getPrivateArea(other.player, 28793, tile), null);
+  assert.ok(h.core.MapObjects.get(28792, tile, null));
   await click(f, 28792, 2653, 9163, "Open");
+  assert.equal(f.player.getInventory().getAmount(key), 0);
+  await click(f, 28793, 2653, 9163, "Search");
   assert.equal(f.player.getInventory().getAmount(key), 1);
+  await click(other, 28793, 2653, 9163, "Search");
+  assert.equal(other.player.getInventory().getAmount(key), 0);
 
   const door = actor(t, [2611, 9195, 1]);
   await click(door, 28794, 2610, 9195, "Open");
@@ -164,4 +175,125 @@ test("the damaged-key door leads to the walkable side of the west slope", async 
   assert.deepEqual(position(f), [2648, 9186, 1]);
   await click(f, 28753, 2645, 9187, "Scale", 12);
   assert.deepEqual(position(f), [2645, 9189, 0]);
+});
+
+function sounds(f, id) {
+  return f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === id).map(c => c.args.slice(1));
+}
+
+// Music unlocks are not the obstacle's.
+function said(f) {
+  return f.messages.filter(m => !m.text.startsWith("You have unlocked a new music track"));
+}
+
+function anims(f) {
+  return f.animations.map(a => a.id).filter(id => id !== 65535 && id !== -1);
+}
+
+function ticks(count) {
+  for (let i = 0; i < count; i++) h.core.World.process();
+}
+
+// rsprox 241/900138 (rev 241, world 311) has the agility route through Kruk's Dungeon.
+test("Enter on the second hole lands on the recorded tile below", async (t) => {
+  const f = actor(t, [2572, 9168, 1]);
+  await click(f, 28772, 2571, 9168, "Enter");
+  assert.deepEqual(position(f), [2380, 9168, 1]);
+});
+
+test("Look-in on a hole sends the recorded peek message", async (t) => {
+  const f = actor(t, [2572, 9168, 1]);
+  await click(f, 28772, 2571, 9168, "Look-in");
+  assert.deepEqual(said(f).map(m => m.text),
+    ["You peek down and see no adventurers inside this section of the caverns."]);
+  assert.deepEqual(position(f), [2572, 9168, 1]);
+});
+
+test("Squeeze-through sends the message and squeezes, then lands two tiles past the hole a tick later", async (t) => {
+  const f = actor(t, [2554, 9152, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28764, 2555, 9152, "Squeeze-through", 1);
+  assert.deepEqual(said(f), [{ tick: 0, text: "You squeeze through the narrow tunnel.", type: h.core.ChatType.SPAM }]);
+  assert.deepEqual(anims(f), [746]);
+  assert.deepEqual(position(f), [2554, 9152, 1]);
+  ticks(1);
+  assert.deepEqual(position(f), [2558, 9152, 1]);
+  assert.deepEqual(anims(f), [746, 748]);
+  ticks(4);
+  assert.deepEqual(position(f), [2558, 9152, 1]);
+  await click(f, 28764, 2556, 9152, "Squeeze-through");
+  assert.deepEqual(position(f), [2554, 9152, 1]);
+});
+
+test("Pass dives over the pressure pad as the roof collapses", async (t) => {
+  const f = actor(t, [2516, 9148, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28758, 2517, 9148, "Pass", 1);
+  assert.deepEqual(position(f), [2518, 9148, 1]);
+  assert.deepEqual(anims(f), [1115]);
+  assert.deepEqual(sounds(f, 1379), [[1, 20]]);
+  ticks(4);
+  const collapse = f.calls.filter(c => c.name === "sendGraphic" && c.args[0].id === 271);
+  assert.deepEqual(collapse.map(c => [c.args[0].delay ?? 0, c.args[1].getX(), c.args[1].getY()]),
+    [[20, 2517, 9148], [0, 2517, 9148], [0, 2517, 9148]]);
+});
+
+test("Climb on the wall support moves hand over hand every two ticks", async (t) => {
+  const f = actor(t, [2596, 9176, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28756, 2599, 9176, "Climb", 1);
+  assert.deepEqual(position(f), [2597, 9176, 1]);
+  ticks(3);
+  assert.deepEqual(position(f), [2598, 9176, 1]);
+  ticks(2);
+  assert.deepEqual(position(f), [2599, 9176, 1]);
+  ticks(10);
+  assert.deepEqual(position(f), [2603, 9176, 1]);
+  assert.deepEqual(anims(f), [1121, 1122, 1122, 1122, 1122, 1124]);
+  assert.deepEqual([2450, 2459, 2460].map(id => sounds(f, id).length), [1, 4, 1]);
+  assert.equal(f.player.getSkillAnimation(), -1);
+});
+
+test("Walk-across on the rocky ledge side-steps first, then a tile every two ticks", async (t) => {
+  const f = actor(t, [2515, 9135, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28757, 2516, 9135, "Walk-across", 2);
+  assert.deepEqual(anims(f), [753]);
+  assert.deepEqual(position(f), [2516, 9135, 1]);
+  ticks(2);
+  assert.deepEqual(position(f), [2517, 9135, 1]);
+  ticks(10);
+  assert.deepEqual(position(f), [2520, 9135, 1]);
+  assert.deepEqual(sounds(f, 2451), [[3, 10], [2, 0], [2, 0], [2, 0], [2, 0]]);
+});
+
+test("Walk-on on the log moves a tile every two ticks with the creak", async (t) => {
+  const f = actor(t, [2560, 9156, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28763, 2561, 9156, "Walk-on", 2);
+  assert.deepEqual(position(f), [2561, 9156, 1]);
+  ticks(2);
+  assert.deepEqual(position(f), [2562, 9156, 1]);
+  ticks(14);
+  assert.deepEqual(position(f), [2567, 9156, 1]);
+  assert.equal(sounds(f, 2470).length, 7);
+});
+
+test("Jump-on lands on the pillar with the spot jump on the click's tick", async (t) => {
+  const f = actor(t, [2529, 9140, 1]);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28759, 2530, 9140, "Jump-on", 1);
+  assert.deepEqual(position(f), [2530, 9140, 1]);
+  assert.deepEqual(anims(f), [741]);
+  assert.deepEqual(sounds(f, 2462), [[1, 15]]);
+});
+
+test("a second Unlock adds no second open chest, and the open chest leaves with its unlocker", async (t) => {
+  const f = actor(t, [2652, 9163, 1]);
+  const owned = () => h.core.World.getObjects().filter(o => o.getOwner?.() === f.player);
+  await click(f, 28792, 2653, 9163, "Unlock");
+  await click(f, 28792, 2653, 9163, "Unlock");
+  assert.deepEqual(owned().map(o => o.getId()), [28793]);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual(owned(), []);
 });

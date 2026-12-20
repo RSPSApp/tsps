@@ -33,6 +33,7 @@ The hit lands on tick `ceil(end / 30)` after the cast. The fit across every capt
 | --- | --- | --- |
 | Trident of the seas (recordings 471-476, 4288) | `46 + 10 × tiles` | 2 / 3 / 3 / 3 / 4 |
 | Eye of Ayak (recording 3080) | `51 + 5 × (tiles − 1)` | 2 / 2 / 3 / 3 / – |
+| Bone staff (local captures `20261220T070125`, `20261220T072816`) | `46 + 10 × tiles` | 2 / 3 / 3 / 3 / 4 |
 
 This is one tick later at one tile than the Wiki's magic hit delay, `1 + floor((1 + d) / 3)`. The
 older staves still use that formula. At one tile the Eye of Ayak's projectile ends at 51, the cycle

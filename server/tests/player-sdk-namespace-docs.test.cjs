@@ -18,7 +18,7 @@ test("player-sdk.md states the rules per namespace, the decision table and what 
   const doc = read("docs/player-sdk.md");
   assert.ok(doc.includes("## The namespaces: what is and is not allowed"));
   for (const heading of ["### `sdk.plan`: the orchestrator", "### `sdk.admin`: the agent MCP's own", "### Script, plan, `sdk.admin` or a client group?", "### What is left: no open debt, the remaining server reads and their reasons"]) assert.ok(doc.includes(heading), heading);
-  for (const group of ["`sdk.read`", "`sdk.queries`", "`sdk.write`", "`sdk.actions`"]) assert.ok(doc.includes(`| ${group} |`), `${group} has a row in the rules table`);
+  for (const group of ["`sdk.client.read`", "`sdk.client.queries`", "`sdk.client.write`", "`sdk.client.actions`"]) assert.ok(doc.includes(`| ${group} |`), `${group} has a row in the rules table`);
 });
 
 test("AGENTS.md, API.md and bot-scripts.md link to the rules", () => {
@@ -31,7 +31,7 @@ test("the bot-building flow's worked script only calls methods that exist in the
   const doc = read("docs/agents/bot-scripts.md");
   const example = doc.slice(doc.indexOf("// plugins/bots/bot-scripts/ChopAndDropScript.plugin.js"), doc.indexOf("Never put an axe"));
   const layout = Groups.layout(PlayerSDK, PlayerActions);
-  const missing = [...example.matchAll(/sdk\.(read|queries|write|actions)\.(\w+)/g)].filter(([, group, name]) => !layout[group].has(name)).map(([all]) => all);
+  const missing = [...example.matchAll(/sdk\.client\.(read|queries|write|actions)\.(\w+)/g)].filter(([, group, name]) => !layout[group].has(name)).map(([all]) => all);
   assert.deepEqual(missing, []);
 });
 
@@ -79,8 +79,10 @@ const fences = (text) => [...text.matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)].map((
 /** Every problem in one guide's examples; empty when it is right. */
 function checkExamples(text, { layout = Groups.layout(PlayerSDK, PlayerActions), moved = Groups.flatNames(PlayerSDK, PlayerActions), schemas = toolSchemas() } = {}) {
   const problems = [];
-  for (const [call, group, name] of text.matchAll(/\bsdk\.(read|queries|write|actions)\.(\w+)/g)) if (!layout[group].has(name)) problems.push(`${call}: no such method in sdk.${group}`);
-  for (const [call, name] of text.matchAll(/\bsdk\.(\w+)\s*\(/g)) if (moved.has(name)) problems.push(`${call}): a flat call, now sdk.${moved.get(name)}`);
+  for (const [call, group, name] of text.matchAll(/\bsdk\.client\.(read|queries|write|actions)\.(\w+)/g)) if (!layout[group].has(name)) problems.push(`${call}: no such method in sdk.client.${group}`);
+  const buckets = require("../plugins/player-sdk/DataBuckets.PlayerSdk").entriesOf();
+  for (const [call, bucket, name] of text.matchAll(/\bsdk\.data\.(cache|db|server)\.(\w+)/g)) if (!buckets[bucket].includes(name)) problems.push(`${call}: no such entry in sdk.data.${bucket}`);
+  for (const [call, name] of text.matchAll(/\bsdk\.(\w+)\s*\(/g)) if (moved.has(name)) problems.push(`${call}): a flat call, now sdk.client.${moved.get(name)}`);
   for (const { lang, body } of fences(text)) {
     for (const line of body.split("\n")) {
       const at = line.indexOf("scripts/agents/mcp ");
@@ -112,7 +114,7 @@ test("the guides' and skills' examples call real grouped methods, real MCP tools
   for (const guide of GUIDES) {
     const text = fs.readFileSync(path.join(REPO, guide), "utf8");
     assert.deepEqual(checkExamples(text), [], guide);
-    counts[guide] = [...text.matchAll(/\bsdk\.(read|queries|write|actions)\.\w+/g)].length + fences(text).length;
+    counts[guide] = [...text.matchAll(/\bsdk\.(client\.(read|queries|write|actions)|data)\.\w+/g)].length + fences(text).length;
   }
   for (const [guide, count] of Object.entries(counts)) assert.ok(count > 0, `${guide} has no examples left to check`);
   const quick = fs.readFileSync(path.join(REPO, GUIDES[0]), "utf8");
@@ -122,8 +124,8 @@ test("the guides' and skills' examples call real grouped methods, real MCP tools
 
 test("the examples check catches a removed method, a flat call, op outside the JSON, a bad argument and a broken plan", () => {
   const cases = [
-    ["`sdk.read.isInventoryFull()`", /isInventoryFull: no such method/],
-    ["`sdk.getInventory()`", /flat call, now sdk\.read\.getInventory/],
+    ["`sdk.client.read.isInventoryFull()`", /isInventoryFull: no such method/],
+    ["`sdk.getInventory()`", /flat call, now sdk\.client\.read\.getInventory/],
     ["```bash\nscripts/agents/mcp bot_plan op run '{\"players\":[\"t1\"]}'\n```", /not "<tool> '<one JSON object>'"/],
     ["```bash\nscripts/agents/mcp bot_plan '{\"op\":\"launch\"}'\n```", /mcp bot_plan: op/],
     ["```bash\nscripts/agents/mcp login '{\"username\":\"t1\",\"pasword\":\"x\"}'\n```", /mcp login: .*pasword/],

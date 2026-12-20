@@ -39,6 +39,10 @@ module.exports = function registerANightAtTheTheatre(api) {
     "DqxBs2": I.STRANGE_SPIDER_EGGS, "iMEbae": I.HESPORI_BARK,
   };
   const FINAL_MEMORY_VARIANT = "the-final-memory-talking-to-the-mysterious-stranger-after-completing-the-theatre-of-blood";
+  const FINAL_MEMORY_WIRE = {
+    "The rule of the vampyres is over... The rule of the nylocas has begun...": 82,
+    "No. For now, we must wait. But once again, you have my thanks. My disciple will ensure you are suitably rewarded. Know that you are now a friend of Sugadinti.": 84,
+  };
   const STRANGER_PAGE = "Mysterious Stranger";
   // The wiki's separate "So about that memory..." conversation, played after the
   // head hand-in; it carries the line that ends the first-memory leg.
@@ -221,6 +225,10 @@ module.exports = function registerANightAtTheTheatre(api) {
     // stage-52 line of "after-killing-the-hespori"; the "Don't forget you can use the
     // notice board..." line belongs to the stage-56+ variant and is never heard here.
     if (s >= 52 && s < 56 && text === "You can still take other people in as well of course. Just use the notice board to set up a party and find suitable allies. Once you're ready, I will join you in the Theatre.") event.after = () => advance(player, 56);
+    // 1695 ticks 11048-11049 and 11105-11106: continuing past the memory's last line sends tobquest 82, and
+    // past the Master's thanks 84 (86 follows on completion, tick 11112). The client only sees them: the
+    // durable stage stays 78/79 until completion, so a relog mid-conversation replays the whole memory.
+    if (s >= 78 && s < 80 && FINAL_MEMORY_WIRE[text]) event.after = () => player.getPacketSender().sendVarbit(12276, FINAL_MEMORY_WIRE[text]);
   }
   function questVariant(event) {
     const entry = (event.pages ?? []).find(page => String(page?.page ?? "").replace(/^Transcript:/, "") === PAGE);
@@ -255,7 +263,7 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (stepId === "iMEbae" && s >= 44 && s < 48 && held(player, I.HESPORI_BARK)) { player.getInventory().deleteNumber(I.HESPORI_BARK, 1); advance(player, 48); }
     if (stepId === "MyJYx0" && s === 48) advance(player, 50);
     if (stepId === "BZhXee" && s === 50) advance(player, 52);
-    if (stepId === "dUYNsb" && s === 78) quest.complete(player);
+    if (stepId === "dUYNsb" && s >= 78 && s < 80) quest.complete(player);
   }
   function condition({ player, stepId, pages }) {
     const names = (pages ?? []).map(entry => String(entry.page ?? "").replace(/^Transcript:/, ""));
@@ -515,7 +523,10 @@ module.exports = function registerANightAtTheTheatre(api) {
     // 1695 ticks 10954-10961: the skip goes straight on, the "You guide..." box then the final
     // conversation from "Did you manage to get any useful memories from Verzik?".
     event.end = true;
-    advance(player, 78);
+    // 1695 tick 10957: the skip sets tobquest 12276 straight to 80 (82, 84 and 86 follow at ticks 11049,
+    // 11106 and 11112, sent by line() and completion). Durable 79 is sent as native 80; durable 78 stays the
+    // real raid-completion stage.
+    advance(player, 79);
     // 1695 ticks 10954 and 10958: script 948 dims to alpha 200 with the box, then back in four ticks later.
     Scenes.fade(player, true, 50, 200);
     later(player, 4, () => Scenes.fade(player, false, 50, 200));

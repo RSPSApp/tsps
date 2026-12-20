@@ -37,10 +37,11 @@ the adjusted hit: the Moons' fight health, Dusk's phase floor and Nex's damage c
 is not applied again at impact, so a five-damage hit grants XP for five and lands for five.
 
 The normal [Sulphur Nagua](https://oldschool.runescape.wiki/w/Sulphur_Nagua) (13033) gets its Wiki
-5% combat XP bonus when added to the world through `npc:added` and the existing NPC multiplier API.
-A landed roll of 1 becomes 5 damage and 21 melee-style XP at a 1x world rate. The quest variants
-keep their 0% bonus. The [Combat Wiki](https://oldschool.runescape.wiki/w/Combat) supplies the base
-4 melee/ranged XP per damage; the existing XP system retains tenths for Hitpoints XP.
+5% combat XP bonus from the monster formula ([combat-xp-bonus.md](combat-xp-bonus.md)). A landed
+roll of 1 becomes 5 damage and 21 melee-style XP at a 1x world rate. The quest variant's infobox
+gives no bonus, so it gets the formula's 5% too. The
+[Combat Wiki](https://oldschool.runescape.wiki/w/Combat) supplies the base 4 melee/ranged XP per
+damage; the existing XP system retains tenths for Hitpoints XP.
 
 Cannonballs and Karil's derived follow-up supply their fixed roll in `PendingHit` configuration,
 rather than replacing an already finalized result. With `damage`, `rollAccuracy: false` and

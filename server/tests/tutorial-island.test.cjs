@@ -54,6 +54,7 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
     get: (_, key) => (...args) => {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
       if (key === "getVarbit" || key === "getVarp") return 0;
+      if (key === "getChatboxGroupId") return -1; // no chatbox tracking here
       if (key === "sendMessage") sent.messages.push(args[0]);
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
       if (key === "sendVarbit") sent.varbits.set(args[0], args[1]);
@@ -587,6 +588,55 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   assert.equal(empty.getInventory().getValidItems().length, 0, "an empty list gives nothing");
 });
 
+const WELCOME = "Welcome to Old School RuneScape.";
+const tile = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+
+/** Completes the tutorial after the Home Teleport landed, on a world that spawns at `spawn`. */
+function completeWithSpawn(t, spawn, username) {
+  const original = core.GameConstants.DEFAULT_LOCATION;
+  t.after(() => { core.GameConstants.DEFAULT_LOCATION = original; });
+  core.GameConstants.DEFAULT_LOCATION = new core.Location(...spawn);
+  const { player, sent } = tutorialPlayer(680, 3222, 3218);
+  player.setUsername(username);
+  PluginManager.emitPlayerProcess({ player });
+  assert.equal(progress(player), 1000);
+  assert.equal(sent.varps.get(PROGRESS_VARP), 1000);
+  assert.equal(amount(player, ITEM.AXE), 1, "the starter kit");
+  assert.ok(sent.messages.includes(WELCOME), "the welcome line");
+  return { player, sent };
+}
+
+test("a world that spawns outside Lumbridge finishes the tutorial there, without the Lumbridge box (#784)", (t) => {
+  const { player } = completeWithSpawn(t, [3089, 3524, 0], "tutorial-edgeville");
+  assert.deepEqual(tile(player), [3089, 3524, 0], "the world's spawn");
+  assert.doesNotMatch(dialogueTexts(player), /Welcome to Lumbridge!/);
+});
+
+test("a world that spawns in Lumbridge finishes the tutorial with the Lumbridge box", (t) => {
+  const { player } = completeWithSpawn(t, [3222, 3218, 0], "tutorial-lumbridge");
+  assert.deepEqual(tile(player), [3222, 3218, 0]);
+  assert.match(dialogueTexts(player), /^Welcome to Lumbridge!/);
+});
+
+test("a mode's own destination outside Lumbridge gets its own welcome line or none, never the Lumbridge box (#784)", (t) => {
+  const T = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+  let answer = null; // listeners can't be removed: only answers while this test runs
+  t.after(() => { answer = null; });
+  T.api.onCustomEvent("tutorial-island:destination", (request) => { if (answer) Object.assign(request, answer); });
+
+  const location = { x: 2964, y: 3378, z: 0 }; // Falador
+  answer = { location };
+  const silent = completeWithSpawn(t, [3222, 3218, 0], "tutorial-falador");
+  assert.deepEqual(tile(silent.player), [2964, 3378, 0]);
+  assert.doesNotMatch(dialogueTexts(silent.player), /Welcome to Lumbridge!/);
+
+  answer = { location, welcome: "Welcome to Falador!" };
+  const greeted = completeWithSpawn(t, [3222, 3218, 0], "tutorial-falador-2");
+  assert.deepEqual(tile(greeted.player), [2964, 3378, 0]);
+  assert.ok(greeted.sent.messages.includes("Welcome to Falador!"), "the mode's welcome line");
+  assert.doesNotMatch(dialogueTexts(greeted.player), /Welcome to Lumbridge!/);
+});
+
 test("a Group Ironman's rowboat ends the tutorial at The Node, before the Magic Instructor; others stay", () => {
   const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
   const { player } = tutorialPlayer(STEP.MAGIC_TALK, 3133, 3089); // past the Ironman tutor
@@ -668,6 +718,57 @@ test("continuing the 'new PIN is now in effect' message shows the setup again (r
   player.getEnteredAmountAction().execute(1);
   assert.equal(player.getAttribute("ironman:mode"), "ultimate");
   assert.ok(!dialogueTexts(player).includes("new PIN"), "no PIN asked the second time");
+});
+
+/** Talk to the Ironman tutor and pick "I'd like to change my Ironman mode." until the setup opens. */
+async function openTutorSetup(player, sent) {
+  const npc = new NPCClass(7941, player.getLocation().clone());
+  const at = npc.getLocation();
+  const definition = core.NpcDefinition.forId(7941);
+  assert.ok(PluginManager.emitNpcInteraction({ player, npc, npcId: 7941, npcIndex: 1, clickType: 1, location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false, definition }));
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  const dialogues = player.getDialogueManager();
+  for (let i = 0; i < 40 && !sent.interfaces.includes(890); i++) {
+    const menu = MultiChatboxPrompt.getPending(player);
+    if (menu) {
+      // The first menu only offers to tell about Ironman; that branch leads to the change.
+      const change = menu.options.findIndex((text) => String(text).includes("change my Ironman mode"));
+      const pick = change >= 0 ? change : menu.options.findIndex((text) => String(text).includes("Tell me about Ironman"));
+      assert.ok(pick >= 0, `the menu leads to the change: ${menu.options.join(" | ")}`);
+      // The native option resume (chatmenu 219:1, sub = the option), as at tick 795.
+      MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: pick + 1 });
+      continue;
+    }
+    if (!dialogues.getCurrent()) break;
+    dialogues.advance();
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(sent.interfaces.includes(890), "the tutor opens the setup");
+}
+
+const TUTOR_LAST_LINE = "Make sure you've got your Ironman settings all sorted";
+
+test("closing the Ironman tutor's setup plays his closing line, also after the PIN message reopens it (rsprox 241/900087, tick 864)", async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const { player, sent } = tutorialPlayer(620, 3132, 3085);
+  await openTutorSetup(player, sent);
+  assert.ok(!dialogueTexts(player).includes(TUTOR_LAST_LINE), "not while the setup is up");
+  PluginManager.emitCustomEvent("interface:closed", { player, interfaceId: 890 });
+  await flush();
+  assert.ok(dialogueTexts(player).includes(TUTOR_LAST_LINE), "closing the setup plays his next line");
+
+  const { player: chooser, sent: chooserSent } = tutorialPlayer(620, 3132, 3085);
+  await openTutorSetup(chooser, chooserSent);
+  chooseModeWithPin(chooser, IRONMAN_SETUP_HARDCORE, "2468");
+  await flush();
+  assert.ok(dialogueTexts(chooser).includes("your new PIN is now in effect"), "the choice's message, not his line");
+  chooser.getDialogueManager().advance();
+  assert.equal(chooserSent.interfaces.at(-1), 890, "the setup is shown again");
+  await flush();
+  assert.equal(chooser.getDialogueManager().getCurrent?.() ?? null, null, "nothing said while it is up");
+  PluginManager.emitCustomEvent("interface:closed", { player: chooser, interfaceId: 890 });
+  await flush();
+  assert.ok(dialogueTexts(chooser).includes(TUTOR_LAST_LINE), "closing the reopened setup plays his line");
 });
 
 test("a setup requester waiting for the close gets no second setup after the PIN message", () => {

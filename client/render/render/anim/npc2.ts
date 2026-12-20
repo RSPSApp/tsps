@@ -214,17 +214,15 @@ export function stepNpcSequenceTrack(host: WebGLOsrsRendererHost,
         let frameAdvanced = false;
         let cleared = false;
 
-        if (fi >= safeFrameCount) {
-            fi = 0;
-        }
-
         if (!seqType) {
-            const currLen = ((lengths ? lengths[fi] : 0) ?? 0) | 0;
             tick = (tick + 1) | 0;
-            if (tick > currLen) {
-                tick = 1;
-                fi++;
-                frameAdvanced = true;
+            if (fi < safeFrameCount) {
+                const currLen = ((lengths ? lengths[fi] : 0) ?? 0) | 0;
+                if (tick > currLen) {
+                    tick = 1;
+                    fi++;
+                    frameAdvanced = true;
+                }
             }
             if (fi >= safeFrameCount) {
                 if (clearOnFinish) {
@@ -276,12 +274,14 @@ export function stepNpcSequenceTrack(host: WebGLOsrsRendererHost,
         const frameStep = (seqType.frameStep ?? -1) | 0;
         const maxLoops = (seqType.maxLoops ?? 0) | 0;
         tick = (tick + 1) | 0;
-        const safeFrameIndex = lengths ? Math.min(fi, Math.max(0, lengths.length - 1)) : fi;
-        const currLen = ((lengths ? lengths[safeFrameIndex] : 0) ?? 0) | 0;
-        if (tick > currLen) {
-            tick = 1;
-            fi++;
-            frameAdvanced = true;
+        if (fi < safeFrameCount) {
+            const safeFrameIndex = lengths ? Math.min(fi, Math.max(0, lengths.length - 1)) : fi;
+            const currLen = ((lengths ? lengths[safeFrameIndex] : 0) ?? 0) | 0;
+            if (tick > currLen) {
+                tick = 1;
+                fi++;
+                frameAdvanced = true;
+            }
         }
 
         if (fi >= safeFrameCount) {

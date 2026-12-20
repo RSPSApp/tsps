@@ -7953,7 +7953,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
         deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount), refreshItems() {},
       }),
-      getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; }, getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {}, sendMessage() {},
     };
     quest.setStage(p, 7);
@@ -8337,7 +8337,7 @@ test('Desert Treasure II enters the cache Ancient Vault and requires the four st
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'vault-test', getDisplayName: () => 'vault-test',
       getPrivateArea: () => (player.teleported ? null : attrs.get('desert-treasure-ii:ancient-vault')),
-      getSpellbook: () => spellbook,
+      getSpellbook: () => spellbook, getWeapon: () => ({ getCategory: () => 0 }),
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getPacketSender: () => sender, getInventory: () => new Proxy({}, { get: () => () => {} }),
       getEquipment: () => new Proxy({}, { get: () => () => {} }),
@@ -8855,7 +8855,7 @@ test('Desert Treasure II plays the first-medallion ambush before re-entering the
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
       getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, refreshItems() {} }),
       getEquipment: () => ({ refreshItems() {} }),
-      getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; },
       moveTo(location) { this.location = location; }, sendMessage() {},
     };
@@ -8969,7 +8969,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       getMovementQueue() { return { setBlockMovement: value => { this.movementBlocked = value; return this.getMovementQueue(); }, reset() { return this; } }; },
       getCombat() { return { getHitQueue: () => ({ addPendingDamage: hits => pendingPlayerHits.push(...hits) }) }; },
       getSkillManager: () => ({ getMaxLevel: () => 99 }),
-      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      getInventory: () => inventory, getEquipment: () => equipment, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender() {
         // Chained like PacketSender, so a held chat line can be drawn.
         const sender = new Proxy({}, { get: (_target, method) => (...args) => {
@@ -10165,7 +10165,7 @@ test('Desert Treasure II fights the boss plugin Vardorvis at the ritual site and
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getUsername: () => 'dt2-vardorvis-test', getDisplayName: () => 'dt2-vardorvis-test',
     getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, getFreeSlots: () => 28, adds: (id, n) => counts.set(id, (counts.get(id) ?? 0) + n), refreshItems() {} }),
-    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getPacketSender: () => { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => sender }); return sender; },
     getPrivateArea: () => site.area, getMovementQueue: () => ({ reset() {} }),
     moveTo(location) { this.location = location; }, sendMessage() {},
@@ -10250,7 +10250,7 @@ test('Desert Treasure II a death mid-scene ends the scene and its close guard', 
   const p = {
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getDialogueManager: () => ({ isActive: () => true, reset() { resets.push(true); } }), __dt2BoardingScene: {}, __dt2KasondeScene: true,
-    getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
     getPacketSender() { const sender = new Proxy({}, { get: (_t, name) => name === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender }); return sender; },
   };
   deaths.forEach((h) => h({ player: p }));
@@ -10345,7 +10345,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
               : prop === 'sendCameraMoveTo' ? (...args) => (cameras.push(args), sender) : () => sender });
         return sender;
       },
-      setUntargetable() {}, getSpellbook: () => ({ getInterfaceId: () => 218 }),
+      setUntargetable() {}, getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       moveTo(location) { this.location = location; }, sendMessage(message) { (this.messages ??= []).push(message); },
       getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage: (hits) => pendingAirHits.push(...hits) }) }),
       setForceMovement(value) { this.forceMovement = value; }, getForceMovement() { return this.forceMovement; },
@@ -12588,14 +12588,16 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
 });
 
 test('Duradel’s notes can be reclaimed until read, are kept on Read and only grant Slayer XP once', () => {
- const {api}=mockApi(),attrs=new Map(),items=new Map(),dialogues=[];let banked=false,xp=0;
+ const {api}=mockApi(),attrs=new Map(),items=new Map(),dialogues=[];let xp=0;
+ const {Player}=require('../dist/game/entity/impl/player/Player'),bank=new Player(null).getBank(0);
  const shown=()=>JSON.stringify([...(dialogues.at(-1)?.dialogues?.values?.()??[])]);
- const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
+ const inventory={contains:id=>(items.get(id)||0)>0,getAmount:id=>items.get(id)||0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
+ const player={getInventory:()=>inventory,getEquipment:()=>({getAmount:()=>0}),getBank:()=>bank,getBanks:()=>[bank],getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),getDialogueManager:()=>({startDialogues:c=>dialogues.push(c)}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
- inventory.deleteNumber(29596,1);banked=true;assert.equal(condition('lIknwQ'),false);banked=false;assert.equal(condition('lIknwQ'),true);
+ inventory.deleteNumber(29596,1);bank.setItem(0,new api.core.Item(29596,1));assert.equal(condition('lIknwQ'),false);
+ bank.setItem(0,new api.core.Item(29596,0));assert.equal(bank.contains(29596),true);assert.equal(condition('lIknwQ'),true,'a bank placeholder (amount 0) is no copy');
  f.action({player,npcId:13623,stepId:'PGNPip'});f.read({player,itemId:29596,option:'Read'});assert.equal(xp,1050);assert.equal(items.get(29596),1,'the notes are kept (Wiki: Duradel\'s notes)');
  let line=shown();assert.match(line,/You flick through a lifetime of notes on demon slaying/);assert.match(line,/13622/);assert.match(line,/crafting some weapons out of demonic parts/);assert.match(line,/If I get my hands on some demon parts/);
  assert.equal(condition('yU0Tl1'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1,'no second copy while one is held');
@@ -12628,11 +12630,13 @@ test('Quest tormented demons display their starting melee protection prayer', ()
 
 test('WGS completed alliance talks stay post-quest and Silif only replaces missing robes', () => {
  const {api}=mockApi(),played=[],given=[];let slots=1;
- const player={getLocation:()=>new api.core.Location(2990,3343),getEquipment:()=>({contains:id=>id===29566}),getBank:()=>({contains:id=>id===29568}),getInventory:()=>({getFreeSlots:()=>slots}),sendMessage(){}};
+ const {Player}=require('../dist/game/entity/impl/player/Player'),bank=new Player(null).getBank(0);
+ bank.setItem(0,new api.core.Item(29568,1));bank.setItem(1,new api.core.Item(29570,0));
+ const player={getLocation:()=>new api.core.Location(2990,3343),getEquipment:()=>({contains:id=>id===29566,getAmount:id=>id===29566?1:0}),getBank:()=>bank,getBanks:()=>[bank],getInventory:()=>({getFreeSlots:()=>slots,getAmount:()=>0}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Alliance.WhileGuthixSleeps')({api,stage:()=>900,held:()=>false,give:(p,id)=>given.push(id),play:(p,id,variant)=>played.push(variant)});
  for(const npcId of[13540,13543,13511])assert.equal(f.group({player,npcId}),true);
  assert.deepEqual(played,['post-quest-dialogue-talking-to-idria','post-quest-dialogue-talking-to-akrisae','post-quest-dialogue-talking-to-thaerisk']);
- f.action({player,npcId:13519,stepId:'h_h2X8'});assert.deepEqual(given,[29570]);
+ f.action({player,npcId:13519,stepId:'h_h2X8'});assert.deepEqual(given,[29570],'a banked robe is kept; a placeholder (amount 0) is replaced');
  slots=0;f.action({player,npcId:13519,stepId:'h_h2X8'});assert.deepEqual(given,[29570]);
 });
 
@@ -15332,32 +15336,7 @@ test('Blood Moon hideout chest supplies the disguise and Ivan checks the worn ou
  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
 });
 
-test('Blood Moon courtyard escape needs the opening vyrewatch kills and the full defence timer',()=>{
- const {api,handlers}=mockApi(),spawned=[],removed=[],attrs=new Map(),completion=[];let tick=1000,index=1;
- const originalCycle=api.core.World.getProcessCycle;api.core.World.getProcessCycle=()=>tick;
- const location=(x,y,z=0)=>new api.core.Location(x,y,z);
- const actor=(isPlayer,id,x,y)=>{
-  const entity={id,x,y,z:0,area:null,hp:600,maxHp:600,index:index++,isPlayer:()=>isPlayer,isNpc:()=>!isPlayer,
-   getId(){return this.id},getAsPlayer(){return this},getAsNpc(){return this},getIndex(){return this.index},getArea(){return this.area},setArea(value){this.area=value},isRegistered(){return false},
-   getUsername:()=>isPlayer?'defender':undefined,getLocation(){return location(this.x,this.y,this.z)},moveTo(tile){this.x=tile.getX();this.y=tile.getY();this.z=tile.getZ()},
-   getHitpoints(){return this.hp},setHitpoints(value){this.hp=value;return this},setMaxHitpoints(value){this.maxHp=value;return this},
-   setMultiCombat(){return this},setScriptedMovement(value){this.scriptedMovement=value;return this},sendMessage(){},setAttribute(key,value){attrs.set(key,value)},getAttribute(key){return attrs.get(key)},
-   getCombat(){return this.combat??=( {target:null,attack(target){this.target=target},getTarget(){return this.target},getHitQueue(){return {addPendingDamage(){}}} } )}};
-  return entity;
- };
- const player=actor(true,0,0,0);api.spawnNpc=spec=>{const npc=actor(false,spec.id,spec.x,spec.y);npc.spec=spec;spawned.push(npc);return npc};api.removeNpc=npc=>removed.push(npc);
- try{
-  const defense=require('../plugins/quests/bmr/HideoutDefense.TheBloodMoonRises')({api,stage:()=>20,hideoutStage:20,complete:(p,id)=>completion.push([p,id])});
-  assert.equal(defense.prepare(player),true);const area=player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area');assert.ok(area);assert.deepEqual([player.x,player.y],[3575,3355]);
-  assert.equal(defense.start(player),true);assert.equal(spawned.length,4);const ivan=spawned[0],opening=spawned.slice(1);assert.ok(ivan.scriptedMovement,'Ivan stays on his scripted courtyard tile');assert.ok(opening.every(npc=>npc.getCombat().getTarget()===ivan&&!npc.scriptedMovement),'attacking vyrewatches retain ordinary pathing and combat');
-  tick+=40;area.process(ivan);const bloodveld=spawned.find(npc=>npc.id===api.core.NpcIdentifiers.ACIDIC_BLOODVELD);assert.ok(bloodveld&&!bloodveld.scriptedMovement,'pressure enemies must be able to reach Ivan');
-  for(const npc of opening){npc.hp=0;handlers.npcDeath.at(-1)({npc,killer:player});}
-  tick+=359;area.process(ivan);assert.equal(completion.length,0,'the scene waits for the defence timer');
-  tick++;area.process(ivan);assert.deepEqual(completion,[[player,api.core.NpcIdentifiers.IVAN_STROM_13]]);assert.equal(attrs.get('quest.the_blood_moon_rises.hideout-defense-complete'),true);
-  assert.ok(removed.includes(ivan));assert.equal(player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area'),null);
- }finally{api.core.World.getProcessCycle=originalCycle;}
-
-});
+// The Blood Moon courtyard defence (attackers on the recorded clock, Ivan's spell, the escape): bmr-courtyard.test.cjs.
 
 test('Blood Moon preparation exit allows gathering leaves before the defence is ready',()=>{
  const t=bloodBridgeFixture();t.setStage(60);t.setReady(false);assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_46,location:{x:3167,y:7860,z:1}}),true);assert.deepEqual([t.player.position.getX(),t.player.position.getY(),t.player.position.getZ()],[2975,7683,0]);assert.equal(t.scenes.length,0);
@@ -16936,7 +16915,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
     for (let tick = 0; tick < 7; tick++) battleArea.process(player);
     const galvek = attributes.get('dragon-slayer-ii:instance-boss');
     assert.equal(galvek.getNpcTransformationId(), core.NpcIdentifiers.GALVEK_2, 'phase one uses the fire form');
-    assert.ok(messages.some((message) => message.includes('launches a fireball')));
+    assert.equal(battleArea.galvekHazard?.kind, 'fireball', 'his first special is the lobbed fireball');
     at = new core.Location(at.getX() + 2, at.getY(), at.getZ());
     for (let tick = 0; tick < 3; tick++) battleArea.process(player);
     assert.equal(pendingHits.length, 0, 'moving two tiles avoids Galvek’s lethal fireball');
@@ -19949,6 +19928,7 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     moveTo: (location) => moves.push([location.getX(), location.getY(), location.getZ()]),
+    performAnimation() {},
     sendMessage() {},
     getPacketSender: () => new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => {} : undefined }),
     getInventory: () => ({
@@ -19987,7 +19967,10 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
     owner: player,
     ownerOnly: true,
   });
-  assert.deepEqual(moves, [[2455, 4398, 0]]);
+  // rsprox 232/00424 (normal world) ticks 213-214: the move comes a tick after the offering.
+  assert.deepEqual(moves, []);
+  api.core.TaskManager.process();
+  assert.deepEqual(moves, [[2461, 4356, 0]]);
 
   // The egg is a row of the Evil Chicken's own table, dropped with its loot (RFD-SirAmikVarze tick 1349).
   death({ killer: player, npc: chicken, npcId: api.core.NpcIdentifiers.EVIL_CHICKEN });
@@ -20004,7 +19987,8 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
   assert.equal(after.handled, true, 'the shrine still opens the lair once the rescue is done');
   assert.equal(inventory.get(api.core.ItemIdentifiers.RAW_CHICKEN), 0);
   assert.equal(spawned, null, 'no Evil Chicken is spawned after the rescue');
-  assert.deepEqual(moves, [[2455, 4398, 0]]);
+  api.core.TaskManager.process();
+  assert.deepEqual(moves, [[2461, 4356, 0]]);
 });
 
 
@@ -23412,6 +23396,12 @@ test('the overview start sentences recorded for quests with no Wiki journal tran
     assert.ok(setup, `${name}: stage 0 opens the overview`);
     assert.equal(setup[1][1], sentence, `${name}: the recorded start sentence`);
   }
+});
+
+test('Brother Aimeri stands still on 1840,9926 facing east, as the newest normal-world recording', () => {
+  const rows = require('../data/definitions/npc-spawns.json').filter((spawn) => spawn.id === 8717);
+  // rsprox 243/923551: every add of hosdun_aimeri (8717) at 1840,9926,0 is spawnangle=east (4); revs 226-236 showed north.
+  assert.deepEqual(rows, [{ level: 0, name: 'Brother Aimeri', x: 1840, y: 9926, id: 8717, direction: 4, wanderRadius: 0 }]);
 });
 
 test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through Logosia', () => {

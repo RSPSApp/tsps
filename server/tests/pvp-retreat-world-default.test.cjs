@@ -71,7 +71,7 @@ function running(t, entry) {
 /** Whether a bot with these params, out of food, decides to teleport when Math.random() gives `roll`. */
 function triesTeleport(t, botParams, roll) {
   const self = { id: "retreater" };
-  Briefing.keep({ sdk: { read: { name: () => "retreater", self: () => self } }, params: botParams });
+  Briefing.keep({ sdk: { client: { read: { name: () => "retreater", self: () => self } } }, params: botParams });
   bindServer({
     self: () => self, name: () => "retreater", hitpoints: () => 10, dying: () => false, inventory: () => [],
     autoRetaliate: () => false, forceMoving: () => false,

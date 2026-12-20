@@ -146,6 +146,8 @@ export class MovementQueue {
     private clickRunOverride: boolean | null = null;
     /** This turn's interaction click's run choice, until its walk starts; undefined when none. */
     private pendingClickRunOverride: boolean | null | undefined = undefined;
+    /** Scripted cutscene/forced run: steps at run speed without draining energy or reading the run toggle. */
+    private scriptedRun = false;
 
     /**
      * Creates a walking queue for the specified character.
@@ -613,18 +615,19 @@ export class MovementQueue {
             this.beforeStep = { cycle: World.getProcessCycle(), at: this.character.getLocation(),
                 followX: this.followX, followY: this.followY, moving: this.isMoving };
         }
+        if (this.externalMovementUntil > Date.now()) {
+            // A stepWhileHeld step waits here and is taken once the external movement ends.
+            this.isMoving = this.getMobility().canMove();
+            this.movedThisCycle = this.isMoving;
+            if (this.isMoving) this.lastMoveCycle = World.getProcessCycle();
+            return;
+        }
         const heldStep = this.heldStep;
         this.heldStep = null;
         if (heldStep) {
             this.points.clear();
             this.points.push(new Point(this.character.getLocation().transform(heldStep.dx, heldStep.dy),
                 Direction.fromDeltas(heldStep.dx, heldStep.dy)));
-        }
-        if (this.externalMovementUntil > Date.now()) {
-            this.isMoving = this.getMobility().canMove();
-            this.movedThisCycle = this.isMoving;
-            if (this.isMoving) this.lastMoveCycle = World.getProcessCycle();
-            return;
         }
         const ownerLabel = this.ownerLabel();
         if (
@@ -936,6 +939,7 @@ export class MovementQueue {
         // A bot runs out of energy as a player does: running is a player's choice with a player's cost.
         if (this.isRunToggled() && stepsMoved >= 2) {
             this.ranThisCycle = true;
+            if (this.scriptedRun) return;
             player.setRunEnergyUnits(player.getRunEnergyUnits() - MovementQueue.runEnergyDrainUnits(player));
             if (player.getRunEnergyUnits() <= 0) {
                 player.setRunEnergyUnits(0);
@@ -968,8 +972,9 @@ export class MovementQueue {
         this.forceOneStepThroughFreeze = false;
         this.externalMovementUntil = 0;
         this.runOverride = null;
-        // clickRunOverride outlives a reset: interactions reset the queue on every re-path. A
-        // click's walk starts with a reset, which is where its run choice takes over.
+        // clickRunOverride and scriptedRun outlive a reset: interactions reset the queue on every
+        // re-path, and scripted runs reset between legs until cleared with setScriptedRun(false).
+        // A click's walk starts with a reset, which is where its run choice takes over.
         if (this.pendingClickRunOverride !== undefined) {
             this.clickRunOverride = this.pendingClickRunOverride;
             this.pendingClickRunOverride = undefined;
@@ -1292,7 +1297,22 @@ export class MovementQueue {
         this.clickRunOverride = null;
     }
 
+    /**
+     * Forces 2-tile run stepping for a scripted movement sequence without draining run energy,
+     * sending run-energy packets, or being affected by the player's run toggle or 0 run energy.
+     * Survives reset() until cleared with setScriptedRun(false).
+     */
+    public setScriptedRun(enabled: boolean): MovementQueue {
+        this.scriptedRun = enabled;
+        return this;
+    }
+
+    public isScriptedRun(): boolean {
+        return this.scriptedRun;
+    }
+
     public isRunToggled(): boolean {
+        if (this.scriptedRun) return true;
         if (this.character.isPlayer() && (this.character as Player).isWalkOnly?.()) return false;
         return this.character.isPlayer()
             ? this.runOverride ?? this.clickRunOverride ?? (this.character as Player).isRunningReturn()

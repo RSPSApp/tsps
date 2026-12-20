@@ -27,16 +27,16 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   speakTurn();
   // What the world's events gave it to do (a kill it saw), now on its own turn.
   runOwnTurn(state, nowMs);
-  if (S.read.healthRatio(player) <= 0 || S.read.dying(player)) {
+  if (S.client.read.healthRatio(player) <= 0 || S.client.read.dying(player)) {
     return "running";
   }
   // Wilderness switches clear autocast. Restore it before any attack, including retaliation.
   const weapon = getWeaponId(player);
   if (weapon === data().items.ANCIENT_STAFF) {
     const spell = resolveOffensiveSpell(player);
-    if (spell && S.read.autocastSpell(player) !== spell) PvpEffects.autocast(player, spell);
+    if (spell && S.client.read.autocastSpell(player) !== spell) PvpEffects.autocast(player, spell);
   } else if (state.pvp.f2pAutocast && weapon === state.pvp.generatedPrimaryWeaponId &&
-      !S.read.autocastSpell(player) && S.queries.canCast(player, state.pvp.f2pAutocast)) {
+      !S.client.read.autocastSpell(player) && S.client.queries.canCast(player, state.pvp.f2pAutocast)) {
     PvpEffects.autocast(player, state.pvp.f2pAutocast);
   }
   // Its own upkeep first (boosts, a retreat, eating when hit): the turn goes to that when it acts.
@@ -49,8 +49,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (state.pvp.retreat) {
     return "running";
   }
-  const targetAlive = [S.read.attacker(player), S.read.target(player), state.pvp.targetPlayer].some((target) =>
-    !!target && S.read.online(target) && S.read.healthRatio(target) > 0);
+  const targetAlive = [S.client.read.attacker(player), S.client.read.target(player), state.pvp.targetPlayer].some((target) =>
+    !!target && S.client.read.online(target) && S.client.read.healthRatio(target) > 0);
   if (targetAlive) {
     controller.tick({ player, state, nowMs });
     return "running";
@@ -58,8 +58,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (exitWhenIdle) {
     return "success";
   }
-  // Stay available for a PJ while the host waits to restock. Incoming fights still run above.
-  if (state.pvp.restockAt == null && nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
+  // Stay available for a PJ while the plan waits to restore its loadout (`onKill`). Incoming fights still run above.
+  if (!state.pvp.restoreWaiting && nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
     controller.seek({ player, state, nowMs });
   }
   if (!state.pvp.targetUsername) {

@@ -3,6 +3,7 @@
 // Run after `yarn build`: node --test tests/player-sdk-cant-reach.test.cjs
 
 const assert = require("node:assert/strict");
+const { clientOf } = require("./helpers/client-fake.cjs");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 
@@ -10,9 +11,9 @@ const { scenario } = require("./helpers/scenario.cjs");
 async function waitWith(t, message) {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const run = await bot.run(async (sdk) => {
-    sdk.write.walk(3222, 3250);
-    const settle = sdk.actions.waitForSettle(40);
-    await sdk.actions.waitForTicks(3);
+    sdk.client.write.walk(3222, 3250);
+    const settle = sdk.client.actions.waitForSettle(40);
+    await sdk.client.actions.waitForTicks(3);
     bot.player.sendMessage(message);
     return settle;
   }, { maxTicks: 50 });
@@ -36,7 +37,7 @@ test("a message from before the click does not end it", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   bot.player.sendMessage("I can't reach that!");
   await bot.ticks(2);
-  const run = await bot.run(async (sdk) => { sdk.write.walk(3222, 3250); return sdk.actions.waitForSettle(8); }, { maxTicks: 20 });
+  const run = await bot.run(async (sdk) => { sdk.client.write.walk(3222, 3250); return sdk.client.actions.waitForSettle(8); }, { maxTicks: 20 });
   assert.notEqual(run.result.result, "cant_reach");
 });
 
@@ -60,10 +61,10 @@ function fakeSdk() {
   const step = () => { tick += 1; if (clickedAt != null && tick === clickedAt + 2) chat.push({ serial: chat.length + 1, type: "game", text: "I can't reach that!" }); };
   const actions = {
     waitForTicks: async (n = 1) => { for (let i = 0; i < n; i++) step(); },
-    waitForCondition: async (fn, max) => { for (let i = 0; i < max; i++) { step(); const v = fn({ read }); if (v) return v; } throw new Error("timeout"); },
+    waitForCondition: async (fn, max) => { for (let i = 0; i < max; i++) { step(); const v = fn({ client: { read } }); if (v) return v; } throw new Error("timeout"); },
     waitForSettle: async (max) => { const since = chat.length; for (let i = 1; i <= max; i++) { step(); if (chat.slice(since).some((e) => /can't reach/.test(e.text))) return { result: "cant_reach", ticks: i }; } return { result: "timeout", ticks: max }; },
   };
-  return { core: {}, read, queries, write, actions, ticks: () => tick };
+  return clientOf({ core: {}, read, queries, write, actions, ticks: () => tick });
 }
 
 test("openShop, talkTo, interactLoc and gather fail with cant_reach two ticks after the click, not after their 30-tick wait", async () => {

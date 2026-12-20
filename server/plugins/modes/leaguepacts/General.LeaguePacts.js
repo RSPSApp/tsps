@@ -95,6 +95,8 @@ const MAX_ACCURACY = "talent_max_accuracy_roll_from_range";
 const PRAYER_RESTORE = "talent_prayer_restore_no_overhead";
 const DISTANCE_SPEC = "talent_restore_sa_energy_from_distance";
 const STYLE_SWAP = "talent_max_hit_style_swap";
+/** Heal splat 6 has no pair for other players (rsprox 238/04190). */
+const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
 
 /** The Defence the boost already added to the current level (13), saved with that level. */
 const DEFENCE_APPLIED_ATTRIBUTE = "league:pact-defence-applied";
@@ -329,6 +331,8 @@ function pactHeal(request) {
   const cap = Math.max(current, base + Math.floor((base * value(player, OVERHEAL)) / 100));
   player.setHitpoints(Math.min(current + amount, cap));
   request.healed = Math.max(0, skills.getCurrentLevel(core.Skill.HITPOINTS) - current);
+  // Every pact heal shows its heal splat (rsprox 238/04190, block heal; #8238 water-rune regen).
+  if (request.healed > 0) player.showHitsplat(request.healed, HEAL_SPLAT);
 }
 
 // ------------------------------------------------------------------ 24 free specials

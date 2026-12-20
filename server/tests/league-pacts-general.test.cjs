@@ -430,20 +430,26 @@ test("off-hand: any shield-slot item gives +5 melee and ranged strength and +2% 
   for (const other of others) assert.deepEqual(bonuses(other), [0, 0, 0, 0]);
 });
 
-test("pact heals: league:pact-heal heals and overheals up to +value% of base Hitpoints with the pact", () => {
+test("pact heals: league:pact-heal heals and overheals up to +value% of base Hitpoints with the pact, and shows a heal splat only when it heals", () => {
   const { pacts, others } = cast("overheal", [NODES.overheal30]);
   const heal = (player, amount) => emit("league:pact-heal", { player, amount }).healed;
+  const splats = (player) => player.getTickHits().filter((each) => each.getSplatType(true) === 6).map((each) => each.getDamage());
   assert.equal(heal(pacts, 20), 20);
   assert.equal(pacts.getHitpoints(), 119);
+  assert.deepEqual(splats(pacts), [20], "the heal shows its heal splat");
+  pacts.resetUpdating();
   assert.equal(heal(pacts, 50), 9, "capped at 99 + 29");
   assert.equal(pacts.getHitpoints(), 128);
+  assert.deepEqual(splats(pacts), [9]);
   const plain = character("overheal-none", { pacts: [NODES.regenerate50] });
   plain.getSkillManager().setCurrentLevels(Skill.HITPOINTS, 90, false);
   assert.equal(heal(plain, 50), 9, "without the pact a heal stops at base");
   assert.equal(heal(plain, 5), 0);
+  assert.deepEqual(splats(plain), [9], "nothing healed: no second splat");
   for (const other of others) {
     other.getSkillManager().setCurrentLevels(Skill.HITPOINTS, 95, false);
     assert.equal(heal(other, 50), 4, "anyone else: an ordinary heal");
+    assert.deepEqual(splats(other), [4]);
   }
 });
 

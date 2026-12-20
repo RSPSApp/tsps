@@ -105,6 +105,7 @@ function start(request) {
 /**
  * Live's way in (rsprox.net 1161): the screen fades with "You enter the Smokey Cave.", the player
  * is moved in 2 ticks later and the screen fades back in, and the Echo appears 2 ticks after the move.
+ * The line is sent again as the screen fades back in, the tick after the move (Leagues VI, rsprox.net 1161: 32 of 32 entries).
  */
 function enter(session) {
   const { player } = session;
@@ -122,6 +123,7 @@ function enter(session) {
   after(session, entry.fadeInTicks, () => {
     player.getPacketSender().sendVarbit?.(MINIMAP_STATE_VARBIT, 0);
     fade(player, false);
+    if (present(session)) player.getPacketSender().sendTypedMessage?.(Common.core.ChatType.MESBOX, entry.message);
   });
   after(session, entry.spawnTicks, () => spawnEcho(session));
   after(session, entry.overlayCloseTicks, () => player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID));

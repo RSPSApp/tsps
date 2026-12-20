@@ -59,7 +59,7 @@ async function world(t, { inventory = [[DOSE_4, 1]], gameval = "burgh_vampire_ju
     ground.register = register;
     Math.random = random;
   });
-  s.sdk.read.getNearbyNpcs(); // the client starts reading the NPCs it is sent
+  s.sdk.client.read.getNearbyNpcs(); // the client starts reading the NPCs it is sent
   const npc = spawn(t, s, gameval, NPC_TILE);
   // Only the tests that wait for it let it come back: a respawn must not walk into the next test.
   if (!respawns) npc.__skipDefaultRespawn = true;
@@ -85,7 +85,7 @@ function slotOf(s, itemId) {
 
 /** Uses the dose on the NPC, as the client does; steps until the pour. Returns the process cycle of the pour. */
 async function pour(s, npc, itemId = DOSE_4) {
-  s.sdk.write.useItemOnNpc(slotOf(s, itemId), npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(slotOf(s, itemId), npc.getIndex());
   await s.ticks(1);
   return s.core.World.getProcessCycle();
 }
@@ -187,7 +187,7 @@ test("human: a cured human takes its place, thanks the player and hands over the
   assert.equal(line.getText(), "Thanks so much for saving me from being a vampyre. Here, take this certificate, I'm sorry but it's all I can offer as a reward.");
   assert.equal(line.expression, 569, "chathap3");
   const before = s.player.getInventory().getItems().filter((item) => item && item.getId() > 0).length;
-  s.sdk.write.continueDialog();
+  s.sdk.client.write.continueDialog();
   await s.ticks(1);
   const after = s.player.getInventory().getItems().filter((item) => item && item.getId() > 0).length;
   assert.equal(after, before + 1, "the reward is in the pack");
@@ -271,9 +271,9 @@ test("two pours a tick apart: one outcome, one dose, one dust pile, one vampyre 
   const respawns = respawnsOf(t, s, npc);
   const prayer = s.player.getSkillManager().getExperience(s.core.Skill.PRAYER);
   Math.random = () => ROLL.dies;
-  s.sdk.write.useItemOnNpc(0, npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(0, npc.getIndex());
   await s.ticks(1);
-  s.sdk.write.useItemOnNpc(1, npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(1, npc.getIndex());
   for (let tick = 0; tick < 60; tick++) await s.ticks(1);
   const back = respawns.back();
   back.forEach((clone) => t.after(() => PluginManager.removeNpc(clone)));
@@ -289,7 +289,7 @@ test("two pours a tick apart: one outcome, one dose, one dust pile, one vampyre 
 test("two players' pours on the same tick: one outcome, one vampyre back", async (t) => {
   const { s, seen, npc } = await world(t, { respawns: true });
   const other = await scenario(t, { at: [3731, 3358], inventory: [[DOSE_4, 1]] });
-  other.sdk.read.getNearbyNpcs();
+  other.sdk.client.read.getNearbyNpcs();
   const theirs = [];
   const send = other.player.sendMessage;
   other.player.sendMessage = function (message, ...rest) {
@@ -300,8 +300,8 @@ test("two players' pours on the same tick: one outcome, one vampyre back", async
   hold(s, npc);
   const respawns = respawnsOf(t, s, npc);
   Math.random = () => ROLL.human;
-  s.sdk.write.useItemOnNpc(slotOf(s, DOSE_4), npc.getIndex());
-  other.sdk.write.useItemOnNpc(0, npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(slotOf(s, DOSE_4), npc.getIndex());
+  other.sdk.client.write.useItemOnNpc(0, npc.getIndex());
   for (let tick = 0; tick < 55; tick++) await s.ticks(1);
   const back = respawns.back();
   back.forEach((clone) => t.after(() => PluginManager.removeNpc(clone)));
@@ -329,10 +329,10 @@ test("on a vampyre the potion has just killed a second dose does nothing", async
   const { s, seen, npc } = await world(t, { inventory: [[DOSE_4, 1], [DOSE_4, 1]] });
   hold(s, npc);
   Math.random = () => ROLL.dies;
-  s.sdk.write.useItemOnNpc(0, npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(0, npc.getIndex());
   await s.ticks(3);
   assert.equal(npc.isDyingFunction() && npc.isRegistered(), true, "dying, still there");
-  s.sdk.write.useItemOnNpc(1, npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(1, npc.getIndex());
   await s.ticks(3);
   assert.deepEqual(seen.messages, ["The vampyre dies instantly."]);
   const pours = seen.animations.filter((id) => id === s.core.CacheDefinitions.getSeqId("burgh_human_capture_pour"));
@@ -413,9 +413,9 @@ test("a second cure on the first one's thanks line: both rewards (ours)", async 
   const carried = () => s.player.getInventory().getItems().reduce((sum, item) => sum + (item && item.getId() > 0 ? item.getAmount() : 0), 0);
   const before = carried();
   Math.random = () => ROLL.human; // the same reward row both times
-  s.sdk.write.useItemOnNpc(0, npc.getIndex());
+  s.sdk.client.write.useItemOnNpc(0, npc.getIndex());
   await s.ticks(1);
-  s.sdk.write.useItemOnNpc(1, other.getIndex());
+  s.sdk.client.write.useItemOnNpc(1, other.getIndex());
   await s.ticks(2);
   assert.deepEqual(seen.messages, ["The vampyre is turned back into a human."], "the first thanks line is up");
   assert.equal(carried(), before);
@@ -423,7 +423,7 @@ test("a second cure on the first one's thanks line: both rewards (ours)", async 
   assert.deepEqual(seen.messages, ["The vampyre is turned back into a human.", "The vampyre is turned back into a human."]);
   const first = carried() - before;
   assert.ok(first > 0, "the first reward as the second line replaces the first");
-  s.sdk.write.continueDialog();
+  s.sdk.client.write.continueDialog();
   await s.ticks(1);
   assert.equal(carried() - before, 2 * first, "and the second on its Continue");
 });
@@ -439,8 +439,8 @@ test("Retainer on a feral one the potion made gives the wrong-target message and
   assert.equal(npc.getId(), feral);
   npc.setHitpoints(10);
   seen.messages.length = 0;
-  s.sdk.write.specialAttack();
-  s.sdk.write.interactNpc(npc.getIndex(), "Attack");
+  s.sdk.client.write.specialAttack();
+  s.sdk.client.write.interactNpc(npc.getIndex(), "Attack");
   for (let tick = 0; tick < 8 && seen.messages.length === 0; tick++) await s.ticks(1);
   assert.deepEqual(seen.messages, ["This spell can only be used on vampyre juveniles or vampyre juvinates."]);
   assert.equal(s.player.getSpecialPercentage(), 100, "no drain");

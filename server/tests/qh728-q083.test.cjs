@@ -204,7 +204,7 @@ test('completion uses the cache threshold on varbit 12276 and keeps stage-80 sav
   // The client stores this quest's progress on the native even grid; the durable
   // mid-conversation stages 31, 33, 35 and 41 are values OSRS never sends.
   const NATIVE = { 10: 10, 14: 14, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
-    40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78 };
+    40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78, 79: 80 };
   for (const [durable, native] of Object.entries(NATIVE)) {
     h.quest.setStage(p, Number(durable));
     assert.equal(h.wire(p), native, `durable stage ${durable} is sent as native ${native}`);
@@ -648,7 +648,8 @@ test('skipping the Theatre with a completion goes straight to the final memory',
   const choice = { player: p, npcId: STRANGER, option: 'Yes.' };
   h.events['npc-dialogue:choice'].forEach(handler => handler(choice));
   assert.equal(choice.end, true, 'the skip takes over the closed menu');
-  assert.equal(h.quest.getStage(p), 78);
+  assert.equal(h.quest.getStage(p), 79);
+  assert.equal(h.wire(p), 80, 'the skip sends native stage 80 (1695 tick 10957)');
   assert.match(h.chatText(p)[0], /^You guide the Mysterious Stranger through the Theatre of Blood/);
   // 1695 tick 10954: fade_overlay (174) with script 948 [0, 200, 0, 0, 50] on the choice tick;
   // tick 10958: script 948 [0, 0, 0, 200, 50] fades it back in.
@@ -658,6 +659,31 @@ test('skipping the Theatre with a completion goes straight to the final memory',
   assert.ok(fadeIn, 'the fade back in is four ticks later');
   fadeIn.callback();
   assert.deepEqual(fades(), [{ scriptId: 948, args: [0, 200, 0, 0, 50] }, { scriptId: 948, args: [0, 0, 0, 200, 50] }]);
+  h.fireAction({ player: p, npcId: STRANGER, stepId: 'dUYNsb' });
+  assert.equal(h.quest.isComplete(p), true, 'the final conversation still completes the quest after the skip');
+  assert.equal(h.wire(p), 86);
+});
+
+test('the final memory sends tobquest 82 and 84 before completion, as 1695 ticks 11049 and 11106 do', () => {
+  const steps = dialogues[PAGE].variants['the-final-memory-talking-to-the-mysterious-stranger-after-completing-the-theatre-of-blood'][1].options[0].steps;
+  const queen = steps.find(step => step.speaker === 'Nylocas Queen' && /rule of the nylocas/.test(step.text)).text;
+  const master = steps.find(step => step.speaker === 'Mysterious Master' && /friend of Sugadinti/.test(step.text)).text;
+  for (const start of [79, 78]) {
+    const h = harness({ raidComplete: true });
+    const p = makePlayer();
+    h.quest.setStage(p, start);
+    const sent = () => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === WIRE).map(row => row[2]);
+    const before = sent().length;
+    h.fireLine({ player: p, npcId: STRANGER, text: 'Doctor... are you still there?' });
+    assert.deepEqual(sent().slice(before), [], 'earlier memory lines send nothing');
+    h.fireLine({ player: p, npcId: STRANGER, text: queen });
+    assert.equal(h.wire(p), 82, `stage ${start}: past the memory's last line (1695 tick 11049)`);
+    h.fireLine({ player: p, npcId: STRANGER, text: master });
+    assert.equal(h.wire(p), 84, `stage ${start}: past the Master's thanks (1695 tick 11106)`);
+    assert.equal(h.quest.getStage(p), start, 'the durable stage waits for completion');
+    h.fireAction({ player: p, npcId: STRANGER, stepId: 'dUYNsb' });
+    assert.deepEqual(sent().slice(before), [82, 84, 86]);
+  }
 });
 
 test('entering the spider cave after the first memory opens the nest leg (native stage 22)', () => {

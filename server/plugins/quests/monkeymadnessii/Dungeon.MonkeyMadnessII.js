@@ -20,7 +20,8 @@ const SHORTCUT_ENDS = [
 // different layout, so subtracting an X offset can land a player outside it.
 const CHECKPOINTS = [
   { hole: [2509, 9159], rope: [2316, 9159], upper: [2508, 9160], lower: [2316, 9158], fall: [2319, 9147] },
-  { hole: [2571, 9168], rope: [2378, 9168], upper: [2572, 9168], lower: [2379, 9169], fall: [2384, 9169] },
+  // rsprox 241/900138 ticks 166-167: Enter on hole 2 lands on (2380, 9168).
+  { hole: [2571, 9168], rope: [2378, 9168], upper: [2572, 9168], lower: [2380, 9168], fall: [2384, 9169] },
   { hole: [2606, 9189], rope: [2414, 9188], upper: [2607, 9189], lower: [2413, 9189], fall: [2414, 9193] },
   { hole: [2607, 9268], rope: [2415, 9267], upper: [2607, 9269], lower: [2414, 9268], fall: [2416, 9271] },
   { hole: [2556, 9264], rope: [2363, 9264], upper: [2555, 9264], lower: [2363, 9263], fall: [2368, 9263] },
@@ -34,9 +35,25 @@ const ROCKFALL_RUBBLE = 28787; // mm2_rocks_rubble
 const TILE_BREAK = 7216; // mm2_cave_floor_tile_breaking
 const LEDGE_WALK = 853; // human_ledge_walk_left
 const LOG_WALK = 762; // human_walk_logbalance
-const WALL_CLIMB = 4435; // human_climbing_loop
 const VINE_SWING = 750; // human_ropeswing
-const SQUEEZE = 749; // human_doublepipesqueeze
+// Recorded in rsprox 241/900138 (rev 241, world 311): the tick ranges are given where each is used.
+const PILLAR_JUMP = 741; // human_spot_jump
+const PILLAR_JUMP_SOUND = 2462;
+const PAD_DIVE = 1115; // agilityarena_dive_player
+const PAD_COLLAPSE = 271; // agilityarena_roofcollapse
+const PAD_SOUND = 1379;
+// agilityarena_handholds_firstreverse, _middlereverse, _lastreverse
+const HANDHOLDS = [1121, 1122, 1124];
+const HANDHOLD_SOUNDS = [2450, 2459, 2460];
+const LEDGE_INTO = 753; // human_into_sidestepl
+const LEDGE_SOUND = 2451;
+const LOG_SOUND = 2470;
+const SQUEEZE_IN = 746; // human_pipesqueeze
+const SQUEEZE_OUT = 748; // human_pipeunsqueeze
+const SQUEEZE_MESSAGE = "You squeeze through the narrow tunnel.";
+const LOOK_IN_MESSAGE = "You peek down and see no adventurers inside this section of the caverns.";
+// A wall decoration's rotation is the side of the tile its wall is on.
+const WALL_SIDE = ["west", "north", "east", "south"];
 
 function coords(location) {
   return [location.getX(), location.getY(), location.getZ()];
@@ -50,25 +67,120 @@ function onTile(a, b) {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
+/** The tiles after `from`, one step at a time, up to and including `to`. */
+function line(from, to) {
+  const tiles = [];
+  let [x, y] = from;
+  while (x !== to[0] || y !== to[1]) {
+    x += Math.sign(to[0] - x);
+    y += Math.sign(to[1] - y);
+    tiles.push([x, y]);
+  }
+  return tiles;
+}
+
+/** An exact move that places the player on its end tile on the tick it starts, as live sends it. */
+function glide(to, move) {
+  return [{ move: to, ticks: 0, ...move }, { tele: to, preserveForceMovement: true }];
+}
+
+// ticks 42-97: each jump starts and places the player on the pillar on the same tick.
+function pillarSteps(to) {
+  return [
+    ...glide(to, { speed: [30, 45], anim: PILLAR_JUMP, delay: 15 }),
+    { sound: PILLAR_JUMP_SOUND, delay: 15 },
+  ];
+}
+
+// ticks 7-16: a step onto the support, then one exact move every 2 ticks facing the wall.
+function wallSteps(from, to, { face }) {
+  const [first, ...rest] = line(from, to);
+  const steps = [{ walk: [first], arrive: true }, { wait: 3 }];
+  rest.forEach((tile, index) => {
+    const part = index === 0 ? 0 : index === rest.length - 1 ? 2 : 1;
+    steps.push(
+      ...glide(tile, { speed: part === 0 ? [46, 60] : [34, 52], anim: HANDHOLDS[part], dir: WALL_SIDE[face] }),
+      { sound: HANDHOLD_SOUNDS[part], delay: part === 1 ? 35 : 0 },
+    );
+    if (index < rest.length - 1) steps.push({ wait: 2 });
+  });
+  return steps;
+}
+
+// ticks 23-34: the side-step, then a tile every 2 ticks with the scrape trailing the steps.
+function ledgeSteps(from, to) {
+  const steps = [{ anim: LEDGE_INTO }, { wait: 1 }];
+  line(from, to).forEach((tile, index) => {
+    steps.push({ walk: [tile], arrive: true });
+    if (index === 0) steps.push({ sound: LEDGE_SOUND, loops: 3, delay: 10 });
+    else if (index > 1) steps.push({ sound: LEDGE_SOUND, loops: 2 });
+    steps.push({ wait: 2 });
+  });
+  steps.push({ sound: LEDGE_SOUND, loops: 2 });
+  return steps;
+}
+
+// ticks 123-138: a tile every 2 ticks, the creak with the first step and a tick after each later one.
+function logSteps(from, to) {
+  const steps = [{ wait: 1 }];
+  line(from, to).forEach((tile, index) => {
+    steps.push({ walk: [tile], arrive: true });
+    if (index === 0) steps.push({ sound: LOG_SOUND }, { wait: 2 });
+    else steps.push({ wait: 1 }, { sound: LOG_SOUND }, { wait: 1 });
+  });
+  return steps;
+}
+
+// ticks 116-117: the message and squeeze, then the far side a tick later.
+function squeezeSteps(from, to) {
+  return [
+    { msg: { spam: SQUEEZE_MESSAGE } },
+    { anim: SQUEEZE_IN },
+    { wait: 1 },
+    { tele: to },
+    { anim: SQUEEZE_OUT },
+  ];
+}
+
 function attach(api, { hasAccess, entry }) {
   const {
-    Animation, Area, Boundary, GameObject, ItemIdentifiers: I, Location, MapObjects,
-    ObjectIdentifiers: O, RegionManager, Skill, TimedObjectReplacementTask,
+    Animation, Area, Boundary, GameObject, Graphic, ItemIdentifiers: I, Location, MapObjects,
+    ObjectIdentifiers: O, ObjectManager, RegionManager, Skill, TimedObjectReplacementTask,
   } = api.core;
+
+  // ticks 105-107 and 146-148: the roof collapses over the pad for three ticks behind the dive.
+  function collapse(tile, delay = 0) {
+    return { run: ({ player }) => player.getPacketSender()
+      .sendGlobalGraphic(Graphic.delayed(PAD_COLLAPSE, delay, 0), new Location(...tile)) };
+  }
+
+  function padSteps(from, to, { tile }) {
+    return [
+      ...glide(to, { speed: [30, 49], anim: PAD_DIVE, delay: 20 }),
+      collapse(tile, 20),
+      { sound: PAD_SOUND, delay: 20 },
+      { wait: 1 },
+      collapse(tile),
+      { wait: 1 },
+      collapse(tile),
+    ];
+  }
+
+  const walkSteps = (from, to) => [{ walk: [to] }];
   const types = {
-    scale: [[O.ROCKS_118, O.ROCKS_119], "Scale"],
-    swing: [[O.VINE_27], "Swing", VINE_SWING],
-    vine: [[O.VINE_28], "Walk on", null, LOG_WALK],
-    wall: [[O.WALL_SUPPORT_4], "Climb", null, WALL_CLIMB],
-    ledge: [[O.ROCKY_LEDGE_4], "Walk-across", null, LEDGE_WALK],
-    pad: [[O.PRESSURE_PAD_2], "Pass"],
-    log: [[O.LOG_BALANCE_24], "Walk-on", null, LOG_WALK],
-    squeeze: [[O.HOLE_43], "Squeeze-through", SQUEEZE],
-    gap: [[O.GAP_43, O.GAP_44], "Jump-across", JUMP],
+    scale: { ids: [O.ROCKS_118, O.ROCKS_119], option: "Scale" },
+    swing: { ids: [O.VINE_27], option: "Swing", steps: (from, to) => [{ move: to, anim: VINE_SWING }] },
+    vine: { ids: [O.VINE_28], option: "Walk on", steps: walkSteps, render: LOG_WALK },
+    wall: { ids: [O.WALL_SUPPORT_4], option: "Climb", steps: wallSteps },
+    ledge: { ids: [O.ROCKY_LEDGE_4], option: "Walk-across", steps: ledgeSteps, render: LEDGE_WALK },
+    pad: { ids: [O.PRESSURE_PAD_2], option: "Pass", steps: padSteps, keepAnimation: true },
+    log: { ids: [O.LOG_BALANCE_24], option: "Walk-on", steps: logSteps, render: LOG_WALK },
+    squeeze: { ids: [O.HOLE_43], option: "Squeeze-through", steps: squeezeSteps },
+    gap: { ids: [O.GAP_43, O.GAP_44], option: "Jump-across", steps: (from, to) => [{ move: to, anim: JUMP }] },
   };
   const routes = new Map();
   for (const [type, rows] of Object.entries(crossings)) {
-    const [ids, option, anim, render] = types[type];
+    const { ids, option, steps, render, keepAnimation } = types[type];
     for (const [tiles, a, b] of rows) {
       const [first, last = first] = tiles;
       const fixedLine = first.length === 2 && distance(first, last) > 0
@@ -79,7 +191,7 @@ function attach(api, { hasAccess, entry }) {
           first[1] + index * Math.sign(last[1] - first[1]),
         ])
         : tiles;
-      const crossing = { option, anim, render, a: [a[0], a[1], a[2] ?? 1], b: [b[0], b[1], b[2] ?? 1], type };
+      const crossing = { option, steps, render, keepAnimation, a: [a[0], a[1], a[2] ?? 1], b: [b[0], b[1], b[2] ?? 1], type };
       for (const [x, y, z = 1] of clickTiles) {
         for (const id of ids) routes.set(`${id},${x},${y},${z}`, crossing);
       }
@@ -98,6 +210,8 @@ function attach(api, { hasAccess, entry }) {
     ["2648,9185,1", I.COMBAT_DAMAGED_KEY],
     ["2666,9189,1", I.COMBAT_SCRATCHED_KEY],
   ]);
+  // The open chest each closed one shows its unlocker.
+  const openChests = new Map([[O.CHEST_91, O.CHEST_92], [O.CHEST_93, O.CHEST_94]]);
   const unlockedChests = new WeakMap();
   const lastCheckpoint = new WeakMap();
 
@@ -149,23 +263,19 @@ function attach(api, { hasAccess, entry }) {
     ], { agility: true });
   }
 
-  function attempt(player, from, to, anim, render) {
+  function attempt(player, from, to, steps, { render = null, keepAnimation = false } = {}) {
     const level = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
     // The Wiki describes a skill-dependent risk but gives no threshold or
     // roll. Keep higher levels more reliable and retain a chance of failure.
     const failChance = Math.max(0.01, (100 - level) / 500);
     if (Math.random() < failChance) {
       fall(player, from);
-    } else if (render != null) {
-      obstacle.run({ player }, [{ walk: [to] }], { render, agility: true });
-    } else if (anim != null) {
-      obstacle.run({ player }, [{ move: to, anim }], { agility: true });
     } else {
-      obstacle.run({ player }, [{ walk: [to] }], { agility: true });
+      obstacle.run({ player }, steps, { render, keepAnimation, agility: true });
     }
   }
 
-  function cross({ player }, route) {
+  function cross({ player, object }, route) {
     const from = coords(player.getLocation());
     if (!onTile(from, route.a) && !onTile(from, route.b)) return;
     const to = onTile(from, route.a) ? route.b : route.a;
@@ -179,7 +289,8 @@ function attach(api, { hasAccess, entry }) {
       if (!RegionManager.blocked(new Location(...to), null)) obstacle.run({ player }, [{ walk: [to] }]);
       return;
     }
-    attempt(player, from, to, route.anim, route.render);
+    const loc = { tile: coords(object.getLocation()), face: object.getFace() };
+    attempt(player, from, to, route.steps(from, to, loc), route);
   }
 
   function jumpPillar({ player, object }) {
@@ -190,7 +301,7 @@ function attach(api, { hasAccess, entry }) {
       player.sendMessage("You are too far away to jump to that pillar.");
       return;
     }
-    attempt(player, from, to, JUMP);
+    attempt(player, from, to, pillarSteps(to));
   }
 
   function stepOffPillar(event) {
@@ -203,7 +314,7 @@ function attach(api, { hasAccess, entry }) {
     if (to[2] !== from[2] || steps < 1 || steps > 2 || !atMapObject(O.PILLAR_64, from)) return;
     if (RegionManager.blocked(new Location(...to), null) || atMapObject(O.DODGY_GROUND_2, to)) return;
     event.handled = true;
-    attempt(player, from, to, JUMP);
+    attempt(player, from, to, pillarSteps(to));
   }
 
   function climbCheckpoint(event, tile, option) {
@@ -241,20 +352,43 @@ function attach(api, { hasAccess, entry }) {
     if (player.getAttribute(SHORTCUT_ATTRIBUTE)) player.getPacketSender().sendVarbit(SHORTCUT_VARBIT, 1);
   }
 
-  function searchChest(player, tile, key, option) {
+  // Wiki (Chest (Monkey Madness II)): Unlock opens the chest and the key is
+  // found with Search. The unlock is the player's own, so only they see it open.
+  function searchChest(player, object, tile, key, option) {
     const at = tile.join(",");
-    if (option === "Unlock") {
-      const unlocked = unlockedChests.get(player) ?? new Set();
-      unlocked.add(at);
-      unlockedChests.set(player, unlocked);
+    if (option === "Unlock" && openChests.has(object.getId())) {
+      const unlocked = unlockedChests.get(player) ?? new Map();
+      if (!unlocked.has(at)) {
+        const open = new GameObject(openChests.get(object.getId()), object.getLocation().clone(),
+          object.getType(), object.getFace(), null).setOwner(player);
+        ObjectManager.register(open, true);
+        unlocked.set(at, open);
+        unlockedChests.set(player, unlocked);
+      }
       player.sendMessage("You unlock the chest.");
-    } else if (!unlockedChests.get(player)?.has(at)) {
+    } else if (option !== "Search" || !unlockedChests.get(player)?.has(at)) {
       player.sendMessage("The chest is locked.");
     } else if (player.getInventory().getFreeSlots() <= 0) {
       player.sendMessage("You need a free inventory slot for the key.");
     } else {
       player.getInventory().adds(key, 1);
       player.sendMessage("You find a key in the chest.");
+    }
+  }
+
+  function lockChests(player) {
+    const unlocked = unlockedChests.get(player);
+    if (!unlocked) return;
+    unlockedChests.delete(player);
+    for (const open of unlocked.values()) {
+      ObjectManager.deregister(open, true);
+      // The despawn clears the owner's slot: show them the closed chest again.
+      const at = open.getLocation();
+      const closed = [...openChests].find(([, id]) => id === open.getId())?.[0];
+      const base = closed != null ? MapObjects.get(closed, at, null) : null;
+      if (base && player.getSession().isTileInScene(at.getX(), at.getY(), at.getZ())) {
+        player.getPacketSender().sendObject(base);
+      }
     }
   }
 
@@ -295,7 +429,7 @@ function attach(api, { hasAccess, entry }) {
     event.handled = true;
     if (!obstacle.isBusy(player)) {
       lastCheckpoint.delete(player);
-      unlockedChests.delete(player);
+      lockChests(player);
       obstacle.run({ player }, [{ anim: CLIMB_UP }, { wait: 2 }, { tele: SURFACE_LANDING }]);
     }
   }
@@ -315,10 +449,14 @@ function attach(api, { hasAccess, entry }) {
     } else if (objectId === O.ROCKFALL_3 && option === "Clear") {
       event.handled = true;
       clearRockfall(event);
-    } else if ((objectId === O.CHEST_91 || objectId === O.CHEST_93) && chestKeys.has(tile.join(","))
+    } else if ([O.CHEST_91, O.CHEST_92, O.CHEST_93, O.CHEST_94].includes(objectId) && chestKeys.has(tile.join(","))
       && ["Open", "Search", "Unlock"].includes(option)) {
       event.handled = true;
-      searchChest(player, tile, chestKeys.get(tile.join(",")), option);
+      searchChest(player, object, tile, chestKeys.get(tile.join(",")), option);
+    } else if (objectId === O.HOLE_44 && option === "Look-in" && CHECKPOINTS.some(({ hole }) => onTile(tile, [...hole, 1]))) {
+      // ticks 160-163. Players on the floor below have no recording: the empty count is the only line known.
+      event.handled = true;
+      player.sendMessage(LOOK_IN_MESSAGE);
     } else if ((objectId === O.BRONZE_DOOR || objectId === O.DOOR_550) && doorKeys.has(tile.join(",")) && option === "Open") {
       event.handled = true;
       if (!obstacle.isBusy(player)) unlockDoor(event, tile, doorKeys.get(tile.join(",")));
@@ -337,7 +475,7 @@ function attach(api, { hasAccess, entry }) {
       const tile = coords(player.getLocation());
       if (player.getLocation().equals(entry)) {
         lastCheckpoint.delete(player);
-        unlockedChests.delete(player);
+        lockChests(player);
       }
       const checkpoint = CHECKPOINTS.find(entry => distance(tile, entry.hole) <= 2);
       if (checkpoint) lastCheckpoint.set(player, checkpoint);
@@ -364,6 +502,8 @@ function attach(api, { hasAccess, entry }) {
   api.onCustomEvent("ladders:climb", claimLadder);
   api.onObjectInteraction(handleObject);
   api.onPlayerLogin(syncShortcut);
+  // The open chests are runtime locs of the player's own: none outlives them.
+  api.onPlayerLogout(({ player }) => lockChests(player));
 }
 
 module.exports = { attach };

@@ -203,7 +203,7 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
   }
 });
 
-test("the top Bounty Hunter band draws eligible builds and still honours an explicit index", async t => {
+test("the top Bounty Hunter band leaves room for coffer coins and honours the build index", async t => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
   const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
@@ -215,6 +215,7 @@ test("the top Bounty Hunter band draws eligible builds and still honours an expl
     const state = { home: centre(BH.FORT), pvp: {} };
     BH.bountyHunter.prepare({ state, params: { ...row.params, profile: "tier", style, index } });
     const setup = stateKitSetup(state, BH.bountyHunter.adjustKit);
+    assert.ok(setup.inventory.length < 28, "the plan adds coffer coins after the PvP kit");
     return { kit: state.pvp.kitId, gear: setup.equipment };
   }
   assert.notEqual(build("hybrid", 0).kit, build("hybrid", 0.99).kit);

@@ -41,9 +41,9 @@ test("the explosion scene runs on the capture's ticks and ends free on the burnt
   assert.ok(s.player.getLocation().getX() > 6400, "the scene plays in a copy of the kitchen");
 
   await s.ticks(54);
-  assert.equal(s.sdk.read.getVarbit(1868), 0, "1868 waits for the cauldron to go up");
+  assert.equal(s.sdk.client.read.getVarbit(1868), 0, "1868 waits for the cauldron to go up");
   await s.ticks(1);
-  assert.equal(s.sdk.read.getVarbit(1868), 2, "100goblin_explosion is 2 at tick 919, 55 ticks in");
+  assert.equal(s.sdk.client.read.getVarbit(1868), 2, "100goblin_explosion is 2 at tick 919, 55 ticks in");
 
   await s.ticks(45);
   assert.deepEqual(said.find(([, text]) => text === "Ah. That'd be Mudknuckles again then."), [663, "Ah. That'd be Mudknuckles again then."],

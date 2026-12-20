@@ -149,10 +149,18 @@
   .toast.leaving { opacity: 0; transform: translateX(16px); }
 
   #panel-settings { container-type: inline-size; }
-  #panel-settings:has(#settings-tab-images[aria-selected="true"]) #local-host-disclaimer { display: none; }
+  #panel-settings:has(#settings-tab-client[aria-selected="true"]) #local-host-disclaimer { display: none; }
   .settings-categories { display: flex; gap: 24px; margin-top: 16px; border-bottom: 1px solid var(--rule); }
   .settings-categories button { padding: 7px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
   .settings-categories button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
+  #settings-client { --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --host-rule: var(--rule); }
+  #settings-client .host-world-category-tabs { display: flex; gap: 22px; margin: 12px 0 20px; border-bottom: 1px solid var(--rule); }
+  #settings-client .host-world-category-tabs button { padding: 9px 0; background: none; border: 0; border-radius: 0; border-bottom: 2px solid transparent; color: var(--muted); }
+  #settings-client .host-world-category-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+  #local-client-panel fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+  #local-client-panel .host-command-search input { width: 100%; }
+  #local-client-panel .host-images-rows > .host-setting { box-shadow: inset 0 1px 0 #2a2b30; }
+  #local-client-panel .host-image-setting strong { font-weight: 500; font-size: 14px; }
   .settings-grid {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px; margin-top: 24px;
@@ -304,12 +312,10 @@
         </div>
         <div class="settings-categories" role="tablist" aria-label="Settings categories">
           <button type="button" id="settings-tab-general" role="tab" aria-selected="true" aria-controls="settings-fields">General</button>
-          <button type="button" id="settings-tab-images" role="tab" aria-selected="false" aria-controls="settings-images" tabindex="-1">Images</button>
+          <button type="button" id="settings-tab-client" role="tab" aria-selected="false" aria-controls="settings-client" tabindex="-1">Client</button>
         </div>
         <div id="settings-fields" role="tabpanel" aria-labelledby="settings-tab-general"></div>
-        <div id="settings-images" role="tabpanel" aria-labelledby="settings-tab-images" hidden>
-          <div id="settings-image-options" class="settings-grid"></div>
-          <div id="settings-image-previews"></div>
+        <div id="settings-client" role="tabpanel" aria-labelledby="settings-tab-client" hidden>
         </div>
       </div>
       <div id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden></div>
@@ -563,11 +569,21 @@
       row.el.classList.add("settings-wide");
       settingsRows.push(row);
     }
-    var imageOptions = document.getElementById("settings-image-options");
     var gameframe = worldOptions.has("gameframe") ? pluginPanel.optionRow("world", worldOptions.get("gameframe"), null) : null;
-    imageOptions.replaceChildren(...(gameframe ? [gameframe.el] : []));
+    var profile = worldOptions.get("clientProfile");
+    function renderClient() {
+      if (settingsCategory !== "client" && !clientPanel) return;
+      clientPanel ||= window.LocalPanelComponents.clientPanel(document.getElementById("settings-client"), api);
+      clientPanel(gameframe?.el, profile && pluginPanel.currentValue("world", profile), readOnly() || busy(), function (next) {
+        if (!profile || readOnly() || busy()) return;
+        pluginPanel.setEdit("world", profile, next);
+        renderClient();
+      });
+    }
+    refreshClient = renderClient;
+    renderClient();
     catalog.world.forEach(function (option) {
-      if (option.key !== "gameframe" && !settingOrder.includes(option.key)) addWideSetting("world", option);
+      if (option.key !== "gameframe" && option.key !== "clientProfile" && !settingOrder.includes(option.key)) addWideSetting("world", option);
     });
     var optionsByPlugin = new Map();
     catalog.options.forEach(function (o) {
@@ -620,31 +636,28 @@
 
   var sections = ["settings", "players", "plugins", "bots"];
   var settingsCategory = "general";
-  var imagePreviewsMounted = false;
+  var clientPanel, refreshClient;
   function selectSettingsCategory(category) {
     settingsCategory = category;
-    var images = category === "images";
-    ["general", "images"].forEach(function (name) {
+    var client = category === "client";
+    ["general", "client"].forEach(function (name) {
       var button = document.getElementById("settings-tab-" + name);
       button.setAttribute("aria-selected", String(name === category));
       button.tabIndex = name === category ? 0 : -1;
     });
-    document.getElementById("settings-fields").hidden = images;
-    document.getElementById("settings-images").hidden = !images;
-    if (state.tab === "settings") document.querySelector("header .search").hidden = images;
-    if (images && !imagePreviewsMounted) {
-      window.LocalPanelComponents.imagesPanel(document.getElementById("settings-image-previews"), api);
-      imagePreviewsMounted = true;
-    }
+    document.getElementById("settings-fields").hidden = client;
+    document.getElementById("settings-client").hidden = !client;
+    if (state.tab === "settings") document.querySelector("header .search").hidden = client;
+    if (client) refreshClient?.();
   }
   document.querySelector(".settings-categories").addEventListener("click", function (event) {
     var button = event.target.closest("[role=tab]");
-    if (button) selectSettingsCategory(button.id === "settings-tab-images" ? "images" : "general");
+    if (button) selectSettingsCategory(button.id === "settings-tab-client" ? "client" : "general");
   });
   document.querySelector(".settings-categories").addEventListener("keydown", function (event) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    var next = event.key === "Home" ? "general" : event.key === "End" ? "images" : settingsCategory === "general" ? "images" : "general";
+    var next = event.key === "Home" ? "general" : event.key === "End" ? "client" : settingsCategory === "general" ? "client" : "general";
     selectSettingsCategory(next);
     document.getElementById("settings-tab-" + next).focus();
   });
@@ -664,7 +677,7 @@
     var title = tab[0].toUpperCase() + tab.slice(1);
     document.getElementById("page-title").textContent = title;
     document.getElementById("search").placeholder = "Search " + title.toLowerCase();
-    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "images");
+    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "client");
     document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots";
     if (tab === "players") {
       playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash);
@@ -787,6 +800,7 @@
   document.getElementById("discard").addEventListener("click", function () {
     state.edits = { world: {}, plugins: {}, pluginConfig: {} };
     state.rows.forEach(function (r) { r.invalid = false; r.refresh(); });
+    refreshClient?.();
     updateFooter();
   });
 
@@ -1240,7 +1254,7 @@
 
   var initialTab = new URLSearchParams(window.location.search).get("view");
   if (sections.includes(initialTab)) selectTab(initialTab);
-  if (new URLSearchParams(location.search).get("settings") === "images") selectSettingsCategory("images");
+  if (["client", "images", "client-profile"].includes(new URLSearchParams(location.search).get("settings"))) selectSettingsCategory("client");
   load(true);
 })();
 </script>

@@ -8,7 +8,7 @@ import { FALLBACK_SERVERS } from "./renderer/constants";
 import type { LoginRendererHost, LoginViewportMetrics } from "./renderer/host";
 import type { LoginLayoutConfig, LoginStretch, ServerListEntry, World } from "./renderer/types";
 import * as assets from "./renderer/assets";
-import { fetchLoginScreenAppearance } from "../../network/serverConnection/contentApi";
+import { fetchLoginScreenAppearance, readClientProfile, type WorldClientProfile } from "../../network/serverConnection/contentApi";
 import * as canvas from "./renderer/canvas";
 import * as controls from "./renderer/controls";
 import * as hover from "./renderer/hover";
@@ -298,8 +298,9 @@ export class LoginRenderer implements LoginRendererHost {
         return !!this.titleBackgroundRequest;
     }
 
-    async refreshClientBackground(): Promise<void> {
+    async refreshClientBackground(onSettings?: (profile: WorldClientProfile | undefined, hideWorldList: boolean) => void): Promise<void> {
         this.titleBackgroundRequest?.abort();
+        onSettings?.(undefined, false);
         this.showLoginFlames = false;
         this.showClientLogo = false;
         let showFlames = true;
@@ -318,6 +319,7 @@ export class LoginRenderer implements LoginRendererHost {
                 aborted,
             ]);
             if (!appearance || controller.signal.aborted) return;
+            onSettings?.(readClientProfile(appearance.clientProfile), appearance.hideWorldList === true);
             const jpg = appearance.jpg;
             if (typeof jpg === "string" && jpg.length <= 956_000) {
                 const bytes = Uint8Array.from(atob(jpg), char => char.charCodeAt(0));

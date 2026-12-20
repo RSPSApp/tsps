@@ -1,13 +1,18 @@
 "use strict";
 
-const { api, Animation, CountdownTask, Skill, ItemIdentifiers, ItemDefinition, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, TaskManager } = require("./Core.Construction");
+const { api, Animation, ChatType, CountdownTask, Item, Skill, ItemIdentifiers, ItemDefinition, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, TaskManager } = require("./Core.Construction");
 const House = require("./House.Construction");
 const Ids = require("./Ids.Construction");
 const Menu = require("./Menu.Construction");
 const WORKSHOP = require("./data/workshop.json");
+const REPAIRS = require("./data/repairs.json").finds;
 
-const TOOL_STORES = new Map(Object.entries(WORKSHOP.toolStores)
-  .map(([loc, tools]) => [Number(loc), tools.map(name => ({ id: ItemIdentifiers[name], name }))]));
+const TOOL_STORES = new Map(Object.entries(WORKSHOP.toolStores).map(([loc, store]) => [Number(loc), {
+  title: store.title,
+  tools: store.tools.map(tool => ({ id: ItemIdentifiers[tool.item], label: tool.label, take: tool.take })),
+}]));
+const TOOL_MENU_SIZE = 4;
+const TOOLRACK_SEQ = Ids.seq("human_use_toolrack");
 const CLOCKMAKER = WORKSHOP.clockmaker;
 const FURS = CLOCKMAKER.furs;
 
@@ -20,17 +25,38 @@ function choose(player, title, labels, pick) {
   api.sendMultiChatboxPrompt(player, title, ...labels.flatMap(label => [label, () => pick(label)]));
 }
 
-// Tool stores: "Select a tool" lists the rack's tools; any number can be taken.
-function searchTools(event) {
-  const tools = House.houseFor(event.player) && TOOL_STORES.get(event.objectId);
-  if (!tools) return false;
-  const player = event.player;
-  choose(player, "Select a tool", tools.map(tool => ItemDefinition.forId(tool.id).getName()), label => {
-    const tool = tools.find(entry => ItemDefinition.forId(entry.id).getName() === label);
-    if (!tool) return;
-    if (player.getInventory().getFreeSlots() === 0) return player.sendMessage("You don't have enough inventory space.");
-    player.getInventory().adds(tool.id, 1);
+// Tool stores: rsprox 2603/2600 (rev 229). Up to four tools in one menu; a longer store shows
+// three and "More...", whose pages loop. Every pick, including a refusal, plays human_use_toolrack
+// (2603: all 25 picks). A pick gives the tool unless it (still) is carried or there is no free slot.
+function openToolPage(player, store, page) {
+  const pageSize = store.tools.length <= TOOL_MENU_SIZE ? store.tools.length : TOOL_MENU_SIZE - 1;
+  const pages = Math.ceil(store.tools.length / pageSize);
+  const start = page * pageSize;
+  const entries = store.tools.slice(start, start + pageSize);
+  const labels = entries.map(tool => tool.label);
+  if (pages > 1) labels.push("More...");
+  choose(player, store.title, labels, label => {
+    if (label === "More...") return openToolPage(player, store, (page + 1) % pages);
+    const tool = entries.find(entry => entry.label === label);
+    if (tool) takeTool(player, tool);
   });
+}
+
+function takeTool(player, tool) {
+  if (!House.houseFor(player)) return;
+  player.performAnimation(new Animation(TOOLRACK_SEQ));
+  const inventory = player.getInventory();
+  const sender = player.getPacketSender();
+  if (inventory.contains(tool.id)) return sender.sendTypedMessage(ChatType.GAME, "You already have one on you.");
+  if (inventory.getFreeSlots() === 0) return sender.sendTypedMessage(ChatType.GAME, "You don't have any free inventory space.");
+  inventory.adds(tool.id, 1);
+  sender.sendTypedMessage(ChatType.SPAM, tool.take);
+}
+
+function searchTools(event) {
+  const store = House.houseFor(event.player) && TOOL_STORES.get(event.objectId);
+  if (!store) return false;
+  openToolPage(event.player, store, 0);
   return true;
 }
 
@@ -151,10 +177,72 @@ function paint(player, entry) {
   }));
 }
 
-// Armour repair stand: EquipmentRepair's menu at the stand's price (cheaper with Smithing) and experience.
-function repairAtStand(event) {
-  if (event.object?.getDefinition?.()?.getName() !== "Armour repair stand" || !House.houseFor(event.player)) return;
-  api.emitCustomEvent("equipment-repair:stand", { player: event.player, item: event.item });
+// The Dig Site's finds on the repair bench (arrows, staves) and the armour repair stand (those and swords, armour): a chance
+// of breaking them rising with the level (Wiki "Skilling success chart": low and high out of 256), else one of the listed
+// results. The bench's arrow plays seq 3654 with sound 2104 and answers in a message box (rsprox 2601, tick 1231).
+const REPAIR_SEQ = 3654;
+const REPAIR_SOUND = 2104;
+const BENCH = () => Ids.loc("poh_repair_1");
+const STAND = () => Ids.loc("poh_repair_3");
+
+function repairChance(find, level) {
+  const value = Math.floor((find.low * (99 - level)) / 98 + (find.high * (level - 1)) / 98 + 0.5) + 1;
+  return Math.min(Math.max(value / 256, 0), 1);
+}
+
+function repairLevel(player, skill) {
+  const request = { player, skill, boost: 0 };
+  api.emitCustomEvent("skills:level-boost", request);
+  return player.getSkillManager().getCurrentLevel(skill) + Math.max(0, request.boost | 0);
+}
+
+/** One of a find's results, by the weights (they total 100, or 200 for broken armour's legs and skirts). */
+function repairResult(find) {
+  const total = find.results.reduce((sum, row) => sum + row[1], 0);
+  let roll = Math.random() * total;
+  return find.results.find((row) => (roll -= row[1]) < 0) ?? find.results[0];
+}
+
+function repairFind(event, find) {
+  const { player } = event;
+  const inventory = player.getInventory();
+  if (inventory.getItems()[event.itemSlot]?.getId() !== event.itemId) return;
+  const skill = Skill[find.skill];
+  player.performAnimation(new Animation(REPAIR_SEQ));
+  inventory.setItem(event.itemSlot, new Item(-1, 0));
+  if (Math.random() >= repairChance(find, repairLevel(player, skill))) {
+    inventory.refreshItems();
+    return say(player, find.fail);
+  }
+  const [productId, , text] = repairResult(find);
+  inventory.setItem(event.itemSlot, new Item(productId, 1)).refreshItems();
+  player.getSkillManager().addExperiences(skill, find.experience);
+  player.getPacketSender().sendSound(REPAIR_SOUND, 0, 0);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, productId, text)));
+}
+
+function repairAtWorkshop(event) {
+  if (!House.houseFor(event.player)) return;
+  const bench = event.objectId === BENCH();
+  if (!bench && event.objectId !== STAND()) return;
+  const find = REPAIRS[ItemDefinition.forId(event.itemId)?.getName()];
+  if (find && (!bench || find.bench)) {
+    repairFind(event, find);
+  } else if (bench && find) {
+    event.player.sendMessage("You need an armour repair stand to repair armour.");
+  } else if (bench) {
+    return; // the fallback below says it cannot be repaired
+  } else {
+    // Armour repair stand: EquipmentRepair's menu at the stand's price (cheaper with Smithing) and experience.
+    api.emitCustomEvent("equipment-repair:stand", { player: event.player, item: event.item });
+  }
+  event.handled = true;
+}
+
+/** Anything else on the bench, after every other handler (rsprox 2601 tick 884: Torag's hammers). */
+function refuseAtBench(event) {
+  if (event.objectId !== BENCH() || !House.houseFor(event.player)) return;
+  event.player.sendMessage("That can't be repaired.");
   event.handled = true;
 }
 
@@ -164,7 +252,8 @@ function attachWorkshop(api) {
   api.onObjectInteraction("Helmet pluming stand", { "Make-helmet": openHeraldry });
   api.onObjectInteraction("Painting stand", { Use: openHeraldry });
   api.onObjectInteraction("Banner making stand", { Use: openHeraldry });
-  api.onItemOnObject(repairAtStand, { noted: false });
+  api.onItemOnObject(repairAtWorkshop, { noted: false });
+  api.onItemOnObject(refuseAtBench, { noted: false, fallback: true });
 }
 
 Object.assign(module.exports, { attachWorkshop });

@@ -36,7 +36,8 @@
  * From the Wiki, the guides and the user (a spectator can't see players): the first player in is
  * his tank until they die; a player stepping out of a flying sword's lane rolls clear
  * (tfa_ezekiel_roll), as they roll between the finale's tiles; at the finale everyone is pushed
- * into the 3x3, unhurt.
+ * into the 3x3, unhurt; a sword dodged at the last moment and each of the finale's three dodges
+ * restore 5% special attack energy, once for swords flying on the same tick.
  * Estimates: every damage figure, the swords' charge scale, the finale's safe tile, a sword
  * missing him healing him (Wiki: "a significant amount"; here 5%). The swords' fade-in isn't sent.
  */
@@ -79,6 +80,8 @@ const DAMAGE = {
   MELEE: 35, MELEE_TANK_PRAYED: 0.3, MAGIC: 25, STAR: 25, SWORD: 45, SWORD_MAX: 70, SWORD_ON_HIM: 30, SWORD_ON_HIM_BONUS: 120,
   BARRAGE: 40, BARRAGE_PRAYED: 0.5, HEAL_SHARE: 0.05,
 };
+/** Wiki (The Fractured Archive/Strategies): a flying sword deals its damage "and inflicting a bleed starting at 2 damage". */
+const SWORD_BLEED = 2;
 const STAR_DELAYS = [34, 64, 94];
 const SWORD_TIMER = { id: 87, fill: 60, cycles: 390 };
 const SWORD_CHARGE = { id: 42, width: 30, full: 32 };
@@ -89,6 +92,14 @@ const FINALE_ROLL_CYCLES = 30;
 const FACING_HOLDS = 6;
 /** A click out of a sword's lane this close to its flight is a roll (estimate). */
 const SWORD_DODGE_TICKS = 2;
+/**
+ * Special attack energy for a dodge (Wiki, The Fractured Archive/Strategies 15437710): a sword dodged
+ * at the last moment "will restore 5% special attack energy. In a four sword setup, only 5% energy will
+ * be restored, since they all launch on the same tick"; in the finale "Each of the three dodges restores
+ * 5% special attack energy when timed correctly". Ezekiel (15421824), 11 November 2026: "increased
+ * from 3% to 5%".
+ */
+const DODGE_ENERGY = 5;
 
 /** The swords ([side, lane's first tile, stagger in ticks]). */
 const PATTERNS = [
@@ -267,14 +278,31 @@ class EzekielRoom extends Raid.Room {
     }
     let hitHim = false;
     let flown = 0;
-    for (const [sword, state, stagger] of raised) {
+    // The swords of one tick fly together, so a player dodging them all gets one dodge's energy.
+    const waves = new Map();
+    for (const [sword, state, stagger] of raised) waves.set(stagger, [...(waves.get(stagger) ?? []), [sword, state]]);
+    for (const [stagger, wave] of waves) {
       this.later(TIME.FLY + stagger * TIME.STAGGER, () => {
-        if (this.swords.has(sword) && !this.dead && !this.inFinale && this.fly(sword, state)) hitHim = true;
-        if (++flown < raised.length || this.dead || this.inFinale) return;
+        const hit = new Set();
+        const dodged = new Set();
+        for (const [sword, state] of wave) {
+          if (this.swords.has(sword) && !this.dead && !this.inFinale && this.fly(sword, state, hit, dodged)) hitHim = true;
+        }
+        for (const player of dodged) if (!hit.has(player)) this.restoreEnergy(player);
+        flown += wave.length;
+        if (flown < raised.length || this.dead || this.inFinale) return;
         if (hitHim) this.weaken();
         else this.heal();
       });
     }
+  }
+
+  /** A dodge's special attack energy (Wiki: 5%), up to the full bar. */
+  restoreEnergy(player) {
+    const energy = player.getSpecialPercentage?.() ?? 100;
+    if (energy >= 100) return;
+    player.setSpecialPercentage(Math.min(100, energy + DODGE_ENERGY));
+    Shared.core().CombatSpecial?.updateBar?.(player);
   }
 
   /** Whether a tile is in a sword's lane: its three tiles across, along the line it flies. */
@@ -283,8 +311,11 @@ class EzekielRoom extends Raid.Room {
     return side === "N" || side === "S" ? tile.x >= from.x && tile.x <= from.x + 2 : tile.y >= from.y && tile.y <= from.y + 2;
   }
 
-  /** Twelve tiles along its lane in one tick; returns whether it went through Ezekiel. */
-  fly(sword, state) {
+  /**
+   * Twelve tiles along its lane in one tick; returns whether it went through Ezekiel. Players it
+   * hits go in `hit`; those who rolled out of its lane, then or in the ticks before, in `dodged`.
+   */
+  fly(sword, state, hit = new Set(), dodged = new Set()) {
     const step = { N: [0, -12], S: [0, 12], W: [12, 0], E: [-12, 0] }[state.side];
     sword.removeHeadbar(SWORD_CHARGE.id);
     sword.exactMove(Shared.loc({ x: state.tile.x + step[0], y: state.tile.y + step[1], z: 0 }), { endCycles: 30 });
@@ -293,8 +324,17 @@ class EzekielRoom extends Raid.Room {
     const charged = Math.min(state.charge, SWORD_CHARGE.full) / SWORD_CHARGE.full;
     const damage = Math.min(DAMAGE.SWORD_MAX, Math.round(DAMAGE.SWORD * (1 + charged)));
     for (const player of this.fighters()) {
-      if (!this.inLane(state, Shared.standingOn(player)) || this.rollOut(player, state)) continue;
+      if (!this.inLane(state, Shared.standingOn(player))) {
+        if (state.dodgers?.has(player)) dodged.add(player);
+        continue;
+      }
+      if (this.rollOut(player, state)) {
+        dodged.add(player);
+        continue;
+      }
+      hit.add(player);
       Shared.damage(player, Shared.random(Math.floor(damage / 2), damage));
+      Shared.api().emitCustomEvent("combat:bleed", { target: player, damage: SWORD_BLEED });
     }
     this.later(TIME.SWORDS_GONE, () => {
       this.swords.delete(sword);
@@ -344,13 +384,17 @@ class EzekielRoom extends Raid.Room {
       const goal = { x: clamp(destination.x, pen.minX, pen.maxX), y: clamp(destination.y, pen.minY, pen.maxY), z: 0 };
       if (goal.x === at.x && goal.y === at.y) return false;
       this.dodge(player, goal, FINALE_ROLL_CYCLES);
+      player.__tfaFinaleRoll = now;
       return true;
     }
-    const due = [...this.swords.values()].find((state) => state.fliesAt - now <= SWORD_DODGE_TICKS && state.fliesAt >= now && this.inLane(state, at));
+    const dueNow = [...this.swords.values()].filter((state) => state.fliesAt - now <= SWORD_DODGE_TICKS && state.fliesAt >= now && this.inLane(state, at));
+    const due = dueNow[0];
     if (!due) return false;
     const goal = { x: clamp(destination.x, at.x - 3, at.x + 3), y: clamp(destination.y, at.y - 3, at.y + 3), z: 0 };
     if (this.inLane(due, goal) || !Shared.floorFree(this.area, goal)) return false;
     this.dodge(player, goal, ROLL_CYCLES);
+    // Each sword this roll leaves the lane of counts it as dodged when it flies.
+    for (const state of dueNow) if (!this.inLane(state, goal)) (state.dodgers ??= new Set()).add(player);
     return true;
   }
 
@@ -490,6 +534,8 @@ class EzekielRoom extends Raid.Room {
     Shared.areaSound(this.area, this.ezekiel, 12416, 225);
     this.rollUntil = Shared.cycle() + Math.ceil(IMPACT_DELAYS[IMPACT_DELAYS.length - 1] / 30);
     const { pen } = LAYOUT;
+    // A dodge for a strike is a roll since the strike before it (the first: since the barrage began).
+    let rolledSince = Shared.cycle();
     Shared.shuffle([0, 1, 2]).forEach((open, step) => {
       swords.forEach(({ sword, def }, index) => {
         if (index !== open) {
@@ -513,9 +559,15 @@ class EzekielRoom extends Raid.Room {
       // Protect from Magic lessens the lightning (Wiki; the share is an estimate).
       this.later(impactTicks, () => {
         if (this.dead) return;
+        const since = rolledSince;
+        rolledSince = Shared.cycle() + 1;
         for (const player of this.fighters()) {
           const at = Shared.standingOn(player);
-          if (!struck.some((tile) => tile.x === at.x && tile.y === at.y)) continue;
+          if (!struck.some((tile) => tile.x === at.x && tile.y === at.y)) {
+            // Rolled clear of this strike (Wiki: 5% for each of the three dodges).
+            if ((player.__tfaFinaleRoll ?? -1) >= since) this.restoreEnergy(player);
+            continue;
+          }
           const damage = Shared.random(DAMAGE.BARRAGE / 2, DAMAGE.BARRAGE);
           Shared.damageNow(player, Shared.isProtected(player, "magic") ? Math.floor(damage * DAMAGE.BARRAGE_PRAYED) : damage);
         }
@@ -628,4 +680,4 @@ module.exports = function registerEzekiel(api) {
   // A click mid-roll chains the next roll at once (user: no delay between them).
 };
 
-Object.assign(module.exports, { EzekielRoom, LAYOUT, HITPOINTS, TIME, DAMAGE });
+Object.assign(module.exports, { EzekielRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, SWORD_BLEED, DODGE_ENERGY });

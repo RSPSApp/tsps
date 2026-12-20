@@ -176,3 +176,71 @@ test("a Rising Sun barmaid's sale prints the live spam line, and a refused sale 
     assert.deepEqual(bought, coins >= 3 ? [[core.ChatType.SPAM, "You buy an Asgarnian Ale."]] : [], JSON.stringify(typed));
   }
 });
+
+test("a refused hand-out or sale ends the talk before its thanks", async (t) => {
+  const I = core.ItemIdentifiers;
+  // Hunting expert: with room the kit comes and the player thanks him; with a full pack nothing is given
+  // and the talk stops at the refusal instead of playing "Thanks! I will put this to good use."
+  for (const full of [false, true]) {
+    const f = fixture(t), inventory = f.player.getInventory();
+    if (full) { inventory.setItem(0, new core.Item(I.LOGS, 1)); fill(inventory); }
+    f.player.setLocation(new core.Location(2525, 2916));
+    const lines = await talk(f, 1504, new core.Location(2525, 2917));
+    lines.push(...(await converse(f, [/traps/i])));
+    const thanked = lines.some((line) => /Thanks! I will put this to good use/.test(line ?? ""));
+    assert.equal(inventory.getAmount(I.HUNTER_KIT), full ? 0 : 1, `full=${full}: ${JSON.stringify(lines)}`);
+    assert.equal(thanked, !full, `full=${full}: ${JSON.stringify(lines)}`);
+    assert.ok(!f.player.getDialogueManager().getCurrent(), "the talk has ended");
+    assert.equal(f.player.getAttribute("dialogue-handouts:hunter-kit-received") === true, !full);
+  }
+  // Emily's sale with a full pack (no room branch in her transcript): no ale, no coins taken, no "Thanks, Emily."
+  const f = fixture(t), inventory = f.player.getInventory();
+  inventory.setItem(0, new core.Item(I.COINS, 10));
+  fill(inventory);
+  f.player.setLocation(new core.Location(2956, 3372));
+  const lines = await talk(f, 1315, new core.Location(2955, 3372));
+  lines.push(...(await converse(f, [/Asgarnian/i])));
+  assert.equal(inventory.getAmount(I.ASGARNIAN_ALE), 0, JSON.stringify(lines));
+  assert.equal(inventory.getAmount(I.COINS), 10);
+  assert.ok(!lines.some((line) => /Thanks, Emily/.test(line ?? "")), JSON.stringify(lines));
+});
+
+test("the Silk trader is paid on the \"You buy some silk\" box; a full pack refuses before it", async (t) => {
+  // rsprox 232/03169 (world 367): "You buy some silk for 3 gp." at 3945, the coins and silk at 3947 after its continue.
+  const I = core.ItemIdentifiers;
+  for (const full of [false, true]) {
+    const f = fixture(t), inventory = f.player.getInventory();
+    inventory.setItem(0, new core.Item(I.COINS, 10));
+    if (full) fill(inventory);
+    const sent = [], sendMessage = f.player.sendMessage.bind(f.player);
+    f.player.sendMessage = (text, ...rest) => { sent.push(String(text)); return sendMessage(text, ...rest); };
+    f.player.setLocation(new core.Location(3299, 3205));
+    const lines = await talk(f, 2873, new core.Location(3299, 3204));
+    lines.push(...(await converse(f, [/How much/i, /sounds good/i])));
+    const shown = [...lines, ...sent];
+    assert.equal(inventory.getAmount(I.SILK), full ? 0 : 1, `full=${full}: ${JSON.stringify(shown)}`);
+    assert.equal(inventory.getAmount(I.COINS), full ? 10 : 7, `full=${full}: charged once or not at all`);
+    if (full) {
+      assert.ok(!shown.some((line) => /You buy some silk/.test(line ?? "")), `no success box before the refusal: ${JSON.stringify(shown)}`);
+      assert.ok(sent.some((line) => /inventory space/i.test(line)), `the refusal: ${JSON.stringify(sent)}`);
+    }
+  }
+});
+
+test("after Throne of Miscellania the Flower Girl's royal variant sells mixed flowers for 15 coins and refuses under 15", async (t) => {
+  // Transcript:Flower Girl, "standard-dialogue-after-throne-of-miscellania" (conditions aH3NJK/cbWfzH, receive U8t13z).
+  const I = core.ItemIdentifiers;
+  const throne = require("../plugins/quests/QuestRuntime").questNamed("Throne of Miscellania");
+  for (const coins of [15, 14]) {
+    const f = fixture(t), inventory = f.player.getInventory();
+    throne.setStage(f.player, 100);
+    inventory.setItem(0, new core.Item(I.COINS, coins));
+    f.player.setLocation(new core.Location(2501, 3858));
+    const lines = await talk(f, core.NpcIdentifiers.FLOWER_GIRL, new core.Location(2502, 3858));
+    if (coins >= 15) lines.push(...(await converse(f, [/Yes, please/i])));
+    assert.ok(lines.some((line) => /Your Royal Highness/.test(line ?? "")), JSON.stringify(lines));
+    assert.equal(inventory.getAmount(I.MIXED_FLOWERS), coins >= 15 ? 1 : 0, `${coins} coins: ${JSON.stringify(lines)}`);
+    assert.equal(inventory.getAmount(I.COINS), coins >= 15 ? 0 : coins);
+    if (coins < 15) assert.ok(lines.some((line) => /don't have enough money/.test(line ?? "")), JSON.stringify(lines));
+  }
+});

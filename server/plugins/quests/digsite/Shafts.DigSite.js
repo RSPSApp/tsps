@@ -7,6 +7,7 @@
  * which are post-quest; the northern copy's are the same tiles 64 north.
  */
 const S = require("./State.DigSite");
+const CameraShake = require("../../interface/CameraShake.plugin");
 
 const { STAGE, PAGE } = S;
 
@@ -36,9 +37,30 @@ const BRICKS_ID = 2362; // digblastbrick
 
 const ROPE_DOWN_ANIMATION = 832;
 const ROPE_UP_ANIMATION = 828;
+const POUR_COMPOUND_ANIMATION = 827; // RSProx 243/f363cd11 tick 4010
+const LIGHT_FUSE_ANIMATION = 733; // human_createfire, RSProx 243/97746f92 tick 1061
+const LIGHT_FUSE_SOUND = 1488;
+const BLAST_RUMBLE_SOUND = 1487;
+const BLAST_EXPLOSION_SOUND = 1687;
+const BLAST_SHAKE_AXES = [0, 1, 2, 3, 4];
+const BLAST_SHAKE_RANDOM = 20;
 const AGILITY_LEVEL = 10;
-const BLAST_ENTRANCE = [3369, 9827];
-const AFTER_BLAST = [3369, 9763];
+// RSProx 243/97746f92 ticks 1070-1081 (corroborated by 996209c9, f363cd11, 28086fb8):
+// run north to (3378, 9828) on t+0..t+1, pause t+2, run west to (3367, 9830) on t+3..t+8,
+// shake + sound 1487 on t+7, teleport to (3366, 9767) + cam_reset + sound 1687 on t+11.
+const BLAST_CORNER = [3378, 9828];
+const BLAST_REFUGE = [3367, 9830];
+const AFTER_BLAST = [3366, 9767];
+const BLAST_PAUSE_TICK = 2;
+const BLAST_WEST_TICK = 3;
+const BLAST_SHAKE_TICK = 7;
+const BLAST_HOLD_TICK = 9;
+const BLAST_END_TICK = 11;
+
+/** Players who lit the fuse (varp 131 -> 8) and still have the blast run waiting on dialogue Continue. */
+const pendingBlast = new WeakSet();
+/** Active blast runs, keyed by player for completion and logout/disconnect cleanup. */
+const activeBlasts = new Map();
 
 const TERRY_INTRO = "making-a-discovery-talking-to-terry-again";
 const TERRY_TALISMAN = "making-a-discovery-talking-to-terry-balando";
@@ -134,18 +156,85 @@ function finishQuest(player) {
   S.shared.quest.complete(player);
 }
 
-/** The blast: the player runs for the entrance, and comes round in the opened temple. */
+function scheduleBlast(blast, player, ticks, action) {
+  const { Task, TaskManager } = S.shared.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(ticks, blast.taskKey, false); }
+    execute() {
+      this.stop();
+      if (activeBlasts.get(player) !== blast || !player.isRegistered()) return;
+      action();
+    }
+  })());
+}
+
+function queueBlastRun(player, [x, y]) {
+  const queue = player.getMovementQueue();
+  queue.reset().setBlockMovement(false);
+  queue.addCheckpoint(new S.shared.core.Location(x, y, player.getLocation().getZ()));
+}
+
+function finishBlast(player, { completed = false } = {}) {
+  const blast = activeBlasts.get(player);
+  if (!blast) return;
+  activeBlasts.delete(player);
+  S.shared.core.TaskManager.cancelTasks(blast.taskKey);
+  const queue = player.getMovementQueue();
+  queue.setScriptedRun(false);
+  queue.reset().setBlockMovement(false);
+  player.endDelay?.();
+  player.setUntargetable?.(blast.wasUntargetable);
+  if (completed) moveTo(player, AFTER_BLAST);
+  const sender = player.getPacketSender();
+  sender.sendCameraReset();
+  if (completed) {
+    sender.sendSound(BLAST_EXPLOSION_SOUND, 1, 0);
+    blast.resume();
+  }
+}
+
+function blockBlastInput(event) {
+  if (activeBlasts.has(event?.player)) event.handled = true;
+}
+
+function blockBlastTeleport(event) {
+  if (activeBlasts.has(event?.player)) event.allow = false;
+}
+
+function handleLogout({ player }) {
+  pendingBlast.delete(player);
+  finishBlast(player, { completed: false });
+}
+
+/** The blast: the player runs north then west along the corridor while the cavern shakes, then lands in the opened temple. */
 function blowTheBricks(player, event) {
+  if (activeBlasts.has(player)) return;
   event.handled = true;
   // The runtime closes the chatbox, runs this, and carries the transcript on when it resumes.
   event.wait = (resume) => {
-    moveTo(player, BLAST_ENTRANCE);
-    const entrance = player.getLocation().clone();
-    S.later(player, 3, () => {
-      S.setStage(player, STAGE.TABLET);
-      // A player who teleported away meanwhile stays where they went.
-      if (player.getLocation().equals(entrance)) moveTo(player, AFTER_BLAST);
-      resume();
+    const wasUntargetable = player.isUntargetable?.() === true;
+    const blast = { taskKey: {}, wasUntargetable, resume };
+    activeBlasts.set(player, blast);
+    player.setUntargetable?.(true);
+    player.delayFor?.(BLAST_END_TICK);
+    player.getMovementQueue().setScriptedRun(true);
+    queueBlastRun(player, BLAST_CORNER);
+    scheduleBlast(blast, player, BLAST_PAUSE_TICK, () => {
+      if (player.getMovementQueue().size() === 0) player.getMovementQueue().setBlockMovement(true);
+    });
+    scheduleBlast(blast, player, BLAST_WEST_TICK, () => {
+      queueBlastRun(player, BLAST_REFUGE);
+    });
+    scheduleBlast(blast, player, BLAST_SHAKE_TICK, () => {
+      const sender = player.getPacketSender();
+      sender.sendSound(BLAST_RUMBLE_SOUND, 1, 0);
+      for (const axis of BLAST_SHAKE_AXES) CameraShake.send(sender, "atmospheric", axis, BLAST_SHAKE_RANDOM, 0, 0);
+    });
+    scheduleBlast(blast, player, BLAST_HOLD_TICK, () => {
+      player.getMovementQueue().setBlockMovement(true);
+    });
+    scheduleBlast(blast, player, BLAST_END_TICK, () => {
+      finishBlast(player, { completed: true });
     });
   };
 }
@@ -154,7 +243,7 @@ function handleAction(event) {
   const { player, npcId, stepId } = event;
   if (npcId === TERRY_NPC_ID && stepId === QUEST_COMPLETE_ACTION) return finishQuest(player);
   if (npcId === DOUG_NPC_ID && stepId === DOUG_KEY_MESSAGE) return S.give(player, items().CHEST_KEY_2);
-  if (stepId === RUN_TO_ENTRANCE && S.stageOf(player) === STAGE.FUSE) blowTheBricks(player, event);
+  if (stepId === RUN_TO_ENTRANCE && pendingBlast.delete(player)) blowTheBricks(player, event);
 }
 
 /** The letter on a workman, and the talisman, letter or tablet shown to Terry. */
@@ -264,9 +353,14 @@ function itemOnBricks(player, itemId) {
   const stage = S.stageOf(player);
   if (itemId === I.CHEMICAL_COMPOUND && stage === STAGE.SHAFTS) {
     S.takeOne(player, itemId);
+    player.performAnimation(new S.shared.core.Animation(POUR_COMPOUND_ANIMATION));
     S.setStage(player, STAGE.FUSE);
     play(player, DOUG_NPC_ID, "making-a-discovery-spreading-the-mixture");
   } else if (itemId === I.TINDERBOX && stage === STAGE.FUSE) {
+    player.performAnimation(new S.shared.core.Animation(LIGHT_FUSE_ANIMATION));
+    player.getPacketSender().sendSound(LIGHT_FUSE_SOUND, 1, 0);
+    S.setStage(player, STAGE.TABLET);
+    pendingBlast.add(player);
     play(player, DOUG_NPC_ID, "making-a-discovery-lighting-the-mixture");
   } else if (itemId === I.TINDERBOX && stage === STAGE.SHAFTS) {
     play(player, DOUG_NPC_ID, "making-a-discovery-creating-the-explosive-using-a-tinderbox-on-the-bricks-before-pouring-the-mixture-on-them");
@@ -336,6 +430,10 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", buckleLine);
   api.onCustomEvent("npc-dialogue:line", letterLine);
+  api.onCustomEvent("player:world-input", blockBlastInput);
+  api.onCustomEvent("teleport:can-start", blockBlastTeleport);
+  api.onPlayerLogout(handleLogout);
+  api.onPlayerDisconnect(handleLogout);
 }
 
 module.exports = { attach, selectVariant, answerCondition };

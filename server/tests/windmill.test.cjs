@@ -63,8 +63,11 @@ test('using grain fills the hopper once and permits the existing milling action'
   const queue = m.player.getMovementQueue();
   assert.deepEqual(m.messages, []);
   assert.equal(queue.isMovementBlocked(), true);
+  assert.notEqual(m.player.getAnimation()?.getId(), 3572, 'no animation on the op tick');
   core.TaskManager.process();
   assert.deepEqual(m.messages, []);
+  // rsprox 3181 tick 1799, 911347 tick 619: qip_cook_hopper_grain (3572) one tick after the op.
+  assert.equal(m.player.getAnimation()?.getId(), 3572);
   core.TaskManager.process();
   assert.deepEqual(m.messages, [
     'You put the grain in the hopper. You should now pull the lever nearby to operate the hopper.',
@@ -169,4 +172,85 @@ test('a relog sends the saved flour count back on mill_flour and the bin flag (c
   corn.player.setAttribute('windmill:flour-kind', 'sweetcorn');
   PluginManager.emitPlayerLogin({ player: corn.player, username: 'miller2', isNewAccount: false });
   assert.equal(corn.varbits.get(4923), 2, 'cornflour on its own varbit');
+});
+
+test('pulling the controls plays seq 3571 and shows the pulled controls for two ticks (rsprox 3181, 911347)', () => {
+  const m = miller();
+  const animations = [];
+  m.player.performAnimation = animation => animations.push(animation.getId());
+  const at = new core.Location(3166, 3305, 2);
+  core.ObjectManager.register(new core.GameObject(controls, at.clone(), 10, 3, null), true);
+  const shown = () => core.MapObjects.getType(at.clone(), 10, null);
+  const pull = () => PluginManager.emitObjectInteraction({
+    player: m.player, object: shown(), objectId: controls, location: { x: 3166, y: 3305, z: 2 },
+    option: 'Operate', clickType: 1, handled: false,
+  });
+  assert.equal(core.CacheDefinitions.getLocId('inactivehopperlevers'), 24967);
+  m.add(Items.GRAIN);
+  assert.equal(m.use(Items.GRAIN), true);
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  animations.length = 0; // the hopper fill's own seq 3572 is the first test's
+
+  // 3181 t1961-1963: the line, seq 3571 and loc 24967 on the click tick, hopperlevers1 back two ticks later.
+  assert.equal(pull(), true);
+  assert.equal(m.messages.at(-1), 'You operate the hopper. The grain slides down the chute.');
+  assert.deepEqual(animations, [3571]);
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  assert.equal(shown().getId(), controls);
+  assert.equal(shown().getFace(), 3);
+
+  // 3181 t1389: the empty hopper's line comes with the same pull and one sound 2400.
+  const sounds = m.sounds.length;
+  assert.equal(pull(), true);
+  assert.equal(m.messages.at(-1), 'You operate the empty hopper. Nothing interesting happens.');
+  assert.deepEqual(animations, [3571, 3571]);
+  assert.deepEqual(m.sounds.slice(sounds), [2400]);
+  assert.equal(shown().getId(), 24967);
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(shown().getId(), controls);
+});
+
+test('the model-1381 controls swap when pulled; the model-25318 ones keep their loc (rsprox 3181 t4812-4813, 5342)', () => {
+  assert.equal(core.ObjectIdentifiers.HOPPER_CONTROLS, 2607);
+  assert.equal(core.CacheDefinitions.getLocId('fai_varrock_windmill_levers'), 2607);
+  // 2607 is recorded with no swap; 36592, 52592 and 55402 share its model (25318), which has no pulled variant.
+  // 2484, 24965 and 24966 share 24964's model (1381): our inference is that they swap to 24967 as it does.
+  const placed = [[2607, 3141, 3453, 2, 0, false], [36592, 2197, 3413, 2, 0, false], [52592, 1654, 3047, 2, 0, false],
+    [55402, 1399, 2892, 2, 2, false], [2484, 1732, 3540, 2, 3, true], [24965, 2404, 4456, 1, 0, true],
+    [24966, 2633, 3385, 2, 2, true]];
+  for (const [id, x, y, z, face, swaps] of placed) {
+    const m = miller();
+    const animations = [];
+    m.player.performAnimation = animation => animations.push(animation.getId());
+    const at = new core.Location(x, y, z);
+    core.ObjectManager.register(new core.GameObject(id, at.clone(), 10, face, null), true);
+    const shown = () => core.MapObjects.getType(at.clone(), 10, null);
+    const pull = () => PluginManager.emitObjectInteraction({
+      player: m.player, object: shown(), objectId: id, location: { x, y, z },
+      option: 'Operate', clickType: 1, handled: false,
+    });
+    const settle = () => { for (let tick = 0; tick < 3; tick++) core.TaskManager.process(); };
+    m.player.setAttribute('windmill:hopper', true);
+    // 3181 t5342: the count, the line, seq 3571 and sounds 2400/2579/2400.
+    assert.equal(pull(), true, `${id} mills`);
+    assert.equal(m.varbits.get(4920), 1);
+    assert.equal(m.messages.at(-1), 'You operate the hopper. The grain slides down the chute.');
+    assert.deepEqual(animations, [3571]);
+    assert.deepEqual(m.sounds, [2400, 2579, 2400]);
+    assert.equal(shown().getId(), swaps ? 24967 : id, `${id} ${swaps ? 'swaps' : 'is not swapped'}`);
+    settle();
+    assert.equal(shown().getId(), id);
+    assert.equal(shown().getFace(), face);
+    // 3181 t4812-4813: the empty hopper's pull.
+    assert.equal(pull(), true);
+    assert.equal(m.messages.at(-1), 'You operate the empty hopper. Nothing interesting happens.');
+    assert.deepEqual(animations, [3571, 3571]);
+    assert.equal(shown().getId(), swaps ? 24967 : id);
+    settle();
+    assert.equal(shown().getId(), id);
+  }
 });

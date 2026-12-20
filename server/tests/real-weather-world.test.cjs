@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/real-weather-world.test.cjs
 // Server-wide Real Weather (docs/real-weather.md): what a player is sent at login and when another
-// plugin sets a weather. Real players and their real packet senders. Two things are stood in for:
+// plugin sets a weather. Real players and the production message encoder. Two things are stood in for:
 // the plugin's two settings, because the server reads them once, when it starts, and the list of
 // players online, so the test needs no cache or map to put players in the World.
 const assert = require("node:assert/strict");
@@ -9,6 +9,7 @@ require("../dist/Server").Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 
+const { decodePluginMessagePayload } = require("../dist/net/protocol/ClientProtocol");
 const plugin = require("../plugins/world/RealWeather.plugin");
 const settings = { "RealWeather:shared": false, "RealWeather:preset": "Automatic" };
 let core, login;
@@ -33,18 +34,17 @@ beforeEach(() => {
   events["real-weather:set"]({ preset: "Automatic" });
 });
 
-/** A real player, online, whose content-data sends are recorded (and still sent). */
+/** A real player, online, whose plugin messages are recorded (and still sent). */
 function player(t, name) {
   const p = new Player(null);
-  p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   p.setUsername(name);
-  const sender = p.getPacketSender();
-  const sendContentData = sender.sendContentData.bind(sender);
   p.weather = [];
-  sender.sendContentData = (source, datasets) => {
-    if (datasets?.[0]?.key === "worldWeather") p.weather.push({ source, row: datasets[0].rows[0] });
-    return sendContentData(source, datasets);
-  };
+  p.getSession = () => ({ sendClientPacket(packet) {
+    const { channel, data } = decodePluginMessagePayload(packet.subarray(3));
+    assert.equal(channel, "real-weather");
+    p.weather.push(data);
+    return true;
+  } });
   online.push(p);
   t.after(() => { online.splice(online.indexOf(p), 1); });
   return p;
@@ -60,15 +60,15 @@ test("the settings are a boolean and a preset name", () => {
 test("with the setting off, a login is told the world leaves the weather alone", (t) => {
   const p = player(t, "weatheroff");
   login({ player: p });
-  assert.deepEqual(p.weather, [{ source: "server", row: { plugin: "realweatherplugin", shared: false, preset: "Automatic" } }]);
+  assert.deepEqual(p.weather, [{ shared: false, preset: "Automatic" }]);
 });
 
-test("with the setting on, a login is sent the shared weather and the plugin to switch on", (t) => {
+test("with the setting on, a login is sent the shared weather", (t) => {
   settings["RealWeather:shared"] = true;
   settings["RealWeather:preset"] = "  Rain ";
   const p = player(t, "weatheron");
   login({ player: p });
-  assert.deepEqual(p.weather.map((sent) => sent.row), [{ plugin: "realweatherplugin", shared: true, preset: "Rain" }]);
+  assert.deepEqual(p.weather, [{ shared: true, preset: "Rain" }]);
 });
 
 test("a preset that is not a name follows the forecast", (t) => {
@@ -77,7 +77,7 @@ test("a preset that is not a name follows the forecast", (t) => {
     settings["RealWeather:preset"] = value;
     const p = player(t, `weatherbad${index}`);
     login({ player: p });
-    assert.equal(p.weather[0].row.preset, "Automatic", String(value));
+    assert.equal(p.weather[0].preset, "Automatic", String(value));
   }
 });
 
@@ -89,9 +89,9 @@ test("real-weather:set shares a weather with everyone online, even with the sett
   events["real-weather:set"](request);
   assert.equal(request.handled, true);
   for (const p of [a, b]) {
-    assert.deepEqual(p.weather.map((sent) => sent.row), [
-      { plugin: "realweatherplugin", shared: false, preset: "Automatic" },
-      { plugin: "realweatherplugin", shared: true, preset: "Blizzard" },
+    assert.deepEqual(p.weather, [
+      { shared: false, preset: "Automatic" },
+      { shared: true, preset: "Blizzard" },
     ]);
   }
   // The same weather again sends nothing.
@@ -100,13 +100,13 @@ test("real-weather:set shares a weather with everyone online, even with the sett
   // A name this server does not know is passed on: the presets are the hub plugin's to know, and
   // it follows the forecast for one it does not have.
   events["real-weather:set"]({ preset: "Frogs" });
-  assert.deepEqual(a.weather.at(-1).row, { plugin: "realweatherplugin", shared: true, preset: "Frogs" });
+  assert.deepEqual(a.weather.at(-1), { shared: true, preset: "Frogs" });
   const now = {};
   events["real-weather:get"](now);
-  assert.deepEqual(now, { plugin: "realweatherplugin", shared: true, preset: "Frogs" });
+  assert.deepEqual(now, { shared: true, preset: "Frogs" });
   // Automatic ends the event: back to the world's own settings, here off.
   events["real-weather:set"]({ preset: "Automatic" });
-  assert.deepEqual(b.weather.at(-1).row, { plugin: "realweatherplugin", shared: false, preset: "Automatic" });
+  assert.deepEqual(b.weather.at(-1), { shared: false, preset: "Automatic" });
   assert.equal(b.weather.length, 4);
 });
 
@@ -115,12 +115,12 @@ test("Automatic in any case ends an event and is the forecast as a setting", (t)
   login({ player: p });
   for (const name of ["automatic", "AUTOMATIC", "  Automatic  ", "", "   ", null, undefined, 7]) {
     events["real-weather:set"]({ preset: "Storm" });
-    assert.equal(p.weather.at(-1).row.shared, true, String(name));
+    assert.equal(p.weather.at(-1).shared, true, String(name));
     events["real-weather:set"]({ preset: name });
     const now = {};
     events["real-weather:get"](now);
-    assert.deepEqual(now, { plugin: "realweatherplugin", shared: false, preset: "Automatic" }, String(name));
-    assert.deepEqual(p.weather.at(-1).row, now, String(name));
+    assert.deepEqual(now, { shared: false, preset: "Automatic" }, String(name));
+    assert.deepEqual(p.weather.at(-1), now, String(name));
   }
   // Never an event to begin with: "automatic" does not start one.
   const before = p.weather.length;
@@ -131,21 +131,21 @@ test("Automatic in any case ends an event and is the forecast as a setting", (t)
   settings["RealWeather:preset"] = "automatic";
   const q = player(t, "weathercase2");
   login({ player: q });
-  assert.deepEqual(q.weather[0].row, { plugin: "realweatherplugin", shared: true, preset: "Automatic" });
+  assert.deepEqual(q.weather[0], { shared: true, preset: "Automatic" });
 });
 
 test("a name the plugin may not have still starts an event (the names are the plugin's)", (t) => {
   const p = player(t, "weathertypo");
   login({ player: p });
   events["real-weather:set"]({ preset: "Rian" });
-  assert.deepEqual(p.weather.at(-1).row, { plugin: "realweatherplugin", shared: true, preset: "Rian" });
+  assert.deepEqual(p.weather.at(-1), { shared: true, preset: "Rian" });
 });
 
 test("a player who logs in during an event gets the event's weather", (t) => {
   events["real-weather:set"]({ preset: "Storm" });
   const p = player(t, "weatherlate");
   login({ player: p });
-  assert.deepEqual(p.weather.map((sent) => sent.row), [{ plugin: "realweatherplugin", shared: true, preset: "Storm" }]);
+  assert.deepEqual(p.weather, [{ shared: true, preset: "Storm" }]);
 });
 
 test("a bot is sent nothing", (t) => {
@@ -153,4 +153,18 @@ test("a bot is sent nothing", (t) => {
   p.isPlayerBot = () => true;
   login({ player: p });
   assert.deepEqual(p.weather, []);
+});
+
+test("late activation requests the current weather for the sender only", (t) => {
+  const a = player(t, "weatherask"), b = player(t, "weatherother");
+  events["real-weather:set"]({ preset: "Rain" });
+  const receive = events["network:plugin-message"];
+  receive({ player: a, channel: "other", data: { type: "get" } });
+  receive({ player: a, channel: "real-weather", data: { type: "set", preset: "Storm" } });
+  const request = { player: a, channel: "real-weather", data: { type: "get" } };
+  receive(request);
+  assert.equal(request.handled, true);
+  assert.equal(a.weather.length, 2);
+  assert.deepEqual(a.weather[1], { shared: true, preset: "Rain" });
+  assert.equal(b.weather.length, 1);
 });

@@ -51,6 +51,11 @@ test('gear sets edit named items together, undo, recover drafts and export one p
         await call('Page.navigate', { url: origin + '/embedded?view=gear' });
         await waitFor("document.body.dataset.gearScreen === 'picker' && document.querySelector('#results button')");
         assert.equal(await evaluate("document.querySelector('.modes').getClientRects().length"), 0);
+        await evaluate("document.querySelector('.file-menu summary').click()");
+        await clickText('Create set');
+        await waitFor("document.getElementById('set-item-dialog').open");
+        await clickText('Cancel');
+        await evaluate("document.querySelector('.file-menu').open = false");
         await screenshot('gear-base-picker');
         await evaluate("document.getElementById('search').value='1007'; document.getElementById('search-go').click()");
         await waitFor("document.querySelector('#results button')?.dataset.source === 'item/1007'");
@@ -83,7 +88,9 @@ test('gear sets edit named items together, undo, recover drafts and export one p
                 assert.equal(await evaluate("document.querySelector('.inspector').dataset.job"), job);
                 assert.ok(await evaluate("document.getElementById('view').getBoundingClientRect().height > 150 && document.getElementById('save').getClientRects().length"));
                 if (job === 'build') {
-                    await evaluate("document.querySelector('#gear-add-part summary').click()");
+                    assert.ok(await evaluate("document.getElementById('mesh-count').getClientRects().length && /parts?.*faces/.test(document.getElementById('mesh-count').textContent)"));
+                    await clickText('Show source');
+                    await waitFor("document.getElementById('gear-add-part').open && document.getElementById('source-name').textContent === 'Red cape'");
                     assert.ok(await evaluate("document.querySelector('#gear-add-part #search').getClientRects().length"));
                 }
             }

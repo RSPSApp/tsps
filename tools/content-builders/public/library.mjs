@@ -171,5 +171,12 @@ export function createLibrary({ api, choose, startItem, add, report, sequence,pl
         const at = (splitter.getBoundingClientRect().top - rect.top) / rect.height;
         setSplit(at + (e.key === 'ArrowUp' ? -.05 : .05));
     } };
-    return { request, select, search, renderParts, sequence, clearSelection() { selected = null; selectToken++; } };
+    function reveal() {
+        const drawer = $('build-library').closest('details');
+        if (drawer) {
+            drawer.open = true;
+            drawer.querySelector('summary').focus();
+        }
+    }
+    return { request, select, search, renderParts, sequence, reveal, clearSelection() { selected = null; selectToken++; } };
 }

@@ -210,9 +210,14 @@ function layoutGearInspector(screen) {
     const inspector = document.querySelector('.inspector');
     document.body.classList.toggle('gear-editing', editing);
     $('gear-inspector-nav').hidden = panel.hidden = !editing;
+    const setActions = screen ? document.querySelector('.file-menu > div') : $('save').parentElement;
+    if ($('create-set').parentElement !== setActions) {
+        if (screen) setActions.prepend($('create-set'));
+        else $('save').before($('create-set'));
+    }
     if (editing) {
         if ($('properties').parentElement !== panel) {
-            document.querySelector('.file-menu > div').append($('create-set'), $('gear-agent-link'));
+            document.querySelector('.file-menu > div').append($('gear-agent-link'));
             $('gear-add-part').append($('build-library'));
             panel.append($('job-tools'), $('inspector-title'), $('properties'), document.querySelector('.assembly'), document.querySelector('.combat-workspace'));
         }
@@ -231,7 +236,6 @@ function layoutGearInspector(screen) {
             tab.tabIndex = selected ? 0 : -1;
         }
     } else if ($('properties').parentElement === panel) {
-        $('save').before($('create-set'));
         document.querySelector('.origin-pages').prepend($('gear-agent-link'));
         document.querySelector('main').append(document.querySelector('.combat-workspace'));
         library.append($('build-library'), $('job-tools'));
@@ -304,7 +308,7 @@ function renderContext() {
         if (header.firstElementChild !== newItem) header.prepend(newItem);
         newItem.textContent = 'Start new item';
     } else {
-        if (newItem.parentElement !== $('create-set').parentElement) $('create-set').before(newItem);
+        if (newItem.parentElement !== $('open').parentElement) $('open').before(newItem);
         newItem.textContent = 'New';
     }
     $('open').textContent = screen === 'picker' ? 'Open saved project' : 'Open';

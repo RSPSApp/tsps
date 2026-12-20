@@ -352,7 +352,10 @@ export function createBuildTab(ctx) {
             return;
         }
         const source = element('div', { class: 'build-source' }, element('span', { text: `${part.source.kind === 'npc' ? 'Creature' : 'Item'} source #${part.source.id}` }));
-        if (ctx.library?.select) source.append(button('Show source', () => ctx.library.select(part.source.kind, part.source.id, part.source.variant), { title: 'Open the original source in the part library' }));
+        if (ctx.library?.select) source.append(button('Show source', () => {
+            ctx.library.reveal?.();
+            return ctx.library.select(part.source.kind, part.source.id, part.source.variant);
+        }, { title: 'Open the original source in the part library' }));
         root.append(source);
 
         const position = group(root, 'Position', () => part.position = [0, 0, 0]);

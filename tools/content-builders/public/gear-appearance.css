@@ -1,5 +1,5 @@
 /* The gear inspector shares a preview across its three editing sections. */
-body[data-gear-screen]:not([data-gear-screen=""]) :is(.origin-pages, .modes, .mobile-panels, .toolstrip, #mesh-count) { display: none; }
+body[data-gear-screen]:not([data-gear-screen=""]) :is(.origin-pages, .modes, .mobile-panels, .toolstrip) { display: none; }
 body[data-gear-screen="picker"] :is(#name, #save-state, #save, #export, #new, .gear-construction, #source-kind, #library-split, .source-parts, .inspector) { display: none; }
 body[data-gear-screen="picker"] main { display: flex; flex-direction: column; }
 body[data-gear-screen="picker"] .library { position: static; transform: none; width: 100%; max-width: 980px; align-self: center; flex: 1; box-shadow: none; border: 0; padding: 12px clamp(10px, 4vw, 48px); }
@@ -42,7 +42,7 @@ body[data-workspace="gear"].embedded .topbar > #new {
 #gear-add-part #build-library { height: min(480px, 60vh); overflow: auto; }
 #gear-settings:has(#gear-job option:checked[value="data"]) #job-tools,
 #gear-settings:has(#gear-job option:checked[value="appearance"]) :is(.assembly, #job-tools, #inspector-title) { display: none; }
-body[data-gear-screen="picker"] #create-set { display: none; }
+body[data-gear-screen]:not([data-gear-screen=""], [data-gear-screen="model"]) #mesh-count { display: none; }
 
 body.combat-mode[data-gear-screen="gameplay"] main > .workspace { display: flex; }
 body.combat-mode[data-gear-screen="gameplay"] main > .inspector { display: block; }

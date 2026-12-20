@@ -430,8 +430,9 @@ const STORM_WALK_ATTRIBUTE = "moons-of-peril:storm-walk";
 
 /**
  * A storm's hit switches the player's run off without stopping them (Wiki: the tornado disables
- * run; Strategies: a forced walk, which ctrl-click overrides). rsprox 3276: varp 173 goes to 0 on
- * the hit (ticks 30431, 30447), the player walks on, and run is back on 7 and 6 ticks later.
+ * run; Strategies: a forced walk, which ctrl-click overrides); the player walks on and run is back
+ * after `walkTicks` (2, Wiki Blue Moon: "force you to walk for two ticks"). rsprox 3276 has 7 and
+ * 6 ticks, but it is a Grid Master world (683), so it isn't followed.
  */
 function chill(player) {
   const previous = player.getAttribute(STORM_WALK_ATTRIBUTE);

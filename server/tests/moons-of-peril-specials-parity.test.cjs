@@ -4,7 +4,8 @@
 // - Searing Rays: the pathing blocker under the shield's ring (51049, 9x9, solid in the cache)
 //   blocks the player, so they can't walk through the shield or cut inside its path.
 // - Frost Storm: a storm's hit switches run off without stopping the player; run comes back
-//   6 ticks later (3276: varp 173 0 at 30431 and 30447, 1 at 30438 and 30453).
+//   2 ticks later (Wiki, Blue Moon: "force you to walk for two ticks"; 3276's 7 and 6 ticks are
+//   from a Grid Master world and not followed).
 // - Blood Rain: a pool explodes 4 ticks after it lands and goes on the 5th (every rain pool in all
 //   three recordings: loc anim 10967 at +4, LocDel at +5).
 const assert = require("node:assert/strict");
@@ -156,7 +157,7 @@ function stormFight(t, running) {
   return { ...f, tick, runStatus };
 }
 
-test("Frost Storm: a storm's hit switches run off and the player keeps walking; run is back 6 ticks later (rsprox 3276)", (t) => {
+test("Frost Storm: a storm's hit switches run off and the player keeps walking; run is back 2 ticks later", (t) => {
   const { player, fight, tick, runStatus } = stormFight(t, true);
   const [x, y] = here("blue", player);
   walkTo(player, "blue", [x - 12, y]);
@@ -169,9 +170,9 @@ test("Frost Storm: a storm's hit switches run off and the player keeps walking; 
     running.push(player.isRunningReturn());
   }
   // The hit tick: run goes off and the player walks a tile; walking until run is back.
-  assert.deepEqual(running, [false, false, false, false, false, false, true, true]);
-  // (The 8th tick reaches the west wall, so only the first 7 are checked.)
-  assert.deepEqual(moved.slice(0, 7), [1, 1, 1, 1, 1, 1, 2], "never stopped: a tile a tick, then running again");
+  assert.deepEqual(running, [false, false, true, true, true, true, true, true]);
+  // (The 6th tick reaches the west wall, so only the first 5 are checked.)
+  assert.deepEqual(moved.slice(0, 5), [1, 1, 2, 2, 2], "never stopped: a tile a tick, then running again");
   assert.deepEqual(runStatus, [false, true], "the orb goes off and comes back on");
 });
 
@@ -185,7 +186,7 @@ test("Frost Storm: a player walking already stays walking after the storm", (t) 
   assert.equal(player.isRunningReturn(), false);
 });
 
-test("Frost Storm: a second hit while walking keeps run off for 6 ticks from that hit", (t) => {
+test("Frost Storm: a second hit while walking keeps run off for 2 ticks from that hit", (t) => {
   const { player, fight, tick } = stormFight(t, true);
   const [x, y] = here("blue", player);
   walkTo(player, "blue", [x - 12, y]);
@@ -195,7 +196,7 @@ test("Frost Storm: a second hit while walking keeps run off for 6 ticks from tha
   stormOn(fight, player);
   const running = [];
   for (let i = 0; i < 7; i++) { tick(); running.push(player.isRunningReturn()); }
-  assert.deepEqual(running, [false, false, false, false, false, false, true]);
+  assert.deepEqual(running, [false, false, true, true, true, true, true]);
 });
 
 // ------------------------------------------------------------------ Blood Rain

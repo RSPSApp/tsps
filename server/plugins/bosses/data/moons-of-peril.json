@@ -226,7 +226,7 @@
     "maxHits": [4, 8, 20],
     "accuracyBonus": 100,
     "$maxHits": "wiki: a series of three typeless hits, each rolled against slash defence; once one misses the rest miss",
-    "offGlyph": { "first": 1, "max": 16, "every": 2, "repeats": 2, "stacks": { "blue": 2, "default": 1 }, "$": "league worlds only (no normal-world recording stands off the glyph): every 2 ticks, 1, 1, 2, 2, 4, 4, 8 through the fight (rsprox 3276 rev 234 ticks 29921-30221; rsprox 1104 rev 237 ticks 24414/24416); 16 is the Wiki cap; Blue +2 cold only in a local rev-243 recording not in the archive (world type unrecorded); Eclipse 1 is the Wiki curse stack" }
+    "offGlyph": { "first": 1, "max": 16, "every": 2, "repeats": 2, "stacks": { "blue": 2, "default": 1 }, "$": "league worlds only (no normal-world recording stands off the glyph): every 2 ticks, 1, 1, 2, 2, 4, 4, 8 through the fight (rsprox 3276 rev 234 ticks 29921, 30010, 30053, 30055, 30065, 30210, 30221; its extra 4 at 30208 is unexplained, not modelled; rsprox 1104 rev 237 ticks 24414/24416); 16 is the Wiki cap; Blue +2 cold only in a local rev-243 recording not in the archive (world type unrecorded); Eclipse 1 is the Wiki curse stack" }
   },
   "selfDamage": { "divisor": 100, "$": "capture 1693 pmoon_boss_hp: max(1, floor(hp / 100)) on each of an attack's first three ticks, all three Moons" },
 

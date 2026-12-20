@@ -11,11 +11,12 @@
  * - Off the glyph (burn): every 2 ticks, 1, 1, 2, 2, 4, 4, 8, 8, then 16 each time, with the
  *   curse's stacks, whether or not the Moon is attacking; meanwhile the Moon's hits and its own
  *   loss of health pass that fighter by. League worlds only (no normal-world recording stands off
- *   the glyph): rsprox 3276 (rev 234) ticks 29921-30221 burn 1, 1, 2, 2, 4, 4, 8 through two Blood
- *   Rains, rsprox 1104 (rev 237) ticks 24414/24416 and 24415-24418 (hits and loss pass by). The cap
- *   of 16 is the Wiki's ("1 damage per tick ... double up to 16"); Blue's +2 cold is only in a
- *   local rev-243 recording that is not in the archive. Every recorded fight's first burn is 1;
- *   when (if ever) the count resets within a fight is not recorded, so it keeps for the fight.
+ *   the glyph): rsprox 3276 (rev 234) ticks 29921, 30010, 30053, 30055, 30065, 30210 and 30221 burn
+ *   1, 1, 2, 2, 4, 4, 8 through two Blood Rains (30208's extra 4 is unexplained), rsprox 1104
+ *   (rev 237) ticks 24414/24416 and 24415-24418 (hits and loss pass by). The cap of 16 is the
+ *   Wiki's ("1 damage per tick ... double up to 16"); Blue's +2 cold is only in a local rev-243
+ *   recording that is not in the archive. Every recorded fight's first burn is 1; when (if ever)
+ *   the count resets within a fight is not recorded, so it keeps for the fight.
  */
 const Common = require("./Common.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");

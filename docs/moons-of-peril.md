@@ -158,12 +158,13 @@ recording (rev 243) is not in the shared archive; its id and world type aren't r
 nothing below rests on it alone except where it says so.
 
 - A burn every 2 ticks, whether or not the Moon is attacking: 1104 ticks 24414 and 24416, 3276
-  ticks 30053/30055 and 30208/30210 (league).
+  ticks 30053/30055 (league).
 - The amounts go 1, 1, 2, 2, 4, 4, 8 within a fight: 3276 ticks 29921, 30010, 30053, 30055, 30065,
-  30208 and 30221 (league). That count went on across two Blood Rains, and every recorded
-  fight's first burn is 1. When, if ever, it starts again within a fight isn't recorded; ours
-  keeps it for the fight. The cap of 16 is the Wiki's ("1 damage per tick" doubling to 16, and a
-  curse stack); no archive recording burns past 8.
+  30210 and 30221 (league). 30208 also hits 4 (+4 heal), which would make three 4s before the 8;
+  it is unexplained, doesn't fit the count and isn't modelled (below). That count went on across
+  two Blood Rains, and every recorded fight's first burn is 1. When, if ever, it starts again
+  within a fight isn't recorded; ours keeps it for the fight. The cap of 16 is the Wiki's ("1
+  damage per tick" doubling to 16, and a curse stack); no archive recording burns past 8.
 - On the Blood Moon each burn heals the Moon by the same amount (`pmoon_boss_hp` +1, +2, +4, +8 on
   the burn's tick in 1104 and 3276, league).
 - Each Blue Moon burn adds +2 cold. Only the rev-243 local recording shows this: no archive
@@ -187,9 +188,10 @@ nothing below rests on it alone except where it says so.
   - Just walked in, on the next glyph's first tick, set to the glyph going out; the attack then
     moves it on (3276: in at 30559, 1 at 30571 as focus goes 1 to 2, 2 with the attack at 30574;
     league).
-  - Not modelled: 3276 tick 30208 burns on the second tick of Blood's glyph after Blood Rain,
-    before last_focus moves (league; one case, and 30050-30052 in the same recording shows no
-    such burn).
+  - Not modelled: 3276 tick 30208 hits 4 (+4 heal) on the second tick of Blood's glyph after
+    Blood Rain, before last_focus moves at 30209 (league; one case). Only 30050-30051 in the same
+    recording compare, with no such hit; at 30052 the fighter stands on the special's own tile
+    (1390, 9635).
 - Nothing burns during a special.
 - While the fighter is off the glyph, the Moon's three hits pass them by (no hitsplats), and the Moon
   loses none of its own health (1104 ticks 24415-24418: an attack with no hits on the fighter and no

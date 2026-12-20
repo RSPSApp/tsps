@@ -537,7 +537,8 @@ class PlayerActions {
    * advanced!"), as a player clicks the skill and Confirm. The cache's own scripts send only the chosen slot, as a resume on 240:0
    * whose sub is the slot (enum 681: slot + 1 gives the stat); a skill the reward does not offer (varp 262, one bit per stat by
    * enum 81) or one under the reward's level (varp 261, against the skill's base level the client shows) is refused here, as the
-   * client's script refuses it. The reward's message box is then clicked through.
+   * client's script refuses it, and a skill not yet unlocked (the reward stays open after the click) fails with `locked`. The reward's
+   * message box is then clicked through.
    */
   async chooseXpReward(skill, { timeoutTicks = 10 } = {}) {
     const XPREWARD = 240;
@@ -559,6 +560,9 @@ class PlayerActions {
     if (key === undefined) return fail("not-offered", `No slot for ${stat.getName()}`);
     this.sdk.client.write.send({ type: "dialogue_continue", widgetId: XPREWARD << 16, childIndex: Number(key) - 1 });
     await this.sdk.client.actions.waitForTicks(1);
+    // A granted reward closes 240. A skill the player has not unlocked (Herblore before Druidic Ritual, Runecraft before Rune Mysteries,
+    // Sailing before Pandemonium, Construction without a house) is refused with 240 left open, as the client's own script refuses it.
+    if (this.sdk.client.read.isInterfaceOpen(XPREWARD)) return fail("locked", `${stat.getName()} is not unlocked for this reward`);
     for (let i = 0; i < 5 && this.sdk.client.read.getDialog(); i++) { this.sdk.client.write.continueDialog(); await this.sdk.client.actions.waitForTicks(1); }
     return ok(`Chose ${stat.getName()}`, { skill: String(stat.getName()) });
   }

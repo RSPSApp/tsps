@@ -13,6 +13,13 @@ test("a lamp it cannot use yet: a level-30 lamp on Cooking 1 is refused with the
   assert.equal(s.sdk.client.read.getInventory().some((i) => i.id === 4447), true);
 });
 
+test("a skill it has not unlocked: Sailing before Pandemonium is refused as locked, and the lamp is kept", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0], inventory: [[2528, 1]] });
+  const r = await s.run(async (sdk) => { sdk.client.write.useItem(sdk.client.read.getInventory()[0].slot, "Rub"); return sdk.client.actions.chooseXpReward("sailing"); });
+  assert.equal(r.result?.reason, "locked", JSON.stringify(r.result ?? r));
+  assert.equal(s.sdk.client.read.getInventory().some((i) => i.id === 2528), true);
+});
+
 test("rub an antique lamp and choose Cooking: the experience lands there and the lamp is used", async (t) => {
   const s = await scenario(t, { at: [3222, 3218, 0], inventory: [[11137, 1]] });
   const lamp = s.sdk.client.read.getInventory().find((i) => /antique lamp/i.test(i.name));

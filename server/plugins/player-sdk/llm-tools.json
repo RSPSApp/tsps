@@ -56,7 +56,7 @@
   },
   "actions_chooseXpReward": {
     "signature": "sdk.client.actions.chooseXpReward(skill, { timeoutTicks = 10 } = {})",
-    "description": "Choose the skill on the experience reward interface a lamp or tome opens (xpreward, 240: \"Choose the stat you wish to be advanced!\"), as a player clicks the skill and Confirm. The cache's own scripts send only the chosen slot, as a resume on 240:0 whose sub is the slot (enum 681: slot + 1 gives the stat); a skill the reward does not offer (varp 262, one bit per stat by enum 81) or one under the reward's level (varp 261, against the skill's base level the client shows) is refused here, as the client's script refuses it. The reward's message box is then clicked through.",
+    "description": "Choose the skill on the experience reward interface a lamp or tome opens (xpreward, 240: \"Choose the stat you wish to be advanced!\"), as a player clicks the skill and Confirm. The cache's own scripts send only the chosen slot, as a resume on 240:0 whose sub is the slot (enum 681: slot + 1 gives the stat); a skill the reward does not offer (varp 262, one bit per stat by enum 81) or one under the reward's level (varp 261, against the skill's base level the client shows) is refused here, as the client's script refuses it, and a skill not yet unlocked (the reward stays open after the click) fails with `locked`. The reward's message box is then clicked through.",
     "section": "Clicking things"
   },
   "actions_chopTree": {

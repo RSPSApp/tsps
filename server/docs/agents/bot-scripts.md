@@ -375,8 +375,8 @@ state in files, or use a hidden channel to another bot.
 `resetMovement`, `holdMovement`, `approachObject`, `approachBlockedObject`, `clearSpells`, `cancelSpecial`) **throws for a
 script** (`HACKS` in `Queries.PlayerSdk.js`); `tests/bot-scripts-no-server-hacks.test.cjs` and its fixture
 `tests/fixtures/script-server-hacks.json` (`{}`) fail on any call in a script file. What a script did with them it now does
-with clicks: a step or a flee is a walk click (`PvpEffects.walkToward`), standing still is a click on
-its own tile (`PvpEffects.stand`), following is the Follow option, attacking redirects the fight, autocast off and the special bar
+with clicks: a step or a flee is a walk click (`sdk.client.write.walk`), standing still is a click on
+its own tile, following is the Follow option, attacking redirects the fight, autocast off and the special bar
 are their clicks, a boat is the setup field `boat`, tools are `tools`/`ensure`. A walk click drops the fight as it does for a player, so the
 brain attacks again on its next decision. What a script reads is `sdk` itself: game state and rules a client shows or a player works out, plus `client`,
 `forceChat` (speech) and `setAttribute` (a script's own bookkeeping). **`sdk.server` no longer exists.** A fact no player could
@@ -415,7 +415,7 @@ fails on any script that names a plan read, imports the reads module or touches 
 **Order of choice when a script needs a fact (prefer the earliest):**
 
 1. **A client read from `sdk`**: what a client shows (hitsplats' targets, who targets or attacks whom, health bars, overhead prayers, worn gear, chat).
-2. **A script-side memory built from client reads**: "I saw X attacking V a moment ago" (`pvp/DamageMemory.BotScripts.js`), "they thawed 3 ticks ago, so they are freeze-immune" (`pvp/FreezeMemory.BotScripts.js`). A script knows only the fights it was around for, as a player does. **Do not put in the briefing what the script can see.**
+2. **A script-side memory built from client reads**: "I saw X attacking V a moment ago", "they thawed 3 ticks ago, so they are freeze-immune": kept in the script's own `state` (the `pvp_fighter` keeps what it saw in `pvp-fighter/`). A script knows only the fights it was around for, as a player does. **Do not put in the briefing what the script can see.**
 3. **The plan's briefing / a plan parameter**: only facts no client could ever see (which players are the plan's bots, a minigame instance, where a wreck rose, where the owner is, a contract's work list).
 4. **A game channel**: chat, clan chat or a trade from the plan.
 
@@ -441,8 +441,8 @@ asking another player?*
 | `npcClusters`, `agilityCourses`, `slayerTaskMonsters` | client read (static data) | wiki knowledge, not live state; a judgement call that can be overruled |
 | `sailing` | own only | the player's own boats |
 | timers (`potion`, `food`, `stun`) | own only | a player knows its own cooldowns |
-| an opponent's freeze | script memory | seen frozen, remembered (`FreezeMemory`) |
-| who hit whom | script memory | seen (`DamageMemory`), not the server's damage map |
+| an opponent's freeze | script memory | seen frozen, remembered |
+| who hit whom | script memory | seen (script state), not the server's damage map |
 
 ### Insider knowledge: the plan knows, the script is told
 
@@ -457,8 +457,8 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
    narrow, and per script**: every script gets `bots` (the plan's bots); PvP and minigame scripts add
    their own `instance`. Nothing a client shows is
    in it: who attacks whom, overhead prayers, health bars (food), deaths and the world's type (`sdk.worldTag`) are noticed by the script itself
-   (`pvp/FightObserver.BotScripts.js`, `DamageMemory`, `FreezeMemory`); and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
-   A script reads it through `Briefing.BotScripts` (`isBot`, `instance`, `of(sdk)`, `params(sdk)`). **Review check for any new briefing field:** *why can't the script see this?* A field is registered in `FIELDS` of `Briefing.Bots.js` with a
+   (what `pvp_fighter` keeps in its own state); and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
+   A script reads it from its `briefing` parameter (`ctx.params.briefing`). **Review check for any new briefing field:** *why can't the script see this?* A field is registered in `FIELDS` of `Briefing.Bots.js` with a
    one-line reason, and `tests/briefing.test.cjs` fails on a field without one. If a client shows it, read it from `sdk` or remember it in the
    script; if it is a tuning value, make it a plain parameter. Never add a field for convenience. To add a fact, extend `briefingFor` (plan side), never `sdk`. While the script runs, the plan can
    **update it**: `bot_plan params` / `update` with `applyToRuns` / `sdk.plan.setParams`, and a script with `onParams` (or `liveParams`)
@@ -849,9 +849,9 @@ Still stuck: shorten the run (a parameter for fewer ticks), log the decision you
 ## What PvP bots know and do (as a player does)
 
 A PvP bot (`pvp_fighter` and the minigame scripts) plays from what its client shows. It seeks only real players **on screen**
-(`S.nearbyPlayers`), not across the world; it knows only the fights it saw (`DamageMemory`, `FightObserver`: target changes, overhead
+(`S.nearbyPlayers`), not across the world; it knows only the fights it saw (its own state: target changes, overhead
 prayers, health-bar jumps for food, death animations), so avenge and jump-on-kill react to fights it was around for, a few ticks after
-they happen; an opponent's freeze is remembered from the frozen flag (`FreezeMemory`). Whether another player is a bot and which minigame
+they happen; an opponent's freeze is remembered from the frozen flag. Whether another player is a bot and which minigame
 instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter; when a bot's is
 empty the host (`Host.withWorldDefaults`) fills the world setting `Bots:retreatTeleportChance` into the parameters it hands the
 script (never into the bot's stored `bots:params`), and a change to the setting reaches running bots on the next tick

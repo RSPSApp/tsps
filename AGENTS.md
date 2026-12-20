@@ -68,7 +68,7 @@ Rules that follow, all enforced by tests:
 - **There are no server hacks left in any script, and they cannot come back.** Every own-player action that is not a
   client click (`resetCombat`, `setFollowing`, `queueRoute`, `holdMovement`, `approachObject`, ...) **throws for a script**
   (`HACKS` in `Queries.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
-  are client clicks (`PvpEffects.walkToward / follow / attack / stand`).
+  are client clicks (`sdk.client.write.walk`, the Follow and Attack options of `interactPlayer`, a walk click onto its own tile).
   `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
 - **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are `sdk.client.read.*` and `sdk.client.queries.*` (where things are on the map `sdk.data.cache.objectSites(query)`, `sdk.data.server.salvageSites()`, `sdk.client.read.location(h)`, `sdk.client.read.inventory(h)`, `sdk.client.read.hitpoints(h)`, `sdk.client.queries.canAttack(h)`, ...), and the SDK has only
   what a client could see or work out, plus the client's actions. `sdk.plan` throws for a script; `sdk.admin` (setup,
@@ -79,7 +79,7 @@ Rules that follow, all enforced by tests:
 - **Facts no client could know** (is that player a bot, which instance, where a wreck rose, a contract's work list) are
   `PLAN_READS`: **not on `sdk`, and no script can read them. There are no hidden reads and no debt.** Only the plan's side (the bots
   host, `plugins/bots/Briefing.Bots.js`) reads them, to write the script's **briefing** parameter. **Order of choice (prefer the earliest):
-  (1) a client read from `sdk`; (2) a script-side memory built from client reads** (`DamageMemory`, `FreezeMemory`: hitsplats, who
+  (1) a client read from `sdk`; (2) a script-side memory built from client reads** (what the `pvp_fighter` keeps in its own state: hitsplats, who
   targets whom, health bars, overhead prayers, worn gear, chat; a script knows only the fights it saw, as a player does); **(3) a plan
   parameter or briefing field, only for what no client could ever see, each field registered with a one-line reason in `FIELDS` (`Briefing.Bots.js`; a test fails without one), and tuning values are plain parameters, not fields; (4) a game channel (chat, trade).** Never add a server read to
   `sdk`. A player is on screen or unknown to the script: `playerNamed`/`online` do not look anyone up across the world, another player's

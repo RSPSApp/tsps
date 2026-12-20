@@ -60,7 +60,7 @@ test("no script names sdk.plan, sdk.admin or sdk.server, or an own-player hack",
 });
 
 // No debt left: a script reads nothing a client could not know. What the plan knows reaches it as its `briefing`
-// parameter (Briefing.BotScripts), never as a read.
+// parameter (written by plugins/bots/Briefing.Bots.js), never as a read.
 test("no script reads a plan fact, imports the reads module or touches the server's event bus", () => {
   const re = new RegExp(`(?<!Briefing)\\.(${PLAN_READS.filter((n) => !["on", "every"].includes(n)).join("|")})\\??\\.?\\(|\\b(?:S|server\\(\\)|sdk)\\.(on|every)\\(`, "g");
   const found = {};

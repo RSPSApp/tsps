@@ -486,13 +486,13 @@ The PvP bots are a bot script, `pvp_fighter`
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
-**Kits.** `plugins/bots/bot-scripts/pvp-fighter/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
+**Kits.** `plugins/player-sdk/plan/pvp/data/pvp-kits.json` (the plan's, drawn by `Plan.rollKit`) is one flat list of kits: an id, a weight, the stat
 line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
-free items) are read from it (`PvpKits.BotScripts.js`). A hotspot's bots draw by weight from the
+free items) are read from it (`plan/pvp/Kits.PlanPvp.js`). A hotspot's bots draw by weight from the
 kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
-(the hotspots are `plugins/bots/bot-scripts/pvp-fighter/data/hotspots.json`: a place, a radius, the band, Smite only,
+(the hotspots are `plugins/player-sdk/plan/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
 free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
@@ -526,13 +526,7 @@ the Follow option. A walk click drops the fight as it does for a player (it does
 brain attacks again on its next decision. The old bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`, ...) throws for a script. Gear after a death is re-loaded from the presets interface (`::presets`, the Load button; the kit itself is the account's, given at login by the plan or host),
 account setup as at spawn.
 
-**Parity.** `tests/pvp-golden.test.cjs` plays fixed fight scenarios on real players and compares
-each bot's state, tick by tick, with recorded traces (`tests/fixtures/pvp-golden.json`;
-`PVP_GOLDEN_RECORD=1` records them again). The traces were recorded again on the BotScripts
-host: the random draws are keyed by file path, so moving the engine changed the bots' kits, and
-the edge scenarios' tiles moved off a walled-in spot the old deploy had quietly stepped away from. `tests/pvp-sdk-parity.test.cjs` plays every click
-twice from the same start with the same random numbers, once as the old direct call
-(`tests/helpers/pvp-direct-effects.cjs`) and once as the click, and compares the results.
+**Behaviour.** `tests/pvp-behaviour.test.cjs` plays whole fights on the server (scenarios in `tests/helpers/pvp-behaviour.cjs`) and checks what anyone in the game could see: it engages, fights back, prays, eats, specials, freezes, retreats, talks, is restored by the plan after a kill. The engine, its parity traces (`pvp-golden`) and the direct-call parity test were deleted with the old engine; `tests/pvp-fighter-turn.test.cjs` checks single turns against a stand-in `sdk`.
 
 ## The scripts
 

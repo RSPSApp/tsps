@@ -1,0 +1,76 @@
+// Run: node --test tests/pvp-fighter-turn.test.cjs
+// Two properties of one pvp_fighter turn, played against a stand-in `sdk` (no server): a bot with no food that is safe stays
+// put and does not flip Auto Retaliate every turn, and a monster that attacks the bot is fought (a player's way back).
+"use strict";
+
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const dir = "../plugins/bots/bot-scripts/pvp-fighter/";
+// The gear, food, autocast and chat helpers are not what is under test: they answer "nothing to do".
+const Gear = require(dir + "Gear.BotScripts");
+const Eat = require(dir + "Eat.BotScripts");
+const Magic = require(dir + "Magic.BotScripts");
+const Chatter = require(dir + "Chatter.BotScripts");
+const Prayers = require(dir + "Prayers.BotScripts");
+Gear.kitStyle = () => "melee";
+Gear.rememberMainWeapon = () => {};
+Eat.eat = () => false;
+Magic.keepAutocast = () => false;
+Chatter.tick = () => {};
+Prayers.allOff = () => {};
+Prayers.restore = () => false;
+Prayers.review = () => {};
+const Fighter = require(dir + "Fighter.BotScripts");
+const { profileOf } = require("../plugins/bots/bot-scripts/pvp-fighter/Profiles.BotScripts");
+
+const ME = "me";
+const MONSTER = "monster";
+
+/** An sdk whose reads answer from `world`; any read it does not name answers "nothing" (undefined, 0 for numbers asked of it). */
+function stubSdk(world) {
+  const writes = [];
+  const read = new Proxy({}, {
+    get: (_, name) => (...args) => {
+      if (name in world.read) return typeof world.read[name] === "function" ? world.read[name](...args) : world.read[name];
+      return undefined;
+    },
+  });
+  const queries = new Proxy({}, {
+    get: (_, name) => (...args) => (name in world.queries ? (typeof world.queries[name] === "function" ? world.queries[name](...args) : world.queries[name]) : undefined),
+  });
+  const write = new Proxy({}, { get: (_, name) => (...args) => { writes.push([name, ...args]); } });
+  const sdk = { client: { read, queries, write, actions: {} }, data: { server: { isFood: () => false }, cache: {} } };
+  return { sdk, writes };
+}
+
+const baseRead = {
+  self: ME, hitpoints: 99, dying: false, healthRatio: 1, teleporting: false, runEnergy: 0, runToggled: true,
+  location: { x: 3100, y: 3800, z: 0 }, inventory: [], nearbyPlayers: [], target: null, attacker: null, autoRetaliate: true,
+  isPlayer: (handle) => handle !== MONSTER, index: (handle) => (handle === MONSTER ? 7 : 1), name: (handle) => String(handle),
+  frozen: false, teleblocked: false, equipment: [], prayers: [], activePrayers: [], skills: [], specialEnergy: 0, headIcons: [],
+};
+
+test("no food and safe: it rests without switching Auto Retaliate off and on every turn", () => {
+  const { sdk, writes } = stubSdk({
+    read: { ...baseRead }, // at home (state.home is its own spot), nobody on it
+    queries: { inWilderness: true, wildernessLevelAt: 3, movementBlocked: false, canAttack: true },
+  });
+  const state = {};
+  const options = { profile: profileOf("standard"), combat: {}, nowMs: 1_000 };
+  const results = [];
+  for (let i = 0; i < 8; i++) results.push(Fighter.turn(sdk, state, { ...options, nowMs: 1_000 + i * 600 }));
+  const toggles = writes.filter(([name]) => name === "setAutoRetaliate");
+  assert.ok(toggles.length <= 2, `at most one off and one on in 8 turns, saw ${toggles.length}`);
+  assert.equal(results.at(-1), "resting");
+});
+
+test("a monster that attacks it is fought, as a player fights back", () => {
+  const { sdk, writes } = stubSdk({
+    read: { ...baseRead, attacker: MONSTER, inventory: [{ id: 1 }] },
+    queries: { inWilderness: false, canAttack: true },
+  });
+  sdk.data.server.isFood = () => true;
+  const result = Fighter.turn(sdk, {}, { profile: profileOf("standard"), combat: {}, nowMs: 1_000 });
+  assert.equal(result, "fighting");
+  assert.ok(writes.some(([name, index]) => name === "interactNpc" && index === 7), "clicks Attack on the monster");
+});

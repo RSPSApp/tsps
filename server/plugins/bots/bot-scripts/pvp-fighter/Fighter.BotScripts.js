@@ -64,6 +64,14 @@ function attack(sdk, foe) {
   return true;
 }
 
+/** Attacks the monster that is on it, once (the click repeats only when it is not already its target). */
+function fightMonster(sdk, monster) {
+  const me = sdk.client.read.self();
+  if (sdk.client.read.target(me) === monster || !sdk.client.queries.canAttack(me, monster)) return false;
+  sdk.client.write.interactNpc(sdk.client.read.index(monster), "Attack");
+  return true;
+}
+
 function beginFight(sdk, state, foe, nowMs) {
   state.foeName = sdk.client.read.name(foe);
   state.fightEndsAt = nowMs + between(FIGHT_MS);
@@ -106,6 +114,7 @@ function turn(sdk, state, options) {
     if (talk) Chatter.tick(sdk, state, null, { nowMs, dead: true });
     state.foeName = null;
     state.retreat = null;
+    state.restingSafe = false;
     return "dead";
   }
   state.home ??= sdk.client.read.location(me);
@@ -116,19 +125,23 @@ function turn(sdk, state, options) {
   let foe = currentFoe(sdk, state);
   Eat.eat(sdk, state, profile, { f2p, nowMs });
 
-  // No food: it runs (or, out of danger, waits for the plan to restock it).
-  if (options.retreat !== false && !state.retreat && Movement.shouldRetreat(sdk)) {
+  // No food: it runs (or, out of danger, waits for the plan to restock it). Once it has got home (or out of the Wilderness) with
+  // nobody on it, it stays put, auto-retaliate on, until food is back or someone attacks: it does not start a retreat every turn.
+  const noFood = options.retreat !== false && Movement.shouldRetreat(sdk);
+  if (!noFood) state.restingSafe = false;
+  if (noFood && !state.retreat) {
     const danger = !!sdk.client.read.attacker(me) || (sdk.client.queries.inWilderness(me) && !!foe);
-    if (!danger && !sdk.client.queries.inWilderness(me)) return "resting";
-    if (danger || sdk.client.queries.inWilderness(me)) {
-      const chance = Number.isFinite(options.retreatChance) ? options.retreatChance : DEFAULT_RETREAT_CHANCE;
-      Movement.beginRetreat(sdk, state, chance, nowMs);
-      endFight(sdk, state, nowMs, false);
-    }
+    if (!danger && (state.restingSafe || !sdk.client.queries.inWilderness(me))) return "resting";
+    const chance = Number.isFinite(options.retreatChance) ? options.retreatChance : DEFAULT_RETREAT_CHANCE;
+    Movement.beginRetreat(sdk, state, chance, nowMs);
+    endFight(sdk, state, nowMs, false);
   }
   if (state.retreat) {
     const result = Movement.retreat(sdk, state, foe, nowMs);
-    if (result === "safe") return "resting";
+    if (result === "safe") {
+      state.restingSafe = true;
+      return "resting";
+    }
     if (result !== "trapped") return "retreating";
     // Trapped (frozen, cornered): it fights whoever is on it.
     foe = sdk.client.read.attacker(me) ?? foe;
@@ -145,6 +158,16 @@ function turn(sdk, state, options) {
     foe = null;
   }
   if (!foe && state.foeName) endFight(sdk, state, nowMs, options.fightsPerHour != null);
+
+  // A monster that attacks it is fought back as a player fights back (its prayers, specials and chat are for players).
+  if (!foe) {
+    const monster = sdk.client.read.attacker(me);
+    if (monster && !sdk.client.read.isPlayer(monster) && Seek.alive(sdk, monster)) {
+      if (sdk.client.read.runEnergy(me) > 0 && !sdk.client.read.runToggled(me)) Movement.setRun(sdk, true);
+      fightMonster(sdk, monster);
+      return "fighting";
+    }
+  }
 
   if (!foe) {
     if (talk) Chatter.tick(sdk, state, null, { nowMs });

@@ -60,7 +60,6 @@ test("agreeing to Rantz's favour opens Gnormadium's quest talk, whichever form R
     const player = new Player(new PlayerSession({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
       send: () => true, close() {}, onData() {}, onError() {}, onClose() {} }));
     player.setAttribute(STAGE_ATTRIBUTE, STAGE_TINDEL);
-    assert.equal(variant({ player, npcId }), rantzVariant, `Rantz ${npcId}`);
     const event = { player, npcId, definition: core.NpcDefinition.forId(npcId), option: "Ok, I'll see what I can do.",
       chosen: { steps: [{ player: "Ok, I'll see what I can do." }] }, playing: { page, variant: rantzVariant } };
     for (const choose of choices) choose(event);

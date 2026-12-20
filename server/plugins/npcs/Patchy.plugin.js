@@ -18,7 +18,9 @@
  * rsprox_transcripts/231/03030.txt, rev 231, ticks 9400-9481 and 9511-9514): "You want me te
  * separate these two for ye?", Yes/No. No: "No.", "Fair enough. See you around!". Yes: "Yes.";
  * on its Continue 600 coins go, the first ingredient takes the piece's slot and the second a free
- * one, and the chat closes with no game message.
+ * one, and the chat closes with no game message. Without 600 coins (ticks 9598-9606) Yes is
+ * followed by "I charge 600 coins te separate items, so if you don't have it you'll have to come
+ * back later!" and nothing changes: the transcript's "has 600 coins" condition, judged here.
  */
 
 const { triggerInts } = require("../interface/widgetGroup");
@@ -34,9 +36,12 @@ const COINS = 995;
 const SEW_COST = 500;
 const SEPARATE_COST = 600;
 const SEPARATE_VARIANT = "using-a-sewn-item-on-him";
-/** The Yes branch's two action steps: "give 600 coins", then "receive the two items, separated". */
-const SEPARATE_PAY_STEP = "JjP3nx";
-const SEPARATE_RECEIVE_STEP = "gjgI4F";
+/** Yes's two conditions: the paid branch, and the refusal ("I charge 600 coins ..."). */
+const HAS_COINS_CONDITION = "If the player has 600 coins in their inventory:";
+const NO_COINS_CONDITION = "If the player does not have 600 coins in their inventory:";
+/** The paid branch's two action steps: "give 600 coins", then "receive the two items, separated". */
+const SEPARATE_PAY_STEP = "ykUZ8R";
+const SEPARATE_RECEIVE_STEP = "kibiuX";
 /**
  * Not separated here: the Wiki says Patchy warns before splitting dark flippers (it doesn't quote
  * the warning) and keeps the dark claw, so the cache row's two ingredients would be wrong.
@@ -206,9 +211,22 @@ function useOnPatchy(event) {
 }
 
 /**
- * Yes's "give 600 coins" pays and separates; its "receive" step is that same change. Ours (not
- * recorded): without 600 coins, a free slot or the piece still in its slot, nothing changes and
- * the conversation ends after "Yes.".
+ * Yes's two conditions: with 600 coins the paid branch, without them Patchy's refusal (rec
+ * 231/03030 ticks 9598-9606), which ends the conversation with nothing taken.
+ */
+function separateCondition(event) {
+  if (!isPatchy(event)) return null;
+  const coins = event.player.getInventory().getAmount(COINS);
+  if (event.text === HAS_COINS_CONDITION) return coins >= SEPARATE_COST;
+  if (event.text === NO_COINS_CONDITION) return coins < SEPARATE_COST;
+  return null;
+}
+
+/**
+ * The paid branch's "give 600 coins" pays and separates; its "receive" step is that same change.
+ * Ours (not recorded): with the coins but no free slot (paying the whole stack frees one), the
+ * standard "Not enough space in your inventory." is sent and the conversation ends with nothing
+ * taken; a piece no longer in its slot ends it silently.
  */
 function separateAction(event) {
   if (event.stepId === SEPARATE_RECEIVE_STEP) {
@@ -224,9 +242,15 @@ function separateAction(event) {
   const { recipe, slot } = pending;
   const inventory = player.getInventory();
   const [first, second] = recipe.ingredients;
-  if (inventory.getItems()[slot]?.getId() !== recipe.combined
-    || inventory.getAmount(COINS) < SEPARATE_COST || inventory.getFreeSlots() < 1) {
+  const coins = inventory.getAmount(COINS);
+  if (inventory.getItems()[slot]?.getId() !== recipe.combined || coins < SEPARATE_COST) {
     separating.delete(player);
+    event.end = true;
+    return;
+  }
+  if (inventory.getFreeSlots() < 1 && coins > SEPARATE_COST) {
+    separating.delete(player);
+    inventory.full();
     event.end = true;
     return;
   }
@@ -280,10 +304,11 @@ module.exports = {
     start(pluginApi);
     pluginApi.onNpcInteraction("Patchy", { Sew: sewOption });
     pluginApi.onCustomEvent("npc-dialogue:action", dialogueAction);
+    pluginApi.onNpcDialogueCondition(separateCondition);
     pluginApi.onItemOnNpc(useOnPatchy);
     pluginApi.onInterfaceActionButton(component(LIST), pick);
     pluginApi.onInterfaceActionButton(component(CONFIRM), confirm);
     pluginApi.onCustomEvent("interface:closed", closed);
   },
-  _test: { start, openSewing, pick, confirm, closed, dialogueOpen, loadRecipes, picked, useOnPatchy, separateAction },
+  _test: { start, openSewing, pick, confirm, closed, dialogueOpen, loadRecipes, picked, useOnPatchy, separateCondition, separateAction },
 };

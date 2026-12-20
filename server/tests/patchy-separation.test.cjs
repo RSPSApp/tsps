@@ -4,6 +4,7 @@
 // used on him at tick 9400 asks "You want me te separate these two for ye?", Yes|No (tick 9477). No (tick 9479): "No.",
 // then "Fair enough. See you around!". Yes (ticks 9511-9514): "Yes."; on its Continue coins 447,401 -> 446,801, the
 // right eye patch (1025) takes the piece's slot (14), the pirate's hat (2651) a free slot (16), no game message.
+// Without 600 coins (ticks 9598-9606) Yes is followed by "I charge 600 coins te separate items, ..." and nothing changes.
 // Real plugins, a real Player and Inventory, native item_on_npc and dialogue_continue packets through ClientConnection.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -25,6 +26,7 @@ const HAT_EYEPATCH = 8928;
 const DARK_FLIPPERS = 25557;
 const RAKE = 5341;
 const QUESTION = "You want me te separate these two for ye?";
+const REFUSAL = "I charge 600 coins te separate items, so if you don't have it you'll have to come back later!";
 let core, next = 9960;
 
 before(async () => {
@@ -51,6 +53,8 @@ function actor(t) {
   t.mock.method(sender, "sendString", (text, ...rest) => { lines.push(String(text)); return sendString(text, ...rest); });
   const sendTyped = sender.sendTypedMessage.bind(sender);
   t.mock.method(sender, "sendTypedMessage", (type, text, ...rest) => { messages.push(String(text)); return sendTyped(type, text, ...rest); });
+  const sendGame = sender.sendMessage.bind(sender);
+  t.mock.method(sender, "sendMessage", (text, ...rest) => { messages.push(String(text)); return sendGame(text, ...rest); });
   const c = new ClientConnection(channel); c.player = p;
   const npc = core.NPC.create(PATCHY, new core.Location(HOME[0] + 1, HOME[1], 0));
   core.World.getNpcs().add(npc);
@@ -124,20 +128,51 @@ test("No (rec 231/03030 tick 9479): \"No.\", \"Fair enough. See you around!\", n
   assert.equal(f.inv.getAmount(COINS), 447401);
 });
 
-test("Yes without 600 coins, or with no free slot (ours, not recorded): nothing is taken or returned", async (t) => {
-  for (const [label, options] of [["599 coins", { coins: 599 }], ["no free slot", { free: [] }]]) {
+test("Yes without 600 coins (rec 231/03030 ticks 9598-9606): Patchy's refusal, then the chat ends with nothing taken", async (t) => {
+  for (const coins of [0, 599]) {
     const f = actor(t);
-    setUp(f, HAT_EYEPATCH, options);
+    setUp(f, HAT_EYEPATCH, { coins });
     const before = ids(f);
-    const coins = f.inv.getAmount(COINS);
     await use(f, 14);
     await toMenu(f);
     await answer(f, 1);
+    assert.ok(f.lines.includes("Yes."), f.lines.join(" / "));
     await proceed(f);
-    assert.deepEqual(ids(f), before, label);
-    assert.equal(f.inv.getAmount(COINS), coins, label);
-    assert.equal(f.p.getDialogueManager().getCurrent() ?? null, null, `${label}: the chat closes`);
+    assert.ok(f.lines.includes(REFUSAL), `${coins} coins: ${f.lines.join(" / ")}`);
+    for (let n = 0; n < 3 && f.p.getDialogueManager().getCurrent(); n++) await proceed(f);
+    assert.deepEqual(ids(f), before, `${coins} coins`);
+    assert.equal(f.inv.getAmount(COINS), coins);
+    assert.equal(f.p.getDialogueManager().getCurrent() ?? null, null, `${coins} coins: the chat closes`);
+    assert.deepEqual(f.messages.filter((text) => !text.includes("|")), [], "no game message");
   }
+});
+
+test("Yes with the coins but no free slot (ours, not recorded): the inventory-space message, nothing taken", async (t) => {
+  const f = actor(t);
+  setUp(f, HAT_EYEPATCH, { free: [] });
+  const before = ids(f);
+  await use(f, 14);
+  await toMenu(f);
+  await answer(f, 1);
+  await proceed(f);
+  assert.ok(!f.lines.includes(REFUSAL), f.lines.join(" / "));
+  assert.ok(f.messages.includes("Not enough space in your inventory."), f.messages.join(" / "));
+  assert.deepEqual(ids(f), before);
+  assert.equal(f.inv.getAmount(COINS), 447401);
+  assert.equal(f.p.getDialogueManager().getCurrent() ?? null, null, "the chat closes");
+});
+
+test("Yes with exactly 600 coins and no other free slot (ours): paying frees the coins' slot for the second item", async (t) => {
+  const f = actor(t);
+  setUp(f, HAT_EYEPATCH, { coins: 600, free: [] });
+  await use(f, 14);
+  await toMenu(f);
+  await answer(f, 1);
+  await proceed(f);
+  assert.equal(f.inv.getAmount(COINS), 0);
+  assert.equal(f.inv.getItems()[14].getId(), EYE_PATCH);
+  assert.equal(f.inv.getAmount(PIRATE_HAT), 1);
+  assert.ok(!f.messages.includes("Not enough space in your inventory."));
 });
 
 test("dark flippers are not separated (the Wiki's unquoted warning and kept dark claw); an unsewn item asks nothing", async (t) => {

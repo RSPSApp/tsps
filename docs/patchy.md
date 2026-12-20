@@ -5,7 +5,7 @@
 and separates them again for 600.
 
 The rules come from rsprox captures (rsprox.net recording 1039, revision 235, ticks 302-1384;
-normal-world recording 231/03030, revision 231, ticks 9400-9514), the cache and the OSRS Wiki
+normal-world recording 231/03030, revision 231, ticks 9400-9514 and 9598-9606), the cache and the OSRS Wiki
 (Patchy, Transcript:Patchy).
 
 ## Opening
@@ -45,13 +45,17 @@ row's `id`, or -1 when the row is cleared. The server sets `if1` to it.
 ## Separating a piece (600 coins)
 
 Using a sewn piece (any `patchy_data` row's `combined` item but dark flippers) on Patchy plays
-his variant `using-a-sewn-item-on-him` (osrsreboxed-db #229, from recording 231/03030):
+his variant `using-a-sewn-item-on-him` (osrsreboxed-db #229 and #230, from recording 231/03030):
 1. Patchy: "You want me te separate these two for ye?", then Yes / No;
 2. **No:** "No.", then Patchy: "Fair enough. See you around!"; nothing changes;
 3. **Yes:** "Yes."; on its Continue, 600 coins are taken, the row's first ingredient takes the
    piece's slot and the second goes in a free slot, and the chat closes. There is no game message.
    In the recording a hat eyepatch (8928, slot 14) became a right eye patch (1025, slot 14) and a
    pirate's hat (2651, slot 16); coins went from 447,401 to 446,801.
+4. **Yes without 600 coins:** "Yes.", then Patchy: "I charge 600 coins te separate items, so if
+   you don't have it you'll have to come back later!", and the chat ends; nothing is taken or
+   given (ticks 9605-9606, the player carrying no coins). The transcript's two "has / does not
+   have 600 coins in their inventory" conditions choose the branch.
 
 The other rows follow the same table; only the hat eyepatch was recorded.
 
@@ -61,8 +65,10 @@ The other rows follow the same table; only the hat eyepatch was recorded.
 - Carrying the ingredients without 500 coins gives
   `Patchy needs <col=ef1020>500 coins</col> to sew those together.`
 
-- Separating with under 600 coins, with no free inventory slot, or after the piece has left its
-  slot: "Yes." ends the conversation and nothing is taken or given.
+- Separating with 600 coins but no free inventory slot: "Not enough space in your inventory."
+  (the repo's standard message) and the chat ends; nothing is taken or given. Exactly 600 coins
+  frees the coins' slot, so that separation goes ahead.
+- Separating after the piece has left its slot: the chat ends after "Yes." with nothing changed.
 
 There is no capture or Wiki line for any of these.
 

@@ -938697,16 +938697,36 @@
                   "player": "Yes."
                 },
                 {
-                  "type": "action",
-                  "action": "give",
-                  "text": "600 coins",
-                  "id": "JjP3nx"
+                  "type": "condition",
+                  "text": "If the player has 600 coins in their inventory:",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "action": "give",
+                      "text": "600 coins",
+                      "id": "ykUZ8R"
+                    },
+                    {
+                      "type": "action",
+                      "action": "receive",
+                      "text": "the two items, separated",
+                      "id": "kibiuX"
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "nOTBE9"
                 },
                 {
-                  "type": "action",
-                  "action": "receive",
-                  "text": "the two items, separated",
-                  "id": "gjgI4F"
+                  "type": "condition",
+                  "text": "If the player does not have 600 coins in their inventory:",
+                  "steps": [
+                    {
+                      "npc": "I charge 600 coins te separate items, so if you don't have it you'll have to come back later!"
+                    }
+                  ],
+                  "id": "huJwc6"
                 }
               ]
             },

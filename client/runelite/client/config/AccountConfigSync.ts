@@ -600,8 +600,15 @@ export class AccountConfigSync {
 
             this.writeSyncOwner(ownerValue);
             this.writeLocalOnlyKeys(this.localOnlyKeys);
-            if (seedEntries.length > 0 && this.transport.isConnected()) {
-                this.sendChunkedDelta(seedEntries, []);
+            if (seedEntries.length > 0) {
+                if (this.transport.isConnected()) {
+                    this.sendChunkedDelta(seedEntries, []);
+                } else {
+                    for (const [key, value] of seedEntries) {
+                        this.pendingRemove.delete(key);
+                        this.pendingSet.set(key, value);
+                    }
+                }
             }
             return;
         }
@@ -610,12 +617,14 @@ export class AccountConfigSync {
             storedOwner !== null && snapshotAccount !== null && storedOwner === snapshotAccount;
         const isAccountSwitch =
             storedOwner !== null && snapshotAccount !== null && storedOwner !== snapshotAccount;
+        const isNeverSynced = storedOwner === null && !this.hasSyncedAccount;
 
         const persistedLocalOnly = this.readLocalOnlyKeys();
         const prevSyncedKeys = [...this.syncedEntries.keys()];
 
         this.hasSyncedAccount = true;
         const protectedKeys = new Set<string>();
+        const mergeEntries: Array<[string, string]> = [];
         this.localOnlyKeys.clear();
         this.resetSyncedEntries(remoteEntries);
 
@@ -649,17 +658,23 @@ export class AccountConfigSync {
                     this.localOnlyKeys.add(key);
                 }
             }
-        } else if (storedOwner === null) {
-            // Unknown owner logging into an account with existing server entries:
-            // preserve any local value that cannot sync (over-limit or exceeding sync budget).
+        } else if (isNeverSynced) {
+            // First login on a never-synced browser into an account with existing server entries:
+            // union-merge non-conflicting local keys (server still wins on syncable key conflicts).
             for (const key of localSyncableKeys) {
                 const value = localRaw[key];
-                if (
-                    persistedLocalOnly.has(key) ||
-                    !isSyncableConfigValue(value) ||
-                    !this.canFitInSyncedEntries(key, value)
-                ) {
-                    protectedKeys.add(key);
+                if (Object.prototype.hasOwnProperty.call(remoteEntries, key)) {
+                    if (persistedLocalOnly.has(key) || !isSyncableConfigValue(value)) {
+                        protectedKeys.add(key);
+                        this.localOnlyKeys.add(key);
+                    }
+                    continue;
+                }
+                protectedKeys.add(key);
+                if (isSyncableConfigValue(value) && this.canFitInSyncedEntries(key, value)) {
+                    this.setSyncedEntry(key, value);
+                    mergeEntries.push([key, value]);
+                } else {
                     this.localOnlyKeys.add(key);
                 }
             }
@@ -737,6 +752,16 @@ export class AccountConfigSync {
         this.writeLocalOnlyKeys(this.localOnlyKeys);
         if (outgoingStashEntries !== null && storedOwner !== null) {
             this.writeLocalOnlyStash(storedOwner, outgoingStashEntries);
+        }
+        if (mergeEntries.length > 0) {
+            if (this.transport.isConnected()) {
+                this.sendChunkedDelta(mergeEntries, []);
+            } else {
+                for (const [key, value] of mergeEntries) {
+                    this.pendingRemove.delete(key);
+                    this.pendingSet.set(key, value);
+                }
+            }
         }
         if (activeOfflinePending) {
             this.applyOfflinePending(activeOfflinePending);
@@ -867,8 +892,41 @@ export class AccountConfigSync {
         }
     }
 
+    private persistPendingToOffline(): void {
+        if (!this.activeAccount) return;
+        if (this.pendingSet.size === 0 && this.pendingRemove.size === 0) return;
+
+        const existing = this.readOfflinePending();
+        const record: OfflinePendingRecord =
+            existing && existing.owner === this.activeAccount
+                ? existing
+                : {
+                      owner: this.activeAccount,
+                      set: Object.create(null) as Record<string, string>,
+                      remove: [],
+                  };
+
+        for (const key of this.pendingRemove) {
+            if (!isSyncableConfigKey(key)) continue;
+            delete record.set[key];
+            if (!record.remove.includes(key)) {
+                record.remove.push(key);
+            }
+        }
+        for (const [key, value] of this.pendingSet) {
+            if (!isSyncableConfigKey(key) || !isSyncableConfigValue(value)) continue;
+            const removeIdx = record.remove.indexOf(key);
+            if (removeIdx !== -1) {
+                record.remove.splice(removeIdx, 1);
+            }
+            record.set[key] = value;
+        }
+        this.writeOfflinePending(record);
+    }
+
     private endSession(): void {
         this.clearFlushTimer();
+        this.persistPendingToOffline();
         this.pendingSet.clear();
         this.pendingRemove.clear();
         for (const key of this.syncedEntries.keys()) this.lastAccountKeys.add(key);

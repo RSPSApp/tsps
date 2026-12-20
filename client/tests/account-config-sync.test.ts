@@ -568,7 +568,8 @@ async function main(): Promise<void> {
         session3.destroy();
     }
 
-    // 7. Short reconnect preserves pending local edits; permanent disconnect/reconnectFailed clears queue
+    // 7. Short reconnect preserves pending local edits; permanent disconnect/reconnectFailed
+    //    persists pending edits to account_sync_offline_pending for same-account relogin.
     {
         const server = new MockAccountServer();
         server.applyDelta("accounta", {
@@ -598,24 +599,26 @@ async function main(): Promise<void> {
         assert.equal(origin.transport.sentDeltas.length, 1, "preserved edits flushed on reconnect");
         assert.deepEqual(server.getEntries("accounta"), { "rl.config.xpglobes.Orb size": "72" });
 
-        // Disconnect with willReconnect: false clears pending queue
+        // Disconnect with willReconnect: false persists pending edit for same-account relogin
         origin.configManager.setConfiguration("xpglobes", "Orb size", "80");
         origin.transport.disconnect(false);
         origin.transport.login("accounta");
         await origin.sync.whenSynced();
         await wait(70);
-        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "72", "willReconnect=false discards pending edit");
-        assert.equal(origin.transport.sentDeltas.length, 1);
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "80", "willReconnect=false persists pending edit");
+        assert.equal(server.getEntries("accounta")["rl.config.xpglobes.Orb size"], "80");
+        assert.equal(origin.transport.sentDeltas.length, 2);
 
-        // Disconnect with willReconnect: true followed by reconnectFailed clears pending queue
+        // Disconnect with willReconnect: true followed by reconnectFailed persists pending edit
         origin.transport.disconnect(true);
         origin.configManager.setConfiguration("xpglobes", "Orb size", "90");
         origin.transport.failReconnect();
         origin.transport.login("accounta");
         await origin.sync.whenSynced();
         await wait(70);
-        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "72", "reconnectFailed discards pending edit");
-        assert.equal(origin.transport.sentDeltas.length, 1);
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "90", "reconnectFailed persists pending edit");
+        assert.equal(server.getEntries("accounta")["rl.config.xpglobes.Orb size"], "90");
+        assert.equal(origin.transport.sentDeltas.length, 3);
 
         origin.destroy();
     }
@@ -1401,6 +1404,325 @@ async function main(): Promise<void> {
             "rl.config.xpglobes.Orb size": "88",
         });
         origin.destroy();
+    }
+
+    // 21. Finding 1a: Never-synced Origin B union-merges non-conflicting local syncable keys into an
+    //     account with existing server entries while server still wins on conflicting keys and
+    //     over-limit values remain local-only.
+    {
+        const server = new MockAccountServer();
+        const originA = createOrigin(server, 10);
+        originA.transport.login("alice");
+        await originA.sync.whenSynced();
+        originA.configManager.setConfiguration("hubdemo", "k", "1");
+        originA.configManager.setConfiguration("xpglobes", "shared", "server");
+        await wait(30);
+        assert.deepEqual(server.getEntries("alice"), {
+            "rl.config.hubdemo.k": "1",
+            "rl.config.xpglobes.shared": "server",
+        });
+
+        const longNote = "n".repeat(5000);
+        const originB = createOrigin(server, 10);
+        originB.storage.setItem("rl.config.xpglobes.Orb size", "70");
+        originB.storage.setItem("rl.config.groundmarkers.points", "[1,2,3]");
+        originB.storage.setItem("rl.config.xpglobes.shared", "local");
+        originB.storage.setItem("rl.config.notes.notes", longNote);
+        assert.equal(originB.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OWNER_KEY}`), null);
+
+        originB.transport.login("alice");
+        await originB.sync.whenSynced();
+        await wait(30);
+
+        assert.equal(originB.configManager.getConfiguration("hubdemo", "k"), "1");
+        assert.equal(originB.configManager.getConfiguration("xpglobes", "shared"), "server", "server wins on conflict");
+        assert.equal(originB.configManager.getConfiguration("xpglobes", "Orb size"), "70", "non-conflicting local key preserved");
+        assert.equal(originB.configManager.getConfiguration("groundmarkers", "points"), "[1,2,3]", "non-conflicting local key preserved");
+        assert.equal(originB.configManager.getConfiguration("notes", "notes"), longNote, "over-limit local key preserved");
+        assert.deepEqual(
+            JSON.parse(originB.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_KEY}`) ?? "[]"),
+            ["rl.config.notes.notes"],
+        );
+        assert.equal(originB.transport.sentDeltas.length, 1, "union-merged keys uploaded in one delta");
+        assert.deepEqual({ ...originB.transport.sentDeltas[0].set }, {
+            "rl.config.xpglobes.Orb size": "70",
+            "rl.config.groundmarkers.points": "[1,2,3]",
+        });
+        assert.equal(originB.transport.sentDeltas[0].remove, undefined);
+        assert.deepEqual(server.getEntries("alice"), {
+            "rl.config.hubdemo.k": "1",
+            "rl.config.xpglobes.shared": "server",
+            "rl.config.xpglobes.Orb size": "70",
+            "rl.config.groundmarkers.points": "[1,2,3]",
+        });
+
+        originA.destroy();
+        originB.destroy();
+    }
+
+    // 22. Finding 1b: Never-synced Origin B budget overflow (512-entry cap and 56,000-byte cap) ->
+    //     keys that fit upload to server, overflow keys remain protected in localOnlyKeys without deletion.
+    {
+        // (a) 512-entry cap overflow
+        const server = new MockAccountServer();
+        const remoteSeed: Record<string, string> = {};
+        for (let i = 0; i < 500; i++) {
+            remoteSeed[`rl.config.remote.k${String(i).padStart(3, "0")}`] = `r-${i}`;
+        }
+        server.applyDelta("alice", { set: remoteSeed });
+
+        const sharedStorageB = new OriginStorage();
+        for (let i = 0; i < 50; i++) {
+            sharedStorageB.setItem(`rl.config.local.k${String(i).padStart(3, "0")}`, `l-${i}`);
+        }
+        const originB = createOrigin(server, 10, sharedStorageB);
+        originB.transport.login("alice");
+        await originB.sync.whenSynced();
+        await wait(30);
+
+        const serverEntries = server.getEntries("alice");
+        assert.equal(Object.keys(serverEntries).length, CLIENT_CONFIG_MAX_ENTRIES, "server fills up to 512 entries");
+        const localOnly: string[] = JSON.parse(
+            sharedStorageB.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_KEY}`) ?? "[]",
+        );
+        assert.equal(localOnly.length, 50 - (CLIENT_CONFIG_MAX_ENTRIES - 500), "38 overflow keys recorded as local-only");
+        for (let i = 0; i < 50; i++) {
+            assert.equal(
+                originB.configManager.getConfiguration("local", `k${String(i).padStart(3, "0")}`),
+                `l-${i}`,
+                `local key ${i} must not be deleted`,
+            );
+        }
+        originB.destroy();
+
+        // Reload on same account -> all 50 local keys (12 uploaded + 38 local-only) survive
+        const originBReload = createOrigin(server, 10, sharedStorageB);
+        originBReload.transport.login("alice");
+        await originBReload.sync.whenSynced();
+        for (let i = 0; i < 50; i++) {
+            assert.equal(
+                originBReload.configManager.getConfiguration("local", `k${String(i).padStart(3, "0")}`),
+                `l-${i}`,
+                `local key ${i} survives reload`,
+            );
+        }
+        originBReload.destroy();
+
+        // (b) 56,000-byte UTF-8 JSON cap overflow
+        const byteServer = new MockAccountServer();
+        const chunk3000 = "x".repeat(3000);
+        const remoteBig: Record<string, string> = {};
+        for (let i = 0; i < 10; i++) {
+            remoteBig[`rl.config.rbig.item${i}`] = chunk3000;
+        }
+        byteServer.applyDelta("bytealice", { set: remoteBig });
+
+        const byteStorageB = new OriginStorage();
+        for (let i = 0; i < 15; i++) {
+            byteStorageB.setItem(`rl.config.lbig.item${i}`, chunk3000);
+        }
+        const byteOriginB = createOrigin(byteServer, 10, byteStorageB);
+        byteOriginB.transport.login("bytealice");
+        await byteOriginB.sync.whenSynced();
+        await wait(30);
+
+        const uploadedLocalCount = Object.keys(byteServer.getEntries("bytealice")).filter((k) =>
+            k.startsWith("rl.config.lbig."),
+        ).length;
+        assert.ok(uploadedLocalCount > 0 && uploadedLocalCount < 15, `partial byte-budget upload (${uploadedLocalCount}/15)`);
+        const byteLocalOnly: string[] = JSON.parse(
+            byteStorageB.getItem(`rl.config.migrated.${ACCOUNT_SYNC_LOCAL_ONLY_KEY}`) ?? "[]",
+        );
+        assert.equal(byteLocalOnly.length, 15 - uploadedLocalCount);
+        for (let i = 0; i < 15; i++) {
+            assert.equal(
+                byteOriginB.configManager.getConfiguration("lbig", `item${i}`),
+                chunk3000,
+                `byte-budget local key ${i} must not be deleted`,
+            );
+        }
+        byteOriginB.destroy();
+    }
+
+    // 23. Finding 2a: Failed reconnect preserves edit on relogin (same instance and across page reload).
+    {
+        // (a) Same instance
+        const server = new MockAccountServer();
+        const origin = createOrigin(server, 15);
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        await wait(35);
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "70");
+
+        origin.transport.disconnect(true);
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        origin.transport.failReconnect();
+        assert.ok(
+            origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null,
+            "failReconnect persists pending edit into account_sync_offline_pending",
+        );
+
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        await wait(35);
+
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "55");
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "55");
+        assert.equal(origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`), null);
+        origin.destroy();
+
+        // (b) Simulated page reload between failReconnect() and login("alice")
+        const reloadServer = new MockAccountServer();
+        const sharedStorage = new OriginStorage();
+        const session1 = createOrigin(reloadServer, 15, sharedStorage);
+        session1.transport.login("alice");
+        await session1.sync.whenSynced();
+        session1.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        await wait(35);
+        assert.equal(reloadServer.getEntries("alice")["rl.config.xpglobes.Orb size"], "70");
+
+        session1.transport.disconnect(true);
+        session1.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        session1.transport.failReconnect();
+        session1.destroy();
+
+        const session2 = createOrigin(reloadServer, 15, sharedStorage);
+        session2.transport.login("alice");
+        await session2.sync.whenSynced();
+        await wait(35);
+
+        assert.equal(session2.configManager.getConfiguration("xpglobes", "Orb size"), "55", "edit survives failReconnect + reload");
+        assert.equal(reloadServer.getEntries("alice")["rl.config.xpglobes.Orb size"], "55", "server receives edit after failReconnect + reload");
+        session2.destroy();
+    }
+
+    // 24. Finding 2b: Hard disconnect inside 250 ms debounce window preserves both set and unset edits.
+    {
+        const server = new MockAccountServer();
+        const origin = createOrigin(server, 250);
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        origin.sync.flush();
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "70");
+
+        // Set inside 250 ms debounce window, then hard disconnect before debounce fires
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "70", "not yet flushed before disconnect");
+        origin.transport.disconnect(false);
+        assert.ok(
+            origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null,
+            "disconnect(false) persists unflushed set into account_sync_offline_pending",
+        );
+
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), "55");
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "55");
+
+        // Unset inside 250 ms debounce window, then hard disconnect before debounce fires
+        origin.configManager.unsetConfiguration("xpglobes", "Orb size");
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "55", "unset not yet flushed before disconnect");
+        origin.transport.disconnect(false);
+        assert.ok(
+            origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null,
+            "disconnect(false) persists unflushed remove into account_sync_offline_pending",
+        );
+
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), undefined, "unflushed unset preserved");
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], undefined, "server removes unset key on relogin");
+        origin.destroy();
+    }
+
+    // 25. Finding 2c: Cross-account isolation after failed reconnect or hard disconnect ->
+    //     alice's pending edits are discarded and never leak into bob.
+    {
+        // (a) After failReconnect()
+        const server = new MockAccountServer();
+        const origin = createOrigin(server, 250);
+        origin.transport.login("alice");
+        await origin.sync.whenSynced();
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        origin.sync.flush();
+
+        origin.transport.disconnect(true);
+        origin.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        origin.transport.failReconnect();
+        assert.ok(origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null);
+
+        origin.transport.login("bob");
+        await origin.sync.whenSynced();
+        assert.equal(origin.configManager.getConfiguration("xpglobes", "Orb size"), undefined, "bob must not receive alice's edit");
+        assert.deepEqual(server.getEntries("bob"), {}, "bob's server config must stay empty");
+        assert.equal(origin.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`), null);
+        origin.destroy();
+
+        // (b) After hard disconnect(false) inside debounce window
+        const server2 = new MockAccountServer();
+        const origin2 = createOrigin(server2, 250);
+        origin2.transport.login("alice");
+        await origin2.sync.whenSynced();
+        origin2.configManager.setConfiguration("xpglobes", "Orb size", "70");
+        origin2.sync.flush();
+
+        origin2.configManager.setConfiguration("xpglobes", "Orb size", "55");
+        origin2.transport.disconnect(false);
+        assert.ok(origin2.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`) !== null);
+
+        origin2.transport.login("bob");
+        await origin2.sync.whenSynced();
+        assert.equal(origin2.configManager.getConfiguration("xpglobes", "Orb size"), undefined, "bob must not receive alice's debounced edit");
+        assert.deepEqual(server2.getEntries("bob"), {}, "bob's server config must stay empty");
+        assert.equal(origin2.storage.getItem(`rl.config.migrated.${ACCOUNT_SYNC_OFFLINE_PENDING_KEY}`), null);
+        origin2.destroy();
+    }
+
+    // 26. Never-synced union-merge and first-login seed queue into pendingSet when snapshot arrives while disconnected.
+    {
+        // (a) Union-merge when transport is already disconnected during handleSnapshot
+        const server = new MockAccountServer();
+        const originA = createOrigin(server);
+        originA.transport.login("alice");
+        await originA.sync.whenSynced();
+        originA.configManager.setConfiguration("hubdemo", "k", "1");
+        originA.sync.flush();
+        originA.destroy();
+
+        const originB = createOrigin(server);
+        originB.storage.setItem("rl.config.xpglobes.Orb size", "70");
+        // Deliver snapshot while socket is not connected (e.g. closing mid-dispatch)
+        originB.transport.connected = false;
+        originB.transport.snapshotListeners.forEach((fn) =>
+            fn({ account: "alice", entries: server.getEntries("alice") }),
+        );
+        await originB.sync.whenSynced();
+        // Disconnect ends the session and persists queued mergeEntries into offline pending
+        originB.transport.disconnect(false);
+
+        // Next login as alice must preserve and upload Orb size=70 rather than deleting it
+        originB.transport.login("alice");
+        await originB.sync.whenSynced();
+        assert.equal(originB.configManager.getConfiguration("xpglobes", "Orb size"), "70", "disconnected union-merge entry must survive relogin");
+        assert.equal(server.getEntries("alice")["rl.config.xpglobes.Orb size"], "70", "disconnected union-merge entry must upload on relogin");
+        originB.destroy();
+
+        // (b) Empty-server first-login seed when transport is disconnected during handleSnapshot
+        const server2 = new MockAccountServer();
+        const origin2 = createOrigin(server2);
+        origin2.storage.setItem("rl.config.xpglobes.Orb size", "88");
+        origin2.transport.connected = false;
+        origin2.transport.snapshotListeners.forEach((fn) => fn({ account: "alice", entries: {} }));
+        await origin2.sync.whenSynced();
+        origin2.transport.disconnect(false);
+
+        origin2.transport.login("alice");
+        await origin2.sync.whenSynced();
+        assert.equal(origin2.configManager.getConfiguration("xpglobes", "Orb size"), "88", "disconnected first-login seed must survive relogin");
+        assert.equal(server2.getEntries("alice")["rl.config.xpglobes.Orb size"], "88", "disconnected first-login seed must upload on relogin");
+        origin2.destroy();
     }
 
     console.log("account config sync tests passed");

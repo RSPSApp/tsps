@@ -165,11 +165,8 @@ agent MCP's; never plan logic in `sdk`, and scripts stay reactive
 favourites are saved players and persisted player attributes (a plan row with `persistent: true`, a setup
 `generate`), never a JSON file of their own; the only bot files are the plans (`plans.json`, `bot-plans.json`),
 enforced by `tests/bot-scripts-sdk-only.test.cjs`. Who logs in is the plan's, never a script's.
-**A new script is built like `GatherScript`, never like the PvP engine (hard rule)**: it requires nothing from `plugins/player-sdk/`, takes
-`sdk` from its context and passes it to its helpers, and never uses `read.client(handle)`, `turnView`, `handleOf`, `currentTurnServer`, `Game.server()` or
-`setMovementRules`. The PvP engine does, as legacy; a ratchet lists those files and fails any other
-(`tests/bot-scripts-legacy-side-doors.test.cjs`, the list only shrinks). What not to copy, and what to do instead:
-[bot-scripts.md, "Building a new script"](server/docs/agents/bot-scripts.md#building-a-new-script-the-shape-and-what-not-to-copy).
+**A new script is built like `GatherScript` (hard rule)**: it requires nothing from `plugins/player-sdk/`, takes
+`sdk` from its context and passes it to its helpers, and keeps no module state. `pvp_fighter` (`bot-scripts/pvp-fighter/`) is the worked example of a large script built this way: one script is one player's brain, it knows only what a client knows, and kits, hotspots, re-gear and the roster are the plan's (`sdk.plan`: `rollKit`, `onDeath`, `onKill`). The host has no PvP code. Tests: `tests/bot-scripts-legacy-side-doors.test.cjs` (no side door, all lists empty), `tests/bot-scripts-sdk-calls.test.cjs` (every `sdk` call in a script exists in `API.md`), `tests/bot-host-allowlist.test.cjs`. The SDK's files are laid out by group and topic (`tests/player-sdk-layout.test.cjs`: folder = group, one home per method, requires point one way). Shape and checklist: [bot-scripts.md, "Building a new script"](server/docs/agents/bot-scripts.md#building-a-new-script-the-shape-and-what-not-to-copy).
 **Creating a bot starts at the checklist** in [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#creating-a-new-bot-the-checklist):
 try it over the agent MCP, write the script, add its `<script>_solo` plan (with a category), then a starting
 account or a trigger only if it needs one. How to write, extend the SDK for, try and deploy them is in the same file.

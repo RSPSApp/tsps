@@ -486,38 +486,20 @@ The PvP bots are a bot script, `pvp_fighter`
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
-**Kits.** `plugins/bots/bot-scripts/pvp/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
+**Kits.** `plugins/bots/bot-scripts/pvp-fighter/data/pvp-kits.json` is one flat list of kits: an id, a weight, the stat
 line and the gear and supplies (fixed items, choices, pools, a magic package). Nothing else is
 said about a kit: its combat level, style (`hybrid` when it casts, `range` when its weapon fires
 or is thrown, else `melee`) and whether it is free-to-play (normal spellbook, free spells, only
 free items) are read from it (`PvpKits.BotScripts.js`). A hotspot's bots draw by weight from the
 kits in its `combat` band, free-to-play ones at an `f2p` hotspot and members ones elsewhere
-(the hotspots are `plugins/bots/bot-scripts/pvp/data/hotspots.json`: a place, a radius, the band, Smite only,
+(the hotspots are `plugins/bots/bot-scripts/pvp-fighter/data/hotspots.json`: a place, a radius, the band, Smite only,
 free-to-play, profiles, fights per hour; how many bots stand in one is a plan row's count);
 roamers draw from every members kit, minigames by their tier's band. A kit may limit itself to
 some profiles (`minimumProfileIds`).
 
-**How it plays.** The decision code is the PvP engine (`plugins/bots/bot-scripts/pvp/`): target
-selection, timing, specs, freeze and kite, prayer review, food, loadouts, the reactions to a kill
-(avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
-`pvpTurn` (`plugins/bots/bot-scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
-`plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
-states and entries, and nothing else. The engine reads the game only through `sdk` and
-`sdk.data`, and acts on it only through clicks.
+**How it plays.** `pvp_fighter` (`plugins/bots/bot-scripts/pvp-fighter/`) is one script, one player's brain: target selection, timing, specs, freeze and kite, prayer review, food, loadouts and the fight chatter, all from `sdk.client.*` and `sdk.data.*`, acting only through clicks (`sdk.client.write.*`). It requires nothing from the SDK's files and keeps no module state. What a player could not do is the plan's: the kit and hotspot draw (`sdk.plan.rollKit`, a `pvpKit` draw pins the `fighter` param), re-gear after a death (`onDeath`: `restore` + `return`), restock after a kill (`onKill`). The host has no PvP code (`tests/bot-host-allowlist.test.cjs`). Minigame bots (bounty hunter, castle wars) use plain helpers that take `sdk`, and draw their kit by the plan's `game` draw.
 
-**SDK only.** A bot script requires nothing but other bot scripts, the SDK (`plugins/player-sdk/`) and
-Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
-as handles, opaque values only `sdk` reads (`sdk.client.read.hitpoints(handle)`,
-`sdk.client.read.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
-Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
-a handle (`ClientQueries.handleOf(player)`).
-
-**Writes.** Every effect the engine has on the game is a client click through the bot's SDK
-(`plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
-or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
-settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
-(eating when hit, on any script) clicks through the bot's own client SDK
-(`sdk.client.read.client(handle)`).
+**Where the code lives.** `plugins/player-sdk/` is laid out by group: `client/read/`, `client/queries/`, `client/write/`, `client/actions/`, `admin/`, `data/`. Each of `Sdk`, `Queries` and `PlayerActions` keeps the class core and shared helpers; the other methods are topic classes joined on by `MixIn.PlayerSdk.install`. A method has exactly one home, and requires point one way (read, queries, actions; write, actions; no client file requires `admin/` or `plan/`): `tests/player-sdk-layout.test.cjs`. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`).
 
 **Clicks wait for the turn, as a client's do.** A tick script runs in the bot's tick slot (the BotScripts host calls `tick`
 itself, before the players' turns); its clicks queue and are acted on at the bot's turn in the same tick, and it sees their result in

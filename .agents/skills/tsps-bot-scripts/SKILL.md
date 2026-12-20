@@ -18,7 +18,7 @@ One page that says which path to take and where everything is. It holds no rules
   script ships a solo plan `plans/solo/<script>_solo.json` with a `category`.
 - **`sdk.plan`** runs plans and **`sdk.admin`** sets players up; both are the agent MCP's and throw for a script.
 - A fact no client could see is a plan parameter or briefing field, never an `sdk` read.
-- **Model a new script on `gather` / `walk_to` / `roam`, never on the PvP engine.** A new script requires nothing from `plugins/player-sdk/`, passes its own `sdk` to its helpers, and never uses `read.client(handle)`, `turnView`, `handleOf`, `currentTurnServer` or `setMovementRules` (legacy in `bot-scripts/pvp/`, ratcheted by `tests/bot-scripts-legacy-side-doors.test.cjs`). [What not to copy, and what to do instead](../../../server/docs/agents/bot-scripts.md#building-a-new-script-the-shape-and-what-not-to-copy).
+- **Model a new script on `gather` / `walk_to` / `roam`; `pvp_fighter` is the worked example of a large one.** A new script requires nothing from `plugins/player-sdk/`, passes its own `sdk` to its helpers and keeps no module state (`tests/bot-scripts-legacy-side-doors.test.cjs`).
 
 ## Pick your path
 
@@ -67,7 +67,7 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
 | Plans, triggers, `sdk.plan`, LLM brains | `server/docs/agents/bot-deployment.md` |
 | Running and testing with the agent MCP | `server/docs/agents/testing.md`, `scripts/agents/mcp <tool> '<json>'` |
 | Briefing fields (facts no client could see) | `FIELDS` in `server/plugins/bots/Briefing.Bots.js` |
-| Existing scripts to copy from | `server/plugins/bots/bot-scripts/`: `GatherScript` (any gathering skill, by parameters: most skilling bots are a `gather` plan, not new code), `WalkToScript`, `RoamScript`, `LlmChatScript`, `minigames/`, `pvp/` |
+| Existing scripts to copy from | `server/plugins/bots/bot-scripts/`: `GatherScript` (any gathering skill, by parameters: most skilling bots are a `gather` plan, not new code), `WalkToScript`, `RoamScript`, `LlmChatScript`, `minigames/`, `pvp-fighter/` (the worked example of a large script) |
 | Shipped plans | `server/plugins/bots/plans/` (solo plans in `solo/`) |
 | Quoting an RSProx capture in a PR | `scripts/rsprox-excerpt.mjs` (never commit a raw log) |
 | Where the SDK work stands | `server/docs/player-sdk-handoff.md` |

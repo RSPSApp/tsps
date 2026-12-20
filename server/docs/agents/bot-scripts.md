@@ -150,10 +150,7 @@ when the boat stalls and, with `stop` (default), lowers the sails on arrival. It
 ## Building a new script: the shape, and what not to copy
 
 **Read this before you open any existing script as a model.** Most scripts are small and clean (copy `GatherScript.plugin.js`,
-`WalkToScript.plugin.js` or `RoamScript.plugin.js`). The PvP engine (`bot-scripts/pvp/`) and a few minigame scripts are **legacy**:
-they began as a server-side brain and still carry side doors a new script must not use. They are held in place by a list that only
-shrinks (`tests/bot-scripts-legacy-side-doors.test.cjs`); a new file that does the same fails it. If you are asked to "build it
-like the PvP bots", build it like the clean scripts and say why.
+`WalkToScript.plugin.js` or `RoamScript.plugin.js`). `pvp_fighter` (`bot-scripts/pvp-fighter/`) is the worked example of a large script in the same shape: one player's brain, `sdk` passed explicitly, no module state, kits, hotspots and re-gear drawn by the plan. No script has a side door (`tests/bot-scripts-legacy-side-doors.test.cjs`, all lists empty).
 
 ### The shape of a new script
 
@@ -168,19 +165,11 @@ like the PvP bots", build it like the clean scripts and say why.
    server has. Use `setup`, a trigger, `onDeath` / `onKill`, `noBotDrops` or a parameter ([the boundary](#where-does-it-go-the-boundary-read-this-before-you-write-anything)).
 5. **Every action is checked by its effect and has a fallback** (see the checklist below).
 
-### Do not copy these from the PvP engine
+### Worked example: `pvp_fighter`
 
-| You will see this in `bot-scripts/pvp/` | Why it is there | A new script does this instead |
-| --- | --- | --- |
-| `require("…/player-sdk/Handles.PlayerSdk")` (`turnView`, `handleOf`) | The engine is shared by many scripts and has no `sdk` of its own | Take `sdk` from the context and pass it down as an argument. `sdk.client.read.self()` / handles come from reads, not from `handleOf` |
-| `require("…/player-sdk/Turn.PlayerSdk")` (`currentTurnServer`), `Game.server()` | The old brain ran outside a script's turn | Pass `sdk` into every helper. A helper that needs the SDK takes it as its first parameter |
-| `require("…/player-sdk/Data.PlayerSdk")` (`gameData`) | The engine read static data without `sdk` | `sdk.data.cache.*`, `sdk.data.db.*`, `sdk.data.server.*` (same source, the allowed route) |
-| `require("…/player-sdk/Movement.PlayerSdk")` (`setMovementRules`) | A process-wide hook that changes how every bot moves | Never. Movement is a walk click. A rule about where bots may walk is a plan option, added to `sdk.plan` as a general feature |
-| `sdk.client.read.client(handle)` | Hands the engine an SDK for *another* player's handle | Never. A script only ever has its own `sdk`. Another player is read with `sdk.client.read.*` (what is in view) and clicked with `sdk.client.write.*` on the script's own player |
-| Shared module state (`FightObserver`, `DamageMemory` held globally) | Cross-bot knowledge | Keep memory per script run (closure or `sdk.client.read` notes). Bots share information only through the plan or game channels (chat, clan chat, trade) |
-| Direct core or content calls (kits, spawning, `queueOwnTurn` from a world handler) | The old per-minigame `Bots.<Game>.js` brains | Content never knows bots exist. A script plays the game by clicks; the plan sets the account up |
+Split by concern (`bot-scripts/pvp-fighter/`): `Fighter` (the tick), `Seek` (targets), `Gear`, `Eat`, `Prayers`, `Magic`, `Special`, `Movement`, `Profiles`, `Chatter`. Each helper takes `sdk` as its first argument. The kit, hotspot, re-gear after a death (`onDeath`) and restock after a kill (`onKill`) come from the plan (`sdk.plan.rollKit`, `pvpKit` draws), never from the script.
 
-If you think you need one of these, the capability is missing from `sdk` or from `sdk.plan`: extend it once, generally, in the right
+If you think you need a side door, the capability is missing from `sdk` or from `sdk.plan`: extend it once, generally, in the right
 part ([when to extend the SDK](#when-to-extend-the-sdk-and-which-part)), with a test, instead of reaching around it.
 
 ### Self-check before you push
@@ -338,11 +327,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
   (`ownGear`).
 - **Bots that work together share information, not control.** Who to fight, a team's plan, a
   minigame's state are *data* (plain state a script reads); each bot then acts on its own turn. A
-  world handler that hears something ("X killed Y") queues the reaction (`queueOwnTurn` in
-  `BotState.BotScripts.js`); the bot runs it on its own turn (`runOwnTurn`, `speakTurn`). **Legacy, do not copy:** the PvP
-  engine, shared by several scripts, acts through `Game.server()` / `turnServer()` (the `sdk` of the script whose turn is
-  running, kept across awaits by `asTurn` in `plugins/player-sdk/Turn.PlayerSdk.js`). A new script passes its own `sdk` to its
-  helpers as an argument ([what not to copy](#do-not-copy-these-from-the-pvp-engine)).
+  script reads what it saw (chat, shouts, hitsplats) or a plan parameter, and acts on its own turn; the plan hands in what no client could know. A script passes its own `sdk` to its helpers as an argument ([worked example](#worked-example-pvp_fighter)).
 - **Plans are data, not brains.** A plan says which scripts run on how many players with which
   parameters; each player still runs its own copy of the script. A script never spawns or controls
   other players; deploy them with a plan.
@@ -358,8 +343,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
   person's request on to `bots:control`, which hands it to `sdk.plan`.
 - **A script never builds an SDK or a server.** It gets `sdk` (and no `sdk.server`, no `sdk.plan`, no `sdk.admin`) from the runtime. Of
   the SDK a **new** script imports nothing: `sdk` arrives in its context. The test still allows six modules (`Data`, `Handles`,
-  `Reads`, `Movement`, `Script`, `Turn` `.PlayerSdk`) because the PvP engine uses four of them; that is a legacy list that
-  only shrinks (`tests/bot-scripts-legacy-side-doors.test.cjs`), not permission. No `PlayerSDK`/`ClientQueries` constructor, no
+  `Reads`, `Movement`, `Script` `.PlayerSdk`); that list is empty (`tests/bot-scripts-legacy-side-doors.test.cjs`), not permission. No `PlayerSDK`/`ClientQueries` constructor, no
   `hostServer`/`playerServer`, so a script cannot act as another player. The same test holds every script to it.
 - **Test it on your own player.** A new script must run on a non-bot player
   (`player.setPlayerBot(false)` in a headless test). `tests/bot-scripts-sdk-only.test.cjs` holds

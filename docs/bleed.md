@@ -36,7 +36,9 @@ follows.
 - **The Emissary Enforcer (The Final Dawn):** 1 a hit (rsprox 3128).
 - **Custodian stalkers' spore stomp** (`server/plugins/npcs/CustodianStalkers.plugin.js`): 3 a hit
   ([Elder custodian stalker (15353320)](https://oldschool.runescape.wiki/w/Elder_custodian_stalker?oldid=15353320): "9 total
-  damage"), from 20% of its Hitpoints, starting with the stomp's own hit of 5 a tick after the spores (4190 t1532-1533).
+  damage"), from 20% of its Hitpoints, starting with the stomp's own hit of 5 a tick after the spores (4190 t1532-1533),
+  including *Shadows of Custodia*'s strange creatures (`soc_quest_juvenile`, 14706; live rev-242 recording
+  `55eb951085de40f1bdfe8a34ded7649e@7854-7856`, [Shadows of Custodia (15391626)](https://oldschool.runescape.wiki/w/Shadows_of_Custodia?oldid=15391626)).
   A miss or Protect from Magic leaves a 0 and no bleed. Doing it on the first attack there, once a life, is ours.
 - **Ezekiel's flying swords (The Fractured Archive):** 2 a hit, on every player a sword goes through
   ([The Fractured Archive/Strategies (15437710)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710): "inflicting a bleed
@@ -74,6 +76,6 @@ to it too.
 - Vardorvis's death ending the bleed rests on two seasonal-world recordings (3285 Grid Master, 1156 Leagues VI);
   no Wiki page or normal-world recording covers it. The hit due on his death tick lands here, as in 3285 t18588;
   1156 t27850 has none.
-- Other OSRS sources (Shadows of Custodia's strange creatures, sanguidae, and the Smorks'
+- Other OSRS sources (sanguidae, and the Smorks'
   ranged volley and Xarth's melee in the Fractured Archive, whose chances no source gives) do not start it yet, and the Guthixian root is not in this server.
 - The client's "Bleeding." buff-bar entry is not sent; no recording from revision 226 on sends one.

@@ -16940,7 +16940,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
     for (let tick = 0; tick < 7; tick++) battleArea.process(player);
     const galvek = attributes.get('dragon-slayer-ii:instance-boss');
     assert.equal(galvek.getNpcTransformationId(), core.NpcIdentifiers.GALVEK_2, 'phase one uses the fire form');
-    assert.ok(messages.some((message) => message.includes('launches a fireball')));
+    assert.equal(battleArea.galvekHazard?.kind, 'fireball', 'his first special is the lobbed fireball');
     at = new core.Location(at.getX() + 2, at.getY(), at.getZ());
     for (let tick = 0; tick < 3; tick++) battleArea.process(player);
     assert.equal(pendingHits.length, 0, 'moving two tiles avoids Galvek’s lethal fireball');

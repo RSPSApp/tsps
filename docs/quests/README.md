@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 24 · ⚠️ passed with issues: 32 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 54
+202 quests · ✅ passed: 24 · ⚠️ passed with issues: 33 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 77 · untested: 53
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -97,7 +97,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Lair of Tarn Razorlor](lair-of-tarn-razorlor/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
 | Land of the Goblins | untested |  |  |  |  |
 | [Learning the Ropes](learning-the-ropes/README.md) | ⚠️ passed with issues |  | agent |  |  |
-| Legends' Quest | untested |  |  |  |  |
+| [Legends' Quest](legends-quest/README.md) | ⚠️ passed with issues | 2026-12-20 | agent | claude-opus-5-5 | 3 |
 | [Lost City](lost-city/README.md) | ✅ passed | 2026-10-24 | agent |  |  |
 | [Lunar Diplomacy](lunar-diplomacy/README.md) | 🔁 needs recheck | 2026-12-12 | agent | claude-opus-5-5 | 2 |
 | Making Friends with My Arm | untested |  |  |  |  |

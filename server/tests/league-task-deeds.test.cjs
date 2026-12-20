@@ -6344,11 +6344,16 @@ test('7455 Hotfoot Knapsack: accepted cooked output counts once; partial/full/ki
 
   const partial=fresh();Storage.store(partial.player,Knapsack.family,cooked,139);
   partial.player.getInventory().adds(item('Logs'),27);
+  const floor=[];
+  t.mock.method(core.ItemOnGroundManager,'registers',(player,dropped)=>{floor.push([player,dropped.getId(),dropped.getAmount()]);});
   catchFish(partial,3);
   assert.equal(Storage.amountOf(partial.player,Knapsack.family,cooked),140);
-  assert.equal(progress(partial),1,'only one accepted; the two rejected leftovers do not count');
+  assert.deepEqual(floor,[[partial.player,cooked,2]],'the two the Knapsack and inventory refuse go on the floor, not lost');
+  assert.equal(progress(partial),3,'one accepted + two on the floor; the old 139 do not count');
   for(let i=0;i<100;i++)catchFish(partial);
-  assert.equal(progress(partial),1,'full container + full inventory emits no further products');
+  assert.equal(progress(partial),3,'full container + full inventory: nothing is cooked, no further products');
+  assert.equal(floor.length,1,'nor dropped');
+  core.ItemOnGroundManager.registers.mock.restore();
   assert.equal(done(partial,task),false);
 
   const rawStored=fresh();

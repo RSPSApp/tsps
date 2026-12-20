@@ -362,6 +362,7 @@ From the captures of four fights (two to four players) and the Wiki's strategy, 
   - "Divine consequence!": a cross, one vertical lane (both ends) and one horizontal;
   - "Divine judgement!": three in a row from the north, flying a tick apart west to east; or two vertical lanes, both ends.
 - A player walking out of a sword's lane as it flies rolls clear (`tfa_ezekiel_roll`, Wiki and user).
+- **Special attack energy for dodges** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710); 5% since 11 November 2026, [Ezekiel](https://oldschool.runescape.wiki/w/Ezekiel?oldid=15421824)): a roll out of a flying sword's lane restores 5%, once for the swords that fly on the same tick (four swords: 5%; three a tick apart, each dodged: 15%). In the finale, each strike a player rolls clear of restores 5%: a roll since the strike before it (the first: since the barrage began) that ends off the struck tiles. Standing on a tile a strike spares, without rolling, restores nothing. *Estimate:* what "timed correctly" means beyond that; a spectator sees no energy.
 - The finale's blocked tiles are walkable again once he is dead.
 - Players' hits on a sword charge it instead of hurting it (hitsplat 23 and a second bar, headbar 42); the charge raises its damage (Wiki).
 - A sword flying through him: "Agh!", `idle_to_weaken01` and the weakened stance (`weaken01`) for eight ticks, without attacking. All swords missing him heal him (Wiki; 5% here, *estimate*).
@@ -403,6 +404,7 @@ From the captures of five fights (four to five players).
   - ranged attacks seven and eleven ticks in;
   - then a 21-tick cycle from 15: two magic attacks two ticks apart (three for five players) at edge tiles, four ranged attacks four ticks apart from five, three more fires at twelve.
   - Three ticks after each magic attack a Corpse (16687, 62 hitpoints) fades in there (0 to 30 cycles) and walks a tile a tick to him. One that reaches him is absorbed (`xarth_corpse_absorbed_01`, gone two ticks later) and heals him twice the hitpoints it has left (hitsplat 6: 124 for an unhurt one). One killed plays `xarth_corpse_death_01` with the doused flame and goes four ticks later.
+- **His fire shield** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710)): in phase one he is "immune to melee attacks"; melee lands for 0 until phase two, where he "will now also take regular damage from melee attacks". The five recorded fights cannot show it: a spectator sees his hitsplats but not who hit him with what.
 - **Death:** `xarth_death_01` with its graphic. Six ticks later he and the corpses go, his footprint becomes `invisible_type8_nonblocking`, and the room is won.
 - *Estimates:* every damage figure, the fires' burn, whether the smaller explosions hurt (here they don't), where on the edge the corpses rise.
 

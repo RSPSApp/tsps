@@ -7,9 +7,9 @@
  * - One style for eight attacks: magic, then ranged, then melee, round again. The fourth and eighth
  *   are a lava spray instead; after the eighth she howls and changes style. She attacks every 6
  *   ticks, 8 after a spray and 12 after a howl. Her style ignores distance: she bites from afar.
- * - Magic is a hellfire ball with her fire-breath animation, ranged a spinning bone ball, each from
- *   its own head, which turns with her toward the player; the bite lands at once. The spray's two
- *   flames leave from her two side heads.
+ * - Magic is a hellfire ball with no animation, ranged a spinning bone ball, each from its own head,
+ *   which turns with her toward the player; the bite lands at once. The spray's two flames leave
+ *   from her two side heads.
  * - The spray ("Grrrrrrrrr") throws two flames 5 tiles from the player: the first north if that
  *   tile is open, else east, west or south; the second any other open way. Two lines of lava burn from there back to the player's tile; whoever stands on one
  *   as it reaches them takes 50, and each pool burns 13 a tick for as long as they stand in it. The
@@ -267,8 +267,7 @@ class EchoFight {
       this.queueHit(new Common.core.PendingHit(this.npc, player, style("MELEE"), 0));
       return;
     }
-    // No Leagues VI sequence exists for her; her magic uses the normal Cerberus's fire breath.
-    if (kind === "magic") this.npc.performAnimation(new Animation(ids.seqs.magic));
+    // Magic has no animation of its own, as the Leagues V recordings (2000490, 2000319) show.
     if (kind === "ranged") this.npc.performAnimation(new Animation(ids.seqs.ranged));
     const flight = data().projectiles[kind];
     const from = launchTile(this.npc, data().launch[kind], { x: at.getX(), y: at.getY() });

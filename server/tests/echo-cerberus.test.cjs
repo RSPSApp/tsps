@@ -168,14 +168,13 @@ test("she attacks every 6 ticks (Wiki), 8 after a spray and 12 after a howl (rec
   }
 });
 
-test("magic: her fire-breath animation, the hellfire ball from her magic head, its hit and impact landing with it", () => {
+test("magic: no animation, the hellfire ball from her magic head, its hit and impact landing with it", () => {
   const { fight } = scene({ playerAt: [1304, 1308] });
   run(fight, 16);
   const shot = rows("projectile")[0].value;
   // From her magic head, south-west + (4, 0), to the player 4 tiles away: 60 + 30 a tile.
   assert.deepEqual([shot.from, shot.to, shot.delay, shot.endCycle, shot.angle, shot.progress], [[1306, 1312], [1304, 1308], 60, 180, 16, 32]);
-  assert.equal(ids.seqs.magic, base.CacheDefinitions.getSeqId("cerberus_fire_breath"));
-  assert.deepEqual(rows("seq").map((row) => [row.value, row.tick]), [[ids.seqs.wake, 12], [ids.seqs.magic, 16]], "wake, then her magic attack animation");
+  assert.equal(rows("seq").filter((row) => row.tick === 16).length, 0, "no animation, as recorded; the normal fire breath is not played");
   assert.deepEqual({ ...rows("hit")[0].value }, { type: "MAGIC", delay: 6 });
   assert.deepEqual(rows("player-graphic")[0].value, { id: ids.spotanims.magicHit, delay: 180 });
 });

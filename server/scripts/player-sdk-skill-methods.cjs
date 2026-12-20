@@ -16,7 +16,9 @@
  *   farming      farming/Data.Farming CROPS        magic       the combat spells (Data.PlayerSdk)
  *   construction the cache's furniture table       slayer      data/slayer-masters.json
  *   sailing      the salvage wrecks                combat      attack, strength, defence, ranged, magic, hitpoints: the
- *                                                              monsters the world spawns (kind "fight", `trains`)
+ *                                                              monsters the world spawns (kind "fight", `trains`), with
+ *                                                              `needs`: the Slayer gear a monster asks for (data/slayer-gear.json,
+ *                                                              data/slayer-finishers.json; see slayerNeeds below)
  *
  * A method: `{ skill, kind, name, level, xp, tools, inputs, outputs, at, members }`. `kind`: "gather" (click a loc or NPC until the
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
@@ -406,8 +408,9 @@ function build(core) {
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};
   for (const master of Array.isArray(masters) ? masters : Object.values(masters)) {
+    // `replacesTasks`: whether its assignment replaces a task in progress (Turael and Spria do, as the wiki says; the others refuse).
     add({ skill: "slayer", kind: "task", name: master.names?.[0], level: master.slayer ?? 1, xp: null, combat: master.combat ?? 0,
-      at: { locs: [], npcs: master.names ?? [], option: "Assignment" } });
+      replacesTasks: master.replacesTasks === true, at: { locs: [], npcs: master.names ?? [], option: "Assignment" } });
   }
 
   const wrecks = new Map();
@@ -425,6 +428,31 @@ function build(core) {
     ? { ...method, quests: [...new Set([...(SKILL_QUESTS[method.skill] ?? []), ...(method.quests ?? [])])] } : method));
 }
 
+/**
+ * What a monster asks of whoever fights it, by its name, from the Slayer content's own data (data/slayer-gear.json, applied by
+ * slayer/Equipment.Slayer; data/slayer-finishers.json, by slayer/Finishers.Slayer), as each monster's wiki page says. On a combat row as
+ * `needs`, only where there is something: `protect` worn names (a name prefix: any "Slayer helmet" recolour), any one, or its hits land at
+ * their unprotected max and drain stats (a wall beast's grab: `grab: true`); `harmWorn` worn names, any one, or its hits do no damage at
+ * all (a harpie bug swarm: a Lit bug lantern); `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it (weapon name prefixes,
+ * ammunition name words, spell names: kurask, turoth); `finish` `{ threshold, items, consumed, sprays, equipped }`, item names: at
+ * `threshold` hitpoints or below it waits to be finished with one of them used on it (`consumed` used up, a spray losing a charge,
+ * `equipped` worn instead: the granite hammer finishes on the killing hit).
+ */
+function slayerNeeds(core) {
+  const itemName = (id) => (Number.isInteger(id) && id > 0 ? core.ItemDefinition?.forId?.(id)?.getName?.() ?? null : null);
+  const names = (ids) => [...new Set((ids ?? []).map(itemName).filter(Boolean))];
+  const gear = require("../plugins/skills/data/slayer-gear.json"), finishers = require("../plugins/skills/data/slayer-finishers.json").finishers ?? [];
+  const out = new Map(), at = (name) => out.get(name) ?? out.set(name, {}).get(name);
+  for (const monster of gear.monsters ?? []) for (const name of monster.names) Object.assign(at(name), { protect: [...monster.protection], ...(monster.grab ? { grab: true } : {}) });
+  for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
+  const spells = (gear.immune?.spells ?? []).map((key) => key.toLowerCase().replace(/_(\w)/g, (_, c) => " " + c.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase()));
+  for (const name of gear.immune?.names ?? []) at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells };
+  for (const finisher of finishers) for (const name of finisher.names) {
+    at(name).finish = { threshold: finisher.threshold, items: names(finisher.items), consumed: names(finisher.consumed), sprays: names(finisher.sprays?.slice(0, 1)), equipped: names(finisher.equipped) };
+  }
+  return out;
+}
+
 /** The monsters a player trains its combat skills on, from the NPCs the world spawns (their combat level and hitpoints). */
 function combatMethods(core) {
   const seen = new Map();
@@ -435,8 +463,9 @@ function combatMethods(core) {
     const hitpoints = definition.getHitpoints?.() ?? null;
     seen.set(name, { skill: "combat", trains: ["attack", "strength", "defence", "ranged", "magic", "hitpoints"], kind: "fight", name, level: 1,
       combatLevel: level, hitpoints, xp: hitpoints ? hitpoints * 4 : null, tools: [], inputs: [], outputs: [], members: false,
-      at: { locs: [], npcs: [name], option: "Attack" } });
+      at: { locs: [], npcs: [name], option: "Attack" }, ...(needs.get(name) ? { needs: needs.get(name) } : {}) });
   };
+  const needs = slayerNeeds(core);
   // The world's spawn table only (static, what a wiki lists): never a live NPC, so another player's private instance or an event
   // spawn changes nothing here.
   for (const spawn of core.NpcSpawnDefinition?.all?.() ?? []) consider(core.NpcDefinition.forId(spawn.getId()));
@@ -455,4 +484,4 @@ function skillMethods(core, { skill, level } = {}) {
 /** The content-derived methods only (what the exporter writes); the combat ones come from the spawn table and cache at runtime (DataServer). */
 const staticMethods = (core) => (cached ??= build(core));
 
-module.exports = { staticMethods, skillMethods, SKILL_QUESTS, SMELT_QUESTS, _reset: () => { cached = null; } };
+module.exports = { staticMethods, skillMethods, slayerNeeds, SKILL_QUESTS, SMELT_QUESTS, _reset: () => { cached = null; } };

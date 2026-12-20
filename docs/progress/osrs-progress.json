@@ -34391,6 +34391,7 @@
             "server/plugins/minigames/cox/EscapeCrystal.ChambersOfXeric.js"
           ],
           "devNotes": [
+            "2026-12-20, fix/chambers-parity: Jewelled Crab attacks permit a next-tick player swing and stop repeating when the swing changes the crab's colour (rsprox 239/930011 and 239/930012). Vespula tendrils check the landing tile across the rotated barrier as a defensive measure. Live crossing behavior remains unverified. Existing task statuses are unchanged.",
             "Synced with tsps main e811aff0c (15 October 2026): PR #560 implements parties, Normal/Challenge layouts, resource and puzzle rooms, bosses/Olm, points, rewards, personal bests and cleanup.",
             "Boss/scaling parameters still include documented estimates; item-maker credit now follows item metadata through inventory/storage/drops, with remaining fidelity limits in the latest note. In-game fight verification is incomplete, but tests are not a scoring requirement.",
             "Main 281766303 (2 November 2026): #1832 audits the raid against captures/Wiki and exercises lobby-to-chest play, fixing Olm reachability, layout/scaling, mechanics, resource points and reward records. Boss/reward fidelity stays partial: documented derived combat values, the earlier Timeboard/storage gaps are addressed by #2085, with remaining fidelity limits in the latest note.",

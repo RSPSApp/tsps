@@ -26,8 +26,7 @@ const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 const POOL_ATTRIBUTE = "bots:pool";
 const TRAITS_ATTRIBUTE = "bots:traits";
 const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
-const { kitAccountSetup, stateKitSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
-const { buildPvpMetadata } = require("./bot-scripts/pvp/PvpAssignment.BotScripts");
+const { stateKitSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -297,12 +296,10 @@ function rollSetups(given, core) {
       made = maker(generate, { taken: takenName });
       name ??= made.name;
     }
-    let kit = {};
-    if (pvpKit && typeof pvpKit === "object") {
-      const drawn = buildPvpMetadata({ hotspotId: pvpKit.hotspot, profileId: pvpKit.profile, kitId: pvpKit.kit, style: pvpKit.style });
-      kit = kitAccountSetup(drawn.kitId, drawn.profileId);
-      Object.assign(params, { profile: drawn.profileId, kit: drawn.kitId });
-    } else if (pvpKit !== undefined) kit = kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit);
+    // A kit draw is the plan's (sdk.plan): the host applies the setup it rolled, and pins what it drew on the bot's parameters.
+    const rolled = pvpKit === undefined ? { setup: {}, params: {} } : require("../player-sdk/plan/Plan.PlayerSdk").rollKit(pvpKit);
+    Object.assign(params, rolled.params);
+    const kit = rolled.setup;
     return planSetup({ ...(made?.setup ?? {}), ...kit, ...rest }, core);
   });
   return { plans, name, params };

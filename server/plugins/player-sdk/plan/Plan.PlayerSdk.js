@@ -350,6 +350,18 @@ function expandSetup({ script, params = {}, setup, players = false }) {
   return out;
 }
 
+/**
+ * One bot's PvP kit, rolled by the plan: a kit id ("random" or empty: any), or a draw `{ kit, profile, style, hotspot, emptySlots }`
+ * (null parts drawn). Returns `{ setup, params }`: the kit as an account setup, and for a draw the profile and kit it drew, which
+ * the host pins on that bot's parameters so its script plays the kit it was given.
+ */
+function rollKit(pvpKit) {
+  const { drawSetup } = require("./pvp/Loadout.PlanPvp");
+  if (pvpKit && typeof pvpKit === "object") return drawSetup(pvpKit);
+  const { setup } = drawSetup({ kit: pvpKit === "random" || pvpKit == null ? null : pvpKit, profile: "standard" });
+  return { setup, params: {} };
+}
+
 /** New bots log in with their script's default setup and the row's own on top. */
 const deployBots = (args) => need().deployBots({ ...args, setup: expandSetup({ script: args.script, params: args.params, setup: args.setup }) });
 
@@ -562,6 +574,6 @@ module.exports = {
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
-  expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
+  expandSetup, rollKit, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
   QUESTION: Triggers.QUESTION, YES: Triggers.YES, NO: Triggers.NO,
 };

@@ -30,6 +30,7 @@ import { generateHeight } from "../util/HeightCalc";
 import { CollisionMap } from "./CollisionMap";
 import { Scene } from "./Scene";
 import type { SceneTile } from "./SceneTile";
+import type { SceneLoc } from "./SceneLoc";
 import { SceneTileModel } from "./SceneTileModel";
 import { Entity } from "./entity/Entity";
 import { EntityType, calculateEntityTag, getIdFromTag } from "./entity/EntityTag";
@@ -806,6 +807,8 @@ export class SceneBuilder {
         locLoadType: LocLoadType,
         seqOverride?: number,
         seqRandomStartOverride?: boolean,
+        renderOffset?: readonly [number, number, number?],
+        structuralScene?: Scene,
     ): void {
         this.addLoc(
             scene,
@@ -820,7 +823,18 @@ export class SceneBuilder {
             seqOverride,
             seqRandomStartOverride,
             SceneBuilder.mapLevel(scene, tileX, tileY, level),
+            structuralScene,
         );
+        if (renderOffset) {
+            const tile = scene.tiles[level]?.[tileX]?.[tileY];
+            if (tile) {
+                const loc: SceneLoc | undefined = [tile.wall, tile.wallDecoration, tile.floorDecoration, ...tile.locs].find(candidate =>
+                    candidate && getIdFromTag(candidate.tag) === id &&
+                    (candidate.flags & 0xff) === ((rotation << 6) | type) &&
+                    (!("startX" in candidate) || candidate.startX === tileX && candidate.startY === tileY));
+                if (loc) loc.renderOffset = renderOffset;
+            }
+        }
         // A trapdoor opened in a reload is injected after terrain: drop the pit below its shaft.
         const pit = scene.tiles?.[level]?.[tileX]?.[tileY]?.tileModel;
         if (pit?.floorHoleRimY !== undefined) {
@@ -841,6 +855,7 @@ export class SceneBuilder {
         seqOverride?: number,
         seqRandomStartOverride?: boolean,
         heightLevel: number = level,
+        structuralScene?: Scene,
     ): void {
         if ((id | 0) < 0) {
             return;
@@ -1267,7 +1282,7 @@ export class SceneBuilder {
             );
         } else if (type === LocModelType.WALL_DECORATION_OUTSIDE) {
             let displacement = LocType.DEFAULT_DECOR_DISPLACEMENT;
-            const wallTag = scene.getWallTag(level, tileX, tileY);
+            const wallTag = scene.getWallTag(level, tileX, tileY) || structuralScene?.getWallTag(level, tileX, tileY) || 0n;
             if (wallTag !== 0n) {
                 displacement = this.locTypeLoader.load(getIdFromTag(wallTag)).decorDisplacement;
             }
@@ -1312,7 +1327,7 @@ export class SceneBuilder {
             );
         } else if (type === LocModelType.WALL_DECORATION_DIAGONAL_OUTSIDE) {
             let displacement = LocType.DEFAULT_DECOR_DISPLACEMENT / 2;
-            const wallTag = scene.getWallTag(level, tileX, tileY);
+            const wallTag = scene.getWallTag(level, tileX, tileY) || structuralScene?.getWallTag(level, tileX, tileY) || 0n;
             if (wallTag !== 0n) {
                 displacement =
                     (this.locTypeLoader.load(getIdFromTag(wallTag)).decorDisplacement / 2) | 0;
@@ -1396,7 +1411,7 @@ export class SceneBuilder {
             );
         } else if (type === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
             let displacement = LocType.DEFAULT_DECOR_DISPLACEMENT / 2;
-            const wallTag = scene.getWallTag(level, tileX, tileY);
+            const wallTag = scene.getWallTag(level, tileX, tileY) || structuralScene?.getWallTag(level, tileX, tileY) || 0n;
             if (wallTag !== 0n) {
                 displacement =
                     (this.locTypeLoader.load(getIdFromTag(wallTag)).decorDisplacement / 2) | 0;

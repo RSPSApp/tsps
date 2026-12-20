@@ -274,6 +274,18 @@ function travelDestinations(object, action) {
   });
 }
 
+/** Read the same map link used by climbing, without moving a player. */
+function inspectClimbLink(event) {
+  const object=event.object,direction=event.direction;
+  if(typeof object?.getId!=="function"||![ClimbLinks.UP,ClimbLinks.DOWN].includes(direction))return;
+  const source=event.sourceHint??object.getLocation();
+  event.sourceLocation=ClimbLinks.landingTile(object,source,null);
+  if(!ClimbLinks.climbs(object.getId(),direction)&&!(direction===ClimbLinks.DOWN&&/trapdoor|manhole/i.test(object.getDefinition()?.getName()??"")))return;
+  const target=ClimbLinks.otherEnd(object,direction);if(!target)return;
+  event.target=target;
+  event.destination=ClimbLinks.destination(object,direction,source,null)??ClimbLinks.landingTile(target,source,null);
+}
+
 module.exports = {
   name: "Ladders",
   travelDestinations,
@@ -283,6 +295,7 @@ module.exports = {
     TaskManager = api.getTaskManager();
     api.onCustomEvent("ladders:climbUp", climbUp);
     api.onCustomEvent("ladders:climbDown", climbDown);
+    api.onCustomEvent("ladders:resolve", inspectClimbLink);
     const options = { "Climb": climbOption };
     for (const option of TOP_FLOOR_OPTIONS) options[option] = topFloorOption;
     for (const option of BOTTOM_FLOOR_OPTIONS) options[option] = bottomFloorOption;

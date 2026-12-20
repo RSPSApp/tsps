@@ -9,6 +9,7 @@ uniform highp isampler2D u_textureMaterials;
 
 uniform vec3 u_previewPosition;
 uniform float u_previewPlane;
+uniform vec4 u_previewTint;
 
 layout(location = 0) in uvec3 a_vertex;
 
@@ -33,6 +34,7 @@ flat out float v_plane;
 void main() {
     Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, vec4(-1, -1, -1, 0));
     v_color = vertex.color;
+    v_color.rgb = mix(v_color.rgb,u_previewTint.rgb,u_previewTint.a);
 
     Material material = getMaterial(vertex.textureId);
     vec2 textureAnimation = vec2(material.animU, material.animV);

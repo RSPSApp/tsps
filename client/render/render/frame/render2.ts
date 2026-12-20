@@ -1,3 +1,4 @@
+import { isSceneryVisible } from "../../loc/SceneryVariants";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -422,7 +423,7 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
                 const planes = map.getLocDrawRangesPlanes(alpha, false, false);
                 const indices = sunkenRangeIndices(map.locsAnimated, alpha).filter((index) => {
                     const range = batch.drawRanges[index];
-                    return !!range && hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
+                    return !!range && isSceneryVisible(range.visibility) && hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
                         roofRangeVisible(range, planes?.[index] ?? 0, roofPlaneLimit, roofMask);
                 });
                 if (indices.length === 0) continue;

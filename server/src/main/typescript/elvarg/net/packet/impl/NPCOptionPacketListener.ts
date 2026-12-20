@@ -1,3 +1,4 @@
+import { SceneView } from "../../../game/SceneView";
 import { CrossFloor } from "../../../game/CrossFloor";
 import { World } from "../../../game/World";
 import { CombatSpells } from "../../../game/content/combat/magic/CombatSpells";
@@ -87,6 +88,7 @@ export class NPCOptionPacketListener {
   public static clickDropReason(player: any, npc: any): string | null {
     if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return "busy/hp";
     if (!npc) return "npc slot empty";
+    if (!SceneView.canInteract(player, npc)) return "scene policy";
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) return "foreign owner";
     const npcBoat = BoatManager.getBoatAboard(npc);
@@ -123,6 +125,7 @@ export class NPCOptionPacketListener {
    * Talk-to that started a dialogue, a Pet), for whatever counts the deed itself.
    */
   private static operate(player: any, npc: any, index: number, clickType: number, definition: any, option: string | undefined): void {
+    if (!SceneView.canInteract(player, npc)) return;
     if (NPCOptionPacketListener.dispatch(player, npc, index, clickType, definition, option)) {
       PluginManager.emitCustomEvent(NPCOptionPacketListener.OPERATED_EVENT, { player, npc, npcId: npc.getContentId(player), option });
     }
@@ -175,6 +178,7 @@ export class NPCOptionPacketListener {
     if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return false;
     if (index < 0 || index >= World.getNpcs().capacityReturn()) return false;
     const npc = World.getNpcs().get(index);
+    if (npc && !SceneView.canInteract(player, npc)) return false;
     // Utility spells (Telekinetic Grab in the Mage Training Arena) are scripted on NPCs just as
     // combat spells are: the fall-back keeps the same rune and XP handling.
     const combatSpell = CombatSpells.getCombatSpell(spellId);

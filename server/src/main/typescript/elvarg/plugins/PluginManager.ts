@@ -1193,7 +1193,8 @@ export class PluginManager {
   }
 
   public static emitObjectInteraction(
-    event: PluginObjectInteractionEvent
+    event: PluginObjectInteractionEvent,
+    onlyPlugin?: string
   ): boolean {
     if (!event || !event.player || !event.object || event.handled) {
       return false;
@@ -1209,6 +1210,7 @@ export class PluginManager {
     event.option ??= event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "";
 
     for (const hook of PluginManager.beforeObjectInteractionHooks) {
+      if (onlyPlugin && hook.pluginName !== onlyPlugin) continue;
       if (event.handled) {
         return true;
       }
@@ -1223,6 +1225,7 @@ export class PluginManager {
     // Generic, ID and name handlers retain their original registration priority.
     hooks.sort((a, b) => a.order - b.order);
     for (const hook of hooks) {
+      if (onlyPlugin && hook.pluginName !== onlyPlugin) continue;
       if (event.handled) {
         break;
       }
@@ -2712,6 +2715,7 @@ export class PluginManager {
     PluginManager.pluginCoreApi = Object.freeze({
       Player: require("../game/entity/impl/player/Player").Player,
       PlayerSession: require("../net/PlayerSession").PlayerSession,
+      SceneView: require("../game/SceneView").SceneView,
       CrossFloor: require("../game/CrossFloor").CrossFloor,
       WorldConfigCatalog: require("./WorldConfigCatalog").WorldConfigCatalog,
       WorldConfigStore: require("../game/definition/WorldConfigStore").WorldConfigStore,
@@ -3542,6 +3546,7 @@ export class PluginManager {
           },
         });
       },
+      dispatchObjectInteraction: (event) => PluginManager.emitObjectInteraction(event, pluginName),
       onObjectInteraction: (
         handler: string | ((event: PluginObjectInteractionEvent) => void),
         actions?: Record<string, (event: PluginObjectInteractionEvent) => void | boolean>,

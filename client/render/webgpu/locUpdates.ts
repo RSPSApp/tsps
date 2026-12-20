@@ -9,8 +9,8 @@
  *
  * As in WebGL (scheduleLocGeometryUpdate), a change that only touches doors rebuilds just the
  * square's door geometry, one that only touches other locs just its loc geometry (the worker skips
- * terrain and the other group: SdMapLoaderInput.doorOnly/locOnly); anything else, or a mix of
- * groups changed before a build is applied, rebuilds the whole square.
+ * terrain and the other group). When both groups change, rebuild scenery together and keep terrain.
+ * Terrain replacements still rebuild the whole square.
  */
 import { getClientCycle } from "../../network/ServerConnection";
 import { preparedLocSequence } from "../../rs/scene/LocPacketAnimation";
@@ -29,10 +29,11 @@ import type { LocReloadBatch, WebGPURenderer } from "./WebGPURenderer";
 
 type Tile = { x: number; y: number };
 /** Which geometry a reload rebuilds. */
-export type LocReloadGroup = "door" | "loc" | "full";
+export type LocReloadGroup = "door" | "loc" | "scenery" | "full";
 
 function mergeGroups(a: LocReloadGroup | undefined, b: LocReloadGroup): LocReloadGroup {
-    return a === undefined || a === b ? b : "full";
+    if (a === "full" || b === "full") return "full";
+    return a === undefined || a === b ? b : "scenery";
 }
 
 export class LocUpdates {
@@ -85,13 +86,13 @@ export class LocUpdates {
         for (const id of ids) {
             if ((id | 0) <= 0) continue;
             const type = loader.load(id | 0);
-            if (!type) return "full";
+            if (!type) return "scenery";
             if (isDoorLoc(type, this.r.osrsClient.varManager, loader)) doors++;
             else locs++;
         }
         if (doors > 0 && locs === 0) return "door";
         if (locs > 0 && doors === 0) return "loc";
-        return "full";
+        return "scenery";
     }
 
     /** The tile's cache locs in the slot this shape/rotation addresses (locs2.ts onLocDel). */
@@ -158,7 +159,7 @@ export class LocUpdates {
         if (newTile) this.reloadTile(newTile, group);
     }
 
-    onLocAddChange(locId: number, tile: Tile, level: number, shape: number, rotation: number): void {
+    onLocAddChange(locId: number, tile: Tile, level: number, shape: number, rotation: number, renderOffset?: readonly [number, number, number?]): void {
         const key = `${tile.x},${tile.y},${level},${shape}`;
         const existing = this.r.addedLocs.get(key);
         // A replay of an object this square already placed keeps the replacements its first add
@@ -168,7 +169,8 @@ export class LocUpdates {
         if (
             existing !== undefined &&
             (existing.locId | 0) === (locId | 0) &&
-            (existing.rotation & 0x3) === (rotation & 0x3)
+            (existing.rotation & 0x3) === (rotation & 0x3) &&
+            existing.renderOffset?.[0] === renderOffset?.[0] && existing.renderOffset?.[1] === renderOffset?.[1] && existing.renderOffset?.[2] === renderOffset?.[2]
         ) {
             if (this.reconcileAdded(existing, locId, tile, level, shape, rotation)) {
                 this.reloadTile(tile, this.groupOf(locId));
@@ -183,7 +185,7 @@ export class LocUpdates {
         const derived = this.r.instanceActive ? [] : this.locSlotIdsAt(tile, level, shape, rotation).filter((id) => this.r.locOverrides.get(`${tile.x},${tile.y},${level},${id}`)?.newId !== LOC_OVERRIDE_REMOVED);
         // A different object taking over the same slot inherits what its predecessor replaced.
         const replaced = Array.from(new Set([...(existing?.replacedIds ?? []), ...derived]));
-        this.r.addedLocs.set(key, { locId, x: tile.x, y: tile.y, level, shape, rotation, replacedIds: replaced });
+        this.r.addedLocs.set(key, { locId, x: tile.x, y: tile.y, level, shape, rotation, ...(renderOffset && { renderOffset }), replacedIds: replaced });
         if (this.r.instanceActive) {
             suppressShapeSlotAt(this.r.locOverrides, tile.x, tile.y, level, shape);
         } else {
@@ -256,7 +258,7 @@ export class LocUpdates {
         }
         // No id to key on: remove this tile's slot only, never every loc of the shape.
         suppressShapeSlotAt(this.r.locOverrides, tile.x, tile.y, level, shape, rotation);
-        this.reloadTile(tile, "full");
+        this.reloadTile(tile, "scenery");
     }
 
     onLocAnim(locId: number, tile: Tile, level: number, shape: number, rotation: number, animId: number): void {

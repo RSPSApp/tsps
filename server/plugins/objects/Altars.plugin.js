@@ -371,6 +371,20 @@ function arceuusSpellbook({ player }) {
   return switchAtOccultAltar(player, MagicSpellbook.ARCEUUS);
 }
 
+// Only the portable altar options are shared with free-placed Construction furniture.
+const portableAltarOptions = new Map([
+  ["Altar", new Set(["pray", "pray-at"])],
+  ["Ancient Altar", new Set(["venerate"])],
+  ["Lunar Altar", new Set(["venerate"])],
+  ["Dark Altar", new Set(["venerate"])],
+  ["Altar of the Occult", new Set(["venerate", "standard", "ancient", "lunar", "arceuus"])],
+]);
+
+function portableAltar(event) {
+  if (event.handled || !portableAltarOptions.get(event.definition?.getName())?.has(event.option?.toLowerCase())) return;
+  event.handled = api.dispatchObjectInteraction(event);
+}
+
 module.exports = {
   name: "Altars",
   description: "Altar actions: pray to restore Prayer points, switch spellbooks at Ancient, Lunar and Dark altars, the Chaos, Nature, Guthix and Occult altars, and the Darkmeyer statue's blood sacrifice.",
@@ -389,6 +403,7 @@ module.exports = {
     pluginApi.onCanLogout(holdLogoutForSacrifice);
     pluginApi.onPlayerLogout(settleSacrificeOnLogout);
     pluginApi.onObjectInteraction("Shrine of Ralos", { Bask: prayerAltar });
+    pluginApi.onCustomEvent("construction:portable-furniture-action", portableAltar);
     pluginApi.onObjectInteraction("Altar of the Occult", {
       Venerate: venerateOccultAltar,
       Standard: standardSpellbook,

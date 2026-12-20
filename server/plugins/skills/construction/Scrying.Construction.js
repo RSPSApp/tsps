@@ -88,7 +88,7 @@ function look(player, house, name, destination) {
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
   const tile = destination.clone ? destination.clone() : new Location(destination.getX(), destination.getY(), destination.getZ());
-  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile };
+  const back = { external:house.saveConstruction?house:null, owner: house.owner?.getUsername()??house.ownerUsername, own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: house.getExitLocation?.()??Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
   player.getMovementQueue().setBlockMovement(true).reset();
@@ -112,7 +112,8 @@ function comeBack(player, continued = false) {
   player.getMovementQueue().setBlockMovement(false);
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
   player.getPacketSender().sendInterfaceRemoval();
-  if (back.own) House.enterHouse(player, false);
+  if(back.external&&!back.external.isDestroyed())back.external.enter(player);
+  else if (back.own) House.enterHouse(player, false);
   else House.visitHouse(player, back.owner, back.houseLocation);
   const house = House.houseFor(player);
   if (!house) return player.moveTo(back.exit);

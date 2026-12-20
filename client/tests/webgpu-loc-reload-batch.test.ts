@@ -52,7 +52,7 @@ function rendererFixture() {
     const applied: string[] = [];
     const builds = new Map<string, () => void>();
     const square = (mapX: number, mapY: number) => ({
-        refreshPartial: (data: any) => applied.push(`${mapX},${mapY} ${data.doorOnly ? "door" : "loc"}`),
+        refreshPartial: (data: any) => applied.push(`${mapX},${mapY} ${data.doorOnly && data.locOnly ? "scenery" : data.doorOnly ? "door" : "loc"}`),
     });
     const squares = new Map([["50,53", square(50, 53)], ["51,53", square(51, 53)]]);
     const renderer: any = {
@@ -67,7 +67,7 @@ function rendererFixture() {
         // loadMapData does (to the batch, or straight to the upload queue).
         loadMapData(mapX: number, mapY: number, _gen: unknown, partial: string, batch: any) {
             return new Promise<void>((resolve) => builds.set(`${mapX},${mapY}`, () => {
-                const queued = { mapData: { mapX, mapY, doorOnly: partial === "door", locOnly: partial === "loc" }, locVersion: 0 };
+                const queued = { mapData: { mapX, mapY, doorOnly: partial !== "loc", locOnly: partial !== "door" }, locVersion: 0 };
                 if (batch) batch.ready.push(queued);
                 else this.mapsToLoad.push(queued);
                 resolve();
@@ -141,4 +141,12 @@ test("a batch started before a scene reset is dropped", async () => {
     renderer.applyReadyMaps(1);
     assert.deepEqual(applied, []);
     assert.equal(renderer.mapsToLoad.length, 0);
+});
+
+test("coalesces door and furniture updates without replacing the terrain square", async () => {
+    const { renderer, applied, finish } = rendererFixture();
+    renderer.queueLocReload(50, 53, "scenery");
+    await finish("50,53");
+    renderer.applyReadyMaps(1);
+    assert.deepEqual(applied, ["50,53 scenery"]);
 });

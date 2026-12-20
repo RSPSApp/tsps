@@ -1,3 +1,4 @@
+import { updateSceneryDoorCrossings } from "../../loc/SceneryVariants";
 import { recorder } from "../../../common/debug/FrameRecorder";
 import { GearVisualRegistry } from "../../../custom/items/GearVisualRegistry";
 import { syncSceneryDetail } from "../../SceneryPolicy";
@@ -632,6 +633,14 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             host.osrsClient.editorRenderDistance === undefined
                 ? host.osrsClient.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
         );
+        if (!host.instanceActive) updateSceneryDoorCrossings(host.osrsClient.playerEcs);
+        if (!host.instanceActive) host.sceneryVariantRefresh.update(host.mapManager.mapSquares, (x, y) => {
+            host.scheduleLocGeometryUpdate(x, y, "loc");
+            host.scheduleLocGeometryUpdate(x, y, "door");
+        }, host.mapManager.worldEntityMapIds, (map, id) => {
+            const stacks = host.groundItemStacks.get(id);
+            if (stacks?.length && host.rebuildGroundItemsForMap(map, stacks)) host.groundItemStackHashes.delete(id);
+        });
         syncSceneryDetail(host);
         host.syncStreamGenerationFromMapManager();
         profiler.endPhase();

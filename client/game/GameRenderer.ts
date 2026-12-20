@@ -2,6 +2,7 @@ import { SceneFrameHold } from "../render/SceneFrameHold";
 import { recorder } from "../common/debug/FrameRecorder";
 import { getClientCycle } from "../network/serverConnection/timing";
 import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
+import { SceneryVariantRefresh } from "../render/loc/SceneryVariants";
 import { Schema } from "leva/dist/declarations/src/types";
 
 import { Renderer } from "./render/Renderer";
@@ -85,6 +86,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     abstract type: OsrsRendererType;
 
     mapManager: MapManager<T>;
+    readonly sceneryVariantRefresh = new SceneryVariantRefresh();
     uiHidden: boolean = false;
     /** Presents the last scene while the player's square builds. */
     readonly sceneFrameHold = new SceneFrameHold();
@@ -798,6 +800,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         _level: number,
         _shape: number,
         _rotation: number,
+        _renderOffset?: readonly [number, number, number?],
     ): void {}
 
     onLocDel(_tile: { x: number; y: number }, _level: number, _shape: number, _rotation: number): void {}

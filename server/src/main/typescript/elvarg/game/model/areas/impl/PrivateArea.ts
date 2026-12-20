@@ -119,6 +119,16 @@ export abstract class PrivateArea extends Area {
         return false;
     }
 
+    /** The area applies its own scenery deltas while retaining the current public map scene. */
+    public usesWorldSceneDeltas(): boolean {
+        return false;
+    }
+
+    /** Its scenery comes from a selectable world layer instead of individual loc packets. */
+    public usesSceneryVariants(): boolean {
+        return false;
+    }
+
     /**
      * The map regions (`x << 8 | y`) the client draws from a REBUILD_REGION scene whose chunks map to
      * themselves, or null for the ordinary cache-map scene. An area whose scene is the real map at its

@@ -1,3 +1,4 @@
+import { SceneView } from "../../../game/SceneView";
 import { World } from "../../../game/World";
 import { PlayerStatus } from "../../../game/model/PlayerStatus";
 import { PluginManager } from "../../../plugins/PluginManager";
@@ -10,7 +11,7 @@ export class TradeRequestPacketListener {
     }
 
     const target = World.getPlayers().get(index);
-    if (!target) {
+    if (!target || !SceneView.canInteract(player, target)) {
       return;
     }
 
@@ -39,6 +40,7 @@ export class TradeRequestPacketListener {
   }
 
   static sendRequest(player: any, target: any) {
+    if (!SceneView.canInteract(player, target)) return;
     if (player.busy()) {
       player.sendMessage("You cannot do that right now.");
       return;

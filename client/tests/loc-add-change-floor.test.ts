@@ -319,4 +319,13 @@ for (const backend of ["WebGL", "WebGPU"]) {
     }
 }
 
+// A same-id scenery update can move the mesh without changing the interaction anchor.
+const tuned = decodeServerPacket(encodeLocAddChange(DYNAMIC,TILE.x,TILE.y,0,10,1,undefined,[-48,32])) as any;
+assert.equal(tuned.type,"loc_add_change");
+assert.deepEqual(tuned.payload.tile,TILE);
+assert.deepEqual(tuned.payload.renderOffset,[-48,32]);
+assert.equal(tuned.payload.opFlags,31);
+const rotated = decodeServerPacket(encodeLocAddChange(DYNAMIC,TILE.x,TILE.y,0,10,1,undefined,[-144,160,-45])) as any;
+assert.deepEqual(rotated.payload.renderOffset,[-144,160,-45]);
+assert.deepEqual(rotated.payload.tile,TILE);
 console.log("loc add/change floor checks passed");

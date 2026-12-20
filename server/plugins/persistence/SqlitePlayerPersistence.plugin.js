@@ -16,6 +16,7 @@ const { DonatorRights } = require("../../src/main/typescript/elvarg/game/model/r
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
+const { createWriter } = require("./SaveWorker.SqlitePlayerPersistence");
 
 /** Consecutive startup failures before flushing reports an unavailable writer. */
 const MAX_WRITER_FAILURES = 3;
@@ -49,7 +50,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
       PRAGMA journal_mode = WAL;
       PRAGMA foreign_keys = ON;
       PRAGMA busy_timeout = 5000;
-      PRAGMA synchronous = NORMAL;
+      PRAGMA synchronous = FULL;
 
       CREATE TABLE IF NOT EXISTS player_saves (
         username TEXT PRIMARY KEY,
@@ -60,8 +61,9 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.findSave = this.database.prepare(
       "SELECT save_json AS saveJson FROM player_saves WHERE username = ?"
     );
-    // This connection only reads once the writer starts (SaveWorker.SqlitePlayerPersistence.js owns the writes).
+    // Ordinary saves use the worker. Checkpoints commit on this connection without waiting for a lock.
     this.history = new SqliteSaveHistory(this.database);
+    this.checkpointWriter = createWriter(this.database, SkillManager.AMOUNT_OF_SKILLS);
     this.markInUse();
     /** Restores waiting for an online player's next save: username -> { json, recorded }. */
     this.pendingRestores = new Map();
@@ -231,6 +233,24 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.enqueue(this.saveKey(username, profile), [
       { kind: "row", json: serialized }, { kind: "history", json: serialized, reason },
     ]);
+  }
+
+  writeCheckpoint(username, save, reason, profile) {
+    const key = this.saveKey(username, profile);
+    if (this.pendingRestores.has(key) || [...this.inFlight.values()].some(row => row.username === key)) {
+      throw new Error("An earlier save for this character is still in progress.");
+    }
+    const json = JSON.stringify(save, this.replacer.bind(this));
+    this.database.exec("PRAGMA busy_timeout = 0;");
+    try {
+      const result = this.checkpointWriter({ username: key, savedAt: new Date().toISOString(), writes: [
+        { kind: "row", json }, { kind: "history", json, reason },
+      ] });
+      if (!result.ok) throw new Error(result.error);
+      this.failedWrites.delete(key);
+    } finally {
+      this.database.exec("PRAGMA busy_timeout = 5000;");
+    }
   }
 
   /**

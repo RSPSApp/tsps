@@ -1,6 +1,8 @@
 const fs = require("fs");
 const fsp = fs.promises;
 const path = require("path");
+const { randomUUID } = require("node:crypto");
+const { ensureDirectory, syncDirectory } = require("./SyncDirectory");
 const { promisify } = require("util");
 const { isBrowserHost } = require("./IndexedDbPersistenceHandoff");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
@@ -101,6 +103,8 @@ class JsonPlayerPersistence extends PlayerPersistence {
     this.prayerByConfig = new Map();
     this.pendingSerializedSaves = new Map();
     this.failedWrites = new Map();
+    this.uncertainCheckpoints = new Set();
+    this.syncedDirectories = new Set();
     this.pendingWriteChain = Promise.resolve();
     this.nextWriteSequence = 0;
     for (const prayer of PrayerData.values()) {
@@ -110,6 +114,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
 
   load(username, profile = MAIN_PROFILE) {
     const filePath = this.resolveFilePath(username, profile);
+    this.assertCheckpointDurable(filePath);
     const pendingWrite = this.pendingSerializedSaves.get(filePath);
     if (pendingWrite) {
       const parsed = JSON.parse(pendingWrite.serialized, this.reviver.bind(this));
@@ -117,6 +122,12 @@ class JsonPlayerPersistence extends PlayerPersistence {
     }
     if (!fs.existsSync(filePath)) {
       return null;
+    }
+    const directory = path.dirname(filePath);
+    // Also cover a process restart after a rename but before its directory was synced.
+    if (!this.syncedDirectories.has(directory)) {
+      syncDirectory(directory);
+      this.syncedDirectories.add(directory);
     }
     const rawJson = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(rawJson, this.reviver.bind(this));
@@ -136,6 +147,45 @@ class JsonPlayerPersistence extends PlayerPersistence {
     this.validateSerializedSave(serialized, username);
     const filePath = this.resolveFilePath(username, profile);
     this.enqueueSerializedWrite(filePath, serialized, username);
+  }
+
+  writeCheckpoint(username, save, _reason, profile) {
+    const filePath = this.resolveFilePath(username, profile);
+    this.assertCheckpointDurable(filePath);
+    if (this.pendingSerializedSaves.has(filePath)) throw new Error("An earlier save for this character is still in progress.");
+    const serialized = JSON.stringify(save, this.replacer.bind(this), 2);
+    this.validateSerializedSave(serialized, username);
+    const directory = path.dirname(filePath);
+    ensureDirectory(directory);
+    const temporary = filePath + "." + randomUUID() + ".tmp";
+    try {
+      const fd = fs.openSync(temporary, "wx", 0o600);
+      try {
+        fs.writeFileSync(fd, serialized, "utf8");
+        try { fs.fsyncSync(fd); } catch (error) { if (!isIgnorableFsyncError(error)) throw error; }
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.renameSync(temporary, filePath);
+      try {
+        syncDirectory(directory);
+        this.syncedDirectories.add(directory);
+      } catch (error) {
+        // A visible rename is not a durable commit. Do not load its receipt
+        // or perform a second checkpoint from an earlier live snapshot.
+        this.uncertainCheckpoints.add(filePath);
+        throw error;
+      }
+      this.failedWrites.delete(filePath);
+    } finally {
+      if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+    }
+  }
+
+  assertCheckpointDurable(filePath) {
+    if (this.uncertainCheckpoints.has(filePath)) {
+      throw new Error("Character save durability is uncertain. Reopen the persistence backend before using it again.");
+    }
   }
 
   exists(username, profile = MAIN_PROFILE) {

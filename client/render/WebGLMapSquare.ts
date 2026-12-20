@@ -1,6 +1,7 @@
 import { HEIGHT_MAP_LAYERS, withSurfaceLayers } from "../game/scene/TileSurface";
 import { VertexBuffer as PackedVertexBuffer } from "./buffer/VertexBuffer";
 import { prepareMapTriangleCorners, prepareTriangleCorners } from "./buffer/MapTriangleCorners";
+import { SceneryVariantTiles } from "./loc/SceneryVariants";
 import { mat4, vec2 } from "gl-matrix";
 import { objSurfaceHeightAt } from "../rs/scene/ObjSurfaceHeights";
 import PicoGL, {
@@ -409,6 +410,27 @@ export class WebGLMapSquare {
             if (pending.app === app) this.cancelPreparedLoad(data);
         }
     }
+    private sceneryVariantTiles?: SceneryVariantTiles;
+
+    get sceneryVariantsSignature(): string | undefined { return this.sceneryVariantTiles?.signature; }
+
+    private setSceneryVariants(data: SdMapData): void {
+        const variants = data.sceneryVariants;
+        this.sceneryVariantTiles = variants
+            ? new SceneryVariantTiles(variants.signature, variants.layouts, this.mapX, this.mapY, data.sceneryItemSurfaces)
+            : undefined;
+    }
+
+    sceneryLocOffset(plane: number, x: number, y: number, id: number, shape: number, rotation: number) {
+        return this.sceneryVariantTiles?.renderOffset(plane, x - this.mapX * 64, y - this.mapY * 64, id, shape, rotation);
+    }
+
+    sceneryModesChanged(ids: ReadonlySet<string>): boolean {
+        if (!this.sceneryVariantTiles?.affects(ids)) return false;
+        for (const listener of this.locDataChangedListeners) listener();
+        return true;
+    }
+
     /** Identity of the CPU scene data. Replace when refreshing locs or terrain in place. */
     sceneDataVersion = Symbol();
     readonly locDataChangedListeners = new Set<() => void>();
@@ -1080,6 +1102,7 @@ export class WebGLMapSquare {
             mapSquare.incNpcOcc(c.plane, c.x, c.y);
         }
         for (const unused of prepared?.values() ?? []) unused.delete();
+        mapSquare.setSceneryVariants(mapData);
         mapSquare.farOnly = !!mapData.farOnly;
         return mapSquare;
     }
@@ -1237,7 +1260,8 @@ export class WebGLMapSquare {
     }
 
     getObjSurfaceHeight(level: number, tileX: number, tileY: number): number {
-        return objSurfaceHeightAt(this.objSurfaceHeights, level, tileX + this.borderSize, tileY + this.borderSize);
+        const base = objSurfaceHeightAt(this.objSurfaceHeights, level, tileX + this.borderSize, tileY + this.borderSize);
+        return this.sceneryVariantTiles?.itemHeight(level, tileX, tileY, base) ?? base;
     }
 
     getTileRenderFlag(level: number, tileX: number, tileY: number): number {
@@ -1409,7 +1433,8 @@ export class WebGLMapSquare {
         const x = tileX + this.borderSize;
         const y = tileY + this.borderSize;
         if (!cm.isWithinBounds(x, y)) return 0;
-        return cm.getFlag(x, y) | 0;
+        const base = cm.getFlag(x, y) | 0;
+        return this.sceneryVariantTiles?.collision(level, tileX, tileY, base) ?? base;
     }
 
     delete() {
@@ -1957,6 +1982,7 @@ export class WebGLMapSquare {
             return;
         }
 
+        this.setSceneryVariants(mapData);
         this.refreshLocSceneMetadata(mapData);
         this.objSurfaceHeights = mapData.objSurfaceHeights;
         this.weatherObjectTops = mapData.weatherObjectTops;
@@ -2661,6 +2687,11 @@ export class WebGLMapSquare {
             const idx = (localY | 0) * span + (localX | 0);
             const start = offsets[idx] | 0;
             const end = offsets[idx + 1] | 0;
+            if (this.sceneryVariantTiles) {
+                this.sceneryVariantTiles.copyTileLocs(out, level, localX, localY, ids,
+                    this.tileLocTypeRotByLevel?.[level], start, end, false);
+                return out;
+            }
             if (end <= start) return out;
             const count = end - start;
             // Grow buffer if needed, but reuse existing capacity
@@ -2698,6 +2729,11 @@ export class WebGLMapSquare {
             const idx = (localY | 0) * span + (localX | 0);
             const start = offsets[idx] | 0;
             const end = offsets[idx + 1] | 0;
+            if (this.sceneryVariantTiles) {
+                this.sceneryVariantTiles.copyTileLocs(out, level, localX, localY, ids,
+                    this.tileLocTypeRotByLevel?.[level], start, end, true);
+                return out;
+            }
             if (end <= start) return out;
             const count = end - start;
             // Keep buffers aligned with getLocIdsAtLocal data layout.

@@ -1,8 +1,9 @@
 "use strict";
 
-const { Animation, PluginManager } = require("./Core.Construction");
+const { Animation, Direction, PluginManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
+const { furnitureFacing } = require("./FurnitureFacing.Construction");
 
 // Combat dummies (rsprox captures): Attach swaps the dummy for its NPC ("You attach the sand
 // bag."), which takes hits and never falls; Detach swaps back. The NPC has the cache's 1,000
@@ -32,12 +33,15 @@ function attach(event) {
     return true;
   }
   const { x, y, z } = event.location;
-  const npc = PluginManager.spawnNpc({ id: npcId, x, y, z, wanderRadius: 0 });
+  if ([...dummiesIn(house).values()].includes(furniture)) return true;
+  const {dx, dy, yaw} = furnitureFacing(event.object);
+  const face = Direction.fromDeltas(dx, dy).getId();
+  const npc = PluginManager.spawnNpc({ id: npcId, x, y, z, wanderRadius: 0, face });
   if (!npc) return true;
   npc.setFlag?.(NO_RETALIATE, true);
   house.enter(npc);
   dummiesIn(house).set(npc, furniture);
-  house.hideFurniture(furniture);
+  house.hideFurniture(furniture, npc, yaw);
   player.performAnimation(new Animation(PICK_UP));
   player.sendMessage("You attach the sand bag.");
   return true;
@@ -47,13 +51,17 @@ function detach(event) {
   const house = House.houseFor(event.player);
   const furniture = house && dummiesIn(house).get(event.npc);
   if (!furniture) return false;
-  dummiesIn(house).delete(event.npc);
-  house.leave(event.npc, false);
-  PluginManager.removeNpc(event.npc);
-  house.showFurniture(furniture);
+  removeAttachedActor({house, npc: event.npc});
+  house.showFurniture(furniture, event.npc);
   event.player.performAnimation(new Animation(PICK_UP));
   event.player.sendMessage("You detach the sand bag.");
   return true;
+}
+
+function removeAttachedActor({house, npc}) {
+  if (!dummiesIn(house).delete(npc)) return;
+  house.leave(npc, false);
+  PluginManager.removeNpc(npc);
 }
 
 /** The attached dummy NPC's Upgrade and Remove: the loc must come back first. */
@@ -75,6 +83,7 @@ function tendDummies(house) {
 }
 
 function attachCombatRoom(api) {
+  api.onCustomEvent("construction:external-detach-actor", removeAttachedActor);
   api.onObjectInteraction("Combat dummy", { Attach: attach });
   api.onObjectInteraction("Undead combat dummy", { Attach: attach });
   // The cache names them in colour tags; match the plain names too.

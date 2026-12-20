@@ -1,5 +1,12 @@
 import { Model } from "../model/Model";
 import { Scene } from "./Scene";
+import type { Loc } from "./Loc";
+
+export function locItemSurfaceHeight(loc: Loc): number {
+    if ((loc.flags & 256) === 0 || !(loc.entity instanceof Model)) return 0;
+    loc.entity.calculateBoundsCylinder();
+    return loc.entity.height;
+}
 
 /**
  * How high a ground item stands on each tile holding a loc that supports items (a crate, a table):
@@ -14,9 +21,7 @@ export function collectObjSurfaceHeights(scene: Scene): Int16Array[][] {
             const column = (heights[level][x] = new Int16Array(scene.sizeY));
             for (let y = 0; y < scene.sizeY; y++) {
                 for (const loc of scene.tiles[level][x][y]?.locs ?? []) {
-                    if ((loc.flags & 256) === 0 || !(loc.entity instanceof Model)) continue;
-                    loc.entity.calculateBoundsCylinder();
-                    column[y] = Math.max(column[y], loc.entity.height);
+                    column[y] = Math.max(column[y], locItemSurfaceHeight(loc));
                 }
             }
         }

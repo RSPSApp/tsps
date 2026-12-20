@@ -53,6 +53,15 @@ their offers before snapshotting, so received items cannot be counted twice.
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
 queues the write through the same backend, and waits for completion. `update` is a synchronous
 mutation callback. Online accounts are refused: stores must deliver to their live player instead.
+
+For a journaled operation, `persistence.checkpoint(username, profile, change, publish, reason)`
+commits a single character snapshot before updating the live character. Put the operation's
+receipt in the same snapshot as the item or currency changes. The synchronous `change` callback
+edits the proposed snapshot and returns false if no write is needed. After the commit,
+`publish` applies the change to the live character in the same game turn. A checkpoint refuses
+to proceed during login, while the other profile is online, or while an earlier save for that
+character can still write. Leave regular gameplay saves on the asynchronous path.
+
 No web-store receiver, high-value gambling/dicing system, bank PIN system, generic reward-casket
 opener, jail system or collection reward-tier claim system exists in this checkout. When those
 features are added, request saving after their successful mutation; use a 10m threshold for gambling.
@@ -88,15 +97,18 @@ autosaver, increases write frequency, and does not make forced termination grace
 
 ## The writer thread
 
-The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.SqlitePlayerPersistence.js`), so the game tick never waits on the disk. A WAL checkpoint's disk flush can take milliseconds on fast disks and much longer on a slow VPS, and it lands in whichever commit triggers it.
+The SQLite backend writes ordinary saves on its own thread (`plugins/persistence/SaveWorker.SqlitePlayerPersistence.js`), so the game tick never waits on the disk. A WAL checkpoint's disk flush can take milliseconds on fast disks and much longer on a slow VPS, and it lands in whichever commit triggers it.
 
 - **On the tick,** `save()` only builds the save as compact JSON (about 0.05 ms) and posts it to the writer.
-- **On the writer thread:** validation, the hash, gzip, the transaction with the history copy, and pruning. It has the only connection that writes. Rollbacks go through it too, so the game thread never waits for a lock.
+- **On the writer thread:** validation, the hash, gzip, the transaction with the history copy, and pruning. Rollbacks go through it too, so the game thread never waits for a lock.
 - **Saves not yet written** are kept on the game thread; `load()` and `exists()` read them first, so a quick re-login can't load an older save.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
-- **If the writer dies,** a new one is started and gets every unanswered save again. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
+- **If the writer dies,** a new one is started and gets every unanswered save again. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Ordinary saves never fall back to the game thread.
 - **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.
 - **Saves are stored without indentation** (loading doesn't care), about half the size.
+- **Account checkpoints** use a synchronous transaction with SQLite `FULL` durability. They
+  fail immediately if the writer holds a conflicting lock, but a successful commit still waits
+  for disk. The JSON backend writes a temporary snapshot and syncs the replacement.
 
 ## The autosave
 

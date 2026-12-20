@@ -1,3 +1,4 @@
+import { applyLocRenderYaw } from "./LocRenderYaw";
 import { isWeatherCanopyTree } from "../../game/plugins/realweather/WeatherCanopy";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
 import { LocType } from "../../rs/config/loctype/LocType";
@@ -172,8 +173,8 @@ export function createSceneModel(
     const type: LocModelType = sceneLoc.flags & 0x3f;
     const locType = locTypeLoader.load(id);
 
-    const sceneX = sceneLoc.x + offsetX;
-    const sceneZ = sceneLoc.y + offsetY;
+    const sceneX = sceneLoc.x + offsetX + (sceneLoc.renderOffset?.[0] ?? 0);
+    const sceneZ = sceneLoc.y + offsetY + (sceneLoc.renderOffset?.[1] ?? 0);
     const sceneHeight = sceneLoc.height;
 
     const contourGroundType = model.contourVerticesY
@@ -181,7 +182,8 @@ export function createSceneModel(
         : ContourGroundType.CENTER_TILE;
 
     return {
-        model,
+        model: applyLocRenderYaw(model, sceneLoc.renderOffset?.[2]),
+        sourceLoc: sceneLoc,
         hdFaceProfile: faceProfileAt?.(id, tileX, tileY, level),
         hdGroundTile: faceProfileAt && hasHdGroundObjectColor(id) ? [tileX, tileY] : undefined,
         weatherCanopy: weatherGround && type === LocModelType.NORMAL && isWeatherCanopyTree(locType),
@@ -221,8 +223,8 @@ export function createSceneLocEntity(
     const contourGroundType =
         locType.contourGroundType > 0 ? ContourGroundType.VERTEX : ContourGroundType.CENTER_TILE;
 
-    const sceneX = sceneLoc.x + offsetX;
-    const sceneZ = sceneLoc.y + offsetY;
+    const sceneX = sceneLoc.x + offsetX + (sceneLoc.renderOffset?.[0] ?? 0);
+    const sceneZ = sceneLoc.y + offsetY + (sceneLoc.renderOffset?.[1] ?? 0);
 
     return {
         entity,
@@ -277,6 +279,7 @@ export function getSceneLocs(
     faceProfileAt?: HdLocFaceProfileResolver,
     roofCutawayGeometry = false,
     weatherGround = false,
+    structuralScene?: Scene,
 ): SceneLocs {
     const locs: SceneModel[] = [];
     const locEntities: SceneLocEntity[] = [];
@@ -483,9 +486,10 @@ export function getSceneLocs(
                 let embeddedShift = { x: 0, y: 0 };
 
                 // Shape-9 diagonal host walls live in tile.locs.
-                const diagonalWall = startLocList.find(
-                    (loc) => (loc.flags & 0x3f) === LocModelType.WALL_DIAGONAL,
-                );
+                const isDiagonalWall = (loc: Loc) =>
+                    loc.startX === tileX && loc.startY === tileY && (loc.flags & 0x3f) === LocModelType.WALL_DIAGONAL;
+                const diagonalWall = startLocList.find(isDiagonalWall) ??
+                    structuralScene?.tiles[renderLevel][tileX][tileY]?.locs.find(isDiagonalWall);
                 if (diagonalWall) {
                     const wallRotation = (diagonalWall.flags >> 6) & 3;
                     let wallDisplacement = LocType.DEFAULT_DECOR_DISPLACEMENT;

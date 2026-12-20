@@ -1,3 +1,4 @@
+import { SceneView } from "../game/SceneView";
 import { CrossFloor } from "../game/CrossFloor";
 import { NpcSpecificEffects } from "./NpcSpecificEffects";
 import type { NPC } from "../game/entity/impl/npc/NPC";
@@ -103,6 +104,11 @@ export function sceneRebuildFor(
   if (drawnAsInstance(area)) return "region";
   if (area == null || drawnAsInstance(replayedArea)) return "normal";
   return null;
+}
+
+/** An area may change actors and collision while leaving the player's map scene in place. */
+export function sceneryReplayArea(area: PrivateArea | null): PrivateArea | null {
+  return area?.usesWorldSceneDeltas() ? null : area;
 }
 
 /** The world-list type bit of a skill total world (RuneLite `WorldType.SKILL_TOTAL`). */
@@ -325,9 +331,9 @@ export class PlayerSession {
       || y < this.replayedSceneBaseY || y >= this.replayedSceneBaseY + 104) return false;
     if (level === this.replayedSceneLevel) return true;
     const player = this.player;
-    return !!player && CrossFloor.visible(
+    return !!player && (SceneView.visiblePlanes(player)?.includes(level) ?? CrossFloor.visible(
       player.getLocation(), new Location(x, y, level), 52,
-    );
+    ));
   }
 
   private sendRebuildNormal(
@@ -648,6 +654,7 @@ export class PlayerSession {
       if (localX < 16 || localX >= 88) this.sceneBaseX = Math.max(0, (sceneTile.x - 48) & ~7);
       if (localY < 16 || localY >= 88) this.sceneBaseY = Math.max(0, (sceneTile.y - 48) & ~7);
     }
+    const replayArea = sceneryReplayArea(privateArea);
     // A templated instance is drawn from its own palette, streamed like the normal map.
     const templated = privateArea instanceof TemplatedInstanceArea ? privateArea : null;
     const sceneVersion = templated?.getSceneVersion() ?? 0;
@@ -655,16 +662,16 @@ export class PlayerSession {
       || this.replayedSceneBaseX !== this.sceneBaseX
       || this.replayedSceneBaseY !== this.sceneBaseY
       || this.replayedSceneLevel !== sceneTile.level
-      || this.replayedPrivateArea !== privateArea
+      || this.replayedPrivateArea !== replayArea
       || this.replayedSceneVersion !== sceneVersion;
     // A pinned base is a scene the client has to be given: walking into or out of a pinned area moves
     // the base with no area or palette change to rebuild for, so ask for the ordinary rebuild here.
     const pinChanged = (pinned != null) !== this.replayedScenePinned;
-    const rebuild = sceneRebuildFor(privateArea, this.replayedPrivateArea, (
+    const rebuild = sceneRebuildFor(replayArea, this.replayedPrivateArea, (
       !this.hasReplayedScene
       || this.replayedSceneBaseX !== this.sceneBaseX
       || this.replayedSceneBaseY !== this.sceneBaseY
-      || this.replayedPrivateArea !== privateArea
+      || this.replayedPrivateArea !== replayArea
       || this.replayedSceneVersion !== sceneVersion
     )) ?? (pinChanged ? "normal" : null);
     if (rebuild) {
@@ -775,7 +782,7 @@ export class PlayerSession {
         tick, npcLocal, npcViews, this.npcSyncState,
         boatAboard ? current : undefined,
         PlayerSession.deckBase,
-        CrossFloor.enabled(),
+        SceneView.visiblePlanes(player)?.some(plane => plane !== npcLocal.level) ?? CrossFloor.enabled(),
       )
     );
 
@@ -823,7 +830,7 @@ export class PlayerSession {
       this.replayedSceneBaseX = this.sceneBaseX;
       this.replayedSceneBaseY = this.sceneBaseY;
       this.replayedSceneLevel = sceneTile.level;
-      this.replayedPrivateArea = privateArea;
+      this.replayedPrivateArea = replayArea;
       this.replayedScenePinned = pinned != null;
       this.replayedSceneVersion = sceneVersion;
       this.hasReplayedScene = true;
@@ -999,7 +1006,7 @@ export class PlayerSession {
     const forceMovement = player.getForceMovement();
     const forceMovementDirty = player.getUpdateFlag().flagged(Flag.FORCED_MOVEMENT);
     if (forceMovementDirty && forceMovement && !updates.animation && forceMovement.getAnimation() > 0) {
-      updates.animation = { id: forceMovement.getAnimation(), delay: 0 };
+      updates.animation = { id: forceMovement.getAnimation(), delay: forceMovement.animationDelay };
     }
     const view: import("./protocol/ClientProtocol").PlayerView = {
       ...updates,

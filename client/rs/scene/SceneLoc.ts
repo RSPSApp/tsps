@@ -6,4 +6,5 @@ export interface SceneLoc {
     x: number;
     y: number;
     height: number;
+    renderOffset?: readonly [number, number, number?];
 }

@@ -1083,4 +1083,6 @@ class PlayerHouseInstance extends PrivateArea {
   }
 }
 
-Object.assign(module.exports, { createDefaultHouseSave, createTestHouseSave, PlayerHouseInstance, HOME_SWEET_HOME_TRACK, CURTAIN_WALL_DECO });
+function isHouse(area) { return area instanceof PlayerHouseInstance || area?.constructionHouse === true; }
+
+Object.assign(module.exports, { isHouse, createDefaultHouseSave, createTestHouseSave, PlayerHouseInstance, HOME_SWEET_HOME_TRACK, CURTAIN_WALL_DECO });

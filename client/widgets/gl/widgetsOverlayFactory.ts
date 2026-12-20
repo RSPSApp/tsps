@@ -561,7 +561,7 @@ export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
                                         return locModel
                                             ? host.model2DRenderer.renderModelInstanceToCanvasExtents(
                                                   locModel,
-                                                  params,
+                                                  params.widget?.fitModel ? { ...params, fitToWidget: { width, height, padding: 8 } } : params,
                                               )
                                             : undefined;
                                     }

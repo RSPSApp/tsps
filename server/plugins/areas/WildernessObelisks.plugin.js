@@ -333,6 +333,11 @@ function describeTeleports({ list }) {
     name: `${obelisk.level} (pad centre)`, tile: [obelisk.corner[0] + 2, obelisk.corner[1] + 2, 0] });
 }
 
+function usePortableObelisk(event) {
+  if (event.handled || !isHouseObelisk(event)) return;
+  event.handled = api.dispatchObjectInteraction(event);
+}
+
 module.exports = {
   name: "WildernessObelisks",
   description: "The six Wilderness obelisks and the house obelisk: activating one teleports everyone on its pad (the house one, its user) to a random or chosen obelisk, with Set Destination after the hard diary.",
@@ -365,6 +370,7 @@ module.exports = {
       "Teleport to destination": teleportToDestination,
       "Set destination": setDestination,
     });
+    api.onCustomEvent("construction:portable-furniture-action", usePortableObelisk);
     api.onInterfaceActionClick(chooseDestination);
     api.onCustomEvent("interface:closed", menuClosed);
     api.onPlayerLogin(login);

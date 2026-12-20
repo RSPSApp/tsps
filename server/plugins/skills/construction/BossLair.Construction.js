@@ -67,7 +67,7 @@ function isLairDisplay(furniture) {
 /** The furniture clicked, if it is a boss lair display in the player's current house. */
 function displayAt(event) {
   const house = event.player.getPrivateArea();
-  if (!(house instanceof Instance.PlayerHouseInstance)) return null;
+  if (!(Instance.isHouse(house))) return null;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   return isLairDisplay(furniture) ? { house, furniture } : null;
 }
@@ -126,7 +126,7 @@ function reachAndShow(player, house, furniture, index) {
 function select(house, furniture, index) {
   if (index >= 0) furniture.displayObjectId = LAIRS[index].loc;
   else delete furniture.displayObjectId;
-  house.owner.setAttribute(Data.HOUSE_ATTRIBUTE, house.save);
+  require("./House.Construction").saveHouse(house);
 }
 
 function menuLabels(furniture) {

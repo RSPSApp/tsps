@@ -6,10 +6,15 @@ import { MAX_SEARCH_HINTS, worldQualifiesForMode } from './check-parity-ledger.m
 const RSPROX_SEARCH_URL = 'https://rsprox.net/api/search';
 const WIKI_API_URL = 'https://oldschool.runescape.wiki/api.php';
 const USER_AGENT = 'tsps-parity-ledger-refresh/1.0 (https://github.com/RSPSApp/tsps)';
-const MAX_RETRIES = 3;
+const MAX_RETRIES = 6;
 const BASE_RETRY_MS = 500;
+const REQUEST_TIMEOUT_MS = 30_000;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50; // 5,000 hits ceiling
+const DEFAULT_CONCURRENCY = 6;
+const MAX_CONCURRENCY = 12;
+const RSPROX_MAX_CONCURRENCY = 2;
+const WIKI_BATCH_SIZE = 40;
 
 const HINT_TYPE_MAP = new Map([
   ['npc', 0],
@@ -53,14 +58,19 @@ export async function fetchWithRetry(url, options = {}, { fetchImpl = fetch, max
   let lastError = null;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
-      const resp = await fetchImpl(url, options);
+      const fetchOptions =
+        fetchImpl === fetch && !options.signal && typeof AbortSignal?.timeout === 'function'
+          ? { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
+          : options;
+      const resp = await fetchImpl(url, fetchOptions);
       if (resp.ok) return resp;
       const retryable = resp.status === 429 || (resp.status >= 500 && resp.status <= 599);
       if (!retryable || attempt === maxRetries) {
         throw new Error(`HTTP ${resp.status} for ${url}`);
       }
       const retryAfter = Number(resp.headers?.get?.('retry-after'));
-      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : baseDelayMs * 2 ** attempt;
+      const cappedRetryAfter = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 60) * 1000 : null;
+      const delayMs = cappedRetryAfter ?? Math.min(baseDelayMs * 2 ** attempt, 30_000);
       await sleep(delayMs);
     } catch (err) {
       lastError = err;
@@ -158,7 +168,7 @@ export function summarizeArchiveResults(results, totalResults, targetMode) {
       });
     }
   }
-  qualifying.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  qualifying.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || Number(b.id) - Number(a.id));
   const newest = qualifying[0] ?? null;
   return {
     totalHits: Number.isInteger(totalResults) ? totalResults : (results ?? []).length,
@@ -217,9 +227,88 @@ export async function queryRsprox(searchHints, targetMode, { fetchImpl = fetch, 
   };
 }
 
-function wikiTitleFromUrl(wikiUrl) {
-  const m = String(wikiUrl ?? '').match(/\/w\/(.+)$/);
-  return m ? decodeURIComponent(m[1]).replace(/_/g, ' ') : null;
+export function wikiTitleFromUrl(wikiUrl) {
+  const m = String(wikiUrl ?? '').match(/\/w\/([^#?]+)/);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]).replace(/_/g, ' ');
+  } catch {
+    return m[1].replace(/_/g, ' ');
+  }
+}
+
+export async function batchQueryWikiRevisions(titles, { fetchImpl = fetch, baseDelayMs = BASE_RETRY_MS } = {}) {
+  const unique = [...new Set(titles.filter(Boolean))];
+  const byInputTitle = new Map();
+
+  for (let i = 0; i < unique.length; i += WIKI_BATCH_SIZE) {
+    const chunk = unique.slice(i, i + WIKI_BATCH_SIZE);
+    const resp = await fetchWithRetry(
+      `${WIKI_API_URL}?action=query&prop=revisions&rvprop=timestamp|ids&redirects=1&format=json&titles=${encodeURIComponent(chunk.join('|'))}`,
+      { headers: { 'User-Agent': USER_AGENT } },
+      { fetchImpl, baseDelayMs },
+    );
+    const json = await resp.json();
+    if (json.error) {
+      throw new Error(`Wiki API revisions batch error: ${json.error.info ?? json.error.code}`);
+    }
+    const normalizedMap = new Map((json.query?.normalized ?? []).map(r => [r.from, r.to]));
+    const redirectMap = new Map((json.query?.redirects ?? []).map(r => [r.from, r.to]));
+    const pagesByTitle = new Map();
+    for (const page of Object.values(json.query?.pages ?? {})) {
+      if (page && typeof page.title === 'string') {
+        pagesByTitle.set(page.title, page);
+      }
+    }
+
+    for (const rawTitle of chunk) {
+      let cur = normalizedMap.get(rawTitle) ?? rawTitle;
+      const seen = new Set();
+      while (redirectMap.has(cur) && !seen.has(cur)) {
+        seen.add(cur);
+        cur = redirectMap.get(cur);
+      }
+      const page = pagesByTitle.get(cur);
+      if (!page || page.missing !== undefined || page.invalid !== undefined) {
+        byInputTitle.set(rawTitle, { resolvedTitle: null, revid: null, pageTimestamp: null });
+      } else {
+        const rev = page.revisions?.[0] ?? {};
+        byInputTitle.set(rawTitle, {
+          resolvedTitle: page.title,
+          revid: Number.isInteger(rev.revid) ? rev.revid : null,
+          pageTimestamp: typeof rev.timestamp === 'string' ? rev.timestamp : null,
+        });
+      }
+    }
+    if (i + WIKI_BATCH_SIZE < unique.length) await sleep(100);
+  }
+
+  return byInputTitle;
+}
+
+export async function queryWikiChangeDate(resolvedTitle, { fetchImpl = fetch, baseDelayMs = BASE_RETRY_MS } = {}) {
+  if (!resolvedTitle) return null;
+  const secResp = await fetchWithRetry(
+    `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(resolvedTitle)}&redirects=1&prop=sections&format=json`,
+    { headers: { 'User-Agent': USER_AGENT } },
+    { fetchImpl, baseDelayMs },
+  );
+  const secJson = await secResp.json();
+  if (secJson.error) {
+    throw new Error(`Wiki API sections error for ${resolvedTitle}: ${secJson.error.info ?? secJson.error.code}`);
+  }
+  const chgSec = (secJson.parse?.sections ?? []).find(s => /^(?:Changes|Update history)$/i.test(s.line));
+  if (!chgSec) return null;
+  const wtResp = await fetchWithRetry(
+    `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(resolvedTitle)}&redirects=1&section=${encodeURIComponent(chgSec.index)}&prop=wikitext&format=json`,
+    { headers: { 'User-Agent': USER_AGENT } },
+    { fetchImpl, baseDelayMs },
+  );
+  const wtJson = await wtResp.json();
+  if (wtJson.error) {
+    throw new Error(`Wiki API wikitext error for ${resolvedTitle}: ${wtJson.error.info ?? wtJson.error.code}`);
+  }
+  return extractLatestWikiChangeDate(wtJson.parse?.wikitext?.['*'] ?? '');
 }
 
 export async function queryWiki(wikiUrl, { fetchImpl = fetch, baseDelayMs = BASE_RETRY_MS } = {}) {
@@ -228,7 +317,7 @@ export async function queryWiki(wikiUrl, { fetchImpl = fetch, baseDelayMs = BASE
     return { url: wikiUrl, revid: null, pageTimestamp: null, latestChangeDate: null };
   }
   const revResp = await fetchWithRetry(
-    `${WIKI_API_URL}?action=query&prop=revisions&rvprop=timestamp|ids&format=json&titles=${encodeURIComponent(title)}`,
+    `${WIKI_API_URL}?action=query&prop=revisions&rvprop=timestamp|ids&redirects=1&format=json&titles=${encodeURIComponent(title)}`,
     { headers: { 'User-Agent': USER_AGENT } },
     { fetchImpl, baseDelayMs },
   );
@@ -238,29 +327,7 @@ export async function queryWiki(wikiUrl, { fetchImpl = fetch, baseDelayMs = BASE
     return { url: wikiUrl, revid: null, pageTimestamp: null, latestChangeDate: null };
   }
   const rev = page.revisions?.[0] ?? {};
-  const secResp = await fetchWithRetry(
-    `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(page.title)}&prop=sections&format=json`,
-    { headers: { 'User-Agent': USER_AGENT } },
-    { fetchImpl, baseDelayMs },
-  );
-  const secJson = await secResp.json();
-  if (secJson.error) {
-    throw new Error(`Wiki API sections error for ${page.title}: ${secJson.error.info ?? secJson.error.code}`);
-  }
-  let latestChangeDate = null;
-  const chgSec = (secJson.parse?.sections ?? []).find(s => /^(?:Changes|Update history)$/i.test(s.line));
-  if (chgSec) {
-    const wtResp = await fetchWithRetry(
-      `${WIKI_API_URL}?action=parse&page=${encodeURIComponent(page.title)}&section=${encodeURIComponent(chgSec.index)}&prop=wikitext&format=json`,
-      { headers: { 'User-Agent': USER_AGENT } },
-      { fetchImpl, baseDelayMs },
-    );
-    const wtJson = await wtResp.json();
-    if (wtJson.error) {
-      throw new Error(`Wiki API wikitext error for ${page.title}: ${wtJson.error.info ?? wtJson.error.code}`);
-    }
-    latestChangeDate = extractLatestWikiChangeDate(wtJson.parse?.wikitext?.['*'] ?? '');
-  }
+  const latestChangeDate = await queryWikiChangeDate(page.title, { fetchImpl, baseDelayMs });
   return {
     url: wikiUrl,
     revid: Number.isInteger(rev.revid) ? rev.revid : null,
@@ -269,15 +336,43 @@ export async function queryWiki(wikiUrl, { fetchImpl = fetch, baseDelayMs = BASE
   };
 }
 
+async function runPool(tasks, concurrency, worker) {
+  let nextIndex = 0;
+  const results = new Array(tasks.length);
+  const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
+    while (nextIndex < tasks.length) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      results[idx] = await worker(tasks[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 async function main() {
-  const knownFlags = new Set(['--dry-run']);
-  for (const arg of process.argv.slice(2)) {
-    if (!knownFlags.has(arg)) {
-      console.error(`Unknown argument: ${arg}\nUsage: node scripts/refresh-parity-ledger.mjs [--dry-run]`);
+  const rawArgs = process.argv.slice(2);
+  let dryRun = false;
+  let concurrency = DEFAULT_CONCURRENCY;
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const arg = rawArgs[i];
+    if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg === '--concurrency' && i + 1 < rawArgs.length) {
+      const parsed = Number(rawArgs[i + 1]);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_CONCURRENCY) {
+        console.error(`Invalid --concurrency (expected integer 1..${MAX_CONCURRENCY}): ${rawArgs[i + 1]}`);
+        process.exit(2);
+      }
+      concurrency = parsed;
+      i += 1;
+    } else {
+      console.error(
+        `Unknown argument: ${arg}\nUsage: node scripts/refresh-parity-ledger.mjs [--dry-run] [--concurrency 1..${MAX_CONCURRENCY}]`,
+      );
       process.exit(2);
     }
   }
-  const dryRun = process.argv.includes('--dry-run');
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const progressPath = path.join(root, 'docs', 'progress', 'osrs-progress.json');
   const outPath = path.join(root, 'docs', 'parity', 'generated-index.json');
@@ -287,25 +382,67 @@ async function main() {
   const cacheTarget = existsSync(targetTxtPath) ? readFileSync(targetTxtPath, 'utf8').trim() : null;
   const generatedDate = new Date().toISOString().slice(0, 10);
 
-  const items = {};
-  let count = 0;
-
+  const tracked = [];
   for (const cat of progress.categories) {
     for (const item of cat.items) {
       if (!item.parity) continue;
-      const key = `${cat.name}/${item.name}`;
-      const [publicArchive, wiki] = await Promise.all([
-        queryRsprox(item.parity.searchHints, item.parity.targetMode),
-        queryWiki(item.wiki),
-      ]);
-      items[key] = {
-        checkedDate: generatedDate,
-        wiki,
-        publicArchive,
-      };
-      count += 1;
-      await sleep(120);
+      tracked.push({
+        key: `${cat.name}/${item.name}`,
+        wikiUrl: item.wiki,
+        wikiTitle: wikiTitleFromUrl(item.wiki),
+        searchHints: item.parity.searchHints,
+        targetMode: item.parity.targetMode,
+      });
     }
+  }
+
+  // Step 1: Batch-fetch Wiki revisions for all unique titles
+  const revByInputTitle = await batchQueryWikiRevisions(tracked.map(t => t.wikiTitle));
+
+  // Step 2: Fetch Wiki Changes/Update history date once per resolved title
+  const resolvedTitles = [
+    ...new Set([...revByInputTitle.values()].map(r => r.resolvedTitle).filter(Boolean)),
+  ];
+  const changeDateByResolved = new Map();
+  let wikiDone = 0;
+  await runPool(resolvedTitles, concurrency, async resolvedTitle => {
+    const changeDate = await queryWikiChangeDate(resolvedTitle);
+    changeDateByResolved.set(resolvedTitle, changeDate);
+    wikiDone += 1;
+    if (!dryRun && wikiDone % 100 === 0) {
+      console.error(`Wiki progress: ${wikiDone}/${resolvedTitles.length} pages`);
+    }
+  });
+
+  // Step 3: Query rsprox.net politely (rate-limited API; cap concurrency to avoid 429 bursts)
+  const rsproxResults = new Map();
+  let rsproxDone = 0;
+  const rsproxConcurrency = Math.min(concurrency, RSPROX_MAX_CONCURRENCY);
+  await runPool(tracked, rsproxConcurrency, async entry => {
+    const publicArchive = await queryRsprox(entry.searchHints, entry.targetMode);
+    rsproxResults.set(entry.key, publicArchive);
+    rsproxDone += 1;
+    if (!dryRun && rsproxDone % 100 === 0) {
+      console.error(`RSProx progress: ${rsproxDone}/${tracked.length} items`);
+    }
+    await sleep(250);
+  });
+
+  // Assemble in deterministic inventory order
+  const items = {};
+  for (const entry of tracked) {
+    const revInfo = revByInputTitle.get(entry.wikiTitle) ?? { resolvedTitle: null, revid: null, pageTimestamp: null };
+    const latestChangeDate = revInfo.resolvedTitle ? (changeDateByResolved.get(revInfo.resolvedTitle) ?? null) : null;
+    items[entry.key] = {
+      checkedDate: generatedDate,
+      wiki: {
+        url: entry.wikiUrl,
+        revid: revInfo.revid,
+        pageTimestamp: revInfo.pageTimestamp,
+        latestChangeDate,
+      },
+      publicArchive: rsproxResults.get(entry.key),
+    };
   }
 
   const output = {
@@ -313,7 +450,7 @@ async function main() {
     generatedBy: 'scripts/refresh-parity-ledger.mjs',
     generatedDate,
     cacheTarget,
-    itemCount: count,
+    itemCount: tracked.length,
     items,
   };
 
@@ -322,7 +459,7 @@ async function main() {
   } else {
     mkdirSync(path.dirname(outPath), { recursive: true });
     writeFileSync(outPath, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
-    console.log(`Refreshed ${outPath}: ${count} parity-tracked items (${generatedDate}, cache ${cacheTarget ?? 'unknown'}).`);
+    console.log(`Refreshed ${outPath}: ${tracked.length} parity-tracked items (${generatedDate}, cache ${cacheTarget ?? 'unknown'}).`);
   }
 }
 

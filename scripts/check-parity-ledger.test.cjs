@@ -9,6 +9,8 @@ const { pathToFileURL } = require('node:url');
 const checkerPath = path.join(__dirname, 'check-parity-ledger.mjs');
 const checkerUrl = pathToFileURL(checkerPath).href;
 const refreshUrl = pathToFileURL(path.join(__dirname, 'refresh-parity-ledger.mjs')).href;
+const seederUrl = pathToFileURL(path.join(__dirname, 'seed-parity-ledger.mjs')).href;
+const censusUrl = pathToFileURL(path.join(__dirname, 'run-parity-censuses.mjs')).href;
 const SAMPLE_SHA = 'a5bd2dd13ae1fcee350189ee6eacea90b0199e17';
 
 function makeFixture(mutate, { rawGenerated = null } = {}) {
@@ -563,9 +565,200 @@ test('schema.json stays in sync with validator exported constants', async () => 
   assert.equal(schema.properties.searchHints.items.pattern, mod.SEARCH_HINT_RE.source);
 });
 
-test('validates the real repository parity ledger and generated index', async () => {
+test('seed-parity-ledger keeps done tasks unverified, infers modes, excludes uncapturable items, and ensures unique IDs', async () => {
+  const { inferTargetMode, isLiveCapturableItem, buildMonsterNameIndex, deriveSearchHints, buildSeededParity } = await import(seederUrl);
+
+  assert.equal(inferTargetMode('Leagues', 'Relics'), 'leagues');
+  assert.equal(inferTargetMode('Account types & game modes', 'Deadman Mode'), 'deadman');
+  assert.equal(inferTargetMode('Account types & game modes', 'PvP worlds'), 'pvp');
+  assert.equal(inferTargetMode('Account types & game modes', 'Free-to-play worlds'), 'f2p');
+  assert.equal(inferTargetMode('Account types & game modes', 'Spawn mode'), 'other');
+  assert.equal(inferTargetMode('Bosses', 'Cerberus'), 'normal');
+
+  assert.equal(isLiveCapturableItem('Leagues', 'Leagues I - Twisted', 'leagues'), false);
+  assert.equal(isLiveCapturableItem('Leagues', 'Demonic Pacts', 'leagues'), true);
+  assert.equal(isLiveCapturableItem('Core engine', 'Plugin runtime', 'normal'), false);
+  assert.equal(isLiveCapturableItem('Core engine', 'Networking & packets', 'normal'), true);
+  assert.equal(isLiveCapturableItem('Account types & game modes', 'Spawn mode', 'other'), false);
+
+  const monsterIdx = buildMonsterNameIndex({
+    5862: { name: 'Cerberus' },
+    5863: { name: 'Cerberus' },
+  });
+  assert.deepEqual(deriveSearchHints('Bosses', { name: 'Cerberus' }, monsterIdx), ['npc:5862', 'npc:5863']);
+  assert.deepEqual(deriveSearchHints('Minigames', { name: "Emir's Arena (Duel Arena)" }, monsterIdx), ["text:Emir's Arena"]);
+
+  const seeded = buildSeededParity(
+    'Quests',
+    {
+      name: 'Test Quest',
+      tasks: ['done', 'in-progress', 'todo', 'done'],
+      devNotes: ['Fixed cutscene from rsprox recording 1234.'],
+      taskDetails: [
+        { name: 'Core step' },
+        { name: 'Mid step' },
+        { name: 'Final step' },
+        { name: 'Core step' },
+      ],
+    },
+    { commitSha: SAMPLE_SHA, cacheTarget: 'osrs-243_2026-12-09', monsterIndex: monsterIdx },
+  );
+  assert.equal(seeded.schemaVersion, 2);
+  assert.deepEqual(
+    seeded.aspects.map(a => a.state),
+    ['unverified', 'unverified', 'unimplemented', 'unverified'],
+  );
+  assert.ok(seeded.aspects.every(a => a.provenance === 'seeded-from-docs'));
+  assert.ok(seeded.aspects.every(a => a.rsprox.length === 0));
+  assert.equal(new Set(seeded.aspects.map(a => a.id)).size, 4);
+  assert.match(seeded.aspects[0].notes, /devNotes mention capture\/recording references/);
+});
+
+test('handles stale implementedIn as warnings for seeded items, hard errors for curated items, and separates text-only leads', async () => {
+  const { validateLedger, formatReport } = await import(checkerUrl);
+  const dStaleSeeded = makeFixture(({ progress, generated }) => {
+    const item = progress.categories[0].items[0];
+    item.implementedIn.push('server/plugins/bosses/', 'server/plugins/bosses/MissingFile.plugin.js');
+    item.parity.searchHints = ['text:Sample Boss'];
+    item.parity.aspects = [
+      {
+        id: 'combat',
+        name: 'Combat loop',
+        state: 'unverified',
+        provenance: 'seeded-from-docs',
+        targetMode: 'normal',
+        rsprox: [],
+        uncovered: ['needs audit'],
+      },
+    ];
+    generated.items['Bosses/Sample Boss'].publicArchive.query = 'text:Sample Boss';
+  });
+  const dStaleCurated = makeFixture(({ progress }) => {
+    progress.categories[0].items[0].implementedIn.push('server/plugins/bosses/MissingCurated.plugin.js');
+  });
+  const dBadDoc = makeFixture(({ parity }) => {
+    parity.docs = ['docs/does-not-exist.md'];
+  });
+  try {
+    const res = validateLedger({ repoRoot: dStaleSeeded });
+    assert.equal(res.staleImplementedInWarnings.length, 1);
+    assert.equal(res.staleImplementedInWarnings[0].path, 'server/plugins/bosses/MissingFile.plugin.js');
+    const report = formatReport(res);
+    assert.match(report, /Stale implementedIn paths in osrs-progress\.json \(1\)/);
+    assert.match(report, /Capture Ready Queue \(typed-id hits on rsprox\.net, 0 items\)/);
+    assert.match(report, /Unverified Text-Mention Leads .*1 items/);
+    assert.throws(() => validateLedger({ repoRoot: dStaleCurated }), /referenced file does not exist/);
+    assert.throws(() => validateLedger({ repoRoot: dBadDoc }), /referenced file does not exist/);
+  } finally {
+    fs.rmSync(dStaleSeeded, { recursive: true, force: true });
+    fs.rmSync(dStaleCurated, { recursive: true, force: true });
+    fs.rmSync(dBadDoc, { recursive: true, force: true });
+  }
+});
+
+test('validates protocol-and-engine.json schema and enforces anti-false-green evidence/audit rules', async () => {
   const { validateLedger } = await import(checkerUrl);
+  const validProto = {
+    schemaVersion: 1,
+    sourceIssue: 'https://github.com/RSPSApp/tsps/issues/590',
+    reconciledDate: '2026-11-07',
+    reconciledCommit: SAMPLE_SHA,
+    reconciledRevision: 241,
+    checkedAgainstCacheTarget: 'osrs-243_2026-12-09',
+    scopeNotes: 'Test protocol tracker',
+    entries: [
+      {
+        id: 'proto-cam-skybox',
+        group: 'protocol-camera-gap',
+        name: 'cam_skybox',
+        state: 'unimplemented',
+        issueRef: '#590',
+        prRefs: [],
+        docs: ['docs/sample.md'],
+        evidenceRefs: [],
+        summary: 'Missing skybox packet.',
+        remainingGap: 'Implement skybox packet.',
+      },
+    ],
+  };
+
+  const dOk = makeFixture();
+  const dBadGroup = makeFixture();
+  const dBadDoc = makeFixture();
+  const dPartialNoEvidence = makeFixture();
+  const dFullNoAudit = makeFixture();
+  try {
+    fs.writeFileSync(path.join(dOk, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(validProto, null, 2)}\n`);
+    const okRes = validateLedger({ repoRoot: dOk });
+    assert.equal(okRes.protocolAndEngine.entries.length, 1);
+
+    const badGroup = structuredClone(validProto);
+    badGroup.entries[0].group = 'made-up-group';
+    fs.writeFileSync(path.join(dBadGroup, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(badGroup, null, 2)}\n`);
+    assert.throws(() => validateLedger({ repoRoot: dBadGroup }), /invalid group/);
+
+    const badDoc = structuredClone(validProto);
+    badDoc.entries[0].docs = ['docs/nonexistent.md'];
+    fs.writeFileSync(path.join(dBadDoc, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(badDoc, null, 2)}\n`);
+    assert.throws(() => validateLedger({ repoRoot: dBadDoc }), /referenced file does not exist/);
+
+    const partialNoEvidence = structuredClone(validProto);
+    partialNoEvidence.entries[0].state = 'rsprox-partial';
+    fs.writeFileSync(path.join(dPartialNoEvidence, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(partialNoEvidence, null, 2)}\n`);
+    assert.throws(() => validateLedger({ repoRoot: dPartialNoEvidence }), /rsprox-partial requires non-empty evidenceRefs/);
+
+    const fullNoAudit = structuredClone(validProto);
+    fullNoAudit.entries[0].state = 'rsprox-full';
+    fullNoAudit.entries[0].evidenceRefs = ['rsprox:4288'];
+    fs.writeFileSync(path.join(dFullNoAudit, 'docs', 'parity', 'protocol-and-engine.json'), `${JSON.stringify(fullNoAudit, null, 2)}\n`);
+    assert.throws(() => validateLedger({ repoRoot: dFullNoAudit }), /rsprox-full requires an audit object/);
+  } finally {
+    fs.rmSync(dOk, { recursive: true, force: true });
+    fs.rmSync(dBadGroup, { recursive: true, force: true });
+    fs.rmSync(dBadDoc, { recursive: true, force: true });
+    fs.rmSync(dPartialNoEvidence, { recursive: true, force: true });
+    fs.rmSync(dFullNoAudit, { recursive: true, force: true });
+  }
+});
+
+test('wikiTitleFromUrl and batchQueryWikiRevisions handle fragments, malformed escapes, redirects, missing, and invalid titles', async () => {
+  const { wikiTitleFromUrl, batchQueryWikiRevisions } = await import(refreshUrl);
+  assert.equal(wikiTitleFromUrl('https://oldschool.runescape.wiki/w/Weapons/Categories#Flail'), 'Weapons/Categories');
+  assert.equal(wikiTitleFromUrl('https://oldschool.runescape.wiki/w/Cook%27s_Assistant?oldid=123'), "Cook's Assistant");
+  assert.equal(wikiTitleFromUrl('https://oldschool.runescape.wiki/w/Bad%ZZ_Title'), 'Bad%ZZ Title');
+
+  const mockFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      query: {
+        normalized: [{ from: 'vorkath', to: 'Vorkath' }],
+        redirects: [{ from: 'Vorkath', to: 'Vorkath (boss)' }],
+        pages: {
+          1: { title: 'Vorkath (boss)', revisions: [{ revid: 999, timestamp: '2026-12-01T00:00:00Z' }] },
+          '-1': { title: 'MissingPage', missing: '' },
+          '-2': { title: 'Bad<title', invalid: '' },
+        },
+      },
+    }),
+  });
+  const res = await batchQueryWikiRevisions(['vorkath', 'MissingPage', 'Bad<title'], { fetchImpl: mockFetch, baseDelayMs: 1 });
+  assert.deepEqual(res.get('vorkath'), { resolvedTitle: 'Vorkath (boss)', revid: 999, pageTimestamp: '2026-12-01T00:00:00Z' });
+  assert.deepEqual(res.get('MissingPage'), { resolvedTitle: null, revid: null, pageTimestamp: null });
+  assert.deepEqual(res.get('Bad<title'), { resolvedTitle: null, revid: null, pageTimestamp: null });
+});
+
+test('validates the real repository parity ledger, generated index, census summary, and protocol ledger', async () => {
+  const { validateLedger } = await import(checkerUrl);
+  const { buildCensusSummary } = await import(censusUrl);
   const repoRoot = path.resolve(__dirname, '..');
+  const progress = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs', 'progress', 'osrs-progress.json'), 'utf8'));
+  const totalItems = progress.categories.reduce((sum, c) => sum + c.items.length, 0);
   const res = validateLedger({ repoRoot });
-  assert.ok(res.trackedItems.length >= 10);
+  assert.equal(res.trackedItems.length, totalItems);
+  assert.equal(res.untrackedItems.length, 0);
+  assert.ok(res.censusSummary !== null);
+  assert.ok(res.protocolAndEngine !== null);
+  const recomputed = buildCensusSummary(repoRoot);
+  assert.deepEqual(res.censusSummary, recomputed);
 });

@@ -69,6 +69,15 @@ export const VALID_PROVENANCE = new Set(['seeded-from-pr', 'seeded-from-docs', '
 export const VALID_TARGET_MODES = new Set(['normal', 'leagues', 'deadman', 'pvp', 'f2p', 'other']);
 export const VALID_VISIBILITY = new Set(['public', 'local']);
 
+export const VALID_PROTOCOL_GROUPS = new Set([
+  'protocol-merged',
+  'protocol-limited',
+  'protocol-camera-gap',
+  'protocol-audio-gap',
+  'protocol-deferred',
+  'engine-invariant',
+]);
+
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -131,22 +140,45 @@ function assertSafeStrings(value, label) {
   }
 }
 
-function assertExactCasePathExists(relPath, repoRoot, label) {
-  assert.ok(typeof relPath === 'string' && relPath.length > 0, `${label}: empty path`);
-  assert.ok(!relPath.includes('\\'), `${label}: use forward slashes in "${relPath}"`);
-  assert.ok(!relPath.startsWith('/') && !path.isAbsolute(relPath), `${label}: path must be repo-relative "${relPath}"`);
-  const segments = relPath.split('/');
-  assert.ok(!segments.includes('..') && !segments.includes('') && !segments.includes('.'), `${label}: invalid path segment in "${relPath}"`);
-
-  let cur = repoRoot;
-  for (const seg of segments) {
-    assert.ok(existsSync(cur), `${label}: referenced file does not exist "${relPath}"`);
-    const entries = readdirSync(cur);
-    assert.ok(entries.includes(seg), `${label}: referenced file does not exist with exact case "${relPath}"`);
-    cur = path.join(cur, seg);
+function createPathChecker(repoRoot) {
+  const dirCache = new Map();
+  function listDir(dir) {
+    if (!dirCache.has(dir)) {
+      dirCache.set(dir, existsSync(dir) ? new Set(readdirSync(dir)) : null);
+    }
+    return dirCache.get(dir);
   }
-  const st = statSync(cur);
-  assert.ok(st.isFile(), `${label}: referenced path is not a regular file "${relPath}"`);
+  function check(relPath, { allowDirectory = false } = {}) {
+    if (typeof relPath !== 'string' || relPath.length === 0) return { ok: false, reason: 'empty path' };
+    if (relPath.includes('\\')) return { ok: false, reason: `use forward slashes in "${relPath}"` };
+    if (relPath.startsWith('/') || path.isAbsolute(relPath)) return { ok: false, reason: `path must be repo-relative "${relPath}"` };
+    const normalized = allowDirectory ? relPath.replace(/\/+$/, '') : relPath;
+    if (!normalized) return { ok: false, reason: `empty path "${relPath}"` };
+    const segments = normalized.split('/');
+    if (segments.includes('..') || segments.includes('') || segments.includes('.')) {
+      return { ok: false, reason: `invalid path segment in "${relPath}"` };
+    }
+    let cur = repoRoot;
+    for (const seg of segments) {
+      const entries = listDir(cur);
+      if (!entries) return { ok: false, reason: `referenced file does not exist "${relPath}"` };
+      if (!entries.has(seg)) return { ok: false, reason: `referenced file does not exist with exact case "${relPath}"` };
+      cur = path.join(cur, seg);
+    }
+    const st = statSync(cur);
+    if (allowDirectory ? !st.isFile() && !st.isDirectory() : !st.isFile()) {
+      return { ok: false, reason: `referenced path is not a regular file "${relPath}"` };
+    }
+    return { ok: true, normalized };
+  }
+  return {
+    check,
+    assertExists(relPath, label, opts = {}) {
+      const res = check(relPath, opts);
+      assert.ok(res.ok, `${label}: ${res.reason}`);
+      return res.normalized;
+    },
+  };
 }
 
 export function worldQualifiesForMode(worldActivity, targetMode) {
@@ -247,10 +279,123 @@ function validateGeneratedEntry(entry, label) {
   }
 }
 
-export function validateLedger({ repoRoot, progressPath, generatedIndexPath, checkDrift = false } = {}) {
+function validateCensusSummary(census, currentCacheTarget, trackedCount) {
+  assertSafeStrings(census, 'censuses/summary.json');
+  assertExactKeys(
+    census,
+    ['schemaVersion', 'generatedBy', 'cacheTarget', 'npcs', 'itemsAndWeapons', 'worldAndAudio', 'inventory'],
+    'censuses/summary.json',
+  );
+  assert.equal(census.schemaVersion, 1, 'censuses/summary.json: schemaVersion must be 1');
+  assert.equal(census.generatedBy, 'scripts/run-parity-censuses.mjs', 'censuses/summary.json: unexpected generatedBy');
+  if (census.cacheTarget !== null) {
+    assert.ok(CACHE_TARGET_RE.test(census.cacheTarget), 'censuses/summary.json.cacheTarget: invalid format');
+  }
+  if (currentCacheTarget && census.cacheTarget !== currentCacheTarget) {
+    assert.fail(
+      `censuses/summary.json.cacheTarget (${census.cacheTarget}) does not match server/target.txt (${currentCacheTarget}); run: node scripts/run-parity-censuses.mjs`,
+    );
+  }
+  assert.ok(isPlainObject(census.npcs), 'censuses/summary.json.npcs: must be object');
+  assert.ok(isPlainObject(census.itemsAndWeapons), 'censuses/summary.json.itemsAndWeapons: must be object');
+  assert.ok(isPlainObject(census.worldAndAudio), 'censuses/summary.json.worldAndAudio: must be object');
+  assert.ok(isPlainObject(census.inventory), 'censuses/summary.json.inventory: must be object');
+  assert.equal(
+    census.inventory.parityTrackedItems,
+    trackedCount,
+    `censuses/summary.json.inventory.parityTrackedItems (${census.inventory.parityTrackedItems}) must match tracked items (${trackedCount}); run: node scripts/run-parity-censuses.mjs`,
+  );
+}
+
+function validateProtocolAndEngine(proto, currentCacheTarget, pathChecker) {
+  assertSafeStrings(proto, 'protocol-and-engine.json');
+  assertExactKeys(
+    proto,
+    [
+      'schemaVersion',
+      'sourceIssue',
+      'reconciledDate',
+      'reconciledCommit',
+      'reconciledRevision',
+      'checkedAgainstCacheTarget',
+      'scopeNotes',
+      'entries',
+    ],
+    'protocol-and-engine.json',
+  );
+  assert.equal(proto.schemaVersion, 1, 'protocol-and-engine.json: schemaVersion must be 1');
+  assert.ok(typeof proto.sourceIssue === 'string' && PUBLIC_URL_RE.test(proto.sourceIssue), 'protocol-and-engine.json.sourceIssue: public URL required');
+  assertIsoDate(proto.reconciledDate, 'protocol-and-engine.json.reconciledDate');
+  assert.ok(typeof proto.reconciledCommit === 'string' && COMMIT_SHA_RE.test(proto.reconciledCommit), 'protocol-and-engine.json.reconciledCommit: 40-char lowercase git SHA required');
+  assert.ok(
+    Number.isInteger(proto.reconciledRevision) && proto.reconciledRevision >= 200 && proto.reconciledRevision <= 400,
+    'protocol-and-engine.json.reconciledRevision: integer in [200, 400] required',
+  );
+  assert.ok(
+    typeof proto.checkedAgainstCacheTarget === 'string' && CACHE_TARGET_RE.test(proto.checkedAgainstCacheTarget),
+    'protocol-and-engine.json.checkedAgainstCacheTarget: invalid format',
+  );
+  if (currentCacheTarget && proto.checkedAgainstCacheTarget !== currentCacheTarget) {
+    assert.fail(
+      `protocol-and-engine.json.checkedAgainstCacheTarget (${proto.checkedAgainstCacheTarget}) does not match server/target.txt (${currentCacheTarget})`,
+    );
+  }
+  assert.ok(typeof proto.scopeNotes === 'string' && proto.scopeNotes.trim().length > 0, 'protocol-and-engine.json.scopeNotes: required');
+  assert.ok(Array.isArray(proto.entries) && proto.entries.length > 0, 'protocol-and-engine.json.entries: non-empty array required');
+
+  const seenIds = new Set();
+  for (const entry of proto.entries) {
+    const label = `protocol-and-engine.json#${entry?.id ?? '<unnamed>'}`;
+    assertExactKeys(
+      entry,
+      ['id', 'group', 'name', 'state', 'issueRef', 'prRefs', 'docs', 'evidenceRefs', 'audit', 'summary', 'remainingGap'],
+      label,
+    );
+    assert.ok(typeof entry.id === 'string' && ASPECT_ID_RE.test(entry.id), `${label}: invalid id`);
+    assert.ok(!seenIds.has(entry.id), `${label}: duplicate id`);
+    seenIds.add(entry.id);
+    assert.ok(VALID_PROTOCOL_GROUPS.has(entry.group), `${label}: invalid group "${entry.group}"`);
+    assert.ok(typeof entry.name === 'string' && entry.name.trim().length > 0, `${label}: invalid name`);
+    assert.ok(VALID_STATES.has(entry.state), `${label}: invalid state "${entry.state}"`);
+    if (entry.issueRef !== null) {
+      assert.ok(typeof entry.issueRef === 'string' && /^#\d+$/.test(entry.issueRef), `${label}.issueRef: expected "#<number>" or null`);
+    }
+    assert.ok(
+      Array.isArray(entry.prRefs) && entry.prRefs.every(r => typeof r === 'string' && /^#\d+$/.test(r)),
+      `${label}.prRefs: array of "#<number>" strings required`,
+    );
+    assert.ok(Array.isArray(entry.docs), `${label}.docs: must be array`);
+    for (let i = 0; i < entry.docs.length; i += 1) {
+      pathChecker.assertExists(entry.docs[i], `${label}.docs[${i}]`);
+    }
+    assert.ok(
+      Array.isArray(entry.evidenceRefs) && entry.evidenceRefs.every(r => typeof r === 'string' && r.trim().length > 0),
+      `${label}.evidenceRefs: array of non-empty strings required`,
+    );
+    if (entry.audit !== undefined) {
+      assertExactKeys(entry.audit, ['ref', 'date'], `${label}.audit`);
+      assert.ok(typeof entry.audit.ref === 'string' && entry.audit.ref.trim().length > 0, `${label}.audit.ref: required`);
+      assertIsoDate(entry.audit.date, `${label}.audit.date`);
+    }
+    if (entry.state === 'rsprox-partial') {
+      assert.ok(entry.evidenceRefs.length > 0, `${label}: rsprox-partial requires non-empty evidenceRefs citing capture evidence`);
+    }
+    if (entry.state === 'rsprox-full') {
+      assert.ok(entry.evidenceRefs.length > 0, `${label}: rsprox-full requires non-empty evidenceRefs`);
+      assert.ok(entry.audit !== undefined, `${label}: rsprox-full requires an audit object {ref, date}`);
+    }
+    assert.ok(typeof entry.summary === 'string' && entry.summary.trim().length > 0, `${label}.summary: required`);
+    assert.ok(typeof entry.remainingGap === 'string' && entry.remainingGap.trim().length > 0, `${label}.remainingGap: required`);
+  }
+}
+
+export function validateLedger({ repoRoot, progressPath, generatedIndexPath, censusPath, protocolPath, checkDrift = false } = {}) {
   const root = repoRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const resolvedProgressPath = progressPath ?? path.join(root, 'docs', 'progress', 'osrs-progress.json');
   const resolvedGeneratedPath = generatedIndexPath ?? path.join(root, 'docs', 'parity', 'generated-index.json');
+  const resolvedCensusPath = censusPath ?? path.join(root, 'docs', 'parity', 'censuses', 'summary.json');
+  const resolvedProtocolPath = protocolPath ?? path.join(root, 'docs', 'parity', 'protocol-and-engine.json');
+  const pathChecker = createPathChecker(root);
 
   assert.ok(existsSync(resolvedProgressPath), `Missing progress inventory: ${resolvedProgressPath}`);
   assert.ok(existsSync(resolvedGeneratedPath), `Missing generated parity index: ${resolvedGeneratedPath} (run: node scripts/refresh-parity-ledger.mjs)`);
@@ -286,13 +431,19 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
   const shallow = checkDrift && gitAvailable ? isShallowRepo(root) : false;
 
   const trackedItems = [];
+  const untrackedItems = [];
   const seenKeys = new Set();
   const driftWarnings = [];
   const driftSkipped = [];
+  const staleImplementedInWarnings = [];
+  const commitChangedFilesCache = new Map();
 
   for (const cat of progress.categories) {
     for (const item of cat.items) {
-      if (item.parity === undefined) continue;
+      if (item.parity === undefined) {
+        untrackedItems.push(`${cat.name}/${item.name}`);
+        continue;
+      }
       const key = `${cat.name}/${item.name}`;
       const parity = item.parity;
       seenKeys.add(key);
@@ -337,14 +488,30 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
       if (parity.docs !== undefined) {
         assert.ok(Array.isArray(parity.docs), `${key}.parity.docs: must be array`);
         for (let i = 0; i < parity.docs.length; i += 1) {
-          assertExactCasePathExists(parity.docs[i], root, `${key}.parity.docs[${i}]`);
+          pathChecker.assertExists(parity.docs[i], `${key}.parity.docs[${i}]`);
         }
       }
 
-      // Verify existing item.implementedIn paths exist with exact case
+      // Check item.implementedIn paths: strict hard error for curated items (any non-seeded aspect or RSProx citation),
+      // explicit warning for pre-existing dead paths on purely seeded-from-docs items.
       const implFiles = Array.isArray(item.implementedIn) ? item.implementedIn : [];
+      const isCuratedItem =
+        Array.isArray(parity.aspects) &&
+        parity.aspects.some(
+          a => a && (a.provenance !== 'seeded-from-docs' || (Array.isArray(a.rsprox) && a.rsprox.length > 0)),
+        );
+      const normalizedImplFiles = [];
       for (let i = 0; i < implFiles.length; i += 1) {
-        assertExactCasePathExists(implFiles[i], root, `${key}.implementedIn[${i}]`);
+        const res = pathChecker.check(implFiles[i], { allowDirectory: true });
+        if (res.ok) {
+          normalizedImplFiles.push(res.normalized);
+        } else if (isCuratedItem) {
+          assert.fail(`${key}.implementedIn[${i}]: ${res.reason}`);
+        } else {
+          staleImplementedInWarnings.push({ key, path: implFiles[i], reason: res.reason });
+          const cleanMissing = typeof implFiles[i] === 'string' ? implFiles[i].replace(/\/+$/, '') : '';
+          if (cleanMissing) normalizedImplFiles.push(cleanMissing);
+        }
       }
 
       // Verify matching generated entry
@@ -379,26 +546,40 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
         if (!gitAvailable) {
           driftSkipped.push(`${key}: git unavailable on PATH`);
         } else {
-          let commitPresent = false;
-          try {
-            execFileSync('git', ['cat-file', '-e', `${parity.verifiedCommit}^{commit}`], { cwd: root, stdio: 'pipe' });
-            commitPresent = true;
-          } catch {
+          if (!commitChangedFilesCache.has(parity.verifiedCommit)) {
+            let changedSet = null;
+            try {
+              execFileSync('git', ['cat-file', '-e', `${parity.verifiedCommit}^{commit}`], { cwd: root, stdio: 'pipe' });
+              const raw = execFileSync('git', ['diff', '--name-only', `${parity.verifiedCommit}..HEAD`], {
+                cwd: root,
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+              }).trim();
+              changedSet = new Set(raw ? raw.split(/\r?\n/).filter(Boolean) : []);
+            } catch {
+              changedSet = null;
+            }
+            commitChangedFilesCache.set(parity.verifiedCommit, changedSet);
+          }
+          const changedSet = commitChangedFilesCache.get(parity.verifiedCommit);
+          if (changedSet === null) {
             driftSkipped.push(
               `${key}: verifiedCommit ${parity.verifiedCommit.slice(0, 12)} not in local history${shallow ? ' (shallow clone)' : ''}`,
             );
-          }
-          if (commitPresent) {
-            const boundPaths = [...new Set([...implFiles, ...(parity.docs ?? [])])];
-            if (boundPaths.length > 0) {
-              const changed = execFileSync(
-                'git',
-                ['diff', '--name-only', `${parity.verifiedCommit}..HEAD`, '--', ...boundPaths],
-                { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-              ).trim();
-              if (changed) {
-                const count = changed.split(/\r?\n/).length;
-                driftWarnings.push(`${key}: ${count} bound file(s) changed since ${parity.verifiedCommit.slice(0, 12)}`);
+          } else {
+            const boundPaths = [...new Set([...normalizedImplFiles, ...(parity.docs ?? [])])];
+            if (boundPaths.length > 0 && changedSet.size > 0) {
+              const matched = new Set();
+              for (const changedFile of changedSet) {
+                for (const bound of boundPaths) {
+                  if (changedFile === bound || changedFile.startsWith(`${bound}/`)) {
+                    matched.add(changedFile);
+                    break;
+                  }
+                }
+              }
+              if (matched.size > 0) {
+                driftWarnings.push(`${key}: ${matched.size} bound file(s) changed since ${parity.verifiedCommit.slice(0, 12)}`);
               }
             }
           }
@@ -501,7 +682,7 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
             assert.ok(typeof cap.excerptRef === 'string' && cap.excerptRef.trim().length > 0, `${capLabel}.excerptRef: non-empty string`);
             if (!PUBLIC_URL_RE.test(cap.excerptRef)) {
               const pathPart = cap.excerptRef.split('#')[0];
-              assertExactCasePathExists(pathPart, root, `${capLabel}.excerptRef`);
+              pathChecker.assertExists(pathPart, `${capLabel}.excerptRef`);
             }
           }
 
@@ -566,25 +747,46 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, che
     assert.ok(seenKeys.has(genKey), `generated-index.json contains stale entry "${genKey}" with no item.parity in osrs-progress.json`);
   }
 
+  let censusSummary = null;
+  if (existsSync(resolvedCensusPath)) {
+    censusSummary = readJsonStrict(resolvedCensusPath, 'docs/parity/censuses/summary.json');
+    validateCensusSummary(censusSummary, currentCacheTarget, trackedItems.length);
+  }
+
+  let protocolAndEngine = null;
+  if (existsSync(resolvedProtocolPath)) {
+    protocolAndEngine = readJsonStrict(resolvedProtocolPath, 'docs/parity/protocol-and-engine.json');
+    validateProtocolAndEngine(protocolAndEngine, currentCacheTarget, pathChecker);
+  }
+
   return {
     trackedItems,
+    untrackedItems,
     generatedDate: generated.generatedDate,
     indexStaleWarning,
     currentCacheTarget,
     driftWarnings,
     driftSkipped,
+    staleImplementedInWarnings,
     shallow,
+    censusSummary,
+    protocolAndEngine,
   };
 }
 
 export function formatReport({
   trackedItems,
+  untrackedItems = [],
   generatedDate,
   indexStaleWarning = null,
   currentCacheTarget,
   driftWarnings = [],
   driftSkipped = [],
+  staleImplementedInWarnings = [],
   shallow = false,
+  censusSummary = null,
+  protocolAndEngine = null,
+  fullQueues = false,
 }) {
   const aspectCounts = Object.fromEntries([...VALID_STATES].map(s => [s, 0]));
   let totalAspects = 0;
@@ -592,6 +794,8 @@ export function formatReport({
   let variantModeAspects = 0;
   const captureNeeded = [];
   const captureReady = [];
+  const textMentionLeads = [];
+  const missingWikiItems = [];
   const staleAspects = [];
   const wikiStaleAlerts = [];
   const undatedCaptureAlerts = [];
@@ -599,6 +803,9 @@ export function formatReport({
   for (const { category, name, parity, generated } of trackedItems) {
     let hasNonFullAspect = false;
     const latestWikiChange = generated.wiki.latestChangeDate;
+    if (generated.wiki.revid === null) {
+      missingWikiItems.push({ category, name, url: generated.wiki.url });
+    }
 
     for (const aspect of parity.aspects) {
       totalAspects += 1;
@@ -661,12 +868,13 @@ export function formatReport({
       });
     }
     const pa = generated.publicArchive;
+    const hasTypedIdHint = parity.searchHints.some(h => !h.toLowerCase().startsWith('text:'));
     if (hasNonFullAspect && pa.qualifyingHits > 0) {
       const predatesWiki =
         Boolean(latestWikiChange) &&
         Boolean(pa.newestQualifyingDate) &&
         pa.newestQualifyingDate < latestWikiChange;
-      captureReady.push({
+      const entry = {
         category,
         name,
         qualifyingHits: pa.qualifyingHits,
@@ -674,7 +882,12 @@ export function formatReport({
         newestDate: pa.newestQualifyingDate,
         predatesWiki,
         wikiChangeDate: latestWikiChange,
-      });
+      };
+      if (hasTypedIdHint) {
+        captureReady.push(entry);
+      } else {
+        textMentionLeads.push(entry);
+      }
     }
   }
 
@@ -688,6 +901,10 @@ export function formatReport({
   const rsproxFull = aspectCounts['rsprox-full'];
   const pct = n => (mainModeAspects === 0 ? '0.0%' : `${((n / mainModeAspects) * 100).toFixed(1)}%`);
 
+  const queueLimit = fullQueues ? Infinity : 15;
+  const readyShown = captureReady.slice(0, queueLimit);
+  const neededShown = captureNeeded.slice(0, queueLimit);
+
   const lines = [
     `TSPS 1:1 Parity Ledger Report (index generated: ${generatedDate}, cache target: ${currentCacheTarget ?? 'unknown'})`,
     `Parity-tracked items: ${trackedItems.length} | Aspects: ${totalAspects} (main-mode: ${mainModeAspects}, mode-variants: ${variantModeAspects})`,
@@ -698,23 +915,80 @@ export function formatReport({
     `  3. RSProx Capture-Backed: ${rsproxCaptureBacked}/${mainModeAspects} (${pct(rsproxCaptureBacked)})`,
     `  Audited 1:1 complete (RSProx Full): ${rsproxFull}/${mainModeAspects} (${pct(rsproxFull)})`,
     `  (unimplemented=${aspectCounts.unimplemented}, unverified=${aspectCounts.unverified}, known-divergence=${aspectCounts['known-divergence']}, stale=${aspectCounts.stale})`,
+  ];
+
+  if (censusSummary) {
+    const n = censusSummary.npcs;
+    const iw = censusSummary.itemsAndWeapons;
+    const wa = censusSummary.worldAndAudio;
+    const fmtPct = v => Number(v).toFixed(1);
+    lines.push(
+      '',
+      'Entity & Data Census Highlights (docs/parity/censuses/summary.json):',
+      `  NPCs: ${n.uniqueSpawnedNpcIds} unique numeric spawned (${n.totalSpawnEntries} spawns, ${n.keyedSpawnEntries} keyed), ${n.spawnedMonsterIds}/${n.monstersCompleteCount} spawned monsters`,
+      `    - RSProx captured animations: ${n.capturedAnimations.coveringSpawnedMonsters}/${n.spawnedMonsterIds} spawned monsters (${fmtPct(n.capturedAnimations.coveringSpawnedMonstersPct)}%)`,
+      `    - RSProx captured death ticks: ${n.capturedDeathTicks.coveringSpawnedMonsters}/${n.spawnedMonsterIds} spawned monsters (${fmtPct(n.capturedDeathTicks.coveringSpawnedMonstersPct)}%)`,
+      `    - RSProx captured combat sounds: ${n.capturedCombatSounds.coveringSpawnedMonsters}/${n.spawnedMonsterIds} spawned monsters (${fmtPct(n.capturedCombatSounds.coveringSpawnedMonstersPct)}%)`,
+      `    - NPC examines: ${n.examines.coveringSpawned}/${n.uniqueSpawnedNpcIds} spawned (${fmtPct(n.examines.coveringSpawnedPct)}%) | Dialogue index: ${n.dialogueIndex.coveringSpawned}/${n.uniqueSpawnedNpcIds} (${fmtPct(n.dialogueIndex.coveringSpawnedPct)}%)`,
+      `    - Audit CSV rows (see docs/audits/npc-wander-and-aggression.md for applied status): ${n.auditCsvRowCounts.npcWanderFindingsCsvRows} rows`,
+      `  Items & Weapons: ${iw.itemGameplayTotal} gameplay items, ${iw.weaponStatsTotal} weapon-stats | Audit CSV rows (see docs/audits/weapons.md): ${iw.auditCsvRowCounts.weaponCensusFindingsCsvRows} findings rows, ${iw.auditCsvRowCounts.weaponStanceUnverifiedCsvRows} unverified stance rows`,
+      `  World & Audio: ${wa.objectExaminesTotal} object examines, ${wa.shopsTotal} shops, ${wa.groundItemsTotal} ground items, ${wa.musicAreasTotal} music areas, ${wa.interfaceLayoutsTotal} interface layouts`,
+    );
+  }
+
+  if (protocolAndEngine) {
+    const protoCounts = Object.fromEntries([...VALID_STATES].map(s => [s, 0]));
+    for (const entry of protocolAndEngine.entries) {
+      protoCounts[entry.state] += 1;
+    }
+    const openGaps = protocolAndEngine.entries.filter(e => e.state === 'unimplemented');
+    const stateSummary = [...VALID_STATES].map(s => `${s}=${protoCounts[s]}`).join(', ');
+    lines.push(
+      '',
+      `Protocol & Engine Parity (docs/parity/protocol-and-engine.json, ${protocolAndEngine.entries.length} entries, reconciled ${protocolAndEngine.reconciledDate} rev ${protocolAndEngine.reconciledRevision}):`,
+      `  States: ${stateSummary}`,
+      `  Unimplemented protocol slices (${openGaps.length}): ${openGaps.map(e => e.name).join('; ')}`,
+    );
+  }
+
+  lines.push(
     '',
-    `Capture Ready Queue (generated from rsprox.net, ${captureReady.length} items):`,
-    ...(captureReady.length > 0
-      ? captureReady.map(
+    `Capture Ready Queue (typed-id hits on rsprox.net, ${captureReady.length} items):`,
+    ...(readyShown.length > 0
+      ? readyShown.map(
           entry =>
             `  - [${entry.category}] ${entry.name}: ${entry.qualifyingHits} qualifying hit(s) on rsprox.net (newest id=${entry.newestId ?? 'unknown'}, date=${entry.newestDate ?? 'unknown'}${entry.predatesWiki ? `; predates Wiki change ${entry.wikiChangeDate}` : ''})`,
         )
       : ['  (none)']),
-    '',
-    `Capture Needed Queue (${captureNeeded.length} items):`,
-  ];
+  );
+  if (captureReady.length > readyShown.length) {
+    lines.push(`  ... and ${captureReady.length - readyShown.length} more (pass --full-queues to list all)`);
+  }
 
-  for (const entry of captureNeeded) {
+  if (textMentionLeads.length > 0) {
+    const textShown = textMentionLeads.slice(0, fullQueues ? Infinity : 10);
+    lines.push(
+      '',
+      `Unverified Text-Mention Leads (text:-only hints; replace with typed IDs before auditing, ${textMentionLeads.length} items):`,
+      ...textShown.map(
+        entry =>
+          `  - [${entry.category}] ${entry.name}: ${entry.qualifyingHits} text-match hit(s) (newest id=${entry.newestId ?? 'unknown'}, date=${entry.newestDate ?? 'unknown'})`,
+      ),
+    );
+    if (textMentionLeads.length > textShown.length) {
+      lines.push(`  ... and ${textMentionLeads.length - textShown.length} more (pass --full-queues to list all)`);
+    }
+  }
+
+  lines.push('', `Capture Needed Queue (${captureNeeded.length} items):`);
+  for (const entry of neededShown) {
     lines.push(`  - [${entry.category}] ${entry.name} (${entry.targetMode}) | hints: ${entry.hints.join(', ')}`);
     for (const step of entry.steps) {
       lines.push(`      * ${step}`);
     }
+  }
+  if (captureNeeded.length > neededShown.length) {
+    lines.push(`  ... and ${captureNeeded.length - neededShown.length} more (pass --full-queues to list all)`);
   }
 
   lines.push('', 'Stale, Wiki-Update & Drift Status:');
@@ -755,13 +1029,35 @@ export function formatReport({
       lines.push(`    - ${skip}`);
     }
   }
+  if (untrackedItems.length > 0) {
+    lines.push(`  Inventory items without parity block (${untrackedItems.length}): ${untrackedItems.slice(0, 10).join(', ')}${untrackedItems.length > 10 ? ` ... and ${untrackedItems.length - 10} more` : ''}`);
+  }
+  if (missingWikiItems.length > 0) {
+    lines.push(`  Unresolved OSRS Wiki URLs (${missingWikiItems.length}):`);
+    for (const m of missingWikiItems) {
+      lines.push(`    - [${m.category}] ${m.name}: ${m.url}`);
+    }
+  }
+  if (staleImplementedInWarnings.length > 0) {
+    const shownStale = staleImplementedInWarnings.slice(0, queueLimit);
+    lines.push(`  Stale implementedIn paths in osrs-progress.json (${staleImplementedInWarnings.length}):`);
+    for (const w of shownStale) {
+      lines.push(`    - ${w.key}: ${w.path}`);
+    }
+    if (staleImplementedInWarnings.length > shownStale.length) {
+      lines.push(`    ... and ${staleImplementedInWarnings.length - shownStale.length} more (pass --full-queues to list all)`);
+    }
+  }
   if (
     !indexStaleWarning &&
+    untrackedItems.length === 0 &&
+    missingWikiItems.length === 0 &&
     staleAspects.length === 0 &&
     wikiStaleAlerts.length === 0 &&
     undatedCaptureAlerts.length === 0 &&
     driftWarnings.length === 0 &&
-    driftSkipped.length === 0
+    driftSkipped.length === 0 &&
+    staleImplementedInWarnings.length === 0
   ) {
     lines.push('  (none)');
   }
@@ -770,26 +1066,34 @@ export function formatReport({
 }
 
 function main() {
-  const knownFlags = new Set(['--report', '--check-drift']);
+  const knownFlags = new Set(['--report', '--check-drift', '--full-queues']);
   const rawArgs = process.argv.slice(2);
   for (const arg of rawArgs) {
     if (!knownFlags.has(arg)) {
-      console.error(`Unknown argument: ${arg}\nUsage: node scripts/check-parity-ledger.mjs [--report] [--check-drift]`);
+      console.error(`Unknown argument: ${arg}\nUsage: node scripts/check-parity-ledger.mjs [--report] [--check-drift] [--full-queues]`);
       process.exit(2);
     }
   }
   const args = new Set(rawArgs);
   const checkDrift = args.has('--check-drift');
   const report = args.has('--report');
+  const fullQueues = args.has('--full-queues');
   const result = validateLedger({ checkDrift });
   const aspectCount = result.trackedItems.reduce((sum, it) => sum + it.parity.aspects.length, 0);
 
   if (report) {
-    console.log(formatReport(result));
+    console.log(formatReport({ ...result, fullQueues }));
   } else {
+    const extras = [];
+    if (result.censusSummary) extras.push('census summary');
+    if (result.protocolAndEngine) extras.push(`${result.protocolAndEngine.entries.length} protocol/engine entries`);
+    const extraSuffix = extras.length > 0 ? `, plus ${extras.join(' and ')}` : '';
     console.log(
-      `Parity ledger valid: ${result.trackedItems.length} parity-tracked items, ${aspectCount} aspects (index ${result.generatedDate}).`,
+      `Parity ledger valid: ${result.trackedItems.length} parity-tracked items, ${aspectCount} aspects (index ${result.generatedDate})${extraSuffix}.`,
     );
+    if (result.staleImplementedInWarnings.length > 0) {
+      console.log(`Note: ${result.staleImplementedInWarnings.length} pre-existing stale implementedIn path(s) in osrs-progress.json (use --report to inspect).`);
+    }
     if (checkDrift) {
       if (result.driftWarnings.length > 0) {
         console.log(`Drift warnings (${result.driftWarnings.length}):`);

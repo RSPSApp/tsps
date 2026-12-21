@@ -92,6 +92,15 @@ const TAIL = {
   safe: [[2273, 3072], [2272, 3072], [2264, 3072], [2263, 3072]],
   /** Near-Reality: in rotations 1 and 2 the first swing never reaches this tile on the north-east tip. */
   firstSwingSafe: [2274, 3077],
+  /**
+   * rsprox 241/911521 (112 of 114 swings; 30 of 31 in 234/3276, 237/1157, 237/1161): the strike
+   * sound 2720 is never on the player's tile. It plays beside Zulrah's centre, on the side the
+   * player stands: 5 tiles out and 1 up (5806) or down (5807) on the east, the reverse on the
+   * west; 4 out and 2 up when the player stands in the north row (y 3077+) within 1 tile of
+   * that corner.
+   */
+  soundRing: { out: 5, up: 1 },
+  soundCorner: { out: 4, up: 2, fromY: 3077 },
 };
 
 let StyleMethod = null;
@@ -455,13 +464,26 @@ class ZulrahFight {
     this.tailAnim = anim ?? ANIM.TAIL_RIGHT;
   }
 
+  /** Where the strike's sound plays: not the aimed tile (see TAIL.soundRing). */
+  tailSoundTile(aimed) {
+    const centre = centreOf(this.zulrah);
+    const east = aimed.getX() > centre.x;
+    const side = east ? 1 : -1;
+    const { soundRing: ring, soundCorner: corner } = TAIL;
+    if (aimed.getY() >= corner.fromY && Math.abs(aimed.getX() - (centre.x + side * corner.out)) <= 1) {
+      return { x: centre.x + side * corner.out, y: centre.y + corner.up };
+    }
+    const up = (this.tailAnim === ANIM.TAIL_LEFT ? 1 : -1) * side;
+    return { x: centre.x + side * ring.out, y: centre.y + up * ring.up };
+  }
+
   strikeTail(first = false) {
     const { RegionManager } = Shared.core();
     const player = this.player;
     const here = player.getLocation();
     const target = this.tailTarget;
     if (!target || player.getHitpoints() <= 0) return;
-    Shared.areaSound(player, Shared.SOUND.TAIL_STRIKE, target);
+    Shared.areaSound(player, Shared.SOUND.TAIL_STRIKE, this.tailSoundTile(target));
     if (Math.abs(here.getX() - target.getX()) > 1 || Math.abs(here.getY() - target.getY()) > 1) return;
     if (TAIL.safe.some(([x, y]) => here.getX() === x && here.getY() === y)) return;
     const [sx, sy] = TAIL.firstSwingSafe;

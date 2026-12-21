@@ -366694,7 +366694,447 @@
               ]
             },
             {
-              "text": "Yes, I would like some rope."
+              "text": "Could you make other things apart from rope?",
+              "condition": "If the player needs a wig for Prince Ali Rescue:",
+              "steps": [
+                {
+                  "player": "Could you make other things apart from rope?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "I'm sure I can. What are you thinking of?",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Could you knit me a sweater?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "nZYANQ"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "How about some sort of wig?",
+                      "steps": [
+                        {
+                          "player": "How about some sort of wig?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Well... that's an interesting thought. Yes, I think I could do something. Give me three balls of wool and I might be able to do it.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player does not have three balls of wool:",
+                          "steps": [
+                            {
+                              "player": "Great, I will get some. I think a wig would be useful."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ],
+                          "id": "5YpQbo"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has three balls of wool:",
+                          "steps": [
+                            {
+                              "type": "choice",
+                              "options": [
+                                {
+                                  "text": "I have them here. Please make me a wig.",
+                                  "steps": [
+                                    {
+                                      "player": "I have them here. Please make me a wig."
+                                    },
+                                    {
+                                      "type": "line",
+                                      "speaker": "Ned",
+                                      "text": "Okay, I'll have a go.",
+                                      "speaker_ids": [
+                                        824,
+                                        4280,
+                                        5864
+                                      ]
+                                    },
+                                    {
+                                      "type": "message",
+                                      "text": "Ned gives you a pretty good wig.",
+                                      "id": "CKwuUH"
+                                    },
+                                    {
+                                      "type": "line",
+                                      "speaker": "Ned",
+                                      "text": "Here you go. How's that for a quick effort? Not bad I think!",
+                                      "speaker_ids": [
+                                        824,
+                                        4280,
+                                        5864
+                                      ]
+                                    },
+                                    {
+                                      "player": "Thanks Ned. There's more to you than meets the eye."
+                                    },
+                                    {
+                                      "type": "end"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "id": "jNoe_c"
+                        },
+                        {
+                          "type": "choice",
+                          "options": [
+                            {
+                              "text": "Actually, I don't need one right now.",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "MR93dE"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Could you repair the arrow holes in the back of my shirt?",
+                      "steps": [
+                        {
+                          "player": "Could you repair the arrow holes in the back of my shirt?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Ah yes, it's a tough world these days. There's a few brave enough to attack from ten metres away.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "message",
+                          "text": "Ned pulls out a needle and attacks your shirt.",
+                          "id": "VVki2D"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "There you go, good as new.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Thanks Ned. Maybe next time they will attack me face to face."
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Actually, I don't need anything.",
+                      "steps": [
+                        {
+                          "player": "Actually, I don't need anything."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "id": "jfC8IZ"
+            },
+            {
+              "text": "Yes, I would like some rope.",
+              "steps": [
+                {
+                  "player": "Yes, I would like some rope."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Well, I can sell you some rope for 15 coins. Or I can be making you some if you gets me 4 balls of wool. I strands them together I does, makes em strong.",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "player": "You make rope from wool?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Of course you can!",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "player": "I thought you needed hemp or jute."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Do you want some rope or not?",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Okay, please sell me some rope.",
+                      "steps": [
+                        {
+                          "type": "condition",
+                          "text": "If the player doesn't have 15 coins:",
+                          "steps": [
+                            {
+                              "type": "message",
+                              "text": "You don't have enough coins to buy any rope!",
+                              "id": "tU8YgL"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "continues",
+                                  "id": "s9z0lO"
+                                }
+                              ],
+                              "id": "IbK9Jf"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has not completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ],
+                              "id": "dLz-Se"
+                            }
+                          ],
+                          "id": "Vdg9ko"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has 15 coins:",
+                          "steps": [
+                            {
+                              "player": "Okay, please sell me some rope."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Ned",
+                              "text": "There you go, finest rope in Gielinor.",
+                              "speaker_ids": [
+                                824,
+                                4280,
+                                5864
+                              ]
+                            },
+                            {
+                              "type": "message",
+                              "text": "You hand Ned 15 coins. Ned gives you a coil of rope.",
+                              "id": "iAbPH4"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "continues",
+                                  "id": "UsrLjU"
+                                }
+                              ],
+                              "id": "HRLdKq"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has not completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ],
+                              "id": "KuAGDP"
+                            }
+                          ],
+                          "id": "c-c-Yc"
+                        },
+                        {
+                          "player": "Thanks. Hmmm, do you know something? This rope has a funny smell."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Really?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Yes, It reminds me of...yaks. I was travelling in the Fremennik Isles recently and, do you know what? They made rope out of yak's hair."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "What a coincidence?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "There was a lady over there who sold wool, she said she traded rope for the wool."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Who would have thought it?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "I don't think you make rope at all. I think you trade balls of wool for rope."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Oh, I confess. You have found the truth. I used to make the rope myself, but my fingers aren't as nimble as they used to be and so many people wanted my rope. Demand was so high I had to find another",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "source. But I couldn't tell anyone since Ned's Handmade Rope (100% Wool) is a high profile brand now.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Yes, well, the wool is still pretty good, though yak hair makes fine rope. I don't suppose any harm will come of it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "JK7F25"
+                            }
+                          ],
+                          "id": "XCSVv3"
+                        },
+                        {
+                          "player": "Well, it's always good to keep on the good side of a sailor. Your secret is safe with me."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "O8Z4hz"
+                            }
+                          ],
+                          "id": "PNswI5"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Oh, if you're in the Isles again, tell Jofridr that her Neddie will be there soon.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "I will do that!"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I have some balls of wool. Could you make me some rope?",
+                      "condition": "If the player has 4 balls of wool:",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "uWhDUc"
+                        }
+                      ],
+                      "id": "nTfH1T"
+                    },
+                    {
+                      "text": "That's a little more than I want to pay.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "-8XPrr"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I will go and get some wool.",
+                      "condition": "If the player does not have 4 balls of wool:",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "Nhvf2z"
+                        }
+                      ],
+                      "id": "B-1eaJ"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "text": "No thanks, Ned. I don't need any."
@@ -366846,7 +367286,447 @@
               ]
             },
             {
-              "text": "Yes, I would like some rope."
+              "text": "Could you make other things apart from rope?",
+              "condition": "If the player needs a wig for Prince Ali Rescue:",
+              "steps": [
+                {
+                  "player": "Could you make other things apart from rope?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "I'm sure I can. What are you thinking of?",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Could you knit me a sweater?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "nZYANQ"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "How about some sort of wig?",
+                      "steps": [
+                        {
+                          "player": "How about some sort of wig?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Well... that's an interesting thought. Yes, I think I could do something. Give me three balls of wool and I might be able to do it.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player does not have three balls of wool:",
+                          "steps": [
+                            {
+                              "player": "Great, I will get some. I think a wig would be useful."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ],
+                          "id": "InSHWk"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has three balls of wool:",
+                          "steps": [
+                            {
+                              "type": "choice",
+                              "options": [
+                                {
+                                  "text": "I have them here. Please make me a wig.",
+                                  "steps": [
+                                    {
+                                      "player": "I have them here. Please make me a wig."
+                                    },
+                                    {
+                                      "type": "line",
+                                      "speaker": "Ned",
+                                      "text": "Okay, I'll have a go.",
+                                      "speaker_ids": [
+                                        824,
+                                        4280,
+                                        5864
+                                      ]
+                                    },
+                                    {
+                                      "type": "message",
+                                      "text": "Ned gives you a pretty good wig.",
+                                      "id": "3YHz-z"
+                                    },
+                                    {
+                                      "type": "line",
+                                      "speaker": "Ned",
+                                      "text": "Here you go. How's that for a quick effort? Not bad I think!",
+                                      "speaker_ids": [
+                                        824,
+                                        4280,
+                                        5864
+                                      ]
+                                    },
+                                    {
+                                      "player": "Thanks Ned. There's more to you than meets the eye."
+                                    },
+                                    {
+                                      "type": "end"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "id": "iqgPmW"
+                        },
+                        {
+                          "type": "choice",
+                          "options": [
+                            {
+                              "text": "Actually, I don't need one right now.",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "MR93dE"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Could you repair the arrow holes in the back of my shirt?",
+                      "steps": [
+                        {
+                          "player": "Could you repair the arrow holes in the back of my shirt?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Ah yes, it's a tough world these days. There's a few brave enough to attack from ten metres away.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "message",
+                          "text": "Ned pulls out a needle and attacks your shirt.",
+                          "id": "W3Ajun"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "There you go, good as new.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Thanks Ned. Maybe next time they will attack me face to face."
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Actually, I don't need anything.",
+                      "steps": [
+                        {
+                          "player": "Actually, I don't need anything."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "id": "RYZivd"
+            },
+            {
+              "text": "Yes, I would like some rope.",
+              "steps": [
+                {
+                  "player": "Yes, I would like some rope."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Well, I can sell you some rope for 15 coins. Or I can be making you some if you gets me 4 balls of wool. I strands them together I does, makes em strong.",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "player": "You make rope from wool?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Of course you can!",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "player": "I thought you needed hemp or jute."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Do you want some rope or not?",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Okay, please sell me some rope.",
+                      "steps": [
+                        {
+                          "type": "condition",
+                          "text": "If the player doesn't have 15 coins:",
+                          "steps": [
+                            {
+                              "type": "message",
+                              "text": "You don't have enough coins to buy any rope!",
+                              "id": "tU8YgL"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "continues",
+                                  "id": "s9z0lO"
+                                }
+                              ],
+                              "id": "IbK9Jf"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has not completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ],
+                              "id": "dLz-Se"
+                            }
+                          ],
+                          "id": "Vdg9ko"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has 15 coins:",
+                          "steps": [
+                            {
+                              "player": "Okay, please sell me some rope."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Ned",
+                              "text": "There you go, finest rope in Gielinor.",
+                              "speaker_ids": [
+                                824,
+                                4280,
+                                5864
+                              ]
+                            },
+                            {
+                              "type": "message",
+                              "text": "You hand Ned 15 coins. Ned gives you a coil of rope.",
+                              "id": "iAbPH4"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "continues",
+                                  "id": "UsrLjU"
+                                }
+                              ],
+                              "id": "HRLdKq"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has not completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ],
+                              "id": "KuAGDP"
+                            }
+                          ],
+                          "id": "c-c-Yc"
+                        },
+                        {
+                          "player": "Thanks. Hmmm, do you know something? This rope has a funny smell."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Really?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Yes, It reminds me of...yaks. I was travelling in the Fremennik Isles recently and, do you know what? They made rope out of yak's hair."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "What a coincidence?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "There was a lady over there who sold wool, she said she traded rope for the wool."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Who would have thought it?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "I don't think you make rope at all. I think you trade balls of wool for rope."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Oh, I confess. You have found the truth. I used to make the rope myself, but my fingers aren't as nimble as they used to be and so many people wanted my rope. Demand was so high I had to find another",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "source. But I couldn't tell anyone since Ned's Handmade Rope (100% Wool) is a high profile brand now.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Yes, well, the wool is still pretty good, though yak hair makes fine rope. I don't suppose any harm will come of it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "JK7F25"
+                            }
+                          ],
+                          "id": "XCSVv3"
+                        },
+                        {
+                          "player": "Well, it's always good to keep on the good side of a sailor. Your secret is safe with me."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "O8Z4hz"
+                            }
+                          ],
+                          "id": "PNswI5"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Oh, if you're in the Isles again, tell Jofridr that her Neddie will be there soon.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "I will do that!"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I have some balls of wool. Could you make me some rope?",
+                      "condition": "If the player has 4 balls of wool:",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "uWhDUc"
+                        }
+                      ],
+                      "id": "nTfH1T"
+                    },
+                    {
+                      "text": "That's a little more than I want to pay.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "-8XPrr"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I will go and get some wool.",
+                      "condition": "If the player does not have 4 balls of wool:",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "Nhvf2z"
+                        }
+                      ],
+                      "id": "B-1eaJ"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "text": "No thanks, Ned. I don't need any."
@@ -367420,7 +368300,273 @@
               ]
             },
             {
-              "text": "Yes, I would like some rope."
+              "text": "Yes, I would like some rope.",
+              "steps": [
+                {
+                  "player": "Yes, I would like some rope."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Well, I can sell you some rope for 15 coins. Or I can be making you some if you gets me 4 balls of wool. I strands them together I does, makes em strong.",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "player": "You make rope from wool?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Of course you can!",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "player": "I thought you needed hemp or jute."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Ned",
+                  "text": "Do you want some rope or not?",
+                  "speaker_ids": [
+                    824,
+                    4280,
+                    5864
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Okay, please sell me some rope.",
+                      "steps": [
+                        {
+                          "type": "condition",
+                          "text": "If the player doesn't have 15 coins:",
+                          "steps": [
+                            {
+                              "type": "message",
+                              "text": "You don't have enough coins to buy any rope!",
+                              "id": "tU8YgL"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "continues",
+                                  "id": "s9z0lO"
+                                }
+                              ],
+                              "id": "IbK9Jf"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has not completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ],
+                              "id": "dLz-Se"
+                            }
+                          ],
+                          "id": "Vdg9ko"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has 15 coins:",
+                          "steps": [
+                            {
+                              "player": "Okay, please sell me some rope."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Ned",
+                              "text": "There you go, finest rope in Gielinor.",
+                              "speaker_ids": [
+                                824,
+                                4280,
+                                5864
+                              ]
+                            },
+                            {
+                              "type": "message",
+                              "text": "You hand Ned 15 coins. Ned gives you a coil of rope.",
+                              "id": "iAbPH4"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "reference": "continues",
+                                  "id": "UsrLjU"
+                                }
+                              ],
+                              "id": "HRLdKq"
+                            },
+                            {
+                              "type": "condition",
+                              "text": "If the player has not completed the The Fremennik Isles quest:",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ],
+                              "id": "KuAGDP"
+                            }
+                          ],
+                          "id": "c-c-Yc"
+                        },
+                        {
+                          "player": "Thanks. Hmmm, do you know something? This rope has a funny smell."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Really?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Yes, It reminds me of...yaks. I was travelling in the Fremennik Isles recently and, do you know what? They made rope out of yak's hair."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "What a coincidence?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "There was a lady over there who sold wool, she said she traded rope for the wool."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Who would have thought it?",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "I don't think you make rope at all. I think you trade balls of wool for rope."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Oh, I confess. You have found the truth. I used to make the rope myself, but my fingers aren't as nimble as they used to be and so many people wanted my rope. Demand was so high I had to find another",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "source. But I couldn't tell anyone since Ned's Handmade Rope (100% Wool) is a high profile brand now.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "Yes, well, the wool is still pretty good, though yak hair makes fine rope. I don't suppose any harm will come of it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "JK7F25"
+                            }
+                          ],
+                          "id": "XCSVv3"
+                        },
+                        {
+                          "player": "Well, it's always good to keep on the good side of a sailor. Your secret is safe with me."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has inventory space:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "O8Z4hz"
+                            }
+                          ],
+                          "id": "PNswI5"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Ned",
+                          "text": "Oh, if you're in the Isles again, tell Jofridr that her Neddie will be there soon.",
+                          "speaker_ids": [
+                            824,
+                            4280,
+                            5864
+                          ]
+                        },
+                        {
+                          "player": "I will do that!"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I have some balls of wool. Could you make me some rope?",
+                      "condition": "If the player has 4 balls of wool:",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "uWhDUc"
+                        }
+                      ],
+                      "id": "nTfH1T"
+                    },
+                    {
+                      "text": "That's a little more than I want to pay.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "-8XPrr"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I will go and get some wool.",
+                      "condition": "If the player does not have 4 balls of wool:",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "Nhvf2z"
+                        }
+                      ],
+                      "id": "B-1eaJ"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "text": "No thanks, Ned. I don't need any."
@@ -368494,6 +369640,116 @@
           "type": "line",
           "speaker": "Ned",
           "text": "You'd better go find it, then. I'm not going to go sailing off without a map to show me where to head!",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        }
+      ],
+      "nZYANQ": [
+        {
+          "player": "Could you knit me a sweater?"
+        },
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "Do I look like a member of a sewing circle? Be off wi' you. I have fought monsters that would turn your hair blue.",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "I don't need to be laughed at just 'cos I'm getting a bit old.",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        }
+      ],
+      "MR93dE": [
+        {
+          "player": "Actually, I don't need one right now."
+        },
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "Fair enough.",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        }
+      ],
+      "JK7F25": [
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "Thanks. Here take this, a free sample! Please, don't tell anyone.",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        }
+      ],
+      "O8Z4hz": [
+        {
+          "type": "action",
+          "action": "receive",
+          "text": "rope",
+          "id": "337_6B"
+        }
+      ],
+      "uWhDUc": [
+        {
+          "player": "I have some balls of wool. Could you make me some rope?"
+        },
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "Sure I can.",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        },
+        {
+          "type": "message",
+          "text": "You hand over 4 balls of wool. Ned gives you a coil of rope.",
+          "id": "pCcGIe"
+        }
+      ],
+      "-8XPrr": [
+        {
+          "player": "That's a little more than I want to pay."
+        },
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "Well, if you ever need rope that's the price. Sorry. An old sailor needs money for a little drop o' rum.",
+          "speaker_ids": [
+            824,
+            4280,
+            5864
+          ]
+        }
+      ],
+      "Nhvf2z": [
+        {
+          "player": "I will go and get some wool."
+        },
+        {
+          "type": "line",
+          "speaker": "Ned",
+          "text": "Aye, you do that. Remember, it takes 4 balls of wool to make strong rope.",
           "speaker_ids": [
             824,
             4280,
@@ -884719,7 +885975,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-c7e54f931da99b6e"
+                              "branch": "jump-9e5ce21aee745d07"
                             }
                           ]
                         }
@@ -884728,6 +885984,145 @@
                   ]
                 }
               ]
+            },
+            {
+              "text": "Could you make other things apart from rope?",
+              "condition": "If the player needs a wig for Prince Ali Rescue:",
+              "steps": [
+                {
+                  "player": "Could you make other things apart from rope?"
+                },
+                {
+                  "npc": "I'm sure I can. What are you thinking of?"
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Could you knit me a sweater?",
+                      "steps": [
+                        {
+                          "player": "Could you knit me a sweater?"
+                        },
+                        {
+                          "npc": "Do I look like a member of a sewing circle? Be off wi' you. I have fought monsters that would turn your hair blue."
+                        },
+                        {
+                          "npc": "I don't need to be laughed at just 'cos I'm getting a bit old."
+                        }
+                      ]
+                    },
+                    {
+                      "text": "How about some sort of wig?",
+                      "steps": [
+                        {
+                          "player": "How about some sort of wig?"
+                        },
+                        {
+                          "npc": "Well... that's an interesting thought. Yes, I think I could do something. Give me three balls of wool and I might be able to do it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player does not have three balls of wool:",
+                          "steps": [
+                            {
+                              "player": "Great, I will get some. I think a wig would be useful."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ],
+                          "id": "S6Wk50"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player has three balls of wool:",
+                          "steps": [
+                            {
+                              "type": "choice",
+                              "options": [
+                                {
+                                  "text": "I have them here. Please make me a wig.",
+                                  "steps": [
+                                    {
+                                      "player": "I have them here. Please make me a wig."
+                                    },
+                                    {
+                                      "npc": "Okay, I'll have a go."
+                                    },
+                                    {
+                                      "type": "message",
+                                      "text": "Ned gives you a pretty good wig.",
+                                      "id": "TtiBoa"
+                                    },
+                                    {
+                                      "npc": "Here you go. How's that for a quick effort? Not bad I think!"
+                                    },
+                                    {
+                                      "player": "Thanks Ned. There's more to you than meets the eye."
+                                    },
+                                    {
+                                      "type": "end"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "id": "DvjKiV"
+                        },
+                        {
+                          "type": "choice",
+                          "options": [
+                            {
+                              "text": "Actually, I don't need one right now.",
+                              "steps": [
+                                {
+                                  "player": "Actually, I don't need one right now."
+                                },
+                                {
+                                  "npc": "Fair enough."
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Could you repair the arrow holes in the back of my shirt?",
+                      "steps": [
+                        {
+                          "player": "Could you repair the arrow holes in the back of my shirt?"
+                        },
+                        {
+                          "npc": "Ah yes, it's a tough world these days. There's a few brave enough to attack from ten metres away."
+                        },
+                        {
+                          "type": "message",
+                          "text": "Ned pulls out a needle and attacks your shirt.",
+                          "id": "6jD3jB"
+                        },
+                        {
+                          "npc": "There you go, good as new."
+                        },
+                        {
+                          "player": "Thanks Ned. Maybe next time they will attack me face to face."
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Actually, I don't need anything.",
+                      "steps": [
+                        {
+                          "player": "Actually, I don't need anything."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "id": "8s64ZN"
             },
             {
               "text": "Yes, I would like some rope.",
@@ -884941,10 +886336,10 @@
               ]
             },
             {
-              "text": "No thanks Ned, I don't need any.",
+              "text": "No thanks, Ned. I don't need any.",
               "steps": [
                 {
-                  "player": "No thanks Ned, I don't need any."
+                  "player": "No thanks, Ned. I don't need any."
                 },
                 {
                   "npc": "Well, old Neddy is always here if you do. Tell your friends. I can always be using the business."
@@ -885232,10 +886627,7 @@
           ]
         }
       ],
-      "jump-c7e54f931da99b6e": [
-        {
-          "player": "No thanks Ned, I don't need any."
-        },
+      "jump-9e5ce21aee745d07": [
         {
           "npc": "Well, old Neddy is always here if you do. Tell your friends. I can always be using the business."
         },

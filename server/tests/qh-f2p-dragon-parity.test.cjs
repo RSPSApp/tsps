@@ -920,10 +920,12 @@ test('Dragon Slayer Ned selector defers to Prince Ali wig while preserving DS vo
   const isPrinceWig = choice => choice?.page === 'Prince Ali Rescue'
     && choice.variant === 'preparations-for-rescue-talking-to-ned';
 
-  // DS complete must never permanently shadow the reachable Prince wig request.
+  // DS complete plays Ned's own post-quest page, which carries the wig request while Prince needs it
+  // (rsprox 900240); the Prince page never replaces it, so the Crandor question stays.
   const complete = player();
   setStages(complete, 10, 20);
-  assert.ok(isPrinceWig(pick(complete)), 'DS complete defers Ned to Prince wig');
+  assert.deepEqual(pick(complete), { page: 'Ned', variant: 'standard-dialogue-after-completion-of-dragon-slayer-i' },
+    'DS complete keeps Ned\'s post-quest page while the wig is needed');
 
   const crandor = player();
   setStages(crandor, 8, 20);
@@ -947,7 +949,8 @@ test('Dragon Slayer Ned selector defers to Prince Ali wig while preserving DS vo
   const early = player();
   setStages(early, 2, 20);
   early.moveTo(new core.Location(3098, 3257, 0));
-  assert.ok(isPrinceWig(pick(early)), 'active DS instructions defer to a missing Prince wig');
+  assert.deepEqual(pick(early), { page: 'Dragon Slayer I', variant: 'an-old-crandorian-ship-finding-a-willing-captain-ned' },
+    'the DS pages up to the map carry the wig request themselves (rsprox 921038)');
 
   const earlyWithWig = player();
   setStages(earlyWithWig, 2, 20);

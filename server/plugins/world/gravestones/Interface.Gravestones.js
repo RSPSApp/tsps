@@ -12,12 +12,12 @@ const Storage = require("./Storage.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const EXAMINE_OP = 10;
-/** All Settings "Show confirmation when paying for items from gravestone" (192), varbit
- * gravestone_disable_warning: asks while 0. The row's tick is inverted (struct param 1084), and live's retrieval
- * services set it to 1 for "don't ask me again" (rsprox 227/910463 t4123, 234/03279 t7919). */
+/**
+ * All Settings "Show confirmation when paying for items from gravestone" (192), varbit gravestone_disable_warning:
+ * the retrieval services ask while it is 0. A grave doesn't: rsprox 241/911393 t1037 pays at the pay button at once
+ * with it at 0 (a full login burst that never sends it).
+ */
 const PAY_CONFIRM_VARBIT = 13113;
-const PAY_CONFIRM_SETTING = 192;
-let pluginApi = null;
 
 function reachGrave(event) {
   if (Grave.owns(event.player, event.npc)) event.range = Grave.ACCESS_RANGE;
@@ -31,9 +31,7 @@ function check({ player, npc }) {
 
 function loot({ player, npc }) {
   if (!Grave.owns(player, npc)) return false;
-  if (!Grave.lootable(player)) return true;
-  if (asksFirst(player)) ask(player, () => { if (reachable(player)) Grave.loot(player); });
-  else Grave.loot(player);
+  if (Grave.lootable(player)) Grave.loot(player);
   return true;
 }
 
@@ -53,51 +51,9 @@ function takeFree({ player }) {
   if (Grave.isOpen(player)) Grave.takeFree(player);
 }
 
-/** The pay button. Answering the question closes the grave's interface, so either answer brings it back. */
+/** The pay button: pays at once, the confirmation setting notwithstanding (see PAY_CONFIRM_VARBIT). */
 function pay({ player }) {
-  if (!Grave.isOpen(player)) return;
-  if (asksFirst(player)) ask(player, () => { if (reopen(player)) Grave.payOrTake(player); }, () => reopen(player));
-  else Grave.payOrTake(player);
-}
-
-/**
- * Whether the confirmation comes before this grave's fee: as at the retrieval services, not when Death's Coffer covers
- * it alone (rsprox 243/980001 t723). A fee that can't be paid is refused without asking.
- */
-function asksFirst(player) {
-  const owed = Grave.fee(player);
-  if (owed <= 0 || player.getPacketSender().getVarbit?.(PAY_CONFIRM_VARBIT) === 1) return false;
-  const parts = Grave.quote(player);
-  return parts != null && parts.coffer < owed;
-}
-
-/**
- * The retrieval services' question (227/910463 t4122, 234/03279). Ours at a grave: every recorded grave payment whose
- * settings are known had it off. Pays only while the fee is what was asked for.
- */
-function ask(player, paying, declined = () => {}) {
-  const owed = Grave.fee(player);
-  const coins = `${owed.toLocaleString("en-US")} x Coins`;
-  const answered = () => (Grave.fee(player) === owed ? paying() : declined());
-  pluginApi.sendMultiChatboxPrompt(player, `Pay ${coins}?`,
-    `Yes, pay ${coins}.`, answered,
-    `Yes, pay ${coins} and don't ask me again..`, () => {
-      pluginApi.emitCustomEvent("settings:set", { player, settingId: PAY_CONFIRM_SETTING, value: 1 });
-      answered();
-    },
-    "No, don't pay.", declined);
-}
-
-function reachable(player) {
-  const npc = Grave.npcOf(player);
-  return npc != null && player.getLocation().isWithinDistance(npc.getLocation(), Grave.ACCESS_RANGE);
-}
-
-/** Opens the grave's interface again if the player can still reach the grave. */
-function reopen(player) {
-  if (!reachable(player)) return false;
-  if (!Grave.isOpen(player)) Grave.open(player);
-  return true;
+  if (Grave.isOpen(player)) Grave.payOrTake(player);
 }
 
 function close({ player }) {
@@ -105,7 +61,6 @@ function close({ player }) {
 }
 
 function attach(api) {
-  pluginApi = api;
   Common.bind(api);
   api.onNpcRoute(reachGrave);
   api.onNpcInteraction("Grave", { Check: check, Loot: loot });

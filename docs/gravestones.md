@@ -128,9 +128,10 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
 | 237/01197 t8494 | 111,000 | not the bank | what fits; the next clicks cost nothing |
 | 237/01164 t1821, then t3476 | 52,750, then 211,000 | not the bank | the same items with and without the 75% discount |
 
+**No question:** a grave pays at once, whatever All Settings row 192 ("Show confirmation when paying for items from gravestone", `gravestone_disable_warning`) says. 241/911393 has a full login burst that never sends the varbit, so it is 0 (the row on), and its pay button pays a 6,000 fee on the press (t1037). Every recorded paid Loot whose settings are known had it at 1. The row's question belongs to the [retrieval services](alchemical-hydra.md#item-retrieval-service).
+
 **Ours:**
-- **The confirmation** (All Settings row 192, `gravestone_disable_warning`, on by default). Every recorded paid Loot whose settings are known had it off. With it on, Loot and the pay button ask the retrieval services' question ("Pay 5,000 x Coins?", [its answers](alchemical-hydra.md#item-retrieval-service)). "No, don't pay." takes nothing. As there, a fee that Death's Coffer covers alone isn't asked about.
-- **Without the coins,** Loot says so without asking, and takes the free items.
+- **Without the coins,** Loot says so and takes the free items.
 - **With no room for anything,** Loot says "Your inventory is too full." and doesn't pay.
 - **Clicking again on an emptied grave** isn't possible: ours is gone at once, where live's stays for one to three ticks and says "You do not have anything to reclaim here." (243/930007 t495).
 
@@ -219,7 +220,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
 - **Resuming:** talking to Death again or relogging resumes the tutorial ("I believe I was explaining gravestones to you."). Once all four topics are heard, he greets as usual, so the grave can be collected early. The Wiki has him offer a reminder ("Would you like me to remind you about gravestones?") until the player leaves; we skip that so Collect and early collection work straight away.
 
 ## Not like live
-- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available and the cache item value otherwise. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Live values some untradeables higher: a crystal bow, a noxious halberd and other items under 100,000 here cost 201,500 (243/930009 t1152), where ours charges 101,000 (50,500 for an Ironman). Coffer credit still uses the cache value.
+- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available and the cache item value otherwise. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Live values some untradeables higher than ours. Loot at 243/930009 t1152 cost 201,500 for items ours charges 101,000 for at full fee. The 500 means live applied the Ironman half or the Fortis Colosseum's 75% off (the grave is on the Colosseum's tile), so live's undiscounted fee for them was 403,000 or 806,000: four or eight times ours. A discounted live fee above 125,000 would also mean live applies the 500,000 cap after the discount, where ours applies it first. Which of the two applied isn't known: the recording's login burst is cut. Coffer credit still uses the cache value.
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/settings-confirmations.test.cjs
 // All Settings confirmations and messages: the clue scroll warnings (374-379), STASH units taking worn items (451),
-// the Plank Make confirmations (420-423), the gravestone fee confirmation (192) and the warning before a teleport
+// the Plank Make confirmations (420-423), that a grave pays without the fee confirmation (192) and the warning before a teleport
 // spell leaves your boat at sea (471). Each acts only while its row is on, and nothing is taken until the player
 // says yes. Real engine: every plugin loaded and a real Player.
 const assert = require("node:assert/strict");
@@ -223,53 +223,23 @@ function graveScene(t, owed) {
   t.mock.method(Grave, "isOpen", () => open);
   t.mock.method(Grave, "open", () => { open = true; });
   t.mock.method(Grave, "fee", () => owed.value);
-  t.mock.method(Grave, "quote", () => ({ coffer: 0, inventory: 0, stored: 0, bank: owed.value }));
   t.mock.method(Grave, "npcOf", () => npc);
   t.mock.method(Grave, "payOrTake", (player) => { paid.push(player); owed.value = 0; });
   t.mock.method(f.p.getPacketSender(), "sendInterfaceRemoval", () => { open = false; return f.p.getPacketSender(); });
   return { ...f, paid, isOpen: () => open };
 }
 
-test("the gravestone fee is paid only on yes when its confirmation is on, as it is by default", (t) => {
+test("a grave's pay button pays at once with the confirmation row on or off, as recorded (rsprox 241/911393 t1037)", (t) => {
   const owed = { value: 15000 };
   const f = graveScene(t, owed);
-  GraveInterface.pay({ player: f.p });
-  assert.deepEqual(f.paid, [], "asked first");
-  assert.equal(MultiChatboxPrompt.getPending(f.p)?.title, "Pay 15,000 x Coins?");
-  choose(f.p, 3);
-  assert.deepEqual(f.paid, [], "no: nothing paid");
-  assert.equal(f.isOpen(), true, "no: the grave's interface is back");
-
-  GraveInterface.pay({ player: f.p });
-  choose(f.p, 1);
-  assert.equal(f.paid.length, 1, "yes: paid once");
-  assert.equal(f.isOpen(), true, "the grave's interface is back");
-});
-
-test("the gravestone fee is not paid on a late yes from out of reach, or after the fee changed", (t) => {
-  const owed = { value: 15000 };
-  const f = graveScene(t, owed);
-  GraveInterface.pay({ player: f.p });
-  f.p.setLocation(new core.Location(3220, 3200, 0));
-  choose(f.p, 1);
-  assert.deepEqual(f.paid, []);
-  f.p.setLocation(new core.Location(3200, 3200, 0));
-  GraveInterface.pay({ player: f.p });
-  owed.value = 20000;
-  choose(f.p, 1);
-  assert.deepEqual(f.paid, []);
-});
-
-test("with the gravestone confirmation off, or no fee owed, the pay button acts at once", (t) => {
-  const owed = { value: 15000 };
-  const f = graveScene(t, owed);
-  f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, 1);
-  GraveInterface.pay({ player: f.p });
-  assert.equal(f.paid.length, 1, "off: paid at once");
-  f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, 0);
-  GraveInterface.pay({ player: f.p });
-  assert.equal(f.paid.length, 2, "nothing owed: the paid items are taken at once");
-  assert.equal(MultiChatboxPrompt.getPending(f.p), null);
+  for (const [value, paid] of [[0, 1], [1, 2]]) {
+    f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, value);
+    owed.value = 15000;
+    GraveInterface.pay({ player: f.p });
+    assert.equal(f.paid.length, paid, `row ${value ? "off" : "on"}: paid at once`);
+    assert.equal(MultiChatboxPrompt.getPending(f.p), null, "nothing asked");
+    assert.equal(f.isOpen(), true);
+  }
 });
 
 // ---------------------------------------------------------------- 10c: teleporting off your boat

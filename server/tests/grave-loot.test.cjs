@@ -244,50 +244,20 @@ test("with no fee due, Loot takes everything without a payment", async (t) => {
   assert.deepEqual([f.lines, carried(f), graveOf(f)], [[RETRIEVED], FREE_ITEMS, null]);
 });
 
-test("with the confirmation on, Loot asks first: no takes nothing, yes everything, and it can be turned off", async (t) => {
-  const f = fixture(t, { asks: true });
-  die(f, give(LOST));
-  const fee = Grave.fee(f.player);
-  fund(f, [0, 0, 0, 3 * fee]);
-  const nothing = () => assert.deepEqual([carried(f), inGrave(f), banked(f), f.lines], [{}, LOST, 3 * fee, []]);
-  await loot(f);
-  assert.equal(question(f), `Pay ${text(fee)} x Coins?`);
-  nothing();
-  await pick(f, 3);
-  nothing();
-  await loot(f);
-  moveTo(f, AWAY);
-  await pick(f, 1);
-  nothing();
-  moveTo(f, FIELD);
-  await loot(f);
-  await pick(f, 1);
-  assert.deepEqual([carried(f), graveOf(f), banked(f)], [LOST, null, 2 * fee]);
-  assert.equal(varbit(f, "gravestone_disable_warning"), 0);
-
-  die(f, give(LOST));
-  await loot(f);
-  await pick(f, 2);
-  assert.deepEqual([carried(f), graveOf(f), banked(f)], [LOST, null, fee]);
-  assert.equal(varbit(f, "gravestone_disable_warning"), 1);
-
-  // A fee Death's Coffer covers alone isn't asked about (243/980001 t723, at a service).
-  varbit(f, "gravestone_disable_warning", 0);
-  die(f, give(LOST));
-  fund(f, [fee, 0, 0, 0]);
-  await loot(f);
-  assert.deepEqual([carried(f), graveOf(f), coffer(f), banked(f)], [LOST, null, 0, fee]);
-});
-
-test("the grave expires before the answer: nothing is paid or lost", async (t) => {
-  const f = fixture(t, { asks: true });
-  die(f, give(LOST));
-  fund(f, [0, 0, 0, 1000000]);
-  await loot(f);
-  assert.ok(question(f));
-  PM.emitCustomEvent("gravestones:expire", { player: f.player });
-  await pick(f, 1);
-  assert.deepEqual([carried(f), graveOf(f), banked(f), inOffice(f)], [{}, null, 1000000, LOST]);
+test("Loot asks nothing, with the confirmation row on or off (a grave pays at once: rsprox 241/911393 t1037)", async (t) => {
+  for (const asks of [true, false]) {
+    for (const funds of [[0, 0, 0, 1000000], [1000000, 0, 0, 0]]) {
+      const f = fixture(t, { asks });
+      die(f, give(LOST));
+      const fee = Grave.fee(f.player);
+      fund(f, funds);
+      await loot(f);
+      assert.equal(question(f), null, `${asks} ${funds}`);
+      assert.deepEqual([carried(f), graveOf(f)], [LOST, null], `${asks} ${funds}`);
+      assert.equal(coffer(f) + banked(f), 1000000 - fee);
+      assert.equal(varbit(f, "gravestone_disable_warning"), asks ? 0 : 1, "the row is left as it was");
+    }
+  }
 });
 
 test("what doesn't fit stays, paid for: no line for a part, a line when nothing fits, and the fee is paid once", async (t) => {

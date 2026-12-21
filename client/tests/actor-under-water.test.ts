@@ -180,7 +180,9 @@ test("Tempoross's whirlpool and spirit pools are the sea's surface: both rendere
     const recolour = 127 | (255 << 7);
     for (const [npc, bit] of [
         [SPIRIT_POOL, ACTOR_NO_WATER_FADE], [TEMPOROSS_WHIRLPOOL, ACTOR_NO_WATER_FADE],
-        [BULL_SHARK, 0], [INACTIVE_POOL, 0], [TEMPOROSS, 0],
+        // It surfaces as this form, in the whirlpool's pose.
+        [TEMPOROSS, ACTOR_NO_WATER_FADE],
+        [BULL_SHARK, 0], [INACTIVE_POOL, 0],
     ]) {
         const { webgl, webgpu } = uploadedSlots(npc);
         assert.equal(webgl, recolour | bit, `WebGL ${npc}: the recolour is kept beside the bit`);

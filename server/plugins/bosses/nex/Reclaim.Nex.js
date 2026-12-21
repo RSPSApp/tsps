@@ -2,7 +2,8 @@
  * The Ancient Prison's reclaim chests (the entry room's and the safe room's).
  *
  * Wiki ("Nex/Strategies"): what a death in Nex's chamber would drop goes to the chests; reclaiming
- * it costs 100,000 coins; dying again before reclaiming loses it for good. The items kept on death
+ * it costs 100,000 coins; dying again before reclaiming loses it for good, wherever that is (Wiki, Item
+ * Retrieval Service: "permanently lost should the player die anywhere in an unsafe death"). The items kept on death
  * stay with the player as usual. Captured: the empty chest's message box. Ours: the death message,
  * the warning at the barrier, the fee from coins carried, and that everything must fit. A lot too big for any
  * inventory (a full looting bag on top of the rest) is paid for once and taken in parts.
@@ -10,7 +11,7 @@
  * Saved as [id, amount] or [id, amount, meta] per item; that a lot is paid for is an attribute of its own.
  */
 const Common = require("./Common.Nex");
-const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
+const { takeLost, UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { MAX_STACK_AMOUNT } = require("../../../src/main/typescript/elvarg/game/model/container/StackType");
 
 const FEE = 100000;
@@ -46,10 +47,38 @@ function keepDroppedItem(event) {
   event.suppressDefaultDrop = true;
 }
 
-/** A looting bag's contents and the like, which keepDroppedItem never sees. */
-function keepExtras(event) {
-  if (!inChamber(event.player, event.location ?? event.player.getLocation())) return;
-  for (const item of takeExtras(event)) keep(event.player, item);
+/** What the chest holds is gone for good, and what was paid for it with it. */
+function lose(player) {
+  if (hasItems(player)) player.setAttribute(Common.RECLAIM_ATTRIBUTE, []);
+  if (player.getAttribute(PAID_ATTRIBUTE)) player.setAttribute(PAID_ATTRIBUTE, false);
+}
+
+/**
+ * Once per unsafe death, wherever it is and also when it loses nothing: what the chest held from an earlier one is lost.
+ * In a chamber it also takes what keepDroppedItem never sees: untradeables, a looting bag's contents and the like.
+ */
+function deathDrops(event) {
+  const { player } = event;
+  if (deathCycle.get(player) !== Common.core.World.getProcessCycle()) lose(player);
+  if (!inChamber(player, event.location ?? player.getLocation())) return;
+  for (const item of takeLost(event)) keep(player, item);
+}
+
+function retrievalItems(request) {
+  for (const [itemId, amount] of stored(request.player)) request.items.push({ itemId, amount });
+}
+
+/**
+ * "group-ironman:wipe-tradeables" { player, lost(id, amount) }: a leaver who stays a ranked Group
+ * Ironman loses what the chest holds that they lose (Wiki, Group Ironman Mode: "Items in an Item
+ * Retrieval Service").
+ */
+function wipeForGroupIronman({ player, lost }) {
+  const items = stored(player);
+  if (items.length === 0 || typeof lost !== "function") return;
+  const left = items.filter(([id, amount]) => !lost(id, amount));
+  if (left.length === 0) lose(player);
+  else if (left.length !== items.length) player.setAttribute(Common.RECLAIM_ATTRIBUTE, left);
 }
 
 function keep(player, item) {
@@ -58,8 +87,8 @@ function keep(player, item) {
   if (deathCycle.get(player) !== cycle) {
     // A new death: whatever the chest still held from the last one is gone.
     deathCycle.set(player, cycle);
+    lose(player);
     items = [];
-    player.setAttribute(PAID_ATTRIBUTE, false);
   }
   const meta = item.getMeta?.();
   const entry = meta ? [item.getId(), item.getAmount(), JSON.parse(JSON.stringify(meta))] : [item.getId(), item.getAmount()];
@@ -184,9 +213,12 @@ function attachReclaim(api) {
   api.persistAttribute(Common.RECLAIM_ATTRIBUTE, []);
   api.persistAttribute(PAID_ATTRIBUTE, false);
   api.onPlayerDeathItemDrop(keepDroppedItem);
-  api.onPlayerDeathDrops(keepExtras);
+  api.onPlayerDeathDrops(deathDrops);
   api.onPlayerDeath(died);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => lose(player));
+  api.onCustomEvent("item-retrieval:items", retrievalItems);
+  api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   api.onObjectFirstClick(Common.data.objects.chest, claim);
 }
 
-module.exports = { attachReclaim, hasItems, keepDroppedItem, claim, reclaim, FEE, _reset: () => { deathCycle = new WeakMap(); } };
+module.exports = { attachReclaim, hasItems, keepDroppedItem, claim, reclaim, wipeForGroupIronman, FEE, _reset: () => { deathCycle = new WeakMap(); } };

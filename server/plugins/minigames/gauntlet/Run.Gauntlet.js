@@ -9,6 +9,7 @@ const Shared = require("./Shared.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Run = require("./RunState.Gauntlet");
 const Monsters = require("./Monsters.Gauntlet");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 // Instances sit at tile 8192+ (TemplatedInstanceArea); a player saved there was in a run.
 
@@ -148,10 +149,15 @@ function keepNothingOnDeath(event) {
   if (runIn(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * Wiki (The Gauntlet): "a dangerous minigame, so [...] ultimate ironmen will lose items in instanced banks should they
+ * die", its link to Item Retrieval Service, whose rule has every account lose them. Leaving or logging out isn't a death.
+ */
 function dieInRun(event) {
   const run = runIn(event.player);
   if (!run) return;
   event.handled = true;
+  if (run.stage !== "ended") Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player: event.player });
   run.end("death");
 }
 

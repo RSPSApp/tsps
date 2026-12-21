@@ -335,10 +335,12 @@ import {
     markMiscTransmit,
     markStatTransmit,
     markVarTransmit,
+    getClientClock,
     markWidgetsLoaded,
     resetTransmitCycles,
     resetTransmitDirtyFlags,
 } from "./TransmitCycles";
+import { stampBroadcastArrival } from "./chat/broadcastArrival";
 import { AudioVarpController } from "./audio/AudioVarpController";
 import { MusicSystem } from "./audio/MusicSystem";
 import { AmbientSoundCollector } from "./audio/AmbientSoundCollector";
@@ -3762,6 +3764,11 @@ export class OsrsClient {
                     this.playerSyncManager?.setPublicChatStyle(msg.playerId, msg.style);
                 }
                 const text = isTradeRequest && msg.from ? `${msg.from} ${msg.text}` : msg.text;
+                stampBroadcastArrival(
+                    msg.chatType,
+                    (id, value) => this.varManager.setVarcInt(id, value),
+                    getClientClock(),
+                );
                 const normalizedSender = (msg.from ?? "").replace(/<img=\d+>/g, "").trim().toLowerCase();
                 const isFromFriend = (this.cs2Vm.context.friendList ?? []).some(
                     (friend) => friend.name.toLowerCase() === normalizedSender,

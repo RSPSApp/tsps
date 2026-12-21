@@ -1161,6 +1161,77 @@ class UpdateTask extends Task {
   }
 }
 
+/** Live poll notices end with `|p` (Open) and newspost notices with `|4` (Check). */
+const BROADCAST_POLL_SUFFIX = "|p";
+const BROADCAST_NEWS_SUFFIX = "|4";
+
+function commandMessage(raw, base) {
+  const stripped = String(raw ?? "").replace(/^[:/]+/, "").trim();
+  if (stripped.length <= base.length) {
+    return "";
+  }
+  return stripped.slice(base.length).trim();
+}
+
+function withBroadcastSuffix(message, suffix) {
+  return message.endsWith(suffix) ? message : `${message}${suffix}`;
+}
+
+function sendBroadcast(player, message) {
+  player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.BROADCAST, message);
+}
+
+function broadcastToWorld(message) {
+  World.getPlayers().forEach((other) => {
+    if (other) {
+      sendBroadcast(other, message);
+    }
+  });
+}
+
+function broadcastCommand({ player, raw, base }) {
+  const message = commandMessage(raw, base);
+  if (!message) {
+    player.sendMessage("Usage: ::broadcast message");
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Broadcast sent.");
+  return true;
+}
+
+function broadcastMeCommand({ player, raw, base }) {
+  const message = commandMessage(raw, base);
+  if (!message) {
+    player.sendMessage("Usage: ::broadcastme message");
+    return true;
+  }
+  sendBroadcast(player, message);
+  return true;
+}
+
+function broadcastPollCommand({ player, raw, base }) {
+  const message = commandMessage(raw, base);
+  if (!message) {
+    player.sendMessage("Usage: ::broadcastpoll message");
+    return true;
+  }
+  broadcastToWorld(withBroadcastSuffix(message, BROADCAST_POLL_SUFFIX));
+  player.sendMessage("Poll broadcast sent.");
+  return true;
+}
+
+function broadcastNewsCommand({ player, raw, base }) {
+  const message = commandMessage(raw, base);
+  if (!message) {
+    player.sendMessage("Usage: ::broadcastnews message");
+    return true;
+  }
+  broadcastToWorld(withBroadcastSuffix(message, BROADCAST_NEWS_SUFFIX));
+  player.sendMessage("Newspost broadcast sent.");
+  return true;
+}
+
 let World;
 let SkillManager;
 let ObjectManager;
@@ -1592,6 +1663,11 @@ module.exports = {
       );
       return true;
     }, PlayerRights.OWNER, "Start server update");
+
+    api.registerCommand("broadcast", broadcastCommand, PlayerRights.ADMINISTRATOR, "Send a yellow broadcast above the chat box to every online player");
+    api.registerCommand("broadcastme", broadcastMeCommand, PlayerRights.ADMINISTRATOR, "Send a yellow broadcast above the chat box to yourself");
+    api.registerCommand("broadcastpoll", broadcastPollCommand, PlayerRights.ADMINISTRATOR, "Send a yellow poll broadcast (|p) to every online player");
+    api.registerCommand("broadcastnews", broadcastNewsCommand, PlayerRights.ADMINISTRATOR, "Send a yellow newspost broadcast (|4) to every online player");
 
     api.registerCommand("area", ({ player }) => {
       if (player.getArea()) {

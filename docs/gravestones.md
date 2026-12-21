@@ -186,7 +186,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - 500,000 at most in all, and ironmen pay half.
   - The client works out the same bands.
 - **Death's Office:** 5% of each item worth 100,000 or more, and ironmen pay half.
-- **What an item is worth** ([below](#item-values)): a tradeable item's Grand Exchange quote. An untradeable is worth the most of its cache value, Perdu's repair cost if it breaks on a PvP death (`plugins/items/data/broken-items.json`), and its parts' worth if it splits into tradeable parts on a PvP death (`deathComponents` in `item-gameplay.json`). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut.
+- **What an item is worth** ([below](#item-values)): a tradeable item's official Grand Exchange guide price (`item-guide-prices.json`; the live quote when it has none). An untradeable is worth the most of its cache value and either Perdu's repair cost, if it breaks on a PvP death (`plugins/items/data/broken-items.json`), or else what it is made of, each part at its own worth (`untradeable-components.json`, from osrsreboxed-db: the Wiki's recipes, and a used or degraded item's new version). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut.
 - **Paying at a grave:** Death's Coffer pays what it can, then the coins carried. The coins in the grave pay the rest if they cover it, otherwise the bank does. The retrieval services pay the same way: [the rule and its recordings](alchemical-hydra.md#paying-the-fee). `gravestones/Payment.Gravestones.js` has it for all of them.
 - **Paying at Death's Office:** the bank comes before the office's own coins, and those pay what the bank can't:
 
@@ -275,23 +275,26 @@ Live recordings put untradeables in fee bands their cache values don't reach. It
 | Items Kept on Death, 224/01463, 228/02286, 237/04030, 237/04060, 238/01240 | per item | an infernal cape, an infernal max cape (21285), elite void and the Pest Control helms at 1,000 (100,000 to 1m) |
 | Items Kept on Death, 228/02286, 237/04030, 231/02979 | free | Void knight gloves (repair cost 120,000) and the Assembler max cape (240,000), so their repair cost is not their worth. No rule over repair costs fits: the void helms (160,000) and a dragon defender (240,000) are charged. `REPAIR_COST_NOT_WORTH` in `Fees.Gravestones.js` lists them with their (l) forms |
 
-What ours still values lower (the band live charged, then ours):
+Every untradeable in the 35 Items Kept on Death recordings (172 items with a grave fee, tradeables included) gets live's band from these values but eight. One is Barrows gloves: live leaves them free, ours charges them (store value 100,000). The other seven are a band off at today's guide prices where the recordings are older: the band edges move with the market, and two tradeables (a Zamorak d'hide body, Aranea boots) are off the same way.
 
-| Item | Live | Ours | Recordings |
-|---|---|---|---|
-| Neitiznot faceguard, Emberlight, Blue moon tassets (29039, degraded), Ferocious gloves | the fee (133,000 before the half) needs one of the four at 10m or more and three at 1m to 10m; Items Kept on Death puts the gloves at 10m or more | 550,000, 800,000, 289,910, 100,000 | 243/940003; 234/00780 |
-| Abyssal tentacle | 1m to 10m | 289,800 | 228/02286, 234/00780, 237/04030, 237/04060 |
-| Crystal helm, Slayer helmet (i) | 1m to 10m | 500,000, 90,000 | 235/04291, 237/04060, 238/01240 |
-| Crystal body and legs (Iorwerth) | 10m and up | 1.5m, 1m | 231/02979, 239/04266 |
-| Amulet of blood fury, Echo boots | 10m and up | 402,000, 450,000 | 228/02286, 237/04060, 238/01240 |
-| Berserker ring (i) | 1m to 10m | 10,000 | 237/04030 |
-| Ring of suffering (i) | 10m and up | 201,100 | 228/02286, 231/02979 |
-| Black slayer helmet (i) | 100,000 to 1m | 90,000 | 231/02979, 234/00780 |
+| Item | Live (recordings) | Ours now |
+|---|---|---|
+| Abyssal tentacle | 1m to 10m (228/02286 to 238/01244) | 809,179 (whip and Kraken tentacle) |
+| Echo boots | 10m and up (228/02286, 237/04060, 238/01240, 238/01244) | 1.9m |
+| Ferocious gloves | 10m and up (234/00780); 1m to 10m fits 243/940003 | 8.4m (hydra leather) |
+| Slayer helmet (i) | 1m to 10m (237/04060) | 973,138 |
+| Black slayer helmet (i) | 100,000 to 1m (231/02979, 234/00780) | 1.02m |
+| Zamorak d'hide body, Aranea boots (tradeable) | 100,000 to 1m, 1m to 10m | 97,729, 659,114 |
 
-These are all items made from tradeable parts (or, the tassets, a degraded tradeable). Live seems to value them at their parts' Grand Exchange price, as the treads and the Nightmare staffs here already are (from their `deathComponents`; no recording shows those in a grave or the Office, so their 100,000 grave band and uncapped 5% Office fee, up to 10.4m for the treads and 19.7m for the harmonised staff, follow the Wiki's "5% reclamation fee" without a recording); giving each its parts is item data still to import. Barrows gloves go the other way: live leaves them free, ours charges them (store value 100,000).
+Live's choices this follows:
+- **Breakables are not split into parts:** an avernic defender stays in the 1m to 10m band its cache value gives (228/02286, 234/00780, 237/04030), not at its hilt's 35m.
+- **Guide prices, not the live quote:** 243/940003's faceguard is a 1m to 10m item, as its basilisk jaw's guide price is (8.7m) while the live quote is over 10m.
+- **Exceptions, each from the recordings:** Void knight gloves and the Assembler max cape are free although they break for 120,000 and 240,000 (`REPAIR_COST_NOT_WORTH`). The Rune pouch (made by redeeming a Rune pouch note) and the Eternal teleport crystal are free although the Wiki gives them tradeable parts (`PARTS_NOT_WORTH`).
+
+The treads and the Nightmare staffs take their parts' worth too: 100,000 at a grave, and at Death's Office 5% of it with no cap (about 8m for the (pr)(et) treads and about 10m for the max treads), as the Wiki's Death's Office page states. No recording shows either in a grave or the Office.
 
 ## Not like live
-- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Untradeables made from tradeable parts are still worth less here than live ([Item values](#item-values)): Loot at 243/930009 t1152 cost 201,500, half of 403,000, where ours charges an Ironman 157,000 (314,000 in full), and 237/01196 cost 111,000 (half of 222,000) where ours charges 3,000. Whether live applies the 500,000 cap before or after an area's 75% off isn't shown by any recording: every discounted one is under the cap. Coffer credit still uses the cache value.
+- **Prices:** grave and Office fees use the official guide price snapshot (`item-guide-prices.json`) for tradeable items, and it moves only when the file is refreshed; an item without one falls back to the live quote, then its cache value. 243/940003's 66,500 (half of 133,000) is matched. Loot at 243/930009 t1152 cost 201,500, half of 403,000, where ours charges an Ironman 207,000: the faceguard is a 1m to 10m item at today's prices, and live's 403,000 has no item in that band, and Barrows gloves add 500. That recording does not show the grave's contents, so the items are the ones the inventory lost. 237/01196 cost 111,000 (half of 222,000) where ours charges 61,500: its Echo boots and Abyssal tentacle are a band under what rev 237 recordings charge ([Item values](#item-values)). Whether live applies the 500,000 cap before or after an area's 75% off isn't shown by any recording: every discounted one is under the cap. Coffer credit still uses the cache value.
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.

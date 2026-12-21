@@ -62,6 +62,26 @@ function isUpperLevel(x, y, z = 0) {
   return z === 0 && (UPPER_ROWS.get(y) ?? []).some(([from, to]) => x >= from && x <= to);
 }
 
+/**
+ * Lower-level inner-ring veins (175-tick respawn, 5474 = 176): the 33 central-chamber veins
+ * reachable from the hopper without clearing rockfalls plus the two recorded SE alcove veins
+ * (3770,5646-5647) in rev 242 50e638d4. Lower outer-ring veins across west, north, east, and
+ * south-east strictly use the 100-tick respawn (5474 = 101) across 26+ rev 241-243 captures.
+ */
+const LOWER_INNER_VEINS = new Set([
+  "3729,5666", "3729,5667", "3729,5668", "3729,5669",
+  "3730,5654", "3730,5659", "3730,5660", "3730,5661", "3730,5662",
+  "3731,5654", "3732,5651", "3732,5665", "3733,5651", "3733,5663", "3733,5667", "3734,5650",
+  "3737,5647", "3737,5658", "3738,5647", "3739,5647",
+  "3741,5646", "3742,5646", "3743,5646", "3747,5646", "3748,5646", "3749,5646",
+  "3751,5647", "3752,5647", "3752,5652", "3754,5654", "3755,5649", "3756,5649", "3758,5651",
+  "3770,5646", "3770,5647",
+]);
+
+function isLowerInnerVein(x, y, z = 0) {
+  return z === 0 && !isUpperLevel(x, y, z) && LOWER_INNER_VEINS.has(`${x},${y}`);
+}
+
 /** The chance (0-1) of a roll between `low` at level 1 and `high` at 99, as OSRS's skilling rolls. */
 function successChance(low, high, level) {
   const clamped = Math.min(99, Math.max(1, level));
@@ -142,6 +162,6 @@ function syncVarbits(player) {
 module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
-  isUpperLevel, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
+  isUpperLevel, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
   miningLevel, baseMiningLevel, syncVarbits,
 };

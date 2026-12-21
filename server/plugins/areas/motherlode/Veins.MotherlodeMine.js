@@ -11,18 +11,25 @@ const { ItemIds } = require("../../../src/main/typescript/elvarg/util/IdEnums");
 const { findBestPickaxe, FIRST_ROLL_DELAY_TICKS } = require("../../skills/Mining.plugin");
 const { actionInterval } = require("../../skills/SkillActions");
 const Mine = require("./State.MotherlodeMine");
-const { loc, swapLoc, findLoc, areaSound } = require("./World.MotherlodeMine");
+const { loc, swapLoc, findLoc, scenePlayers, areaSound } = require("./World.MotherlodeMine");
 
 /** Depleted vein (in the map) -> the live vein spawned over it: single, left, middle, right. */
 const VEIN_FOR_DEPLETED = new Map([[26665, 26661], [26666, 26662], [26667, 26663], [26668, 26664]]);
 const VEIN_IDS = new Set(VEIN_FOR_DEPLETED.values());
 
 /**
- * Ticks a vein lasts after its first pay-dirt (Wiki: 23-27 seconds below, 36-40 above), and until
- * it respawns (the respawn timers the client was sent in the capture).
+ * Ticks a vein lasts after its first pay-dirt (Wiki: 23-27 seconds below, 36-40 above; rev 241
+ * d6cfc3ea: t3461->t3505 = 44t and t3701->t3745 = 44t below), and until it respawns/resets once
+ * its lifespan expires across 26+ normal-world rev 241-243 captures: 175 ticks on the lower inner
+ * ring (d6cfc3ea t3505->t3680, t3575->t3750, t3745->t3920; 50e638d4) and 100 ticks on the lower
+ * outer ring and upper level (d6cfc3ea t3508->t3608; 3e1b1cf9 t5951->t6051, t6561->t6661; b064973b;
+ * 2ffabf3c; abf56d3f), sent to script 5474 as remaining + 1 (176 vs 101).
  */
 const LIFESPAN = { lower: [38, 45], upper: [60, 67] };
-const RESPAWN = { lower: [159, 176], upper: [94, 101] };
+const RESPAWN = { lowerInner: 175, lowerOuter: 100, upper: 100 };
+const RESPAWN_TIMER_SCRIPT = 5474; // add_overlaytimer_loc: coord, loc, shape, timer id, ticks, colour, 0
+const RESPAWN_TIMER_ID = 1;
+const RESPAWN_TIMER_COLOUR = 16765184;
 const PAY_DIRT_XP = 60;
 /** OpenRune's (ISC) pay-dirt roll. */
 const PAY_DIRT_CHANCE = { low: 60, high: 105 };
@@ -66,8 +73,10 @@ function spawnAll() {
           type: depleted.getType(),
           face: depleted.getFace(),
           upper: Mine.isUpperLevel(x, y),
+          inner: Mine.isLowerInnerVein(x, y),
           depletesAt: -1,
           respawnsAt: -1,
+          depleted: false,
         };
         veins.set(keyOf(x, y), vein);
         swapLoc(depleted, loc(oreId, vein.tile, vein.type, vein.face));
@@ -77,20 +86,56 @@ function spawnAll() {
 }
 
 function isActive(vein) {
-  return vein.respawnsAt < 0;
+  return !vein.depleted;
+}
+
+function respawnTicks(vein) {
+  return vein.upper ? RESPAWN.upper : (vein.inner ? RESPAWN.lowerInner : RESPAWN.lowerOuter);
+}
+
+/** Sends add_overlaytimer_loc (5474) on plane 0 to main-world scene viewers (rev 241 d6cfc3ea). */
+function sendRespawnTimer(vein, locId, ticks) {
+  if (!vein.tile || !(ticks > 0)) return;
+  const [x, y] = vein.tile;
+  const coordinate = (x << 14) | y;
+  for (const player of scenePlayers(x, y)) {
+    player.getPacketSender().sendClientScript(
+      RESPAWN_TIMER_SCRIPT, coordinate, locId, vein.type, RESPAWN_TIMER_ID, ticks, RESPAWN_TIMER_COLOUR, 0,
+    );
+  }
+}
+
+/**
+ * Lifespan expired without a pay-dirt mined on that tick: starts the respawn clock while keeping
+ * the vein live for one final pay-dirt (Wiki Ore_vein; rev 241 d6cfc3ea t3505, t3508, t3745, t3820).
+ */
+function expire(vein, now) {
+  vein.depletesAt = -1;
+  const duration = respawnTicks(vein);
+  vein.respawnsAt = now + duration;
+  sendRespawnTimer(vein, vein.oreId, duration + 1);
 }
 
 function deplete(vein, now) {
+  if (!vein.tile || vein.depleted) return;
+  vein.depletesAt = -1;
+  if (vein.respawnsAt < 0) vein.respawnsAt = now + respawnTicks(vein);
+  vein.depleted = true;
   const ore = findLoc(vein.oreId, vein.tile);
   if (ore) swapLoc(ore, loc(vein.depletedId, vein.tile, vein.type, vein.face));
-  vein.depletesAt = -1;
-  vein.respawnsAt = now + random(vein.upper ? RESPAWN.upper : RESPAWN.lower);
   areaSound(DEPLETE_SOUND, vein.tile, { delay: 10, radius: 1 });
+  sendRespawnTimer(vein, vein.depletedId, Math.max(1, vein.respawnsAt - now + 1));
+  for (const [miner, mining] of [...miners]) {
+    if (mining.vein === vein) stopMining(miner);
+  }
 }
 
 function respawn(vein) {
-  const depleted = findLoc(vein.depletedId, vein.tile);
-  if (depleted) swapLoc(depleted, loc(vein.oreId, vein.tile, vein.type, vein.face));
+  if (vein.depleted) {
+    const depleted = findLoc(vein.depletedId, vein.tile);
+    if (depleted) swapLoc(depleted, loc(vein.oreId, vein.tile, vein.type, vein.face));
+    vein.depleted = false;
+  }
   vein.respawnsAt = -1;
 }
 
@@ -185,7 +230,13 @@ function awardPayDirt(player, vein, now) {
   player.getSkillManager().addExperiences(Skill.MINING, PAY_DIRT_XP * xp.multiplier);
   player.sendMessage("You manage to mine some pay-dirt.");
   player.getPacketSender().sendSound(PAY_DIRT_SOUND, 0, 0);
-  if (vein.depletesAt < 0) vein.depletesAt = now + random(vein.upper ? LIFESPAN.upper : LIFESPAN.lower);
+  if (vein.tile) {
+    if (vein.depletesAt < 0 && !(vein.respawnsAt >= 0)) {
+      vein.depletesAt = now + random(vein.upper ? LIFESPAN.upper : LIFESPAN.lower);
+    } else if ((vein.depletesAt >= 0 && now >= vein.depletesAt) || (vein.respawnsAt >= 0 && !vein.depleted)) {
+      deplete(vein, now);
+    }
+  }
 }
 
 function tickMiner(player, mining, now) {
@@ -215,10 +266,12 @@ function tickMiner(player, mining, now) {
 
 function tick(now) {
   for (const vein of veins.values()) {
-    if (vein.depletesAt >= 0 && now >= vein.depletesAt) deplete(vein, now);
-    else if (vein.respawnsAt >= 0 && now >= vein.respawnsAt) respawn(vein);
+    if (vein.respawnsAt >= 0 && now >= vein.respawnsAt) respawn(vein);
   }
   for (const [player, mining] of miners) tickMiner(player, mining, now);
+  for (const vein of veins.values()) {
+    if (vein.depletesAt >= 0 && now >= vein.depletesAt) expire(vein, now);
+  }
 }
 
 module.exports = { init, spawnAll, mineVein, stopMining, tick, veins, miners, VEIN_IDS, LIFESPAN, RESPAWN, _test: { awardPayDirt } };

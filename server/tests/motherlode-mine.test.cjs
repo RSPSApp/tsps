@@ -122,7 +122,7 @@ function inventory(capacity = 28) {
 function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
   const attributes = new Map();
   const p = {
-    messages: [], xp: [], animations: [], varbits: new Map(), dialogues: [], hits: [],
+    messages: [], xp: [], animations: [], varbits: new Map(), dialogues: [], hits: [], graphics: [], scripts: [],
     location: new Location(x, y, 0),
     inventory: inventory(),
     getUsername: () => "miner",
@@ -146,6 +146,8 @@ function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
     getPacketSender() {
       const sender = new Proxy({}, { get: (_, name) => (...args) => {
         if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
+        if (name === "sendGraphic") p.graphics.push(args);
+        if (name === "sendClientScript") p.scripts.push(args);
         return sender;
       } });
       return sender;
@@ -201,28 +203,206 @@ test("the live veins are spawned over the map's depleted ones", () => {
   assert.equal(Mine.isUpperLevel(3729, 5650), false);
 });
 
-test("mining a vein gives pay-dirt with its ore rolled then, and the vein depletes on a timer", () => {
-  const vein = [...Veins.veins.values()].find((candidate) => !candidate.upper && candidate.respawnsAt < 0);
-  const p = player(vein.tile[0] - 1, vein.tile[1]);
+test("mining a lower inner-ring vein gives pay-dirt with its ore rolled then, expires to a live 5474 timer (176), and depletes on the next pay-dirt", () => {
+  const vein = Veins.veins.get("3729,5669");
+  assert.ok(vein && !vein.upper && vein.inner, "captured lower inner-ring vein (d6cfc3ea)");
+  const p = player(vein.tile[0] + 1, vein.tile[1]);
   p.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
-  withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
-  assert.equal(p.messages.at(-1), "You swing your pick at the rock.");
-  assert.equal(p.animations.at(-1), 6758, "the dragon pickaxe's wall animation, as captured");
-  withRandom(0, () => ticks(3));
-  assert.equal(p.inventory.getAmount(Mine.PAY_DIRT), 1);
-  assert.equal(p.messages.at(-1), "You manage to mine some pay-dirt.");
-  assert.deepEqual(p.xp.at(-1), ["Mining", 60]);
-  assert.deepEqual(Mine.stateOf(p).held, ["nugget"], "its ore is rolled as it is mined");
-  // Wiki (Rock golem): Motherlode Mine 247,200, a roll per pay-dirt.
-  assert.deepEqual(petRolls.filter((r) => r.player === p).map((r) => [r.skill, r.petBase]), [[Skill.MINING, 247200]]);
-  assert.ok(vein.depletesAt > now, "its first pay-dirt starts its timer");
+  const { World } = require("../dist/game/World");
+  const players = World.getPlayers;
+  World.getPlayers = () => [p];
+  try {
+    withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
+    assert.equal(p.messages.at(-1), "You swing your pick at the rock.");
+    assert.equal(p.animations.at(-1), 6758, "the dragon pickaxe's wall animation, as captured");
+    withRandom(0, () => ticks(3));
+    assert.equal(p.inventory.getAmount(Mine.PAY_DIRT), 1);
+    assert.equal(p.messages.at(-1), "You manage to mine some pay-dirt.");
+    assert.deepEqual(p.xp.at(-1), ["Mining", 60]);
+    assert.deepEqual(Mine.stateOf(p).held, ["nugget"], "its ore is rolled as it is mined");
+    // Wiki (Rock golem): Motherlode Mine 247,200, a roll per pay-dirt.
+    assert.deepEqual(petRolls.filter((r) => r.player === p).map((r) => [r.skill, r.petBase]), [[Skill.MINING, 247200]]);
+    assert.ok(vein.depletesAt > now, "its first pay-dirt starts its timer");
 
-  Veins.stopMining(p);
-  ticks(vein.depletesAt - now);
-  assert.ok(locAt(vein.depletedId, vein.tile), "depleted");
-  assert.equal(locAt(vein.oreId, vein.tile), null);
-  ticks(vein.respawnsAt - now);
-  assert.ok(locAt(vein.oreId, vein.tile), "and back");
+    Veins.stopMining(p);
+    const coord = (vein.tile[0] << 14) | vein.tile[1];
+    ticks(vein.depletesAt - now);
+    // Rev 241 d6cfc3ea t3505 / t3745: lifespan expiry keeps the vein live and sends 5474 with 176 ticks on oreId.
+    assert.ok(locAt(vein.oreId, vein.tile), "still live until the next pay-dirt is mined");
+    assert.equal(vein.depleted, false);
+    assert.equal(vein.respawnsAt, now + 175, "lower-level 175-tick respawn starts at expiry");
+    assert.deepEqual(p.scripts.at(-1), [5474, coord, vein.oreId, 0, 1, 176, 16765184, 0], "live-loc 5474 sent on expiry");
+
+    // 12 ticks later, mining one more pay-dirt depletes the vein with remaining + 1 = 164 ticks (d6cfc3ea t3745 -> t3757).
+    ticks(10);
+    withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
+    withRandom(0, () => ticks(2));
+    assert.equal(p.inventory.getAmount(Mine.PAY_DIRT), 2, "final pay-dirt awarded on depletion");
+    assert.ok(locAt(vein.depletedId, vein.tile), "depleted on the post-expiry pay-dirt");
+    assert.equal(locAt(vein.oreId, vein.tile), null);
+    assert.equal(p.animations.at(-1), 65535, "miner animation resets on the depletion tick (d6cfc3ea t3757)");
+    assert.equal(Veins.miners.has(p), false, "miner stopped immediately on depletion");
+    assert.deepEqual(p.scripts.at(-1), [5474, coord, vein.depletedId, 0, 1, 164, 16765184, 0], "depleted-loc 5474 sent with remaining + 1");
+
+    ticks(vein.respawnsAt - now - 1);
+    assert.ok(locAt(vein.depletedId, vein.tile), "still depleted 1 tick before respawn");
+    ticks(1);
+    assert.ok(locAt(vein.oreId, vein.tile), "respawned exactly 175 ticks after expiry");
+    assert.equal(vein.depleted, false);
+    assert.equal(vein.respawnsAt, -1);
+  } finally {
+    World.getPlayers = players;
+  }
+});
+
+test("lower outer-ring and upper-level veins use 100-tick respawn (5474 101 -> remaining), same-tick depletion sends 5474 once, untouched veins reset, scene viewers receive 5474 via session.isTileInScene and fallback while private areas do not, and second miners stop cleanly", () => {
+  const { World } = require("../dist/game/World");
+  const players = World.getPlayers;
+
+  // 0) Lower outer-ring vein (3729, 5677): expiry sends 101, depletion 3 ticks later sends 98, respawns 100 ticks after expiry (rev 242 3e1b1cf9 / rev 243 b064973b).
+  {
+    const vein = Veins.veins.get("3729,5677");
+    assert.ok(vein && !vein.upper && !vein.inner, "captured lower outer-ring vein");
+    const p = player(3728, 5677);
+    p.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
+    World.getPlayers = () => [p];
+    try {
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: 3729, y: 5677, z: 0 } }));
+      withRandom(0, () => ticks(2));
+      Veins.stopMining(p);
+      const coord = (3729 << 14) | 5677;
+      ticks(vein.depletesAt - now);
+      assert.equal(vein.respawnsAt, now + 100, "lower outer-ring vein uses 100-tick respawn");
+      assert.deepEqual(p.scripts.at(-1), [5474, coord, vein.oreId, 0, 1, 101, 16765184, 0]);
+      ticks(1);
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: 3729, y: 5677, z: 0 } }));
+      withRandom(0, () => ticks(2)); // 3 ticks after expiry
+      assert.ok(locAt(vein.depletedId, vein.tile));
+      assert.deepEqual(p.scripts.at(-1), [5474, coord, vein.depletedId, 0, 1, 98, 16765184, 0]);
+      ticks(vein.respawnsAt - now);
+      assert.ok(locAt(vein.oreId, vein.tile), "lower outer-ring vein back 100 ticks after expiry");
+    } finally {
+      World.getPlayers = players;
+    }
+  }
+
+  // 1) Upper-level vein (3754, 5683): expiry sends 101 to scene viewers via session.isTileInScene and 24-tile fallback (d6cfc3ea t3508), excludes out-of-scene and private-area players, depletion 3 ticks later sends 98.
+  {
+    const vein = Veins.veins.get("3754,5683");
+    assert.ok(vein && vein.upper, "captured upper-level vein");
+    const p = player(3753, 5683);
+    const farViewer = player(3730, 5669); // 24 tiles away, sessionless fallback matching d6cfc3ea t3508
+    const sessionCalls = [];
+    const inSceneSessionViewer = player(3710, 5683); // 44 tiles away (>32 fallback), allowed via session.isTileInScene
+    inSceneSessionViewer.getSession = () => ({
+      isTileInScene: (x, y, z) => {
+        sessionCalls.push([x, y, z]);
+        return true;
+      },
+    });
+    const outOfSceneSessionViewer = player(3753, 5683); // 1 tile away (<32 fallback), rejected by session.isTileInScene
+    outOfSceneSessionViewer.getSession = () => ({ isTileInScene: () => false });
+    const instancedViewer = player(3753, 5683);
+    instancedViewer.getPrivateArea = () => ({ id: "other-instance" });
+    p.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
+    World.getPlayers = () => [p, farViewer, inSceneSessionViewer, outOfSceneSessionViewer, instancedViewer];
+    try {
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: 3754, y: 5683, z: 0 } }));
+      withRandom(0, () => ticks(2));
+      Veins.stopMining(p);
+      const coord = (3754 << 14) | 5683;
+      ticks(vein.depletesAt - now);
+      assert.deepEqual(p.scripts.at(-1), [5474, coord, vein.oreId, 0, 1, 101, 16765184, 0]);
+      assert.deepEqual(farViewer.scripts.at(-1), [5474, coord, vein.oreId, 0, 1, 101, 16765184, 0], "viewer 24 tiles away receives 5474 (d6cfc3ea t3508)");
+      assert.deepEqual(inSceneSessionViewer.scripts.at(-1), [5474, coord, vein.oreId, 0, 1, 101, 16765184, 0], "sessioned in-scene viewer beyond 32 tiles receives 5474");
+      assert.deepEqual(sessionCalls.at(-1), [3754, 5683, 0], "scenePlayers queries session.isTileInScene(x, y, 0)");
+      assert.equal(outOfSceneSessionViewer.scripts.length, 0, "sessioned out-of-scene viewer within 32 tiles does not receive 5474");
+      assert.equal(instancedViewer.scripts.length, 0, "private-area player does not receive main-world 5474");
+      ticks(1);
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: 3754, y: 5683, z: 0 } }));
+      withRandom(0, () => ticks(2)); // 3 ticks after expiry
+      assert.ok(locAt(vein.depletedId, vein.tile));
+      assert.deepEqual(p.scripts.at(-1), [5474, coord, vein.depletedId, 0, 1, 98, 16765184, 0]);
+      assert.deepEqual(farViewer.scripts.at(-1), [5474, coord, vein.depletedId, 0, 1, 98, 16765184, 0]);
+      assert.deepEqual(inSceneSessionViewer.scripts.at(-1), [5474, coord, vein.depletedId, 0, 1, 98, 16765184, 0]);
+      assert.equal(outOfSceneSessionViewer.scripts.length, 0);
+      assert.equal(instancedViewer.scripts.length, 0);
+      ticks(vein.respawnsAt - now);
+      assert.ok(locAt(vein.oreId, vein.tile), "upper vein back 100 ticks after expiry");
+    } finally {
+      World.getPlayers = players;
+    }
+  }
+
+  // 2) Same-tick expiry + pay-dirt sends only one depleted 5474 (101 above), never a duplicate live 5474 (d6cfc3ea t3765).
+  {
+    const vein = Veins.veins.get("3754,5682");
+    assert.ok(vein && vein.upper);
+    const p = player(3753, 5682);
+    p.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
+    World.getPlayers = () => [p];
+    try {
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: 3754, y: 5682, z: 0 } }));
+      withRandom(0, () => ticks(2));
+      Veins.stopMining(p);
+      ticks(vein.depletesAt - now - 2);
+      p.scripts.length = 0;
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: 3754, y: 5682, z: 0 } }));
+      withRandom(0, () => ticks(2)); // pay-dirt lands on exact vein.depletesAt
+      const coord = (3754 << 14) | 5682;
+      assert.ok(locAt(vein.depletedId, vein.tile));
+      assert.deepEqual(p.scripts, [[5474, coord, vein.depletedId, 0, 1, 101, 16765184, 0]], "single depleted 5474 on same-tick depletion");
+      ticks(vein.respawnsAt - now);
+      assert.ok(locAt(vein.oreId, vein.tile));
+    } finally {
+      World.getPlayers = players;
+    }
+  }
+
+  // 3) Untouched expiring vein resets cleanly at respawnsAt without ever depleting; two miners on an expiring vein both stop when the first depletes it.
+  {
+    const vein = [...Veins.veins.values()].find((c) => c.upper && !c.depleted && c.respawnsAt < 0 && c.depletesAt < 0);
+    const p1 = player(vein.tile[0] - 1, vein.tile[1]);
+    const p2 = player(vein.tile[0] - 1, vein.tile[1]);
+    p1.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
+    p2.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
+    World.getPlayers = () => [p1, p2];
+    try {
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p1, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
+      withRandom(0, () => ticks(2));
+      Veins.stopMining(p1);
+      ticks(vein.depletesAt - now);
+      assert.equal(vein.depleted, false);
+      assert.ok(vein.respawnsAt > now);
+      // Leave untouched through the full 100-tick window -> resets cleanly without depleting.
+      ticks(vein.respawnsAt - now);
+      assert.equal(vein.respawnsAt, -1);
+      assert.equal(vein.depleted, false);
+      assert.ok(locAt(vein.oreId, vein.tile));
+
+      // Now expire it again and put two miners on it so both roll on the same tick.
+      withRandom(0, () => interact("Ore vein", "Mine", { player: p1, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
+      withRandom(0, () => ticks(2));
+      Veins.stopMining(p1);
+      ticks(vein.depletesAt - now);
+      const p1Before = p1.inventory.getAmount(Mine.PAY_DIRT);
+      const p2Before = p2.inventory.getAmount(Mine.PAY_DIRT);
+      withRandom(0, () => {
+        interact("Ore vein", "Mine", { player: p1, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } });
+        interact("Ore vein", "Mine", { player: p2, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } });
+        ticks(2);
+      });
+      assert.equal(vein.depleted, true);
+      assert.equal(p1.inventory.getAmount(Mine.PAY_DIRT) - p1Before, 1, "first miner receives final pay-dirt");
+      assert.equal(p2.inventory.getAmount(Mine.PAY_DIRT) - p2Before, 0, "second miner does not also mine already-depleted vein");
+      assert.equal(Veins.miners.has(p1), false);
+      assert.equal(Veins.miners.has(p2), false);
+      assert.equal(p2.animations.at(-1), 65535, "second miner animation also resets on depletion tick");
+      ticks(vein.respawnsAt - now);
+    } finally {
+      World.getPlayers = players;
+    }
+  }
 });
 
 test("the first roll comes 2 ticks after the click whatever the pickaxe; later rolls follow the pickaxe", () => {
@@ -444,17 +624,36 @@ test("a rockfall is mined away for 10 XP, then comes down again on whoever stand
 
   const entry = Rockfalls.cleared[0];
   const under = player(...tile);
+  const farViewer = player(tile[0] + 29, tile[1] - 19); // 29 tiles away (d6cfc3ea t5304)
+  const outOfSceneViewer = player(tile[0] + 1, tile[1]);
+  outOfSceneViewer.getSession = () => ({ isTileInScene: () => false });
+  const instancedViewer = player(...tile);
+  instancedViewer.getPrivateArea = () => ({ id: "other-instance" });
   const { World } = require("../dist/game/World");
   const players = World.getPlayers;
-  World.getPlayers = () => [under];
+  World.getPlayers = () => [under, farViewer, outOfSceneViewer, instancedViewer];
   try {
-    ticks(entry.collapsesAt - now + 1);
+    ticks(entry.collapsesAt - now);
+    assert.equal(under.graphics.length, 1, "rockfall collapse plays tile splash graphic (d6cfc3ea t3518/t3880/t5304)");
+    assert.equal(under.graphics[0][0].getId(), 305, "spotanim castlewars_catapult_splash (305)");
+    assert.equal(under.graphics[0][0].getDelay(), 30, "delay 30 cycles matching projectile endtime");
+    assert.equal(under.graphics[0][0].getHeight(), 0, "ground height 0");
+    assert.deepEqual(
+      [under.graphics[0][1].getX(), under.graphics[0][1].getY(), under.graphics[0][1].getZ()],
+      [tile[0], tile[1], 0],
+      "splash sent on the collapsing rockfall tile",
+    );
+    assert.equal(farViewer.graphics.length, 1, "scene viewer 29 tiles away receives rockfall splash 305 (d6cfc3ea t5304)");
+    assert.equal(outOfSceneViewer.graphics.length, 0, "out-of-scene sessioned viewer does not receive rockfall splash");
+    assert.equal(instancedViewer.graphics.length, 0, "private-area player does not receive main-world rockfall splash");
+    ticks(1);
   } finally {
     World.getPlayers = players;
   }
   assert.ok(locAt(26679, tile), "back");
   assert.equal(under.hits.length, 1);
   assert.ok(under.hits[0] >= 1 && under.hits[0] <= 4, "1-4 damage");
+  assert.equal(instancedViewer.hits.length, 0, "private-area player on same tile is not hit by main-world rockfall");
 });
 
 test("Percy's real transcript reaches his unlock menu whatever has been bought", () => {

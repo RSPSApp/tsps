@@ -107,5 +107,14 @@ test("a cache component's own transmit flag is enough: the report form's Close k
     wm.getGroup(875);
     const close = wm.getWidgetByUid((875 << 16) | 23);
     assert.deepEqual(triggeredOpPayload(wm, close, 1),
-        { widgetId: (875 << 16) | 23, groupId: 875, childId: 23, opId: 1, option: "Close", slot: undefined });
+        { widgetId: (875 << 16) | 23, groupId: 875, childId: 23, opId: 1, option: "Close", slot: undefined, itemId: undefined });
+});
+
+test("a triggered op on an item child names the item, as a click does", () => {
+    const x = openGrid();
+    x.itemId = 4151;
+    packets.length = 0;
+    pressEscape();
+    assert.equal(decode(packets[0]).itemId, 4151);
+    x.itemId = -1;
 });

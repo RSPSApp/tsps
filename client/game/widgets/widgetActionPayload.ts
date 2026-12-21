@@ -163,6 +163,8 @@ export function triggeredOpPayload(
         opId: opIndex,
         option: widget.actions?.[opIndex - 1] ?? undefined,
         slot,
+        // As a click on it: an item child's triggered op names its item (script 6014's shift-click op).
+        itemId: typeof widget.itemId === "number" && widget.itemId >= 0 ? widget.itemId | 0 : undefined,
     };
     const flagWidget = resolveTransmitFlagWidget(widgetManager, widget, payload);
     const flags = widgetManager?.getWidgetFlags?.(flagWidget) ?? flagWidget?.flags ?? 0;

@@ -439,7 +439,10 @@ test("opening the grid enables its X (926:3, child 11), and a click on it closes
   Grid.sync(player);
   hooks.commands.get('grid')({ player, parts: ['grid'] });
   assert.deepEqual(player.sent.flags.find(([uid]) => uid === ((926 << 16) | 3)), [(926 << 16) | 3, 11, 11, 1 << 1], "OP1 on the X only, as live (rsprox 3275)");
-  const event = { player, buttonId: (926 << 16) | 3, scriptTrigger: false, handled: false };
+  const other = { player, buttonId: (926 << 16) | 3, slot: 0, scriptTrigger: false, handled: false };
+  Grid.gridTrigger(other);
+  assert.equal(player.sent.shut, undefined, "another slot of the frame (8093's throwaway) leaves the grid open");
+  const event = { player, buttonId: (926 << 16) | 3, slot: 11, scriptTrigger: false, handled: false };
   Grid.gridTrigger(event);
   assert.equal(event.handled, true);
   assert.deepEqual(player.sent.shut, [926]);

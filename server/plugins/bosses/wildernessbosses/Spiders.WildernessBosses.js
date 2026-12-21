@@ -8,8 +8,9 @@
  *   The shots fly 25 + 2 per tile cycles and land with their impact (fx_venenatis_ranged/magic_impact).
  * - Every fourth attack, bites included, starts a two-tile-per-tick run on that tick. The next
  *   attack follows floor(distance / 2) + 2 ticks later (rsprox 235/3376, 3377, 3364, 3366, 3372).
- * - The first attack of each cycle calls two more spiderlings. While any live, her attacks hit through
- *   protection prayers. Each spiderling's resolved bite drains a Prayer point.
+ * - The first attack of each cycle calls two more spiderlings. Each living spiderling reduces protection
+ *   by a configurable percentage (provisional estimate: 10 percentage points, capped at 100%).
+ *   Each spiderling's resolved bite drains a Prayer point.
  * - The eleventh attack also throws a sticky web at the player's tile (fx_venenatis_web,
  *   4 ticks in the air): it spreads into a 7x7 web (its corners cut) for 39 ticks. Each tick a
  *   player stands in it costs 3 hitpoints, 3 Prayer and 10% run energy: "You feel yourself drained
@@ -48,6 +49,10 @@ const MAX_RUN_DISTANCE = 13;
 const MOVE_BOX = Object.freeze({ minDx: -6, maxDx: 7, minDy: -7, maxDy: 8 });
 const SPIDERLINGS = 2;
 const SPIDERLING_RANGE = 6;
+// The Wiki does not publish the per-spiderling prayer reduction. This is a provisional estimate,
+// not a claim of exact OSRS parity. Both bosses use the same operator-configurable percentage.
+const PRAYER_BYPASS_CONFIG = "WildernessBosses:spiderlingPrayerBypassPercent";
+const DEFAULT_PRAYER_BYPASS_PERCENT = 10;
 const SPIDERLING_DEATH_DELAY = 5;
 
 /**
@@ -102,8 +107,18 @@ function centre(npc) {
   return { x: base.getX() + 2, y: base.getY() + 2, z: base.getZ() };
 }
 
-function prayerBlocks(player, prayer, npc) {
-  return PrayerHandler.isActivated(player, prayer) && broodOf(npc).spiderlings.length === 0;
+function protectedDamage(rolled, living, configured = DEFAULT_PRAYER_BYPASS_PERCENT) {
+  const percent = typeof configured === "number" && Number.isFinite(configured) && configured >= 0 && configured <= 100
+    ? configured : DEFAULT_PRAYER_BYPASS_PERCENT;
+  return Math.floor(rolled * Math.min(100, living * percent) / 100);
+}
+
+function prayerDamage(player, prayer, npc, maximum) {
+  if (!PrayerHandler.isActivated(player, prayer)) return Common.randomBetween(0, maximum);
+  const living = broodOf(npc).spiderlings.length;
+  if (living === 0) return 0;
+  return protectedDamage(Common.randomBetween(0, maximum), living,
+    api.getPluginConfig(PRAYER_BYPASS_CONFIG, DEFAULT_PRAYER_BYPASS_PERCENT));
 }
 
 // ------------------------------------------------------------------ attacks
@@ -120,7 +135,7 @@ function shoot(npc, method, spider, target, kind) {
     .withSource(npc).withAngle(SHOT_SHAPE.angle).withProgress(SHOT_SHAPE.progress).sendProjectile();
   target.performGraphic(new core.Graphic(shot.impact, end, shot.impactHeight));
   const prayer = kind === "ranged" ? PrayerHandler.PROTECT_FROM_MISSILES : PrayerHandler.PROTECT_FROM_MAGIC;
-  const damage = prayerBlocks(target, prayer, npc) ? 0 : Common.randomBetween(0, spider[kind]);
+  const damage = prayerDamage(target, prayer, npc, spider[kind]);
   // Splat on the first tick at or after the shot lands; floor - 1 hit before it (#1862).
   Common.bossHit(npc, method, target, damage, shotHitTicks(end));
 }
@@ -131,7 +146,7 @@ function shotHitTicks(end) {
 
 function bite(npc, method, spider, target) {
   npc.performAnimation(new core.Animation(ANIMATION.melee));
-  const damage = prayerBlocks(target, PrayerHandler.PROTECT_FROM_MELEE, npc) ? 0 : Common.randomBetween(0, spider.melee);
+  const damage = prayerDamage(target, PrayerHandler.PROTECT_FROM_MELEE, npc, spider.melee);
   Common.bossHit(npc, method, target, damage, 0);
 }
 
@@ -284,6 +299,28 @@ function dismissBrood(spiderlings, die) {
   }
 }
 
+/** Only the summoned combat spiderlings, never pets or unrelated NPCs. */
+function isSpiderling(npc) {
+  const spider = spiderOf(npc?.__wildernessBoss);
+  return !!spider && npc.getRealId() === spider.spiderling;
+}
+
+/** Wiki: player attacks always deal maximum damage to spiderlings. */
+function spiderlingHitRoll(roll) {
+  if (!roll.attacker?.isPlayer?.() || !isSpiderling(roll.target)) return;
+  roll.forceAccurate = true;
+  roll.forceMaxHit = true;
+}
+
+/** Ensure one-hit kills even when a low-level player's maximum is below the remaining HP. */
+function spiderlingHit({ npc, hit }) {
+  if (!isSpiderling(npc) || !hit.getAttacker()?.isPlayer?.()) return;
+  const parts = hit.getHits();
+  if (!parts.length || npc.getHitpoints() <= 0) return;
+  parts[0].setDamage(Math.max(parts[0].getDamage(), npc.getHitpoints()));
+  hit.updateTotalDamage();
+}
+
 /** A spiderling's bite drains a Prayer point, whatever it hits. */
 function spiderlingBite({ attacker, target }) {
   if (!attacker?.isNpc?.() || !attacker.__wildernessBoss || !spiderOf(attacker.__wildernessBoss)) return;
@@ -339,11 +376,18 @@ function spreadWeb(spider, land) {
   }
 }
 
+/** The north/south edge models are fringe, outside the five-row damaging footprint. */
+function webDamages(object) {
+  return object.getId() !== WEB_LOC.edge || object.getFace() % 2 === 0;
+}
+
 /** Per tick, for each player in her lair: the web's drain while they stand in it. */
 function playerTick(player, lair) {
   const location = player.getLocation();
   const web = websOf(lair.key).get(`${location.getX()},${location.getY()}`);
-  if (!web) {
+  if (!web || !webDamages(web.object) || web.until <= core.World.getProcessCycle()
+      || !web.object.getLocation().equals(location)
+      || !api.getObjectManager().objectsAt(location).includes(web.object)) {
     caught.delete(player);
     return;
   }
@@ -451,8 +495,10 @@ function attach(pluginApi) {
   pluginApi.registerNpcCombatMethodProvider(Object.keys(SPIDERS).map(Number), combatClass(), { singleton: false });
   pluginApi.onNpcBeforeDeath(beforeDeath);
   pluginApi.onPlayerBeforeDeath(beforeTargetDeath);
+  pluginApi.onCombatHitRoll(spiderlingHitRoll);
+  pluginApi.onNpcHitModify(spiderlingHit);
   pluginApi.onCombatHitResolved(spiderlingBite);
   for (const spider of Object.values(SPIDERS)) Common.FIGHTS.set(spider.key, { spawned, reset, playerTick });
 }
 
-module.exports = { attach, _test: { SPIDERS, WEB_PATTERN, SHOT_SHAPE, shotHitTicks } };
+module.exports = { attach, _test: { SPIDERS, ANIMATION, WEB_PATTERN, SHOT_SHAPE, shotHitTicks, protectedDamage, webDamages, spiderlingHitRoll, spiderlingHit, PRAYER_BYPASS_CONFIG } };

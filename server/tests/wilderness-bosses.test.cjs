@@ -376,7 +376,7 @@ test("Callisto's ranged impact is delayed by its flight, never read as a height"
 
 const SPIDER_CYCLE = 'wilderness-bosses:spider-cycle';
 
-function spiderFight(t, bossId = 6610) {
+function spiderFight(t, bossId = 6610, config = {}) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
   const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
@@ -400,12 +400,15 @@ function spiderFight(t, bossId = 6610) {
   const remove = [];
   const projectiles = [];
   const tasks = [];
+  const objects = new Set();
   const registered = [];
   let deferRegistration = false;
   let Combat;
   let beforeDeath;
   let beforeTargetDeath;
   let combatHitResolved;
+  let combatHitRoll;
+  let npcHitModify;
   let cycle = 0;
 
   t.mock.method(World, 'getAddNPCQueue', () => add);
@@ -434,7 +437,12 @@ function spiderFight(t, bossId = 6610) {
   Spiders.attach({
     core,
     getPrayerHandler: () => PrayerHandler,
-    getObjectManager: () => ({ register() {}, deregister() {} }),
+    getPluginConfig: (key, fallback) => Object.hasOwn(config, key) ? config[key] : fallback,
+    getObjectManager: () => ({
+      register(object) { objects.add(object); },
+      deregister(object) { objects.delete(object); },
+      objectsAt(location) { return [...objects].filter(object => object.getLocation().equals(location)); },
+    }),
     spawnNpc: (definition) => PluginManager.spawnNpc(definition),
     registerNpcCombatMethodProvider(ids, method) {
       assert.ok(ids.includes(bossId), 'the boss uses the registered method');
@@ -443,6 +451,8 @@ function spiderFight(t, bossId = 6610) {
     onNpcBeforeDeath: (handler) => { beforeDeath = handler; },
     onPlayerBeforeDeath: (handler) => { beforeTargetDeath = handler; },
     onCombatHitResolved: (handler) => { combatHitResolved = handler; },
+    onCombatHitRoll: (handler) => { combatHitRoll = handler; },
+    onNpcHitModify: (handler) => { npcHitModify = handler; },
   });
   const fight = Common.FIGHTS.get(key);
   const combat = new Combat();
@@ -491,7 +501,7 @@ function spiderFight(t, bossId = 6610) {
   place(true);
   return {
     npc, player, key, fight, add, remove, registered, projectiles, beforeDeath, beforeTargetDeath, combatHitResolved,
-    place, attack, combat, registerBrood, tickTasks,
+    place, attack, combat, registerBrood, tickTasks, combatHitRoll, npcHitModify, objects,
     deferAdds: () => { deferRegistration = true; },
   };
 }
@@ -943,3 +953,127 @@ test('Venenatis sticky web drain uses the filterable channel once per visit with
   const expected = [core.ChatType.SPAM, Buffer.from('You feel yourself drained by the webs!')];
   assert.deepEqual(messages.mock.calls.map(({ arguments: [type, text] }) => [type, Buffer.from(text)]), [expected, expected]);
 });
+
+
+// Provisional prayer reduction: ten percentage points per living spiderling, pending retail evidence.
+const SPIDER_PRAYER_CONFIG = 'WildernessBosses:spiderlingPrayerBypassPercent';
+for (const [name, bossId] of [['Venenatis', 6610], ['Spindel', 11998]]) {
+  for (const living of [0, 1, 2, 9, 10, 11, 16]) {
+    test(`${name} protection scales with ${living} living spiderlings and caps at 100 percent`, t => {
+      const h = spiderFight(t, bossId);
+      const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
+      let protectedBy = null;
+      t.mock.method(PrayerHandler, 'isActivated', (player, prayer) => prayer === protectedBy);
+      const hits = [];
+      t.mock.method(Common, 'bossHit', (npc, method, player, damage) => hits.push(damage));
+      t.mock.method(Common, 'randomBetween', (min, max) => max);
+      for (let pair = 0; pair < 8; pair++) {
+        h.npc.setAttribute(SPIDER_CYCLE, 0);
+        h.attack();
+      }
+      assert.equal(h.registered.length, 16);
+      h.registered.slice(living).forEach(npc => npc.setHitpoints(0));
+      const maxima = bossId === 6610 ? [21, 35, 30] : [14, 31, 24];
+      const styles = [PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MAGIC];
+      for (let style = 0; style < 3; style++) {
+        h.place(style === 0);
+        h.npc.setAttribute(SPIDER_CYCLE, [1, 4, 8][style]);
+        protectedBy = styles[style];
+        h.attack();
+        assert.equal(hits.at(-1), Math.floor(maxima[style] * Math.min(100, living * 10) / 100));
+        protectedBy = styles[(style + 1) % 3];
+        h.npc.setAttribute(SPIDER_CYCLE, [1, 4, 8][style]);
+        h.attack();
+        assert.equal(hits.at(-1), maxima[style], 'wrong prayer does not reduce damage');
+      }
+    });
+  }
+
+  test(`${name} spiderlings take an accurate maximum player hit and die even with a low maximum`, t => {
+    const h = spiderFight(t, bossId);
+    h.attack();
+    const target = h.registered[0];
+    const forced = t.mock.method(PluginManager, 'emitCombatHitRoll', h.combatHitRoll);
+    h.player.getSkillManager().setMaxLevels(core.Skill.ATTACK, 1, false).setCurrentLevels(core.Skill.ATTACK, 1, false);
+    h.player.getSkillManager().setMaxLevels(core.Skill.STRENGTH, 1, false).setCurrentLevels(core.Skill.STRENGTH, 1, false);
+    const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();
+    const hit = new core.PendingHit(h.player, target, method, 0);
+    assert.ok(forced.mock.callCount() > 0, 'real PendingHit invokes the roll hook');
+    assert.equal(hit.isAccurate(), true);
+    const before = target.getHitpoints();
+    assert.ok(before > 0);
+    h.npcHitModify({ npc: target, hit });
+    assert.ok(hit.getTotalDamage() >= before, 'even a low max hit kills the spiderling');
+    assert.equal(target.getHitpoints(), before, 'damage still waits for normal hit resolution');
+    for (const combatType of [core.CombatType.MELEE, core.CombatType.RANGED, core.CombatType.MAGIC]) {
+      const roll = { attacker: h.player, target, combatType, forceAccurate: false, forceMaxHit: false };
+      h.combatHitRoll(roll);
+      assert.equal(roll.forceAccurate, true);
+      assert.equal(roll.forceMaxHit, true);
+    }
+    const ordinary = new core.NPC(1, target.getLocation().clone());
+    for (const [attacker, victim] of [[h.player, ordinary], [h.player, h.npc], [h.npc, target]]) {
+      const roll = { attacker, target: victim, forceAccurate: false, forceMaxHit: false };
+      h.combatHitRoll(roll);
+      assert.equal(roll.forceAccurate, false);
+      assert.equal(roll.forceMaxHit, false);
+      const otherHit = new core.PendingHit(attacker, victim, method, { damage: 1, rollAccuracy: false });
+      h.npcHitModify({ npc: victim, hit: otherHit });
+      assert.equal(otherHit.getTotalDamage(), 1, 'unrelated targets and NPC attacks are unchanged');
+    }
+  });
+}
+
+for (const [value, expected] of [[0, 0], [7, 4], [10, 7], ['10', 7], [null, 7], [-1, 7], [101, 7], [NaN, 7]]) {
+  test(`spider prayer config ${String(value)} is validated`, t => {
+    const h = spiderFight(t, 6610, { [SPIDER_PRAYER_CONFIG]: value });
+    const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
+    t.mock.method(PrayerHandler, 'isActivated', () => true);
+    t.mock.method(Common, 'randomBetween', (min, max) => max);
+    let damage;
+    t.mock.method(Common, 'bossHit', (npc, method, player, amount) => { damage = amount; });
+    h.place(false);
+    h.attack();
+    h.attack();
+    assert.equal(damage, expected, 'two spiderlings scale the protected ranged roll');
+  });
+}
+
+
+for (const [name, bossId] of [['Venenatis', 6610], ['Spindel', 11998]]) {
+  test(`${name} web fringe, outside tiles and removed objects never drain`, t => {
+    const h = spiderFight(t, bossId);
+    h.place(false);
+    for (let slot = 0; slot <= 10; slot++) h.attack();
+    const centre = h.player.getLocation().clone();
+    h.tickTasks(4);
+    assert.equal(h.objects.size, 37, 'all captured visual pieces remain');
+    const queue = h.player.getCombat().getHitQueue();
+    const queued = t.mock.method(queue, 'addPendingDamage', () => {});
+    const skills = h.player.getSkillManager();
+    function visit(dx, dy, z = centre.getZ()) {
+      h.player.setLocation(new core.Location(centre.getX() + dx, centre.getY() + dy, z));
+      const prayer = skills.getCurrentLevel(core.Skill.PRAYER);
+      const energy = h.player.getRunEnergy();
+      const hits = queued.mock.callCount();
+      h.fight.playerTick(h.player, { key: h.key });
+      return [prayer - skills.getCurrentLevel(core.Skill.PRAYER), energy - h.player.getRunEnergy(), queued.mock.callCount() - hits];
+    }
+    for (const [dx, dy] of [[0, -3], [-1, -3], [1, -3], [0, -4], [0, 3], [0, 4], [4, 0], [-4, 0]]) {
+      assert.deepEqual(visit(dx, dy), [0, 0, 0], `outside/fringe ${dx},${dy}`);
+      assert.deepEqual(visit(dx, dy), [0, 0, 0], 'no repeated off-web drains');
+    }
+    for (const [dx, dy] of [[0, -2], [0, 2], [0, 0], [-3, 0], [3, 0]]) {
+      h.player.setRunEnergy(100);
+      assert.deepEqual(visit(dx, dy), [3, 10, 1], `inside ${dx},${dy}`);
+    }
+    assert.deepEqual(visit(0, 0, centre.getZ() + 1), [0, 0, 0], 'other plane is safe');
+    const middle = [...h.objects].find(object => object.getLocation().equals(centre));
+    assert.ok(middle);
+    h.objects.delete(middle);
+    assert.deepEqual(visit(0, 0), [0, 0, 0], 'invisible/deregistered web cannot drain');
+    h.tickTasks(39);
+    assert.equal(h.objects.size, 0);
+    assert.deepEqual(visit(0, -2), [0, 0, 0], 'expired webs are safe');
+  });
+}

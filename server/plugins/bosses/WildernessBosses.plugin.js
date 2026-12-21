@@ -22,6 +22,10 @@ module.exports = {
   name: "WildernessBosses",
   description: "The Wilderness bosses: Callisto, Vet'ion, Venenatis, their Artio, Calvar'ion and Spindel variants, shared entry fee, Escape Caves, Scorpia, and Madam Sikaro's Voidwaker assembly.",
   config: {
+    "WildernessBosses:spiderlingPrayerBypassPercent": {
+      type: "number", label: "Prayer bypass per living spiderling", default: 10, min: 0, max: 100,
+      help: "Percentage points of boss damage let through matching protection prayer per living spiderling, capped at 100%. Provisional estimate, not a verified OSRS coefficient. Applies to Venenatis and Spindel.",
+    },
     "WildernessBosses:entryFee": {
       type: "number", label: "Wilderness boss cave entry fee", defaultText: "50,000, as on the Wiki (wilderness-bosses.json)", min: 0, max: 2147483647, integer: true,
       help: "Coins the lairs and the Escape Caves share as their entry fee. Boss kills take up to this much off it. 0 lets everyone in for free, with nothing to lose to a player killer.",

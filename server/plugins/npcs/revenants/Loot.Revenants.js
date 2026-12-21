@@ -1,6 +1,6 @@
 /**
  * Revenant loot (docs/revenants.md): the shared drop table under the revenant for its killer,
- * ether into an absorbing bracelet, and an amulet of avarice noting the rest. Each kill in the
+ * ether into an absorbing bracelet, and an amulet of avarice noting eligible loot. Each kill in the
  * caves also counts towards the Revenant maledictus.
  */
 const { REVENANT_IDS, MALEDICTUS_ID, ITEMS, inCaves } = require("./Data.Revenants");
@@ -34,8 +34,9 @@ function ownsLootingBag(player) {
 }
 
 /**
- * Drops land under the revenant for the killer; an amulet of avarice notes them (Wiki). They are put
- * down by NpcDrops ("npc-drops:place"), so they get the same placement as any other kill's loot: the
+ * Drops land under the revenant for the killer; avarice notes them except secondary supplies and
+ * uniques (Wiki: Amulet of avarice). The roll group matters: supplies can also occur on the main table.
+ * Drops are put down by NpcDrops ("npc-drops:place"), so they get the same placement as any other kill's loot: the
  * 200-tick tradeable lifetime, the Loot Tracker entry, and coins into the pack when a worn ring of
  * wealth has Currency collection on (#8338).
  */
@@ -59,7 +60,8 @@ function dropLoot({ killer, npc, npcId }) {
     let amount = drop.amount;
     if (drop.itemId === ITEMS.ETHER) amount = Bracelet.absorbEther(player, amount);
     if (amount <= 0) continue;
-    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || avarice });
+    const avariceNotes = avarice && drop.rollGroup !== "secondary" && drop.rollGroup !== "unique";
+    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || avariceNotes });
   }
   // This claim skips NpcDrops, so the kill's own extra loot (a Deadman sigil, docs/deadman-sigils.md) is asked here, as
   // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.

@@ -204,8 +204,8 @@ function rollRaid(raid, random = Math.random) {
     if (random() < table.clue * own) addLoot(loot, I.CLUE_SCROLL_ELITE_, 1);
     if (random() < table.pet * own) addLoot(loot, I.LIL_ZIK, 1);
     if (inTarget) {
-      if (random() < table.dust * own) addLoot(loot, I.SANGUINE_DUST, 1);
-      // The kits are announced like a unique (227/910318: "found something special", the unique's line first).
+      // The dust and the kits are announced like a unique (Leagues V 227/910318, 227/910403, 227/910344).
+      if (random() < table.dust * own) addLoot(loot, I.SANGUINE_DUST, 1, { unique: true });
       if (random() < table.sanguineKit * own) addLoot(loot, I.SANGUINE_ORNAMENT_KIT, 1, { unique: true });
       if (random() < table.holyKit * own) addLoot(loot, I.HOLY_ORNAMENT_KIT, 1, { unique: true });
     }
@@ -229,10 +229,6 @@ function setLoot(player, loot) {
  * Lil' Zik still goes to the pet delivery rather than being lost with the rest.
  */
 function loseLoot(player) {
-  if (player.__tobLogPending) {
-    logLoot(player);
-    player.__tobLogPending = false;
-  }
   if (lootOf(player).length === 0) return;
   claimPetLoot(player);
   setLoot(player, []);
@@ -323,34 +319,24 @@ class RewardsRoom extends Raid.Room {
     const { Animation, ObjectManager } = Shared.core();
     player.performAnimation(new Animation(OPEN_ANIMATION));
     const chest = CHESTS[slot];
-    // Live (227/01779 t8332-8335, 227/01837 t7059-7062): the opened chest the tick after the Open, then the
-    // unique's line and the loot interface a tick later, and the collection log a tick after that.
+    // Live (227/01779 t8332-8334, 227/01837 t7059-7061): the opened chest the tick after the Open, then the
+    // unique's line, the collection log's chat line and the loot interface a tick later.
     this.later(1, () => {
       ObjectManager.deregister(this.chests[slot], true);
       this.chests[slot] = this.placeObject(slot === this.uniqueSlot ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
     });
-    // The collection log follows the interface by a tick (227/01779 t8335, 227/01837 t7062).
-    this.later(2, () => openLoot(player, { logLater: true }));
+    this.later(2, () => openLoot(player));
     return true;
   }
 }
 
 // ------------------------------------------------------------------ the loot interface
 
-function openLoot(player, { logLater = false } = {}) {
+function openLoot(player) {
   // Includes persisted rewards recovered outside the Theatre, not only this raid's chest.
   claimPetLoot(player);
   announceUnique(player);
-  if (logLater) {
-    // Logged once: any claim, logout or new raid in the meantime logs first (logLoot marks what it has logged).
-    player.__tobLogPending = true;
-    Shared.later(player, 1, () => {
-      if (player.__tobLogPending) logLoot(player);
-      player.__tobLogPending = false;
-    });
-  } else {
-    logLoot(player);
-  }
+  logLoot(player);
   const loot = lootOf(player);
   if (loot.length === 0) {
     player.sendMessage("Your reward chest is empty.");
@@ -364,15 +350,18 @@ function openLoot(player, { logLater = false } = {}) {
 }
 
 /**
- * The first time the finder opens loot holding a unique or an ornament kit, the party hears of each (captured: 227/01779 t8334 and
+ * The first time the finder opens loot holding a unique, an ornament kit or Sanguine dust, the party hears of each (captured: 227/01779 t8334 and
  * 227/01837 t7061 for the finder, 227/01779 t10738 for a teammate in the vault, both names in red). Claimed at the
  * Rewards Chest in Ver Sinhaza, out of the raid, only the finder sees it (our choice, as the Tombs of Amascut's
  * chest does; no recording has it). Loot lost unopened (a logout, a new raid) is never announced.
  */
 function announceUnique(player) {
   const loot = lootOf(player);
-  const entries = loot.filter((item) => item.unique && !item.announced);
-  if (entries.length === 0) return;
+  const found = loot.filter((item) => item.unique && !item.announced);
+  if (found.length === 0) return;
+  // Live's order (227/910403 t11150): the unique, the kits, then the dust.
+  const { SANGUINE_DUST } = Shared.core().ItemIdentifiers;
+  const entries = [...found.filter((item) => item.id !== SANGUINE_DUST), ...found.filter((item) => item.id === SANGUINE_DUST)];
   for (const entry of entries) entry.announced = true;
   player.setAttribute(ATTR_LOOT, loot);
   const raid = Raid.raidOf(player);
@@ -381,13 +370,6 @@ function announceUnique(player) {
     const line = `<col=ff0000>${Shared.displayName(player)}</col> found something special: <col=ff0000>${name}</col>`;
     for (const member of raid ? raid.players : [player]) member.sendMessage(line);
   }
-}
-
-/** A claim that comes before the collection log's tick logs what is in the chest first. */
-function settleLog(player) {
-  if (!player.__tobLogPending) return;
-  player.__tobLogPending = false;
-  logLoot(player);
 }
 
 /** The pet follows on looting; Pets owns insurance, duplicates and full-backpack delivery. */
@@ -457,7 +439,6 @@ function take(player, entry, destination) {
 }
 
 function takeAll(player, destination) {
-  settleLog(player);
   const loot = lootOf(player);
   for (const entry of shown(loot)) entry.amount -= take(player, entry, destination);
   const left = loot.filter((entry) => entry.amount > 0);
@@ -480,7 +461,6 @@ function clickTakeAll({ player }) {
 
 function clickDiscardAll({ player }) {
   if (lootOf(player).length === 0) return;
-  settleLog(player);
   Shared.options(player, "Are you sure you want to destroy the items?",
     "<col=ff0000>DESTROY!", () => {
       // Only what the player could see; anything waiting behind it comes into view.

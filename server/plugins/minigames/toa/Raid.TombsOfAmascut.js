@@ -180,15 +180,34 @@ function talkToOsmumten({ player }) {
 
 // ------------------------------------------------------------------ deaths
 
+/**
+ * Every death in the tombs is the raid's: it keeps the items until a failure takes them. So is a death
+ * begun in the tombs, or under way as the raid let the member go (a failure, a teammate's abandon),
+ * wherever it finishes: what a failure stored stays in the chest.
+ */
+function markTombsDeath({ player }) {
+  if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (Raid.raidOf(event.player) && Shared.inTombs(event.player.getLocation())) event.shouldDrop = false;
+  if (Shared.inTombs(event.player.getLocation()) || Raid.tombsDeaths.has(event.player)) event.shouldDrop = false;
 }
 
 function respawnInRaid(event) {
-  const raid = Raid.raidOf(event.player);
-  if (!raid || !Shared.inTombs(event.player.getLocation())) return;
+  const { player } = event;
+  const raid = Raid.raidOf(player);
+  const inTombs = Shared.inTombs(player.getLocation());
+  const tombs = Raid.tombsDeaths.delete(player);
+  if (raid && inTombs) {
+    event.handled = true;
+    raid.onPlayerDied(player);
+    return;
+  }
+  if (!tombs && !inTombs) return;
+  // Out of the raid already: up again in the lobby, with what they carry.
   event.handled = true;
-  raid.onPlayerDied(event.player);
+  Raid.removeRaidItems(player);
+  player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
 }
 
 // ------------------------------------------------------------------ combat
@@ -400,6 +419,9 @@ module.exports = function registerTombsRaid(api) {
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
+  api.onCustomEvent("player:dying", markTombsDeath);
+  // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
+  api.onCustomEvent("player:died", ({ player }) => Raid.tombsDeaths.delete(player));
   api.onPlayerDealtDamage(trackDamage);
   api.onCombatHitResolved(afterPlayerHit);
   Raid.onRaidArea("canAttack", blockScriptedNpcs);

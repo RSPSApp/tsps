@@ -1228,6 +1228,9 @@ class Raid {
    */
   leave(player, { teleport = true, logout = false, arrived = null, completed = false } = {}) {
     if (!this.players.includes(player)) return;
+    // A death still under way when the raid lets the member go is the raid's: it keeps their items
+    // and leaves the chest alone (Raid.keepItemsOnDeath).
+    if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
     this.roomFor(player)?.onPlayerLeave(player);
     this.departedPoints += this.lootPoints(player);
     this.departed.push({ name: Shared.displayName(player), member: this.member(player) });
@@ -1720,6 +1723,8 @@ const WALK_THE_PATH_RAISES = [2, 1, 1];
  */
 const BOSS_DROP_DESPAWN_TICKS = 18000;
 const WIPE_CHECK_TICKS = 2;
+/** Deaths that are the tombs', until they finish: begun in the tombs, or under way as the raid let the member go. */
+const tombsDeaths = new WeakSet();
 /** The most ticks a failed raid waits for a member's death to finish: twice the 5 a death takes. */
 const FAIL_DEATH_WAIT_TICKS = 10;
 /** 227/00554 tick 11748; one recording, the only wipe with locusts on a raid that retries. */
@@ -1823,6 +1828,7 @@ module.exports = {
   raids,
   absentees,
   ATTR_LOGOUT,
+  tombsDeaths,
   killCounts,
   statsOf,
   ATTR_STATS,

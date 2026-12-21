@@ -127,29 +127,29 @@ const Tombs = {
 const ROOM = "SCABARAS_PUZZLE";
 const FLOOR = [3550, 5280, 0];
 
-/** Two raiders in a Hardcore Run (one team death), the room's challenge started, both on its floor. */
-function tombs(t) {
-  const [a, b] = [raider("tombsa", FLOOR), raider("tombsb", FLOOR)];
+/** Two raiders (or `extra` more) in a Hardcore Run (one team death), the room's challenge started, all on its floor. */
+function tombs(t, extra = 0) {
+  const [a, b, ...others] = Array.from({ length: 2 + extra }, (_, i) => raider(`tombs${"abcdefgh"[i]}`, FLOOR));
   const party = Tombs.Parties.createParty(a.player);
-  party.addPlayer(b.player);
+  for (const { player } of [b, ...others]) party.addPlayer(player);
   party.settings.set("HARDCORE_RUN", true);
   const raid = Tombs.State.begin(a.player);
   assert.ok(raid, "the raid begins");
   assert.equal(raid.permittedTeamDeaths, 1);
-  for (const { player } of [a, b]) raid.enterRoom(player, ROOM, { leaderOnly: false });
+  for (const { player } of [a, b, ...others]) raid.enterRoom(player, ROOM, { leaderOnly: false });
   ticks(4);
   const room = raid.room;
   room.start();
-  for (const { player } of [a, b]) player.moveTo(new core.Location(...FLOOR));
+  for (const { player } of [a, b, ...others]) player.moveTo(new core.Location(...FLOOR));
   World.process();
   assert.ok(room.inChallenge(a.player) && room.inChallenge(b.player), "both on the floor");
   t.after(() => {
     raid.dispose();
     party.disband?.();
-    for (const client of [a, b]) if (online(client)) client.socket.close();
+    for (const client of [a, b, ...others]) if (online(client)) client.socket.close();
     ticks(2);
   });
-  return { a, b, raid, room };
+  return { a, b, others, raid, room };
 }
 
 /** What a raider of a failed run holds: carried, in the chest, and anything that went elsewhere. */
@@ -227,6 +227,44 @@ test("Tombs of Amascut: a teammate's logout or abandon while the last member is 
     ticks(14);
     assertWiped(b.player, `${way}: the dying member`);
   }
+});
+
+test("Tombs of Amascut: a death that finishes after the failure let its member go leaves the chest's lot alone", (t) => {
+  // A third member outside the fight (in no room) whose death outlasts the failure's wait.
+  const { a, b, others: [c], raid } = tombs(t, 1);
+  raid.member(c.player).roomKey = null;
+  c.player.setHitpoints(0);
+  World.process();
+  const death = c.player.deathTask;
+  const execute = death.execute.bind(death);
+  let stuck = true;
+  death.execute = () => { if (!stuck) execute(); };
+  a.player.setHitpoints(0);
+  ticks(2);
+  b.player.setHitpoints(0);
+  ticks(24);
+  assert.ok(Tombs.State.raidOf(c.player) === null, "the failure let the dying member go");
+  assertWiped(c.player, "stored while dying");
+  stuck = false;
+  ticks(8);
+  assert.equal(c.player.isFinishingDeath(), false, "the death is over");
+  assertWiped(c.player, "after the death");
+  const lobby = Tombs.Shared.LOBBY_RETURN;
+  assert.deepEqual([c.player.getLocation().getX(), c.player.getLocation().getY()], [lobby.x, lobby.y], "up in the lobby");
+  for (const { player } of [a, b]) assertWiped(player, "the others");
+});
+
+test("Tombs of Amascut: a death begun in the tombs after leaving keeps the items and the chest's lot", (t) => {
+  const { a, raid } = tombs(t);
+  const { Item } = core;
+  Tombs.Retrieval.store(a.player, [new Item(4587, 1)]);
+  raid.leave(a.player);
+  assert.ok(Tombs.Shared.inTombs(a.player.getLocation()), "still in the tombs, fading out");
+  a.player.setHitpoints(0);
+  ticks(12);
+  assert.equal(a.player.isFinishingDeath(), false);
+  assert.deepEqual([carried(a.player), grave(a.player), floor(a.player)], [ALL, {}, {}], "everything carried");
+  assert.equal(Tombs.Retrieval.held(a.player)?.items.length, 1, "the chest still holds its lot");
 });
 
 test("Tombs of Amascut: a living member's logout still wipes, and their escape crystal still ejects with everything", async (t) => {

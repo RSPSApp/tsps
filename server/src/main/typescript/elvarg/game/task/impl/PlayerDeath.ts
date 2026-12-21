@@ -30,6 +30,9 @@ export class PlayerDeathTask extends Task {
     private itemsToKeep: Item[] = [];
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
     private ticks = 4;
+    /** The death hooks (`onPlayerDeath`) have run, and the respawn they or the default made is done. */
+    private hooksRan = false;
+    private respawnDone = false;
     /** False when a plugin says the death line itself (onPlayerBeforeDeath's announce). */
     private announce: boolean;
     /** The respawn tick's line: a plugin's own (onPlayerBeforeDeath's message), or the usual one. */
@@ -127,6 +130,7 @@ export class PlayerDeathTask extends Task {
                         itemsLost: this.loseItems,
                         handled: false,
                     });
+                    this.hooksRan = true;
                     // Every observer hears the death, whichever death hook took it: `onPlayerDeath`
                     // stops at the first handler that sets `handled` (a quest's own respawn).
                     PluginManager.emitCustomEvent("player:died", {
@@ -144,6 +148,7 @@ export class PlayerDeathTask extends Task {
                             this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
+                    this.respawnDone = true;
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
 
                     // Stop the event..
@@ -181,7 +186,16 @@ export class PlayerDeathTask extends Task {
             super.stop();
             console.error(e);
             this.player.resetAttributes();
-            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
+            // `player:death-failed` { player, handled, hooksRan }: the death stopped on an error. Content that marked
+            // the death as its own forgets it here. Before the death hooks ran (`hooksRan` false) it may take the
+            // respawn (`handled`) as its hook would have; after, the death has been settled and nothing more is done.
+            const failed = { player: this.player, handled: false, hooksRan: this.hooksRan };
+            try {
+                PluginManager.emitCustomEvent("player:death-failed", failed);
+            } catch (error) {
+                console.error(error);
+            }
+            if (!failed.handled && !this.respawnDone) this.player.moveTo(GameConstants.DEFAULT_LOCATION);
         }
     }
 

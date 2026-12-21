@@ -1108,9 +1108,17 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
-  /** "Yes, abandon the raid.": out to the lobby; there's no coming back to this run. */
+  /**
+   * "Yes, abandon the raid.": out to the lobby; there's no coming back to this run. Not for a member
+   * who has fallen in the fight, or is falling: they stay for its end, which settles their items (the
+   * line is the Tombs of Amascut's for its dead; no recording has the Archive's).
+   */
   abandon(player) {
     if (!this.players.includes(player)) return;
+    if (this.member(player)?.dead || player.isFinishingDeath?.() === true) {
+      Shared.mesbox(player, "A mysterious force prevents you from doing that.");
+      return;
+    }
     player.sendMessage("You abandon the raid and leave the Fractured Archive.");
     record(player, "overall", "failures");
     Shared.fade(player, true);

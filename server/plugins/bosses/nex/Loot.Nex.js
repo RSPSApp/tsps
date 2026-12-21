@@ -1,8 +1,9 @@
 /**
  * Nex's loot, rolled on her table in data/definitions/npc-drops.json (the Wiki's) and shared out by
  * damage as the Wiki describes ("Nex", drop mechanics), on the ground under her as captured:
- * - Everyone present with a minimum share of the damage to Nex, her mages and the reavers is owed
- *   loot (the Wiki gives no figure: `loot.minShare` is ours). Those who died or left get nothing.
+ * - Everyone present as she dies with a minimum share of the damage to Nex, her mages and the reavers
+ *   is owed loot (the Wiki gives no figure: `loot.minShare` is ours), even if they have gone by the time
+ *   Wrath lands. Those who died or left before her death get nothing, and their share is not given out.
  * - "Two common drops are guaranteed after each kill": two rolls of her main table make the kill's
  *   lump, and each player gets their share of its quantities.
  * - Uniques: "1/43 ... divided by contribution", so every player rolls the unique entries with their
@@ -105,12 +106,12 @@ function reward(fight, players, where) {
   }
 }
 
-/** Nex already selects the present, eligible recipient before sending their personal roll. */
+/** Nex already selects the eligible recipient (present as she died) before sending their personal roll. */
 function ironmanKeeps(request) {
   const fight = request.npc?.__nexFight;
   if (request.npcId !== Common.data.npcs.nex || !fight || fight.stopped ||
       fight.boss !== request.npc || fight.stage !== "ended") return;
-  if (!shares(fight.contribution, fight.players()).owed.some(({ player }) => player === request.player)) return;
+  if (!shares(fight.contribution, fight.rewarded ?? fight.players()).owed.some(({ player }) => player === request.player)) return;
   request.keep.push(...request.drops.map((drop) => drop.itemId));
 }
 

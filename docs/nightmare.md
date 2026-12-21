@@ -111,6 +111,8 @@ drowsiness but does not specify re-infection timing.
 
 Everyone in the dream who hurt both her shield and a totem gets a roll of her table; big bones go to whoever did the most, plain bones only with a unique (Wiki). Phosani's always drops big bones. Each player's loot lands on their own tile (3389: three kills, three tiles).
 
+The reward goes to everyone in the dream when she dies, with the damage they had done then (Wiki, 14 April 2021: drops "factor in the total contribution that is present when the boss dies"), although it comes as her death ends. A player who leaves the dream during her death (a teleport, a death, logging out) still gets their roll, kill count, personal best, Combat Achievements and collection log count, once: on their new login if they come back in the meantime, otherwise saved on their character. Their loot lands on the tile they left. If the last player leaves during her death, the kill is paid as the dream ends. No recording shows anyone leaving during her death.
+
 ## Scoreboards
 
 Two "Scoreboard" locs in the sanctuary, both Read into interface `nightmare_scoreboard` (530):

@@ -76,7 +76,8 @@ function lootOptions(player, itemId, area) {
   return request.options;
 }
 
-function reward(fight, players) {
+/** `whereOf(player)`: the tile a player's loot lands on (where they stand, by default). */
+function reward(fight, players, whereOf = (player) => player.getLocation().clone()) {
   const contribution = fight.contribution ?? new Map();
   const eligible = players.filter((player) => {
     const entry = contribution.get(player);
@@ -131,7 +132,7 @@ function reward(fight, players) {
     }
     // Each player's loot lands where they stand (rsprox 3389: three kills, three tiles, each the
     // player's last walked tile; 3346 686), not on a fixed tile.
-    const where = player.getLocation().clone();
+    const where = whereOf(player);
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();

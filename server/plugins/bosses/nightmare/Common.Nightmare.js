@@ -205,9 +205,24 @@ function formatTicks(ticks) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/**
+ * Who to pay for a kill `player` was at: themselves while they are in the world, the same character
+ * logged in again if they left and came back, otherwise (offline) their last object, which the caller saves.
+ */
+function payee(player) {
+  if (player.isRegistered()) return player;
+  const online = core.World?.getPlayerByName?.(player.getUsername());
+  return online && online.isRegistered() && online.getProfile?.() === player.getProfile?.() ? online : player;
+}
+
+/** A payee who has left the world: their save takes what the kill gave them (nothing newer exists while they are away). */
+function saveIfAway(player) {
+  if (!player.isRegistered()) api.emitCustomEvent("persistence:save", { player, reason: "boss-kill" });
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
+  payee, saveIfAway, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

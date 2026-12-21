@@ -260,10 +260,25 @@ function isIronman(player) {
   return query.mode !== "none";
 }
 
+/**
+ * Who to pay for a kill `player` was at: themselves while they are in the world, the same character
+ * logged in again if they left and came back, otherwise (offline) their last object, which the caller saves.
+ */
+function payee(player) {
+  if (player.isRegistered()) return player;
+  const online = core.World?.getPlayerByName?.(player.getUsername());
+  return online && online.isRegistered() && online.getProfile?.() === player.getProfile?.() ? online : player;
+}
+
+/** A payee who has left the world: their save takes what the kill gave them (nothing newer exists while they are away). */
+function saveIfAway(player) {
+  if (!player.isRegistered()) api.emitCustomEvent("persistence:save", { player, reason: "boss-kill" });
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, count, inBox, graphic, animation, sounds, areaSound, tileGraphic,
   projectile, landsIn, styleMethod, protectedStyle, strike, damage, healNpc, say, statement, distanceToBody,
-  fadeMove, getEssence, setEssence, isZarosian, wearsZarosian, formatTicks, isIronman,
+  payee, saveIfAway, fadeMove, getEssence, setEssence, isZarosian, wearsZarosian, formatTicks, isIronman,
   UNLOCKED_ATTRIBUTE, KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, RECLAIM_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, INSTANCE_ATTRIBUTE,
   get api() { return api; },

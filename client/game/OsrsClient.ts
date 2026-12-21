@@ -442,7 +442,7 @@ import {
     fetchInterfaceDefinition,
     fetchContent,
 } from "../network/serverConnection/contentApi";
-import { resolveWidgetIdentifiers, inferWidgetOpId } from "./widgets/widgetActionPayload";
+import { resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
 import { isPauseButtonWidget, setMenuObjTypeLookup } from "../widgets/menu/utils";
 import { INVENTORY } from "../runelite/api/gameval/InterfaceID";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
@@ -2136,15 +2136,8 @@ export class OsrsClient {
                 queuePacket(pkt);
             },
             sendWidgetOp: (widget, opIndex) => {
-                const uid = widget.uid | 0;
-                sendWidgetAction({
-                    widgetId: uid,
-                    groupId: (uid >>> 16) & 0xffff,
-                    childId: uid & 0xffff,
-                    opId: opIndex,
-                    option: (widget as any).actions?.[opIndex - 1] ?? undefined,
-                    slot: typeof widget.childIndex === "number" && widget.childIndex >= 0 ? widget.childIndex : undefined,
-                });
+                const payload = triggeredOpPayload(self.widgetManager, widget, opIndex);
+                if (payload) sendWidgetAction(payload);
             },
             getWeight: () => {
                 // Return player weight in kg for RUNWEIGHT_VISIBLE opcode

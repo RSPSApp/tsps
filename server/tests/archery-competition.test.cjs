@@ -1,4 +1,5 @@
 // Run after `yarn build`: node --test tests/archery-competition.test.cjs
+// The target clicks follow the rev 243 capture local 1003245 (Targets.ArcheryCompetition's header).
 const assert = require("node:assert/strict");
 const { test, beforeEach } = require("node:test");
 
@@ -18,14 +19,23 @@ const ItemIds = CORE.ItemIdentifiers;
 let installedCore;
 let projectileSends;
 let targetRoute;
+let tasks;
+let sounds;
 
 function install() {
   const core = { ...CORE };
   projectileSends = [];
-  core.Projectile = {
-    arrivalCycles: CORE.Projectile.arrivalCycles,
-    createProjectile: (...args) => ({ sendProjectile: () => projectileSends.push(args) }),
+  tasks = [];
+  sounds = [];
+  core.Projectile = class {
+    constructor(...args) { this.args = args; this.extra = {}; }
+    withSource() { return this; }
+    withAngle(angle) { this.extra.angle = angle; return this; }
+    withProgress(progress) { this.extra.progress = progress; return this; }
+    sendProjectile() { projectileSends.push({ args: this.args, ...this.extra }); }
   };
+  core.TaskManager = { submit: (task) => tasks.push(task) };
+  core.Sounds = { sendSound: (_, sound) => sounds.push(sound.getId?.() ?? sound.id) };
   Session._test.reset();
   Session._test.init({ core, emitCustomEvent() {} });
   Judge._test.init({ core, emitCustomEvent() {} });
@@ -33,7 +43,32 @@ function install() {
   return core;
 }
 
-function player({ ranged = 60, coins = 1000, arrows = 0, weapon = 841 } = {}) {
+/** Runs every submitted task as if its delay had passed. */
+function runTasks() {
+  const due = tasks.splice(0);
+  for (const task of due) task.execute();
+}
+
+const IN_PEN = [2672, 3420];
+const TARGET = { getLocation: () => new CORE.Location(2679, 3426, 0), getSize: () => 1 };
+const fire = (p, object = TARGET) => Targets._test.fireAt({ player: p, objectId: CORE.ObjectIdentifiers.TARGET_2, object });
+
+/** One whole shot: the arrow leaves and lands. */
+const shot = (p) => (Session.useArrow(p) ? Session.scoreShotFor(p) : null);
+
+/** Wields the judge's arrows from the inventory, as the player does before shooting. */
+function wear(p) {
+  const amount = p.items.get(ItemIds.BRONZE_ARROW) ?? 0;
+  p.items.delete(ItemIds.BRONZE_ARROW);
+  p.equipment[CORE.Equipment.AMMUNITION_SLOT] = new CORE.Item(ItemIds.BRONZE_ARROW, amount);
+}
+
+const worn = (p) => {
+  const ammo = p.equipment[CORE.Equipment.AMMUNITION_SLOT];
+  return ammo && ammo.getId() === ItemIds.BRONZE_ARROW ? ammo.getAmount() : 0;
+};
+
+function player({ ranged = 60, coins = 1000, arrows = 0, weapon = 841, at = IN_PEN } = {}) {
   const attributes = new Map();
   const items = new Map();
   if (coins > 0) items.set(ItemIds.COINS, coins);
@@ -41,7 +76,8 @@ function player({ ranged = 60, coins = 1000, arrows = 0, weapon = 841 } = {}) {
   const equipment = new Array(14).fill(null);
   equipment[CORE.Equipment.WEAPON_SLOT] = weapon === null ? null : { getId: () => weapon };
   const p = {
-    messages: [], xp: 0, animationIds: [], items, dialogues: [],
+    messages: [], spam: [], xp: 0, animationIds: [], graphics: [], items, dialogues: [], equipment,
+    varps: {}, strings: {}, interfaces: [], facing: null,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({
@@ -53,16 +89,25 @@ function player({ ranged = 60, coins = 1000, arrows = 0, weapon = 841 } = {}) {
       addItem: (item) => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
       forceAdd: (_, item) => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
     }),
-    getEquipment: () => ({ getItems: () => equipment }),
+    getEquipment: () => ({ getItems: () => equipment, refreshItems() {} }),
     getSkillManager: () => ({
       getCurrentLevel: (skill) => (skill === CORE.Skill.RANGED ? ranged : 1),
       addExperiences: (_, xp) => { p.xp += xp; },
     }),
-    getPacketSender: () => ({ sendInterfaceRemoval() {} }),
+    getPacketSender: () => ({
+      sendInterfaceRemoval() {},
+      sendConfig: (id, value) => { p.varps[id] = value; },
+      sendString: (text, id) => { p.strings[id] = text; },
+      sendInterface: (id) => p.interfaces.push(id),
+      sendTypedMessage: (type, text) => p.spam.push(text),
+    }),
     getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues.push(chain); } }),
     sendMessage: (message) => p.messages.push(message),
     performAnimation: (animation) => p.animationIds.push(animation.getId()),
-    getLocation: () => new CORE.Location(2679, 3426, 0),
+    performGraphicInSlot: (slot, graphic) => p.graphics.push([slot, graphic.getId(), graphic.getHeight?.()]),
+    setPositionToFace: (location) => { p.facing = location; },
+    isRegistered: () => true,
+    getLocation: () => new CORE.Location(at[0], at[1], 0),
     getSize: () => 1,
     getPrivateArea: () => null,
   };
@@ -133,7 +178,8 @@ test("a round costs 200 coins and 10 arrows, and under 40 Ranged is refused", ()
   assert.equal(Session.startRound(p), true);
   assert.equal(p.items.get(ItemIds.COINS), 800);
   assert.equal(p.items.get(ItemIds.BRONZE_ARROW), 10);
-  assert.deepEqual(Session.sessionOf(p), { shots: 0, score: 0, provided: 10, finished: false, ticketsAwarded: false });
+  assert.deepEqual(Session.sessionOf(p), { shots: 0, fired: 0, score: 0, provided: 10, finished: false, pending: false, ticketsAwarded: false });
+  assert.equal(p.varps[156], 1, "targetcount is 1 once paid (1003245 tick 130)");
   assert.equal(Session.startRound(p), false, "no restart mid-round");
   assert.equal(p.items.get(ItemIds.COINS), 800);
 });
@@ -143,14 +189,17 @@ test("a round is exactly 10 shots, each scoring its ring and XP share", () => {
   Session._test.setRandom(() => 0);
   const p = player({ ranged: 60 });
   Session.startRound(p);
-  for (let i = 0; i < 10; i++) assert.equal(Session.takeShot(p).score, 100);
-  assert.equal(Session.takeShot(p), null, "11th shot is refused");
+  wear(p);
+  for (let i = 0; i < 10; i++) assert.equal(shot(p).score, 100);
+  assert.equal(shot(p), null, "11th shot is refused");
   const session = Session.sessionOf(p);
   assert.equal(session.shots, 10);
   assert.equal(session.score, 1000);
   assert.equal(session.finished, true);
   assert.equal(p.xp, 500);
-  assert.equal(p.items.get(ItemIds.BRONZE_ARROW), 0);
+  assert.equal(worn(p), 0, "all ten worn arrows used");
+  assert.equal(p.varps[156], 11, "targetcount 11 after the tenth shot");
+  assert.equal(p.varps[157], 1000);
 });
 
 test("tickets are floor(points / 10) and a repeated claim pays nothing more", () => {
@@ -158,7 +207,8 @@ test("tickets are floor(points / 10) and a repeated claim pays nothing more", ()
   Session._test.setRandom(() => 0);
   const p = player({});
   Session.startRound(p);
-  for (let i = 0; i < 10; i++) Session.takeShot(p);
+  wear(p);
+  for (let i = 0; i < 10; i++) shot(p);
   Session.sessionOf(p).score = 95;
   assert.equal(Session.claimTickets(p), 9);
   assert.equal(Session.claimTickets(p), 0);
@@ -171,8 +221,11 @@ test("a replay starts at score 0 with a fresh 10 arrows", () => {
   Session._test.setRandom(() => 0);
   const p = player({});
   Session.startRound(p);
-  for (let i = 0; i < 10; i++) Session.takeShot(p);
+  wear(p);
+  for (let i = 0; i < 10; i++) shot(p);
   Session.claimTickets(p);
+  assert.equal(p.varps[156], 0, "the payout clears targetcount (1003245 tick 321)");
+  assert.equal(p.varps[157], 0, "and targetscore");
   assert.equal(Session.startRound(p), true);
   assert.equal(p.items.get(ItemIds.COINS), 600);
   const next = Session.sessionOf(p);
@@ -195,13 +248,14 @@ test("logging out mid-round clears the round, takes back the arrows and owes no 
   Session._test.setRandom(() => 0);
   const p = player({});
   Session.startRound(p);
-  Session.takeShot(p);
-  Session.takeShot(p);
-  Session.takeShot(p);
-  assert.equal(p.items.get(ItemIds.BRONZE_ARROW), 7);
+  wear(p);
+  shot(p);
+  shot(p);
+  shot(p);
+  assert.equal(worn(p), 7);
   hooks.logout({ player: p });
   assert.equal(Session.sessionOf(p), null);
-  assert.equal(p.items.get(ItemIds.BRONZE_ARROW), 0);
+  assert.equal(worn(p), 0, "the judge takes back the worn arrows");
   assert.equal(p.items.get(ItemIds.ARCHERY_TICKET) ?? 0, 0);
 });
 
@@ -211,33 +265,107 @@ test("the target needs a bow that can fire bronze arrows", () => {
   assert.equal(Session.bowEquipped(player({ weapon: null })), false, "unarmed");
 });
 
-test("Fire-at shoots an arrow with the ranged animation and a projectile at the target", () => {
+test("Fire-at from the pen shoots as captured, and the result shows three ticks later", () => {
   Session._test.setAttackRoll(() => 16000);
   Session._test.setRandom(() => 0);
   const p = player({});
   Session.startRound(p);
-  const object = { getLocation: () => new CORE.Location(2679, 3425, 0), getSize: () => 1 };
-  Targets._test.fireAt({ player: p, objectId: CORE.ObjectIdentifiers.TARGET_2, object });
-  assert.deepEqual(p.animationIds, [426]);
+  wear(p);
+  fire(p);
+  // 1003245 tick 157: everything but the result on the click tick.
+  assert.deepEqual(p.animationIds, [426], "human_bow");
+  assert.deepEqual(p.graphics, [[1, 19, 96]], "bronze_arrow_launch in slot 1 at height 96");
+  assert.deepEqual(sounds, [2693], "arrowlaunch2");
+  assert.deepEqual(p.spam, ["You carefully aim at the target..."]);
   assert.equal(projectileSends.length, 1);
-  assert.equal(projectileSends[0][2], 10);
-  assert.equal(p.items.get(ItemIds.BRONZE_ARROW), 9);
+  const [from, to, , id, start, end, startHeight, endHeight] = projectileSends[0].args;
+  assert.deepEqual([from.getX(), from.getY(), to.getX(), to.getY()], [2672, 3420, 2679, 3426]);
+  assert.deepEqual([id, start, end, startHeight, endHeight, projectileSends[0].angle, projectileSends[0].progress],
+    [10, 41, 81, 163, 146, 15, 11], "bronze_arrow_travel as captured from 7 tiles");
+  assert.equal(worn(p), 9, "one worn arrow used");
+  assert.equal(p.facing.getX(), 2679);
+  assert.equal(Session.sessionOf(p).score, 0, "nothing scored yet");
+  assert.deepEqual(p.interfaces, []);
+  fire(p);
+  assert.equal(worn(p), 9, "a second click while the arrow flies does nothing");
+  runTasks();
   assert.equal(Session.sessionOf(p).score, 100);
-  assert.ok(p.messages.includes("Bulls-Eye!"));
-  Targets._test.fireAt({ player: p, objectId: 829, object });
-  assert.equal(p.animationIds.length, 1, "another Target object is ignored");
+  assert.equal(p.varps[156], 2, "targetcount");
+  assert.equal(p.varps[157], 100, "targetscore");
+  assert.equal(p.varps[158], 0, "the bulls-eye marker");
+  assert.equal(p.strings[(325 << 16) | 123], "Bulls-Eye!");
+  assert.deepEqual(p.interfaces, [325], "the Target View opens");
+  assert.equal(p.xp, 50);
+  fire(p, TARGET);
+  Targets._test.fireAt({ player: p, objectId: 829, object: TARGET });
+  assert.equal(p.animationIds.length, 2, "another Target object is ignored");
 });
 
-test("Fire-at before entering handles the click without walking toward the target", () => {
+test("a miss shows Missed! with no marker and no XP", () => {
+  Session._test.setAttackRoll(() => 1);
+  Session._test.setRandom(() => 0.99);
   const p = player({});
-  const route = { player: p, objectId: CORE.ObjectIdentifiers.TARGET_2, destination: null };
-  targetRoute(route);
-  assert.deepEqual(route.destination, { x: 2679, y: 3426, z: 0 });
-
   Session.startRound(p);
-  route.destination = null;
-  targetRoute(route);
-  assert.equal(route.destination, null, "active rounds still walk to the targets");
+  wear(p);
+  fire(p);
+  runTasks();
+  assert.equal(p.strings[(325 << 16) | 123], "Missed!");
+  assert.equal(p.varps[158], 11, "no marker (1003245 tick 160)");
+  assert.equal(p.xp, 0);
+});
+
+test("the refusals: no round, no bow, the judge's arrows not worn, away from the hay bales", () => {
+  const none = player({});
+  fire(none);
+  assert.deepEqual(none.messages, ["Maybe you should ask before using those."]);
+
+  const unarmed = player({ weapon: null });
+  Session.startRound(unarmed);
+  wear(unarmed);
+  fire(unarmed);
+  assert.ok(dialogueTexts(unarmed).includes("You need a bow to take part in the competition."));
+
+  const otherArrows = player({});
+  Session.startRound(otherArrows);
+  otherArrows.equipment[CORE.Equipment.AMMUNITION_SLOT] = new CORE.Item(ItemIds.AMETHYST_ARROW, 100);
+  fire(otherArrows);
+  assert.ok(dialogueTexts(otherArrows).includes("I suggest you use the 10 bronze arrows I gave you."));
+
+  const byTargets = player({ at: [2681, 3429] });
+  Session.startRound(byTargets);
+  wear(byTargets);
+  fire(byTargets);
+  assert.deepEqual(byTargets.messages, ["You should probably be behind the hay bales."]);
+  for (const refused of [unarmed, otherArrows, byTargets]) assert.deepEqual(refused.animationIds, [], "nothing shot");
+});
+
+test("after the tenth shot the next Fire-at pays out with the judge's line", () => {
+  Session._test.setAttackRoll(() => 16000);
+  Session._test.setRandom(() => 0);
+  const p = player({});
+  Session.startRound(p);
+  wear(p);
+  for (let i = 0; i < 10; i++) { fire(p); runTasks(); }
+  assert.equal(p.varps[156], 11);
+  fire(p);
+  assert.equal(p.items.get(ItemIds.ARCHERY_TICKET), 100);
+  assert.ok(dialogueTexts(p).some((text) => text.startsWith("Well done. Your score is: 1000. For that score you will receive 100 Archery tickets.")));
+  assert.equal(p.varps[156], 0);
+  assert.equal(p.varps[157], 0);
+});
+
+test("Fire-at is an approach op, never a walk to the target", () => {
+  const p = player({});
+  for (const started of [false, true]) {
+    if (started) Session.startRound(p);
+    const route = { player: p, objectId: CORE.ObjectIdentifiers.TARGET_2, destination: null };
+    targetRoute(route);
+    assert.equal(route.destination, null);
+    assert.equal(route.approachRange, 10);
+  }
+  const used = { player: p, objectId: CORE.ObjectIdentifiers.TARGET_2, destination: null, itemId: 882 };
+  targetRoute(used);
+  assert.equal(used.approachRange, undefined, "an item used on a target walks up as any loc");
 });
 
 test("the judge refuses under 40 Ranged", () => {
@@ -252,7 +380,8 @@ test("the judge's finishing dialogue pays once and offers the replay", () => {
   Session._test.setRandom(() => 0);
   const p = player({});
   Session.startRound(p);
-  for (let i = 0; i < 10; i++) Session.takeShot(p);
+  wear(p);
+  for (let i = 0; i < 10; i++) shot(p);
   Judge._test.talkTo({ player: p });
   assert.equal(p.items.get(ItemIds.ARCHERY_TICKET), 100);
   assert.ok(dialogueTexts(p).some((text) => text.includes("Well done. Your score is: 1000.")));

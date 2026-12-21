@@ -116,8 +116,8 @@ const ANIM = {
   UNTETHER: 832,
   REPAIR: 3676,
   DOUSE: 2771,
-  /** Cache `human_stunned`: the generic stun the torrent's zap leaves a loader in. */
-  STUNNED: 848,
+  /** Cache `human_killerwatt_electricshock`: played on the targeted cannoneer at cast +4/+5 and on players within Chebyshev 1 of the crate at impact +0/+1 (31/31 rev 241-243 hits). */
+  ELECTRIC_SHOCK: 3170,
   /** Cache `human_knockdown_loop`: the wave's knockdown, as the rev 241/242 captures show it. */
   KNOCKDOWN: 7211,
   /** Cache `human_getup` (seq 534, a one-shot): live plays it on the knocked-down player 2 ticks after the hit, 60/60 in rev 241/242 captures. */
@@ -145,10 +145,13 @@ const ANIM = {
 const GFX = {
   SPOT_SPLASH: 3,
   /**
-   * Cache `stunned_thieving`, the circling stars: capture 552 shows it on the cannoneer of the
-   * cannon a torrent struck. Its seq (1054) runs 8 ticks.
+   * Cache `stunned_thieving`, the circling stars: played on the struck cannon's cannoneer
+   * (height 124) every 2 ticks from +1 to +25 after a torrent impact while in viewport
+   * (5/5 full-window rev 241-243 captures).
    */
   STUNNED: 245,
+  /** Cache `skeleton_killerwatt_electricshock`: played on the targeted cannoneer at cast +4/+5 and on shocked players at impact +0/+1. */
+  ELECTRIC_SHOCK: 560,
   PROJECTILE_COOKED: 525,
   PROJECTILE_RAW: 528,
   PROJECTILE_CRYSTALLISED: 1837,
@@ -182,6 +185,11 @@ const SOUND = {
   STRIKE: 4433,
   FIRE: 159,
   MAST_BREAK: 4954,
+  TORRENT_APPEAR: 4957,
+  TORRENT_CAST: 213,
+  TORRENT_SHOCK_1: 577,
+  TORRENT_SHOCK_2: 581,
+  TORRENT_IMPACT: 4386,
   FULL_INVENTORY: 2277,
 };
 
@@ -259,6 +267,14 @@ function statement(player, text) {
   const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new StatementDialogue(0, text),
+    new EndDialogue(1),
+  ));
+}
+
+function doubleItemStatement(player, firstItemId, secondItemId, text) {
+  const { DialogueChainBuilder, DoubleItemStatementDialogue, EndDialogue } = core();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new DoubleItemStatementDialogue(0, firstItemId, secondItemId, text),
     new EndDialogue(1),
   ));
 }
@@ -363,6 +379,6 @@ module.exports = {
   bind, core, api, DATA,
   NPC, SPOT_IDS, LOC, ITEM, FISH, LOSABLE, VARBIT, VARP, INTERFACE, LOBBY_HUD, SCRIPT, ANIM, GFX, SOUND, JINGLE, MUSIC,
   OVERLAY_HUD_UID, OVERLAY_ATMOSPHERE_UID, CHUNK, RED, CYAN, PINK,
-  loc, inBox, randomInt, pick, later, repeat, statement, npcSays, fade, animate, makeGraphic, graphic, hasItem, baseLevel, addXp,
+  loc, inBox, randomInt, pick, later, repeat, statement, doubleItemStatement, npcSays, fade, animate, makeGraphic, graphic, hasItem, baseLevel, addXp,
   points, permits, xpBase, startAction, stopAction, actionOf,
 };

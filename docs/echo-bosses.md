@@ -20,8 +20,9 @@ Heredit?" and Yes skips the waves into the boss fight, with the Echo's 1,725 hit
 after each phase change and a crystal that follows the player. It drops wave 12's loot and the Sunlight spear (1/5, the 10th kill
 guaranteed) and Sunlit bracers (1/7, the 14th). Ours: the totems' number, places and timing, no Glory or wave credit for an Echo run,
 Sol's own hits staying the normal fight's damage tables (his area attacks already reach the Echo's max hit of 44; the profile's `maxHit` is not applied to them), the Sunlight spear's special not destroying totems in its 7x7 area (Wiki; not implemented),
-and the normal Sol's look (the cache has no Echo Sol model). Missing: Nature's reprisal (Hespori's Echo, a salamander-type weapon),
-and the Raging Echoes stats and
+and the normal Sol's look (the cache has no Echo Sol model). Nature's reprisal (1/15, the 30th kill guaranteed) drops from the Echo Hespori; it is
+`plugins/items/NaturesReprisal.plugin.js`: Melee, Ranged and Magic from 7 tiles, charged with nature and earth runes, with
+the look, sounds, timing and charging flow of the Leagues V recordings (Ranged is Rapid, 4 ticks). Missing: the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).
 

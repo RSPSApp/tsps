@@ -17,6 +17,9 @@ const idsForFamilies = (families) => Object.entries(NpcIdentifiers)
     Number.isInteger(id) && families.some((family) => name === family || name.startsWith(`${family}_`)))
   .map(([, id]) => id);
 
+// Normal-world rev 243, 198fb8ae4fd04782aea349c34375fb6b: both attack styles
+// for 265 at 12737-12761, 266 at 12247-12259 and 268 at 11967-11987.
+const RECORDED_BLUE_IDS = [NpcIdentifiers.BLUE_DRAGON, NpcIdentifiers.BLUE_DRAGON_2, NpcIdentifiers.BLUE_DRAGON_4];
 const STANDARD_DRAGON_IDS = idsForFamilies([
   "GREEN_DRAGON",
   "BLUE_DRAGON",
@@ -25,7 +28,7 @@ const STANDARD_DRAGON_IDS = idsForFamilies([
   "LAVA_DRAGON",
   "REANIMATED_DRAGON",
   "FROST_DRAGON",
-]);
+]).filter(id => !RECORDED_BLUE_IDS.includes(id));
 const BRUTAL_DRAGON_IDS = idsForFamilies([
   "BRUTAL_GREEN_DRAGON",
   "BRUTAL_BLUE_DRAGON",
@@ -166,6 +169,19 @@ class DragonCombatMethod extends CombatMethod {
   }
 }
 
+// The generic attack table picks a sound without knowing which style was rolled.
+class RecordedBlueDragonCombatMethod extends DragonCombatMethod {
+  playsOwnAttackSound() {
+    return true;
+  }
+
+  start(character, target) {
+    super.start(character, target);
+    if (!target?.isRegistered?.()) return;
+    Specials.launchSound(target, { id: this.useDragonfire ? 3750 : 408 });
+  }
+}
+
 class BrutalDragonCombatMethod extends DragonCombatMethod {
   constructor() {
     super({ longRange: true });
@@ -207,6 +223,11 @@ module.exports = {
     api.registerNpcCombatMethodProvider(
       SPECIALS_DRAGON_IDS,
       AdamantRuneDragonCombatMethod,
+      { singleton: false }
+    );
+    api.registerNpcCombatMethodProvider(
+      RECORDED_BLUE_IDS,
+      RecordedBlueDragonCombatMethod,
       { singleton: false }
     );
   },

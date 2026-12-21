@@ -212,7 +212,10 @@ test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs, ri
   assert.deepEqual(roll('grotesque-guardians', 50), [ItemIdentifiers.GLOVES_OF_THE_DAMNED], 'the Gloves of the Damned, 1/25 (their effect is Barrows.ts\'s)');
   assert.deepEqual(roll('cerberus', 50), [ItemIdentifiers.THE_DOGSWORD], 'the dogsword, 1/25');
   assert.deepEqual(roll('king-black-dragon', 50), [ItemIdentifiers.THUNDER_KHOPESH, ItemIdentifiers.THOUSAND_DRAGON_WARD], 'the khopesh and the ward, 1/25 each');
-  assert.deepEqual(roll('hespori', 500), [], "Nature's reprisal is not implemented, so it is not listed");
+  assert.deepEqual(roll('hespori', 29), [], "not before the 30th");
+  assert.deepEqual(roll('hespori', 30), [ItemIdentifiers.NATURES_REPRISAL], "the 30th Hespori (Echo) kill guarantees Nature's reprisal (Wiki)");
+  assert.deepEqual(roll('hespori', 1, {}, () => 0.99 / 15), [ItemIdentifiers.NATURES_REPRISAL], '1/15');
+  assert.deepEqual(roll('hespori', 1, {}, () => 1.5 / 15), []);
   assert.deepEqual(Loot.rollUniques('kalphite-queen', 60, {}, () => 0.99, 6).map(drop => drop.itemId), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], "Demonic Pacts' existing empty-pipe guarantee stays unchanged");
   assert.deepEqual(roll("cerberus", 1, {}, () => 0), [ItemIdentifiers.THE_DOGSWORD], "deterministic dogsword hit");
   assert.deepEqual(roll("cerberus", 1, {}, () => 0.99), [], "deterministic dogsword miss");

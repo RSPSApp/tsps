@@ -3,8 +3,8 @@
  * instance (11x7 chunks, unturned) and moves the player in behind a fade, with Yama on his throne
  * to the north. The glowing portal to the south leads back to the Voice (Wiki). Leaving it any
  * way - the portal, a teleport, death, logging out - ends it; a player saved inside comes back by
- * the Voice. A death there is Yama's: the player wakes by the Voice (Wiki), who holds what they
- * dropped (Voice.Yama).
+ * the Voice. A death there is Yama's: the player wakes by the Voice (Wiki), where their grave is
+ * (Voice.Yama).
  */
 const Common = require("./Common.Yama");
 
@@ -183,13 +183,15 @@ function enter(player) {
   Common.travel(player, domain.enterMessage, () => {
     if (session.ended) return;
     session.area.enter(player);
+    // Damage from a player met on the way (a PvP world) doesn't make a death in here theirs.
+    player.getCombat().clearDamageMap();
     session.widenView();
     player.moveTo(session.tile(domain.arrival));
     player.setPositionToFace(session.tile([...domain.arrivalFace, 0]));
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(Common.data.varbits.multiway, 1);
     Common.playMusic(player, domain.music);
-  });
+  }, () => session.end());
   return true;
 }
 
@@ -227,21 +229,22 @@ function yamaGloats({ player }) {
   yama.forceChat(line);
 }
 
-/** A death in the domain: the player wakes by the Voice, and it counts as soul debt. */
-function respawnByVoice(event) {
-  const session = sessionOf(event.player);
+/**
+ * A death in the domain counts as soul debt. As the player falls, not at the respawn: a first grave's
+ * visit to Death's Office takes that over.
+ */
+function countDeath({ victim: player }) {
+  const session = sessionOf(player);
   if (!session) return;
-  const { player } = event;
   session.died = true;
   player.setAttribute(Common.SOUL_DEBT_ATTRIBUTE, Common.count(player, Common.SOUL_DEBT_ATTRIBUTE) + 1);
   if (session.fight) player.setAttribute(Common.LAST_RESULT_ATTRIBUTE, "defeated");
-  leave(player);
-  // Here, not in a death handler of the Voice's own: this one handles the death, so the rest never run.
-  const held = player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE);
-  if (held?.announce) {
-    held.announce = false;
-    player.sendMessage(Common.data.retrieval.heldMessage);
-  }
+}
+
+/** The player wakes by the Voice. */
+function respawnByVoice(event) {
+  if (!sessionOf(event.player)) return;
+  leave(event.player);
   event.handled = true;
 }
 
@@ -252,6 +255,7 @@ function attachDomain(api) {
   api.onPlayerLogin(recoverOnLogin);
   api.onObjectInteraction("Glowing portal", { Leave: leaveByPortal });
   api.onPlayerBeforeDeath(yamaGloats);
+  api.onPlayerDefeated(countDeath);
   api.onPlayerDeath(respawnByVoice);
 }
 

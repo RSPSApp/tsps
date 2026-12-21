@@ -16,6 +16,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { DropItemPacketListener } = require("../dist/net/packet/impl/DropItemPacketListener");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 
 const Instance = require("../plugins/bosses/kingblackdragon/Instance.KingBlackDragon");
@@ -468,15 +469,22 @@ test("gravestone outside lever, teleport:landed cleanup, drop suppression, and l
     assert.equal(Instance.PRIVATE_INSIDE_ATTRIBUTE in PlayerSave.fromPlayer(reloaded).attributes, false, "default false omitted from save");
   }
 
-  // Real Player.onLogout mid-pull (with Agility + Levers loaded) -> PlayerSave position stays at SPIDER_LANDING (not overwritten by Agility fastForward) and login recovers beside lever.
+  // Real Player.onLogout mid-pull (with Agility + Levers loaded) -> refunds 50k before save, PlayerSave position stays at SPIDER_LANDING, and login recovers beside lever.
   {
     const { player } = makeActor(t, ENTRANCE_TILE);
-    player.getInventory().adds(COINS, 50000);
+    player.getInventory().adds(COINS, 100000);
     clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
     chooseOption(player, 1);
+    assert.equal(player.getInventory().getAmount(COINS), 50000, "50k debited on confirm");
     tick(2);
     player.onLogout();
     const saved = PlayerSave.fromPlayer(player);
+    assert.equal(player.getInventory().getAmount(COINS), 100000, "mid-pull logout refunds 50k before save");
+    assert.equal(
+      saved.getInventory().reduce((sum, it) => sum + (it?.getId?.() === COINS ? it.getAmount() : 0), 0),
+      100000,
+      "refunded 50k persisted in PlayerSave on mid-pull logout",
+    );
     assert.equal(saved.attributes[Instance.PRIVATE_INSIDE_ATTRIBUTE], true, "mid-pull logout persists recovery flag");
     assert.deepEqual(
       [saved.getPosition().getX(), saved.getPosition().getY(), saved.getPosition().getZ()],
@@ -494,22 +502,177 @@ test("gravestone outside lever, teleport:landed cleanup, drop suppression, and l
     tick(4);
   }
 
-  // Mid-pull server shutdown (with player in World.getPlayers() so Agility shutdown runs too) keeps player at SPIDER_LANDING.
+  // Mid-pull server shutdown (with player genuinely registered in World.getPlayers() so Agility.finishObstaclesOnShutdown runs too) refunds 50k and keeps player at SPIDER_LANDING.
   {
     const { player } = makeActor(t, ENTRANCE_TILE);
-    player.getInventory().adds(COINS, 50000);
-    core.World.getPlayers().add(player);
+    player.getInventory().adds(COINS, 100000);
+    player.setRegistered(false);
+    assert.equal(core.World.getPlayers().add(player), true, "player added to World.getPlayers()");
+    assert.equal(core.World.getPlayers().contains(player), true);
+    player.setLocation(new core.Location(...ENTRANCE_TILE));
+    player.setNeedsPlacement(false);
+    player.getPacketSender().sendInterfaceRemoval();
     try {
       clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
       chooseOption(player, 1);
+      assert.equal(player.getInventory().getAmount(COINS), 50000);
       tick(2);
       PluginManager.emitServerShutdown({});
+      assert.equal(player.getInventory().getAmount(COINS), 100000, "mid-pull shutdown refunds 50k");
       assert.equal(player.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), true, "mid-pull shutdown persists recovery flag");
       assert.deepEqual(tileOf(player), SPIDER_LANDING, "mid-pull shutdown leaves player at spider room lever, not overwritten by Agility");
     } finally {
       core.World.getPlayers().remove(player);
       tick(4);
     }
+  }
+});
+
+test("Ultimate Ironman death drops appear beside spider room lever, and player drops last 300 ticks vs 3,000 for boss drops", (t) => {
+  const COINS = core.ItemIdentifiers.COINS;
+  const SHARK = core.ItemIdentifiers.SHARK;
+  const ABYSSAL_WHIP = core.ItemIdentifiers.ABYSSAL_WHIP;
+
+  // Player-dropped item in KbdPrivateLair gets 300-tick (3-min) timer, while boss drop keeps 3,000-tick (30-min) timer.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.getInventory().adds(COINS, 50000);
+    player.getInventory().adds(SHARK, 1);
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(6);
+    const room = player.getPrivateArea();
+    assert.ok(room && room.isKbdInstance === true);
+
+    const sharkSlot = player.getInventory().getSlotForItemId(SHARK);
+    DropItemPacketListener.drop(player, SHARK, core.Inventory.INTERFACE_ID, sharkSlot, true);
+    const droppedShark = core.World.getItems().find(
+      (g) => g.getItem().getId() === SHARK && g.getPrivateArea() === room,
+    );
+    assert.ok(droppedShark, "dropped shark registered on private lair floor");
+    assert.equal(droppedShark.despawnDelay, 300, "player-dropped item lasts 300 ticks (3 min)");
+
+    // Boss drop (registered without explicit despawnDelay in room) gets 3,000-tick (30-min) timer.
+    const bossDrop = core.ItemOnGroundManager.registerLocation(
+      player,
+      new core.Item(core.ItemIdentifiers.DRAGON_BONES, 1),
+      new core.Location(...KBD_SPAWN),
+      room,
+    );
+    assert.equal(bossDrop.despawnDelay, 3000, "boss drop lasts 3,000 ticks (30 min)");
+    Instance.leave(player);
+  }
+
+  // Ultimate Ironman death inside KbdPrivateLair drops items on open-world floor at SPIDER_LANDING (surviving room destruction).
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.setAttribute("ironman:mode", "ultimate");
+    player.getInventory().adds(COINS, 50000);
+    player.getInventory().adds(ABYSSAL_WHIP, 1);
+    player.getInventory().adds(SHARK, 1);
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(6);
+    const room = player.getPrivateArea();
+    assert.ok(room && room.isKbdInstance === true);
+
+    const beforeWhip = core.World.getItems().filter((g) => g.getItem().getId() === ABYSSAL_WHIP);
+    player.appendDeath();
+    tick(6);
+
+    assert.equal(room.isDestroyed(), true, "UIM death destroys private lair");
+    assert.deepEqual(tileOf(player), LUMBRIDGE_TILE, "UIM respawns in Lumbridge");
+    const pile = core.World.getItems().filter(
+      (g) => g.getPrivateArea() == null
+        && g.getPosition().getX() === SPIDER_LANDING[0]
+        && g.getPosition().getY() === SPIDER_LANDING[1]
+        && g.getPosition().getZ() === SPIDER_LANDING[2]
+        && (g.getItem().getId() === ABYSSAL_WHIP || g.getItem().getId() === SHARK)
+        && !beforeWhip.includes(g),
+    );
+    assert.ok(pile.some((g) => g.getItem().getId() === ABYSSAL_WHIP), "UIM whip dropped on open-world floor beside spider room lever");
+    assert.ok(pile.some((g) => g.getItem().getId() === SHARK), "UIM shark dropped on open-world floor beside spider room lever");
+    for (const g of pile) core.ItemOnGroundManager.deregister(g);
+  }
+});
+
+test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
+  const COINS = core.ItemIdentifiers.COINS;
+
+  // Mid-pull death (at tick 1, after paying from bank) refunds 50k safely after dropItems() before respawn save.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.getBank(0).add(new core.Item(COINS, 100000));
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    assert.equal(player.getBank(0).getAmount(COINS), 50000);
+    tick(1);
+    player.appendDeath();
+    tick(6);
+    assert.equal(player.getPrivateArea(), null, "never entered private lair");
+    assert.equal(player.getBank(0).getAmount(COINS), 100000, "mid-pull death refunds 50k back to bank");
+    assert.deepEqual(tileOf(player), LUMBRIDGE_TILE);
+    tick(4);
+  }
+
+  // Mid-pull death (inventory-paid with 4 abyssal whips so refunded coins would be lost if refunded before dropItems) across ticks 0..5.
+  for (const deathTick of [0, 1, 2, 3, 4, 5]) {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    for (let w = 0; w < 4; w++) player.getInventory().adds(core.ItemIdentifiers.ABYSSAL_WHIP, 1);
+    player.getInventory().adds(COINS, 50000);
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    assert.equal(player.getInventory().getAmount(COINS), 0);
+    if (deathTick > 0) tick(deathTick);
+    player.appendDeath();
+    tick(6);
+    assert.notEqual(player.getPrivateArea()?.isKbdInstance, true, `tick ${deathTick}: never entered private lair`);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ABYSSAL_WHIP), 3, `tick ${deathTick}: real dropItems() kept 3 of 4 whips`);
+    assert.equal(player.getInventory().getAmount(COINS), 50000, `tick ${deathTick}: inventory-paid mid-pull death refunds 50k after dropItems`);
+    const respawnSave = PlayerSave.fromPlayer(player);
+    assert.equal(
+      respawnSave.getInventory().reduce((sum, it) => sum + (it?.getId?.() === COINS ? it.getAmount() : 0), 0),
+      50000,
+      `tick ${deathTick}: refunded 50k persisted in respawn save`,
+    );
+    if (player.getPrivateArea() && !player.getPrivateArea().isKbdInstance) {
+      player.getPrivateArea().leave?.(player, false);
+    }
+    tick(6);
+  }
+
+  // UIM mid-pull death (carries ONLY 50k coins) -> refunded AFTER dropItems so 0 coins drop on Wilderness floor.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.setAttribute("ironman:mode", "ultimate");
+    player.getInventory().adds(COINS, 50000);
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(2);
+    const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
+    player.appendDeath();
+    tick(6);
+    assert.equal(player.getInventory().getAmount(COINS), 50000, "UIM keeps refunded 50k after mid-pull death");
+    const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
+    assert.equal(droppedCoins.length, 0, "UIM refunded 50k was not dropped onto Wilderness floor");
+    tick(6);
+  }
+
+  // Reversed hook order: Agility fastForward() runs while player is dying during shutdown -> no free public-lair teleport + 50k refunded once.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.getInventory().adds(COINS, 50000);
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(2);
+    player.setHitpoints(0);
+    const pullTask = player.getAttribute("agility.obstacle");
+    pullTask.fastForward();
+    assert.deepEqual(tileOf(player), SPIDER_LANDING, "reversed fastForward while dying still returns to spider room lever, not public lair");
+    assert.equal(player.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), true);
+    Instance._test.onServerShutdown();
+    assert.equal(player.getInventory().getAmount(COINS), 50000, "50k refunded once on shutdown after reversed fastForward while dying");
+    tick(4);
   }
 });
 
@@ -708,7 +871,12 @@ test("aborted lever pull never warps player to Wilderness on logout (Lumbridge o
   {
     const { player } = makeActor(t, ENTRANCE_TILE);
     player.getInventory().adds(COINS, 50000);
-    core.World.getPlayers().add(player);
+    player.setRegistered(false);
+    assert.equal(core.World.getPlayers().add(player), true, "player added to World.getPlayers()");
+    assert.equal(core.World.getPlayers().contains(player), true);
+    player.setLocation(new core.Location(...ENTRANCE_TILE));
+    player.setNeedsPlacement(false);
+    player.getPacketSender().sendInterfaceRemoval();
     try {
       clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
       assert.equal(chooseOption(player, 1), true);
@@ -718,6 +886,7 @@ test("aborted lever pull never warps player to Wilderness on logout (Lumbridge o
       PluginManager.emitServerShutdown({});
       assert.deepEqual(tileOf(player), LUMBRIDGE_TILE, "same-tick moveTo+shutdown stays in Lumbridge (#7939)");
       assert.notEqual(player.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), true, "same-tick moveTo+shutdown does not set Wilderness recovery flag");
+      assert.equal(player.getInventory().getAmount(COINS), 50000, "same-tick moveTo+shutdown refunds 50k");
     } finally {
       core.World.getPlayers().remove(player);
       tick(5);

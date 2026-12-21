@@ -58,23 +58,28 @@ Recorded in normal-world rev 243 capture
   49,999 from bank). No capture records live's message for insufficient coins, so none is sent.
 - **Entry:** pulls the lever with the same 5-tick animation/down-loc/cast sequence (ticks 1436–1441)
   without `"You pull the lever..."` or `"... and teleport into the Dragon's lair."`, landing at
-  `(2271, 4680, 0)` inside an owned `PrivateArea` (`2240..2303`, `4672..4735`, plane 0), crediting
-  the easy Wilderness Diary task, and showing the lost-items warning as both a red game message
+  `(2271, 4680, 0)` inside an owned `PrivateArea` (`2240..2303`, `4672..4735`, plane 0), showing
+  the lost-items warning as both a red game message
   (`<col=ef1020>Any items you leave in here will be lost.</col>`) and a red message box
   (`<col=7f0000>Any items you leave in here will be lost.</col>`), first without a continue button
-  and then clickable two ticks later (ticks 1441, 1449).
+  and then clickable two ticks later, and crediting the easy Wilderness Diary task (ticks 1441,
+  1449).
 - **Encounter and cleanup:** spawns a normal King Black Dragon (`239`) at `(2269, 4697, 0)` with a
   16-tick respawn (Wiki `King Black Dragon` infobox `|respawn = 16`, honoring `npc:respawn-ticks`).
-  Floor items persist up to 3,000 ticks (30 minutes, matching Kraken's paid instance) and are
+  Per the Wiki (`King Black Dragon`), boss drops last 30 minutes (3,000 ticks) while items dropped
+  by the player last the ordinary 3 minutes (300 ticks); all remaining floor items inside are
   destroyed when the player leaves. Leaving via `dragonkingoutlever`, teleporting out
   (`teleport:landed`), dying, logging out, or server shutdown destroys the instance and cancels any
-  pending respawn. A player who dies inside receives their gravestone beside the spider room lever
-  at `(3067, 10254, 0)` (Wiki: `Instance`, King Black Dragon row); a player who logs out inside or
-  mid-pull recovers at `(3067, 10254, 0)` on next login.
+  pending respawn. A player who dies inside receives their gravestone — or, for Ultimate Ironmen
+  (Wiki: `Ultimate Ironman Mode`), their floor death pile via `player:death-bones` — beside the
+  spider room lever at `(3067, 10254, 0)` (Wiki: `Instance`, King Black Dragon row); a player who
+  logs out inside or mid-pull recovers at `(3067, 10254, 0)` on next login. If a pull is cut short
+  before entering (logout, death, server shutdown, teleport, or external move), the 50,000-coin fee
+  is refunded before save.
 
 Ours (not shown in `4e067f43`): the 2-tick delay before the clickable lost-items message box (live's
 8-tick gap in `4e067f43` spans the client's `rebuild_region_v2` load), the refusal silence when short
-of 50,000 coins, the 3,000-tick in-instance floor despawn timer, and the instant teleport-out cleanup.
+of 50,000 coins, the cut-short pull refund, and the instant teleport-out cleanup.
 
 ## The Echo King Black Dragon
 

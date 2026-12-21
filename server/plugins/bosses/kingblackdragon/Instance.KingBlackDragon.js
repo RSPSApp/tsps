@@ -25,8 +25,9 @@ const PRIVATE_FEE = 50000;
 const PRIVATE_INSIDE_ATTRIBUTE = "king-black-dragon:private-inside";
 /** Wiki (King Black Dragon infobox: |respawn = 16, 9.6s). */
 const PRIVATE_RESPAWN_TICKS = 16;
-/** Standard 30-minute floor lifetime inside a paid boss instance (destroyed immediately on exit). */
-const GROUND_ITEM_DESPAWN_TICKS = 3000;
+/** Wiki (King Black Dragon): boss drops last 30 minutes (3,000 ticks); player drops last 3 minutes (300 ticks). */
+const BOSS_DROP_DESPAWN_TICKS = 3000;
+const PLAYER_DROP_DESPAWN_TICKS = 300;
 
 const PROMPT_TITLE = "Enter a private King Black Dragon lair?";
 const PROMPT_PAY = "Pay 50,000 coins.";
@@ -60,9 +61,11 @@ function at(object, tile) {
 }
 
 function clearStalePull(player) {
-  const pullTask = pendingPulls.get(player);
-  if (pullTask && (pullTask.finished || player.getAttribute?.("agility.obstacle") !== pullTask)) {
+  const entry = pendingPulls.get(player);
+  const pullTask = entry?.task;
+  if (entry && (!pullTask || pullTask.finished || player.getAttribute?.("agility.obstacle") !== pullTask)) {
     pendingPulls.delete(player);
+    refundPending(player, entry);
   }
 }
 
@@ -86,7 +89,7 @@ function instanceClass() {
     }
 
     groundItemDespawnDelay() {
-      return GROUND_ITEM_DESPAWN_TICKS;
+      return BOSS_DROP_DESPAWN_TICKS;
     }
 
     spawnBoss() {
@@ -296,6 +299,12 @@ function refund(player, { fromInv, fromBank, bankTab }) {
   }
 }
 
+function refundPending(player, entry) {
+  if (!entry || entry.refunded) return;
+  entry.refunded = true;
+  refund(player, entry.paid);
+}
+
 function sameContext(event, position, area) {
   const { player, object } = event;
   clearStalePull(player);
@@ -353,20 +362,25 @@ function warn(player, room) {
   }, room);
 }
 
-function enterOnArrival(player, paid) {
-  pendingPulls.delete(player);
+function enterOnArrival(player, entry) {
+  const dying = player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 0) <= 0;
   if (!alive(player)) {
+    if (!dying || player.isLoggingOut?.() === true) {
+      if (pendingPulls.get(player) === entry) pendingPulls.delete(player);
+      refundPending(player, entry);
+    }
     player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
     return;
   }
+  if (pendingPulls.get(player) === entry) pendingPulls.delete(player);
   if (player.getPrivateArea?.() || hasOtherSession(player)) {
-    refund(player, paid);
+    refundPending(player, entry);
     player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
     return;
   }
   const room = create(player);
   if (!room) {
-    refund(player, paid);
+    refundPending(player, entry);
     player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
     player.sendMessage("The private lair could not be opened.");
     return;
@@ -380,15 +394,16 @@ function enterOnArrival(player, paid) {
     finally {
       try { discard(room); }
       finally {
-        refund(player, paid);
+        refundPending(player, entry);
         player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
       }
     }
     player.sendMessage("The private lair could not be opened.");
     return;
   }
-  api.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "enter-the-king-black-dragon-s-lair" });
+  // Recorded on landing (4e067f43 t1441): lost-items warning precedes the diary credit.
   warn(player, room);
+  api.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "enter-the-king-black-dragon-s-lair" });
 }
 
 function payPrivate(event, position, area) {
@@ -418,6 +433,7 @@ function payPrivate(event, position, area) {
   const totalBefore = invCoins + bankCoins;
 
   let bankTab = -1;
+  const pullEntry = { task: null, paid: { fromInv, fromBank, bankTab: -1 }, refunded: false };
   try {
     if (fromInv > 0) {
       if (inv.getAmount(coinId) < fromInv) throw new Error("KBD inventory fee debit failed");
@@ -428,6 +444,7 @@ function payPrivate(event, position, area) {
       if (!result.ok) throw new Error("KBD bank fee debit failed");
       bankTab = result.firstTab;
     }
+    pullEntry.paid.bankTab = bankTab;
     const totalAfter = inv.getAmount(coinId) + coinsIn(banks, coinId);
     if (totalAfter !== totalBefore - PRIVATE_FEE) throw new Error("KBD fee debit total mismatch");
 
@@ -437,24 +454,39 @@ function payPrivate(event, position, area) {
       message: null,
       landed: null,
       destination,
-      onArrival: () => enterOnArrival(player, { fromInv, fromBank, bankTab }),
+      onArrival: () => enterOnArrival(player, pullEntry),
     });
     const pullTask = player.getAttribute?.("agility.obstacle");
     if (!ObstacleRunner.isBusy(player) && player.getPrivateArea?.()?.isKbdInstance !== true) {
       throw new Error("KBD private lever pull did not start");
     }
     if (pullTask && player.getPrivateArea?.()?.isKbdInstance !== true) {
-      pendingPulls.set(player, pullTask);
+      pullEntry.task = pullTask;
+      pendingPulls.set(player, pullEntry);
+      const origExecute = pullTask.execute.bind(pullTask);
+      pullTask.execute = () => {
+        if (!pullTask.finished && (player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 0) <= 0)) {
+          pullTask.finish?.(false);
+          return;
+        }
+        origExecute();
+      };
       const prevFinish = pullTask.onFinish;
       pullTask.onFinish = (completed) => {
-        const wasPending = pendingPulls.get(player) === pullTask;
-        if (wasPending) pendingPulls.delete(player);
+        const wasPending = pendingPulls.get(player) === pullEntry;
+        const dying = player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 0) <= 0;
+        const deferRefund = dying && player.isLoggingOut?.() !== true;
+        // If dying mid-pull (not logging out), defer refund to onPlayerDeath/player:died (after dropItems, before respawn save).
+        if (wasPending && !deferRefund) pendingPulls.delete(player);
         try {
           prevFinish?.(completed);
         } finally {
-          if (wasPending && completed && player.getPrivateArea?.()?.isKbdInstance !== true) {
-            player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
-            player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+          if (wasPending && player.getPrivateArea?.()?.isKbdInstance !== true) {
+            if (!deferRefund) refundPending(player, pullEntry);
+            if (completed) {
+              player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
+              player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+            }
           }
         }
       };
@@ -516,27 +548,41 @@ function onNpcDeath({ npc }) {
 
 function onTeleportLanded({ player }) {
   if (!player) return;
-  pendingPulls.delete(player);
+  const entry = pendingPulls.get(player);
+  if (entry) {
+    pendingPulls.delete(player);
+    entry.task?.finish?.(false);
+    refundPending(player, entry);
+  }
   leave(player);
 }
 
 function onPlayerDeath({ player }) {
-  pendingPulls.delete(player);
+  const entry = pendingPulls.get(player);
+  if (entry) {
+    pendingPulls.delete(player);
+    entry.task?.finish?.(false);
+    refundPending(player, entry);
+  }
   leave(player);
 }
 
 function onPlayerLogout({ player }) {
-  const pullTask = pendingPulls.get(player);
-  if (pullTask) {
+  const entry = pendingPulls.get(player);
+  if (entry) {
     pendingPulls.delete(player);
-    const active = !pullTask.finished && player.getAttribute?.("agility.obstacle") === pullTask;
+    const pullTask = entry.task;
+    const active = pullTask != null && !pullTask.finished && player.getAttribute?.("agility.obstacle") === pullTask;
     if (active) {
       const movedElsewhere = pullTask.movedElsewhere?.() === true;
       pullTask.finish?.(false);
+      refundPending(player, entry);
       if (!movedElsewhere) {
         player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
         player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
       }
+    } else {
+      refundPending(player, entry);
     }
   }
   leave(player);
@@ -551,6 +597,20 @@ function onPlayerLogin({ player }) {
 function onDropClaim(event) {
   const room = event.npc?.getPrivateArea?.();
   if (room?.isKbdInstance === true && room.isDestroyed()) event.handled = true;
+}
+
+/** Wiki (King Black Dragon): boss drops last 30 minutes, while player-dropped items last 3 minutes. */
+function onItemDropPolicy(event) {
+  if (!inInstance(event.player)) return;
+  if (event.ground?.despawnDelay != null) return;
+  event.ground = { ...event.ground, despawnDelay: PLAYER_DROP_DESPAWN_TICKS };
+}
+
+/** Wiki (Ultimate Ironman Mode): death drops inside instances appear outside beside the lever. */
+function onDeathBones(event) {
+  const room = event.player?.getPrivateArea?.();
+  if (room?.isKbdInstance !== true || room.owner !== event.player) return;
+  event.location = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
 }
 
 /** Wiki (Instance, King Black Dragon row): grave spawns beside the Lava Maze Dungeon's lever. */
@@ -576,6 +636,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   ObstacleRunner.init(api);
   api.persistAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
   api.onObjectInteraction("Lever", { Private: privateEntry });
+  api.onItemDropPolicy(onItemDropPolicy);
   api.onNpcDeath(onNpcDeath);
   api.onPlayerDeath(onPlayerDeath);
   api.onCustomEvent("player:died", onPlayerDeath);
@@ -584,6 +645,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   api.onServerShutdown(onServerShutdown);
   api.onCustomEvent("teleport:landed", onTeleportLanded);
   api.onCustomEvent("npc-drops:claim", onDropClaim);
+  api.onCustomEvent("player:death-bones", onDeathBones);
   api.onCustomEvent("gravestones:grave-location", onGraveLocation);
 }
 
@@ -594,6 +656,8 @@ module.exports = {
   PRIVATE_FEE,
   PRIVATE_INSIDE_ATTRIBUTE,
   PRIVATE_RESPAWN_TICKS,
+  BOSS_DROP_DESPAWN_TICKS,
+  PLAYER_DROP_DESPAWN_TICKS,
   PROMPT_TITLE,
   PROMPT_PAY,
   PROMPT_CANCEL,
@@ -608,6 +672,8 @@ module.exports = {
     onPlayerDeath,
     onPlayerLogout,
     onPlayerLogin,
+    onItemDropPolicy,
+    onDeathBones,
     onGraveLocation,
     onDropClaim,
     onTeleportLanded,

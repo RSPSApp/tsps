@@ -32,7 +32,8 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 - **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
-- **Adding a retrieval service:** take `items` and `untradeables` in `onPlayerDeathDrops`, as Vorkath's does, and it has everything. One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Zulrah, The Nightmare, Hespori) also calls `takeExtras` (`Extras.Gravestones.js`) for what other items paid out, such as a looting bag's contents.
+- **Adding a retrieval service:** take `items` and `untradeables` in `onPlayerDeathDrops`, as Vorkath's does, and it has everything. One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Zulrah, The Nightmare, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
+- **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
 - **Instances:** an instance plugin can say where its deaths' graves go by answering `gravestones:grave-location`. Otherwise a death in a private area puts the grave at the respawn point. The spots are [below](#deaths-in-an-instance).
@@ -54,8 +55,8 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 | Skotizo | 1662, 10049 | Wiki, Instance: outside the altar in the Catacombs; the exact tile is ours |
 | Echo King Black Dragon | 3067, 10254 | Wiki, Instance: a private lair's grave is beside the Lava Maze Dungeon's lever; the exact tile is ours |
 | God Wars boss rooms | Bandos 2862, 5354, 2; Armadyl 2839, 5294, 2; Saradomin 2909, 5265, 0; Zamorak 2925, 5333, 2 | Wiki, God Wars Dungeon: outside the boss room; the exact tiles are ours |
-| Alchemical Hydra | 1354, 10259 | ours; live has a retrieval service there (Orrvor quo Maten), not built |
-| Grotesque Guardians | 3426, 3541, 2 | ours; live has a retrieval service there (the Magical chest), not built |
+| Alchemical Hydra | 1354, 10259 | ours; only kept items that don't fit: the rest go to [Orrvor quo Maten](alchemical-hydra.md#item-retrieval-service) |
+| Grotesque Guardians | 3426, 3541, 2 | ours; only kept items that don't fit: the rest go to [the magical chest](#the-grotesque-guardians-magical-chest) |
 | Shellbane gryphon | 3176, 2476 | ours |
 | Tempoross | 3137, 2840 | ours: the Ruins of Unkah's dock |
 | Drift net fishing | 3729, 10294, 1 | ours |
@@ -69,6 +70,16 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 | Quest scenes in a copy of the map | the scene's own exit | ours |
 
 The other bosses' and minigames' spots are in their own docs or plugins. Quest fights not listed here still use the respawn point.
+
+### The Grotesque Guardians' magical chest
+A death on the Slayer Tower roof stores every lost item in the Magical Chest by the roof entrance (`gargboss_gravestone_retrieval`, 31675, at 3422, 3544, 2) instead of a grave, for every kind of account. It is the same service as Orrvor quo Maten's: [how it works](alchemical-hydra.md#item-retrieval-service) (`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`). What differs:
+- **The fee** is 50,000 coins (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service); about 45 recorded payments, rsprox 227/910274, 910276, 910284, 910285).
+- **The Roof Entrance refuses** a player whose items the chest still holds: "A magical force prevents you from accessing the roof. Please collect/discard your items from the magical chest first." (227/910284 t10565; the Wiki says the same). An Echo's entry is refused too.
+- **After the death:** "A magical chest has retrieved some of your items. You can collect them from it in the Slayer Tower." (56 recorded).
+- **An empty chest** says "The chest is empty, there's nothing to collect. If you died before collecting any items that were once in here, they will have been lost." (228/2222 t47).
+- **The login line** is recorded (228/2224 t0).
+- Collecting needs no task and no bell.
+- **Ours:** the refusal comes before the task check, and no line is sent when a second death loses the chest's items (neither is recorded).
 
 ## The grave (captured)
 - **The NPC:** a grave is the NPC `gravestone_default_<n>` (or `gravestone_angel_<n>`). It is the visible "Grave" (Check, Loot) only to a player whose `gravestone_visible` is n. Each live grave takes a free n from 1 to 255, and the NPC is also hidden server-side from everyone else.

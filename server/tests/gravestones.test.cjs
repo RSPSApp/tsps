@@ -456,7 +456,7 @@ test("logging in with items in Death's Office warns by default, unless the login
   const player = account("office-login-warning");
   Storage.setOffice(player, [{ id: RUNE_SCIMITAR, amount: 1 }]);
   assert.equal(login(player), true, "a fresh account sees the warning");
-  // Row 192's gravestone payment confirmation (on by default) does not turn it off.
+  // Row 192's gravestone payment confirmation does not turn it off, asked or not.
   player.varbits.set(CacheDefinitions.getVarbitId("gravestone_disable_warning"), 1);
   assert.equal(login(player), true);
   // Row 278 sets option_item_retrieval_warning_disabled.

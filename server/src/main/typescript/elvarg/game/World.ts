@@ -1379,6 +1379,11 @@ export class World {
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {
                     existingPlayer.requestLogout();
+                    // A dying player keeps their place until the death is finished.
+                    if (existingPlayer.heldByDeath?.() === true) {
+                        player.getSession()?.logout();
+                        continue;
+                    }
                 }
                 // Bots must not be dropped by a host-imposed human player cap: they
                 // share the list but never take a human slot.
@@ -1405,7 +1410,8 @@ export class World {
         });
 
         // Deregister queued players. A player hit in combat stays in the world after
-        // their connection is gone until combat ends or the hold runs out.
+        // their connection is gone until combat ends or the hold runs out, and a dying one
+        // until the death is finished.
         timed("queue_remove_players", () => {
             let amount = 0;
             let activeRegionsChanged = false;
@@ -1418,7 +1424,8 @@ export class World {
                     World.removePlayerQueue.splice(index, 1);
                     continue;
                 }
-                if (Server.isUpdating() || player.readyToLeaveWorld()) {
+                // An update skips the combat hold, not a death still taking the player's items.
+                if (Server.isUpdating() ? player.heldByDeath?.() !== true : player.readyToLeaveWorld()) {
                     if (player.isPlayerBot?.() !== true) {
                         activeRegionsChanged = true;
                     }

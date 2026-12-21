@@ -19,6 +19,7 @@
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const ATTR_STORED = "toa:retrieval";
@@ -80,8 +81,15 @@ function storeLost(player) {
   }
   Shared.api().getBonusManager().update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+  // Dying here loses what every service held, this chest's last lot too (Wiki, Tombs of Amascut, Death mechanics).
+  Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   setLot(player, { items: stored, paid: false, fee: feeFor(player, stored) });
   return stored.length;
+}
+
+/** Any unsafe death loses what the chest holds. A raid's own deaths keep their items until it fails, so none is this one's. */
+function lose({ player }) {
+  if (lotOf(player)) setLot(player, null);
 }
 
 function isOpen(player) {
@@ -220,6 +228,8 @@ module.exports = function registerTombsRetrieval(api) {
   VARP.if1 = CacheDefinitions.getVarpId("if1");
   VARP.if2 = CacheDefinitions.getVarpId("if2");
   api.persistAttribute(ATTR_STORED);
+  api.onPlayerDeathDrops(lose);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, lose);
   api.onCustomEvent("item-retrieval:items", retrievalItems);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   api.onObjectClick(CacheDefinitions.getLocId(CHEST_NAME), 1, claim);

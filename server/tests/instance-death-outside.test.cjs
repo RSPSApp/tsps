@@ -190,8 +190,6 @@ const giant = (key) => (player) => {
 const PLACES = [
   ["Obor", [3095, 9833], giant("obor"), [3095, 9833, 0]],
   ["Bryophyta", [3174, 9900], giant("bryophyta"), [3174, 9900, 0]],
-  ["Alchemical Hydra", [1354, 10259], (p) => require("../plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra").enterLair(p), [1354, 10259, 0]],
-  ["Grotesque Guardians", [3426, 3541, 2], (p) => require("../plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians").goUp(p), [3426, 3541, 2]],
   ["Araxxor", [3658, 9815], (p, t) => {
     answer(t, { "slayer:current-task": { task: { name: "Araxytes" } } });
     p.setLocation(new core.Location(3630, 9815, 0));
@@ -487,6 +485,7 @@ const button = (open) => (player) => {
   open(player);
   assert.ok(player.getPacketSender().isSubInterfaceOpen(RETRIEVAL_INTERFACE), "the interface opens");
   const buttonId = core.CacheDefinitions.getComponentId("gravestone_retrieval:button");
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("gravestone_disable_warning"), 1); // paying doesn't ask first
   for (let i = 0; i < 2; i++) PM.emitInterfaceActionClick({ player, buttonId, action: 1, opId: 1, slot: -1, handled: false });
 };
 const keeper = (target) => button((player) => PM.emitCustomEvent("npc-dialogue:action", { player, action: "open_interface", target }));
@@ -513,7 +512,7 @@ const nexChest = (player) => {
 };
 const farm = (player) => require("../plugins/skills/farming/Patches.Farming").farmFor(player);
 
-/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee (null: by value)] */
+/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee] */
 const RETRIEVALS = [
   ["Vorkath", [2272, 4065], (p) => {
     const Vorkath = require("../plugins/bosses/vorkath/Area.Vorkath");
@@ -559,6 +558,12 @@ const RETRIEVALS = [
   ["the Hallowed Sepulchre", [2400, 5984], (p) => require("../plugins/minigames/hallowedsepulchre/Run.HallowedSepulchre").start(p),
     (p) => require("../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre").held(p)?.items ?? [],
     button((p) => require("../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre").open(p)), 25000],
+  ["the Alchemical Hydra", [1354, 10259], (p) => require("../plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra").enterLair(p),
+    (p) => require("../plugins/bosses/alchemicalhydra/Retrieval.AlchemicalHydra").held(p)?.items ?? [],
+    keeper("Orrvor quo Maten's Item Retrieval Service"), 100000],
+  ["the Grotesque Guardians", [3426, 3541, 2], (p) => require("../plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians").goUp(p),
+    (p) => require("../plugins/bosses/grotesqueguardians/Retrieval.GrotesqueGuardians").held(p)?.items ?? [],
+    button((p) => require("../plugins/bosses/grotesqueguardians/Retrieval.GrotesqueGuardians").open(p)), 50000],
 ];
 const service = (name) => RETRIEVALS.find(([key]) => key === name);
 /** A lot's items by id, whichever way the service writes them. */
@@ -628,7 +633,7 @@ const everything = (player) => {
   for (let slot = 1; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(WHIP, 1));
 };
 
-for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori"]) {
+for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori", "the Alchemical Hydra", "the Grotesque Guardians"]) {
   test(`${name}: a lot bigger than an inventory is paid for once and claimed in parts`, (t) => {
     questsDone(t);
     const [, start, enter, held, claim, fee] = service(name);
@@ -640,7 +645,7 @@ for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori"]) {
     claim(again);
     const first = holds(again);
     const paid = 1_000_000 - first[COINS];
-    if (fee !== null) assert.equal(paid, fee);
+    assert.equal(paid, fee);
     assert.equal(again.getInventory().getFreeSlots(), 0);
     again = reload(t, again, start);
     claim(again);

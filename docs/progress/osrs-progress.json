@@ -5052,6 +5052,7 @@
             "Ported in server/plugins/quests/quests/FishingContest.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Fishing Contest\"; fishing the contest is Fishing-skill content - the quest plugin should hook a contest result event, not reimplement Fishing.",
             "The tunnel and the contest area are world changes (object-spawns.json / areas).",
+            "2026-12-20 — One Bait at the pipe repeats for three carp. Bonzo calls time after the whistle and awards the trophy on handover. See https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5130&to=5182#t5137 and server/tests/qh728-q041.test.cjs. Headless checks cover timing and interruptions. The walk to Bonzo and handover animation remain outstanding.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2877 Finish Fishing Contest after three catches."
           ],
           "taskDetails": [

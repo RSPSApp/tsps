@@ -140,10 +140,15 @@ Not covered: the response to clicking with a full inventory isn't captured, so i
 
 **Stations in the start room:**
 - Tool Storage gives back missing tools (Wiki: sceptre, axe, pickaxe, harpoon, pestle and mortar).
-- Water Pump, or a vial used on a fishing spot, fills vials.
+- Water Pump, or a vial used on a fishing spot, fills vials: `synth_sound 2609` and "You fill a crystal vial with water." on the spam channel with each (rsprox 3276).
 - Range cooks raw paddlefish for 15 XP. Paddlefish heals 20; Near-Reality's burn chance is used.
 - The range as rsprox captures show it (recordings 1158, 3276, 3285): the first fish two ticks after reaching it, `synth_sound 2577` and "You successfully cook a paddlefish." on the spam channel, `cooking_success_count` moved like any other cook, and "You haven't got anything to cook." in a message box with no raw fish.
-- Singing Bowl opens the make-X menu of what you can make next.
+- Singing Bowl opens the make-X menu of what you can make next, as recorded (rsprox 3276, 3285):
+  - live's order: teleport crystal, vial, helm, body, legs, halberd, staff, bow, crystal paddlefish, escape crystal;
+  - the quantity is on 1 each time the menu opens. The largest quantity is the free inventory slots or the paddlefish held, whichever is more, and no more than the shards pay for at 10 each (27 of 27 menus in rsprox 3285);
+  - making something plays `synth_sound 8`, sends its line on the spam channel and brings the menu straight back in the same tick (43 of 43 recorded crafts), for as long as something can still be made (Wiki, 8 August 2019);
+  - a choice the player can't pay for shows "You do not have the materials required to make that." in a message box, and the menu comes back as the box is continued;
+  - the bowl is the start room's: when the timer takes the player to the Hunllef the menu or box closes, and a choice made after that does nothing.
 - Crystal Singing Recipes opens interface 640; Egniol Potions explains the recipe.
 
 **Singing bowl** (Wiki recipes, Crafting and Smithing XP each):
@@ -172,6 +177,8 @@ Crystal and corrupted paddlefish heal 16 and combo-eat like karambwan (Wiki).
 
 It restores prayer like a prayer potion, gives 40% run energy, and works as a stamina potion. The Wiki doesn't say whether a vial is left after the last dose. Guides have players make a vial per potion, so the last dose leaves nothing.
 
+**Floor items.** Whatever lies on the maze's floor, a kill's drops and what the player drops alike, lasts 18,000 ticks, so it outlasts the run: live sends each with 18,000 ticks left (rsprox 3276, 3285). The usual 200 or 300 ticks apply everywhere else.
+
 **Teleport crystal** (Wiki): it doesn't work in the start room. Once the fight has begun it says: "That won't help you now. At this point in the Gauntlet, you win or you die."
 
 ## Monsters
@@ -193,7 +200,7 @@ It restores prayer like a prayer potion, gives 40% run energy, and works as a st
 - three times in four, away from the rim, 1–4 weak monsters;
 - otherwise 2 strong ones.
 
-Each demi-boss stands alone in the middle of its room. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
+Each demi-boss stands alone on its room's pad. Each of the four edge-room templates has a 4x4 square clear of the vines, which turns with the room, and every demi-boss appears on that square's south-western tile: the 4x4 dragon fills it, the 3x3 bear and dark beast stand in its corner (27 of 27 spawns in rsprox 3276, 3285 and 1158, over the four templates and 12 of their 16 turns). The pad's south-western tile in the unturned room is (6, 4), (6, 6), (7, 6) and (6, 7) for template chunk Y 704, 706, 708 and 710. Standing clear of the vines, a demi-boss can't be attacked through them. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
 
 **Drops.** The plugin replaces the general tables for a run's monsters (the `npc-drops:roll` event). The weights are the Corrupted Gauntlet Wiki pages', which are exact; the crystalline pages only say common/uncommon.
 
@@ -223,10 +230,10 @@ The Hunllef waits in the boss room from the start of a run. It fights once the b
 | --- | --- |
 | Hitpoints | 600 / 1000 |
 | Attack speed | every 5 ticks |
-| Attack style | Ranged first; switches every 4 attacks (tornado and prayer-disabling attacks count, the stomp doesn't), with animation 8754 |
+| Attack style | Ranged first; switches every 4 attacks (tornado and prayer-disabling attacks count, the stomp doesn't) |
 | Protection prayer | Protects against one style (forms 9021 / 9022 / 9023: melee / ranged / magic; corrupted 9035–9037). Every 6th off-prayer hit, zeros included, switches it to that hit's style. Hits it protects against do nothing, unless the hit bypasses protection prayers (Demonic Pacts prayer penetration, or any hit marked to); ours: such a hit still counts as a wrong-style hit and doesn't switch its prayer. |
 | Stomp | If you stand under it when it attacks |
-| Tornadoes | Crystalline 1 / 2 / 3, Corrupted 2 / 3 / 4, above 66% / 33–66% / below 33% HP. They chase you for 20 ticks; damage by armour tier is in the table below. |
+| Tornadoes | Crystalline 1 / 2 / 3, Corrupted 2 / 3 / 4, above 66% / 33–66% / below 33% HP. They chase you for 20 ticks; damage by armour tier is in the table below. The summon is never a style's last attack. |
 | Floor | Three pattern sets by those thirds. Tiles turn blue (crimson) then orange, faster each phase; orange tiles deal 10–20 a tick. Floor loc 36149 (36046), +1 blue, +2 orange. |
 
 **Max hits** by the lowest tier of a full crystal set (none / basic / attuned / perfected):
@@ -238,11 +245,21 @@ The Hunllef waits in the boss room from the start of a run. It fights once the b
 
 The Crystalline no-prayer maxes aren't on the Wiki: they're the Corrupted ratio per tier. The stomp hits up to the unprayed, unarmoured max.
 
-**Near-Reality's values** (the Wiki gives none):
-- the ids, animations (attack 8419, tornado 8418, stomp 8420, death 8421) and projectiles (ranged 1711, magic 1707, prayer-disabling 1713; corrupted +1);
-- a tornado summon every 56 ticks;
-- a floor pattern every 30 ticks, orange for 6 ticks;
-- a 15% chance for a magic attack to disable prayers.
+**From recordings** (the Wiki gives none of these). The fights are rsprox 3276 and 3285 (two Crystalline and one Corrupted, October 2025) and the nine 5-tick fights of 1158 (April 2026), 12 in all. All three are seasonal worlds, and the Hunllef in these fights is the main game's. Ids are the same for both versions unless given as a pair.
+- Timing: the first attack 3 ticks after the barrier, the first floor pattern 7 ticks after it.
+- Shots leave its tile nearest the player (start 19, landing 49 client cycles on and 5 more a tile, angle 18), and the hit lands as the shot does:
+  - Ranged: animation 8419, projectile 1711 / 1712, synths 4161 and 1965;
+  - Magic: projectile 1707 / 1708, synths 4154 and 222, and as it lands graphic 1709 / 1710 on the player with synth 223;
+  - prayer-disabling: projectile 1713 / 1714, synths 4154 and 134, and as it lands graphic 1715 / 1716 with synth 135, the prayers off and "Your prayers have been disabled!" in red.
+- A Magic run has at most one prayer-disabling attack: 24 of the 31 full Magic runs had exactly one and none had two, at any of the four attacks. Ours: four runs in five get one, at a random attack of the four.
+- The style change is heard: a growl 3 ticks after a style's third attack (synth 6997 before Magic, 6996 before Ranged; 70 of 70), then 2 ticks after the fourth the transition animation (8754 to Magic, 8755 to Ranged) with synth 6994 sent twice (66 of 66).
+- The tornado summon (animation 8418, synths 4180, 3752 and 975) is one of the four attacks: the first at its 6th to 11th attack, each later one 9 to 14 attacks after the last, and one due on a style's last attack waits for the next. The tornadoes (9025 / 9039) appear 3 ticks later. A tornado's hit shows graphic 1717 / 1718 on the player with area sound 4114.
+- The stomp: animation 8420, "You're trampled beneath the Hunllef.", synths 4180 and 3752, and the damage 2 ticks on.
+- The floor: a pattern is blue (crimson) for 8 / 6 / 4 ticks by its hitpoints' third (Corrupted 7 / 5 / 3), then orange for twice that, and the next starts as it clears. The time is read as each tick comes, so a pattern speeds up when the Hunllef loses a third part-way, and the fight's first pattern stays blue a tick longer. Area sound 1315 plays as a pattern starts and as it turns orange. The patterns are live's sets, shared with the Echo: eight 6x6 squares; then squares and bands; then corners, a ring and the centre.
+- Its hit sound (4166) and death sound (4167) come from its definition (`npc-combat-sounds.json`, `npc-combat-defs.json`).
+- Its death (rsprox 3285, ticks 2348-2355 and 3413-3420): the death animation (8421, `hunllef_death_part_a`) with the death sound; 3 ticks later its death form (`crystal_hunllef_death`, 9024, Corrupted 9038) with no prayer overhead and animation 8422 (`hunllef_death_part_b`); a tick later the times and the completion count, then what the kill completes, as the screen fades; the Hunllef gone 3 ticks after its death form; and the lobby with "Your reward awaits you in the nearby chest." the tick after. Live starts the death animation on the killing hit's tick; here it starts the tick after, when the engine's death task first runs (`docs/npc-death-timing.md`), and the rest keeps live's intervals from it. It does not wait for a walking Hunllef to stand still, as another NPC's death would.
+
+**Not checked against these fights:** how close it walks (it closes in until the player is within 5 tiles), and when an orange tile hurts. An orange tile hurts a player who ended the last tick on it, as recorded for the Echo's floor (`docs/echo-corrupted-hunllef.md`); the fights above hold only two floor hits.
 
 The Hunllef and its tornadoes are scripted: no default combat, and no drops (the reward is the chest).
 
@@ -305,10 +322,11 @@ The lobby Scoreboard (36060) opens interface 639, which has your numbers next to
 - death, teleports and logout;
 - stocking rooms and lit nodes;
 - gathering;
-- the singing bowl's costs and in-place upgrades;
+- the singing bowl's costs and in-place upgrades, its menu (order, quantity, largest amount, coming back after an item or a message box) and its sound;
+- the water pump's sound, and how long floor items last;
 - the Egniol chain;
 - the teleport crystal's rules;
-- monster animations, rooms and demi-bosses, the drop rules, and the safe start room;
-- the Hunllef: its style cycle and stomp, max hits by armour and prayer, the protection switch, tornado counts, the floor tiles, and completion;
+- monster animations, rooms and demi-bosses (each on its pad, clear of the vines, with no shot through them), the drop rules, and the safe start room;
+- the Hunllef: its opening, style cycle and the sounds of a style change, its shots and the prayer-disabling attack, the summon's schedule, the stomp, max hits by armour and prayer, the protection switch, tornado counts and timing, the floor's cycle and patterns, its death sound and death form, and completion;
 - the weapons and `::gauntletgear`;
 - the reward rule and loot tables, points, the chest, completion messages and stats, and the scoreboard.

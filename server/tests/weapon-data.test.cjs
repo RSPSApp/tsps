@@ -23,8 +23,6 @@ const WEAPON_SLOT = 3;
 
 /** Weapons left without a type on purpose (docs/weapon-data.md). */
 const UNTYPED = new Map([
-  [30390, "Nature's reprisal: multi-style, attacks change method with the style"],
-  [30392, "Nature's reprisal (uncharged)"],
   [494, "Broken axe"], [496, "Broken axe"], [498, "Broken axe"], [500, "Broken axe"],
   [502, "Broken axe"], [504, "Broken axe"], [506, "Broken axe"], [6741, "Broken axe"],
   [10029, "Teasing stick: no Wiki combat style"],

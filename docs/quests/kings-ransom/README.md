@@ -17,6 +17,22 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
+- **Partial fix for [#8835](https://github.com/RSPSApp/tsps/issues/8835).**
+  The [reporter's walkthrough](https://youtu.be/CjuSY543Scc?t=144) shows entry through the
+  east window. Cache revision 243 places the wall between (2748,3577) and (2747,3577).
+  The [transcript](https://oldschool.runescape.wiki/w/Transcript:King%27s_Ransom?oldid=15389571)
+  supplies the locked-door message, Pierre's lost-thread branch and Donovan's testimony.
+  The plugin keeps the front doors locked from quest start through completion. The precise
+  unlock stage has not been confirmed by a packet capture.
+  The [trial footage](https://youtu.be/CjuSY543Scc?t=285) shows the judge returning to witness
+  selection. The [quick guide](https://oldschool.runescape.wiki/w/King%27s_Ransom/Quick_guide?oldid=15173607)
+  allows any witness to rebut the thread. Two recordings show Mary's answer
+  ([6:28](https://youtu.be/USeqrx3FaB0?t=388), [7:34](https://youtu.be/UJz9ZfF3uCY?t=454)).
+  The other four witnesses use a shortened defence argument until their replies are known.
+  Physical witness staging and other missing testimony remain incomplete.
+  The window and trial tests use server packets with quest state supplied. Neither covers
+  a full playthrough or visual verification on the web client or RuneLite.
+
 - **fixed (source and test level, not played in game)** The grail riddle's box selection. The table
   used to play the riddle lines and a "Box 1..9" chatbox prompt; it now opens the cache's interface 390
   (`kr_jewellery_boxes`). CS2 171 draws "Show riddle" / "Hide riddle" and the riddle text; components 9-17

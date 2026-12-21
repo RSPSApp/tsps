@@ -1,0 +1,22 @@
+{
+ "$comment": "Raging Echoes (Leagues V) Echo profiles that Demonic Pacts' generated npc-encounter-variants.json does not have (Demonic Pacts has no Echo Sol Heredit). Source: the Wiki's Sol Heredit (Echo) infobox (read 2026-12-20): combat level 1953, 1,725 hitpoints, max hit 44, attack speed 4, the listed levels and bonuses. Keys are STAT_SLOTS names of Actors.EchoBosses.",
+ "sol-heredit": {
+  "combat_level": 1953,
+  "hitpoints": 1725,
+  "max_hit": 44,
+  "attack_speed": 4,
+  "attack_level": 350,
+  "strength_level": 400,
+  "defence_level": 220,
+  "magic_level": 300,
+  "ranged_level": 350,
+  "attack_bonus": 250,
+  "attack_magic": 0,
+  "attack_ranged": 150,
+  "defence_stab": 65,
+  "defence_slash": 5,
+  "defence_crush": 30,
+  "defence_magic": 750,
+  "defence_ranged_standard": 825
+ }
+}

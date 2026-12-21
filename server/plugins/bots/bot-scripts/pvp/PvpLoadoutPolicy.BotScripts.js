@@ -469,8 +469,8 @@ function recordKit(state, generated = null) {
 function applyGeneratedPvpLoadout(player, state) {
   const S = server();
   recordKit(state);
-  // A player the host did not log in (yours, another player's) fights in its own gear.
-  if (state?.pvp?.ownGear) return true;
+  // A player using their own gear or a fixed minigame kit never loads a preset.
+  if (state?.pvp?.ownGear || state?.pvp?.noPresets) return true;
   if (!player || !Briefing.isBot(S, player)) return false;
   if (S.client.read.target(player) || S.client.read.attacker(player)) {
     if (state?.pvp) state.pvp.loadoutPending = true;

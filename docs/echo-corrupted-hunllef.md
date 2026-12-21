@@ -40,7 +40,13 @@ attack is 3 ticks later (110 of 111 kills).
 
 **Attacks.** One every 4 ticks (1,428 gaps in kills); Ranged first (108 of 111; the other 3 were
 stomps), 4 to a style. 2 ticks after the 4th comes `hunllef_attack_transition_magic_lowprio` or
-`_ranged_lowprio` (510 of 529) and the next attack 3 ticks after that (442 of 514). Ranged and
+`_ranged_lowprio` (510 of 529) and the next attack 3 ticks after that (442 of 514). The change is
+heard as the normal Hunllef's is (`docs/gauntlet.md`): a growl 3 ticks after a style's third
+attack, synth 6997 before Magic and 6996 before Ranged (601 of 606 in rsprox 1158), and synth 6994
+with the transition, sent once where the normal fight sends it twice (579 of 579). The summon and
+the stomp sound as the normal Hunllef's do too (synths 4180, 3752 and, for the summon, 975), and the
+stomp is the normal one: "You're trampled beneath the Hunllef." (23 of 23) and the damage 2 ticks on
+(the hurt sound 2 ticks after 22 of the 23). Ranged and
 Magic attacks are two projectiles (`leagues_6_crystal_hunleff_range_travel` / `_magic_travel`)
 from its tile nearest the player, launched at cycles 19 and 29 and landing at 49 and 54 + 5 a tile
 from there (1,880 of 1,880); heights 214/124 as rev 237 prints them, slope 18; two hitsplats on the
@@ -108,7 +114,8 @@ third: the eight 6x6 squares; the four middle 6x6
 squares, the four 4-wide edge strips and the two 3-wide pairs; and the four 4x4 corners, the four
 inset 4x4 squares, the 3x3 corners with a 4x4 middle, the 2-wide ring and a middle 6x6.
 
-**The kill.** `hunllef_death_part_a` on the killing hit; 3 ticks later `hunllef_death_part_b` and
+**The kill.** `hunllef_death_part_a` on the killing hit, without the wait for a walking NPC to stand
+still (`docs/npc-death-timing.md`); 3 ticks later `hunllef_death_part_b` and
 `crystal_hunllef_death_hm` with model 60374; a tick later the Corrupted times, the Echo kill count,
 the chest's varbit and the fade out; it goes 2 ticks later and the player is in the lobby a tick
 after with "Your reward awaits you in the nearby chest." (111 of 111). The orange tornadoes walk on

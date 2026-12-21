@@ -452,3 +452,19 @@ test("against an NPC the specials become a plain ranged shot; the house's rune d
   t.after(() => api.removeNpc(house));
   assert.equal(methodFor(house).constructor.name, "MetallicDragonCombatMethod");
 });
+
+// Reuse the vault fight harness for ordinary blue dragons. The NPC and player are
+// adjacent. Pin 0..5 rolls through the first attack and check the resulting style.
+for (const id of [265, 266, 268]) {
+  for (const [style, roll, animation, sound] of [["melee", 1, 80, 408], ["firebreath", 0, 81, 3750]]) {
+    test(`blue dragon ${id} plays only its ${style} sound on launch (#4745)`, (t) => {
+      const f = fight(t, { id, dragonAt: [1554, 5072], at: [1553, 5073] });
+      const random = core.Misc.randomInclusive;
+      t.mock.method(core.Misc, "randomInclusive", (min, max) =>
+        min === 0 && max === 5 ? roll : random.call(core.Misc, min, max));
+      const launch = firstAttack(f);
+      assert.equal(f.log.attacks[0][1], animation);
+      assert.deepEqual(f.log.sounds.filter(([, s]) => s === 408 || s === 3750), [[launch, sound, 0]]);
+    });
+  }
+}

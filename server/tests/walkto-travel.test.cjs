@@ -6,7 +6,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { PlayerActions, PLAN_MS_PER_TICK } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
 
 const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0, 0], to: [6, 0, 0], ticks: 1 };
 const key = (t) => `${t.menu}`;
@@ -62,11 +62,12 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 } } = 
       return { kind: "object", name: "Crumbling wall", id: 1, x: 5, y: 0, option: "Climb-over" };
     },
   };
-  // The SDK's four groups over the stand-in: reads and route plans, the clicks, the waits (PlayerActions calls them by group).
-  Object.assign(sdk, {
+  // The SDK's four client groups over the stand-in: reads and route plans, the clicks, the waits (PlayerActions calls them as
+  // sdk.client.<group> since #8544 removed the top-level aliases).
+  sdk.client = {
     read: sdk, queries: sdk, actions: sdk,
     write: { walk: (x, y) => sdk.sendWalk(x, y), setRun: (on) => sdk.sendSetRun(on), closeModal: () => sdk.sendCloseModal() },
-  });
+  };
   return { sdk, me, clicks };
 }
 
@@ -112,7 +113,8 @@ test("z must be a floor", async () => {
 });
 
 test("route plans share a time budget each tick: a slow plan makes the next bot's walk wait a tick", async () => {
-  const slow = (w) => { const plan = w.sdk.planTravel; w.sdk.planTravel = (...args) => { const end = Date.now() + 120; while (Date.now() < end); return plan(...args); }; return w; };
+  // Each plan outlasts the bots' shared planning time for one tick (PLAN_MS_PER_TICK, 250 ms since #8796).
+  const slow = (w) => { const plan = w.sdk.planTravel; w.sdk.planTravel = (...args) => { const end = Date.now() + PLAN_MS_PER_TICK + 20; while (Date.now() < end); return plan(...args); }; return w; };
   const a = slow(world()), b = slow(world());
   let shared = 50; // both bots see one game tick
   for (const w of [a, b]) { w.sdk.tick = () => shared; w.sdk.waitForTicks = async (n = 1) => { shared += n; }; }

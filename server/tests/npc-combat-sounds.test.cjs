@@ -93,3 +93,57 @@ test('an NPC with no captured sounds, and a logged-out listener, stay silent', (
   assert.deepEqual(p.sent, []);
   assert.deepEqual(gone.sent, []);
 });
+
+test('Slayer families (Greater Demons, Hellhounds, Pyrefiends/Pyrelords, Fire Giants, Turoths) have recorded rev-243 sounds and scoped plugin NPCs have no attack entry', () => {
+  const families = [
+    [[2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 7244, 7245, 7246, 7871, 7872, 7873], [399, 397, 398]],
+    [[104, 105, 135, 7256, 7877], [3719, 3717, 3718]],
+    [[433, 434, 435, 436, 3139, 6762, 6795], [698, 696, 697]],
+    [[2075, 2076, 2077, 2078, 2079, 2080, 2081, 2082, 2083, 7251, 7252], [451, 447, 450]],
+    [[427, 428, 429, 430], [875, 873, 874]],
+  ];
+  for (const [ids, [hit, attack, death]] of families) {
+    for (const id of ids) {
+      assert.deepEqual(data[id], { hit: [[hit, 0]], attack: [[attack, 0]], death: [[death, 0]] }, `npc ${id}`);
+      assert.deepEqual(Object.keys(data[id]), ['hit', 'attack', 'death'], `key order for npc ${id}`);
+    }
+  }
+  // Tstanon Karlak (3130), Revenant Pyrefiend (7932) and Revenant Hellhound (7935) play their attack sound
+  // from their own plugins, so NpcCombatSounds.attack must stay silent for them.
+  for (const id of [3130, 7932, 7935]) {
+    assert.equal(data[id]?.attack ?? null, null, `npc ${id} must not have an attack entry in npc-combat-sounds.json`);
+    const p = player();
+    NpcCombatSounds.attack(npc(id), p);
+    assert.deepEqual(p.sent, [], `npc ${id} attack lookup must stay silent`);
+  }
+});
+
+test('Batch 2 Slayer families (Aberrant & Abhorrent Spectres, Black Demons, Lesser Demons, Dust Devils, Wyrms/Wyrmlings) match rev-243 entries and keep 499, Kourend Spectres and Wyrm attack silent in the table', () => {
+  const fullFamilies = [
+    [[2, 3, 4, 5, 6, 7, 7402], [275, 272, 274]],
+    [[240, 2048, 2049, 2050, 2051, 2052, 5874, 5875, 5876, 5877, 7242, 7243, 7876], [404, 400, 403]],
+    [[7247, 7248, 7865, 7866, 7867], [404, 400, 403]],
+    [[423, 11238], [416, 414, 415]],
+    [[13031, 13032, 16296, 16297], [4084, 4085, 4105]],
+  ];
+  for (const [ids, [hit, attack, death]] of fullFamilies) {
+    for (const id of ids) {
+      assert.deepEqual(data[id], { hit: [[hit, 0]], attack: [[attack, 0]], death: [[death, 0]] }, `npc ${id}`);
+      assert.deepEqual(Object.keys(data[id]), ['hit', 'attack', 'death'], `key order for npc ${id}`);
+    }
+  }
+  for (const id of [8610, 8611, 10398, 10399, 12584, 12585]) {
+    assert.deepEqual(data[id], { hit: [[4084, 0]], death: [[4105, 0]] }, `wyrm ${id} has hit + death only`);
+    assert.equal(data[id].attack, undefined, `wyrm ${id} must have no attack entry`);
+    assert.deepEqual(Object.keys(data[id]), ['hit', 'death'], `key order for wyrm ${id}`);
+    const p = player();
+    NpcCombatSounds.attack(npc(id), p);
+    assert.deepEqual(p.sent, [], `wyrm ${id} NpcCombatSounds.attack must stay silent`);
+  }
+  assert.equal(data['7279'], undefined, 'Deviant spectre 7279 must not receive Aberrant Spectre sounds');
+  assert.equal(data['7403'], undefined, 'Repugnant spectre 7403 must not receive Aberrant Spectre sounds');
+  assert.equal(data[499], undefined, 'Thermonuclear smoke devil 499 must remain absent from npc-combat-sounds.json');
+  const p = player();
+  NpcCombatSounds.attack(npc(499), p);
+  assert.deepEqual(p.sent, [], 'Thermonuclear smoke devil 499 NpcCombatSounds.attack must stay silent');
+});

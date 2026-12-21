@@ -622,6 +622,11 @@ function allMarketVarps(player) {
   return varps;
 }
 
+/** The `ge_transmit_taxrate` value the client draws: 0 for exempt items and fee-free (Deadman) offers. */
+function taxRate(offer) {
+  return offer?.feeFree === true || taxExempt(offer?.itemId) ? 0 : 1000 / TAX_DIVISOR;
+}
+
 function taxExempt(itemId) {
   if (!(itemId > 0)) return false;
   const name = ItemDefinition.forId(ItemDefinition.forId(itemId).unNote()).getName();
@@ -633,7 +638,7 @@ function taxExempt(itemId) {
  * at 5M per item. Exempt items, buy offers and aborted offers pay nothing.
  */
 function tax(offer) {
-  if (!offer?.sell || offer.aborted || taxExempt(offer.itemId)) return 0;
+  if (!offer?.sell || offer.aborted || offer.feeFree === true || taxExempt(offer.itemId)) return 0;
   const quantity = Math.max(0, Number(offer.quantity) || 0);
   if (!quantity) return 0;
   // The fee is on the price the item sold for (FEE_INFORMATION). Saved offers from before fill prices, or
@@ -692,7 +697,7 @@ function refreshCollectionBox(player) {
 function refresh(player, offer) {
   player.getPacketSender()
     .sendConfig(SELECTED_ITEM, offer.itemId)
-    .sendVarbit(TAX_RATE, taxExempt(offer.itemId) ? 0 : 1000 / TAX_DIVISOR)
+    .sendVarbit(TAX_RATE, taxRate(offer))
     .sendVarbit(SELL, offer.sell ? 1 : 0)
     .sendVarbit(QUANTITY, offer.quantity)
     .sendVarpLong(PRICE_LONG, offer.itemId > 0 ? offerPrice(offer) : 1)
@@ -701,7 +706,7 @@ function refresh(player, offer) {
 }
 
 function feeLabel(offer) {
-  return offer.sell && offer.itemId > 0 ? `Convenience fee: ${taxExempt(offer.itemId) ? "None" : "2%"}` : "";
+  return offer.sell && offer.itemId > 0 ? `Convenience fee: ${offer.feeFree === true || taxExempt(offer.itemId) ? "None" : "2%"}` : "";
 }
 
 function examine(itemId) {
@@ -774,7 +779,7 @@ function showCompleted(player, slot) {
   viewing.set(player, slot);
   player.getPacketSender()
     .abortInputPrompt()
-    .sendVarbit(TAX_RATE, taxExempt(completedOffers(player)[slot].itemId) ? 0 : 1000 / TAX_DIVISOR)
+    .sendVarbit(TAX_RATE, taxRate(completedOffers(player)[slot]))
     .sendConfig(SELECTED_ITEM, -1)
     .sendVarbit(SELECTED_SLOT, 0)
     .sendVarbit(SELECTED_SLOT, slot + 1)
@@ -824,6 +829,10 @@ function start(player, sell, slot = 0, itemId = -1) {
     quantity: 1,
     price: itemId > 0 ? (sell ? sellPrice(itemId) : price(itemId)) : 1,
   };
+  // Content may waive the convenience fee ("grand-exchange:fee-free", Deadman has none); recorded on the offer, which outlives the session.
+  const waiver = { player, free: false };
+  pluginApi?.emitCustomEvent("grand-exchange:fee-free", waiver);
+  if (waiver.free === true) offer.feeFree = true;
   offers.set(player, offer);
   player.getPacketSender().abortInputPrompt();
   refresh(player, offer);
@@ -1089,7 +1098,7 @@ function confirm(player, offer, warned = null) {
   viewing.set(player, offer.slot);
   player.getPacketSender().abortInputPrompt();
   sender.sendInterfaceScript(786, [], { [SELECTED_ITEM]: -1, ...marketVarps(offer.slot, finished) },
-      { [SELECTED_SLOT]: offer.slot + 1, [TAX_RATE]: taxExempt(offer.itemId) ? 0 : 1000 / TAX_DIVISOR },
+      { [SELECTED_SLOT]: offer.slot + 1, [TAX_RATE]: taxRate(offer) },
       { [COLLECTIONS[offer.slot]]: collection(finished) })
     .sendInterfaceScript(SET_DESCRIPTION_SCRIPT, [examine(offer.itemId), feeLabel(offer), DETAILS_DESC, DETAILS_FEE_INFO])
     .sendMessage("Offer placed. It will fill when the market meets your price.");
@@ -1546,6 +1555,7 @@ module.exports = {
   },
   _test: {
     priceWarning,
+    start,
     confirm,
     setApi: (api) => { pluginApi = api; },
     setOffer: (player, offer) => offers.set(player, offer),
@@ -1557,6 +1567,7 @@ module.exports = {
     payout,
     tax,
     taxExempt,
+    taxRate,
     TAX_CAP,
     TAX_DIVISOR,
     MAX_TRADE,

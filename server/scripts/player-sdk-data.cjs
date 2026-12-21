@@ -83,6 +83,8 @@ async function build() {
     logIds: (req("skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId),
     smeltingRecipes: (Smithing.SMELTING_RECIPES ?? []).map((r) => JSON.parse(JSON.stringify(r))),
     objectCatalogues,
+    // The Slayer gear a monster asks for, by its name (player-sdk-skill-methods.cjs slayerNeeds): the combat rows' `needs`.
+    slayerNeeds: Object.fromEntries([...require("./player-sdk-skill-methods.cjs").slayerNeeds(core)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   };
   const skillMethods = JSON.parse(JSON.stringify(require("./player-sdk-skill-methods.cjs").staticMethods(core)));
   return { "server.json": server, "skill-methods.json": skillMethods };

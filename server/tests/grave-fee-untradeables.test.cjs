@@ -28,13 +28,15 @@ before(async () => {
   Fees = require("../plugins/world/gravestones/Fees.Gravestones");
   Grave = require("../plugins/world/gravestones/Grave.Gravestones");
   ({ PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath"));
-  // The Grand Exchange snapshot, as the server loads it.
-  for (const def of core.ItemDefinition.definitions.values()) restorePrices.push([def, def.grandExchangeValue, def.grandExchangeSellValue]);
-  require("../plugins/items/ItemDefinitionLoader.plugin")._test.loadItemPrices();
+  // The Grand Exchange snapshot and guide prices, as the server loads them.
+  for (const def of core.ItemDefinition.definitions.values()) restorePrices.push([def, def.grandExchangeValue, def.grandExchangeSellValue, def.guidePrice]);
+  const loader = require("../plugins/items/ItemDefinitionLoader.plugin")._test;
+  loader.loadItemPrices();
+  loader.loadItemGuidePrices();
 });
 
 after(() => {
-  for (const [def, buy, sell] of restorePrices) [def.grandExchangeValue, def.grandExchangeSellValue] = [buy, sell];
+  for (const [def, buy, sell, guide] of restorePrices) [def.grandExchangeValue, def.grandExchangeSellValue, def.guidePrice] = [buy, sell, guide];
 });
 
 /** A real, registered player of ironman `mode` ("none", "ironman" or "ultimate"). */
@@ -81,19 +83,22 @@ const YAMA_940003 = [
 ];
 
 // The recording's account mode is not recorded (its login burst is cut), so the fee is checked for each mode.
-test("243/940003: live charges an infernal cape, a fighter torso and a dragon defender, as ours now does", (t) => {
+// Live charged 66,500, half of 133,000: one item at 10m or more (the Emberlight, its Tormented synapse), three at
+// 1m to 10m (the faceguard, its basilisk jaw guided under 10m; the tassets, as new ones; the gloves, as hydra
+// leather) and three breakables at 1,000.
+test("243/940003: the grave charges live's 133,000 in full, from parts, guide prices and repair costs", (t) => {
   const player = account(t);
   die(t, player, YAMA_940003);
   assert.equal(graveOf(player).items.length, 8);
-  // Live: gravestone_feethreshold_under100k = 8 (t485), seven paid slots. Ours charged four of them.
+  // Live: gravestone_feethreshold_under100k = 8 (t485), seven paid slots.
   assert.equal(paidSlots(player), 7);
-  assert.equal(Grave.fee(player), 7000, "seven paid items at 1,000 each");
+  assert.equal(Grave.fee(player), 133000);
 });
 
-test("the same death: an Ironman would pay half, an Ultimate Ironman has no grave", (t) => {
+test("the same death: an Ironman pays live's 66,500, an Ultimate Ironman has no grave", (t) => {
   const ironman = account(t, "ironman");
   die(t, ironman, YAMA_940003);
-  assert.equal(Grave.fee(ironman), 3500);
+  assert.equal(Grave.fee(ironman), 66500);
   const ultimate = account(t, "ultimate");
   const floor = die(t, ultimate, YAMA_940003);
   assert.equal(graveOf(ultimate), undefined);
@@ -101,7 +106,7 @@ test("the same death: an Ironman would pay half, an Ultimate Ironman has no grav
 });
 
 // 243/930009 lost 13 prayer potions; one is carried here so the rest fits an inventory (potions go to the supply pile).
-test("243/930009 t1152 and 237/01196 t963: the breakables in them are paid for", (t) => {
+test("243/930009 t1152 and 237/01196 t963: the breakables and items made from parts in them are paid for", (t) => {
   // Neither account's mode is recorded. Both live fees are half a sum of full bands (403,000 and 222,000),
   // as an Ironman's is, so they are compared with Ironmen here.
   const colosseum = account(t, "ironman");
@@ -117,15 +122,22 @@ test("243/930009 t1152 and 237/01196 t963: the breakables in them are paid for",
     [12791, 1], [23946, 1], [995, 13276527], [27729, 1], [21295, 1], [24780, 1], [12006, 1], [21736, 1], [30384, 1],
   ]);
   assert.ok(Fees.isPaid(21295), "the infernal cape is paid for");
-  // Live charged 201,500 and 111,000; ours is lower still: docs/gravestones.md, "Item values".
-  assert.ok(Grave.fee(colosseum) < 201500 && Grave.fee(leagues) < 111000);
+  // Items Kept on Death leaves these two free in 16 and 3 recordings.
+  assert.equal(Fees.isPaid(12791) || Fees.isPaid(23946), false, "Rune pouch and Eternal teleport crystal are free");
+  // From their parts: crystal body 10m or more (three armour seeds), blood fury (fury and blood shard) too.
+  assert.equal(Fees.graveFee([{ id: 23975, amount: 1 }, { id: 24780, amount: 1 }], false), 200000);
+  // Live charged 201,500 and 111,000 (halves). Ours, at today's guide prices: the faceguard is 1m to 10m (live's
+  // 403,000 has no item in that band) and Barrows gloves are charged; the Echo boots and Abyssal tentacle are a
+  // band under the 10m and 1m that rev 237/238 recordings charge for them (docs/gravestones.md, "Item values").
+  assert.equal(Grave.fee(colosseum), 201500 + 5000 + 500);
+  assert.equal(Grave.fee(leagues), 111000 - 49500);
 });
 
 test("243/924000 t69: Death's Office charges the breakables as live; Barrows gloves are the 5,000 left over", (t) => {
   const boots = core.ItemDefinition.forId(11840);
-  const previous = boots.grandExchangeValue;
-  boots.grandExchangeValue = 181940; // Dragon boots: live's price then is the one tradeable over 100,000 here
-  t.after(() => { boots.grandExchangeValue = previous; });
+  const previous = boots.guidePrice;
+  boots.guidePrice = 181940; // Dragon boots: live's price then is the one tradeable over 100,000 here
+  t.after(() => { boots.guidePrice = previous; });
   const player = account(t);
   die(t, player, [
     [28790, 1], [8007, 1], [143, 1], [2434, 2], [6739, 1], [11111, 1], [10828, 1], [6570, 1], [11976, 1],

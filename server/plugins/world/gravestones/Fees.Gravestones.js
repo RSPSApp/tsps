@@ -16,6 +16,12 @@ const Common = require("./Common.Gravestones");
 const Payment = require("./Payment.Gravestones");
 const Storage = require("./Storage.Gravestones");
 
+/**
+ * What each untradeable is made of: `[item id, quantity]` parts, from the Wiki's recipes, or the
+ * tradeable new version of a used one (osrsreboxed-db `docs/untradeable-components.json`).
+ */
+const COMPONENTS = require("../../../data/definitions/untradeable-components.json");
+
 const FREE_UNDER = 100000;
 const BANDS = [
   { from: 10000000, fee: 100000 },
@@ -34,35 +40,57 @@ const OFFICE_PERCENT = 5;
  */
 const REPAIR_COST_NOT_WORTH = new Set([8842, 24182, 21898, 24135]);
 
+/**
+ * Untradeables live leaves free although COMPONENTS gives them tradeable parts: the Rune pouch, made
+ * by redeeming a Rune pouch note, free in 16 Items Kept on Death recordings (228/02286 to 239/04266),
+ * and the Eternal teleport crystal (237/04060, 238/01240, 238/01244), with their other ids.
+ */
+const PARTS_NOT_WORTH = new Set([12791, 24416, 27086, 23946]);
+
 function discount(fee, iron) {
   return iron ? Math.floor(fee / 2) : fee;
 }
 
-/** The existing GE buy quote for tradeable items, else the cache value; untradeables below. */
+/**
+ * A tradeable item's official Grand Exchange guide price (item-guide-prices.json; the live buy
+ * quote when there is no guide price), else its cache value; untradeables below. Live prices by
+ * the guide price: 243/940003's faceguard is a 10,000 band item, its basilisk jaw guided under
+ * 10m while the live quote was over it.
+ */
 function feeValue(id) {
   const definition = Common.definition(id);
   if (!definition.isTradeable()) return untradeableValue(id, definition);
-  return definition.hasGrandExchangeValue() ? Math.max(0, definition.getGrandExchangeValue()) : Common.value(id);
+  return definition.hasGuidePrice() ? Math.max(0, definition.getGuidePrice()) : Common.value(id);
 }
 
 /**
- * An untradeable is worth the most of its cache value, Perdu's repair cost when it is a breakable
- * (`broken-items:repair-cost`, broken-items.json), and the worth of the tradeable parts it splits
- * into on a PvP death (`deathComponents`, item-gameplay.json). Live charges an infernal cape, a
- * fire cape, a fighter torso, a dragon defender, elite void and the Pest Control helms, whose cache
- * values are under 100,000 (docs/gravestones.md, "Item values").
+ * An untradeable is worth the most of its cache value and either Perdu's repair cost, when it is a
+ * breakable (`broken-items:repair-cost`, broken-items.json), or else what it is made of (COMPONENTS),
+ * each part at its own fee value. Live charges an infernal cape, a fire cape, a fighter torso, a
+ * dragon defender, elite void and the Pest Control helms, whose cache values are under 100,000,
+ * values a faceguard as its helm and basilisk jaw, and keeps a breakable avernic defender in the
+ * 1m to 10m band its cache value gives, not its hilt's (docs/gravestones.md, "Item values").
  */
-function untradeableValue(id, definition) {
+function untradeableValue(id, definition, seen = new Set()) {
   let worth = Common.value(id);
   const repair = { itemId: id, cost: null };
-  if (!REPAIR_COST_NOT_WORTH.has(id)) Common.api().emitCustomEvent("broken-items:repair-cost", repair);
-  if (repair.cost > worth) worth = repair.cost;
-  const parts = definition.getDeathComponents?.() ?? [];
-  if (parts.length > 0) {
-    const sum = parts.reduce((total, part) => (part === id ? total : total + feeValue(part)), 0);
+  Common.api().emitCustomEvent("broken-items:repair-cost", repair);
+  const breakable = repair.cost != null;
+  if (breakable && !REPAIR_COST_NOT_WORTH.has(id) && repair.cost > worth) worth = repair.cost;
+  const parts = breakable || PARTS_NOT_WORTH.has(id) ? [] : COMPONENTS[id]?.components ?? [];
+  if (parts.length > 0 && !seen.has(id)) {
+    seen.add(id);
+    const sum = parts.reduce((total, [part, quantity]) => total + partValue(part, seen) * quantity, 0);
+    seen.delete(id);
     if (sum > worth) worth = sum;
   }
   return worth;
+}
+
+/** A part's fee value; an untradeable part follows its own parts, once each along the way. */
+function partValue(id, seen) {
+  const definition = Common.definition(id);
+  return definition.isTradeable() ? feeValue(id) : untradeableValue(id, definition, seen);
 }
 
 function isPaid(id) {

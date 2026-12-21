@@ -190,6 +190,11 @@ function takeRespawn(player) {
 
 /** A death that stopped on an error is still the raid's: the same respawn, and the mark goes with it. */
 function deathFailed(event) {
+  // After the death hooks ran, the raid has had its death: only the mark goes.
+  if (event.hooksRan) {
+    Raid.raidDeaths.delete(event.player);
+    return;
+  }
   if (takeRespawn(event.player)) event.handled = true;
 }
 

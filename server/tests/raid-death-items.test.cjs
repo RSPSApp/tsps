@@ -124,6 +124,22 @@ function failNextDeath(t, player) {
   t.after(() => { player.resetAttributes = reset; });
 }
 
+/** The player's next respawn save throws, after the death hooks have run. */
+function failRespawnSave(t, player) {
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  const save = persistence.requestSave.bind(persistence);
+  let thrown = false;
+  t.mock.method(console, "error", () => {});
+  t.mock.method(persistence, "requestSave", (who, reason) => {
+    if (!thrown && who === player && reason === "respawn") {
+      thrown = true;
+      throw new Error("a broken save");
+    }
+    return save(who, reason);
+  });
+  return () => thrown;
+}
+
 /** Logs out through a closed connection and waits for the save. */
 async function logout(client) {
   client.socket.close();
@@ -341,6 +357,18 @@ test("Tombs of Amascut: a death that stops on an error is still the raid's", (t)
   assert.deepEqual(sum(carried(left.player), grave(left.player), floor(left.player)), ALL, "the rest in a grave or on the floor");
 });
 
+test("Tombs of Amascut: an error after the death hooks ran settles the death once", (t) => {
+  const { a, raid, room } = tombs(t);
+  const thrown = failRespawnSave(t, a.player);
+  a.player.setHitpoints(0);
+  ticks(8);
+  assert.ok(thrown(), "the respawn save threw");
+  const member = raid.member(a.player);
+  assert.deepEqual([member.deaths, raid.totalDeaths, member.points, member.ghost], [1, 1, 4000, true], "one death, paid for once");
+  assert.ok(Tombs.State.raidOf(a.player) === raid && raid.roomFor(a.player) === room, "still in the room");
+  assert.deepEqual(carried(a.player), ALL);
+});
+
 test("Tombs of Amascut: a living member's logout still wipes, and their escape crystal still ejects with everything", async (t) => {
   for (const crystal of [false, true]) {
     const { a, b } = tombs(t);
@@ -477,6 +505,19 @@ test("Chambers of Xeric: a hit before the move out begins a safe death, whicheve
     const out = Cox.Shared.OUTSIDE;
     assert.deepEqual([member.player.getLocation().getX(), member.player.getLocation().getY()], [out.x, out.y], `${way}: on Mount Quidamortem`);
   }
+});
+
+test("Chambers of Xeric: an error after the death hooks ran settles the death once", (t) => {
+  const { member, raid } = chambers(t);
+  raid.addPoints(member.player, 1000);
+  const thrown = failRespawnSave(t, member.player);
+  member.player.setHitpoints(0);
+  ticks(8);
+  assert.ok(thrown(), "the respawn save threw");
+  assert.equal(raid.deaths.filter((line) => line.startsWith(`${member.player.getUsername()}:`)).length, 1, "one death line");
+  assert.equal(raid.pointsOf(member.player), 600, "40% taken once");
+  assert.ok(raid.players.has(member.player) && raid.map.contains(member.player.getLocation()), "up at the raid's respawn");
+  assert.deepEqual(carried(member.player), ALL);
 });
 
 test("Chambers of Xeric: a living member still leaves at once with everything", (t) => {

@@ -219,6 +219,11 @@ function takeRespawn(player) {
  * check follows), not up and standing elsewhere, and the mark goes with it.
  */
 function deathFailed(event) {
+  // After the death hooks ran, the raid has had its death: only the mark goes.
+  if (event.hooksRan) {
+    Raid.tombsDeaths.delete(event.player);
+    return;
+  }
   if (takeRespawn(event.player)) event.handled = true;
 }
 

@@ -532,7 +532,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
   Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
   requirement: Skill, a quest: Quest, else Other). **1,009 tasks have a trigger**: the same task id's trigger from another league's
-  catalog or overlay, copied by `scripts/league-specific/tasks-copy-overlay.mjs 3 --same-description --skip-field area` only
+  catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description --skip-field area` only
   where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here) and carries no `area` (Shattered
   Relics has no league areas, so an area trigger could never be met). The other 251 have none yet: a different text,
   an area, or a deed no other league has; they are separate batches. Whether the client draws the list for this league

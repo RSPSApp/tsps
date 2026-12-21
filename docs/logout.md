@@ -21,7 +21,20 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   fight back, until combat ends or **60 seconds** (100 ticks) pass (`Player.readyToLeaveWorld`).
 - `onPlayerDisconnect` hooks fire when the player leaves the world, not when the socket closes,
   so area and minigame state stays in place while a disconnected player is held.
-- `forcedLogoutTimer.start(0)` still removes a player at once (bots, Castle Wars, Pest Control).
+- `forcedLogoutTimer.start(0)` still removes a player at once (bots, Castle Wars, Pest Control),
+  unless they are dying.
+
+## Dying
+
+- A death finishes before the player leaves the world. From the killing blow to the respawn (5 ticks),
+  the logout button is refused with "You need to wait a few moments before you can log out.", and a
+  player whose connection closes, or who is kicked, banned, forced out or logged out by a server
+  update, stays until the death is done and leaves on that same tick (`Player.heldByDeath`).
+  The logout save then holds the death's outcome.
+- The name stays taken meanwhile, so a new login gets "Your account is already logged in."
+- A death that fails ends at once and holds nobody. One that never ends holds a leaving player for 10
+  ticks; then it is dropped and they are saved with the items they are carrying.
+- A server shutdown doesn't wait: it saves every player as they are.
 
 ## Sources
 
@@ -30,6 +43,10 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   refusal text, with its number, was checked in 98 places.
 - OSRS Wiki, Logout button: the 60 second timer before the game forcibly logs out a player who
   disconnects during combat.
+
+- "You need to wait a few moments before you can log out." is a live line (rsprox 227/00069,
+  227/910251, 228/02178), but no recording has a logout click during a death and the Wiki says
+  nothing about one: refusing it, with this line, is our choice.
 
 ## Not done yet
 

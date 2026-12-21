@@ -783,6 +783,8 @@ test('a disconnected player leaves out of combat, after 16 ticks of no hits, or 
       forcedLogoutTimer: { isRunning: () => false },
       logoutHoldCycle: -1,
       inLogoutCombat: Player.prototype.inLogoutCombat,
+      heldByDeath: Player.prototype.heldByDeath,
+      isFinishingDeath: Player.prototype.isFinishingDeath,
       getCombat: () => ({ ticksSinceAttacked: () => ticksSinceAttacked }),
     });
     const leaves = (player) => Player.prototype.readyToLeaveWorld.call(player);

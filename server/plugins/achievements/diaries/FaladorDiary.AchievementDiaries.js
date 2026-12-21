@@ -62,6 +62,11 @@ const DORIC_ANVIL = [2950, 3451];
 const FALADOR_FARM_LOOM = [3039, 3287];
 const FALADOR_CASTLE_TOP = { minX: 2955, maxX: 2995, minY: 3325, maxY: 3355, levels: [3] };
 const SKILLCAPE_EMOTE_SLOT = 43;
+/**
+ * The Max cape's emote (every max cape variant shares it, interface/Emotes.plugin.js). Wiki, Falador Diary
+ * elite task 4 and Max cape: any Cape of Accomplishment except joke skillcapes or the Max cape.
+ */
+const MAX_CAPE_EMOTE_SEQUENCE = 7121;
 
 const FALADOR_PARK = { minX: 2970, maxX: 3000, minY: 3350, maxY: 3395, levels: [0] };
 const MUDSKIPPER_POINT = { minX: 2930, maxX: 3015, minY: 3060, maxY: 3130, levels: [0] };
@@ -268,7 +273,8 @@ function onEquipmentChanged({ player }) {
   if (head === DWARVEN_HELMET_ID && inZone(player.getLocation(), DWARVEN_MINE)) award(player, TASK.dwarvenHelmet);
 }
 
-function onEmote({ player, slot }) {
+function onEmote({ player, slot, sequence }) {
+  if (sequence === MAX_CAPE_EMOTE_SEQUENCE) return;
   if (slot === SKILLCAPE_EMOTE_SLOT && inZone(player.getLocation(), FALADOR_CASTLE_TOP)) award(player, TASK.capeEmote);
 }
 

@@ -45,3 +45,35 @@ test('Ghost plugins group first without moving files; plugin shortcuts render as
     assert.equal((groups[0] as HTMLDetailsElement).open, false, 'clearing search restores the previous state');
 
 });
+
+test('World admin page offers a broadcast form for the yellow chat notice', async t => {
+    const html = fs.readFileSync(path.join(panel, 'page.html'), 'utf8');
+    const dom = new JSDOM(html.replace(/<style>[\s\S]*?<\/style>/g, ''), { url: 'http://localhost:49601/', runScripts: 'outside-only', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const w = dom.window as any;
+    w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    w.HTMLElement.prototype.scrollIntoView = () => {};
+    w.setTimeout = () => 1; w.setInterval = () => 1;
+    const data = { catalog: { plugins: [], options: [], world: [], membersWorld: true }, layers: { localHash: 'test' }, mode: 'dev', serverStatus: 'online', onlinePlayers: 0, playerCount: 0, botCount: 0 };
+    const posts: any[] = [];
+    w.fetch = async (url: string, init?: any) => {
+        if (init?.method === 'POST') posts.push({ url, body: JSON.parse(init.body) });
+        const body = String(url).includes('/api/broadcast') ? { ok: true, sent: 2, message: 'Hello' } : String(url).includes('/api/catalog') ? data : { players: [], bots: [] };
+        return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+    };
+    w.eval(fs.readFileSync(path.join(panel, 'panel.js'), 'utf8'));
+    const script = [...w.document.querySelectorAll('script')].find((s: any) => !s.src);
+    w.eval(script.textContent);
+    await new Promise(resolve => setImmediate(resolve));
+    const form = w.document.getElementById('broadcast-form') as HTMLFormElement;
+    const input = w.document.getElementById('broadcast-message') as HTMLInputElement;
+    const kind = w.document.getElementById('broadcast-kind') as HTMLSelectElement;
+    assert.ok(form);
+    assert.equal(kind.value, 'plain');
+    input.value = 'The poll is open! Click here to vote.';
+    kind.value = 'poll';
+    form.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(posts, [{ url: '/api/broadcast', body: { message: 'The poll is open! Click here to vote.', kind: 'poll' } }]);
+    assert.equal(input.value, '');
+});

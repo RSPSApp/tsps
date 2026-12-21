@@ -4,14 +4,12 @@ const { test } = require("node:test");
 
 const Common = require("../plugins/bosses/yama/Common.Yama");
 
-const VALUES = { 4151: 1_500_000, 11832: 15_000_000, 385: 200, 6585: 300_000 };
 const hooks = { variants: [], custom: {}, npc: {}, login: [], item: {} };
-let ironmanMode = "none";
 let aKingdomDividedComplete = false;
 
 const fakeApi = {
   core: {
-    ItemDefinition: { forId: (id) => ({ getGrandExchangeValue: () => VALUES[id] ?? 0, isStackable: () => id === 995 }) },
+    ItemDefinition: { forId: (id) => ({ isStackable: () => id === 995 }) },
     Item: class { constructor(id, amount, meta) { this.id = id; this.amount = amount; this.meta = meta; } },
     ItemIdentifiers: { FORGOTTEN_LOCKBOX: 30763 },
     DialogueChainBuilder: class { constructor() { this.dialogues = []; } add(...d) { this.dialogues.push(...d); return this; } },
@@ -25,15 +23,12 @@ const fakeApi = {
     (hooks.custom[name] ??= []).push(handler);
   },
   emitCustomEvent(name, payload) {
-    if (name === "ironman:mode") payload.mode = ironmanMode;
     if (name === "quest:is-complete" && payload.key === "a_kingdom_divided") payload.complete = aKingdomDividedComplete;
     for (const handler of hooks.custom[name] ?? []) handler(payload);
   },
   onNpcInteraction(name, actions) { hooks.npc[name] = actions; },
   onItemAction(name, actions) { hooks.item[name] = actions; },
   onObjectInteraction() {},
-  onPlayerDeathItemDrop(handler) { hooks.drop = handler; },
-  onPlayerDeathDrops() {},
   onPlayerDeath() {},
   onPlayerBeforeDeath() {},
   onNpcDeath() {},
@@ -90,19 +85,6 @@ test("Yama's domain requires A Kingdom Divided", () => {
   aKingdomDividedComplete = false;
 });
 
-test("the Voice holds a death's items for the gravestone's fee, discounted for Yama's first 10 kills", () => {
-  ironmanMode = "none";
-  const fresh = fakePlayer();
-  // 10,000 for the 1.5m item, 100,000 for the 15m one, 1,000 for the 300k one, nothing for food; 75% off.
-  assert.equal(Voice.retrievalFee(fresh, [[4151, 1], [11832, 1], [6585, 1], [385, 20]]), Math.floor((10_000 + 100_000 + 1_000) * 0.25));
-  const veteran = fakePlayer({ [Common.SUCCESS_COUNT_ATTRIBUTE]: 10 });
-  assert.equal(Voice.retrievalFee(veteran, [[4151, 1]]), 10_000);
-  assert.equal(Voice.retrievalFee(veteran, [[11832, 6]]), 500_000, "capped");
-  ironmanMode = "hardcore";
-  assert.equal(Voice.retrievalFee(veteran, [[4151, 1]]), 5_000, "half for an Ironman");
-  ironmanMode = "none";
-});
-
 test("Yama greets by the contract and the last fight, once", () => {
   const Domain = require("../plugins/bosses/yama/Domain.Yama");
   const player = fakePlayer();
@@ -137,131 +119,7 @@ test("fight lengths print as m:ss", () => {
   assert.equal(Fight.formatTicks(175), "1:45");
 });
 
-test("a death in the domain leaves the items with the Voice, who hands them back for the fee", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 5_000]]);
-  const player = fakePlayer();
-  player.messages = [];
-  player.sendMessage = (text) => player.messages.push(text);
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => Math.min(item.amount, 2147483647 - (inventory.get(item.id) ?? 0)),
-    add: (item) => inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount),
-    refreshItems() {},
-  });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    const drop = { player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true, handled: false };
-    hooks.drop(drop);
-    assert.equal(drop.handled, true, "nothing drops in the domain");
-  } finally {
-    Domain.sessionOf = original;
-  }
-  assert.deepEqual(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).items, [[4151, 1, null]]);
-  // 10,000 for the 1.5m item, 75% off: 2,500 of the 5,000 coins.
-  assert.equal(hooks.npc["Voice of Yama"]["Talk-to"]({ player }), true);
-  assert.equal(inventory.get(995), 2_500);
-  assert.equal(inventory.get(4151), 1);
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
-});
-
-// The grave by the Voice fixes Yama's discount at the death (graveByVoice); the items the Voice holds do too, so a kill
-// before reclaiming doesn't change the fee for the same death. A merge keeps the greater multiplier, as a grave's does.
-test("the Voice's fee keeps the discount of the death, not the kill count at reclaim", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 50_000]]);
-  const player = fakePlayer();
-  player.messages = [];
-  player.sendMessage = (text) => player.messages.push(text);
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => Math.min(item.amount, 2147483647 - (inventory.get(item.id) ?? 0)),
-    add: (item) => inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount),
-    refreshItems() {},
-  });
-  const die = () => hooks.drop({ player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true, handled: false });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    die(); // 0 kills: discounted
-    player.setAttribute(Common.SUCCESS_COUNT_ATTRIBUTE, 10); // a 10th kill before reclaiming
-    hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-    assert.equal(inventory.get(995), 47_500, "the death's 75% off still applies: 2,500");
-
-    die(); // 10 kills: full fee
-    player.setAttribute(Common.SUCCESS_COUNT_ATTRIBUTE, 0);
-    die(); // a discounted death merged into it keeps the full fee
-    hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-    assert.equal(inventory.get(995), 27_500, "20,000 for both whips, no discount picked up by the merge");
-  } finally {
-    Domain.sessionOf = original;
-  }
-});
-
-test("a death while the Voice still holds a paid-for remainder is charged again, as a gravestone's merge is", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 20_000]]);
-  const player = fakePlayer({ [Common.HELD_ITEMS_ATTRIBUTE]: { items: [[385, 5]], paid: true } });
-  player.messages = [];
-  player.sendMessage = (text) => player.messages.push(text);
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => Math.min(item.amount, 2147483647 - (inventory.get(item.id) ?? 0)),
-    add: (item) => inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount),
-    refreshItems() {},
-  });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    hooks.drop({ player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true, handled: false });
-  } finally {
-    Domain.sessionOf = original;
-  }
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).paid, false, "the new death's items are not already paid for");
-  hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-  assert.equal(inventory.get(4151), 1);
-  assert.ok(inventory.get(995) < 20_000, "the fee is taken for the merged lot");
-});
-
-test("the Voice hands an item back with its meta (charges), as it was when the player died", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 20_000]]);
-  const added = [];
-  const player = fakePlayer();
-  player.sendMessage = () => {};
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => item.amount,
-    add: (item) => added.push(item),
-    refreshItems() {},
-  });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    hooks.drop({ player, item: { getId: () => 6585, getAmount: () => 1, getMeta: () => ({ charges: 30000 }) }, dropEligible: true, shouldDropItems: true, handled: false });
-  } finally {
-    Domain.sessionOf = original;
-  }
-  hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-  assert.equal(added.length, 1);
-  assert.equal(added[0].id, 6585);
-  assert.deepEqual(added[0].meta, { charges: 30000 });
-});
-
-test("a domain death's grave (for what the Voice doesn't hold) is by the Voice, with Yama's discount", () => {
+test("a domain death's grave is by the Voice, with Yama's discount", () => {
   const Domain = require("../plugins/bosses/yama/Domain.Yama");
   const player = fakePlayer();
   const original = Domain.sessionOf;
@@ -274,17 +132,10 @@ test("a domain death's grave (for what the Voice doesn't hold) is by the Voice, 
   }
   const [x, y, z = 0] = Common.data.voice.respawn;
   assert.deepEqual(request.tile, { x, y, z });
-  assert.equal(request.feeMultiplier, Common.data.retrieval.discountFactor);
+  assert.equal(request.feeMultiplier, Common.data.graveFee.discountFactor);
   const outside = { player, location: null, tile: null, feeMultiplier: 1 };
   fakeApi.emitCustomEvent("gravestones:grave-location", outside);
   assert.equal(outside.tile, null, "a death elsewhere is left alone");
-});
-
-test("an unsafe death elsewhere loses what the Voice holds", () => {
-  const player = fakePlayer({ [Common.HELD_ITEMS_ATTRIBUTE]: { items: [[4151, 1]], paid: false } });
-  player.sendMessage = () => {};
-  hooks.drop({ player, item: { getId: () => 1, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true });
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
 });
 
 const Hazards = require("../plugins/bosses/yama/Hazards.Yama");

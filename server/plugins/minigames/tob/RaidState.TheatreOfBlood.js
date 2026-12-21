@@ -21,6 +21,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const { ROOMS, VARBIT, SCRIPT, INTERFACE } = Shared;
 
@@ -728,10 +729,20 @@ class Raid {
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
     // for the rest of the party (Wiki: "drop instantly on death so other players can use it").
     room.onMemberDied?.(player, member);
+    this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.fade(player, 255, "If your party survives the wave, you will respawn.");
     this.jail(player, room);
     this.checkWipe();
+  }
+
+  /**
+   * Wiki (Theatre of Blood, Death mechanics): "Dying in the Theatre of Blood causes the contents of an Item Retrieval
+   * Service to be lost", whether or not the party goes on. Not in Entry Mode: the warning on its own page
+   * (Theatre of Blood/Entry Mode) has a death there "count as a safe death for deathbanks".
+   */
+  loseRetrievals(player) {
+    if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
   /** Captured: "You have died. Death count: N." and "<name> has died. Death count: N." */
@@ -937,6 +948,9 @@ class Raid {
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);
     const room = this.room;
+    // Wiki: a logout during a fight "is treated as a death", also if the others have won it since. Not done at the
+    // logout: an escape crystal still makes that one safe at login (returnAfterLogout).
+    if (away.fight) this.loseRetrievals(player);
     if (away.fight && room?.isStarted()) {
       this.member(player).roomKey = room.key;
       this.jail(player, room);

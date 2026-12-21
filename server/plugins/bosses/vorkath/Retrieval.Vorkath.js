@@ -19,6 +19,7 @@
  */
 const Area = require("./Area.Vorkath");
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const ATTR = "vorkath:retrieval";
@@ -289,6 +290,7 @@ function attach(pluginApi) {
   pluginApi.onNpcInteraction("Torfinn", { Collect: collect });
   pluginApi.onInterfaceActionButton(COMPONENT.button, button);
   pluginApi.onInterfaceActionButton(COMPONENT.items, clickItem);
+  pluginApi.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => setHeld(player, null));
   pluginApi.onCustomEvent("item-retrieval:items", retrievalItems);
   pluginApi.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   pluginApi.onPlayerLogin(loginReminder);

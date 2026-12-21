@@ -183,7 +183,7 @@ Rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), sha
 
 ## Reclaim chests (`Reclaim.Nex.js`)
 
-A death in either chamber: what would drop goes to the chests (42854) instead; 100,000 coins to reclaim (Wiki); dying again first loses it. A looting bag's contents and a charged bracelet of ethereum go there too. Everything must fit in the inventory (ours); a lot too big for any inventory is paid for once and taken in parts, the rest free to collect later (ours). The empty chest's message box is captured; the death message, the barrier's warning and the rest are ours.
+A death in either chamber: what would drop goes to the chests (42854) instead; 100,000 coins to reclaim (Wiki); an unsafe death anywhere before that loses it, along with whatever was paid for but not yet taken (Wiki, Item Retrieval Service: "permanently lost should the player die anywhere in an unsafe death"). Untradeables, a looting bag's contents and a charged bracelet of ethereum go there too (Wiki, Items Kept on Death: "All non-protected items are stored in that associated interface"). A ranked Group Ironman who leaves their group loses what the chests hold as they lose the rest. Everything must fit in the inventory (ours); a lot too big for any inventory is paid for once and taken in parts, the rest free to collect later (ours). The empty chest's message box is captured; the death message, the barrier's warning and the rest are ours.
 
 ## The Ancient Forge and Torva (`Forge.Nex.js`, rec 819)
 

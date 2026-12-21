@@ -63,6 +63,15 @@ node scripts/import-halloween-definitions.cjs --reference <reference-folder> --o
   Diango unlocks every earlier Halloween reward (Wiki Event rewards, Halloween
   section) when he first discusses the lantern, and the 2025 rewards at
   completion.
+- **Emotes, house style, skins, spider hats:** unlocked at that same Diango step:
+  Scared, Zombie Hand, Hypermobile Drinker, Trick, the Deathly mansion house
+  style, the Makeover Mage's Halloween skins and the four spider hat variants.
+  rsprox recording 241/900136 t219 (the 2026 event, main game) unlocks them in
+  one step with the earlier items, before the event is finished, and gives the
+  lines and their order. The Wiki page of each emote and of the house style
+  says any Halloween event unlocks it. A save already past that step gets them
+  silently at login (ours). Live also sends one line per earlier item
+  ("... - collect it from Diango."); that is not sent yet.
 - **Halloween items for the contest:** the Wiki gives the rule (three worn
   Halloween items, the lantern held separately) and one exclusion: 2024
   cosmetics do not count. The set is every earlier Halloween reward Diango

@@ -476,7 +476,8 @@ function sortTick(player, session) {
     const before = inventory.getAmount(loot.item);
     inventory.addItem(new Item(loot.item, loot.amount));
     const credited = Math.max(0, inventory.getAmount(loot.item) - before);
-    if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: loot.item, amount: credited });
+    // Live opens the collection log popup a tick after a sort's line (7 of 7 recordings).
+    if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: loot.item, amount: credited, popupLater: true });
   }
   // A collection log find is a game message; every other find, and nothing, is spam (rsprox captures).
   if (loot?.collectionLog) player.sendMessage(findLine(salvageName, loot));

@@ -147,7 +147,8 @@ The client reads the log straight from its cache too. It used to override these 
 | Where the item came from | Live: same tick | Live: 1 tick later | Ours before | Ours now |
 | --- | --- | --- | --- | --- |
 | A loc or NPC option in that tick (oploc, opnpc) | 3 | 71 | 71 match | 71 match |
-| A kill's drop (kill count, drop line or ground drop) | 33 | 349 | 33 match | 349 match |
+| A kill's drop (kill count, drop line or ground drop), champion scrolls apart | about 26 | 349 | about 26 match | 349 match |
+| A champion scroll (7 of 7, e.g. 242/920224 t350) | 7 | 0 | 7 match | 7 match |
 | A raid chest's "found something special" (8 Theatre of Blood, 1 Chambers of Xeric) | 1 | 8 | 1 match | 9 match |
 | A Treasure Trail reward casket | 70 | 0 | 70 match | 70 match |
 | Another interface or inventory click (if_button, resume) | 68 | 4 | 68 match | 68 match |
@@ -155,13 +156,15 @@ The client reads the log straight from its cache too. It used to override these 
 | Other (walk clicks, challenge timeboard, an item op) | 4 | 5 | 4 match | 4 match |
 
 The rule now:
-- **A tick after the line:** loot, meaning every `npc-drops:roll` (a kill's drop, and the reward rolls of Wintertodt, Tempoross, the Guardians of the Rift, the Gauntlet, the raids and the rest), the Theatre of Blood chest (`popupLater` on `collection-log:obtain`), and an item handed over while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`).
-- **On the line's tick:** everything else, including skilling rolls and pets (Hespori seed, Rocky, rock golem), marks of grace, interface rewards (Treasure Trail caskets, the Rogues' Den crates, Kovac's reward) and random events.
+- **A tick after the line:** loot, meaning every `npc-drops:roll` (a kill's drop, and the reward rolls of Wintertodt, Tempoross, the Guardians of the Rift, the Gauntlet, the raids and the rest), the Theatre of Blood chest and salvage sorting (`popupLater` on `collection-log:obtain`; sorting 7 of 7 late, e.g. 242/900184 t875, 243/921434 t315), and an item handed over while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`). A roll, or one drop in it, opts out with `popupLater: false`.
+- **On the line's tick:** everything else, including champion scrolls (`gateScrollDrops` marks the scroll it keeps), the Doom of Mokhaiotl's loot, skilling rolls and pets (Hespori seed, Rocky, rock golem), marks of grace, interface rewards (Treasure Trail caskets, the Rogues' Den crates, Kovac's reward) and random events.
+
+**The Doom of Mokhaiotl's loot is logged when it is claimed, not on the kill.** In all 6 recorded Doom lines (235/03340 t3322, t4189, t4711; 235/03342 t520; 234/03285 t9700; 237/01164 t661) the line and the popup come together on the tick the player confirms "Are you sure you want to claim your loot?", as the end-of-level interface (919) reopens on its claiming screen, after any number of levels. Its roll passes `collectionLog: false`, and the run logs its whole pile as it is kept (`keepLoot`: Claim & Leave, or leaving with the loot sent to the lobby's chest). Loot lost to a death is never logged. No recording shows the lobby-chest route or the Dom pet's line, so those follow the same rule unrecorded.
 
 The line and the sound always stay on their own tick. Several items queue as ever, each popup a tick after its line. A player who leaves the world in that tick gets no popup; the item is logged either way.
 
-The no-input row is estimated from the items' sources: 118 of its 157 late lines are loot or loc rewards, and 72 of its 117 same-tick lines are skilling, pets or interface rewards. In all, about 772 of the 890 now match, up from 364. About 118 are left that no rule we found separates:
-- 33 kill drops that came on the line's tick;
+The no-input row is estimated from the items' sources: 118 of its 157 late lines are loot or loc rewards, and 72 of its 117 same-tick lines are skilling, pets or interface rewards. In all, about 779 of the 890 now match, up from 364. About 111 are left that no rule we found separates:
+- about 26 kill drops that came on the line's tick (the 7 champion scrolls are taken out of the earlier 33);
 - about 73 in the no-input row, 38 of them items we could not place;
 - 3 loc or NPC options on the line's tick;
 - 4 interface clicks a tick later;

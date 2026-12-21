@@ -68,9 +68,9 @@ function actor(t) {
   const sender = p.getPacketSender();
   const at = () => core.World.getProcessCycle();
   const message = sender.sendMessage.bind(sender);
-  t.mock.method(sender, "sendMessage", (text, ...rest) => { if (String(text).startsWith(LINE)) sent.push(["line", at()]); return message(text, ...rest); });
+  t.mock.method(sender, "sendMessage", (text, ...rest) => { if (String(text).startsWith(LINE)) sent.push(["line", at(), String(text)]); return message(text, ...rest); });
   const script = sender.sendInterfaceScript.bind(sender);
-  t.mock.method(sender, "sendInterfaceScript", (id, args, ...rest) => { if (id === 3343) sent.push(["popup", at(), String(args?.[1] ?? "")]); return script(id, args, ...rest); });
+  t.mock.method(sender, "sendInterfaceScript", (id, args, ...rest) => { if (id === 3343 && args?.[0] === "Collection Log") sent.push(["popup", at(), String(args?.[1] ?? "")]); return script(id, args, ...rest); });
   t.after(() => {
     give = null;
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
@@ -200,4 +200,97 @@ test("an item with no client input (a skilling roll, a timer): the popup on the 
   assert.equal(lines(f).length, 1, "the line once");
   assert.equal(popups(f).length, 1, "the popup once");
   assert.equal(popups(f)[0][1], lines(f)[0], "on the line's tick (Hespori seed, pets, marks of grace)");
+});
+
+/** A no-input task, as the kill's roll runs from the NPC's death task. */
+function inTask(f, fn) {
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, f.p, false); }
+    execute() { this.stop(); fn(); }
+  })());
+}
+
+test("a champion scroll from a kill: the popup on the line's tick (7 of 7 recorded, 242/920224 t350)", async (t) => {
+  const f = actor(t);
+  const Common = require("../plugins/minigames/championschallenge/Common.ChampionsChallenge");
+  const { QUEST_POINTS_ATTRIBUTE } = require("../plugins/quests/QuestRuntime");
+  const [scroll] = Common.byScroll.keys();
+  f.p.setAttribute(QUEST_POINTS_ATTRIBUTE, 32);
+  const npc = PM.spawnNpc({ id: core.NpcIdentifiers.CHICKEN, x: HOME[0] + 1, y: HOME[1], z: 0, wanderRadius: 0 }, "ClogPopupProbe");
+  t.after(() => core.World.getNpcs().remove(npc));
+  // The kill's roll with the scroll in it, read by the Champions' Challenge gate and then the log.
+  const drops = [{ itemId: scroll, amount: 1 }];
+  inTask(f, () => api.emitCustomEvent("npc-drops:roll", { player: f.p, npc, drops }));
+  for (let i = 0; i < 4; i++) { tick(f); await new Promise(setImmediate); }
+  assert.equal(drops.length, 1, "the gate keeps the scroll for an eligible player");
+  assert.equal(lines(f).length, 1, "the line once");
+  assert.equal(popups(f).length, 1, "the popup once");
+  assert.equal(popups(f)[0][1], lines(f)[0], "on the line's tick");
+});
+
+test("sorting salvage at a station: the popup a tick after the line (7 of 7 recorded, 242/900184 t875)", async (t) => {
+  const f = actor(t);
+  const STATION = 60462;
+  const SMALL_SALVAGE = 32847;
+  const BOAT_BOTTLE = 31989; // Small salvage's first pre-roll, a collection log item
+  assert.equal(core.ObjectDefinition.forId(STATION).getName(), "Salvaging station");
+  f.p.getSkillManager().addExperience(core.Skill.SAILING, 13034431, true);
+  f.p.getInventory().add(new core.Item(SMALL_SALVAGE, 1), true);
+  const object = new core.GameObject(STATION, new core.Location(HOME[0] + 2, HOME[1], 0), 10, 0);
+  core.ObjectManager.register(object, true);
+  t.after(() => core.ObjectManager.deregister(object, true));
+  const random = Math.random;
+  // The sort's own rolls at 0 (Small salvage's first pre-roll); every other roll as ever.
+  Math.random = () => (/\brollLoot\b/.test(new Error().stack) ? 0 : random());
+  t.after(() => { Math.random = random; });
+  await f.c.dispatch([{ type: "object_option", id: STATION, x: object.getLocation().getX(), y: object.getLocation().getY(), clickType: 1, action: "Sort-salvage" }]);
+  const bottlePopup = () => popups(f).some(([, , text]) => text.includes("Boat bottle"));
+  for (let i = 0; i < 60 && !bottlePopup(); i++) tick(f);
+  Math.random = random;
+  assert.equal(f.p.getInventory().getAmount(BOAT_BOTTLE), 1, "the sort found the bottle");
+  const name = core.ItemDefinition.forId(BOAT_BOTTLE).getName();
+  const line = f.sent.filter(([kind, , text]) => kind === "line" && text.includes(name));
+  const popup = popups(f).filter(([, , text]) => text.includes(name));
+  assert.equal(line.length, 1, "the bottle's line once");
+  assert.equal(popup.length, 1, "the bottle's popup once");
+  assert.equal(popup[0][1], line[0][1] + 1, "a tick after the line");
+});
+
+test("the Doom of Mokhaiotl's loot: logged on claiming, not on the kill, the popup on the line's tick (235/03340 t3322)", async (t) => {
+  const f = actor(t);
+  const Run = require("../plugins/bosses/doom/Run.DoomOfMokhaiotl");
+  const Rewards = require("../plugins/bosses/doom/Rewards.DoomOfMokhaiotl");
+  const Loot = require("../plugins/bosses/doom/Loot.DoomOfMokhaiotl");
+  core.RegionManager.loadMapFiles(1311, 9559);
+  const run = Run.start(f.p, { random: () => 0.99 });
+  t.after(() => { if (Run.runOf(f.p)) run.end("exit"); });
+  f.p.setLocation(new core.Location(1311, 9561, 0));
+  tick(f, 3);
+  assert.ok(run.boss, "the Doom surfaced");
+  run.attacks.active = false;
+  run.hazards.nextLarvaAt = Infinity;
+  // A logged item in the delve's loot, as a roll gives one (Mokhaiotl cloth).
+  const roll = Loot.roll;
+  t.mock.method(Loot, "roll", (...args) => {
+    const rolled = roll(...args);
+    rolled.items.push({ id: Loot.ITEM.MOKHAIOTL_CLOTH, amount: 1 });
+    return rolled;
+  });
+  run.defeated();
+  tick(f, 6); await new Promise(setImmediate);
+  assert.ok(run.loot.length >= 1, "the delve rolled loot");
+  assert.equal(lines(f).length, 0, "nothing is logged on the kill");
+  // The delve's own popups (Combat Achievements) close first, as in 235/03340 before its claim.
+  const queue = () => require("../plugins/interface/Notifications.plugin")._test.queues.get(f.p);
+  for (let i = 0; i < 80 && queue()?.showing; i++) tick(f);
+  assert.ok(!queue()?.showing, "no popup showing before the claim");
+  Rewards.openHole(run);
+  await f.c.dispatch([{ type: "widget_action", widgetId: (Rewards.INTERFACE << 16) | Rewards.COMPONENT.CLAIM, groupId: Rewards.INTERFACE, childId: Rewards.COMPONENT.CLAIM, buttonNum: 1 }]);
+  tick(f, 3); await new Promise(setImmediate);
+  assert.equal(run.stage, "claimed");
+  assert.ok(lines(f).length >= 1, "the loot is logged on claiming");
+  const claimed = f.sent.find(([kind]) => kind === "line");
+  const popup = popups(f).find(([, , text]) => text.includes(claimed[2].replace(/^.*<col=ff0000>|<\/col>$/g, "")));
+  assert.ok(popup, "its popup came");
+  assert.equal(popup[1], claimed[1], "the popup on the line's tick");
 });

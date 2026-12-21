@@ -354,7 +354,8 @@ class DoomRun {
     const dom = items.some((item) => item.id === Loot.ITEM.DOM);
     // Pets turns a rolled Dom into a follower/backpack item and removes it from the pile; a league may
     // drop the cloth as the confliction gauntlets, which the descent does not warn about (Wiki, Demonic Pacts).
-    Shared.api().emitCustomEvent("npc-drops:roll", { player: this.player, drops: items });
+    // The roll is not logged here: live logs the loot when it is claimed (keepLoot).
+    Shared.api().emitCustomEvent("npc-drops:roll", { player: this.player, drops: items, collectionLog: false });
     Loot.merge(this.loot, items);
     this.uniqueWaiting = dom || items.some((item) => Loot.UNIQUES.some(([id]) => id === item.id));
     this.hideHud();
@@ -441,10 +442,17 @@ class DoomRun {
     this.stage = "claimed";
   }
 
-  /** The run's loot joins what the lobby's chest holds. */
+  /**
+   * The run's loot joins what the lobby's chest holds, and only then reaches the collection log: live logs
+   * it as the claim is confirmed, with the popup on the same tick (235/03340 t3322, t4189, t4711; 235/03342
+   * t520; 234/03285 t9700; 237/01164 t661), not on the kill. Loot lost to a death is never logged.
+   */
   keepLoot() {
     if (this.loot.length === 0) return;
     const player = this.player;
+    for (const item of this.loot) {
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: item.id, amount: item.amount ?? 1 });
+    }
     const pile = Array.isArray(player.getAttribute(ATTR.UNCLAIMED)) ? player.getAttribute(ATTR.UNCLAIMED).map((item) => ({ ...item })) : [];
     player.setAttribute(ATTR.UNCLAIMED, Loot.merge(pile, this.loot));
     this.loot = [];

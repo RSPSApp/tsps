@@ -151,6 +151,7 @@ function register() {
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         isRegistered: () => registered,
         getOwner: () => definition.owner ?? null,
+        getCombat: () => ({ attack(target) { npc.target = target; } }),
         remove() { registered = false; },
       };
       spawned.push(npc);
@@ -610,7 +611,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(65);
     object(harness, p, O.CAVERN_ENTRANCE, 'Enter', [2531, 9227, 1]); // Fixture: completed the QH agility route.
     drive(p);
-    assert.ok(harness.spawned.some(npc => npc.id === N.KRUK_3), 'Kruk is spawned in his lair');
+    const kruk = harness.spawned.find(npc => npc.id === N.KRUK_3);
+    assert.ok(kruk, 'Kruk is spawned in his lair');
+    assert.equal(kruk.target, p, 'Kruk attacks after the last line');
     expected(65);
 
     npcDeath(harness, p, N.KRUK_3);

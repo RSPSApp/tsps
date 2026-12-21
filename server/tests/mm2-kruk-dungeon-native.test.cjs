@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const { after, before, mock, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
+const WRONG_ROUTE = "Something about this route feels wrong.";
+
 before(async () => {
   h.key = "monkey_madness_ii";
   const world = require("../dist/game/definition/WorldDefinition");
@@ -15,7 +17,10 @@ before(async () => {
   });
   try {
     await h.setup([[2517, 9148], [2597, 9176], [2506, 9082], [2316, 9159],
-      [2653, 9163], [2610, 9195], [2534, 9240], [2714, 2787], [2555, 9152], [2380, 9168]]);
+      [2653, 9163], [2610, 9195], [2534, 9240], [2714, 2787], [2555, 9152], [2380, 9168],
+      [2607, 9268], [2556, 9264], [2414, 9193], [2416, 9271], [2368, 9263], [2548, 9225]]);
+    const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+    assert.equal(new NpcDefinitionLoader().load(), true);
   } finally {
     config.mock.restore();
   }
@@ -76,9 +81,14 @@ test("Scale changes planes both ways at the first tank route slope", async (t) =
 
 test("a failed crossing drops the player and the lower rope leads back up", async (t) => {
   const f = actor(t, [2516, 9148, 1]);
-  t.mock.method(Math, "random", () => 0.001);
+  let roll = 0.75;
+  t.mock.method(Math, "random", () => roll);
+  await click(f, 28758, 2517, 9148, "Pass");
+  assert.deepEqual(position(f), [2518, 9148, 1]);
+  roll = 0.001; // Ordinary failure on a known-good route.
   await click(f, 28758, 2517, 9148, "Pass");
   assert.deepEqual(position(f), [2319, 9147, 1]);
+  assert.ok(!said(f).some(m => m.text === WRONG_ROUTE));
   await click(f, 28775, 2316, 9159, "Climb-up", 25);
   assert.deepEqual(position(f), [2508, 9160, 1]);
 });
@@ -297,3 +307,114 @@ test("a second Unlock adds no second open chest, and the open chest leaves with 
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.deepEqual(owned(), []);
 });
+
+test("the wrong fork always drops the same player, but the other branch can be crossed", async (t) => {
+  const f = actor(t, [2516, 9148, 1]);
+  const other = actor(t, [2516, 9148, 1]);
+  let roll = 0.25;
+  t.mock.method(Math, "random", () => roll);
+  for (let i = 0; i < 2; i++) {
+    await click(f, 28758, 2517, 9148, "Pass");
+    assert.deepEqual(position(f), [2319, 9147, 1]);
+    assert.equal(said(f).filter(m => m.text === WRONG_ROUTE).length, i + 1);
+    roll = 0.75;
+    await click(f, 28775, 2316, 9159, "Climb-up", 25);
+    if (!i) {
+      f.player.moveTo(new h.core.Location(2516, 9148, 1));
+      ticks(2);
+    }
+  }
+  f.player.moveTo(new h.core.Location(2513, 9142, 1));
+  ticks(2);
+  await click(f, 28756, 2513, 9140, "Climb", 15);
+  assert.deepEqual(position(f), [2513, 9137, 1]);
+  await click(other, 28758, 2517, 9148, "Pass");
+  assert.deepEqual(position(other), [2518, 9148, 1]);
+  assert.ok(!said(other).some(m => m.text === WRONG_ROUTE));
+});
+
+test("passing hole 2 on the far side of the path updates the fall and rope return", async (t) => {
+  const f = actor(t, [2508, 9160, 1]);
+  f.player.moveTo(new h.core.Location(2574, 9164, 1));
+  ticks(2);
+  t.mock.method(Math, "random", () => 0.5);
+  await click(f, 28758, 2574, 9165, "Pass");
+  assert.deepEqual(position(f), [2574, 9166, 1]);
+  await input(f, { type: "move", worldX: 2576, worldY: 9168, run: true });
+  assert.deepEqual(position(f), [2384, 9169, 1]);
+  assert.ok(!said(f).some(m => m.text === WRONG_ROUTE));
+  await click(f, 28775, 2378, 9168, "Climb-up", 20);
+  assert.deepEqual(position(f), [2572, 9168, 1]);
+});
+
+test("crossing the bronze door without visiting the hole sends a failed vine back to hole 3", async (t) => {
+  const f = actor(t, [2572, 9168, 1], [h.core.ItemIdentifiers.BRONZE_KEY_4]);
+  f.player.moveTo(new h.core.Location(2611, 9195, 1));
+  ticks(2);
+  await click(f, 28794, 2610, 9195, "Open");
+  t.mock.method(Math, "random", () => 0.001);
+  await click(f, 28755, 2605, 9195, "Walk on", 12);
+  assert.deepEqual(position(f), [2414, 9193, 1]);
+  assert.ok(!said(f).some(m => m.text === WRONG_ROUTE));
+  await click(f, 28775, 2414, 9188, "Climb-up", 20);
+  assert.deepEqual(position(f), [2607, 9189, 1]);
+});
+
+test("a failed squeeze back from the northern corridor leads to hole 4", async (t) => {
+  const f = actor(t, [2607, 9189, 1]);
+  f.player.moveTo(new h.core.Location(2595, 9268, 1));
+  ticks(2);
+  t.mock.method(Math, "random", () => 0.001);
+  await click(f, 28764, 2595, 9267, "Squeeze-through");
+  assert.deepEqual(position(f), [2416, 9271, 1]);
+  await click(f, 28775, 2415, 9267, "Climb-up", 20);
+  assert.deepEqual(position(f), [2607, 9269, 1]);
+});
+
+test("both reachable first pillars share the route opposite the final ledge", async (t) => {
+  const f = actor(t, [2554, 9257, 1]);
+  t.mock.method(Math, "random", () => 0.25);
+  for (const y of [9256, 9255]) {
+    await click(f, 28759, 2554, y, "Jump-on");
+    assert.deepEqual(position(f), [2368, 9263, 1]);
+    f.player.moveTo(new h.core.Location(2554, 9257, 1));
+    ticks(2);
+  }
+  assert.equal(said(f).filter(m => m.text === WRONG_ROUTE).length, 2);
+  await click(f, 28757, 2549, 9258, "Walk-across", 24);
+  assert.deepEqual(position(f), [2545, 9258, 1]);
+});
+
+test("the final approach returns to hole 5 after passing hole 4", async (t) => {
+  const f = actor(t, [2607, 9269, 1]);
+  f.player.moveTo(new h.core.Location(2547, 9231, 1));
+  ticks(2);
+  await input(f, { type: "move", worldX: 2547, worldY: 9230, run: false });
+  assert.deepEqual(position(f), [2368, 9263, 1]);
+  await click(f, 28775, 2363, 9264, "Climb-up", 20);
+  assert.deepEqual(position(f), [2555, 9264, 1]);
+});
+
+for (const [x, y, inside] of [[2531, 9227, [2531, 9224, 1]], [2548, 9225, [2543, 9221, 1]]]) {
+  test(`Enter at ${x},${y} places the player inside and starts combat after Kruk's dialogue`, async (t) => {
+    const f = actor(t, [x, y + 1, 1]);
+    await click(f, 28684, x, y, "Enter", 3);
+    assert.deepEqual(position(f), inside);
+    assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+    const kruk = [...h.core.World.getNpcs()].find(n => n?.getId() === 6805 && n.getOwner() === f.player);
+    assert.ok(kruk);
+    assert.equal(h.shown(f)?.text, "Stop right there, Kruk!");
+    for (let line = 0; line < 3; line++) {
+      assert.ok(kruk.getCombat().getTarget() !== f.player);
+      await h.continueLine(f);
+    }
+    assert.equal(h.shown(f), null);
+    assert.ok(kruk.getCombat().getTarget() === f.player);
+    const clickType = kruk.getCurrentDefinition(f.player).getActions().indexOf("Attack") + 1;
+    assert.ok(clickType > 0);
+    await input(f, { type: "npc_option", index: kruk.getIndex(), clickType }, 15);
+    assert.ok(f.player.getLocation().getDistance(kruk.getLocation()) <= 3);
+    assert.ok(f.player.getCombat().getTarget() === kruk);
+    assert.equal(h.stage(f), 65);
+  });
+}

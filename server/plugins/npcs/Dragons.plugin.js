@@ -17,9 +17,9 @@ const idsForFamilies = (families) => Object.entries(NpcIdentifiers)
     Number.isInteger(id) && families.some((family) => name === family || name.startsWith(`${family}_`)))
   .map(([, id]) => id);
 
-// Normal-world rev 243, 198fb8ae4fd04782aea349c34375fb6b: 266 at 12247-12259
-// and 268 at 11967-11987. Only these two variants have both styles confirmed here.
-const RECORDED_BLUE_IDS = [NpcIdentifiers.BLUE_DRAGON_2, NpcIdentifiers.BLUE_DRAGON_4];
+// Normal-world rev 243, 198fb8ae4fd04782aea349c34375fb6b: both attack styles
+// for 265 at 12737-12761, 266 at 12247-12259 and 268 at 11967-11987.
+const RECORDED_BLUE_IDS = [NpcIdentifiers.BLUE_DRAGON, NpcIdentifiers.BLUE_DRAGON_2, NpcIdentifiers.BLUE_DRAGON_4];
 const STANDARD_DRAGON_IDS = idsForFamilies([
   "GREEN_DRAGON",
   "BLUE_DRAGON",

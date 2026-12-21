@@ -1313,13 +1313,18 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
 
       // Round reset + immediate restart cancels pending large-brazier +1 pyromancer shrapnel and pending fall without heal splat.
       fakePyro.splats.length = 0;
+      fakePyro.transforms.length = 0;
       Corners.setBrazier(SW, Shared.BRAZIER.LIT);
       Attacks.largeBrazierAttack(SW, ctx);
       ticks(4);
+      Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
       Round.endRound();
       Round.startRound();
-      ticks(2);
+      ticks(4);
       assert.equal(Corners.corner(SW).pyromancerHp, Corners.PYROMANCER_HITPOINTS, 'stale shatter +1 task cancelled by Attacks.reset');
+      assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'pending fall cancelled by resetAll');
+      assert.equal(Corners.roundEvents.pyromancerFell, false);
+      assert.equal(fakePyro.transforms.includes(Shared.NPC.INCAPACITATED_PYROMANCER), false, 'stale transform cancelled by resetAll');
       assert.equal(fakePyro.splats.filter((s) => s.splat.mine === 6).length, 0, 'resetAll emits no heal splat');
 
       // Real TaskManager order on fall tick: Round.tick() and an earlier lighting task run before wintertodt-pyro-fall;
@@ -1335,6 +1340,7 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       assert.equal(Corners.corner(SW).pyromancerHealthy, false);
 
       Corners.resetAll();
+      Round._round.watchers.clear();
       Corners.setBrazier(SW, Shared.BRAZIER.LIT);
       Corners.corner(SW).resumeAt = 0;
       Round._round.energy = 100;
@@ -1342,7 +1348,13 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
       const seqRolls = [0.9, 0.0, 0.9]; // roll > energy -> specialAttack, corner 0 (SW), >= 0.5 -> pyromancerAttack
       Attacks.useRandom(() => seqRolls.shift() ?? 0.5);
-      Round.tick();
+      Attacks.tick = attacksTick;
+      try {
+        Round.tick();
+      } finally {
+        Attacks.tick = () => {};
+      }
+      assert.equal(seqRolls.length, 0, 'real Attacks.tick executed specialAttack');
       assert.equal(Round._round.energy, 100, 'falling pyromancer did not drain energy on Round.tick');
       assert.equal(Corners.corner(SW).pyromancerTargeted, false, 'specialAttack did not target falling pyromancer');
       TaskManager.process();

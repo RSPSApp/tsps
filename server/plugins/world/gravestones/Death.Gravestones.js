@@ -15,7 +15,8 @@
  *   unprotected items are moved to the grave"; rsprox 238/04127, a Colosseum death holding an
  *   anglerfish, makes no pile and no message);
  * - in the Wilderness "food, potions, and phoenix necklaces cannot be sent to a grave or dropped,
- *   and are instead deleted", and an existing grave moves to the new death.
+ *   and are instead deleted", but for a looting bag's ("all of its contents will go to the player's
+ *   gravestone, including food and potions"), and an existing grave moves to the new death.
  * World config `Gravestones:enabled` (default true) turns graves off: lost items fall to the
  * floor as they did before.
  */
@@ -85,6 +86,13 @@ function takePvpExceptions(event) {
   Timer.track(player);
 }
 
+/** `gravestones:survives-wilderness` { player, item, survives }: whether the grave takes this supply all the same. */
+function survivesWilderness(player, item) {
+  const query = { player, item, survives: false };
+  Common.api().emitCustomEvent("gravestones:survives-wilderness", query);
+  return query.survives;
+}
+
 function takeDeathDrops(event) {
   const { player, killer, location } = event;
   if (!makesGrave(player, killer)) {
@@ -98,7 +106,7 @@ function takeDeathDrops(event) {
   const toFloor = [];
   for (const item of lost) {
     const supply = Common.isSupply(item.getId());
-    if (wilderness && (supply || isPhoenixNecklace(item))) continue;
+    if (wilderness && (supply || isPhoenixNecklace(item)) && !survivesWilderness(player, item)) continue;
     if (piles && supply) toFloor.push(item);
     else toGrave.push(item);
   }

@@ -82,14 +82,15 @@ function makePlayer(t, mode, [x, y, z = 0]) {
 }
 
 /** Goes in, dies of a monster, and leaves: the items it left on the floor, and its grave. */
-function dieInside(player, enter, { instanced = true } = {}) {
+function dieInside(player, enter, { instanced = true, load = null } = {}) {
   enter(player);
   for (let i = 0; i < 40 && instanced && !player.getPrivateArea(); i++) tick();
   const area = player.getPrivateArea();
   assert.equal(Boolean(area), instanced, "in the instance");
   const inventory = player.getInventory();
   inventory.resetItems();
-  for (const [id, amount] of Object.entries(LOST)) inventory.adds(Number(id), amount);
+  if (load) load(player);
+  else for (const [id, amount] of Object.entries(LOST)) inventory.adds(Number(id), amount);
   player.setSkullTimer(100); // nothing kept
   player.setHitpoints(99);
   const floor = new Set(core.World.getItems());
@@ -282,8 +283,7 @@ for (const [name, start, enter, outside] of PLACES) {
     assert.deepEqual(count(normal.grave.items.map(({ id, amount }) => [id, amount])), LOST);
     assertOutside(dieInside(makePlayer(t, "ultimate", start), go).items, outside ?? grave);
 
-    const config = Gravestones.api().getPluginConfig;
-    t.mock.method(Gravestones.api(), "getPluginConfig", (key, fallback) => (key === "Gravestones:enabled" ? false : config(key, fallback)));
+    gravesOff(t);
     const without = dieInside(makePlayer(t, "normal", start), go);
     assert.equal(without.grave ?? null, null);
     assertOutside(without.items, outside ?? grave);
@@ -346,6 +346,129 @@ test("a PvP death in an instance drops where the player died, as before", (t) =>
   assert.ok(at.equals(died));
   assert.equal(where, undefined, "in the area they fought in");
   assert.equal(asked.mock.callCount(), 0);
+});
+
+const BAG = 22586, HELM = 1163, DEATH_RUNE = 560, BRACELET = 21816, BRACELET_EMPTY = 21817, ETHER = 21820;
+const DEFENDER = 12954, FIRE_CAPE = 6570;
+/** A whip, a looting bag with a helm, 500 death runes and 2 sharks, and a worn bracelet holding 100 ether. */
+function bagAndBracelet(player) {
+  const { store, bagItems } = require("../plugins/items/LootingBag.plugin")._test;
+  const bag = new core.Item(BAG, 1);
+  for (const [id, amount] of [[HELM, 1], [DEATH_RUNE, 500], [SHARK, 2]]) store(bag, new core.Item(id, amount));
+  assert.equal(bagItems(bag).length, 4);
+  const bracelet = new core.Item(BRACELET, 1);
+  bracelet.setMetaValue("charges", 100);
+  player.getInventory().setItem(0, new core.Item(WHIP, 1));
+  player.getInventory().setItem(1, bag);
+  player.getEquipment().setItem(9, bracelet);
+}
+const CARRIED = { [WHIP]: 1, [HELM]: 1, [DEATH_RUNE]: 500, [SHARK]: 2, [BRACELET_EMPTY]: 1, [ETHER]: 100 };
+const inGrave = (grave) => count(grave.items.map(({ id, amount }) => [id, amount]));
+const holds = (player) => count([...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()].map((item) => [item.getId(), item.getAmount()]));
+
+function gravesOff(t) {
+  const config = Gravestones.api().getPluginConfig;
+  t.mock.method(Gravestones.api(), "getPluginConfig", (key, fallback) => (key === "Gravestones:enabled" ? false : config(key, fallback)));
+}
+
+test("a looting bag's contents, and a bracelet of ethereum with its ether, leave an instance with the rest", (t) => {
+  const normal = dieInside(makePlayer(t, "normal", [2280, 10022]), kraken, { load: bagAndBracelet });
+  assert.deepEqual(normal.items, []);
+  assert.deepEqual(inGrave(normal.grave), CARRIED, "all in a normal player's grave");
+  const tile = [normal.grave.x, normal.grave.y, normal.grave.z];
+
+  const ultimate = dieInside(makePlayer(t, "ultimate", [2280, 10022]), kraken, { load: bagAndBracelet });
+  assertOutside(ultimate.items, tile, CARRIED);
+  for (const item of ultimate.items) assert.equal(item.getDespawnDelay(), 6000, "with the hour of the rest");
+
+  gravesOff(t);
+  assertOutside(dieInside(makePlayer(t, "normal", [2280, 10022]), kraken, { load: bagAndBracelet }).items, tile, CARRIED);
+});
+
+test("the same in the open world: the grave, or the floor where they died", (t) => {
+  const [lumbridge, options] = [[3222, 3218, 0], { instanced: false, load: bagAndBracelet }];
+  const { [SHARK]: food, ...rest } = CARRIED;
+  const normal = dieInside(makePlayer(t, "normal", lumbridge), () => {}, options);
+  assert.deepEqual(inGrave(normal.grave), rest);
+  assert.deepEqual(pile(normal.items), { [SHARK]: food }, "food makes the usual supply pile");
+
+  const ultimate = dieInside(makePlayer(t, "ultimate", lumbridge), () => {}, options);
+  assert.deepEqual(pile(ultimate.items), CARRIED);
+  for (const item of ultimate.items) assert.deepEqual(tileOf(item.getPosition()), tileOf(ultimate.died));
+});
+
+test("a Wilderness PvM death puts the bag's food in the grave, but deletes carried food (Wiki)", (t) => {
+  const { grave, items } = dieInside(makePlayer(t, "normal", [3100, 3600]), () => {}, { instanced: false, load: (player) => {
+    bagAndBracelet(player);
+    player.getInventory().setItem(2, new core.Item(SHARK, 1));
+  } });
+  assert.deepEqual(items, []);
+  assert.deepEqual(inGrave(grave), CARRIED);
+});
+
+test("a PvP death drops the bag's contents and the bracelet for the killer where they fought, food excepted, as before", (t) => {
+  const [victim, killer] = [makePlayer(t, "ultimate", [3100, 3600]), makePlayer(t, "normal", [3100, 3600])];
+  bagAndBracelet(victim);
+  victim.setSkullTimer(100);
+  const floor = new Set(core.World.getItems());
+  const died = victim.getLocation().clone();
+  PlayerDeathTask.returnKeptItems(victim, PlayerDeathTask.dropItems(victim, killer, died));
+  PM.emitPlayerDefeated(killer, victim);
+  const items = [...core.World.getItems()].filter((item) => !floor.has(item) && !item.isPendingRemoval());
+  const { [SHARK]: _food, ...rest } = CARRIED;
+  assert.deepEqual(pile(items), rest);
+  for (const item of items) {
+    assert.equal(item.getOwner(), killer.getUsername());
+    assert.deepEqual(tileOf(item.getPosition()), tileOf(died));
+  }
+});
+
+test("an owner's death, which keeps everything, keeps the bag with its contents", (t) => {
+  const player = makePlayer(t, "normal", [2280, 10022]);
+  player.setRights(require("../dist/game/model/rights/PlayerRights").PlayerRights.OWNER);
+  const { items } = dieInside(player, kraken, { load: bagAndBracelet });
+  assert.deepEqual(items, []);
+  const bag = player.getInventory().getValidItems().find((item) => item.getId() === BAG);
+  assert.equal(require("../plugins/items/LootingBag.plugin")._test.bagItems(bag).length, 4);
+  assert.equal(holds(player)[BRACELET], 1);
+});
+
+test("with graves off, kept items that don't fit lie outside the instance", (t) => {
+  gravesOff(t);
+  const load = (player) => {
+    for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(DEFENDER, 1));
+    player.getEquipment().setItem(1, new core.Item(FIRE_CAPE, 1));
+    player.getEquipment().setItem(5, new core.Item(DEFENDER, 1));
+  };
+  const inside = makePlayer(t, "normal", [2280, 10022]);
+  const { items } = dieInside(inside, kraken, { load });
+  assert.deepEqual(count([...Object.entries(holds(inside)), ...Object.entries(pile(items))]), { [DEFENDER]: 29, [FIRE_CAPE]: 1 }, "each once");
+  assertOutside(items, [2280, 10016, 0], pile(items));
+  assert.equal(items.length, 2);
+
+  const open = dieInside(makePlayer(t, "normal", [3222, 3218]), () => {}, { instanced: false, load });
+  assert.equal(open.items.length, 2);
+  for (const item of open.items) assert.deepEqual(tileOf(item.getPosition()), tileOf(open.died));
+});
+
+test("Scurrius' shared lair and a Moons of Peril arena: an Ultimate Ironman's pile lies where a grave would", (t) => {
+  const Moons = require("../plugins/bosses/moonsofperil/Arena.MoonsOfPeril");
+  const { data, MOONS } = require("../plugins/bosses/moonsofperil/Common.MoonsOfPeril");
+  const lair = require("../plugins/bosses/scurrius/Common.Scurrius").LAIR;
+  const middle = [Math.floor((lair.minX + lair.maxX) / 2), Math.floor((lair.minY + lair.maxY) / 2)];
+  assertOutside(dieInside(makePlayer(t, "ultimate", middle), () => {}, { instanced: false }).items, [3276, 9871, 0]);
+
+  questsDone(t);
+  const player = makePlayer(t, "ultimate", data.exit);
+  const { items } = dieInside(player, () => {
+    Moons.enter(player, MOONS[0]);
+    for (let i = 0; i < 20 && ![...Moons.areas.values()].some((area) => area.hasMember(player)); i++) {
+      tick();
+      AreaManager.process(player);
+    }
+    assert.ok([...Moons.areas.values()].some((area) => area.hasMember(player)), "in the arena");
+  }, { instanced: false });
+  assertOutside(items, data.exit);
 });
 
 /** A retrieval service takes the items first: nothing on the floor inside or out. */

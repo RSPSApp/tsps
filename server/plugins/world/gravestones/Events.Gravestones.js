@@ -30,7 +30,8 @@
  * Emitted: `gravestones:first-grave` { player, accepted } when a player who hasn't met Death gets
  * a grave; `gravestones:grave-location` { player, location, tile } for an instance to say where
  * its deaths' graves go. A death without a grave (an Ultimate Ironman's, or any with graves off)
- * drops its items on that tile too.
+ * drops its items on that tile too. `gravestones:survives-wilderness` { player, item, survives } asks whether a
+ * supply lost in the Wilderness goes in the grave instead of being deleted (a looting bag's do).
  */
 const Common = require("./Common.Gravestones");
 const Storage = require("./Storage.Gravestones");

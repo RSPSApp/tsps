@@ -115,3 +115,11 @@ to destroy a looting bag.". The recording doesn't show what made the spot unsuit
 
 ## Death (Wiki)
 Killed by a player, the bag is lost and the killer gets everything in it except food and potions.
+
+Any other death destroys the bag too, and its contents go where the rest of the lost items go:
+- **With a grave:** in the grave. In the Wilderness that includes food and potions, which a grave there otherwise loses (Wiki: "all of its contents will go to the player's gravestone, including food and potions"). Elsewhere food and potions follow the usual supply pile rule.
+- **Without one** (an Ultimate Ironman, or graves off): on the floor. A death in an instance puts them [just outside it](gravestones.md#which-deaths-make-a-grave).
+
+A death that keeps everything (an owner's or a developer's) keeps the bag with its contents.
+
+**Not settled:** in recording 3386 (rev 235, a League) an open looting bag comes back from a grave. It was empty when last seen. The Wiki says the bag is destroyed, so ours is.

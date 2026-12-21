@@ -244,7 +244,7 @@ const known = knownSounds();
 /**
  * Sounds a plugin plays for some NPCs only: left out for those, kept for every other NPC that makes them.
  * An empty list is a send that never goes with the combat hooks' own for any NPC this table names: one
- * tied to no NPC's own hit, attack or death (a projectile landing, a cloud fading, a trap), or one a
+ * tied to no NPC's own hit, attack or death (a projectile landing, a trap), or one a
  * scripted fight sends from its own script while its NPC never attacks through the combat hooks.
  *
  * Every sound the scan finds that this table still sends needs a line here: `--check-table` (run by
@@ -258,7 +258,6 @@ const SCOPED_SOUNDS = new Map([
     [3403, [8059, 8061, 7693, 7694, 7695]], // the rock landing: Vorkath, Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil
     [595, [7693, 7694, 7695]], // the blob's magic: Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil; Jal-AkRek-Ket keeps it
     [598, [7698]], // Jal-Xil's shot; Jal-Zek and every other shooter keep it
-    [795, []], [796, []], // Zulrah's toxic cloud fading (bosses/zulrah)
     // Akkha's own hit reaction: the Path of Het's boss room sends toa_akkha_defend_01 itself, as live
     // does - an area sound of range 10 at the NPC, where this table's sounds are private synths on
     // the attacker. Live's rev 227 and rev 243 captures both carry it as a sound_area_v2 on the hit

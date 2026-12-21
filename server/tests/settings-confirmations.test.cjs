@@ -223,6 +223,7 @@ function graveScene(t, owed) {
   t.mock.method(Grave, "isOpen", () => open);
   t.mock.method(Grave, "open", () => { open = true; });
   t.mock.method(Grave, "fee", () => owed.value);
+  t.mock.method(Grave, "quote", () => ({ coffer: 0, inventory: 0, stored: 0, bank: owed.value }));
   t.mock.method(Grave, "npcOf", () => npc);
   t.mock.method(Grave, "payOrTake", (player) => { paid.push(player); owed.value = 0; });
   t.mock.method(f.p.getPacketSender(), "sendInterfaceRemoval", () => { open = false; return f.p.getPacketSender(); });
@@ -234,8 +235,8 @@ test("the gravestone fee is paid only on yes when its confirmation is on, as it 
   const f = graveScene(t, owed);
   GraveInterface.pay({ player: f.p });
   assert.deepEqual(f.paid, [], "asked first");
-  assert.equal(MultiChatboxPrompt.getPending(f.p)?.title, "Pay 15,000 coins to retrieve your items?");
-  choose(f.p, 2);
+  assert.equal(MultiChatboxPrompt.getPending(f.p)?.title, "Pay 15,000 x Coins?");
+  choose(f.p, 3);
   assert.deepEqual(f.paid, [], "no: nothing paid");
   assert.equal(f.isOpen(), true, "no: the grave's interface is back");
 

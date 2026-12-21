@@ -510,7 +510,7 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   const sharedBeforeUim = feeRequests.length;
   for (const fn of button) fn({ player: simultaneous });
   assert.equal(feeRequests.length, sharedBeforeUim, 'UIM carried payment does not consult the shared bank/coffer path');
-  assert.ok(messages.some(text => text.includes('your inventory') && text.includes('90,000')));
+  assert.ok(messages.includes('Death charges you 90,000 x Coins.'));
   assert.equal(simultaneous.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
   assert.equal(simultaneous.getInventory().getFreeSlots(), 1, 'paying from carried coins makes room');
   assert.equal(simultaneous.getAttribute('mimic:retrieval').paid, true);

@@ -4,7 +4,7 @@
  * partial-withdrawal precedent; the precise sequence and payment-source priority are unverified. */
 const Lair = require("./Lair.Mimic");
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
-const Fees = require("../../world/gravestones/Fees.Gravestones");
+const Payment = require("../../world/gravestones/Payment.Gravestones");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
@@ -199,7 +199,7 @@ function pay(player, lot) {
     }
     if (external) {
       debits.push({ source: "inventory", amount: remainder });
-      messages.push(Fees.paymentMessage("inventory", remainder));
+      messages.push(Payment.chargeLine(remainder, { inventory: remainder }, 0));
       inventory.refreshItems();
     }
   } else if (remainder > 0 && !ultimate) {

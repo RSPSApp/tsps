@@ -262,6 +262,7 @@ test('real grave retrieval auto-equips transformed PvP amulet and preserves norm
     const expected=pvp?empty():charged();
     assert.deepEqual(state.grave.items.filter(Boolean).map(i=>i.id),[expected]);
     Grave.takeFree(f.p);
+    ticks(1); // worn a tick later, as live
     assert.equal(f.eq.get(core.Equipment.AMULET_SLOT).getId(),expected,kind);
     assert.equal(f.inv.getAmount(expected),0,kind);
     if(!pvp)assert.equal(f.eq.get(core.Equipment.AMULET_SLOT).getMetaValue(KEY),17);

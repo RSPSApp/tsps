@@ -1,8 +1,8 @@
 "use strict";
 
 /**
- * The grave's options and its interface (gravestone_generic): Check opens it, Loot takes the
- * free items, both from up to 7 tiles away. In the interface an item click takes it (Examine is
+ * The grave's options and its interface (gravestone_generic): Check opens it, Loot pays the fee
+ * and takes everything, both from up to 7 tiles away. In the interface an item click takes it (Examine is
  * op 10), the free button takes every free item, the pay button pays the fee or, once paid,
  * takes the paid items.
  */
@@ -16,6 +16,7 @@ const EXAMINE_OP = 10;
  * gravestone_disable_warning: asks while 0. The row's tick is inverted (struct param 1084), and live's retrieval
  * services set it to 1 for "don't ask me again" (rsprox 227/910463 t4123, 234/03279 t7919). */
 const PAY_CONFIRM_VARBIT = 13113;
+const PAY_CONFIRM_SETTING = 192;
 let pluginApi = null;
 
 function reachGrave(event) {
@@ -30,7 +31,9 @@ function check({ player, npc }) {
 
 function loot({ player, npc }) {
   if (!Grave.owns(player, npc)) return false;
-  Grave.loot(player);
+  if (!Grave.lootable(player)) return true;
+  if (asksFirst(player)) ask(player, () => { if (reachable(player)) Grave.loot(player); });
+  else Grave.loot(player);
   return true;
 }
 
@@ -50,28 +53,49 @@ function takeFree({ player }) {
   if (Grave.isOpen(player)) Grave.takeFree(player);
 }
 
-/**
- * The pay button. With the confirmation on, a fee is paid only once the player says yes, while
- * the fee is unchanged. Answering closes the grave's interface, so either answer brings it back
- * while the player is still within reach of the grave.
- */
+/** The pay button. Answering the question closes the grave's interface, so either answer brings it back. */
 function pay({ player }) {
   if (!Grave.isOpen(player)) return;
+  if (asksFirst(player)) ask(player, () => { if (reopen(player)) Grave.payOrTake(player); }, () => reopen(player));
+  else Grave.payOrTake(player);
+}
+
+/**
+ * Whether the confirmation comes before this grave's fee: as at the retrieval services, not when Death's Coffer covers
+ * it alone (rsprox 243/980001 t723). A fee that can't be paid is refused without asking.
+ */
+function asksFirst(player) {
   const owed = Grave.fee(player);
-  if (owed <= 0 || player.getPacketSender().getVarbit?.(PAY_CONFIRM_VARBIT) === 1 || !pluginApi) {
-    Grave.payOrTake(player);
-    return;
-  }
-  // Ours: the question and its options (no capture of the confirmation).
-  pluginApi.sendMultiChatboxPrompt(player, `Pay ${owed.toLocaleString("en-US")} coins to retrieve your items?`,
-    "Yes", () => { if (reopen(player) && Grave.fee(player) === owed) Grave.payOrTake(player); },
-    "No", () => reopen(player));
+  if (owed <= 0 || player.getPacketSender().getVarbit?.(PAY_CONFIRM_VARBIT) === 1) return false;
+  const parts = Grave.quote(player);
+  return parts != null && parts.coffer < owed;
+}
+
+/**
+ * The retrieval services' question (227/910463 t4122, 234/03279). Ours at a grave: every recorded grave payment whose
+ * settings are known had it off. Pays only while the fee is what was asked for.
+ */
+function ask(player, paying, declined = () => {}) {
+  const owed = Grave.fee(player);
+  const coins = `${owed.toLocaleString("en-US")} x Coins`;
+  const answered = () => (Grave.fee(player) === owed ? paying() : declined());
+  pluginApi.sendMultiChatboxPrompt(player, `Pay ${coins}?`,
+    `Yes, pay ${coins}.`, answered,
+    `Yes, pay ${coins} and don't ask me again..`, () => {
+      pluginApi.emitCustomEvent("settings:set", { player, settingId: PAY_CONFIRM_SETTING, value: 1 });
+      answered();
+    },
+    "No, don't pay.", declined);
+}
+
+function reachable(player) {
+  const npc = Grave.npcOf(player);
+  return npc != null && player.getLocation().isWithinDistance(npc.getLocation(), Grave.ACCESS_RANGE);
 }
 
 /** Opens the grave's interface again if the player can still reach the grave. */
 function reopen(player) {
-  const npc = Grave.npcOf(player);
-  if (!npc || !player.getLocation().isWithinDistance(npc.getLocation(), Grave.ACCESS_RANGE)) return false;
+  if (!reachable(player)) return false;
   if (!Grave.isOpen(player)) Grave.open(player);
   return true;
 }

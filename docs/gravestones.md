@@ -95,18 +95,44 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
   3. `gravestone_generic` (672) as an overlay in the floater;
   4. events on `freeitems` (op1, op10) and `payitems` (op1, op10, depth 2);
   5. `gravestone_transmit_data` (3478) with the fee and the Coffer's balance.
-- **Loot** takes the free items.
+- **Loot** pays the fee and takes everything, on one click ([below](#loot)).
 - **The fee thresholds:** `gravestone_feethreshold_under100k` / `under1m` / `under10m` each hold one past the first slot worth less than that amount, or 0 if no slot is. The client draws the free and paid sections from them.
 - **Taking:**
   - An item click takes it, and Examine is op 10.
   - The free button takes every free item.
   - The pay button pays the fee, or once the fee is paid (or there is none) takes the paid items.
+  - What doesn't fit stays, part of a stack included, and stays paid for. No line is sent if some of it fitted (237/01197 t8494). If nothing did: "Your inventory is too full." (237/01197 t8497), or for one item "Your inventory is too full to take that." (242/930021 t5641).
   - The last take sends "You successfully retrieved everything from your gravestone." and clears `gravestone_duration` and `gravestone_visible` on the same tick.
-- **"Auto-equip & sort items from gravestone"** (setting 371, `settings_gravestone_autoequip`): taken items go back to the inventory slots they held before the death, and worn items, kept ones included, go back on.
+- **"Auto-equip & sort items from gravestone"** (setting 371, `settings_gravestone_autoequip`): taken items go back to the inventory slots they held before the death. Worn items, kept ones included, go back on a tick later (231/911282 t7290-7292).
 - **A second death** adds to the grave (`gravestone_has_merged`, "Some of your items have been added to your previous gravestone."). It prunes the grave first:
   - resources (unpowered orbs, pure essence, bones, ores, planks; `plugins/world/data/gravestone-resources.json`) go to Death's Office with "Some items have been moved to Death's Office from your gravestone.";
   - unstackables past 28 go to Death's Office;
   - food and potions drop under the grave.
+
+### Loot
+85 recorded Loot clicks agree (revisions 227-243); 42 of them paid a fee. On the tick of the click:
+1. the fee thresholds are sent;
+2. the whole fee is paid, with its lines, if one is due ([Paying](#fees));
+3. everything that fits is taken, free and paid items alike. The interface doesn't open, and the payment makes no sound.
+
+With auto-equip on, the next tick puts the worn items back on, and in revision 243 it also takes what then fits (243/930006 t1649-1650, 930007 t492-494, 930009, 930010). In revision 231 that took another click (231/911282 t3796-3800).
+
+| Recording | Fee | Paid by | Outcome |
+|---|---|---|---|
+| 232/00426 t1372, 233/00732 t144, 241/911403 t1622 and t3350 | 0 | - | everything |
+| 229/02508 t1981, 237/01085 t241 | 0 | - | what fits, no line |
+| 241/900051 t958 | 15,000 | bank | everything |
+| 231/911282 t7290 | 113,250 | bank | everything |
+| 243/930005 t3179 | 161,000 | bank | everything |
+| 237/01196 t2440, 237/01197 t1301, 238/01232 t310 | 111,000 | not the bank | everything |
+| 237/01197 t8494 | 111,000 | not the bank | what fits; the next clicks cost nothing |
+| 237/01164 t1821, then t3476 | 52,750, then 211,000 | not the bank | the same items with and without the 75% discount |
+
+**Ours:**
+- **The confirmation** (All Settings row 192, `gravestone_disable_warning`, on by default). Every recorded paid Loot whose settings are known had it off. With it on, Loot and the pay button ask the retrieval services' question ("Pay 5,000 x Coins?", [its answers](alchemical-hydra.md#item-retrieval-service)). "No, don't pay." takes nothing. As there, a fee that Death's Coffer covers alone isn't asked about.
+- **Without the coins,** Loot says so without asking, and takes the free items.
+- **With no room for anything,** Loot says "Your inventory is too full." and doesn't pay.
+- **Clicking again on an emptied grave** isn't possible: ours is gone at once, where live's stays for one to three ticks and says "You do not have anything to reclaim here." (243/930007 t495).
 
 ## Fees
 - **A grave:**
@@ -115,8 +141,20 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
   - 500,000 at most in all, and ironmen pay half.
   - The client works out the same bands.
 - **Death's Office:** 5% of each item worth 100,000 or more, and ironmen pay half.
-- **Paying:** from Death's Coffer, else the coins carried, else the bank. Each payment comes from one source that covers the whole fee.
-- **Messages:** "Payment has been taken from your bank: 1,000 x Coins" from a grave, and "...: 5,227 coins" from the office.
+- **Paying at a grave:** Death's Coffer pays what it can, then the coins carried. The coins in the grave pay the rest if they cover it, otherwise the bank does. The retrieval services pay the same way: [the rule and its recordings](alchemical-hydra.md#paying-the-fee). `gravestones/Payment.Gravestones.js` has it for all of them.
+- **Paying at Death's Office:** the bank comes before the office's own coins, and those pay what the bank can't:
+
+  | Recording | Fee | Bank | Coins in the office | Lines |
+  |---|---|---|---|---|
+  | 227/00095 t10884, t14130 | 8,687 | pays all, of 1,058m | 900m, untouched | bank |
+  | 227/00100 t4952 | 4,323 | pays all, of 946m | 987m, untouched | bank |
+  | 243/923325 t93 | 14,145 | pays 11,962 | 19,800 → 17,617 | bank, Death |
+  | 227/910295 t16648, t16668, t17109 | 29,994, 325,068, 355,062 | 0 | pay all, of 822m | Death |
+  | 227/910469 t16523 | 14,088,924 | 0 | pay all, of 663m | Death |
+  | 234/03276 t6354 | 6,000 | 0 | pay all, of 549m | Death |
+
+  The other 68 recorded payments came from the bank with no coins in the office. Ours: Death's Coffer and the coins carried pay first, as at a grave. No recorded payment there shows either.
+- **Messages:** "Payment has been taken from your bank: 1,000 x Coins" for the bank's part, then "Death charges you 1,000 x Coins." for the whole fee if anything else paid any. The office says "1,000 coins" instead. Ours: the office's line about what is left in the Coffer follows the grave's.
 
 ## The timer (captured)
 - `gravestone_duration` counts down by 3 every 3 ticks while the player is online.
@@ -148,7 +186,7 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
   - An item worth under 100k is taken whole at once. A dearer one is selected (`if2` its slot, `if3` Death's fee for one).
   - Taking leaves the slot empty.
   - Take-All with nothing stored: "There's nothing here to take." With only free items it takes what fits.
-  - Take-All with paid items closes the office and asks "Death will charge N coins." (every paid item) with "Pay Death's fee." / "Cancel". Paying takes what fits, charges for the paid items taken, plays Death's payment sound (2115, 10 cycles) and reopens the office.
+  - Take-All with paid items closes the office and asks "Death will charge N coins." (every paid item) with "Pay Death's fee." / "Cancel". Paying takes what fits, charges for the paid items taken (coins come out last), plays Death's payment sound (2115, 10 cycles) and reopens the office.
 - **Capacity:** the office holds 120 stacks; more is deleted.
 - **For other plugins:**
   - `deaths-office:enter` { player } puts a player in, arriving as a login inside does.
@@ -181,20 +219,20 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
 - **Resuming:** talking to Death again or relogging resumes the tutorial ("I believe I was explaining gravestones to you."). Once all four topics are heard, he greets as usual, so the grave can be collected early. The Wiki has him offer a reminder ("Would you like me to remind you about gravestones?") until the player leaves; we skip that so Collect and early collection work straight away.
 
 ## Not like live
-- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available and the cache item value otherwise. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Coffer credit still uses the cache value.
+- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available and the cache item value otherwise. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Live values some untradeables higher: a crystal bow, a noxious halberd and other items under 100,000 here cost 201,500 (243/930009 t1152), where ours charges 101,000 (50,500 for an Ironman). Coffer credit still uses the cache value.
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.
 - **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) still predicts untradeables as kept, and shows no grave fees.
 - **Not built:**
-  - the "Always empty … on death" settings, and the confirmation setting when paying at a grave;
+  - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;
   - the boss kill-count fee discounts;
   - the `busy` varbit;
   - the login warning's place after "Did you know?".
 - **Guessed, tagged UNVERIFIED in the code:**
   - the chathead moods of uncaptured lines;
-  - the uncaptured messages: no space, can't pay, pay first, the Coffer's refusals;
+  - the uncaptured messages: no space at Death's Office, can't pay, pay first, the Coffer's refusals;
   - the angel picker's title;
   - which pays first for the angel;
   - the grave tile search;
@@ -203,7 +241,7 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
   - five of the entrance exits.
 
 ## Checking it
-`node --test tests/gravestones.test.cjs` (after `yarn build`) covers the fee bands, the threshold varbits, stacking, and which deaths fill a grave. `tests/instance-death-outside.test.cjs` dies in each place above as a normal player, an Ultimate Ironman and with graves off. In game, with the agent MCP:
+`node --test tests/gravestones.test.cjs` (after `yarn build`) covers the fee bands, the threshold varbits, stacking, and which deaths fill a grave. `tests/grave-loot.test.cjs` loots real graves and covers the payment order. `tests/instance-death-outside.test.cjs` dies in each place above as a normal player, an Ultimate Ironman and with graves off. In game, with the agent MCP:
 - `::mortal` on a test account and an NPC kill make a grave;
 - `npc_option` Check / Loot on the "Grave";
 - `advance_time` collapses it;

@@ -43,10 +43,10 @@ let InstanceArea = null;
 
 const activeRooms = new Set();
 const pendingPulls = new Map();
-const dyingInLair = new WeakSet();
+const pendingDeathExtraCoins = new WeakMap();
 
-function isDyingPlayer(player) {
-  return player?.isDyingReturn?.() === true || (player?.getHitpoints?.() ?? 0) <= 0;
+function isUltimateIronman(player) {
+  return player?.getAttribute?.("ironman:mode") === "ultimate";
 }
 
 function alive(player) {
@@ -138,27 +138,14 @@ function instanceClass() {
 
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) {
-        if (this.isDestroyed()) {
-          if (mobile.getPrivateArea?.() === this) mobile.setArea?.(null);
-          return;
-        }
-        const dying = logout === true && isDyingPlayer(mobile);
+        if (this.isDestroyed()) return;
         try {
           mobile.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, logout === true);
-          if (dying) {
-            // Stay on non-Wilderness lair coordinates and keep this destroyed PrivateArea attached
-            // until PlayerDeathTask finishes dropItems() so Death.Gravestones stores supplies in the
-            // gravestone (not as a Wilderness floor pile) and routes UIM/graves-off drops outside;
-            // PRIVATE_INSIDE_ATTRIBUTE=true still recovers the player outside if the server crashes first.
-            dyingInLair.add(mobile);
-          } else if (logout === true) {
-            mobile.setLocation?.(new Location(...SPIDER_ROOM_LEVER_LANDING));
-          }
+          if (logout === true) mobile.setLocation?.(new Location(...SPIDER_ROOM_LEVER_LANDING));
           this.cleanup();
         } finally {
           activeRooms.delete(this);
           super.postLeave(mobile, logout);
-          if (dying) mobile.setArea?.(this);
         }
         return;
       }
@@ -300,7 +287,37 @@ function debitBank(banks, coinId, amount) {
   return { ok: left === 0, firstTab };
 }
 
-function refund(player, { fromInv, fromBank, bankTab }) {
+function refundOverflow(player, amount, { onDeath = false, dropTile = null } = {}) {
+  if (!(amount > 0)) return;
+  const coinId = core.ItemIdentifiers.COINS;
+  if (onDeath) {
+    pendingDeathExtraCoins.set(player, (pendingDeathExtraCoins.get(player) ?? 0) + amount);
+    return;
+  }
+  const dropOnFloor = () => {
+    const tile = dropTile ?? player.getLocation?.() ?? new core.Location(...SPIDER_ROOM_LEVER_LANDING);
+    core.ItemOnGroundManager.registerLocation(player, new core.Item(coinId, amount), tile, null);
+  };
+  if (isUltimateIronman(player)) {
+    dropOnFloor();
+    return;
+  }
+  const existingTab = core.Bank.getTabForItem(player, coinId);
+  const targetTab = (Number.isInteger(existingTab) && existingTab >= 0 && player.getBank(existingTab)?.contains(coinId))
+    ? existingTab
+    : 0;
+  const bankCoins = player.getBank(targetTab)?.getAmount(coinId) ?? 0;
+  if (bankCoins > 0x7fffffff - amount) {
+    dropOnFloor();
+    return;
+  }
+  core.Bank.withoutLimit(player, () => {
+    player.getBank(targetTab)?.add(new core.Item(coinId, amount), false);
+  });
+  syncBank(player);
+}
+
+function refund(player, { fromInv, fromBank, bankTab }, options = {}) {
   const coinId = core.ItemIdentifiers.COINS;
   const addToBank = (amount) => {
     const existingTab = core.Bank.getTabForItem(player, coinId);
@@ -315,18 +332,21 @@ function refund(player, { fromInv, fromBank, bankTab }) {
   if (fromBank > 0) addToBank(fromBank);
   if (fromInv > 0) {
     const inv = player.getInventory();
-    if (inv.getFreeSlots() > 0 || (inv.contains(coinId) && inv.getAmount(coinId) <= 0x7fffffff - fromInv)) {
+    const fitsInv = inv.contains(coinId)
+      ? inv.getAmount(coinId) <= 0x7fffffff - fromInv
+      : inv.getFreeSlots() > 0;
+    if (fitsInv) {
       inv.adds(coinId, fromInv);
     } else {
-      addToBank(fromInv);
+      refundOverflow(player, fromInv, options);
     }
   }
 }
 
-function refundPending(player, entry) {
+function refundPending(player, entry, options = {}) {
   if (!entry || entry.refunded) return;
   entry.refunded = true;
-  refund(player, entry.paid);
+  refund(player, entry.paid, options);
 }
 
 function sameContext(event, position, area) {
@@ -388,24 +408,25 @@ function warn(player, room) {
 
 function enterOnArrival(player, entry) {
   const dying = player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 0) <= 0;
+  const leverTile = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
   if (!alive(player)) {
     if (!dying || player.isLoggingOut?.() === true) {
       if (pendingPulls.get(player) === entry) pendingPulls.delete(player);
-      refundPending(player, entry);
+      refundPending(player, entry, { dropTile: leverTile });
     }
-    player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+    player.setLocation?.(leverTile);
     return;
   }
   if (pendingPulls.get(player) === entry) pendingPulls.delete(player);
   if (player.getPrivateArea?.() || hasOtherSession(player)) {
-    refundPending(player, entry);
-    player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+    refundPending(player, entry, { dropTile: leverTile });
+    player.moveTo(leverTile);
     return;
   }
   const room = create(player);
   if (!room) {
-    refundPending(player, entry);
-    player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+    refundPending(player, entry, { dropTile: leverTile });
+    player.moveTo(leverTile);
     player.sendMessage("The private lair could not be opened.");
     return;
   }
@@ -418,8 +439,8 @@ function enterOnArrival(player, entry) {
     finally {
       try { discard(room); }
       finally {
-        refundPending(player, entry);
-        player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+        refundPending(player, entry, { dropTile: leverTile });
+        player.moveTo(leverTile);
       }
     }
     player.sendMessage("The private lair could not be opened.");
@@ -588,7 +609,12 @@ function onPlayerDeath({ player }) {
     entry.task?.finish?.(false);
     refundPending(player, entry);
   }
-  dyingInLair.delete(player);
+  // If a safe death skipped dropItems(), return any overflow fee coins now.
+  const leftover = pendingDeathExtraCoins.get(player);
+  if (leftover > 0) {
+    pendingDeathExtraCoins.delete(player);
+    refund(player, { fromInv: leftover, fromBank: 0, bankTab: -1 });
+  }
   leave(player);
   if (player?.getAttribute?.(PRIVATE_INSIDE_ATTRIBUTE) === true) {
     player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
@@ -601,19 +627,20 @@ function onPlayerLogout({ player }) {
     pendingPulls.delete(player);
     const pullTask = entry.task;
     const active = pullTask != null && !pullTask.finished && player.getAttribute?.("agility.obstacle") === pullTask;
+    const leverTile = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
     if (active) {
       const movedElsewhere = pullTask.movedElsewhere?.() === true;
       pullTask.finish?.(false);
-      refundPending(player, entry);
+      refundPending(player, entry, { dropTile: movedElsewhere ? player.getLocation?.() : leverTile });
       if (!movedElsewhere) {
         player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
-        player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+        player.setLocation?.(leverTile);
       }
     } else {
-      refundPending(player, entry);
+      refundPending(player, entry, { dropTile: leverTile });
     }
   }
-  if (!dyingInLair.has(player)) leave(player);
+  leave(player);
 }
 
 function onPlayerLogin({ player }) {
@@ -634,23 +661,30 @@ function onItemDropPolicy(event) {
   event.ground = { ...event.ground, despawnDelay: PLAYER_DROP_DESPAWN_TICKS };
 }
 
-/** Refunds a cut-short mid-pull death before dropItems(), and suppresses public-lair bones on death-anim logout. */
+/** Refunds a cut-short mid-pull death before dropItems() so inventory fees follow normal death rules. */
 function onDeathBones(event) {
   const player = event.player;
   const entry = pendingPulls.get(player);
   if (entry) {
     pendingPulls.delete(player);
     entry.task?.finish?.(false);
-    refundPending(player, entry);
+    refundPending(player, entry, { onDeath: true });
   }
-  if (dyingInLair.has(player)) event.allow = false;
+}
+
+/** Adds any mid-pull inventory fee that could not fit back into a full inventory to that death's drops. */
+function onPlayerDeathItemDrop(event) {
+  const extra = pendingDeathExtraCoins.get(event.player);
+  if (!(extra > 0)) return;
+  pendingDeathExtraCoins.delete(event.player);
+  event.extraDrops.push(new core.Item(core.ItemIdentifiers.COINS, extra));
 }
 
 /** Wiki (Instance, King Black Dragon row): grave and UIM/graves-off floor drops spawn beside the Lava Maze Dungeon's lever. */
 function onGraveLocation(event) {
   const player = event.player;
   const room = player?.getPrivateArea?.();
-  if (!((room?.isKbdInstance === true && room.owner === player) || dyingInLair.has(player))) return;
+  if (room?.isKbdInstance !== true || room.owner !== player) return;
   const [x, y, z] = SPIDER_ROOM_LEVER_LANDING;
   event.tile = { x, y, z };
 }
@@ -680,6 +714,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   api.onCustomEvent("teleport:landed", onTeleportLanded);
   api.onCustomEvent("npc-drops:claim", onDropClaim);
   api.onCustomEvent("player:death-bones", onDeathBones);
+  api.onPlayerDeathItemDrop(onPlayerDeathItemDrop);
   api.onCustomEvent("gravestones:grave-location", onGraveLocation);
 }
 
@@ -708,6 +743,7 @@ module.exports = {
     onPlayerLogin,
     onItemDropPolicy,
     onDeathBones,
+    onPlayerDeathItemDrop,
     onGraveLocation,
     onDropClaim,
     onTeleportLanded,

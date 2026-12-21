@@ -41,7 +41,8 @@ before(async () => {
 test('every Echo role dresses its normal boss with the Wiki profile, leaving the normal definition alone', () => {
   const api = pluginApi(); Actors.attach(api);
   for (const entry of Actors.ROLES) {
-    const npc = spawn(entry.normal), profile = variants.bosses[entry.boss].profiles[entry.profile];
+    const npc = entry.normalId ? core.NPC.create(entry.normalId, new core.Location(3200, 3200, 0)) : spawn(entry.normal);
+    const profile = entry.profileFile ? require(`../plugins/modes/data/${entry.profileFile}`)[entry.boss] : variants.bosses[entry.boss].profiles[entry.profile];
     const definition = NpcDefinition.forId(npc.getId()), before = { hp: definition.getHitpoints(), speed: definition.getAttackSpeed(), stats: [...definition.getStats()] };
     assert.ok(Actors.dress(npc, entry.boss, entry.role, true), `${entry.boss} ${entry.role}`);
     assert.equal(npc.getMaxHitpoints(), profile.hitpoints); assert.equal(npc.getHitpoints(), profile.hitpoints);
@@ -237,6 +238,23 @@ test('kill-count and time messages as live sends them (rsprox.net 1158/1161)', (
     'Your <col=a53fff>Thermonuclear Smoke Devil (Echo)</col> kill count is: <col=ff3045>3</col>',
     'You have set a new personal best: <col=ff3045>1:43.80</col>',
   ]);
+});
+
+test("Varlamore's counters belong to the league's own boss: Amoxliatl's count survives in Demonic Pacts, Sol Heredit's in Raging Echoes", () => {
+  const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
+  Progress.attach(pluginApi());
+  const varlamore = (league, kills, best) => {
+    const player = leaguePlayer(`EchoVarlamore${league}`, { league });
+    const written = [];
+    Object.assign(player, { sendMessage() {}, getPacketSender: () => ({ sendVarbit: (id, value) => written.push([id, value]) }) });
+    player.setAttribute(Progress.PROGRESS_ATTRIBUTE, { version: 1, kills, best });
+    Progress.login({ player });
+    const cache = core.CacheDefinitions;
+    const last = (name) => written.filter(([id]) => id === cache.getVarbitId(name)).at(-1)?.[1];
+    return [last('league_echo_killcount_varlamore'), last('league_echo_pb_varlamore')];
+  };
+  assert.deepEqual(varlamore(6, { amoxliatl: 5 }, { amoxliatl: 300 }), [5, 300], "Sol Heredit's empty row no longer overwrites Amoxliatl's");
+  assert.deepEqual(varlamore(5, { 'sol-heredit': 3 }, { 'sol-heredit': 200 }), [3, 200]);
 });
 
 test('Loot counts completions, remembers what was received and delivers through the encounter', () => {

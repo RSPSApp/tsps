@@ -13,9 +13,16 @@ Grotesque Guardians' Echo) are Barrows.ts's. The dogsword (1/25, Cerberus' Echo)
 and the Thousand-dragon ward (1/25 each, King Black Dragon's Echo) are listed too; with the Sunlight spear and
 the Sunlit bracers they are Grid Master's items, so `EchoBosses.plugin.js` attaches `Weapons.GridMaster` and
 `Items.GridMaster` for a Raging Echoes character as well (a Grid Master world attaches them itself; the
-plugins register once). Nature's reprisal (1/15, the 30th kill guaranteed) drops from the Echo Hespori; it is
+plugins register once). Sol Heredit's Echo (Raging Echoes' Varlamore Echo) is `plugins/minigames/colosseum/Echo.Colosseum.js`:
+completing the Fortis Colosseum always drops the Varlamore echo orb (Wiki); carried, the tunnel asks "Fight the Raging Echo of Sol
+Heredit?" and Yes skips the waves into the boss fight, with the Echo's 1,725 hitpoints and stats
+(`data/league-5-echo-profiles.json`, from the Wiki infobox), molten pools every 3 ticks from the landing, healing totems (17 HP each)
+after each phase change and a crystal that follows the player. It drops wave 12's loot and the Sunlight spear (1/5, the 10th kill
+guaranteed) and Sunlit bracers (1/7, the 14th). Ours: the totems' number, places and timing, no Glory or wave credit for an Echo run,
+Sol's own hits staying the normal fight's damage tables (his area attacks already reach the Echo's max hit of 44; the profile's `maxHit` is not applied to them), the Sunlight spear's special not destroying totems in its 7x7 area (Wiki; not implemented),
+and the normal Sol's look (the cache has no Echo Sol model). Nature's reprisal (1/15, the 30th kill guaranteed) drops from the Echo Hespori; it is
 `plugins/items/NaturesReprisal.plugin.js`: Melee, Ranged and Magic from 7 tiles, charged with nature and earth runes, with
-the look, sounds, timing and charging flow of the Leagues V recordings (Ranged is Rapid, 4 ticks). Missing: Sol Heredit's Echo with the Sunlight spear and Sunlit bracers (the items work, but no Echo drops them), and the Raging Echoes stats and
+the look, sounds, timing and charging flow of the Leagues V recordings (Ranged is Rapid, 4 ticks). Missing: the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).
 

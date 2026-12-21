@@ -15,9 +15,10 @@ const BLUE = "blue";
 const GREEN = "green";
 const NONE = "none";
 const STREAM_TICKS = 16;
-// shortcut: the Wiki gives the 16-tick stay and the order, not the gap between moves; six moves
-// are spread evenly over the 16 ticks until a capture says otherwise.
-const MOVE_OFFSETS = [0, 3, 5, 8, 11, 13];
+// Live rev 243 (rsprox.com 133b499a World 573 t23-28/t39-44/t55-60/t199-204/t215-220 and
+// 303ae327 World 424 t6-11/t22-27/t38-43/t54-59/t230-235): all six streams move on six
+// consecutive ticks in fixed world order, followed by ten quiet ticks before the next 16-tick cycle.
+const MOVE_OFFSETS = [1, 2, 3, 4, 5, 6];
 
 const DECORATIONS = {
   right: { [BLUE]: 6661, [GREEN]: 6662, [NONE]: 6663 },

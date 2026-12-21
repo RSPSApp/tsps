@@ -1,4 +1,10 @@
-import { HEIGHT_MAP_LAYERS, TILE_SURFACE_NONE, TILE_SURFACE_PLAIN, TILE_SURFACE_SHAPED } from "../../game/scene/TileSurface";
+import {
+    HEIGHT_MAP_LAYERS,
+    TILE_SURFACE_NONE,
+    TILE_SURFACE_PLAIN,
+    TILE_SURFACE_SHAPED,
+    TILE_SURFACE_WATER,
+} from "../../game/scene/TileSurface";
 import { resolveInstanceSourceTile } from "../../common/instance/InstanceTypes";
 import { isWeatherCanopyTree, WEATHER_MERGED_CANOPY, weatherLocWindFlags } from "../../game/plugins/realweather/WeatherCanopy";
 import { BuildSteps } from "../../common/utils/BuildSteps";
@@ -91,13 +97,15 @@ export function loadHeightMapTextureData(scene: Scene): Int16Array {
         let surfaceIndex = (Scene.MAX_LEVELS + level) * layerSize;
         for (let y = 0; y < scene.sizeY; y++) {
             for (let x = 0; x < scene.sizeX; x++) {
-                const tileModel = scene.tiles[level]?.[x]?.[y]?.tileModel;
+                const tile = scene.tiles[level]?.[x]?.[y];
+                const tileModel = tile?.tileModel;
                 // Shapes 0 to 2 are the whole tile as two triangles. A tile whose ground is
                 // hidden (the invisible overlay under a rooftop tightrope) draws no faces and
                 // keeps the smooth blend.
-                heightMapTextureData[surfaceIndex++] = !tileModel || tileModel.faces.length === 0
+                const kind = !tileModel || tileModel.faces.length === 0
                     ? TILE_SURFACE_NONE
                     : tileModel.shape <= 2 ? TILE_SURFACE_PLAIN : TILE_SURFACE_SHAPED;
+                heightMapTextureData[surfaceIndex++] = kind | (isWaterSceneTile(tile) ? TILE_SURFACE_WATER : 0);
             }
         }
     }

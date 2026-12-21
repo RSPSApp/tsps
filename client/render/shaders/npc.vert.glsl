@@ -46,6 +46,8 @@ out float v_fogAmount;
 flat out float v_plane;
 // Its fade (OSRS npc transparency): 0 opaque to 1 invisible.
 flat out float v_transparency;
+// How far under the water's surface this point lies (actorWaterDepth); 0 off water.
+out float v_waterDepth;
 
 #include "./includes/branchless-logic.glsl";
 #include "./includes/hsl-to-rgb.glsl";
@@ -144,6 +146,8 @@ void main() {
     // can't be measured here; decks are always around the player, so leave them unfogged.
     bool isWorldEntityDraw = u_worldEntityTransform != mat4(1.0);
     v_fogAmount = isWorldEntityDraw ? 0.0 : sceneFogFactor(localPos.xyz);
+    // A deck is drawn in its own coordinates, over the sea: nothing on it is under water.
+    v_waterDepth = isWorldEntityDraw ? 0.0 : actorWaterDepth(groundedPos, npcInfo.plane);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 

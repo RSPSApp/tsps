@@ -143,7 +143,8 @@ test("kills credit only the named NPC in its own area, and never a dead or priva
   Plugin._test.killed({ killer: p, npc: npc("Lizardman brute", 1400, 3710) });
   Plugin._test.killed({ killer: p, npc: npc("Lizardman shaman", 1424, 3718) });
   Plugin._test.killed({ killer: p, npc: npc("Lizardman shaman", 1290, 10098) });
-  Plugin._test.killed({ killer: p, npc: npc("Zombie", 1484, 9973) });
+  // The crypts' zombies stand on levels 1-3 (npc-spawns.json); level 0 under them is another dungeon.
+  Plugin._test.killed({ killer: p, npc: npc("Zombie", 1484, 9973, 2) });
   Plugin._test.killed({ killer: p, npc: npc("Zombie", 1589, 3764) });
   Plugin._test.killed({ killer: p, npc: npc("Wyrm", 1280, 10186) });
   Plugin._test.killed({ killer: p, npc: npc("Hydra", 1303, 10235) });
@@ -168,6 +169,27 @@ test("kills credit only the named NPC in its own area, and never a dead or priva
   ]);
   assert.deepEqual(fired(dead), []);
   assert.deepEqual(fired(privateArea), []);
+});
+
+test("a zombie counts on each of the Shayzien Crypts' three floors, not on level 0 below them", () => {
+  for (const level of [1, 2, 3]) {
+    const p = player(1500, 9950, level);
+    Plugin._test.killed({ killer: p, npc: npc("Zombie", 1500, 9950, level) });
+    assert.deepEqual(fired(p), ["kill-a-zombie-in-the-shayzien-crypts"], `level ${level}`);
+  }
+  const below = player(1500, 9950, 0);
+  Plugin._test.killed({ killer: below, npc: npc("Zombie", 1500, 9950, 0) });
+  assert.deepEqual(fired(below), []);
+});
+
+test("every crypt zombie the server spawns is inside the task's area", () => {
+  const spawns = require("../data/definitions/npc-spawns.json").filter((spawn) => [8067, 8068, 8069].includes(spawn.id));
+  assert.equal(spawns.length > 0, true);
+  for (const spawn of spawns) {
+    const p = player(spawn.x, spawn.y, spawn.level);
+    Plugin._test.killed({ killer: p, npc: npc("Zombie", spawn.x, spawn.y, spawn.level) });
+    assert.deepEqual(fired(p), ["kill-a-zombie-in-the-shayzien-crypts"], `${spawn.x},${spawn.y},${spawn.level}`);
+  }
 });
 
 

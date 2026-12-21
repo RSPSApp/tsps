@@ -479,6 +479,8 @@ export class WeaponProfiles {
         this.register({ itemIds: [ItemIdentifiers.BLACK_CHINCHOMPA], ...chinchompa, attackAnimation: 7618 });
         // Salamanders (Wiki): every style, flare included, reaches 1 tile; speed comes from the SALAMANDER interface.
         this.add(WeaponInterfaces.SALAMANDER, { attackDistance: 1 });
+        // Nature's reprisal (Wiki, Raging Echoes): every style, melee included, reaches 7 tiles.
+        this.add(WeaponInterfaces.TRIBRID, { attackDistance: 7 });
         // Wiki: Blisterwood stakes have 6-tile range (8 on Longrange), the cache's; the cache
         // capture records their NPC attack animation and projectile.
         this.register({

@@ -153,7 +153,10 @@ function character(name, profile, picks = {}, leagueType = 4) {
     // A typed line (the farming spam) joins the game messages in the order it was sent.
     : key === "sendTypedMessage" ? (_type, text) => { player.messages.push(text); return sender; }
     // No interface or prompt is open unless a test opens one.
-      : key === "hasInterruptibleInterface" || key === "hasInputPrompt" ? () => false : () => sender) });
+      : key === "hasInterruptibleInterface" || key === "hasInputPrompt" ? () => false
+      // Every other packet is kept, by name, for the tests that check what the client was sent.
+      : (...args) => { player.sent.push([key, ...args]); return sender; }) });
+  player.sent = [];
   player.getPacketSender = () => sender;
   player.getSession = () => ({ sendClientPacket: () => true });
   player.messages = [];
@@ -453,11 +456,100 @@ test("Golden God: the automatic recast keeps going after a spellbook switch and 
   assert.equal(amount(clicked, I.COINS), 0, "no clicked High Alchemy from the Lunar book");
 });
 
+test("Golden God: only the clicked cast opens the spellbook, not the automatic recasts (rsprox 227/00075, 227/00086)", (t) => {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  const player = character("autorecasttab", "league", GOLDEN_GOD, 5);
+  const tabSwitches = () => player.sent.filter(([name, tab]) => name === "sendTab" && tab === 6).length;
+  const plates = notedOf(I.RUNE_PLATEBODY);
+  player.getInventory().add(new Item(plates, 3), false);
+  Math.random = () => 0.9;
+  alch(player, plates);
+  assert.equal(tabSwitches(), 1, "the clicked cast opens the spellbook");
+  for (const left of [1, 0]) {
+    cycle += 5;
+    tasks.at(-1).execute();
+    assert.equal(amount(player, plates), left, "the automatic cast ran");
+  }
+  assert.equal(tabSwitches(), 1, "the two automatic casts leave the open tab alone");
+});
+
 test("Golden God: another plugin's alchemy (a cast worth no coins) keeps only the free runes and the level", () => {
   const who = cases(GOLDEN_GOD, 5);
   const policy = { player: who.relic, itemId: I.RUNE_PLATEBODY, allowed: true, coins: 0, requiredLevel: 55, freeRunes: false, keepItem: false, recast: false };
   PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
   assert.deepEqual([policy.requiredLevel, policy.freeRunes, policy.keepItem, policy.recast, policy.coins], [0, true, false, false, 0]);
+});
+
+// --- The shop's Noted items toggle
+
+const NOTED_VARBIT = () => core.CacheDefinitions.getVarbitId("league_shop_noted_items_disabled");
+const NOTE_BUTTON = () => core.CacheDefinitions.getComponentId("shopmain:note_button");
+
+function clickNoteButton(player) {
+  const packet = { widgetId: NOTE_BUTTON(), groupId: NOTE_BUTTON() >>> 16, childId: NOTE_BUTTON() & 0xffff, buttonNum: 1, slot: 9 };
+  const event = { player, packet, handled: false };
+  PluginManager.emitCustomEvent("player:widget-action", event);
+  return event.handled;
+}
+
+test("Golden God and Fire Sale: the shop draws the cache's Noted items button, and its Toggle turns noting off and on (Leagues V recordings)", () => {
+  shops();
+  const relic = character("notetoggle", "league", GOLDEN_GOD, 5);
+  relic.getInventory().add(new Item(I.COINS, 100000), false);
+  assert.equal(NOTE_BUTTON(), (300 << 16) | 17, "shopmain:note_button");
+  assert.equal(NOTED_VARBIT(), 17300);
+  ShopManager.open(relic, COIN_SHOP);
+  // Only the packets' plain values (an item container's argument is the container itself).
+  const plain = (value) => (value === null || typeof value !== "object" || Array.isArray(value) ? value : "object");
+  const opened = relic.sent.map(([name, ...args]) => [name, JSON.stringify(args, (_, value) => plain(value))]);
+  const at = (name, args) => opened.findIndex(([n, a]) => n === name && a === JSON.stringify(args));
+  const init = opened.findIndex(([n, a]) => n === "sendInterfaceScript" && a.startsWith("[1074,"));
+  assert.ok(init >= 0, "the shop's own shop_main_init");
+  assert.ok(at("sendVarbit", [17300, 0]) > init, "the toggle's state: 0, noting");
+  assert.ok(at("sendInterfaceFlagsRange", [NOTE_BUTTON(), 1, 10, 2]) > init, "op1 on the button, as live's setevents 1..10 [OP1]");
+  assert.ok(at("sendInterfaceScript", [2461, [NOTE_BUTTON(), 0]]) > init, "the cache's button script, after 1074");
+
+  relic.sent.length = 0;
+  buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(relic, notedOf(I.STEEL_AXE)), 1, "noted until turned off");
+  // The purchase re-sends the shop interface, which clears the client's events on it: the button's go again.
+  assert.ok(relic.sent.some(([name, ...args]) => name === "sendInterfaceFlagsRange" && JSON.stringify(args) === JSON.stringify([NOTE_BUTTON(), 1, 10, 2])),
+    "the button's op1 again after the refresh");
+  assert.ok(relic.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), "and the button again");
+  relic.sent.length = 0;
+  assert.equal(clickNoteButton(relic), true);
+  assert.equal(relic.messages.at(-1), "You will <col=ff3045>no longer receive items in noted form</col> when buying from select shops.");
+  assert.deepEqual(relic.sent.filter(([name]) => name === "sendVarbit" || name === "sendInterfaceScript"),
+    [["sendVarbit", 17300, 1], ["sendInterfaceScript", 2460, [NOTE_BUTTON(), 0]]], "the varbit, then the button's redraw (227/00070)");
+  assert.equal(relic.getAttribute("league:shop-noted-disabled"), 1, "kept on the character");
+  buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(relic, I.STEEL_AXE), 1, "bought unnoted");
+  ShopManager.open(relic, COIN_SHOP);
+  assert.ok(relic.sent.some(([name, id, value]) => name === "sendVarbit" && id === 17300 && value === 1), "a reopened shop shows it off");
+  clickNoteButton(relic);
+  assert.equal(relic.messages.at(-1), "You will now <col=ff3045>receive items in noted form</col> when buying from select shops.");
+  buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(relic, notedOf(I.STEEL_AXE)), 2, "noted again");
+
+  // Fire Sale's free shops honour the same toggle.
+  const sale = character("notetogglesale", "league", FIRE_SALE);
+  ShopManager.open(sale, COIN_SHOP);
+  assert.ok(sale.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), "Fire Sale's shops draw the button too");
+  clickNoteButton(sale);
+  buy(sale, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(sale, I.STEEL_AXE), 1, "Fire Sale's purchase unnoted once turned off");
+
+  // No relic, no button, and its clicks are not the toggle's.
+  for (const player of others(cases(GOLDEN_GOD, 5))) {
+    ShopManager.open(player, COIN_SHOP);
+    assert.ok(!player.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), `${player.getUsername()} has no button`);
+    assert.equal(clickNoteButton(player), false);
+  }
+  // Nor with the shop closed.
+  ShopManager.close(relic);
+  relic.setStatus(core.PlayerStatus.NONE);
+  assert.equal(clickNoteButton(relic), false, "no shop open, no toggle");
 });
 
 // --- The altar

@@ -423,6 +423,10 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   // recording 1035: the log leaves the inventory and appears underfoot on the click tick).
   const fromInventory = source.mode === SESSION_MODE.INVENTORY;
   if (fromInventory) {
+    // Live stops a walk or run on the tile the player stands on and lights the log there
+    // (rsprox local 1001424, 1001439, 1001443: running/walking at the click, idle after it).
+    // Left queued, the next step cancelled the session and stranded the log on the ground.
+    player.getMovementQueue()?.reset?.();
     inventory.deleteNumber(log.itemId, 1);
     ItemOnGroundManager.registerLocation(player, new Item(log.itemId, 1), sessionLocation, privateArea);
   }

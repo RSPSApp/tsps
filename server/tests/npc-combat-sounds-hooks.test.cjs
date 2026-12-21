@@ -21,6 +21,7 @@ const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
 const { World } = require('../dist/game/World');
 const { encodeSound } = require('../dist/net/protocol/ClientProtocol');
 const Barrows = require('../plugins/minigames/Barrows.plugin');
+const Wyrms = require('../plugins/npcs/Wyrms.plugin');
 
 const HOME = [3222, 3218];
 const NPC_ID = 448;
@@ -35,6 +36,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...HOME);
   Barrows.register(PluginManager.createApi('barrows-combat-sounds-test'));
+  Wyrms.register(PluginManager.createApi('wyrms-combat-sounds-test'));
 });
 after(() => PluginManager.emitServerShutdown({}));
 
@@ -185,4 +187,68 @@ test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), 
     NpcCombatSounds.attack(f.npc, f.player);
     assert.deepEqual(f.heardWithDelay, [], `npc ${npcId} must not emit attack sound from NpcCombatSounds`);
   }
+});
+
+test('Spectres, Black Demons, Lesser Demons, Dust Devils, Wyrmlings and Wyrms send exact private SynthSound packets with zero double-play', (t) => {
+  const fullCases = [
+    [5, 275, 272, 274],
+    [7402, 275, 272, 274],
+    [2050, 404, 400, 403],
+    [5874, 404, 400, 403],
+    [7247, 404, 400, 403],
+    [423, 416, 414, 415],
+    [11238, 416, 414, 415],
+    [13031, 4084, 4085, 4105],
+    [16297, 4084, 4085, 4105],
+  ];
+  for (const [npcId, hit, attack, death] of fullCases) {
+    const f = fighter(t, npcId);
+    if (npcId === 13031 || npcId === 16297) {
+      assert.equal(CombatFactory.getMethod(f.npc).playsOwnAttackSound?.(), false, `wyrmling ${npcId} delegates attack sound to NpcCombatSounds`);
+    }
+    CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+    f.npc.getCombat().setTarget(f.player);
+    assert.equal(f.npc.getCombat().performNewAttack(true), true, `npc ${npcId} should perform attack`);
+    f.npc.getCombat().addDamage(f.player, 10);
+    new NPCDeathTask(f.npc, true).execute();
+    assert.deepEqual(
+      f.heardWithDelay,
+      [[hit, 0], [attack, 0], [death, 0]],
+      `npc ${npcId} hit/attack/death private SynthSound packets`,
+    );
+  }
+
+  // Wyrm (8611) adjacent melee: single [4085, 0] attack from Wyrms.plugin.js, single [4084, 0] hit (npc-combat-defs.json
+  // also defines sounds.hit=4084, no double-play), and [4105, 0] death from npc-combat-sounds.json.
+  const wyrmMelee = fighter(t, 8611, HOME, [HOME[0] + 1, HOME[1], 0]);
+  assert.equal(CombatFactory.getMethod(wyrmMelee.npc).playsOwnAttackSound?.(), true, 'wyrm 8611 plays its own attack sounds');
+  assert.equal(wyrmMelee.npc.getCurrentDefinition().getHitSound(), 4084);
+  CombatFactory.executeHit(new PendingHit(wyrmMelee.player, wyrmMelee.npc, CombatFactory.MELEE_COMBAT, 0));
+  assert.deepEqual(wyrmMelee.heardWithDelay, [[4084, 0]], 'wyrm 8611 hit must send a single [4084, 0]');
+  wyrmMelee.heardWithDelay.length = 0;
+  wyrmMelee.npc.getCombat().setTarget(wyrmMelee.player);
+  assert.equal(wyrmMelee.npc.getCombat().performNewAttack(true), true, 'wyrm 8611 should perform adjacent melee attack');
+  assert.deepEqual(wyrmMelee.heardWithDelay, [[4085, 0]], 'wyrm 8611 adjacent melee must send [[4085, 0]]');
+  wyrmMelee.heardWithDelay.length = 0;
+  wyrmMelee.npc.getCombat().addDamage(wyrmMelee.player, 10);
+  new NPCDeathTask(wyrmMelee.npc, true).execute();
+  assert.deepEqual(wyrmMelee.heardWithDelay, [[4105, 0]], 'wyrm 8611 death must send [[4105, 0]]');
+
+  // Wyrm (8611) magic at distance: [[4085, 5], [1965, 20]] private SynthSound packets.
+  const wyrmMagic = fighter(t, 8611, HOME, [HOME[0] + 4, HOME[1], 0]);
+  wyrmMagic.npc.getCombat().setTarget(wyrmMagic.player);
+  assert.equal(wyrmMagic.npc.getCombat().performNewAttack(true), true, 'wyrm 8611 should perform magic attack at range');
+  assert.deepEqual(wyrmMagic.heardWithDelay, [[4085, 5], [1965, 20]], 'wyrm 8611 magic must send [[4085, 5], [1965, 20]]');
+
+  // Shadow Wyrm (10399): single hit [[4084, 0]], death [[4105, 0]], and NpcCombatSounds.attack silent.
+  const shadowWyrm = fighter(t, 10399, HOME, [HOME[0] + 1, HOME[1], 0]);
+  assert.equal(shadowWyrm.npc.getCurrentDefinition().getHitSound(), 4084);
+  CombatFactory.executeHit(new PendingHit(shadowWyrm.player, shadowWyrm.npc, CombatFactory.MELEE_COMBAT, 0));
+  assert.deepEqual(shadowWyrm.heardWithDelay, [[4084, 0]], 'shadow wyrm 10399 hit must send a single [[4084, 0]]');
+  shadowWyrm.heardWithDelay.length = 0;
+  NpcCombatSounds.attack(shadowWyrm.npc, shadowWyrm.player);
+  assert.deepEqual(shadowWyrm.heardWithDelay, [], 'shadow wyrm 10399 NpcCombatSounds.attack must stay silent');
+  shadowWyrm.npc.getCombat().addDamage(shadowWyrm.player, 10);
+  new NPCDeathTask(shadowWyrm.npc, true).execute();
+  assert.deepEqual(shadowWyrm.heardWithDelay, [[4105, 0]], 'shadow wyrm 10399 death must send [[4105, 0]]');
 });

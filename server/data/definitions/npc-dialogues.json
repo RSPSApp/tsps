@@ -362600,6 +362600,26 @@
         {
           "player": "I see..."
         }
+      ],
+      "single-time-dialogue-after-vampyre-slayer": [
+        {
+          "npc": "Yoush back! Killed that vampyre yet?"
+        },
+        {
+          "player": "I have indeed. Count Draynor is no more."
+        },
+        {
+          "npc": "Goodsh work, matey. Maybesh you should try killing a few moresh in Morytania to the easht, where theysh live. That'sh what I did."
+        },
+        {
+          "player": "I might just do that."
+        },
+        {
+          "npc": "Very goodsh. Now, buy me a drink pleassh..."
+        },
+        {
+          "player": "I think you've had enough."
+        }
       ]
     }
   },

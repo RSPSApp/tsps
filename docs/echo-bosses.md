@@ -13,8 +13,9 @@ Grotesque Guardians' Echo) are Barrows.ts's. The dogsword (1/25, Cerberus' Echo)
 and the Thousand-dragon ward (1/25 each, King Black Dragon's Echo) are listed too; with the Sunlight spear and
 the Sunlit bracers they are Grid Master's items, so `EchoBosses.plugin.js` attaches `Weapons.GridMaster` and
 `Items.GridMaster` for a Raging Echoes character as well (a Grid Master world attaches them itself; the
-plugins register once). Missing: Nature's reprisal (Hespori's Echo, a salamander-type weapon),
-Sol Heredit's Echo with the Sunlight spear and Sunlit bracers (the items work, but no Echo drops them), and the Raging Echoes stats and
+plugins register once). Nature's reprisal (1/15, the 30th kill guaranteed) drops from the Echo Hespori; it is
+`plugins/items/NaturesReprisal.plugin.js`: Melee, Ranged and Magic from 7 tiles, charged with nature and earth runes, with
+the look, sounds, timing and charging flow of the Leagues V recordings (Ranged is Rapid, 4 ticks). Missing: Sol Heredit's Echo with the Sunlight spear and Sunlit bracers (the items work, but no Echo drops them), and the Raging Echoes stats and
 models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
 the Echoes look and fight as Demonic Pacts' do).
 

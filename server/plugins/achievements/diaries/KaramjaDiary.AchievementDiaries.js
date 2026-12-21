@@ -119,8 +119,13 @@ function cooked({ player, itemId }) {
   if (itemId === I.COOKED_KARAMBWAN) complete(player, "cook-a-karambwan-thoroughly");
 }
 
+/**
+ * Wiki: the teak and mahogany tasks are for Karamja's trees, in the Hardwood Grove or the Kharazi
+ * Jungle, so a chop elsewhere (Ape Atoll, Fossil Island, Castle Wars, Uzer, Prifddinas) does not count.
+ */
 function chopped({ player, logId }) {
   const I = core.ItemIdentifiers;
+  if (player?.getPrivateArea?.() != null || !onKaramja(here(player))) return;
   if (logId === I.TEAK_LOGS) complete(player, "cut-a-log-from-a-teak-tree");
   if (logId === I.MAHOGANY_LOGS) complete(player, "cut-a-log-from-a-mahogany-tree");
 }

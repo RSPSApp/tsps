@@ -180,7 +180,10 @@ function syncSkinUnlocks({ player }) {
 }
 
 /** A completed Halloween event unlocks every Halloween skin colour released before it (Wiki, Makeover). */
-function unlockHalloweenSkins({ player }) {
+/** Sets `unlocked` on the request when any of them was still locked. */
+function unlockHalloweenSkins(request) {
+  const { player } = request;
+  request.unlocked = core.Appearance.SKIN_UNLOCKS.some((unlock) => player.getAttribute(unlock.attribute) !== true);
   for (const unlock of core.Appearance.SKIN_UNLOCKS) player.setAttribute(unlock.attribute, true);
   syncSkinUnlocks({ player });
 }

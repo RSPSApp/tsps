@@ -136,7 +136,8 @@ function isUnlocked(player, lock) {
 
 /**
  * `emotes:unlock` { player, varbit: "emote_glassbox" } saves and sends one emote varbit.
- * Sets `unlocked` when it wasn't unlocked before, so the caller can say so.
+ * Sets `unlocked` when it wasn't unlocked before, so the caller can say so; `announce: true`
+ * sends live's holiday event line for it (rsprox_transcripts/241/900136.txt t219).
  */
 function unlockEmote(request) {
     const { player, varbit } = request;
@@ -144,6 +145,10 @@ function unlockEmote(request) {
     const id = api.core.CacheDefinitions.getVarbitId(varbit);
     const saved = unlockedVarbits(player);
     if (id == null || saved.includes(varbit)) return;
+    if (request.announce) {
+        const { name } = Object.values(LOCKS).find((lock) => lock.varbit === varbit);
+        player.sendMessage(`You've unlocked an emote: <col=ef1020>${name}</col>`);
+    }
     player.setAttribute(UNLOCKED_ATTRIBUTE, [...saved, varbit]);
     player.getPacketSender().sendVarbit(id, 1);
     request.unlocked = true;

@@ -923,7 +923,7 @@ test('rewards: a unique replaces the commons; no contribution gets the cabbage; 
   const { loot, uniqueWinner, uniqueId } = Rewards.rollRaid(raid, always);
   assert.equal(uniqueWinner, ann);
   assert.equal(uniqueId, I.AVERNIC_DEFENDER_HILT);
-  assert.deepEqual(loot.get(ann).slice(0, 1), [{ id: I.AVERNIC_DEFENDER_HILT, amount: 1 }]);
+  assert.deepEqual(loot.get(ann).slice(0, 1), [{ id: I.AVERNIC_DEFENDER_HILT, amount: 1, unique: true }]);
   assert.deepEqual(loot.get(cat).slice(0, 2).map((entry) => entry.id), [I.CABBAGE, I.MESSAGE_4]);
   const never = (() => { let n = 0; return () => [0.99, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5][n++ % 7]; })();
   const commons = Rewards.rollRaid(raid, never).loot.get(bob);

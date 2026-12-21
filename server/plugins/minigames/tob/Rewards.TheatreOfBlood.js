@@ -189,7 +189,8 @@ function rollRaid(raid, random = Math.random) {
     const member = raid.member(player);
     const loot = [];
     if (player === uniqueWinner) {
-      loot.push({ id: uniqueId, amount: 1 });
+      // Marked so the party hears of it when its finder first opens the loot (announceUnique).
+      loot.push({ id: uniqueId, amount: 1, unique: true });
     } else if (damageDealt(member) <= 0) {
       loot.push({ id: I.CABBAGE, amount: 1 }, { id: DEADWEIGHT_MESSAGE, amount: 1 });
     } else {
@@ -282,11 +283,6 @@ class RewardsRoom extends Raid.Room {
       const chest = CHESTS[slot];
       if (chest) this.chests[slot] = this.placeObject(chest.id, chest, 10, chest.face);
     });
-    if (uniqueWinner) {
-      const name = Shared.core().ItemDefinition.forId(uniqueId)?.getName?.() ?? "a unique";
-      // Captured (227/01852, 227/01764): both names in red.
-      for (const player of raid.players) player.sendMessage(`<col=ff0000>${Shared.displayName(uniqueWinner)}</col> found something special: <col=ff0000>${name}</col>`);
-    }
   }
 
   onArrive(player) {
@@ -322,11 +318,13 @@ class RewardsRoom extends Raid.Room {
     const { Animation, ObjectManager } = Shared.core();
     player.performAnimation(new Animation(OPEN_ANIMATION));
     const chest = CHESTS[slot];
+    // Live (227/01779 t8332-8334, 227/01837 t7059-7061): the opened chest the tick after the Open, then the
+    // unique's line, the collection log's and the loot interface a tick later.
     this.later(1, () => {
       ObjectManager.deregister(this.chests[slot], true);
       this.chests[slot] = this.placeObject(slot === this.uniqueSlot ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
-      openLoot(player);
     });
+    this.later(2, () => openLoot(player));
     return true;
   }
 }
@@ -336,6 +334,7 @@ class RewardsRoom extends Raid.Room {
 function openLoot(player) {
   // Includes persisted rewards recovered outside the Theatre, not only this raid's chest.
   claimPetLoot(player);
+  announceUnique(player);
   logLoot(player);
   const loot = lootOf(player);
   if (loot.length === 0) {
@@ -347,6 +346,24 @@ function openLoot(player) {
   sender.sendInterface(INTERFACE);
   sender.sendClientScript(SCRIPT_ITEM_OPS, ITEMS_UID, LOOT_INVENTORY, 2, 3, 0, -1, "Take", "", "", "", "");
   sender.sendInterfaceFlagsRange(ITEMS_UID, 0, LOOT_SLOTS - 1, OPS);
+}
+
+/**
+ * The first time the finder opens loot holding a unique, the party hears of it (captured: 227/01779 t8334 and
+ * 227/01837 t7061 for the finder, 227/01779 t10738 for a teammate in the vault, both names in red). Claimed at the
+ * Rewards Chest in Ver Sinhaza, out of the raid, only the finder sees it (our choice, as the Tombs of Amascut's
+ * chest does; no recording has it). Loot lost unopened (a logout, a new raid) is never announced.
+ */
+function announceUnique(player) {
+  const loot = lootOf(player);
+  const entry = loot.find((item) => item.unique && !item.announced);
+  if (!entry) return;
+  entry.announced = true;
+  player.setAttribute(ATTR_LOOT, loot);
+  const name = Shared.core().ItemDefinition.forId(entry.id)?.getName?.() ?? "a unique";
+  const line = `<col=ff0000>${Shared.displayName(player)}</col> found something special: <col=ff0000>${name}</col>`;
+  const raid = Raid.raidOf(player);
+  for (const member of raid ? raid.players : [player]) member.sendMessage(line);
 }
 
 /** The pet follows on looting; Pets owns insurance, duplicates and full-backpack delivery. */

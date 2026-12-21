@@ -515,7 +515,7 @@ test('CLI rejects unknown flags with exit code 2', () => {
   );
   assert.throws(
     () => execFileSync(process.execPath, [path.join(__dirname, 'refresh-parity-ledger.mjs'), '--item', 'Bosses/Does Not Exist'], { stdio: 'pipe' }),
-    err => err.status === 2,
+    err => err.status === 2 && /Unknown parity-tracked item/.test(String(err.stderr)),
   );
 });
 
@@ -833,7 +833,77 @@ test('wikiTitleFromUrl and batchQueryWikiRevisions handle fragments, malformed e
   assert.deepEqual(res.get('Bad<title'), { resolvedTitle: null, revid: null, pageTimestamp: null });
 });
 
-test('validates the real repository parity ledger, generated index, census summary, and protocol ledger', async () => {
+test('mergePartialRefreshIndex preserves oldest generatedDate and rejects cacheTarget drift or missing unrefreshed keys', async () => {
+  const { mergePartialRefreshIndex } = await import(refreshUrl);
+  const existingIndex = {
+    schemaVersion: 2,
+    generatedBy: 'scripts/refresh-parity-ledger.mjs',
+    generatedDate: '2026-12-01',
+    cacheTarget: 'osrs-243_2026-12-09',
+    itemCount: 2,
+    items: {
+      'Bosses/A': { checkedDate: '2026-12-01', wiki: { url: 'https://oldschool.runescape.wiki/w/A' }, publicArchive: { query: 'npc:1' } },
+      'Bosses/B': { checkedDate: '2026-12-05', wiki: { url: 'https://oldschool.runescape.wiki/w/B' }, publicArchive: { query: 'npc:2' } },
+    },
+  };
+  const allTracked = [{ key: 'Bosses/A' }, { key: 'Bosses/B' }];
+  const refreshedByKey = new Map([
+    ['Bosses/B', { checkedDate: '2026-12-21', wiki: { url: 'https://oldschool.runescape.wiki/w/B' }, publicArchive: { query: 'npc:2 OR npc:3' } }],
+  ]);
+
+  const merged = mergePartialRefreshIndex({
+    existingIndex,
+    allTracked,
+    refreshedByKey,
+    cacheTarget: 'osrs-243_2026-12-09',
+    today: '2026-12-21',
+  });
+  assert.equal(merged.generatedDate, '2026-12-01', 'oldest unrefreshed checkedDate preserved');
+  assert.equal(merged.cacheTarget, 'osrs-243_2026-12-09');
+  assert.equal(merged.itemCount, 2);
+  assert.equal(merged.items['Bosses/A'].checkedDate, '2026-12-01');
+  assert.equal(merged.items['Bosses/B'].checkedDate, '2026-12-21');
+  assert.equal(merged.items['Bosses/B'].publicArchive.query, 'npc:2 OR npc:3');
+
+  assert.throws(
+    () =>
+      mergePartialRefreshIndex({
+        existingIndex,
+        allTracked,
+        refreshedByKey,
+        cacheTarget: 'osrs-244_2027-01-01',
+        today: '2026-12-21',
+      }),
+    /cacheTarget change/,
+  );
+
+  assert.throws(
+    () =>
+      mergePartialRefreshIndex({
+        existingIndex,
+        allTracked: [...allTracked, { key: 'Bosses/C' }],
+        refreshedByKey,
+        cacheTarget: 'osrs-243_2026-12-09',
+        today: '2026-12-21',
+      }),
+    /unrefreshed item "Bosses\/C" is missing/,
+  );
+});
+
+test('validateLedger throws if an explicit censusPath does not exist', async () => {
+  const { validateLedger } = await import(checkerUrl);
+  const dir = makeFixture();
+  try {
+    assert.throws(
+      () => validateLedger({ repoRoot: dir, censusPath: path.join(dir, 'does-not-exist.json') }),
+      /Missing census summary file/,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('validates the real repository parity ledger, generated index, live census, and protocol ledger', async () => {
   const { validateLedger } = await import(checkerUrl);
   const { buildCensusSummary } = await import(censusUrl);
   const repoRoot = path.resolve(__dirname, '..');
@@ -846,4 +916,13 @@ test('validates the real repository parity ledger, generated index, census summa
   assert.ok(res.protocolAndEngine !== null);
   const recomputed = buildCensusSummary(repoRoot);
   assert.deepEqual(res.censusSummary, recomputed);
+
+  // CLI prints deterministic JSON and rejects unknown flags with exit code 2
+  const censusCliPath = path.resolve(__dirname, 'run-parity-censuses.mjs');
+  const cliOut = execFileSync(process.execPath, [censusCliPath], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(cliOut), recomputed);
+  assert.throws(
+    () => execFileSync(process.execPath, [censusCliPath, '--bogus'], { stdio: 'pipe' }),
+    err => err.status === 2,
+  );
 });

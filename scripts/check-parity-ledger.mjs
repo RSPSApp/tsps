@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildCensusSummary } from './run-parity-censuses.mjs';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ASPECT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -280,30 +281,30 @@ function validateGeneratedEntry(entry, label) {
 }
 
 function validateCensusSummary(census, currentCacheTarget, trackedCount) {
-  assertSafeStrings(census, 'censuses/summary.json');
+  assertSafeStrings(census, 'census summary');
   assertExactKeys(
     census,
     ['schemaVersion', 'generatedBy', 'cacheTarget', 'npcs', 'itemsAndWeapons', 'worldAndAudio', 'inventory'],
-    'censuses/summary.json',
+    'census summary',
   );
-  assert.equal(census.schemaVersion, 1, 'censuses/summary.json: schemaVersion must be 1');
-  assert.equal(census.generatedBy, 'scripts/run-parity-censuses.mjs', 'censuses/summary.json: unexpected generatedBy');
+  assert.equal(census.schemaVersion, 1, 'census summary: schemaVersion must be 1');
+  assert.equal(census.generatedBy, 'scripts/run-parity-censuses.mjs', 'census summary: unexpected generatedBy');
   if (census.cacheTarget !== null) {
-    assert.ok(CACHE_TARGET_RE.test(census.cacheTarget), 'censuses/summary.json.cacheTarget: invalid format');
+    assert.ok(CACHE_TARGET_RE.test(census.cacheTarget), 'census summary.cacheTarget: invalid format');
   }
   if (currentCacheTarget && census.cacheTarget !== currentCacheTarget) {
     assert.fail(
-      `censuses/summary.json.cacheTarget (${census.cacheTarget}) does not match server/target.txt (${currentCacheTarget}); run: node scripts/run-parity-censuses.mjs`,
+      `census summary.cacheTarget (${census.cacheTarget}) does not match server/target.txt (${currentCacheTarget})`,
     );
   }
-  assert.ok(isPlainObject(census.npcs), 'censuses/summary.json.npcs: must be object');
-  assert.ok(isPlainObject(census.itemsAndWeapons), 'censuses/summary.json.itemsAndWeapons: must be object');
-  assert.ok(isPlainObject(census.worldAndAudio), 'censuses/summary.json.worldAndAudio: must be object');
-  assert.ok(isPlainObject(census.inventory), 'censuses/summary.json.inventory: must be object');
+  assert.ok(isPlainObject(census.npcs), 'census summary.npcs: must be object');
+  assert.ok(isPlainObject(census.itemsAndWeapons), 'census summary.itemsAndWeapons: must be object');
+  assert.ok(isPlainObject(census.worldAndAudio), 'census summary.worldAndAudio: must be object');
+  assert.ok(isPlainObject(census.inventory), 'census summary.inventory: must be object');
   assert.equal(
     census.inventory.parityTrackedItems,
     trackedCount,
-    `censuses/summary.json.inventory.parityTrackedItems (${census.inventory.parityTrackedItems}) must match tracked items (${trackedCount}); run: node scripts/run-parity-censuses.mjs`,
+    `census summary.inventory.parityTrackedItems (${census.inventory.parityTrackedItems}) must match tracked items (${trackedCount})`,
   );
 }
 
@@ -408,7 +409,7 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, cen
   const root = repoRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const resolvedProgressPath = progressPath ?? path.join(root, 'docs', 'progress', 'osrs-progress.json');
   const resolvedGeneratedPath = generatedIndexPath ?? path.join(root, 'docs', 'parity', 'generated-index.json');
-  const resolvedCensusPath = censusPath ?? path.join(root, 'docs', 'parity', 'censuses', 'summary.json');
+  const resolvedCensusPath = censusPath ?? null;
   const resolvedProtocolPath = protocolPath ?? path.join(root, 'docs', 'parity', 'protocol-and-engine.json');
   const pathChecker = createPathChecker(root);
 
@@ -762,8 +763,12 @@ export function validateLedger({ repoRoot, progressPath, generatedIndexPath, cen
   }
 
   let censusSummary = null;
-  if (existsSync(resolvedCensusPath)) {
-    censusSummary = readJsonStrict(resolvedCensusPath, 'docs/parity/censuses/summary.json');
+  if (resolvedCensusPath) {
+    assert.ok(existsSync(resolvedCensusPath), `Missing census summary file: ${resolvedCensusPath}`);
+    censusSummary = readJsonStrict(resolvedCensusPath, 'census summary');
+    validateCensusSummary(censusSummary, currentCacheTarget, trackedItems.length);
+  } else if (existsSync(path.join(root, 'server', 'data', 'definitions', 'npc-spawns.json'))) {
+    censusSummary = buildCensusSummary(root, { progressPath: resolvedProgressPath });
     validateCensusSummary(censusSummary, currentCacheTarget, trackedItems.length);
   }
 
@@ -938,7 +943,7 @@ export function formatReport({
     const fmtPct = v => Number(v).toFixed(1);
     lines.push(
       '',
-      'Entity & Data Census Highlights (docs/parity/censuses/summary.json):',
+      'Entity & Data Census Highlights (computed live via scripts/run-parity-censuses.mjs):',
       `  NPCs: ${n.uniqueSpawnedNpcIds} unique numeric spawned (${n.totalSpawnEntries} spawns, ${n.keyedSpawnEntries} keyed), ${n.spawnedMonsterIds}/${n.monstersCompleteCount} spawned monsters`,
       `    - RSProx captured animations: ${n.capturedAnimations.coveringSpawnedMonsters}/${n.spawnedMonsterIds} spawned monsters (${fmtPct(n.capturedAnimations.coveringSpawnedMonstersPct)}%)`,
       `    - RSProx captured death ticks: ${n.capturedDeathTicks.coveringSpawnedMonsters}/${n.spawnedMonsterIds} spawned monsters (${fmtPct(n.capturedDeathTicks.coveringSpawnedMonstersPct)}%)`,

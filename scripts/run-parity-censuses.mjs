@@ -14,21 +14,6 @@ function countCsvRows(filePath) {
   return Math.max(0, lines.length - 1);
 }
 
-function countFilesRecursive(dirPath, predicate) {
-  if (!existsSync(dirPath)) return 0;
-  let total = 0;
-  for (const entry of readdirSync(dirPath)) {
-    const full = path.join(dirPath, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      total += countFilesRecursive(full, predicate);
-    } else if (!predicate || predicate(entry, full)) {
-      total += 1;
-    }
-  }
-  return total;
-}
-
 function roundPct(numerator, denominator) {
   if (!denominator) return 0;
   return Number(((numerator / denominator) * 100).toFixed(1));
@@ -69,12 +54,12 @@ function createPathExistsChecker(repoRoot) {
   };
 }
 
-export function buildCensusSummary(repoRoot) {
+export function buildCensusSummary(repoRoot, { progressPath: customProgressPath } = {}) {
   const root = repoRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const defsDir = path.join(root, 'server', 'data', 'definitions');
   const auditsDir = path.join(root, 'docs', 'audits');
   const targetTxtPath = path.join(root, 'server', 'target.txt');
-  const progressPath = path.join(root, 'docs', 'progress', 'osrs-progress.json');
+  const progressPath = customProgressPath ?? path.join(root, 'docs', 'progress', 'osrs-progress.json');
 
   const cacheTarget = existsSync(targetTxtPath) ? readFileSync(targetTxtPath, 'utf8').trim() : null;
 
@@ -301,45 +286,44 @@ export function buildCensusSummary(repoRoot) {
 }
 
 function main() {
-  const knownFlags = new Set(['--dry-run', '--check']);
-  for (const arg of process.argv.slice(2)) {
-    if (!knownFlags.has(arg)) {
-      console.error(`Unknown argument: ${arg}\nUsage: node scripts/run-parity-censuses.mjs [--dry-run] [--check]`);
+  const args = process.argv.slice(2);
+  let outPath = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--out') {
+      outPath = args[i + 1] ?? null;
+      if (!outPath || outPath.startsWith('--')) {
+        console.error('Missing path after --out\nUsage: node scripts/run-parity-censuses.mjs [--out <path>]');
+        process.exit(2);
+      }
+      i += 1;
+    } else if (arg.startsWith('--out=')) {
+      outPath = arg.slice('--out='.length);
+      if (!outPath) {
+        console.error('Missing path after --out=\nUsage: node scripts/run-parity-censuses.mjs [--out <path>]');
+        process.exit(2);
+      }
+    } else {
+      console.error(`Unknown argument: ${arg}\nUsage: node scripts/run-parity-censuses.mjs [--out <path>]`);
       process.exit(2);
     }
   }
-  const dryRun = process.argv.includes('--dry-run');
-  const check = process.argv.includes('--check');
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const outPath = path.join(root, 'docs', 'parity', 'censuses', 'summary.json');
 
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const summary = buildCensusSummary(root);
   const serialized = `${JSON.stringify(summary, null, 2)}\n`;
 
-  if (dryRun) {
-    console.log(serialized);
+  if (outPath) {
+    const resolved = path.resolve(outPath);
+    mkdirSync(path.dirname(resolved), { recursive: true });
+    writeFileSync(resolved, serialized, 'utf8');
+    console.log(
+      `Generated ${resolved}: ${summary.npcs.uniqueSpawnedNpcIds} unique spawned NPCs, ${summary.itemsAndWeapons.itemGameplayTotal} items, ${summary.inventory.parityTrackedItems}/${summary.inventory.totalItems} parity-tracked items.`,
+    );
     return;
   }
 
-  if (check) {
-    if (!existsSync(outPath)) {
-      console.error(`Missing census summary: ${outPath} (run: node scripts/run-parity-censuses.mjs)`);
-      process.exit(1);
-    }
-    const existing = readFileSync(outPath, 'utf8');
-    if (existing !== serialized) {
-      console.error(`Census summary out of date: ${outPath} (run: node scripts/run-parity-censuses.mjs)`);
-      process.exit(1);
-    }
-    console.log(`Census summary up to date (${summary.inventory.parityTrackedItems}/${summary.inventory.totalItems} items, cache ${summary.cacheTarget}).`);
-    return;
-  }
-
-  mkdirSync(path.dirname(outPath), { recursive: true });
-  writeFileSync(outPath, serialized, 'utf8');
-  console.log(
-    `Generated ${outPath}: ${summary.npcs.uniqueSpawnedNpcIds} unique spawned NPCs, ${summary.itemsAndWeapons.itemGameplayTotal} items, ${summary.inventory.parityTrackedItems}/${summary.inventory.totalItems} parity-tracked items.`,
-  );
+  process.stdout.write(serialized);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

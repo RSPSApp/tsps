@@ -317,7 +317,7 @@
       "docs": ["docs/npc-death-timing.md"],
       "evidenceRefs": ["docs/npc-death-timing.md", "rsprox:1001932", "rsprox:89"],
       "summary": "511 live rev-243 deaths across five recordings verified the stationary T+1 vs moving 3-tick-without-step rule and per-NPC deathTicks lookup via npc-captured-death-ticks.json.",
-      "remainingGap": "Remaining uncaptured monster coverage is tracked dynamically in docs/parity/censuses/summary.json; Theatre of Blood small/big wave Nylocas retain an opt-out."
+      "remainingGap": "Remaining uncaptured monster coverage is tracked dynamically by scripts/run-parity-censuses.mjs; Theatre of Blood small/big wave Nylocas retain an opt-out."
     },
     {
       "id": "engine-projectile-audit",

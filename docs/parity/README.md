@@ -5,9 +5,10 @@
 > rather than creating a second hand-maintained inventory. Phase 1 established the schema, 10 pilot items
 > (all 4 Raids + 6 Bosses), live refresh script (`scripts/refresh-parity-ledger.mjs`), validator/reporter
 > (`scripts/check-parity-ledger.mjs`), and test suite. Phase 2 seeds the remaining 516 items (526/526 total)
-> via `scripts/seed-parity-ledger.mjs`, refreshes `docs/parity/generated-index.json` repo-wide, adds an
-> offline entity/data census generator (`scripts/run-parity-censuses.mjs` -> `docs/parity/censuses/summary.json`),
-> and formalizes open protocol/engine parity in `docs/parity/protocol-and-engine.json`.
+> via `scripts/seed-parity-ledger.mjs`, refreshes `docs/parity/generated-index.json` repo-wide, adds a
+> live offline entity/data census script (`scripts/run-parity-censuses.mjs`, computed on demand and in
+> `--report` so counts never drift on unrelated data PRs), and formalizes open protocol/engine parity
+> in `docs/parity/protocol-and-engine.json`.
 > It makes **no changes** to existing `osrs-progress.json` tasks/scores, `AGENTS.md`, or runtime
 > server/client code.
 
@@ -65,12 +66,12 @@ Following review feedback on avoiding a second hand-maintained inventory:
    - Coarse feature items cannot represent individual NPCs, items, locs, interfaces, or CS2 scripts
      (pinned rev 243 `Joshua-F/osrs-dumps` `3744a6e25912`, checked 2026-12-20: 17,005 NPCs, 35,077 items,
      63,934 locs, 982 interfaces, 10,330 CS2 scripts).
-   - `scripts/run-parity-censuses.mjs` computes an offline, deterministic summary at
-     `docs/parity/censuses/summary.json` directly from `server/data/definitions/`, `docs/audits/`
-     ([weapons](../audits/weapons.md), [boss fights](../audits/boss-fights.md),
+   - `scripts/run-parity-censuses.mjs` computes an offline, deterministic entity/data census directly from
+     `server/data/definitions/`, `docs/audits/` ([weapons](../audits/weapons.md),
+     [boss fights](../audits/boss-fights.md),
      [NPC wander and aggression](../audits/npc-wander-and-aggression.md)), and
-     `docs/progress/osrs-progress.json` (offline reproducibility check via `--check`; not yet wired into
-     GitHub Actions CI).
+     `docs/progress/osrs-progress.json`. Counts are computed live at `--report` time (or printed on demand)
+     rather than committed as a static snapshot, so unrelated data PRs cannot make them stale.
    - `docs/parity/protocol-and-engine.json` formalizes open OSRS protocol coverage
      ([#590](https://github.com/RSPSApp/tsps/issues/590)) and documented engine/client invariants
      ([NPC death timing](../npc-death-timing.md), [projectile audit](../projectile-audit.md),
@@ -146,11 +147,10 @@ node scripts/seed-parity-ledger.mjs --commit <40-hex-sha>
 node scripts/refresh-parity-ledger.mjs
 node scripts/refresh-parity-ledger.mjs --item "Bosses/The Nightmare"
 
-# Regenerate or verify the deterministic offline entity/data census summary
+# Print the deterministic offline entity/data census JSON (or write a local snapshot with --out)
 node scripts/run-parity-censuses.mjs
-node scripts/run-parity-censuses.mjs --check
 
-# Validate all 526 item.parity blocks, generated-index.json, censuses/summary.json, and protocol-and-engine.json
+# Validate all 526 item.parity blocks, generated-index.json, live census, and protocol-and-engine.json
 node scripts/check-parity-ledger.mjs
 
 # Print headline bars, Audited 1:1 count, census highlights, protocol summary, and top queues
@@ -171,11 +171,11 @@ node --test scripts/check-parity-ledger.test.cjs
   `scripts/check-parity-ledger.test.cjs`), and optional `parity` blocks on 10 pilot items in
   `docs/progress/osrs-progress.json` (all 4 Raids + 6 Bosses: Amoxliatl, Phantom Muspah, Scurrius,
   TzTok-Jad, Vorkath, Zulrah).
-- **Phase 2 (stacked draft PR):** Idempotent seeder (`scripts/seed-parity-ledger.mjs`) populating
-  `seeded-from-docs` `parity` blocks across the remaining 516 items (526/526 total), full repo-wide
-  `generated-index.json` refresh, deterministic offline entity/data census (`scripts/run-parity-censuses.mjs`
-  -> `docs/parity/censuses/summary.json`), and formalized protocol/engine ledger
-  (`docs/parity/protocol-and-engine.json`).
+- **Phase 2 (stacked PR [#8841](https://github.com/RSPSApp/tsps/pull/8841)):** Idempotent seeder
+  (`scripts/seed-parity-ledger.mjs`) populating `seeded-from-docs` `parity` blocks across the remaining 516
+  items (526/526 total), full repo-wide `generated-index.json` refresh, live offline entity/data census
+  (`scripts/run-parity-censuses.mjs`, computed on demand and inside `--report`), and formalized
+  protocol/engine ledger (`docs/parity/protocol-and-engine.json`).
 - **Phase 3 (workflow integration, maintainer decision):** Optionally add a short pointer in `AGENTS.md` /
   `server/docs/agents/self-review.md` so content PRs update `item.parity` alongside `devNotes` in the same
   file, schedule periodic `refresh-parity-ledger.mjs` refreshes, and expose the parity bars on `rsps.app/progress`.

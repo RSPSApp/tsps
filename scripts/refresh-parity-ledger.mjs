@@ -375,6 +375,47 @@ async function runPool(tasks, concurrency, worker) {
   return results;
 }
 
+export function mergePartialRefreshIndex({ existingIndex, allTracked, refreshedByKey, cacheTarget, today }) {
+  if (!existingIndex || typeof existingIndex !== 'object' || !existingIndex.items || typeof existingIndex.items !== 'object') {
+    throw new Error('Existing generated-index.json is missing a valid items map; run a full refresh without --item.');
+  }
+  if (existingIndex.cacheTarget && cacheTarget && existingIndex.cacheTarget !== cacheTarget) {
+    throw new Error(
+      `Cannot use --item across a cacheTarget change (${existingIndex.cacheTarget} != ${cacheTarget}); run a full refresh without --item.`,
+    );
+  }
+
+  const items = {};
+  const checkedDates = [];
+  for (const entry of allTracked) {
+    const next = refreshedByKey.get(entry.key) ?? existingIndex.items[entry.key];
+    if (!next) {
+      throw new Error(
+        `Cannot use --item because unrefreshed item "${entry.key}" is missing from generated-index.json; run a full refresh without --item.`,
+      );
+    }
+    items[entry.key] = next;
+    if (typeof next.checkedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(next.checkedDate)) {
+      checkedDates.push(next.checkedDate);
+    }
+  }
+
+  if (typeof existingIndex.generatedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(existingIndex.generatedDate)) {
+    checkedDates.push(existingIndex.generatedDate);
+  }
+  checkedDates.sort();
+  const effectiveGeneratedDate = checkedDates[0] ?? today;
+
+  return {
+    schemaVersion: 2,
+    generatedBy: 'scripts/refresh-parity-ledger.mjs',
+    generatedDate: effectiveGeneratedDate,
+    cacheTarget: existingIndex.cacheTarget ?? cacheTarget,
+    itemCount: allTracked.length,
+    items,
+  };
+}
+
 async function main() {
   const rawArgs = process.argv.slice(2);
   let dryRun = false;
@@ -425,20 +466,33 @@ async function main() {
     }
   }
 
-  let existingItems = null;
+  let existingIndex = null;
   let tracked = allTracked;
   if (itemFilters.size > 0) {
     if (!existsSync(outPath)) {
       console.error(`Cannot use --item without an existing ${outPath}; run a full refresh first.`);
       process.exit(1);
     }
-    const existingIndex = JSON.parse(readFileSync(outPath, 'utf8'));
-    existingItems = existingIndex.items ?? {};
+    existingIndex = JSON.parse(readFileSync(outPath, 'utf8'));
+    if (existingIndex.cacheTarget && cacheTarget && existingIndex.cacheTarget !== cacheTarget) {
+      console.error(
+        `Cannot use --item across a cacheTarget change (${existingIndex.cacheTarget} != ${cacheTarget}); run a full refresh without --item.`,
+      );
+      process.exit(1);
+    }
     const validKeys = new Set(allTracked.map(t => t.key));
     for (const filterKey of itemFilters) {
       if (!validKeys.has(filterKey)) {
         console.error(`Unknown parity-tracked item for --item: "${filterKey}"`);
         process.exit(2);
+      }
+    }
+    for (const entry of allTracked) {
+      if (!itemFilters.has(entry.key) && !existingIndex.items?.[entry.key]) {
+        console.error(
+          `Cannot use --item because unrefreshed item "${entry.key}" is missing from ${outPath}; run a full refresh without --item.`,
+        );
+        process.exit(1);
       }
     }
     tracked = allTracked.filter(t => itemFilters.has(t.key));
@@ -493,19 +547,29 @@ async function main() {
     });
   }
 
-  const items = {};
-  for (const entry of allTracked) {
-    items[entry.key] = refreshedByKey.get(entry.key) ?? existingItems?.[entry.key];
+  let output;
+  if (existingIndex) {
+    output = mergePartialRefreshIndex({
+      existingIndex,
+      allTracked,
+      refreshedByKey,
+      cacheTarget,
+      today: generatedDate,
+    });
+  } else {
+    const items = {};
+    for (const entry of allTracked) {
+      items[entry.key] = refreshedByKey.get(entry.key);
+    }
+    output = {
+      schemaVersion: 2,
+      generatedBy: 'scripts/refresh-parity-ledger.mjs',
+      generatedDate,
+      cacheTarget,
+      itemCount: allTracked.length,
+      items,
+    };
   }
-
-  const output = {
-    schemaVersion: 2,
-    generatedBy: 'scripts/refresh-parity-ledger.mjs',
-    generatedDate,
-    cacheTarget,
-    itemCount: allTracked.length,
-    items,
-  };
 
   if (dryRun) {
     console.log(JSON.stringify(output, null, 2));
@@ -513,7 +577,7 @@ async function main() {
     mkdirSync(path.dirname(outPath), { recursive: true });
     writeFileSync(outPath, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
     console.log(
-      `Refreshed ${outPath}: ${tracked.length}/${allTracked.length} parity-tracked item(s) updated (${generatedDate}, cache ${cacheTarget ?? 'unknown'}).`,
+      `Refreshed ${outPath}: ${tracked.length}/${allTracked.length} parity-tracked item(s) updated (${output.generatedDate}, cache ${output.cacheTarget ?? 'unknown'}).`,
     );
   }
 }

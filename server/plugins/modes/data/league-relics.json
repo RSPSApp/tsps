@@ -236,7 +236,7 @@
       "_saving": "Wiki: the torstol potion (unf) of super combat potions and anti-venom+ is saved like a secondary; crystal dust (divine potions) never is.",
       "alsoSaved": ["torstolvial"], "neverSaved": ["prif_crystal_shard_crushed"]
     },
-    "_economyComment": "The economy and farming relics (docs/leagues.md). Wiki numbers unless marked ours: what a coin shop sells comes noted whenever it can be (the Wiki's toggle has no button in this shop interface: ours, always on); the coins offering repeats at the bone altars' own pace; Farmer's Fortune's 25 times faster harvesting is 25 picks an action, its tripled yield keeps the usual Farming XP per pick (the Wiki gives no XP rule), and its kept seed's message is ours; Pocket Kingdom's approval is held at the kingdom's maximum (127, 100%), and its Check wording is ours.",
+    "_economyComment": "The economy and farming relics (docs/leagues.md). Wiki numbers unless marked ours: what a coin shop sells comes noted whenever it can be while the shop's Noted items toggle is on (ShopNoting.LeagueRelics.js, Leagues V recordings); the coins offering repeats at the bone altars' own pace; Farmer's Fortune's 25 times faster harvesting is 25 picks an action, its tripled yield keeps the usual Farming XP per pick (the Wiki gives no XP rule), and its kept seed's message is ours; Pocket Kingdom's approval is held at the kingdom's maximum (127, 100%), and its Check wording is ours.",
     "fireSale": { "league": 4, "key": "fire-sale", "currency": "COINS" },
     "goldenGod": {
       "league": 5, "key": "golden-god", "currency": "COINS", "coinMultiplier": 1.15, "keepChance": 0.65,

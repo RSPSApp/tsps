@@ -306,13 +306,22 @@ function createMaledictus(api, core, { inCaves, surge }) {
     // recipient (rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt, 241/900071.txt).
     const centre = Math.floor(npc.getSize() / 2);
     const lootAt = npc.getLocation().clone().add(centre, centre);
-    give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1, false, topTracked, lootAt);
+    // Chat order as captured (all four solo kills, 241/900071): the surge line, the "Valuable drop" lines, the collection
+    // log line, the packs' lines, then the emblem or totem to the other players. Only the emblem or totem and the packs
+    // are announced ("received a drop"), the emblem or totem to the other players only, the dragon rolls to no one.
+    const unique = Math.random() < 0.5 ? EMBLEM : TOTEM;
     const boost = Revenants.dropBoost(top, NAME);
     const avarice = Avarice.wearsAvarice(top); // the top damager's own amulet; the emblem or totem and the others' supplies stay unnoted
+    const rolled = [];
     for (let roll = 0; roll < 2; roll++) {
-      for (const drop of rollDrops({ npcId: 7940, combat: 135, skulled: top.isSkulled(), random: Math.random, boost }).slice(1)) {
-        give(watchers, top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt);
-      }
+      rolled.push(...rollDrops({ npcId: 7940, combat: 135, skulled: top.isSkulled(), random: Math.random, boost }).slice(1));
+    }
+    surge.grant(top);
+    const valued = [{ itemId: unique, amount: 1 }, ...rolled.map((drop) => ({ itemId: drop.itemId, amount: drop.amount }))];
+    api.emitCustomEvent("drops:received", { player: top, source: NAME, drops: valued }); // the loot notifications setting
+    give([], top, unique, 1, false, topTracked, lootAt);
+    for (const drop of rolled) {
+      give([], top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt);
     }
     const supplies = (player, bucket) => {
       give(watchers, player, BLIGHTED_RESTORE, 1, false, bucket);
@@ -323,12 +332,12 @@ function createMaledictus(api, core, { inCaves, surge }) {
     const others = rest.filter((player) => player.isRegistered());
     if (others.length === 0) supplies(top, topTracked);
     api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
-    surge.grant(top);
     for (const player of others) {
       const restTracked = [];
       supplies(player, restTracked);
       api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });
     }
+    announce(rest, top, unique, 1);
   }
 
   return { MaledictusCombat, onRevenantKilled, spawn, rememberDamagers, dropLoot, nextAttack, tileSpell };

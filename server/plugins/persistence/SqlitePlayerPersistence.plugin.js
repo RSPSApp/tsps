@@ -274,6 +274,8 @@ class SqlitePlayerPersistence extends PlayerPersistence {
       { kind: "row", json: copy.json },
       { kind: "history", json: copy.json, reason: ROLLBACK_REASON },
     ]);
+    // A login pending for the name reads the rolled-back save as it enters (PlayerPersistence.writtenOfflineSince).
+    this.noteOfflineWrite(username);
     return { snapshot: copy.snapshot, pending: false };
   }
 

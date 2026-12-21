@@ -80,7 +80,8 @@ export abstract class PlayerPersistence {
         return (PlayerPersistence.lastOfflineWrite.get(this.offlineKey(username)) ?? -1) > mark;
     }
 
-    private noteOfflineWrite(username: string): void {
+    /** A backend writing a save other than through updateOffline (a rollback) records it here too. */
+    protected noteOfflineWrite(username: string): void {
         PlayerPersistence.lastOfflineWrite.set(this.offlineKey(username), ++PlayerPersistence.offlineWrites);
     }
 

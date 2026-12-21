@@ -2001,7 +2001,13 @@ export class ClientConnection {
       // Written offline (updateOffline) after the login read it: that write is kept, not overwritten by the next save.
       try {
         const fresh = GameConstants.PLAYER_PERSISTENCE.load(pending.username, pending.profile);
-        if (fresh) pending.save = fresh.isUnmade?.() === true ? null : fresh;
+        if (fresh?.isUnmade?.() === true) {
+          pending.save = null;
+          // As at the password check: an unmade save's remembered logins go across.
+          pending.loginTokens ??= readLoginTokens(fresh.attributes?.[LOGIN_TOKENS_ATTRIBUTE], Date.now());
+        } else if (fresh) {
+          pending.save = fresh;
+        }
       } catch (error) {
         console.error(`[login] failed to reload ${pending.username}`, error);
         this.releasePendingName();

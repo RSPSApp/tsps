@@ -110,3 +110,40 @@ test("a login with no offline write since its password check enters on the save 
   }
   assert.equal(reads, 0, "no second read");
 });
+
+const setMark = (name, value) => GameConstants.PLAYER_PERSISTENCE.updateOffline(name, (save) => {
+  save.attributes = { ...(save.attributes ?? {}), [MARK]: value };
+}, "test");
+
+test("a rollback while a login is pending is the save the player enters with", async () => {
+  const name = "racer3";
+  await logout(await enter(await passwordChecked(name), name));
+  await setMark(name, 5);
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+  const [five] = GameConstants.PLAYER_PERSISTENCE.listSnapshots(name, 1);
+  await setMark(name, 9);
+  const login = await passwordChecked(name);
+  assert.equal(GameConstants.PLAYER_PERSISTENCE.restoreSnapshot(name, five.id).pending, false);
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+  const player = await enter(login, name);
+  const has = player.getAttribute(MARK);
+  await logout(player);
+  assert.deepEqual([has, markOf(name)], [5, 5], "entered with the rolled-back save, and saved it");
+});
+
+test("a save unmade while a login is pending enters as a new character with its remembered logins", async () => {
+  const { LOGIN_TOKENS_ATTRIBUTE } = require("../dist/net/login/LoginTokens");
+  const name = "racer4";
+  await logout(await enter(await passwordChecked(name), name));
+  const remembered = [{ hash: "c".repeat(64), lastUsed: Date.now() }];
+  await setMark(name, 3);
+  await GameConstants.PLAYER_PERSISTENCE.updateOffline(name, (save) => {
+    save.attributes = { ...(save.attributes ?? {}), [LOGIN_TOKENS_ATTRIBUTE]: remembered };
+  }, "test");
+  const login = await passwordChecked(name);
+  await GameConstants.PLAYER_PERSISTENCE.updateOffline(name, (save) => save.unmake(), "test");
+  const player = await enter(login, name);
+  const state = [player.getAttribute(MARK) ?? null, (player.getAttribute(LOGIN_TOKENS_ATTRIBUTE) ?? []).map(({ hash }) => hash)];
+  await logout(player);
+  assert.deepEqual(state, [null, [remembered[0].hash]], "a new character, still remembered");
+});

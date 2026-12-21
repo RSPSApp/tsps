@@ -69,14 +69,17 @@ function roomRotation(gridX, gridY, random) {
   return randomInt(random, 4);
 }
 
-/** Demi-bosses wait in the three middle rooms of each side of the rim. */
+/**
+ * Wiki (The Gauntlet, changes of 22 July 2026): demi-bosses can be in any edge or corner room, and the
+ * north-, east-, south- and west-most rooms from the centre always hold one.
+ */
 function isDemiBossRoom(gridX, gridY) {
-  const rimX = gridX === 0 || gridX === GRID - 1;
-  const rimY = gridY === 0 || gridY === GRID - 1;
-  if (rimX) return gridY >= 2 && gridY <= 4;
-  if (rimY) return gridX >= 2 && gridX <= 4;
-  return false;
+  return gridX === 0 || gridY === 0 || gridX === GRID - 1 || gridY === GRID - 1;
 }
+
+/** The rim rooms straight out from the centre, which always hold a demi-boss (22 July 2026). */
+const GUARANTEED_DEMI_ROOMS = [[CENTRE, GRID - 1], [GRID - 1, CENTRE], [CENTRE, 0], [0, CENTRE]];
+const DEMI_BOSS_ROOMS = 6;
 
 /** The plan of a run's maze: what each room is, before any of it is drawn. */
 function planLayout(random) {
@@ -103,12 +106,14 @@ function planLayout(random) {
     }
     rooms.push(column);
   }
-  // Six demi-boss rooms: each kind twice (Near-Reality; the Wiki lists the three kinds).
-  const candidates = rooms.flat().filter((room) => isDemiBossRoom(room.gridX, room.gridY));
-  for (const kind of [...DEMI_BOSSES, ...DEMI_BOSSES]) {
-    const [room] = candidates.splice(randomInt(random, candidates.length), 1);
-    room.demiBoss = kind;
-  }
+  // Six demi-boss rooms, each kind twice (Near-Reality; the Wiki's 2 July 2020 count, which the 22 July 2026
+  // update left as it was). Four of them are the guaranteed rooms; the other two are any other rim room.
+  const chosen = GUARANTEED_DEMI_ROOMS.map(([x, y]) => rooms[x][y]);
+  const others = rooms.flat().filter((room) => isDemiBossRoom(room.gridX, room.gridY) && !chosen.includes(room));
+  while (chosen.length < DEMI_BOSS_ROOMS) chosen.push(...others.splice(randomInt(random, others.length), 1));
+  // The kinds stay random (22 July 2026: "the specific demi-bosses that you encounter will still be random").
+  const kinds = [...DEMI_BOSSES, ...DEMI_BOSSES];
+  for (const room of chosen) room.demiBoss = kinds.splice(randomInt(random, kinds.length), 1)[0];
   return { start, rooms };
 }
 

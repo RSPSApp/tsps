@@ -18,6 +18,20 @@ module.exports = function createScript(api) {
   /** A variant of someone's own page. */
   const pageSteps = (page, name) => loadTranscripts(api)?.[page]?.variants?.[name] ?? [];
 
+  /** Every step id on the quest's page. */
+  function stepIds() {
+    const ids = new Set();
+    const collect = (node) => {
+      if (Array.isArray(node)) return node.forEach(collect);
+      if (!node || typeof node !== "object") return;
+      if (typeof node.id === "string") ids.add(node.id);
+      collect(node.steps);
+      collect(node.options);
+    };
+    collect(Object.values(loadTranscripts(api)?.[PAGE]?.variants ?? {}).flat());
+    return ids;
+  }
+
   const words = (step) => step?.player ?? step?.text ?? "";
 
   function find(steps, test) {
@@ -71,6 +85,6 @@ module.exports = function createScript(api) {
   }
   api.onCustomEvent("npc-dialogue:action", handleAction);
 
-  return { variant, pageSteps, pick, under, run, wait, say, box, play, talk, speak, words };
+  return { variant, pageSteps, stepIds, pick, under, run, wait, say, box, play, talk, speak, words };
 };
 module.exports.PAGE = PAGE;

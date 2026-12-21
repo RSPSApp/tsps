@@ -187,7 +187,8 @@ const FEMALE_ADDRESS_WORDS = new Set([
 
 /** The gender an alternative addresses, or null when it addresses neither or both. */
 function genderedForm(text) {
-  const words = String(text).toLowerCase().match(/[a-z']+/g) ?? [];
+  // "He's", "Sir's": the word without its ending.
+  const words = (String(text).toLowerCase().match(/[a-z']+/g) ?? []).map((word) => word.replace(/'s$/, ""));
   const male = words.some((word) => MALE_ADDRESS_WORDS.has(word));
   const female = words.some((word) => FEMALE_ADDRESS_WORDS.has(word));
   return male === female ? null : male ? "male" : "female";

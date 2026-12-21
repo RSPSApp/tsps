@@ -57,6 +57,9 @@ const PATROLS = Object.freeze({
 });
 
 const SPELL = Object.freeze({ cast: 108, travel: 109, impact: 110, smoke: 188, sounds: [[127, 0], [126, 100]] });
+/** The guards' idle lines come only as a leg starts, about one start in twelve over both recordings (the rate is ours). */
+const MUTTER_CHANCE = 1 / 12;
+const RAT_HUNT = 491;
 const SPOTTED = "You've been spotted and teleported a small distance away.";
 const HALT = "Halt thief!";
 const GUEST_CRY = "A Thief!";
@@ -86,10 +89,17 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
   const checkpoint = (player) => Number(player.getAttribute(ATTRIBUTE.CHECKPOINT)) || 0;
   const reach = (player, value) => { if (checkpoint(player) < value) player.setAttribute(ATTRIBUTE.CHECKPOINT, value); };
 
+  /** Stands the player still, the click they were walking to forgotten. */
+  function halt(player) {
+    const movement = player.getMovementQueue();
+    movement.walkToReset();
+    movement.reset().setBlockMovement(true);
+  }
+
   /** The screen goes dark, the player is moved three ticks on and it clears again (ticks 990-996 of 1003249). */
   function carry(player, tile, arrived) {
     away.add(player);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    halt(player);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
       player.getMovementQueue().setBlockMovement(false);
@@ -111,7 +121,7 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
 
   function spotted(player, npc, cry) {
     away.add(player);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    halt(player);
     npc.getMovementQueue().reset();
     npc.setPositionToFace(player.getLocation());
     npc.forceChat(cry);
@@ -166,9 +176,12 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
 
   // ---- the rounds ----
 
+  const mutters = talk.variant("jimmy-dazzler-s-task-at-the-manor-guards")[0].options.map((option) => option.steps[0].text);
+
   function patrol(npc) {
     const round = PATROLS[npc.getId()];
     if (!round) return;
+    if (World.getProcessCycle() % LEG_TICKS === 0 && Math.random() < MUTTER_CHANCE) npc.forceChat(mutters[Math.floor(Math.random() * mutters.length)]);
     if (!npc.isScriptedMovement()) npc.setScriptedMovement(true);
     const clock = World.getProcessCycle(), leg = Math.floor(clock / LEG_TICKS);
     const tile = ([x, y]) => new Location(2800 + x, 5000 + y, npc.getLocation().getZ());
@@ -192,8 +205,9 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
     }
     postLeave(mobile) { if (mobile.isPlayer()) winks.delete(mobile); }
     canTeleport() { return null; }
+    getMusicTrack() { return RAT_HUNT; }
   }
-  api.registerArea(new Mansion([new api.core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY)]));
+  api.registerArea(new Mansion([0, 1].map((plane) => new api.core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, plane))));
 
   // ---- its gates and trellises ----
 

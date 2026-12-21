@@ -113,7 +113,7 @@ function press(event) {
   if (action !== 1) return;
   const state = pending.get(player);
   if (!active(player, state)) {
-    pending.delete(player);
+    leave(player);
     // Only close the exact mount we opened, never a replacement UI.
     if (state && player.getInterfaceId() === GROUP
         && player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET) === state.mount) {
@@ -184,23 +184,25 @@ function line(event) {
   }
 }
 
+/** Leaves the naming. The quest is done however that happens (recording 1003249 tick 6649 closed it without a name). */
+function leave(player) {
+  const finish = pending.get(player)?.finish;
+  pending.delete(player);
+  if (finish) queueMicrotask(() => { if (player.isRegistered?.() !== false) finish(); });
+}
+
 function closed({player, interfaceId}) {
-  if (interfaceId === GROUP) {
-    // The quest is done however its naming is left (recording 1003249 tick 6649 closed it without a name).
-    const finish = pending.get(player)?.finish;
-    pending.delete(player);
-    if (finish) queueMicrotask(() => { if (player.isRegistered?.() !== false) finish(); });
-  }
+  if (interfaceId === GROUP) leave(player);
   const state = continuations.get(player);
   if (state?.owner && player.getDialogueManager().getOwner() !== state.owner) clearContinuation(player, false);
 }
 function changed({player, previousId, interfaceId}) {
-  if (previousId === GROUP && interfaceId !== GROUP) pending.delete(player);
+  if (previousId === GROUP && interfaceId !== GROUP) leave(player);
 }
 function opened({player, targetUid}) {
   const state = pending.get(player);
   if (state && targetUid === MAIN_MODAL_TARGET
-      && player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET) !== state.mount) pending.delete(player);
+      && player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET) !== state.mount) leave(player);
   if (targetUid === MAIN_MODAL_TARGET) clearContinuation(player, true);
 }
 function movement({player}) {
@@ -209,12 +211,12 @@ function movement({player}) {
   if (!state) return;
   const ours = player.getInterfaceId() === GROUP
     && player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET) === state.mount;
-  pending.delete(player);
+  leave(player);
   if (ours) player.getPacketSender().sendInterfaceRemoval();
 }
 function movementInput(event) { if (event.packet?.active === true) movement(event); }
 function closeInput({player}) {
-  if (player?.getInterfaceId?.() === GROUP) pending.delete(player);
+  if (player?.getInterfaceId?.() === GROUP) leave(player);
   if (player) clearContinuation(player, true);
 }
 function choice({player}) { if (player) clearContinuation(player, true); }
@@ -237,4 +239,5 @@ module.exports = function attachCatNaming(pluginApi, options) {
   api.onCustomEvent('npc-dialogue:choice', choice);
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(logout);
+  return { open };
 };

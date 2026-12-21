@@ -38,6 +38,8 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const POX = new Set([N.POX, N.POX_2]);
   const MONEY_BOWL = 6230;
   const accepted = new WeakSet();
+  /** The page's own step ids: the Apothecary plays the quest's steps from a menu on his own page. */
+  const ownSteps = talk.stepIds();
 
   const held = (player, id, amount = 1) => player.getInventory().getAmount(id) >= amount;
   const owned = (player, id) => Bank.owns(player, id);
@@ -159,8 +161,10 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
 
   const CONDITIONS = {
     "li-06O": (player) => held(player, I.CAT_TRAINING_MEDAL) || held(player, I.CAT_TRAINING_MEDAL_2),
-    ISEuKW: speaks, _XnXUZ: speaks, rRPak0: speaks, BhFO88: speaks,
-    "22paRj": not(speaks), "4BWQj8": not(speaks), N9Bofo: not(speaks), YmvVQG: not(speaks),
+    qPzFE2: speaks, _XnXUZ: speaks, rRPak0: speaks, BhFO88: speaks,
+    p6XN7V: not(speaks), "4BWQj8": not(speaks), N9Bofo: not(speaks), YmvVQG: not(speaks),
+    W34JbN: (player) => cats.follower(player) !== null, vBRIIK: (player) => cats.follower(player) === null,
+    SmLs0E: (player) => holdsAll(player, poisonParts),
     "69pSR8": (player) => state.ratsCaught(player) > 0,
     pLdpkw: (player) => state.ratsCaught(player) === 0,
     zR3O1D: full, BYgsaP: full,
@@ -190,20 +194,14 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     "P-9UZj": ingredients(false, false, true), "7MacdK": ingredients(true, false, true), qHPXZ9: ingredients(true, true, false),
     "6XvDHd": ingredients(false, true, true),
   };
-  /** Conditions the recordings added to the page, by their words. */
-  const CONDITION_WORDS = {
-    "If the player's cat is following them:": (player) => cats.follower(player) !== null,
-    "If the player's cat is in their inventory:": (player) => cats.follower(player) === null,
-    "If the player has a vial, kwuarm, and red spiders' eggs in their inventory:": (player) => holdsAll(player, poisonParts),
-  };
 
-  function answerCondition({ player, stepId, text }) {
+  function answerCondition({ player, stepId }) {
     if (!player) return null;
     if (stepId === APOTHECARY_TOPIC_CONDITION) {
       const stage = state.stage(player);
       return stage === STAGE.POX_POISONED || stage === STAGE.HAS_ANTIPOISON || stage >= STAGE.COMPLETE;
     }
-    const answer = CONDITIONS[stepId] ?? CONDITION_WORDS[text];
+    const answer = CONDITIONS[stepId];
     return answer ? Boolean(answer(player)) : null;
   }
 
@@ -301,7 +299,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     VYB0Uo: (player) => { if (!hasPole(player)) giveReward(player, EMPTY_POLE, 1); },
     "9yRU1Y": giveDirections,
     kbru9o: (player, event) => animate(event.npc, CacheDefinitions.getSeqId(CAST_SEQ)),
-    YtwZ2O: mixPoison,
+    YtwZ2O: mixPoison, DenKMw: mixPoison,
     MJKZu1: mixCure,
     RCYv7q: (player) => { player.getInventory().deleteNumber(I.CAT_ANTIPOISON, 1); },
   };
@@ -322,7 +320,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   function handleAction(event) {
     const { player, stepId, text } = event;
     if (!player || typeof stepId !== "string") return;
-    if (event.playing?.page !== PAGE) {
+    if (event.playing?.page !== PAGE && !ownSteps.has(stepId)) {
       if (/^You are handed the rat pits manual/.test(text ?? "")) handManual(event);
       return ownPageAction(event);
     }
@@ -341,7 +339,6 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     event.box = { statement: true };
     if (/^You are handed the rat pits manual/.test(text ?? "")) return handManual(event);
     if (HANDED[stepId]) HANDED[stepId](player, event);
-    else if (/^You hand Jack the ingredients/.test(text ?? "")) mixPoison(player);
     else if (stepId === "3-zmem") api.emitCustomEvent("pets:train-wily-cat", { player, trained: false });
   }
 
@@ -350,8 +347,10 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     if (!owned(event.player, MANUAL)) giveReward(event.player, MANUAL, 1);
   }
 
-  /** After the quest, on her own page: "Can you train my cat for me?". */
-  function ownPageAction({ player, stepId }) {
+  /** The snake charmer's trance is a message box (1003249 tick 5527); after the quest Felkrash trains on her own page. */
+  function ownPageAction(event) {
+    const { player, stepId } = event;
+    if (stepId === "gIPxjQ") event.box = { statement: true };
     if (stepId === "_ltgrJ" && state.stage(player) >= STAGE.COMPLETE) api.emitCustomEvent("pets:train-wily-cat", { player, trained: false });
   }
 

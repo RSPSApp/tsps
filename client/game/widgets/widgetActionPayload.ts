@@ -146,9 +146,10 @@ export function resolveWidgetIdentifiers(
  *   the client gives it. Script 228's steelborder X (cc child 11) is triggered this way on Esc (its
  *   onKey, script 8184), which live sends as the frame component with sub 11 (rsprox 3275).
  * - Only an op the component's transmit flags enable goes out (the cache's, or the server's
- *   if_setevents), as for a click. The Grid Master grid's onLoad (script 8093) triggers "Close" on
- *   a throwaway child at slot 0 of that same frame each time it opens; live enables OP1 on slot 11
- *   only, so that one never reaches the server.
+ *   if_setevents), as for a click. With no Grid Master event active (bit 3 of varp
+ *   feature_flags_cached clear), the grid's onLoad (script 8093) triggers "Close" on a throwaway
+ *   child at slot 0 of that same frame; live enables OP1 on slot 11 only, so it never reaches the
+ *   server.
  */
 export function triggeredOpPayload(
     widgetManager: WidgetManager | undefined,

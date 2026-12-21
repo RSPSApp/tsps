@@ -19,6 +19,9 @@ const FRAME = (GRID << 16) | 3;
 const X_SLOT = 11;
 const FLOATER = (161 << 16) | 18;
 const OP1 = 1 << 1;
+/** varp feature_flags_cached: bit 3 is the Grid Master event, which Grid.sync sends before the grid opens. */
+const FEATURE_FLAGS = 4920;
+const EVENT_ACTIVE = 1 << 3;
 
 const { vm } = createCacheVm();
 const wm = vm.context.widgetManager;
@@ -41,16 +44,19 @@ const deps: any = {
     executeScriptListener: (widget: any, args: any[], event: any) => vm.runScriptEvent({ args, widget, ...event }),
 };
 
-/** Opens the grid as the server does (if_opensub, then live's if_setevents); returns the X. */
-function openGrid(serverFlags = true) {
+/** Opens the grid as the server does (the event's feature flag, if_opensub, then live's if_setevents). */
+function openSub(eventActive: boolean) {
+    vm.context.varManager.setVarp(FEATURE_FLAGS, eventActive ? EVENT_ACTIVE : 0);
     wm.resize(765, 503);
     wm.setRootInterface(161);
     wm.openSubInterface(FLOATER, GRID, 1);
     assert.equal(vm.lastError, null, "the grid's onLoad (script 8093) runs");
+}
+
+/** Opens the grid with the event active, so 8093 draws the frame itself (steelborder, script 228); returns the X. */
+function openGrid(serverFlags = true) {
+    openSub(true);
     if (serverFlags) wm.setWidgetFlagsByKey(FRAME, X_SLOT, OP1);
-    // 8093 hands the frame to its throwaway's onOp (script 8094), which draws it with script 228.
-    vm.run(vm.context.loadScript(228), [FRAME, 2], ["Grid Master"]);
-    assert.equal(vm.lastError, null);
     const x = wm.getWidgetByUid(FRAME)?.children?.[X_SLOT];
     assert.deepEqual([x?.fileId, x?.childIndex, x?.actions?.[0]], [-1, X_SLOT, "Close"], "228 makes the X as cc child 11");
     assert.notEqual(x.uid >>> 0, FRAME, "the client gives it a runtime uid of its own");
@@ -70,11 +76,19 @@ beforeEach(() => {
     vm.context.varManager.setVarbit(4681, 1);
 });
 
-test("opening the grid sends nothing: 8093's own Close trigger is on slot 0, which no flag enables", () => {
-    wm.setWidgetFlagsByKey(FRAME, X_SLOT, OP1);
+test("opening the grid triggers and sends nothing", () => {
     packets.length = 0;
     openGrid();
     assert.equal(packets.length, 0);
+});
+
+test("with no event active, 8093's Close trigger on its throwaway slot 0 stays in the client", () => {
+    packets.length = 0;
+    openSub(false);
+    wm.setWidgetFlagsByKey(FRAME, X_SLOT, OP1);
+    const children = wm.getWidgetByUid(FRAME)?.children ?? [];
+    assert.deepEqual(children.map((child: any) => child?.actions?.[0]), ["Close"], "only the throwaway, at slot 0");
+    assert.equal(packets.length, 0, "slot 0 has no op enabled");
 });
 
 test("Esc on the Grid Master grid clicks its X as bingo_overlay:frame, sub 11", () => {

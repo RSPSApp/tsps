@@ -327,7 +327,7 @@ function gridTrigger(event) {
   }
   if (event.buttonId === CLOSE_COMPONENT && Common.isPlaying(event.player)) {
     event.handled = true;
-    // Only the X (slot 11): the grid's onLoad (script 8093) also triggers Close on a throwaway slot 0.
+    // Only the X (slot 11), the one slot live enables (rsprox 3275).
     if (Number(event.slot) !== CLOSE_SLOT) return;
     event.player.getPacketSender().closeInterface(GROUP);
     return;

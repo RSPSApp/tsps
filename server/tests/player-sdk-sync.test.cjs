@@ -237,6 +237,10 @@ test("a mirror that loses its place in the stream starts again from a fresh one,
     const view = ClientView.track(me, core.World);
     tick(2);
     view.scene.sync = Scene.newScene().sync; // its decoders forget where they were: the next sync cannot be read
+    // It walks a tile, so the next syncs carry a move the forgotten decoders cannot place (an idle bot is synced every
+    // BOT_IDLE_FLUSH_STRIDE ticks, and a sync with nothing in it can happen to decode even from a fresh start).
+    me.getMovementQueue().reset?.();
+    me.getMovementQueue().requestWalk?.(new core.Location(me.getLocation().getX() + 1, me.getLocation().getY(), 0), false);
     tick(4);
     assert.equal(failures.length, 1, "one failure, logged once");
     assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "the scene is back");

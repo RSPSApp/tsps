@@ -1068,31 +1068,58 @@ export class Combat {
     public getLastDamage(): TickStopwatch { return this.lastDamage; }
 
     /**
-     * A player's attack on this NPC, on the tick it is made, before it lands (rsprox 241/1001421: a giant
-     * spider faces the caster the tick after the t7249 cast and turns on them the tick after the t7262
-     * one; both spells land 3-4 ticks later). From outside the aggression range it starts a retreat
-     * from them; from inside it, it ends a retreat from a player and the NPC fights back.
+     * A player's magic attack on this NPC that splashed, on the tick it is cast. A splash never lands, and
+     * live reacts to it the tick after the cast (rsprox 241/1001421: a giant spider faces the caster at
+     * t7250 after the t7249 splash, and turns on them at t7263 after the t7262 one, cast from inside its
+     * range). Every other attack is reacted to when it lands (CombatFactory.handleRetaliation).
      * docs/npc-retreat.md.
      */
-    public onPlayerAttack(player: Mobile): void {
+    public onPlayerSplash(player: Mobile): void {
         if (!this.character.isNpc() || !player.isPlayer()) return;
         const npc = this.character.getAsNpc();
-        if (this.retreatExempt() || npc.hasFlag("combat:keep-target") || npc.getPrivateArea() != null) return;
-        if (npc.isDyingFunction() || npc.getHitpoints() <= 0) return;
         const coordinator = npc.getMovementCoordinator();
-        const outside = this.isOutsideAggressionRange(player);
-        if (coordinator.getCoordinateState() === CoordinateState.RETREATING) {
-            if (coordinator.getRetreatTarget() == null) return;
-            if (outside) {
-                coordinator.retreatFrom(player);
-                return;
-            }
-            coordinator.endRetreat();
-            CombatFactory.handleRetaliation(player, npc);
-            return;
+        const wasRetreating = coordinator.isPlayerRetreat();
+        if (this.retreatReaction(player) && wasRetreating) CombatFactory.handleRetaliation(player, npc);
+    }
+
+    /**
+     * The retreat rules for an attack from `player` reaching this NPC: a hit landing (handleRetaliation,
+     * through NPCMovementCoordinator.resolveRetreatOnHit) or a splash (onPlayerSplash). From outside the
+     * aggression range it starts a retreat from them, or renews one, also turning a walk home for range
+     * into one (Wiki Retreat: "Retreat mode is initiated by attacking an NPC from outside the aggression
+     * range"). From inside it, it ends a retreat from a player and the NPC fights back. A wolf shot from
+     * out of range walks its own way until the arrow lands, then steps away (235/03888 t290 -> 294); a
+     * tortured soul retreating from an archer turns on them when the arrow shot from inside its range
+     * lands (231/00377 t2282 -> 2286). Any other retreat (low hitpoints, a leash) ignores hits, as before.
+     * @return whether the NPC may fight back.
+     */
+    public retreatReaction(player: Mobile): boolean {
+        const npc = this.character.getAsNpc();
+        const coordinator = npc.getMovementCoordinator();
+        const retreating = coordinator.getCoordinateState() === CoordinateState.RETREATING;
+        if (!this.retreatApplies(player)) return !retreating;
+        if (retreating && !coordinator.isPlayerRetreat()) return false;
+        if (this.isOutsideAggressionRange(player)) {
+            // One already fighting someone else keeps that fight.
+            if (!retreating && this.target != null && this.target !== player) return true;
+            coordinator.retreatFrom(player);
+            return false;
         }
-        // One already fighting someone else keeps that fight: its hit-landing retaliation decides.
-        if (outside && (this.target == null || this.target === player)) coordinator.retreatFrom(player);
+        if (retreating) coordinator.endRetreat();
+        return true;
+    }
+
+    /**
+     * Whether retreat mode applies to this NPC attacked by `player`: not dark-lured or "combat:no-retreat",
+     * not "combat:no-retaliate" (a Castle Wars barricade never moves), not "combat:keep-target", not in a
+     * private area, and alive.
+     */
+    private retreatApplies(player: Mobile): boolean {
+        if (!this.character.isNpc() || !player.isPlayer()) return false;
+        const npc = this.character.getAsNpc();
+        if (this.retreatExempt() || npc.hasFlag("combat:no-retaliate") || npc.hasFlag("combat:keep-target")) return false;
+        if (npc.getPrivateArea() != null) return false;
+        return !npc.isDyingFunction() && npc.getHitpoints() > 0;
     }
 
     /**
@@ -1138,11 +1165,11 @@ export class Combat {
         // fighting it, or can be reached at all (a safespot), does not matter: a safespotted NPC
         // keeps its target for as long as the target stands in range (#6297). The footprint
         // already extends `size - 1` north and east.
-        // A target that walked out of range lets the NPC go home. Being attacked from out of range
-        // is a retreat away from the player instead (onPlayerAttack, resolveRetreatOnHit, #8831):
+        // A target that walked out of range lets the NPC go home. Being attacked from out of range,
+        // on the way or before, is a retreat away from the player instead (retreatReaction, #8831):
         // every recording of the step-away starts with such an attack, none with a target running off.
         if (this.isOutsideAggressionRange(target, method)) {
-            coordinator.setCoordinateState(CoordinateState.RETREATING);
+            coordinator.walkHomeOutOfRange();
             return true;
         }
         return false;
@@ -1337,7 +1364,6 @@ export class Combat {
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
         CombatFactory.interruptMonsterFight(this.character, target);
-        if (this.character.isPlayer() && target.isNpc()) target.getCombat().onPlayerAttack(this.character);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));
@@ -1389,6 +1415,10 @@ export class Combat {
         }
         for (const hit of hits) CombatFactory.addPendingHit(hit);
         if (hits.length === 0) this.holdTargetWithoutHit(target);
+        if (this.character.isPlayer() && target.isNpc() && method.type() === CombatType.MAGIC && hits.length > 0
+            && hits.every((hit) => !hit.isAccurate())) {
+            target.getCombat().onPlayerSplash(this.character);
+        }
 
         // Area/footprint specials strike additional targets with the same method.
         const targeting = CombatSpecial.activeTargetingFor(this.character);

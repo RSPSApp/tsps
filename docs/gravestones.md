@@ -53,8 +53,8 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 | Skotizo | 1662, 10049 | Wiki, Instance: outside the altar in the Catacombs; the exact tile is ours |
 | Echo King Black Dragon | 3067, 10254 | Wiki, Instance: a private lair's grave is beside the Lava Maze Dungeon's lever; the exact tile is ours |
 | God Wars boss rooms | Bandos 2862, 5354, 2; Armadyl 2839, 5294, 2; Saradomin 2909, 5265, 0; Zamorak 2925, 5333, 2 | Wiki, God Wars Dungeon: outside the boss room; the exact tiles are ours |
-| Alchemical Hydra | 1354, 10259 | ours; live has a retrieval service there (Orrvor quo Maten), not built |
-| Grotesque Guardians | 3426, 3541, 2 | ours; live has a retrieval service there (the Magical chest), not built |
+| Alchemical Hydra | 1354, 10259 | ours; only kept items that don't fit: the rest go to [Orrvor quo Maten](alchemical-hydra.md#item-retrieval-service) |
+| Grotesque Guardians | 3426, 3541, 2 | ours; only kept items that don't fit: the rest go to [the magical chest](#the-grotesque-guardians-magical-chest) |
 | Shellbane gryphon | 3176, 2476 | ours |
 | Tempoross | 3137, 2840 | ours: the Ruins of Unkah's dock |
 | Drift net fishing | 3729, 10294, 1 | ours |
@@ -68,6 +68,16 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 | Quest scenes in a copy of the map | the scene's own exit | ours |
 
 The other bosses' and minigames' spots are in their own docs or plugins. Quest fights not listed here still use the respawn point.
+
+### The Grotesque Guardians' magical chest
+A death on the Slayer Tower roof stores every lost item in the Magical Chest by the roof entrance (`gargboss_gravestone_retrieval`, 31675, at 3422, 3544, 2) instead of a grave, for every kind of account. It is the same service as Orrvor quo Maten's: [how it works](alchemical-hydra.md#item-retrieval-service) (`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`). What differs:
+- **The fee** is 50,000 coins (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service); about 45 recorded payments, rsprox 227/910274, 910276, 910284, 910285).
+- **The Roof Entrance refuses** a player whose items the chest still holds: "A magical force prevents you from accessing the roof. Please collect/discard your items from the magical chest first." (227/910284 t10565; the Wiki says the same). An Echo's entry is refused too.
+- **After the death:** "A magical chest has retrieved some of your items. You can collect them from it in the Slayer Tower." (56 recorded).
+- **An empty chest** says "The chest is empty, there's nothing to collect. If you died before collecting any items that were once in here, they will have been lost." (228/2222 t47).
+- **The login line** is recorded (228/2224 t0).
+- Collecting needs no task and no bell.
+- **Ours:** the refusal comes before the task check, and no line is sent when a second death loses the chest's items (neither is recorded).
 
 ## The grave (captured)
 - **The NPC:** a grave is the NPC `gravestone_default_<n>` (or `gravestone_angel_<n>`). It is the visible "Grave" (Check, Loot) only to a player whose `gravestone_visible` is n. Each live grave takes a free n from 1 to 255, and the NPC is also hidden server-side from everyone else.

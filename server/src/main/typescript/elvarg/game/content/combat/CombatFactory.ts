@@ -1861,9 +1861,10 @@ export class CombatFactory {
                     target.hasFlag?.("combat:no-retaliate") !== true;
             } else if (target.isNpc()) {
                 auto_ret = target.hasFlag?.("combat:no-retaliate") !== true
-                    // One walking home (AWAY) still fights back. One retreating from a player fights back
-                    // when hit from inside its aggression range, and otherwise retreats from the hitter;
-                    // any other retreat ignores hits (NPCMovementCoordinator.resolveRetreatOnHit, #8831).
+                    // One walking home (AWAY) still fights back. A retreat ignores hits: only an attack from
+                    // inside the aggression range ends one from a player (Combat.onPlayerAttack), and a hit
+                    // from outside it moves the retreat to the hitter (NPCMovementCoordinator
+                    // .resolveRetreatOnHit, #8831).
                     && target.getAsNpc().getMovementCoordinator().resolveRetreatOnHit(attacker);
             }
 

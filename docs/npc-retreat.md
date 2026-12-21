@@ -30,10 +30,11 @@ while it lasts. Each tick it:
 Walking back into the range doesn't end it: the spider below keeps stepping away while the caster
 runs in. It ends when:
 
-- the player attacks it from inside the range, on that attack's tick, and it fights back;
-- a hit lands from inside the range, and it fights back (`resolveRetreatOnHit`, called from
-  `CombatFactory.handleRetaliation`). A hit or an attack from outside the range keeps it retreating,
-  now from that player;
+- the player attacks it from inside the range, on that attack's tick, and it fights back. A hit
+  landing doesn't end it, wherever the player stands by then: the spider turns on the cast, before
+  it lands (`resolveRetreatOnHit`, called from `CombatFactory.handleRetaliation`; ours for a hit with
+  no attack behind it, such as a cannon's). An attack or a hit from outside the range keeps it
+  retreating, now from that player;
 - the player is gone (logged out, dead, on another plane) or past the retreat interaction range;
 - it is out of combat, it has been 8 ticks since the attack that started or renewed it (ours: this
   bridges the time until the attack lands), and the player no longer targets it. Then it walks home.
@@ -43,6 +44,9 @@ straight home (`Combat.shouldRetreat`): every recording of the step-away starts 
 outside the range, and none shows a player running off. So does a retreat from another NPC, from low
 hitpoints (`doesRetreat`) or from a content leash; those ignore hits, as before.
 
+Ours: an aggressive NPC retreating from a player hunts nobody until the retreat ends
+(`NpcAggression.runAggression`). No recording shows an aggressive NPC in retreat mode.
+
 Ours: a large NPC chooses its step from its south-west tile.
 
 ## Captures
@@ -50,12 +54,13 @@ Ours: a large NPC chooses its step from its south-west tile.
 rsprox captures, each with the player casting from outside the range. Normal worlds:
 
 - **241/1001421 t7249-7267, giant spider** (spawn 3203,3239): cast at from 3219,3240 at t7249.
-  It faces the caster from t7250, before the spell lands, and steps north-west, and west where the
-  map blocks north-west, from 3211,3240 to 3197,3246. It never goes past 7 tiles from its spawn.
+  It faces the caster from t7250, before the spell lands, and steps west, and north-west where the
+  map allows, from 3210,3241 to 3197,3246 (its t7249 step, on the cast's own tick and with no facing,
+  is its wander). It never goes past 7 tiles from its spawn.
   The caster clicks it again at t7255 and runs in: inside its range from t7259 (8, then 6, 4 and 4
   tiles from its spawn), and it keeps stepping away. They cast at t7262 from 3203,3245, and it turns
   on them at t7263, before that spell lands, then attacks. `tests/npc-retreat.test.cjs` replays the
-  caster and repeats the spider's 14 steps tile for tile.
+  caster and repeats the spider's 13 steps of t7250-7262, tick for tick.
 - **228/02316 t271-273, Barbarian Village goblin:** the caster is to its north-east; it steps
   south-west three times, then stands.
 - **236/03920 t480-483, cow:** the caster is to its north, level with it east-west; it steps

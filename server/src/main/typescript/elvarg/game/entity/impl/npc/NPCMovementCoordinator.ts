@@ -137,8 +137,9 @@ export class NPCMovementCoordinator {
      * It does not end when the player only walks back into the aggression range: the spider keeps
      * stepping away at t7259-7262 while the caster runs in to 4 tiles from its spawn. It ends when the
      * player attacks it from inside the range (onPlayerAttack: the spider turns at t7263 on the t7262
-     * cast, before the spell lands), a hit lands from there (resolveRetreatOnHit), the player is gone
-     * or past the retreat interaction range, or the NPC is out of combat, when it walks home. Ours: a large NPC steps from its south-west tile.
+     * cast, before the spell lands; a hit landing does not end it, resolveRetreatOnHit), the player is
+     * gone or past the retreat interaction range, or the NPC is out of combat, when it walks home.
+     * Ours: a large NPC steps from its south-west tile.
      */
     private processEscape(target: Mobile): void {
         const npc = this.npc;
@@ -195,21 +196,20 @@ export class NPCMovementCoordinator {
     }
 
     /**
-     * A hit from `attacker` landed while this NPC retreats. From inside the aggression range it ends
-     * the retreat and the NPC fights back (rsprox 241/1001421 t7262-7267, a giant spider; 227/1000359
-     * t2067-2069, a Varrock guard on a Leagues world). From outside it, the NPC retreats from that
-     * attacker. A retreat with no player (low hitpoints, a content leash) ignores hits as before.
+     * A hit from `attacker` landed while this NPC retreats: it does not fight back. Only an attack from
+     * inside the aggression range ends a retreat from a player, on the attack's own tick
+     * (Combat.onPlayerAttack: the spider of 241/1001421 turns at t7263 on the t7262 cast, before it
+     * lands; the t7253 splash of the cast from outside does nothing). A hit landing from outside the
+     * range retreats from that player instead. Ours: a hit with no attack of its own behind it (a
+     * cannon, a splash on a bystander) never ends one either.
      * @return whether the NPC may retaliate.
      */
     public resolveRetreatOnHit(attacker: Mobile): boolean {
         if (this.coordinateState !== CoordinateState.RETREATING) return true;
-        if (this.retreatTarget == null || !attacker.isPlayer()) return false;
-        if (this.npc.getCombat().isOutsideAggressionRange(attacker)) {
-            this.retreatTarget = attacker;
-            return false;
+        if (this.retreatTarget != null && attacker.isPlayer() && this.npc.getCombat().isOutsideAggressionRange(attacker)) {
+            this.retreatFrom(attacker);
         }
-        this.endRetreat();
-        return true;
+        return false;
     }
 
     /** Ends a retreat from a player where the NPC stands; once out of combat it walks home (AWAY). */

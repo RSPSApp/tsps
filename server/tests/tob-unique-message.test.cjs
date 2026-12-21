@@ -51,10 +51,11 @@ function actor(t) {
   return { p, c, messages };
 }
 
-function vault(t, group) {
+function vault(t, group, mode = null) {
   const party = Parties.create(group[0].p);
   for (const f of group.slice(1)) { party.apply(f.p); assert.equal(party.accept(f.p), true); }
   const raid = new Raid.Raid(party);
+  if (mode) { raid.mode = mode; raid.overallTicks = 0; }
   for (const f of group) raid.member(f.p).roomStats("VERZIK").damage = 100;
   t.mock.method(Math, "random", () => 0);
   const room = raid.buildRoom("REWARDS");
@@ -120,4 +121,79 @@ test("a unique left in the vault is announced to its finder alone at the Rewards
   for (let i = 0; i < 8; i++) step(finder);
   assert.equal(special(finder).length, 1, "the finder hears of it on claiming it");
   assert.equal(special(other).length, 0, "the party is gone; nobody else is told");
+});
+
+// Hard Mode inside the target time rolls the dust and both ornament kits; Math.random 0 makes every roll hit.
+const names = (ids) => ids.map((id) => core.ItemDefinition.forId(id).getName());
+const toldOf = (f) => special(f).map((m) => m.replace(/<[^>]*>/g, "").replace(/^.*found something special: /, ""));
+
+test("the ornament kits are told like a unique, after its line, once; the dust is not", async (t) => {
+  const a = actor(t), b = actor(t), v = vault(t, [a, b], "hard");
+  const finder = finderOf(v, a, b), other = finder === a ? b : a;
+  const I = core.ItemIdentifiers;
+  const loot = Rewards.lootOf(finder.p);
+  for (const id of [I.SANGUINE_DUST, I.SANGUINE_ORNAMENT_KIT, I.HOLY_ORNAMENT_KIT]) assert.ok(loot.some((e) => e.id === id), "rolled " + id);
+  await open(finder, v.room, v.room.slots.get(finder.p));
+  const expected = names([loot[0].id, I.SANGUINE_ORNAMENT_KIT, I.HOLY_ORNAMENT_KIT]);
+  assert.deepEqual(toldOf(finder), expected, "the unique, then each kit, to the finder");
+  assert.deepEqual(toldOf(other), expected, "and to the party");
+  await open(finder, v.room, v.room.slots.get(finder.p));
+  assert.equal(special(finder).length, 3, "reopening repeats none");
+});
+
+/** Opens the finder's chest with the engine's custom events and the loot interface watched, tick by tick. */
+async function openWatched(t, f, room, extra = () => {}) {
+  const events = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => { if (name === "collection-log:obtain" && event?.player === f.p && event.itemId !== core.ItemIdentifiers.LIL_ZIK) events.push({ item: event.itemId, step }); return emit(name, event); });
+  let step = 0, interfaceStep = -1;
+  const sender = f.p.getPacketSender(), sendInterface = sender.sendInterface.bind(sender);
+  t.mock.method(sender, "sendInterface", (id, ...rest) => { if (id === 23 && interfaceStep < 0) interfaceStep = step; return sendInterface(id, ...rest); });
+  const slot = room.slots.get(f.p), chest = room.chests[slot], at = chest.getLocation();
+  f.p.setLocation(new core.Location(at.getX(), at.getY() - 1, at.getZ())); f.p.needsPlacement = false;
+  await f.c.dispatch([{ type: "object_option", id: chest.getId(), x: at.getX(), y: at.getY(), clickType: 1, action: "Open" }]);
+  f.c.processTurnPackets();
+  for (step = 0; step < 8; step++) { await extra(step, () => interfaceStep); step_(f); }
+  return { events, interfaceStep: () => interfaceStep };
+}
+const step_ = step;
+
+test("the collection log follows the loot interface by a tick", async (t) => {
+  const a = actor(t), b = actor(t), v = vault(t, [a, b], "hard");
+  const finder = finderOf(v, a, b);
+  const r = await openWatched(t, finder, v.room);
+  const logged = r.events;
+  assert.ok(logged.length > 0, "the chest's items are logged");
+  for (const e of logged) assert.equal(e.step, r.interfaceStep() + 1, "a tick after the interface opens");
+  assert.equal(new Set(logged.map((e) => e.item)).size, logged.length, "each item once");
+});
+
+test("Take-all in the tick before the collection log still logs each item once", async (t) => {
+  const a = actor(t), b = actor(t), v = vault(t, [a, b], "hard");
+  const finder = finderOf(v, a, b);
+  const rolled = Rewards.lootOf(finder.p).map((e) => e.id).filter((id) => id !== core.ItemIdentifiers.LIL_ZIK).sort((x, y) => x - y);
+  let clicked = false;
+  const r = await openWatched(t, finder, v.room, async (step, interfaceStep) => {
+    if (!clicked && interfaceStep() >= 0) {
+      clicked = true;
+      await finder.c.dispatch([{ type: "widget_action", widgetId: (23 << 16) | 8, groupId: 23, childId: 8, buttonNum: 1 }]);
+      finder.c.processTurnPackets();
+    }
+  });
+  assert.ok(clicked, "the interface opened");
+  assert.ok(finder.p.getInventory().getFreeSlots() < 28, "Take-all moved items into the inventory");
+  assert.deepEqual(r.events.map((e) => e.item).sort((x, y) => x - y), rolled, "every item is logged, once");
+});
+
+test("a logout in the tick before the collection log still logs the chest once", async (t) => {
+  const a = actor(t), b = actor(t), v = vault(t, [a, b], "hard");
+  const finder = finderOf(v, a, b);
+  const rolled = Rewards.lootOf(finder.p).map((e) => e.id).filter((id) => id !== core.ItemIdentifiers.LIL_ZIK).sort((x, y) => x - y);
+  let out = false;
+  const r = await openWatched(t, finder, v.room, async (step, interfaceStep) => {
+    if (!out && interfaceStep() >= 0) { out = true; PM.emitPlayerLogout({ player: finder.p, username: finder.p.getUsername() }); }
+  });
+  assert.ok(out);
+  assert.deepEqual(r.events.map((e) => e.item).sort((x, y) => x - y), rolled, "every item is logged once before the loot is lost");
+  assert.equal(Rewards.lootOf(finder.p).length, 0, "the unclaimed loot is lost as ever");
 });

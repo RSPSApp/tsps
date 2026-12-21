@@ -130,7 +130,10 @@ before(async () => {
 
 test("easy: the completely supported native actions credit their tasks", () => {
   let player = createPlayer();
-  emit("cooking:success", { player, itemId: ItemIdentifiers.THIN_SNAIL_MEAT, objectId: 16641 });
+  // Slepe's copy of the range (the same loc, 3697,3360) does not count: the task names Port Phasmatys's.
+  emit("cooking:success", { player, itemId: ItemIdentifiers.THIN_SNAIL_MEAT, objectId: 16641, objectLocation: new Location(3697, 3360, 0) });
+  assert.equal(has(player, "cook-a-thin-snail-on-the-port-phasmatys-range"), false);
+  emit("cooking:success", { player, itemId: ItemIdentifiers.THIN_SNAIL_MEAT, objectId: 16641, objectLocation: new Location(3676, 3467, 0) });
   emit("slayer:task-assigned", { player, master: 2 });
   emit("tanning:done", { player, tanner: "Sbott" });
   emit("ectofuntus:worshipped", { player });

@@ -1,6 +1,6 @@
 /**
  * The noted-purchases toggle of the relics whose coin shops sell noted (Fire Sale, Golden God). Leagues V
- * recordings (227/00067-00090, about 1,000 shop opens): the cache's shop_main_init (script 1074) draws the
+ * recordings (227/00067-00090, about 120 shop opens): the cache's shop_main_init (script 1074) draws the
  * shop's "Noted items" / "Toggle" button on shopmain:note_button (300:17) through script 2461, but only
  * when its relic check (script 2288) finds a relic in the cache's league relic varbits; ours are this
  * server's catalog (virtual structs) or Grid Master's perks, which it cannot see, so the server runs

@@ -1202,7 +1202,7 @@ Animal Wrangler's Hunter and cooking ones) do not.
   here: the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
   temples, Underground Pass) are plain altars here.
 - **The Noted items toggle** (Fire Sale, Golden God; `ShopNoting.LeagueRelics.js`): Leagues V recordings
-  (227/00067 to 00090, about 1,000 shop opens) show the cache's shop_main_init (script 1074) drawing a
+  (227/00067 to 00090, about 120 shop opens) show the cache's shop_main_init (script 1074) drawing a
   "Noted items" / "Toggle" button on `shopmain:note_button` (300:17) through script 2461, with the server's
   `if_setevents shopmain:note_button 1..10 [OP1]`. The script draws it only when its relic check (scripts
   2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; this

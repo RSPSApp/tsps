@@ -299,14 +299,21 @@ function holdForPriestess(event) {
 /** What holdForPriestess never sees: untradeables (rsprox 1161 has a fire cape and a rune pouch), a looting bag's contents and the like. */
 function holdTheRest(event) {
   const { player } = event;
-  if (!diesAtShrine(player)) return;
+  if (!diesAtShrine(player)) {
+    // Also when nothing was carried, which holdForPriestess never hears of; a raid's wipe sends no "player:died".
+    if (heldItems(player)) player.setAttribute(Shared.ATTR.RETRIEVAL, null);
+    return;
+  }
   const rest = takeLost(event);
   for (const item of rest) hold(player, item);
-  if (rest.length > 0) inHandingOrder(player, event);
+  if (rest.length > 0) inCarriedOrder(player, event);
 }
 
-/** The Wiki's order for handing back: the rune pouch, the inventory, what was worn, then the looting bag's contents. */
-function inHandingOrder(player, { layout }) {
+/**
+ * Her list as recorded: the inventory (a rune pouch in its own place), what was worn, then what came out of a looting bag
+ * (rsprox 237/01161 from tick 18456; Torfinn's in 229/02785 has the pouch in its place too).
+ */
+function inCarriedOrder(player, { layout }) {
   if (!layout) return;
   const held = heldItems(player);
   const slots = [...layout.inventory, ...layout.equipment];
@@ -314,7 +321,7 @@ function inHandingOrder(player, { layout }) {
     const slot = slots.indexOf(id);
     if (slot < 0) return slots.length;
     slots[slot] = -1;
-    return isPouch(new (Shared.core().Item)(id)) ? -1 : slot;
+    return slot;
   };
   const placed = held.items.map((entry) => ({ entry, at: place(entry[0]) }));
   held.items = placed.sort((a, b) => a.at - b.at).map(({ entry }) => entry);
@@ -458,8 +465,8 @@ function finishRetrieval(player, held, refreshInterface = true, warnIfRemaining 
   return true;
 }
 
-function takeAllRetrieval(player, held, refreshInterface = true) {
-  for (const entry of held.items) takeRetrievalEntry(player, entry);
+function takeAllRetrieval(player, held, refreshInterface = true, entries = held.items) {
+  for (const entry of entries) takeRetrievalEntry(player, entry);
   return finishRetrieval(player, held, refreshInterface);
 }
 
@@ -503,6 +510,13 @@ function talkTo({ player, npc }) {
   return true;
 }
 
+/** Straight into an Ultimate Ironman's inventory, the rune pouch comes first (Wiki, Priestess Zul-Gwenwynig). */
+function pouchFirst(entries) {
+  const { Item } = Shared.core();
+  const pouch = ([id]) => isPouch(new Item(id));
+  return [...entries.filter(pouch), ...entries.filter((entry) => !pouch(entry))];
+}
+
 function collect({ player }) {
   const held = heldItems(player);
   if (!held) {
@@ -511,7 +525,7 @@ function collect({ player }) {
   }
   if (isUltimateIronman(player) || !canOpenRetrieval(player)) {
     if (!payFee(player, held)) return true;
-    takeAllRetrieval(player, held, false);
+    takeAllRetrieval(player, held, false, isUltimateIronman(player) ? pouchFirst(held.items) : held.items);
     return true;
   }
   openRetrieval(player, held);

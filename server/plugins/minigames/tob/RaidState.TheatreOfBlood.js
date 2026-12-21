@@ -738,8 +738,8 @@ class Raid {
 
   /**
    * Wiki (Theatre of Blood, Death mechanics): "Dying in the Theatre of Blood causes the contents of an Item Retrieval
-   * Service to be lost", whether or not the party goes on. Entry Mode's attempts are unlimited, and no source has one
-   * of its deaths lose anything.
+   * Service to be lost", whether or not the party goes on. It makes no exception for Entry Mode; leaving those deaths
+   * out is ours, as its attempts are unlimited. An Entry logout that ends the raid does empty them (storeAfterWipe).
    */
   loseRetrievals(player) {
     if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
@@ -948,9 +948,11 @@ class Raid {
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);
     const room = this.room;
+    // Wiki: a logout during a fight "is treated as a death", also if the others have won it since. Not done at the
+    // logout: an escape crystal still makes that one safe at login (returnAfterLogout).
+    if (away.fight) this.loseRetrievals(player);
     if (away.fight && room?.isStarted()) {
       this.member(player).roomKey = room.key;
-      this.loseRetrievals(player); // a logout in a fight is a death
       this.jail(player, room);
       // Finishing logging in lifts movement blocks, so the jail takes hold again a tick on.
       Shared.later(player, 1, () => {

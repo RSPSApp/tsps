@@ -6,8 +6,8 @@
  * contents, a charged bracelet of ethereum, an imbue's coins) never passes the hook, and an untradeable passes it as not
  * `dropEligible`. A service that takes all of `items` and `untradeables` itself has them already.
  *
- * `item-retrieval:unsafe-death` { player }: an unsafe death that isn't the engine's own (a Theatre of Blood death, a
- * Tombs of Amascut raid that failed for good). Every service loses what it holds, as `onPlayerDeathDrops` makes it do for
+ * `item-retrieval:unsafe-death` { player }: an unsafe death that isn't the engine's own (a Theatre of Blood or Fractured
+ * Archive death, a Tombs of Amascut raid that failed for good). Every service loses what it holds, as `onPlayerDeathDrops` makes it do for
  * the engine's (Wiki, Items Kept on Death: "Items already in any Item Retrieval Service anywhere in Gielinor are deleted
  * upon any unsafe death"). Yama's Voice doesn't answer it: live has a grave there, which another death leaves alone.
  */

@@ -274,12 +274,19 @@ for (const name of ONE_BY_ONE) {
   });
 }
 
-test("Zulrah's priestess: the rune pouch first, then the inventory, what was worn and the looting bag's contents (Wiki)", (t) => {
+test("Zulrah's list keeps the pouch in its inventory place (rsprox 237/01161); an Ultimate Ironman is handed it first (Wiki)", (t) => {
   questsDone(t);
-  const [, start, enter, held] = service("Zulrah");
-  const player = makePlayer(t, "ultimate", start);
-  die(player, { enter, load });
-  assert.deepEqual(held(player).map(([id]) => id), [RUNE_POUCH, WHIP, FIRE_CAPE, SHARK, BARROWS_GLOVES, DEATH_RUNE]);
+  const [, start, enter, held, claim] = service("Zulrah");
+  for (const mode of ["none", "ultimate"]) {
+    const player = makePlayer(t, mode, start);
+    die(player, { enter, load });
+    assert.deepEqual(held(player).map(([id]) => id), [WHIP, FIRE_CAPE, SHARK, RUNE_POUCH, BARROWS_GLOVES, DEATH_RUNE], mode);
+    const again = reload(t, player, start);
+    claim(again);
+    const order = again.getInventory().getValidItems().map((item) => item.getId());
+    assert.deepEqual(order, mode === "ultimate"
+      ? [RUNE_POUCH, WHIP, FIRE_CAPE, SHARK, BARROWS_GLOVES, DEATH_RUNE] : [WHIP, FIRE_CAPE, SHARK, RUNE_POUCH, BARROWS_GLOVES, DEATH_RUNE], mode);
+  }
 });
 
 test("Yama: a normal player's untradeables still go to the grave by the Voice, where live's grave is (Wiki)", (t) => {
@@ -432,6 +439,79 @@ test("the Theatre of Blood: a death there loses what every service holds though 
   entry.onPlayerDied(learner);
   tick(6);
   assert.deepEqual(holding(learner), ALL());
+});
+
+test("the Theatre of Blood: a logout in a fight is a death, whatever became of the fight on return", (t) => {
+  for (const won of [false, true]) {
+    const [away, other] = [withLots(t, "none", TOB), withLots(t, "none", TOB)];
+    const raid = theatre(t, "normal", [away, other]);
+    raid.onLogout(away);
+    if (won) raid.room.complete();
+    assert.equal(raid.rejoin(away), true);
+    assert.deepEqual(holding(away), [], `won meanwhile: ${won}`);
+    assert.deepEqual(holding(other), ALL());
+  }
+  const [idle, other] = [withLots(t, "none", TOB), withLots(t, "none", TOB)];
+  const raid = theatre(t, "normal", [idle, other]);
+  raid.member(idle).inFight = false;
+  raid.onLogout(idle);
+  assert.equal(raid.rejoin(idle), true);
+  assert.deepEqual(holding(idle), ALL(), "a logout outside the fight is safe");
+});
+
+/** A party in the Guardian's fight, the Fractured Archive's first. */
+function archive(t, names) {
+  const Parties = require("../plugins/minigames/tfa/Parties.FracturedArchive");
+  const Raid = require("../plugins/minigames/tfa/RaidState.FracturedArchive");
+  const party = Parties.create(names[0]);
+  party.members.push(...names.slice(1));
+  const raid = Raid.begin(names[0]);
+  for (const player of names) raid.enter(player);
+  tick(10);
+  t.after(() => raid.dispose());
+  raid.room.start();
+  for (const player of names) raid.member(player).fighting = true;
+  assert.ok(raid.room.isStarted());
+  return raid;
+}
+const ARCHIVE = [4128, 5559, 0];
+
+test("the Fractured Archive: a death there loses what every service holds though the party fights on", (t) => {
+  const [dead, alive] = [withLots(t, "none", ARCHIVE), withLots(t, "none", ARCHIVE)];
+  const raid = archive(t, [dead, alive]);
+  dead.getInventory().adds(WHIP, 1);
+  dead.appendDeath();
+  tick(9);
+  assert.equal(raid.member(dead).dead, true);
+  assert.equal(holds(dead)[WHIP], 1, "nothing carried is lost while the party lives");
+  assert.deepEqual(holding(dead), []);
+  assert.deepEqual(holding(alive), ALL());
+});
+
+test("the Fractured Archive: a logout in a fight is a death, whether the fight is on, won or the raid over on return", (t) => {
+  for (const outcome of ["on", "won", "over"]) {
+    const [away, other] = [withLots(t, "none", ARCHIVE), withLots(t, "none", ARCHIVE)];
+    const raid = archive(t, [away, other]);
+    raid.onLogout(away);
+    if (outcome === "won") raid.room.complete();
+    if (outcome === "over") raid.dispose();
+    const back = reload(t, away, ARCHIVE);
+    assert.equal(raid.rejoin(away), outcome !== "over");
+    assert.deepEqual(holding(away), [], outcome);
+    assert.deepEqual(holding(back), [], `${outcome}, from the save`);
+    assert.deepEqual(holding(other), ALL());
+  }
+  const [idle, other] = [withLots(t, "none", ARCHIVE), withLots(t, "none", ARCHIVE)];
+  const raid = archive(t, [idle, other]);
+  raid.member(idle).fighting = false;
+  raid.onLogout(idle);
+  assert.deepEqual(holding(reload(t, idle, ARCHIVE)), ALL(), "a logout outside the fight is safe");
+});
+
+test("Zul-Gwenwynig loses her lot to a raid's wipe with nothing carried, which sends no \"player:died\"", (t) => {
+  const player = withLots(t, "none", ARCHIVE);
+  PlayerDeathTask.loseItemsAsDeath(player, player.getLocation());
+  assert.deepEqual(holding(player), []);
 });
 
 test("a raid that fails for good keeps its new lot and loses the rest: Theatre of Blood, Tombs of Amascut", (t) => {

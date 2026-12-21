@@ -36,5 +36,9 @@ test("sibling conditional labels do not share variables or leave markup delimite
 });
 test("a condition reads the closest definition before it when a name is defined twice", () => {
     assert.equal(resolveTextTemplates("<int_0=5><cond,int_0>3,Big,Small>|<int_0=1><cond,int_0>3,Big,Small>"), "Big|Small");
-    assert.equal(resolveTextTemplates("<cond,int_0>3,Big,Small><int_0=5>"), "Big");
+    // An int with no definition before the condition compares as -1.
+    assert.equal(resolveTextTemplates("<cond,int_0>3,Big,Small><int_0=5>"), "Small");
+    assert.equal(resolveTextTemplates("<cond,int_0<3,Lt,Ge><int_0=5>"), "Lt");
+    // A definition inside the chosen branch counts from there on.
+    assert.equal(resolveTextTemplates("<int_0=1><cond,int_0=1,<int_0=7>,N><int_0>"), "7");
 });

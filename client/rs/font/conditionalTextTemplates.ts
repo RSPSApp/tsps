@@ -4,7 +4,8 @@ import { textTemplateValueEnd } from "./textTemplateValueEnd";
 /** Revision 243's conditional labels; cache expressions are data, never JavaScript. */
 export function resolveConditionalTextTemplates(text: string): string {
     // A name may be defined more than once (the skill tooltip, script 395, defines int_0 twice):
-    // a condition reads the closest definition before it, or the first one after it if none.
+    // a condition reads the closest definition before it, as the native formatter reads its
+    // variables in text order. An int or long with none before it reads -1.
     const definitions: { name: string; at: number; value: boolean | bigint | string }[] = [];
     for (const match of text.matchAll(/<((?:bool|int|long)[a-z0-9_]+)=([^<>]*)>/gi)) {
         definitions.push({ name: match[1].toLowerCase(), at: match.index!, value: match[1].startsWith("bool") ? match[2] === "1" : parseNumericTemplateValue(match[1], match[2]) });
@@ -18,13 +19,12 @@ export function resolveConditionalTextTemplates(text: string): string {
     let position = 0;
     const values = {
         get(name: string): boolean | bigint | string | undefined {
-            let before: boolean | bigint | string | undefined, after: boolean | bigint | string | undefined;
+            let before: boolean | bigint | string | undefined;
             for (const definition of definitions) {
-                if (definition.name !== name) continue;
-                if (definition.at < position) before = definition.value;
-                else if (after === undefined) after = definition.value;
+                if (definition.at >= position) break;
+                if (definition.name === name) before = definition.value;
             }
-            return before ?? after;
+            return before ?? (/^(?:int|long)/.test(name) ? -1n : undefined);
         },
     };
     const constants = new Map<string, bigint>([

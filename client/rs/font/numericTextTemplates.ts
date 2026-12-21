@@ -9,21 +9,16 @@ export function parseNumericTemplateValue(name: string, digits: string): bigint 
 }
 /** Integer templates emitted by revision 243 client scripts. Values stay exact above 2^53. */
 export function resolveNumericTextTemplates(text: string): string {
-    // A name may be defined again further on (the skill tooltip, script 395, defines int_0 as the
-    // XP and later as the next level's XP): a reference uses the closest definition before it, and
-    // only a reference with none before it uses the first one after it.
+    // One pass in text order, as the native formatter does: a reference reads the closest
+    // definition before it (the skill tooltip, script 395, defines int_0 as the XP and then as the
+    // next level's XP), and one with no definition before it reads -1.
     const values = new Map<string, bigint>();
-    const later = new Map<string, bigint>();
-    for (const match of text.matchAll(/<((?:int|long)[a-z0-9_]+)=([^<>]*)>/gi)) {
-        const name = match[1].toLowerCase();
-        if (!later.has(name)) later.set(name, parseNumericTemplateValue(match[1], match[2]));
-    }
     return text.replace(/<((?:int|long)[a-z0-9_]+)(?:=([^<>]*)|:([a-z0-9_]+))?>/gi, (_, name: string, defined: string | undefined, format: string | undefined) => {
         if (defined !== undefined) {
             values.set(name.toLowerCase(), parseNumericTemplateValue(name, defined));
             return "";
         }
-        const value = values.get(name.toLowerCase()) ?? later.get(name.toLowerCase());
+        const value = values.get(name.toLowerCase());
         if (value === undefined) return "-1";
         if (format === "percent") return `${value}%`;
         const spacer = /^spacer(?:_(\d+)(_z)?)?$/.exec(format ?? "");

@@ -37,7 +37,7 @@ lever lands the player in the lair, not on the ladder.
 Not implemented: the spider room lever's Commune option (how many players are in the lair) and its
 Private option (a private lair for 50,000 coins, Wiki).
 
-## The Leagues VI Echo placeholder
+## The Echo King Black Dragon
 
 A league character carrying the echo orb is asked at the spider room's lever, the lair's own
 entrance; "No." pulls it as without the orb. "Yes." pulls it too, with the same teleport, and the
@@ -49,10 +49,18 @@ instance the Wiki Echo profile (840 HP, Attack/Strength/Defence 300, Magic 252, 
 and the cache's Echo model, name and level (its leagues_echo_bosses row). Normal definitions are not
 modified ([echo-bosses.md](echo-bosses.md)).
 
-The normal melee/dragonfire selection, 65/50 unprotected breath tables, antifire
-tiers, ice/poison/shock effects and protection messages are retained intentionally.
-The Wiki omits an Echo breath maximum applicable to these reused attacks; no new
-cap is invented. Echo-specific mechanics are not implemented (docs/echo-bosses.md).
+Its fight is `plugins/bosses/kingblackdragon/Echo.KingBlackDragon.js` (Wiki: King Black Dragon (Echo), Black dragon (Echo)).
+It never melees and breathes every 4 ticks (3 when enraged), one of six breaths chosen at random (equal odds: ours):
+standard dragonfire (the normal 65/50 breath tables, antifire tiers and messages are kept; the Wiki gives no Echo cap),
+explosive dragonfire (a shot at the player's tile that lands 4 ticks later as an X-shaped 3x3 blast of 12-18), shocking
+breath (a cross on the tile for 3 ticks that drains 7 from every stat each tick spent in it), icy breath (freezes 10
+ticks if the player is still on the tile), toxic breath (envenoms on contact and splashes droplets up to 4 tiles away that
+envenom while stood on, 15 ticks) and corrupting dragonfire (switches the prayers off). At half hitpoints four Echo black
+dragons (190 hitpoints, level 227, dragonfire and melee) rise near the corners (ours: 6 tiles off its spawn) and the dragon
+takes no damage until they are dead; its explosive and shocking breaths hurt them for 15-20 in a 3x3. When the last dies it
+enrages: attack speed 3, the blast 5x5, the shock 12 ticks, toxic breath twice (10 droplets). Ours: the odds, the flight
+times (explosive 4, shock 2, ice 2, toxic 3), the droplets' 15 ticks, the corrupting breath's shot, every graphic (the breath
+projectiles' ids drawn on the ground) and the dragons' breath. No recording shows the Echo.
 
 Its normal loot drops as from a normal kill; completion emits one Echo event for the
 Echo equipment roll and progression.

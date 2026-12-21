@@ -21,6 +21,8 @@ const INTO_LAIR_MESSAGE = { spam: "... and teleport into the Dragon's lair." };
 
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
 
+const Echo = require("./kingblackdragon/Echo.KingBlackDragon");
+
 const Breath = {
   DRAGON: 0,
   ICE: 1,
@@ -126,9 +128,10 @@ const ECHO_BOSS = "king-black-dragon";
 const ECHO_INSIDE_ATTRIBUTE = "king-black-dragon:echo-inside";
 const echoSessions = new Map();
 
-/** Echo placeholder: the normal King Black Dragon with its breath tables, protection and
- * effects; no Echo specials. Wiki does not specify an applicable Echo breath cap, so the normal
- * 65/50 tables remain. EchoBosses gives this instance the Echo HP, stats and attack speed. */
+/** The Echo King Black Dragon: the normal one's breath tables, protection and effects, fighting as
+ * kingblackdragon/Echo.KingBlackDragon.js says (six breaths, no melee, the brood at half health, the enrage).
+ * Wiki does not specify an Echo breath cap, so the normal 65/50 tables remain. EchoBosses gives this instance the
+ * Echo HP, stats and attack speed. */
 function startEcho(request) {
   if (request.boss !== ECHO_BOSS || request.handled) return;
   request.handled = true;
@@ -178,6 +181,7 @@ function beginEcho(player) {
     const configure = { player, boss: ECHO_BOSS, role: "boss", npc: session.npc, token: session.token, configured: false };
     api.emitCustomEvent("echo-boss:configure", configure);
     if (!configure.configured) throw new Error("Echo KBD could not be configured");
+    Echo.begin(session);
     session.area.enter(player);
     player.moveTo(new Location(...KING_BLACK_DRAGON_LAIR));
     player.setAttribute(ECHO_INSIDE_ATTRIBUTE, true);
@@ -204,7 +208,7 @@ function endEcho(session) {
 
 function echoDeath({ npc }) {
   const session = npc?.__kbdEchoSession;
-  if (!session || session.ended || session.completed) return;
+  if (!session || session.ended || session.completed || npc !== session.npc) return; // the brood's deaths do not complete the fight
   session.completed = true;
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
 }
@@ -289,6 +293,14 @@ function combatClass(pluginApi) {
     }
 
     start(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character) {
+        // Standard dragonfire is a hit, so the method is a magic one; the other breaths act on their own ticks.
+        this.currentAttackType = CombatType.MAGIC;
+        this.currentBreath = Breath.DRAGON;
+        Echo.start(echo, character, target);
+        return;
+      }
       if (this.currentAttackType === CombatType.MAGIC) {
         character.performAnimation(new Animation(84));
         let projectileId = 393;
@@ -332,6 +344,8 @@ function combatClass(pluginApi) {
     }
 
     hits(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character && !Echo.isStandard(echo)) return [];
       // The burn lands when the fire does, not before it.
       const hitDelay =
         this.currentAttackType === CombatType.MAGIC ? Projectile.arrivalTicks(character, target) : 1;
@@ -382,6 +396,11 @@ function combatClass(pluginApi) {
     }
 
     finished(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character) {
+        Echo.choose(echo);
+        return;
+      }
       // Distance from the dragon's body, not its south-west corner: standing at its east
       // side read as 5 tiles away, so it breathed on you point blank instead of biting.
       if (character.calculateDistance(target) <= 1) {
@@ -417,6 +436,21 @@ module.exports = {
       [NpcIdentifiers.KING_BLACK_DRAGON, NpcIdentifiers.KING_BLACK_DRAGON_2, NpcIdentifiers.KING_BLACK_DRAGON_3],
       combatClass(pluginApi),
     );
+    Echo.init(pluginApi, {
+      drain: (player, amount) => {
+        const skills = player.getSkillManager();
+        for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, skill === core.Skill.PRAYER ? 0 : 1);
+      },
+      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks),
+      envenom: (player) => CombatFactory.poisonEntity(player, 6, 2),
+      dragonfire: (player, attacker) => {
+        const shield = CombatEquipment.hasDragonProtectionGear(player);
+        const tier = getDragonfireProtectionTier(player);
+        sendBreathMessages(player, { shield, prayer: false, tier });
+        sendDragonfireMessages(player, emitDragonfireBreath(attacker, player, []));
+        return Misc.randomInclusive(0, breathMax(false, { shield, prayer: false, tier }));
+      },
+    });
     pluginApi.onObjectFirstClick(KBD_LADDER_DOWN_OBJECT_ID, climbDownToSpiderRoom);
     pluginApi.onObjectFirstClick(KBD_LADDER_UP_OBJECT_ID, climbUpToLavaMaze);
     pluginApi.onObjectFirstClick(KBD_ENTRANCE_LEVER_OBJECT_ID, pullEntranceLever);

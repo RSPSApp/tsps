@@ -15,6 +15,7 @@
  * The death-drops hook takes the items before Gravestones does (plugins load in path order: bosses/ before world/).
  */
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
+const Payment = require("../../world/gravestones/Payment.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const MAX_STACK = 2147483647;
@@ -210,8 +211,6 @@ function createItemRetrieval(service) {
     sendContents(player);
   }
 
-  const storedCoins = (lot) => lot.items.filter((entry) => entry?.id === core.ItemIdentifiers.COINS);
-
   function bankedCoins(player) {
     if (isUltimate(player)) return 0;
     const tab = core.Bank.getTabForItem(player, core.ItemIdentifiers.COINS);
@@ -220,12 +219,12 @@ function createItemRetrieval(service) {
 
   /** What each source pays of the fee, or null when they can't. */
   function split(player, lot) {
-    const fee = feeOf(lot);
-    const fromCoffer = Math.min(coffer(player), fee);
-    const inventory = Math.min(player.getInventory().getAmount(core.ItemIdentifiers.COINS), fee - fromCoffer);
-    const due = fee - fromCoffer - inventory;
-    if (storedCoins(lot).reduce((sum, { amount }) => sum + amount, 0) >= due) return { coffer: fromCoffer, inventory, stored: due, bank: 0 };
-    return bankedCoins(player) >= due ? { coffer: fromCoffer, inventory, stored: 0, bank: due } : null;
+    return Payment.split(feeOf(lot), {
+      coffer: coffer(player),
+      inventory: player.getInventory().getAmount(core.ItemIdentifiers.COINS),
+      bank: bankedCoins(player),
+      stored: Payment.storedCoins(lot.items),
+    });
   }
 
   /**
@@ -257,25 +256,6 @@ function createItemRetrieval(service) {
   function giveBack(player, { source, amount }) {
     if (source === "coffer") api.emitCustomEvent("gravestones:coffer-adjust", { player, amount, ok: false });
     else player.getInventory().adds(core.ItemIdentifiers.COINS, amount);
-  }
-
-  function payFromStored(lot, amount) {
-    let due = amount;
-    for (const entry of storedCoins(lot)) {
-      const taken = Math.min(entry.amount, due);
-      entry.amount -= taken;
-      due -= taken;
-    }
-    lot.items = lot.items.map((entry) => (entry?.amount > 0 ? entry : null));
-  }
-
-  /** Live's line once anything but the bank paid any of it: the whole fee, and what the Coffer has left. */
-  function chargeLine(player, fee, parts) {
-    if (parts.bank >= fee) return null;
-    const line = `Death charges you ${coinText(fee)}.`;
-    if (parts.coffer <= 0) return line;
-    const left = coffer(player);
-    return `${line} You have ${left > 0 ? `${coinText(left)} left` : "nothing left"} in Death's Coffer.`;
   }
 
   /**
@@ -313,8 +293,8 @@ function createItemRetrieval(service) {
       player.sendMessage(MESSAGE.cannotPay);
       return;
     }
-    payFromStored(lot, parts.stored);
-    lines.push(chargeLine(player, fee, parts));
+    lot.items = Payment.takeStored(lot.items, parts.stored);
+    lines.push(Payment.chargeLine(fee, parts, coffer(player)));
     lot.paid = true;
     setHeld(player, lot);
     save(player);

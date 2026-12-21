@@ -57,7 +57,7 @@ Its scripts draw it; close (214:30) closes it. The row is an ordinary `settings.
 
 - **Tabs** (860:7): no server response in any capture. The guide's scripts switch them.
 - **Close** (860:4): `if_closesub` on the floater.
-- **Check materials** on Construction furniture uses the old guide icons (214:32) or the new guide list (860:21). Cache scripts 9344 and 9345 send the skill number and display item ID. The server resolves that item against the furniture, house room and amenity tables and lists the cost in game chat. RSProx 4190 tick 1174 shows the old guide enabling the script trigger; the new guide packet follows the current cache script.
+- **Check materials** lists cache-backed Construction costs in chat in both guide styles. Scripts 9344 and 9345 send the display item ID. RSProx 4190 tick 1174 shows the old guide enabling the script trigger.
 - **A link to another skill's guide** (860:18, sent by cache script 9190 with `if_triggeroplocal` and one int, the skill's number): the guide opens again on that skill, the same three steps as above.
 - **"View-journal" on a Quest XP row** (860:17, sent by cache script 9189 with one int): script 9195 builds each row from a quest table row (table 0, whose column 33 lists the XP rewards) and passes that row's `id` column, the same id the quest list (399:7) sends. Live OSRS closes the guide, sets varp `latest_quest_journal` and opens that quest's journal. tsps closes the guide and runs the quest list's "Read journal": the overview for a quest not started yet, otherwise the journal. A quest tsps neither defines nor has start text for opens nothing, as in the quest list, and the guide stays open.
 

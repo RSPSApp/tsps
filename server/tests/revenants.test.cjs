@@ -818,7 +818,11 @@ test("the amulet of avarice: +20% against revenants in the caves, and Forinthry 
 });
 
 test("Forinthry surge lines as captured: granted with the amulet, refused without (rev 235 03393, 03396; 03387, 03388)", () => {
+  Avarice(PluginManager.createApi("RevenantSurgeTest"));
   const worn = player({ amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  worn.getSkullType = () => core.SkullType.WHITE_SKULL;
+  worn.setSkullType = () => {};
+  worn.getUpdateFlag = () => ({ flag() {} });
   Avarice.grant(worn);
   assert.deepEqual(worn.messages, ["<col=006000>You feel the power of Forinthry Surge granting you additional strength against the revenants.</col>"]);
   assert.ok(Avarice.surgeActive(worn));

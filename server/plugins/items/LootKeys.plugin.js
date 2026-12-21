@@ -2,6 +2,7 @@ const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemI
 const { ItemOnGroundManager } = require("../../src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
+const { SkullType } = require("../../src/main/typescript/elvarg/game/model/SkullType");
 const { ItemDefinition } = require("../../src/main/typescript/elvarg/game/definition/ItemDefinition");
 const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/impl/Bank");
 const Food = require("./Food.plugin");
@@ -16,7 +17,9 @@ const KEY_IDS = Object.freeze([ItemIdentifiers.LOOT_KEY, ItemIdentifiers.LOOT_KE
 const KEY_ID_SET = new Set(KEY_IDS);
 const KEY_DATA = "lootKey";
 const MAX_KEYS = 5;
+/** headicons_pk frames 8-12 are a skull with one to five keys, 15-19 the Forinthry surge's (Wiki: Skull (status)). */
 const LOOT_KEY_SKULL_ICON_BASE = 7;
+const SURGE_KEY_SKULL_ICON_BASE = 14;
 const UNLOCK_ATTRIBUTE = "loot-keys-unlocked";
 const ENABLED_ATTRIBUTE = "loot-keys-enabled";
 const SETTINGS_ATTRIBUTE = "loot-key-settings";
@@ -44,7 +47,7 @@ const setLootKeysEnabled = (player, enabled) => {
   player?.setAttribute?.(ENABLED_ATTRIBUTE, enabled === true);
 };
 const countKeys = (player) => (player?.getInventory?.()?.getValidItems?.() ?? []).filter(isLootKey).length;
-const lootKeyCountByPlayer = new WeakMap();
+const lootKeySkullByPlayer = new WeakMap();
 let pluginApi;
 
 function initialize(api) {
@@ -53,9 +56,11 @@ function initialize(api) {
 
 function syncLootKeySkull(player) {
   const keyCount = countKeys(player);
-  if (lootKeyCountByPlayer.get(player) === keyCount) return;
-  lootKeyCountByPlayer.set(player, keyCount);
-  player?.setSkullIconOverride?.(keyCount ? LOOT_KEY_SKULL_ICON_BASE + keyCount : null);
+  const base = player?.getSkullType?.() === SkullType.FORINTHRY_SURGE ? SURGE_KEY_SKULL_ICON_BASE : LOOT_KEY_SKULL_ICON_BASE;
+  const icon = keyCount ? base + keyCount : null;
+  if (lootKeySkullByPlayer.get(player) === icon) return;
+  lootKeySkullByPlayer.set(player, icon);
+  player?.setSkullIconOverride?.(icon);
 }
 
 function getSettings(player) {
@@ -551,7 +556,7 @@ module.exports = {
     api.onPlayerLogin(({ player }) => syncLootKeySkull(player));
     // ponytail: scan the 28-slot inventory per tick; use inventory-change hooks if this becomes hot.
     api.onPlayerProcess(({ player }) => syncLootKeySkull(player));
-    api.onPlayerLogout(({ player }) => lootKeyCountByPlayer.delete(player));
+    api.onPlayerLogout(({ player }) => lootKeySkullByPlayer.delete(player));
 
     api.onPlayerDefeated((event) => { warnedAtKeyLimit.delete(event.victim); createLootKey(event); });
     // A key never takes a kept slot: the death drop hands it over, and a kept copy would come back to the victim too.

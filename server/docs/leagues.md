@@ -536,7 +536,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here) and carries no `area` (Shattered
   Relics has no league areas, so an area trigger could never be met). 58 of them were mapped by hand in the overlay block "3" (Wintertodt, Tempoross, Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex,
   Nightmare and Theatre of Blood counts, Drake and Hydra with the `karuulm-slayer-dungeon` place, the Shades of Mort'ton chests, equips and ornament kits).
-  The other 190 have none yet: a region the catalog has no place for (Fremennik Province, Tirannwn...), a count the server does not emit
+  The other 193 have none yet: a region the catalog has no place for (Fremennik Province, Tirannwn...), a count the server does not emit
   (Combat Achievement tiers, fragments, CoX times) or a deed no other league has; they are separate batches. Whether the client draws the list for this league
   (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
   Shattered Relics recording.

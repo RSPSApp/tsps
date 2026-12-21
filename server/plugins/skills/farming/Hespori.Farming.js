@@ -6,6 +6,7 @@ const Patches = require("./Patches.Farming");
 const Services = require("./Services.Farming");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const EchoHespori = require("./EchoHespori.Farming");
+const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
 const ANIMATION = { SPAWN: 8221, SPECIAL: 8223, RANGED: 8224 };
 const PROJECTILE = { RANGE: 1639, MAGIC: 1640, VINES: 1642 };
 // 234/03282: first swing at rise +3 in 14 fights, then 107 gaps of six ticks.
@@ -640,11 +641,20 @@ function hesporiLogout({ player, logout = false }) {
 function hesporiDeathDrop(event) {
     const fight = FIGHTS.get(event.player);
     if (!fight || fight.quest || !event.dropEligible) return;
-    const farm = Patches.farmFor(event.player);
-    if (!fight.deathCaptured) { farm.deathbank = []; farm.deathbankPaid = false; fight.deathCaptured = true; }
-    farm.deathbank.push({ id: event.item.getId(), amount: event.item.getAmount(), meta: core.Item.cloneMeta(event.item.getMeta()) });
+    keepForArno(event.player, fight, event.item);
     event.suppressDefaultDrop = true;
     event.handled = true;
+}
+/** A looting bag's contents and the like, which hesporiDeathDrop never sees. */
+function hesporiDeathDrops(event) {
+    const fight = FIGHTS.get(event.player);
+    if (!fight || fight.quest) return;
+    for (const item of takeExtras(event)) keepForArno(event.player, fight, item);
+}
+function keepForArno(player, fight, item) {
+    const farm = Patches.farmFor(player);
+    if (!fight.deathCaptured) { farm.deathbank = []; farm.deathbankPaid = false; fight.deathCaptured = true; }
+    farm.deathbank.push({ id: item.getId(), amount: item.getAmount(), meta: core.Item.cloneMeta(item.getMeta()) });
 }
 function hesporiPlayerDeath(event) {
     VINE_TASKS.get(event.player)?.release();
@@ -818,4 +828,4 @@ function attachEcho(pluginApi) {
 
 Object.assign(module.exports, { attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
-Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });
+Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

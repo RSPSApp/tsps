@@ -33,6 +33,7 @@ const fakeApi = {
   onItemAction(name, actions) { hooks.item[name] = actions; },
   onObjectInteraction() {},
   onPlayerDeathItemDrop(handler) { hooks.drop = handler; },
+  onPlayerDeathDrops() {},
   onPlayerDeath() {},
   onPlayerBeforeDeath() {},
   onNpcDeath() {},

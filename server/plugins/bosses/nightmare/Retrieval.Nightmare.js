@@ -8,6 +8,7 @@
  */
 const Common = require("./Common.Nightmare");
 const Dream = require("./Dream.Nightmare");
+const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
 
 const HOLDERS = { shura: "Shura", senga: "Sister Senga" };
 
@@ -42,12 +43,17 @@ function loseHeld(player, death) {
 
 /** A death in a dream: what would drop stays with its keeper, and an earlier lot is lost. Elsewhere, an unsafe death loses it. */
 function hold(event) {
-  const { player, item } = event;
+  const { player } = event;
   if (event.shouldDropItems) loseHeld(player, event.location);
   const dream = Dream.dreamOf(player);
   if (!dream) return;
   heldDeath.set(player, event.location);
   if (!event.dropEligible) return;
+  keep(player, dream, event.item);
+  event.handled = true;
+}
+
+function keep(player, dream, item) {
   const holder = dream.phosani ? "senga" : "shura";
   const held = heldItems(player) ?? { holder, items: [] };
   held.holder = holder;
@@ -55,13 +61,19 @@ function hold(event) {
   held.paid = false;
   held.announce = true;
   player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, held);
-  event.handled = true;
 }
 
-/** Once per death, also when it loses nothing: an unsafe death with no items still loses the held lot. */
+/**
+ * Once per death, also when it loses nothing: an unsafe death with no items still loses the held lot. In a dream the
+ * keeper also takes a looting bag's contents and the like, which `hold` never sees.
+ */
 function deathDrops(event) {
-  loseHeld(event.player, event.location);
-  if (Dream.dreamOf(event.player)) heldDeath.set(event.player, event.location);
+  const { player } = event;
+  loseHeld(player, event.location);
+  const dream = Dream.dreamOf(player);
+  if (!dream) return;
+  heldDeath.set(player, event.location);
+  for (const item of takeExtras(event)) keep(player, dream, item);
 }
 
 /** Said once the player wakes by the Pool (Dream.Nightmare). */

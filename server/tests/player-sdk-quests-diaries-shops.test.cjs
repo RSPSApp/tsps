@@ -124,3 +124,19 @@ test("drops: what a monster drops and who drops an item, as the wiki lists them 
   assert.equal(result.guamById, result.guamCount, "by id or by name, the same sources");
   assert.deepEqual([result.nobody, result.none], [[], []]);
 });
+
+test("monsters: a monster's wiki facts (combat level, aggressive, poisonous), by id or by name, as a player looks them up", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { result } = await bot.run(async (sdk) => ({
+    rat: sdk.data.db.monsters({ npc: 2510 }),
+    rats: sdk.data.db.monsters({ npc: "Giant rat" }),
+    cow: sdk.data.db.monsters({ npc: "Cow" })[0],
+    nobody: sdk.data.db.monsters({ npc: "No such monster" }),
+    none: sdk.data.db.monsters(),
+  }), { maxTicks: 5 });
+  assert.deepEqual(result.rat, [{ id: 2510, name: "Giant rat", combatLevel: 26, aggressive: true, poisonous: false, maxHit: 3, attackSpeed: 4, members: false }]);
+  assert.ok(result.rats.length > 1 && result.rats.every((m) => m.name === "Giant rat"), "a name covers every level of it");
+  assert.equal(result.cow.aggressive, false);
+  assert.deepEqual(result.nobody, []);
+  assert.deepEqual(result.none, []);
+});

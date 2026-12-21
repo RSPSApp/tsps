@@ -86,13 +86,16 @@ const CHEST_OPEN_VARBIT = 1394;
  * causing occasional damage to the player, and the arrangement of the doors and rooms will shift."
  * Normal-world rev 243 capture 617bcca1 (World 622, 2026-12-14) records the collapse rockfalls
  * every 50 ticks from the chest loot (t1357 -> t1407, t1457, t1507): spotanim `rockfall` (60,
- * height 92) + synth 1384, followed one tick later by hitsplat damage (values 4, 3, 4). Door
- * varbits 469-484 still never changed on loot (617bcca1 t1357-t1565, ebbf322b t2944-t2955, and
- * 37 earlier loots across rev 226-237).
+ * height 92) + synth 1384, followed one tick later by hitsplat damage (values 4, 3, 4). A second
+ * normal-world rev 242 recording (242/930019, World 337) records +50 rockfall at t935 and a 5
+ * hitsplat at t936 (HP 46 -> 41). Together the recorded values are 3, 4, 4, 5 and the Wiki gives
+ * no numbers, so TSPS rolls 1-5 (exact bounds / any HP scaling unrecorded). Door varbits 469-484
+ * still never changed on loot (617bcca1 t1357-t1565, ebbf322b t2944-t2955, and 37 earlier loots
+ * across rev 226-237).
  */
 const LOOTED_SHAKE = [0, 5, 0, 0];
 const COLLAPSE_TICKS = 50;
-const COLLAPSE_DAMAGE = [1, 4];
+const COLLAPSE_DAMAGE = [1, 5];
 const COLLAPSE_ROCKFALL_SPOTANIM = "rockfall";
 const COLLAPSE_ROCKFALL_HEIGHT = 92;
 const COLLAPSE_ROCKFALL_SOUND = 1384;
@@ -1239,8 +1242,9 @@ function processPlayer({ player }) {
 }
 
 /**
- * The looted tunnels' collapse rockfall (rev 243 capture 617bcca1: every 50 ticks from chest loot,
- * spotanim `rockfall` 60 at height 92 + synth 1384, with hitsplat 1-4 landing on the next tick via HitQueue).
+ * The looted tunnels' collapse rockfall (rev 243 capture 617bcca1 + rev 242 242/930019: every 50
+ * ticks from chest loot, spotanim `rockfall` 60 at height 92 + synth 1384, with hitsplat landing
+ * on the next tick via HitQueue; recorded values 3, 4, 4, 5, Wiki gives no numbers, TSPS rolls 1-5).
  */
 function collapse(player, state) {
   if (!(state.collapseTicks > 0)) {

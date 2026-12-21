@@ -79,7 +79,7 @@ test("'No way, that looks scary!' stays in the crypt", async (t) => {
 });
 
 // Normal-world rev 243 capture 617bcca1 (World 622, 2026-12-14): looting the chest at t1357 triggers
-// spotanim `rockfall` (60, height 92) + synth 1384 at t1407 (+50) and t1457 (+100), with the 1-4
+// spotanim `rockfall` (60, height 92) + synth 1384 at t1407 (+50) and t1457 (+100), with the 1-5
 // damage hitsplat landing one tick later at t1408 (+51) and t1458 (+101) through real World.process().
 test("real World.process: looted Barrows chest drops rockfall at +50t/+100t with hit landing 1 tick later (617bcca1)", (t) => {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -134,10 +134,10 @@ test("real World.process: looted Barrows chest drops rockfall at +50t/+100t with
     assert.deepEqual(sounds, [{ cycle: lootCycle + 50, id: 1384, loops: 1, delay: 0 }]);
     assert.equal(p.getHitpoints(), 99, "HP still untouched on +50t before next-tick HitQueue reveal");
 
-    // +51t: 1-4 damage hitsplat lands.
+    // +51t: 1-5 damage hitsplat lands.
     core.World.process();
     const hpAfterFirst = p.getHitpoints();
-    assert.ok(hpAfterFirst >= 95 && hpAfterFirst <= 98, `expected 1-4 damage at +51t, got ${99 - hpAfterFirst}`);
+    assert.ok(hpAfterFirst >= 94 && hpAfterFirst <= 98, `expected 1-5 damage at +51t, got ${99 - hpAfterFirst}`);
 
     for (let offset = 52; offset <= 99; offset++) {
       core.World.process();
@@ -156,8 +156,8 @@ test("real World.process: looted Barrows chest drops rockfall at +50t/+100t with
 
     core.World.process();
     const hpAfterSecond = p.getHitpoints();
-    assert.ok(hpAfterSecond >= hpBeforeSecond - 4 && hpAfterSecond <= hpBeforeSecond - 1,
-      `expected 1-4 damage at +101t, got ${hpBeforeSecond - hpAfterSecond}`);
+    assert.ok(hpAfterSecond >= hpBeforeSecond - 5 && hpAfterSecond <= hpBeforeSecond - 1,
+      `expected 1-5 damage at +101t, got ${hpBeforeSecond - hpAfterSecond}`);
   } finally {
     core.World.getPlayers().remove(p);
     core.TaskManager.cancelTasks(p);

@@ -75,11 +75,15 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
 - The Wiki: "Once the chest is looted, the tunnels will shake and start to collapse, causing
   occasional damage to the player, and the arrangement of the doors and rooms will shift." The
   server re-rolls the layout as the chest is looted.
-  - **Collapse rockfalls (`617bcca1`, rev 243, World 622, `2026-12-14`):** looting the chest at
-    tick 1357 starts a 50-tick collapse timer while in the tunnels. At ticks 1407 (+50), 1457
-    (+100) and 1507 (+150), live plays `spotanim` `rockfall` (60, height 92) and `synth_sound`
-    1384 on the player, followed one tick later (ticks 1408, 1458, 1508) by a hitsplat (values
-    4, 3, 4; TSPS rolls 1–4). Leaving the tunnels clears the timer.
+  - **Collapse rockfalls (`617bcca1`, rev 243, World 622, `2026-12-14`; `242/930019`, rev 242, World 337):**
+    looting the chest starts a 50-tick collapse timer while in the tunnels (`617bcca1` loot at tick
+    1357 -> rockfalls at 1407 (+50), 1457 (+100) and 1507 (+150); `242/930019` loot at tick 885 ->
+    rockfall at 935 (+50)). On each rockfall tick, live plays `spotanim` `rockfall` (60, height 92)
+    and `synth_sound` 1384 on the player, followed one tick later by a hitsplat (`617bcca1` values
+    4, 3, 4 at ticks 1408, 1458, 1508; `242/930019` value 5 at tick 936). The recorded values are
+    3, 4, 4, 5 and the Wiki gives no numbers; ours: TSPS rolls 1–5 (exact bounds or any Hitpoints
+    scaling are unrecorded). Leaving the tunnels clears the timer (ours: re-entering looted tunnels
+    starts a fresh 50-tick countdown; no recording covers re-entry).
   - **Recorded difference:** door varbits 469–484 did not change on chest loot in `617bcca1`
     (ticks 1357–1565), `ebbf322b` (ticks 2944–2955), or 37 earlier loots across rev 226–237
     (where players also took no rockfall damage before leaving). The layout is re-rolled again

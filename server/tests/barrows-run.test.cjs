@@ -1050,19 +1050,41 @@ test("Barrows: looting shifts the doors and rooms, and the collapsing tunnels dr
   assert.equal(hasDamage(), true, "collapse damage queued on +50t");
   subject.getCombat().getHitQueue().clear();
 
-  // Ticks +51..+99: quiet; tick +100: second rockfall.
-  for (let i = 1; i < 50; i++) Barrows._test.processPlayer({ player: subject });
-  assert.equal(graphics.length, 1, "no second rockfall before +100t");
-  Barrows._test.processPlayer({ player: subject });
-  assert.equal(graphics.length, 2, "second rockfall on +100t");
-  assert.equal(rockfallSounds().length, 2, "second synth 1384 on +100t");
-  assert.equal(hasDamage(), true, "second collapse damage queued on +100t");
-  subject.getCombat().getHitQueue().clear();
+  // Ticks +51..+99: quiet; tick +100: second rockfall (verify min 1 and max 5 damage bounds).
+  const rolled = [];
+  const origAddPending = subject.getCombat().getHitQueue().addPendingDamage.bind(subject.getCombat().getHitQueue());
+  subject.getCombat().getHitQueue().addPendingDamage = (hits) => {
+    for (const h of hits) rolled.push(h.getDamage());
+    return origAddPending(hits);
+  };
+  const origRandom = Math.random;
+  try {
+    for (let i = 1; i < 50; i++) Barrows._test.processPlayer({ player: subject });
+    assert.equal(graphics.length, 1, "no second rockfall before +100t");
+    Math.random = () => 0;
+    Barrows._test.processPlayer({ player: subject });
+    assert.equal(graphics.length, 2, "second rockfall on +100t");
+    assert.equal(rockfallSounds().length, 2, "second synth 1384 on +100t");
+    assert.equal(hasDamage(), true, "second collapse damage queued on +100t");
+    assert.equal(rolled[0], 1, "collapse minimum roll is 1");
+    subject.getCombat().getHitQueue().clear();
+
+    for (let i = 1; i < 50; i++) Barrows._test.processPlayer({ player: subject });
+    Math.random = () => 0.999999;
+    Barrows._test.processPlayer({ player: subject });
+    assert.equal(graphics.length, 3, "third rockfall on +150t");
+    assert.equal(rockfallSounds().length, 3, "third synth 1384 on +150t");
+    assert.equal(rolled[1], 5, "collapse maximum roll covers recorded 5");
+    subject.getCombat().getHitQueue().clear();
+  } finally {
+    Math.random = origRandom;
+    subject.getCombat().getHitQueue().addPendingDamage = origAddPending;
+  }
 
   // Dying player does not trigger rockfalls.
   subject.isDying = true;
   for (let i = 0; i < 55; i++) Barrows._test.processPlayer({ player: subject });
-  assert.equal(graphics.length, 2, "no rockfalls while dying");
+  assert.equal(graphics.length, 3, "no rockfalls while dying");
   assert.equal(hasDamage(), false, "no collapse damage while dying");
 
   // Leaving tunnels stops collapse; re-entering looted tunnels starts a fresh 50-tick countdown.

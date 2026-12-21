@@ -181,17 +181,26 @@ export class PlayerPunishment {
         this.IPSMuted = this.IPSMuted.map(canonicalAddress);
     }
 
+    /** A list file's text; "" when there is none yet. */
+    private static readList(file: string): Promise<string> {
+        return fs.promises.readFile(file, 'utf8').catch((error) => {
+            if (error.code === "ENOENT") return "";
+            throw error;
+        });
+    }
+
     public static deleteFromFile(file: string, player: string, spelling = (line: string) => line) {
         this.enqueue(file, async () => {
-            const data = await fs.promises.readFile(file, 'utf8').catch((error) => {
-                if (error.code === "ENOENT") return "";
-                throw error;
-            });
+            const data = await this.readList(file);
             await fs.promises.writeFile(file, data.split('\n').filter(p => spelling(p) !== spelling(player)).join('\n'));
         });
     }
 
     public static addToFile(file: string, player: string) {
-        this.enqueue(file, () => fs.promises.appendFile(file, player + '\n'));
+        this.enqueue(file, async () => {
+            const data = await this.readList(file);
+            // A file edited by hand may not end its last line, which this one would then join.
+            await fs.promises.appendFile(file, (data && !data.endsWith('\n') ? '\n' : '') + player + '\n');
+        });
     }
 }

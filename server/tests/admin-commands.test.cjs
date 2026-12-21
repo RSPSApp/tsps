@@ -527,6 +527,28 @@ test("an IP punishment holds for every way of writing its address, those saved b
   assert.equal(read("IPBans"), "", "and is removed whichever form is typed");
 });
 
+test("a punishment added to a file with no final newline gets a line of its own", async t => {
+  const { punishments, read } = moderation(t);
+  const fs = require("node:fs");
+  const lists = [
+    ["IPBans", "7.7.7.7", "6.6.6.6", ip => punishments.addBannedIP(ip), ip => punishments.IPBanned(ip)],
+    ["IPMutes", "7.7.7.7", "6.6.6.6", ip => punishments.addMutedIP(ip), ip => punishments.IPMuted(ip)],
+    ["Bans", "Alice", "Bob", name => punishments.ban(name), name => punishments.banned(name)],
+    ["Mutes", "Alice", "Bob", name => punishments.mute(name), name => punishments.muted(name)],
+  ];
+  // As a hand edit can leave it.
+  for (const [file, first] of lists) fs.writeFileSync(`${punishments.BAN_DIRECTORY}${file}.txt`, first);
+  punishments.init();
+  for (const [, , second, add] of lists) add(second);
+  await punishments.flush();
+  punishments.init();
+  for (const [file, first, second, , active] of lists) {
+    assert.equal(read(file), `${first}\n${second}\n`);
+    assert.equal(active(first), true, `${file}: ${first}`);
+    assert.equal(active(second), true, `${file}: ${second}`);
+  }
+});
+
 test("IP punishments refuse the issuer's own address and loopback proxy addresses", t => {
   const { punishments, removals } = moderation(t);
   const owner = login("Owner", Rights.OWNER).setHostAddress("192.0.2.1");

@@ -18,8 +18,11 @@ export function resolveNumericTextTemplates(text: string): string {
             values.set(name.toLowerCase(), parseNumericTemplateValue(name, defined));
             return "";
         }
-        const value = values.get(name.toLowerCase());
-        if (value === undefined) return "-1";
+        // A name with no definition before it reads -1 (native getInt/getLong), formatted as a
+        // defined int would be; a long draws it plainly.
+        const known = values.get(name.toLowerCase());
+        if (known === undefined && !/^int/i.test(name)) return "-1";
+        const value = known ?? -1n;
         if (format === "percent") return `${value}%`;
         const spacer = /^spacer(?:_(\d+)(_z)?)?$/.exec(format ?? "");
         if (!spacer) return value.toString();

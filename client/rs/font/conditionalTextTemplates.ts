@@ -38,6 +38,9 @@ export function resolveConditionalTextTemplates(text: string): string {
         if (direct) {
             const value = values.get(direct[2]);
             const truth = typeof value === "boolean" ? value : typeof value === "string" && value.length > 0;
+            // Native reads `!name` with getBoolean: a str name or a bool with no definition before
+            // it is null there, and null is false.
+            if (direct[1] && typeof value !== "boolean") return false;
             return direct[1] ? !truth : truth;
         }
         const comparison = /^([a-z][a-z0-9_]*)\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+|[a-z][a-z0-9_]*)$/.exec(source);

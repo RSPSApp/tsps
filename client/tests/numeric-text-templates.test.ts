@@ -27,4 +27,5 @@ test("a name defined twice is read from its closest definition (skill tooltip, s
     assert.equal(resolveTextTemplates(text), "Thieving XP:|Next level at:|Remaining XP:167,490|184,040|16,550");
     // No look-ahead: a reference before any definition reads -1 (r241 TextTemplateVariables.getInt).
     assert.equal(resolveTextTemplates("<int_n:spacer><int_n=1000>|<int_n:spacer>"), "-1|1,000");
+    assert.equal(resolveTextTemplates("<int_n:percent><int_n=5>"), "-1%");
 });

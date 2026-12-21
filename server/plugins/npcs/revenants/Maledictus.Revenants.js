@@ -302,8 +302,8 @@ function createMaledictus(api, core, { inCaves, surge }) {
     const watchers = entries.map((e) => e.player);
     const [top, ...rest] = watchers;
     const topTracked = [];
-    // The top damager's emblem or totem and dragon rolls lie on the boss's centre tile; every damager's supplies lie
-    // under them (rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt, 241/900071.txt).
+    // The top damager's emblem or totem and dragon rolls lie on the boss's centre tile; the supplies lie under each
+    // recipient (rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt, 241/900071.txt).
     const centre = Math.floor(npc.getSize() / 2);
     const lootAt = npc.getLocation().clone().add(centre, centre);
     give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1, false, topTracked, lootAt);
@@ -318,10 +318,13 @@ function createMaledictus(api, core, { inCaves, surge }) {
       give(watchers, player, BLIGHTED_RESTORE, 1, false, bucket);
       give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2, false, bucket);
     };
-    supplies(top, topTracked);
+    // The Wiki gives the pack to "all other players"; a sole damager gets it too (recorded). So the top damager has one
+    // only when no other damager is still here to take theirs (one who logged out after the snapshot gets none).
+    const others = rest.filter((player) => player.isRegistered());
+    if (others.length === 0) supplies(top, topTracked);
     api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
     surge.grant(top);
-    for (const player of rest) {
+    for (const player of others) {
       const restTracked = [];
       supplies(player, restTracked);
       api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });

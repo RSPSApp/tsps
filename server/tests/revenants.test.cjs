@@ -643,8 +643,7 @@ test("maledictus loot with an amulet of avarice: main-table rolls noted, supply 
       expected.set(id, (expected.get(id) ?? 0) + drop.amount);
     }
     expected.set(first < 0.5 ? 21807 : 21810, 1);
-    // the last three piles are the top damager's own supplies (a restore and two food), which stay unnoted
-    const worn = totals(killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "top").slice(0, -3));
+    const worn = totals(killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "top"));
     assert.deepEqual([...worn].sort(), [...expected].sort(), `seed ${seed}: the top damager's drops with the amulet`);
     const helperWorn = killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "helper").map(([, id]) => id);
     assert.ok(helperWorn.every((id) => id === 24598 || [24589, 24592, 24595].includes(id)), `seed ${seed}: the others' supplies stay unnoted`);
@@ -652,27 +651,40 @@ test("maledictus loot with an amulet of avarice: main-table rolls noted, supply 
   assert.ok(notedMain > 20, "the seeds cover noted main-table rolls");
 });
 
-test("maledictus loot: the top damager's rolls lie on the boss's centre tile, every damager's supplies under them, the top damager's too", () => {
+test("maledictus loot: the rolls lie on the boss's centre tile, the supplies under each recipient; a sole damager gets the pack, the top damager with a helper does not", () => {
+  const tile = (rows) => [...new Set(rows.map(([, , x, y]) => `${x},${y}`))];
+  const kill = (entries, players) => {
+    const h = maledictusHarness({ players });
+    const npc = deadBoss(entries); // south-west tile (3239, 10201): centre (3241, 10203)
+    h.m.rememberDamagers({ npc });
+    h.m.dropLoot({ npc });
+    return { ...h, at: (name) => h.places.filter(([owner]) => owner === name) };
+  };
+  // Alone: the main rolls on the centre tile, then a restore and two of one food on their own tile.
+  const solo = caver("solo", new Location(3241, 10198, 0));
+  const alone = kill([{ player: solo, damage: 900 }], [solo]);
+  const soloRows = alone.at("solo");
+  const pack = soloRows.slice(-3);
+  assert.equal(pack[0][1], 24598, "a blighted super restore");
+  assert.ok([24589, 24592, 24595].includes(pack[1][1]) && pack[1][1] === pack[2][1], "and two of one blighted food");
+  assert.deepEqual(tile(pack), ["3241,10198"], "on their own tile");
+  assert.deepEqual(tile(soloRows.slice(0, -3)), ["3241,10203"], "the emblem or totem and the dragon rolls on the boss's centre tile");
+  assert.ok(alone.tracked.find((e) => e.player === solo).items.some(([id]) => id === 24598), "the pack reaches Loot Tracker with the kill");
+  // With a helper: the top damager has no pack, the helper does.
   const top = caver("top", new Location(3241, 10198, 0));
   const helper = caver("helper", new Location(3238, 10201, 0));
-  const { m, places, tracked } = maledictusHarness({ players: [top, helper] });
-  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]); // south-west tile (3239, 10201): centre (3241, 10203)
-  m.rememberDamagers({ npc });
-  m.dropLoot({ npc });
-  const at = (name) => places.filter(([owner]) => owner === name);
-  const tile = (rows) => [...new Set(rows.map(([, , x, y]) => `${x},${y}`))];
-  const topRows = at("top");
-  const supplyIds = [24598, 24589, 24592, 24595];
-  const topSupplies = topRows.slice(-3);
-  assert.equal(topSupplies[0][1], 24598, "the top damager gets a blighted super restore");
-  assert.ok(topSupplies.slice(1).every(([, id]) => supplyIds.includes(id)) && topSupplies[1][1] === topSupplies[2][1], "and two of one blighted food");
-  assert.deepEqual(tile(topSupplies), ["3241,10198"], "on their own tile");
-  assert.deepEqual(tile(topRows.slice(0, -3)), ["3241,10203"], "the emblem or totem and the dragon rolls on the boss's centre tile");
-  assert.deepEqual(tile(at("helper")), ["3238,10201"], "the helper's supplies on their own tile");
-  assert.equal(at("helper").length, 3);
-  const topTrack = tracked.filter((e) => e.player === top);
-  assert.equal(topTrack.length, 1, "one Loot Tracker entry for the kill");
-  assert.ok(topTrack[0].items.some(([id]) => id === 24598), "the top damager's supplies reach it");
+  const group = kill([{ player: helper, damage: 100 }, { player: top, damage: 900 }], [top, helper]);
+  assert.ok(!group.at("top").some(([, id]) => id === 24598), "no pack for the top damager");
+  assert.deepEqual(tile(group.at("top")), ["3241,10203"], "only the centre-tile loot");
+  assert.deepEqual(group.at("helper").map(([, id]) => id).slice(0, 1), [24598]);
+  assert.equal(group.at("helper").length, 3);
+  assert.deepEqual(tile(group.at("helper")), ["3238,10201"]);
+  // A helper who left before the drop takes no pack, so the top damager is the only one left and gets it.
+  const gone = caver("gone");
+  gone.isRegistered = () => false;
+  const left = kill([{ player: gone, damage: 100 }, { player: top, damage: 900 }], [top]);
+  assert.equal(left.at("gone").length, 0);
+  assert.equal(left.at("top").slice(-3)[0][1], 24598, "the top damager is the sole recipient");
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {

@@ -321,21 +321,24 @@ test("a torrent cast warns nearby players, fires 1842/4957/213 from the boss edg
     return entry;
   };
   try {
-    for (const [cannonY, expectedEdgeY] of [[2851, 2855], [2846, 2843]]) {
+    for (const crateData of DATA.cove.crates) {
+      const [cannonX, cannonY] = crateData.cannonTile;
+      const expectedEdgeY = cannonY >= DATA.cove.bossCentre[1] ? 2855 : 2843;
+      const expectedTarget = [crateData.side === "west" ? 3041 : 3053, cannonY, 0];
       delayed.length = 0;
       cannoneerAnims.length = 0;
       cannoneerGfxs.length = 0;
       const nearMsgs = [];
       const farMsgs = [];
-      const near = { getLocation: () => ({ getX: () => 3061, getY: () => cannonY }), sendMessage: (m) => nearMsgs.push(m) };
-      const far = { getLocation: () => ({ getX: () => 3054, getY: () => cannonY - 9 }), sendMessage: (m) => farMsgs.push(m) };
+      const near = { getLocation: () => ({ getX: () => cannonX + 7, getY: () => cannonY }), sendMessage: (m) => nearMsgs.push(m) };
+      const far = { getLocation: () => ({ getX: () => cannonX, getY: () => cannonY - 9 }), sendMessage: (m) => farMsgs.push(m) };
       const sounds = [];
       const projectiles = [];
       const graphics = [];
-      const cannoneerLoc = { getX: () => 3055, getY: () => cannonY };
+      const cannoneerLoc = { getX: () => crateData.cannoneer[1], getY: () => crateData.cannoneer[2] };
       const crate = {
-        data: { cannonTile: [3054, cannonY] },
-        cannonLoc: { getLocation: () => ({ getX: () => 3054, getY: () => cannonY }) },
+        data: crateData,
+        cannonLoc: { getLocation: () => ({ getX: () => cannonX, getY: () => cannonY }) },
         cannoneer: { kind: "cannoneer", getLocation: () => cannoneerLoc },
       };
       const fight = {
@@ -364,6 +367,7 @@ test("a torrent cast warns nearby players, fires 1842/4957/213 from the boss edg
       assert.deepEqual(graphics, [[Shared.GFX.TORRENT_CAST, [3047, 2849, 0]]]);
       assert.equal(projectiles[0][0], Shared.GFX.TORRENT);
       assert.deepEqual(projectiles[0][1], [3047, expectedEdgeY, 0], "projectile 1842 originates at the north/south boss edge");
+      assert.deepEqual(projectiles[0][2], expectedTarget, "projectile 1842 aims at the inboard side of the targeted ship");
 
       const shock4 = delayed.find((entry) => entry.ticks === DATA.fight.torrentTicks - 2);
       const shock5 = delayed.find((entry) => entry.ticks === DATA.fight.torrentTicks - 1);
@@ -377,7 +381,7 @@ test("a torrent cast warns nearby players, fires 1842/4957/213 from the boss edg
         [Shared.SOUND.TORRENT_SHOCK_2, cannoneerLoc, 5],
       ]);
     }
-    assert.deepEqual(bossAnims, [Shared.ANIM.BOSS_TORRENT, Shared.ANIM.BOSS_TORRENT]);
+    assert.deepEqual(bossAnims, DATA.cove.crates.map(() => Shared.ANIM.BOSS_TORRENT));
   } finally {
     Shared.animate = realAnimateNow;
     Shared.graphic = realGraphicNow;

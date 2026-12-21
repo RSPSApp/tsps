@@ -442,15 +442,17 @@ class Attacks {
     Shared.animate(fight.boss, ANIM.BOSS_TORRENT);
     const from = this.cove.tile([...DATA.cove.bossCentre, 0]);
     this.cove.mapGraphic(GFX.TORRENT_CAST, from);
-    // Live rev 241-243 captures (31/31 decoded impacts): cast sounds 4957/213 (range 30) and
-    // projectile 1842 originate from (3047, 2855) for north cannons and (3047, 2843) for south.
+    // Live rev 241-243 captures: cast sounds 4957/213 (range 30) and projectile 1842 originate
+    // from (3047, 2855) for north cannons and (3047, 2843) for south, aiming at the inboard side
+    // of the targeted ship (x = 3041 west, x = 3053 east, y = cannon y).
     const edgeY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
     const edgeAt = this.cove.tile([DATA.cove.bossCentre[0], edgeY, 0]);
+    const targetAt = this.cove.tile([...(crate.data.torrentTarget ?? crate.data.cannonTile), 0]);
     this.cove.areaSound(SOUND.TORRENT_APPEAR, edgeAt, 30);
     this.cove.areaSound(SOUND.TORRENT_CAST, edgeAt, 30);
     // Live sends startheight=0, endheight=0, angle=127, which threw the projectile out of view in
     // our renderer; keep startHeight=90, endHeight=0 so the arc stays visible down to the deck.
-    this.cove.projectile(GFX.TORRENT, edgeAt, cannonAt, { cycles: 120, startHeight: 90, endHeight: 0 });
+    this.cove.projectile(GFX.TORRENT, edgeAt, targetAt, { cycles: 120, startHeight: 90, endHeight: 0 });
     this.at(F.torrentTicks - 2, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_1));
     this.at(F.torrentTicks - 1, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_2));
     this.at(F.torrentTicks, () => fight.cannons.disable(crate));

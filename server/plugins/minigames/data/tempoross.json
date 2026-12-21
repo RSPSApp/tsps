@@ -32,10 +32,10 @@
       "south": [[3036, 2835], [3037, 2835], [3046, 2826], [3046, 2827], [3048, 2829]]
     },
     "crates": [
-      { "npc": 10576, "tile": [3038, 2850], "loc": [40968, 40972, 40976], "cannoneer": [10599, 3039, 2850], "cannon": 41238, "cannonTile": [3038, 2851], "muzzle": [3040, 2851], "side": "west" },
-      { "npc": 10577, "tile": [3038, 2848], "loc": [40969, 40973, 40977], "cannoneer": [10600, 3039, 2848], "cannon": 41239, "cannonTile": [3038, 2846], "muzzle": [3040, 2847], "side": "west" },
-      { "npc": 10578, "tile": [3056, 2850], "loc": [40970, 40974, 40978], "cannoneer": [10601, 3055, 2850], "cannon": 41240, "cannonTile": [3054, 2851], "muzzle": [3054, 2851], "side": "east" },
-      { "npc": 10579, "tile": [3056, 2848], "loc": [40971, 40975, 40979], "cannoneer": [10602, 3055, 2848], "cannon": 41241, "cannonTile": [3054, 2846], "muzzle": [3054, 2847], "side": "east" }
+      { "npc": 10576, "tile": [3038, 2850], "loc": [40968, 40972, 40976], "cannoneer": [10599, 3039, 2850], "cannon": 41238, "cannonTile": [3038, 2851], "muzzle": [3040, 2851], "torrentTarget": [3041, 2851], "side": "west" },
+      { "npc": 10577, "tile": [3038, 2848], "loc": [40969, 40973, 40977], "cannoneer": [10600, 3039, 2848], "cannon": 41239, "cannonTile": [3038, 2846], "muzzle": [3040, 2847], "torrentTarget": [3041, 2846], "side": "west" },
+      { "npc": 10578, "tile": [3056, 2850], "loc": [40970, 40974, 40978], "cannoneer": [10601, 3055, 2850], "cannon": 41240, "cannonTile": [3054, 2851], "muzzle": [3054, 2851], "torrentTarget": [3053, 2851], "side": "east" },
+      { "npc": 10579, "tile": [3056, 2848], "loc": [40971, 40975, 40979], "cannoneer": [10602, 3055, 2848], "cannon": 41241, "cannonTile": [3054, 2846], "muzzle": [3054, 2847], "torrentTarget": [3053, 2846], "side": "east" }
     ],
     "hosts": [
       { "id": 10587, "victory": 10588, "tile": [3036, 2852], "side": "west" },

@@ -75,8 +75,8 @@
 - **Rotation:** the capture shows Ice, 3 standard, surge, 2 standard, Ice, 3 standard, surge. Ours: 2–3 standard attacks between specials, never the same special twice running (Wiki: it "cycles through" them).
 
 **Loot** (Wiki; the announcements are captured):
-- **Top damage dealer:** an Ancient emblem or totem (**50/50 is ours**), plus two rolls on the revenant dragon's table (without its ether).
-- **Everyone else who hurt it:** a Blighted super restore(4) and 2 of one blighted food, under them.
+- **Top damage dealer:** an Ancient emblem or totem (**50/50 is ours**), plus two rolls on the revenant dragon's table (without its ether). They lie on the boss's centre tile, 2 tiles in from its south-west tile (captured in all four rev 235 kills).
+- **Every player who hurt it, the top damage dealer too:** a Blighted super restore(4) and 2 of one blighted food, under them. The Wiki says "all other players"; the four rev 235 kills (rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt) show the top damage dealer, alone in the recording, receiving the same pack on their own tile, and the recording wins. Whether other players' packs are announced to the top damage dealer is not captured.
 - **Amulet of avarice:** the top damage dealer's own amulet notes the main-table items of its two dragon-table rolls, as for any revenant; the emblem or totem, the secondary supply and unique rolls and the others' supplies stay unnoted (rsprox_transcripts/235/03393.txt tick 172 and 03396.txt tick 635: noted bracelet and runes beside an unnoted emblem or totem, sacks and supplies).
 - **Announcements:** every participant sees each drop: "<col=005f00>{name} received a drop: {2 x }{item}</col> <col=106f10>(Revenant maledictus)</col>".
 

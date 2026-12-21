@@ -4,6 +4,7 @@
  * rsprox recordings of the roof (the PR #976 review):
  * - the Roof Entrance on the tower's top floor is locked until a brittle key (slayer_roof_key) is
  *   used on it - absorbed by the gateway, which stays open for good (varbit gargboss_unlocked_roof);
+ * - it refuses a player whose items the magical chest still holds (Retrieval.GrotesqueGuardians.js);
  * - going through needs a gargoyle or Guardians task; the passageway takes the player up with a
  *   fade, arriving 5 ticks after the click;
  * - ringing the Cloister Bell (Ring / Quick-start): the player strikes it, the bell swings with its
@@ -364,6 +365,7 @@ function sendUnlocked(player) {
 function entrance({ player, objectId }) {
   if (objectId !== Common.ids.locs.entrance) return false;
   if (!unlocked(player)) { player.sendMessage(Common.message("locked")); return true; }
+  if (require("./Retrieval.GrotesqueGuardians").held(player)) { Common.box(player, Common.message("chestHolds")); return true; }
   // A league character carrying the echo orb is asked first ("echo-boss:entry"); its No comes later, so it asks again.
   const entry = { player, boss: "grotesque-guardians", enter: () => mayGoUp(player) && travel(player, Common.data.travel.upTicks, "goUp", () => goUp(player)), handled: false };
   Common.api.emitCustomEvent("echo-boss:entry", entry);
@@ -512,7 +514,7 @@ function onLogin({ player }) {
   sendUnlocked(player);
 }
 
-/** Ours: a death's grave stands by the roof entrance; live keeps the items in the Magical chest instead (Wiki). */
+/** The magical chest keeps a death's items (Retrieval.GrotesqueGuardians.js); kept ones that don't fit lie by the roof entrance (ours). */
 function graveOutside(request) {
   if (!roofOf(request.player)) return;
   const [x, y, z = 0] = Common.data.roof.outside;

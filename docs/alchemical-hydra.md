@@ -177,6 +177,33 @@ the user's decision for this alignment (PR #6346); a maintainer should confirm i
 - The currents start on the 3x3 blocks 5-6 tiles from the room's centre, one a quadrant, as every
   recorded spread does (152). The Wiki says they spawn "in the four corners of the chamber".
 
+## Item retrieval service
+
+A death in the chamber leaves no grave: Orrvor quo Maten (8608, at 1348, 10243, by the rocks into the lair) keeps every
+lost item, untradeables included. Units: `alchemicalhydra/Retrieval.AlchemicalHydra.js` and, shared with the
+[Grotesque Guardians' chest](gravestones.md#the-grotesque-guardians-magical-chest),
+`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`.
+
+| Fact | Source |
+|---|---|
+| 100,000 coins for everything, once | Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service); rsprox 227/910506 t5031, 910513 t13033 |
+| Death's Coffer pays first, then the bank, or coins among the items held | Wiki, Item Retrieval Service |
+| Another unsafe death anywhere loses them, paid for or not: "You have died again, so Orrvor quo Maten has lost the items he was holding for you." | Wiki; 227/910513 t13044 |
+| Kept until then: no time limit is given | Wiki |
+| Ultimate Ironmen use it as others do | Wiki, [Ultimate Ironman Mode](https://oldschool.runescape.wiki/w/Ultimate_Ironman_Mode): retrieval services "work as normal", Zulrah's excepted |
+| "Orrvor quo Maten has retrieved some of your items. You can collect them from him in the Karuulm Slayer Dungeon.", the tick after the death line | 227/910506 t4520, 910513 t12835 |
+| The interface (`gravestone_retrieval`, 602, over inv 525): the button pays, then takes what fits; one stack can be taken alone once paid for; `if1` is 13 unpaid, 14 paid, -1 empty | 227/910506, 910513, 910276; cache enum 1753 |
+| "Your inventory is too full." and "There's nothing to take." | 227/910276 t24419, 910506 t5032 |
+| Discard-All asks twice, then shows the interface empty | 236/911325 t5436-5440, at another service on the same interface |
+| Collect with nothing held, his talk, and his warning on going back in with items held | Transcript:Orrvor quo Maten; 227/910513 t13315 |
+
+A PvP death drops for the killer, and a safe death touches nothing.
+
+**Ours:** his warning comes at the Alchemical door, where our private chamber begins (live's begins at the rocks). The
+line about lost items comes just after "Oh dear, you are dead!", not just before. His login line follows the wording
+recorded for the other services. Coins carried are tried before the bank, as for a grave's fee. The line when the fee
+can't be paid is Torfinn's. Discarding is free, paid for or not.
+
 ## Not reproduced
 
 - Live's chamber is one per player at the real coordinates. Ours is a `PrivateArea` on the shared

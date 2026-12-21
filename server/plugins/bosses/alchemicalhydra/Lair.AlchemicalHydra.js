@@ -2,7 +2,8 @@
  * The Alchemical Hydra's test chamber in Karuulm Slayer Dungeon (Wiki: Alchemical Hydra/Strategies),
  * one private copy per player, following the engine's PrivateArea pattern (as Vorkath's crater):
  * - the Alchemical door from the observation room takes the player into their own chamber, with
- *   their own Hydra; the world's spawn of it there stays out;
+ *   their own Hydra; the world's spawn of it there stays out. Orrvor quo Maten warns a player whose items he still
+ *   holds first (Retrieval.AlchemicalHydra.js);
  * - the doors are jammed while the Hydra lives ("The door is jammed."); teleporting out still works;
  * - its three vents erupt together every 8 ticks of the world's clock while the player is in the
  *   chamber, between Hydras too, and go off 5 ticks later (rsprox); Fight.eruptVents judges them
@@ -230,6 +231,16 @@ function doorSounds(player, y) {
   Common.areaSound([player], "doorClose", tile);
 }
 
+/** From the observation room, a tile through the door into the player's own chamber. */
+function goThroughDoor(player) {
+  const y = doorRow(player);
+  const [doorX] = Common.data.room.doorTiles[0];
+  // His warning leaves time to be elsewhere.
+  if (lairOf(player) || player.getHitpoints() <= 0 || !player.getLocation().isWithinDistance(new Common.core.Location(doorX, y, 0), 2)) return;
+  enterLair(player, new Common.core.Location(doorX + 1, y, 0));
+  doorSounds(player, y);
+}
+
 /**
  * The Alchemical door: through it a tile into the chamber from the observation room, or a tile out
  * once the Hydra is dead (rsprox: the player steps across the door's own row).
@@ -242,8 +253,7 @@ function openDoor({ player, objectId }) {
   const y = doorRow(player);
   const [doorX] = Common.data.room.doorTiles[0];
   if (!inside) {
-    enterLair(player, new Common.core.Location(doorX + 1, y, 0));
-    doorSounds(player, y);
+    if (!require("./Retrieval.AlchemicalHydra").warn(player)) goThroughDoor(player);
     return true;
   }
   const lair = lairOf(player);
@@ -326,7 +336,7 @@ function leaveWorld({ player }) {
   leaveLair(player);
 }
 
-/** Ours: a death's grave stands by the rocks the player climbs in over; live keeps the items with Orrvor quo Maten instead (Wiki). */
+/** Orrvor quo Maten keeps a death's items (Retrieval.AlchemicalHydra.js); kept ones that don't fit lie by the door (ours). */
 function graveOutside(request) {
   if (!lairOf(request.player)) return;
   const [x, y, z = 0] = Common.data.room.outside;
@@ -347,4 +357,4 @@ function attach(api) {
   api.onPlayerDisconnect(leaveWorld);
 }
 
-module.exports = { attach, Lair, lairOf, enterLair, leaveLair, openDoor, blockWorldSpawn, hydraHit, absorbedHit, holdLogout, LAIR_ATTRIBUTE };
+module.exports = { attach, Lair, lairOf, enterLair, leaveLair, openDoor, goThroughDoor, blockWorldSpawn, hydraHit, absorbedHit, holdLogout, LAIR_ATTRIBUTE };

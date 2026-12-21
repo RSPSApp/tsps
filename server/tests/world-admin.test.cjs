@@ -1352,3 +1352,48 @@ test("stopped host resolves saved ranks and permission levels from its JSON cata
   assert.equal(rows.get("legacy").rankId, 1);
   assert.equal(rows.get("legacy").rights, 1);
 });
+
+test("the world admin page can send a type-14 broadcast to every online player", async (t) => {
+  const sent = [];
+  const players = [
+    { getPacketSender: () => ({ sendTypedMessage: (type, text) => sent.push(["Alice", type, text]) }) },
+    { getPacketSender: () => ({ sendTypedMessage: (type, text) => sent.push(["Bob", type, text]) }) },
+  ];
+  const { port } = await start(t, {}, {
+    core: {
+      ChatType: { BROADCAST: 14 },
+      World: {
+        getPlayers: () => ({
+          sizeReturn: () => players.length,
+          forEach: (each) => players.forEach(each),
+          stream: () => players,
+        }),
+      },
+    },
+  });
+  const post = (body, headers = {}) => request(port, { method: "POST", path: "/api/broadcast", headers: { ...auth, ...headers }, body });
+
+  assert.equal((await request(port, { method: "POST", path: "/api/broadcast", body: { message: "Hello" } })).status, 401);
+  assert.equal((await request(port, { path: "/api/broadcast", headers: auth })).status, 405);
+  assert.equal((await post({ message: "Hello" }, { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await post({ message: "   " })).status, 400);
+  assert.equal((await post({ message: "Hello", kind: "yell" })).status, 400);
+
+  const plain = await post({ message: "Lethal fog will soon fill the island!" });
+  assert.equal(plain.status, 200);
+  assert.deepEqual(plain.json, { ok: true, sent: 2, message: "Lethal fog will soon fill the island!" });
+  assert.deepEqual(sent, [
+    ["Alice", 14, "Lethal fog will soon fill the island!"],
+    ["Bob", 14, "Lethal fog will soon fill the island!"],
+  ]);
+
+  sent.length = 0;
+  const poll = await post({ message: "The Wyrmscraig rewards poll is open! Click here to vote.", kind: "poll" });
+  assert.equal(poll.json.message, "The Wyrmscraig rewards poll is open! Click here to vote.|p");
+  assert.equal(sent[0][2], "The Wyrmscraig rewards poll is open! Click here to vote.|p");
+
+  sent.length = 0;
+  const news = await post({ message: "Week one feedback is here! - click here for the newspost.|4", kind: "news" });
+  assert.equal(news.json.message, "Week one feedback is here! - click here for the newspost.|4");
+  assert.equal(sent[0][2], "Week one feedback is here! - click here for the newspost.|4");
+});

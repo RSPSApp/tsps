@@ -302,8 +302,11 @@ function createMill(api, ctx) {
       fight.tick(player, state);
     };
     stagehand.at(player, state, 1, () => {
-      if (first) S.play(player, N.ZANIK_7, [S.say("Zanik", "It worked! Now we've just got to deal with Sigmund!")]);
+      if (first) S.talk(player, N.ZANIK_7, `${P}arriving-in-the-water-mill-cellar`);
       else if (stage === STAGE.MACHINE_SMASHED) S.talk(player, N.ZANIK_7, `${P}leaving-and-returning-to-the-water-mill-cellar`);
+      else if (stage === STAGE.SIGMUND_DEFEATED) {
+        S.talk(player, N.ZANIK_7, `${P}leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine`);
+      }
       else if (stage === STAGE.MILL) S.talk(player, N.ZANIK_7, `${P}re-entering-the-water-mill-cellar`);
       loop();
     });

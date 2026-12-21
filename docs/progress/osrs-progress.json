@@ -3031,6 +3031,7 @@
             "server/tests/hunter-rumours.test.cjs"
           ],
           "devNotes": [
+            "2026-12-20, fix/league-tasks-and-skill-guides: a hunter with an equipped net can catch overworld implings without a jar and receive the loot immediately. Source: https://oldschool.runescape.wiki/w/Impling; server/tests/hunter-butterfly-catch-message.test.cjs. Task statuses unchanged.",
             "Main 62d662706: #1480 trap, catch and trail feedback from captures; swamp lizard and black salamander saplings were swapped and are fixed.",
             "Main 8166111fa: #1424 aerial fishing works after the cormorant's borrowed boosts expire.",
             "Main fdf193b28: #1259 overworld implings on 30-minute cycles plus Prifddinas' crystal impling (tiles from OpenRune, unverified); #1268 bird-house seed values, loot and live options.",
@@ -3170,6 +3171,7 @@
             "docs/sawmill.md"
           ],
           "devNotes": [
+            "2026-12-20, fix/league-tasks-and-skill-guides: Check materials lists cache-backed Construction costs in both skill guides, marking inventory shortages in red and splitting long lists across chat messages. RSProx 4190 tick 1174, 3947 tick 634 and cache scripts 9344/9345; docs/skill-guide.md and server/tests/skill-guide.test.cjs. Task statuses unchanged.",
             "Main 62d662706: #1485 nailed builds, room placement, the estate agent, Mahogany Homes and the portal nexus from captures.",
             "PR #693 (e17a2d27e): moved player-owned houses out of the old core Construction directory into Construction.plugin.js and its construction/ units. Revision 241 cache DB tables 110-112 supply furniture names, levels, materials and room/viewer data, correcting about 40 stale level/material rows. Existing construction:house saves remain compatible; core building, level/XP/material checks, layout persistence and client feedback are implemented.",
             "Furniture now includes jewellery boxes, mounted amulets/capes, spirit trees/fairy rings, teleport tablets, stairs and dungeon connections, kitchen/tea, workshop/flatpacks/repair stands, trophy displays, scrying, combat rings, games, pet menageries, dungeon traps/guards and throne-room challenge mode. See docs/construction.md for per-feature evidence and limits.",
@@ -35809,6 +35811,7 @@
             "server/plugins/modes/echobosses/Progress.EchoBosses.js"
           ],
           "devNotes": [
+            "2026-12-20, fix/league-tasks-and-skill-guides: registered the five recorded Waystones, counted delivered Endless Harvest bonus logs, fish and ore for resource-quantity tasks, counted Varlamore Rabbit kills, and counted confirmed Gladiator urchin lookups without payment. Sources: rev 237 RSProx 1098, 1102, 1105 and 1149, https://oldschool.runescape.wiki/w/Update%3ALeagues_VI_Changes, and League VI player reports linked in docs/stealing-valuables.md. Existing task statuses unchanged. The region-specific Channel option opens the stone area as a fallback. Remaining Waystone placements and the live option behaviour need evidence.",
             "Main 0a219d100 (2026-11-03): #1898 implements the native 132-node pact tree, Apply Changes, the 40-point cap, point/reset persistence, tutorial and all 73 effect handlers. The Echo-boss reset-task sources remain unavailable, and the docs identify inferred effect/PvP/reset details, so the combined effects/reward task stays partial.",
             "Main 3b61a15a8 (6 November 2026): #2209 Lead Death's Office's exit portal to an open square in leagues; #2333 fix(leagues): Leagues VI bugs from #2324; #2509 fix(leagues): Leagues VI relic fixes from #2449; #2511 feat(mining): Cam Torum calcified rocks and oozing water; #2513 feat(leagues): 15 more Map of Alacrity shortcuts (stacked on #2509); #2578 Bring eight stale tests up to date. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026): #3051 and #4057 expand task triggers. #3975 matches the recorded behavior of Regenerate above 100%. Full task and effect coverage remains partial.",

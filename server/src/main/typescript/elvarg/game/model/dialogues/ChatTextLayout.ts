@@ -18,31 +18,31 @@ export class ChatTextLayout {
     /** The old character wrap, used when the cache has no font (tests without a cache). */
     private static readonly FALLBACK_CHARACTERS = 53;
 
-    private static advances: number[] | null | undefined;
+    private static readonly advances = new Map<number, number[] | null>();
 
-    private static loadAdvances(): number[] | null {
-        if (ChatTextLayout.advances !== undefined) return ChatTextLayout.advances;
-        ChatTextLayout.advances = null;
+    private static loadAdvances(fontId: number = ChatTextLayout.FONT_ID): number[] | null {
+        if (ChatTextLayout.advances.has(fontId)) return ChatTextLayout.advances.get(fontId) ?? null;
+        if (!CachePipeline.isInitialized()) return null;
+        ChatTextLayout.advances.set(fontId, null);
         try {
-            if (!CachePipeline.isInitialized()) return null;
             const fonts = CacheIndexDat2.fromStore(IndexType.DAT2.fonts, CachePipeline.getStore());
-            const fileIds = fonts.getFileIds(ChatTextLayout.FONT_ID);
-            const file = fileIds?.length ? fonts.getFile(ChatTextLayout.FONT_ID, fileIds[0]) : null;
+            const fileIds = fonts.getFileIds(fontId);
+            const file = fileIds?.length ? fonts.getFile(fontId, fileIds[0]) : null;
             if (!file) return null;
             const data = new Int8Array(file.data);
             if (data.length < 256) return null;
             const advances = new Array<number>(256);
             for (let i = 0; i < 256; i++) advances[i] = data[i] & 0xff;
-            ChatTextLayout.advances = advances;
+            ChatTextLayout.advances.set(fontId, advances);
+            return advances;
         } catch {
-            ChatTextLayout.advances = null;
+            return null;
         }
-        return ChatTextLayout.advances;
     }
 
     /** The drawn width of `text`; tags (<col=...>, </col>, <img=...>) draw nothing here. */
-    static width(text: string): number {
-        const advances = ChatTextLayout.loadAdvances();
+    static width(text: string, fontId: number = ChatTextLayout.FONT_ID): number {
+        const advances = ChatTextLayout.loadAdvances(fontId);
         if (!advances) return text.length;
         let width = 0;
         for (let i = 0; i < text.length; i++) {
@@ -63,6 +63,13 @@ export class ChatTextLayout {
     /** The lines the client draws `text` on; "<br>" always breaks. */
     static wrap(text: string): string[] {
         return ChatTextLayout.layout(text).map(([line]) => line);
+    }
+
+    /** Wrap independent chat messages and restore any colour span across the split. */
+    static colouredLines(text: string, width: number, fontId: number): string[] {
+        const lines: Array<[string, boolean, boolean]> = ChatTextLayout.breakParagraph(text, width, fontId)
+            .map(([line, hyphen]) => [line, false, hyphen]);
+        return ChatTextLayout.carryColour(lines).map(([line]) => line);
     }
 
     /**
@@ -130,7 +137,7 @@ export class ChatTextLayout {
      * or after a hyphen: live sends "much in-<br>fighting" (Family Crest, local recording 1002252 tick 168),
      * "extra-<br>planar" and "great-<br>grandfather", and keeps "ill-bred" whole where it fits.
      */
-    private static breakParagraph(paragraph: string, width: number): Array<[string, boolean]> {
+    private static breakParagraph(paragraph: string, width: number, fontId: number = ChatTextLayout.FONT_ID): Array<[string, boolean]> {
         const lines: Array<[string, boolean]> = [];
         let line = "";
         for (const word of paragraph.split(" ")) {
@@ -138,7 +145,7 @@ export class ChatTextLayout {
             const pieces = word.split(/(?<=-)(?=.)/);
             for (let k = 0; k < pieces.length; k++) {
                 const candidate = line ? `${line}${k === 0 ? " " : ""}${pieces[k]}` : pieces[k];
-                if (line && ChatTextLayout.width(candidate) > width) {
+                if (line && ChatTextLayout.width(candidate, fontId) > width) {
                     lines.push([line, k > 0]);
                     line = pieces[k];
                 } else {

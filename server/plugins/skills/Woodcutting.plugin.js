@@ -101,10 +101,13 @@ function inventoryBlocks(player, tree) {
 
 /** Storage takes the logs first; retain an unstored yield until the pet opportunity resolves. */
 function prepareLog(player, logId, xp = 0, amount = 1, storage = true, after = undefined) {
-  if (!storage) return new Item(logId, amount);
+  if (!storage) return { pendingLog: new Item(logId, amount), bonusAmount: 0 };
   const request = { player, itemId: logId, amount, stored: 0, skill: Skill.WOODCUTTING, xp, after };
   pluginApi.emitCustomEvent("storage:gather", request);
-  return request.stored < amount ? new Item(logId, amount - request.stored) : null;
+  return {
+    pendingLog: request.stored < amount ? new Item(logId, amount - request.stored) : null,
+    bonusAmount: request.bonusAmount ?? 0,
+  };
 }
 
 function deliverLog(player, log) {
@@ -1584,12 +1587,13 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         && state.tree.petBase > 0 && logId !== ItemIds.BARK;
       const logAmount = rolled?.amount ?? KandarinHeadgear.logsPerChop(player, logId);
       let pendingLog = null;
+      let bonusAmount = 0;
       const after = [];
       let burnt = false;
       if (!felling.skipLog) {
         burnt = InfernalAxe.tryBurnLog(player, state.axe.id, logId);
         if (!burnt) {
-          pendingLog = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after);
+          ({ pendingLog, bonusAmount } = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after));
           if (isLog && state.tree.countsLogs !== false) countLog(player);
         }
       }
@@ -1628,7 +1632,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         location: state.location,
         // Resource-count consumers distinguish a felling omission from the successful action.
         // A burnt log still reports one (as before the headgear), never the doubled amount.
-        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount,
+        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount + bonusAmount,
         axeId: state.axe?.id ?? null,
       });
       // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.

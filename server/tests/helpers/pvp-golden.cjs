@@ -85,7 +85,9 @@ const SCENARIOS = {
     humans: [{ at: [3103, 3803], setup: HUMAN_MELEE, fights: true }],
   },
   // PvP-only bots with no human to fight pick each other: a fight, retreats and re-engagements.
-  // The human looks on (bots far from players think less often), too strong to be attacked here.
+  // The human does not fight back or attack first, but it is a real player inside the level range, so a bot
+  // may choose it once its rival has retreated; which seeds do depends on the random draws (checked with seeds
+  // 1 to 6 before and after the Infernal shale deposit started drawing: three of six seeds each time).
   bots_fight_each_other: {
     seed: 2, ticks: 360,
     bots: [

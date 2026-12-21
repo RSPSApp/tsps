@@ -1,0 +1,175 @@
+/**
+ * Traitorous Ali's poison: the snake charmer's kit, catching a snake with it, and the drink outside the Asp & Snake
+ * (recording 1003247, revision 243: t3760-3813, t4100-4146, t4487-4492). The camel dung is UgthankiDung's.
+ */
+const { giveReward } = require("../QuestRuntime");
+const { STAGE } = require("./State.TheFeud");
+const S = require("./Script.TheFeud");
+
+const { npcSays, playerSays, statement, box, pick } = S;
+
+const RATCATCHERS_CHARMER_STAGE = 19; // Ratcatchers' STAGE_STORY_HEARD: its own coin on the same bowl
+const TABLE_TILE = Object.freeze({ x: 3356, y: 2957 });
+const CHARMED_TICKS = 10; // t4106 to t4116
+const CAUGHT_TICKS = 13; // t4119
+const SNAKE_RESPAWN_TICKS = 30; // t4119 to t4149
+const POISONED_TICKS = 4; // t4488 to t4492
+/** The Wiki's chart (from Jagex): by Agility level, 100/230 out of 256. */
+const CHARM_CHART = [100, 230];
+
+module.exports = function createPoison(api, ids, state, script, scenes) {
+  const { core } = api;
+  const { ITEM, LOC, NPC, SEQ, SOUND, SPOTANIM, JINGLE } = ids;
+  let random = Math.random;
+  /** Snakes somebody is playing to. */
+  const charmed = new Set();
+
+  const carries = (player, id) => player.getInventory().getAmount(id) > 0;
+  const owns = (player, id) => carries(player, id) || (player.getBank?.()?.getAmount?.(id) ?? 0) > 0;
+  const free = (player) => player.getInventory().getFreeSlots();
+  const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
+  const animate = (actor, id) => actor.performAnimation(new core.Animation(id));
+
+  // ------------------------------------------------------------------------------------------ The snake charmer
+
+  const GO = "Wow, a snake charmer! Can I have a go? Can I have a go? Please?";
+  function charmer(event) {
+    return script.play(event, [playerSays(GO),
+      statement("The snake charmer is focusing intently on his music and doesn't seem to notice you.")]);
+  }
+
+  function kit(player) {
+    const flute = owns(player, ITEM.SNAKE_CHARM);
+    const basket = owns(player, ITEM.BASKET) || owns(player, ITEM.BASKET_FULL);
+    if (flute && basket) return [npcSays("I'm not stopping you! You have your own snake charming flute.")];
+    if (free(player) < (flute || basket ? 1 : 2)) {
+      return [npcSays("If it means that you'll leave me alone, I will happily give you my snake charming super starter kit, complete with flute and basket. But you're clearly over burdened as it is.")];
+    }
+    if (!basket) player.getInventory().adds(ITEM.BASKET, 1);
+    if (!flute) player.getInventory().adds(ITEM.SNAKE_CHARM, 1);
+    if (flute) return [npcSays("Ah, I see you've lost your basket. Here you are, now leave me alone! You're ruining the show.")];
+    if (basket) return [npcSays("Ah, I see you've lost your snake charming flute. Here you go, now leave me alone! You're distracting my punters... er, I mean, crowd.")];
+    return [
+      npcSays("If you're that desperate to try, have my patented snake charming starter kit. It comes with a special snake charming flute and a basket to keep your charmed snakes in. Now, leave me alone!"),
+      box(ITEM.SNAKE_CHARM, "The snake charmer gives you a snake charming flute and a basket."),
+    ];
+  }
+
+  function coinOnBowl(event) {
+    const { player, objectId } = event;
+    if (objectId !== LOC.MONEY_POT) return false;
+    const ratcatchers = { player, key: "ratcatchers", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", ratcatchers);
+    if (ratcatchers.stage === RATCATCHERS_CHARMER_STAGE) return false;
+    event.handled = true;
+    if (!carries(player, ITEM.COINS)) return;
+    player.getInventory().deleteNumber(ITEM.COINS, 1);
+    const npc = [...api.getWorld().getNpcs()].find((other) => other?.getId?.() === NPC.SNAKE_CHARMER) ?? null;
+    script.play({ player, npc, npcId: npc?.getContentId?.(player) ?? NPC.SNAKE_CHARMER }, [
+      statement("The snake charmer snaps out of his trance and directs his full attention to you."), playerSays(GO), pick(kit)]);
+  }
+
+  // -------------------------------------------------------------------------------------------- The snakes
+
+  function fluteOnSnake(event) {
+    const { player, itemId } = event;
+    const npc = event.npc ?? event.target;
+    if (itemId !== ITEM.SNAKE_CHARM || !npc || !NPC.SNAKES.has(npc.getId())) return false;
+    event.handled = true;
+    if (charmed.has(npc) || npc.getHitpoints() <= 0) return;
+    charmed.add(npc);
+    player.getMovementQueue().reset();
+    player.setPositionToFace(npc.getLocation());
+    npc.getCombat().reset();
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().setBlockMovement(true);
+    npc.setPositionToFace(player.getLocation());
+    animate(player, SEQ.CHARM);
+    npc.performGraphic(new core.Graphic(SPOTANIM.CHARM, 0, 1));
+    animate(npc, SEQ.SNAKE_CHARMED);
+    player.getPacketSender().sendJingle(JINGLE.CHARM);
+    const started = player.getLocation().clone();
+    // On the snake, not the player: it is let go whatever becomes of its charmer.
+    core.TaskManager.submit(new core.CountdownTask(npc, CHARMED_TICKS, () => endCharm(player, npc, started)));
+  }
+
+  function release(npc) {
+    charmed.delete(npc);
+    npc.getMovementQueue().setBlockMovement(false);
+  }
+
+  function endCharm(player, npc, started) {
+    const stayed = player.isRegistered() && player.getHitpoints() > 0 && player.getLocation().equals(started);
+    if (!npc.isRegistered() || !stayed) return release(npc);
+    if (!carries(player, ITEM.BASKET)) return escape(player, npc, "You have nowhere to put the snake.");
+    const [low, high] = CHARM_CHART;
+    const level = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
+    if (random() * 256 >= 1 + Math.floor((low * (99 - level) + high * (level - 1)) / 98 + 0.5)) {
+      return escape(player, npc, "Your snake charming skills are insufficient to pacify the creature.");
+    }
+    animate(npc, SEQ.SNAKE_CAUGHT);
+    core.TaskManager.submit(new core.CountdownTask(npc, CAUGHT_TICKS - CHARMED_TICKS, () => {
+      release(npc);
+      if (!player.isRegistered() || !npc.isRegistered() || !carries(player, ITEM.BASKET)) return;
+      animate(player, SEQ.SCOOP);
+      player.getInventory().deleteNumber(ITEM.BASKET, 1);
+      player.getInventory().adds(ITEM.BASKET_FULL, 1);
+      script.alone(player, npc.getId(), [statement("You successfully charm and capture the snake!")]);
+      api.removeNpc(npc);
+      core.TaskManager.submit(new core.NPCRespawnTask(npc, SNAKE_RESPAWN_TICKS));
+    }));
+  }
+
+  function escape(player, npc, text) {
+    release(npc);
+    animate(npc, -1);
+    player.sendMessage(text);
+    sound(player, SOUND.SNAKE_HISS);
+    npc.getCombat().attack(player);
+  }
+
+  // ---------------------------------------------------------------------------------------------- The drink
+
+  const xOf = (location) => location.x ?? location.getX();
+  const yOf = (location) => location.y ?? location.getY();
+  function isBeerTable(event) {
+    const location = event.location ?? event.object?.getLocation?.();
+    return event.objectId === LOC.BEER_TABLE && location && xOf(location) === TABLE_TILE.x && yOf(location) === TABLE_TILE.y;
+  }
+
+  function itemOnTable(event) {
+    const { player, itemId, object } = event;
+    if (!isBeerTable(event)) return false;
+    const stage = state.getStage(player);
+    if (stage >= STAGE.POISONED) {
+      event.handled = true;
+      return void script.alone(player, NPC.OPERATOR,
+        [playerSays("I've poisoned the drink. I'd better leave it alone now in case someone notices.")]);
+    }
+    if (itemId === ITEM.RED_HOT_SAUCE) {
+      event.handled = true;
+      return void script.alone(player, NPC.OPERATOR, [playerSays("You know what? This is childish. I'm not doing it.")]); // the Wiki, Red hot sauce
+    }
+    if (itemId !== ITEM.POISON || stage !== STAGE.POISON_MADE) return false;
+    event.handled = true;
+    const packets = player.getPacketSender();
+    animate(player, SEQ.POUR_POISON);
+    packets.sendObjectAnimation(object, new core.Animation(SEQ.TABLE_POURING));
+    sound(player, SOUND.POUR_POISON);
+    state.advance(player, STAGE.POISON_MADE, STAGE.POISONED);
+    player.getInventory().deleteNumber(ITEM.POISON, 1);
+    giveReward(player, ITEM.VIAL, 1);
+    scenes.later(player, POISONED_TICKS, () => {
+      player.sendMessage("You poison the drink.");
+      packets.sendObjectAnimation(object, new core.Animation(SEQ.TABLE_POURED));
+    });
+  }
+
+  function takeBeer(event) {
+    if (!isBeerTable(event)) return false;
+    event.handled = true;
+    script.alone(event.player, NPC.OPERATOR, [playerSays("I'm not going to rob a stranger's beer, I don't want their germs!")]);
+  }
+
+  return { charmer, coinOnBowl, fluteOnSnake, itemOnTable, takeBeer, _test: { setRandom: (fn) => { random = fn ?? Math.random; } } };
+};

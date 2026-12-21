@@ -1,0 +1,1280 @@
+{
+ "_source": "The Feud's journal as recording 1003247 (revision 243) sends it: each block's lines show from stage `from` to stage `to` (feud_var), when every field of `when` lies in its range. Blocks marked `ours` stand where the recording never opened the journal. `recorded` holds the pages themselves, for the test.",
+ "blocks": [
+  {
+   "from": 1,
+   "to": 1,
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to find his nephew Ali,",
+    "<str>in Pollnivneach - a small town to the south of Al Kharid.",
+    "@qj_normal@I should @qj_highlight@travel there @qj_normal@and try to find out his @qj_highlight@nephew's",
+    "@qj_normal@@qj_highlight@whereabouts."
+   ]
+  },
+  {
+   "from": 2,
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew."
+   ]
+  },
+  {
+   "from": 2,
+   "lines": [
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town."
+   ]
+  },
+  {
+   "from": 2,
+   "to": 2,
+   "lines": [
+    "@qj_normal@Maybe I should @qj_highlight@talk to the two gangs."
+   ]
+  },
+  {
+   "from": 3,
+   "to": 3,
+   "lines": [
+    "@qj_normal@After speaking with both the @qj_highlight@bandits @qj_normal@and the @qj_highlight@Menaphites @qj_normal@and",
+    "@qj_highlight@@qj_normal@establishing the cause of their feud, I think that I will @qj_normal@try to",
+    "@qj_highlight@@qj_normal@resolve this by @qj_highlight@getting a camel for each gang@qj_normal@. Hopefully this",
+    "@qj_highlight@@qj_normal@will earn me their trust and some information on Ali's",
+    "@qj_highlight@@qj_normal@nephew's whereabouts."
+   ]
+  },
+  {
+   "from": 4,
+   "lines": [
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew."
+   ]
+  },
+  {
+   "from": 4,
+   "to": 4,
+   "lines": [
+    "@qj_normal@I have purchased two camels from 'Ali's Discount @qj_normal@Camel Store'",
+    "@qj_normal@in order to achieve this. @qj_normal@I must now give one of these to @qj_highlight@both",
+    "@qj_normal@@qj_highlight@groups."
+   ]
+  },
+  {
+   "from": 5,
+   "lines": [
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group."
+   ]
+  },
+  {
+   "from": 5,
+   "to": 5,
+   "lines": [
+    "@qj_normal@The camel approach has failed because neither @qj_normal@group keeps",
+    "@qj_normal@their word. Perhaps I should try being a little @qj_normal@more direct and",
+    "@qj_normal@try to @qj_highlight@join @qj_normal@one of them."
+   ]
+  },
+  {
+   "from": 6,
+   "lines": [
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them."
+   ]
+  },
+  {
+   "from": 6,
+   "to": 6,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I have joined the @qj_highlight@Menaphites@qj_normal@. However I must now prove",
+    "@qj_normal@myself by @qj_highlight@pick-pocketing three villagers@qj_normal@ in Pollnivneach."
+   ]
+  },
+  {
+   "from": 7,
+   "lines": [
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach."
+   ]
+  },
+  {
+   "from": 7,
+   "to": 8,
+   "lines": [
+    "@qj_normal@I have pick-pocketed one person, only @qj_highlight@two more@qj_highlight@ to go."
+   ]
+  },
+  {
+   "from": 9,
+   "to": 11,
+   "lines": [
+    "<str>I have so far pick-pocketed two of the three villagers."
+   ]
+  },
+  {
+   "from": 9,
+   "to": 11,
+   "lines": [
+    "@qj_normal@I have to @qj_highlight@pickpocket one more@qj_highlight@ villager."
+   ]
+  },
+  {
+   "from": 12,
+   "lines": [
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others."
+   ]
+  },
+  {
+   "from": 12,
+   "to": 12,
+   "lines": [
+    "@qj_normal@I should now report my success to @qj_highlight@Ali the Operator.@qj_normal@"
+   ]
+  },
+  {
+   "from": 13,
+   "lines": [
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation."
+   ]
+  },
+  {
+   "from": 13,
+   "to": 15,
+   "lines": [
+    "@qj_normal@I must now carry out a more daring task - to @qj_highlight@burgle the",
+    "@qj_normal@@qj_highlight@mayor's house."
+   ]
+  },
+  {
+   "from": 13,
+   "to": 13,
+   "lines": [
+    "@qj_normal@Before I enter the house I must @qj_highlight@stake it out, @qj_normal@to ensure that",
+    "@qj_highlight@@qj_normal@there is no one in there. I must also @qj_highlight@disguise myself @qj_normal@and @qj_highlight@wear",
+    "@qj_normal@@qj_highlight@gloves @qj_normal@so I don't leave fingerprints."
+   ]
+  },
+  {
+   "from": 14,
+   "lines": [
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home."
+   ]
+  },
+  {
+   "from": 14,
+   "to": 14,
+   "when": {
+    "mayorsDoor": [
+     0,
+     0
+    ]
+   },
+   "ours": true,
+   "lines": [
+    "@qj_normal@I should use the @qj_highlight@key@qj_normal@ to get into the @qj_highlight@mayor's house@qj_normal@."
+   ]
+  },
+  {
+   "from": 14,
+   "when": {
+    "mayorsDoor": [
+     1,
+     1
+    ]
+   },
+   "lines": [
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me."
+   ]
+  },
+  {
+   "from": 15,
+   "to": 15,
+   "lines": [
+    "@qj_normal@I need to get the @qj_highlight@mayor's wife's jewels @qj_normal@from the @qj_highlight@safe @qj_normal@and",
+    "@qj_normal@@qj_highlight@@qj_highlight@give them to 'Ali the Operator'."
+   ]
+  },
+  {
+   "from": 16,
+   "lines": [
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels."
+   ]
+  },
+  {
+   "from": 16,
+   "to": 16,
+   "when": {
+    "foundTrait": [
+     0,
+     0
+    ]
+   },
+   "lines": [
+    "@qj_normal@I have been @qj_normal@given the task of @qj_highlight@identifying a traitor @qj_normal@within the",
+    "@qj_highlight@@qj_normal@gang."
+   ]
+  },
+  {
+   "from": 16,
+   "to": 16,
+   "when": {
+    "foundTrait": [
+     1,
+     1
+    ]
+   },
+   "lines": [
+    "<str>I have been given the task of identifying a traitor within the",
+    "<str>gang."
+   ]
+  },
+  {
+   "from": 16,
+   "to": 16,
+   "when": {
+    "foundTrait": [
+     1,
+     1
+    ]
+   },
+   "lines": [
+    "@qj_normal@I have discovered the identity of the traitor. I should now",
+    "@qj_normal@@qj_highlight@@qj_highlight@report@qj_normal@ this information to @qj_highlight@'Ali the Operator'."
+   ]
+  },
+  {
+   "from": 17,
+   "lines": [
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang."
+   ]
+  },
+  {
+   "from": 17,
+   "to": 22,
+   "lines": [
+    "@qj_normal@Having identified 'Traitorous Ali' as the traitor, @qj_normal@I must now",
+    "@qj_normal@find a way to @qj_highlight@kill @qj_normal@him in a @qj_highlight@stealthy @qj_normal@fashion."
+   ]
+  },
+  {
+   "from": 17,
+   "when": {
+    "hagList": [
+     1,
+     3
+    ]
+   },
+   "lines": [
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients."
+   ]
+  },
+  {
+   "from": 17,
+   "to": 17,
+   "when": {
+    "hagList": [
+     1,
+     3
+    ]
+   },
+   "lines": [
+    "@qj_normal@The first ingredient that she needs is a @qj_highlight@snake."
+   ]
+  },
+  {
+   "from": 17,
+   "to": 17,
+   "when": {
+    "hagList": [
+     1,
+     3
+    ],
+    "fullBasket": [
+     1,
+     1
+    ]
+   },
+   "lines": [
+    "@qj_normal@I should give the basket with the snake to the hag."
+   ]
+  },
+  {
+   "from": 18,
+   "lines": [
+    "<str>I have given the hag the snake. Now she's asking for some",
+    "<str>fresh camel dung to complete the potion."
+   ]
+  },
+  {
+   "from": 18,
+   "to": 18,
+   "lines": [
+    "@qj_normal@After giving the hag the snake, she asked for some @qj_highlight@fresh",
+    "@qj_normal@@qj_highlight@camel dung to complete the potion."
+   ]
+  },
+  {
+   "from": 22,
+   "lines": [
+    "<str>The hag gave me the poison once I had given her a snake and",
+    "<str>a bucket of camel dung."
+   ]
+  },
+  {
+   "from": 22,
+   "to": 22,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I should put the @qj_highlight@poison@qj_normal@ in @qj_highlight@'Traitorous Ali's'@qj_normal@ drink."
+   ]
+  },
+  {
+   "from": 23,
+   "lines": [
+    "<str>I have poisoned 'Traitorous Ali's' drink."
+   ]
+  },
+  {
+   "from": 23,
+   "to": 23,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I should report back to @qj_highlight@'Ali the Operator'@qj_normal@."
+   ]
+  },
+  {
+   "from": 24,
+   "to": 24,
+   "lines": [
+    "<str>I've reported back to 'Ali the Operator' on my successful",
+    "<str><str>elimination of 'Traitorous Ali'."
+   ]
+  },
+  {
+   "from": 24,
+   "to": 24,
+   "lines": [
+    "@qj_normal@I have been instructed to talk to the @qj_highlight@leader of the Menaphites",
+    "@qj_normal@@qj_highlight@@qj_normal@to receive further instructions."
+   ]
+  },
+  {
+   "from": 25,
+   "lines": [
+    "<str>On talking to the leader of the Menaphites he appeared to<str>be",
+    "<str>deranged and power-mad."
+   ]
+  },
+  {
+   "from": 25,
+   "lines": [
+    "<str>I have rid the town of the Menaphite leader."
+   ]
+  },
+  {
+   "from": 25,
+   "to": 25,
+   "when": {
+    "talkVillager": [
+     0,
+     0
+    ]
+   },
+   "ours": true,
+   "lines": [
+    "@qj_normal@I think I should talk with the @qj_highlight@villagers@qj_normal@ to see if they're happy",
+    "@qj_highlight@@qj_normal@now."
+   ]
+  },
+  {
+   "from": 25,
+   "when": {
+    "talkVillager": [
+     1,
+     2
+    ]
+   },
+   "lines": [
+    "<str>I talked to the villagers who informed me that I had caused",
+    "<str>them more harm by removing the Menaphite leader."
+   ]
+  },
+  {
+   "from": 25,
+   "to": 25,
+   "when": {
+    "talkVillager": [
+     1,
+     2
+    ]
+   },
+   "lines": [
+    "@qj_normal@In order to set things right in Pollnivneach I should also @qj_highlight@run",
+    "@qj_normal@@qj_highlight@the bandits out of town."
+   ]
+  },
+  {
+   "from": 26,
+   "lines": [
+    "<str>I have defeated the Bandit Leader's champion."
+   ]
+  },
+  {
+   "from": 26,
+   "to": 26,
+   "when": {
+    "talkVillager": [
+     0,
+     1
+    ]
+   },
+   "lines": [
+    "@qj_normal@I think I should talk with the @qj_highlight@villagers@qj_normal@ to see if they're happy",
+    "@qj_highlight@@qj_normal@now."
+   ]
+  },
+  {
+   "from": 26,
+   "when": {
+    "talkVillager": [
+     2,
+     2
+    ]
+   },
+   "lines": [
+    "<str>The villagers were still ungrateful despite me defeating both",
+    "<str>groups and freeing the town from their influence."
+   ]
+  },
+  {
+   "from": 26,
+   "to": 26,
+   "when": {
+    "talkVillager": [
+     2,
+     2
+    ]
+   },
+   "lines": [
+    "@qj_normal@The villagers suggest that if I am in need of thanks that I",
+    "@qj_normal@should @qj_highlight@talk to the mayor."
+   ]
+  },
+  {
+   "from": 27,
+   "to": 27,
+   "ours": true,
+   "lines": [
+    "@qj_normal@I should return to @qj_highlight@Ali Morrisane@qj_normal@ in @qj_highlight@Al Kharid@qj_normal@ and tell him about",
+    "@qj_normal@his nephew."
+   ]
+  }
+ ],
+ "recorded": [
+  {
+   "tick": 213,
+   "stage": 1,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to find his nephew Ali,",
+    "<str>in Pollnivneach - a small town to the south of Al Kharid.",
+    "@qj_normal@I should @qj_highlight@travel there @qj_normal@and try to find out his @qj_highlight@nephew's",
+    "@qj_normal@@qj_highlight@whereabouts."
+   ]
+  },
+  {
+   "tick": 1096,
+   "stage": 2,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "@qj_normal@Maybe I should @qj_highlight@talk to the two gangs."
+   ]
+  },
+  {
+   "tick": 1207,
+   "stage": 3,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "@qj_normal@After speaking with both the @qj_highlight@bandits @qj_normal@and the @qj_highlight@Menaphites @qj_normal@and",
+    "@qj_highlight@@qj_normal@establishing the cause of their feud, I think that I will @qj_normal@try to",
+    "@qj_highlight@@qj_normal@resolve this by @qj_highlight@getting a camel for each gang@qj_normal@. Hopefully this",
+    "@qj_highlight@@qj_normal@will earn me their trust and some information on Ali's",
+    "@qj_highlight@@qj_normal@nephew's whereabouts."
+   ]
+  },
+  {
+   "tick": 1408,
+   "stage": 4,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "@qj_normal@I have purchased two camels from 'Ali's Discount @qj_normal@Camel Store'",
+    "@qj_normal@in order to achieve this. @qj_normal@I must now give one of these to @qj_highlight@both",
+    "@qj_normal@@qj_highlight@groups."
+   ]
+  },
+  {
+   "tick": 1463,
+   "stage": 5,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "@qj_normal@The camel approach has failed because neither @qj_normal@group keeps",
+    "@qj_normal@their word. Perhaps I should try being a little @qj_normal@more direct and",
+    "@qj_normal@try to @qj_highlight@join @qj_normal@one of them."
+   ]
+  },
+  {
+   "tick": 1911,
+   "stage": 7,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "@qj_normal@I have pick-pocketed one person, only @qj_highlight@two more@qj_highlight@ to go."
+   ]
+  },
+  {
+   "tick": 1990,
+   "stage": 9,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I have so far pick-pocketed two of the three villagers.",
+    "@qj_normal@I have to @qj_highlight@pickpocket one more@qj_highlight@ villager."
+   ]
+  },
+  {
+   "tick": 2301,
+   "stage": 12,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "@qj_normal@I should now report my success to @qj_highlight@Ali the Operator.@qj_normal@"
+   ]
+  },
+  {
+   "tick": 2397,
+   "stage": 13,
+   "facts": {
+    "mayorsDoor": 0,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "@qj_normal@I must now carry out a more daring task - to @qj_highlight@burgle the",
+    "@qj_normal@@qj_highlight@mayor's house.",
+    "@qj_normal@Before I enter the house I must @qj_highlight@stake it out, @qj_normal@to ensure that",
+    "@qj_highlight@@qj_normal@there is no one in there. I must also @qj_highlight@disguise myself @qj_normal@and @qj_highlight@wear",
+    "@qj_normal@@qj_highlight@gloves @qj_normal@so I don't leave fingerprints."
+   ]
+  },
+  {
+   "tick": 2709,
+   "stage": 14,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "@qj_normal@I must now carry out a more daring task - to @qj_highlight@burgle the",
+    "@qj_normal@@qj_highlight@mayor's house.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me."
+   ]
+  },
+  {
+   "tick": 3204,
+   "stage": 15,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "@qj_normal@I must now carry out a more daring task - to @qj_highlight@burgle the",
+    "@qj_normal@@qj_highlight@mayor's house.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "@qj_normal@I need to get the @qj_highlight@mayor's wife's jewels @qj_normal@from the @qj_highlight@safe @qj_normal@and",
+    "@qj_normal@@qj_highlight@@qj_highlight@give them to 'Ali the Operator'."
+   ]
+  },
+  {
+   "tick": 3310,
+   "stage": 16,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 0,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "@qj_normal@I have been @qj_normal@given the task of @qj_highlight@identifying a traitor @qj_normal@within the",
+    "@qj_highlight@@qj_normal@gang."
+   ]
+  },
+  {
+   "tick": 3415,
+   "stage": 16,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been given the task of identifying a traitor within the",
+    "<str>gang.",
+    "@qj_normal@I have discovered the identity of the traitor. I should now",
+    "@qj_normal@@qj_highlight@@qj_highlight@report@qj_normal@ this information to @qj_highlight@'Ali the Operator'."
+   ]
+  },
+  {
+   "tick": 3500,
+   "stage": 17,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 0,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "@qj_normal@Having identified 'Traitorous Ali' as the traitor, @qj_normal@I must now",
+    "@qj_normal@find a way to @qj_highlight@kill @qj_normal@him in a @qj_highlight@stealthy @qj_normal@fashion."
+   ]
+  },
+  {
+   "tick": 3729,
+   "stage": 17,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 1,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "@qj_normal@Having identified 'Traitorous Ali' as the traitor, @qj_normal@I must now",
+    "@qj_normal@find a way to @qj_highlight@kill @qj_normal@him in a @qj_highlight@stealthy @qj_normal@fashion.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "@qj_normal@The first ingredient that she needs is a @qj_highlight@snake."
+   ]
+  },
+  {
+   "tick": 4157,
+   "stage": 17,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 1,
+    "fullBasket": 1,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "@qj_normal@Having identified 'Traitorous Ali' as the traitor, @qj_normal@I must now",
+    "@qj_normal@find a way to @qj_highlight@kill @qj_normal@him in a @qj_highlight@stealthy @qj_normal@fashion.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "@qj_normal@The first ingredient that she needs is a @qj_highlight@snake.",
+    "@qj_normal@I should give the basket with the snake to the hag."
+   ]
+  },
+  {
+   "tick": 4234,
+   "stage": 18,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 2,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "@qj_normal@Having identified 'Traitorous Ali' as the traitor, @qj_normal@I must now",
+    "@qj_normal@find a way to @qj_highlight@kill @qj_normal@him in a @qj_highlight@stealthy @qj_normal@fashion.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "<str>I have given the hag the snake. Now she's asking for some",
+    "<str>fresh camel dung to complete the potion.",
+    "@qj_normal@After giving the hag the snake, she asked for some @qj_highlight@fresh",
+    "@qj_normal@@qj_highlight@camel dung to complete the potion."
+   ]
+  },
+  {
+   "tick": 4543,
+   "stage": 24,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 2,
+    "fullBasket": 0,
+    "talkVillager": 0
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "<str>I have given the hag the snake. Now she's asking for some",
+    "<str>fresh camel dung to complete the potion.",
+    "<str>The hag gave me the poison once I had given her a snake and",
+    "<str>a bucket of camel dung.",
+    "<str>I have poisoned 'Traitorous Ali's' drink.",
+    "<str>I've reported back to 'Ali the Operator' on my successful",
+    "<str><str>elimination of 'Traitorous Ali'.",
+    "@qj_normal@I have been instructed to talk to the @qj_highlight@leader of the Menaphites",
+    "@qj_normal@@qj_highlight@@qj_normal@to receive further instructions."
+   ]
+  },
+  {
+   "tick": 4852,
+   "stage": 25,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 2,
+    "fullBasket": 0,
+    "talkVillager": 1
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "<str>I have given the hag the snake. Now she's asking for some",
+    "<str>fresh camel dung to complete the potion.",
+    "<str>The hag gave me the poison once I had given her a snake and",
+    "<str>a bucket of camel dung.",
+    "<str>I have poisoned 'Traitorous Ali's' drink.",
+    "<str>On talking to the leader of the Menaphites he appeared to<str>be",
+    "<str>deranged and power-mad.",
+    "<str>I have rid the town of the Menaphite leader.",
+    "<str>I talked to the villagers who informed me that I had caused",
+    "<str>them more harm by removing the Menaphite leader.",
+    "@qj_normal@In order to set things right in Pollnivneach I should also @qj_highlight@run",
+    "@qj_normal@@qj_highlight@the bandits out of town."
+   ]
+  },
+  {
+   "tick": 5112,
+   "stage": 26,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 2,
+    "fullBasket": 0,
+    "talkVillager": 1
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "<str>I have given the hag the snake. Now she's asking for some",
+    "<str>fresh camel dung to complete the potion.",
+    "<str>The hag gave me the poison once I had given her a snake and",
+    "<str>a bucket of camel dung.",
+    "<str>I have poisoned 'Traitorous Ali's' drink.",
+    "<str>On talking to the leader of the Menaphites he appeared to<str>be",
+    "<str>deranged and power-mad.",
+    "<str>I have rid the town of the Menaphite leader.",
+    "<str>I talked to the villagers who informed me that I had caused",
+    "<str>them more harm by removing the Menaphite leader.",
+    "<str>I have defeated the Bandit Leader's champion.",
+    "@qj_normal@I think I should talk with the @qj_highlight@villagers@qj_normal@ to see if they're happy",
+    "@qj_highlight@@qj_normal@now."
+   ]
+  },
+  {
+   "tick": 5302,
+   "stage": 26,
+   "facts": {
+    "mayorsDoor": 1,
+    "foundTrait": 1,
+    "hagList": 2,
+    "fullBasket": 0,
+    "talkVillager": 2
+   },
+   "lines": [
+    "<str>I met with Ali Morrisane, who asked me to travel to",
+    "<str>Pollnivneach, a small town to the south of Al Kharid and look",
+    "<str>for his nephew.",
+    "<str>A local drunk suggested that Ali's nephew's disappearance",
+    "<str>may be linked to the two gangs that seem to run the town.",
+    "<str>I have endeavoured to resolve the feud that exists <str>between",
+    "<str>the Menaphites and the bandits in order to earn <str>their trust",
+    "<str>and some information concerning Ali <str>Morrisane's nephew.",
+    "<str>After purchasing two camels from 'Ali's Discount <str>Camel",
+    "<str>Store', I gave one to each group.",
+    "<str>The camel approach has failed because neither group keeps",
+    "<str>their word. Perhaps I should try being a <str>little more direct and",
+    "<str>join one of them.",
+    "<str>I have joined the Menaphites. However I must now prove",
+    "<str>myself by pick-pocketing three villagers in Pollnivneach.",
+    "<str>I pick-pocketed the three villagers using a number of",
+    "<str>different techniques, some more subtle than others.",
+    "<str>On reporting my success I was informed that I passed the",
+    "<str>first stage of my initiation.",
+    "<str>I successfully staked out the house to make sure no one was",
+    "<str>home.",
+    "<str>I entered the mayor's house using the key which 'Ali the",
+    "<str>Operator' gave me.",
+    "<str>I have successfully burgled the mayor's house and given 'Ali",
+    "<str>the Operator' the jewels.",
+    "<str>I have been <str>given the task of identifying a traitor within the",
+    "<str>gang.",
+    "<str>The local hag agrees to concoct an undetectable poison for",
+    "<str>me if I bring her the ingredients.",
+    "<str>I have given the hag the snake. Now she's asking for some",
+    "<str>fresh camel dung to complete the potion.",
+    "<str>The hag gave me the poison once I had given her a snake and",
+    "<str>a bucket of camel dung.",
+    "<str>I have poisoned 'Traitorous Ali's' drink.",
+    "<str>On talking to the leader of the Menaphites he appeared to<str>be",
+    "<str>deranged and power-mad.",
+    "<str>I have rid the town of the Menaphite leader.",
+    "<str>I talked to the villagers who informed me that I had caused",
+    "<str>them more harm by removing the Menaphite leader.",
+    "<str>I have defeated the Bandit Leader's champion.",
+    "<str>The villagers were still ungrateful despite me defeating both",
+    "<str>groups and freeing the town from their influence.",
+    "@qj_normal@The villagers suggest that if I am in need of thanks that I",
+    "@qj_normal@should @qj_highlight@talk to the mayor."
+   ]
+  }
+ ]
+}

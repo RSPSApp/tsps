@@ -585,6 +585,24 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Ali the Mayor's front door in Pollnivneach (recording 1003247, revision 243, t2690-2692). The Feud keeps it locked
+    // (door:toggle) until the keys have been used.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("feud_closed_door_right"), 3370, 2970, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_closed_door_left"), 3370, 2971, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3370, 2970, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_open_door_right"), 3371, 2970, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3370, 2971, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_open_door_left"), 3371, 2971, 0, 1],
+      ],
+      crossX: 3371,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Shield of Arrav's gang doors (revision 243 captures): inviswall in the doorway, the open leaf on the tile
     // across, and the door back two ticks later. The quest decides who may go in (door:toggle).
     // The Phoenix Gang's hideout (ShieldOfArrav-PhoenixGang ticks 1330-1332), their weapons store

@@ -101,6 +101,7 @@ test("a Grid Master character's greaves pay again after a logout and a new login
 });
 
 test("a login without the perk, or on a second hook, starts no watch", () => {
+  assert.equal(hooks.login.length, 1, "the watch listens to the player login");
   const player = runner([]);
   tasks = [];
   for (const login of hooks.login) login({ player });

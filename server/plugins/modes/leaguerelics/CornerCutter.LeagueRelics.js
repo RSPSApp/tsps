@@ -12,8 +12,8 @@
  * Grid Master.
  *
  * The run watch starts at every login and when either relic is unlocked. It listens to the player
- * login, not `league:login`: that is sent for league characters only, so a Grid Master character's
- * greaves stopped paying after its first logout (or a server restart) once Corner Cutter was claimed.
+ * login, not `league:login`, which only league characters get: Grid Master characters own the
+ * greaves too.
  */
 const Common = require("./Common.LeagueRelics");
 const Hotfoot = require("./Hotfoot.LeagueRelics");

@@ -21196,9 +21196,11 @@ test('Dragon Slayer II crypt uses canonical template locs and reachable native-v
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init();
   const { api: baseApi } = mockApi();
-  let login;
+  // Every login hook the quest registers runs, as on a real login (its item retrieval service adds one too).
+  const loginHandlers = [];
+  const login = (event) => { for (const handler of loginHandlers) handler(event); };
   const api = new Proxy(baseApi, {
-    get: (target, prop) => prop === 'onPlayerLogin' ? (handler) => { login = handler; } : target[prop],
+    get: (target, prop) => prop === 'onPlayerLogin' ? (handler) => { loginHandlers.push(handler); } : target[prop],
   });
   const register = require('../plugins/quests/quests/DragonSlayerII.Quest');
   register(api);

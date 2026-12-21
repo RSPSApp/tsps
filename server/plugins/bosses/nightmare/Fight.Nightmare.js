@@ -439,7 +439,8 @@ class Fight {
 
   /**
    * The kill's rewards as her death ends, to everyone present when she died (takeOwed): a player who has gone
-   * since is paid all the same, once (their new login if they came back), their loot on the tile they left.
+   * since is paid all the same, once, their loot on the tile they left. A logout waits for this (owes); one who
+   * has left the world even so has their kill count and best time written to their save (countAway).
    */
   won() {
     const { npcs, varbits } = Common.data;
@@ -463,12 +464,27 @@ class Fight {
     Loot.reward(this, players, (player) => (inDream(player) ? player.getLocation().clone() : tiles.get(player)));
     Scoreboard.won(this.phosani, ticks, players.length);
     for (const { key, player } of paid) {
+      this.hideHud(key, false);
+      if (Common.away(player)) {
+        this.countAway(player, ticks);
+        continue;
+      }
       this.count(player, ticks, players.length);
       if (inDream(player)) player.getPacketSender().sendVarbit(varbits.present, 1);
-      this.hideHud(key, false);
-      Common.saveIfAway(player);
     }
     this.state = "slain";
+  }
+
+  /** The kill count and best time of a payee who has left the world, in their save. */
+  countAway(player, ticks) {
+    const key = this.phosani ? Common.PHOSANI_KILLS_ATTRIBUTE : Common.KILLS_ATTRIBUTE;
+    const bestKey = this.phosani ? Common.PHOSANI_BEST_ATTRIBUTE : Common.BEST_ATTRIBUTE;
+    Common.updateAway(player, (attributes) => {
+      attributes[key] = Math.max(0, Math.trunc(Number(attributes[key]) || 0)) + 1;
+      const best = Math.trunc(Number(attributes[bestKey]) || 0);
+      if (!best || ticks < best) attributes[bestKey] = ticks;
+      return attributes;
+    }, "nightmare-kill");
   }
 
   count(player, ticks, team) {

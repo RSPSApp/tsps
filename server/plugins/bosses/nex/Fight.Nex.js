@@ -599,8 +599,9 @@ class Fight {
 
   /**
    * The kill's rewards as Wrath lands, to everyone in the chamber as she died (dying() keeps them and their
-   * damage): one who has gone since is paid all the same, once (their new login if they came back), and one
-   * who came in after she died is not.
+   * damage): one who has gone since is paid all the same, once, and one who came in after she died is not. A
+   * logout waits for this (owes); one who has left the world even so has their kill count and best time written
+   * to their save (countAway).
    */
   won(centre) {
     const ticks = this.endTick - this.startedTick();
@@ -618,19 +619,33 @@ class Fight {
     this.rewarded = players;
     this.stage = "ended";
     if (this.boss?.isRegistered?.()) Common.api.removeNpc(this.boss);
+    const here = players.filter((player) => !Common.away(player));
     for (const player of players) {
+      if (Common.away(player)) {
+        this.countAway(player, ticks);
+        continue;
+      }
       this.count(player, ticks, players.length);
       if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
     require("./Loot.Nex").reward(this, players, centre);
-    require("./CombatAchievements.Nex").judge(this, players, ticks);
-    for (const player of players) Common.saveIfAway(player);
+    require("./CombatAchievements.Nex").judge(this, here, ticks);
     this.finish(true);
   }
 
   /** The tick "Fill my soul with smoke!" began the fight (the kill's timer). */
   startedTick() {
     return Common.data.spawn.fillTick;
+  }
+
+  /** The kill count and best time of a payee who has left the world, in their save. */
+  countAway(player, ticks) {
+    Common.updateAway(player, (attributes) => {
+      attributes[Common.KILLS_ATTRIBUTE] = Math.max(0, Math.trunc(Number(attributes[Common.KILLS_ATTRIBUTE]) || 0)) + 1;
+      const best = Math.trunc(Number(attributes[Common.BEST_ATTRIBUTE]) || 0);
+      if (!best || ticks < best) attributes[Common.BEST_ATTRIBUTE] = ticks;
+      return attributes;
+    }, "nex-kill");
   }
 
   count(player, ticks, team) {

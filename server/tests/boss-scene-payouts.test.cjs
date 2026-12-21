@@ -1,30 +1,43 @@
 // Run after `yarn build`: node --test tests/boss-scene-payouts.test.cjs
 // The Nightmare, Phosani's Nightmare and Nex reward everyone present when the boss dies (Wiki, The Nightmare,
-// 14 April 2021: drops "factor in the total contribution that is present when the boss dies"), although
-// the reward itself comes as her death scene ends. Real engine: every plugin loaded, real Players in the
-// world, a real dream or private chamber, and the fight's own tick task; only the network is stubbed.
+// 14 April 2021: drops "factor in the total contribution that is present when the boss dies"), although the
+// reward itself comes as her death scene ends. A logout waits for it (the fight's task `owes` the player, which
+// Player.heldByRewards honours); one who has left the world even so gets their kill count and best time in their
+// save, their loot on the floor as theirs and a pet insured. Real engine: every plugin loaded, real logins through
+// ClientConnection, a real dream or private chamber, the real persistence and World.process; only the socket is fake.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
-require("../dist/Server").Server.installProductionPathResolver();
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
-const { Player } = require("../dist/game/entity/impl/player/Player");
-const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { World } = require("../dist/game/World");
+const { GameConstants } = require("../dist/game/GameConstants");
 const NightmareCommon = require("../plugins/bosses/nightmare/Common.Nightmare");
 const NexCommon = require("../plugins/bosses/nex/Common.Nex");
+const NIGHTMARE_DATA = require("../plugins/bosses/data/nightmare.json");
+const NEX_DATA = require("../plugins/bosses/data/nex.json");
 
+const REFUSAL = "You need to wait a few moments before you can log out.";
+const NIGHTMARE_PET = 24491;
+const RUN = Math.random().toString(36).slice(2, 6);
 let core;
 let Dream;
 let NightmareFight;
 let NightmareLoot;
 let NexFight;
 let NexInstance;
+let next = 0;
+const names = [];
+
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.RegionManager.init();
   PM.emitServerStartup({});
   Dream = require("../plugins/bosses/nightmare/Dream.Nightmare");
   NightmareFight = require("../plugins/bosses/nightmare/Fight.Nightmare");
@@ -32,32 +45,64 @@ before(async () => {
   NexFight = require("../plugins/bosses/nex/Fight.Nex");
   NexInstance = require("../plugins/bosses/nex/Instance.Nex");
 });
-after(() => PM.emitServerShutdown({}));
+after(async () => {
+  for (const player of [...World.getPlayers()]) if (names.includes(player.getUsername())) World.getPlayers().remove(player);
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  await persistence.flush();
+  for (const name of names) await persistence.delete(name).catch(() => {});
+  PM.emitServerShutdown({});
+});
 
-const NIGHTMARE_PET = 24491;
-let nextIndex = 14100;
-let nextName = 0;
-
-/** A player in the world: registered through the world's list, the network stubbed. */
-function online(t, name = `scenepay${nextName++}`) {
-  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const player = new Player(new PlayerSession(channel));
-  player.setIndex(nextIndex++);
-  player.setUsername(name);
-  player.needsPlacement = false;
-  assert.ok(core.World.getPlayers().add(player, false), "in the world");
-  t.after(() => {
-    if (core.World.getPlayers().contains?.(player) !== false) core.World.getPlayers().remove(player);
-    core.TaskManager.cancelTasks(player);
-  });
-  return player;
+function channel() {
+  const listeners = [];
+  return {
+    kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+    isOpen() { return this.readyState === 1; },
+    send() { return true; },
+    onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+    close() {
+      if (this.readyState !== 1) return;
+      this.readyState = 3;
+      this.connected = false;
+      for (const listener of listeners) listener(1006, "");
+    },
+    disconnect() { this.close(); },
+  };
 }
 
-/** What the kill handed out: rolls (npc-drops:roll), ground loot by owner, saves of players who have gone. */
+/** Enters the world on the saved character (a new one the first time). */
+function login(name = `sp${RUN}${next++}`) {
+  if (!names.includes(name)) names.push(name);
+  const save = GameConstants.PLAYER_PERSISTENCE.load(name) ?? null;
+  const socket = channel();
+  const connection = new ClientConnection(socket);
+  connection.pending = {
+    username: name, credentialName: name, isNewLoginAccount: !save, profile: "main",
+    passwordHash: "x", save, loginTokens: null, reconnect: false,
+  };
+  connection.enterWorld(0, 0);
+  const player = connection.player;
+  player.needsPlacement = false;
+  player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+  const lines = [];
+  const session = player.getSession();
+  const refuse = session.refuseLogout.bind(session);
+  session.refuseLogout = (reason) => { lines.push(reason); return refuse(reason); };
+  return { name, socket, connection, player, lines };
+}
+
+const tick = (n = 1) => { for (let i = 0; i < n; i++) World.process(); };
+const online = (client) => World.getPlayerByName(client.name) === client.player;
+const settle = async () => {
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+};
+const savedAttribute = (name, key) => GameConstants.PLAYER_PERSISTENCE.load(name)?.attributes?.[key];
+
+/** What the kill handed out: rolls (npc-drops:roll) and ground loot, by player name. */
 function watch(t, common) {
   const rolls = [];
   const ground = [];
-  const saves = [];
   const pets = new Set();
   const emit = common.api.emitCustomEvent.bind(common.api);
   t.mock.method(common.api, "emitCustomEvent", (name, payload) => {
@@ -67,68 +112,77 @@ function watch(t, common) {
       return;
     }
     if (name === "npc-drops:roll") rolls.push({ name: payload.player.getUsername(), damagers: payload.damagers.map((p) => p.getUsername()) });
-    if (name === "persistence:save") saves.push(payload.player);
     emit(name, payload);
   });
   const manager = common.api.getItemOnGroundManager();
-  t.mock.method(manager, "registerLocation", (player, item, where) => {
-    ground.push({ name: player.getUsername(), itemId: item.id ?? item.getId?.(), x: where.getX(), y: where.getY() });
+  const register = manager.registerLocation.bind(manager);
+  t.mock.method(manager, "registerLocation", (player, item, where, ...rest) => {
+    ground.push({ name: player.getUsername(), x: where.getX(), y: where.getY() });
+    return register(player, item, where, ...rest);
   });
-  return { rolls, ground, saves, pets };
+  return { rolls, ground, pets, of: (name) => rolls.filter((roll) => roll.name === name) };
 }
-
-const tick = (n = 1) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
 
 /** Out by a teleport: out of the area, still in the world. */
 function teleportOut(area, player) {
   area.leave(player, false);
   player.setArea(null);
-  player.setLocation(new core.Location(3222, 3218, 0));
+  player.moveTo(new core.Location(3222, 3218, 0));
 }
 
-/** Out by logging out: the area's logout leave, then out of the world's list. */
-function logOut(area, player) {
-  area.leave(player, true);
-  player.setArea(null);
-  core.World.getPlayers().remove(player);
-}
+/** Out of the world without waiting, as when a hold has run out: the same removal as any logout. */
+const removeNow = (client) => World.getPlayers().remove(client.player);
+
+/** The four ways out that every logout takes. Each should wait for what the kill owes. */
+const WAYS = {
+  "the logout button": async (client) => { await client.connection.dispatch([{ type: "logout" }]); },
+  "a lost connection": async (client) => client.socket.close(),
+  "a kick": async (client) => client.player.requestLogout(),
+  "a server update": async (client, t) => {
+    t.after(() => Server.setUpdating(false));
+    Server.setUpdating(true);
+    client.player.requestLogout();
+  },
+};
 
 // ------------------------------------------------------------------ The Nightmare and Phosani's
 
-/** A dream mid-fight: `team` players, each having hurt her shield and the totems, as she dies. */
+/** A dream mid-fight: `team` players, each having hurt her shield and the totems, as she is about to die. */
 function nightmare(t, { phosani = false, team = 3 } = {}) {
   const dream = new Dream.Dream(phosani);
   t.after(() => dream.end());
   const fight = NightmareFight.open(dream);
-  const players = [];
+  const clients = [];
   const centre = NightmareCommon.data.arena.centre;
   for (let i = 0; i < team; i++) {
-    const player = online(t);
+    const client = login();
+    const { player } = client;
     dream.addPlayer(player);
-    player.setLocation(dream.tile([centre[0] + 3 + i, centre[1], centre[2]]));
+    player.moveTo(dream.tile([centre[0] + 3 + i, centre[1], centre[2]]));
     player.setArea(dream.area);
     dream.area.enter(player);
     NightmareLoot.credit(fight, player, "shield", 100 * (i + 1));
     NightmareLoot.credit(fight, player, "totems", 100 * (i + 1));
-    players.push(player);
+    clients.push(client);
   }
   fight.state = "fighting";
   fight.teamSize = team;
   fight.startTick = 0;
   fight.tick = 100;
-  return { dream, fight, players };
+  t.after(() => { for (const client of clients) if (online(client)) removeNow(client); });
+  return { dream, fight, clients };
 }
 
 /** Ticks from her death to her reward: The Nightmare's 12, Phosani's 10 (nightmare.json kill and totems). */
-const NIGHTMARE_DATA = require("../plugins/bosses/data/nightmare.json");
-const NEX_DATA = require("../plugins/bosses/data/nex.json");
 function nightmareScene(phosani) {
   const { kill, totems } = NIGHTMARE_DATA;
   const deathAt = phosani ? 1 : kill.deathTicks - totems.hitTicks;
   return deathAt + kill.lootTicks - kill.deathTicks;
 }
 
-const nightmareKills = (player, phosani) => player.getAttribute(phosani ? NightmareCommon.PHOSANI_KILLS_ATTRIBUTE : NightmareCommon.KILLS_ATTRIBUTE) ?? 0;
+const killsKey = (phosani) => (phosani ? NightmareCommon.PHOSANI_KILLS_ATTRIBUTE : NightmareCommon.KILLS_ATTRIBUTE);
+const bestKey = (phosani) => (phosani ? NightmareCommon.PHOSANI_BEST_ATTRIBUTE : NightmareCommon.BEST_ATTRIBUTE);
+const nightmareKills = (player, phosani) => player.getAttribute(killsKey(phosani)) ?? 0;
 
 for (const phosani of [false, true]) {
   const boss = phosani ? "Phosani's Nightmare" : "The Nightmare";
@@ -137,204 +191,285 @@ for (const phosani of [false, true]) {
 
   test(`${boss}: the reward comes ${scene} ticks after she dies, to everyone there`, (t) => {
     const watched = watch(t, NightmareCommon);
-    const { fight, players } = nightmare(t, { phosani, team });
+    const { fight, clients } = nightmare(t, { phosani, team });
     fight.dying();
     tick(scene - 1);
     assert.equal(watched.rolls.length, 0, "nothing before the scene ends");
     tick(1);
-    assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), players.map((p) => p.getUsername()).sort());
-    for (const player of players) assert.equal(nightmareKills(player, phosani), 1, "the kill is counted");
-    assert.equal(watched.saves.length, 0, "no one has gone: no extra save");
+    assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), clients.map((c) => c.name).sort());
+    for (const { player } of clients) assert.equal(nightmareKills(player, phosani), 1, "the kill is counted");
   });
 
   for (let leaveAt = 0; leaveAt < scene; leaveAt++) {
     test(`${boss}: a player who teleports out ${leaveAt} ticks into her death is still paid, on the tile they left`, (t) => {
       const watched = watch(t, NightmareCommon);
-      const { dream, fight, players } = nightmare(t, { phosani, team });
-      const gone = players[0];
-      const tile = gone.getLocation().clone();
+      const { dream, fight, clients } = nightmare(t, { phosani, team });
+      const gone = clients[0];
+      const tile = gone.player.getLocation().clone();
       fight.dying();
       tick(leaveAt);
-      teleportOut(dream.area, gone);
+      teleportOut(dream.area, gone.player);
       tick(scene - leaveAt);
-      const names = players.map((p) => p.getUsername()).sort();
-      assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), names, "one roll each, the one who left included");
-      for (const roll of watched.rolls) assert.deepEqual([...roll.damagers].sort(), names, "the damage weighting counts everyone present at her death");
-      assert.equal(nightmareKills(gone, phosani), 1, "their kill is counted");
-      const theirs = watched.ground.filter((drop) => drop.name === gone.getUsername());
+      const all = clients.map((c) => c.name).sort();
+      assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), all, "one roll each, the one who left included");
+      for (const roll of watched.rolls) assert.deepEqual([...roll.damagers].sort(), all, "the damage weighting counts everyone present at her death");
+      assert.equal(nightmareKills(gone.player, phosani), 1, "their kill is counted");
+      const theirs = watched.ground.filter((drop) => drop.name === gone.name);
       assert.ok(theirs.length > 0, "their loot is on the floor as theirs");
       for (const drop of theirs) assert.deepEqual([drop.x, drop.y], [tile.getX(), tile.getY()], "on the tile they left");
     });
   }
 
-  // Alone in the dream (Phosani's always), the logout ends it: the kill is paid as they leave the area, which the
-  // logout does before it saves them. With others still there, it comes as her death ends, and their save is asked for.
-  test(`${boss}: a player who logs out during her death is paid once, and their save takes it`, (t) => {
+  for (const [way, leave] of Object.entries(WAYS)) {
+    test(`${boss}: leaving by ${way} during her death waits for the reward, which their save keeps`, async (t) => {
+      const watched = watch(t, NightmareCommon);
+      const { fight, clients } = nightmare(t, { phosani, team });
+      const leaving = clients[clients.length - 1];
+      fight.dying();
+      tick(2);
+      await leave(leaving, t);
+      for (let i = 2; i < scene; i++) {
+        assert.ok(online(leaving), `still in the world ${i} ticks into her death`);
+        tick(1);
+      }
+      if (way === "the logout button") assert.ok(leaving.lines.includes(REFUSAL), "the button is refused meanwhile");
+      assert.equal(watched.of(leaving.name).length, 1, "paid once");
+      assert.equal(nightmareKills(leaving.player, phosani), 1);
+      if (way === "the logout button") await leave(leaving, t);
+      for (let i = 0; i < 3 && online(leaving); i++) tick(1);
+      assert.equal(online(leaving), false, "then they leave");
+      await settle();
+      assert.equal(savedAttribute(leaving.name, killsKey(phosani)), 1, "their save has the kill");
+    });
+  }
+
+  test(`${boss}: a second login is refused while the first copy is owed her kill`, async (t) => {
     const watched = watch(t, NightmareCommon);
-    const { dream, fight, players } = nightmare(t, { phosani, team });
-    const gone = players[players.length - 1];
+    const { fight, clients } = nightmare(t, { phosani, team });
+    const leaving = clients[0];
     fight.dying();
-    tick(2);
-    const before = watched.rolls.length;
-    logOut(dream.area, gone);
-    if (team === 1) assert.equal(watched.rolls.length, before + 1, "paid as they leave, before the logout's save");
+    tick(1);
+    leaving.socket.close();
+    tick(1);
+    const second = new ClientConnection(channel());
+    const failures = [];
+    second.failLogin = (code) => failures.push(code);
+    await second.login(leaving.name, "password", CachePipeline.getActive().revision);
+    assert.deepEqual(failures, [5], "already logged in");
+    assert.ok(online(leaving), "the first copy keeps its place");
     tick(scene);
-    assert.equal(watched.rolls.filter((roll) => roll.name === gone.getUsername()).length, 1, "one roll");
-    assert.equal(nightmareKills(gone, phosani), 1, "the kill is on their character");
-    if (team > 1) assert.ok(watched.saves.includes(gone), "their save is asked for");
+    assert.equal(watched.of(leaving.name).length, 1, "paid once");
+    for (let i = 0; i < 3 && online(leaving); i++) tick(1);
+    assert.equal(online(leaving), false, "the first copy leaves once paid");
+    await settle();
+    assert.equal(savedAttribute(leaving.name, killsKey(phosani)), 1, "and the next login finds the kill");
   });
 
-  test(`${boss}: a player who logs out and back in during her death is paid once`, (t) => {
+  test(`${boss}: someone out of the world before the payout gets the kill and best time in their save, not over it`, async (t) => {
     const watched = watch(t, NightmareCommon);
-    const { dream, fight, players } = nightmare(t, { phosani, team });
-    const gone = players[0];
+    const { fight, clients } = nightmare(t, { phosani, team });
+    const gone = clients[0];
+    fight.dying();
+    tick(2);
+    removeNow(gone);
+    assert.equal(gone.player.hasLeftWorld(), true);
+    await settle();
+    if (team === 1) {
+      // Alone in the dream, leaving it ends the dream, and the kill is paid then, before the logout's own save.
+      assert.equal(watched.of(gone.name).length, 1, "paid as they left");
+      assert.equal(savedAttribute(gone.name, killsKey(phosani)), 1, "in the save they left with");
+      return;
+    }
+    assert.equal(savedAttribute(gone.name, killsKey(phosani)) ?? 0, 0, "saved as they left, before the kill");
+    const warnings = t.mock.method(console, "warn", () => {});
+    tick(scene);
+    await settle();
+    assert.equal(watched.of(gone.name).length, 1, "their roll");
+    assert.ok(watched.ground.some((drop) => drop.name === gone.name), "their loot on the floor as theirs");
+    assert.equal(savedAttribute(gone.name, killsKey(phosani)), 1, "the kill count in their save");
+    assert.equal(savedAttribute(gone.name, bestKey(phosani)), fight.deathTick - fight.startTick, "and the time");
+    assert.equal(nightmareKills(gone.player, phosani), 0, "nothing set on the object that left");
+    assert.equal(warnings.mock.calls.filter(({ arguments: [line] }) => String(line).includes("not saved again")).length, 0, "no save of it is tried");
+  });
+
+  test(`${boss}: someone out of the world who logs in again before the payout is paid on the new login`, async (t) => {
+    const watched = watch(t, NightmareCommon);
+    const { fight, clients } = nightmare(t, { phosani, team });
+    const gone = clients[0];
     fight.dying();
     tick(1);
-    logOut(dream.area, gone);
-    tick(1);
-    const back = online(t, gone.getUsername());
+    removeNow(gone);
+    await settle();
+    const back = login(gone.name);
+    t.after(() => { if (online(back)) removeNow(back); });
     tick(scene);
-    assert.equal(watched.rolls.filter((roll) => roll.name === gone.getUsername()).length, 1, "one roll, not two");
-    // Alone, they were paid as they left (their logout save carries it); otherwise on the new login.
-    const [paid, other] = team === 1 ? [gone, back] : [back, gone];
-    assert.equal(nightmareKills(paid, phosani), 1, "counted once");
-    assert.equal(nightmareKills(other, phosani), 0, "not on the other object as well");
-    assert.equal(watched.saves.length, 0, "no save of a stale object");
+    assert.equal(watched.of(gone.name).length, 1, "one roll, not two");
+    assert.equal(nightmareKills(back.player, phosani), 1, "counted on the new login");
+    removeNow(back);
+    await settle();
+    assert.equal(savedAttribute(gone.name, killsKey(phosani)), 1, "once in their save");
   });
 
   test(`${boss}: a player who dies during her death scene is still paid`, (t) => {
     const watched = watch(t, NightmareCommon);
-    const { fight, players } = nightmare(t, { phosani, team });
-    const dead = players[0];
+    const { fight, clients } = nightmare(t, { phosani, team });
+    const dead = clients[0].player;
     fight.dying();
     tick(1);
     dead.setHitpoints(0);
     dead.appendDeath();
     tick(scene + 8);
     assert.ok(!Dream.dreamOf(dead), "the death took them out of the dream");
-    assert.equal(watched.rolls.filter((roll) => roll.name === dead.getUsername()).length, 1, "their roll");
+    assert.equal(watched.of(clients[0].name).length, 1, "their roll");
     assert.equal(nightmareKills(dead, phosani), 1, "their kill is counted");
   });
 
   test(`${boss}: when the last player leaves during her death, the kill is paid as the dream ends`, (t) => {
     const watched = watch(t, NightmareCommon);
-    const { dream, fight, players } = nightmare(t, { phosani, team });
+    const { dream, fight, clients } = nightmare(t, { phosani, team });
     fight.dying();
     tick(2);
-    for (const player of players) teleportOut(dream.area, player);
+    for (const { player } of clients) teleportOut(dream.area, player);
     assert.equal(dream.ended, true, "the dream is over");
-    assert.equal(watched.rolls.length, players.length, "everyone's roll");
-    for (const player of players) assert.equal(nightmareKills(player, phosani), 1);
+    assert.equal(watched.rolls.length, clients.length, "everyone's roll");
+    for (const { player } of clients) assert.equal(nightmareKills(player, phosani), 1);
     tick(scene);
-    assert.equal(watched.rolls.length, players.length, "and only once");
+    assert.equal(watched.rolls.length, clients.length, "and only once");
   });
 }
 
-test("The Nightmare: a pet won by someone who logged out during her death is insured on their character, which is saved", (t) => {
+test("The Nightmare: a pet won by someone out of the world is insured in their save", async (t) => {
   const watched = watch(t, NightmareCommon);
-  const { dream, fight, players } = nightmare(t, { team: 2 });
-  const gone = players[1];
-  watched.pets.add(gone.getUsername());
+  const { fight, clients } = nightmare(t, { team: 2 });
+  const gone = clients[1];
+  watched.pets.add(gone.name);
   t.mock.method(Math, "random", () => 0); // the shared pet roll lands
   fight.dying();
   tick(1);
-  logOut(dream.area, gone);
+  removeNow(gone);
   tick(nightmareScene(false));
-  assert.ok((gone.getAttribute("pets.owned") ?? []).includes(NIGHTMARE_PET), "insured, for Probita to return");
-  assert.ok(watched.saves.includes(gone), "and saved");
+  await settle();
+  assert.ok((savedAttribute(gone.name, "pets.owned") ?? []).includes(NIGHTMARE_PET), "insured, for Probita to return");
 });
 
 // ------------------------------------------------------------------ Nex
 
-/** A private chamber mid-fight: `team` players with damage on her, out of Wrath's reach, as she dies. */
+/** A private chamber mid-fight: `team` players with damage on her, out of Wrath's reach, as she is about to die. */
 function nex(t, team = 3) {
-  const owner = online(t);
-  const instance = new NexInstance.Instance(owner.getUsername());
+  const clients = [];
+  for (let i = 0; i < team; i++) clients.push(login());
+  const instance = new NexInstance.Instance(clients[0].name);
   t.after(() => instance.end());
-  const players = [owner];
-  for (let i = 1; i < team; i++) players.push(online(t));
   const { box } = NexCommon.data.chamber;
-  players.forEach((player, i) => {
+  clients.forEach(({ player }, i) => {
     instance.addPlayer(player);
-    player.setLocation(instance.tile([box.minX + 2 + i, box.minY + 2, 0]));
+    player.moveTo(instance.tile([box.minX + 2 + i, box.minY + 2, 0]));
     player.setArea(instance.area);
     instance.area.enter(player);
   });
   const fight = NexFight.open(instance.arena());
   instance.fight = fight;
   assert.ok(fight.boss, "Nex is up");
-  players.forEach((player, i) => fight.credit(player, 1000 * (i + 1)));
+  clients.forEach(({ player }, i) => fight.credit(player, 1000 * (i + 1)));
   fight.stage = "fighting";
-  return { instance, fight, players };
+  t.after(() => { for (const client of clients) if (online(client)) removeNow(client); });
+  return { instance, fight, clients };
 }
 
-const NEX_SCENE = () => NEX_DATA.wrath.damageTick;
+const NEX_SCENE = NEX_DATA.wrath.damageTick;
 const nexKills = (player) => player.getAttribute(NexCommon.KILLS_ATTRIBUTE) ?? 0;
 
 test("Nex: the reward comes as Wrath lands, to everyone there", (t) => {
   const watched = watch(t, NexCommon);
-  const { fight, players } = nex(t);
+  const { fight, clients } = nex(t);
   fight.dying();
-  tick(NEX_SCENE() - 1);
+  tick(NEX_SCENE - 1);
   assert.equal(watched.rolls.length, 0, "nothing before Wrath");
   tick(1);
-  assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), players.map((p) => p.getUsername()).sort());
-  for (const player of players) assert.equal(nexKills(player), 1);
+  assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), clients.map((c) => c.name).sort());
+  for (const { player } of clients) assert.equal(nexKills(player), 1);
 });
 
-for (let leaveAt = 0; leaveAt < NEX_DATA.wrath.damageTick; leaveAt++) {
+for (let leaveAt = 0; leaveAt < NEX_SCENE; leaveAt++) {
   test(`Nex: a player who teleports out ${leaveAt} ticks into her death is still paid, and the shares stay as they were`, (t) => {
     const watched = watch(t, NexCommon);
-    const { instance, fight, players } = nex(t);
-    const gone = players[2];
+    const { instance, fight, clients } = nex(t);
+    const gone = clients[2];
     fight.dying();
     tick(leaveAt);
-    teleportOut(instance.area, gone);
-    tick(NEX_SCENE() - leaveAt);
-    const names = players.map((p) => p.getUsername()).sort();
-    assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), names, "one roll each, the one who left included");
-    for (const roll of watched.rolls) assert.deepEqual([...roll.damagers].sort(), names, "everyone's damage still counts");
-    assert.equal(nexKills(gone), 1, "their kill is counted");
-    assert.ok(watched.ground.some((drop) => drop.name === gone.getUsername()), "their loot is under her, as theirs");
+    teleportOut(instance.area, gone.player);
+    tick(NEX_SCENE - leaveAt);
+    const all = clients.map((c) => c.name).sort();
+    assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), all, "one roll each, the one who left included");
+    for (const roll of watched.rolls) assert.deepEqual([...roll.damagers].sort(), all, "everyone's damage still counts");
+    assert.equal(nexKills(gone.player), 1, "their kill is counted");
+    assert.ok(watched.ground.some((drop) => drop.name === gone.name), "their loot is under her, as theirs");
   });
 }
 
-test("Nex: a player who logs out and back in during her death is paid once, on the new login", (t) => {
-  const watched = watch(t, NexCommon);
-  const { instance, fight, players } = nex(t);
-  const gone = players[1];
-  fight.dying();
-  tick(2);
-  logOut(instance.area, gone);
-  const back = online(t, gone.getUsername());
-  tick(NEX_SCENE());
-  assert.equal(watched.rolls.filter((roll) => roll.name === gone.getUsername()).length, 1, "one roll, not two");
-  assert.equal(nexKills(back), 1, "counted on the new login");
-  assert.equal(nexKills(gone), 0, "not on the old one as well");
-});
+for (const [way, leave] of Object.entries(WAYS)) {
+  test(`Nex: leaving by ${way} during her death waits for the reward, which their save keeps`, async (t) => {
+    const watched = watch(t, NexCommon);
+    const { fight, clients } = nex(t);
+    const leaving = clients[1];
+    fight.dying();
+    tick(2);
+    await leave(leaving, t);
+    for (let i = 2; i < NEX_SCENE; i++) {
+      assert.ok(online(leaving), `still in the world ${i} ticks into her death`);
+      tick(1);
+    }
+    if (way === "the logout button") assert.ok(leaving.lines.includes(REFUSAL), "the button is refused meanwhile");
+    assert.equal(watched.of(leaving.name).length, 1, "paid once");
+    if (way === "the logout button") await leave(leaving, t);
+    for (let i = 0; i < 3 && online(leaving); i++) tick(1);
+    assert.equal(online(leaving), false, "then they leave");
+    await settle();
+    assert.equal(savedAttribute(leaving.name, NexCommon.KILLS_ATTRIBUTE), 1, "their save has the kill");
+  });
+}
 
-test("Nex: a player who logs out during her death has it saved on their character", (t) => {
+test("Nex: someone out of the world before Wrath lands gets the kill in their save, and their loot under her", async (t) => {
   const watched = watch(t, NexCommon);
-  const { instance, fight, players } = nex(t);
-  const gone = players[1];
+  const { fight, clients } = nex(t);
+  const gone = clients[1];
   fight.dying();
   tick(3);
-  logOut(instance.area, gone);
-  tick(NEX_SCENE());
-  assert.equal(nexKills(gone), 1);
-  assert.ok(watched.saves.includes(gone), "their save is asked for");
+  removeNow(gone);
+  tick(NEX_SCENE);
+  await settle();
+  assert.equal(watched.of(gone.name).length, 1, "their roll");
+  assert.ok(watched.ground.some((drop) => drop.name === gone.name), "their loot");
+  assert.equal(savedAttribute(gone.name, NexCommon.KILLS_ATTRIBUTE), 1, "the kill count in their save");
+  assert.equal(savedAttribute(gone.name, NexCommon.BEST_ATTRIBUTE), fight.endTick - fight.startedTick(), "and the time");
+  assert.equal(nexKills(gone.player), 0, "nothing set on the object that left");
+});
+
+test("Nex: someone out of the world who logs in again before Wrath lands is paid once, on the new login", async (t) => {
+  const watched = watch(t, NexCommon);
+  const { fight, clients } = nex(t);
+  const gone = clients[1];
+  fight.dying();
+  tick(2);
+  removeNow(gone);
+  await settle();
+  const back = login(gone.name);
+  t.after(() => { if (online(back)) removeNow(back); });
+  tick(NEX_SCENE);
+  assert.equal(watched.of(gone.name).length, 1, "one roll, not two");
+  assert.equal(nexKills(back.player), 1, "counted on the new login");
 });
 
 test("Nex: a player who dies during her death scene is still paid", (t) => {
   const watched = watch(t, NexCommon);
-  const { fight, players } = nex(t);
-  const dead = players[1];
+  const { fight, clients } = nex(t);
+  const dead = clients[1].player;
   fight.dying();
   tick(1);
   dead.setHitpoints(0);
   dead.appendDeath();
-  tick(NEX_SCENE());
-  assert.equal(watched.rolls.filter((roll) => roll.name === dead.getUsername()).length, 1, "their roll");
+  tick(NEX_SCENE);
+  assert.equal(watched.of(clients[1].name).length, 1, "their roll");
   assert.equal(nexKills(dead), 1, "their kill is counted");
 });
 
@@ -343,26 +478,27 @@ test("Nex: someone who comes in after she died is not paid for her", (t) => {
   const { instance, fight } = nex(t, 2);
   fight.dying();
   tick(1);
-  const late = online(t);
-  instance.addPlayer(late);
+  const late = login();
+  t.after(() => { if (online(late)) removeNow(late); });
+  instance.addPlayer(late.player);
   const { box } = NexCommon.data.chamber;
-  late.setLocation(instance.tile([box.maxX - 2, box.minY + 2, 0]));
-  late.setArea(instance.area);
-  instance.area.enter(late);
-  tick(NEX_SCENE());
-  assert.equal(watched.rolls.some((roll) => roll.name === late.getUsername()), false);
-  assert.equal(nexKills(late), 0);
+  late.player.moveTo(instance.tile([box.maxX - 2, box.minY + 2, 0]));
+  late.player.setArea(instance.area);
+  instance.area.enter(late.player);
+  tick(NEX_SCENE);
+  assert.equal(watched.of(late.name).length, 0);
+  assert.equal(nexKills(late.player), 0);
 });
 
 test("Nex: when everyone leaves the private chamber during her death, the kill is paid as it closes", (t) => {
   const watched = watch(t, NexCommon);
-  const { instance, fight, players } = nex(t);
+  const { instance, fight, clients } = nex(t);
   fight.dying();
   tick(2);
-  for (const player of players) teleportOut(instance.area, player);
+  for (const { player } of clients) teleportOut(instance.area, player);
   assert.equal(instance.ended, true, "the chamber is closed");
-  assert.equal(watched.rolls.length, players.length, "everyone's roll");
-  for (const player of players) assert.equal(nexKills(player), 1);
-  tick(NEX_SCENE());
-  assert.equal(watched.rolls.length, players.length, "and only once");
+  assert.equal(watched.rolls.length, clients.length, "everyone's roll");
+  for (const { player } of clients) assert.equal(nexKills(player), 1);
+  tick(NEX_SCENE);
+  assert.equal(watched.rolls.length, clients.length, "and only once");
 });

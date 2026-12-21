@@ -206,23 +206,35 @@ function formatTicks(ticks) {
 }
 
 /**
- * Who to pay for a kill `player` was at: themselves while they are in the world, the same character
- * logged in again if they left and came back, otherwise (offline) their last object, which the caller saves.
+ * Who to pay for a kill `player` was at: themselves while they are in the world (a leaving player is held there until
+ * they are paid, Fight's `owes`), the same character logged in again if they left and came back, otherwise their
+ * last object, who has left the world (`away`).
  */
 function payee(player) {
-  if (player.isRegistered()) return player;
+  if (player.hasLeftWorld?.() !== true) return player;
   const online = core.World?.getPlayerByName?.(player.getUsername());
-  return online && online.isRegistered() && online.getProfile?.() === player.getProfile?.() ? online : player;
+  return online && online.hasLeftWorld?.() !== true && online.getProfile?.() === player.getProfile?.() ? online : player;
 }
 
-/** A payee who has left the world: their save takes what the kill gave them (nothing newer exists while they are away). */
-function saveIfAway(player) {
-  if (!player.isRegistered()) api.emitCustomEvent("persistence:save", { player, reason: "boss-kill" });
+/** Whether a payee has left the world: their last save is made, so what they are owed goes to it offline. */
+const away = (player) => player.hasLeftWorld?.() === true;
+
+/**
+ * Writes `update(attributes)` into the save of a payee who has left the world, the offline route (PlayerPersistence
+ * .updateOffline): it edits their newest save and refuses while they are online, so nothing newer is overwritten.
+ */
+function updateAway(player, update, reason) {
+  const persistence = core.GameConstants?.PLAYER_PERSISTENCE;
+  if (!persistence) return;
+  const name = player.getUsername();
+  Promise.resolve()
+    .then(() => persistence.updateOffline(name, (save) => { save.attributes = update({ ...(save.attributes ?? {}) }); }, reason, player.getProfile?.()))
+    .catch((error) => console.warn(`[${reason}] could not save ${name}'s kill`, error));
 }
 
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  payee, saveIfAway, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
+  payee, away, updateAway, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

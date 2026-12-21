@@ -8,11 +8,15 @@ import { isIP } from "net";
  *   passwords are tried in succession" (OSRS Wiki, Password, oldid 15073072). The Wiki gives no
  *   length; five minutes is ours. A run also ends after five minutes without a wrong password.
  *   A good login forgives the wrong passwords its address entered for that account, so logging in
- *   to an account of one's own doesn't wipe guesses at others. Players behind one address share
- *   its lock, as on live. An address that many players share on purpose (a TURN relay, a gateway
- *   on another host, the browser host, the agent MCP's headless clients, or none at all) counts
- *   per account instead (`sharedAddressKey`), so one player's guesses don't lock out the rest.
- *   Such a key is never an address the owner used: the per-account limit always applies to it.
+ *   to an account of one's own doesn't wipe guesses at others. Players behind one address (a
+ *   home, a mobile network) share its lock, except for an account that has logged in from there
+ *   since the server started: its wrong passwords there count for it alone (`ownerAddressKey`),
+ *   five as ever, so a neighbour's guesses at other accounts don't shut its owner out (guesses at
+ *   that account still do). An address
+ *   that many players share on purpose (a TURN relay, a trusted proxy that names no player, the
+ *   browser host, the agent MCP's headless clients, or none at all) counts per account for every
+ *   account (`sharedAddressKey`), so one player's guesses don't lock out the rest. Such a key is
+ *   never an address the owner used: the per-account limit always applies to it.
  * - Per account: twenty wrong passwords for it within fifteen minutes, from anywhere, refuse
  *   password logins from addresses that haven't logged in to it since the server started. Its
  *   owner still gets in from those, or with "Stay logged in". Both numbers are ours.
@@ -48,6 +52,14 @@ export const UNIDENTIFIED_ADDRESS = "unidentified";
  */
 export function sharedAddressKey(address: string, account: string): string {
     return `${addressKey(address)} for ${account}`;
+}
+
+/**
+ * The key a login to `account` is limited under from an address its owner has used
+ * (`LoginLimiter.known`): that address and the account together, apart from the address's own run.
+ */
+function ownerAddressKey(address: string, account: string): string {
+    return `${addressKey(address)} used by ${account}`;
 }
 
 /** LOGIN_RESPONSE code 16 and its text: the live client's first line for it. */
@@ -120,7 +132,17 @@ export class LoginLimiter {
     /** Wakes the logins waiting in `admit`. */
     private static readonly waiting = new Set<() => void>();
 
-    /** Whether `address` is shut out of every account: asked before anything else about a password login. */
+    /**
+     * The key a password login to `account` from `address`, one that names its player, is limited
+     * under: the address, or the two together where the account's owner has logged in before.
+     */
+    static limitKey(address: string, account: string): string {
+        return LoginLimiter.known.get(account)?.includes(addressKey(address))
+            ? ownerAddressKey(address, account)
+            : address;
+    }
+
+    /** Whether `address` (or another key of the address limit) is shut out: asked before the password is checked. */
     static addressLocked(address: string, now: number): boolean {
         const state = LoginLimiter.addresses.get(addressKey(address));
         return state !== undefined && now < state.lockedUntil;
@@ -192,7 +214,8 @@ export class LoginLimiter {
         }
         const byAccount = LoginLimiter.accounts.get(account);
         // loggedIn never records UNIDENTIFIED_ADDRESS, so it's never known.
-        const known = LoginLimiter.known.get(account)?.includes(key) ?? false;
+        const known = LoginLimiter.known.get(account)
+            ?.some((address) => key === address || key === ownerAddressKey(address, account)) ?? false;
         if (byAccount && !known) {
             LoginLimiter.expire(byAccount, now);
             if (byAccount.wrong.length >= ACCOUNT_LIMIT) return "refuse";

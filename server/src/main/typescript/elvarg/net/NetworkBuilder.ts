@@ -1704,18 +1704,12 @@ export class ClientConnection {
     }
     // The limit on wrong passwords counts a connection by where its packets come from: a relayed
     // WebRTC player's own address is unknown (""), so its relay's. But an address that many
-    // players share (a relay, a gateway on another host, the browser host, headless clients, or
-    // none at all) names none of them, so there the limit counts that address per account, below,
+    // players share (a relay, a trusted proxy that names none, the browser host, headless clients,
+    // or none at all) names none of them, so there the limit counts that address per account, below,
     // once the account is known: one player's guesses don't lock out the others, and forcing a
     // relay still gets no unlimited guesses.
     const limitAddress = this.channel.sourceAddress || address;
     const sharedAddress = !limitAddress || this.channel.sharedAddress === true;
-    // Too many wrong passwords from this address lately (LoginLimiter): it's shut out of every
-    // account, a new one included. Tokens can't be guessed, so they still log in.
-    if (!tokenLogin && !sharedAddress && LoginLimiter.addressLocked(limitAddress, Date.now())) {
-      this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
-      return;
-    }
     // The typed name is the account's, or one of its characters'; either logs in to the account.
     let account: string;
     let primaryName: string;
@@ -1746,8 +1740,11 @@ export class ClientConnection {
     // One account online at a time, whichever of its characters.
     const accountKeys = accountNames.map(pendingKey);
     const accountKey = pendingKey(account || typedName);
-    const limitKey = sharedAddress ? sharedAddressKey(limitAddress, accountKey) : limitAddress;
-    if (!tokenLogin && sharedAddress && LoginLimiter.addressLocked(limitKey, Date.now())) {
+    const limitKey = sharedAddress ? sharedAddressKey(limitAddress, accountKey) : LoginLimiter.limitKey(limitAddress, accountKey);
+    // Too many wrong passwords from this address lately (LoginLimiter): it's shut out of every
+    // account, a new one included, but not of one whose owner has used it. Tokens can't be guessed,
+    // so they still log in.
+    if (!tokenLogin && LoginLimiter.addressLocked(limitKey, Date.now())) {
       this.failLogin(TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE);
       return;
     }

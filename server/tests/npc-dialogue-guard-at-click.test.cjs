@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/npc-dialogue-guard-at-click.test.cjs
 // A transcript menu's guarded option ("If the player is wearing the Ring of Charos(a):") was answered when the menu
-// was drawn only. Taking the ring off natively leaves the menu open, so the [Charm] option still worked: the Blast
+// was drawn only. If the ring went while the menu stayed open, the [Charm] option still worked: the Blast
 // Furnace foreman's permit for 1,250 coins instead of 2,500. Real engine: every plugin loaded, a real Player, the
-// foreman's real transcript driven by native dialogue_continue packets, and a native worn-equipment Remove.
+// foreman's real transcript driven by native dialogue_continue packets, a ring lost while the menu is open, and a native worn-equipment Remove.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -53,19 +53,32 @@ function actor(t, name) {
 
 const CHARM = /^\[Charm\] How about I give you 1250 coins/;
 
-test("taking the ring off while the foreman's menu is open withdraws its [Charm] option", async (t) => {
+test("losing the ring while the foreman's menu is open withdraws its [Charm] option", async (t) => {
   const f = actor(t, "charmoff");
   const opts = await toCharmMenu(f);
   const charm = opts.findIndex((o) => CHARM.test(o));
   assert.ok(charm >= 0, "the [Charm] option is offered while the ring is worn");
-  await f.c.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 24, groupId: 387, childId: 24, buttonNum: 1 }]);
-  f.c.processTurnPackets();
-  assert.equal(f.p.getEquipment().getItems()[core.Equipment.RING_SLOT]?.getId(), -1, "the ring is off");
+  // The ring goes without a player action (a plugin, a stolen or swapped ring): the menu stays open.
+  f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
+  assert.notEqual(f.p.getEquipment().getItems()[core.Equipment.RING_SLOT]?.getId(), I.RING_OF_CHAROS_A_, "the ring is off");
   assert.ok(core.MultiChatboxPrompt.getPending(f.p), "the menu is still open");
   await resume(f, charm + 1);
   assert.equal(f.p.getInventory().getAmount(I.COINS), 5000, "no half-price permit");
   const again = core.MultiChatboxPrompt.getPending(f.p)?.options ?? [];
   assert.ok(again.length > 0 && !again.some((o) => CHARM.test(o)), "the menu comes back without the [Charm] option");
+});
+
+// A worn option other than Examine closes an open chat dialogue, as live does (docs/dialogue-click-close.md, f5a6f261d5):
+// taking the ring off natively ends the foreman's menu, so no [Charm] click can follow.
+test("taking the ring off with the foreman's menu open closes the menu and pays nothing", async (t) => {
+  const f = actor(t, "charmnative");
+  const opts = await toCharmMenu(f);
+  assert.ok(opts.some((o) => CHARM.test(o)), "the [Charm] option is offered while the ring is worn");
+  await f.c.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 24, groupId: 387, childId: 24, buttonNum: 1 }]);
+  f.c.processTurnPackets();
+  assert.equal(f.p.getEquipment().getItems()[core.Equipment.RING_SLOT]?.getId(), -1, "the ring is off");
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "the menu is closed");
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 5000);
 });
 
 test("with the ring still on, the [Charm] option pays 1,250", async (t) => {

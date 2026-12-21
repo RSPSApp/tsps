@@ -736,6 +736,9 @@ test("a death in the fight leaves the items with Veliaf for 50,000", async (t) =
     ?? f.connection.dispatch([{ type: "widget_action", widgetId: button, slot: -1, itemId: -1, option: 1 }]);
   await click();
   tick(f);
+  assert.equal(has(f, COINS), 100000, "nothing taken before the answer");
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  tick(f);
   assert.ok(f.player.getAttribute(HELD).paid, "paid");
   assert.equal(has(f, COINS), 50000, "50,000 taken");
   await click();

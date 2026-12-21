@@ -23,7 +23,8 @@ It is one plugin, `server/plugins/bosses/Zulrah.plugin.js`, which delegates to t
 | `Rotations.Zulrah.js` | The four rotations as data, and the order phases come in. |
 | `Fight.Zulrah.js` | One player's fight: the shrine, Zulrah rising, its attacks, the tail, the dives. |
 | `Hazards.Zulrah.js` | Venom clouds, snakelings and the snakelings' attacks. |
-| `Shrine.*` | The boat, the teleport scrolls, kills and loot, the damage cap, deaths and Zul-Gwenwynig's retrieval interface. |
+| `Shrine.*` | The boat, the teleport scrolls, kills and loot, the damage cap. |
+| `Retrieval.*` | What Zul-Gwenwynig holds after a death, on the [shared retrieval service](gravestones.md#item-retrieval-services). |
 | `Resurrection.Zulrah.js` | The Elite Western Provinces Diary's daily safe resurrection during an active fight. |
 | `Commands.*` | Developer commands. |
 
@@ -187,17 +188,16 @@ Near-Reality's tables were checked against the Wiki and corrected:
 ## Dying
 
 **Held items:**
-- What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra." (Near-Reality).
+- What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra."
 - A looting bag's contents and a charged bracelet of ethereum are held too.
 - What is kept on death is kept as usual. Untradeables go to her with the rest (rsprox 237/1161 lists a fire cape and a rune pouch). Her list has the inventory, then what was worn, then the looting bag's contents, the pouch in its inventory place (237/1161; Torfinn's in 229/02785 too). An Ultimate Ironman, who gets everything handed over directly, gets the rune pouch first (Wiki).
 
 **Talk-to** while she holds items: "You left some stuff at Zulrah's shrine when you left earlier." (Near-Reality), then the same as Collect. Otherwise her Wiki transcript plays.
 
 **Collect:**
-- Collect opens the shared `gravestone_retrieval` interface; Take and Examine work per item, and the button pays the fee or takes everything that fits. The interface behavior reuses the captured Vorkath retrieval widget; no Zulrah-specific interface capture was found, so this part is inferred from the shared cache interface.
-- It is free for the first 50 kills, then costs 100,000 coins once per death (Wiki).
+- Collect opens the [shared retrieval service](gravestones.md#item-retrieval-services) (`gravestone_retrieval`, 602).
+- It is free for the first 50 kills (`if1` 0, rsprox 237/01161 t18456), then costs 100,000 coins once per death (Wiki; `if1` 33, then 0 once paid, 227/910306 t29857-29870, from the bank).
 - Ultimate Ironmen retrieve items directly, free, without opening the interface (Wiki).
-- Her line asking for the coins is ours; the Wiki gives none.
 - With nothing held: "I'm afraid I don't have anything for you to collect. …" (Near-Reality).
 
 **Losing them:** an unsafe death anywhere else before collecting loses what she holds (Wiki). A death while carrying nothing droppable does not clear them.
@@ -250,4 +250,4 @@ Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and
 - **Line of sight:** whether a pillar blocking line of sight skips an attack.
 - **Text:** the boat's "Return to Zulrah's shrine?" choice and the priestess's held/empty retrieval lines.
 - **Rare mechanics:** the extra phase deviation after the first rotation is not implemented pending evidence for their selection and odds.
-- **Retrieval UI and resurrection:** the shared cache interface was captured for Vorkath, not Zulrah; the Zulrah-specific UI and daily rescue behavior still need direct capture confirmation.
+- **Resurrection:** the daily rescue still needs direct capture confirmation.

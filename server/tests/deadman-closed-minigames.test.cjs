@@ -49,9 +49,18 @@ const LMS = "Last Man Standing is not available on this world.";
 const MINIGAME = "This minigame is unavailable on this world.";
 const PORTAL = "This portal is unavailable on this world.";
 const ALL = [LMS, MINIGAME, PORTAL, "That isn't available on this world."];
+/** Whether the dialogue chain `node` holds the text somewhere in its fields. */
+function holds(node, text, seen = new Set()) {
+  if (typeof node === "string") return node === text;
+  if (!node || typeof node !== "object" || seen.has(node)) return false;
+  seen.add(node);
+  const values = node instanceof Map ? [...node.values()] : Object.values(node);
+  return values.some((v) => holds(v, text, seen));
+}
 function click(p, { objectId = 1, name, option = "Enter" }) {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
+  p.getDialogueManager = () => ({ startDialogues: (b) => sent.push(ALL.find((l) => holds(b, l))) });
   const event = { player: p, objectId, clickType: 1, option, handled: false, location: { x: 3200, y: 3200, z: 0 },
     definition: { getName: () => name, getInteractions: () => [option] }, object: { getId: () => objectId, getLocation: () => ({ x: 3200, y: 3200, z: 0 }) } };
   PM.emitObjectInteraction(event);
@@ -60,6 +69,7 @@ function click(p, { objectId = 1, name, option = "Enter" }) {
 function talk(p, name, npcId = 1) {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
+  p.getDialogueManager = () => ({ startDialogues: (b) => sent.push(ALL.find((l) => holds(b, l))) });
   const event = { player: p, npc: { getDefinition: () => ({ getName: () => name }) }, definition: { getName: () => name }, npcId, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false };
   PM.emitNpcInteraction(event);
   return { handled: event.handled, sent };

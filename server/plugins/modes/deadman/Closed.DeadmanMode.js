@@ -16,7 +16,8 @@
  * exists): "Last Man Standing is not available on this world." (rsprox_transcripts/241/900123.txt, ticks 9 and 13, the
  * LMS entrance barrier), "This minigame is unavailable on this world." (234/03279.txt, ticks 19588-19723, the NMZ lobby)
  * and "This portal is unavailable on this world." (232/00430.txt tick 3728, 241/900076.txt tick 365, a Deadman
- * All Stars portal). The Wiki gives none.
+ * All Stars portal). The portal and minigame lines are message boxes there (type=mesbox), the LMS line a game
+ * message. The Wiki gives none.
  */
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
@@ -56,11 +57,17 @@ module.exports = function attach(api) {
   lines = new Map([[O.ZAMORAK_PORTAL, PORTAL], [O.SARADOMIN_PORTAL, PORTAL], [O.GUTHIX_PORTAL, PORTAL],
     [O.HOT_VENT_DOOR_3, MINIGAME], [VOLCANIC_ENTRANCE, MINIGAME], [ids.getLocId(SOUL_WARS_BARRIER), MINIGAME]]);
   for (const name of LMS_ENTRANCES) lines.set(ids.getLocId(name), LMS);
+  /** The portal and minigame lines are recorded as one-line message boxes (type=mesbox, 229:3); only the LMS line is a game message. */
+  const messageBox = (api2, player, text) => {
+    const { DialogueChainBuilder, StatementDialogue } = api2.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  };
   const refuse = (lineOf) => (event) => {
     if (!Common.participant(event.player)) return;
     const line = lineOf(event);
     if (!line) return;
-    event.player.sendMessage(line);
+    if (line === LMS) event.player.sendMessage(line);
+    else messageBox(api, event.player, line);
     event.handled = true;
   };
   api.onBeforeObjectInteraction(refuse(objectLine));

@@ -84,6 +84,13 @@ area with its default and a short explanation, and saving writes `world.local.js
   saves, since nodemon starts the server again only when a file it watches changes.
   It is refused (409) while another restart is pending, and when nothing would start the server
   again (neither nodemon nor `TSPS_SUPERVISED=1`). `POST /api/cancel` stops the countdown.
+- **Broadcasting:** the page can send the yellow notice above the chat box. `POST /api/broadcast`
+  with `{"message":"The poll is open! Click here to vote.","kind":"poll"}` sends chat type 14 to
+  every online player. `kind` is `plain`, `poll` (adds `|p`, so the overlay offers Open) or
+  `news` (adds `|4`, so the overlay offers Check). Curly quotes and long dashes are turned
+  into plain ones; control characters, characters above U+00FF, and a `|` that is not one
+  final link suffix are refused. The same notices are `::broadcast`, `::broadcastpoll` and
+  `::broadcastnews` in game.
 - **Hand edits during a countdown (dev only):** don't edit `world.local.json` by hand while a save's
   countdown runs. Under nodemon (`yarn start`), the file change restarts the server at once,
   before the countdown ends. The page's own write never happens, and the page may still report

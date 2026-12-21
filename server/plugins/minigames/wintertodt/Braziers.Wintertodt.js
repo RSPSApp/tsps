@@ -136,7 +136,7 @@ function firemakingXp(player, perLevel) {
 
 function finishLighting(player, index) {
   const c = Corners.corner(index);
-  if (!Round.isActive() || c.brazier === Shared.BRAZIER.BROKEN || !c.pyromancerHealthy) return;
+  if (!Round.isActive() || c.brazier === Shared.BRAZIER.BROKEN || !c.pyromancerHealthy || c.pyromancerFalling) return;
   if (c.brazier === Shared.BRAZIER.UNLIT) {
     Corners.setBrazier(index, Shared.BRAZIER.LIT);
     Round.broadcast();

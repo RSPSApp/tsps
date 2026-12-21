@@ -38,6 +38,8 @@ const GONE_OUT_MESSAGE = "The brazier has gone out.";
 
 /** Tiles under an area attack that hasn't landed yet: no new one may overlap them. */
 const areaTiles = new Set();
+/** Incremented on round reset so delayed callbacks from a finished round never touch a new one. */
+let roundGeneration = 0;
 
 let random = Math.random;
 
@@ -65,12 +67,21 @@ function standardChance(energy) {
   return Math.max(0, Math.min(1, energy / Shared.MAX_ENERGY)) ** STANDARD_FALLOFF;
 }
 
-function standardAttack(player) {
+function standardAttack(player, ctx) {
   player.__wintertodtColdAt = player.__wintertodtTick;
-  // rsprox_transcripts/233/03254 and 03262 (53 times): spam. Shrapnel stays a game message, as recorded.
-  Warmth.hurt(player, "standard", COLD_MESSAGE, { spam: true });
+  // rsprox_transcripts/233/03254 and 03262 (53 times) + rev 241-243 captures (10/10 across 5 recordings):
+  // spam message and fletch/feed interruption on tick +0, warmth deduction + hitsplat on tick +1.
+  Shared.spam(player, COLD_MESSAGE);
   const action = Shared.actionOf(player);
   if (action === "fletch" || action?.startsWith("feed")) Shared.stopAction(player);
+  const gen = roundGeneration;
+  Shared.later(player, 1, () => {
+    if (gen !== roundGeneration) return;
+    if (ctx && (!ctx.isActive() || !ctx.players().includes(player))) return;
+    if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0 || Warmth.warmthOf(player) <= 0) return;
+    if (!Shared.inZone(Shared.PRISON_ZONE, player.getLocation())) return;
+    Warmth.hurt(player, "standard", null);
+  });
 }
 
 // ------------------------------------------------------------------ braziers and pyromancers
@@ -83,11 +94,13 @@ function brazierCentre(index) {
 /** Light snow, then the brazier goes out. */
 function smallBrazierAttack(index, ctx) {
   const c = Corners.corner(index);
+  const gen = roundGeneration;
   c.brazierTargeted = true;
   Effects.snowfall(brazierCentre(index), 2);
   Effects.stormBolt(c.corner.brazier, 90);
   Effects.graphic(Shared.GFX.SNOW_IMPACT, c.corner.brazier, { delay: 90, height: 60 });
   Shared.later(`wintertodt-brazier-${index}`, 4, () => {
+    if (gen !== roundGeneration) return;
     c.brazierTargeted = false;
     if (!ctx.isActive() || c.brazier !== Shared.BRAZIER.LIT) return;
     Corners.setBrazier(index, Shared.BRAZIER.UNLIT);
@@ -105,12 +118,14 @@ function smallBrazierAttack(index, ctx) {
 function largeBrazierAttack(index, ctx) {
   const c = Corners.corner(index);
   const centre = brazierCentre(index);
+  const gen = roundGeneration;
   c.brazierTargeted = true;
   Effects.snowfall(centre, 3);
   for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) Effects.snowfall({ x: centre.x + dx, y: centre.y + dy }, 3);
   Effects.projectile(Shared.STORM_SOURCE, c.corner.brazier, Shared.PROJECTILE.STORM_BOLT, { end: 120, startHeight: 150 });
   Effects.graphic(Shared.GFX.SNOW_IMPACT, c.corner.brazier, { delay: 120, height: 70 });
   Shared.later(`wintertodt-brazier-${index}`, 4, () => {
+    if (gen !== roundGeneration) return;
     c.brazierTargeted = false;
     if (!ctx.isActive() || c.brazier !== Shared.BRAZIER.LIT) return;
     Corners.setBrazier(index, Shared.BRAZIER.BROKEN);
@@ -121,6 +136,12 @@ function largeBrazierAttack(index, ctx) {
       if (Shared.actionOf(player) === `feed:${index}`) Shared.stopAction(player);
       Warmth.hurt(player, "brazier", SHRAPNEL_MESSAGE);
     }
+    // Live (rsprox.com rev 241-243, 49/49 shatters across 45+ recordings): the corner's pyromancer takes
+    // damage 1 tick after the brazier breaks.
+    Shared.later(`wintertodt-brazier-pyro-${index}`, 1, () => {
+      if (gen !== roundGeneration || !ctx.isActive()) return;
+      Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max), { onFall: ctx.broadcast });
+    });
   });
 }
 
@@ -128,14 +149,16 @@ function largeBrazierAttack(index, ctx) {
 function pyromancerAttack(index, ctx) {
   const c = Corners.corner(index);
   const tile = c.corner.pyromancer;
+  const gen = roundGeneration;
   c.pyromancerTargeted = true;
   Effects.snowfall(tile, 3);
   Effects.stormBolt(tile, 120);
   Effects.graphic(Shared.GFX.SNOW_IMPACT, tile, { delay: 115 });
   Shared.later(`wintertodt-pyromancer-${index}`, 3, () => {
+    if (gen !== roundGeneration) return;
     c.pyromancerTargeted = false;
     if (!ctx.isActive()) return;
-    if (Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max))) ctx.broadcast();
+    Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max), { onFall: ctx.broadcast });
   });
 }
 
@@ -149,7 +172,7 @@ function specialAttack(ctx) {
     else smallBrazierAttack(index, ctx);
     return;
   }
-  if (!c.pyromancerHealthy || c.pyromancerTargeted) return;
+  if (!c.pyromancerHealthy || c.pyromancerFalling || c.pyromancerTargeted) return;
   pyromancerAttack(index, ctx);
 }
 
@@ -179,6 +202,7 @@ function areaAttack(target, ctx) {
   const at = target.getLocation();
   const centre = { x: at.getX(), y: at.getY() };
   if (!canTarget(centre)) return false;
+  const gen = roundGeneration;
   const marked = square(centre);
   for (const tile of marked) areaTiles.add(key(tile.x, tile.y));
   const tiles = areaFor(centre);
@@ -187,6 +211,7 @@ function areaAttack(target, ctx) {
   for (const tile of tiles) Effects.snowfall(tile, 6);
   Effects.stormBolt(centre, 200);
   Shared.later(`wintertodt-area-${centre.x},${centre.y}`, 3, () => {
+    if (gen !== roundGeneration || !ctx.isActive()) return;
     tiles.forEach((tile, i) => {
       const from = { x: tile.x + between(-3, 3), y: tile.y + between(-3, 3) };
       Effects.projectile(from, tile, Shared.PROJECTILE.AREA_SPOT, { delay: 50, end: 90, startHeight: 400, endHeight: 0, slope: 0 });
@@ -194,6 +219,7 @@ function areaAttack(target, ctx) {
     });
   });
   Shared.later(`wintertodt-area-${centre.x},${centre.y}`, 6, () => {
+    if (gen !== roundGeneration) return;
     for (const tile of marked) areaTiles.delete(key(tile.x, tile.y));
     if (!ctx.isActive()) return;
     tiles.forEach((tile, i) => Effects.tempLoc(i === 0 ? Shared.OBJECT.ICICLE : Shared.OBJECT.SNOW, tile, Math.floor(random() * 4), 7));
@@ -201,8 +227,9 @@ function areaAttack(target, ctx) {
       if (onTiles(player, marked)) Warmth.hurt(player, "area", AREA_MESSAGE);
     }
     Corners.state.forEach((c, index) => {
-      if (marked.some((tile) => tile.x === c.corner.pyromancer.x && tile.y === c.corner.pyromancer.y)
-        && Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max))) ctx.broadcast();
+      if (marked.some((tile) => tile.x === c.corner.pyromancer.x && tile.y === c.corner.pyromancer.y)) {
+        Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max), { onFall: ctx.broadcast });
+      }
     });
   });
   return true;
@@ -222,7 +249,7 @@ function tick(ctx) {
     for (const player of players) {
       const last = player.__wintertodtColdAt;
       if (last != null && last <= ticks && ticks - last < COLD_COOLDOWN) continue;
-      if (random() < standardChance(energy)) standardAttack(player);
+      if (random() < standardChance(energy)) standardAttack(player, ctx);
     }
     if (random() * Shared.MAX_ENERGY > energy) specialAttack(ctx);
   }
@@ -234,6 +261,7 @@ function tick(ctx) {
 }
 
 function reset() {
+  roundGeneration++;
   areaTiles.clear();
 }
 

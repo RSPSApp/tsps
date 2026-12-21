@@ -705,7 +705,7 @@ test("native manual walk cancels lighting before the roll while automatic succes
   const I = core.ItemIdentifiers;
   const fireId = core.ObjectIdentifiers.FIRE_23;
   let index = 1840;
-  for (const mode of ["normal-auto-step", "manual-before-roll"]) await t.test(mode, async t => {
+  for (const mode of ["normal-auto-step", "manual-before-roll", "running-at-click"]) await t.test(mode, async t => {
     const channel = {
       kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
       close() {}, onData() {}, onError() {}, onClose() {},
@@ -775,6 +775,15 @@ test("native manual walk cancels lighting before the roll while automatic succes
     };
     assert.equal(fires().length, 0);
     assert.equal(total(I.LOGS), 1);
+    if (mode === "running-at-click") {
+      // Live stops the run where the player stands and lights the log there (rsprox local
+      // 1001424, 1001439, 1001443). The run starts east of the fire tile and is still queued.
+      p.setLocation(new core.Location(anchor.getX() - 2, anchor.getY(), 0));
+      await c.dispatch([{ type: "move", worldX: anchor.getX() + 6, worldY: anchor.getY(), modifierFlags: 0, run: true }]);
+      turn();
+      assert.ok(p.getLocation().equals(anchor), "ran onto the fire tile: " + JSON.stringify(snapshot("running")));
+      assert.ok(p.getMovementQueue().size() > 0, "the run is still queued at the click");
+    }
     await c.dispatch([{
       type: "inventory_use_on", itemId: I.TINDERBOX, slot: p.getInventory().getSlotForItemId(I.TINDERBOX),
       target: { kind: "inventory", id: I.LOGS, slot: p.getInventory().getSlotForItemId(I.LOGS) },

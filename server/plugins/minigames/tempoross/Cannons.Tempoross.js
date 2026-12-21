@@ -19,8 +19,9 @@ const { coveOf, coveOfNpc } = require("./Cove.Tempoross");
 const { DATA, ITEM, ANIM, GFX, SOUND } = Shared;
 const F = DATA.fight;
 
-/** Raw graphic height of the stun stars: at the head, as every other use of stunned_thieving. */
+/** Raw graphic height of the cannoneer's stun stars (stunned_thieving 245). */
 const STUN_HEIGHT = 124;
+const TORRENT_IMPACT_SOUND_RANGE = 6;
 
 const AMMO = {
   [ITEM.COOKED]: { points: DATA.points.loadCooked, damage: DATA.damage.cooked, gfx: GFX.PROJECTILE_COOKED, xp: 1 },
@@ -47,13 +48,24 @@ class Cannons {
         disabledUntil: -1,
         nextShot: 0,
         look: 0,
+        stunTask: null,
       };
       crate.cannoneer = this.cove.spawnNpc(data.cannoneer[0], [data.cannoneer[1], data.cannoneer[2]]);
       this.crates.push(crate);
     }
   }
 
-  stop() {}
+  stop() {
+    for (const crate of this.crates) {
+      crate.stunTask?.stop();
+      crate.stunTask = null;
+    }
+    for (const player of this.fight.players) clearStun(player);
+  }
+
+  onLeave(player) {
+    clearStun(player);
+  }
 
   crateOf(npc) {
     return this.crates.find((crate) => crate.npc === npc) ?? null;
@@ -108,13 +120,36 @@ class Cannons {
     crate.crateLoc = this.cove.replaceLoc(crate.crateLoc, crate.data.loc[look]);
   }
 
-  /** A torrent's hit: the cannon is electrified and anyone loading it stops. */
+  /** A torrent's hit: the cannon is electrified, its cannoneer is stunned, and players within Chebyshev 1 of its crate are shocked. */
   disable(crate) {
     const index = this.crates.indexOf(crate);
     crate.disabledUntil = this.fight.ticks + F.torrentDisabledTicks;
     crate.cannonLoc = this.cove.replaceLoc(crate.cannonLoc, crate.data.cannon + 4);
+    const impactAt = crate.cannonLoc?.getLocation?.();
+    if (impactAt) this.cove.areaSound?.(SOUND.TORRENT_IMPACT, impactAt, TORRENT_IMPACT_SOUND_RANGE);
+    crate.stunTask?.stop();
+    let offset = 0;
+    crate.stunTask = Shared.repeat(this.fight, 1, () => {
+      offset += 1;
+      if (this.fight.stopped || this.cove.ended || offset > F.torrentDisabledTicks + 1) {
+        crate.stunTask = null;
+        return false;
+      }
+      if (offset % 2 === 1 && crate.cannoneer) Shared.graphic(crate.cannoneer, GFX.STUNNED, STUN_HEIGHT);
+      if (offset >= F.torrentDisabledTicks + 1) {
+        crate.stunTask = null;
+        return false;
+      }
+      return true;
+    });
+    const crateAt = crate.npc?.getLocation?.()
+      ?? (crate.data?.tile ? this.cove.tile([...crate.data.tile, 0]) : null);
     for (const player of this.fight.players) {
-      if (player.__temporossLoading === crate && Shared.actionOf(player) === "load") {
+      const at = player.getLocation?.();
+      const nearCrate = crateAt != null && at != null
+        && Math.max(Math.abs(at.getX() - crateAt.getX()), Math.abs(at.getY() - crateAt.getY())) <= 1;
+      const loadingFallback = crateAt == null && player.__temporossLoading === crate && Shared.actionOf(player) === "load";
+      if (nearCrate || loadingFallback) {
         Shared.stopAction(player);
         player.sendMessage("The surge of lightning arcs from the cannon into you...");
         CombatAchievements.hit(this.fight, player);
@@ -130,22 +165,57 @@ class Cannons {
   }
 }
 
+function clearStun(player) {
+  if (player.__temporossShock) {
+    player.__temporossShock.stop();
+    player.__temporossShock = null;
+  }
+  const active = player.__temporossStun;
+  if (active) {
+    active.task.stop();
+    player.__temporossStun = null;
+    const queue = player.getMovementQueue();
+    if (active.hold !== null && (active.hold === undefined || queue.getBlockMovementGeneration?.() === active.hold)) {
+      queue.setBlockMovement(false);
+    }
+  }
+}
+
 /**
- * The zap the torrent leaves on a loader (Wiki: it "stuns any player currently loading the
- * cannon"). The Wiki gives no length, so the player is held only while the stars circle their
- * head, not for the cannon's whole 24-tick disable (#2692).
+ * The electric shock the torrent leaves on players around the crate (all 31 rev 241-243 hits):
+ * `human_killerwatt_electricshock` (3170) + `skeleton_killerwatt_electricshock` (560) on ticks
+ * +0 and +1, holding movement for 4 ticks before releasing on +4 without clobbering another
+ * owner's movement lock (such as an active tether or death).
  */
 function stun(player) {
-  Shared.animate(player, ANIM.STUNNED);
-  Shared.graphic(player, GFX.STUNNED, STUN_HEIGHT);
-  player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement(true);
-  const until = Shared.later(player, F.torrentStunTicks, () => {
-    if (player.__temporossStun !== until) return;
-    player.__temporossStun = null;
-    if (player.isRegistered()) player.getMovementQueue().setBlockMovement(false);
+  clearStun(player);
+  Shared.animate(player, ANIM.ELECTRIC_SHOCK);
+  Shared.graphic(player, GFX.ELECTRIC_SHOCK);
+  const shock = Shared.later(player, 1, () => {
+    if (player.__temporossShock !== shock) return;
+    player.__temporossShock = null;
+    if (!player.isRegistered()) return;
+    Shared.animate(player, ANIM.ELECTRIC_SHOCK);
+    Shared.graphic(player, GFX.ELECTRIC_SHOCK);
   });
-  player.__temporossStun = until;
+  player.__temporossShock = shock;
+  const queue = player.getMovementQueue();
+  const alreadyBlocked = queue.isMovementBlocked?.() === true;
+  let hold = null;
+  if (!alreadyBlocked) {
+    queue.reset();
+    queue.setBlockMovement(true);
+    hold = queue.getBlockMovementGeneration?.();
+  }
+  const entry = { task: null, hold };
+  entry.task = Shared.later(player, F.torrentStunTicks, () => {
+    if (player.__temporossStun !== entry) return;
+    player.__temporossStun = null;
+    if (hold !== null && player.isRegistered() && (hold === undefined || queue.getBlockMovementGeneration?.() === hold)) {
+      queue.setBlockMovement(false);
+    }
+  });
+  player.__temporossStun = entry;
 }
 
 // ------------------------------------------------------------------ filling

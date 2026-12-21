@@ -1261,6 +1261,19 @@ function firstCatchTick(player, tool) {
 }
 
 /** Content may keep fishing when its spot would normally end the session. */
+/**
+ * The tick a player's spot moves, the player lets go of it and turns to the tile it left: live sends one
+ * face-angle update toward that tile and no animation reset, so the player stays in the fishing pose
+ * looking at the water (rsprox captures: local 1001517 t9180, t9658, t12014, t15037 and 14 more moves,
+ * local 1001502 t16665, t16732, t16987; every move next to the player). Without it the client keeps
+ * facing the spot NPC and turns the player to its new tile, as if still fishing it.
+ */
+function faceLeftSpot(player, npc, session) {
+  if (player.getInteractingMobile() === npc) player.setMobileInteraction(null);
+  // After the clear: it turns the player toward the spot NPC, which already stands on its new tile.
+  player.forcePositionToFace(new pluginApi.core.Location(session.spotX, session.spotY, npc.getLocation().getZ()));
+}
+
 function continuesFishing(player) {
   const request = { player, handled: false };
   pluginApi.emitCustomEvent("fishing:continue", request);
@@ -1307,6 +1320,7 @@ class FishingTask extends Task {
         // rsprox captures: the player's animation isn't reset when their spot moves (Relocation.Fishing).
         // The minnow platform's own rotation isn't captured, so it keeps the reset.
         stopFishing(this.activeSessions, player, Boolean(session.tool.spot));
+        faceLeftSpot(player, npc, session);
         // A spot module that moves its own spots (the minnow platform) is never followed: the Wiki's
         // Endless Harvest notes, "You will not chase minnows, and will stop harvesting when they move."
         if (!session.tool.spot && continuesFishing(player) && player.getLocation().getZ() === npc.getLocation().getZ() &&

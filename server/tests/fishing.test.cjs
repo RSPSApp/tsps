@@ -673,6 +673,10 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
       getForceMovement: () => null,
       getLocation: () => p.at,
       performAnimation: (animation) => p.animations.push(animation.getId()),
+      interacting: null, faced: [],
+      getInteractingMobile: () => p.interacting,
+      setMobileInteraction: (mobile) => { p.interacting = mobile; },
+      forcePositionToFace: (at) => p.faced.push([at.getX(), at.getY(), at.getZ()]),
       sendMessage: (message) => p.messages.push(message),
       getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
       getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
@@ -973,10 +977,13 @@ test("a spot that moves ends the session with no message or animation reset (rsp
     let at = new Location(3240, 3146, 0);
     swamp.getLocation = () => at;
     netter.at = new Location(3241, 3146, 0);
+    // The walk to the spot made it the player's face target, as MovementQueue.walkToEntity does.
+    netter.interacting = swamp;
     start(netter, swamp, "Net");
     ticks(6);
     const caught = amount(netter, I.RAW_SHRIMPS) + amount(netter, I.RAW_ANCHOVIES);
     assert.ok(caught >= 1, "fishing before the move");
+    assert.deepEqual(netter.faced, [], "no face update while the spot stays");
     const messages = netter.messages.length;
     const animations = netter.animations.length;
     at = new Location(3241, 3148, 0);
@@ -984,8 +991,31 @@ test("a spot that moves ends the session with no message or animation reset (rsp
     assert.equal(Fishing.isFishingActive(netter), false);
     assert.equal(netter.messages.length, messages, "no message when the spot moves");
     assert.equal(netter.animations.length, animations, "no animation reset when the spot moves");
+    // local 1001517 t9180 and 17 more: the player lets go of the spot and faces the tile it left.
+    assert.equal(netter.interacting, null, "the player stops facing the spot that moved");
+    assert.deepEqual(netter.faced, [[3240, 3146, 0]], "the player faces the tile the spot left, not its new one");
     ticks(12);
     assert.equal(amount(netter, I.RAW_SHRIMPS) + amount(netter, I.RAW_ANCHOVIES), caught);
+  });
+});
+
+test("a spot that moves keeps a face target that isn't the spot", async () => {
+  const { core, fisher, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, Location } = core;
+  await withRandom(0.02, async () => {
+    const netter = fisher({ items: [[I.SMALL_FISHING_NET]] });
+    const swamp = spot(N.FISHING_SPOT_30, 42);
+    let at = new Location(3240, 3146, 0);
+    swamp.getLocation = () => at;
+    netter.at = new Location(3241, 3146, 0);
+    const other = { getLocation: () => new Location(3245, 3146, 0) };
+    netter.interacting = other;
+    start(netter, swamp, "Net");
+    ticks(3);
+    at = new Location(3241, 3148, 0);
+    ticks(1);
+    assert.equal(netter.interacting, other, "only the spot is let go of");
+    assert.deepEqual(netter.faced, [[3240, 3146, 0]]);
   });
 });
 

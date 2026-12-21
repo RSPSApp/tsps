@@ -12,7 +12,7 @@ const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
-let core, spell, next = 3420;
+let core, spell, lowSpell, next = 3420;
 const bots = process.env.DISABLE_PLAYER_BOTS;
 
 before(async () => {
@@ -22,6 +22,7 @@ before(async () => {
   core = PM.getCoreApi();
   PM.emitServerStartup({});
   spell = core.CacheDefinitions.getSpellByName('High Level Alchemy');
+  lowSpell = core.CacheDefinitions.getSpellByName('Low Level Alchemy');
 });
 after(() => {
   PM.emitServerShutdown({});
@@ -44,8 +45,8 @@ function caster(t, itemId) {
   return { p, c, inv, messages };
 }
 async function tick(f) { f.c.processTurnPackets(); core.TaskManager.processWalkTo(f.p.getIndex()); core.TaskManager.process(); }
-async function cast(f, itemId) {
-  await f.c.dispatch([{ type: 'widget_target', sourceWidgetId: spell.widgetId, sourceItemId: spell.itemId, sourceSlot: -1,
+async function cast(f, itemId, using = spell) {
+  await f.c.dispatch([{ type: 'widget_target', sourceWidgetId: using.widgetId, sourceItemId: using.itemId, sourceSlot: -1,
     targetWidgetId: 149 << 16, targetItemId: itemId, targetSlot: f.inv.getSlotForItemId(itemId) }]);
   for (let i = 0; i < 3; i++) await tick(f);
   // The untradeable warning: the item box, then "Proceed to cast High Level Alchemy on it." (option 1).
@@ -98,4 +99,27 @@ test("a noted alchemisable item still alchs as its unnoted copy does", () => {
   assert.equal(note.isNoted(), true);
   assert.equal(note.getHighAlchValue(), whip.getHighAlchValue());
   assert.ok(note.getHighAlchValue() > 0);
+});
+
+// The Wiki's "0 coins" is not "Not alchemisable": live low-alchs an arrow shaft (rsprox 910209 tick 7029: the stack
+// drops by one, no coins, Magic xp) and high-alchs Fremennik sea boots 4 (910597 tick 27016). item-alch.json writes
+// those as 0, the unalchable ones empty; a feather is 1 coin high and 0 low.
+const magicXp = (f) => f.p.getSkillManager().getExperience(core.Skill.MAGIC);
+for (const [label, name, id, using, coins] of [['Low', 'an arrow shaft', 52, () => lowSpell, 0], ['High', 'an arrow shaft', 52, () => spell, 0], ['High', 'a feather', 314, () => spell, 1], ['Low', 'a feather', 314, () => lowSpell, 0]]) {
+  test(`${label} Level Alchemy takes ${name} (${id}) for ${coins} coins`, async (t) => {
+    const f = caster(t, id);
+    const xp = magicXp(f);
+    await cast(f, id, using());
+    assert.equal(f.inv.getAmount(id), 0, `the item is alched: ${f.messages}`);
+    assert.equal(f.inv.getAmount(core.ItemIdentifiers.COINS), coins);
+    assert.equal(f.inv.getAmount(core.ItemIdentifiers.NATURE_RUNE), 4, 'one nature rune spent');
+    assert.ok(magicXp(f) > xp, 'Magic xp given');
+  });
+}
+
+test('coins are already made of gold (rsprox 910506)', async (t) => {
+  const f = caster(t, core.ItemIdentifiers.COINS);
+  await cast(f, core.ItemIdentifiers.COINS);
+  assert.ok(f.messages.includes('Coins are already made of gold.'), `${f.messages}`);
+  assert.equal(f.inv.getAmount(core.ItemIdentifiers.NATURE_RUNE), 5, 'no runes spent');
 });

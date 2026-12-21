@@ -11,7 +11,8 @@ Sources: the OSRS Wiki pages
 [Low Level Alchemy](https://oldschool.runescape.wiki/w/Low_Level_Alchemy), and rsprox captures
 3215 (rev 232: fifteen warned casts and one on an untradeable item), 338 (rev 230: the
 valuable-item warning and the Warnings option), 4031 (rev 237: a cast inside Pest Control) and
-1098 (rev 237, a Leagues VI world: the Low Level Alchemy animation and graphic).
+1098 (rev 237, a Leagues VI world: the Low Level Alchemy animation and graphic), 910209 and
+910597 (rev 227: casts on items worth 0 coins) and 910506 (rev 227: a cast on coins).
 
 | | High Level Alchemy | Low Level Alchemy |
 | --- | --- | --- |
@@ -29,6 +30,11 @@ valuable-item warning and the Warnings option), 4031 (rev 237: a cast inside Pes
   chat message), then a chatmenu titled with the item's name: "Proceed to cast High Level Alchemy
   on it." / "Cancel the alchemy spell.". Proceed casts on that same tick. The Warnings option
   (capture 338) says "Untradeable items will always trigger a warning."
+- **0 coins is not "Not alchemisable".** Live takes an item the Wiki lists at "0 coins": 910209
+  (tick 7029) low-alchs an arrow shaft (the stack drops by one, no coins, Magic xp, animation 712),
+  and 910597 (tick 27016) high-alchs Fremennik sea boots 4 the same way. Items the Wiki lists as
+  "Not alchemisable" are refused. A feather is 1 coin high and 0 low, and alchs with both spells.
+- **Coins** answer "Coins are already made of gold." and nothing is cast (capture 910506).
 - **Pest Control** refuses the cast with "There are more pressing matters at hand than alchemy!"
   and nothing is cast: no animation, inventory or XP change (capture 4031).
 
@@ -41,8 +47,13 @@ valuable-item warning and the Warnings option), 4031 (rev 237: a cast inside Pes
 - The policy event carries `allowed`, `coins`, `castTicks` and `confirm`. The Alchemists'
   Playground sets `castTicks` to 5 for both spells; it and While Guthix Sleeps' lit explosive
   turn the cast into something else and clear `confirm`, so they ask nothing.
-- Items flagged untradeable by the server itself (PvP preset items) are still refused with
-  "This spell can not be cast on this item.", as are coins and items without an alchemy value.
+- osrsreboxed-db's `item-alch.json` writes "0 coins" as 0 and "Not alchemisable" as empty
+  (null). The loader marks a listed item alchable (`ItemDefinition.isAlchable`) even at 0 coins;
+  an empty entry is refused. An item the file doesn't list alchs when its cache-derived values pay
+  something for both spells.
+- Items flagged untradeable by the server itself (PvP preset items) and unalchable items are
+  refused with "This spell can not be cast on this item." No capture shows live's line for an
+  unalchable item.
 - Zone rules go through `onSpellDisabled` like every other spell (Pest Control).
 
 ## Not done

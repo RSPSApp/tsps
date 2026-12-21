@@ -26,7 +26,7 @@
 module.exports = function registerFishingContestQuest(api) {
   const {
     Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
-    Animation, CountdownTask, Item, TaskManager,
+    Animation, CountdownTask, Item, Location, TaskManager,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
 
@@ -615,6 +615,70 @@ module.exports = function registerFishingContestQuest(api) {
     });
   }
 
+  const HANDOVER_ANIMATION = 832;
+  const HANDOVER_TILE = new Location(2639, 3437, 0);
+  const BONZO_TILE = new Location(2641, 3437, 0);
+
+  function canHandOver(player, state) {
+    const current = round(player);
+    return player.isRegistered() && player.getHitpoints() > 0 && inHemenster(player.getLocation()) &&
+      !current.closed && current.generation === state.generation && quest.getStage(player) === STAGE_GARLIC &&
+      has(player, RAW_GIANT_CARP_ITEM_ID);
+  }
+
+  // Normal rev 243, 680ffe9f6eb74e66b30e63dae54e657b: walk t3345-3351,
+  // face Bonzo and play 832 with box 229 at t3354. A new route cancels the index-keyed task.
+  function walkToBonzo(player, state, showHandover) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+    if (!canHandOver(player, state)) return;
+    const queue = player.getMovementQueue();
+    // All four captures step southeast first, then straight south. From
+    // other casting tiles let the pathfinder choose the full approach.
+    if (player.getLocation().equals(new Location(2638, 3444, 0))) {
+      const turn = new Location(2639, 3443, 0);
+      queue.requestWalk(turn, false);
+      if (!queue.getDestination()?.equals(turn)) return;
+      queue.addCheckpoint(HANDOVER_TILE);
+    } else {
+      queue.requestWalk(HANDOVER_TILE, false);
+    }
+    // The scripted walk clears the minimap flag on departure and arrival.
+    player.getPacketSender().sendDestination(0, 0);
+    queue.invalidateDestinationFlagCache();
+    // Route changes cancel by index. Keep the pending step with the round
+    // so logout and a manual Talk-to also stop it through cancelCast.
+    function schedule(delay, action) {
+      const task = new CountdownTask(player.getIndex(), delay, () => {
+        if (activeCasts.get(player)?.task !== task) return;
+        activeCasts.delete(player);
+        if (!canHandOver(player, state) || player.busy() || player.getDialogueManager().isActive()) return;
+        action();
+      });
+      activeCasts.set(player, { task });
+      TaskManager.submit(task);
+    }
+
+    let previous;
+    function checkArrival() {
+      if (!player.getLocation().equals(HANDOVER_TILE)) {
+        if (queue.getDestination()?.equals(HANDOVER_TILE) && !previous?.equals(player.getLocation())) {
+          previous = player.getLocation().clone();
+          schedule(1, checkArrival);
+        }
+        return;
+      }
+      // Tasks see the previous cycle's movement, one tick after landing.
+      schedule(2, () => {
+        if (!player.getLocation().equals(HANDOVER_TILE)) return;
+        player.forcePositionToFace(BONZO_TILE);
+        player.performAnimation(new Animation(HANDOVER_ANIMATION));
+        showHandover();
+      });
+    }
+    schedule(1, checkArrival);
+  }
+
   // Rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32 t5160–5180. The timed
   // announcement is absent from the Talk-to transcript. Reuse its winning tail.
   function announcePipeResult(player, state) {
@@ -625,20 +689,29 @@ module.exports = function registerFishingContestQuest(api) {
     const [statement, winner, trophy] = winning.slice(handover);
     const { DialogueChainBuilder, NpcDialogue, StatementDialogue, ActionDialogue, ItemStatementDialogue } = api.core;
     const manager = player.getDialogueManager();
+    player.forcePositionToFace(BONZO_TILE);
     manager.startDialogues(new DialogueChainBuilder()
       .add(new NpcDialogue(0, BONZO_NPC_ID, "Okay folks, time's up! Let's see who caught the biggest fish!"))
-      .add(new StatementDialogue(1, statement.text))
-      .add(new ActionDialogue(2, { execute: () => {
-        manager.reset();
-        const current = round(player);
-        if (!player.isRegistered() || player.getHitpoints() <= 0 || !inHemenster(player.getLocation()) ||
-            current.closed || current.generation !== state.generation || quest.getStage(player) !== STAGE_GARLIC) return;
-        if (!has(player, RAW_GIANT_CARP_ITEM_ID)) return;
-        settleRound(player, current);
-        manager.startDialogues(new DialogueChainBuilder()
-          .add(new NpcDialogue(0, BONZO_NPC_ID, winner.text))
-          .add(new ItemStatementDialogue(1, FISHING_TROPHY_ITEM_ID, trophy.text)));
-      } })));
+      .add(new ActionDialogue(1, { execute: () => walkToBonzo(player, state, showHandover) })));
+
+    function showHandover() {
+      manager.startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, statement.text))
+        .add(new ActionDialogue(1, { execute: awardTrophy })));
+    }
+
+    function awardTrophy() {
+      manager.reset();
+      if (!canHandOver(player, state) || !player.getLocation().equals(HANDOVER_TILE)) {
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
+      settleRound(player, round(player));
+      player.forcePositionToFace(BONZO_TILE);
+      manager.startDialogues(new DialogueChainBuilder()
+        .add(new NpcDialogue(0, BONZO_NPC_ID, winner.text))
+        .add(new ItemStatementDialogue(1, FISHING_TROPHY_ITEM_ID, trophy.text)));
+    }
   }
 
   function cancelCast({ player }) {
@@ -652,7 +725,7 @@ module.exports = function registerFishingContestQuest(api) {
     // Route reset stops the pipe timer but leaves its resume callback.
     // Willow timers are player-keyed and still need to be stopped here.
     cancelCast({ player });
-    player.cancelOwnedAnimation(cast.animation);
+    if (cast.animation) player.cancelOwnedAnimation(cast.animation);
   }
 
   function startContestCast(player, npc, fishId, caughtLine) {

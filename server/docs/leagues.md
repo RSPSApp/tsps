@@ -1184,8 +1184,8 @@ Animal Wrangler's Hunter and cooking ones) do not.
 - **Fire Sale** (Trailblazer Reloaded tier 3): every shop with the standard shop interface that
   takes coins sells for nothing (`shop:buy-price`; the stock still limits what can be bought, so a
   shop with one left sells one a click), what it sells comes noted when the item has a note
-  (`shop:delivery`), and it buys nothing for coins (`shop:can-sell`). The Wiki's noting is a
-  player's toggle; this shop interface has no button for it, so it is always on: ours. Tokkul and
+  (`shop:delivery`) while the shop's Noted items toggle is on (below), and it buys nothing for coins
+  (`shop:can-sell`). Tokkul and
   the other currencies are untouched (selling to a Tokkul shop works), as are costs outside shops
   (sawmills, servants). The Grand Exchange and the reward shops (Omnishop) are not this interface.
 - **Golden God** (Raging Echoes tier 4): High and Low Level Alchemy need no runes and no Magic
@@ -1199,12 +1199,30 @@ Animal Wrangler's Hunter and cooking ones) do not.
   experience and keep the coins as they keep bones; any other altar one prays at gives the bone's
   burying experience (Wiki); the offering repeats while the coins last, at the altars' own pace,
   stopped by a walk or click (the Wiki: until logout). The Ectofuntus and the Libation bowl take no
-  coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). The automatic casts
+  coins. What a coin shop sells comes noted while the shop's Noted items toggle is on (as Fire Sale, below). The automatic casts
   pause while the player smiths, cooks, fletches, crafts or makes potions (the Wiki's production
   skilling; the skills are ours; the hold lasts to the loop's announced next item, or four
   ticks after each item made; it ends when the loop stops) and retry each tick. Not
   here: the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
   temples, Underground Pass) are plain altars here.
+- **The Noted items toggle** (Fire Sale, Golden God; `ShopNoting.LeagueRelics.js`): Leagues V recordings
+  (227/00067 to 00090, about 120 shop opens) show the cache's shop_main_init (script 1074) drawing a
+  "Noted items" / "Toggle" button on `shopmain:note_button` (300:17) through script 2461, with the server's
+  `if_setevents shopmain:note_button 1..10 [OP1]`. The script draws it only when its relic check (scripts
+  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; this
+  server's relics are its own catalog or Grid Master's perks, which that check cannot see, so the server
+  runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
+  (`shop:interface-drawn`: on opening and on every refresh, whose re-sent interface clears the client's
+  events on it). Varbit `league_shop_noted_items_disabled` (17300),
+  0 to start, is the state; a click flips it and says "You will now <col=ff3045>receive items in noted
+  form</col> when buying from select shops." (on) or "You will <col=ff3045>no longer receive items in
+  noted form</col> when buying from select shops." (off), then redraws the button with script 2460
+  (227/00070 ticks 13406 and 13416), and the character keeps it. Which shops note
+  stays the relics' rule (coin shops; live says "select shops" and names none).
+- **Automatic alchemy and the spellbook tab:** only a clicked cast switches the side panel to the
+  spellbook (`toplevel_sidebutton_switch` 6); Golden God's automatic recasts leave the open tab alone
+  (Leagues V recordings 227/00075 and 00086: every switch within 3 ticks of a clicked cast, none in the
+  automatic runs between).
 - **Farmer's Fortune** (Trailblazer Reloaded tier 6): a 20% chance to keep the seed or sapling
   planted (with its pot, and no Amulet of bounty charge; the message is ours), patches grown the moment they are planted and never
   diseased (`farming:plant-rules`; anima plants still grow, their last stage is their end),

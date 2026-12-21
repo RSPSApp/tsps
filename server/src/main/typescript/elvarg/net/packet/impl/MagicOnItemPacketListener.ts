@@ -473,7 +473,10 @@ export class MagicOnItemPacketListener {
       ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC
       : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC, GraphicHeight.HIGH));
     if (payment.experience > 0) player.getSkillManager().addExperiences(Skill.MAGIC, payment.experience);
-    if (!payment.keepTab) player.getPacketSender().sendTab(6);
+    // Only a clicked cast opens the spellbook: a relic's automatic recast leaves the open tab alone (Leagues V
+    // recordings 227/00075: 14 clicked casts, 13 toplevel_sidebutton_switch 6, none among the automatic ones;
+    // 227/00086: 4 and 4).
+    if (!payment.keepTab && !automatic) player.getPacketSender().sendTab(6);
     // Cast again on what is left in the slot, once this cast ends (a league relic's automatic alchemy).
     if (policy.recast === true && inventory.getItems()[slot]?.getId() === itemId) {
       this.queueAlchemy(player, { spellId, slot, itemId, item: inventory.getItems()[slot], source, automatic: true }, policy.castTicks);

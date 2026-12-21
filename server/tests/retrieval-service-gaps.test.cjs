@@ -126,11 +126,6 @@ function questsDone(t) {
 }
 
 const attribute = (key) => (player) => player.getAttribute(key)?.items ?? [];
-const voiceOfYama = (player) => {
-  const npc = core.NPC.create(require("../plugins/bosses/yama/Common.Yama").data.npcs.voiceVariants[0], player.getLocation().clone());
-  const definition = npc.getDefinition();
-  PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
-};
 /** The shared interface's button: pays, then takes what fits. */
 const button = (open) => (player) => {
   open(player);
@@ -162,7 +157,7 @@ const nexChest = (player) => {
 };
 const farm = (player) => require("../plugins/skills/farming/Patches.Farming").farmFor(player);
 
-/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee (null: by value)] */
+/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee] */
 const RETRIEVALS = [
   ["Vorkath", [2272, 4065], (p) => {
     const Vorkath = require("../plugins/bosses/vorkath/Area.Vorkath");
@@ -200,8 +195,6 @@ const RETRIEVALS = [
         definition: { getName: () => "Arno", getActions: () => ["Talk-to", "Collect"] }, clickType: 2 });
     } finally { Patches.choose = choose; }
   }, 25000],
-  ["Yama", [1440, 10080], (p) => require("../plugins/bosses/yama/Domain.Yama").enter(p),
-    (p) => attribute(require("../plugins/bosses/yama/Common.Yama").HELD_ITEMS_ATTRIBUTE)(p), voiceOfYama, null],
   ["the Mimic", [1646, 3578, 1], (p) => {
     p.getInventory().add(new core.Item(core.ItemIdentifiers.MIMIC, 1), false);
     require("../plugins/bosses/mimic/Lair.Mimic").enterArena(p);
@@ -287,16 +280,6 @@ test("Zulrah's list keeps the pouch in its inventory place (rsprox 237/01161); a
     assert.deepEqual(order, mode === "ultimate"
       ? [RUNE_POUCH, WHIP, FIRE_CAPE, SHARK, BARROWS_GLOVES, DEATH_RUNE] : [WHIP, FIRE_CAPE, SHARK, RUNE_POUCH, BARROWS_GLOVES, DEATH_RUNE], mode);
   }
-});
-
-test("Yama: a normal player's untradeables still go to the grave by the Voice, where live's grave is (Wiki)", (t) => {
-  questsDone(t);
-  const [, start, enter, held] = service("Yama");
-  const player = makePlayer(t, "none", start);
-  const { floor, grave } = die(player, { enter, load });
-  assert.deepEqual(floor, {});
-  assert.deepEqual(count([...Object.entries(grave), ...Object.entries(lotOf(held(player)))].map(([id, n]) => [id, n])), CARRIED, "each once");
-  assert.deepEqual(Object.keys(grave).map(Number).sort((a, b) => a - b), [FIRE_CAPE, BARROWS_GLOVES, RUNE_POUCH].sort((a, b) => a - b));
 });
 
 // ---------------------------------------------------------------- losing what a service holds
@@ -593,7 +576,7 @@ test("a raid that fails for good keeps its new lot and loses the rest: Theatre o
   }
 });
 
-test("Yama's Voice, which stands in for a grave, isn't emptied by a raid", (t) => {
+test("what an older save left with Yama's Voice isn't lost to a raid", (t) => {
   const { HELD_ITEMS_ATTRIBUTE } = require("../plugins/bosses/yama/Common.Yama");
   const player = makePlayer(t, "none", LUMBRIDGE);
   player.setAttribute(HELD_ITEMS_ATTRIBUTE, { items: [[WHIP, 1, null]], paid: false });

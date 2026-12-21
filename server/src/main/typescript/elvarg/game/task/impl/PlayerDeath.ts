@@ -446,8 +446,10 @@ export class PlayerDeathTask extends Task {
     }
 
     /**
-     * What an item is worth when a death picks the kept ones: its Grand Exchange guide price, or its
-     * high alchemy value when it has none (Wiki: Items Kept on Death; rsprox recording 430). Never
+     * What an item is worth when a death picks the kept ones: its Grand Exchange guide price
+     * (item-guide-prices.json; the live quote only when it has none), or its high alchemy value when
+     * it has neither (Wiki: Items Kept on Death; rsprox recording 430). Not the live quote first: a
+     * thin quote (an iron longsword's 1,000,000 against a 122 guide price) would take a kept slot. Never
      * the store value as such: a 35m pair of ranger boots has a store value of 200. An item that
      * cannot be alchemised (a fire cape, a dragon defender) still ranks by the alchemy value its
      * store value gives (60%), as it did before item-alch.json cleared those: the Wiki names no
@@ -455,7 +457,7 @@ export class PlayerDeathTask extends Task {
      */
     public static keepValue(item: Item): number {
         const definition = item.getDefinition();
-        if (definition.hasGrandExchangeValue()) return definition.getGrandExchangeValue();
+        if (definition.hasGuidePrice()) return definition.getGuidePrice();
         const alch = definition.getHighAlchValue();
         return alch > 0 ? alch : Math.floor(Math.max(0, definition.getValue()) * 0.6);
     }

@@ -12,6 +12,15 @@ const { TIERS, DIARIES, tierOfTask } = require("./Data.AchievementDiaries");
 
 const TIER_COMPLETE_DELAY = 3;
 /**
+ * Karamja's easy to hard tiers, the first diary, finish their own way (rsprox 227/73 tick 2908, 237/1102 tick 16680,
+ * 227/1858 ticks 21024 and 21239): the last task prints the tier's line in place of "Well done!", and the
+ * congratulations box follows within a tick.
+ */
+const LEGACY_DIARY = "karamja";
+const LEGACY_TIER_COMPLETE_DELAY = 1;
+const tierCompleteText = (diary, tier) =>
+  `You have completed all of the ${tier} tasks in the ${diary.name} area. Speak to ${diary.tierNpcAt ?? diary.npcAt} to claim your reward.`;
+/**
  * wilderness_diary_any_complete: a bit per completed tier, easy first (live logins send 1, 3, 7
  * and 15). The settings scripts read it to unlock the Deep Wilderness lever row.
  */
@@ -139,7 +148,7 @@ function announceTierComplete(player, diary, tier, generation) {
   if (claimedTiers(player, diary).has(tier) || player.getDialogueManager().isActive?.()
     || core.MultiChatboxPrompt?.getPending?.(player)) return;
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-    new core.StatementDialogue(0, `Congratulations! You have completed all of the ${tier} tasks in the ${diary.name} area. Speak to ${diary.npcAt} to claim your reward.`),
+    new core.StatementDialogue(0, `Congratulations! ${tierCompleteText(diary, tier)}`),
     new core.EndDialogue(1),
   ));
 }
@@ -183,14 +192,16 @@ function completeTask(player, diary, taskKey, { silent = false } = {}) {
   done.add(taskKey);
   store(player, TASKS_ATTRIBUTE, diary, [...done]);
   const sender = player.getPacketSender();
-  if (!silent) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
+  const legacyFinish = !silent && diary.key === LEGACY_DIARY && tier !== "elite" && isTierComplete(player, diary, tier);
+  if (legacyFinish) player.sendMessage(tierCompleteText(diary, tier));
+  else if (!silent) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
   sender.sendVarbit(diary.tiers[tier].countVarbit, tierCount(player, diary, tier));
   if (!wasStarted) sender.sendVarbit(diary.startedVarbit, 1);
   if (!silent && isTierComplete(player, diary, tier)) {
     api.emitCustomEvent("persistence:save", { player, reason: "diary-tier-completion" });
     const generation = advanceTierGeneration(player, diary, tier);
     api.getTaskManager().submit(new (class extends core.Task {
-      constructor() { super(TIER_COMPLETE_DELAY); }
+      constructor() { super(legacyFinish ? LEGACY_TIER_COMPLETE_DELAY : TIER_COMPLETE_DELAY); }
       execute() { this.stop(); announceTierComplete(player, diary, tier, generation); }
     })());
   }

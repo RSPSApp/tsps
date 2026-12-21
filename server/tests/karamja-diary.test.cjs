@@ -14,6 +14,7 @@ const EliteTaskProgress = require("../plugins/achievements/diaries/ArdougneElite
 
 let core;
 let emit;
+const zones = [];
 const diary = DiaryData.BY_KEY.get("karamja");
 const T = KaramjaDiary._test;
 
@@ -32,6 +33,7 @@ before(async () => {
       listeners.set(name, entries);
     },
     emitCustomEvent: emit,
+    onZoneEnter: (zone, handler) => { zones.push({ zone, handler }); },
   }, { get: (target, key) => key in target ? target[key] : () => {} });
   Progress(api);
   api.onCustomEvent("diary:task", Diaries._test.onTask);
@@ -293,15 +295,50 @@ test("area-scoped NPC kills, including the Fight Cave Ket-Zek", () => {
   assert.ok(done(kill("Death wing", { x: 2800, y: 9300, z: 0 })).has("kill-a-deathwing-in-the-dungeon-under-the-kharaz"));
   assert.ok(done(kill("Iron dragon", { x: 2650, y: 9440, z: 0 })).has("kill-a-metal-dragon-in-brimhaven-dungeon"));
   assert.equal(done(kill("Iron dragon", { x: 2150, y: 9290, z: 0 })).has("kill-a-metal-dragon-in-brimhaven-dungeon"), false);
+  // Every metal dragon the server spawns in the dungeon, the eastern half included (rsprox 227/91: 2717,9466).
+  const dragons = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) =>
+    /^(Bronze|Iron|Steel) dragon$/.test(name ?? "") && x >= 2560 && x < 2816 && y >= 9344 && y < 9664);
+  assert.ok(dragons.length > 20);
+  for (const { name, x, y, level } of dragons) {
+    assert.ok(done(kill(name, { x, y, z: level })).has("kill-a-metal-dragon-in-brimhaven-dungeon"), `${name} ${x},${y}`);
+  }
   assert.ok(done(kill("Ket-Zek", { x: 2400, y: 5080, z: 0 })).has("successfully-kill-a-ket-zek-in-the-fight-caves"));
+});
+
+test("Cairn Isle counts past its bridge, not at the rock slide before it", () => {
+  const TASK = "explore-cairn-island-to-the-west-of-karamja";
+  const player = playerAt(2791, 2979);
+  emit("agility:obstacle", { player, shortcut: "Rock slide (Cairn Isle, heading west)" });
+  emit("agility:obstacle", { player, shortcut: "Rock slide (Cairn Isle, heading east)" });
+  assert.equal(done(player).has(TASK), false);
+  const isle = zones.find(({ zone }) => zone === T.CAIRN_ISLE);
+  const inside = (x, y) => x >= isle.zone.minX && x <= isle.zone.maxX && y >= isle.zone.minY && y <= isle.zone.maxY;
+  // rsprox 227/73, ticks 2841-2844: along the bridge, then onto the isle.
+  assert.deepEqual([2779, 2777, 2775, 2773].map((x) => inside(x, 2979)), [false, false, false, true]);
+  assert.equal(inside(2791, 2979), false, "the rock slide's landing");
+  isle.handler({ player });
+  assert.ok(done(player).has(TASK));
+});
+
+test("the last task of an easy, medium or hard Karamja tier prints the tier's line instead of Well done", () => {
+  // rsprox 227/73 tick 2908, 237/1102 tick 16680, 227/1858 ticks 21024 and 21239.
+  for (const tier of ["easy", "medium", "hard"]) {
+    const player = playerAt(2413, 5117);
+    const tasks = diary.tiers[tier].tasks;
+    for (const task of tasks.slice(0, -1)) Progress.completeTask(player, diary, task.key);
+    player.messages.length = 0;
+    Progress.completeTask(player, diary, tasks.at(-1).key);
+    assert.deepEqual(player.messages, [`You have completed all of the ${tier} tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward.`]);
+  }
+  const elite = playerAt(2413, 5117);
+  for (const task of diary.tiers.elite.tasks) Progress.completeTask(elite, diary, task.key);
+  assert.match(elite.messages.at(-1), /Well done! You have completed an elite task/, "no recording shows the elite tier's");
 });
 
 test("shortcuts, ferries, glider, charter, Fight Pits and Tai Bwo Wannai favour", () => {
   const player = playerAt(3000, 3000);
   emit("agility:obstacle", { player, shortcut: "Ropeswing (Moss Giant Island, to the island)" });
-  emit("agility:obstacle", { player, shortcut: "Rock slide (Cairn Isle, heading east)" });
   assert.ok(done(player).has("use-the-rope-swing-to-travel-to-the-small-island"));
-  assert.ok(done(player).has("explore-cairn-island-to-the-west-of-karamja"));
 
   emit("ferries:departed", { player, route: "barnaby-ardougne", from: new core.Location(2773, 3229, 0) });
   assert.ok(done(player).has("travel-to-ardougne-via-the-port-near-brimhaven"));
@@ -317,6 +354,11 @@ test("shortcuts, ferries, glider, charter, Fight Pits and Tai Bwo Wannai favour"
 
   emit("fight-pits:entered", { player });
   assert.ok(done(player).has("attempt-the-tzhaar-fight-pits-or-fight-cave"));
+  const cave = playerAt(2412, 5117);
+  emit("fight-caves:entered", { player: cave });
+  assert.equal(done(cave).has("attempt-the-tzhaar-fight-pits-or-fight-cave"), false, "not on the way in");
+  emit("fight-caves:wave-started", { player: cave, wave: 1 });
+  assert.ok(done(cave).has("attempt-the-tzhaar-fight-pits-or-fight-cave"));
   emit("fight-pits:champion", { player });
   assert.ok(done(player).has("become-the-champion-of-the-fight-pits"));
 

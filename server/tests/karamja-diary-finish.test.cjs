@@ -169,9 +169,15 @@ test("the Strong Tree grapple, not the barehanded swim, credits the crossbow tas
   const bare = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: bare, shortcut: "Strong Tree (Karamja)", method: "barehanded" });
   assert.equal(done(bare).has(F.TASK.crossbow), false);
-  const grapple = playerAt(2874, 3142);
-  api.emitCustomEvent("agility:obstacle", { player: grapple, shortcut: "Strong Tree (Karamja)", method: "grapple" });
-  assert.ok(done(grapple).has(F.TASK.crossbow));
+  // rsprox 227/1858: the first grapple lands on the island and gives nothing, the second gives the task.
+  for (const [island, shore] of [[3136, 3127], [3133, 3142]]) {
+    const first = playerAt(2874, island);
+    api.emitCustomEvent("agility:obstacle", { player: first, shortcut: "Strong Tree (Karamja)", method: "grapple" });
+    assert.equal(done(first).has(F.TASK.crossbow), false, `on the island at ${island}`);
+    const second = playerAt(2874, shore);
+    api.emitCustomEvent("agility:obstacle", { player: second, shortcut: "Strong Tree (Karamja)", method: "grapple" });
+    assert.ok(done(second).has(F.TASK.crossbow), `on the shore at ${shore}`);
+  }
 
   const wrong = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: wrong, shortcut: "Stepping stones (Eastern Brimhaven Dungeon)" });

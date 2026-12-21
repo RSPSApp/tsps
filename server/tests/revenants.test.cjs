@@ -507,11 +507,12 @@ function maledictusHarness({ players = [] } = {}) {
   const surged = [];
   const obtains = [];
   const tracked = [];
+  const places = [];
   const fakeCore = {
     ...core,
     World: { ...core.World, getProcessCycle: () => 0, getPlayers: () => players },
     TaskManager: { submit() {} },
-    ItemOnGroundManager: { registerLocation: (owner, i) => ground.push([owner.name, i.getId(), i.getAmount()]) },
+    ItemOnGroundManager: { registerLocation: (owner, i, at) => { ground.push([owner.name, i.getId(), i.getAmount()]); places.push([owner.name, i.getId(), at.getX(), at.getY()]); } },
   };
   const api = {
     spawnNpc: (def) => {
@@ -526,7 +527,12 @@ function maledictusHarness({ players = [] } = {}) {
     },
   };
   const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => surged.push(p.name) } });
-  return { m, spawned, ground, surged, obtains, tracked };
+  return { m, spawned, ground, surged, obtains, tracked, places };
+}
+
+/** A dead maledictus: a 5x5 NPC whose south-west tile is (x, y), as rsprox_transcripts/235/03396.txt deletes it at (3239, 10201). */
+function deadBoss(entries, at = new Location(3239, 10201, 0)) {
+  return { getId: () => Maledictus.ID, getSize: () => 5, getLocation: () => at, getCombat: () => ({ getRecentDamagerEntries: () => entries }) };
 }
 
 function caver(name, at = new Location(3200, 10100, 0), amulet = null) {
@@ -577,7 +583,7 @@ test("maledictus loot: the top damager's artefact and dragon rolls, blighted sup
   const top = caver("top");
   const helper = caver("helper");
   const { m, ground, surged, obtains, tracked } = maledictusHarness({ players: [top, helper] });
-  const npc = { getId: () => Maledictus.ID, getCombat: () => ({ getRecentDamagerEntries: () => [{ player: helper, damage: 100 }, { player: top, damage: 900 }] }) };
+  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
   m.rememberDamagers({ npc });
   m.dropLoot({ npc });
   const topItems = ground.filter(([owner]) => owner === "top").map(([, id]) => id);
@@ -611,7 +617,7 @@ test("maledictus loot with an amulet of avarice: main-table rolls noted, supply 
     const top = caver("top", undefined, amulet);
     const helper = caver("helper", undefined, amulet ? item(ITEMS.AMULET_OF_AVARICE) : null);
     const { m, ground } = maledictusHarness({ players: [top, helper] });
-    const npc = { getId: () => Maledictus.ID, getCombat: () => ({ getRecentDamagerEntries: () => [{ player: helper, damage: 100 }, { player: top, damage: 900 }] }) };
+    const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
     m.rememberDamagers({ npc });
     const real = Math.random;
     Math.random = seeded(seed);
@@ -643,6 +649,42 @@ test("maledictus loot with an amulet of avarice: main-table rolls noted, supply 
     assert.ok(helperWorn.every((id) => id === 24598 || [24589, 24592, 24595].includes(id)), `seed ${seed}: the others' supplies stay unnoted`);
   }
   assert.ok(notedMain > 20, "the seeds cover noted main-table rolls");
+});
+
+test("maledictus loot: the rolls lie on the boss's centre tile, the supplies under each recipient; a sole damager gets the pack, the top damager with a helper does not", () => {
+  const tile = (rows) => [...new Set(rows.map(([, , x, y]) => `${x},${y}`))];
+  const kill = (entries, players) => {
+    const h = maledictusHarness({ players });
+    const npc = deadBoss(entries); // south-west tile (3239, 10201): centre (3241, 10203)
+    h.m.rememberDamagers({ npc });
+    h.m.dropLoot({ npc });
+    return { ...h, at: (name) => h.places.filter(([owner]) => owner === name) };
+  };
+  // Alone: the main rolls on the centre tile, then a restore and two of one food on their own tile.
+  const solo = caver("solo", new Location(3241, 10198, 0));
+  const alone = kill([{ player: solo, damage: 900 }], [solo]);
+  const soloRows = alone.at("solo");
+  const pack = soloRows.slice(-3);
+  assert.equal(pack[0][1], 24598, "a blighted super restore");
+  assert.ok([24589, 24592, 24595].includes(pack[1][1]) && pack[1][1] === pack[2][1], "and two of one blighted food");
+  assert.deepEqual(tile(pack), ["3241,10198"], "on their own tile");
+  assert.deepEqual(tile(soloRows.slice(0, -3)), ["3241,10203"], "the emblem or totem and the dragon rolls on the boss's centre tile");
+  assert.ok(alone.tracked.find((e) => e.player === solo).items.some(([id]) => id === 24598), "the pack reaches Loot Tracker with the kill");
+  // With a helper: the top damager has no pack, the helper does.
+  const top = caver("top", new Location(3241, 10198, 0));
+  const helper = caver("helper", new Location(3238, 10201, 0));
+  const group = kill([{ player: helper, damage: 100 }, { player: top, damage: 900 }], [top, helper]);
+  assert.ok(!group.at("top").some(([, id]) => id === 24598), "no pack for the top damager");
+  assert.deepEqual(tile(group.at("top")), ["3241,10203"], "only the centre-tile loot");
+  assert.deepEqual(group.at("helper").map(([, id]) => id).slice(0, 1), [24598]);
+  assert.equal(group.at("helper").length, 3);
+  assert.deepEqual(tile(group.at("helper")), ["3238,10201"]);
+  // A helper who left before the drop takes no pack, so the top damager is the only one left and gets it.
+  const gone = caver("gone");
+  gone.isRegistered = () => false;
+  const left = kill([{ player: gone, damage: 100 }, { player: top, damage: 900 }], [top]);
+  assert.equal(left.at("gone").length, 0);
+  assert.equal(left.at("top").slice(-3)[0][1], 24598, "the top damager is the sole recipient");
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {

@@ -279,11 +279,11 @@ function createMaledictus(api, core, { inCaves, surge }) {
     return request.options;
   }
 
-  function give(watchers, player, itemId, amount, noted = false, bucket = null) {
+  function give(watchers, player, itemId, amount, noted = false, bucket = null, at = null) {
     const noteId = core.ItemDefinition.forId(itemId).getNoteId();
     const id = noted && noteId >= 0 ? noteId : itemId;
     const stackable = id !== itemId || core.ItemDefinition.forId(id).isStackable();
-    const where = player.getLocation().clone();
+    const where = at ?? player.getLocation().clone();
     if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, undefined, lootOptions(player, id));
     else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, undefined, lootOptions(player, id));
     api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
@@ -302,25 +302,32 @@ function createMaledictus(api, core, { inCaves, surge }) {
     const watchers = entries.map((e) => e.player);
     const [top, ...rest] = watchers;
     const topTracked = [];
-    give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1, false, topTracked);
+    // The top damager's emblem or totem and dragon rolls lie on the boss's centre tile; the supplies lie under each
+    // recipient (rsprox_transcripts/235/03387.txt, 03388.txt, 03393.txt, 03396.txt, 241/900071.txt).
+    const centre = Math.floor(npc.getSize() / 2);
+    const lootAt = npc.getLocation().clone().add(centre, centre);
+    give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1, false, topTracked, lootAt);
     const boost = Revenants.dropBoost(top, NAME);
     const avarice = Avarice.wearsAvarice(top); // the top damager's own amulet; the emblem or totem and the others' supplies stay unnoted
     for (let roll = 0; roll < 2; roll++) {
       for (const drop of rollDrops({ npcId: 7940, combat: 135, skulled: top.isSkulled(), random: Math.random, boost }).slice(1)) {
-        give(watchers, top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked);
+        give(watchers, top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt);
       }
     }
-    if (topTracked.length > 0) {
-      api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
-    }
+    const supplies = (player, bucket) => {
+      give(watchers, player, BLIGHTED_RESTORE, 1, false, bucket);
+      give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2, false, bucket);
+    };
+    // The Wiki gives the pack to "all other players"; a sole damager gets it too (recorded). So the top damager has one
+    // only when no other damager is still here to take theirs (one who logged out after the snapshot gets none).
+    const others = rest.filter((player) => player.isRegistered());
+    if (others.length === 0) supplies(top, topTracked);
+    api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
     surge.grant(top);
-    for (const player of rest) {
+    for (const player of others) {
       const restTracked = [];
-      give(watchers, player, BLIGHTED_RESTORE, 1, false, restTracked);
-      give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2, false, restTracked);
-      if (restTracked.length > 0) {
-        api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });
-      }
+      supplies(player, restTracked);
+      api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });
     }
   }
 

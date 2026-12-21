@@ -85,6 +85,7 @@ function fakeApi() {
     onNpcHitModify() {},
     onCanAttack: (handler) => hooks.attack.push(handler),
     onPlayerDeathItemDrop: (handler) => hooks.drops.push(handler),
+    onPlayerDeathDrops() {},
     onPlayerDeath: (handler) => hooks.death.push(handler),
     registerCommand() {},
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),

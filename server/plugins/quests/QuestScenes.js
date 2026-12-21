@@ -471,8 +471,8 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   if (recoveryAttribute) {
     api.persistAttribute(recoveryAttribute, null);
     api.onPlayerLogin(recover);
-    api.onCustomEvent("gravestones:grave-location", graveAtExit);
   }
+  api.onCustomEvent?.("gravestones:grave-location", graveAtExit);
 
   return {
     CAMERA_RATES, later, cancel, fade, closeFade, controls, hold, face, camera, open, swap, get, actor, removeActor, loc, end,

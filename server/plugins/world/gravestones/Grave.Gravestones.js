@@ -455,5 +455,5 @@ function store(player, location, records, layout, relocate) {
 
 module.exports = {
   DURATION, ACCESS_RANGE, spawn, despawn, npcOf, owns, pointAt, clearHint, sync, isOpen, fee, open, close,
-  remove, takeSlot, takeFree, payOrTake, loot, store,
+  remove, takeSlot, takeFree, payOrTake, loot, store, graveSpot, graveTile,
 };

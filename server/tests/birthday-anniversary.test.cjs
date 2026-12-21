@@ -26,6 +26,7 @@ before(async () => {
   core = PM.getCoreApi();
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
   require('../plugins/world/HolidayRewards.plugin').register(PM.createApi('HolidayRewards'));
+  require('../plugins/interface/Emotes.plugin').register(PM.createApi('Emotes'));
   api = PM.createApi('BirthdayAnniversaryEvents');
   require('../plugins/world/BirthdayAnniversary.plugin').register(api);
   PM.createApi('QuestFixture').onCustomEvent('quest:is-complete', request => { if (quests.has(request.key)) request.complete = quests.get(request.key); });
@@ -46,6 +47,7 @@ function fixture(name = 'bdaytest') {
   p.sendMessage = message => messages.push(message);
   return { p, varbits, messages };
 }
+const EMOTES = ['emote_hotline_bling', 'emote_gangnam', 'emote_party'];
 function varbit(name) { return core.CacheDefinitions.getVarbitId(name); }
 function npcType(symbol) { return core.CacheDefinitions.getNpc(core.CacheDefinitions.getArchivedId(Data.BUNDLE, 'npc', symbol)); }
 function formAt(symbol, progress) {
@@ -116,7 +118,7 @@ test('mementos collect once each, only while collecting, and every tile varbit f
 test('rewards are all or nothing with a full inventory, given once, and the jug note stacks', (t) => {
   setActive(true);
   t.after(() => setActive(null));
-  const { p } = fixture('bdayreward');
+  const { p, messages } = fixture('bdayreward');
   const I = core.ItemIdentifiers, inventory = p.getInventory();
   Progress.markComplete(api, p);
   for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new core.Item(I.BRONZE_DAGGER, 1));
@@ -134,6 +136,9 @@ test('rewards are all or nothing with a full inventory, given once, and the jug 
   Rewards.grant(api, { player: p });
   assert.equal(Progress.rewarded(p), true);
   for (const name of Data.REWARDS) assert.equal(inventory.getAmount(I[name]), 1, name);
+  assert.deepEqual(p.getAttribute('emotes:unlocked'), EMOTES, 'any birthday event unlocks these (Wiki)');
+  assert.deepEqual(messages.filter(m => m.includes('an emote')),
+    ['Smooth dance', 'Crazy dance', 'Party'].map(name => `You've unlocked an emote: <col=ef1020>${name}</col>`));
   assert.equal(inventory.getAmount(I.HALF_FULL_WINE_JUG_2), 5);
   assert.deepEqual(p.getAttribute('events:completions'), [Data.EVENT_KEY], 'the grant records its once-per-account completion');
 });
@@ -147,6 +152,7 @@ test('a save rewarded before EventScheduler kept completions is imported on logi
   Progress.markRewarded(p);
   Rewards.importClaim(api, { player: p });
   Rewards.importClaim(api, { player: p });
+  assert.deepEqual(p.getAttribute('emotes:unlocked'), EMOTES);
   assert.deepEqual(p.getAttribute('events:completions'), [Data.EVENT_KEY]);
   Rewards.grant(api, { player: p });
   assert.equal(p.getInventory().getAmount(I._25TH_ANNIVERSARY_HELMET), 0);

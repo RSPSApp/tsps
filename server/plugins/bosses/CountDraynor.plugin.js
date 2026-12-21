@@ -58,6 +58,11 @@ function arriving({ player }) {
   player.setAttribute(ATTR_PENDING_INSTANCE, true);
 }
 
+/** Ours: a death in the crypt leaves the grave at the top of its stairs, in the manor. */
+function graveOutside(request) {
+  if (encounters.has(request.player)) request.tile = { x: 3115, y: 3356, z: 0 };
+}
+
 function cryptBoundary() {
   return new pluginApi.core.Boundary(CRYPT.minX, CRYPT.maxX, CRYPT.minY, CRYPT.maxY, CRYPT.z);
 }
@@ -249,6 +254,7 @@ module.exports = {
     pluginApi = api;
     api.onCustomEvent("ladders:climb", climbManorStairs);
     api.onCustomEvent("count-draynor:arriving", arriving);
+    api.onCustomEvent("gravestones:grave-location", graveOutside);
     api.onObjectFirstClick(api.core.ObjectIdentifiers.COFFIN_46, openCoffin);
     api.registerArea(createCrypt());
     api.registerMeleeHitModifier(garlicDamage);

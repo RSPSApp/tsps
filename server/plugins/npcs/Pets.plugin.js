@@ -700,6 +700,7 @@ function insureForAbsent(player, pet) {
   const name = player.getUsername();
   const online = World.getPlayerByName(name);
   if (online) return awardPet(online, pet.itemId);
+  if (!pet.mainDrop && ownsPetFamily(player, pet)) return false;
   if (pet.reclaimable === false || pet.mainDrop) {
     ItemOnGroundManager.registerNonGlobal(player, new Item(pet.itemId));
     return true;
@@ -724,6 +725,7 @@ function awardPet(player, itemId, { npc = null } = {}) {
   // Conditions the drop table cannot express (a diary gate) are enforced here; the roll is
   // consumed without a pet so the source can never grant it early.
   if (!Acquisition.eligible(player, pet)) return false;
+  if (player.hasLeftWorld?.()) return insureForAbsent(player, pet);
   if (ownsPetFamily(player, pet)) {
     if (pet.mainDrop) {
       deliverPetItem(player, pet.itemId);
@@ -733,7 +735,6 @@ function awardPet(player, itemId, { npc = null } = {}) {
     player.sendMessage(WOULD_HAVE_BEEN_FOLLOWED);
     return false;
   }
-  if (player.hasLeftWorld?.()) return insureForAbsent(player, pet);
   recordOwnership(player, pet, { announce: false });
   const announce = () => {
     if (pet.reclaimable !== false) player.sendMessage(INSURED);

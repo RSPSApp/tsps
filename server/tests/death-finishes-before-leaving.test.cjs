@@ -586,6 +586,44 @@ for (const way of Object.keys(WAYS)) {
   });
 }
 
+for (const way of ["the logout button", "a lost connection"]) {
+  test(`a kill some time after a refused click is waited for, leaving by ${way}`, async (t) => {
+    hearDeaths(t);
+    creditPet = false;
+    for (const gap of [5, 10, 18, 25, 38, 41, 45]) {
+      const label = `${gap} ticks after the click`;
+      const client = enter("open");
+      const task = onTask(client.player);
+      monster(client.player).setHitpoints(0);
+      await press(client);
+      World.process();
+      assert.ok(client.lines.includes(REFUSAL), `${label}: refused`);
+      ticks(gap);
+      assert.equal(online(client), true);
+      monster(client.player).setHitpoints(0);
+      if (way === "a lost connection") client.socket.close();
+      else await leaveBy(way, client);
+      await goneWithin(client, Player.REWARD_HOLD_TICKS, label);
+      assert.equal(task.left(stored(client)), 1, `${label}: both kills are saved`);
+    }
+  });
+}
+
+for (const [pet, name] of [[13262, "Abyssal orphan"], [28960, "Smol heredit"]]) {
+  test(`a second ${name} won by an owner who has left lands on the floor as theirs`, async () => {
+    const client = enter("open");
+    client.player.setAttribute("pets.owned", [pet]);
+    client.socket.close();
+    ticks(1);
+    assert.equal(online(client), false);
+    const request = { player: client.player, itemId: pet };
+    PM.emitCustomEvent("pets:award", request);
+    assert.equal(request.awarded, true);
+    assert.equal(onFloor(client.name, pet), 1);
+    assert.equal(client.player.getInventory().getAmount(pet), 0);
+  });
+}
+
 test("the longest death animation is waited for, by everyone who fought", async (t) => {
   hearDeaths(t);
   const client = enter("open");

@@ -592,6 +592,8 @@ export class Player extends Mobile {
         const timed = <T>(phase: string, fn: () => T): T =>
             ServerPerf.measurePhase(`player.process.${phase}`, fn);
 
+        // A reward hold under way ends on the first tick nothing is owed (`heldByRewards`).
+        if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
@@ -892,7 +894,8 @@ export class Player extends Mobile {
     /**
      * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
      * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
-     * removal queue; kills that follow one another don't extend it. A click long ago doesn't use it up.
+     * removal queue; kills that follow one another without a break don't extend it. Once nothing is owed it ends
+     * (`process` asks every tick while it runs), so a later kill starts it again.
      */
     heldByRewards(): boolean {
         if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
@@ -900,7 +903,7 @@ export class Player extends Mobile {
             return false;
         }
         const cycle = World.getProcessCycle();
-        if (this.rewardHoldCycle < 0 || cycle - this.rewardHoldCycle > 2 * Player.REWARD_HOLD_TICKS) this.rewardHoldCycle = cycle;
+        if (this.rewardHoldCycle < 0) this.rewardHoldCycle = cycle;
         return cycle - this.rewardHoldCycle < Player.REWARD_HOLD_TICKS;
     }
 

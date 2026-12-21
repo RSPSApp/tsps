@@ -161,8 +161,11 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
+    private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
+    /** Out of the world, with the last save made (`saveLast`). */
+    private leftWorld = false;
     // Trading
     private trading = new Trading(this);
     // Owned boats and where they are
@@ -382,6 +385,8 @@ export class Player extends Mobile {
         try {
             this.onLogout();
         } finally {
+            // A logout step that failed before the save doesn't cost the player it.
+            this.saveLast();
             // The NPCs and players it fought forget it, so they don't keep it in memory after it leaves,
             // even when a logout step fails.
             this.getCombat().forgetFights();
@@ -389,6 +394,9 @@ export class Player extends Mobile {
     }
 
     public appendDeath() {
+        // Someone who has left the world (saved by onLogout) can't die in it. One still held in it, for
+        // combat or for a death, can.
+        if (this.loggingOut) return;
         if (!this.isDying) {
             const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
                 { player: this, preventDeath: false, announce: true };
@@ -584,6 +592,8 @@ export class Player extends Mobile {
         const timed = <T>(phase: string, fn: () => T): T =>
             ServerPerf.measurePhase(`player.process.${phase}`, fn);
 
+        // A reward hold under way ends on the first tick nothing is owed (`heldByRewards`).
+        if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
@@ -834,6 +844,8 @@ export class Player extends Mobile {
     public static readonly LOGOUT_HOLD_TICKS = 100;
     /** Ticks a leaving player waits for their death to finish: twice the 5 a death takes, so only a stuck one runs out. */
     public static readonly DEATH_HOLD_TICKS = 10;
+    /** Ticks a leaving player waits for the rewards due to them: the longest NPC death (Skotizo's) takes 19. */
+    public static readonly REWARD_HOLD_TICKS = 20;
 
     /** Whether the player was hit in combat too recently to log out. */
     inLogoutCombat(): boolean {
@@ -842,9 +854,12 @@ export class Player extends Mobile {
 
     /** Why the logout button is refused right now, or null when it works. Plugins add their own refusals. */
     logoutRefusal(): string | null {
-        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying is our choice.
-        if (this.isFinishingDeath()) return "You need to wait a few moments before you can log out.";
-        return this.inLogoutCombat() ? "You can't log out until 10 seconds after the end of combat." : null;
+        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying, or while a
+        // kill's rewards are due, is our choice.
+        const wait = "You need to wait a few moments before you can log out.";
+        if (this.isFinishingDeath()) return wait;
+        if (this.inLogoutCombat()) return "You can't log out until 10 seconds after the end of combat.";
+        return this.heldByRewards() ? wait : null;
     }
 
     /** Records why the connection ended; the first reason wins. */
@@ -877,18 +892,42 @@ export class Player extends Mobile {
     }
 
     /**
+     * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
+     * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
+     * removal queue; kills that follow one another without a break don't extend it. Once nothing is owed it ends
+     * (`process` asks every tick while it runs), so a later kill starts it again.
+     */
+    heldByRewards(): boolean {
+        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+            this.rewardHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.rewardHoldCycle < 0) this.rewardHoldCycle = cycle;
+        return cycle - this.rewardHoldCycle < Player.REWARD_HOLD_TICKS;
+    }
+
+    /** Whether a death, theirs or one they are rewarded for, keeps a leaving player in the world for now. Every way out waits. */
+    heldToSettle(): boolean {
+        return this.heldByDeath() || this.heldByRewards();
+    }
+
+    /**
      * Whether a player queued for removal leaves the world this tick. A dying player finishes
-     * their death first (`heldByDeath`). Out of combat they leave at once; a player hit in the
-     * last 16 ticks stays (and can still be attacked) until combat ends or 60 seconds pass, as
-     * after a disconnect in live OSRS.
+     * their death first (`heldByDeath`), and one with a kill's rewards due gets them first
+     * (`heldByRewards`). Out of combat they leave at once; a player hit in the last 16 ticks stays
+     * (and can still be attacked) until combat ends or 60 seconds pass, as after a disconnect in
+     * live OSRS.
      */
     readyToLeaveWorld(): boolean {
         if (this.heldByDeath()) return false;
-        if (this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished()) return true;
-        if (!this.inLogoutCombat()) return true;
-        const cycle = World.getProcessCycle();
-        if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
-        return cycle - this.logoutHoldCycle >= Player.LOGOUT_HOLD_TICKS;
+        const forced = this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished();
+        if (!forced && this.inLogoutCombat()) {
+            const cycle = World.getProcessCycle();
+            if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
+            if (cycle - this.logoutHoldCycle < Player.LOGOUT_HOLD_TICKS) return false;
+        }
+        return !this.heldByRewards();
     }
 
     /**
@@ -911,6 +950,23 @@ export class Player extends Mobile {
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */
     public isLoggingOut(): boolean {
         return this.loggingOut;
+    }
+
+    /** Whether this player is out of the world, with their last save made: they are not saved again. */
+    public hasLeftWorld(): boolean {
+        return this.leftWorld;
+    }
+
+    private saveLast(): void {
+        if (this.leftWorld) return;
+        try {
+            if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
+                GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
+                GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
+            }
+        } finally {
+            this.leftWorld = true;
+        }
     }
 
     onLogout() {
@@ -959,10 +1015,7 @@ export class Player extends Mobile {
         this.getVengeanceTimer().stop();
         ArceuusSpells.clearStatuses(this);
         LunarSpells.clearStatuses(this);
-        if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
-            GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
-            GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
-        }
+        this.saveLast();
 
         const ch: any = this.getSession()?.getChannel();
         if (ch && ch.connected) {
@@ -1916,6 +1969,11 @@ export class Player extends Mobile {
         this.skullIconOverride = normalizedIconId;
         this.skullIconOverrideAlways = normalizedAlways;
         this.getUpdateFlag().flag(Flag.APPEARANCE);
+    }
+
+    /** Whether the skull drawn is one that shows whatever the player's own skull is (risk skulls, the Fight Pits champion's). */
+    public hasFixedSkullIcon(): boolean {
+        return this.skullIconOverrideAlways;
     }
 
     /** The skull drawn over the player's head, or -1 for none. */

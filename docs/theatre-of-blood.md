@@ -228,7 +228,16 @@ A barrier of a room the party has already left lets anyone through.
 - Everyone jailed: in Entry, the room starts again; otherwise everything goes to the retrieval chest and everyone is put outside at (3677, 3217): "Your party has failed." and "A magical chest has retrieved some of your items. You can collect them from it outside the Theatre of Blood." (captured).
 - Items are never dropped in the theatre.
 
-**Logging out** (Wiki): during a fight it counts as a death; logging back in returns the player to their party's room, in the jail if the fight is still on. With an escape crystal carried, one is used up and they return outside (Wiki, 26 March 2025). If the raid has ended, a logout mid-fight is a full death: items to the retrieval chest.
+**Logging out** (Wiki): during a fight it counts as a death; logging back in returns the player to their party's room, in the jail if the fight is still on. With an escape crystal carried, a living member uses one up and returns outside (Wiki, 26 March 2025); a dead one returns to the jail, or once the raid has failed finds their items in the retrieval chest. If the raid has ended, a logout mid-fight, or after dying, is a full death: items to the retrieval chest.
+
+**The raid's end:** a raid lasts as long as somebody is inside it. Wiki, changes of 26 July 2018: a relog returns you to your party "so long as any of them remain in the instance". Recordings (temporary game modes): back to the party's jail (227/910362) or room (227/910432), or with no party left to rejoin, outside at (3677, 3217) (234/00846, "Unable to rejoin party.", a line we don't send yet). So:
+- Inside means in a room or in the entrance's fade on the way in. Members who are logged out, or who never went in, don't keep it open; those who never went in leave the party where they are ("Your party has disbanded.").
+- Members who logged out return outside: with their items after a logout outside a fight, without them (in the retrieval chest) after one in a fight or the jail.
+- A member who never went in leaves the raid by logging out, by the notice board or by leaving Ver Sinhaza, and simply leaves the raid when it ends, keeping their place, hitpoints and fight (ours).
+- Each room is started by the party's leader; while the leader is logged out, by the next member inside in party order, and the leader leads again on returning (ours: recordings show "Your leader, …, must go first." but never a leader away).
+- Back in the jail with nobody left fighting, the wipe follows (ours).
+- While the raid runs, the party details screen can only remove a member who hasn't gone in, and its buttons leave the raid's HUD in place.
+- A wipe waits for a death still under way to finish (ours).
 
 **Teleports** are blocked, except for spectators and by escape crystal.
 
@@ -260,7 +269,7 @@ From the Wiki's Monumental chest page, by mode as in [Modes](#modes):
 
 ## The retrieval chest
 
-Captured (227/01764, 234/03299, 227/01833): `gravestone_retrieval` (602) over inventory 525, as Torfinn's. Its button pays first ("Payment has been taken from your bank: 100,000 x Coins"), then takes whatever fits; the rest waits. That interface is shared with `plugins/bosses/vorkath/Retrieval.Vorkath.js`, so each answers clicks only when it opened it. Outside Entry Mode, a second wipe before reclaiming replaces the first lot (Wiki), and an unsafe death anywhere else loses it (Wiki, Chest (Ver Sinhaza)). Dying in a fight here loses what every [retrieval service](gravestones.md#which-deaths-make-a-grave) holds, even if the party goes on (Wiki, Death mechanics); so does logging out in a fight, however it went on without the player, unless an escape crystal takes them out. Entry Mode's deaths and logouts don't: the warning on its Wiki page (Theatre of Blood/Entry Mode) counts a death there as safe for deathbanks, and a logout in a fight is a death (Wiki, Death mechanics). The items of an Entry logout that ends the raid join what the chest already holds, and a fee still owed for that covers both (ours). Everything goes in, including what a death would keep (Wiki). Entry's is free (Wiki).
+The [shared retrieval service](gravestones.md#item-retrieval-services), `if1` 11 unpaid and 12 paid (237/01162 t15153). Its button asks "Pay 100,000 x Coins?" (227/910463 t824-831), pays, then takes whatever fits; the rest waits. Live's Bank-All there (`if3` 1 in 237/01162; Wiki, 24 September 2025) isn't built. Outside Entry Mode, a second wipe before reclaiming replaces the first lot (Wiki), and an unsafe death anywhere else loses it (Wiki, Chest (Ver Sinhaza)). Dying in a fight here loses what every [retrieval service](gravestones.md#which-deaths-make-a-grave) holds, even if the party goes on (Wiki, Death mechanics); so does logging out in a fight, however it went on without the player, unless an escape crystal takes them out. Entry Mode's deaths and logouts don't: the warning on its Wiki page (Theatre of Blood/Entry Mode) counts a death there as safe for deathbanks, and a logout in a fight is a death (Wiki, Death mechanics). The items of an Entry logout that ends the raid join what the chest already holds, and a fee still owed for that covers both (ours). Everything goes in, including what a death would keep (Wiki). Entry's is free (Wiki).
 
 ## Stats
 
@@ -319,6 +328,8 @@ The drops carry `despawn=200`, `ownership=self` and `neverturnpublic=true`. Xarp
 Xarpus' splat also poisons, starting at 2 (Wiki, Strategies; "You have been poisoned!" captured).
 
 ## Tested
+
+Logouts, wipes and returns run through real logins, saves, ticks and deaths in all three modes: `server/tests/tob-raid-closes.test.cjs`.
 
 Over the agent MCP (2026-11-02). No fight was played at full length: every boss was cut to 1 hitpoint with `set_npc_hitpoints` once its fight began.
 - **Solo, Normal:** party through the notice board, the Stranger's gate, the entrance and its prompts, then every room through its real barriers and passages. That includes both of Sotetseg's mazes run to the portal, the Xarpus north barrier, the skeleton and the door, all three of Verzik's phases to her death, the vault's chest, strategy table, bookshelf and crystal, and leaving. The Nylocas room was skipped with `::tobcomplete`. Verzik was finished for real once and skipped once to test the vault.

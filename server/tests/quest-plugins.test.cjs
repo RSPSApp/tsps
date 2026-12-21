@@ -13293,6 +13293,11 @@ test('Song of the Elves gives the real stackable explosive potion with one free 
   talkBaxtorian({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
   assert.ok(player.getArea(), 'the normal Baxtorian interaction brings the player to the camp');
   talkElena({ player, npcId: api.core.NpcIdentifiers.ELENA, option: 'Talk-to', definition: elena, target: elena });
+  assert.equal(playedVariants.at(-1), 'preparations-at-the-dwarf-camp-talking-to-elena-before-talking-to-baxtorian',
+    'Elena sends the player to Baxtorian until he has spoken at the camp (236/911325 t3225-3247)');
+  talkBaxtorian({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
+  assert.equal(playedVariants.at(-1), 'preparations-at-the-dwarf-camp-talking-to-baxtorian');
+  talkElena({ player, npcId: api.core.NpcIdentifiers.ELENA, option: 'Talk-to', definition: elena, target: elena });
   const potion = api.core.ItemIdentifiers.EXPLOSIVE_POTION_3;
   assert.equal(potion, 23818);
   assert.equal(items.get(potion), undefined, 'Elena hands over the potions at the offer in her conversation');
@@ -13691,7 +13696,7 @@ test('Song of the Elves clears the Fragment instance on logout so the Temple cut
   assert.equal(quest.getStage(player), 190, 'disconnecting does not consume quest progress');
 });
 
-test('Song of the Elves keeps the Fragment death return at the dwarf camp', () => {
+test('Song of the Elves: a Fragment death ends at the usual respawn, out of the arena', () => {
   const { api, handlers } = mockApi();
   const areas = [];
   const spawned = [];
@@ -13742,10 +13747,10 @@ test('Song of the Elves keeps the Fragment death return at the dwarf camp', () =
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'xfnkES', handled: false });
   const event = { player, killer: null, handled: false };
   deaths.at(-1)(event);
-  assert.equal(event.handled, true, 'generic death must not overwrite the quest return location');
-  assert.equal(player.getArea().constructor.name, 'DwarvenCampArea');
-  assert.equal(player.location.getX(), 2445);
-  assert.equal(player.location.getY(), 6092);
+  // rsprox 236/911325 t4333: the player stands up at their usual respawn; the scout's cave leads back.
+  assert.equal(event.handled, false, 'the usual respawn');
+  assert.equal(player.getArea(), null, 'out of the arena');
+  assert.equal(attributes.get('quest.song_of_the_elves.fragment-area'), null);
   assert.equal(quest.getStage(player), 190);
   assert.equal(attributes.get('quest.song_of_the_elves.fragment-defeated'), false);
 });

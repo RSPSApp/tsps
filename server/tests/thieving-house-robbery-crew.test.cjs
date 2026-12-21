@@ -83,12 +83,15 @@ function actor(npcId, { thieving = 60, items = [], attributes = {} } = {}) {
   cleanups.push(() => { p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
   const send = async (packet) => { await connection.dispatch([packet]); connection.processTurnPackets(); };
   const next = () => send({ type: "dialogue_continue", widgetId: (p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
-  async function choose(text) {
+  async function waitForOptions() {
     for (let n = 0; !MultiChatboxPrompt.getPending(p) && n < 60; n++) {
-      assert.ok(p.getDialogueManager().getCurrent(), `dialogue ended before "${text}"; lines: ${JSON.stringify(lines)}`);
+      assert.ok(p.getDialogueManager().getCurrent(), `dialogue ended before the menu; lines: ${JSON.stringify(lines)}`);
       await next();
     }
-    const prompt = MultiChatboxPrompt.getPending(p);
+    return MultiChatboxPrompt.getPending(p);
+  }
+  async function choose(text) {
+    const prompt = await waitForOptions();
     assert.ok(prompt?.options.includes(text), `"${text}" offered: ${JSON.stringify(prompt?.options)} (lines ${JSON.stringify(lines.slice(-4))})`);
     await send({ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: prompt.options.indexOf(text) + 1 });
     return prompt;
@@ -100,7 +103,7 @@ function actor(npcId, { thieving = 60, items = [], attributes = {} } = {}) {
     }
   }
   const varbit = (name) => p.getPacketSender().getVarbit?.(CacheDefinitions.getVarbitId(name));
-  return { p, npc, npcId: npc.getContentId(p), lines, messages, events, choose, playToEnd, varbit, count: (id) => p.getInventory().getAmount(id) };
+  return { p, npc, npcId: npc.getContentId(p), lines, messages, events, choose, waitForOptions, playToEnd, varbit, count: (id) => p.getInventory().getAmount(id) };
 }
 
 const talkTo = (a) => PM.emitNpcInteraction({ player: a.p, npc: a.npc, npcId: a.npc.getContentId(a.p), action: "Talk-to", clickType: 1, handled: false });
@@ -146,21 +149,57 @@ test("a paid lookup: 15 valuables for the next house to go (rsprox 1105 tick 108
   assert.equal(a.p.getAttribute(Crew._test.LAST_CHECKED_ATTRIBUTE), 2);
 });
 
-test("a Gladiator's Yes is free: nothing taken and no house-robbery:informed (a league's task names paying)", async () => {
-  const a = actor(LUCIA(), { items: [[KEY(), 1], [VALUABLE(), 20]] });
+test("a stale urchin confirmation gives neither information nor task credit", async (t) => {
+  for (const [reason, change, valuables, option] of [
+    ["lost a valuable", (a) => a.p.getInventory().delete(VALUABLE(), 1), 14, "Yes."],
+    ["lost the key", (a) => a.p.getInventory().delete(KEY(), 1), 15, "Yes, don't ask me again."],
+    ["house became occupied", () => houseIs("caius", "occupied"), 15, "Yes."],
+  ]) {
+    await t.test(reason, async () => {
+      houseIs("caius", "vacant");
+      const a = actor(LUCIA(), {
+        items: [[KEY(), 1], [VALUABLE(), 15]],
+        attributes: { [Crew._test.URCHIN_INTRO_ATTRIBUTE]: true, [Crew._test.FREE_INFO_ATTRIBUTE]: true, [Crew._test.MET_ATTRIBUTE]: true },
+      });
+      let informed = 0;
+      PM.createApi("UrchinStaleConfirmationTest").onCustomEvent("house-robbery:informed", (event) => {
+        if (event.player === a.p) informed++;
+      });
+      talkTo(a);
+      await a.choose("I could do with some information on houses.");
+      const pending = await a.waitForOptions();
+      assert.ok(pending?.options.includes(option));
+      change(a);
+      await a.choose(option);
+      await a.playToEnd();
+      assert.equal(a.count(VALUABLE()), valuables);
+      assert.equal(informed, 0);
+      assert.equal(said(a, "<col=990000>Caius</col>"), false);
+      assert.equal(a.p.getAttribute(Crew._test.LAST_CHECKED_ATTRIBUTE) ?? 0, 0);
+    });
+  }
+});
+
+test("a Gladiator gets introductory intel for free and only the later confirmed lookup counts", async () => {
+  houseIs("caius", "vacant");
+  const a = actor(LUCIA(), { items: [[KEY(), 1]] });
   const api = PM.createApi("UrchinGladiatorTest");
   api.onCustomEvent("colosseum:has-rank", (request) => { if (request.player === a.p) request.reached = true; });
   const informed = [];
   api.onCustomEvent("house-robbery:informed", (event) => { if (event.player === a.p) informed.push(event); });
-  Crew._test.onChoice({ player: a.p, npcId: a.npcId, option: "Yes." });
-  assert.equal(a.count(VALUABLE()), 20, "nothing taken from a Gladiator");
-  assert.deepEqual(informed, []);
-  // The same Yes from someone who isn't one pays and is informed.
-  const b = actor(LUCIA(), { items: [[KEY(), 1], [VALUABLE(), 20]] });
-  PM.createApi("UrchinPaidTest").onCustomEvent("house-robbery:informed", (event) => { if (event.player === b.p) informed.push(event); });
-  Crew._test.onChoice({ player: b.p, npcId: b.npcId, option: "Yes." });
-  assert.equal(b.count(VALUABLE()), 5);
-  assert.equal(informed.length, 1);
+  talkTo(a);
+  await a.choose("Sounds good.");
+  await a.choose("Yes please.");
+  await a.playToEnd();
+  assert.deepEqual(informed, [], "the introductory intel does not grant task credit");
+
+  houseIs("victor", "leaving-soon");
+  talkTo(a);
+  await a.choose("I could do with some information on houses.");
+  await a.choose("Yes.");
+  assert.equal(a.count(VALUABLE()), 0);
+  assert.equal(informed.length, 1, "the Gladiator does not need to pay for the subsequent lookup");
+  assert.equal(a.p.getAttribute(Crew._test.LAST_CHECKED_ATTRIBUTE), 2);
 });
 
 test("asked again about the same vacant house: 'Already forgotten?' only", async () => {

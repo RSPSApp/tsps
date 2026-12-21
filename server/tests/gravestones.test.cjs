@@ -46,6 +46,8 @@ before(async () => {
     onInterfaceActionButton() {},
   }, { get: (target, key) => (key in target ? target[key] : on(String(key))) });
   require("../plugins/world/Gravestones.plugin").register(api);
+  require("../plugins/items/brokenitems/Common.BrokenItems").init(api);
+  custom["broken-items:repair-cost"] = require("../plugins/items/brokenitems/Death.BrokenItems").answerRepairCost;
   Fees = require("../plugins/world/gravestones/Fees.Gravestones");
   Common = require("../plugins/world/gravestones/Common.Gravestones");
 });
@@ -303,7 +305,7 @@ test("grave and Office fees use loaded GE quotes while preserving grave contents
   const saved = graveOf(player);
   assert.deepEqual(saved.items.map(item => item.id).sort((a, b) => a - b), [RUNE_SCIMITAR, RANGER_BOOTS, ABYSSAL_WHIP], "the grave retains all three items");
   assert.equal(Grave.fee(player), 101000, "grave charges the loaded quote bands");
-  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 68007, "unquoted items retain cache value");
+  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 240000, "an unquoted breakable is worth its repair cost");
   assert.equal(Fees.feeValue(core.ItemIdentifiers.PHARAOHS_SCEPTRE_3_), 100, "quoted untradeable items retain cache value");
   assert.equal(Fees.graveFee([{ id: core.ItemIdentifiers.PHARAOHS_SCEPTRE_3_, amount: 1 }], false), 0);
   assert.equal(Fees.officeFee(ABYSSAL_WHIP, false), 37564);
@@ -363,7 +365,7 @@ test("a full grave retains the highest fee-valued items when another death adds 
   assert.equal(sceptre.getGrandExchangeValue(), 4999999);
   assert.equal(Fees.feeValue(core.ItemIdentifiers.PHARAOHS_SCEPTRE_3_), 100, "quoted untradeable keeps cache value");
   assert.equal(defender.hasGrandExchangeValue(), false);
-  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 68007, "unquoted item keeps cache value");
+  assert.equal(Fees.feeValue(core.ItemIdentifiers.DRAGON_DEFENDER), 240000, "an unquoted breakable is worth its repair cost");
 
   // Select real, distinct equipment which can occupy inventory slots across ordinary deaths.
   const resourceNames = new Set(require("../plugins/world/data/gravestone-resources.json").names.map(name => name.toLowerCase()));

@@ -1995,6 +1995,12 @@ Ours (neither a capture nor the Wiki):
 
 ## Areas
 
+Demonic Pacts Waystones and their root decorations are placed from RSProx rev 237:
+Varlamore (1098), Karamja (1102), Tirannwn (1105), Kandarin and Morytania (1149).
+Channel opens the Areas map. The region-specific Channel option opens that same map on the
+stone's area as a fallback. Public RSProx searches for the remaining cache loc IDs found no
+placement evidence. The area teleport remains available from the Leagues panel.
+
 `AreaUnlocks.LeagueMode.js` (units in `leagueareas/`), data `plugins/modes/data/league-areas.json`.
 A Trailblazer Reloaded character starts in Misthalin and Karamja (the Wiki's start; live unlocks
 Karamja free during its tutorial, which this server has none of for that league). A Raging Echoes

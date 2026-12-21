@@ -613,7 +613,7 @@ test('a wipe fails the raid: items go to the retrieval chest and everyone is put
   raid.onPlayerDied(solo);
   ticks(3);
   assert.equal(raid.failed, true);
-  const stored = Retrieval.storedOf(solo);
+  const stored = Retrieval.held(solo).items;
   assert.ok(stored.length >= 1, 'something is stored');
   assert.equal(solo.inventory.getValidItems().length + stored.length, 5, 'kept or stored, nothing lost');
   ticks(2);
@@ -641,7 +641,7 @@ test('a wipe fails the raid even when a party member never entered the fight', (
   assert.equal(raid.failed, true, 'the member in the fight dying is the whole fight');
   assert.equal(Raid.raidOf(ann), null);
   assert.equal(bob.inventory.getAmount(4151), 1, 'someone who never fought keeps their items');
-  assert.equal(Retrieval.storedOf(ann).length >= 1, true, 'the dead member still has a retrieval lot');
+  assert.equal(Retrieval.held(ann).items.length >= 1, true, 'the dead member still has a retrieval lot');
 });
 
 test('a wipe stores everything; Entry Mode owes nothing for it', () => {
@@ -649,11 +649,11 @@ test('a wipe stores everything; Entry Mode owes nothing for it', () => {
   player.inventory.setItem(0, new Item(4151, 1));
   Retrieval.storeAfterWipe(player);
   assert.equal(player.inventory.contains(4151), false);
-  assert.deepEqual(Retrieval.lotOf(player), { items: [{ id: 4151, amount: 1 }], paid: false });
+  assert.deepEqual(Retrieval.held(player), { items: [{ id: 4151, amount: 1 }], paid: false });
   const free = fakePlayer('EntryReclaimer');
   free.inventory.setItem(0, new Item(4151, 1));
   Retrieval.storeAfterWipe(free, { free: true });
-  assert.equal(Retrieval.lotOf(free).paid, true);
+  assert.equal(Retrieval.held(free).paid, true);
 });
 
 test('a logout mid-fight is a death; logging back in rejoins the party among the dead', () => {
@@ -662,7 +662,7 @@ test('a logout mid-fight is a death; logging back in rejoins the party among the
   raid.member(ann).inFight = true;
   raid.member(bob).inFight = true;
   raid.onLogout(ann);
-  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, mode: 'normal' });
+  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, dead: false, mode: 'normal' });
   const returning = fakePlayer('Ann3');
   returning.setAttribute(Raid.ATTR_LOGOUT, ann.getAttribute(Raid.ATTR_LOGOUT));
   returning.location = ann.location;
@@ -1269,12 +1269,12 @@ for (const change of ['starts its raid before opening', 'starts its raid after o
   });
 }
 
-for (const ending of ['disposal', 'the last member leaving', 'the last member logging out', 'the last away member being forgotten']) {
+for (const ending of ['disposal', 'the last member leaving', 'the last member logging out', 'the last member leaving with another logged out']) {
   test(`a party list blank closes up after ${ending}`, (t) => {
     const { middle, viewer } = partyListFixture(t);
     const leader = middle.leader;
     const away = fakePlayer('Away');
-    if (ending === 'the last away member being forgotten') {
+    if (ending === 'the last member leaving with another logged out') {
       middle.apply(away);
       assert.equal(middle.accept(away), true);
     }
@@ -1284,12 +1284,9 @@ for (const ending of ['disposal', 'the last member leaving', 'the last member lo
     if (ending === 'disposal') raid.dispose();
     if (ending === 'the last member leaving') raid.remove(leader);
     if (ending === 'the last member logging out') raid.onAreaLeave(leader, true);
-    if (ending === 'the last away member being forgotten') {
+    if (ending === 'the last member leaving with another logged out') {
       raid.onAreaLeave(away, true);
       raid.remove(leader);
-      assert.equal(raid.over, false);
-      assert.equal(Parties.byId(middle.id), middle);
-      raid.forget(away);
     }
     assert.equal(raid.over, true);
     assert.equal(Parties.byId(middle.id), null);
@@ -2203,8 +2200,8 @@ test('a logout whose raid is gone leaves the Dawnbringer behind, and never in th
   returning.inventory.setItem(1, new Item(4151, 1));
   RaidUnit.returnAfterLogout({ player: returning });
   assert.equal(returning.inventory.getAmount(Shared.ITEM.DAWNBRINGER), 0);
-  assert.equal((Retrieval.lotOf(returning)?.items ?? []).some((item) => item.id === Shared.ITEM.DAWNBRINGER), false);
-  assert.equal((Retrieval.lotOf(returning)?.items ?? []).some((item) => item.id === 4151), true, 'the death still stores the rest');
+  assert.equal((Retrieval.held(returning)?.items ?? []).some((item) => item.id === Shared.ITEM.DAWNBRINGER), false);
+  assert.equal((Retrieval.held(returning)?.items ?? []).some((item) => item.id === 4151), true, 'the death still stores the rest');
   void bob;
 });
 

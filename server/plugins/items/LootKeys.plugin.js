@@ -16,7 +16,9 @@ const KEY_IDS = Object.freeze([ItemIdentifiers.LOOT_KEY, ItemIdentifiers.LOOT_KE
 const KEY_ID_SET = new Set(KEY_IDS);
 const KEY_DATA = "lootKey";
 const MAX_KEYS = 5;
+/** headicons_pk frames 8-12 are a skull with one to five keys, 15-19 the Forinthry surge's (Wiki: Skull (status)). */
 const LOOT_KEY_SKULL_ICON_BASE = 7;
+const SURGE_KEY_SKULL_ICON_BASE = 14;
 const UNLOCK_ATTRIBUTE = "loot-keys-unlocked";
 const ENABLED_ATTRIBUTE = "loot-keys-enabled";
 const SETTINGS_ATTRIBUTE = "loot-key-settings";
@@ -44,18 +46,18 @@ const setLootKeysEnabled = (player, enabled) => {
   player?.setAttribute?.(ENABLED_ATTRIBUTE, enabled === true);
 };
 const countKeys = (player) => (player?.getInventory?.()?.getValidItems?.() ?? []).filter(isLootKey).length;
-const lootKeyCountByPlayer = new WeakMap();
 let pluginApi;
 
 function initialize(api) {
   pluginApi = api;
 }
 
+/** Draws the keys on the player's skull. A risk skull or the Fight Pits champion's stays; the keys are drawn once it goes. */
 function syncLootKeySkull(player) {
+  if (player?.hasFixedSkullIcon?.()) return;
   const keyCount = countKeys(player);
-  if (lootKeyCountByPlayer.get(player) === keyCount) return;
-  lootKeyCountByPlayer.set(player, keyCount);
-  player?.setSkullIconOverride?.(keyCount ? LOOT_KEY_SKULL_ICON_BASE + keyCount : null);
+  const surged = keyCount > 0 && player.getSkullType?.() === pluginApi?.core?.SkullType.FORINTHRY_SURGE;
+  player?.setSkullIconOverride?.(keyCount ? (surged ? SURGE_KEY_SKULL_ICON_BASE : LOOT_KEY_SKULL_ICON_BASE) + keyCount : null);
 }
 
 function getSettings(player) {
@@ -252,7 +254,7 @@ function queueDrop(event) {
 
 function giveKey(killer, key, location) {
   const receivedKey = LootKeys.reindexKey(key, LootKeys.countKeys(killer));
-  if (killer.getInventory().getFreeSlots() > 0) {
+  if (!killer.hasLeftWorld?.() && killer.getInventory().getFreeSlots() > 0) {
     killer.getInventory().addItem(receivedKey);
     syncLootKeySkull(killer);
     return true;
@@ -551,7 +553,7 @@ module.exports = {
     api.onPlayerLogin(({ player }) => syncLootKeySkull(player));
     // ponytail: scan the 28-slot inventory per tick; use inventory-change hooks if this becomes hot.
     api.onPlayerProcess(({ player }) => syncLootKeySkull(player));
-    api.onPlayerLogout(({ player }) => lootKeyCountByPlayer.delete(player));
+    api.onCustomEvent("forinthry-surge:skull-changed", ({ player }) => syncLootKeySkull(player));
 
     api.onPlayerDefeated((event) => { warnedAtKeyLimit.delete(event.victim); createLootKey(event); });
     // A key never takes a kept slot: the death drop hands it over, and a kept copy would come back to the victim too.

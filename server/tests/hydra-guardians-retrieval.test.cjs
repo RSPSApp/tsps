@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/hydra-guardians-retrieval.test.cjs
 // The item retrieval services of the Alchemical Hydra (Orrvor quo Maten) and the Grotesque Guardians (the Magical
-// Chest): docs/alchemical-hydra.md, docs/gravestones.md. Real engine: every plugin loaded, the real death task, and
+// Chest), and every other one on the shared service: docs/alchemical-hydra.md, docs/gravestones.md. Real engine: every plugin loaded, the real death task, and
 // clicks sent as a client sends them; only the network is stubbed.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -45,6 +45,99 @@ const GUARDIANS = {
   claimAt: [3422, 3543, 2], claim: (f) => clickLoc(f, ["gargboss_gravestone_retrieval"], "Search"),
   retrieved: "A magical chest has retrieved some of your items. You can collect them from it in the Slayer Tower.",
   lost: [],
+};
+
+const plugin = (file) => require(`../plugins/${file}`);
+/** The keeper stands beside the player, wherever that is. */
+const collectFrom = (id) => (f) => clickNpc(f, id, [LUMBRIDGE[0] + 1, LUMBRIDGE[1], 0], "Collect");
+const dream = (phosani) => ({
+  start: [3808, 9755, 1], fee: 60000, unit: plugin("bosses/nightmare/Retrieval.Nightmare"), claimAt: LUMBRIDGE,
+  enter: (player) => {
+    const entered = new (plugin("bosses/nightmare/Dream.Nightmare").Dream)(phosani);
+    plugin("bosses/nightmare/Fight.Nightmare").open(entered);
+    entered.addPlayer(player);
+    entered.area.enter(player);
+    player.moveTo(entered.tile(plugin("bosses/nightmare/Common.Nightmare").data.arena.arrival));
+  },
+  inside: (player) => Boolean(plugin("bosses/nightmare/Dream.Nightmare").dreamOf(player)),
+});
+const OLDER = [{
+  name: "Vorkath", fee: 100000, states: { unpaid: 5, paid: 6 }, start: [2272, 4065, 0], lost: [],
+  enter: (player) => {
+    const area = new (plugin("bosses/vorkath/Area.Vorkath")._test.getAreaClass())(player.getUsername());
+    player.setAttribute("vorkath:instance-area", area);
+    area.enter(player);
+  },
+  inside: (player) => Boolean(player.getPrivateArea()), unit: plugin("bosses/vorkath/Retrieval.Vorkath"),
+  claimAt: LUMBRIDGE, claim: collectFrom(10405),
+  retrieved: "Torfinn has retrieved some of your items. You can collect them from him in Rellekka.",
+  save: { key: "vorkath:retrieval", lot: { items: [{ id: WHIP, amount: 1, meta: { charges: 9 } }, { id: SHARK, amount: 2 }, { id: DEATH_RUNE, amount: 500 }] } },
+}, {
+  ...dream(false), name: "The Nightmare", states: { unpaid: 25, paid: 26 }, claim: collectFrom(9414),
+  retrieved: "Shura has retrieved some of your items. You can collect them from her in the Sisterhood Sanctuary.",
+  lost: ["Your items left with Shura have been lost."],
+  save: { key: "nightmare:held-items", lot: { holder: "shura", items: [[WHIP, 1, { charges: 9 }], [SHARK, 1, null], [SHARK, 1, null], [DEATH_RUNE, 500, null]], announce: false } },
+}, {
+  ...dream(true), name: "Phosani's Nightmare", states: { unpaid: 27, paid: 28 }, claim: collectFrom(9472),
+  retrieved: "Sister Senga has retrieved some of your items. You can collect them from her in the Sisterhood Sanctuary.",
+  lost: ["Your items left with Sister Senga have been lost."],
+  save: { key: "nightmare:held-items", lot: { holder: "senga", items: [[WHIP, 1, { charges: 9 }], [SHARK, 1, null], [SHARK, 1, null], [DEATH_RUNE, 500, null]], announce: false } },
+}, {
+  name: "the Mimic", fee: 90000, states: { unpaid: 17, paid: 18 }, start: [1646, 3578, 1], lost: [],
+  enter: (player) => {
+    player.getInventory().resetItems();
+    player.getInventory().add(new core.Item(core.ItemIdentifiers.MIMIC, 1), false);
+    plugin("bosses/mimic/Lair.Mimic").enterArena(player);
+  },
+  inside: (player) => Boolean(plugin("bosses/mimic/Lair.Mimic").sessionOf(player.getArea())), unit: plugin("bosses/mimic/Retrieval.Mimic"),
+  claimAt: [1645, 3571, 1], claim: (f) => clickLoc(f, ["trail_mimic_enabler"], "Search"),
+  // Its transcript gives no line; nothing is recorded.
+  retrieved: null,
+  save: { key: "mimic:retrieval", lot: { items: [{ id: WHIP, amount: 1, meta: { charges: 9 } }, { id: SHARK, amount: 2 }, { id: DEATH_RUNE, amount: 500 }] } },
+}, {
+  name: "Zulrah", fee: 100000, states: { unpaid: 33, paid: 0 }, start: [2213, 3056, 0], lost: [], freeForUltimate: true,
+  enter: (player) => {
+    player.setAttribute("zulrah:kills", 50);
+    plugin("bosses/zulrah/Fight.Zulrah").start(player, {});
+  },
+  inside: (player) => Boolean(plugin("bosses/zulrah/Fight.Zulrah").fightOf(player)), unit: plugin("bosses/zulrah/Retrieval.Zulrah"),
+  claimAt: LUMBRIDGE, claim: collectFrom(2033),
+  retrieved: "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra.",
+  save: { key: "zulrah:retrieval", lot: { items: [[WHIP, 1, { charges: 9 }], [SHARK, 1], [SHARK, 1], [DEATH_RUNE, 500]] }, attributes: { "zulrah:kills": 50 } },
+}, {
+  name: "the Hallowed Sepulchre", fee: 25000, states: { unpaid: 29, paid: 30 }, start: [2400, 5984, 0], lost: [],
+  enter: (player) => {
+    plugin("minigames/hallowedsepulchre/Run.HallowedSepulchre").start(player);
+    for (let i = 0; i < 40 && !player.getPrivateArea(); i++) tick();
+  },
+  inside: (player) => plugin("minigames/hallowedsepulchre/Retrieval.HallowedSepulchre").inside(player),
+  unit: plugin("minigames/hallowedsepulchre/Retrieval.HallowedSepulchre"),
+  claimAt: LUMBRIDGE, claim: collectFrom(9640), retrieved: null,
+  save: { key: "hallowed-sepulchre:retrieval", lot: { items: [{ id: WHIP, amount: 1, meta: { charges: 9 } }, { id: SHARK, amount: 2 }, { id: DEATH_RUNE, amount: 500 }] } },
+}];
+/** Raids store what their own wipe loses, not the engine's death: tests/theatre-of-blood.test.cjs and retrieval-service-gaps have those. */
+const RAIDS = [{
+  name: "Theatre of Blood", fee: 100000, states: { unpaid: 11, paid: 12 }, start: LUMBRIDGE, lost: [],
+  wipe: (player) => plugin("minigames/tob/Retrieval.TheatreOfBlood").storeAfterWipe(player), unit: plugin("minigames/tob/Retrieval.TheatreOfBlood"),
+  claimAt: [3659, 3223, 0], claim: (f) => clickLoc(f, [32656], "Claim"),
+  save: { key: "tob:retrieval", lot: { items: [{ id: WHIP, amount: 1, meta: { charges: 9 } }, { id: SHARK, amount: 1 }, { id: SHARK, amount: 1 }, { id: DEATH_RUNE, amount: 500 }] } },
+}, {
+  name: "Tombs of Amascut", fee: 100000, states: { unpaid: 39, paid: 38 }, start: LUMBRIDGE, lost: [],
+  wipe: (player) => {
+    const { storeLost, held } = plugin("minigames/toa/Retrieval.TombsOfAmascut");
+    // Its fee is by value (the test below); the shared cases need one that splits.
+    if (storeLost(player) > 0) held(player).fee = 100000;
+  },
+  unit: plugin("minigames/toa/Retrieval.TombsOfAmascut"),
+  claimAt: [3366, 9117, 0], claim: (f) => clickLoc(f, ["toa_lobby_gravestone_chest"], "Claim"),
+  save: { key: "toa:retrieval", lot: { items: [{ id: WHIP, amount: 1, meta: { charges: 9 } }, { id: SHARK, amount: 1 }, { id: SHARK, amount: 1 }, { id: DEATH_RUNE, amount: 500 }], fee: 7500 }, fee: 7500 },
+}];
+
+/** Veliaf's fight is in tests/sins-finale.test.cjs. */
+const VELIAF = {
+  name: "Sins of the Father", fee: 50000, states: { unpaid: 31, paid: 32 }, claimAt: LUMBRIDGE, claim: collectFrom(9521),
+  unit: { held: (player) => player.getAttribute("sins-of-the-father:veliaf-items") ?? null },
+  save: { key: "sins-of-the-father:veliaf-items", lot: { items: [{ id: WHIP, amount: 1, meta: { charges: 9 } }, { id: SHARK, amount: 2 }, { id: DEATH_RUNE, amount: 500 }] } },
 };
 
 let core;
@@ -111,8 +204,8 @@ function moveTo({ player }, [x, y, z]) {
 function die(f, boss, load, { skulled = true } = {}) {
   const { player } = f;
   moveTo(f, boss ? boss.start : LUMBRIDGE);
-  boss?.enter(player);
-  if (boss) assert.ok(boss.inside(player), "inside");
+  boss?.enter?.(player);
+  if (boss?.inside) assert.ok(boss.inside(player), "inside");
   player.getInventory().resetItems();
   player.getEquipment().resetItems();
   load(player);
@@ -120,11 +213,14 @@ function die(f, boss, load, { skulled = true } = {}) {
   player.setHitpoints(99);
   const floor = new Set(core.World.getItems());
   f.lines.length = 0;
-  player.appendDeath();
-  tick(9);
-  AreaManager.process(player);
-  tick(3);
-  if (boss) assert.equal(boss.inside(player), false, "out again");
+  if (boss?.wipe) boss.wipe(player);
+  else {
+    player.appendDeath();
+    tick(9);
+    AreaManager.process(player);
+    tick(3);
+  }
+  if (boss?.inside) assert.equal(boss.inside(player), false, "out again");
   player.setHitpoints(99);
   return [...core.World.getItems()].filter((item) => !floor.has(item) && !item.isPendingRemoval() && item.getItem().getId() !== BONES);
 }
@@ -160,7 +256,7 @@ function walk({ player }) {
 function clickLoc(f, names, option) {
   const { player } = f;
   const at = player.getLocation();
-  for (const id of names.map((name) => core.CacheDefinitions.getLocId(name))) {
+  for (const id of names.map((name) => (typeof name === "number" ? name : core.CacheDefinitions.getLocId(name)))) {
     for (let x = at.getX() - 4; x <= at.getX() + 4; x++) for (let y = at.getY() - 4; y <= at.getY() + 4; y++) {
       const object = core.MapObjects.get(id, new core.Location(x, y, at.getZ()), null);
       if (!object) continue;
@@ -174,15 +270,16 @@ function clickLoc(f, names, option) {
   assert.fail(`no ${names} by ${at}`);
 }
 
-async function clickOrrvor(f, option) {
-  const id = core.CacheDefinitions.getNpcId("kahlith_alchemical_hunter");
+const clickOrrvor = (f, option) => clickNpc(f, core.CacheDefinitions.getNpcId("kahlith_alchemical_hunter"), ORRVOR, option);
+
+async function clickNpc(f, id, at, option) {
   const find = () => [...core.World.getNpcs()].find((npc) => npc?.getId?.() === id);
   if (!find()) {
-    core.World.getAddNPCQueue().push(core.NPC.create(id, new core.Location(...ORRVOR)));
+    core.World.getAddNPCQueue().push(core.NPC.create(id, new core.Location(...at)));
     tick();
   }
   const op = find().getDefinition().getActions().indexOf(option) + 1;
-  assert.ok(op > 0, `he has ${option}`);
+  assert.ok(op > 0, `${id} has ${option}`);
   await packet(f, { type: "npc_option", index: find().getIndex(), clickType: op });
   walk(f);
 }
@@ -245,16 +342,19 @@ async function holding(f, boss, [inCoffer, inInventory, held, inBank]) {
   await claim(f, boss);
 }
 
-for (const boss of [HYDRA, GUARDIANS]) {
+for (const boss of [HYDRA, GUARDIANS, ...OLDER, ...RAIDS]) {
+  const testDeath = boss.wipe ? () => {} : test;
+
   for (const [who, mode, off] of [["a normal player", "none"], ["an Ultimate Ironman", "ultimate"], ["a Hardcore Ironman", "hardcore"], ["a player with graves off", "none", true]]) {
-    test(`${boss.name}: ${who}'s death stores everything once; the fee, then one more click, returns it`, async (t) => {
+    if (mode === "ultimate" && boss.freeForUltimate) continue; // retrieval-service-gaps
+    testDeath(`${boss.name}: ${who}'s death stores everything once; the fee, then one more click, returns it`, async (t) => {
       if (off) gravesOff(t);
       const f = fixture(t, mode);
       const floor = die(f, boss, give(LOST));
       assert.deepEqual(stored(boss, f.player), LOST);
       assert.deepEqual([pile(floor), grave(f.player), carried(f.player)], [{}, null, {}], "and nowhere else");
       const dead = f.lines.indexOf(DEAD);
-      assert.ok(dead >= 0 && f.lines.indexOf(boss.retrieved) > dead, f.lines.join("\n"));
+      assert.ok(dead >= 0 && (!boss.retrieved || f.lines.indexOf(boss.retrieved) > dead), f.lines.join("\n"));
 
       await claim(f, boss);
       assert.ok(isOpen(f));
@@ -275,7 +375,7 @@ for (const boss of [HYDRA, GUARDIANS]) {
     });
   }
 
-  test(`${boss.name}: a full inventory and worn gear: three kept, the rest stored, collected in turns`, async (t) => {
+  testDeath(`${boss.name}: a full inventory and worn gear: three kept, the rest stored, collected in turns`, async (t) => {
     const f = fixture(t);
     const load = (player) => {
       for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(slot < 20 ? SHARK : WHIP, 1));
@@ -452,7 +552,7 @@ for (const boss of [HYDRA, GUARDIANS]) {
     }
   });
 
-  test(`${boss.name}: another unsafe death loses what was held, paid for or not`, async (t) => {
+  testDeath(`${boss.name}: another unsafe death loses what was held, paid for or not`, async (t) => {
     const f = fixture(t);
     die(f, boss, give({ [WHIP]: 1 }));
     f.player.getInventory().adds(COINS, boss.fee);
@@ -462,7 +562,7 @@ for (const boss of [HYDRA, GUARDIANS]) {
     assert.deepEqual(pile(die(f, boss, give({ [SHIELD]: 1 }))), {});
     assert.deepEqual(stored(boss, f.player), { [SHIELD]: 1 }, "replaced");
     assert.equal(boss.unit.held(f.player).paid, false, "and to be paid for");
-    assert.deepEqual(f.lines.filter((line) => /died again/.test(line)), boss.lost);
+    assert.deepEqual(f.lines.filter((line) => /died again|have been lost/.test(line)), boss.lost);
 
     die(f, null, give({ [HELM]: 1 }));
     assert.equal(boss.unit.held(f.player), null);
@@ -470,7 +570,7 @@ for (const boss of [HYDRA, GUARDIANS]) {
     assert.ok(!f.lines.includes(boss.retrieved));
   });
 
-  test(`${boss.name}: a death that loses nothing, a PvP death and a safe death store nothing`, (t) => {
+  testDeath(`${boss.name}: a death that loses nothing, a PvP death and a safe death store nothing`, (t) => {
     const kept = fixture(t);
     die(kept, boss, give({ [WHIP]: 1 }), { skulled: false });
     assert.equal(boss.unit.held(kept.player), null);
@@ -552,6 +652,152 @@ for (const boss of [HYDRA, GUARDIANS]) {
   });
 }
 
+// What a player held before these services shared their code: { items, paid }, as each saved it.
+for (const boss of [...OLDER, ...RAIDS, VELIAF]) {
+  for (const paid of [false, true]) {
+    test(`${boss.name}: a lot saved ${paid ? "paid for" : "unpaid"} by the older code is still there, and paid out once`, async (t) => {
+      const { key, lot, attributes = {}, fee = boss.fee } = boss.save;
+      const saved = PlayerSave.fromPlayer(fixture(t).player);
+      saved.attributes = JSON.parse(JSON.stringify({ ...saved.attributes, ...attributes, [key]: { ...lot, paid } }));
+      const f = fixture(t);
+      saved.applyToPlayer(f.player);
+      const items = { [WHIP]: 1, [SHARK]: 2, [DEATH_RUNE]: 500 };
+      const again = fixture(t);
+      const resaved = PlayerSave.fromPlayer(f.player);
+      resaved.attributes = JSON.parse(JSON.stringify(resaved.attributes));
+      resaved.applyToPlayer(again.player);
+      for (const each of [f, again]) assert.deepEqual([stored(boss, each.player), boss.unit.held(each.player).paid], [items, paid]);
+
+      f.player.getBank(0).add(new core.Item(COINS, fee));
+      await claim(f, boss);
+      assert.equal(state(f), boss.states[paid ? "paid" : "unpaid"]);
+      if (!paid) await pay(f);
+      assert.deepEqual([banked(f.player), state(f)], [paid ? fee : 0, boss.states.paid]);
+      await click(f, "button");
+      assert.deepEqual(carried(f.player), items);
+      assert.equal(f.player.getInventory().getValidItems().find((item) => item.getId() === WHIP).getMetaValue("charges"), 9);
+      assert.equal(boss.unit.held(f.player), null);
+      await click(f, "button");
+      assert.deepEqual(carried(f.player), items, "once");
+    });
+  }
+}
+
+test("Tombs of Amascut: the fee is a grave's for what is held; a lot worth nothing is unlocked for free", async (t) => {
+  const boss = RAIDS[1];
+  const feeOf = (id) => {
+    const request = { player: null, items: [{ id, amount: 1 }], fee: 0 };
+    PM.emitCustomEvent("gravestones:fee", request);
+    return request.fee;
+  };
+  assert.ok(feeOf(WHIP) > 0);
+  for (const [items, fee] of [[{ [WHIP]: 1, [SHARK]: 1 }, feeOf(WHIP)], [{ [SHARK]: 1 }, 0]]) {
+    const f = fixture(t);
+    give(items)(f.player);
+    f.player.setSkullTimer(100);
+    boss.unit.storeLost(f.player);
+    f.player.getInventory().adds(COINS, 5000);
+    await claim(f, boss);
+    await click(f, "button");
+    if (fee > 0) await pick(f, 1);
+    assert.deepEqual([carried(f.player)[COINS], state(f)], [5000 - fee, boss.states.paid]);
+  }
+  const f = fixture(t);
+  give({ [WHIP]: 1, [SHARK]: 1 })(f.player);
+  f.player.setSkullTimer(100);
+  boss.unit.storeLost(f.player);
+  PM.emitCustomEvent("group-ironman:wipe-tradeables", { player: f.player, lost: (id) => id === WHIP });
+  assert.deepEqual([stored(boss, f.player), boss.unit.held(f.player).fee], [{ [SHARK]: 1 }, 0], "a wipe takes its share of the fee too");
+});
+
+test("Zul-Gwenwynig: free before 50 kills, a lot saved unpaid too, and nobody is asked", async (t) => {
+  const [ZULRAH] = OLDER.filter(({ name }) => name === "Zulrah");
+  const f = fixture(t);
+  f.player.setAttribute("zulrah:kills", 49);
+  f.player.setAttribute("zulrah:retrieval", { items: [[WHIP, 1]], paid: false });
+  await claim(f, ZULRAH);
+  assert.equal(state(f), ZULRAH.states.paid);
+  await click(f, "button");
+  assert.deepEqual(carried(f.player), { [WHIP]: 1 });
+});
+
+test("the count and value go on the interface's info line, not over Discard-All (rev 234 on; 235/03431)", async (t) => {
+  for (const boss of [HYDRA, ...OLDER, ...RAIDS]) {
+    const f = fixture(t);
+    die(f, boss, give({ [WHIP]: 1 }));
+    const strings = [];
+    const sender = f.player.getPacketSender();
+    t.mock.method(sender, "sendString", (text, id) => { strings.push([id, text]); return sender; });
+    await claim(f, boss);
+    const lines = strings.filter(([id]) => id >>> 16 === 602);
+    assert.deepEqual(lines.map(([id]) => id), [(602 << 16) | 14], boss.name);
+    assert.match(lines[0][1], /^Stack count: <col=ffffff>1<.col><br>Guide value: /);
+  }
+});
+
+/** Clicks that arrive in the same tick. */
+async function together(f, ...packets) {
+  for (const value of packets) await f.connection.dispatch([value]);
+  f.connection.processTurnPackets();
+  tick();
+}
+
+test("whatever comes between the question and its answer, the fee is paid once, for the lot asked about, or not at all", async (t) => {
+  const [boss] = OLDER;
+  const { fee } = boss;
+  const padlock = { type: "widget_action", widgetId: widget("button"), groupId: widget("button") >>> 16, childId: widget("button") & 0xffff, buttonNum: 1 };
+  const answer = (childIndex) => ({ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex });
+  const asked = async (has = [0, 0, 0, 3 * fee]) => {
+    const f = fixture(t);
+    await holding(f, boss, has);
+    await together(f, padlock, padlock);
+    assert.ok(chat(f).includes("Yes, pay"), "asked, once");
+    return f;
+  };
+  const result = (f) => [banked(f.player) / fee, boss.unit.held(f.player)?.paid ?? null, carried(f.player)];
+
+  const twice = await asked();
+  await together(twice, answer(1), answer(1));
+  assert.deepEqual(result(twice), [2, true, {}], "yes twice");
+
+  const burst = await asked();
+  await together(burst, answer(1), answer(1), padlock, padlock);
+  assert.deepEqual(result(burst), [2, null, { [WHIP]: 1 }], "yes twice, then taken twice");
+
+  const no = await asked();
+  await together(no, answer(3), answer(1));
+  assert.deepEqual(result(no), [3, false, {}], "no, then yes");
+
+  const elsewhere = await asked();
+  elsewhere.player.setAttribute(GUARDIANS.unit.attribute, { items: [{ id: SHIELD, amount: 1 }], paid: false });
+  await claim(elsewhere, GUARDIANS);
+  await together(elsewhere, answer(1));
+  assert.deepEqual([...result(elsewhere), GUARDIANS.unit.held(elsewhere.player).paid], [3, false, {}, false], "another keeper opened: neither is paid");
+
+  const lost = await asked();
+  PM.emitCustomEvent("item-retrieval:unsafe-death", { player: lost.player });
+  await together(lost, answer(1));
+  assert.deepEqual(result(lost), [3, null, {}], "the items are gone");
+
+  const again = await asked();
+  boss.unit.store(again.player, [new core.Item(SHIELD, 1)]);
+  await together(again, answer(1));
+  assert.deepEqual(result(again), [3, false, {}], "a new lot since: it is asked about anew");
+
+  // The only coins are offered in a trade, opened over the question.
+  const trader = await asked([0, fee, 0, 0]);
+  const other = fixture(t);
+  moveTo(trader, LUMBRIDGE);
+  trader.player.getTrading().requestTrade(other.player);
+  other.player.getTrading().requestTrade(trader.player);
+  tick(2);
+  trader.player.getTrading().handleItem(COINS, fee, trader.player.getInventory().getSlotForItemId(COINS), trader.player.getInventory(), trader.player.getTrading().getContainer());
+  assert.equal(trader.player.getInventory().getAmount(COINS), 0, "offered");
+  await together(trader, answer(1));
+  assert.deepEqual([trader.player.getTrading().getContainer().getAmount(COINS), other.player.getInventory().getAmount(COINS)], [0, 0]);
+  assert.deepEqual([carried(trader.player)[COINS] ?? 0, boss.unit.held(trader.player).paid], [0, true], "the trade is declined, then the coins pay");
+});
+
 test("the open service answers the clicks, not the other", async (t) => {
   const f = fixture(t);
   die(f, HYDRA, give({ [WHIP]: 1 }));
@@ -630,4 +876,32 @@ test("the Slayer Tower roof stays shut until the chest is emptied; an empty ches
   goUp();
   tick(8);
   assert.ok(GUARDIANS.inside(f.player));
+});
+
+test("Alchemical Hydra: whether a death is Orrvor quo Maten's is decided as it starts, not when the items drop", (t) => {
+  // Out of the lair during the death (anything that moves a dying player): still his.
+  const f = fixture(t);
+  const { player } = f;
+  moveTo(f, HYDRA.start);
+  HYDRA.enter(player);
+  give(LOST)(player);
+  player.setSkullTimer(100);
+  player.appendDeath();
+  tick(2);
+  Lair.leaveLair(player);
+  moveTo(f, LUMBRIDGE);
+  tick(12);
+  assert.deepEqual([stored(HYDRA, player), grave(player)], [LOST, null]);
+
+  // A death that began outside isn't his, though the items drop in the lair.
+  const g = fixture(t);
+  give(LOST)(g.player);
+  g.player.setSkullTimer(100);
+  g.player.appendDeath();
+  tick(2);
+  moveTo(g, HYDRA.start);
+  HYDRA.enter(g.player);
+  tick(12);
+  assert.equal(HYDRA.unit.held(g.player), null);
+  assert.ok(grave(g.player), "a grave instead");
 });

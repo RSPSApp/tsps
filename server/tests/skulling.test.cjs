@@ -27,7 +27,7 @@ before(async () => {
   await CachePipeline.initialize();
   const core = PluginManager.getCoreApi();
   // Avarice listens for custom events since #3700.
-  Avarice({ core, persistAttribute() {}, onPlayerProcess() {}, onCustomEvent() {}, ...modifierStubs() });
+  Avarice({ core, persistAttribute() {}, onPlayerProcess() {}, onPlayerLogin() {}, onCustomEvent() {}, ...modifierStubs() });
   CapeOfSkulls.register({ core, onCanEquip() {}, onCustomEvent() {}, onPlayerLogin() {} });
   SkullPrevention.register({ core: { CombatFactory }, onCanAttack() {} });
 });

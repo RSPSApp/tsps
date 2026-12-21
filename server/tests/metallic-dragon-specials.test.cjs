@@ -455,7 +455,7 @@ test("against an NPC the specials become a plain ranged shot; the house's rune d
 
 // Reuse the vault fight harness for ordinary blue dragons. The NPC and player are
 // adjacent. Pin 0..5 rolls through the first attack and check the resulting style.
-for (const id of [265, 266, 268]) {
+for (const id of [265, 266, 267, 268]) {
   for (const [style, roll, animation, sound] of [["melee", 1, 80, 408], ["firebreath", 0, 81, 3750]]) {
     test(`blue dragon ${id} plays only its ${style} sound on launch (#4745)`, (t) => {
       const f = fight(t, { id, dragonAt: [1554, 5072], at: [1553, 5073] });

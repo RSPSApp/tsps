@@ -82,15 +82,16 @@
 
 **Amulet of avarice and Forinthry surge** (`Avarice.Revenants.js`, Wiki):
 - **Amulet:** +20% accuracy and damage against revenants in the caves. Worn anywhere, it keeps the wearer skulled until 20 minutes after it comes off ([Skulling](skulling.md)).
-- **Forinthry surge:** the top damage dealer, if wearing the amulet, gets 15% more for 30 minutes. Applied one after the other (**ours**; the Wiki doesn't say how they combine).
+- **Forinthry surge:** the top damage dealer, if wearing the amulet, gets 15% more for 30 minutes. Applied one after the other (**ours**; the Wiki doesn't say how they combine). Taking the amulet off ends it (Wiki), and putting it back on doesn't bring it back. So does anything that puts worn gear aside and returns it: Last Man Standing, an unranked duel, a preset swap (**ours**; no source says what live does there).
 - **Wording** (captured, rsprox_transcripts/235/03393.txt, 03396.txt): granted, "<col=006000>You feel the power of Forinthry Surge granting you additional strength against the revenants.</col>"; killing it without the amulet worn, "<col=7f007f>You can't have Forinthry Surge without wearing an Amulet of Avarice</col>" (03387.txt, 03388.txt). No recording shows it granted while a surge is already active, so that case uses the same line.
-- **Missing:** the surge's own skull icon.
+- **The surge's skull:** while it lasts, the skull over the player is the surge's own, `headicons_pk` frame 3 (`SkullType.FORINTHRY_SURGE`), and with one to five loot keys frames 15 to 19 (`LootKeys.plugin.js`). The frames are the cache's, matched to the images on the Wiki's [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status)). rsprox 3395 (rev 235, a Grid Master world) shows 3 over a player with the surge, and 0 from the tick it ends. A red skull stays red (**ours**), and Daimon's Crater's risk skulls and the Fight Pits champion's skull are drawn over it, whatever the surge or the keys do meanwhile.
+- **Running out** (captured, rsprox 3395 ticks 969, 1269, 1368 and 1471): "<col=7f007f>You have 5 mins of Forinthry Surge left.</col>", the same for "2 mins" and "1 min" (all three on the spam channel), then "<col=7f007f>You have lost your Forinthry Surge.</col>" as a game message. Taking the amulet off uses the last line too (**not checked against a recording**). A surge that runs out while logged out ends without a line (**ours**).
 
 ## Spawns
 - **Revenants:** the 30 spawn tiles from each revenant's Wiki location map, replacing the 15 the server had. Per type: 4 imps, demons, pyrefiends and orks; 2 of each other type. The Revenants/Strategies counts per area add up to the same 30. Every revenant seen in the captures was within 8 tiles of one of these tiles.
 - **Ghosts:** five uninteractable ghosts (NPC 10474, no name or options), at the middle of where each was seen wandering in the captures. Their wander radius matches the observed spread (3–12 tiles). The Wiki only says "numerous ghosts", so these positions and the count are approximate.
 
 ## Follow-ups
-- the Forinthry surge skull icon, and passing the surge on by killing a surged player;
+- passing the surge on by killing a surged player, a world hop taking a minute off it, and the worn amulet's "Check" showing the time left (all Wiki);
 - the revenant weapons' ether charges;
 - the drop delay: OSRS shows the loot 5 ticks after the death animation, and our NPC death task uses 2.

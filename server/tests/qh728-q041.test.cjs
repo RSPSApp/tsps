@@ -59,6 +59,7 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
     questCore.CacheDefinitions = {
       // Keep the startup catalog scan empty; the wooden gate table is static.
       getCounts: () => ({ objects: 0 }),
+      getLocNames: () => new Map(),
       getLocId: (name) => require('../dist/game/cache/CacheDefinitions').CacheDefinitions.getLocId(name),
       getObject: (id) => (HEMENSTER_GATE_IDS.has(id) ? { name: 'Gate' } : undefined),
     };
@@ -165,6 +166,7 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
       items.set(id, (items.get(id) ?? 0) + amount);
       return true;
     },
+    getAddableAmount: (item) => full && !items.has(item.getId()) ? 0 : item.getAmount(),
     getFreeSlots: () => (full ? 0 : 28),
     isFull: () => full,
     full() { messages.push('full'); },
@@ -359,6 +361,8 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
 
   // Put the garlic in the wall pipe; the stranger moves and the wire advances.
   h.itemOnObject(I.GARLIC, WALL_PIPE, { x: 2638, y: 3446 });
+  assert.equal(h.items.get(I.GARLIC), 1);
+  h.action(N.BONZO, '4pkjIB', { kind: 'message' }).after();
   assert.equal(h.items.get(I.GARLIC), undefined, 'the garlic is consumed');
   assert.equal(h.attributes.get('fishing-contest:garlic-in-pipe'), true);
   assert.equal(h.stage(), S.GARLIC);
@@ -742,6 +746,133 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), npcIndex: npc.getIndex(),
       location: { x: at.getX(), y: at.getY(), z: at.getZ() }, definition, clickType, handled: false }), true);
   }
+  await t.test('checking a vine digs now and awards one worm on the next tick', () => {
+    const p = actor('cntvine', S.STARTED);
+    p.setLocation(new Location(2632, 3495, 0));
+    const vine = new core.GameObject(2994, new Location(2633, 3495, 0), 10, 0);
+    const sounds = [];
+    t.mock.method(p.getPacketSender(), 'sendSoundEffect', (...args) => sounds.push(args.slice(0, 3)));
+    const check = () => PluginManager.emitObjectInteraction({ player: p, object: vine, objectId: 2994, clickType: 1,
+      location: { x: 2633, y: 3495, z: 0 }, handled: false });
+    assert.ok(check());
+    assert.equal(messages.get(p).at(-1), 'You need a spade to dig up this vine.');
+    assert.deepEqual(sounds, []);
+    p.getInventory().add(new Item(I.SPADE), true);
+    const worms = () => p.getInventory().getAmount(I.RED_VINE_WORM);
+    assert.ok(check());
+    assert.ok(check(), 'a second click before the task runs is handled');
+    assert.equal(p.getAnimation()?.getId(), 830);
+    assert.deepEqual(sounds, [[1470, 1, 0]]);
+    assert.equal(worms(), 10);
+    World.process();
+    assert.equal(worms(), 11);
+    assert.deepEqual(messages.get(p).slice(-2), ['You dig in amongst the vines.', 'You find a red vine worm.']);
+    check();
+    p.getInventory().deleteNumber(I.SPADE, 1);
+    World.process();
+    assert.equal(worms(), 11, 'cannot finish a dig without the tool');
+    p.getInventory().add(new Item(I.SPADE), true);
+    check();
+    p.setLocation(new Location(2630, 3495, 0));
+    World.process();
+    assert.equal(worms(), 11, 'moving away interrupts the dig');
+    p.setLocation(new Location(2632, 3495, 0));
+    check();
+    p.getInventory().deleteNumber(I.RED_VINE_WORM, 11);
+    p.getInventory().add(new Item(I.FISHING_ROD, p.getInventory().getFreeSlots()), true);
+    assert.ok(p.getInventory().isFull());
+    World.process();
+    assert.equal(worms(), 0, 'no room for a new stack at completion');
+    assert.equal(messages.get(p).filter(line => line === 'You find a red vine worm.').length, 1);
+  });
+
+  function itemBox(p, id, text) {
+    const current = p.getDialogueManager().getCurrent();
+    assert.ok(p.getPacketSender().isChatboxInterface(193), text);
+    assert.equal(current.getItemId(), id);
+    assert.equal(current.getText(), text);
+    assert.ok(!messages.get(p).includes(text), 'no duplicate plain game line');
+  }
+  function useGarlic(p) {
+    const object = new core.GameObject(WALL_PIPE, new Location(2638, 3446, 0), 0, 0);
+    assert.ok(PluginManager.emitItemOnObject({ player: p, itemId: I.GARLIC, objectId: WALL_PIPE, object,
+      location: { x: 2638, y: 3446, z: 0 }, handled: false }));
+  }
+  function stash(p) {
+    useGarlic(p);
+    itemBox(p, I.GARLIC, 'You stash the garlic in the pipe.');
+  }
+  await t.test('closing the payment box cannot charge twice or grant the pipe spot', async () => {
+    const p = actor('cntpay', S.STARTED);
+    click(p, bonzo, 'Pay');
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.equal(p.getPacketSender().isChatboxInterface(193), false);
+    p.getInventory().add(new Item(I.COINS, 10), true);
+    click(p, bonzo, 'Pay');
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins to enter the competition.');
+    p.getDialogueManager().reset();
+    click(p, bonzo, 'Pay');
+    await drive(p);
+    assert.equal(p.getInventory().getAmount(I.COINS), 5);
+    assert.equal(quest.getStage(p), S.COMPETING);
+  });
+  await t.test('garlic commits on Continue, then Pay leads from the coin box to Bonzo and the pipe spot', async () => {
+    const p = actor('cntentry', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.GARLIC), true);
+    inv.add(new Item(I.COINS, 10), true);
+    stash(p);
+    assert.equal(inv.getAmount(I.GARLIC), 1);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.equal(inv.getAmount(I.GARLIC), 0);
+    assert.equal(p.getAttribute('fishing-contest:garlic-in-pipe'), true);
+    click(p, bonzo, 'Pay');
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins to enter the competition.');
+    assert.equal(inv.getAmount(I.COINS), 5);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+    for (let i = 0; i < 10 && p.getPacketSender().isChatboxInterface(231); i++) {
+      assert.ok(manager.handleResume(231 << 16, 0));
+    }
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
+    await drive(p);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    click(p, bonzo, 'Pay');
+    await drive(p);
+    assert.equal(inv.getAmount(I.COINS), 5, 'already paid');
+  });
+  await t.test('an abandoned garlic box or missing garlic cannot move the stranger', () => {
+    const p = actor('cntcancel', S.COMPETING);
+    p.getInventory().add(new Item(I.GARLIC), true);
+    stash(p);
+    p.getDialogueManager().reset();
+    assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
+    stash(p);
+    p.getInventory().deleteNumber(I.GARLIC, 1);
+    assert.ok(p.getDialogueManager().handleResume(193 << 16, 0));
+    assert.equal(quest.getStage(p), S.COMPETING);
+    assert.notEqual(p.getAttribute('fishing-contest:garlic-in-pipe'), true);
+  });
+
+  await t.test('garlic cannot roll back a reassignment, win or completion without the saved garlic flag', () => {
+    for (const stage of [S.GARLIC, S.WON, S.COMPLETE]) {
+      const p = actor('cntpast' + stage, stage);
+      p.getInventory().add(new Item(I.GARLIC), true);
+      useGarlic(p);
+      assert.equal(p.getPacketSender().isChatboxInterface(193), false);
+      assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
+      assert.equal(quest.getStage(p), stage);
+    }
+    const p = actor('cntchanged', S.COMPETING);
+    p.getInventory().add(new Item(I.GARLIC), true);
+    stash(p);
+    quest.setStage(p, S.WON);
+    p.getDialogueManager().handleResume(193 << 16, 0);
+    assert.equal(quest.getStage(p), S.WON);
+    assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
+    assert.notEqual(p.getAttribute('fishing-contest:garlic-in-pipe'), true);
+  });
+
   function ticks() { for (let i = 0; i < 4; i++) World.process(); }
   function cast(p, spot) { click(p, spot, 'Bait'); ticks(); }
   function bonzoLine(p, expected) {

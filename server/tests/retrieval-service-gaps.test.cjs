@@ -131,6 +131,7 @@ const button = (open) => (player) => {
   open(player);
   assert.ok(player.getPacketSender().isSubInterfaceOpen(RETRIEVAL_INTERFACE), "the interface opens");
   const buttonId = core.CacheDefinitions.getComponentId("gravestone_retrieval:button");
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("gravestone_disable_warning"), 1); // paying doesn't ask first
   for (let i = 0; i < 2; i++) PM.emitInterfaceActionClick({ player, buttonId, action: 1, opId: 1, slot: -1, handled: false });
 };
 const keeper = (target) => button((player) => PM.emitCustomEvent("npc-dialogue:action", { player, action: "open_interface", target }));
@@ -170,7 +171,7 @@ const RETRIEVALS = [
   ["Zulrah", [2213, 3056], (p) => require("../plugins/bosses/zulrah/Fight.Zulrah").start(p, {}),
     (p) => attribute(require("../plugins/bosses/zulrah/Shared.Zulrah").ATTR.RETRIEVAL)(p),
     (p) => {
-      const collect = (player) => require("../plugins/bosses/zulrah/Shrine.Zulrah").collect({ player });
+      const collect = (player) => require("../plugins/bosses/zulrah/Retrieval.Zulrah").collect({ player });
       (p.getAttribute("ironman:mode") === "ultimate" ? collect : button(collect))(p);
     }, 0],
   ["The Nightmare", [3808, 9755, 1], dream(false), (p) => attribute(require("../plugins/bosses/nightmare/Common.Nightmare").HELD_ITEMS_ATTRIBUTE)(p),
@@ -273,7 +274,7 @@ test("Zulrah's list keeps the pouch in its inventory place (rsprox 237/01161); a
   for (const mode of ["none", "ultimate"]) {
     const player = makePlayer(t, mode, start);
     die(player, { enter, load });
-    assert.deepEqual(held(player).map(([id]) => id), [WHIP, FIRE_CAPE, SHARK, RUNE_POUCH, BARROWS_GLOVES, DEATH_RUNE], mode);
+    assert.deepEqual(held(player).map(({ id }) => id), [WHIP, FIRE_CAPE, SHARK, RUNE_POUCH, BARROWS_GLOVES, DEATH_RUNE], mode);
     const again = reload(t, player, start);
     claim(again);
     const order = again.getInventory().getValidItems().map((item) => item.getId());
@@ -507,7 +508,7 @@ test("the Theatre of Blood, Entry Mode: a logout in a fight loses nothing any se
     PM.emitPlayerLogin({ player, username: player.getUsername() });
     assert.deepEqual(holding(player), ALL());
     assert.deepEqual(holds(player), {});
-    const { items, paid: free } = Theatre.lotOf(player);
+    const { items, paid: free } = Theatre.held(player);
     assert.deepEqual(lotOf(items), { [RUNE_SCIMITAR]: 1, [WHIP]: 1 }, "the chest has both lots");
     assert.equal(free, paid, "a fee still owed stays owed, once");
   }
@@ -569,10 +570,10 @@ test("a raid that fails for good keeps its new lot and loses the rest: Theatre o
     player.getInventory().adds(WHIP, 1);
     wipe(player);
     assert.deepEqual(holding(player), []);
-    assert.deepEqual(lotOf(chest.lotOf(player).items), { [WHIP]: 1 });
+    assert.deepEqual(lotOf(chest.held(player).items), { [WHIP]: 1 });
     player.setLocation(new core.Location(...LUMBRIDGE));
     die(player);
-    assert.equal(chest.lotOf(player), null, "a later unsafe death loses it");
+    assert.equal(chest.held(player), null, "a later unsafe death loses it");
   }
 });
 

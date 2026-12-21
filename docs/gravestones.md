@@ -32,7 +32,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 - **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
-- **Adding a retrieval service:** take `items` and `untradeables` in `onPlayerDeathDrops`, as Vorkath's does, and it has everything. One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Zulrah, The Nightmare, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
+- **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
 - **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
@@ -70,6 +70,28 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 | Quest scenes in a copy of the map | the scene's own exit | ours |
 
 The other bosses' and minigames' spots are in their own docs or plugins. Quest fights not listed here still use the respawn point.
+
+### Item retrieval services
+`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js` runs these: storing, the question, [the payment](alchemical-hydra.md#paying-the-fee), interface 602 (its count and value on 602:14 `info`), Discard-All, the login line, losing them and the Group Ironman wipe. Each one's `Retrieval.*` unit has only what differs. `if1` picks the interface's title (cache enum 1753).
+
+| Service | Fee | `if1` unpaid / paid | Recorded |
+|---|---|---|---|
+| Alchemical Hydra (Orrvor quo Maten) | 100,000 | 13 / 14 | 227/910506, 910513 |
+| Grotesque Guardians (magical chest) | 50,000 | 3 / 4 | 227/910276, 910284 |
+| Vorkath (Torfinn) | 100,000 | 5 / 6 | 234/03279 (question, locked items), 227/01749 |
+| The Nightmare (Shura) | 60,000 | 25 / 26 | the states only, in the cache |
+| Phosani's Nightmare (Sister Senga) | 60,000 | 27 / 28 | 237/01148, 227/01764, 910426 |
+| The Mimic (strange casket) | 90,000 | 17 / 18 | no; Wiki and cache |
+| Zulrah (Priestess Zul-Gwenwynig) | 100,000 from 50 kills, free before | 33 / 0 | 227/910306 t29857-29870; free, 237/01161 t18456 |
+| Hallowed Sepulchre (Mysterious Stranger) | 25,000 | 29 / 30 | no; Wiki and cache |
+| Theatre of Blood (chest) | 100,000; Entry Mode free | 11 / 12 | 227/910463 t824-831 (question), 237/01162 t15153 |
+| Tombs of Amascut (chest) | a grave's, by value | 39 / 38 | 235/03431 t1352, 227/01762, 243/980001 |
+| Sins of the Father (Veliaf) | 50,000 | 31 / 32 | 227/910447 t12542 |
+
+- **Items** are listed as recorded: the inventory in slot order, what was worn, then what came out of a container; two of the same item are one entry (237/01161 t18456, 227/01762 t18819, 237/01162 t15153).
+- **The login line** names Torfinn, Sister Senga and the Slayer Tower's chest, as recorded, and Orrvor (ours). The others get the general one, "Please visit the last location you died." (27 recordings).
+- **Ultimate Ironmen** pay with coins they carry or left there: they have no bank and can't use Death's Coffer (Wiki, [Death's Coffer](https://oldschool.runescape.wiki/w/Death%27s_Coffer)). Zul-Gwenwynig hands theirs over free.
+- **Nex, Hespori's Arno and Petrified Pete** hold items for a fee too, but still in their own way, without 602. Live opens 602 for all three: `if1` 36 / 37 (227/910540), 15 / 16 (227/910496) and 1 / 2 (227/01858).
 
 ### The Grotesque Guardians' magical chest
 A death on the Slayer Tower roof stores every lost item in the Magical Chest by the roof entrance (`gargboss_gravestone_retrieval`, 31675, at 3422, 3544, 2) instead of a grave, for every kind of account. It is the same service as Orrvor quo Maten's: [how it works](alchemical-hydra.md#item-retrieval-service) (`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`). What differs:

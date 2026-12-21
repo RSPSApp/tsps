@@ -1,9 +1,10 @@
 /**
- * An Item Retrieval Service (Wiki: Item Retrieval Service) for a boss whose deaths leave no grave: Orrvor quo Maten
- * for the Alchemical Hydra and the magical chest for the Grotesque Guardians. Each boss's Retrieval unit gives its
- * keeper, fee and lines; everything else is here:
- * - an unsafe death in the boss's area stores every lost item, untradeables included, instead of a grave; another
- *   unsafe death anywhere loses what was held, paid for or not;
+ * An Item Retrieval Service (Wiki: Item Retrieval Service) for content whose deaths leave no grave. Each one's Retrieval
+ * unit gives its keeper, fee and lines (docs/gravestones.md, "Item retrieval services", lists them); everything else is
+ * here:
+ * - an unsafe death inside stores every lost item, untradeables included, instead of a grave, in the order carried;
+ *   another unsafe death anywhere loses what was held, paid for or not. A raid, whose wipe isn't the engine's death,
+ *   calls `store` itself;
  * - gravestone_retrieval (602) over inv gravestone (525) shows them: its button first asks for the fee, then takes
  *   everything that fits. Items can also be taken one at a time once it is paid for, and what is left stays paid for;
  * - Discard-All asks twice (rsprox 236/911325 t5436-5440).
@@ -34,11 +35,33 @@ const MESSAGE = {
   locked: "You must first pay to unlock the items. Click the <col=ff0000>padlock</col> button.",
   full: "Your inventory is too full.",
   empty: "There's nothing to take.",
+  // Recorded where no keeper is named, the usual one (242/912048 and 26 others).
+  reminder: "<col=ff3045>You have items stored in an item retrieval service. Please visit the last location you died. If you die again before retrieving them, they will be lost.</col>",
 };
 
 const coinText = (amount) => `${amount.toLocaleString("en-GB")} x Coins`;
 const amountOf = (entries) => entries.filter((entry) => entry?.amount > 0);
+/** A service's setting that may depend on the lot: Shura and Sister Senga share one attribute. */
+const forLot = (setting, lot) => (typeof setting === "function" ? setting(lot) : setting);
+/** The Nightmare's and Zulrah's older saves have [id, amount, meta?] per item. */
+const asRecord = (entry) => (Array.isArray(entry) ? { id: entry[0], amount: entry[1], ...(entry[2] && { meta: entry[2] }) } : entry);
 const copyMeta = (meta) => (meta ? JSON.parse(JSON.stringify(meta)) : null);
+
+/**
+ * Lost items as recorded: the inventory in slot order (a rune pouch in its own place), what was worn, then what came out
+ * of a container (rsprox 237/01161 from tick 18456, 229/02785). `layout` has the ids by slot.
+ */
+function carriedOrder(items, layout) {
+  if (!layout?.inventory) return items;
+  const slots = [...layout.inventory, ...layout.equipment];
+  const placed = items.map((item) => {
+    const slot = slots.indexOf(item.getId());
+    if (slot < 0) return { item, at: slots.length };
+    slots[slot] = EMPTY;
+    return { item, at: slot };
+  });
+  return placed.sort((a, b) => a.at - b.at).map(({ item }) => item);
+}
 
 /** Lost items as stacks, meta kept: two of a potion stay one entry of two, as recorded; at most 2^31-1 a stack. */
 function records(items) {
@@ -60,15 +83,18 @@ function records(items) {
 /**
  * @param {object} service
  * @param {string} service.attribute the saved items' attribute
- * @param {number} service.fee in coins
- * @param {{ unpaid: number, paid: number }} service.states the interface's varp if1 (cache enum 1753 has their titles)
- * @param {(player) => boolean} service.inside whether a death now is in the boss's area
- * @param {string} service.retrieved the line after a death that stored something
- * @param {string} [service.lostAgain] the line when another death loses what was held
- * @param {string} service.reminder the login line
+ * @param {number | (lot) => number} service.fee in coins
+ * @param {{ unpaid: number, paid: number } | (lot) => object} service.states the interface's varp if1 (cache enum 1753 has their titles)
+ * @param {(player, location) => boolean} [service.inside] whether a death now is in the boss's area; a raid has none and calls `store`
+ * @param {string | (lot) => string} [service.retrieved] the line after a death inside that stored something
+ * @param {string | (lot) => string} [service.lostAgain] the line when another death loses what was held
+ * @param {string | (lot) => string} [service.reminder] the login line, where it names the keeper
+ * @param {(player) => object} [service.details] what else a death's lot keeps (which keeper has it)
+ * @param {(player, lot) => void} [service.wiped] after a Group Ironman's leaving took some of an unpaid lot
  */
 function createItemRetrieval(service) {
-  const { attribute, fee, states } = service;
+  const { attribute } = service;
+  const feeOf = (lot) => forLot(service.fee, lot) ?? 0;
   const component = {};
   const varp = {};
   let dontAskVarbit = -1;
@@ -78,6 +104,9 @@ function createItemRetrieval(service) {
   /** { items: [{ id, amount, meta? } or null], paid }, or null when nothing is held. */
   function held(player) {
     const value = player.getAttribute?.(attribute);
+    if (Array.isArray(value?.items) && value.items.some(Array.isArray)) {
+      value.items = value.items.map(asRecord);
+    }
     return Array.isArray(value?.items) && amountOf(value.items).length > 0 ? value : null;
   }
 
@@ -92,23 +121,30 @@ function createItemRetrieval(service) {
 
   /** An unsafe death anywhere loses what is held. "item-retrieval:unsafe-death" { player } is a raid's, which isn't the engine's. */
   function lose({ player }) {
-    if (!held(player)) return;
+    const lot = held(player);
+    if (!lot) return;
     setHeld(player, null);
-    if (service.lostAgain) player.sendMessage(service.lostAgain);
+    const line = forLot(service.lostAgain, lot);
+    if (line) player.sendMessage(line);
+  }
+
+  /** Holds these items to be paid for. `lot` has what is kept with them, and the lot they join if there is one. */
+  function store(player, items, lot = {}) {
+    setHeld(player, { paid: false, ...lot, items: [...amountOf(lot.items ?? []), ...records(items)] });
   }
 
   /** Only unsafe deaths get here, those that lose nothing included. A PvP death's items are the killer's. */
   function deathDrops(event) {
     const { player, killer } = event;
     lose({ player });
-    if ((killer && killer !== player) || !service.inside(player)) return;
+    if ((killer && killer !== player) || !service.inside?.(player, event.location)) return;
     // The contents of a container the death empties go with it; StorageItems' own hook runs after this one.
     StorageDeaths.deathDrops(event);
-    const lost = records([...event.items, ...event.untradeables]);
+    const lost = carriedOrder([...event.items, ...event.untradeables], event.layout);
     event.items.length = 0;
     event.untradeables.length = 0;
-    setHeld(player, { items: lost, paid: false });
-    if (held(player)) announce(player);
+    store(player, lost, service.details?.(player));
+    if (held(player) && service.retrieved) announce(player);
   }
 
   /** Recorded the tick after "Oh dear, you are dead!". */
@@ -120,7 +156,8 @@ function createItemRetrieval(service) {
       }
       execute() {
         this.stop();
-        if (held(player)) player.sendMessage(service.retrieved);
+        const lot = held(player);
+        if (lot) player.sendMessage(forLot(service.retrieved, lot));
       }
     })());
   }
@@ -133,9 +170,17 @@ function createItemRetrieval(service) {
   }
 
   function coffer(player) {
+    if (isUltimate(player)) return 0;
     const state = { player, coffer: 0 };
     api.emitCustomEvent("gravestones:state", state);
     return Math.max(0, state.coffer || 0);
+  }
+
+  /** Ultimate Ironmen have neither a bank nor a Death's Coffer (Wiki, Death's Coffer): they pay with what they carry or left here. */
+  function isUltimate(player) {
+    const request = { player, mode: null };
+    api.emitCustomEvent("ironman:mode", request);
+    return request.mode === "ultimate";
   }
 
   function sendContents(player) {
@@ -145,7 +190,7 @@ function createItemRetrieval(service) {
     const value = present.reduce((sum, { id, amount }) => sum + Math.max(0, core.ItemDefinition.forId(id).getGrandExchangeValue?.() ?? 0) * amount, 0);
     const summary = `Stack count: <col=ffffff>${present.length}</col><br>Guide value: <col=ffffff>${value.toLocaleString("en-GB")}</col>`;
     const sender = player.getPacketSender();
-    sender.sendConfig(varp.if1, !lot ? EMPTY : lot.paid ? states.paid : states.unpaid);
+    sender.sendConfig(varp.if1, !lot ? EMPTY : forLot(service.states, lot)[lot.paid ? "paid" : "unpaid"]);
     sender.sendInventory(INV, SLOTS, entries);
     sender.sendString(present.length > 0 ? `${summary} (approximately)` : summary, component.info);
   }
@@ -168,12 +213,14 @@ function createItemRetrieval(service) {
   const storedCoins = (lot) => lot.items.filter((entry) => entry?.id === core.ItemIdentifiers.COINS);
 
   function bankedCoins(player) {
+    if (isUltimate(player)) return 0;
     const tab = core.Bank.getTabForItem(player, core.ItemIdentifiers.COINS);
     return tab == null || tab < 0 ? 0 : player.getBank(tab)?.getAmount(core.ItemIdentifiers.COINS) ?? 0;
   }
 
   /** What each source pays of the fee, or null when they can't. */
   function split(player, lot) {
+    const fee = feeOf(lot);
     const fromCoffer = Math.min(coffer(player), fee);
     const inventory = Math.min(player.getInventory().getAmount(core.ItemIdentifiers.COINS), fee - fromCoffer);
     const due = fee - fromCoffer - inventory;
@@ -187,6 +234,12 @@ function createItemRetrieval(service) {
    * off nobody answers.
    */
   function takeParts(player, parts, lines) {
+    if (isUltimate(player)) {
+      // Only carried coins can be due here (split): a Coffer filled in another mode must not be drawn on.
+      player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, parts.inventory);
+      player.getInventory().refreshItems();
+      return true;
+    }
     const taken = [];
     for (const amount of [parts.coffer, parts.inventory, parts.bank].filter((part) => part > 0)) {
       const request = { player, amount, office: false, source: null, message: null };
@@ -217,7 +270,7 @@ function createItemRetrieval(service) {
   }
 
   /** Live's line once anything but the bank paid any of it: the whole fee, and what the Coffer has left. */
-  function chargeLine(player, parts) {
+  function chargeLine(player, fee, parts) {
     if (parts.bank >= fee) return null;
     const line = `Death charges you ${coinText(fee)}.`;
     if (parts.coffer <= 0) return line;
@@ -230,6 +283,7 @@ function createItemRetrieval(service) {
    * chose not to be; a fee that Death's Coffer covers alone isn't (243/980001 t723).
    */
   function requestPayment(player, lot) {
+    const fee = feeOf(lot);
     const parts = split(player, lot);
     if (!parts) player.sendMessage(MESSAGE.cannotPay);
     else if (parts.coffer >= fee || player.getPacketSender().getVarbit?.(dontAskVarbit) === 1) pay(player, lot);
@@ -252,6 +306,7 @@ function createItemRetrieval(service) {
   }
 
   function pay(player, lot) {
+    const fee = feeOf(lot);
     const parts = split(player, lot);
     const lines = [];
     if (!parts || !takeParts(player, parts, lines)) {
@@ -259,7 +314,7 @@ function createItemRetrieval(service) {
       return;
     }
     payFromStored(lot, parts.stored);
-    lines.push(chargeLine(player, parts));
+    lines.push(chargeLine(player, fee, parts));
     lot.paid = true;
     setHeld(player, lot);
     save(player);
@@ -270,7 +325,7 @@ function createItemRetrieval(service) {
     sender.sendInterfaceScript(PAID_SCRIPT, [fee, coffer(player)]);
   }
 
-  /** Moves as much of these entries as fits into the inventory. */
+  /** Moves as much of these entries as fits into the inventory; the rest stays paid for. */
   function take(player, lot, entries) {
     const inventory = player.getInventory();
     let left = false;
@@ -285,7 +340,7 @@ function createItemRetrieval(service) {
     setHeld(player, lot);
     save(player);
     if (left) player.sendMessage(MESSAGE.full);
-    sendContents(player);
+    if (isOurs(player)) sendContents(player);
   }
 
   function button({ player }) {
@@ -348,15 +403,18 @@ function createItemRetrieval(service) {
 
   /** Logging in with items held, unless All Settings' retrieval warning is off (as the other services'). */
   function loginReminder({ player }) {
-    if (!held(player)) return;
+    const lot = held(player);
+    if (!lot) return;
     const varbit = core.CacheDefinitions.getVarbitId("option_item_retrieval_warning_disabled");
     if (varbit != null && player.getPacketSender().getVarbit?.(varbit) === 1) return;
-    player.sendMessage(service.reminder);
+    player.sendMessage(forLot(service.reminder, lot) ?? MESSAGE.reminder);
   }
 
   /** Generic read-only view of what is held (clue capacity and the like). */
   function retrievalItems({ player, items }) {
-    for (const { id, amount } of amountOf(held(player)?.items ?? [])) items.push({ itemId: id, amount });
+    const value = player.getAttribute?.(attribute);
+    if (!Array.isArray(value?.items)) return;
+    for (const { id, amount } of amountOf(value.items.map(asRecord))) items.push({ itemId: id, amount });
   }
 
   /**
@@ -367,7 +425,10 @@ function createItemRetrieval(service) {
     const lot = held(player);
     if (!lot || typeof lost !== "function") return;
     const items = lot.items.map((entry) => (entry && lost(entry.id, entry.amount) ? null : entry));
-    if (items.some((entry, slot) => entry !== lot.items[slot])) setHeld(player, { ...lot, items });
+    if (items.every((entry, slot) => entry === lot.items[slot])) return;
+    const rest = { ...lot, items };
+    if (!rest.paid) service.wiped?.(player, rest);
+    setHeld(player, rest);
   }
 
   function attach(pluginApi) {
@@ -389,7 +450,7 @@ function createItemRetrieval(service) {
     api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   }
 
-  return { attach, held, open, deathDrops, wipeForGroupIronman, fee, attribute };
+  return { attach, held, open, store, take, deathDrops, retrievalItems, wipeForGroupIronman, attribute };
 }
 
 module.exports = { createItemRetrieval };

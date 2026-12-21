@@ -84,9 +84,9 @@ const TAVERLEY = { minX: 2860, maxX: 2960, minY: 3380, maxY: 3480, levels: [0] }
 const TAVERLEY_TREE_PATCH = { minX: 2935, maxX: 2937, minY: 3437, maxY: 3439, levels: [0] };
 const FALADOR_EAST_BANK = { minX: 3006, maxX: 3020, minY: 3350, maxY: 3362, levels: [0] };
 const DWARVEN_MINE = { minX: 3005, maxX: 3070, minY: 9730, maxY: 9850, levels: [0] };
-const MINING_GUILD = { minX: 3035, maxX: 3068, minY: 9735, maxY: 9756, levels: [0] };
-// The two members' entrances are south of their north-facing doors (cache locs 30365/30366).
-const MINING_GUILD_WEST_ENTRANCE = { minX: 3019, maxX: 3019, minY: 9732, maxY: 9732, levels: [0] };
+// The guild's whole public cave, from the Falador ladders' landing (3018-3020, 9738-9740) to the Dwarven Mine door.
+const MINING_GUILD = { minX: 3016, maxX: 3055, minY: 9730, maxY: 9756, levels: [0] };
+// The members' south entrance, below its north-facing door (cache loc 30366); the west one is inside the box.
 const MINING_GUILD_SOUTH_ENTRANCE = { minX: 3043, maxX: 3043, minY: 9729, maxY: 9729, levels: [0] };
 const WARRIORS_GUILD = { minX: 2835, maxX: 2876, minY: 3533, maxY: 3560, levels: [0] };
 // The Rat Pits are underground (Wiki: Rat Pits; the Port Sarim pit about 2976,9643, below the manhole at
@@ -353,7 +353,6 @@ function bind(registry) {
   api.onNpcDialogueCondition(onDialogueCondition);
   api.onZoneEnter(WARRIORS_GUILD, onWarriorsGuildEntered);
   api.onZoneEnter(MINING_GUILD, onMiningGuildEntered);
-  api.onZoneEnter(MINING_GUILD_WEST_ENTRANCE, onMiningGuildEntered);
   api.onZoneEnter(MINING_GUILD_SOUTH_ENTRANCE, onMiningGuildEntered);
   api.onZoneEnter(PORT_SARIM_RAT_PITS, onRatPitsEntered);
 }

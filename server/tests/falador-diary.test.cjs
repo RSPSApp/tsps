@@ -272,6 +272,8 @@ test("zone entry tasks check the guild helmet and credit the rat pits", () => {
   const helmet = { [core.Equipment.HEAD_SLOT]: { getId: () => 12013 } };
   assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3048, 9755), ["enter-the-mining-guild-wearing-a-prospector-helm"]);
   assert.deepEqual(zoneEnter(player(), 3048, 9755), []);
+  // Down the ladder from Falador, as well as through the Dwarven Mine door.
+  assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3021, 9739), ["enter-the-mining-guild-wearing-a-prospector-helm"]);
   assert.deepEqual(zoneEnter(player(), 2860, 3546), ["enter-the-warriors-guild"]);
   // Wiki (Rat Pits): the pit is underground; walking the street over it is no visit.
   assert.deepEqual(zoneEnter(player(), 3018, 3232), []);
@@ -316,12 +318,14 @@ test("a full inventory cannot claim security-book progress", () => {
 
 test("outside guild doors cannot award entry tasks", () => {
   const helmet = { [core.Equipment.HEAD_SLOT]: { getId: () => 12013 } };
+  // The Dwarven Mine side of the guild's door at 3046,9756. Inside it the whole cave is the guild, up to and past
+  // the members' doors at 3019,9732 and 3043,9729.
   assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3046, 9757), []);
   assert.deepEqual(zoneEnter(player(), 2877, 3546), []);
   assert.deepEqual(zoneEnter(player({ equipment: helmet }), 3046, 9756), [plugin._test.TASK.miningGuild]);
   assert.deepEqual(zoneEnter(player(), 2876, 3546), [plugin._test.TASK.warriorsGuild]);
   for (const [x, y] of [[3019, 9732], [3043, 9729]]) {
-    assert.deepEqual(zoneEnter(player({ equipment: helmet }), x, y + 1), []);
+    assert.deepEqual(zoneEnter(player({ equipment: helmet }), x, y + 1), [plugin._test.TASK.miningGuild]);
     assert.deepEqual(zoneEnter(player({ equipment: helmet }), x, y), [plugin._test.TASK.miningGuild]);
   }
 });

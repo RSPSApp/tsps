@@ -77,6 +77,7 @@
 **Loot** (Wiki; the announcements are captured):
 - **Top damage dealer:** an Ancient emblem or totem (**50/50 is ours**), plus two rolls on the revenant dragon's table (without its ether).
 - **Everyone else who hurt it:** a Blighted super restore(4) and 2 of one blighted food, under them.
+- **Amulet of avarice:** the top damage dealer's own amulet notes the main-table items of its two dragon-table rolls, as for any revenant; the emblem or totem, the secondary supply and unique rolls and the others' supplies stay unnoted (rsprox_transcripts/235/03393.txt tick 172 and 03396.txt tick 635: noted bracelet and runes beside an unnoted emblem or totem, sacks and supplies).
 - **Announcements:** every participant sees each drop: "<col=005f00>{name} received a drop: {2 x }{item}</col> <col=106f10>(Revenant maledictus)</col>".
 
 **Amulet of avarice and Forinthry surge** (`Avarice.Revenants.js`, Wiki):

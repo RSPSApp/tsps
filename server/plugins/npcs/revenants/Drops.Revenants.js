@@ -111,6 +111,12 @@ function pick(random, rows, total, weightOf) {
 }
 
 /**
+ * Whether an amulet of avarice notes this roll: all but the secondary supply roll and the uniques
+ * (Wiki: Amulet of avarice). The Revenant maledictus' loot follows the same rule.
+ */
+const avariceNotes = (drop) => drop.rollGroup !== "secondary" && drop.rollGroup !== "unique";
+
+/**
  * Rolls one kill. `combat` is the revenant's combat level. Returns [{ itemId, amount, noted, rollGroup? }]
  * with the ether first. A killer who already owns a looting bag gets no second one.
  */
@@ -160,4 +166,4 @@ function rollDrops({ npcId, combat, skulled = false, onTask = false, ownsLooting
   return drops;
 }
 
-module.exports = { rollDrops, thresholds, UNIQUES, ARTEFACTS, MAIN, BLIGHTED, MAIN_TOTAL };
+module.exports = { rollDrops, avariceNotes, thresholds, UNIQUES, ARTEFACTS, MAIN, BLIGHTED, MAIN_TOTAL };

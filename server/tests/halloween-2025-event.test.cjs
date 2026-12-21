@@ -138,6 +138,34 @@ test("the window installs the event scene and closing restores the original map"
   setActive(false);
 });
 
+// rsprox_transcripts/241/900136.txt t219: what live unlocks besides items, with its lines, in its order.
+const HALLOWEEN_EXTRAS = [
+  "You've unlocked an emote: <col=ef1020>Scared</col>",
+  "You've unlocked an emote: <col=ef1020>Zombie Hand</col>",
+  "You've unlocked an emote: <col=ef1020>Hypermobile Drinker</col>",
+  "You've unlocked <col=ef1020>new skin colours</col> from the Makeover Mage.",
+  "You've unlocked the <col=ef1020>Deathly Mansion</col> wallkit option for your player-owned house.",
+  "You've unlocked an emote: <col=ef1020>Trick</col>",
+  ...["Venenatis", "Verzik", "Sarachnis", "Old spider"].map(name => `You've unlocked a variant for your spider hat: <col=ef1020>${name}</col>`),
+];
+const extrasSaid = messages => messages.filter(message => /^You've unlocked (an emote|<col|the <col|a variant)/.test(message));
+const EXTRA_VARBITS = ["emote_terrified", "emote_zombie_hand", "emote_ash", "emote_trick",
+  "hw23_reward_received_4", "hw23_reward_received_5", "hw23_reward_received_6", "hw23_reward_received_7"];
+const extraVarbits = player => EXTRA_VARBITS.map(name => player.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(name)));
+/** Whether the Estate agent's own Redecorate menu offers Deathly mansion (a locked style is grey). */
+function mansionOffered(t, player) {
+  require("../plugins/skills/construction/House.Construction").houseStateFor(player).owned = true;
+  let rows = [];
+  const menu = t.mock.method(require("../plugins/skills/construction/Menu.Construction"), "openMenu", (_player, _title, list) => { rows = list; });
+  const at = player.getLocation(), agent = core.NPC.create(core.NpcIdentifiers.ESTATE_AGENT, at.clone());
+  const clickType = agent.getCurrentDefinition(player).getActions().indexOf("Redecorate") + 1;
+  PM.emitNpcInteraction({ player, npc: agent, npcId: agent.getId(), clickType, action: "Redecorate", handled: false });
+  menu.mock.restore();
+  const row = rows.find(label => label.includes("Deathly mansion"));
+  assert.ok(row, "the menu lists Deathly mansion");
+  return !row.startsWith("<col=");
+}
+
 test("the whole Spook-a-thon runs through native dialogue, once per account", async t => {
   setActive(true);
   t.after(() => setActive(false));
@@ -182,8 +210,16 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
 
   // Diango wants three Halloween items worn; the 2024 cosmetics do not count.
   f.player.getEquipment().setItem(0, new core.Item(core.CacheDefinitions.getObjId("hw24_scarecrow"), 1));
+  const skinUnlocks = () => core.Appearance.SKIN_UNLOCKS.map(unlock => f.player.getAttribute(unlock.attribute) === true);
+  assert.deepEqual(skinUnlocks(), [false, false, false]);
+  assert.deepEqual(extraVarbits(f.player), EXTRA_VARBITS.map(() => 0));
+  assert.equal(mansionOffered(t, f.player), false);
   await talk(f, diango, [1]);
   assert.equal(stage(f), STAGE.DECORATED, "no lantern without three Halloween items");
+  assert.deepEqual(extrasSaid(f.messages), HALLOWEEN_EXTRAS, "unlocked with the earlier items, partway through the event");
+  assert.deepEqual(extraVarbits(f.player), EXTRA_VARBITS.map(() => 1));
+  assert.deepEqual(skinUnlocks(), [true, true, true], "the Makeover Mage's Halloween skin colours (Wiki, Makeover)");
+  assert.equal(mansionOffered(t, f.player), true);
   tick(2);
   assert.ok(interfaceOpen(f, "rareitems_diango"), "Diango's holiday items stay open after his conversation");
   f.player.closeInterruptibleInterfaces();
@@ -198,13 +234,11 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   // Holding the lantern in the inventory is not enough for the judging.
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.LANTERN);
-  const skinUnlocks = () => core.Appearance.SKIN_UNLOCKS.map(unlock => f.player.getAttribute(unlock.attribute) === true);
-  assert.deepEqual(skinUnlocks(), [false, false, false]);
   f.player.getInventory().delete(new core.Item(lantern, 1));
   f.player.getEquipment().setItem(3, new core.Item(lantern, 1));
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.COMPLETE);
-  assert.deepEqual(skinUnlocks(), [true, true, true], "the Makeover Mage's Halloween skin colours (Wiki, Makeover)");
+  assert.deepEqual(extrasSaid(f.messages), HALLOWEEN_EXTRAS, "announced once");
   for (const symbol of ["hw25_grim_reaper_top", "hw25_grim_reaper_bottoms", "hw25_grim_reaper_gloves", "hw25_chair_obj_reward"]) {
     assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId(symbol)), 1, symbol);
   }
@@ -223,6 +257,29 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId("cert_pumpkin")), 2, "never twice");
   assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId("hw25_grim_reaper_top")), 1, "no re-award");
   assert.deepEqual(f.player.getAttribute("events:completions"), ["halloween-2025", "halloween-2025-tradeables"]);
+});
+
+test("a save already past Diango gets the emotes, the house style and the hat variants on login, and keeps them", t => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  for (const changes of [{ stage: STAGE.COMPLETE }, { stage: STAGE.LANTERN, diangoIntro: true }]) {
+    const f = fixture(t);
+    setProgress(f, changes);
+    PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.deepEqual(extraVarbits(f.player), EXTRA_VARBITS.map(() => 1));
+    assert.equal(mansionOffered(t, f.player), true);
+    assert.deepEqual(extrasSaid(f.messages), [], "nothing is announced at login");
+    const again = fixture(t);
+    PlayerSave.fromPlayer(f.player).applyToPlayer(again.player);
+    again.player.setAttribute(Progress.PROGRESS_ATTRIBUTE, Progress.initial());
+    PM.emitPlayerLogin({ player: again.player, username: again.player.getUsername() });
+    assert.deepEqual(extraVarbits(again.player), EXTRA_VARBITS.map(() => 1), "saved, not only sent");
+    assert.equal(mansionOffered(t, again.player), true);
+  }
+  const fresh = fixture(t);
+  setProgress(fresh, { stage: STAGE.DECORATED });
+  PM.emitPlayerLogin({ player: fresh.player, username: fresh.player.getUsername() });
+  assert.deepEqual(extraVarbits(fresh.player), EXTRA_VARBITS.map(() => 0));
+  assert.equal(mansionOffered(t, fresh.player), false);
 });
 
 test("claims made before EventScheduler kept completions are imported on login", t => {

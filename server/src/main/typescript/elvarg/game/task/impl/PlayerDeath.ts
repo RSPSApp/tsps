@@ -79,10 +79,10 @@ export class PlayerDeathTask extends Task {
                             deathPosition
                         );
                     }
+                    // Moved drops lie in the open world, not in the area the player died in.
+                    const dropArea = bones.location !== deathPosition ? null : undefined;
                     if (this.loseItems) {
-                        // Moved drops lie in the open world, not in the area the player died in.
-                        const moved = bones.location !== deathPosition;
-                        this.itemsToKeep = PlayerDeathTask.dropItems(this.player, this.killer, bones.location, moved ? null : undefined);
+                        this.itemsToKeep = PlayerDeathTask.dropItems(this.player, this.killer, bones.location, dropArea);
                     }
                     // Restore the player's default attributes (such as stats)..
                     this.player.resetAttributes();
@@ -102,7 +102,8 @@ export class PlayerDeathTask extends Task {
 
                     // If the player lost items, the ones a death keeps come back.
                     if (this.loseItems) {
-                        PlayerDeathTask.returnKeptItems(this.player, this.itemsToKeep);
+                        PlayerDeathTask.returnKeptItems(this.player, this.itemsToKeep, () =>
+                            PlayerDeathTask.floorSpot(this.player, this.killer, bones.location, dropArea));
                         this.itemsToKeep = [];
                     }
 
@@ -198,6 +199,7 @@ export class PlayerDeathTask extends Task {
             player.getInventory().getValidItems().concat(player.getEquipment().getValidItems()));
         const droppedItems: Item[] = [];
         const lostUntradeables: Item[] = [];
+        const extras: Item[] = [];
         const layout = PlayerDeathTask.slotLayout(player);
         let dropped = false;
         let pluginHandledDrop = false;
@@ -224,7 +226,10 @@ export class PlayerDeathTask extends Task {
             // floor, as the rest are, or kept where the death keeps everything.
             for (const extra of deathDropEvent.extraDrops) {
                 if (PlayerDeathTask.keepsEverything(player)) itemsToKeep.push(extra);
-                else droppedItems.push(extra);
+                else {
+                    droppedItems.push(extra);
+                    extras.push(extra);
+                }
             }
             if (handled) {
                 pluginHandledDrop = true;
@@ -269,6 +274,7 @@ export class PlayerDeathTask extends Task {
                 location: position,
                 items: droppedItems,
                 untradeables: lostUntradeables,
+                extras,
                 layout,
             });
             if (droppedItems.length + lostUntradeables.length < before) {
@@ -278,12 +284,13 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
+        const floor = droppedItems.length > 0 ? PlayerDeathTask.floorSpot(player, killer, position, dropArea) : null;
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
             // deathpile); the options are generic so the mode plugin owns the policy.
             const options: { despawnDelay?: number } = {};
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
-            const groundItem = ItemOnGroundManager.registerLocation(owner, item, position, dropArea, {
+            const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, floor.area, {
                 despawnDelay: options.despawnDelay,
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
@@ -334,8 +341,28 @@ export class PlayerDeathTask extends Task {
         return query.owner ?? player;
     }
 
-    /** The items a death let the player keep, back in the inventory; what has no room is dropped, never lost. */
-    public static returnKeptItems(player: Player, items: Item[]): void {
+    /**
+     * Where a death at `position` leaves what it drops on the floor. `player-death:floor-location`
+     * { player, location, tile }: a plugin may put a PvM death's on another tile of the open world (outside an
+     * instance that goes with the player). Drops already moved (`area` given) stay put.
+     */
+    private static floorSpot(player: Player, killer: Player | null | undefined, position: Location,
+        area?: PrivateArea | null): { position: Location; area?: PrivateArea | null } {
+        if (area !== undefined || (killer && killer !== player)) return { position, area };
+        const floor: { player: Player; location: Location; tile: { x: number; y: number; z: number } | null } =
+            { player, location: position, tile: null };
+        PluginManager.emitCustomEvent("player-death:floor-location", floor);
+        if (!floor.tile) return { position, area };
+        return { position: new Location(floor.tile.x, floor.tile.y, floor.tile.z), area: null };
+    }
+
+    /**
+     * The items a death let the player keep, back in the inventory; what has no room is dropped, never lost: at
+     * `spot` (a death's own, `floorSpot`), else where the player stands.
+     */
+    public static returnKeptItems(player: Player, items: Item[],
+        spot: () => { position: Location; area?: PrivateArea | null } = () => ({ position: player.getLocation() })): void {
+        let floor: { position: Location; area?: PrivateArea | null } | null = null;
         const worn = player.getEquipment?.().getItems() ?? [];
         for (const it of items) {
             if (worn.includes(it)) continue;
@@ -343,7 +370,8 @@ export class PlayerDeathTask extends Task {
             if (player.getInventory().canTake(item)) {
                 player.getInventory().addItem(item);
             } else {
-                ItemOnGroundManager.registerLocation(player, item, player.getLocation());
+                floor ??= spot();
+                ItemOnGroundManager.registerLocation(player, item, floor.position, floor.area);
             }
         }
     }

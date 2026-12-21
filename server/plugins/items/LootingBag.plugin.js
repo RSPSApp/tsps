@@ -78,6 +78,8 @@ const MESSAGE = {
   NO_TELEGRAB: "You can't telegrab a looting bag.",
 };
 const pendingDeaths = new WeakMap();
+/** Items a PvM death took out of a bag. */
+const fromBag = new WeakSet();
 const depositing = new WeakSet();
 
 let api = null;
@@ -609,10 +611,32 @@ function neverKeepBag(event) {
   if (isBag(event.item)) event.keep = false;
 }
 
+/**
+ * A death destroys the bag. Killed by a player, its contents wait for giveToKiller. Any other death loses them with the
+ * rest of what it drops (`extraDrops`): to the grave, in the Wilderness food and potions too (Wiki, Looting bag: "all of
+ * its contents will go to the player's gravestone"), or to the floor where there is no
+ * grave (an Ultimate Ironman's), outside an instance.
+ */
 function dropOnDeath(event) {
   if (!isBag(event.item)) return;
-  pendingDeaths.set(event.player, { items: bagItems(event.item), location: event.location });
+  const { player, killer } = event;
+  if (killer && killer !== player) {
+    pendingDeaths.set(player, { items: bagItems(event.item), location: event.location });
+  } else {
+    if (!event.shouldDropItems) return; // a death that keeps everything keeps the bag as it is
+    for (const { id, amount, meta } of bagItems(event.item)) {
+      if (!PlayerDeathTask.allowsLoot(player, killer, id)) continue;
+      const item = new Item(id, amount, meta);
+      fromBag.add(item);
+      event.extraDrops.push(item);
+    }
+  }
   event.handled = true;
+}
+
+/** `gravestones:survives-wilderness`: the grave takes a bag's food and potions there, which it otherwise deletes. */
+function answerSurvivesWilderness(query) {
+  if (fromBag.has(query.item)) query.survives = true;
 }
 
 function giveToKiller({ killer, victim }) {
@@ -690,6 +714,7 @@ module.exports = {
     api.onShouldKeepItemOnDeath(neverKeepBag);
     api.onPlayerDeathItemDrop(dropOnDeath);
     api.onPlayerDefeated(giveToKiller);
+    api.onCustomEvent("gravestones:survives-wilderness", answerSurvivesWilderness);
   },
   _test: { bagItems, canStore, isBag, ownsBag, store, storeLoot, depositChoices, room, valueText, settings, settingClicked, sendSettings, STORE_ALL_ATTRIBUTE, SKIP_SUPPLIES_ATTRIBUTE },
 };

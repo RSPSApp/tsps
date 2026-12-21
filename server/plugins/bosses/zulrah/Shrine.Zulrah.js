@@ -23,6 +23,7 @@ const Access = require("./Access.Zulrah");
 const CombatAchievements = require("./CombatAchievements.Zulrah");
 const Fight = require("./Fight.Zulrah");
 const { MeleeSnakeling, MagicSnakeling } = require("./Hazards.Zulrah");
+const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
@@ -282,24 +283,38 @@ function onlyWhenSurfaced(event) {
 const heldDeathCycle = new WeakMap();
 
 function holdForPriestess(event) {
-  const { player, item } = event;
-  const atShrine = Fight.fightOf(player) != null || Shared.inShrine(player.getLocation());
-  if (!atShrine) {
+  const { player } = event;
+  if (!diesAtShrine(player)) {
     if (event.shouldDropItems && heldItems(player)) {
       player.setAttribute(Shared.ATTR.RETRIEVAL, null);
     }
     return;
   }
   if (!event.dropEligible) return;
+  hold(player, event.item);
+  event.handled = true;
+}
+
+/** A looting bag's contents and the like, which holdForPriestess never sees. They come last, the Wiki's order. */
+function holdExtras(event) {
+  if (!diesAtShrine(event.player)) return;
+  for (const item of takeExtras(event)) hold(event.player, item);
+}
+
+function diesAtShrine(player) {
+  return Fight.fightOf(player) != null || Shared.inShrine(player.getLocation());
+}
+
+function hold(player, item) {
   // A new death here (Zulrah's deaths are unsafe): what she held from the last one is lost (Wiki, Zulrah: "permanently
   // lost if the player dies an unsafe death before reclaiming them"), as Nex's chest does. The items came on top of it.
   const cycle = Shared.core().World.getProcessCycle();
   const newDeath = heldDeathCycle.get(player) !== cycle;
   heldDeathCycle.set(player, cycle);
   const held = (!newDeath && heldItems(player)) || { items: [], paid: false };
-  held.items.push([item.getId(), item.getAmount()]);
+  const meta = item.getMeta?.();
+  held.items.push(meta ? [item.getId(), item.getAmount(), JSON.parse(JSON.stringify(meta))] : [item.getId(), item.getAmount()]);
   player.setAttribute(Shared.ATTR.RETRIEVAL, held);
-  event.handled = true;
 }
 
 /** Whether what she holds came from the death being handled now (its items were taken this cycle). */
@@ -352,7 +367,7 @@ function isUltimateIronman(player) {
 }
 
 function retrievalEntries(held) {
-  return held.items.map(([id, amount]) => ({ id, amount }));
+  return held.items.map(([id, amount, meta]) => (meta ? { id, amount, meta } : { id, amount }));
 }
 
 function isRetrievalOpen(player) {
@@ -400,13 +415,13 @@ function openRetrieval(player, held) {
 }
 
 function takeRetrievalEntry(player, entry) {
-  const [id, amount] = entry;
+  const [id, amount, meta = null] = entry;
   const { Item } = Shared.core();
   const inventory = player.getInventory();
-  const item = new Item(id, amount);
+  const item = new Item(id, amount, meta);
   const moved = Math.min(amount, inventory.getAddableAmount(item));
   if (moved <= 0) return false;
-  inventory.add(new Item(id, moved), false);
+  inventory.add(new Item(id, moved, meta), false);
   entry[1] -= moved;
   return true;
 }
@@ -530,6 +545,7 @@ module.exports = function registerZulrahShrine(api) {
   api.onNpcHitModify(capDamage);
   api.onCanAttack(onlyWhenSurfaced);
   api.onPlayerDeathItemDrop(holdForPriestess);
+  api.onPlayerDeathDrops(holdExtras);
   api.onPlayerDeath(announceHeld);
   api.onCustomEvent("player:died", loseUnclaimed);
 };

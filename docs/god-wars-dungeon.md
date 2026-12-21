@@ -82,7 +82,7 @@ The cache's door is a multiloc on varbit `godwars_entrance` (11708): 0 shows Ope
 
 ### Private chambers
 
-A `TemplatedInstanceArea` per player, a copy of the cache map around the chamber on every plane, unturned, as captured for Bandos (13x9 chunks from chunk 352, 663). The other three use a box of the same size around their chamber. The general and bodyguards spawn from `npc-spawns.json`'s rows in the chamber and come back 150 ticks after they die. Leaving by the door or the altar, teleporting, dying or logging out ends the chamber; logging out (or a server stop) leaves the player outside the door.
+A `TemplatedInstanceArea` per player, a copy of the cache map around the chamber on every plane, unturned, as captured for Bandos (13x9 chunks from chunk 352, 663). The other three use a box of the same size around their chamber. The general and bodyguards spawn from `npc-spawns.json`'s rows in the chamber and come back 150 ticks after they die. Leaving by the door or the altar, teleporting, dying or logging out ends the chamber; logging out (or a server stop) leaves the player outside the door. A death leaves the grave outside the door, as in the shared chamber ([gravestones.md](gravestones.md#deaths-in-an-instance)).
 
 ### Shared chambers
 

@@ -13,6 +13,7 @@
  */
 const Common = require("./Common.Yama");
 const Domain = require("./Domain.Yama");
+const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
 
 const COINS = 995;
 const FIRST_TIME = "standard-dialogue-first-time";
@@ -83,7 +84,7 @@ function metaOf(item) {
 
 /** A death in the domain: what would drop stays with the Voice. Elsewhere, an unsafe death loses it. */
 function holdForVoice(event) {
-  const { player, item } = event;
+  const { player } = event;
   if (!Domain.sessionOf(player)) {
     if (event.shouldDropItems && heldItems(player)) {
       player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, null);
@@ -92,6 +93,17 @@ function holdForVoice(event) {
     return;
   }
   if (!event.dropEligible) return;
+  hold(player, event.item);
+  event.handled = true;
+}
+
+/** A looting bag's contents and the like, which holdForVoice never sees. */
+function holdExtras(event) {
+  if (!Domain.sessionOf(event.player)) return;
+  for (const item of takeExtras(event)) hold(event.player, item);
+}
+
+function hold(player, item) {
   const existing = heldItems(player);
   const held = existing ?? { items: [], paid: false };
   // Yama's discount is fixed at the death, as the grave's is (graveByVoice); a merge keeps the greater multiplier,
@@ -103,7 +115,6 @@ function holdForVoice(event) {
   held.paid = false;
   held.announce = true;
   player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, held);
-  event.handled = true;
 }
 
 /** Yama's discount for a death now: 75% off until the player has 10 successes (Wiki), else none. */
@@ -208,6 +219,7 @@ function attachVoice(api) {
   api.onCustomEvent("npc-dialogue:action", enterFromChat);
   api.onNpcInteraction("Voice of Yama", { "Talk-to": talkToVoice, Travel: travel, Join: join });
   api.onPlayerDeathItemDrop(holdForVoice);
+  api.onPlayerDeathDrops(holdExtras);
   api.onCustomEvent("gravestones:grave-location", graveByVoice);
 }
 

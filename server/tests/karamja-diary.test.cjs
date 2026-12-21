@@ -172,12 +172,23 @@ test("cooked spider on stick or shaft, and thoroughly cooked karambwan", () => {
   assert.equal(done(poor).has("cook-a-karambwan-thoroughly"), false);
 });
 
-test("teak, mahogany, karambwan, oomlie wrap and nature runes", () => {
+test("teak and mahogany count only on Karamja (#8882)", () => {
+  const chop = (player) => {
+    emit("woodcutting:success", { player, logId: core.ItemIdentifiers.TEAK_LOGS });
+    emit("woodcutting:success", { player, logId: core.ItemIdentifiers.MAHOGANY_LOGS });
+    return ["cut-a-log-from-a-teak-tree", "cut-a-log-from-a-mahogany-tree"].map((task) => done(player).has(task));
+  };
+  // The Hardwood Grove in Tai Bwo Wannai and the Kharazi Jungle.
+  assert.deepEqual(chop(playerAt(2823, 3084)), [true, true]);
+  assert.deepEqual(chop(playerAt(2830, 2910)), [true, true]);
+  // Teaks and mahoganies elsewhere: Ape Atoll, Castle Wars, Uzer, Fossil Island, Prifddinas.
+  for (const [x, y] of [[2772, 2701], [2333, 3048], [3510, 3073], [3712, 3833], [3290, 6120]]) {
+    assert.deepEqual(chop(playerAt(x, y)), [false, false], `${x},${y}`);
+  }
+});
+
+test("karambwan, oomlie wrap and nature runes", () => {
   const player = playerAt(3000, 3000);
-  emit("woodcutting:success", { player, logId: core.ItemIdentifiers.TEAK_LOGS });
-  emit("woodcutting:success", { player, logId: core.ItemIdentifiers.MAHOGANY_LOGS });
-  assert.ok(done(player).has("cut-a-log-from-a-teak-tree"));
-  assert.ok(done(player).has("cut-a-log-from-a-mahogany-tree"));
 
   emit("fishing:success", { player, itemId: core.ItemIdentifiers.RAW_KARAMBWAN });
   assert.ok(done(player).has("catch-a-karambwan"));

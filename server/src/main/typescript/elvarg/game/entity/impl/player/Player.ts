@@ -520,6 +520,19 @@ export class Player extends Mobile {
     /** An arrival-step animation held for one cycle (see performAnimation). */
     private arrivalAnimation: Animation | null = null;
 
+    isArrivalAnimation(request: Animation): boolean {
+        return this.arrivalAnimation === request;
+    }
+
+    /** Use a distinct Animation instance per action. Never reset a newer action. */
+    cancelOwnedAnimation(request: Animation): void {
+        if (this.isArrivalAnimation(request)) {
+            this.arrivalAnimation = null;
+        } else if (!this.arrivalAnimation && this.isLastAppliedAnimation(request)) {
+            this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        }
+    }
+
     /**
      * OSRS p_arrivedelay, applied globally: the client drops a priority-1 seq
      * (skilling loops) that lands in the same update as a step, so one started on

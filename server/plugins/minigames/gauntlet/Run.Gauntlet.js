@@ -177,13 +177,33 @@ function hitHunllef(event) {
   event.npc?.__gauntletHunllef?.onHit(event.hit);
 }
 
-/** Killing the Hunllef completes the run. */
+/**
+ * The Hunllef's death animation does not wait for it to stand still, as another NPC's would: live
+ * plays it with the killing hit in both recorded kills (rsprox 3285 ticks 2348 and 3413), sooner
+ * than a death that waits could come. The Echo's is the same (docs/echo-corrupted-hunllef.md).
+ */
+function hunllefDying(event) {
+  if (event.npc?.__gauntletHunllef) event.animateAtOnce = true;
+}
+
+/** How long the Hunllef's death form stays, and how long after it appears the run's times are told. */
+const DEATH_FORM_TICKS = 3;
+const TIMES_AFTER_DEATH_FORM = 1;
+
+/**
+ * Killing the Hunllef completes the run. Live (rsprox 3285 ticks 2348-2355 and 3413-3420): its
+ * death animation, 3 ticks later its death form (here as its death delay ends: npc-combat-defs),
+ * the times a tick after that, the Hunllef gone 3 ticks after the form, and the lobby the tick
+ * after (RunState.end).
+ */
 function hunllefDied(event) {
   const fight = event.npc?.__gauntletHunllef;
   if (!fight || fight.run.stage !== "boss") return;
   if (fight.run.echo) return require("./Echo.Gauntlet").died(event, fight);
   fight.stop();
-  Shared.later(fight.run, 2, () => fight.run.end("completed"));
+  fight.deathForm();
+  event.remains = { ticks: DEATH_FORM_TICKS };
+  Shared.later(fight.run, TIMES_AFTER_DEATH_FORM, () => fight.run.end("completed"));
 }
 
 /** The start room is safe: nothing attacks into it (Near-Reality keeps monsters out too). */
@@ -241,6 +261,7 @@ module.exports = function registerGauntletRun(api) {
   api.onCanAttack(safeStartRoom);
   api.onCanAttack(scriptedDontAttack);
   api.onNpcHitModify(hitHunllef);
+  api.onNpcBeforeDeath(hunllefDying);
   api.onNpcDeath(hunllefDied);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogout(logout);

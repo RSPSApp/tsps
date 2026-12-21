@@ -27,6 +27,16 @@ const NO_ROOM_TEXT = "You don't have enough inventory space.";
 const ANIMATION = { FILL: 827, COOK: 896, GRIND: 364, MIX: 363 };
 /** synth_sound 2577 with each cooked fish (rsprox captures). */
 const COOK_SOUND = 2577;
+/** synth_sound 2609 (tap_fill) with each vial filled (rsprox 3276 tick 10090). */
+const FILL_SOUND = 2609;
+/** synth_sound 8 (eyeglo_bowl_ring) as the bowl makes something (rsprox 3276 tick 10079). */
+const BOWL_SOUND = 8;
+/** Clientscript 2046's first argument at the singing bowl (rsprox 3276 tick 10075). */
+const BOWL_MENU_MODE = 22;
+/** Shards the menu's largest quantity counts for each one made. */
+const BOWL_MAX_SHARDS_EACH = 10;
+/** The chatbox's filterable game channel: live sends the bowl's and the water pump's lines on it. */
+const SPAM_CHAT_TYPE = 105;
 /** The first fish is two ticks after the player reaches the range (rsprox captures). */
 const FIRST_COOK_TICKS = 2;
 /** Wiki (Paddlefish): the range's low and high values out of 256. */
@@ -52,6 +62,11 @@ function has(player, id) {
 
 function count(player, id) {
   return player.getInventory().getAmount(id);
+}
+
+/** A line the player's game filter may hide. */
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(SPAM_CHAT_TYPE, text);
 }
 
 function animate(player, id) {
@@ -124,7 +139,8 @@ function fillVials(event) {
     player.getInventory().delete(items.vial, 1);
     player.getInventory().adds(items.waterVial, 1);
     player.getInventory().refreshItems();
-    player.sendMessage("You fill a crystal vial with water.");
+    spam(player, "You fill a crystal vial with water.");
+    player.getPacketSender().sendSound(FILL_SOUND, 1, 0);
     return true;
   });
   return true;
@@ -182,18 +198,39 @@ function singCrystal(event) {
   return true;
 }
 
+/** Whether the player holds what one of `recipe` takes (a worn piece counts towards its own upgrade). */
+function canAfford(player, recipe, items) {
+  return count(player, items.shards) >= recipe.shards
+    && recipe.needs.every(([id, need]) => count(player, id) + (equipmentSlotOf(player, id) >= 0 ? 1 : 0) >= need);
+}
+
+/**
+ * The most the bowl's menu lets the player ask for: the free inventory slots or the paddlefish
+ * held, whichever is more, and no more than the shards pay for at 10 each (all 27 menus of
+ * rsprox 3285, e.g. 9 with nine slots free, 21 with four free and 21 paddlefish, 10 with 15 free
+ * and 101 shards).
+ */
+function bowlMax(player, items) {
+  const most = Math.max(player.getInventory().getFreeSlots(), count(player, items.paddlefish));
+  return Math.max(1, Math.min(most, Math.floor(count(player, items.shards) / BOWL_MAX_SHARDS_EACH)));
+}
+
+/** The bowl is the start room's, so it is out of reach once the fight has the player: through the barrier, or dragged in. */
+const atBowl = (player, run) => Run.runInside(player) === run && run.stage === "prep";
+
+/** The bowl's make menu as live sends it (rsprox 3276 tick 10075): the quantity opens on 1 each time. */
 function openBowl(player, run) {
   const { CreationMenu } = Shared.core();
   const recipes = Items.bowlRecipes(run.mode, (id) => has(player, id));
   player.getPacketSender().sendCreationMenu(new CreationMenu("What would you like to make?",
     recipes.map((recipe) => recipe.id), {
       execute: (id, amount) => sing(player, run, recipes.find((recipe) => recipe.id === id), amount),
-    }));
+    }, { mode: BOWL_MENU_MODE, maxAmount: bowlMax(player, itemsOf(run)), lastAmount: 1 }));
 }
 
 /** Makes up to `amount` of a recipe (gear one at a time); each takes its materials and shards. */
 function sing(player, run, recipe, amount) {
-  if (!recipe || Run.runInside(player) !== run) return;
+  if (!recipe || !atBowl(player, run)) return;
   const { Skill, Item } = Shared.core();
   const items = itemsOf(run);
   const times = recipe.gear ? 1 : Math.max(1, amount);
@@ -201,9 +238,7 @@ function sing(player, run, recipe, amount) {
   let changedSlot = -1;
   let noRoom = false;
   for (; made < times; made++) {
-    const affordable = count(player, items.shards) >= recipe.shards
-      && recipe.needs.every(([id, need]) => count(player, id) + (equipmentSlotOf(player, id) >= 0 ? 1 : 0) >= need);
-    if (!affordable) break;
+    if (!canAfford(player, recipe, items)) break;
     if (!roomFor(player, recipe, items)) {
       noRoom = true;
       break;
@@ -239,11 +274,18 @@ function sing(player, run, recipe, amount) {
   player.getEquipment().refreshItems();
   if (made === 0) {
     if (noRoom) player.sendMessage(NO_ROOM_TEXT);
-    else Shared.statement(player, "You do not have the materials required to make that.");
+    // The menu comes back as the box is continued (rsprox 3276 ticks 10152-10155 and 10169-10171).
+    else Shared.statement(player, "You do not have the materials required to make that.", () => {
+      if (atBowl(player, run)) openBowl(player, run);
+    });
     return;
   }
   if (changedSlot >= 0) refreshGear(player, changedSlot);
-  player.sendMessage("With the help of the crystal bowl, you sing a beautiful song and shape the crystals.");
+  spam(player, "With the help of the crystal bowl, you sing a beautiful song and shape the crystals.");
+  player.getPacketSender().sendSound(BOWL_SOUND, 1, 0);
+  // The menu comes straight back in the same tick (rsprox 3276 tick 10079), for as long as there is
+  // something left to make (Wiki, 8 August 2019: "provided you have the ingredients to create other items").
+  if (Items.bowlRecipes(run.mode, (id) => has(player, id)).some((next) => canAfford(player, next, items))) openBowl(player, run);
 }
 
 /** Whether one more of `recipe` has somewhere to go: a free slot, the worn piece it upgrades, or a slot its inputs free. */

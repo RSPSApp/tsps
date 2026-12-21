@@ -116,8 +116,10 @@ function fakePlayer() {
   const attributes = new Map();
   const varbits = new Map();
   const inventory = fakeInventory();
+  const sounds = [];
+  const areaSounds = [];
   const p = {
-    location: new Location(2213, 3056, 0), area: null, messages: [], statements: [], damage: [], target: null,
+    location: new Location(2213, 3056, 0), area: null, messages: [], statements: [], damage: [], sounds, areaSounds, target: null,
     dialogueActive: true, hp: 99, inventory,
     isPlayer: () => true,
     isNpc: () => false,
@@ -125,6 +127,7 @@ function fakePlayer() {
     getAsPlayer: () => p,
     isRegistered: () => true,
     getLocation: () => p.location,
+    getSize: () => 1,
     moveTo(location) { p.location = location; },
     getArea: () => p.area,
     setArea(area) { p.area = area; },
@@ -146,6 +149,8 @@ function fakePlayer() {
         getVarbit: (id) => varbits.get(id) ?? 0,
         getVarp: () => 0,
         sendSubInterface: () => sender,
+        sendSound: (id, volume, delay) => { sounds.push({ id, volume, delay }); return sender; },
+        sendAreaSound: (id, x, y, z, loops, delay, radius) => { areaSounds.push({ id, x, y, z, loops, delay, radius }); return sender; },
       };
       return sender;
     },
@@ -1016,4 +1021,228 @@ test('past the High Priestess: held retrieval items or a login on the shrine; wi
   const visited = fakePlayer();
   visited.setAttribute('zulrah:access', 3);
   assert.equal(Access.chooseVariant({ player: visited, definition: named('Priestess Zul-Gwenwynig') }), Access.VARIANT.priestess.after);
+});
+
+// ------------------------------------------------------------------ normal-world rev 241 parity (rsprox 241/911521)
+
+test('Zulrah and snakeling attacks, hazards, resurface and tail emit live rev 241 area/synth sounds without bogus cloud-expiry or magic-impact sounds', (t) => {
+  const core = PluginManager.getCoreApi();
+  t.mock.method(core.CombatFactory, 'duringHitRoll', () => {});
+  t.mock.method(core.CombatFactory, 'applyStyleDamage', () => {});
+  t.mock.method(core.CombatFactory, 'addPendingHit', () => {});
+  t.mock.method(core.Projectile.prototype, 'sendProjectile', () => {});
+
+  const { player, fight } = startedFight({ rotation: 0 });
+  t.after(() => fight.end());
+  player.dialogueActive = false;
+  ticks(1);
+  player.location = new Location(2272, 3078, 0);
+
+  // Ranged attack: area 213 range 4 at Zulrah centre + synth 214 delay 90 (never 224).
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.attack('ranged');
+  assert.deepEqual(player.areaSounds, [{ id: 213, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 4 }]);
+  assert.deepEqual(player.sounds, [{ id: 214, volume: 1, delay: 90 }]);
+
+  // Magic attack: area 162 range 4 at Zulrah centre + synth 163 delay 90.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.attack('magic');
+  assert.deepEqual(player.areaSounds, [{ id: 162, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 4 }]);
+  assert.deepEqual(player.sounds, [{ id: 163, volume: 1, delay: 90 }]);
+
+  // Cloud spit (area 790 range 7), cloud land (area 1930 range 4 at cloud centre), and NO sound on 30-tick expiry.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.spitClouds([2269, 3069, 2272, 3069]);
+  assert.deepEqual(player.areaSounds, [{ id: 790, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 7 }]);
+  assert.deepEqual(player.sounds, []);
+
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.hazards.addCloud({ x: 2269, y: 3069 });
+  assert.deepEqual(player.areaSounds, [{ id: 1930, x: 2269, y: 3069, z: 0, loops: 1, delay: 0, radius: 4 }]);
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  for (let i = 0; i <= Hazards.CLOUD.ticks; i++) fight.hazards.tickClouds(player);
+  assert.equal(fight.hazards.clouds.length, 0);
+  assert.deepEqual(player.sounds, [], 'no 795/796 sound on natural cloud expiry');
+  assert.deepEqual(player.areaSounds, []);
+
+  // Snakeling spit (area 788 range 7), spawn (area 797 range 3 at spawn tile), melee (synth 794), magic (area 224 range 3, NO delayed 794).
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.spitSnakeling([2263, 3076]);
+  assert.deepEqual(player.areaSounds, [{ id: 788, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 7 }]);
+
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.random = () => 0.9;
+  const melee = fight.hazards.addSnakeling({ x: 2263, y: 3073 });
+  assert.deepEqual(player.areaSounds, [{ id: 797, x: 2263, y: 3073, z: 0, loops: 1, delay: 0, radius: 3 }]);
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  new (Hazards.MeleeSnakeling())().start(melee, player);
+  assert.deepEqual(player.sounds, [{ id: 794, volume: 1, delay: 0 }]);
+  assert.deepEqual(player.areaSounds, []);
+
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.random = () => 0.1;
+  const magic = fight.hazards.addSnakeling({ x: 2263, y: 3076 });
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  new (Hazards.MagicSnakeling())().start(magic, player);
+  assert.deepEqual(player.areaSounds, [{ id: 224, x: 2263, y: 3076, z: 0, loops: 1, delay: 0, radius: 3 }]);
+  assert.deepEqual(player.sounds, [], 'magic snakeling emits no delayed 794 impact sound');
+
+  // Resurface emits area 2496 range 9 at Zulrah's pre-telejump SW tile.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.resurface({ at: 'west', form: 'blue' });
+  assert.deepEqual(player.areaSounds, [{ id: 2496, x: 2266, y: 3073, z: 0, loops: 1, delay: 0, radius: 9 }]);
+
+  // Tail strike emits area 2720 range 2 at the aimed tile.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.zulrah.moveTo(new Location(2266, 3073, 0));
+  fight.tailTarget = new Location(2263, 3076, 0);
+  fight.strikeTail(false);
+  assert.deepEqual(player.areaSounds, [{ id: 2720, x: 2263, y: 3076, z: 0, loops: 1, delay: 0, radius: 2 }]);
+});
+
+test('tail strike timing follows swing animation: 5806 strikes at +6 (+8 next aim, +9 dive) and 5807 at +5 (+7 next aim, +8 dive)', (t) => {
+  const runTail = (tiles) => {
+    const { player, fight } = startedFight({ rotation: 0 });
+    t.after(() => fight.end());
+    player.dialogueActive = false;
+    ticks(1);
+    const events = [];
+    let swingIndex = 0;
+    const origAim = fight.aimTail.bind(fight);
+    fight.aimTail = () => {
+      const [x, y] = tiles[Math.min(swingIndex++, tiles.length - 1)];
+      player.location = new Location(x, y, 0);
+      origAim();
+      events.push([fight.ticks, 'aim', fight.tailAnim]);
+    };
+    fight.strikeTail = (first) => events.push([fight.ticks, first ? 'strike1' : 'strike2', fight.tailAnim]);
+    fight.dive = () => {
+      events.push([fight.ticks, 'dive']);
+      fight.stage = 'won';
+      return 3;
+    };
+    fight.beginPhase({ at: 'middle', form: 'red', steps: [['melee']] }, false);
+    fight.nextAt = fight.ticks + 1;
+    ticks(25);
+    const start = events[0][0];
+    return events.slice(0, 5).map(([tick, kind, anim]) => (anim ? [tick - start, kind, anim] : [tick - start, kind]));
+  };
+
+  // Both swings anim 5807 (west north tip): +5, +7, +12, +15.
+  assert.deepEqual(runTail([[2264, 3076], [2264, 3076]]), [
+    [0, 'aim', Fight.ANIM.TAIL_RIGHT],
+    [5, 'strike1', Fight.ANIM.TAIL_RIGHT],
+    [7, 'aim', Fight.ANIM.TAIL_RIGHT],
+    [12, 'strike2', Fight.ANIM.TAIL_RIGHT],
+    [15, 'dive'],
+  ]);
+
+  // Mixed 5806 then 5807 (east north tip then west north tip): +6, +8, +13, +16.
+  assert.deepEqual(runTail([[2272, 3076], [2264, 3076]]), [
+    [0, 'aim', Fight.ANIM.TAIL_LEFT],
+    [6, 'strike1', Fight.ANIM.TAIL_LEFT],
+    [8, 'aim', Fight.ANIM.TAIL_RIGHT],
+    [13, 'strike2', Fight.ANIM.TAIL_RIGHT],
+    [16, 'dive'],
+  ]);
+
+  // Both swings anim 5806 (east north tip): +6, +8, +14, +17.
+  assert.deepEqual(runTail([[2272, 3076], [2272, 3076]]), [
+    [0, 'aim', Fight.ANIM.TAIL_LEFT],
+    [6, 'strike1', Fight.ANIM.TAIL_LEFT],
+    [8, 'aim', Fight.ANIM.TAIL_LEFT],
+    [14, 'strike2', Fight.ANIM.TAIL_LEFT],
+    [17, 'dive'],
+  ]);
+});
+
+test('rotation 1 phase 7 and rotation 3 phases 3, 7, 9 and 11 match live rev 241 cloud/orb tiles, order and WAIT transitions', () => {
+  // Rotation 1 phase 7 (south green, index 5 in ROTATIONS[0]): WAIT between clouds and orbs, orbs (2272,3069) and (2273,3078).
+  const rot1P7 = Rotations.ROTATIONS[0][5];
+  assert.deepEqual(rot1P7.steps, [
+    ['clouds', [2269, 3069, 2272, 3069]],
+    ['clouds', [2263, 3070, 2266, 3069]],
+    ['clouds', [2263, 3073, 2263, 3076]],
+    ['wait', 1],
+    ['snakeling', [2272, 3069]],
+    ['snakeling', [2273, 3075]],
+    ['snakeling', [2273, 3078]],
+    ['snakeling', [2273, 3072]],
+  ]);
+
+  // Rotation 3 phase 3 (middle red, index 1 in ROTATIONS[2]): cloud (2272,3069) and pair order (2263,3073; 2263,3070).
+  const rot3P3 = Rotations.ROTATIONS[2][1];
+  assert.deepEqual(rot3P3.steps, [
+    ['clouds', [2273, 3078, 2273, 3075]],
+    ['snakeling', [2273, 3072]],
+    ['clouds', [2272, 3069, 2269, 3069]],
+    ['snakeling', [2266, 3069]],
+    ['clouds', [2263, 3073, 2263, 3070]],
+    ['snakeling', [2263, 3076]],
+    ['melee'],
+  ]);
+
+  // Rotation 3 phase 7 (middle green, index 5 in ROTATIONS[2]): WAIT between clouds and orbs + live cloud pair order.
+  const rot3P7 = Rotations.ROTATIONS[2][5];
+  assert.deepEqual(rot3P7.steps, [
+    ['clouds', [2273, 3075, 2273, 3078]],
+    ['clouds', [2272, 3069, 2273, 3072]],
+    ['clouds', [2269, 3069, 2266, 3069]],
+    ['wait', 1],
+    ['snakeling', [2263, 3070]],
+    ['snakeling', [2263, 3076]],
+    ['snakeling', [2263, 3073]],
+  ]);
+
+  // Rotation 3 phase 9 (middle blue, index 7 in ROTATIONS[2]): live cloud pair order, no WAIT before orbs.
+  const rot3P9 = Rotations.ROTATIONS[2][7];
+  assert.deepEqual(rot3P9.steps, [
+    ['magic', 5],
+    ['clouds', [2263, 3073, 2263, 3076]],
+    ['clouds', [2266, 3069, 2263, 3070]],
+    ['snakeling', [2269, 3069]],
+    ['snakeling', [2272, 3069]],
+    ['snakeling', [2273, 3072]],
+  ]);
+
+  // Rotation 3 phase 11 (middle blue, index 9 in ROTATIONS[2]): third orb is east shore (2273,3072), not west (2263,3072).
+  const rot3P11 = Rotations.ROTATIONS[2][9];
+  assert.deepEqual(rot3P11.steps, [
+    ['snakeling', [2263, 3076]],
+    ['snakeling', [2263, 3070]],
+    ['snakeling', [2273, 3072]],
+    ['snakeling', [2273, 3078]],
+  ]);
+
+  // Verify runtime WAIT scheduling (+4 ticks from last cloud to first orb, +4 to dive) on both newly-WAITed phases.
+  const runPhase = (phase) => {
+    const { player, fight } = startedFight({ rotation: 0 });
+    player.dialogueActive = false;
+    ticks(1);
+    const log = [];
+    fight.spitClouds = () => { log.push([fight.ticks, 'C']); return 3; };
+    fight.spitSnakeling = () => { log.push([fight.ticks, 'S']); return 3; };
+    fight.dive = () => { log.push([fight.ticks, 'dive']); fight.stage = 'won'; return 3; };
+    fight.beginPhase(phase, false);
+    const start = fight.ticks;
+    fight.nextAt = start + 3;
+    ticks(35);
+    fight.end();
+    return log.map(([tick, kind]) => [tick - start, kind]);
+  };
+
+  assert.deepEqual(runPhase(rot1P7), [[3, 'C'], [6, 'C'], [9, 'C'], [13, 'S'], [16, 'S'], [19, 'S'], [22, 'S'], [26, 'dive']]);
+  assert.deepEqual(runPhase(rot3P7), [[3, 'C'], [6, 'C'], [9, 'C'], [13, 'S'], [16, 'S'], [19, 'S'], [23, 'dive']]);
 });

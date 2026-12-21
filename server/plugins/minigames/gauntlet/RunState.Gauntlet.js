@@ -54,6 +54,8 @@ function runInside(player) {
 // Nodes beside a lit neighbour show lit (the unclickable version two ids on).
 const NODES = { regular: [36101, 36102], corrupted: [35998, 35999] };
 const LIT_NODE_OFFSET = 2;
+/** A completed run's fade: the lobby comes 3 ticks after its times (rsprox 3285 ticks 2352-2355). */
+const LEAVE_AFTER_TIMES = 3;
 
 function statsOf(player) {
   const saved = player.getAttribute(ATTR_STATS);
@@ -262,6 +264,8 @@ class GauntletRun {
     sender.sendClientScript(Shared.SCRIPT.TIMER_BOSS);
     this.hunllef?.start();
     if (forced) {
+      // Whatever is open goes: the bowl's menu comes back after every item, so it often is.
+      sender.sendInterfaceRemoval();
       player.getCombat().reset();
       player.getMovementQueue().reset();
       player.moveTo(this.map.roomTile(this.map.room(GauntletMap.CENTRE, GauntletMap.CENTRE), 4, 4));
@@ -301,7 +305,10 @@ class GauntletRun {
       recordStat(player, "deaths", this.mode);
       Scoreboard.recordGlobal(this.mode, "death");
     }
-    const messages = reason === "completed" ? this.completionMessages(now) : [];
+    // A completed run's times and count come now, before what the kill completes (the
+    // "gauntlet:end" listeners' Combat Achievements); the reward's line waits for the lobby
+    // (rsprox 3285 ticks 2352-2355 and 3417-3420).
+    if (reason === "completed") for (const message of this.completionMessages(now)) player.sendMessage(message);
     const reward = Rewards.rewardFor(this, reason);
     Shared.api()?.emitCustomEvent?.("gauntlet:end", { run: this, player, reason, reward });
 
@@ -323,11 +330,10 @@ class GauntletRun {
       if (restore) Equipment.recover(player);
       if (reason === "death") player.sendMessage("Oh dear, you are dead!");
       else if (reason !== "logout" && reason !== "completed") player.sendMessage("You leave the Gauntlet.");
-      for (const message of messages) player.sendMessage(message);
       if (reward) player.sendMessage("Your reward awaits you in the nearby chest.");
     };
     this.finishLeave = leave;
-    if (fade) Shared.fadeMove(player, leave);
+    if (fade) Shared.fadeMove(player, leave, reason === "completed" ? LEAVE_AFTER_TIMES : undefined);
     else leave();
   }
 }

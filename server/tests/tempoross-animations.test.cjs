@@ -299,42 +299,262 @@ test("a wave cut short by a submerge still closes its overlay", () => {
   assert.equal(attacks.waves, 0, "no wave landed");
 });
 
-// Issue #2692: the torrent held a loader for the cannon's 24-tick disable, long after the
-// stars stopped circling their head.
-test("a torrent stuns its loader with the stars, only as long as they last", () => {
+// Rev 241-243 normal-world captures (31/31 decoded impacts): cast warns nearby players, fires
+// projectile 1842 + sounds 4957/213 from (3047, 2855) north / (3047, 2843) south (range 30),
+// and electrocutes the targeted cannoneer on +4 (sound 577) and +5 (sound 581, range 5).
+test("a torrent cast warns nearby players, fires 1842/4957/213 from the boss edge, and shocks the cannoneer on +4/+5", () => {
+  const realAnimateNow = Shared.animate;
+  const realGraphicNow = Shared.graphic;
   const realLaterNow = Shared.later;
-  const timers = [];
+  const bossAnims = [];
+  const cannoneerAnims = [];
+  const cannoneerGfxs = [];
+  const delayed = [];
+  Shared.animate = (entity, id) => {
+    if (entity.kind === "boss") bossAnims.push(id);
+    else cannoneerAnims.push(id);
+  };
+  Shared.graphic = (_entity, id) => cannoneerGfxs.push(id);
   Shared.later = (_key, ticks, action) => {
-    const timer = { ticks, action, stop() {} };
+    const entry = { ticks, action, stop() {} };
+    delayed.push(entry);
+    return entry;
+  };
+  try {
+    for (const crateData of DATA.cove.crates) {
+      const [cannonX, cannonY] = crateData.cannonTile;
+      const expectedEdgeY = cannonY >= DATA.cove.bossCentre[1] ? 2855 : 2843;
+      const expectedTarget = [crateData.side === "west" ? 3041 : 3053, cannonY, 0];
+      delayed.length = 0;
+      cannoneerAnims.length = 0;
+      cannoneerGfxs.length = 0;
+      const nearMsgs = [];
+      const farMsgs = [];
+      const near = { getLocation: () => ({ getX: () => cannonX + 7, getY: () => cannonY }), sendMessage: (m) => nearMsgs.push(m) };
+      const far = { getLocation: () => ({ getX: () => cannonX, getY: () => cannonY - 9 }), sendMessage: (m) => farMsgs.push(m) };
+      const sounds = [];
+      const projectiles = [];
+      const graphics = [];
+      const cannoneerLoc = { getX: () => crateData.cannoneer[1], getY: () => crateData.cannoneer[2] };
+      const crate = {
+        data: crateData,
+        cannonLoc: { getLocation: () => ({ getX: () => cannonX, getY: () => cannonY }) },
+        cannoneer: { kind: "cannoneer", getLocation: () => cannoneerLoc },
+      };
+      const fight = {
+        boss: { kind: "boss" },
+        ticks: 10,
+        stopped: false,
+        players: new Set([near, far]),
+        cannons: { crates: [crate], disabled: () => false, disable() {} },
+        forEachPlayer: (fn) => { fn(near); fn(far); },
+      };
+      const attacks = new Attacks(fight);
+      attacks.cove = {
+        ended: false,
+        tile: (t) => t,
+        mapGraphic: (id, at) => graphics.push([id, at]),
+        areaSound: (id, at, radius) => sounds.push([id, at, radius]),
+        projectile: (id, from, to, opts) => projectiles.push([id, from, to, opts]),
+      };
+      attacks.torrent();
+      assert.deepEqual(nearMsgs, [`<col=${Shared.RED}>A charged torrent of water surges towards a nearby cannon...</col>`]);
+      assert.deepEqual(farMsgs, [], "players beyond torrentWarnRange (distance 9) do not get the warning");
+      assert.deepEqual(sounds, [
+        [Shared.SOUND.TORRENT_APPEAR, [3047, expectedEdgeY, 0], 30],
+        [Shared.SOUND.TORRENT_CAST, [3047, expectedEdgeY, 0], 30],
+      ]);
+      assert.deepEqual(graphics, [[Shared.GFX.TORRENT_CAST, [3047, 2849, 0]]]);
+      assert.equal(projectiles[0][0], Shared.GFX.TORRENT);
+      assert.deepEqual(projectiles[0][1], [3047, expectedEdgeY, 0], "projectile 1842 originates at the north/south boss edge");
+      assert.deepEqual(projectiles[0][2], expectedTarget, "projectile 1842 aims at the inboard side of the targeted ship");
+
+      const shock4 = delayed.find((entry) => entry.ticks === DATA.fight.torrentTicks - 2);
+      const shock5 = delayed.find((entry) => entry.ticks === DATA.fight.torrentTicks - 1);
+      assert.ok(shock4 && shock5, "cannoneer electrocution scheduled at cast +4 and +5");
+      shock4.action();
+      shock5.action();
+      assert.deepEqual(cannoneerAnims, [Shared.ANIM.ELECTRIC_SHOCK, Shared.ANIM.ELECTRIC_SHOCK]);
+      assert.deepEqual(cannoneerGfxs, [Shared.GFX.ELECTRIC_SHOCK, Shared.GFX.ELECTRIC_SHOCK]);
+      assert.deepEqual(sounds.slice(-2), [
+        [Shared.SOUND.TORRENT_SHOCK_1, cannoneerLoc, 5],
+        [Shared.SOUND.TORRENT_SHOCK_2, cannoneerLoc, 5],
+      ]);
+    }
+    assert.deepEqual(bossAnims, DATA.cove.crates.map(() => Shared.ANIM.BOSS_TORRENT));
+  } finally {
+    Shared.animate = realAnimateNow;
+    Shared.graphic = realGraphicNow;
+    Shared.later = realLaterNow;
+  }
+});
+
+// Rev 241-243 normal-world captures (31/31 decoded hits across 19 recordings): torrent impact plays 4386
+// (range 6), pulses 245 (height 124) on the cannoneer on +1..+25, shocks every player within
+// Chebyshev distance 1 of crate.tile (loading or not, 144/144 vs 0/25 tracked at distance 2) with 3170/560
+// for 4 ticks, and cleans up through Fight.onLeave / Fight.stop.
+test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2), pulses 245 on the cannoneer, and cleans up via Fight.onLeave and Fight.stop", () => {
+  const realLaterNow = Shared.later;
+  const realRepeatNow = Shared.repeat;
+  const prevAnimate = Shared.animate;
+  Shared.animate = realAnimate;
+  const timers = [];
+  const repeats = [];
+  Shared.later = (_key, ticks, action) => {
+    const timer = { ticks, action, stopped: false, stop() { this.stopped = true; } };
     timers.push(timer);
     return timer;
   };
+  Shared.repeat = (_key, ticks, action) => {
+    const task = { ticks, action, stopped: false, stop() { this.stopped = true; } };
+    repeats.push(task);
+    return task;
+  };
   try {
-    const { player } = actionPlayer();
+    const { player: loader } = actionPlayer();
     const core = Shared.core();
-    Shared.bind({ core: { ...core, Graphic: class { constructor(id, delay = 0, height = 0) { this.id = id; this.height = height; } } } });
-    const graphics = [];
-    let blocked = false;
-    player.performGraphic = (graphic) => graphics.push(graphic);
-    player.getMovementQueue = () => ({ reset() {}, setBlockMovement(value) { blocked = value; } });
-    const crate = { data: { cannon: 41241 }, cannonLoc: {} };
+    Shared.bind({ core: {
+      ...core,
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class { constructor(id, delay = 0, height = 0) { this.id = id; this.height = height; } },
+    } });
+    const makeActor = (x, y) => {
+      const anims = [];
+      const gfxs = [];
+      const msgs = [];
+      let blocked = false;
+      let generation = 0;
+      const queue = {
+        reset() {},
+        isMovementBlocked: () => blocked,
+        getBlockMovementGeneration: () => generation,
+        setBlockMovement(value) { blocked = value; generation++; },
+      };
+      return {
+        anims, gfxs, msgs,
+        blocked: () => blocked,
+        queue,
+        getLocation: () => ({ getX: () => x, getY: () => y, equals: () => true }),
+        isRegistered: () => true,
+        sendMessage: (m) => msgs.push(m),
+        performAnimation: (a) => anims.push(a.id),
+        performGraphic: (g) => gfxs.push([g.id, g.height]),
+        getMovementQueue: () => queue,
+      };
+    };
+
+    const loaderAnims = [];
+    const loaderGfxs = [];
+    const loaderMsgs = [];
+    let loaderBlocked = false;
+    let loaderGen = 0;
+    loader.getLocation = () => ({ getX: () => 3057, getY: () => 2850, equals: () => true });
+    loader.sendMessage = (m) => loaderMsgs.push(m);
+    loader.performAnimation = (a) => loaderAnims.push(a.id);
+    loader.performGraphic = (g) => loaderGfxs.push([g.id, g.height]);
+    loader.getMovementQueue = () => ({
+      reset() {},
+      isMovementBlocked: () => loaderBlocked,
+      getBlockMovementGeneration: () => loaderGen,
+      setBlockMovement(value) { loaderBlocked = value; loaderGen++; },
+    });
+
+    // Idle diagonal bystander at Chebyshev 1 from crate (3056, 2850) -> shocked (rev 243 3212c143@2506).
+    const diagonalIdle = makeActor(3057, 2849);
+    // Bystander at Chebyshev 2 from crate (3056, 2850) -> unaffected (0/25 tracked in captures).
+    const farBystander = makeActor(3058, 2850);
+
+    const cannoneerGraphics = [];
+    const areaSounds = [];
+    const cannonAt = { getX: () => 3054, getY: () => 2851 };
+    const crateAt = { getX: () => 3056, getY: () => 2850 };
+    const crate = {
+      data: { cannon: 41240, tile: [3056, 2850] },
+      npc: { getLocation: () => crateAt },
+      cannonLoc: { getLocation: () => cannonAt },
+      cannoneer: { performGraphic: (graphic) => cannoneerGraphics.push(graphic) },
+      stunTask: null,
+    };
+    const fight = Object.create(Fight.prototype);
     const cannons = Object.create(Cannons.prototype);
     cannons.crates = [crate];
-    cannons.cove = { replaceLoc: () => ({}) };
-    cannons.fight = { ticks: 0, players: new Set([player]) };
-    Shared.startAction(player, "load", () => true);
-    player.__temporossLoading = crate;
+    cannons.cove = {
+      ended: false,
+      players: new Set([loader, diagonalIdle, farBystander]),
+      replaceLoc: () => ({ getLocation: () => cannonAt }),
+      areaSound: (id, at, radius) => areaSounds.push([id, at, radius]),
+    };
+    cannons.fight = fight;
+    Object.assign(fight, {
+      cove: cannons.cove,
+      ticks: 0,
+      stopped: false,
+      task: { stop() {} },
+      attacks: { stop() {} },
+      spots: { stop() {} },
+      tethers: { onLeave() {} },
+      cannons,
+      closeHud() {},
+    });
+
+    Shared.startAction(loader, "load", () => true);
+    loader.__temporossLoading = crate;
     cannons.disable(crate);
-    assert.equal(blocked, true);
-    assert.deepEqual(graphics.map((graphic) => graphic.id), [Shared.GFX.STUNNED]);
-    assert.equal(graphics[0].height, 124, "stars at head height, like every other stunned_thieving");
-    assert.equal(Shared.GFX.STUNNED, 245, "stunned_thieving, the circling stars");
-    const release = timers.find((timer) => timer.ticks === DATA.fight.torrentStunTicks);
-    assert.ok(release, "released after the stars' ticks");
-    assert.ok(DATA.fight.torrentStunTicks < DATA.fight.torrentDisabledTicks);
-    release.action();
-    assert.equal(blocked, false);
+
+    assert.equal(loaderBlocked, true);
+    assert.equal(diagonalIdle.blocked(), true, "non-loading diagonal player at Chebyshev 1 is shocked");
+    assert.equal(farBystander.blocked(), false, "player at Chebyshev 2 is unaffected");
+    assert.deepEqual(farBystander.msgs, []);
+    assert.deepEqual(diagonalIdle.msgs, ["The surge of lightning arcs from the cannon into you..."]);
+    assert.deepEqual(areaSounds, [[Shared.SOUND.TORRENT_IMPACT, cannonAt, 6]]);
+    assert.deepEqual(loaderAnims, [-1, Shared.ANIM.ELECTRIC_SHOCK], "loading stops (-1), then electric shock 3170 on tick +0");
+    assert.deepEqual(loaderGfxs, [[Shared.GFX.ELECTRIC_SHOCK, 0]]);
+    assert.deepEqual(diagonalIdle.anims, [Shared.ANIM.ELECTRIC_SHOCK]);
+    assert.deepEqual(diagonalIdle.gfxs, [[Shared.GFX.ELECTRIC_SHOCK, 0]]);
+
+    for (const timer of timers.filter((t) => t.ticks === 1)) timer.action();
+    assert.deepEqual(loaderAnims, [-1, 3170, 3170]);
+    assert.deepEqual(loaderGfxs, [[560, 0], [560, 0]]);
+    assert.deepEqual(diagonalIdle.anims, [3170, 3170]);
+    assert.deepEqual(diagonalIdle.gfxs, [[560, 0], [560, 0]]);
+
+    assert.equal(DATA.fight.torrentStunTicks, 4, "4-tick stun across all 31 rev 241-243 hits");
+    for (const timer of timers.filter((t) => t.ticks === 4)) timer.action();
+    assert.equal(loaderBlocked, false);
+    assert.equal(diagonalIdle.blocked(), false);
+
+    // Cannoneer receives stunned_thieving (245, height 124) on odd ticks +1..+25 (13 pulses).
+    const stunLoop = repeats.at(-1);
+    const pulseTicks = [];
+    for (let tick = 1; tick <= 30; tick++) {
+      const before = cannoneerGraphics.length;
+      const keep = stunLoop.action();
+      if (cannoneerGraphics.length > before) pulseTicks.push(tick);
+      if (keep === false) break;
+    }
+    assert.deepEqual(pulseTicks, [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25]);
+    assert.ok(cannoneerGraphics.every((g) => g.id === 245 && g.height === 124));
+
+    // Fight.prototype.onLeave releases a mid-stun player through cannons.onLeave.
+    cannons.disable(crate);
+    assert.equal(loaderBlocked, true);
+    assert.equal(diagonalIdle.blocked(), true);
+    fight.onLeave(loader);
+    assert.equal(loaderBlocked, false, "Fight.onLeave releases movement lock via cannons.onLeave");
+    assert.equal(loader.__temporossStun, null);
+    assert.equal(loader.__temporossShock, null);
+
+    // Fight.prototype.stop stops crate.stunTask and clears remaining stunned players via cannons.stop.
+    const activeCrateTask = crate.stunTask;
+    assert.ok(activeCrateTask && activeCrateTask.stopped === false);
+    fight.stop();
+    assert.equal(activeCrateTask.stopped, true, "Fight.stop cancels crate.stunTask via cannons.stop");
+    assert.equal(crate.stunTask, null);
+    assert.equal(diagonalIdle.blocked(), false, "Fight.stop clears remaining stunned players");
+    assert.equal(diagonalIdle.__temporossStun, null);
   } finally {
     Shared.later = realLaterNow;
+    Shared.repeat = realRepeatNow;
+    Shared.animate = prevAnimate;
   }
 });

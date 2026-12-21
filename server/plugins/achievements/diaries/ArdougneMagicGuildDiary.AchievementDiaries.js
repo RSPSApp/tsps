@@ -1,3 +1,12 @@
+/**
+ * The Wizards' Guild in Yanille: its doors let in only 66 Magic (boosts count), and entering is the
+ * Ardougne diary's "Enter the Magic Guild" task.
+ *
+ * Turned away, the player faces Wizard Distentor and he says why, in a chat_left box with his head
+ * (local recording 1002291, revision 242, tick 1449: the north-west leaf, magicguild_door_l 1732 at
+ * 2584,3088). His line differs by leaf, as the dialogue data's two variants name them; the
+ * north-east and south-west leaves' line has no recording and comes from the Wiki transcript.
+ */
 const DIARY = "ardougne";
 const TASK = "enter-the-magic-guild";
 const MAGIC_REQUIREMENT = 66;
@@ -11,8 +20,19 @@ const AREA_Y_MAX = 3092;
 
 const previous = new WeakMap();
 const movementGuards = new WeakMap();
+let api;
 let magicSkill;
 let magicGuildDoorIds;
+
+const WIZARD_DISTENTOR = "Wizard Distentor";
+/**
+ * His two lines in the dialogue data, each named after the leaves it is said at: the north-west and
+ * south-east leaves are magicguild_door_l (MAGIC_GUILD_DOOR), the other two magicguild_door_r.
+ */
+const REFUSAL_VARIANTS = Object.freeze({
+  short: "standard-dialogue-attempting-to-open-the-north-western-or-south-eastern-door-to-the-wizards-guild-without-the-66-magic-requirement",
+  long: "standard-dialogue-attempting-to-open-the-north-eastern-or-south-western-door-to-the-wizards-guild-without-the-66-magic-requirement",
+});
 
 function snapshot(player) {
   const location = player.getLocation?.();
@@ -150,7 +170,29 @@ function toggleDoor(ids, event) {
   if (event?.handled || !isGuildEntrance(event, ids)) return;
   const action = event.option ?? event.definition?.getInteractions?.()?.[event.clickType - 1];
   if (action && action.toLowerCase() !== "open") return;
-  if (event.player.getSkillManager().getCurrentLevel(magicSkill) < MAGIC_REQUIREMENT) event.handled = true;
+  if (event.player.getSkillManager().getCurrentLevel(magicSkill) >= MAGIC_REQUIREMENT) return;
+  event.handled = true;
+  refuse(event.player, event.objectId ?? event.object?.getId?.());
+}
+
+/** Wizard Distentor in view of the player, if he is. */
+function distentorNear(player) {
+  return player.getLocalNpcs?.()?.find((npc) => npc?.isRegistered?.() !== false
+    && npc.getCurrentDefinition?.(player)?.getName?.() === WIZARD_DISTENTOR) ?? null;
+}
+
+function refuse(player, doorId) {
+  const npc = distentorNear(player);
+  if (npc) player.setPositionToFace(npc.getLocation());
+  const variant = doorId === api.core.ObjectIdentifiers.MAGIC_GUILD_DOOR ? REFUSAL_VARIANTS.short : REFUSAL_VARIANTS.long;
+  api.emitCustomEvent("npc-dialogue:start", {
+    player,
+    npc,
+    npcId: npc?.getContentId?.(player) ?? api.core.NpcIdentifiers.WIZARD_DISTENTOR,
+    variant,
+    exact: true,
+    handled: false,
+  });
 }
 
 function handleDoorToggle(event) {
@@ -186,7 +228,8 @@ function createGuildArea(api) {
 }
 
 module.exports = {
-  register(api) {
+  register(pluginApi) {
+    api = pluginApi;
     magicSkill = api.core.Skill.MAGIC;
     magicGuildDoorIds = new Set([
       api.core.ObjectIdentifiers.MAGIC_GUILD_DOOR,
@@ -198,5 +241,5 @@ module.exports = {
     api.onPlayerLogout(clearAndRemoveGuard);
     api.onPlayerDisconnect(clearAndRemoveGuard);
   },
-  _test: { enteredGuild, remember, clear, clearAndRemoveGuard, crossedDoor, isInwardDoorStep, snapshot, isGuildEntrance, previous, movementGuards },
+  _test: { enteredGuild, remember, clear, clearAndRemoveGuard, crossedDoor, isInwardDoorStep, snapshot, isGuildEntrance, toggleDoor, REFUSAL_VARIANTS, previous, movementGuards },
 };

@@ -118,11 +118,12 @@ function repeat(key, ticks, action) {
   return task;
 }
 
-function statement(player, text) {
-  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core();
+/** A chatbox message box; `then` runs as the player continues it. */
+function statement(player, text, then) {
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue, ActionDialogue } = core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new StatementDialogue(0, text),
-    new EndDialogue(1),
+    then ? new ActionDialogue(1, { execute: then }) : new EndDialogue(1),
   ));
 }
 
@@ -150,9 +151,9 @@ function fade(player, out) {
 }
 
 /** Fades out, runs `action` while the screen is black, then fades back in. */
-function fadeMove(player, action) {
+function fadeMove(player, action, ticks = 2) {
   fade(player, true);
-  later(player, 2, () => {
+  later(player, ticks, () => {
     action();
     fade(player, false);
   });

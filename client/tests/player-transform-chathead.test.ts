@@ -119,7 +119,11 @@ test('native dialogue head uses transformed NPC geometry and restores player app
     const client: any = Object.assign(new Receiver(), { widgetManager: wm, playerEcs: ecs,
         controlledPlayerServerId: 1, pendingInterfaceUpdates: new PendingInterfaceUpdates(),
         heldWidgetProperties: new HeldWidgetProperties() });
-    const handle = new Function(compile('return ' + widgetCallback)).call(client);
+    const invalidateWidgetContent = (manager: any, w: any, source?: string) => {
+        if (typeof manager?.invalidateWidgetContent === 'function') manager.invalidateWidgetContent(w, source);
+        else manager?.invalidateWidgetRender(w, source);
+    };
+    const handle = new Function('invalidateWidgetContent', compile('return ' + widgetCallback)).call(client, invalidateWidgetContent);
     const npcFactory = new ChatheadFactory(modelLoader, textureLoader);
     const playerFactory = new PlayerChatheadFactory(modelLoader, textureLoader, idkTypeLoader, objTypeLoader);
     // Only the final GPU/canvas sink is replaced; both selected model factories are real.

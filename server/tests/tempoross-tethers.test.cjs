@@ -10,6 +10,8 @@ const { Location } = require("../dist/game/model/Location");
 const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const { Cove } = require("../plugins/minigames/tempoross/Cove.Tempoross");
 const { Tethers, attachTethers } = require("../plugins/minigames/tempoross/Tethers.Tempoross");
+const { Cannons } = require("../plugins/minigames/tempoross/Cannons.Tempoross");
+const { ChatType } = require("../dist/net/protocol/ClientProtocol");
 const FreeMovement = require("../plugins/world/FreeMovement.plugin");
 const hooks = new Map();
 const objects = new Map();
@@ -173,4 +175,73 @@ test("blocked continuous input discards inactive coordinates from before a telep
   assert.equal(player.getLocation().getY(), 3210);
   assert.equal(queue.hasPendingWork(), false);
   assert.equal(tethers.siteOf(player), site);
+});
+
+test("tethering without a rope or full Spirit Angler outfit sends the live game message and OBJECTBOX_DOUBLE (954, 25592)", (t) => {
+  const { player, tethers, messages } = fixture();
+  tethers.untether(player, { quiet: true });
+  messages.length = 0;
+  const totem = { data: { kind: "totem pole", varbit: 1, tile: [3202, 3199] }, loc: { getLocation: () => new Location(3202, 3199, 0) } };
+  tethers.sites.push(totem);
+
+  const sentItems = [];
+  const sentStrings = [];
+  const typedMessages = [];
+  const sender = player.getPacketSender();
+  t.mock.method(sender, "sendItemOnInterfaces", (uid, itemId, zoom) => { sentItems.push([uid, itemId, zoom]); return sender; });
+  t.mock.method(sender, "sendString", (text, uid) => { sentStrings.push([uid, text]); return sender; });
+  t.mock.method(sender, "sendTypedMessage", (type, text) => { typedMessages.push([type, text]); return sender; });
+
+  const handled = objects.get("Totem pole").Tether({
+    player,
+    object: { getLocation: () => new Location(3202, 3199, 0) },
+  });
+  assert.equal(handled, true);
+  assert.equal(tethers.siteOf(player), null, "not tethered without rope or outfit");
+  assert.deepEqual(messages, [
+    "You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the totem pole.",
+  ]);
+  assert.deepEqual(sentItems, [
+    [(11 << 16) | 1, 954, 400],
+    [(11 << 16) | 3, 25592, 400],
+  ]);
+  assert.ok(sentStrings.some(([uid, text]) => uid === ((11 << 16) | 2)
+    && text === "You need a rope or must be wearing a complete Spirit<br>Angler outfit to tether yourself to the totem pole."));
+  assert.ok(typedMessages.some(([type, text]) => type === ChatType.MESBOX
+    && text === "You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the totem pole."));
+});
+
+test("torrent stun respects MovementQueue block generation and never clobbers an existing tether or newer death lock", () => {
+  const { player, tethers, queue } = fixture();
+  const crateAt = new Location(3200, 3201, 0);
+  const crate = { data: { cannon: 41240, tile: [3200, 3201] }, npc: { getLocation: () => crateAt }, cannonLoc: { getLocation: () => crateAt }, stunTask: null };
+  const cannons = Object.create(Cannons.prototype);
+  cannons.crates = [crate];
+  cannons.cove = { ended: false, replaceLoc: (loc) => loc, areaSound() {} };
+  cannons.fight = { ticks: 0, stopped: false, players: new Set([player]) };
+
+  // Case 1: player already tethered (movement blocked by Tethers) at Chebyshev 1 of crate.
+  assert.equal(queue.isMovementBlocked(), true);
+  pending.length = 0;
+  cannons.disable(crate);
+  for (const cb of pending.splice(0)) cb();
+  assert.equal(queue.isMovementBlocked(), true, "torrent stun expiry must not release Tethers's movement lock");
+
+  // Case 2: untethered player stunned by torrent, then a newer lock (e.g. PlayerDeath) bumps generation.
+  tethers.untether(player, { quiet: true });
+  assert.equal(queue.isMovementBlocked(), false);
+  pending.length = 0;
+  cannons.disable(crate);
+  assert.equal(queue.isMovementBlocked(), true);
+  queue.setBlockMovement(true); // newer owner bumps blockMovementGeneration
+  for (const cb of pending.splice(0)) cb();
+  assert.equal(queue.isMovementBlocked(), true, "torrent stun expiry must not clobber a newer movement lock");
+
+  // Case 3: normal untethered torrent stun releases cleanly when no newer lock intervened.
+  queue.setBlockMovement(false);
+  pending.length = 0;
+  cannons.disable(crate);
+  assert.equal(queue.isMovementBlocked(), true);
+  for (const cb of pending.splice(0)) cb();
+  assert.equal(queue.isMovementBlocked(), false, "ordinary torrent stun releases on +4");
 });

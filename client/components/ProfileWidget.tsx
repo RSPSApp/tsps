@@ -3,7 +3,7 @@ import type { FrameRecorder, Trace } from "../common/debug/FrameRecorder";
 import "./ProfileWidget.css";
 
 async function makeFile(trace: Trace) {
-    const name = "tsps-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+    const name = (trace.tsps.crashed ? "tsps-crash-" : "tsps-") + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
     const json = new Blob([JSON.stringify(trace)], { type: "application/json" });
     if (typeof CompressionStream !== "undefined") {
         try {
@@ -37,7 +37,8 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
 
     const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
     const incident = recorder.incident;
-    async function save(trace?: () => Trace) {
+    const crashed = recorder.crashed;
+    async function save(trace?: () => Trace, done?: () => void) {
         setBusy(true);
         recorder.saving = true;
         report("");
@@ -48,7 +49,7 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
                 return;
             }
             prepare(await makeFile(data));
-            if (trace) recorder.incident = undefined;
+            (done ?? (() => { if (trace) recorder.incident = undefined; }))();
         } catch {
             report("Could not prepare recording. Try again.");
         } finally {
@@ -68,7 +69,7 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
                 <polyline fill="none" stroke="currentColor" strokeWidth="1.5"
                     points={samples.map((n, i) => (60 - samples.length + i) + "," + Math.max(1, 23 - n / 5)).join(" ")} />
             </svg>
-            {incident ? "Spike saved" : recorder.triggered ? "Capturing…" : expanded ? "−" : "+"}
+            {crashed ? "Crash kept" : incident ? "Spike saved" : recorder.triggered ? "Capturing…" : expanded ? "−" : "+"}
         </button>
         {expanded && <div className="profile-controls">
             {file ? <>
@@ -82,6 +83,14 @@ export function ProfileWidget({ recorder }: { recorder: FrameRecorder }) {
                 <button onClick={() => { prepare(undefined); report(""); }}>Done</button>
             </> : <>
                 <small>{avg ? avg.toFixed(1) + " ms average" : "Waiting for frames"} · Includes game location</small>
+                {crashed && <>
+                    <small>The last visit ended without closing{crashed.hidden ? ", in the background" : ""}.
+                        Kept up to {new Date(crashed.savedAt).toLocaleTimeString()}</small>
+                    <button disabled={busy} onClick={() => save(crashed.trace, () => { recorder.crashed = undefined; })}>
+                        Save before the crash</button>
+                    <button disabled={busy} onClick={() => { recorder.crashed = undefined; update(recorder.recent()); }}>
+                        Discard</button>
+                </>}
                 {incident && <button disabled={busy} onClick={() => save(incident)}>Save spike</button>}
                 <button disabled={busy} onClick={() => save()}>{busy ? "Preparing…" : "Save last 30 seconds"}</button>
                 <label><input type="checkbox" checked={recorder.auto} onChange={e => {

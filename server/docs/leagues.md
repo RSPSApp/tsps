@@ -524,8 +524,22 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
 
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
   (`journal.sidePanelByLeague`). It draws points, tasks and Sage's Renown from varps. Its Info
-  button opens the Info panel, Tasks emits `league:open-tasks` for the task list, and Fragments and
-  Unlocks open their screens.
+  button opens the Info panel, Tasks emits `league:open-tasks` (the task list, `Interface.LeagueTasks`
+  opens it), and Fragments and Unlocks open their screens.
+- **Tasks:** `league-tasks.json` league `"3"` holds the Wiki's 1,260 tasks (`/Tasks/<tier>` pages, read from the offline
+  mirror by `server/scripts/generate-league3-tasks.mjs`, which sets only that league and its points as text; run it again
+  after `generate-league-tasks.ts`, which does not know league 3). The client's list has five tiers, so the Wiki's
+  Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
+  Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
+  requirement: Skill, a quest: Quest, else Other). **1,067 tasks have a trigger**: the same task id's trigger from another league's
+  catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description --skip-field area` only
+  where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here) and carries no `area` (Shattered
+  Relics has no league areas, so an area trigger could never be met). 58 of them were mapped by hand in the overlay block "3" (Wintertodt, Tempoross, Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex,
+  Nightmare and Theatre of Blood counts, Drake and Hydra with the `karuulm-slayer-dungeon` place, the Shades of Mort'ton chests, equips and ornament kits).
+  The other 193 have none yet: a region the catalog has no place for (Fremennik Province, Tirannwn...), a count the server does not emit
+  (Combat Achievement tiers, fragments, CoX times) or a deed no other league has; they are separate batches. Whether the client draws the list for this league
+  (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
+  Shattered Relics recording.
 - **Sage's Renown:** `league:renown`, sent as varp 3276. A task award pays its tier's renown, read
   from its points (Wiki /Tasks: 5 points pay 1, 25 pay 2, 50 pay 3, 125 pay 4, 250 pay 5). Other
   amounts pay none. `::renown <amount> [player]` grants it too.
@@ -1106,7 +1120,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (`agility:mark`). Pyramid tops and crystal shards (`agility:course-item`), and Hallowed marks and
   Brimhaven vouchers (`minigame:points`; not the arena's tickets) come doubled. It and Trickster
   grant the Sage's greaves: while running in them, about every 10 ticks, Agility XP of 2/3 of the
-  level in Trailblazer Reloaded and 0.66 of it in Raging Echoes.
+  level in Trailblazer Reloaded, 0.66 of it in Raging Echoes and 10 + 2/3 of it on Grid Master. The run
+  is watched from every login (the player login, which Grid Master characters get too; `league:login`
+  is a league character's only) and from the relic's unlock.
 - **Dodgy Deals** (tier 2): every pickpocket lands (`alwaysSucceeds` on
   `thieving:pickpocket-target`) and the pouch limit is tripled, the loot is noted and multiplied
   by the NPCs of the same name alive within 5 tiles of the player (the Wiki's 11x11; coins a pouch
@@ -1168,8 +1184,8 @@ Animal Wrangler's Hunter and cooking ones) do not.
 - **Fire Sale** (Trailblazer Reloaded tier 3): every shop with the standard shop interface that
   takes coins sells for nothing (`shop:buy-price`; the stock still limits what can be bought, so a
   shop with one left sells one a click), what it sells comes noted when the item has a note
-  (`shop:delivery`), and it buys nothing for coins (`shop:can-sell`). The Wiki's noting is a
-  player's toggle; this shop interface has no button for it, so it is always on: ours. Tokkul and
+  (`shop:delivery`) while the shop's Noted items toggle is on (below), and it buys nothing for coins
+  (`shop:can-sell`). Tokkul and
   the other currencies are untouched (selling to a Tokkul shop works), as are costs outside shops
   (sawmills, servants). The Grand Exchange and the reward shops (Omnishop) are not this interface.
 - **Golden God** (Raging Echoes tier 4): High and Low Level Alchemy need no runes and no Magic
@@ -1183,12 +1199,30 @@ Animal Wrangler's Hunter and cooking ones) do not.
   experience and keep the coins as they keep bones; any other altar one prays at gives the bone's
   burying experience (Wiki); the offering repeats while the coins last, at the altars' own pace,
   stopped by a walk or click (the Wiki: until logout). The Ectofuntus and the Libation bowl take no
-  coins. What a coin shop sells comes noted (as Fire Sale; always on: ours). The automatic casts
+  coins. What a coin shop sells comes noted while the shop's Noted items toggle is on (as Fire Sale, below). The automatic casts
   pause while the player smiths, cooks, fletches, crafts or makes potions (the Wiki's production
   skilling; the skills are ours; the hold lasts to the loop's announced next item, or four
   ticks after each item made; it ends when the loop stops) and retry each tick. Not
   here: the Wiki's other chaos altars that take coins (Ourania, the Asgarnian and Black Knights'
   temples, Underground Pass) are plain altars here.
+- **The Noted items toggle** (Fire Sale, Golden God; `ShopNoting.LeagueRelics.js`): Leagues V recordings
+  (227/00067 to 00090, about 120 shop opens) show the cache's shop_main_init (script 1074) drawing a
+  "Noted items" / "Toggle" button on `shopmain:note_button` (300:17) through script 2461, with the server's
+  `if_setevents shopmain:note_button 1..10 [OP1]`. The script draws it only when its relic check (scripts
+  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; this
+  server's relics are its own catalog or Grid Master's perks, which that check cannot see, so the server
+  runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
+  (`shop:interface-drawn`: on opening and on every refresh, whose re-sent interface clears the client's
+  events on it). Varbit `league_shop_noted_items_disabled` (17300),
+  0 to start, is the state; a click flips it and says "You will now <col=ff3045>receive items in noted
+  form</col> when buying from select shops." (on) or "You will <col=ff3045>no longer receive items in
+  noted form</col> when buying from select shops." (off), then redraws the button with script 2460
+  (227/00070 ticks 13406 and 13416), and the character keeps it. Which shops note
+  stays the relics' rule (coin shops; live says "select shops" and names none).
+- **Automatic alchemy and the spellbook tab:** only a clicked cast switches the side panel to the
+  spellbook (`toplevel_sidebutton_switch` 6); Golden God's automatic recasts leave the open tab alone
+  (Leagues V recordings 227/00075 and 00086: every switch within 3 ticks of a clicked cast, none in the
+  automatic runs between).
 - **Farmer's Fortune** (Trailblazer Reloaded tier 6): a 20% chance to keep the seed or sapling
   planted (with its pot, and no Amulet of bounty charge; the message is ours), patches grown the moment they are planted and never
   diseased (`farming:plant-rules`; anima plants still grow, their last stage is their end),
@@ -3128,7 +3162,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 
 ## Not yet
 
-Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol Heredit), the tier
+Most task triggers (see Tasks; Shattered Relics has none yet), remaining Echo encounter coverage (notably Sol Heredit), the tier
 passives left out above (clue-step progress), the boosted sources their own plugins have yet to ask
 about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).

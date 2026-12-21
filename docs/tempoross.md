@@ -105,8 +105,8 @@ shrines 41236 at (3035, 2827) and (3039, 2873); cannons 41238-41241; ammunition 
 | Varbits | tempoross_tethered 11895 (0 none, 1 north totem, 2 west mast, 3 east mast, 4 south totem); tempoross_current_points 11897; tempoross_rewardpermits 11936 |
 | Varps | total_tempoross_kills 2934 |
 | Client scripts | 4074 HUD update; 4068 wave overlay show; 4069 wave overlay hide |
-| Seqs | tether 8868, tether loop 8869, untether 8870, cannon firing 8871/8872, lightning cloud 8875-8881, torrent 8882, disabled cannon 8883/8884; boss spawn 8897, ready-to-whirl 8900, whirl-to-ready 8901, tidal wave 8902, torrent cast 8903, death 8904, lightning cast 8905, enraged transition 8906, enraged spawn 8908 |
-| Spotanims | fishing spot splash 3, harpoonfish projectiles 525 (cooked) / 528 (raw) / 1837 (crystallised), impact 1838, fire spread 1839, fire spawn 1840, torrent 1841/1842, water splash 1843, tether 1844/1845/1846 |
+| Seqs | tether 8868, tether loop 8869, untether 8870, cannon firing 8871/8872, lightning cloud 8875-8881, torrent 8882, disabled cannon 8883/8884, torrent electric shock `human_killerwatt_electricshock` 3170; boss spawn 8897, ready-to-whirl 8900, whirl-to-ready 8901, tidal wave 8902, torrent cast 8903, death 8904, lightning cast 8905, enraged transition 8906, enraged spawn 8908 |
+| Spotanims | fishing spot splash 3, stunned cannoneer `stunned_thieving` 245 (height 124), harpoonfish projectiles 525 (cooked) / 528 (raw) / 1837 (crystallised), torrent electric shock `skeleton_killerwatt_electricshock` 560, impact 1838, fire spread 1839, fire spawn 1840, torrent 1841/1842, water splash 1843, tether 1844/1845/1846 |
 
 The masts and totem poles are multilocs on varbit 11895: a player tethered to that site sees
 "Untether" (40998 mast, 41012 totem), everyone else "Tether" (40999, 41233). A broken site is a
@@ -160,6 +160,7 @@ here; this is an approximation, not the exact OSRS formula.
   that case).
 - **Lightning:** "A strong wind blows as clouds roll in..." (red); a cloud's shadow
   (41006) shows below it; +13 Tempoross plays `fsb_lightening_cast` (8905); then fires (NPC 8643 "Fire" with loc 37582 on its 2x2) start.
+- **Torrent:** on cast (tick 0), players near the targeted cannon receive `"A charged torrent of water surges towards a nearby cannon..."` (red, verified up to Chebyshev distance 7 in [rev 241 `46bc97e1a44c43adb87f487620a1d30c@291`](https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=291&to=297#t291); not sent off the ship at distance 9 in [rev 243 `3212c143aa564f4fabfcd0c9214a32e0@2500`](https://rsprox.com/recordings/3212c143aa564f4fabfcd0c9214a32e0/?from=2500&to=2506#t2500)), Tempoross plays `fsb_torrent_cast` (8903) with map graphic 1841 at `(3047, 2849)`, area sounds `fishboss_torrent_appear` (4957) and `waterwave_cast_and_fire` (213) (range 30, at `(3047, 2855)` for north cannons and `(3047, 2843)` for south cannons), and projectile 1842 from that same edge tile to the inboard side of the targeted ship (`(3041, 2851)` / `(3041, 2846)` west, `(3053, 2851)` / `(3053, 2846)` east). On cast +4 and +5, the targeted cannoneer (`10599-10602`) is electrocuted with `human_killerwatt_electricshock` (3170), `skeleton_killerwatt_electricshock` (560), and area sounds `killerwatt_electrocutes` (577, +4) then `killerwatt_electrocute` (581, +5, range 5). On +6 the cannon disables for 24 ticks (`41242-41245` -> `41238-41241` at +30) with area sound `hal_sep_lightning_trap_3` (4386, range 6) at the cannon's tile, its cannoneer pulses `stunned_thieving` (245, height 124) every 2 ticks on +1..+25 after impact, and every player within Chebyshev distance 1 of that cannon's ammunition crate (loading or not, matching Wiki Trivia and 144/144 vs 0/25 tracked at distance 2 across 31/31 decoded impacts, e.g. non-loading rev 243 [`3212c143...@2506`](https://rsprox.com/recordings/3212c143aa564f4fabfcd0c9214a32e0/?from=2500&to=2510#t2506) and [`60cab166...@1504`](https://rsprox.com/recordings/60cab166a5444f83af39e903199cbed7/?from=1498&to=1508#t1504)) gets `"The surge of lightning arcs from the cannon into you..."`, plays `3170` + `560` on impact ticks +0 and +1, and is stunned for 4 ticks before moving/loading again on +4 (31/31 hits across 19 normal-world rev 241-243 captures, e.g. [rev 241 `46bc97e1...@664-674`](https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=664&to=695#t670), [rev 242 `f3b3009c...@6180-6211`](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=6180&to=6212#t6186), [rev 242 `8d814646...@1850-1860`](https://rsprox.com/recordings/8d814646c32d4f7f86d09253c09aa971/?from=1850&to=1862#t1856), [rev 242 `e0b3f752...@12118-12128`](https://rsprox.com/recordings/e0b3f7529ba940e1a44e0531cbc12f83/?from=12118&to=12130#t12124)).
 - **Surfacing:** the first rise plays `fsb_spawn` (8897); every rise after a submerge plays
   `fsb_whirl_to_ready` (8901).
 - **Submerged:** when energy reaches 0: "Tempoross is vulnerable!" (cyan), Tempoross becomes
@@ -194,12 +195,12 @@ here; this is an approximation, not the exact OSRS formula.
 | Cook-at the shrine | `human_cooking`, sound 2577; every 3 ticks "You successfully cook a harpoonfish.", +10 points |
 | Fill a crate | "You start loading harpoonfish into the cannon."; every 2 ticks `human_cooking` (delay 1), sound 4959, one fish out, +65 points cooked / +20 raw; next tick the cannon's `loc_anim` 8871 (8872 on the east ship), area sounds 4949/4945 and projectile 525 from the cannon's muzzle tile ((3040, 2851), (3040, 2847), (3054, 2851), (3054, 2847)) to the middle of Tempoross (3047, 2849), start height 57, end 90, 100 cycles, with impact 1838 sent alongside (delay 100, height 24) |
 | Fill after the fight is won | mesbox "The cannons aren't needed anymore." |
-| Tether | `human_bone_sacrifice`, spotanim 1844, sound 1439 (2 loops), varbit 11895 set; +2 spotanim 1845 looping; "You securely tether yourself to the mast." / "...to the totem pole." |
+| Tether | `human_bone_sacrifice`, spotanim 1844, sound 1439 (2 loops), varbit 11895 set; +2 spotanim 1845 looping; "You securely tether yourself to the mast." / "...to the totem pole.". Without a rope or complete Spirit Angler outfit: game message `"You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the <mast|totem pole>."` plus `OBJECTBOX_DOUBLE` (interface 11, Rope 954 + Spirit angler headband 25592) ([rev 243 `ac6a503575c8445fb84175431d244b4b@4187`](https://rsprox.com/recordings/ac6a503575c8445fb84175431d244b4b/?from=4186&to=4188#t4187)) |
 | Untether | `human_pickuptable`, spotanim 1846, sound 2247, varbit 0; "You untether yourself from the mast." |
 | After a wave | tethered players are untethered 2 ticks after the hit (captured at +2; done for them, not by a click) |
 | Walk while tethered | "You must untether yourself to move away." |
 | Repair | `human_poh_build`, sound 938, "You repair the mast." / "...the totem pole."; without a hammer: mesbox "You need a hammer to repair the mast." |
-| Douse a fire | `skip_throw_bucketofwater`, sounds 1733 and 2412, "You extinguish the fire.", bucket of water to bucket, +40 points. Royal Titans registers "Douse" as a combat option, so the plugin claims our fire in `onNpcAttackOption`; a bucket of water used on it also douses. |
+| Douse a fire | `skip_throw_bucketofwater`, sounds 1733 and 2412, "You extinguish the fire.", bucket of water to bucket, +40 points; without water: game message `"You need a bucket of water to put out the fire."` (rev 241-243 normal captures, e.g. [rev 241 `0e9d7f0c...@1021`](https://rsprox.com/recordings/0e9d7f0cbea341f4b39a64ff2903516f/?from=1018&to=1025#t1021)). Royal Titans registers "Douse" as a combat option, so the plugin claims our fire in `onNpcAttackOption`; a bucket of water used on it also douses. |
 | Standing in a fire | every 2 ticks: "You lose some <col=ff9e7a>fish</col> and a <col=ff9e7a>Bucket</col> to the fire." (the items lost named in that colour) |
 | Harpoon a spirit pool | "You start harpooning fish."; per scatter "The glowing fish scatter, shedding their magical scales.", +55 points |
 | A supply crate | "You take a Hammer from the crate." / "You take some Buckets from the crate." |
@@ -260,12 +261,13 @@ cooks half the catch, so their fishing is quicker than on a normal world:
   busy one), which ours does not. A cloud NPC is spawned over each strike for its animations (live moves its
   wandering clouds there instead).
 - **Torrent:** a quarter of the gaps between attacks get one, aimed at a cannon being loaded
-  if any; its message to a loader ("The surge of lightning arcs from the cannon into you...")
-  is the Wiki's trivia line. Its 1842 projectile has no captured heights, so it flies from the
-  boss's water-pillar height (90, the cannon shot's captured end) down to the deck; a loader is
-  stunned with `human_stunned` and the circling stars `stunned_thieving` (245, captured on the
-  struck cannon's cannoneer in 552) and held for the stars' 8 ticks (seq 1054), not the cannon's
-  24-tick disable. No capture shows a stunned player, so the length is inferred.
+  if any (frequency remains unconfirmed). The warning uses Chebyshev `<= 7` from the targeted
+  cannon, which matches most positions (warned at 7 in rev 241 `46bc97e1@291`, unwarned from 8+
+  off-ship), except four casts at the south-east cannon `(3054, 2846)` where players standing on
+  the south approach at `(3052, 2840)` or `(3054, 2842)` (Chebyshev 4-6) received no warning
+  (rev 242 `911817@2866`, `e0b3f752@9775`, rev 243 `3212c143@3714`, `923240@327`); the exact
+  deck/approach rule for those south-east tiles is not yet derived.
+  Its 1842 projectile uses `startHeight: 90, endHeight: 0` because live's `startheight=0, endheight=0, angle=127` threw the projectile out of view in our renderer.
 - **Spirit pool damage:** 80-120 stored (8-12 essence) per scatter, matching captures 552, 1858
   and 3275; the Wiki confirms the maximum of 12.
 - **Energy regeneration for a crew:** every captured fight is solo (35 a tick of 2683). Ours
@@ -280,10 +282,9 @@ cooks half the catch, so their fishing is quicker than on a normal world:
   goes under"). Ours does the same, uniform in each range.
 - **Enraged storm:** 12 a tick, so the loss comes ~30 ticks after the enrage, as captured.
 - **Messages with no capture:** "You have no harpoonfish to load.", "The crate holds <n>
-  harpoonfish waiting to be fired." / "The crate is empty.", "You need a rope to tether
-  yourself to the mast.", "You need a bucket of water to put out the fire.", "You need a bucket
-  to fill with water.", "You have no raw harpoonfish to cook.", "You need a harpoon to fish
-  here.", "There are no rewards for you to find in the reward pool.".
+  harpoonfish waiting to be fired." / "The crate is empty.", "You need a bucket to fill with
+  water.", "You have no raw harpoonfish to cook.", "You need a harpoon to fish here.",
+  "There are no rewards for you to find in the reward pool.".
 - The crystallised harpoonfish projectile and the east ship's views.
 
 ## Follow-ups

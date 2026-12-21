@@ -5,8 +5,8 @@
  *
  * Rooms (Near-Reality): a room marked for monsters gets, three times in four away from the rim,
  * 1-4 weak monsters (rat, spider, bat); otherwise 2 strong ones (unicorn, scorpion, wolf). Each
- * demi-boss room (bear, dragon, dark beast; two of each per maze) holds its demi-boss in the
- * middle. Stats, attack styles and aggression come from the monster data (Wiki).
+ * demi-boss room (bear, dragon, dark beast; two of each per maze) holds its demi-boss on the
+ * room's pad (DEMI_PADS). Stats, attack styles and aggression come from the monster data (Wiki).
  *
  * Drops (Wiki, the Corrupted Gauntlet pages, whose weights are exact; the crystalline pages
  * only say common/uncommon, so both modes use them):
@@ -20,6 +20,7 @@
  */
 
 const Shared = require("./Shared.Gauntlet");
+const GauntletMap = require("./Map.Gauntlet");
 const Items = require("./Items.Gauntlet");
 const Rewards = require("./Rewards.Gauntlet");
 
@@ -38,7 +39,17 @@ const WEAK = ["rat", "spider", "bat"];
 const STRONG = ["unicorn", "scorpion", "wolf"];
 const COMPONENTS = ["spike", "orb", "bowstring"];
 const WANDER = { monster: 3, demi: 0 };
-const DEMI_TILE = { x: 7, y: 7 };
+/**
+ * Where a demi-boss stands as its room is lit. Each edge room has a 4x4 pad clear of the vines,
+ * which turns with the room, and every demi-boss - the 4x4 dragon, the 3x3 bear and dark beast
+ * alike - appears on the pad's south-western tile: 27 of 27 spawns in rsprox 3276, 3285 and 1158,
+ * over the four edge templates and 12 of their 16 turns. The pad's south-western tile in the
+ * unturned room, by the template's chunk Y.
+ */
+const DEMI_PAD_SIZE = 4;
+const DEMI_PADS = { 704: { x: 6, y: 4 }, 706: { x: 6, y: 6 }, 708: { x: 7, y: 6 }, 710: { x: 6, y: 7 } };
+/** Ours, for a room with no pad on record: the free square nearest this one. */
+const DEMI_FALLBACK = { x: 6, y: 6 };
 
 /** Per tier: the always-dropped shards and the resource roll (weights out of their sum). */
 const TABLES = {
@@ -75,22 +86,50 @@ function npcSize(id) {
   return Shared.core().NpcDefinition.forId(id)?.getSize?.() ?? 1;
 }
 
+/** Whether a `size` square with its south-western tile at a room's (x, y) is clear of scenery. */
+function fits(map, room, x, y, size) {
+  const { RegionManager } = Shared.core();
+  for (let dx = 0; dx < size; dx++) {
+    for (let dy = 0; dy < size; dy++) {
+      const tile = map.roomTile(room, x + dx, y + dy);
+      if ((RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), map) & RegionManager.BLOCKED_MASK) !== 0) return false;
+    }
+  }
+  return true;
+}
+
 /** Free inner-floor squares of `size` in a room, away from the doorways. */
 function freeSquares(map, room, size) {
-  const { RegionManager } = Shared.core();
-  const free = (x, y) => {
-    const tile = map.roomTile(room, x, y);
-    return (RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), map) & RegionManager.BLOCKED_MASK) === 0;
-  };
   const squares = [];
   for (let x = 3; x + size - 1 <= 12; x++) {
     for (let y = 3; y + size - 1 <= 12; y++) {
-      let fits = true;
-      for (let dx = 0; dx < size && fits; dx++) for (let dy = 0; dy < size && fits; dy++) fits = free(x + dx, y + dy);
-      if (fits) squares.push({ x, y });
+      if (fits(map, room, x, y, size)) squares.push({ x, y });
     }
   }
   return squares;
+}
+
+/** A pad's south-western tile once its room is turned: the 4x4 pad turns as one piece. */
+function turnPad(pad, rotation) {
+  const last = GauntletMap.ROOM_TILES - DEMI_PAD_SIZE;
+  switch (rotation & 3) {
+    case 1: return { x: pad.y, y: last - pad.x };
+    case 2: return { x: last - pad.x, y: last - pad.y };
+    case 3: return { x: last - pad.y, y: pad.x };
+    default: return { x: pad.x, y: pad.y };
+  }
+}
+
+/**
+ * The room tile a demi-boss of `size` appears on: its room's pad, or - should scenery ever stand
+ * there, or the room have no pad on record - the free square nearest it.
+ */
+function demiSpot(map, room, size) {
+  const pad = DEMI_PADS[room.template?.chunkY];
+  const spot = pad && room.type === "EDGE" ? turnPad(pad, room.rotation) : DEMI_FALLBACK;
+  if (fits(map, room, spot.x, spot.y, size)) return spot;
+  const distance = (other) => Math.max(Math.abs(other.x - spot.x), Math.abs(other.y - spot.y));
+  return freeSquares(map, room, size).reduce((best, other) => (best && distance(best) <= distance(other) ? best : other), null) ?? spot;
 }
 
 function spawn(run, room, id, spot, wander) {
@@ -111,7 +150,7 @@ function populateRoom(run, room, random = run.random) {
   const spawned = [];
   if (room.demiBoss) {
     const id = MONSTERS[room.demiBoss].ids[run.mode];
-    const npc = spawn(run, room, id, DEMI_TILE, WANDER.demi);
+    const npc = spawn(run, room, id, demiSpot(run.map, room, npcSize(id)), WANDER.demi);
     if (npc) spawned.push(npc);
     return spawned;
   }
@@ -187,4 +226,4 @@ function rollDrops(run, player, npcId, random = run.random) {
   return drops;
 }
 
-module.exports = { MONSTERS, WEAK, STRONG, TABLES, byId, populateRoom, rollDrops, freeSquares };
+module.exports = { MONSTERS, WEAK, STRONG, TABLES, DEMI_PADS, byId, populateRoom, rollDrops, freeSquares, demiSpot };

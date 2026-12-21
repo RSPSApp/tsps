@@ -100,6 +100,7 @@ before(async () => {
   }, { get: (target, key) => (key in target ? target[key] : on(String(key))) });
   require("../plugins/modes/Base.LeagueMode").register(api);
   require("../plugins/modes/Points.LeagueMode").register(api);
+  require("../plugins/modes/Tasks.LeagueMode").register(api);
   for (const quest of ELF_I_QUESTS) require(`../plugins/quests/quests/${quest}.Quest`)(api);
   // The real SkillManager asks PluginManager's own hooks before XP lands; give it the league's.
   PluginManager.canGainExperienceHooks.push({ pluginName: "LeagueMode", profileName: "test", handlerName: "onCanGainExperience",
@@ -226,6 +227,31 @@ test("Sage's Renown is awarded, spent all or nothing, and sent as varp 3276", ()
   assert.match(player.sent.messages.at(-1), /Granted 5 Sage's Renown/);
   const echoes = character("renown-5", { league: 5 });
   assert.equal(emit("league:award-renown", { player: echoes, amount: 5 }).awarded, false, "only Shattered Relics has renown");
+});
+
+test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, and the side panel's Tasks opens the list", () => {
+  const catalog = require("../plugins/modes/data/league-tasks.json").leagues["3"];
+  assert.equal(catalog.tasks.length, 1260);
+  const byTier = (tier) => catalog.tasks.find((task) => task.tier === tier);
+  const player = settled("tasks");
+  const points = () => { const query = { player, points: 0, tasks: 0 }; emit("league:points", query); return query.points; };
+  const renown = () => emit("league:renown", { player }).renown;
+  let expectedPoints = 0, expectedRenown = renown();
+  for (const [tier, awarded, paid] of [[1, 5, 1], [2, 25, 2], [3, 50, 3], [4, 125, 4], [5, 250, 5]]) {
+    const task = byTier(tier);
+    assert.equal(task.points, awarded, `${task.id}: tier ${tier} points`);
+    const result = emit("league:complete-task", { player, id: task.id });
+    assert.equal(result.found, true, `${task.id} is a task of the character's league`);
+    expectedPoints += awarded;
+    expectedRenown += paid;
+    assert.equal(points(), expectedPoints, `tier ${tier}: points`);
+    assert.equal(renown(), expectedRenown, `tier ${tier}: renown ${paid}`);
+  }
+  // The side panel's Tasks button (736:?) asks for the list; it opens the task list overlay.
+  const before = player.sent.subs.length;
+  emit("league:open-tasks", { player });
+  assert.ok(player.sent.subs.length > before, "the list is sent");
+  assert.equal(player.sent.subs.at(-1)[1], 657, "the task list interface");
 });
 
 test("a new character chooses a class: select, decline, accept", () => {

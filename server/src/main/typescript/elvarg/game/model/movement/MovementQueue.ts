@@ -1405,6 +1405,10 @@ export class MovementQueue {
     }
 
     public walkToGroundItem(pos: Location, action: () => void) {
+        // On the item already, the op runs now (walkToTile), and it still replaces the player's
+        // interaction as a walk to it does: an attack ends with it (live, a Take spammed on the tile
+        // under the player after one Attack: no swing after the first Take).
+        if (PathFinder.reachedTile(this.player, pos)) this.walkToReset();
         this.walkToTile(pos, action, MovementQueue.reachedGroundItem, { failWhenUnreachable: true });
     }
 
@@ -2027,6 +2031,17 @@ export class MovementQueue {
         const type = routeSpec.type;
         const id = routeSpec.id;
         const direction = routeSpec.direction;
+
+        // An approach op clicked from within its range, with a clear line, runs where the player
+        // stands on the click's own turn, with no step first (rsprox local 1003245: Ranging Guild
+        // Fire-at from 7-9 tiles, ticks 157-197; the destination branch above checks at the click too).
+        if (approachRange > 0 && this.withinApproachRange(routeSpec, approachRange)) {
+            this.pathX = this.player.getLocation().getX();
+            this.pathY = this.player.getLocation().getY();
+            this.player.setPositionToFace(new Location(objectX, objectY, this.player.getLocation().getZ()));
+            action.execute();
+            return;
+        }
 
         const queueObjectRoute = () => PathFinder.calculateObjectRoute(
             this.player,

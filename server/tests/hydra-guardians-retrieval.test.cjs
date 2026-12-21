@@ -735,6 +735,69 @@ test("the count and value go on the interface's info line, not over Discard-All 
   }
 });
 
+/** Clicks that arrive in the same tick. */
+async function together(f, ...packets) {
+  for (const value of packets) await f.connection.dispatch([value]);
+  f.connection.processTurnPackets();
+  tick();
+}
+
+test("whatever comes between the question and its answer, the fee is paid once, for the lot asked about, or not at all", async (t) => {
+  const [boss] = OLDER;
+  const { fee } = boss;
+  const padlock = { type: "widget_action", widgetId: widget("button"), groupId: widget("button") >>> 16, childId: widget("button") & 0xffff, buttonNum: 1 };
+  const answer = (childIndex) => ({ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex });
+  const asked = async (has = [0, 0, 0, 3 * fee]) => {
+    const f = fixture(t);
+    await holding(f, boss, has);
+    await together(f, padlock, padlock);
+    assert.ok(chat(f).includes("Yes, pay"), "asked, once");
+    return f;
+  };
+  const result = (f) => [banked(f.player) / fee, boss.unit.held(f.player)?.paid ?? null, carried(f.player)];
+
+  const twice = await asked();
+  await together(twice, answer(1), answer(1));
+  assert.deepEqual(result(twice), [2, true, {}], "yes twice");
+
+  const burst = await asked();
+  await together(burst, answer(1), answer(1), padlock, padlock);
+  assert.deepEqual(result(burst), [2, null, { [WHIP]: 1 }], "yes twice, then taken twice");
+
+  const no = await asked();
+  await together(no, answer(3), answer(1));
+  assert.deepEqual(result(no), [3, false, {}], "no, then yes");
+
+  const elsewhere = await asked();
+  elsewhere.player.setAttribute(GUARDIANS.unit.attribute, { items: [{ id: SHIELD, amount: 1 }], paid: false });
+  await claim(elsewhere, GUARDIANS);
+  await together(elsewhere, answer(1));
+  assert.deepEqual([...result(elsewhere), GUARDIANS.unit.held(elsewhere.player).paid], [3, false, {}, false], "another keeper opened: neither is paid");
+
+  const lost = await asked();
+  PM.emitCustomEvent("item-retrieval:unsafe-death", { player: lost.player });
+  await together(lost, answer(1));
+  assert.deepEqual(result(lost), [3, null, {}], "the items are gone");
+
+  const again = await asked();
+  boss.unit.store(again.player, [new core.Item(SHIELD, 1)]);
+  await together(again, answer(1));
+  assert.deepEqual(result(again), [3, false, {}], "a new lot since: it is asked about anew");
+
+  // The only coins are offered in a trade, opened over the question.
+  const trader = await asked([0, fee, 0, 0]);
+  const other = fixture(t);
+  moveTo(trader, LUMBRIDGE);
+  trader.player.getTrading().requestTrade(other.player);
+  other.player.getTrading().requestTrade(trader.player);
+  tick(2);
+  trader.player.getTrading().handleItem(COINS, fee, trader.player.getInventory().getSlotForItemId(COINS), trader.player.getInventory(), trader.player.getTrading().getContainer());
+  assert.equal(trader.player.getInventory().getAmount(COINS), 0, "offered");
+  await together(trader, answer(1));
+  assert.deepEqual([trader.player.getTrading().getContainer().getAmount(COINS), other.player.getInventory().getAmount(COINS)], [0, 0]);
+  assert.deepEqual([carried(trader.player)[COINS] ?? 0, boss.unit.held(trader.player).paid], [0, true], "the trade is declined, then the coins pay");
+});
+
 test("the open service answers the clicks, not the other", async (t) => {
   const f = fixture(t);
   die(f, HYDRA, give({ [WHIP]: 1 }));

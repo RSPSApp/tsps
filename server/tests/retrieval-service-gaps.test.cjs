@@ -514,6 +514,69 @@ test("Zul-Gwenwynig loses her lot to a raid's wipe with nothing carried, which s
   assert.deepEqual(holding(player), []);
 });
 
+test("the Theatre of Blood, Entry Mode: a logout in a fight loses nothing any service holds, also when it ends the raid", (t) => {
+  const Theatre = require("../plugins/minigames/tob/Retrieval.TheatreOfBlood");
+  for (const paid of [true, false]) {
+    const player = withLots(t, "none", TOB);
+    player.setAttribute(Theatre.ATTR_STORED, { items: [{ id: RUNE_SCIMITAR, amount: 1 }], paid });
+    theatre(t, "entry", [player]).onLogout(player);
+    player.getInventory().adds(WHIP, 1);
+    PM.emitPlayerLogin({ player, username: player.getUsername() });
+    assert.deepEqual(holding(player), ALL());
+    assert.deepEqual(holds(player), {});
+    const { items, paid: free } = Theatre.lotOf(player);
+    assert.deepEqual(lotOf(items), { [RUNE_SCIMITAR]: 1, [WHIP]: 1 }, "the chest has both lots");
+    assert.equal(free, paid, "a fee still owed stays owed, once");
+  }
+  const [away, other] = [withLots(t, "none", TOB), withLots(t, "none", TOB)];
+  const raid = theatre(t, "entry", [away, other]);
+  raid.onLogout(away);
+  assert.equal(raid.rejoin(away), true);
+  assert.deepEqual(holding(away), ALL());
+});
+
+/** A run of the Gauntlet, past its fade in. */
+function gauntlet(t, player, options) {
+  const Run = require("../plugins/minigames/gauntlet/RunState.Gauntlet");
+  // The entry waits for a save.
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "save", () => {});
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "flush", () => {});
+  // An Echo run needs a Leagues session to set its Hunllef up.
+  const api = require("../plugins/minigames/gauntlet/Shared.Gauntlet").api(), emit = api.emitCustomEvent;
+  t.mock.method(api, "emitCustomEvent", (name, event) => {
+    if (name === "echo-boss:configure") event.configured = true;
+    else emit.call(api, name, event);
+  });
+  Run.startRun(player, options);
+  for (let i = 0; i < 20 && !Run.runInside(player); i++) tick();
+  const run = Run.runInside(player);
+  assert.ok(run, "in a run");
+  t.after(() => run.end("exit", { fade: false }));
+  return run;
+}
+const GAUNTLET = [3032, 6127, 1];
+
+test("the Gauntlet, normal, Corrupted and Echo: a death in a run loses what every service holds", (t) => {
+  for (const options of [{ corrupted: false }, { corrupted: true }, { corrupted: true, echo: { token: "test" } }]) {
+    const player = withLots(t, "none", GAUNTLET);
+    player.getInventory().adds(WHIP, 1);
+    gauntlet(t, player, options);
+    player.appendDeath();
+    tick(12);
+    assert.deepEqual(holding(player), [], JSON.stringify(options));
+    assert.equal(holds(player)[WHIP], 1, "what was brought is given back");
+  }
+});
+
+test("the Gauntlet: leaving, escaping or logging out isn't a death", (t) => {
+  for (const reason of ["exit", "escape", "logout"]) for (const echo of [undefined, { token: "test" }]) {
+    const player = withLots(t, "none", GAUNTLET);
+    gauntlet(t, player, { corrupted: true, echo }).end(reason, { fade: false });
+    tick(5);
+    assert.deepEqual(holding(player), ALL(), reason);
+  }
+});
+
 test("a raid that fails for good keeps its new lot and loses the rest: Theatre of Blood, Tombs of Amascut", (t) => {
   const Theatre = require("../plugins/minigames/tob/Retrieval.TheatreOfBlood");
   const Tombs = require("../plugins/minigames/toa/Retrieval.TombsOfAmascut");

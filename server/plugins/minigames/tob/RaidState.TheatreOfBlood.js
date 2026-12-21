@@ -738,8 +738,8 @@ class Raid {
 
   /**
    * Wiki (Theatre of Blood, Death mechanics): "Dying in the Theatre of Blood causes the contents of an Item Retrieval
-   * Service to be lost", whether or not the party goes on. It makes no exception for Entry Mode; leaving those deaths
-   * out is ours, as its attempts are unlimited. An Entry logout that ends the raid does empty them (storeAfterWipe).
+   * Service to be lost", whether or not the party goes on. Not in Entry Mode: the warning on its own page
+   * (Theatre of Blood/Entry Mode) has a death there "count as a safe death for deathbanks".
    */
   loseRetrievals(player) {
     if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });

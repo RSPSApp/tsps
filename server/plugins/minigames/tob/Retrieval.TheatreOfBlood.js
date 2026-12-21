@@ -51,7 +51,11 @@ function retrievalItems(request) {
   for (const { id, amount } of storedOf(request.player)) request.items.push({ itemId: id, amount });
 }
 
-/** Everything moves into the chest, replacing anything already there. Entry Mode's lot is free. */
+/**
+ * Everything moves into the chest, replacing anything already there. Entry Mode's lot is free, and joins an earlier one:
+ * its deaths, a logout in a fight among them, are safe for deathbanks (Wiki, Theatre of Blood/Entry Mode). A fee the
+ * earlier lot still owes then covers both (ours).
+ */
 function storeAfterWipe(player, { free = false } = {}) {
   const { Item, Flag } = Shared.core();
   const stored = [];
@@ -71,8 +75,9 @@ function storeAfterWipe(player, { free = false } = {}) {
   Shared.api().getBonusManager().update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
   // Dying here loses what every service held, this chest's last lot too (Wiki, Theatre of Blood, Death mechanics).
-  Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
-  setLot(player, { items: stored, paid: free });
+  if (!free) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
+  const earlier = lotOf(player);
+  setLot(player, { items: [...(earlier?.items ?? []), ...stored], paid: earlier ? earlier.paid : free });
   return stored;
 }
 

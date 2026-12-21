@@ -1,26 +1,86 @@
 ---
 quest: The Feud
 key: the_feud
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: in-progress
+tested: 2026-12-22
+tester: agent
+model: claude-opus-5-5
+commit: 0000000000
+cache: osrs-243_2026-12-09
+start: fresh
+travel: travel_to (walks skipped)
 ---
 
 # The Feud
 
-No native playthrough recorded; natural completion pending.
+Rebuilt from a whole-quest recording (revision 243, local recording 1003247, ticks 179 to 5925, and the town after
+it to tick 6390). What it lacks comes from the OSRS Wiki (the quest page, its transcript, and the pages of its items,
+NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anything with neither source is marked
+**Ours** below and in the code.
+
+## State
+
+`feud_var` (varbit 334), with the tick of each change in the recording:
+
+| Value | From | Value | From |
+|---|---|---|---|
+| 1 | Ali Morrisane's errand (t179) | 14 | the coast is clear (t2669) |
+| 2 | three beers for Drunken Ali (t1085) | 15 | the jewels are out of the safe (t3154) |
+| 3 | both gangs asked (t1187) | 16 | a traitor to find (t3290) |
+| 4 | the camels' receipts (t1316) | 17 | the barman names him (t3444) |
+| 5 | both gangs paid in receipts (t1457) | 18 | the hag has her snake (t4220) |
+| 6 | the operator's job (t1877) | 22 | the hag has her dung, and gives the poison (t4433) |
+| 7 | the first pocket picked (t1897) | 23 | the beer is poisoned (t4488) |
+| 8 | the urchin distracts someone (t1964) | 24 | the operator is told (t4528) |
+| 9 | the second pocket picked (t1979) | 25 | the Tough Guy is dead (t4657) |
+| 11 | a villager knocked out (t2286) | 26 | the champion is dead (t5062) |
+| 12 | the third pocket picked (t2293) | 27 | the mayor's thanks (t5398) |
+| 13 | the keys to the villa (t2333) | 28 | complete (t5925) |
+
+- 10, 19, 20 and 21 were never sent. The other `feud_*` varbits (325, 326, 335, 338, 340 and the rest) are listed with
+  their meaning in `server/plugins/quests/thefeud/Ids.TheFeud.js` and `State.TheFeud.js`.
+- The leaders, the mayor and the townspeople are multi NPCs: which one a player sees, and their options (Lure and
+  Knock-Out), follow these varbits, so every player has their own. Chatheads use the multi id, as live sends it.
+- Saves from the older plugin move to these numbers once, at login. A finished save is not paid again.
+
+## Sources by section
+
+- **Ali Morrisane, the town, the two gangs, the camels:** recording. Wiki: 30 Thieving, not boostable. Ours: the
+  refusal's words, and the words for too few coins at the kebab stall.
+- **Pickpockets, the urchin, the knock-out:** recording t1877-2333. Wiki: the knock-out's chance (80 to 240 of 256 by
+  level) and Lure. Ours: the urchin finds a villager within 10 tiles; a lured one follows for 25 ticks; a villager,
+  thug or bandit within 15 tiles that can see you stops a knock-out.
+- **The mayor's villa:** recording t2635-3224, with the safe's sequence, its jam on the seventh turn and its reset.
+  Wiki: the "Fibonacci" note in the bed. Ours: what an empty bed says; that turns closer than three ticks are ignored
+  (the recording's own rhythm).
+- **The traitor, the hag, the snake, the dung, the beer:** recording t3290-4541. Wiki: the charm's chance (100 to 230 of
+  256 by Agility). The dung appears 26 ticks after the sauce is poured (t4313 to t4339).
+- **The leaders and their champions:** recording t4547-5104. Each fighter is the player's own, and leaves with them; the
+  leader sends him again. Ours: he waits 500 ticks.
+- **The mayor and the reward:** recording t5331-5932. Wiki: 15,000 Thieving experience, one quest point, an oak
+  blackjack, a desert disguise and 500 coins.
+- **The snake charm's Play:** recording t3816-4083: eight pages, a note each, the high octave's two missing notes.
+- **The journal:** 21 pages the recording opened are reproduced line for line. It never opened it at stages 0, 6, 8, 11,
+  22, 23, 27 and 28, or at 25 before a villager is told; those pages are ours, from the same blocks.
+
+## Shared pieces changed with it
+
+- Ugthanki dung: the pouring, the camel, the pile's delay and the scoop as recorded.
+- The villa's front door is a pass-through gate that locks again behind the player.
+- The two staircases in town land where live's do.
+- Ratcatchers' snake charm leaves Play to the flute until its own part starts.
+
+## Not built
+
+- The recording's player had finished Beneath Cursed Sands, which changes the Menaphite Leader's talk; without it the
+  Wiki's transcript is used.
 
 ## Findings
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
-- **fixed** The stage was sent as feud_var unchanged, one step behind Quest Helper from 8 on, so after hiding behind the cactus the helper still said to hide. Stages now send Quest Helper's step numbers (`FEUD_VAR_BY_STAGE`). The cactus also plays its "feel a little silly" line outside the stake-out instead of doing nothing. [#1711](https://github.com/RSPSApp/tsps/issues/1711)
+- **fixed** The stage was sent as feud_var unchanged, one step behind Quest Helper from 8 on, so after hiding behind the cactus the helper still said to hide. Stages then sent Quest Helper's step numbers; the saved stage is now live's own value. The cactus also plays its "feel a little silly" line outside the stake-out instead of doing nothing. [#1711](https://github.com/RSPSApp/tsps/issues/1711)
 
 ## Runs
 
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q039); PRs: [#1177](https://github.com/RSPSApp/tsps/pull/1177).
+Newest first. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q039); earlier PR: [#1177](https://github.com/RSPSApp/tsps/pull/1177).

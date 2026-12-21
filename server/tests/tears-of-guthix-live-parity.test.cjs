@@ -20,6 +20,7 @@ const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { Location } = require("../dist/game/model/Location");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 
@@ -263,15 +264,29 @@ test("entry preserves Logout/Music/Clan/Account tabs, locks walk-in against real
   assert.equal(player.hasFlag("movement:ignore-clipping"), false, "ignore-clipping cleared on arrival");
   assert.equal(player.getMovementQueue().isMovementBlocked(), false, "movement unlocked on arrival");
 
-  // Boundary check: 1 QP gives 1 full actionable tick after arrival before timing out.
+  // Boundary check: 1 QP gives the free control grace tick (landing+1) plus 1 countdown tick (landing+2).
   const oneQp = makeCavePlayer({ qp: 1 });
   Cave.enter(oneQp.player);
   const oneGame = Cave._test.games.get(oneQp.player);
   walkIn(oneQp.player, oneGame);
   assert.equal(oneGame.ticksLeft, 1);
   assert.equal(oneGame.leaving, false, "1 QP must not time out on the arrival tick itself");
-  tick(oneQp.player);
-  assert.equal(oneGame.leaving, true, "1 QP times out after 1 actionable tick");
+  tick(oneQp.player); // landing+1: free control tick (no decrement)
+  assert.equal(oneGame.ticksLeft, 1, "landing+1 is the free control tick (133b499a/303ae327 t63)");
+  assert.equal(oneGame.leaving, false, "1 QP must not time out on the control grace tick");
+  tick(oneQp.player); // landing+2: first & final countdown tick
+  assert.equal(oneGame.ticksLeft, 0);
+  assert.equal(oneGame.leaving, true, "1 QP times out at landing+QP+1");
+
+  // Exact QP=5 check matching UnhealthyKraken's repro: landing tick 7, timeout tick 13 (landing+5+1).
+  const fiveQp = makeCavePlayer({ qp: 5 });
+  Cave.enter(fiveQp.player);
+  const fiveGame = Cave._test.games.get(fiveQp.player);
+  let fiveTicks = 0;
+  while (!fiveGame.started && fiveTicks < 20) { tick(fiveQp.player); fiveTicks++; }
+  assert.equal(fiveTicks, 7, "walk-in lands at tick 7");
+  while (!fiveGame.leaving && fiveTicks < 20) { tick(fiveQp.player); fiveTicks++; }
+  assert.equal(fiveTicks, 13, "QP 5 times out at tick 13 (landing+QP+1)");
 });
 
 test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 915), 1-tick lean-forward (seq 2043, 453=1), no 2043 spam, silent 0-tear green, and lean-back", () => {
@@ -315,17 +330,20 @@ test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 9
   assert.equal(log.sounds.length, 0, "green wall at 0 tears must not emit SOUND_GREEN 1793 (303ae327 t72-t74)");
   assert.ok(!log.varbits.some(([id]) => id === 455), "green wall at 0 tears must not emit varbit 455");
 
+  // Step off greenAtZero while it is still green (before advancing a full 16-tick stream cycle) so
+  // the leave-tick applyTear cannot hit a newly-arrived blue stream and inflate tears from 0 -> 1.
+  player.getMovementQueue().reset();
+  player.setLocation(new Location(3257, 9517, 2));
+  tick(player); // triggers lean-back from greenAtZero (seq 2044, varbit 453=0)
+  assert.equal(game.wall, -1);
+  assert.equal(game.tears, 0);
+
   // Multi-tile approach via real ObjectActionPacketListener.executeAction to a BLUE wall:
   // arrival+0 step -> arrival+1 cs2 915 [4] -> arrival+2 seq 2043 + 453=1 -> arrival+3 tear #1.
   waitForQuietWindow(area);
   const blueWall = findWallByDecoration(area, BLUE_DECS);
   assert.ok(blueWall >= 0);
   const targetAdj = adjacentTile(blueWall);
-  // Start at CENTRE (at least 2 tiles from every wall).
-  player.getMovementQueue().reset();
-  player.setLocation(new Location(3257, 9517, 2));
-  tick(player); // triggers lean-back from greenAtZero (seq 2044, varbit 453=0)
-  assert.equal(game.wall, -1);
 
   log.scripts.length = 0;
   log.anims.length = 0;
@@ -378,15 +396,19 @@ test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 9
   assert.deepEqual(log.anims, []);
   assert.deepEqual(log.scripts, []);
 
-  // Stepping away triggers lean-back (seq 2044) and clears varbit 453 -> 0.
+  // Stepping away while collecting still applies that tick's tear before lean-back (seq 2044, varbit 453=0).
   log.anims.length = 0;
   log.varbits.length = 0;
+  log.sounds.length = 0;
   tick(player, () => player.getMovementQueue().requestWalk(new Location(3257, 9517, 2)));
+  assert.equal(game.tears, 3, "departure tick still collects one final blue tear (303ae327/133b499a)");
+  assert.ok(log.sounds.includes(1794), "departure tear emits SOUND_BLUE");
+  assert.ok(log.varbits.some(([id, val]) => id === 455 && val === 3), "departure tick updates varbit 455");
   assert.deepEqual(log.anims, [2044]);
   assert.ok(log.varbits.some(([id, val]) => id === 453 && val === 0));
   assert.equal(game.wall, -1);
 
-  // Dry wall (NONE) and Green wall (with tears > 0):
+  // Dry wall (NONE) and Green wall (with tears > 0, including departure tick green loss):
   waitForQuietWindow(area);
   const dryWall = findWallByDecoration(area, NONE_DECS);
   assert.ok(dryWall >= 0);
@@ -397,7 +419,7 @@ test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 9
   log.varbits.length = 0;
   log.sounds.length = 0;
   tick(player); // collecting dry
-  assert.equal(game.tears, 2);
+  assert.equal(game.tears, 3);
   assert.ok(!log.varbits.some(([id]) => id === 455), "dry wall must not emit varbit 455");
   assert.equal(log.sounds.length, 0, "dry wall must not emit tear sound");
 
@@ -408,18 +430,40 @@ test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 9
   tick(player); // lean-forward
   log.sounds.length = 0;
   log.varbits.length = 0;
-  tick(player); // collecting green at tears=2 -> 1 + synth 1793
-  assert.equal(game.tears, 1);
+  tick(player); // collecting green at tears=3 -> 2 + synth 1793
+  assert.equal(game.tears, 2);
+  assert.ok(log.sounds.includes(1793));
+  assert.ok(log.varbits.some(([id, val]) => id === 455 && val === 2));
+
+  // Stepping away from green wall also applies one final green loss (303ae327 t90: 5->4 on leave tick).
+  log.anims.length = 0;
+  log.sounds.length = 0;
+  log.varbits.length = 0;
+  tick(player, () => player.getMovementQueue().requestWalk(new Location(3257, 9517, 2)));
+  assert.equal(game.tears, 1, "departure tick on green wall applies final green loss");
   assert.ok(log.sounds.includes(1793));
   assert.ok(log.varbits.some(([id, val]) => id === 455 && val === 1));
+  assert.deepEqual(log.anims, [2044]);
+  assert.ok(log.varbits.some(([id, val]) => id === 453 && val === 0));
 });
 
-test("timeout, locked walk-out, BY_TAIL Juna exit, drink spam + noclip-free delay, +2t new-PB gamemessage and SPAM skill line", () => {
-  const { player, log } = makeCavePlayer({ qp: 4 });
+test("timeout, locked walk-out, BY_TAIL Juna exit, +3t drink/tabs restore, and +5t PB -> diary -> SPAM skill line order", () => {
+  const { player, log } = makeCavePlayer({ qp: 3 });
+  // Enable hard Lumbridge diary bonus for this player so we verify live PB -> diary -> skill order (960 t2062, 910655 t2795).
+  const origEmit = PluginManager.emitCustomEvent.bind(PluginManager);
+  PluginManager.emitCustomEvent = (name, payload) => {
+    if (name === "diary:is-complete" && payload?.player === player && payload.diary === "lumbridge" && payload.tier === "hard") {
+      payload.complete = true;
+      return;
+    }
+    return origEmit(name, payload);
+  };
+  cleanups.push(() => { PluginManager.emitCustomEvent = origEmit; });
+
   Cave.enter(player);
   const game = Cave._test.games.get(player);
   walkIn(player, game);
-  assert.equal(game.ticksLeft, 4, "full 4 QP ticks available after arrival");
+  assert.equal(game.ticksLeft, 3, "full 3 QP ticks available after arrival");
 
   const area = player.getPrivateArea();
   waitForQuietWindow(area);
@@ -427,22 +471,22 @@ test("timeout, locked walk-out, BY_TAIL Juna exit, drink spam + noclip-free dela
   assert.ok(blueWall >= 0);
   player.setLocation(adjacentTile(blueWall));
 
-  // Tick 1 of 4: p_arrivedelay (ticksLeft -> 3).
+  // Tick +1 (free control grace tick, live t63): p_arrivedelay, ticksLeft stays 3.
   tick(player, () => clickWall(player, blueWall));
   assert.equal(game.tears, 0);
   assert.equal(game.ticksLeft, 3);
 
-  // Tick 2 of 4: lean-forward (ticksLeft -> 2).
+  // Tick +2 (countdown 1 of 3): lean-forward (ticksLeft -> 2).
   tick(player);
   assert.equal(game.tears, 0);
   assert.equal(game.ticksLeft, 2);
 
-  // Tick 3 of 4: tear #1 (ticksLeft -> 1).
+  // Tick +3 (countdown 2 of 3): tear #1 (ticksLeft -> 1).
   tick(player);
   assert.equal(game.tears, 1);
   assert.equal(game.ticksLeft, 1);
 
-  // Tick 4 of 4 (timeout tick): tear #2 collected + timeout message + varbit 453=0 + seq 2044; NO premature openJuna!
+  // Tick +4 (countdown 3 of 3, timeout tick): tear #2 collected + timeout message + varbit 453=0 + seq 2044; NO premature openJuna!
   log.anims.length = 0;
   log.varbits.length = 0;
   log.locAnims.length = 0;
@@ -461,6 +505,7 @@ test("timeout, locked walk-out, BY_TAIL Juna exit, drink spam + noclip-free dela
   // Walk out until reaching OUTSIDE (3251, 9516): clicking a wall mid-walk-out (133b499a t208) must NOT abort exit!
   let junaOpenedAt = null;
   let exitTicks = 0;
+  log.openedTabs.length = 0;
   while (exitTicks < 15 && !player.getLocation().equals(new Location(3251, 9516, 2))) {
     const beforeAnims = log.locAnims.length;
     tick(player, () => {
@@ -477,35 +522,79 @@ test("timeout, locked walk-out, BY_TAIL Juna exit, drink spam + noclip-free dela
   assert.equal(log.locAnims.length, 1, "Juna opens once on exit");
   assert.ok(log.sounds.includes(1797));
 
-  // Arriving at OUTSIDE clears IGNORE_CLIPPING_FLAG immediately and starts drink() (seq 2045 + synth 1796 + SPAM).
-  assert.equal(player.hasFlag("movement:ignore-clipping"), false, "ignore-clipping cleared before 2-tick drink delay");
-  assert.ok(log.anims.includes(2045), "drink animation 2045 fires outside");
-  assert.ok(log.sounds.includes(1796), "drink sound 1796 fires outside");
-  assert.ok(log.messages.some((m) => m.type === core.ChatType.SPAM && m.text === "You drink the liquid..."));
-  assert.equal(player.getSkillManager().getExperience(core.Skill.ATTACK), 0, "XP not awarded at +0t");
+  // Landing tick (+0t): IGNORE_CLIPPING_FLAG cleared immediately, movement stays locked, NO drink/tab restore yet (133b499a t212->t215).
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false, "ignore-clipping cleared on landing");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, "movement stays locked during 3-tick pre-drink wait");
+  assert.ok(!log.anims.includes(2045), "drink animation 2045 must not fire on landing tick");
+  assert.ok(!log.messages.some((m) => m.text === "You drink the liquid..."), "drink spam must not fire on landing tick");
+  assert.equal(log.openedTabs.length, 0, "tabs must not reopen on landing tick");
 
-  // +1t after drink start: still waiting for 2-tick delay.
+  // +1t and +2t after landing: still waiting, locked, no drink, no tab restore.
   tick(player);
-  assert.equal(player.getSkillManager().getExperience(core.Skill.ATTACK), 0, "XP not awarded at +1t");
+  tick(player);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+  assert.ok(!log.anims.includes(2045), "drink animation must not fire before +3t");
+  assert.equal(log.openedTabs.length, 0, "tabs must not reopen before +3t");
 
-  // +2t after drink start: PB varbit 10730, red PB gamemessage BEFORE SPAM skill line, XP awarded, movement unlocked.
+  // +3t after landing: tabs reopen AND drink starts (seq 2045 + synth 1796 + SPAM).
+  // Equipment changes, banking, and presets must remain blocked during +3t/+4t so the stone bowl (4704) cannot be smuggled out.
+  const BRONZE_SWORD = 1277;
+  player.getInventory().adds(BRONZE_SWORD, 1);
+  tick(player);
+  assert.ok(log.openedTabs.some(([slot, group]) => slot === 0 && group === 593), "tabs reopen on +3t drink tick");
+  assert.ok(log.anims.includes(2045), "drink animation 2045 fires at +3t");
+  assert.ok(log.sounds.includes(1796), "drink sound 1796 fires at +3t");
+  assert.ok(log.messages.some((m) => m.type === core.ChatType.SPAM && m.text === "You drink the liquid..."));
+  assert.equal(player.getSkillManager().getExperience(core.Skill.ATTACK), 0, "XP not awarded at +3t");
+  assert.equal(EquipPacketListener.unequip(player, core.Equipment.WEAPON_SLOT), false, "cannot unequip stone bowl at +3t");
+  EquipPacketListener.equip(player, BRONZE_SWORD, 0, core.Inventory.INTERFACE_ID);
+  assert.equal(player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), 4704, "cannot swap weapon for stone bowl at +3t");
+  assert.equal(player.getInventory().getAmount(4704), 0, "stone bowl cannot be smuggled into inventory at +3t");
+  assert.equal(PluginManager.emitCanBankItem(player, new core.Item(4704, 1)), false, "cannot bank stone bowl at +3t");
+  const presetAt3 = { player, allow: true, message: null };
+  PluginManager.emitCustomEvent("presets:can-use", presetAt3);
+  assert.equal(presetAt3.allow, false, "presets refused at +3t");
+
+  // +4t (+1t after drink start): still waiting for 2-tick drink delay; equip/unequip/banking/presets still blocked.
+  tick(player);
+  assert.equal(player.getSkillManager().getExperience(core.Skill.ATTACK), 0, "XP not awarded at +4t");
+  assert.equal(EquipPacketListener.unequip(player, core.Equipment.WEAPON_SLOT), false, "cannot unequip stone bowl at +4t");
+  assert.equal(PluginManager.emitCanBankItem(player, new core.Item(4704, 1)), false, "cannot bank stone bowl at +4t");
+  const presetAt4 = { player, allow: true, message: null };
+  PluginManager.emitCustomEvent("presets:can-use", presetAt4);
+  assert.equal(presetAt4.allow, false, "presets refused at +4t");
+  assert.equal(player.getInventory().getAmount(4704), 0);
+
+  // +5t (+2t after drink start): PB varbit 10730, PB -> diary -> SPAM skill order, XP with 10% diary bonus, tabs not double-mounted, unlocked.
   log.messages.length = 0;
   log.varbits.length = 0;
   tick(player);
   assert.equal(Cave.isPlaying(player), false);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false, "movement unlocked after drink cleanup");
-  assert.equal(player.getSkillManager().getExperience(core.Skill.ATTACK), 20);
+  assert.equal(player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), -1, "stone bowl removed on cleanup");
+  assert.equal(player.getInventory().getAmount(4704), 0, "stone bowl never enters inventory");
+  EquipPacketListener.equip(player, BRONZE_SWORD, 0, core.Inventory.INTERFACE_ID);
+  assert.equal(player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), BRONZE_SWORD, "equipping works again after +5t cleanup");
+  assert.notEqual(PluginManager.emitCanBankItem(player, new core.Item(BRONZE_SWORD, 1)), false, "banking allowed again after +5t cleanup");
+  const presetAfter = { player, allow: true, message: null };
+  PluginManager.emitCustomEvent("presets:can-use", presetAfter);
+  assert.equal(presetAfter.allow, true, "presets allowed again after +5t cleanup");
+  assert.equal(log.openedTabs.filter(([slot]) => slot === 77).length, 1, "hidden tabs restored once on +3t drink tick, not re-mounted on cleanup");
+  assert.equal(player.getSkillManager().getExperience(core.Skill.ATTACK), 22, "2 tears * 10 * 1.1 diary bonus = 22 XP");
   assert.ok(log.varbits.some(([id, val]) => id === 10730 && val === 2));
   const pbIdx = log.messages.findIndex((m) =>
     m.type === core.ChatType.GAMEMESSAGE && m.text === "<col=ef1020>Tears collected: 2 (new personal best)</col>");
+  const diaryIdx = log.messages.findIndex((m) =>
+    m.type === core.ChatType.GAMEMESSAGE && m.text.includes("additional 10% experience"));
   const skillIdx = log.messages.findIndex((m) =>
     m.type === core.ChatType.SPAM && m.text === "You feel a brief surge of aggression!");
   assert.ok(pbIdx >= 0, `expected red PB gamemessage, got ${JSON.stringify(log.messages)}`);
-  assert.ok(skillIdx > pbIdx, "SPAM skill line must follow PB gamemessage");
+  assert.ok(diaryIdx > pbIdx, `diary bonus must follow PB gamemessage, got ${JSON.stringify(log.messages)}`);
+  assert.ok(skillIdx > diaryIdx, `SPAM skill line must follow diary bonus (960/910655), got ${JSON.stringify(log.messages)}`);
 });
 
 test("non-PB drink omits new-personal-best line and running exit still steps via BY_TAIL opening Juna once", () => {
-  const { player, log } = makeCavePlayer({ qp: 3, running: true, best: 50 });
+  const { player, log } = makeCavePlayer({ qp: 2, running: true, best: 50 });
   Cave.enter(player);
   const game = Cave._test.games.get(player);
   walkIn(player, game);
@@ -518,7 +607,7 @@ test("non-PB drink omits new-personal-best line and running exit still steps via
 
   log.locAnims.length = 0;
   log.messages.length = 0;
-  // Tick 1 of 3: p_arrivedelay; tick 2 of 3: lean-forward; tick 3 of 3: collects 1 tear (< PB 50) and times out.
+  // Tick +1 (grace): p_arrivedelay; tick +2 (1 of 2): lean-forward; tick +3 (2 of 2): collects 1 tear (< PB 50) and times out.
   tick(player, () => clickWall(player, blueWall));
   tick(player);
   tick(player);
@@ -526,7 +615,7 @@ test("non-PB drink omits new-personal-best line and running exit still steps via
   assert.equal(game.leaving, true);
   assert.equal(log.locAnims.length, 0);
 
-  for (let i = 0; i < 15 && Cave.isPlaying(player); i++) tick(player);
+  for (let i = 0; i < 20 && Cave.isPlaying(player); i++) tick(player);
   assert.equal(Cave.isPlaying(player), false);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(log.locAnims.length, 1, "running exit still triggers Juna open anim once");
@@ -575,7 +664,7 @@ test("Death to the Dorgeshuun goal run skips timeout message/drink, fires onGoal
 
 test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTSIDE clears heldStep, and WALK_OUT_TICKS warp drinks cleanly", () => {
   // 1. Timeout on the "leaning" tick (before seq 2043 ever played) must NOT emit 2043+453=1 followed by 2044+453=0.
-  const leanTimeout = makeCavePlayer({ qp: 2 });
+  const leanTimeout = makeCavePlayer({ qp: 1 });
   Cave.enter(leanTimeout.player);
   const ltGame = Cave._test.games.get(leanTimeout.player);
   walkIn(leanTimeout.player, ltGame);
@@ -584,13 +673,13 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   const ltBlue = findWallByDecoration(ltArea, BLUE_DECS);
   assert.ok(ltBlue >= 0);
   leanTimeout.player.setLocation(adjacentTile(ltBlue));
-  // Tick 1 of 2: p_arrivedelay -> collectStage becomes "leaning", ticksLeft -> 1.
+  // Tick +1 (free control grace tick): p_arrivedelay -> collectStage becomes "leaning", ticksLeft stays 1.
   tick(leanTimeout.player, () => clickWall(leanTimeout.player, ltBlue));
   assert.equal(ltGame.collectStage, "leaning");
   assert.equal(ltGame.ticksLeft, 1);
   leanTimeout.log.anims.length = 0;
   leanTimeout.log.varbits.length = 0;
-  // Tick 2 of 2 (timeout tick): must NOT start 2043/453=1 or emit 2044/453=0.
+  // Tick +2 (countdown 1 of 1, timeout tick): must NOT start 2043/453=1 or emit 2044/453=0.
   tick(leanTimeout.player);
   assert.equal(ltGame.leaving, true);
   assert.deepEqual(leanTimeout.log.anims, [], "timeout on leaning tick must not emit 2043 or 2044");
@@ -603,13 +692,13 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   tick(atOutside.player);
   assert.equal(atOutside.player.getLocation().getX(), 3251, "must stay at OUTSIDE (3251,9516), not step onto Juna");
   assert.equal(atOutside.player.getLocation().getY(), 9516);
-  for (let i = 0; i < 4 && Cave.isPlaying(atOutside.player); i++) tick(atOutside.player);
+  for (let i = 0; i < 8 && Cave.isPlaying(atOutside.player); i++) tick(atOutside.player);
   assert.equal(Cave.isPlaying(atOutside.player), false);
   assert.equal(atOutside.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(atOutside.player.hasFlag("movement:ignore-clipping"), false);
 
   // 3. WALK_OUT_TICKS fallback warp clears heldStep so player doesn't step to (3250,9516) and lose tears/XP.
-  const warp = makeCavePlayer({ qp: 4 });
+  const warp = makeCavePlayer({ qp: 3 });
   Cave.enter(warp.player);
   const wGame = Cave._test.games.get(warp.player);
   walkIn(warp.player, wGame);
@@ -618,10 +707,10 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   const wBlue = findWallByDecoration(wArea, BLUE_DECS);
   assert.ok(wBlue >= 0);
   warp.player.setLocation(adjacentTile(wBlue));
-  tick(warp.player, () => clickWall(warp.player, wBlue)); // p_arrivedelay
-  tick(warp.player); // leaning
-  tick(warp.player); // tear #1
-  tick(warp.player); // tear #2 + timeout -> finish() schedules WALK_OUT_TICKS (12t) fallback
+  tick(warp.player, () => clickWall(warp.player, wBlue)); // grace tick: p_arrivedelay
+  tick(warp.player); // 1 of 3: leaning
+  tick(warp.player); // 2 of 3: tear #1
+  tick(warp.player); // 3 of 3: tear #2 + timeout -> finish() schedules WALK_OUT_TICKS (12t) fallback
   assert.equal(wGame.tears, 2);
   assert.equal(wGame.leaving, true);
   // Keep resetting the player inside the cave for 11 ticks so the 12-tick fallback warp fires with a live heldStep.
@@ -630,11 +719,14 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
     tick(warp.player);
   }
   assert.equal(Cave.isPlaying(warp.player), true);
-  // Tick 12: TaskManager.process() fires the fallback warp -> must clear heldStep, land at (3251,9516), and drink!
+  // Tick 12: TaskManager.process() fires the fallback warp -> must clear heldStep, land at (3251,9516), and drink at +3t!
   tick(warp.player);
   assert.equal(warp.player.getLocation().getX(), 3251, "fallback warp must stay on OUTSIDE (3251,9516)");
   assert.equal(warp.player.getLocation().getY(), 9516);
-  assert.ok(warp.log.anims.includes(2045), "fallback warp must trigger drink()");
+  tick(warp.player);
+  tick(warp.player);
+  tick(warp.player);
+  assert.ok(warp.log.anims.includes(2045), "fallback warp triggers drink() at +3t");
   for (let i = 0; i < 4 && Cave.isPlaying(warp.player); i++) tick(warp.player);
   assert.equal(Cave.isPlaying(warp.player), false);
   assert.equal(warp.player.getSkillManager().getExperience(core.Skill.ATTACK), 20, "fallback warp must still award full XP");

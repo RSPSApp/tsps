@@ -64,6 +64,8 @@ const CENTRE = [3257, 9517];
 const CAVE = [3253, 3261, 9514, 9520];
 /** Ticks the walk out may take before the player is put outside anyway. */
 const WALK_OUT_TICKS = 12;
+/** Ticks between landing outside Juna and starting the drink/tab restore (133b499a t212->t215, 303ae327 t235->t238, 960 t2057->t2060, 910655 t2790->t2793). */
+const DRINK_DELAY_TICKS = 3;
 const DRINK_TICKS = 2;
 /** An entity flag (MovementQueue): steps go straight on, whatever the map's clipping. */
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
@@ -133,7 +135,7 @@ const SKILL_UNLOCKS = {
 let api;
 let core;
 let streams;
-/** player -> { area, tears, ticksLeft, started, collectStage, scriptedWalk, junaOpenedOnExit, leaving, wall, collectTile, entry: { questPoints, totalXp }, goal?, onGoal?, reached? } */
+/** player -> { area, tears, ticksLeft, started, countdownGrace, collectStage, scriptedWalk, junaOpenedOnExit, tabsRestored, leaving, wall, collectTile, entry: { questPoints, totalXp }, goal?, onGoal?, reached? } */
 const games = new Map();
 
 const today = () => Math.floor(Date.now() / 86400000);
@@ -197,7 +199,10 @@ function hasDiaryBonus(player) {
   return request.complete === true;
 }
 
-function drink(player, game) {
+function startDrink(player, game) {
+  if (games.get(player) !== game) return;
+  restoreTabs(player);
+  game.tabsRestored = true;
   player.performAnimation(new core.Animation(DRINK));
   player.getPacketSender().sendSound(SOUND_DRINK, 1, 0);
   // `tears-of-guthix:drank` { player }: a league's "Drink From the Tears of Guthix", the tick "You drink the liquid..." shows (rsprox 90 tick 9807; rev 243 133b499a t215, 303ae327 t238).
@@ -218,14 +223,19 @@ function drink(player, game) {
     if (lowest && game.tears > 0) {
       const bonus = hasDiaryBonus(player);
       const xp = Math.round(xpPerTear(lowest.xp) * game.tears * (bonus ? 1.1 : 1) * 10) / 10;
-      player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, SKILL_MESSAGES[lowest.name]);
+      // Recordings 960 (rev 235 t2062) and 910655 (rev 227 t2795): PB line, then diary bonus, then skill spam line.
       if (bonus) player.sendMessage(DIARY_BONUS_MESSAGE);
+      player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, SKILL_MESSAGES[lowest.name]);
       player.getSkillManager().addExperiences(lowest.skill, xp);
     }
     if (game.tears >= DIARY_TEARS) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: DIARY_TASK });
     player.setAttribute(LAST_VISIT_ATTRIBUTE, { day: today(), ...game.entry });
     cleanUp(player);
   });
+}
+
+function drink(player, game) {
+  later(DRINK_DELAY_TICKS, () => startDrink(player, game));
 }
 
 // --- The panel and the bowl
@@ -273,7 +283,7 @@ function cleanUp(player) {
   sender.sendVarbit(TEARS_VARBIT, 0);
   sender.sendVarbit(COLLECTING_VARBIT, 0);
   sender.sendVarbit(COUNTDOWN_VARBIT, 0);
-  restoreTabs(player);
+  if (!game?.tabsRestored) restoreTabs(player);
 }
 
 // --- Walking in and out past Juna
@@ -340,9 +350,11 @@ function enter(player, options = {}) {
     tears: 0,
     ticksLeft: goal ? Infinity : questPoints(player),
     started: false,
+    countdownGrace: false,
     collectStage: null,
     scriptedWalk: [],
     junaOpenedOnExit: false,
+    tabsRestored: false,
     leaving: false,
     wall: -1,
     collectTile: null,
@@ -416,9 +428,26 @@ function collectFrom({ player, location }) {
   player.getPacketSender().sendInterfaceScript(SWITCH_TAB_SCRIPT, [EQUIPMENT_TAB_INDEX]);
 }
 
+function applyTear(player, game) {
+  const colour = streams.colourAt(game.wall);
+  const before = game.tears;
+  if (colour === Streams.BLUE) game.tears++;
+  else if (colour === Streams.GREEN) game.tears = Math.max(0, game.tears - 1);
+  // Live rev 243 (303ae327 t72-t74) emits neither SOUND_GREEN nor varbit 455 when tears stay at 0.
+  if (game.tears !== before) {
+    player.getPacketSender().sendSound(colour === Streams.BLUE ? SOUND_BLUE : SOUND_GREEN, 1, 0);
+    player.getPacketSender().sendVarbit(TEARS_VARBIT, game.tears);
+  }
+}
+
 function collectTick(player, game) {
   const moved = player.getMovementQueue().size() > 0 || !player.getLocation().equals(game.collectTile);
-  if (moved) return stopCollecting(player, game);
+  if (moved) {
+    // Live rev 243 (303ae327 t90/t122/t139/t154/t170/t187/t203, 133b499a t154): the leave tick
+    // still applies one final tear/green step before leaning back.
+    if (game.collectStage === "collecting") applyTear(player, game);
+    return stopCollecting(player, game);
+  }
   if (game.collectStage === "arriving") {
     game.collectStage = "leaning";
     return;
@@ -429,15 +458,7 @@ function collectTick(player, game) {
     player.getPacketSender().sendVarbit(COLLECTING_VARBIT, 1);
     return;
   }
-  const colour = streams.colourAt(game.wall);
-  const before = game.tears;
-  if (colour === Streams.BLUE) game.tears++;
-  else if (colour === Streams.GREEN) game.tears = Math.max(0, game.tears - 1);
-  // Live rev 243 (303ae327 t72-t74) emits neither SOUND_GREEN nor varbit 455 when tears stay at 0.
-  if (game.tears !== before) {
-    player.getPacketSender().sendSound(colour === Streams.BLUE ? SOUND_BLUE : SOUND_GREEN, 1, 0);
-    player.getPacketSender().sendVarbit(TEARS_VARBIT, game.tears);
-  }
+  applyTear(player, game);
 }
 
 // --- The cave as an Area
@@ -466,11 +487,12 @@ function createCave() {
       if (!game.started) {
         if (!stepScriptedWalk(player, game)) return;
         game.started = true;
+        game.countdownGrace = true;
         releaseWalk(player);
-        // Unlock on the arrival tick (133b499a/303ae327 t62) with full QP remaining for the next QP ticks.
+        // Unlock on arrival (t62); next tick (t63) is the free control tick before QP decrements t64..t(63+QP).
         return;
       }
-      const timingOut = !game.goal && game.ticksLeft <= 1;
+      const timingOut = !game.goal && !game.countdownGrace && game.ticksLeft <= 1;
       if (game.wall >= 0 && (!timingOut || game.collectStage === "collecting")) {
         collectTick(player, game);
       }
@@ -479,6 +501,10 @@ function createCave() {
           game.reached = true;
           finish(player);
         }
+        return;
+      }
+      if (game.countdownGrace) {
+        game.countdownGrace = false;
         return;
       }
       game.ticksLeft--;
@@ -541,6 +567,20 @@ function death({ player }) {
   if (games.has(player)) cleanUp(player);
 }
 
+function blockEquipmentChange(event) {
+  if (games.has(event.player)) event.allow = false;
+}
+
+function blockBowlBanking(event) {
+  if (games.has(event.player)) event.allow = false;
+}
+
+function blockPresets(event) {
+  if (!games.has(event.player)) return;
+  event.allow = false;
+  event.message = "You can't load a preset here.";
+}
+
 function shutdown() {
   for (const player of games.keys()) logout({ player });
 }
@@ -553,6 +593,10 @@ module.exports = function registerCave(pluginApi) {
   api.onServerStartup(startStreams);
   api.onServerShutdown(shutdown);
   api.onObjectInteraction("Weeping wall", { "Collect-from": collectFrom });
+  api.onCanEquip(blockEquipmentChange);
+  api.onCanUnequip(blockEquipmentChange);
+  api.onCanBankItem(blockBowlBanking);
+  api.onCustomEvent("presets:can-use", blockPresets);
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(logout);
   api.onPlayerLogin(login);

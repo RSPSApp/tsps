@@ -21,31 +21,37 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   Scripted entry and exit walks past Juna lock player movement (`setBlockMovement`
   + `stepWhileHeld`) so wall or ground clicks cannot abort the walk (`133b499a`
   t53, t208; `303ae327` t54, t61). Time is one tick per QP: walk-in arrives at
-  cave centre (`3257,9517,2`) and unlocks on the arrival tick (`t62`), leaving
-  full QP ticks for the countdown (`133b499a` 137 QP t63 control, t64–t200;
-  `303ae327` 162 QP t63 control, t64–t225). While collecting, only the 8
-  gameplay tabs are closed (Logout, Music, Chat-channel, Account, and Friends
-  remain open) and Equipment swaps to the Tears panel (`276`). Reaching a
-  weeping wall sends `cs2 915 [4]` (`p_arrivedelay`) on arrival+1, sets
-  `tog_minigame_collecting` (`453`) to `1` and plays `tog_lean_forward_bowl`
-  (`2043`, `frameStep` 5) with 0 tears on arrival+2, and begins collecting on
-  arrival+3 (`133b499a` t66–t69, t80–t85, t96–t99; `303ae327` t77–t80,
-  t220–t223; `1b129b1c` t5540–t5543; `3501e226` t2349–t2352). A green stream at
-  0 tears emits neither `varbit 455` nor synth `1793` (`303ae327` t72–t74).
-  Moving or timing out plays `tog_lean_back_bowl` (`2044`) and clears varbit
-  `453` to `0` (`133b499a` t80, t96, t200; `303ae327` t225). Timeout sends
-  `"Your time in the cave is up."` (gamemessage), and Juna plays
+  cave centre (`3257,9517,2`) and unlocks on the arrival tick (`t62`), followed
+  by one free control tick (`t63`, no decrement) and QP countdown ticks
+  (`133b499a` 137 QP t64–t200; `303ae327` 162 QP t64–t225). While collecting,
+  only the 8 gameplay tabs are closed (Logout, Music, Chat-channel, Account,
+  and Friends remain open) and Equipment swaps to the Tears panel (`276`).
+  Reaching a weeping wall sends `cs2 915 [4]` (`p_arrivedelay`) on arrival+1,
+  sets `tog_minigame_collecting` (`453`) to `1` and plays
+  `tog_lean_forward_bowl` (`2043`, `frameStep` 5) with 0 tears on arrival+2,
+  and begins collecting on arrival+3 (`133b499a` t66–t69, t80–t85, t96–t99;
+  `303ae327` t77–t80, t220–t223; `1b129b1c` t5540–t5543; `3501e226`
+  t2349–t2352). A green stream at 0 tears emits neither `varbit 455` nor synth
+  `1793` (`303ae327` t72–t74). Moving off a wall while collecting still applies
+  that tick's tear/green change before playing `tog_lean_back_bowl` (`2044`)
+  and clearing varbit `453` to `0` (`303ae327` t90, t122, t139, t154, t170,
+  t187, t203; `133b499a` t154). Timing out also plays `2044`, clears `453` to
+  `0`, and sends `"Your time in the cave is up."` (gamemessage), and Juna plays
   `tog_snake_openclose` (`2055`) + synth `1797` as the exiting player reaches
   her tail (`3253,9516,2`; `133b499a` t210, `303ae327` t233, `1b129b1c` t5574,
-  `3501e226` t2383). Outside the cave, `IGNORE_CLIPPING_FLAG` is cleared before
-  drinking, which sends `"You drink the liquid..."` (spam) with `tog_drink_bowl`
-  (`2045`) + synth `1796`, then two ticks later awards the lowest eligible skill
-  once (`ChatType.SPAM` skill line, red `Tears collected: N (new personal best)`
-  gamemessage when beating PB, and hard Lumbridge diary bonus; `133b499a`
-  t215–t217, `303ae327` t238–t240). Logout, disconnect, death before the reward,
-  and shutdown discard the visit and remove its temporary state. Death cleanup
-  happens before item protection/drop calculations, so the temporary bowl cannot
-  become a kept item.
+  `3501e226` t2383). Outside the cave, `IGNORE_CLIPPING_FLAG` is cleared
+  immediately while movement stays locked through `+5t` (with equipment
+  changes, banking, and presets blocked until cleanup removes the stone bowl at
+  `+5t`); on `+3t`, tabs reopen and drinking starts (`"You drink the liquid..."`
+  spam, `tog_drink_bowl` `2045`, synth `1796`), then two ticks later (`+5t`)
+  the lowest eligible skill is awarded once — red
+  `Tears collected: N (new personal best)` gamemessage when beating PB, hard
+  Lumbridge diary bonus gamemessage when complete (recordings `960` t2062 and
+  `910655` t2795), then `ChatType.SPAM` skill line (`133b499a`
+  t212→t215→t217, `303ae327` t235→t238→t240). Logout, disconnect,
+  death before the reward, and shutdown discard the visit and remove its
+  temporary state. Death cleanup happens before item protection/drop
+  calculations, so the temporary bowl cannot become a kept item.
 - A lit sapphire lantern attracts the light creatures over the chasm; both
   Attract and item-on-NPC work. The recorded attract line plays, the creature
   approaches for six or seven ticks, the player floats up (2046) and lands with

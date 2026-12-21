@@ -8,6 +8,7 @@ const { test, before, after } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
@@ -451,4 +452,30 @@ test("a fighter left behind is sent again by his leader, and the reward is paid 
   assert.deepEqual([pack.stage(), pack.carried(I.COINS), pack.carried(I.OAK_BLACKJACK), pack.carried(I.DESERT_DISGUISE)], [28, 500, 1, 1]);
   assert.equal(quest.complete(pack.player), false);
   assert.equal(pack.carried(I.COINS), 500);
+});
+
+test("the snake charm's Play opens the flute before Ratcatchers, and the two notes read", async (t) => {
+  const f = character(t, { stage: 17 });
+  const act = (itemId, option) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+    PM.emitItemAction({ player: f.player, itemId, slot, option, clickType: 1 + CacheDefinitions.getItem(itemId).inventoryActions.indexOf(option), interfaceId: 3214, item: f.player.getInventory().getItems()[slot], handled: false });
+  };
+  const texts = new Map();
+  const packets = f.player.getPacketSender(), sendString = packets.sendString;
+  t.mock.method(packets, "sendString", function (text, id, ...rest) { texts.set(id, text); return sendString.call(this, text, id, ...rest); });
+  f.give(I.SNAKE_CHARM);
+  act(I.SNAKE_CHARM, "Play");
+  assert.equal(texts.get((282 << 16) | 10), "Page 1 of 8");
+  assert.equal(f.player.getInterfaceId(), 282);
+  const flute = (component) => f.press(282, component);
+  const from = f.log.length;
+  flute(11); // the high octave
+  flute(18); // C, which has no high note (t3918)
+  assert.ok(f.log.slice(from).includes("msg I just can't hit that high note."));
+  f.give(I.NOTE_2);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  act(I.NOTE_2, "Read");
+  assert.equal(f.player.getInterfaceId(), 331);
+  assert.deepEqual([2, 4, 5, 6, 3].map((child) => texts.get((331 << 16) | child)), ["Five numbers arranged within, ",
+    "An age-old sequence thus begins, ", "Upon the safe, a dial awaits,", "Now where do they fit in?", "1,1,2,3,5."]); // t2963
 });

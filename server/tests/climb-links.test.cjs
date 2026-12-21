@@ -774,3 +774,23 @@ test('Tower of Magic direction selection leaves an unrelated ambiguous climb pro
     assert.deepEqual(prompt?.options, ['Climb Up.', 'Climb Down.']);
     assert.equal(f.player.getLocation().getZ(), 1);
 });
+
+test("Pollnivneach's stairs land where recording 1003247 did (t2702, t2861), whichever side they are climbed from", () => {
+    RegionManager.loadMapFiles(3373, 2978);
+    RegionManager.loadMapFiles(3353, 2958);
+    const loc = (id, x, y, z) => {
+        const object = MapObjects.get(id, new Location(x, y, z), null);
+        assert.ok(object, `${id} at ${x},${y},${z}`);
+        return object;
+    };
+    const landing = (object, direction, from) => {
+        const at = ClimbLinks.destination(object, direction, from, null);
+        return [at.getX(), at.getY(), at.getZ()];
+    };
+    for (const from of [new Location(3373, 2977, 0), new Location(3372, 2975, 0)]) {
+        assert.deepEqual(landing(loc(6244, 3373, 2978, 0), ClimbLinks.UP, from), [3374, 2979, 1]);
+    }
+    assert.deepEqual(landing(loc(6245, 3373, 2978, 1), ClimbLinks.DOWN, new Location(3374, 2978, 1)), [3373, 2977, 0]);
+    assert.deepEqual(landing(loc(6242, 3353, 2958, 0), ClimbLinks.UP, new Location(3353, 2961, 0)), [3354, 2958, 1]);
+    assert.deepEqual(landing(loc(6243, 3353, 2958, 1), ClimbLinks.DOWN, new Location(3354, 2958, 1)), [3353, 2961, 0]);
+});

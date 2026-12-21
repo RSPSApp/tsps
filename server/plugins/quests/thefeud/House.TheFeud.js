@@ -134,7 +134,7 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     if (itemId !== ITEM.NOTE_NUMBERS) return false;
     event.handled = true;
     const packets = player.getPacketSender();
-    for (const [component, text] of NUMBERS_NOTE) packets.sendString((INTERFACE.PAPER << 16) | component, text);
+    for (const [component, text] of NUMBERS_NOTE) packets.sendString(text, (INTERFACE.PAPER << 16) | component);
     packets.sendInterface(INTERFACE.PAPER);
   }
 

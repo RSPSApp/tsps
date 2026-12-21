@@ -21,7 +21,7 @@ module.exports = function createFlute(api, ids, scenes) {
 
   function sendPage(player, tune) {
     const packets = player.getPacketSender();
-    packets.sendString(uid(COMPONENT.PAGE), `Page ${tune.page + 1} of ${PAGES}`);
+    packets.sendString(`Page ${tune.page + 1} of ${PAGES}`, uid(COMPONENT.PAGE));
     packets.sendInterfaceDisplayState(uid(COMPONENT.PREVIOUS_LAYER), tune.page === 0);
     packets.sendInterfaceDisplayState(uid(COMPONENT.NEXT_LAYER), tune.page === PAGES - 1);
   }

@@ -5,6 +5,7 @@
 const Lair = require("./Lair.Mimic");
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
 const Fees = require("../../world/gravestones/Fees.Gravestones");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const ATTR = "mimic:retrieval";
@@ -324,6 +325,7 @@ function attach(pluginApi) {
   pluginApi.onPlayerDeathDrops(deathDrops);
   pluginApi.onInterfaceActionButton(COMPONENT.button, button);
   pluginApi.onInterfaceActionButton(COMPONENT.items, clickItem);
+  pluginApi.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => setHeld(player, null));
   pluginApi.onCustomEvent("item-retrieval:items", retrievalItems);
   pluginApi.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
 }

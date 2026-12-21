@@ -33,7 +33,7 @@ function itemName(itemId) {
 /**
  * Whether the character holds the item anywhere: inventory, worn, banked (not a placeholder), in
  * its grave or Death's Office (`gravestones:state`), or kept by an item-retrieval NPC after a
- * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Voice of Yama, ...).
+ * death (`item-retrieval:items`: Zulrah's priestess, Vorkath's Torfinn, the Nightmare's Shura, ...).
  */
 function holds(player, itemId) {
   const containers = [player.getInventory(), player.getEquipment()];

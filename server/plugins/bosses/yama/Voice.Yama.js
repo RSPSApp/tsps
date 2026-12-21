@@ -6,16 +6,13 @@
  * - "Enter Yama's domain." and Travel take the player into the domain (Domain.Yama).
  * Access requires A Kingdom Divided (Yama Wiki; Domain.Yama checks it before entry).
  *
- * OSRS keeps what a challenger drops in a gravestone by the Voice. Here the Voice holds what would
- * drop, as Zul-Gwenwynig does at Zulrah; Talk-to hands it back for the gravestone's fee (Wiki),
- * and an unsafe death anywhere else first loses it. Untradeables, which the Voice doesn't hold, go
- * to a gravestone by the Voice (graveByVoice).
+ * A death in the domain leaves everything lost in a normal grave by the Voice (graveByVoice; Wiki
+ * Yama, Death mechanics; rsprox 799, 3386, 900090, 940003). The Voice itself holds nothing on live.
+ * Here it did until December 2026, so Talk-to still hands back what an older save left with it.
  */
 const Common = require("./Common.Yama");
 const Domain = require("./Domain.Yama");
-const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
 
-const COINS = 995;
 const FIRST_TIME = "standard-dialogue-first-time";
 const SUBSEQUENT = "standard-dialogue-subsequent-times";
 const ENTER_OPTION = "Enter Yama's domain.";
@@ -69,80 +66,27 @@ function travel({ player }) {
   return true;
 }
 
-// ---------------------------------------------------------------- what the Voice holds
+// ---------------------------------------------------------------- deaths in the domain
+
+/**
+ * Wiki (Yama, Death mechanics): "Their grave is also located there", by the Voice, with 75% off its
+ * fee until the player has 10 successes. Whatever a death without a grave drops lies there too.
+ */
+function graveByVoice(request) {
+  const { player } = request;
+  if (!Domain.sessionOf(player)) return;
+  const [x, y, z = 0] = Common.data.voice.respawn;
+  request.tile = { x, y, z };
+  const { discountedKills, discountFactor } = Common.data.graveFee;
+  if (Common.count(player, Common.SUCCESS_COUNT_ATTRIBUTE) < discountedKills) request.feeMultiplier = discountFactor;
+}
+
+// ---------------------------------------------------------------- what older saves left with the Voice
 
 const heldItems = (player) => {
   const held = player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE);
   return held && Array.isArray(held.items) && held.items.length > 0 ? held : null;
 };
-
-/** An item's meta (charges, degradation) as the save keeps it, or null. */
-function metaOf(item) {
-  const meta = item.getMeta?.();
-  return meta == null ? null : JSON.parse(JSON.stringify(meta));
-}
-
-/** A death in the domain: what would drop stays with the Voice. Elsewhere, an unsafe death loses it. */
-function holdForVoice(event) {
-  const { player } = event;
-  if (!Domain.sessionOf(player)) {
-    if (event.shouldDropItems && heldItems(player)) {
-      player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, null);
-      player.sendMessage(Common.data.retrieval.lostMessage);
-    }
-    return;
-  }
-  if (!event.dropEligible) return;
-  hold(player, event.item);
-  event.handled = true;
-}
-
-/** A looting bag's contents and the like, which holdForVoice never sees. */
-function holdExtras(event) {
-  if (!Domain.sessionOf(event.player)) return;
-  for (const item of takeExtras(event)) hold(event.player, item);
-}
-
-function hold(player, item) {
-  const existing = heldItems(player);
-  const held = existing ?? { items: [], paid: false };
-  // Yama's discount is fixed at the death, as the grave's is (graveByVoice); a merge keeps the greater multiplier,
-  // as a gravestone's does, so full-fee items never take a later death's discount.
-  const multiplier = deathFeeMultiplier(player);
-  held.feeMultiplier = existing && Number.isFinite(existing.feeMultiplier) ? Math.max(existing.feeMultiplier, multiplier) : multiplier;
-  held.items.push([item.getId(), item.getAmount(), metaOf(item)]);
-  // As a gravestone's merge (Grave.Gravestones.js): new items reopen the fee for the whole lot.
-  held.paid = false;
-  held.announce = true;
-  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, held);
-}
-
-/** Yama's discount for a death now: 75% off until the player has 10 successes (Wiki), else none. */
-function deathFeeMultiplier(player) {
-  const { discountedKills, discountFactor } = Common.data.retrieval;
-  return Common.count(player, Common.SUCCESS_COUNT_ATTRIBUTE) < discountedKills ? discountFactor : 1;
-}
-
-/**
- * The gravestone's fee (Wiki): per item by its value, capped, halved for Ironmen; Yama's own discount is the one fixed
- * at the death (`multiplier`; held items saved before it was kept read it now).
- */
-function retrievalFee(player, items, multiplier = deathFeeMultiplier(player)) {
-  const { tiers, cap, ironmanFactor } = Common.data.retrieval;
-  const { ItemDefinition } = Common.core;
-  let fee = 0;
-  for (const [id, amount] of items) {
-    const value = ItemDefinition.forId(id)?.getGrandExchangeValue?.() ?? 0;
-    const tier = tiers.find(([below]) => below === null || value < below);
-    fee += (tier?.[1] ?? 0) * amount;
-  }
-  fee = Math.min(cap, fee);
-  const mode = { player, mode: null };
-  Common.api.emitCustomEvent("ironman:mode", mode);
-  if (mode.mode && mode.mode !== "none") fee *= ironmanFactor;
-  fee *= multiplier;
-  return Math.floor(fee);
-}
 
 function voiceSays(player, text) {
   const { DialogueChainBuilder, NpcDialogue } = Common.core;
@@ -151,22 +95,13 @@ function voiceSays(player, text) {
   ));
 }
 
-/** While the Voice holds items, Talk-to is about them: the fee, then everything that fits. */
-function talkToVoice({ player }) {
+/**
+ * Talk-to gives back everything that fits of what an older save left here, free; the rest waits.
+ * Nothing is added any more and no death takes it, so once it is empty the Voice only talks.
+ */
+function returnHeldItems({ player }) {
   const held = heldItems(player);
   if (!held) return false;
-  const { retrieval } = Common.data;
-  if (!held.paid) {
-    const fee = Number.isFinite(held.feeMultiplier)
-      ? retrievalFee(player, held.items, held.feeMultiplier) : retrievalFee(player, held.items);
-    const inventory = player.getInventory();
-    if (fee > 0 && inventory.getAmount(COINS) < fee) {
-      voiceSays(player, retrieval.feeLine.replace("[fee]", fee.toLocaleString("en-GB")));
-      return true;
-    }
-    if (fee > 0) inventory.delete(COINS, fee);
-    held.paid = true;
-  }
   const { Item } = Common.core;
   const inventory = player.getInventory();
   const left = [];
@@ -179,26 +114,15 @@ function talkToVoice({ player }) {
     if (moved < amount) left.push([id, amount - moved, meta]);
   }
   inventory.refreshItems?.();
-  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, left.length > 0 ? { items: left, paid: true, feeMultiplier: held.feeMultiplier } : null);
-  player.sendMessage(left.length > 0 ? retrieval.partialMessage : retrieval.collectedMessage);
+  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, left.length > 0 ? { items: left } : null);
+  const { partialMessage, collectedMessage } = Common.data.heldItems;
+  player.sendMessage(left.length > 0 ? partialMessage : collectedMessage);
   return true;
 }
 
 /**
- * What the Voice doesn't hold (untradeables) goes to a grave. Wiki (Yama, Death mechanics): "Their grave is also
- * located there", by the Voice, with Yama's discount until 10 kills, rather than at the default respawn.
- */
-function graveByVoice(request) {
-  if (!Domain.sessionOf(request.player)) return;
-  const [x, y, z = 0] = Common.data.voice.respawn;
-  request.tile = { x, y, z };
-  const multiplier = deathFeeMultiplier(request.player);
-  if (multiplier !== 1) request.feeMultiplier = multiplier;
-}
-
-/**
  * "group-ironman:wipe-tradeables" { player, lost(id, amount) }: a leaver who stays a ranked Group
- * Ironman loses what Yama's Voice holds that they lose (Wiki, Group Ironman Mode: "Items in an Item
+ * Ironman loses what Yama's Voice still holds that they lose (Wiki, Group Ironman Mode: "Items in an Item
  * Retrieval Service").
  */
 function wipeForGroupIronman({ player, lost }) {
@@ -217,9 +141,7 @@ function attachVoice(api) {
   api.onNpcDialogueVariant(voiceVariant);
   api.onCustomEvent("npc-dialogue:choice", answerVoice);
   api.onCustomEvent("npc-dialogue:action", enterFromChat);
-  api.onNpcInteraction("Voice of Yama", { "Talk-to": talkToVoice, Travel: travel, Join: join });
-  api.onPlayerDeathItemDrop(holdForVoice);
-  api.onPlayerDeathDrops(holdExtras);
+  api.onNpcInteraction("Voice of Yama", { "Talk-to": returnHeldItems, Travel: travel, Join: join });
   api.onCustomEvent("gravestones:grave-location", graveByVoice);
 }
 
@@ -227,4 +149,4 @@ function retrievalItems(request) {
   for (const [itemId, amount] of heldItems(request.player)?.items ?? []) request.items.push({itemId, amount});
 }
 
-module.exports = { attachVoice, retrievalFee, retrievalItems, graveByVoice, wipeForGroupIronman };
+module.exports = { attachVoice, retrievalItems, graveByVoice, wipeForGroupIronman };

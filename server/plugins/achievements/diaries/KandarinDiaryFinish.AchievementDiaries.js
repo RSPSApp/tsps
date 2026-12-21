@@ -88,6 +88,12 @@ const GRANITE_BODY_COST = 95000;
 const SUPERANTIPOISON_LEVEL = 48;
 const YEW_LONGBOW_LEVEL = 70;
 const SHARKS_REQUIRED = 5;
+/**
+ * Wiki, Kandarin Diary elite task 3: the sharks must be cooked on "the range in the building between the
+ * Catherby bank and the archery shop, the one in the building immediately north of that doesn't count".
+ * Both are loc 26181 in the cache: this one at 2817,3444 and the excluded one at 2818,3455.
+ */
+const SHARK_RANGE = { id: 26181, x: 2817, y: 3444, z: 0 };
 
 const BA_SHOP_ID = 1427;
 
@@ -328,7 +334,15 @@ function fishingSuccess({ player, itemId }) {
   }
 }
 
-function cookingSuccess({ player, itemId }) {
+function onSharkRange(objectId, objectLocation) {
+  if (objectId !== SHARK_RANGE.id || !objectLocation) return false;
+  const x = objectLocation.getX?.() ?? objectLocation.x;
+  const y = objectLocation.getY?.() ?? objectLocation.y;
+  const z = objectLocation.getZ?.() ?? objectLocation.z;
+  return x === SHARK_RANGE.x && y === SHARK_RANGE.y && z === SHARK_RANGE.z;
+}
+
+function cookingSuccess({ player, itemId, objectId, objectLocation }) {
   if (!active(player) || player.getPrivateArea?.() != null) return;
   const at = player.getLocation();
   if (!inBox(at, CATHERBY)) return;
@@ -336,7 +350,7 @@ function cookingSuccess({ player, itemId }) {
   if (itemId === BASS && s.bass) {
     delete s.bass;
     credit(player, TASK.bass);
-  } else if (itemId === SHARK && wearsGauntlets(player) && (s.sharks ?? 0) > 0) {
+  } else if (itemId === SHARK && wearsGauntlets(player) && (s.sharks ?? 0) > 0 && onSharkRange(objectId, objectLocation)) {
     s.sharks -= 1;
     s.sharkCooks = (s.sharkCooks ?? 0) + 1;
     if (s.sharkCooks >= SHARKS_REQUIRED) {

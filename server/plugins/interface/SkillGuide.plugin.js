@@ -1,6 +1,7 @@
 "use strict";
 
 const { hasQuestJournal, openQuestJournal } = require("../quests/QuestRuntime");
+const { ANY_NAILS_OBJ, nailIds } = require("../skills/construction/Core.Construction");
 
 /**
  * The skill guide (skill_guide_v2, interface 860), as live OSRS opens it (rsprox captures, see
@@ -233,6 +234,11 @@ function constructionMaterials(itemId) {
   const item = CacheDefinitions.getItem(itemId);
   if (!item?.name) return null;
 
+  // 236/3947, tick 634: the generic armour icon sends the mithril display recipe.
+  // The guide and build icons share their cache model. Keep the guide's name in the reply.
+  const recipeItemId = itemId === CacheDefinitions.getObjId("poh_guide_armour")
+    ? CacheDefinitions.getObjId("poh_trophy_armour_mithril") : itemId;
+
   const roomTable = CacheDefinitions.getDbTableId("poh_room");
   const roomObj = CacheDefinitions.getDbColumn(roomTable, "room_obj");
   const room = CacheDefinitions.getDbTableRows(roomTable).find((row) => row.int(roomObj, -1) === itemId);
@@ -248,7 +254,7 @@ function constructionMaterials(itemId) {
     const table = CacheDefinitions.getDbTableId(tableName);
     const obj = CacheDefinitions.getDbColumn(table, objName);
     const materials = CacheDefinitions.getDbColumn(table, materialsName);
-    const row = CacheDefinitions.getDbTableRows(table).find((candidate) => candidate.int(obj, -1) === itemId && candidate.column(materials).length > 0);
+    const row = CacheDefinitions.getDbTableRows(table).find((candidate) => candidate.int(obj, -1) === recipeItemId && candidate.column(materials).length > 0);
     if (row) return { name: item.name, materials: row.column(materials) };
   }
   return null;
@@ -261,15 +267,26 @@ function checkMaterials(event) {
   const result = constructionMaterials(args[1]);
   if (!result) return;
   const { name, materials } = result;
+  const { CacheDefinitions, ItemIdentifiers, ChatTextLayout } = api.core;
+  const inventory = event.player.getInventory();
   const parts = [];
   for (let i = 0; i + 1 < materials.length; i += 2) {
-    const item = api.core.CacheDefinitions.getItem(materials[i]);
+    const id = materials[i];
+    const item = CacheDefinitions.getItem(id);
     const amount = materials[i + 1];
-    if (item?.name && amount >= 0) parts.push(amount.toLocaleString("en-US") + " x " + item.name);
+    if (!item?.name || amount < 0) continue;
+    const held = id === ANY_NAILS_OBJ
+      ? nailIds(ItemIdentifiers).reduce((total, nail) => total + inventory.getAmount(nail), 0)
+      : inventory.getAmount(id);
+    const label = amount.toLocaleString("en-US") + "\u00a0x\u00a0" + item.name;
+    parts.push(held < amount ? "<col=ef1020>" + label + "</col>" : label);
   }
   if (!parts.length) return;
   event.handled = true;
-  event.player.sendMessage(name + ": " + parts.join(", "));
+  // Use the game chat font (495) and a fixed-width budget that reproduces the 3947 split.
+  for (const line of ChatTextLayout.colouredLines(name + ": " + parts.join(", "), 479, 495)) {
+    event.player.sendMessage(line);
+  }
 }
 
 /** if_triggeroplocal arguments: ints as zigzag varints. */

@@ -4103,7 +4103,7 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
-test("Varlamore Rabbits count for Defeat 5 Bunnies as recorded at Fortis", (t) => {
+test("Varlamore rabbits count toward Defeat 5 Bunnies", (t) => {
   const f = pactsCharacter(t, [1732, 3114, 0]);
   const rabbit = core.NPC.create(core.NpcIdentifiers.RABBIT_14, f.player.getLocation().clone());
   for (let i = 0; i < 4; i++) PM.emitNpcDeath({ killer: f.player, npc: rabbit });

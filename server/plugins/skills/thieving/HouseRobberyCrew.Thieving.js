@@ -206,9 +206,15 @@ function onChoice(choice) {
   if (!urchinIds().has(id)) return;
   if (option === "Yes." || option === "Yes, don't ask me again.") {
     const state = houseState();
-    if (holding(player, "key") <= 0 || !state.house || !["vacant", "leaving-soon"].includes(state.status)) return;
+    if (holding(player, "key") <= 0 || !state.house || !["vacant", "leaving-soon"].includes(state.status)) {
+      choice.end = true;
+      return;
+    }
     if (!gladiator(player)) {
-      if (holding(player, "valuable") < DATA.info.cost) return;
+      if (holding(player, "valuable") < DATA.info.cost) {
+        choice.end = true;
+        return;
+      }
       player.getInventory().delete(itemId("valuable"), DATA.info.cost);
     }
     // This menu follows introductory free intel. Gladiator waives the price, but the

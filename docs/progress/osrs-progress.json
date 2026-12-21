@@ -3148,7 +3148,7 @@
             "docs/sawmill.md"
           ],
           "devNotes": [
-            "2026-12-20, fix/league-tasks-and-skill-guides: Check materials lists cache-backed Construction costs in both skill guides. RSProx 4190 tick 1174 and cache scripts 9344/9345; docs/skill-guide.md and server/tests/skill-guide.test.cjs. Task statuses unchanged.",
+            "2026-12-20, fix/league-tasks-and-skill-guides: Check materials lists cache-backed Construction costs in both skill guides, marking inventory shortages in red and splitting long lists across chat messages. RSProx 4190 tick 1174, 3947 tick 634 and cache scripts 9344/9345; docs/skill-guide.md and server/tests/skill-guide.test.cjs. Task statuses unchanged.",
             "Main 62d662706: #1485 nailed builds, room placement, the estate agent, Mahogany Homes and the portal nexus from captures.",
             "PR #693 (e17a2d27e): moved player-owned houses out of the old core Construction directory into Construction.plugin.js and its construction/ units. Revision 241 cache DB tables 110-112 supply furniture names, levels, materials and room/viewer data, correcting about 40 stale level/material rows. Existing construction:house saves remain compatible; core building, level/XP/material checks, layout persistence and client feedback are implemented.",
             "Furniture now includes jewellery boxes, mounted amulets/capes, spirit trees/fairy rings, teleport tablets, stairs and dungeon connections, kitchen/tea, workshop/flatpacks/repair stands, trophy displays, scrying, combat rings, games, pet menageries, dungeon traps/guards and throne-room challenge mode. See docs/construction.md for per-feature evidence and limits.",

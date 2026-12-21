@@ -54,10 +54,7 @@ const HAMMER_ID = ItemIdentifiers.HAMMER;
 const HAMMERS = [HAMMER_ID, ItemIdentifiers.IMCANDO_HAMMER, ItemIdentifiers.IMCANDO_HAMMER_OFF_HAND_];
 const SAW_ID = ItemIdentifiers.SAW;
 const TINDERBOX_ID = ItemIdentifiers.TINDERBOX;
-// Wiki (Nails): with several kinds carried, the higher tier goes first.
-const NAIL_IDS = [ItemIdentifiers.DRAGON_NAILS, ItemIdentifiers.RUNE_NAILS, ItemIdentifiers.ADAMANTITE_NAILS,
-  ItemIdentifiers.MITHRIL_NAILS, ItemIdentifiers.BLACK_NAILS, ItemIdentifiers.STEEL_NAILS,
-  ItemIdentifiers.IRON_NAILS, ItemIdentifiers.BRONZE_NAILS];
+const NAIL_IDS = ConstructionCore.nailIds(ItemIdentifiers);
 // The workshop's tool stores, in upgrade order.
 const TOOL_STORES = ["TOOL_STORE_1", "TOOL_STORE_2", "TOOL_STORE_3", "TOOL_STORE_4", "TOOL_STORE_5"];
 const BUILD_ANIMATION = Ids.seq("human_poh_build");

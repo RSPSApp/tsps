@@ -27,7 +27,12 @@ function guildPlayer(t, index, location) {
   const p = new Player(new PlayerSession(channel));
   p.setIndex(index); p.setUsername("cyclops" + index); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
   p.messages = [];
+  p.typedMessages = [];
   p.sendMessage = (message) => p.messages.push(message);
+  t.mock.method(p.getPacketSender(), "sendTypedMessage", (type, message) => {
+    p.typedMessages.push({ type, message });
+    return p.getPacketSender();
+  });
   p.getInventory().resetItems();
   p.setLocation(location);
   t.after(() => { PM.emitPlayerLogout?.({ player: p }); core.TaskManager.cancelTasks(p); p.setRegistered(false); });
@@ -48,7 +53,7 @@ test("a player teleported into Kamfreena's room pays 10 tokens a minute like one
   assert.equal(p.getInventory().getAmount(token()), 25, "no entry fee: they never used the door");
   process(p, 99);
   assert.equal(p.getInventory().getAmount(token()), 15, "a minute in, 10 tokens go");
-  assert.ok(p.messages.includes("10 of your tokens crumble away."));
+  assert.ok(p.typedMessages.some((m) => m.type === core.ChatType.SPAM && m.message === "10 of your tokens crumble away."));
 });
 
 test("a player teleported into Lorelai's basement pays too, and leaving the room ends it", (t) => {

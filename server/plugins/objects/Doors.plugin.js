@@ -127,6 +127,13 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // (242/911785 tick 24473, 243/921456 ticks 7342, 8619); actionless and nameless in the cache, so
   // ObjectIdentifiers has none.
   WARRIORS_GUILD_DOOR_OPEN: 24320,
+  // warguild_door_inactive_armour_l/r (24308/24311): Kamfreena's top-floor cyclops room double door (24306/24309)
+  // open leaves (rev 242 6b0bfc11 t2483/7078/7098, 23aa1883 t2747/3809, d2db050d t12055; rev 243 6f2d0236 t814/1644).
+  WARRIORS_GUILD_CYCLOPS_DOOR_SOUTH_OPEN: 24308,
+  WARRIORS_GUILD_CYCLOPS_DOOR_NORTH_OPEN: 24311,
+  // warguild_basement_door_inactive (10044): Lorelai's basement cyclops room door (10043) open leaf
+  // (rev 242 4bdb1923 t808-810, rev 243 fe1eb0e6 t7604-7606).
+  WARRIORS_GUILD_BASEMENT_DOOR_OPEN: 10044,
 });
 
 let SELF_OPENING_DOOR_IDS, IN_PLACE_DOOR_IDS, OWN_TILE_DOOR_IDS, SINGLE_DOOR_OPEN_IDS, COMPOSITE_DOOR_OPENINGS, WOODEN_GATES, WOODEN_GATE_BY_ID;
@@ -1709,6 +1716,45 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       ],
       crossX: 2877,
       walkOver: true,
+      closeTicks: 2,
+      openSoundId: 79,
+    }),
+    // Warriors' Guild top-floor cyclops room double door (24306/24309, west edge of x=2847). Live, both
+    // ways in and out (rev 242 6b0bfc11 t2483-2485, 5796-5798, 7078-7080, 7098-7100; 23aa1883 t2747,
+    // 3809-3811; d2db050d t12055-12057; rev 243 6f2d0236 t814-816, 1644, 5041-5043): INVISWALL on both
+    // doorway tiles, actionless open leaves 24308 (rot 3) and 24311 (rot 1) on x=2846, private synth 44
+    // (big_wooden_door_open), and the closed leaves return two ticks later. Cyclopes.WarriorsGuild gates
+    // entry and opens it through door:open.
+    Object.freeze({
+      closed: [
+        [O.DOOR_477, 2847, 3540, 2, 0],
+        [O.DOOR_479, 2847, 3541, 2, 0],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2847, 3540, 2, 0],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_CYCLOPS_DOOR_SOUTH_OPEN, 2846, 3540, 2, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2847, 3541, 2, 0],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_CYCLOPS_DOOR_NORTH_OPEN, 2846, 3541, 2, 1],
+      ],
+      crossX: 2847,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 44,
+    }),
+    // Warriors' Guild basement cyclops room door (10043, east edge of 2911,9968,0). Live (rev 242
+    // 4bdb1923 t808-810, rev 243 fe1eb0e6 t7604-7606): INVISWALL on the doorway (rot 2) and actionless
+    // open leaf 10044 on 2912,9968,0 (rot 3), private synth 79 (new_door_open), and the closed leaf
+    // returns two ticks later. Cyclopes.WarriorsGuild gates entry and opens it through door:open.
+    Object.freeze({
+      closed: [[O.DOOR_232, 2911, 9968, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2911, 9968, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_BASEMENT_DOOR_OPEN, 2912, 9968, 0, 3],
+      ],
+      crossX: 2912,
+      walkOver: true,
+      strictCrossing: true,
       closeTicks: 2,
       openSoundId: 79,
     }),

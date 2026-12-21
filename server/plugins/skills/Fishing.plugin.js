@@ -1260,7 +1260,6 @@ function firstCatchTick(player, tool) {
   return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
 }
 
-/** Content may keep fishing when its spot would normally end the session. */
 /**
  * The tick a player's spot moves, the player lets go of it and turns to the tile it left: live sends one
  * face-angle update toward that tile and no animation reset, so the player stays in the fishing pose
@@ -1274,6 +1273,7 @@ function faceLeftSpot(player, npc, session) {
   player.forcePositionToFace(new pluginApi.core.Location(session.spotX, session.spotY, npc.getLocation().getZ()));
 }
 
+/** Content may keep fishing when its spot would normally end the session. */
 function continuesFishing(player) {
   const request = { player, handled: false };
   pluginApi.emitCustomEvent("fishing:continue", request);
@@ -1473,6 +1473,9 @@ module.exports = {
     World = api.getWorld();
     const activeSessions = new Map();
     activeSessionsRef = activeSessions;
+    // Spots move first in a tick, so a session on one that moved ends, and its player turns, on the move tick itself
+    // (rsprox captures: the face update and the spot's telejump share a tick, Relocation.Fishing).
+    Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
     TaskManager.submit(new FishingTask(activeSessions));
     InfernalHarpoon.attach(api);
     RadasBlessing.attach(api);
@@ -1483,7 +1486,6 @@ module.exports = {
     MinnowPlatform.attach(api);
     KarambwanVessel.attach(api);
     ClueBottles.attach(api);
-    Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
 
     api.onPlayerDisconnect(endFishingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);

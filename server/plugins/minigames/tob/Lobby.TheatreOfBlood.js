@@ -99,9 +99,14 @@ function enterVerSinhaza({ player }) {
   Shared.fade(player, 200);
 }
 
+/** In a raid, inside or on the way in; a member still outside has the lobby's ways out of the party. */
+function isRaiding(player) {
+  return Raid.raidOf(player)?.isInside(player) ?? false;
+}
+
 /** Leaving Ver Sinhaza (other than into the theatre) leaves a party or withdraws an application. */
 function leaveVerSinhaza({ player }) {
-  if (Raid.raidOf(player)) return;
+  if (isRaiding(player)) return;
   leaveParty(player, { leftLobby: true });
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
   player.getPacketSender().sendVarbit(VARBIT.PARTY_STATE, 0);
@@ -114,8 +119,11 @@ function leaveVerSinhaza({ player }) {
 
 function leaveParty(player, { leftLobby = false } = {}) {
   const party = Parties.partyOf(player);
-  if (!party || party.raid) return;
-  party.remove(player);
+  const raid = party?.raid;
+  // Only a member still outside: a logout inside keeps its place in the raid, and comes by here too (logoutFromLobby).
+  if (!party || raid && (raid.isInside(player) || !raid.players.includes(player))) return;
+  if (raid) raid.letGo(player);
+  else party.remove(player);
   pendingApplicantHud.delete(player);
   // No normal-world recording of the lobby-leave line; 227/01779 tick 13028 (Leagues V) and
   // 234/03299 tick 10627 (Grid Master) carry it, corroboration only.
@@ -123,8 +131,16 @@ function leaveParty(player, { leftLobby = false } = {}) {
   // Varp 1740 (tob_mycontroller) goes back to -1 right after, as the normal-world disbands do
   // (224/01429 tick 156, 224/01430 tick 22, 224/01431 tick 14).
   player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
-  refreshParty(party);
+  // The members of a raid have its own HUD.
+  if (!raid) refreshParty(party);
   if (!leftLobby) refreshHud(player);
+}
+
+/** "tob:let-go" { player }: out of a raid they never went into. */
+function letGo({ player }) {
+  player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
+  if (Shared.inVerSinhaza(player.getLocation())) refreshHud(player);
+  else player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
 }
 
 // ---------------------------------------------------------------- 364: the party list
@@ -175,8 +191,18 @@ function clickListButton(event) {
   if (slot === LIST_BUTTON.REFRESH) {
     openOverview(player);
   } else if (slot === LIST_BUTTON.MY_PARTY) {
-    if (Raid.raidOf(player)) return;
+    if (isRaiding(player)) return;
     const existing = Parties.partyOf(player);
+    if (existing?.raid) {
+      // Our wording: no recording has a member open this with the party inside.
+      Shared.options(player, "Your party is in the Theatre of Blood.",
+        "Leave the party.", () => {
+          leaveParty(player);
+          openOverview(player);
+        },
+        "Stay in the party.", () => {});
+      return;
+    }
     const party = existing ?? Parties.create(player);
     const applied = Parties.applicationOf(player);
     if (applied && applied !== party) {
@@ -269,6 +295,11 @@ function promptNumber(player, title, maximum, apply) {
 /** Apply, withdraw, leave or (the leader) disband, by the viewer's rights. */
 function primaryAction(player, party) {
   const rights = party.rightsOf(player);
+  if (party.raid && party.has(player)) {
+    leaveParty(player);
+    openOverview(player);
+    return;
+  }
   if (rights === RIGHTS.LEADER) {
     const members = [...party.members];
     const applicants = [...party.applicants];
@@ -764,6 +795,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onZoneEnter(Shared.VER_SINHAZA, enterVerSinhaza);
   api.onZoneExit(Shared.VER_SINHAZA, leaveVerSinhaza);
   api.onPlayerLogout(logoutFromLobby);
+  api.onCustomEvent("tob:let-go", letGo);
   api.onPlayerLogin(syncNoticeBoardFlag);
   api.onServerStartup(announceActivity);
   Shared.onObject(api, Shared.OBJECT.NOTICE_BOARD, readNoticeBoard);

@@ -662,7 +662,7 @@ test('a logout mid-fight is a death; logging back in rejoins the party among the
   raid.member(ann).inFight = true;
   raid.member(bob).inFight = true;
   raid.onLogout(ann);
-  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, mode: 'normal' });
+  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, dead: false, mode: 'normal' });
   const returning = fakePlayer('Ann3');
   returning.setAttribute(Raid.ATTR_LOGOUT, ann.getAttribute(Raid.ATTR_LOGOUT));
   returning.location = ann.location;

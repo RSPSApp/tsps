@@ -22,6 +22,7 @@ const Shared = require("../plugins/minigames/tob/Shared.TheatreOfBlood");
 const WHIP = 4151, SHIELD = 1187, OLD_LOT = 1333;
 const LOAD = { [WHIP]: 1, [SHIELD]: 1 };
 const NEX = "nex:reclaim";
+// Assertions compare names, ids and booleans: printing a player or a raid that differs takes gigabytes.
 const MODES = ["normal", "entry", "hard"];
 const { OUTSIDE } = Shared;
 let core;
@@ -70,7 +71,7 @@ function login(name) {
 
 const ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
 /** Lets the pending saves be written. */
-const saved = () => new Promise((resolve) => setImmediate(resolve));
+const saved = () => GameConstants.PLAYER_PERSISTENCE.flush();
 
 async function logout(player) {
   player.getForcedLogoutTimer().start(0);
@@ -147,7 +148,7 @@ function lose(raid, players) {
 function assertOutside(player, { stored }, label) {
   const { x, y } = Shared.tileOf(player);
   assert.deepEqual([x, y], [OUTSIDE.x, OUTSIDE.y], `${label}: outside`);
-  assert.equal(Raid.raidOf(player), null, `${label}: in no raid`);
+  assert.ok(Raid.raidOf(player) === null, `${label}: in no raid`);
   assert.equal(player.getAttribute(Raid.ATTR_LOGOUT) ?? null, null, `${label}: nothing left of it`);
   assert.equal(player.isUntargetable(), false, `${label}: free`);
   player.getMovementQueue().requestWalk(new core.Location(OUTSIDE.x - 2, OUTSIDE.y, 0));
@@ -205,7 +206,7 @@ for (const mode of MODES) {
       const back = comeBack(name);
       assert.equal(nex(back), 1);
       if (!stays) assertOutside(back, { stored: false }, "party gone");
-      else assert.equal(Raid.raidOf(back), raid);
+      else assert.ok(Raid.raidOf(back) === raid, "in the raid");
     }
   });
 }
@@ -248,9 +249,9 @@ test("a dead member back after the others won the room is alive again", async (t
   await logout(away);
   raid.room.complete();
   const back = comeBack(name);
-  assert.equal(Raid.raidOf(back), raid);
+  assert.ok(Raid.raidOf(back) === raid, "in the raid");
   assert.equal(raid.member(back).jailed, false);
-  assert.equal(raid.area.canAttack(back), null, "can fight");
+  assert.ok(raid.area.canAttack(back) === null, "can fight");
   assert.deepEqual(carried(back), LOAD);
 });
 
@@ -270,7 +271,7 @@ test("a member who logs out without ever going in leaves the raid", async (t) =>
   assert.equal(raid.players.includes(outside), true);
   const name = outside.getUsername();
   await logout(outside);
-  assert.deepEqual(raid.players, [inside]);
+  assert.ok(raid.players.length === 1 && raid.players[0] === inside, "only the one inside");
   raid.leave(inside, "");
   ticks(4);
   assert.equal(closed(raid), true);
@@ -288,5 +289,144 @@ test("a save from a raid that no longer exists puts the player outside, also if 
     await logout(player);
     player = comeBack(player.getUsername());
     assertOutside(player, { stored: fought }, label);
+  }
+});
+
+for (const way of ["resigns", "logs out"]) {
+  test(`a raid ends when the last one inside ${way}, though a member never went in`, async (t) => {
+    const { raid, players: [inside, outside] } = party(t, "normal", 2, { waiting: 1 });
+    const name = inside.getUsername();
+    const at = tile(outside);
+    fight(raid, [inside]);
+    raid.room.complete();
+    if (way === "resigns") raid.leave(inside, "");
+    else await logout(inside);
+    ticks(3);
+    assert.equal(closed(raid), true);
+    assert.ok(Raid.raidOf(outside) === null, "in no raid");
+    assert.ok(Parties.partyOf(outside) === null, "in no party");
+    assert.deepEqual([tile(outside), carried(outside)], [at, LOAD], "still where they were");
+    if (way === "logs out") assertOutside(comeBack(name), { stored: false }, "the one who was inside");
+  });
+}
+
+test("a raid stays open for a member in the entrance's fade", async (t) => {
+  const { raid, players: [first, second] } = party(t, "normal", 2, { waiting: 1 });
+  raid.enter(second);
+  raid.remove(first);
+  assert.equal(raid.over, false);
+  ticks(3);
+  assert.ok(Raid.raidOf(second) === raid, "in the raid");
+  assert.equal(Shared.inTheatre(second.getLocation()), true);
+  await logout(second);
+  assert.equal(closed(raid), true);
+});
+
+/** Goes through the Maiden's barrier, saying yes to its question: what the player is told otherwise. */
+function startRoom(t, raid, player) {
+  const lines = [];
+  const prompts = t.mock.method(Shared.api(), "sendMultiChatboxPrompt", (_player, _title, _yes, yes) => yes());
+  const dialogues = t.mock.method(player.getDialogueManager(), "startDialogues", (chain) => lines.push(chain.getDialogues().get(0).getText?.()));
+  player.moveTo(new core.Location(3186, 4446, 0));
+  raid.room.passBarrier(player, { getLocation: () => new core.Location(3185, 4446, 0), getFace: () => 0 });
+  prompts.mock.restore();
+  dialogues.mock.restore();
+  return lines.at(-1) ?? null;
+}
+for (const mode of MODES) {
+  test(`${mode}: the next member inside starts the room while the leader is logged out`, async (t) => {
+    const { raid, players: [leader, second, third] } = party(t, mode, 3);
+    const name = leader.getUsername();
+    const first = (player) => `Your leader, ${Shared.partyDisplayName(player)}, must go first.`;
+    assert.equal(startRoom(t, raid, second), first(leader));
+    await logout(leader);
+    assert.equal(startRoom(t, raid, third), first(second));
+    const back = login(name);
+    ticks(3);
+    assert.equal(startRoom(t, raid, second), first(back), "the leader leads again");
+    await logout(back);
+    assert.equal(raid.room.isStarted(), false);
+    assert.equal(startRoom(t, raid, second), null);
+    assert.equal(raid.room.isStarted(), true);
+  });
+}
+
+test("when a raid fails, a member who never went in leaves it where they are", (t) => {
+  const { raid, players: [inside, outside, entering] } = party(t, "normal", 3, { waiting: 2 });
+  outside.moveTo(new core.Location(3650, 3219, 0));
+  outside.setHitpoints(40);
+  const foe = login(`closes${next++}`);
+  fight(raid, [inside]);
+  kill(raid, inside);
+  raid.enter(entering);
+  assert.equal(raid.isInside(entering), true, "on the way in as it fails");
+  outside.getCombat().setTarget(foe);
+  raid.fail();
+  assert.ok(outside.getCombat().getTarget() === foe, "still in their fight");
+  ticks(3);
+  assert.equal(closed(raid), true);
+  assert.deepEqual([tile(outside).x, tile(outside).y], [3650, 3219]);
+  assert.equal(outside.getHitpoints(), 40);
+  for (const player of [outside, entering]) {
+    assert.ok(Raid.raidOf(player) === null, "in no raid");
+    assert.equal(Shared.inTheatre(player.getLocation()), false);
+    assert.deepEqual([carried(player), chest(player)], [LOAD, {}]);
+  }
+  assertOutside(inside, { stored: true }, "the one inside");
+});
+
+test("a member who hasn't gone in can leave the party, by the board or by leaving Ver Sinhaza", (t) => {
+  const Lobby = require("../plugins/minigames/tob/Lobby.TheatreOfBlood");
+  const { raid, players: [inside, byBoard, byWalking] } = party(t, "normal", 3, { waiting: 2 });
+  const group = raid.party;
+  Lobby.leaveParty(byBoard);
+  byWalking.moveTo(new core.Location(3222, 3218, 0));
+  ticks(2);
+  Lobby.leaveParty(inside);
+  const names = (players) => players.map((player) => player.getUsername());
+  assert.deepEqual([names(group.members), names(raid.players), raid.over], [names([inside]), names([inside]), false]);
+  for (const player of [byBoard, byWalking]) assert.ok(Raid.raidOf(player) === null, "in no raid");
+});
+
+test("an escape crystal works at a logout for a living member", async (t) => {
+  const CRYSTAL = Shared.ITEM.ESCAPE_CRYSTAL;
+  const has = (player) => player.getInventory().getAmount(CRYSTAL);
+  const { raid, players: [living, dead, wiped, last] } = party(t, "normal", 4);
+  const names = [living, dead, wiped].map((player) => player.getUsername());
+  for (const player of [living, dead, wiped]) player.getInventory().adds(CRYSTAL, 1);
+  fight(raid, [living, dead, wiped, last]);
+  await logout(living);
+  const out = comeBack(names[0]);
+  assertOutside(out, { stored: false }, "living");
+  assert.equal(has(out), 0, "used up");
+
+  kill(raid, dead);
+  await logout(dead);
+  const back = comeBack(names[1]);
+  assert.equal(raid.member(back).jailed, true, "among the dead");
+  assert.equal(has(back), 1);
+
+  kill(raid, wiped);
+  await logout(wiped);
+  kill(raid, last);
+  ticks(8);
+  const lost = comeBack(names[2]);
+  assertOutside(lost, { stored: true }, "dead");
+  assert.equal(has(lost), 0);
+  assert.equal(Retrieval.storedOf(lost).some(({ id }) => id === CRYSTAL), true, "in the chest too");
+});
+
+test("a dead member with an escape crystal out at any tick of a wipe has their items in the chest", async (t) => {
+  for (let passed = 0; passed <= 4; passed++) {
+    const { raid, players: [away, other] } = party(t, "normal", 2);
+    const name = away.getUsername();
+    away.getInventory().adds(Shared.ITEM.ESCAPE_CRYSTAL, 1);
+    fight(raid, [away, other]);
+    kill(raid, away);
+    kill(raid, other);
+    ticks(passed);
+    await logout(away);
+    ticks(6);
+    assertOutside(comeBack(name), { stored: true }, `${passed} ticks in`);
   }
 });

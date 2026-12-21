@@ -142,6 +142,16 @@ The client reads the log straight from its cache too. It used to override these 
 | 5 ticks later | The total, highscore and tab counts, and the recent items shifted down |
 | 13 ticks after the popup opened | The popup is closed |
 
+**When the popup opens.** Across every recording with a "New item added to your collection log" line (1,345 lines in 464 recordings), where no popup was already up, the popup (660 with script 3343) came on the line's tick or one tick after it. Sorted by the client input in the same tick:
+
+| The tick's client input | Same tick | 1 tick later |
+| --- | --- | --- |
+| A loc or NPC option (oploc, opnpc) | 1 | 33 |
+| An interface or inventory click (if_button, resume) | 35 | 14 |
+| None (drops, timers, delayed rewards) | 48 | 121 |
+
+An item logged while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`: a chest opened, an NPC handing it over, in the click's own handler rather than a task it starts) gets its popup a tick after the line; the line and the sound stay on their tick, and several such items queue as ever, each popup a tick after its line. Everything else, the no-input group included, opens the popup on the line's tick for now: no rule we found splits that group. A player who leaves the world in that tick gets no popup; the item is logged either way.
+
 **The Collection log book** (item 22711), as captured (rsprox local 1001237, rev 231): "Read" opens the log as above on the **next** tick (ticks 2185 and 2245, both one tick late); "Collections overview" opens the overview on the click's tick (tick 2197), sending `current_runeday` first. From the book there is no log to close, so no `if_closesub` or script 2158 comes before it; with the log already open it is closed first, as from the burger.
 
 A boss category's **Combat Achievements button** (621:21) closes the log and opens that boss's Combat Achievements page (`combat-achievements:open`; [combat-achievements.md](combat-achievements.md)).

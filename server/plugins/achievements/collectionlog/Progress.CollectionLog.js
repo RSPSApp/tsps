@@ -4,7 +4,8 @@
  * cache's collection scripts read.
  *
  * As captured obtaining a new log item: on the tick, the unsynced count, the chat message, sound
- * 2304 and the "Collection Log" notification popup (closed by the server 13 ticks later); 5 ticks
+ * 2304 and the "Collection Log" notification popup (closed by the server 13 ticks later; a tick
+ * later when the item came from a loc or NPC option, see `announce`); 5 ticks
  * on, the total, highscore and tab counts and the recent-items list. The message and the popup
  * follow the player's option_collection_new_item (varbit 11959: 1 chat, 2 popup).
  */
@@ -205,7 +206,17 @@ function announce(player, itemId) {
   if (!(setting & NOTIFY_POPUP)) return;
   core.Sounds.sendSound(player, core.Sound.COLLECTION_LOG_NEW_ITEM);
   // The popup queues behind any other (plugins/interface/Notifications.plugin.js).
-  pluginApi?.emitCustomEvent("notification:show", { player, title: "Collection Log", text: `New item:<br><br><col=ffffff>${name}</col>`, colour: -1 });
+  const popup = { player, title: "Collection Log", text: `New item:<br><br><col=ffffff>${name}</col>`, colour: -1 };
+  // An item from a loc or NPC option (a chest opened, an NPC handing it over) gets its popup a tick after the line
+  // and sound, as live does in 33 of 34 such cases; everything else opens it on the line's tick (docs/collection-log.md).
+  // One who has left the world by then gets no popup; the item is logged either way.
+  if (pluginApi?.inLocOrNpcInteraction?.(player) === true) {
+    later(1, () => {
+      if (player.isRegistered?.() !== false) pluginApi.emitCustomEvent("notification:show", popup);
+    });
+    return;
+  }
+  pluginApi?.emitCustomEvent("notification:show", popup);
 }
 
 /**

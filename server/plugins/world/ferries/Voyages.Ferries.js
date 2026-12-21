@@ -354,6 +354,7 @@ function larryVoyage(player, trip, weiss) {
   const out = sender(player);
   const { CacheDefinitions, DialogueChainBuilder, StatementDialogue } = Common.core;
   const journeyVarp = CacheDefinitions.getVarpId("journey_number");
+  const voyageText = trip.message ?? "You navigate Larry's boat to the coast near Weiss...";
   hold(player, true);
   const pending = { land: () => {
     if (!Common.travelling(player)) return;
@@ -366,7 +367,7 @@ function larryVoyage(player, trip, weiss) {
     out.sendSoundEffect(LARRY_DEPART_SOUND, 1, 0).sendSoundEffect(LARRY_ROW_SOUND, 1, 20);
     Common.later(player, 1, () => {
       if (Common.trips.get(player) !== pending) return;
-      StatementDialogue.send(player, "You navigate Larry's boat to the coast near Weiss...", false);
+      StatementDialogue.send(player, voyageText, false);
       out.sendSong(LARRY_WEISS_SONG);
       fade(player, true);
     });
@@ -377,19 +378,21 @@ function larryVoyage(player, trip, weiss) {
     if (Common.trips.get(player) !== pending) return;
     boardShip(player, trip, () => {
       if (weiss) {
-        if (journeyVarp != null) out.sendConfig(journeyVarp, -1);
+        if (journeyVarp != null) out.sendConfig(journeyVarp, trip.journey ?? -1);
         out.sendSubInterface(OVERLAY_ATMOSPHERE_UID, CacheDefinitions.getInterfaceId("my2arm_boatride"), 1);
       } else {
         out.sendInterfaceScript(MAIN_MODAL_OPEN, [0, 0]);
         out.sendInterface(CacheDefinitions.getInterfaceId("peng_ship_journey"));
       }
     }, () => {
-      Common.later(player, 1, () => {
+      const arrive = () => {
         if (Common.travelling(player) || !player.getLocation().equals(Common.toLocation(trip.to))) return;
         fade(player, false);
         if (weiss) player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(new StatementDialogue(0, "You navigate Larry's boat to the coast near Weiss...")));
-      });
+          .add(new StatementDialogue(0, voyageText)));
+      };
+      if (trip.arriveDelay === 0) arrive();
+      else Common.later(player, trip.arriveDelay ?? 1, arrive);
     }, () => {
       if (weiss && journeyVarp != null) out.sendConfig(journeyVarp, 0);
     });

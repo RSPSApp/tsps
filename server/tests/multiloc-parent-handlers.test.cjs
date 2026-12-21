@@ -235,7 +235,7 @@ test("the boat at Weiss returns to the coast near Rellekka", async (t) => {
     packet: { type: "object_option", id: 21177, x: tile[0], y: tile[1], clickType: 1, action: "Travel" },
   });
   assert.equal(seen[0].handled, true);
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2707, 3735, 0]);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2706, 3735, 0]);
 });
 
 test("the original Rellekka coastal boat still travels to the iceberg", async (t) => {

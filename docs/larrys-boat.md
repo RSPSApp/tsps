@@ -14,10 +14,22 @@ Iceberg option; after continuing, a fade precedes the `peng_ship_journey` interf
 landing at (2660, 3989, 1). Recordings 1767 and 1768 show three of Larry’s opening lines; their selection weights are not established.
 These recordings establish the observed positive trips; they do not establish the first unlock.
 
-The [Rellekka Wiki page](https://oldschool.runescape.wiki/w/Rellekka) describes the boat below
-Weiss as a route to the dock north-east of Rellekka. The return uses the existing Rellekka landing
-and immediate travel; neither its precise landing tile nor the timing is established by the
-sources above.
+The return is also recorded: local 1000564 / rsprox transcript 227/910597.txt, revision 227,
+Leagues world 412, ticks 21746-21757 (reported in
+[PR #8837's review](https://github.com/RSPSApp/tsps/pull/8837#pullrequestreview-6432270881)).
+Travel on boat 21177 at (2843, 3967, 0) produces the message box
+"You navigate Larry's boat back to Rellekka...", song 203 (My Arm's Journey) and fade at +1.
+At +2 the player boards the temporary ship at (3064, 3208, 1), `journey_number` becomes -2,
+and `my2arm_boatride` opens while the side tabs close. At +11 the player lands at
+(2706, 3735, 0), the journey varp clears, and the message repeats. The `larry-rellekka`
+route reuses the existing `larry_weiss` travel style with the recorded return text, direction,
+landing and arrival timing; the outbound route keeps its existing behavior. The recording
+is a Leagues capture, not a normal-world re-verification. Departure sounds reuse the existing
+Larry style; their return-specific timing is not established by the review transcript excerpt.
+
+The [Rellekka Wiki page](https://oldschool.runescape.wiki/w/Rellekka) describes this boat below
+Weiss as a route to the dock north-east of Rellekka. The return handoff is independent of Cold
+War progression and goes through `ferries:travel`, including its travel guards and safe logout.
 
 The [Rellekka Wiki page](https://oldschool.runescape.wiki/w/Rellekka) also identifies the boat
 east of the village as the route to the Iceberg. Before the multi-loc changes, its Travel option

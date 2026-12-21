@@ -33,7 +33,7 @@
   - each revenant attack keeps 25% of its damage and costs a charge (Wiki: −75%; the rounding down is ours);
   - revenants don't start fights with the wearer (tolerant), but fight back.
 - **Uncharge** returns the ether. **Dismantle** (uncharged) gives 250 ether (Wiki).
-- **Death:** the bracelet is never kept. A charged one drops uncharged with its ether beside it (Wiki), for the killer if there is one. Any other death puts both with the rest of the lost items: in the grave, or on the floor where there is none (outside an instance).
+- **Death:** the bracelet is never kept. A charged one lost to a player drops uncharged with its ether beside it (Wiki). Any other death loses it whole, still charged, with the rest of the lost items: to the item retrieval service, the grave, or the floor where there is neither (outside an instance). Recording 3276 (rev 234, a Grid Master event world, ticks 6350-6354): after a monster's kill it comes back from Death as 21816, with no loose ether.
 - **Our wording:** "Your bracelet of ethereum has run out of charges.", the uncharge and dismantle messages, the full-bracelet message, and "it will absorb" in the check message.
 
 ## Drops

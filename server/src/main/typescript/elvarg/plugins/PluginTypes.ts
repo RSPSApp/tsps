@@ -615,6 +615,8 @@ export interface PluginPlayerDeathDropsEvent {
   location: any;
   items: any[];
   untradeables: any[];
+  /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
+  extras?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }

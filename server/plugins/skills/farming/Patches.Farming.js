@@ -1736,6 +1736,7 @@ function attach(api) {
     api.onPlayerDealtDamage(Hespori.hesporiDamage);
     api.onCustomEvent("combat:damage-apply", Hespori.echoDamageApply);
     api.onPlayerDeathItemDrop(Hespori.hesporiDeathDrop);
+    api.onPlayerDeathDrops(Hespori.hesporiDeathDrops);
     api.onPlayerDeath(Hespori.hesporiPlayerDeath);
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI, Hespori.HesporiCombat, { singleton: false });
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });

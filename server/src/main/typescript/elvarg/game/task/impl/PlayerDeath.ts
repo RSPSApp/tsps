@@ -199,6 +199,7 @@ export class PlayerDeathTask extends Task {
             player.getInventory().getValidItems().concat(player.getEquipment().getValidItems()));
         const droppedItems: Item[] = [];
         const lostUntradeables: Item[] = [];
+        const extras: Item[] = [];
         const layout = PlayerDeathTask.slotLayout(player);
         let dropped = false;
         let pluginHandledDrop = false;
@@ -225,7 +226,10 @@ export class PlayerDeathTask extends Task {
             // floor, as the rest are, or kept where the death keeps everything.
             for (const extra of deathDropEvent.extraDrops) {
                 if (PlayerDeathTask.keepsEverything(player)) itemsToKeep.push(extra);
-                else droppedItems.push(extra);
+                else {
+                    droppedItems.push(extra);
+                    extras.push(extra);
+                }
             }
             if (handled) {
                 pluginHandledDrop = true;
@@ -270,6 +274,7 @@ export class PlayerDeathTask extends Task {
                 location: position,
                 items: droppedItems,
                 untradeables: lostUntradeables,
+                extras,
                 layout,
             });
             if (droppedItems.length + lostUntradeables.length < before) {

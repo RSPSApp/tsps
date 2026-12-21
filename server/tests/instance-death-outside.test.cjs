@@ -19,6 +19,7 @@ const Gravestones = require("../plugins/world/gravestones/Common.Gravestones");
 
 const WHIP = 4151, SHARK = 385, SHIELD = 1187, COINS = 995;
 const BONES = 526;
+const RETRIEVAL_INTERFACE = 602;
 /** What every death here loses. */
 const LOST = { [WHIP]: 1, [SHIELD]: 1, [SHARK]: 5, [COINS]: 5000 };
 
@@ -52,10 +53,13 @@ function tick(n = 1) {
 function makePlayer(t, mode, [x, y, z = 0]) {
   const player = new Player(null);
   const vars = new Map();
+  let modal = null;
   const sender = new Proxy({}, { get: (_target, key) => (...args) => {
     if (key === "getVarbit" || key === "getVarp") return vars.get(args[0]) ?? 0;
     if (key === "sendVarbit") vars.set(args[0], args[1]);
-    return key === "isSubInterfaceOpen" ? false : key === "getChatboxGroupId" ? -1 : sender;
+    if (key === "sendInterfaceRemoval") modal = null;
+    if (key === "sendSubInterface" && args[1] === RETRIEVAL_INTERFACE) modal = args[1];
+    return key === "isSubInterfaceOpen" ? modal !== null && args[0] === modal : key === "getChatboxGroupId" ? -1 : sender;
   } });
   player.getPacketSender = () => sender;
   player.getSession = () => ({ sendClientPacket: () => true, write: () => true, getChannel: () => null });
@@ -362,7 +366,9 @@ function bagAndBracelet(player) {
   player.getInventory().setItem(1, bag);
   player.getEquipment().setItem(9, bracelet);
 }
-const CARRIED = { [WHIP]: 1, [HELM]: 1, [DEATH_RUNE]: 500, [SHARK]: 2, [BRACELET_EMPTY]: 1, [ETHER]: 100 };
+const CARRIED = { [WHIP]: 1, [HELM]: 1, [DEATH_RUNE]: 500, [SHARK]: 2, [BRACELET]: 1 };
+/** Lost to a player, the bracelet and its ether come apart, and food is deleted. */
+const LOST_TO_PLAYER = { [WHIP]: 1, [HELM]: 1, [DEATH_RUNE]: 500, [BRACELET_EMPTY]: 1, [ETHER]: 100 };
 const inGrave = (grave) => count(grave.items.map(({ id, amount }) => [id, amount]));
 const holds = (player) => count([...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()].map((item) => [item.getId(), item.getAmount()]));
 
@@ -371,15 +377,17 @@ function gravesOff(t) {
   t.mock.method(Gravestones.api(), "getPluginConfig", (key, fallback) => (key === "Gravestones:enabled" ? false : config(key, fallback)));
 }
 
-test("a looting bag's contents, and a bracelet of ethereum with its ether, leave an instance with the rest", (t) => {
+test("a looting bag's contents, and a bracelet of ethereum still charged, leave an instance with the rest", (t) => {
   const normal = dieInside(makePlayer(t, "normal", [2280, 10022]), kraken, { load: bagAndBracelet });
   assert.deepEqual(normal.items, []);
   assert.deepEqual(inGrave(normal.grave), CARRIED, "all in a normal player's grave");
+  assert.equal(normal.grave.items.find(({ id }) => id === BRACELET).meta.charges, 100, "the bracelet's ether in it");
   const tile = [normal.grave.x, normal.grave.y, normal.grave.z];
 
   const ultimate = dieInside(makePlayer(t, "ultimate", [2280, 10022]), kraken, { load: bagAndBracelet });
   assertOutside(ultimate.items, tile, CARRIED);
   for (const item of ultimate.items) assert.equal(item.getDespawnDelay(), 6000, "with the hour of the rest");
+  assert.equal(ultimate.items.find((item) => item.getItem().getId() === BRACELET).getItem().getMetaValue("charges"), 100);
 
   gravesOff(t);
   assertOutside(dieInside(makePlayer(t, "normal", [2280, 10022]), kraken, { load: bagAndBracelet }).items, tile, CARRIED);
@@ -415,8 +423,7 @@ test("a PvP death drops the bag's contents and the bracelet for the killer where
   PlayerDeathTask.returnKeptItems(victim, PlayerDeathTask.dropItems(victim, killer, died));
   PM.emitPlayerDefeated(killer, victim);
   const items = [...core.World.getItems()].filter((item) => !floor.has(item) && !item.isPendingRemoval());
-  const { [SHARK]: _food, ...rest } = CARRIED;
-  assert.deepEqual(pile(items), rest);
+  assert.deepEqual(pile(items), LOST_TO_PLAYER);
   for (const item of items) {
     assert.equal(item.getOwner(), killer.getUsername());
     assert.deepEqual(tileOf(item.getPosition()), tileOf(died));
@@ -471,31 +478,192 @@ test("Scurrius' shared lair and a Moons of Peril arena: an Ultimate Ironman's pi
   assertOutside(items, data.exit);
 });
 
-/** A retrieval service takes the items first: nothing on the floor inside or out. */
+// ---------------------------------------------------------------- item retrieval services
+
+const attribute = (key) => (player) => player.getAttribute(key)?.items ?? [];
+const voiceOfYama = (player) => {
+  const npc = core.NPC.create(require("../plugins/bosses/yama/Common.Yama").data.npcs.voiceVariants[0], player.getLocation().clone());
+  const definition = npc.getDefinition();
+  PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+};
+/** The shared interface's button: pays, then takes what fits. */
+const button = (open) => (player) => {
+  open(player);
+  assert.ok(player.getPacketSender().isSubInterfaceOpen(RETRIEVAL_INTERFACE), "the interface opens");
+  const buttonId = core.CacheDefinitions.getComponentId("gravestone_retrieval:button");
+  for (let i = 0; i < 2; i++) PM.emitInterfaceActionClick({ player, buttonId, action: 1, opId: 1, slot: -1, handled: false });
+};
+const keeper = (target) => button((player) => PM.emitCustomEvent("npc-dialogue:action", { player, action: "open_interface", target }));
+const dream = (phosani) => (player) => {
+  const { Dream } = require("../plugins/bosses/nightmare/Dream.Nightmare");
+  const entered = new Dream(phosani);
+  require("../plugins/bosses/nightmare/Fight.Nightmare").open(entered);
+  entered.addPlayer(player);
+  entered.area.enter(player);
+  player.moveTo(entered.tile(require("../plugins/bosses/nightmare/Common.Nightmare").data.arena.arrival));
+};
+const nex = (player) => {
+  const Nex = require("../plugins/bosses/nex/Instance.Nex");
+  const instance = new Nex.Instance(player);
+  Nex.instances.set(player, instance);
+  instance.addPlayer(player);
+  instance.area.enter(player);
+  player.moveTo(instance.tile(require("../plugins/bosses/nex/Common.Nex").data.chamber.entry));
+};
+const nexChest = (player) => {
+  require("../plugins/bosses/nex/Reclaim.Nex").claim({ player });
+  const prompt = core.MultiChatboxPrompt.getPending(player);
+  if (prompt) core.MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, action: 1, slot: 1 });
+};
+const farm = (player) => require("../plugins/skills/farming/Patches.Farming").farmFor(player);
+
+/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee (null: by value)] */
 const RETRIEVALS = [
   ["Vorkath", [2272, 4065], (p) => {
     const Vorkath = require("../plugins/bosses/vorkath/Area.Vorkath");
     const area = new (Vorkath._test.getAreaClass())(p.getUsername());
     p.setAttribute("vorkath:instance-area", area);
     area.enter(p);
-  }, (p) => require("../plugins/bosses/vorkath/Retrieval.Vorkath").held(p)],
-  ["Nex", [2905, 5203], (p) => {
-    const Nex = require("../plugins/bosses/nex/Instance.Nex");
-    const instance = new Nex.Instance(p);
-    Nex.instances.set(p, instance);
-    instance.addPlayer(p);
-    instance.area.enter(p);
-    p.moveTo(instance.tile(require("../plugins/bosses/nex/Common.Nex").data.chamber.entry));
-  }, (p) => require("../plugins/bosses/nex/Reclaim.Nex").hasItems(p)],
+  }, (p) => require("../plugins/bosses/vorkath/Retrieval.Vorkath").held(p)?.items ?? [],
+  button((p) => require("../plugins/bosses/vorkath/Retrieval.Vorkath").open(p)), 100000],
+  ["Nex", [2905, 5203], nex, (p) => p.getAttribute("nex:reclaim") ?? [], nexChest, 100000],
+  ["Zulrah", [2213, 3056], (p) => require("../plugins/bosses/zulrah/Fight.Zulrah").start(p, {}),
+    (p) => attribute(require("../plugins/bosses/zulrah/Shared.Zulrah").ATTR.RETRIEVAL)(p),
+    (p) => {
+      const collect = (player) => require("../plugins/bosses/zulrah/Shrine.Zulrah").collect({ player });
+      (p.getAttribute("ironman:mode") === "ultimate" ? collect : button(collect))(p);
+    }, 0],
+  ["The Nightmare", [3808, 9755, 1], dream(false), (p) => attribute(require("../plugins/bosses/nightmare/Common.Nightmare").HELD_ITEMS_ATTRIBUTE)(p),
+    keeper("Shura's Item Retrieval Service"), 60000],
+  ["Phosani's Nightmare", [3808, 9755, 1], dream(true), (p) => attribute(require("../plugins/bosses/nightmare/Common.Nightmare").HELD_ITEMS_ATTRIBUTE)(p),
+    keeper("Sister Senga's Item Retrieval Service"), 60000],
+  ["Hespori", [1230, 3730], (p) => {
+    const Patches = require("../plugins/skills/farming/Patches.Farming");
+    const patch = require("../plugins/skills/farming/Data.Farming").CACHE.patches.find(({ type }) => type === "HESPORI");
+    const bank = farm(p).deathbank;
+    farm(p).deathbank = []; // Arno's warning about the items he holds, answered
+    Patches.stateFor(p, patch).status = "grown";
+    require("../plugins/skills/farming/Hespori.Farming").harvestHespori(p, patch);
+    Patches.tick();
+    farm(p).deathbank = bank;
+  }, (p) => farm(p).deathbank ?? [], (p) => {
+    const Patches = require("../plugins/skills/farming/Patches.Farming");
+    const choose = Patches.choose;
+    Patches.choose = (_player, [[, collect]]) => collect();
+    try {
+      require("../plugins/skills/farming/Hespori.Farming").hesporiNpc({ player: p, npc: { getLocation: () => p.getLocation() },
+        definition: { getName: () => "Arno", getActions: () => ["Talk-to", "Collect"] }, clickType: 2 });
+    } finally { Patches.choose = choose; }
+  }, 25000],
+  ["Yama", [1440, 10080], (p) => require("../plugins/bosses/yama/Domain.Yama").enter(p),
+    (p) => attribute(require("../plugins/bosses/yama/Common.Yama").HELD_ITEMS_ATTRIBUTE)(p), voiceOfYama, null],
+  ["the Mimic", [1646, 3578, 1], (p) => {
+    p.getInventory().add(new core.Item(core.ItemIdentifiers.MIMIC, 1), false);
+    require("../plugins/bosses/mimic/Lair.Mimic").enterArena(p);
+  }, (p) => require("../plugins/bosses/mimic/Retrieval.Mimic").held(p)?.items ?? [],
+  button((p) => require("../plugins/bosses/mimic/Retrieval.Mimic").open(p)), 90000],
+  ["the Hallowed Sepulchre", [2400, 5984], (p) => require("../plugins/minigames/hallowedsepulchre/Run.HallowedSepulchre").start(p),
+    (p) => require("../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre").held(p)?.items ?? [],
+    button((p) => require("../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre").open(p)), 25000],
 ];
+const service = (name) => RETRIEVALS.find(([key]) => key === name);
+/** A lot's items by id, whichever way the service writes them. */
+const lotOf = (entries) => count(entries.map((entry) => (Array.isArray(entry) ? entry : [entry.id, entry.amount])));
 
-for (const [name, start, enter, holds] of RETRIEVALS) {
-  test(`${name}: an Ultimate Ironman's items still go to its retrieval service`, (t) => {
+/** The player's saved attributes, through JSON, on a new player with nothing carried. */
+function reload(t, player, tile) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const saved = PlayerSave.fromPlayer(player);
+  saved.attributes = JSON.parse(JSON.stringify(saved.attributes));
+  const again = makePlayer(t, player.getAttribute("ironman:mode"), tile);
+  saved.applyToPlayer(again);
+  again.setLocation(new core.Location(...tile));
+  again.getInventory().resetItems();
+  again.getEquipment().resetItems();
+  return again;
+}
+
+for (const [name, start, enter, held, claim, fee] of RETRIEVALS) for (const mode of ["normal", "ultimate"]) {
+  test(`${name}, ${mode === "normal" ? "a normal player" : "an Ultimate Ironman"}: the service holds the bag's contents and the charged bracelet with the rest, once`, (t) => {
     questsDone(t);
-    const player = makePlayer(t, "ultimate", start);
-    const { items, grave } = dieInside(player, enter);
-    assert.deepEqual(pile(items), {});
-    assert.equal(grave ?? null, null);
-    assert.ok(holds(player), "the service holds them");
+    const player = makePlayer(t, mode, start);
+    const { items, grave } = dieInside(player, enter, { load: bagAndBracelet });
+    assert.deepEqual(pile(items), {}, "nothing on the floor");
+    assert.equal(grave ?? null, null, "no grave");
+    assert.deepEqual(holds(player), {}, "nothing kept");
+    assert.deepEqual(lotOf(held(player)), CARRIED);
+
+    const again = reload(t, player, start);
+    assert.deepEqual(lotOf(held(again)), CARRIED, "after a save and reload");
+    again.getInventory().adds(COINS, 1_000_000);
+    claim(again);
+    const { [COINS]: left, ...claimed } = holds(again);
+    assert.deepEqual(claimed, CARRIED, "all claimed");
+    if (fee !== null) assert.equal(left, 1_000_000 - fee, "the flat fee, once");
+    const bracelet = again.getInventory().getValidItems().find((item) => item.getId() === BRACELET);
+    assert.equal(bracelet.getMetaValue("charges"), 100, "still charged");
+    assert.deepEqual(lotOf(held(again)), {}, "nothing left to claim");
+    assert.deepEqual(lotOf(held(reload(t, again, start))), {}, "nor after another reload");
   });
 }
+
+/** Only a looting bag, holding `items`. */
+const onlyBag = (items) => (player) => {
+  const { store } = require("../plugins/items/LootingBag.plugin")._test;
+  const bag = new core.Item(BAG, 1);
+  for (const [id, amount] of items) store(bag, new core.Item(id, amount));
+  player.getInventory().setItem(0, bag);
+};
+
+for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori"]) {
+  test(`${name}: a second death there with only a looting bag replaces the first lot`, (t) => {
+    questsDone(t);
+    const [, start, enter, held] = service(name);
+    const player = makePlayer(t, "ultimate", start);
+    dieInside(player, enter, { load: bagAndBracelet });
+    const again = reload(t, player, start);
+    const { items } = dieInside(again, enter, { load: onlyBag([[DEATH_RUNE, 7]]) });
+    assert.deepEqual(pile(items), {});
+    assert.deepEqual(lotOf(held(again)), { [DEATH_RUNE]: 7 });
+  });
+}
+
+/** More than an inventory: 27 whips and a bag of 28 sharks. */
+const everything = (player) => {
+  onlyBag(Array.from({ length: 28 }, () => [SHARK, 1]))(player);
+  for (let slot = 1; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(WHIP, 1));
+};
+
+for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori", "Yama"]) {
+  test(`${name}: a lot bigger than an inventory is paid for once and claimed in parts`, (t) => {
+    questsDone(t);
+    const [, start, enter, held, claim, fee] = service(name);
+    const player = makePlayer(t, "normal", start);
+    dieInside(player, enter, { load: everything });
+    assert.deepEqual(lotOf(held(player)), { [WHIP]: 27, [SHARK]: 28 });
+    let again = reload(t, player, start);
+    again.getInventory().adds(COINS, 1_000_000);
+    claim(again);
+    const first = holds(again);
+    const paid = 1_000_000 - first[COINS];
+    if (fee !== null) assert.equal(paid, fee);
+    assert.equal(again.getInventory().getFreeSlots(), 0);
+    again = reload(t, again, start);
+    claim(again);
+    assert.equal(holds(again)[COINS], undefined);
+    const got = count([...Object.entries(first), ...Object.entries(holds(again))]);
+    assert.deepEqual({ ...got, [COINS]: 0 }, { [WHIP]: 27, [SHARK]: 28, [COINS]: 0 }, "each once, no second fee");
+    assert.deepEqual(lotOf(held(again)), {});
+  });
+}
+
+test("Nex: a lot saved before this change is claimed as it was", (t) => {
+  const [, start, , held, claim] = service("Nex");
+  const player = makePlayer(t, "normal", start);
+  player.setAttribute("nex:reclaim", [[WHIP, 1], [DEATH_RUNE, 250]]);
+  const again = reload(t, player, start);
+  again.getInventory().adds(COINS, 100000);
+  claim(again);
+  assert.deepEqual(holds(again), { [WHIP]: 1, [DEATH_RUNE]: 250 });
+  assert.deepEqual(held(again), []);
+});

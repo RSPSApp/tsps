@@ -1067,13 +1067,48 @@ export class Combat {
     public getLastAttack(): TickStopwatch { return this.lastAttack; }
     public getLastDamage(): TickStopwatch { return this.lastDamage; }
 
+    /**
+     * A player's attack on this NPC, on the tick it is made, before it lands (rsprox 241/1001421: a giant
+     * spider faces the caster the tick after the t7249 cast and turns on them the tick after the t7262
+     * one; both spells land 3-4 ticks later). From outside the aggression range it starts a retreat
+     * from them; from inside it, it ends a retreat from a player and the NPC fights back.
+     * docs/npc-retreat.md.
+     */
+    public onPlayerAttack(player: Mobile): void {
+        if (!this.character.isNpc() || !player.isPlayer()) return;
+        const npc = this.character.getAsNpc();
+        if (this.retreatExempt() || npc.hasFlag("combat:keep-target") || npc.getPrivateArea() != null) return;
+        if (npc.isDyingFunction() || npc.getHitpoints() <= 0) return;
+        const coordinator = npc.getMovementCoordinator();
+        const outside = this.isOutsideAggressionRange(player);
+        if (coordinator.getCoordinateState() === CoordinateState.RETREATING) {
+            if (coordinator.getRetreatTarget() == null) return;
+            if (outside) {
+                coordinator.retreatFrom(player);
+                return;
+            }
+            coordinator.endRetreat();
+            CombatFactory.handleRetaliation(player, npc);
+            return;
+        }
+        // One already fighting someone else keeps that fight: its hit-landing retaliation decides.
+        if (outside && (this.target == null || this.target === player)) coordinator.retreatFrom(player);
+    }
+
+    /**
+     * An NPC that never retreats for range: one dark-lured, or "combat:no-retreat" (an NPC content moves
+     * about its arena, a raid boss teleported by its own specials).
+     */
+    private retreatExempt(): boolean {
+        const npc = this.character.getAsNpc();
+        return Number(npc.getAttribute("arceuus:dark-lure-until") ?? 0) > World.getProcessCycle()
+            || npc.hasFlag("combat:no-retreat");
+    }
+
     private shouldRetreat(method: CombatMethod): boolean {
         if (!this.character.isNpc()) return false;
         const npc = this.character.getAsNpc();
-        if (Number(npc.getAttribute("arceuus:dark-lure-until") ?? 0) > World.getProcessCycle()) return false;
-        // "combat:no-retreat": an NPC content moves about its arena (a raid boss teleported by its own
-        // specials) never gives up on its target for being far from where it spawned.
-        if (npc.hasFlag("combat:no-retreat")) return false;
+        if (this.retreatExempt()) return false;
         const coordinator = npc.getMovementCoordinator();
         if (coordinator.getCoordinateState() === CoordinateState.RETREATING) return true;
 
@@ -1105,10 +1140,9 @@ export class Combat {
         // already extends `size - 1` north and east.
         // Out of range, the NPC goes into retreat mode away from the target (NPCMovementCoordinator
         // processEscape): it no longer walks straight back to its spawn (#8831).
-        // One fighting another NPC (NpcRivalries) still walks home.
+        // One fighting another NPC (NpcRivalries) still walks home (retreatFrom).
         if (this.isOutsideAggressionRange(target, method)) {
-            if (target.isPlayer()) coordinator.retreatFrom(target);
-            else coordinator.setCoordinateState(CoordinateState.RETREATING);
+            coordinator.retreatFrom(target);
             return true;
         }
         return false;
@@ -1303,6 +1337,7 @@ export class Combat {
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
         CombatFactory.interruptMonsterFight(this.character, target);
+        if (this.character.isPlayer() && target.isNpc()) target.getCombat().onPlayerAttack(this.character);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));

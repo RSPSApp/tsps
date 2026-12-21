@@ -3,15 +3,17 @@
 // past its max range from the spawn, instead of walking straight home. A hit from inside the range
 // ends the retreat and it fights back. Wiki (Retreat): "Retreat mode is initiated by attacking an
 // NPC from outside the aggression range"; "The retreat max range is the area in which the NPC is
-// confined to when it is in retreat mode".
+// confined to when it is in retreat mode". The NPC reacts to the attack on the tick it is made, not
+// when it lands (Combat.onPlayerAttack).
 //
 // The scenes replay rsprox captures on the real map:
-// - 227/1000359 (Leagues) t2059-2069: a Varrock guard (spawn 3215,3464) hit by a caster at 3213,3452 steps
-//   north-east 3213,3459 -> 3216,3462; the caster walks back to 3213,3458 and it stands; hit from
-//   there, it walks in and stabs.
-// - 241/1001421 t7249-7262: a giant spider (spawn 3203,3239) hit by a caster at 3219,3240 steps
-//   north-west / west away from them, facing them, and goes no further than 7 tiles from its spawn;
-//   the scene repeats its 14 steps tile for tile.
+// - 227/1000359 (a Leagues world, so corroboration only) t2059-2063: a Varrock guard (spawn
+//   3215,3464) hit by a caster at 3213,3452 steps north-east 3213,3459 -> 3216,3462.
+// - 241/1001421 t7249-7267: a giant spider (spawn 3203,3239) cast at from 3219,3240 steps north-west
+//   / west away from the caster, facing them, no further than 7 tiles from its spawn. It keeps going
+//   while the caster runs in to 4 tiles from its spawn, and turns on them the tick after they cast
+//   from there (t7262 -> 7263). The scene replays the caster's moves and casts and repeats the
+//   spider's 14 steps tile for tile.
 //
 // Run after `yarn build`: node --test tests/npc-retreat.test.cjs
 const assert = require("node:assert/strict");
@@ -37,6 +39,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3215, 3464);
   core.RegionManager.loadMapFiles(3205, 3240);
+  core.RegionManager.loadMapFiles(3260, 3280);
 });
 
 function scene(t, { npcId, spawn, npcAt, playerAt }) {
@@ -84,6 +87,8 @@ function scene(t, { npcId, spawn, npcAt, playerAt }) {
     if (movement.hasPendingWork()) movement.process();
     if (combat.hasPendingWork()) combat.postMovementProcess();
   }
+  /** The player's attack on the NPC, on the tick it is made (Combat.executeAttack calls this). */
+  const attack = () => npc.getCombat().onPlayerAttack(player);
   /** The player's hit landing on the NPC: the real retaliation path decides what it does. */
   function hit() {
     npc.getCombat().setUnderAttack(player);
@@ -94,14 +99,14 @@ function scene(t, { npcId, spawn, npcAt, playerAt }) {
     core.World.unregisterNpcPosition(npc);
     core.World.unregisterPlayerPosition(player);
   });
-  return { player, npc, tick, hit, at, ticks: (n) => { for (let i = 0; i < n; i++) tick(); } };
+  return { player, npc, tick, attack, hit, at, ticks: (n) => { for (let i = 0; i < n; i++) tick(); } };
 }
 
 const chebyshev = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
 
-test("a guard hit from outside its range steps away north-east, as in 227/1000359 (Leagues)", (t) => {
+test("a guard attacked from outside its range steps away north-east, as in 227/1000359 (Leagues)", (t) => {
   const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3213, 3459), playerAt: loc(3213, 3452) });
-  s.hit();
+  s.attack();
   const path = [];
   for (let i = 0; i < 6 && path.length < 3; i++) {
     const before = s.at();
@@ -115,25 +120,28 @@ test("a guard hit from outside its range steps away north-east, as in 227/100035
   assert.equal(s.npc.getCombat().getTarget(), null, "and does not attack");
 });
 
-test("the guard stands once the player is back in range, and fights when hit from there", (t) => {
+test("walking back into range does not end a retreat; an attack from there does", (t) => {
   const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3213, 3459), playerAt: loc(3213, 3452) });
-  s.hit();
-  s.ticks(4);
-  assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING);
-  // Live t2064: the caster is back at 3213,3458, 6 tiles from the spawn.
+  s.attack();
+  s.ticks(3);
   s.player.setLocation(loc(3213, 3458));
-  s.tick();
-  const stood = s.at();
-  assert.notEqual(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING, "the retreat ended");
   s.ticks(2);
-  assert.equal(s.at(), stood, "it stands");
-  assert.equal(s.npc.getCombat().getTarget(), null, "and does not start a fight by itself");
-  // Live t2067-2069: hit again from there, it walks in and stabs.
+  assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING,
+    "still retreating with the player 6 tiles from its spawn");
+  assert.equal(s.npc.getCombat().getTarget(), null);
+  s.attack();
+  s.ticks(2);
+  assert.ok(s.npc.getCombat().getTarget() === s.player, "attacked from inside the range, it fights back");
+});
+
+test("a hit landing from inside the range also ends the retreat", (t) => {
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3213, 3459), playerAt: loc(3213, 3452) });
+  s.attack();
+  s.ticks(3);
+  s.player.setLocation(loc(3213, 3458));
   s.hit();
   s.ticks(2);
-  assert.ok(s.npc.getCombat().getTarget() === s.player, "it fights back");
-  assert.ok(chebyshev(s.npc.getLocation(), s.player.getLocation()) < chebyshev(loc(3216, 3462), s.player.getLocation()),
-    "walking in");
+  assert.ok(s.npc.getCombat().getTarget() === s.player);
 });
 
 test("a retreating NPC hit again from outside the range keeps retreating", (t) => {
@@ -146,56 +154,80 @@ test("a retreating NPC hit again from outside the range keeps retreating", (t) =
   assert.equal(s.npc.getCombat().getTarget(), null);
 });
 
-test("a giant spider retreats away from the caster and stays within 7 tiles of its spawn, as in 241/1001421", (t) => {
+test("a giant spider retreats from a caster as in 241/1001421, and turns on them when cast at from in range", (t) => {
   const spawn = loc(3203, 3239);
   const s = scene(t, { npcId: GIANT_SPIDER, spawn, npcAt: loc(3211, 3240), playerAt: loc(3219, 3240) });
-  s.hit();
+  // Where the caster stands as each tick starts (live: their move lands after the NPCs'), t7249-7262.
+  const caster = {
+    7256: [3217, 3240], 7257: [3215, 3240], 7258: [3213, 3240], 7259: [3211, 3240],
+    7260: [3209, 3240], 7261: [3207, 3242], 7262: [3205, 3243],
+  };
+  s.attack(); // t7249: Wind Strike from 3219,3240
   const path = [];
   let farthest = 0;
-  for (let i = 0; i < 20; i++) {
-    // The player keeps casting from there, as live.
-    if (i % 5 === 4) s.hit();
+  for (let tick = 7249; tick <= 7262; tick++) {
+    if (caster[tick]) s.player.setLocation(loc(...caster[tick]));
+    if (tick === 7253) s.hit(); // the t7249 splash lands from outside the range: it keeps retreating
+    // t7255: the caster clicks the spider again and runs in (their own pathing is not under test here).
+    if (tick === 7255) t.mock.method(s.player.getCombat(), "getTarget", () => s.npc);
     const before = s.at();
     s.tick();
+    assert.equal(s.npc.getCombat().getTarget(), null, `t${tick}: it does not attack`);
     if (s.at() === before) continue;
     path.push(s.at());
-    // It starts 8 tiles east of its spawn, as live; every step it takes is within 7.
     farthest = Math.max(farthest, chebyshev(s.npc.getLocation(), spawn));
-    assert.equal(s.npc.getCombat().getTarget(), null, "it never attacks");
   }
-  // Live t7249-t7262, step for step (west where the map blocks north-west).
-  assert.deepEqual(path.slice(0, 14), [
+  // Live t7249-t7262, step for step (west where the map blocks north-west); it starts 8 tiles east
+  // of its spawn and every step stays within 7. The last four with the caster inside its range.
+  assert.deepEqual(path, [
     "3210,3241", "3209,3241", "3208,3241", "3207,3242", "3206,3243", "3205,3244", "3204,3245",
     "3203,3245", "3202,3245", "3201,3245", "3200,3245", "3199,3245", "3198,3246", "3197,3246",
   ]);
   assert.ok(farthest <= 7, `never past its max range (${farthest})`);
-  const end = s.npc.getLocation();
-  assert.ok(end.getX() < 3205 && end.getY() > 3240, `it went west and north, away from the player (${s.at()})`);
-  assert.ok(s.npc.getInteractingMobile() === s.player, "still facing them");
+  assert.ok(s.npc.getInteractingMobile() === s.player, "facing the caster throughout");
+  // t7262: the caster, at 3203,3245 after this tick's move, casts from 6 tiles inside its range.
+  s.player.setLocation(loc(3203, 3245));
+  s.attack();
+  s.ticks(2);
+  assert.ok(s.npc.getCombat().getTarget() === s.player, "t7263: it turns on the caster");
+  assert.notEqual(s.at(), "3197,3246", "and walks in");
 });
 
-test("a retreat ends once the player stands past the retreat interaction range", (t) => {
-  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3213, 3459), playerAt: loc(3213, 3452) });
-  s.hit();
-  s.ticks(2);
-  assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING);
-  // Max range 7 + 11 = 18 tiles from the spawn; 19 is past it.
-  s.player.setLocation(loc(3215, 3464 - 19));
-  s.tick();
-  assert.notEqual(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING);
-  assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null);
+test("a real ranged attack from outside the range starts the retreat before the arrow lands", (t) => {
+  // Lumbridge cow field: open ground. The guard stands 4 tiles south of its spawn; the archer 7 tiles
+  // south of it, 11 from the spawn.
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3260, 3290), npcAt: loc(3260, 3286), playerAt: loc(3260, 3279) });
+  s.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.MAGIC_SHORTBOW, 1));
+  s.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(core.ItemIdentifiers.RUNE_ARROW, 100));
+  s.player.getCombat().attack(s.npc);
+  let retreatedOn = null, landedOn = null;
+  for (let i = 1; i <= 8; i++) {
+    const hp = s.npc.getHitpoints(), attacker = s.npc.getCombat().getAttacker();
+    s.tick();
+    if (retreatedOn == null && s.npc.getMovementCoordinator().getRetreatTarget() === s.player) retreatedOn = i;
+    if (landedOn == null && (s.npc.getHitpoints() !== hp || (attacker == null && s.npc.getCombat().getAttacker() != null))) landedOn = i;
+  }
+  assert.ok(retreatedOn != null, "it retreats from the archer");
+  assert.ok(landedOn != null, "the arrow landed");
+  assert.ok(retreatedOn < landedOn, `on the shot (tick ${retreatedOn}), not the landing (tick ${landedOn})`);
+});
+
+test("an attack from past the retreat interaction range does not start a retreat from the player", (t) => {
+  // Max range 7 + 11 = 18 tiles from the spawn; the guard has wandered south of it.
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3215, 3455), playerAt: loc(3215, 3445) });
+  s.attack();
+  assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null, "Ours: it walks home instead");
 });
 
 test("an NPC that does not wander walks back to its spawn once the retreat and its fight are over", (t) => {
   const spawn = loc(3215, 3464);
   const s = scene(t, { npcId: VARROCK_GUARD, spawn, npcAt: loc(3213, 3459), playerAt: loc(3213, 3452) });
   assert.equal(s.npc.getMovementCoordinator().getRadius(), 0);
+  s.attack();
+  s.ticks(3);
   s.hit();
   s.ticks(4);
-  s.player.setLocation(loc(3213, 3458));
-  s.tick();
-  assert.notEqual(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING);
-  assert.ok(!s.npc.getLocation().equals(spawn), "the retreat ended away from its spawn");
+  assert.ok(!s.npc.getLocation().equals(spawn), "it retreated away from its spawn");
   s.ticks(60);
   assert.equal(s.at(), "3215,3464", "back at its spawn");
   assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.HOME);

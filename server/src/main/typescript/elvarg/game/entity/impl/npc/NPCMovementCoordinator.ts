@@ -9,7 +9,8 @@ export class NPCMovementCoordinator {
     private static readonly RETREAT_REPATH_COOLDOWN_TICKS = 1;
     /**
      * Wiki (Retreat): "the retreat interaction range, which is the max range plus eleven additional game
-     * tiles", from the static spawn. A retreat from a player who stands past it ends.
+     * tiles", from the static spawn: where the player can cause the NPC to start retreating. Ours: from
+     * past it, the NPC lets go and walks home instead.
      */
     public static readonly RETREAT_INTERACTION_EXTRA_TILES = 11;
     /** Chance per server tick that a wanderer picks a new destination. */
@@ -25,6 +26,14 @@ export class NPCMovementCoordinator {
      * hitpoints, a content leash).
      */
     private retreatTarget: Mobile | null = null;
+    /**
+     * Ours: a retreat from a player lasts this many ticks past the attack that started or renewed it,
+     * even before that attack lands and puts the NPC in combat (Combat.onPlayerAttack reacts on the
+     * attack's own tick). The NPC in-combat timer is 8 ticks too (CombatFactory.NPC_COMBAT_TIMER_TICKS).
+     * It also lasts while that player keeps this NPC as their target.
+     */
+    private static readonly RETREAT_HOLD_TICKS = 8;
+    private retreatHoldUntilCycle = -1;
     /** A retreat from a player ended away from the spawn: even a non-wanderer walks back once out of combat. */
     private homeAfterRetreat = false;
 
@@ -125,10 +134,11 @@ export class NPCMovementCoordinator {
      * The step is the diagonal away from the player (east when the player is level with it or to its
      * west, north when level or to its south), then its east/west half, then its north/south half.
      *
-     * It ends when the player stands back inside the aggression range (the guard, 227/1000359 Leagues,
-     * stands still at t2064 and only fights again when hit, t2067-2069), stands past the retreat interaction range, or is
-     * gone. A hit from inside the range ends it too (CombatFactory.handleRetaliation, through
-     * resolveRetreatOnHit). Ours: a large NPC steps from its south-west tile.
+     * It does not end when the player only walks back into the aggression range: the spider keeps
+     * stepping away at t7259-7262 while the caster runs in to 4 tiles from its spawn. It ends when the
+     * player attacks it from inside the range (onPlayerAttack: the spider turns at t7263 on the t7262
+     * cast, before the spell lands), a hit lands from there (resolveRetreatOnHit), the player is gone,
+     * or the NPC is out of combat, when it walks home. Ours: a large NPC steps from its south-west tile.
      */
     private processEscape(target: Mobile): void {
         const npc = this.npc;
@@ -137,10 +147,7 @@ export class NPCMovementCoordinator {
         const definition = npc.getCurrentDefinition();
         const maxRange = Math.max(0, definition.getCombatFollowDistance());
         const targetAt = target.getLocation();
-        const gone = !target.isRegistered() || target.getHitpoints() <= 0 || targetAt.getZ() !== at.getZ();
-        const pastInteractionRange = gone || CombatRange.footprintDistance(spawn, definition.getSize(), targetAt)
-            > maxRange + NPCMovementCoordinator.RETREAT_INTERACTION_EXTRA_TILES;
-        if (pastInteractionRange || !npc.getCombat().isOutsideAggressionRange(target)) {
+        if (!target.isRegistered() || target.getHitpoints() <= 0 || targetAt.getZ() !== at.getZ()) {
             this.endRetreat();
             return;
         }
@@ -161,10 +168,22 @@ export class NPCMovementCoordinator {
         queue.reset();
     }
 
-    /** Starts retreat mode away from `target` (Combat.shouldRetreat). */
+    /**
+     * Starts retreat mode away from the player `target` (Combat.shouldRetreat, Combat.onPlayerAttack).
+     * From past the retreat interaction range, or from an NPC, it walks home instead.
+     */
     public retreatFrom(target: Mobile): void {
+        const definition = this.npc.getCurrentDefinition();
+        const interactionRange = Math.max(0, definition.getCombatFollowDistance())
+            + NPCMovementCoordinator.RETREAT_INTERACTION_EXTRA_TILES;
+        if (!target.isPlayer() || CombatRange.footprintDistance(this.npc.getSpawnPosition(), definition.getSize(),
+            target.getLocation()) > interactionRange) {
+            this.setCoordinateState(CoordinateState.RETREATING);
+            return;
+        }
         this.coordinateState = CoordinateState.RETREATING;
         this.retreatTarget = target;
+        this.retreatHoldUntilCycle = World.getProcessCycle() + NPCMovementCoordinator.RETREAT_HOLD_TICKS;
     }
 
     /** The player this NPC retreats from, or null. */
@@ -181,7 +200,7 @@ export class NPCMovementCoordinator {
      */
     public resolveRetreatOnHit(attacker: Mobile): boolean {
         if (this.coordinateState !== CoordinateState.RETREATING) return true;
-        if (this.retreatTarget == null) return false;
+        if (this.retreatTarget == null || !attacker.isPlayer()) return false;
         if (this.npc.getCombat().isOutsideAggressionRange(attacker)) {
             this.retreatTarget = attacker;
             return false;
@@ -191,7 +210,7 @@ export class NPCMovementCoordinator {
     }
 
     /** Ends a retreat from a player where the NPC stands; once out of combat it walks home (AWAY). */
-    private endRetreat(): void {
+    public endRetreat(): void {
         if (this.retreatTarget != null && this.npc.getInteractingMobile() === this.retreatTarget) {
             this.npc.setMobileInteraction(null);
         }
@@ -203,7 +222,11 @@ export class NPCMovementCoordinator {
 
     public updateCoordinator() {
         if (this.coordinateState !== CoordinateState.RETREATING) this.retreatTarget = null;
-        if (CombatFactory.inCombat(this.npc)) {
+        // A player still going for it (the spider's caster clicks it again at t7255 and runs in, 241/1001421)
+        // keeps the retreat going, as does the hold after their last attack.
+        const retreatHeld = this.retreatTarget != null && (World.getProcessCycle() < this.retreatHoldUntilCycle
+            || this.retreatTarget.getCombat().getTarget() === this.npc);
+        if (retreatHeld || CombatFactory.inCombat(this.npc)) {
             // Walking home after a fight ended is not a retreat: one attacked on the way fights
             // back (#6297). A retreat (shouldRetreat) is still walked out to the spawn.
             if (this.leashRadius !== undefined) {
@@ -211,7 +234,7 @@ export class NPCMovementCoordinator {
                 const at = this.npc.getLocation();
                 const distance = Math.max(Math.abs(at.getX() - home.getX()), Math.abs(at.getY() - home.getY()));
                 if (home.getZ() !== at.getZ() || distance > this.leashRadius) {
-                    this.coordinateState = CoordinateState.RETREATING;
+                    this.setCoordinateState(CoordinateState.RETREATING);
                 }
             }
             if (this.coordinateState == CoordinateState.AWAY) {

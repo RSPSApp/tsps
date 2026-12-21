@@ -613,6 +613,15 @@ module.exports = function registerFishingContestQuest(api) {
     activeCasts.delete(player);
   }
 
+  function refuseCast(player) {
+    const cast = activeCasts.get(player);
+    if (!cast) return;
+    // Route reset stops the pipe timer but leaves its resume callback.
+    // Willow timers are player-keyed and still need to be stopped here.
+    cancelCast({ player });
+    player.cancelOwnedAnimation(cast.animation);
+  }
+
   function startContestCast(player, npc, fishId, caughtLine) {
     const initial = round(player);
     if (initial.closed) return;
@@ -625,32 +634,32 @@ module.exports = function registerFishingContestQuest(api) {
       player.sendMessage(ROUND_ENDED_MESSAGE);
       return;
     }
-    if (fishId === RAW_GIANT_CARP_ITEM_ID && activeCasts.get(player)?.resume?.(npc, initial)) return;
-    cancelCast({ player });
     if (fishingLevel(player) < FISHING_LEVEL) {
       player.sendMessage(`You need a Fishing level of at least ${FISHING_LEVEL} to fish here.`);
-      return;
+      return refuseCast(player);
     }
     if (!hasFishingRod(player)) {
       player.sendMessage("You need a fishing rod to fish here.");
-      return;
+      return refuseCast(player);
     }
     if (!has(player, RED_VINE_WORM_ITEM_ID)) {
       player.sendMessage("You do not have the required bait.");
-      return;
+      return refuseCast(player);
     }
     if (player.getInventory().isFull()) {
       player.getInventory().full();
-      return;
+      return refuseCast(player);
     }
+    if (fishId === RAW_GIANT_CARP_ITEM_ID && activeCasts.get(player)?.resume?.(npc, initial)) return;
+    cancelCast({ player });
     const spot = npc.getLocation().clone();
     // At the pipes only the catch is announced (rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32, ticks 5137–5153).
     if (fishId === RAW_SARDINE_ITEM_ID) player.sendMessage("You begin to fish..");
     // Player holds sequence 622 for one tick on arrival. Count from its
     // actual start, not from the interaction that requested it.
-    const generation = player.getAnimationGeneration();
-    player.performAnimation(new Animation(FISHING_ANIMATION));
-    const arrivalDelay = player.getAnimationGeneration() === generation ? 1 : 0;
+    const animation = new Animation(FISHING_ANIMATION);
+    player.performAnimation(animation);
+    const arrivalDelay = player.isArrivalAnimation(animation) ? 1 : 0;
     const pipe = fishId === RAW_GIANT_CARP_ITEM_ID;
     const origin = player.getLocation().clone();
     function schedule(delay, action) {
@@ -663,7 +672,7 @@ module.exports = function registerFishingContestQuest(api) {
         activeCasts.delete(player);
         const current = round(player);
         if (current.closed || current.generation !== initial.generation ||
-            (casting && player.getAnimationGeneration() !== generation + 1) ||
+            (casting && !player.isLastAppliedAnimation(animation)) ||
             quest.getStage(player) >= STAGE_WON || quest.getStage(player) < STAGE_COMPETING ||
             !player.isRegistered() || player.getHitpoints() <= 0 || player.getDialogueManager().isActive() ||
             !player.getLocation().isWithinDistance(spot, 2) || (pipe && !player.getLocation().equals(origin))) return;
@@ -677,13 +686,13 @@ module.exports = function registerFishingContestQuest(api) {
         const remaining = task.getRemainingTicks();
         if (target !== npc || state.generation !== initial.generation ||
             !player.getLocation().equals(origin) || !target.getLocation().equals(spot) ||
-            player.getAnimationGeneration() !== generation + 1 ||
+            !player.isLastAppliedAnimation(animation) ||
             due !== api.core.World.getProcessCycle() + remaining) return false;
         task.stop();
         schedule(remaining, landFish);
         return true;
       }
-      activeCasts.set(player, { task, resume: casting ? resume : null });
+      activeCasts.set(player, { task, resume: casting ? resume : null, animation });
       TaskManager.submit(task);
     }
     function landFish(current) {

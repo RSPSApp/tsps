@@ -194,9 +194,9 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
     getHitpoints: () => 10,
     isRegistered: () => true,
     moveTo: (next) => { location = next; },
-    animationGeneration: 0,
-    getAnimationGeneration() { return this.animationGeneration; },
-    performAnimation() { this.animationGeneration++; },
+    performAnimation(animation) { this.animation = animation; },
+    isArrivalAnimation() { return false; },
+    isLastAppliedAnimation(animation) { return this.animation === animation; },
     sendMessage: (message) => messages.push(message),
   };
 
@@ -959,6 +959,108 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   });
   const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
   const listener = new NPCOptionPacketListener();
+  for (const [name, change, refusal] of [
+    ['cntlow', p => p.getSkillManager().setCurrentLevel(Skill.FISHING, 9, true),
+      'You need a Fishing level of at least 10 to fish here.'],
+    ['cntnorod', p => p.getInventory().deleteNumber(I.FISHING_ROD, 1),
+      'You need a fishing rod to fish here.'],
+    ['cntnobait', p => p.getInventory().deleteNumber(I.RED_VINE_WORM, 9),
+      'You do not have the required bait.'],
+    ['cntfull', p => p.getInventory().add(new Item(I.FISHING_ROD, p.getInventory().getFreeSlots()), true),
+      'Not enough space in your inventory.'],
+  ]) {
+    await t.test('Bait during a repeat immediately reports: ' + refusal, () => {
+      const p = actor(name, S.GARLIC), inv = p.getInventory();
+      const bait = pipe.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+      listener.executeOption(p, pipe.getIndex(), bait);
+      ticks();
+      assert.equal(inv.getAmount(I.RAW_GIANT_CARP), 1);
+      change(p);
+      const worms = inv.getAmount(I.RED_VINE_WORM), before = messages.get(p).length;
+      listener.executeOption(p, pipe.getIndex(), bait);
+      assert.deepEqual(messages.get(p).slice(before), [refusal]);
+      assert.equal(p.getAnimation()?.getId(), core.Animation.DEFAULT_RESET_ANIMATION.getId());
+      ticks(); ticks();
+      assert.equal(inv.getAmount(I.RAW_GIANT_CARP), 1);
+      assert.equal(inv.getAmount(I.RED_VINE_WORM), worms);
+      assert.deepEqual(messages.get(p).slice(before), [refusal]);
+    });
+  }
+  for (const restoreSpace of [false, true]) {
+    await t.test('a refused willow retry cancels the original cast, restoreSpace=' + restoreSpace, () => {
+      const p = actor(restoreSpace ? 'cntspace' : 'cntpacked', S.COMPETING), inv = p.getInventory();
+      p.setLocation(new Location(2639, 3446, 0));
+      const bait = willow.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+      listener.executeOption(p, willow.getIndex(), bait);
+      World.process();
+      assert.equal(messages.get(p).at(-1), 'You begin to fish..');
+      inv.add(new Item(I.FISHING_ROD, inv.getFreeSlots()), true);
+      const before = messages.get(p).length;
+      listener.executeOption(p, willow.getIndex(), bait);
+      if (restoreSpace) inv.deleteNumber(I.FISHING_ROD, 1);
+      ticks();
+      assert.deepEqual(messages.get(p).slice(before), ['Not enough space in your inventory.']);
+      assert.equal(inv.getAmount(I.RAW_SARDINE), 0);
+      assert.equal(inv.getAmount(I.RED_VINE_WORM), 10);
+    });
+  }
+  await t.test('restoring bait in the refusal tick starts a fresh pipe cast', () => {
+    const p = actor('cntrestore', S.GARLIC), inv = p.getInventory();
+    const bait = pipe.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+    const clickPipe = () => listener.executeOption(p, pipe.getIndex(), bait);
+    clickPipe(); ticks();
+    inv.deleteNumber(I.RED_VINE_WORM, 9);
+    clickPipe();
+    assert.equal(messages.get(p).at(-1), 'You do not have the required bait.');
+    inv.add(new Item(I.RED_VINE_WORM, 1), true);
+    clickPipe();
+    World.process(); World.process();
+    assert.equal(inv.getAmount(I.RAW_GIANT_CARP), 2);
+    p.stopAction();
+  });
+  await t.test('a refusal cancels a fishing animation held on arrival', () => {
+    const p = actor('cnthold', S.GARLIC), movement = p.getMovementQueue();
+    const stepped = movement.steppedThisWorldCycle;
+    movement.steppedThisWorldCycle = () => true;
+    try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+    p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+    click(p, pipe, 'Bait');
+    const generation = p.getAnimationGeneration();
+    World.process();
+    assert.equal(p.getAnimationGeneration(), generation, 'no late fishing animation');
+  });
+  for (const arrival of [false, true]) {
+    await t.test('a refusal preserves a replacement animation, arrival=' + arrival, () => {
+      const p = actor(arrival ? 'cntstepanim' : 'cntanim', S.GARLIC);
+      if (arrival) {
+        const movement = p.getMovementQueue(), stepped = movement.steppedThisWorldCycle;
+        movement.steppedThisWorldCycle = () => true;
+        try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+      } else {
+        cast(p, pipe);
+      }
+      p.performAnimation(new core.Animation(830));
+      p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+      click(p, pipe, 'Bait');
+      assert.equal(p.getAnimation()?.getId(), 830);
+    });
+  }
+  for (const replaceAfter of [false, true]) {
+    await t.test('held cast refusal preserves 830 across sync, replaceAfter=' + replaceAfter, () => {
+      const p = actor(replaceAfter ? 'cntlater' : 'cntearlier', S.GARLIC);
+      const movement = p.getMovementQueue(), stepped = movement.steppedThisWorldCycle;
+      if (!replaceAfter) p.performAnimation(new core.Animation(830));
+      movement.steppedThisWorldCycle = () => true;
+      try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+      if (replaceAfter) p.performAnimation(new core.Animation(830));
+      const generation = p.getAnimationGeneration();
+      if (replaceAfter) World.process();
+      p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+      click(p, pipe, 'Bait');
+      World.process();
+      assert.equal(p.getAnimationGeneration(), generation, 'neither a reset nor a late 622');
+    });
+  }
   for (const [name, retry] of [
     ['cnt357', tick => [3, 5, 7].includes(tick)],
     ['cnteven', tick => tick % 2 === 0],

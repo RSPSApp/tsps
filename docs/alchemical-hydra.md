@@ -181,7 +181,7 @@ the user's decision for this alignment (PR #6346); a maintainer should confirm i
 
 A death in the chamber leaves no grave: Orrvor quo Maten (8608, at 1348, 10243, by the rocks into the lair) keeps every
 lost item, untradeables included. Units: `alchemicalhydra/Retrieval.AlchemicalHydra.js` and, shared with the
-[Grotesque Guardians' chest](gravestones.md#the-grotesque-guardians-magical-chest),
+[other retrieval services](gravestones.md#item-retrieval-services),
 `server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`.
 
 | Fact | Source |

@@ -183,8 +183,6 @@ function enter(player) {
   Common.travel(player, domain.enterMessage, () => {
     if (session.ended) return;
     session.area.enter(player);
-    // Damage from a player met on the way (a PvP world) doesn't make a death in here theirs.
-    player.getCombat().clearDamageMap();
     session.widenView();
     player.moveTo(session.tile(domain.arrival));
     player.setPositionToFace(session.tile([...domain.arrivalFace, 0]));
@@ -214,6 +212,16 @@ function recoverOnLogin({ player }) {
   if (!player.getAttribute(Common.INSIDE_ATTRIBUTE) || sessionOf(player)) return;
   player.setAttribute(Common.INSIDE_ATTRIBUTE, null);
   player.moveTo(Common.toLocation(Common.data.voice.respawn));
+}
+
+/**
+ * A death in here is Yama's, never that of a player met in the Chasm (a PvP world): their hit still in the air, a burn or a
+ * vengeance can land after the move in. As the death starts, before the killer is picked. One who dies before the move
+ * dies in the Chasm, and that player keeps the kill.
+ */
+function creditNoPlayer({ player }) {
+  const session = sessionOf(player);
+  if (session && player.getPrivateArea() === session.area) player.getCombat().clearDamageMap();
 }
 
 /** Yama has the last word, as the challenger falls (Wiki transcript; the first as captured). */
@@ -254,6 +262,7 @@ function attachDomain(api) {
   api.persistAttribute(Common.LAST_RESULT_ATTRIBUTE);
   api.onPlayerLogin(recoverOnLogin);
   api.onObjectInteraction("Glowing portal", { Leave: leaveByPortal });
+  api.onPlayerBeforeDeath(creditNoPlayer);
   api.onPlayerBeforeDeath(yamaGloats);
   api.onPlayerDefeated(countDeath);
   api.onPlayerDeath(respawnByVoice);

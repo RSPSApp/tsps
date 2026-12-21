@@ -108,6 +108,8 @@ function startFight(player) {
   tick(3);
   const session = Domain.sessionOf(player);
   assert.equal(player.getPrivateArea(), session.area, "in the domain");
+  player.setNeedsPlacement(false); // the client has drawn it
+  player.getPacketSender().sendVarbit(Common.data.varbits.busy, 0); // and the player continued past the box
   Fight.challenge(session);
   assert.ok(session.fight, "the fight is on");
   tick(3);
@@ -237,6 +239,7 @@ test("from 10 successes the grave costs its usual fee", (t) => {
   assert.deepEqual(inGrave(grave), LOST);
   const usual = { player, items: grave.items, fee: 0 };
   PM.emitCustomEvent("gravestones:fee", usual);
+  assert.ok(usual.fee > 0);
   assert.equal(Grave.fee(player, grave), usual.fee);
 });
 
@@ -246,6 +249,7 @@ test("a player's first grave takes them to Death's Office, and the death still c
   load(player);
   const session = startFight(player);
   const { grave } = die(player);
+  assert.ok(require("../plugins/areas/deathsoffice/Instance.DeathsOffice").inOffice(player), "in Death's Office");
   assert.deepEqual([grave.x, grave.y, grave.z], BY_THE_VOICE);
   assert.deepEqual(inGrave(grave), LOST);
   assert.ok(session.ended);
@@ -253,27 +257,40 @@ test("a player's first grave takes them to Death's Office, and the death still c
   assert.equal(player.getAttribute(Common.LAST_RESULT_ATTRIBUTE), "defeated");
 });
 
+/** Clicks the glowing portal's Leave. */
+function leaveByPortal(player) {
+  const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+  const { id, tile } = Common.data.domain.portal;
+  const [x, y] = tileOf(Domain.sessionOf(player).tile(tile));
+  new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+  core.TaskManager.processWalkTo(player.getIndex());
+  assert.equal(player.getPacketSender().getVarbit(Common.data.varbits.busy), 1, "the way out has started");
+}
+
 test("dying on the way in is a death in the Chasm; on the way out, one in the domain", (t) => {
   akdDone(t);
   const entering = makePlayer(t);
   load(entering);
   voice(entering, "Travel");
   tick();
+  assert.ok(Domain.sessionOf(entering) && !entering.getPrivateArea(), "on the way, still in the Chasm");
   const inside = die(entering);
   assert.deepEqual([inside.grave.x, inside.grave.y, inside.grave.z], CHASM, "where they died");
   assert.equal(inside.grave.feeMultiplier, 1);
   assert.equal(entering.getAttribute(Common.SOUL_DEBT_ATTRIBUTE) ?? 0, 0);
   assert.equal(Domain.sessionOf(entering), null);
 
+  const alive = makePlayer(t);
+  startFight(alive);
+  leaveByPortal(alive);
+  tick(3);
+  assert.deepEqual(tileOf(alive.getLocation()), BY_THE_VOICE, "the portal leads out");
+  assert.equal(Domain.sessionOf(alive), null);
+
   const leaving = makePlayer(t);
   load(leaving);
   startFight(leaving);
-  const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
-  const { id, tile } = Common.data.domain.portal;
-  const [x, y] = tileOf(Domain.sessionOf(leaving).tile(tile));
-  new ObjectActionPacketListener().executeAction(leaving, id, x, y, 1);
-  core.TaskManager.processWalkTo(leaving.getIndex());
-  assert.equal(leaving.getPacketSender().getVarbit(Common.data.varbits.busy), 1, "leaving");
+  leaveByPortal(leaving);
   tick();
   const outside = die(leaving);
   assert.deepEqual([outside.grave.x, outside.grave.y, outside.grave.z], BY_THE_VOICE);
@@ -282,15 +299,58 @@ test("dying on the way in is a death in the Chasm; on the way out, one in the do
   assert.equal(leaving.getAttribute(Common.SOUL_DEBT_ATTRIBUTE), 1);
 });
 
-test("a player who hurt them in the Chasm gets no loot from a death to Yama", (t) => {
+const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+/** What another player did to them in the Chasm just before Travel, credited to that player once inside; what it returns happens inside. */
+const HURT = {
+  "a hit that landed": (player, other) => player.getCombat().addDamage(other, 50),
+  "a hit still in the air": (player, other) => {
+    CombatFactory.addPendingHit(new core.PendingHit(other, player, CombatFactory.MAGIC_COMBAT,
+      { damage: 10, delay: 5, rollAccuracy: false, experience: false }));
+  },
+  "a burn": (player, other) => PM.emitCustomEvent("combat:burn", { attacker: other, target: player, damage: 10 }),
+  // Their own last hit lands on the other player after they went in.
+  "a vengeance": (player, other) => () => CombatFactory.handleVengeance(other, player, 20),
+  "a thrall's hit": (player, other) => () => player.getCombat().getHitQueue().addPendingDamage([
+    new core.HitDamage(3, core.HitMask.RED).setSource(other).setOrigin("thrall").onApplied((damage) => player.getCombat().addDamage(other, damage))]),
+};
+for (const [name, hurt] of Object.entries(HURT)) {
+  test(`${name} by a player in the Chasm gives them neither the loot nor the kill of a death to Yama`, (t) => {
+    akdDone(t);
+    const [player, other] = [makePlayer(t), makePlayer(t)];
+    load(player);
+    const defeated = t.mock.method(PM, "emitPlayerDefeated");
+    const inside = hurt(player, other);
+    startFight(player);
+    inside?.();
+    for (let i = 0; i < 6; i++) {
+      tick();
+      player.getCombat().getHitQueue().process(core.World.getProcessCycle());
+    }
+    assert.deepEqual(player.getCombat().getRecentDamagers(), [other], "it counts as theirs until the death");
+    const { grave } = die(player);
+    assert.deepEqual(inGrave(grave), LOST);
+    assert.deepEqual(defeated.mock.calls.map(({ arguments: [killer, victim] }) => [killer, victim]), [[null, player]]);
+    assert.equal(player.getAttribute(Common.SOUL_DEBT_ATTRIBUTE), 1, "Yama's");
+  });
+}
+
+test("a player who kills them in the Chasm, on their way in, keeps the kill and the loot", (t) => {
   akdDone(t);
   const [player, other] = [makePlayer(t), makePlayer(t)];
   load(player);
-  player.getCombat().addDamage(other, 50);
-  assert.equal(player.getCombat().getRecentDamagers()[0], other);
-  startFight(player);
+  const defeated = t.mock.method(PM, "emitPlayerDefeated");
+  voice(player, "Travel");
+  tick();
+  assert.ok(Domain.sessionOf(player) && !player.getPrivateArea());
+  player.getCombat().addDamage(other, 99);
+  const floor = new Set(core.World.getItems());
   const { grave } = die(player);
-  assert.deepEqual(inGrave(grave), LOST);
+  assert.equal(grave, null);
+  assert.deepEqual(defeated.mock.calls.map(({ arguments: [killer, victim] }) => [killer, victim]), [[other, player]]);
+  const whip = [...core.World.getItems()].find((item) => !floor.has(item) && item.getItem().getId() === WHIP);
+  assert.equal(whip.getOwner(), other.getUsername());
+  assert.deepEqual(tileOf(whip.getPosition()), CHASM);
+  assert.equal(player.getAttribute(Common.SOUL_DEBT_ATTRIBUTE) ?? 0, 0);
 });
 
 test("logging out in the fight loses nothing and leaves no grave", (t) => {

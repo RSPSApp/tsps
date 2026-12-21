@@ -1345,7 +1345,13 @@ test("the trigger overlay's NPC ids and names and item names exist in the cache"
   const npcs = new Set(), items = new Set();
   const counts = CacheDefinitions.getCounts();
   for (let id = 0; id < counts.npcs; id++) { const name = CacheDefinitions.getNpc(id)?.name; if (name) npcs.add(name.toLowerCase()); }
-  for (let id = 0; id < counts.items; id++) { const name = CacheDefinitions.getItem(id)?.name; if (name) items.add(name.toLowerCase()); }
+  for (let id = 0; id < counts.items; id++) {
+    const name = CacheDefinitions.getItem(id)?.name;
+    if (!name) continue;
+    items.add(name.toLowerCase());
+    // A potion or a piece of jewellery with charges is named without its dose or charge ("Attack potion" for "Attack potion(4)"), as the catalog's own triggers name them.
+    items.add(name.toLowerCase().replace(/\s*\(\d+\)$/, ""));
+  }
   for (const [type, entries] of Object.entries(overlay)) {
     if (type === "$comment") continue;
     for (const [id, trigger] of Object.entries(entries)) {

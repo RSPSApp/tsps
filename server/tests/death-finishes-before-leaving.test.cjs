@@ -298,6 +298,140 @@ test("an ordinary logout and the combat hold are as before", async () => {
   World.process();
 });
 
+/** A client whose connection has ended, and whose server side hears of it only from the returned function. */
+function closingLate(client) {
+  const close = client.socket.close.bind(client.socket);
+  client.socket.close = () => { client.socket.connected = false; };
+  return close;
+}
+
+const reasons = (client) => GameConstants.PLAYER_PERSISTENCE.listSnapshots(client.name, 50).map(({ reason }) => reason);
+const stored = (client) => {
+  const player = new Player(null);
+  GameConstants.PLAYER_PERSISTENCE.load(client.name).applyToPlayer(player);
+  return player;
+};
+
+for (const [way, leave] of Object.entries({ "the logout button": press, "a kick": async (client) => client.player.requestLogout() })) {
+  test(`a player who has left the world by ${way} is not saved again`, async (t) => {
+    const persistence = GameConstants.PLAYER_PERSISTENCE;
+    const client = enter("open");
+    const close = closingLate(client);
+    await leave(client);
+    ticks(1);
+    assert.equal(online(client), false);
+    assert.deepEqual(owned(stored(client)), LOAD, "saved as they left");
+
+    const back = login(client.name);
+    assert.notEqual(back.player, client.player);
+    back.player.getInventory().resetItems();
+    persistence.save(back.player, "trade");
+    await persistence.flush();
+    const copies = reasons(client);
+    const warnings = t.mock.method(console, "warn", () => {});
+    close();
+    assert.equal(warnings.mock.callCount(), 0);
+    assert.ok(!World.getRemovePlayerQueue().includes(client.player));
+    persistence.requestSave(client.player, "clue");
+    persistence.save(client.player, "grand-exchange");
+    const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+    const json = Object.assign(new JsonPlayerPersistence(), { saveOffline: () => assert.fail("written") });
+    json.save(client.player, "autosave");
+    assert.equal(warnings.mock.callCount(), 3, "each is logged");
+    await persistence.flush();
+    assert.deepEqual(owned(stored(client)), {});
+    assert.deepEqual(reasons(client), copies);
+    back.socket.close();
+    ticks(1);
+  });
+}
+
+test("a lost connection is saved at once while the player is still in the world", async () => {
+  const other = enter("open");
+  const fighting = enter("open");
+  const dying = enter("open");
+  await saved();
+  fighting.player.getCombat().setUnderAttack(other.player);
+  dying.player.setHitpoints(0);
+  for (const client of [fighting, dying]) {
+    client.player.getInventory().deleteNumber(WHIP, 1);
+    client.socket.close();
+  }
+  await saved();
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+  for (const client of [fighting, dying]) {
+    assert.equal(online(client), true);
+    assert.equal(reasons(client)[0], "disconnect");
+    assert.equal(stored(client).getInventory().getAmount(WHIP), 0);
+  }
+  ticks(Player.LOGOUT_COMBAT_TICKS);
+  assert.deepEqual([online(fighting), online(dying)], [false, false]);
+  other.socket.close();
+  ticks(1);
+});
+
+test("a logout step that fails doesn't cost the player their save", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const client = enter("open");
+  client.player.getInventory().deleteNumber(WHIP, 1);
+  client.player.setFollowing = () => { throw new Error("broken"); };
+  client.player.requestLogout();
+  ticks(1);
+  assert.equal(online(client), false);
+  assert.equal(client.player.hasLeftWorld(), true);
+  assert.equal(stored(client).getInventory().getAmount(WHIP), 0);
+});
+
+test("a Grand Exchange offer of a player who has left stays in their save and completes at the next login", async () => {
+  const OFFERS = "grand-exchange-offers";
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  const client = enter("open");
+  client.player.setAttribute(OFFERS, { 0: { slot: 0, itemId: SHARK, quantity: 3, price: 1000, total: 3000, sell: false,
+    finished: false, placedAt: Date.now(), completesAt: Date.now() + 150 } });
+  persistence.save(client.player, "grand-exchange");
+  client.socket.close();
+  ticks(1);
+  // On again before it fills, then off: the login's own timer ends with that login.
+  const brief = login(client.name);
+  brief.socket.close();
+  ticks(1);
+  await persistence.flush();
+  const copies = reasons(client);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await persistence.flush();
+  assert.equal(brief.player.getAttribute(OFFERS)[0].finished, false);
+  assert.equal(stored(client).getAttribute(OFFERS)[0].finished, false);
+  assert.deepEqual(reasons(client), copies, "nothing is saved while they are away");
+
+  const back = login(client.name);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const offer = back.player.getAttribute(OFFERS)[0];
+  assert.equal(offer.finished, true);
+  assert.equal(offer.quantity, 3);
+  assert.equal(stored(client).getAttribute(OFFERS)[0].finished, true, "and is saved");
+  back.socket.close();
+  ticks(1);
+});
+
+test("a password change that ends after the player left reaches their save, or their new login", async () => {
+  const persistence = GameConstants.PLAYER_PERSISTENCE;
+  const client = enter("open");
+  client.socket.close();
+  ticks(1);
+  await persistence.changePassword(client.player, "first:hash");
+  assert.equal(persistence.load(client.name).getPasswordHashWithSalt(), "first:hash");
+  assert.deepEqual(owned(stored(client)), LOAD);
+
+  const back = login(client.name);
+  back.player.getInventory().deleteNumber(WHIP, 1);
+  await persistence.changePassword(client.player, "second:hash");
+  assert.equal(back.player.getPasswordHashWithSalt(), "second:hash");
+  assert.equal(persistence.load(client.name).getPasswordHashWithSalt(), "second:hash");
+  assert.equal(stored(client).getInventory().getAmount(WHIP), 0);
+  back.socket.close();
+  ticks(1);
+});
+
 // Last: the server is shut down after it.
 test("a shutdown saves a dying player's items as they are", async (t) => {
   const clients = [];

@@ -163,6 +163,8 @@ export class Player extends Mobile {
     private deathHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
+    /** Out of the world, with the last save made (`saveLast`). */
+    private leftWorld = false;
     // Trading
     private trading = new Trading(this);
     // Owned boats and where they are
@@ -382,6 +384,8 @@ export class Player extends Mobile {
         try {
             this.onLogout();
         } finally {
+            // A logout step that failed before the save doesn't cost the player it.
+            this.saveLast();
             // The NPCs and players it fought forget it, so they don't keep it in memory after it leaves,
             // even when a logout step fails.
             this.getCombat().forgetFights();
@@ -389,6 +393,9 @@ export class Player extends Mobile {
     }
 
     public appendDeath() {
+        // Someone who has left the world (saved by onLogout) can't die in it. One still held in it, for
+        // combat or for a death, can.
+        if (this.loggingOut) return;
         if (!this.isDying) {
             const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
                 { player: this, preventDeath: false, announce: true };
@@ -913,6 +920,23 @@ export class Player extends Mobile {
         return this.loggingOut;
     }
 
+    /** Whether this player is out of the world, with their last save made: they are not saved again. */
+    public hasLeftWorld(): boolean {
+        return this.leftWorld;
+    }
+
+    private saveLast(): void {
+        if (this.leftWorld) return;
+        try {
+            if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
+                GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
+                GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
+            }
+        } finally {
+            this.leftWorld = true;
+        }
+    }
+
     onLogout() {
         this.loggingOut = true;
         // A death still running here (stuck past its hold) ends with this session: the save below has the items as
@@ -959,10 +983,7 @@ export class Player extends Mobile {
         this.getVengeanceTimer().stop();
         ArceuusSpells.clearStatuses(this);
         LunarSpells.clearStatuses(this);
-        if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
-            GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
-            GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
-        }
+        this.saveLast();
 
         const ch: any = this.getSession()?.getChannel();
         if (ch && ch.connected) {

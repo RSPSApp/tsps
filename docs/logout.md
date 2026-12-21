@@ -34,7 +34,8 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 - The name stays taken meanwhile, so a new login gets "Your account is already logged in."
 - A death that fails ends at once and holds nobody. One that never ends holds a leaving player for 10
   ticks; then it is dropped and they are saved with the items they are carrying.
-- A server shutdown doesn't wait: it saves every player as they are.
+- A server shutdown doesn't wait: it saves every player as they are ([player saves](./player-saves.md)).
+- A player who has left the world can't die in it (`Player.appendDeath`).
 
 ## Sources
 

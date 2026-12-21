@@ -187,12 +187,20 @@ test("skilling credit requires the right produced item and location", () => {
 
 test("runecrafting needs the simultaneous threshold, not any craft", () => {
   const p = player();
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 70, amountPerEssence: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 69, amountPerEssence: 2 }), []);
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 556, rolls: 28, amountPerEssence: 9 }), ["craft-252-air-runes-simultaneously-from-essence"]);
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 556, rolls: 28, amountPerEssence: 8 }), []);
+  const source = "altar";
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 558, rolls: 70, amountPerEssence: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 558, rolls: 69, amountPerEssence: 2 }), []);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 556, rolls: 28, amountPerEssence: 9 }), ["craft-252-air-runes-simultaneously-from-essence"]);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 556, rolls: 28, amountPerEssence: 8 }), []);
   // The Raiments of the Eye's bonus runes count toward the total (Wiki: Raiments of the Eye).
-  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 69, amountPerEssence: 2, bonusRunes: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, source, runeId: 558, rolls: 69, amountPerEssence: 2, bonusRunes: 2 }), ["craft-140-mind-runes-simultaneously-from-essence"]);
+});
+
+test("mind and air runes bound from guardian essence in the Guardians of the Rift do not count", () => {
+  // As Altars.GuardiansOfTheRift.js reports a craft: no source.
+  const p = player();
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 558, rolls: 28, amountPerEssence: 5 }), []);
+  assert.deepEqual(run("custom:runecrafting:success", { player: p, runeId: 556, rolls: 28, amountPerEssence: 9 }), []);
 });
 
 test("willow needs both a chop and a burn in Taverley", () => {
@@ -205,6 +213,17 @@ test("willow needs both a chop and a burn in Taverley", () => {
   const elsewhere = player({ x: 2965, y: 3378 });
   assert.deepEqual(run("custom:woodcutting:success", { player: elsewhere, logId: 1519 }), []);
   assert.deepEqual(run("custom:firemaking:success", { player: elsewhere, itemId: 1519 }), []);
+});
+
+test("a willow grown in the Taverley tree patch does not count; a wild one there does", () => {
+  const patch = require("../plugins/skills/data/farming-data.json").patches.find(({ id }) => id === 8388);
+  const p = player({ x: 2934, y: 3437 });
+  assert.deepEqual(run("custom:woodcutting:success", { player: p, logId: 1519, location: new core.Location(patch.x, patch.y, patch.z) }), []);
+  assert.deepEqual(p.messages, [], "no stage message for a player-grown willow");
+  assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), []);
+  // Wild willow 10819 by the lake.
+  assert.deepEqual(run("custom:woodcutting:success", { player: p, logId: 1519, location: new core.Location(2929, 3405, 0) }), []);
+  assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), ["chop-and-burn-some-willow-logs-in-taverley"]);
 });
 
 test("teleports, telegrab, thieving and agility credit their real success event", () => {

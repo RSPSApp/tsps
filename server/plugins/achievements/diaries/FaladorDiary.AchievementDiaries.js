@@ -79,6 +79,9 @@ const MOLE_LAIR = { minX: 1720, maxX: 1795, minY: 5140, maxY: 5250, levels: [0] 
 const CRAFTING_GUILD = { minX: 2915, maxX: 2950, minY: 3265, maxY: 3305, levels: [0] };
 const FALADOR_CITY = { minX: 2935, maxX: 3065, minY: 3320, maxY: 3405, levels: [0] };
 const TAVERLEY = { minX: 2860, maxX: 2960, minY: 3380, maxY: 3480, levels: [0] };
+// The Taverley tree patch (loc 8388, 3x3 at 2935,3437; farming-data.json). Wiki, medium task 12: "Player-grown
+// willow trees do not count towards completing the task."
+const TAVERLEY_TREE_PATCH = { minX: 2935, maxX: 2937, minY: 3437, maxY: 3439, levels: [0] };
 const FALADOR_EAST_BANK = { minX: 3006, maxX: 3020, minY: 3350, maxY: 3362, levels: [0] };
 const DWARVEN_MINE = { minX: 3005, maxX: 3070, minY: 9730, maxY: 9850, levels: [0] };
 const MINING_GUILD = { minX: 3035, maxX: 3068, minY: 9735, maxY: 9756, levels: [0] };
@@ -195,15 +198,21 @@ function onHerbloreMade({ player, itemId }) {
   if (SARADOMIN_BREW_IDS.has(itemId) && inZone(player.getLocation(), FALADOR_EAST_BANK)) award(player, TASK.saradominBrew);
 }
 
-function onRunecraftingSuccess({ player, runeId, rolls, amountPerEssence, bonusRunes }) {
+/**
+ * Wiki, hard task 1 and elite task 1: 28 pure, daeyalt or rune essence and access to the Mind or Air Altar. The
+ * Guardians of the Rift's own altars (guardian essence) and Ourania report no "altar" source, so neither counts.
+ */
+function onRunecraftingSuccess({ player, source, runeId, rolls, amountPerEssence, bonusRunes }) {
+  if (source !== "altar") return;
   // The Raiments of the Eye's bonus runes count (Wiki: Raiments of the Eye).
   const made = Number(rolls) * Number(amountPerEssence) + (Number(bonusRunes) || 0);
   if (runeId === core.ItemIdentifiers.MIND_RUNE && made >= 140) award(player, TASK.mindRunes);
   else if (runeId === core.ItemIdentifiers.AIR_RUNE && made >= 252) award(player, TASK.airRunes);
 }
 
-function onWoodcuttingSuccess({ player, logId }) {
+function onWoodcuttingSuccess({ player, logId, location }) {
   if (!WILLOW_LOG_IDS.has(logId) || !inZone(player.getLocation(), TAVERLEY)) return;
+  if (location && inZone(location, TAVERLEY_TREE_PATCH)) return;
   const choppedAt = Date.now();
   const previous = Number(player.getAttribute(WILLOW_CHOP_ATTRIBUTE) ?? 0);
   player.setAttribute(WILLOW_CHOP_ATTRIBUTE, choppedAt);

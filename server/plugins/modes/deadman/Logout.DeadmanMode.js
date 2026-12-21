@@ -1,6 +1,9 @@
 "use strict";
 
 /**
+ * Iteration: permanent Deadman (world 345) only; the 7-second timer is the Wiki's current Deadman Mode#Skull status
+ * rule (shortened to 7 seconds in the 27 October 2016 "Deadman Changes & QOL" update). Seasonal worlds are not covered.
+ *
  * The 7-second logout timer (Wiki: Deadman Mode#Skull status: "attempting to log out ... will bring up a 7 second
  * timer interface ... While this interface is active, the player must not perform any further actions or be attacked.
  * After the timer interface stays open without interruption for 7 seconds, the player will automatically perform the
@@ -16,7 +19,12 @@
  * the -1 are ours for Deadman (the recording's 2 is not a Deadman value). Not built: the portal and minecart variants
  * (no recording) and the unskulled "You must be out of combat for another X seconds to teleport." message.
  */
-const Common = require("./Common.DeadmanMode");
+const PROFILE = "deadman";
+const CONFIG = "DeadmanMode:enabled";
+const Common = {
+  enabled: (api) => api.getPluginConfig(CONFIG, false) === true,
+  participant: (player) => player?.getProfile?.() === PROFILE,
+};
 
 const INTERFACE = 228;
 const TARGET = (162 << 16) | 565;

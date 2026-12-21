@@ -3,6 +3,7 @@ const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { canonicalAddress } = require("../../src/main/typescript/elvarg/util/IpAddress");
 const Presets = require("../modes/pvp/Presets.PvpMode");
 
 /** The host address every bot shares (plugins/bots/Spawn.Bots.js sets it at login). */
@@ -241,7 +242,7 @@ function persistKillstreak(player) {
 }
 
 /**
- * Who a kill was on, for the repeat-kill guard: a player's host address, so alts on one connection count as one target. Every
+ * Who a kill was on, for the repeat-kill guard: a player's host address in one spelling, so alts on one connection count as one target. Every
  * account on the shared bot host is keyed by its account instead: two bots are two targets, and the same bot twice
  * is one.
  */
@@ -251,7 +252,7 @@ function guardKey(player) {
     const username = player.getUsername?.();
     return username ? `bot:${String(username).toLowerCase()}` : undefined;
   }
-  return host;
+  return host && canonicalAddress(host);
 }
 
 function trackRecentKill(killer, victim) {

@@ -80,6 +80,20 @@ test("the repeat-kill guard keys a bot by its account, not by the host \"bot\" e
   assert.equal(botKiller.getAttribute("pvp:killstreak"), 1, "a bot's kill on another bot is not a kill on its own host");
 });
 
+test("the repeat-kill guard knows one address however it is written (direct as ::ffff:, through a proxy plain)", (t) => {
+  const direct = actor(t, { host: "::ffff:192.0.2.7" }).p;
+  const proxied = actor(t, { host: "192.0.2.7" }).p;
+  defeated({ killer: direct, victim: proxied });
+  assert.ok(!direct.getAttribute("pvp:killstreak"), "an alt on the killer's own address");
+
+  const killer = actor(t).p;
+  defeated({ killer, victim: direct });
+  defeated({ killer, victim: proxied });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 1, "two accounts on one address are one target");
+  defeated({ killer, victim: actor(t, { host: "192.0.2.8" }).p });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 2, "another address is another target");
+});
+
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   Presets.register(new Proxy({}, { get: (object, name) => real[name] ?? (() => {}) }));
   assert.equal(Presets.isEnabled(), true);

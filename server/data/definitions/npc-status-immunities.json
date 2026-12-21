@@ -3465,13 +3465,13 @@
     },
     "1267": {
       "name": "Vulture",
-      "immune_poison": true,
+      "immune_poison": false,
       "immune_venom": false,
       "freeze_resistance": 0
     },
     "1268": {
       "name": "Vulture",
-      "immune_poison": true,
+      "immune_poison": false,
       "immune_venom": false,
       "freeze_resistance": 0
     },

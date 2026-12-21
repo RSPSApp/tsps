@@ -46,7 +46,7 @@ function committed(event) {
   event.context.data.set(HOLD_TICKS_KEY,entry.ticks+pieces*2);
 }
 
-function impact(event) {
+function applyHold(event) {
   if (!event.allowed || event.handled) return;
   const entry = spells.get(event.spell?.spellId?.());
   if (!entry) return;
@@ -58,6 +58,22 @@ function impact(event) {
   core.CombatFactory.freezeTicks(event.target,ticks,null,event.attacker,'bind');
 }
 
+// The accuracy roll and XP happen at the cast; projectile travel only delays damage/visuals.
+function calculated(event) {
+  if (!event.allowed || !spells.has(event.spell?.spellId?.())) return;
+  const request = {
+    attacker: event.attacker, target: event.target, spell: event.spell,
+    context: event.hit.getSpellContext(), allowed: true, handled: false,
+  };
+  core.PluginManager.emitCustomEvent('magic:utility-effect-check', request);
+  applyHold(request);
+}
+
+function impact(event) {
+  // The hold was decided at the cast. Never restart it at projectile impact.
+  if (spells.has(event.spell?.spellId?.())) event.handled = true;
+}
+
 module.exports = {
   name:'Standard Bindings',
   description: 'Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour.',
@@ -65,6 +81,7 @@ module.exports = {
     initialize(api);
     api.onSpellDisabled(disabled);
     api.onCustomEvent('magic:cast-committed',committed);
+    api.onCustomEvent('magic:hit-effects-applied',calculated);
     api.onCustomEvent('magic:utility-effect',impact);
     api.onCustomEvent('equipment:effects',addSwampbarkSetText);
   },

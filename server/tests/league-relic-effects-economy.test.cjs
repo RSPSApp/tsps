@@ -510,12 +510,18 @@ test("Golden God and Fire Sale: the shop draws the cache's Noted items button, a
   assert.ok(at("sendInterfaceFlagsRange", [NOTE_BUTTON(), 1, 10, 2]) > init, "op1 on the button, as live's setevents 1..10 [OP1]");
   assert.ok(at("sendInterfaceScript", [2461, [NOTE_BUTTON(), 0]]) > init, "the cache's button script, after 1074");
 
+  relic.sent.length = 0;
   buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
   assert.equal(amount(relic, notedOf(I.STEEL_AXE)), 1, "noted until turned off");
+  // The purchase re-sends the shop interface, which clears the client's events on it: the button's go again.
+  assert.ok(relic.sent.some(([name, ...args]) => name === "sendInterfaceFlagsRange" && JSON.stringify(args) === JSON.stringify([NOTE_BUTTON(), 1, 10, 2])),
+    "the button's op1 again after the refresh");
+  assert.ok(relic.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), "and the button again");
   relic.sent.length = 0;
   assert.equal(clickNoteButton(relic), true);
   assert.equal(relic.messages.at(-1), "You will <col=ff3045>no longer receive items in noted form</col> when buying from select shops.");
-  assert.deepEqual(relic.sent.filter(([name]) => name === "sendVarbit"), [["sendVarbit", 17300, 1]]);
+  assert.deepEqual(relic.sent.filter(([name]) => name === "sendVarbit" || name === "sendInterfaceScript"),
+    [["sendVarbit", 17300, 1], ["sendInterfaceScript", 2460, [NOTE_BUTTON(), 0]]], "the varbit, then the button's redraw (227/00070)");
   assert.equal(relic.getAttribute("league:shop-noted-disabled"), 1, "kept on the character");
   buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
   assert.equal(amount(relic, I.STEEL_AXE), 1, "bought unnoted");

@@ -877,3 +877,31 @@ test("the Slayer Tower roof stays shut until the chest is emptied; an empty ches
   tick(8);
   assert.ok(GUARDIANS.inside(f.player));
 });
+
+test("Alchemical Hydra: whether a death is Orrvor quo Maten's is decided as it starts, not when the items drop", (t) => {
+  // Out of the lair during the death (anything that moves a dying player): still his.
+  const f = fixture(t);
+  const { player } = f;
+  moveTo(f, HYDRA.start);
+  HYDRA.enter(player);
+  give(LOST)(player);
+  player.setSkullTimer(100);
+  player.appendDeath();
+  tick(2);
+  Lair.leaveLair(player);
+  moveTo(f, LUMBRIDGE);
+  tick(12);
+  assert.deepEqual([stored(HYDRA, player), grave(player)], [LOST, null]);
+
+  // A death that began outside isn't his, though the items drop in the lair.
+  const g = fixture(t);
+  give(LOST)(g.player);
+  g.player.setSkullTimer(100);
+  g.player.appendDeath();
+  tick(2);
+  moveTo(g, HYDRA.start);
+  HYDRA.enter(g.player);
+  tick(12);
+  assert.equal(HYDRA.unit.held(g.player), null);
+  assert.ok(grave(g.player), "a grave instead");
+});

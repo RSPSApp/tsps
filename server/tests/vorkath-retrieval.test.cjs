@@ -35,6 +35,7 @@ const api = {
   core,
   persistAttribute() {},
   onPlayerDeathDrops: (fn) => { hooks.drops = fn; },
+  onPlayerBeforeDeath: (fn) => { hooks.beforeDeath = fn; },
   onNpcInteraction: (name, ops) => { hooks.npc = { name, ops }; },
   onInterfaceActionButton() {},
   onCustomEvent: (name, fn) => { (hooks.events ??= {})[name] = fn; },
@@ -164,4 +165,19 @@ test("logging in with items at Torfinn sends the recorded reminder, unless the s
   varbits.set(14700, 1);
   hooks.login({ player });
   assert.deepEqual(player.messages, [reminder], "the warning setting off: no reminder");
+});
+
+test("whether a death is his is decided as it starts: dying in the crater counts wherever the items drop, dying outside doesn't", () => {
+  const player = fakePlayer();
+  player.isDyingReturn = () => true;
+  player.getLocation = () => CRATER;
+  hooks.beforeDeath({ player });
+  die(player, RELLEKKA, [new Item(4151)]);
+  assert.deepEqual(Retrieval.held(player).items, [{ id: 4151, amount: 1 }]);
+
+  player.getLocation = () => RELLEKKA;
+  hooks.beforeDeath({ player });
+  const event = die(player, CRATER, [new Item(385)]);
+  assert.equal(Retrieval.held(player), null);
+  assert.equal(event.items.length, 1, "the grave's");
 });

@@ -82,11 +82,24 @@ function records(items) {
 }
 
 /**
+ * Whether a death is `inside(player, location)`, asked when the player starts dying rather than when the items drop
+ * four ticks later: a boss' death in between (a quest's) can take the player out of its area, and a death that began
+ * outside stays outside wherever the player then is. A death that isn't the engine's (no before-death, or not dying
+ * any more) is asked at once.
+ */
+function insideAtDeath(api, inside) {
+  if (typeof inside !== "function") return () => false;
+  const atStart = new WeakMap();
+  api.onPlayerBeforeDeath?.(({ player }) => atStart.set(player, Boolean(inside(player, player.getLocation()))));
+  return (player, location) => (player.isDyingReturn?.() === true && atStart.has(player) ? atStart.get(player) : Boolean(inside(player, location)));
+}
+
+/**
  * @param {object} service
  * @param {string} service.attribute the saved items' attribute
  * @param {number | (lot) => number} service.fee in coins
  * @param {{ unpaid: number, paid: number } | (lot) => object} service.states the interface's varp if1 (cache enum 1753 has their titles)
- * @param {(player, location) => boolean} [service.inside] whether a death now is in the boss's area; a raid has none and calls `store`
+ * @param {(player, location) => boolean} [service.inside] whether a death now is in the boss's area; a raid has none and calls `store`; insideAtDeath asks it
  * @param {string | (lot) => string} [service.retrieved] the line after a death inside that stored something
  * @param {string | (lot) => string} [service.lostAgain] the line when another death loses what was held
  * @param {string | (lot) => string} [service.reminder] the login line, where it names the keeper
@@ -101,6 +114,7 @@ function createItemRetrieval(service) {
   let dontAskVarbit = -1;
   let api = null;
   let core = null;
+  let insideNow = () => false;
 
   /** { items: [{ id, amount, meta? } or null], paid }, or null when nothing is held. */
   function held(player) {
@@ -138,7 +152,7 @@ function createItemRetrieval(service) {
   function deathDrops(event) {
     const { player, killer } = event;
     lose({ player });
-    if ((killer && killer !== player) || !service.inside?.(player, event.location)) return;
+    if ((killer && killer !== player) || !insideNow(player, event.location)) return;
     // The contents of a container the death empties go with it; StorageItems' own hook runs after this one.
     StorageDeaths.deathDrops(event);
     const lost = carriedOrder([...event.items, ...event.untradeables], event.layout);
@@ -420,6 +434,7 @@ function createItemRetrieval(service) {
     for (const name of ["if1", "if2", "if3"]) varp[name] = CacheDefinitions.getVarpId(name);
     dontAskVarbit = CacheDefinitions.getVarbitId("gravestone_disable_warning");
     api.persistAttribute(attribute);
+    insideNow = insideAtDeath(api, service.inside);
     api.onPlayerDeathDrops(deathDrops);
     api.onInterfaceActionButton(component.button, button);
     api.onInterfaceActionButton(component.items, clickItem);
@@ -433,4 +448,4 @@ function createItemRetrieval(service) {
   return { attach, held, open, store, take, deathDrops, retrievalItems, wipeForGroupIronman, attribute };
 }
 
-module.exports = { createItemRetrieval };
+module.exports = { createItemRetrieval, insideAtDeath };

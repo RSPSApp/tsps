@@ -10,11 +10,18 @@ const { createItemRetrieval } = require("../itemretrieval/Service.ItemRetrieval"
 const RETRIEVAL_ATTRIBUTE = "vorkath:retrieval";
 const NOTHING = "I'm afraid I don't have anything for you [name]. If I did have any of your items, but you died before collecting them, they'll now be lost.";
 
+/** Dragon Slayer II's assault deaths are Torfinn's too (Retrieval.DragonSlayerII.js). */
+let questDeath = () => false;
+
+function keepQuestDeaths(isQuestDeath) {
+  questDeath = isQuestDeath;
+}
+
 const retrieval = createItemRetrieval({
   attribute: RETRIEVAL_ATTRIBUTE,
   fee: 100000,
   states: { unpaid: 5, paid: 6 },
-  inside: (_player, location) => Area.insideCrater(location),
+  inside: (player, location) => Area.insideCrater(location) || questDeath(player),
   retrieved: "Torfinn has retrieved some of your items. You can collect them from him in Rellekka.",
   // Recorded: 234/00833 and 03283, tick 0.
   reminder: "<col=ff3045>You have items stored in an item retrieval service. Please visit Torfinn in Rellekka. If you die again before retrieving them, they will be lost.</col>",
@@ -60,4 +67,4 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:action", openService);
 }
 
-module.exports = { ...retrieval, attach, collect, ATTR: RETRIEVAL_ATTRIBUTE };
+module.exports = { ...retrieval, attach, collect, keepQuestDeaths, ATTR: RETRIEVAL_ATTRIBUTE };

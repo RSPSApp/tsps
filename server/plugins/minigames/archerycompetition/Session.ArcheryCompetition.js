@@ -154,6 +154,11 @@ function shotsLeft(player) {
   return session ? SHOTS_PER_ROUND - session.fired : 0;
 }
 
+/** A preset (untradeable, unbankable) copy: never one of the judge's plain arrows. */
+function isRestrictedArrow(item) {
+  return item?.isPresetItem?.() === true || item?.isUntradeable?.() === true || item?.isUnbankable?.() === true;
+}
+
 /**
  * Takes `amount` bronze arrows, plain copies first: the judge's arrows are plain, so a preset (untradeable,
  * unbankable) arrow is never spent while his are kept.
@@ -163,7 +168,7 @@ function takeArrows(inventory, amount) {
     inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, amount);
     return;
   }
-  const restricted = (item) => item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true;
+  const restricted = isRestrictedArrow;
   const slots = inventory.getItems().map((item, slot) => (item?.getId() === core.ItemIdentifiers.BRONZE_ARROW ? slot : -1)).filter((slot) => slot >= 0);
   slots.sort((a, b) => Number(restricted(inventory.getItems()[a])) - Number(restricted(inventory.getItems()[b])));
   let left = amount;
@@ -181,7 +186,7 @@ function useArrow(player) {
   if (!session || session.finished || session.pending) return false;
   const equipment = player.getEquipment();
   const ammo = equipment.getItems()[core.Equipment.AMMUNITION_SLOT];
-  if (!ammo || ammo.getId() !== core.ItemIdentifiers.BRONZE_ARROW || ammo.getAmount() <= 0) return false;
+  if (!ammo || ammo.getId() !== core.ItemIdentifiers.BRONZE_ARROW || ammo.getAmount() <= 0 || isRestrictedArrow(ammo)) return false;
   if (ammo.getAmount() > 1) ammo.setAmount(ammo.getAmount() - 1);
   else equipment.getItems()[core.Equipment.AMMUNITION_SLOT] = new core.Item(-1, 0);
   equipment.refreshItems();
@@ -230,7 +235,8 @@ function endRound(player) {
   let left = session.provided;
   const equipment = player.getEquipment();
   const ammo = equipment.getItems()[core.Equipment.AMMUNITION_SLOT];
-  if (left > 0 && ammo?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && ammo.getAmount() > 0) {
+  // Worn arrows count only when plain: a preset stack in the ammo slot is the player's, never the judge's.
+  if (left > 0 && ammo?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && ammo.getAmount() > 0 && !isRestrictedArrow(ammo)) {
     const taken = Math.min(left, ammo.getAmount());
     if (taken < ammo.getAmount()) ammo.setAmount(ammo.getAmount() - taken);
     else equipment.getItems()[core.Equipment.AMMUNITION_SLOT] = new core.Item(-1, 0);
@@ -273,6 +279,7 @@ Object.assign(module.exports, {
   bowEquipped,
   attackRoll,
   hasArrowRoom,
+  isRestrictedArrow,
   canStart,
   startRound,
   shotsLeft,

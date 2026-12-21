@@ -67,7 +67,8 @@ function behindHayBales(player) {
 
 function wearsJudgesArrows(player) {
   const ammo = player.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT];
-  return !!ammo && ammo.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && ammo.getAmount() > 0;
+  // A preset copy is not the judge's arrows (Ours: answered with the same judge line).
+  return !!ammo && ammo.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && ammo.getAmount() > 0 && !Session.isRestrictedArrow(ammo);
 }
 
 /** bronze_arrow_travel's flight: start 41, landing 46 + 5 per tile (1003245: 76, 81, 91 at 6, 7, 9 tiles). */
@@ -132,6 +133,8 @@ function fireAt({ player, objectId, object }) {
 /** Fire-at is an approach op: the walk stops once the target is in range with a clear line. */
 function approachTarget(event) {
   if (event.objectId !== targetObjectId) return;
+  // Only the Fire-at op is an approach op; an item used on a target walks up as any loc does (Ours: no recording).
+  if (event.itemId !== undefined) return;
   event.approachRange = APPROACH_RANGE;
 }
 

@@ -284,6 +284,19 @@ test("archery: leaving takes back the judge's plain arrows before preset ones", 
   assert.equal(amount(f.inv, I.BRONZE_ARROW, true), 100, "the preset ones are untouched");
 });
 
+test("archery: a worn preset stack is never taken back for the judge's arrows, nor shot (review of #8855)", (t) => {
+  const f = actor(t);
+  const slot = core.Equipment.AMMUNITION_SLOT;
+  f.p.getEquipment().setItem(slot, preset(new core.Item(I.BRONZE_ARROW, 100)));
+  f.inv.setItem(1, new core.Item(I.BRONZE_ARROW, 10)); // the judge's
+  Archery._test.sessions.set(f.p, { shots: 0, fired: 0, score: 0, provided: 10, finished: false, pending: false, ticketsAwarded: false });
+  assert.equal(Archery.useArrow(f.p), false, "a preset worn arrow is not shot");
+  assert.equal(f.p.getEquipment().getItems()[slot].getAmount(), 100);
+  Archery.endRound(f.p);
+  assert.equal(f.p.getEquipment().getItems()[slot].getAmount(), 100, "the worn preset stack is untouched");
+  assert.equal(amount(f.inv, I.BRONZE_ARROW, false), 0, "the judge's plain arrows were taken back");
+});
+
 test("Shadow of the Storm: a preset black dye is refused; a plain dye on a cape leaves its own vial", (t) => {
   const f = actor(t);
   f.inv.setItem(0, preset(new core.Item(I.BLACK_DYE, 1)));

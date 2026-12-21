@@ -363,6 +363,9 @@ test("Fire-at is an approach op, never a walk to the target", () => {
     assert.equal(route.destination, null);
     assert.equal(route.approachRange, 10);
   }
+  const used = { player: p, objectId: CORE.ObjectIdentifiers.TARGET_2, destination: null, itemId: 882 };
+  targetRoute(used);
+  assert.equal(used.approachRange, undefined, "an item used on a target walks up as any loc");
 });
 
 test("the judge refuses under 40 Ranged", () => {

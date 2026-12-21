@@ -14,14 +14,17 @@ const SPIDER_ROOM_LADDER_LANDING = [3069, 10255, 0];
 const SPIDER_ROOM_LEVER_LANDING = [3067, 10254, 0];
 const ENTRANCE_LEVER_TILE = [3067, 10253, 0];
 const LAVA_MAZE_LADDER_LANDING = [3016, 3849, 0];
-// The entrance lever's lines, both spam (rsprox_transcripts/242/900155.txt ticks 1109 and 1114). The
-// lair lever's pull line is every captured lever's; no capture records a line on its landing.
+// The entrance lever's lines, both spam (rsprox_transcripts/242/900155.txt ticks 1109 and 1114).
+// The lair lever's pull and landing lines are both spam (rsprox.com recording
+// 4e067f435fb347878b852d8f71da2924, rev 243, ticks 1455 and 1460).
 const PULL_MESSAGE = { spam: "You pull the lever..." };
 const INTO_LAIR_MESSAGE = { spam: "... and teleport into the Dragon's lair." };
+const OUT_OF_LAIR_MESSAGE = { spam: "... and teleport out of the Dragon's lair." };
 
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
 
 const Echo = require("./kingblackdragon/Echo.KingBlackDragon");
+const Instance = require("./kingblackdragon/Instance.KingBlackDragon");
 
 const Breath = {
   DRAGON: 0,
@@ -127,6 +130,10 @@ let CombatFactory;
 const ECHO_BOSS = "king-black-dragon";
 const ECHO_INSIDE_ATTRIBUTE = "king-black-dragon:echo-inside";
 const echoSessions = new Map();
+
+function hasEchoSession(player) {
+  return echoSessions.has(player);
+}
 
 /** The Echo King Black Dragon: the normal one's breath tables, protection and effects, fighting as
  * kingblackdragon/Echo.KingBlackDragon.js says (six breaths, no melee, the brood at half health, the enrage).
@@ -239,7 +246,8 @@ function climbUpToLavaMaze({ player }) {
 
 /**
  * The spider room's lever into the lair; a league character carrying the echo orb is asked first
- * ("echo-boss:entry"). Its Commune and Private options are not implemented.
+ * ("echo-boss:entry"). Its Private option is handled by kingblackdragon/Instance.KingBlackDragon.js;
+ * Commune is not implemented.
  */
 function pullEntranceLever({ player, object }) {
   const entry = { player, boss: "king-black-dragon", enter: () => teleportIntoLair(player, object), handled: false };
@@ -266,7 +274,15 @@ function teleportIntoLair(player, lever) {
 
 /** The lair's lever, back out beside the spider room's lever. */
 function pullLairLever({ player, object }) {
-  api.emitCustomEvent("lever:teleport", { player, object, message: PULL_MESSAGE, destination: new Location(...SPIDER_ROOM_LEVER_LANDING) });
+  const payload = {
+    player,
+    object,
+    message: PULL_MESSAGE,
+    landed: OUT_OF_LAIR_MESSAGE,
+    destination: new Location(...SPIDER_ROOM_LEVER_LANDING),
+  };
+  if (Instance.inInstance(player)) payload.onArrival = () => Instance.leave(player);
+  api.emitCustomEvent("lever:teleport", payload);
   return true;
 }
 
@@ -455,6 +471,7 @@ module.exports = {
     pluginApi.onObjectFirstClick(KBD_LADDER_UP_OBJECT_ID, climbUpToLavaMaze);
     pluginApi.onObjectFirstClick(KBD_ENTRANCE_LEVER_OBJECT_ID, pullEntranceLever);
     pluginApi.onObjectFirstClick(KBD_LAIR_LEVER_OBJECT_ID, pullLairLever);
+    Instance.init(pluginApi, { hasOtherSession: hasEchoSession });
     pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
     pluginApi.onCustomEvent("echo-boss:start", startEcho);
     pluginApi.onNpcDeath(echoDeath);

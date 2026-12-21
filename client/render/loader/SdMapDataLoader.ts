@@ -105,7 +105,7 @@ export function loadHeightMapTextureData(scene: Scene): Int16Array {
                 const kind = !tileModel || tileModel.faces.length === 0
                     ? TILE_SURFACE_NONE
                     : tileModel.shape <= 2 ? TILE_SURFACE_PLAIN : TILE_SURFACE_SHAPED;
-                heightMapTextureData[surfaceIndex++] = kind | (isWaterSceneTile(tile) ? TILE_SURFACE_WATER : 0);
+                heightMapTextureData[surfaceIndex++] = kind | (isSubmergingWaterTile(tile) ? TILE_SURFACE_WATER : 0);
             }
         }
     }
@@ -139,6 +139,33 @@ function isWaterSceneTile(tile: SceneTile | undefined): boolean {
         }
     }
     return false;
+}
+
+/** Ice (overlay 195) is a water texture for the water mask, but a solid floor. */
+const ICE_TEXTURE_ID = 91;
+
+function isLiquidWaterTexture(textureId: number): boolean {
+    return textureId !== ICE_TEXTURE_ID && isKnownWaterTextureId(textureId);
+}
+
+/**
+ * Whether a tile is water through and through, so an actor's parts under it are under water
+ * (TileSurface.ts TILE_SURFACE_WATER). Stricter than the water mask (isWaterSceneTile): every
+ * face of the tile is liquid water, so a shore tile cut half into land and ice don't count.
+ */
+export function isSubmergingWaterTile(tile: SceneTile | undefined): boolean {
+    const tileModel = tile?.tileModel;
+    if (!tileModel || tile.skipRender || tileModel.faces.length === 0) {
+        return false;
+    }
+    for (const face of tileModel.faces) {
+        for (const vertex of face.vertices) {
+            if (!isLiquidWaterTexture(vertex.textureId)) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 // Average of the tile's lit underlay corner colours; -1 when unavailable.

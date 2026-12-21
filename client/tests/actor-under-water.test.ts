@@ -6,7 +6,7 @@ import { test } from "node:test";
 import {
     HEIGHT_MAP_LAYERS, TILE_SURFACE_PLAIN, TILE_SURFACE_WATER, tileSurfaceIsWater, tileSurfaceKind,
 } from "../game/scene/TileSurface";
-import { loadHeightMapTextureData } from "../render/loader/SdMapDataLoader";
+import { isSubmergingWaterTile, loadHeightMapTextureData } from "../render/loader/SdMapDataLoader";
 import { createActorShaderModule } from "../render/webgpu/shaders/actor.wgsl";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
@@ -55,6 +55,20 @@ test("the map loader flags water floors in the actor height map, and the kind is
     assert.equal(tileSurfaceKind(data, 64, 0, ...sea), TILE_SURFACE_PLAIN, "the flag leaves the kind as it was");
     const raw = data[(4 * 64 + sea[1]) * 64 + sea[0]];
     assert.equal(raw, TILE_SURFACE_PLAIN | TILE_SURFACE_WATER);
+    // 2827,3201 is a shore tile cut into water and grass (shape 11): the water mask counts it,
+    // but an actor on its land half is not under water, so it is not flagged.
+    const shore = scene.tiles[0][2827 - baseX][3201 - baseY];
+    const textures = shore.tileModel!.faces.flatMap((face) => face.vertices.map((v) => v.textureId));
+    assert.ok(shore.tileModel!.shape > 2 && textures.includes(1) && textures.some((t) => t !== 1), "half water");
+    assert.ok(!tileSurfaceIsWater(data, 64, 0, 2827 - baseX, 3201 - baseY), "a shore tile half on land is not");
+});
+
+test("ice is a water texture for the water mask but a solid floor", () => {
+    const tile = (textureId: number) => ({ tileModel: { faces: [{ vertices: [{ textureId }, { textureId }, { textureId }] }] } }) as any;
+    assert.ok(isSubmergingWaterTile(tile(1)), "classic water");
+    assert.ok(isSubmergingWaterTile(tile(25)), "swamp water");
+    assert.ok(!isSubmergingWaterTile(tile(91)), "ice (overlay 195)");
+    assert.ok(!isSubmergingWaterTile(tile(-1)), "untextured ground");
 });
 
 test("a Bull shark shows its fin and fades out under the surface", () => {

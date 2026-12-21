@@ -20,7 +20,7 @@ export const HEIGHT_MAP_LAYERS = Scene.MAX_LEVELS * 2;
 /** The kind is the entry's low byte. */
 export const TILE_SURFACE_KIND_MASK = 0xff;
 /**
- * Flag on an entry: the tile's floor is water (a water texture, as the water mask has it). Actor
+ * Flag on an entry: every face of the tile is liquid water (not ice; SdMapDataLoader). Actor
  * parts under its surface fade into the water (npc.vert.glsl, actor.wgsl.ts).
  */
 export const TILE_SURFACE_WATER = 0x100;

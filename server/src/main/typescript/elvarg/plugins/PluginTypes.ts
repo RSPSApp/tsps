@@ -1534,6 +1534,8 @@ export interface PluginApi {
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
   emitNpcInteraction(event: PluginNpcInteractionEvent): boolean;
+  /** Whether the player's loc or NPC option handlers are running right now (not a task they started). */
+  inLocOrNpcInteraction(player: any): boolean;
   emitWorldEntityInteraction(event: PluginWorldEntityInteractionEvent): boolean;
   emitNpcAttackOption(event: PluginNpcAttackOptionEvent): boolean;
   /** Runs the item-on-object handlers as a use would (a bot cooking on a range). */

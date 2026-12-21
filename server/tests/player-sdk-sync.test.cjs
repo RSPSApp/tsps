@@ -137,6 +137,57 @@ test("an idle bot is not re-synced every tick; anything that happens near it is 
   }
 });
 
+test("an idle bot whose mirror restarted (a stream of its own) is skipped too, and its mirror keeps decoding", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const me = player(-30, 60);
+    const other = player(-28, 60);
+    let syncs = 0;
+    me.getSession().addFrameTap((frame) => { if (frame[0] === Scene.OP.PLAYER_SYNC) syncs++; });
+    const view = ClientView.track(me, core.World);
+    tick(3);
+    // Its mirror loses its place and asks for a stream of its own (PlayerSession.restartTapStream), as live mirrors sometimes do.
+    view.scene.sync = Scene.newScene().sync;
+    me.getMovementQueue().reset?.();
+    me.getMovementQueue().requestWalk?.(new core.Location(me.getLocation().getX() + 1, me.getLocation().getY(), 0), false);
+    tick(4);
+    assert.equal(failures.length, 1, "it lost its place once");
+    tick(3);
+    syncs = 0;
+    tick(9);
+    assert.ok(syncs <= 4, `an idle bot with its own stream is synced ${syncs} times in 9 ticks`);
+    other.performAnimation(new core.Animation(424));
+    tick();
+    assert.equal(view.scene.players.get(other.getIndex())?.anim?.id, 424, "a nearby animation is seen at once");
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x - 27, AT.y + 61, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "a nearby move is seen at once");
+    tick(9);
+    assert.equal(failures.length, 1, "no more failures on its own stream");
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("an idle bot sees a player swap at once: one leaves and another arrives on the same tick", () => {
+  const me = player(-30, 40);
+  const leaving = player(-28, 40);
+  const arriving = player(-300, 40);
+  const view = ClientView.track(me, core.World);
+  tick(4);
+  for (let t = 0; t < 3; t++) {
+    const [gone, come] = t % 2 === 0 ? [leaving, arriving] : [arriving, leaving];
+    gone.moveTo?.(new core.Location(AT.x - 300, AT.y + 40 + t, 0));
+    come.moveTo?.(new core.Location(AT.x - 28, AT.y + 41 + t, 0));
+    tick();
+    assert.equal(view.scene.players.has(come.getIndex()), true, `the arrival is in the scene (swap ${t})`);
+    assert.equal(view.scene.players.has(gone.getIndex()), false, `the leaver is gone from the scene (swap ${t})`);
+  }
+});
+
 test("a loc added near the client is in its scene's locs, and a removed one is noted removed", () => {
   const me = player(10);
   const view = ClientView.track(me, core.World);

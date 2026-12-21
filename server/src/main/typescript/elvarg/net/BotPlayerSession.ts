@@ -43,7 +43,10 @@ export class BotPlayerSession extends PlayerSession {
   private shouldFlushThisTick(tick: number): boolean {
     const stride = BotPlayerSession.getIdleFlushStride();
     if (stride <= 1 || tick <= 0 || !this.hasReplayedScene) return true;
-    if (this.tapStream != null || this.hasNetworkClient()) return true;
+    if (this.hasNetworkClient()) return true;
+    // A stream of its own (a second watcher, or a mirror that restarted) is state-driven like the main one, so it can skip as
+    // well; but a fresh one has not been started yet (its first sync is the login-style start the taps wait for).
+    if (this.tapStream != null && this.tapStream.playerSync == null) return true;
     const player = this.player;
     if (!player || !player.isRegistered?.()) return true;
     if (((tick + player.getIndex()) % stride) === 0) return true;

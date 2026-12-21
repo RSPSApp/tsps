@@ -746,6 +746,11 @@ test('Zul-Gwenwynig hands held items back on Talk-to; otherwise her transcript p
 // ------------------------------------------------------------------ drops
 
 test('Zulrah rolls its table twice a kill, and its scales always', () => {
+  // A roll can reach the location talisman, which the plugin names through its registered API.
+  NpcDrops.register({
+    core: PluginManager.getCoreApi(), getItemOnGroundManager() {}, onNpcDeath() {}, registerCommand() {}, log() {},
+    getPluginConfig: (_name, fallback) => fallback, onCustomEvent() {}, emitCustomEvent() {},
+  });
   NpcDrops.__internals.loadDrops();
   const table = NpcDrops.__internals.tablesByNpc.get(Shared.NPC.GREEN)[0];
   assert.equal(table.rolls, 2);

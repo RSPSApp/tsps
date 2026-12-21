@@ -32,7 +32,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 - **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
-- **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents. Yama calls `takeExtras`, which leaves the untradeables to the grave by the Voice: live has a grave there and no service.
+- **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
 - **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
@@ -49,6 +49,7 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 | Araxxor | 3658, 9815 | rsprox 1084, 1085, 1157: graves on this tile and beside it |
 | Echo Thermonuclear smoke devil | 2379, 9452 | rsprox 1161: a grave one tile away |
 | Brutus | 3264, 3291 | rsprox 911393: a grave on this tile |
+| Yama | 1439, 10076 | rsprox 940003: a grave on this tile; 799, 3386, 900090: one or two tiles north ([yama.md](yama.md#a-death)) |
 | Obor, Bryophyta | 3095, 9833 and 3174, 9900 | Wiki, Instance: "by the entrance"; the exact tile is ours |
 | Mad Angel | 2539, 2216 | Wiki, Instance: "outside instance entrance"; the exact tile is ours |
 | Skotizo | 1662, 10049 | Wiki, Instance: outside the altar in the Catacombs; the exact tile is ours |

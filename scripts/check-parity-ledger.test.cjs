@@ -380,10 +380,31 @@ test('refresh-parity-ledger helpers parse Wiki Changes dates, build search condi
     extractLatestWikiChangeDate('{{Subject changes\n|date = 25 June 2025\n}}\n{{Subject changes\n|date = 30 June 2026\n}}'),
     '2026-06-30',
   );
-  assert.deepEqual(buildSearchConditions(['npc:13685', 'varbit:tfa_miniquest', 'text:Fractured Archive']), [
+  assert.deepEqual(buildSearchConditions(['npc:13685', 'varbit:4391', 'text:Fractured Archive', 'message:Your cannon']), [
     { type: 0, query: '13685' },
+    { type: 6, query: '4391' },
     { type: 14, query: 'Fractured Archive' },
+    { type: 4, query: 'Your cannon' },
   ]);
+  const eightHints = Array.from({ length: 8 }, (_, i) => `npc:${1000 + i}`);
+  assert.equal(buildSearchConditions(eightHints).length, 8);
+  for (const [bad, pattern] of [
+    [[], /non-empty array/],
+    [['npc:Vorkath'], /requires a non-negative integer id/],
+    [['npc:8061,8062'], /requires a non-negative integer id/],
+    [['varbit:tfa_miniquest'], /requires a non-negative integer id/],
+    [['npc:-5'], /requires a non-negative integer id/],
+    [['npc: 8061'], /requires a non-negative integer id/],
+    [['NPC:8061'], /Unsupported search hint prefix/],
+    [['foo:123'], /Unsupported search hint prefix/],
+    [['text:   '], /requires single-line non-empty text/],
+    [['message:'], /requires single-line non-empty text/],
+    [['message:line1\nline2'], /requires single-line non-empty text/],
+    [['no-colon'], /expected "<prefix>:<value>"/],
+    [Array.from({ length: 9 }, (_, i) => `npc:${1000 + i}`), /maximum supported per query is 8/],
+  ]) {
+    assert.throws(() => buildSearchConditions(bad), pattern, `buildSearchConditions should reject ${JSON.stringify(bad)}`);
+  }
 
   const summary = summarizeArchiveResults(
     [
@@ -493,6 +514,43 @@ test('CLI rejects unknown flags with exit code 2', () => {
   );
 });
 
+test('validator rejects unparseable searchHints and >8 searchHints, and queryRsprox throws without fetching', async () => {
+  const { validateLedger } = await import(checkerUrl);
+  const { queryRsprox } = await import(refreshUrl);
+
+  const badHintLists = [
+    [],
+    ['npc:Vorkath'],
+    ['npc:8061,8062'],
+    ['varbit:tfa_miniquest'],
+    ['npc:-5'],
+    ['npc: 8061'],
+    ['NPC:8061'],
+    ['text:   '],
+    ['message:'],
+    ['foo:123'],
+    Array.from({ length: 9 }, (_, i) => `npc:${8060 + i}`),
+  ];
+  for (const hints of badHintLists) {
+    const dir = makeFixture(({ parity, generated }) => {
+      parity.searchHints = hints;
+      generated.items['Bosses/Sample Boss'].publicArchive.query = hints.join(' OR ');
+    });
+    try {
+      assert.throws(() => validateLedger({ repoRoot: dir }), /searchHints: 1-8 typed hints required/, `validator should reject ${JSON.stringify(hints)}`);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  let fetchCalls = 0;
+  await assert.rejects(
+    () => queryRsprox(['npc:Vorkath'], 'normal', { fetchImpl: async () => { fetchCalls += 1; throw new Error('unexpected fetch'); } }),
+    /requires a non-negative integer id/,
+  );
+  assert.equal(fetchCalls, 0);
+});
+
 test('schema.json stays in sync with validator exported constants', async () => {
   const mod = await import(checkerUrl);
   const schema = JSON.parse(
@@ -501,6 +559,8 @@ test('schema.json stays in sync with validator exported constants', async () => 
   assert.deepEqual(schema.$defs.parityState.enum, [...mod.VALID_STATES]);
   assert.deepEqual(schema.$defs.provenance.enum, [...mod.VALID_PROVENANCE]);
   assert.deepEqual(schema.$defs.targetMode.enum, [...mod.VALID_TARGET_MODES]);
+  assert.equal(schema.properties.searchHints.maxItems, mod.MAX_SEARCH_HINTS);
+  assert.equal(schema.properties.searchHints.items.pattern, mod.SEARCH_HINT_RE.source);
 });
 
 test('validates the real repository parity ledger and generated index', async () => {

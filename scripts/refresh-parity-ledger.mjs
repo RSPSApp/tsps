@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { worldQualifiesForMode } from './check-parity-ledger.mjs';
+import { MAX_SEARCH_HINTS, worldQualifiesForMode } from './check-parity-ledger.mjs';
 
 const RSPROX_SEARCH_URL = 'https://rsprox.net/api/search';
 const WIKI_API_URL = 'https://oldschool.runescape.wiki/api.php';
@@ -104,20 +104,40 @@ export function extractLatestWikiChangeDate(wikitext) {
 }
 
 export function buildSearchConditions(searchHints) {
+  if (!Array.isArray(searchHints) || searchHints.length === 0) {
+    throw new Error('searchHints must be a non-empty array');
+  }
+  if (searchHints.length > MAX_SEARCH_HINTS) {
+    throw new Error(`searchHints has ${searchHints.length} entries; maximum supported per query is ${MAX_SEARCH_HINTS}`);
+  }
   const conditions = [];
   for (const hint of searchHints) {
-    const sep = hint.indexOf(':');
-    if (sep <= 0) continue;
-    const prefix = hint.slice(0, sep).toLowerCase();
-    const value = hint.slice(sep + 1).trim();
-    const type = HINT_TYPE_MAP.get(prefix);
-    if (type === undefined || !value) continue;
-    const isStringType = type === 4 || type === 14;
-    if (!isStringType && !/^[+-]?\d+$/.test(value)) {
-      continue;
+    if (typeof hint !== 'string') {
+      throw new Error(`Invalid search hint (expected string): ${JSON.stringify(hint)}`);
     }
-    conditions.push({ type, query: value });
-    if (conditions.length >= 8) break;
+    const sep = hint.indexOf(':');
+    if (sep <= 0) {
+      throw new Error(`Invalid search hint "${hint}": expected "<prefix>:<value>"`);
+    }
+    const prefix = hint.slice(0, sep);
+    const rawValue = hint.slice(sep + 1);
+    const type = HINT_TYPE_MAP.get(prefix);
+    if (type === undefined) {
+      throw new Error(`Unsupported search hint prefix "${prefix}" in "${hint}"`);
+    }
+    const isStringType = type === 4 || type === 14;
+    if (isStringType) {
+      const trimmed = rawValue.trim();
+      if (!trimmed || /[\r\n]/.test(rawValue)) {
+        throw new Error(`Invalid search hint "${hint}": "${prefix}:" requires single-line non-empty text`);
+      }
+      conditions.push({ type, query: trimmed });
+    } else {
+      if (!/^\d+$/.test(rawValue)) {
+        throw new Error(`Invalid search hint "${hint}": "${prefix}:" requires a non-negative integer id`);
+      }
+      conditions.push({ type, query: rawValue });
+    }
   }
   return conditions;
 }
@@ -152,17 +172,6 @@ export function summarizeArchiveResults(results, totalResults, targetMode) {
 
 export async function queryRsprox(searchHints, targetMode, { fetchImpl = fetch, maxPages = MAX_PAGES, baseDelayMs = BASE_RETRY_MS } = {}) {
   const conditions = buildSearchConditions(searchHints);
-  if (conditions.length === 0) {
-    return {
-      query: searchHints.join(' OR '),
-      totalHits: 0,
-      qualifyingHits: 0,
-      newestQualifyingId: null,
-      newestQualifyingDate: null,
-      newestQualifyingRevision: null,
-      newestQualifyingWorldActivity: null,
-    };
-  }
 
   const allResults = [];
   let totalResults = 0;

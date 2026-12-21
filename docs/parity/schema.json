@@ -23,11 +23,12 @@
     "searchHints": {
       "type": "array",
       "minItems": 1,
+      "maxItems": 8,
       "items": {
         "type": "string",
-        "pattern": "^(?:npc|obj|loc|mapsquare|message|varp|varbit|interface|seq|spotanim|midi|synth|jingle|clientscript|text|ambience):.+$"
+        "pattern": "^(?:(?:message|text):.*\\S.*|(?:npc|obj|loc|mapsquare|varp|varbit|interface|seq|spotanim|midi|synth|jingle|clientscript|ambience):\\d+)$"
       },
-      "description": "Typed query hints read by scripts/refresh-parity-ledger.mjs (e.g. 'npc:13685', 'varbit:4391', 'text:Fractured Archive')."
+      "description": "1-8 typed query hints read by scripts/refresh-parity-ledger.mjs (integer id for id prefixes, e.g. 'npc:13685', 'varbit:4391'; non-empty text for 'message:'/'text:', e.g. 'text:Fractured Archive')."
     },
     "verifiedCommit": {
       "type": "string",

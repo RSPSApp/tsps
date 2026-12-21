@@ -226,29 +226,30 @@ test("Humidify credits waterskins refilled in the desert, but not in a settlemen
   assert.equal(done(bucketsOnly, "refill-your-waterskins-in-the-desert-using-lunar"), false, "no waterskin was refilled");
 });
 
-test("a successful Ice Barrage hit on a foe outside a desert settlement credits the diary", async () => {
+test("a successful Ice Barrage on a foe outside a desert settlement credits the diary as it is cast", async () => {
   await setup();
   const attacker = fakePlayer({ x: 3300, y: 3000 });
   const target = fakePlayer({ x: 3301, y: 3000 });
   const hit = (accurate, spellId = core.CombatSpells.ICE_BARRAGE.spellId()) => ({
-    getSpell: () => ({ spellId: () => spellId }),
-    isAccurate: () => accurate,
+    accurate,
+    hit: { getSpell: () => ({ spellId: () => spellId }) },
+    damage: { getDamage: () => 0 },
   });
 
-  PluginManager.emitCombatHitResolved({ attacker, target, hit: hit(true) });
+  PluginManager.emitCombatHitDamage({ attacker, target, ...hit(true) });
   assert.equal(done(attacker, "cast-ice-barrage-against-a-foe-in-the-desert"), true);
 
   const splashed = fakePlayer({ x: 3300, y: 3000 });
-  PluginManager.emitCombatHitResolved({ attacker: splashed, target, hit: hit(false) });
+  PluginManager.emitCombatHitDamage({ attacker: splashed, target, ...hit(false) });
   assert.equal(done(splashed, "cast-ice-barrage-against-a-foe-in-the-desert"), false, "a splash is not a successful hit");
 
   const wrongSpell = fakePlayer({ x: 3300, y: 3000 });
-  PluginManager.emitCombatHitResolved({ attacker: wrongSpell, target, hit: hit(true, core.CombatSpells.ICE_BLITZ.spellId()) });
+  PluginManager.emitCombatHitDamage({ attacker: wrongSpell, target, ...hit(true, core.CombatSpells.ICE_BLITZ.spellId()) });
   assert.equal(done(wrongSpell, "cast-ice-barrage-against-a-foe-in-the-desert"), false);
 
   const inTown = fakePlayer({ x: 3350, y: 2980 });
   inTown.getInventory = () => ({ contains: (id) => id === core.ItemIdentifiers.WATERSKIN_3_ });
-  PluginManager.emitCombatHitResolved({ attacker: inTown, target: fakePlayer({ x: 3351, y: 2980 }), hit: hit(true) });
+  PluginManager.emitCombatHitDamage({ attacker: inTown, target: fakePlayer({ x: 3351, y: 2980 }), ...hit(true) });
   assert.equal(done(inTown, "cast-ice-barrage-against-a-foe-in-the-desert"), false, "a desert settlement does not count");
 });
 

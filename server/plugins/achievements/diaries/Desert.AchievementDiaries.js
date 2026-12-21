@@ -42,8 +42,12 @@ const UZER_CLAY_MINE = [3390, 3430, 3145, 3175];
 const UZER_TEAK_GROVE = [3495, 3530, 3055, 3090];
 /** The Smoke Dungeon's dust devils (3179-3261, 9347-9402). */
 const SMOKE_DUNGEON = [3170, 3270, 9340, 9410];
-/** The Sophanem dungeon's locust riders (3270-3430, 9220-9271). */
-const SOPHANEM_DUNGEON = [3260, 3440, 9210, 9280];
+/**
+ * The Sophanem dungeon as players walk it: map squares 33,68 (its upper floor, where the ladder lands at 2166,4409)
+ * and 37,66. rsprox 227/1788 (tick 6954) killed its locust rider at 2143,4357 level 2. The Wiki's coordinates for them
+ * (3270-3430, 9220-9271) are on its display map, as for the Kalphite Lair below.
+ */
+const SOPHANEM_DUNGEON = [[2112, 2175, 4352, 4415], [2368, 2431, 4224, 4287]];
 /** Cache map area 42 maps the Hive to region (54,148): upper floor 2, Queen floor 0.
  * Wiki ItemSpawnLine coordinates are display-map positions, not world tiles. */
 const KALPHITE_LAIR = [3456, 3519, 9472, 9535];
@@ -53,7 +57,6 @@ const NARDAH_MAYOR_BALCONY = [3434, 3452, 2898, 2920];
 
 const CLAY_ATTRIBUTE = "achievement-diaries:desert-clay-mined";
 const POTATO_CACTUS_ATTRIBUTE = "achievement-diaries:desert-potato-cactus";
-const THUG_KNOCKED_ATTRIBUTE = "achievement-diaries:desert-thug-knocked-out";
 const CLAY_TARGET = 5;
 const POTATO_CACTUS_TARGET = 5;
 const CLAY_ITEM_ID = 434;
@@ -65,7 +68,8 @@ const TEAK_LOGS_ID = 6333;
 const YEW_LOGS_ID = 1515;
 const MITHRIL_PLATEBODY_ID = 1121;
 const WILD_PIE_ID = 7208;
-const COMBAT_POTION_ID = 9741;
+/** 3 doses, or 4 from an amulet of chemistry (rsprox 227/1757 tick 20788 completed with the 4-dose). */
+const COMBAT_POTION_IDS = [9741, 9739];
 const CLAY_OVEN_ID = 10377;
 const SOPHANEM_ALTAR = [3278, 3285, 2770, 2778];
 const MENAPHITE_THUG_IDS = [3549, 3550];
@@ -123,7 +127,7 @@ function cooked({ player, itemId, objectId }) {
 }
 
 function mixed({ player, itemId }) {
-  if (itemId === COMBAT_POTION_ID && inside(player.getLocation(), DESERT)) emit(player, TASKS.combatPotion);
+  if (COMBAT_POTION_IDS.includes(itemId) && inside(player.getLocation(), DESERT)) emit(player, TASKS.combatPotion);
 }
 
 function wornName(player, slot) {
@@ -151,7 +155,7 @@ function npcDeath({ killer, npc }) {
   else if (name === "Desert lizard") emit(killer, TASKS.desertLizard);
   else if (name === "Kalphite Queen") emit(killer, TASKS.kalphiteQueen);
   else if (name === "Dust devil" && inside(at, SMOKE_DUNGEON) && knifeBlocked(killer)) emit(killer, TASKS.dustDevil);
-  else if (name === "Locust rider" && inside(at, SOPHANEM_DUNGEON) && kerisEquipped(killer)) emit(killer, TASKS.locustRider);
+  else if (name === "Locust rider" && SOPHANEM_DUNGEON.some((square) => inside(at, square)) && kerisEquipped(killer)) emit(killer, TASKS.locustRider);
 }
 
 function thieved({ player, method, target }) {
@@ -160,16 +164,15 @@ function thieved({ player, method, target }) {
     emit(player, TASKS.desertPhoenix);
     return;
   }
-  if (method !== "pickpocket" || target !== "Menaphite Thug" || !player.getAttribute(THUG_KNOCKED_ATTRIBUTE)) return;
-  player.setAttribute(THUG_KNOCKED_ATTRIBUTE, false);
-  emit(player, TASKS.menaphiteThug);
 }
 
+/**
+ * "Knock out and pickpocket a Menaphite Thug" completes on the knock-out itself: rsprox 227/1788 has "You smack the
+ * bandit over the head and render them unconscious." and the hard task's completion both at tick 9213, with no
+ * pickpocket of a thug before it and no stage message.
+ */
 function knockedOut({ player, npcId }) {
-  if (MENAPHITE_THUG_IDS.includes(npcId) && player.getAttribute(THUG_KNOCKED_ATTRIBUTE) !== true) {
-    player.setAttribute(THUG_KNOCKED_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.menaphiteThug, 1);
-  }
+  if (MENAPHITE_THUG_IDS.includes(npcId)) emit(player, TASKS.menaphiteThug);
 }
 
 function chestSearched({ player, room }) {
@@ -201,7 +204,6 @@ module.exports = function attachDesertDiary(registry) {
   core = registry.core;
   api.persistAttribute(CLAY_ATTRIBUTE, 0);
   api.persistAttribute(POTATO_CACTUS_ATTRIBUTE, 0);
-  api.persistAttribute(THUG_KNOCKED_ATTRIBUTE, false);
   api.onCustomEvent("hunter:success", hunterSuccess);
   api.onCustomEvent("mining:success", mined);
   api.onCustomEvent("woodcutting:success", chopped);
@@ -219,4 +221,4 @@ module.exports = function attachDesertDiary(registry) {
   api.onNpcDeath(npcDeath);
 };
 
-Object.assign(module.exports, { TASKS, _test: { inside, mined, chopped, burned, smithed, cooked, mixed, npcDeath, thieved, knockedOut, chestSearched, sarcophagusOpened, artefactsSold, groundItemTaken, sophanemPrayer, CLAY_ATTRIBUTE, POTATO_CACTUS_ATTRIBUTE, THUG_KNOCKED_ATTRIBUTE } });
+Object.assign(module.exports, { TASKS, _test: { inside, mined, chopped, burned, smithed, cooked, mixed, npcDeath, thieved, knockedOut, chestSearched, sarcophagusOpened, artefactsSold, groundItemTaken, sophanemPrayer, CLAY_ATTRIBUTE, POTATO_CACTUS_ATTRIBUTE } });

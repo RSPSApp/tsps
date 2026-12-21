@@ -605,9 +605,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
-    if (npcId === GENIE_NPC_ID) {
-      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
-    }
     if (npcId === AWUSAH_NPC_ID && quest.getStage(player) === STAGE_SPIRITS) {
       if (text.includes("deep crevice in the desert to the west")) {
         quest.setStage(player, STAGE_MAYOR);
@@ -1123,6 +1120,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       doorClickSource.delete(player);
       const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
       player.moveTo(clickY > 9312 ? CREVICE_DOOR_SOUTH_TILE : CREVICE_DOOR_NORTH_TILE);
+      // The Desert Diary's visit is going in, before any talk (rsprox 227/1788 tick 5434).
+      if (clickY <= 9312) api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
     }
   }
 

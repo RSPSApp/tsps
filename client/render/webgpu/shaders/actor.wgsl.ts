@@ -216,14 +216,26 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
-fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+// A tile's surface entry (TileSurface.ts), stored behind the four height layers: the kind in the
+// low byte, TILE_SURFACE_WATER (0x100) on a water floor.
+fn getTileSurfaceEntry(x: i32, z: i32, plane: u32) -> i32 {
     return textureLoad(
         u_mapHeight,
         vec2<i32>(actorU.u_sceneBorderSize + x, actorU.u_sceneBorderSize + z),
         i32(plane) + 4,
         0,
     ).r;
+}
+
+/** height-map.glsl getTileSurface: the kind is the entry's low byte. */
+fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+    return getTileSurfaceEntry(x, z, plane) & 0xFF;
+}
+
+/** height-map.glsl isWaterFloor: TileSurface.ts TILE_SURFACE_WATER on the tile under x/z. */
+fn isWaterFloor(xz: vec2<f32>, plane: u32) -> bool {
+    let tile = vec2<i32>(floor(xz / 128.0));
+    return (getTileSurfaceEntry(tile.x, tile.y, plane) & 0x100) != 0;
 }
 
 // The ground of one tile at offset (0-1 across it), from its corners (SW, SE, NW, NE), as the
@@ -482,6 +494,20 @@ fn actorFloorY(xz: vec2<f32>, plane: u32, groundOffset: f32) -> f32 {
     return -getHeightInterp(xz, plane) + groundOffset;
 }
 
+/** height-map.glsl actorWaterDepth: how far a point lies under its water's surface, 0 off water. */
+fn actorWaterDepth(localPos: vec4<f32>, plane: u32) -> f32 {
+    if (!isWaterFloor(localPos.xz, plane)) {
+        return 0.0;
+    }
+    return max(localPos.y + getHeightInterp(localPos.xz, plane), 0.0);
+}
+
+// main.frag.glsl ACTOR_WATER_VISIBILITY / actorWaterVisibility.
+const ACTOR_WATER_VISIBILITY: f32 = 0.6 * 128.0;
+fn actorWaterVisibility(depth: f32) -> f32 {
+    return clamp(1.0 - depth / ACTOR_WATER_VISIBILITY, 0.0, 1.0);
+}
+
 // The floor a spot animation sinks under, as an offset from the terrain (y is down, so
 // negative is up). A graphic drawn on the floor itself (offset 0: one attached to a player) has
 // faces lying exactly in the terrain; they and anything under them take the depth of a plane
@@ -700,6 +726,9 @@ fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(v
     out.v_alphaCutOff = getMaterial(vertex.textureId).alphaCutOff;
     out.v_fogAmount = actorFogAmount(localPos);
     out.v_transparency = actorTransparency;
+    out.v_waterDepth = ${kind === "npc" || kind === "gfx"
+        ? "select(actorWaterDepth(groundedPos, info.plane), 0.0, actorU.u_isWorldEntity != 0u)"
+        : "0.0"};
     out.v_visualHueShift = actorU.u_pad2.x;
 ${ext?.actor.vertex ?? ""}
     return out;
@@ -833,6 +862,13 @@ ${slots?.shade ?? ""}
     // moves toward 253 of 255 by the model's fade. The NPC pipelines blend in the opaque pass too.
     let fade = input.v_transparency * 255.0 / 256.0;
     alpha -= fade * max(alpha - 2.0 / 255.0, 0.0);
+    // main.frag.glsl: under water an NPC shows only as far as the water lets it.
+    if (input.v_waterDepth > 0.0) {
+        alpha *= actorWaterVisibility(input.v_waterDepth);
+        if (alpha < 1.0 / 255.0) {
+            discard;
+        }
+    }
 
     // The extended pipeline feeds the extension's offscreen HDR target and must not clip;
     // the base pipeline writes the canvas display-referred as before.
@@ -891,10 +927,13 @@ struct ActorVertexOutput {
     @location(2) @interpolate(flat) v_texId: u32,
     @location(3) @interpolate(flat) v_alphaCutOff: f32,
     @location(4) v_fogAmount: f32,
-    // The fade sits at the last location, clear of the extensions' (from 5 up).
+    // How far under the water's surface (npc and gfx; 0 otherwise), just above the extensions'
+    // locations (5 to 11).
+    @location(12) v_waterDepth: f32,
     // Screen-space (noperspective) like the native rasteriser.
     @location(13) @interpolate(linear, centroid) v_hsl: f32,
     @location(14) @interpolate(flat) v_visualHueShift: f32,
+    // The fade sits at the last location, clear of the extensions'.
     @location(15) @interpolate(flat) v_transparency: f32,${ext?.actor.varyings ?? ""}
 };
 

@@ -42,9 +42,21 @@ float getHeightInterp(vec2 pos, uint plane) {
     return max(h0, h1);
 }
 
-// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
-int getTileSurface(int x, int z, uint plane) {
+// A tile's surface entry (TileSurface.ts), stored behind the four height layers: the kind in the
+// low byte, TILE_SURFACE_WATER (0x100) on a water floor.
+int getTileSurfaceEntry(int x, int z, uint plane) {
     return texelFetch(u_heightMap, ivec3(u_sceneBorderSize + x, u_sceneBorderSize + z, plane + 4u), 0).r;
+}
+
+// A tile's surface kind (TileSurface.ts).
+int getTileSurface(int x, int z, uint plane) {
+    return getTileSurfaceEntry(x, z, plane) & 0xFF;
+}
+
+// Whether the floor under a local x/z (units) is water (TileSurface.ts TILE_SURFACE_WATER).
+bool isWaterFloor(vec2 xz, uint plane) {
+    ivec2 tile = ivec2(floor(xz / 128.0));
+    return (getTileSurfaceEntry(tile.x, tile.y, plane) & 0x100) != 0;
 }
 
 // The ground of one tile at `offset` (0-1 across it), from its corners (SW, SE, NW, NE), as the
@@ -115,6 +127,15 @@ float getActorFootprintHeight(vec2 pos, uint plane, float halfSize) {
 // takes, so it keeps the actor's ground clearance.
 float actorFloorY(vec2 xz, uint plane, float groundOffset) {
     return -getHeightInterp(xz, plane) + groundOffset;
+}
+
+// How far (local units) a point lies under the surface of the water it is in: the water floor is
+// the surface, as the sea is drawn. 0 above the surface or anywhere off water.
+float actorWaterDepth(vec4 localPos, uint plane) {
+    if (!isWaterFloor(localPos.xz, plane)) {
+        return 0.0;
+    }
+    return max(localPos.y + getHeightInterp(localPos.xz, plane), 0.0);
 }
 
 // OSRS paints an actor after its floor, so a death or emote that sinks part of the model into the

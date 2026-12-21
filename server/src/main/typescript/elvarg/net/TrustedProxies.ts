@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "net";
+import { canonicalAddress } from "../util/IpAddress";
 
 const MAX_WARNED = 50;
 
@@ -20,7 +21,7 @@ export class TrustedProxies {
       TrustedProxies.source = source;
       TrustedProxies.list = TrustedProxies.parse(source);
     }
-    const plain = plainAddress(address);
+    const plain = canonicalAddress(address);
     const family = isIP(plain);
     return family !== 0 && TrustedProxies.list.check(plain, family === 6 ? "ipv6" : "ipv4");
   }
@@ -38,7 +39,7 @@ export class TrustedProxies {
     const list = new BlockList();
     for (const entry of source.split(",").map((part) => part.trim()).filter(Boolean)) {
       const [, host, bits] = /^([^/]+?)(?:\/(\d{1,3}))?$/.exec(entry) ?? [];
-      const address = plainAddress(host ?? "");
+      const address = canonicalAddress(host ?? "");
       const family = isIP(address);
       const prefix = bits === undefined ? undefined : Number(bits);
       if (family === 0 || (prefix !== undefined && prefix > (family === 6 ? 128 : 32))) {
@@ -51,9 +52,4 @@ export class TrustedProxies {
     }
     return list;
   }
-}
-
-/** An IPv4 address a dual-stack socket reports as IPv6 ("::ffff:1.2.3.4"), as itself; no IPv6 zone. */
-function plainAddress(address: string): string {
-  return address.split("%")[0].replace(/^::ffff:(?=\d+\.)/i, "");
 }

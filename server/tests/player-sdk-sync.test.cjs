@@ -99,6 +99,44 @@ test("a watched bot's scene is what the server holds: its own tile, the players 
   }
 });
 
+test("an idle bot is not re-synced every tick; anything that happens near it is sent the tick it happens", () => {
+  const me = player(-30, 20);
+  const other = player(-28, 20);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 32, y: AT.y + 22, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  try {
+    // Counted on the mirror's stream: a second tap added later would get a stream of its own, which is always flushed.
+    let syncs = 0;
+    me.getSession().addFrameTap((frame) => { if (frame[0] === Scene.OP.PLAYER_SYNC) syncs++; });
+    const view = ClientView.track(me, core.World);
+    tick(3);
+    syncs = 0;
+    tick(9);
+    // BOT_IDLE_FLUSH_STRIDE (3 by default): nothing moved, so one sync in three ticks.
+    assert.ok(syncs <= 4, `an idle bot is synced ${syncs} times in 9 ticks`);
+    assert.ok(syncs >= 3, `it is still synced every third tick (${syncs} in 9)`);
+
+    for (let t = 0; t < 3; t++) {
+      other.performAnimation(new core.Animation(422 + t));
+      tick();
+      assert.equal(view.scene.players.get(other.getIndex())?.anim?.id, 422 + t, `a nearby animation is seen at once (tick ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      npc.performAnimation(new core.Animation(423 + t));
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.anim?.id, 423 + t, `an NPC's animation is seen at once (tick ${t})`);
+    }
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x - 26, AT.y + 21, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "a nearby player's move is seen at once");
+    me.moveTo?.(new core.Location(AT.x - 31, AT.y + 19, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "its own move is seen at once");
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
 test("a loc added near the client is in its scene's locs, and a removed one is noted removed", () => {
   const me = player(10);
   const view = ClientView.track(me, core.World);

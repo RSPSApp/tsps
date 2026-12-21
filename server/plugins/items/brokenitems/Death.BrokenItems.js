@@ -84,11 +84,25 @@ function answerDeathCost(query) {
   else if ((deep && form.kind === "unlocked") || form.brokenId != null) query.cost = Common.repairCost(entry);
 }
 
+/**
+ * `broken-items:repair-cost` { itemId, cost }: Perdu's repair cost for an intact breakable (its plain
+ * or locked form), what gravestones value it at when it prices a death fee. `cost` stays null for
+ * anything else, a broken or mangled item included.
+ */
+function answerRepairCost(query) {
+  const found = query?.itemId != null ? Common.lookup(query.itemId) : null;
+  if (!found || found.entry.repairCost == null) return;
+  if (found.form.kind !== "unlocked" && found.form.kind !== "locked") return;
+  query.cost = Common.repairCost(found.entry);
+}
+
 function attach(api) {
   api.onPlayerDeathItemDrop(breakOnPvpDeath);
   api.onCustomEvent("broken-items:death-cost", answerDeathCost);
+  api.onCustomEvent("broken-items:repair-cost", answerRepairCost);
 }
 
 module.exports = attach;
 module.exports.breakOnPvpDeath = breakOnPvpDeath;
 module.exports.answerDeathCost = answerDeathCost;
+module.exports.answerRepairCost = answerRepairCost;

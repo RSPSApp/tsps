@@ -60,6 +60,11 @@ const FULL_RUN_ENERGY = 100;
 const MAX_PANEL_TEST_NPCS = 100;
 const panelTestNpcs = new WeakMap();
 const PanelSpawns = require("./Spawns.AdminCommands");
+const {
+  BROADCAST_POLL_SUFFIX,
+  BROADCAST_NEWS_SUFFIX,
+  prepareBroadcastMessage,
+} = require("./BroadcastText.AdminCommands");
 // Short forms ::setlevel takes that aren't the start of the skill's name (att, str, pray are).
 const SKILL_ALIASES = new Map([
   ["hp", "hitpoints"],
@@ -1161,10 +1166,6 @@ class UpdateTask extends Task {
   }
 }
 
-/** Live poll notices end with `|p` (Open) and newspost notices with `|4` (Check). */
-const BROADCAST_POLL_SUFFIX = "|p";
-const BROADCAST_NEWS_SUFFIX = "|4";
-
 function commandMessage(raw, base) {
   const stripped = String(raw ?? "").replace(/^[:/]+/, "").trim();
   if (stripped.length <= base.length) {
@@ -1173,12 +1174,22 @@ function commandMessage(raw, base) {
   return stripped.slice(base.length).trim();
 }
 
-function withBroadcastSuffix(message, suffix) {
-  return message.endsWith(suffix) ? message : `${message}${suffix}`;
-}
-
 function sendBroadcast(player, message) {
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.BROADCAST, message);
+}
+
+function preparedBroadcast(player, raw, base, usage, suffix) {
+  const typed = commandMessage(raw, base);
+  if (!typed) {
+    player.sendMessage(usage);
+    return "";
+  }
+  const prepared = prepareBroadcastMessage(typed, suffix);
+  if (prepared.error) {
+    player.sendMessage(prepared.error);
+    return "";
+  }
+  return prepared.message;
 }
 
 function broadcastToWorld(message) {
@@ -1190,9 +1201,8 @@ function broadcastToWorld(message) {
 }
 
 function broadcastCommand({ player, raw, base }) {
-  const message = commandMessage(raw, base);
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcast message");
   if (!message) {
-    player.sendMessage("Usage: ::broadcast message");
     return true;
   }
   broadcastToWorld(message);
@@ -1201,9 +1211,8 @@ function broadcastCommand({ player, raw, base }) {
 }
 
 function broadcastMeCommand({ player, raw, base }) {
-  const message = commandMessage(raw, base);
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastme message");
   if (!message) {
-    player.sendMessage("Usage: ::broadcastme message");
     return true;
   }
   sendBroadcast(player, message);
@@ -1211,23 +1220,21 @@ function broadcastMeCommand({ player, raw, base }) {
 }
 
 function broadcastPollCommand({ player, raw, base }) {
-  const message = commandMessage(raw, base);
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastpoll message", BROADCAST_POLL_SUFFIX);
   if (!message) {
-    player.sendMessage("Usage: ::broadcastpoll message");
     return true;
   }
-  broadcastToWorld(withBroadcastSuffix(message, BROADCAST_POLL_SUFFIX));
+  broadcastToWorld(message);
   player.sendMessage("Poll broadcast sent.");
   return true;
 }
 
 function broadcastNewsCommand({ player, raw, base }) {
-  const message = commandMessage(raw, base);
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastnews message", BROADCAST_NEWS_SUFFIX);
   if (!message) {
-    player.sendMessage("Usage: ::broadcastnews message");
     return true;
   }
-  broadcastToWorld(withBroadcastSuffix(message, BROADCAST_NEWS_SUFFIX));
+  broadcastToWorld(message);
   player.sendMessage("Newspost broadcast sent.");
   return true;
 }

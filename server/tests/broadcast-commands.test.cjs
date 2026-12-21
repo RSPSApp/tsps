@@ -81,6 +81,26 @@ test("::broadcastpoll appends |p once, and ::broadcastnews appends |4", () => {
   assert.deepEqual(bob.typed, [[ChatType.BROADCAST, "Week one feedback and fixes for The Blood Moon Rises are here! - click here for the newspost.|4"]]);
 });
 
+test("broadcast commands flatten curly punctuation and refuse damaged text", () => {
+  const admin = login("Admin", Rights.ADMINISTRATOR);
+  const bob = login("Bob");
+  type(admin, "broadcast This week\u2019s update is here!");
+  assert.deepEqual(bob.typed, [[ChatType.BROADCAST, "This week's update is here!"]]);
+
+  bob.typed.length = 0;
+  admin.typed.length = 0;
+  admin.messages.length = 0;
+  type(admin, "broadcast Hi \u0100bc there");
+  type(admin, "broadcastpoll Quest | raid poll is open! Click here to vote.");
+  type(admin, "broadcastnews Week one \u0001 feedback");
+  assert.deepEqual(bob.typed, []);
+  assert.deepEqual(admin.typed, []);
+  assert.equal(admin.messages.length, 3);
+  for (const line of admin.messages) {
+    assert.match(line, /plain quotes and dashes/);
+  }
+});
+
 test("broadcast commands need an administrator and a message", () => {
   const admin = login("Admin", Rights.ADMINISTRATOR);
   const moderator = login("Moderator", Rights.MODERATOR);

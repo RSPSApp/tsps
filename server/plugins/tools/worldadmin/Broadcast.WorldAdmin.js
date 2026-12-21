@@ -1,28 +1,28 @@
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
+const {
+  BROADCAST_POLL_SUFFIX,
+  BROADCAST_NEWS_SUFFIX,
+  normalizeBroadcastMessage,
+  prepareBroadcastMessage,
+} = require("../../commands/BroadcastText.AdminCommands");
 
-/** Live poll notices end with `|p` (Open) and newspost notices with `|4` (Check). */
-const BROADCAST_POLL_SUFFIX = "|p";
-const BROADCAST_NEWS_SUFFIX = "|4";
 const MAX_BROADCAST_LENGTH = 200;
 const KINDS = new Set(["plain", "poll", "news"]);
 
-function withSuffix(message, suffix) {
-  return message.endsWith(suffix) ? message : `${message}${suffix}`;
-}
-
 function broadcastText(body) {
   if (typeof body.message !== "string") throw new HttpError(400, "Broadcast message must be a string.");
-  const message = body.message.trim();
-  if (!message) throw new HttpError(400, "Enter a broadcast message.");
-  if (message.length > MAX_BROADCAST_LENGTH) {
+  const normalized = normalizeBroadcastMessage(body.message);
+  if (!normalized) throw new HttpError(400, "Enter a broadcast message.");
+  if (normalized.length > MAX_BROADCAST_LENGTH) {
     throw new HttpError(400, `Broadcast message must be ${MAX_BROADCAST_LENGTH} characters or fewer.`);
   }
   const kind = body.kind === undefined ? "plain" : body.kind;
   if (!KINDS.has(kind)) throw new HttpError(400, "Broadcast kind must be plain, poll or news.");
-  if (kind === "poll") return withSuffix(message, BROADCAST_POLL_SUFFIX);
-  if (kind === "news") return withSuffix(message, BROADCAST_NEWS_SUFFIX);
-  return message;
+  const suffix = kind === "poll" ? BROADCAST_POLL_SUFFIX : kind === "news" ? BROADCAST_NEWS_SUFFIX : undefined;
+  const prepared = prepareBroadcastMessage(normalized, suffix);
+  if (prepared.error) throw new HttpError(400, prepared.error);
+  return prepared.message;
 }
 
 function onlinePlayers(core) {

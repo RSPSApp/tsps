@@ -1396,4 +1396,16 @@ test("the world admin page can send a type-14 broadcast to every online player",
   const news = await post({ message: "Week one feedback is here! - click here for the newspost.|4", kind: "news" });
   assert.equal(news.json.message, "Week one feedback is here! - click here for the newspost.|4");
   assert.equal(sent[0][2], "Week one feedback is here! - click here for the newspost.|4");
+
+  sent.length = 0;
+  const curly = await post({ message: "This week\u2019s update is here!" });
+  assert.equal(curly.status, 200);
+  assert.equal(curly.json.message, "This week's update is here!");
+  assert.equal(sent[0][2], "This week's update is here!");
+
+  sent.length = 0;
+  assert.equal((await post({ message: "Hi \u0100bc there|4" })).status, 400);
+  assert.equal((await post({ message: "Quest | raid poll is open! Click here to vote.", kind: "poll" })).status, 400);
+  assert.equal((await post({ message: "Week one \u0001 feedback" })).status, 400);
+  assert.deepEqual(sent, []);
 });

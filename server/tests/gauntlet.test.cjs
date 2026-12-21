@@ -1221,9 +1221,10 @@ test("a demi-boss appears on its room's pad, clear of the vines (issue 8878; rsp
           for (let x = 0; x < size; x++) {
             for (let y = 0; y < size; y++) assert.ok(!blocked(map.roomTile(room, at[0] + x, at[1] + y)), `${where} stands in scenery`);
           }
-          const live = LIVE[room.template.chunkY]?.[room.rotation];
+          // The pads are the edge templates' (a corner room, open to demi-bosses since 22 July 2026, has no recorded pad).
+          const live = room.type === 'EDGE' ? LIVE[room.template.chunkY]?.[room.rotation] : null;
           if (live) assert.deepEqual(at, live, where);
-          seen.add(`${room.template.chunkY}/${room.rotation}`);
+          if (room.type === 'EDGE') seen.add(`${room.template.chunkY}/${room.rotation}`);
           // The reported room: vines run along x = 10, and the dragon stood in them at (7, 7).
           if (room.demiBoss === 'dragon' && room.template.chunkY === 710 && room.rotation === 3) {
             dragonBehindVines++;

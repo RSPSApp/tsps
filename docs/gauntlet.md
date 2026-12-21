@@ -29,7 +29,10 @@ Status: done so far are the maze, the lobby, the run (entry, timer, exits, death
 The maze is a 7x7 grid of rooms, each 2x2 chunks:
 - The Hunllef's room is in the centre.
 - The start room sits on a random side of it (Wiki).
-- Six rim rooms hold demi-bosses: the bear, the dragon and the dark beast, twice each (Near-Reality).
+- Six rim rooms hold demi-bosses: the bear, the dragon and the dark beast, twice each, in a random order (Near-Reality's count).
+  - Since 22 July 2026 the four rim rooms straight north, east, south and west of the centre always hold one, and demi-bosses can be in any edge or corner room (Wiki, The Gauntlet changes). The other two go to random rim rooms, corners included. The update doesn't give a new total, so six stays.
+  - A demi-boss in a corner room stands on the free square nearest the room's middle: only the edge templates' pads are recorded.
+- The dragon's and the dark beast's attacks reach 10 tiles (22 July 2026: "Demi-bosses have had their attack range reduced from 16 to 10"). Before this, the dark beast used the core ranged default of 6.
 
 It is built with the core `TemplatedInstanceArea` (`server/src/main/typescript/elvarg/game/model/areas/impl/`), which:
 - copies cache template chunks, turned, into an allocated grid at tile 8192+;

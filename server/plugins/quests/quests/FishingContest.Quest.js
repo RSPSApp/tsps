@@ -281,20 +281,27 @@ module.exports = function registerFishingContestQuest(api) {
     return true;
   }
 
-  /** The "I'll enter the competition please." option takes the fee. */
-  function handleBonzoChoice({ player, npcId, option }) {
-    if (npcId !== BONZO_NPC_ID || !/enter the competition/i.test(String(option ?? ""))) return;
-    if (quest.getStage(player) >= STAGE_COMPETING) return;
-    if (!chargeEntryFee(player)) return;
-    player.sendMessage(`You pay Bonzo ${ENTRY_FEE} coins to enter the competition.`);
+  // Normal world 309, rev 243, 8fc558e67cb544009dd0cb5b1fbbb1ec t2761–2787.
+  // Talk-to has a shorter coin box than Pay and charges only after "Marvelous!".
+  const TALK_FEE = "fishing-contest:talk-fee";
+  const WILLOW_BOX = "fishing-contest:willow";
+  const STASH_GARLIC = "fishing-contest:stash-garlic";
+  function handleBonzoChoice(event) {
+    if (event.npcId !== BONZO_NPC_ID || !/enter the competition/i.test(event.option ?? "")) return;
+    const variants = loadTranscripts(api)[PAGE].variants;
+    const pay = variants["the-contest-speaking-to-bonzo-if-choosing-bonzo-s-pay-option"];
+    const [playerLine, ...instructions] = enterContestBranch(variants["the-contest-speaking-to-bonzo"]);
+    event.steps = [
+      playerLine,
+      { type: "line", speaker: "Bonzo", text: "Marvelous!" },
+      { type: "message", id: TALK_FEE, text: "You pay Bonzo 5 coins." },
+      pay.find(step => step.type === "line"),
+      ...instructions,
+      { type: "message", id: WILLOW_BOX, text: "Your fishing competition spot is beside the willow tree." },
+    ];
   }
 
-  /**
-   * Bonzo's right-click Pay option. The wiki "pay option" transcript ends in a
-   * "same as above" jump the replay runtime cannot expand, so play its entry
-   * branch (announce the spots, move the stranger when the garlic is in) directly
-   * after charging - that is where the stranger's reaction lives.
-   */
+  /** Right-click Pay skips the spoken offer and opens its own coin box. */
   function handleBonzoPay(event) {
     event.handled = true;
     const { player } = event;
@@ -377,13 +384,36 @@ module.exports = function registerFishingContestQuest(api) {
   /** Bonzo's winning message hands over the trophy; the dwarves finish it. */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (npcId === BONZO_NPC_ID && stepId === TALK_FEE) {
+      if (!player.isRegistered() || quest.getStage(player) !== STAGE_STARTED || !chargeEntryFee(player)) {
+        event.end = true;
+        return;
+      }
+      event.box = { items: [COINS_ITEM_ID] };
+      return;
+    }
+    if (npcId === BONZO_NPC_ID && stepId === WILLOW_BOX) {
+      if (quest.getStage(player) !== STAGE_COMPETING || garlicPlaced(player)) event.end = true;
+      else event.box = { statement: true };
+      return;
+    }
     if (npcId === BONZO_NPC_ID && stepId === PAYMENT_BOX_ID) {
       event.box = { items: [COINS_ITEM_ID] };
       return;
     }
     if (npcId === BONZO_NPC_ID && stepId === GARLIC_BOX_ID) {
       event.box = { items: [GARLIC_ITEM_ID] };
-      event.after = () => stashGarlic(player);
+      return;
+    }
+    if (npcId === BONZO_NPC_ID && stepId === STASH_GARLIC) {
+      event.handled = true;
+      if (!stashGarlic(player)) return;
+      // t2812–2829: reuse the existing reassignment dialogue. The capture
+      // uses chathead 6185 for the Stranger, separate from the map NPCs.
+      const entry = loadTranscripts(api)[PAGE].variants["the-contest-speaking-to-bonzo"];
+      const move = enterContestBranch(entry).find(step => step.steps?.some(child => child.id === MOVE_SPOT_ACTION_ID));
+      event.steps = move?.steps.map(step => step.speaker === "Sinister Stranger"
+        ? { ...step, speaker_ids: [6185] } : step);
       return;
     }
     if (npcId === BONZO_NPC_ID && stepId === REGULAR_FISH_HANDOVER_ID) {
@@ -527,16 +557,19 @@ module.exports = function registerFishingContestQuest(api) {
       player.sendMessage("I shoved some garlic up here.");
       return;
     }
-    startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-putting-the-garlic-into-the-wall-pipe");
+    startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-putting-the-garlic-into-the-wall-pipe",
+      steps => [...steps, { type: "action", id: STASH_GARLIC }]);
   }
 
   // The garlic leaves inventory on Continue, unlike the fee paid as the coin box opens.
   function stashGarlic(player) {
-    if (!player.isRegistered() || garlicPlaced(player) || !has(player, GARLIC_ITEM_ID)) return;
+    if (!player.isRegistered() || garlicPlaced(player) || !has(player, GARLIC_ITEM_ID)) return false;
     player.getInventory().deleteNumber(GARLIC_ITEM_ID, 1);
     player.setAttribute(GARLIC_ATTRIBUTE, true);
     // Paid players see the stranger move now; the entry dialogue covers those who pay after.
-    if (quest.getStage(player) === STAGE_COMPETING) quest.setStage(player, STAGE_GARLIC);
+    if (quest.getStage(player) !== STAGE_COMPETING) return false;
+    quest.setStage(player, STAGE_GARLIC);
+    return true;
   }
 
   const hasRodInInventory = (player) => player.getInventory().contains(FISHING_ROD_ITEM_ID) ||

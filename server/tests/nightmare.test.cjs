@@ -440,7 +440,7 @@ function sporeFight(t, phosani = false) {
   const players = [];
   const achievements = [];
   let cycle = 0;
-  const location = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0 });
+  const location = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0, clone() { return this; } });
   const movement = { setBlockMovement: () => movement, reset() {} };
   const fight = Object.assign(Object.create(Fight.Fight.prototype), {
     phosani, tick: 0, events: [], phase: 1, phaseCount: 3, hitpoints: 3200,

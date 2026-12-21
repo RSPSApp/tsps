@@ -51,7 +51,7 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   later kill starts it again. The longest death here, Skotizo's, takes 19.
 - A kill settled after that still pays its items: loot keys, coins, blood money, crates and emblems go on
   the floor as the killer's, and a pet is insured in their save (or given to their new login).
-- A task that pays players later can hold them the same way by overriding `Task.owes`.
+- A task that pays players later can hold them the same way by overriding `Task.owes`. The Nightmare's and Nex's fights do, for everyone present when the boss died, until her death scene ends ([The Nightmare](./nightmare.md), [Nex](./nex.md)).
 
 ## Sources
 

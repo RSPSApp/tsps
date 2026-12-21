@@ -205,9 +205,56 @@ function formatTicks(ticks) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/**
+ * Who to pay for a kill `player` was at: themselves while they are in the world (a leaving player is held there until
+ * they are paid, Fight's `owes`), the same character logged in again if they left and came back, otherwise their
+ * last object, who has left the world (`away`).
+ */
+function payee(player) {
+  if (player.hasLeftWorld?.() !== true) return player;
+  const online = core.World?.getPlayerByName?.(player.getUsername());
+  return online && online.hasLeftWorld?.() !== true && online.getProfile?.() === player.getProfile?.() ? online : player;
+}
+
+/** Whether a payee has left the world: their last save is made, so what they are owed goes to it offline. */
+const away = (player) => player.hasLeftWorld?.() === true;
+
+/**
+ * Writes `update(attributes)` into the save of a payee who has left the world, the offline route (PlayerPersistence
+ * .updateOffline): it edits their newest save and refuses while they are online, so nothing newer is overwritten.
+ */
+function updateAway(player, update, reason) {
+  const persistence = core.GameConstants?.PLAYER_PERSISTENCE;
+  if (!persistence) return;
+  const name = player.getUsername();
+  Promise.resolve()
+    .then(() => persistence.updateOffline(name, (save) => { save.attributes = update({ ...(save.attributes ?? {}) }); }, reason, player.getProfile?.()))
+    .catch((error) => console.warn(`[${reason}] could not save ${name}'s kill`, error));
+}
+
+/**
+ * Whether a player still in the world is on their way out of it: queued for removal (a lost connection, a kick, a
+ * server update) and only held there until what is owed to them is settled (Player.heldByRewards).
+ */
+const leaving = (player) => !away(player) && core.World?.getRemovePlayerQueue?.()?.includes(player) === true;
+
+/**
+ * Where a payee's loot lands, { where, area }. Inside the boss's instance `area` (`inside`), on the tile `here` in it.
+ * Otherwise where they can pick it up, as the instance can't be entered again and goes when it empties: on their tile
+ * where they now stand, in their own area if any. One who has left the world finds it where they logged out; one held
+ * on their way out finds it where they will be saved, in the open world: `logoutTile` if they are leaving from inside
+ * (where the area puts a player logging out), else where they stand. Neither the Wiki nor any recording covers this.
+ */
+function lootSpot(player, area, { inside, here, logoutTile }) {
+  if (leaving(player)) return { where: inside ? toLocation(logoutTile) : player.getLocation().clone(), area: null };
+  if (inside) return { where: here, area };
+  const own = away(player) ? null : player.getPrivateArea?.() ?? null;
+  return { where: player.getLocation().clone(), area: own && own !== area && !own.isDestroyed?.() ? own : null };
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
+  payee, away, leaving, updateAway, lootSpot, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

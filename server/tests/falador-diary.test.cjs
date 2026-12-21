@@ -244,6 +244,9 @@ test("altar, helmet and cape-emote credit require the full equipment and the rig
   assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 43 }), ["perform-a-skillcape-or-quest-cape-emote-at-the-t"]);
   assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 2 }), slot: 43 }), []);
   assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 1 }), []);
+  // The Max cape's emote does not count (Wiki: Max cape; Falador Diary elite task 4); a skillcape's does.
+  assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 43, sequence: 7121 }), []);
+  assert.deepEqual(run("custom:player:emote", { player: player({ x: 2970, y: 3340, z: 3 }), slot: 43, sequence: 4977 }), ["perform-a-skillcape-or-quest-cape-emote-at-the-t"]);
 });
 
 test("zone entry tasks check the guild helmet and credit the rat pits", () => {

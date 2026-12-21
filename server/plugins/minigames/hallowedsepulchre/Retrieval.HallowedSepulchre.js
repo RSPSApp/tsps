@@ -11,6 +11,7 @@
  */
 const Tools = require("./Tools.HallowedSepulchre");
 const Run = require("./Run.HallowedSepulchre");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const ATTR = "hallowed-sepulchre:retrieval";
 const OWNER = "hallowed-sepulchre";
@@ -237,6 +238,7 @@ function attachRetrieval(pluginApi) {
   pluginApi.onNpcsInteraction(["Mysterious Stranger"], { Collect: collect });
   pluginApi.onInterfaceActionButton(COMPONENT.button, button);
   pluginApi.onInterfaceActionButton(COMPONENT.items, clickItem);
+  pluginApi.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => setHeld(player, null));
   pluginApi.onCustomEvent("item-retrieval:items", retrievalItems);
   pluginApi.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
 }

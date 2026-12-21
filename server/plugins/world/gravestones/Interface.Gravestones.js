@@ -12,7 +12,9 @@ const Storage = require("./Storage.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const EXAMINE_OP = 10;
-/** All Settings "Show confirmation when paying for items from gravestone" (192): on while 1. */
+/** All Settings "Show confirmation when paying for items from gravestone" (192), varbit
+ * gravestone_disable_warning: asks while 0. The row's tick is inverted (struct param 1084), and live's retrieval
+ * services set it to 1 for "don't ask me again" (rsprox 227/910463 t4123, 234/03279 t7919). */
 const PAY_CONFIRM_VARBIT = 13113;
 let pluginApi = null;
 
@@ -56,7 +58,7 @@ function takeFree({ player }) {
 function pay({ player }) {
   if (!Grave.isOpen(player)) return;
   const owed = Grave.fee(player);
-  if (owed <= 0 || player.getPacketSender().getVarbit?.(PAY_CONFIRM_VARBIT) !== 1 || !pluginApi) {
+  if (owed <= 0 || player.getPacketSender().getVarbit?.(PAY_CONFIRM_VARBIT) === 1 || !pluginApi) {
     Grave.payOrTake(player);
     return;
   }

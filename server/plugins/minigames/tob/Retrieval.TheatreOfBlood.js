@@ -14,6 +14,7 @@
  */
 
 const Shared = require("./Shared.TheatreOfBlood");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const ATTR_STORED = "tob:retrieval";
@@ -50,7 +51,11 @@ function retrievalItems(request) {
   for (const { id, amount } of storedOf(request.player)) request.items.push({ itemId: id, amount });
 }
 
-/** Everything moves into the chest, replacing anything already there. Entry Mode's lot is free. */
+/**
+ * Everything moves into the chest, replacing anything already there. Entry Mode's lot is free, and joins an earlier one:
+ * its deaths, a logout in a fight among them, are safe for deathbanks (Wiki, Theatre of Blood/Entry Mode). A fee the
+ * earlier lot still owes then covers both (ours).
+ */
 function storeAfterWipe(player, { free = false } = {}) {
   const { Item, Flag } = Shared.core();
   const stored = [];
@@ -69,8 +74,16 @@ function storeAfterWipe(player, { free = false } = {}) {
   }
   Shared.api().getBonusManager().update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
-  setLot(player, { items: stored, paid: free });
+  // Dying here loses what every service held, this chest's last lot too (Wiki, Theatre of Blood, Death mechanics).
+  if (!free) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
+  const earlier = lotOf(player);
+  setLot(player, { items: [...(earlier?.items ?? []), ...stored], paid: earlier ? earlier.paid : free });
   return stored;
+}
+
+/** Any unsafe death loses what the chest holds. A raid's own deaths keep their items until it fails, so none is this one's. */
+function lose({ player }) {
+  if (lotOf(player)) setLot(player, null);
 }
 
 function isOpen(player) {
@@ -203,6 +216,8 @@ module.exports = function registerTheatreRetrieval(api) {
   VARP.if1 = CacheDefinitions.getVarpId("if1");
   VARP.if2 = CacheDefinitions.getVarpId("if2");
   api.persistAttribute(ATTR_STORED);
+  api.onPlayerDeathDrops(lose);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, lose);
   api.onCustomEvent("item-retrieval:items", retrievalItems);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   Shared.onObject(api, Shared.OBJECT.RETRIEVAL_CHEST, searchChest);

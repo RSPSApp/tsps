@@ -643,3 +643,32 @@ for (const [when, stage, extra] of [
     assert.equal(f.player.getPrivateArea()?.constructor.name, "DwarvenCampArea");
   });
 }
+
+test("after the cave route to the camp, Elena holds the explosive potions until Baxtorian has spoken (236/911325 t3225-3247)", async (t) => {
+  const f = fixture(t);
+  quest("Song of the Elves").setStage(f.player, 180);
+  moveTo(f, [2152, 4545, 1]);
+  clickLoc(f, [3222], [2150, 4545, 1], "Descend");
+  tick(4);
+  assert.equal(f.player.getPrivateArea()?.constructor.name, "DwarvenCampArea");
+  f.player.needsPlacement = false; // the client has been placed
+  const elena = { id: core.NpcIdentifiers.ELENA_3, at: [2454, 6091, 0], name: "Elena" };
+  // The camp's paths wind round its tents: keep walking until the chat opens.
+  const talk = async (npc) => {
+    await clickNpc(f, npc, "Talk-to");
+    for (let i = 0; i < 6 && !f.player.getDialogueManager().getCurrent(); i++) walk(f);
+  };
+  await talk(elena);
+  assert.match(chat(f), /Baxtorian wants to talk to you/);
+  while (f.player.getDialogueManager().getCurrent()) await next(f);
+  assert.equal(f.player.getAttribute(`${SOTE}camp-explosives`) ?? null, null, "no potions yet");
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.EXPLOSIVE_POTION_3), 0);
+  await talk({ id: core.NpcIdentifiers.BAXTORIAN_2, at: [2444, 6092, 0], name: "Baxtorian" });
+  assert.match(chat(f), /You made it/);
+  assert.equal(f.player.getAttribute(`${SOTE}camp-baxtorian-briefed`), true);
+  f.player.getDialogueManager().close?.();
+  tick();
+  await talk(elena);
+  assert.doesNotMatch(chat(f), /Baxtorian wants to talk to you/);
+  assert.ok(f.player.getDialogueManager().getCurrent(), "her supply talk opens");
+});

@@ -131,6 +131,9 @@ module.exports = function registerSongOfTheElves(api) {
   // the older, non-stackable Castle Wars barricade potion.
   const CAMP_EXPLOSIVE_ITEM = ItemIdentifiers.EXPLOSIVE_POTION_3;
   const CAMP_EXPLOSIVES = "quest.song_of_the_elves.camp-explosives";
+  // Set by Baxtorian's chapter 17 talk at the camp. Elena hands out the
+  // explosive potions only after it (236/911325: Baxtorian t3225-3240, Elena t3247).
+  const CAMP_BAXTORIAN_BRIEFED = "quest.song_of_the_elves.camp-baxtorian-briefed";
   const CAMP_DEFENSE = "quest.song_of_the_elves.camp-defense";
   const CAMP_DEFENSE_COMPLETE = "quest.song_of_the_elves.camp-defense-complete";
   const CAMP_BATTLE = "quest.song_of_the_elves.camp-battle";
@@ -1546,6 +1549,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (npcName === "baxtorian" && currentChapter(player) === 17) {
       const wasAtCamp = player.getArea?.() instanceof DwarvenCampArea;
       ensureDwarvenCamp(player);
+      if (wasAtCamp) player.setAttribute(CAMP_BAXTORIAN_BRIEFED, true);
       return startTranscript(api, player, event.npcId, PAGE, wasAtCamp
         ? "preparations-at-the-dwarf-camp-talking-to-baxtorian"
         : "preparations-at-the-dwarf-camp-talking-to-baxtorian-at-lletya");
@@ -1559,6 +1563,13 @@ module.exports = function registerSongOfTheElves(api) {
       return true;
     }
     if (npcName === "elena" && currentChapter(player) === 17 && player.getArea?.() instanceof DwarvenCampArea) {
+      // Saves from before the flag already have potions out or placed: count them as briefed.
+      const briefed = player.getAttribute(CAMP_BAXTORIAN_BRIEFED) === true ||
+        player.getAttribute(CAMP_EXPLOSIVES) != null || (Number(player.getAttribute(CAMP_HOLES)) || 0) > 0 ||
+        player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM) > 0;
+      if (!briefed) {
+        return startTranscript(api, player, event.npcId, PAGE, "preparations-at-the-dwarf-camp-talking-to-elena-before-talking-to-baxtorian");
+      }
       if (!player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM)) {
         if (player.getInventory().getFreeSlots() < 1) {
           player.sendMessage("Make one inventory space so Elena can hand you the stackable explosive potions.");
@@ -4505,6 +4516,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(ITHELL_RECRUITED);
   api.persistAttribute(CAMP_HOLES);
   api.persistAttribute(CAMP_EXPLOSIVES);
+  api.persistAttribute(CAMP_BAXTORIAN_BRIEFED);
   api.persistAttribute(CAMP_DEFENSE);
   api.persistAttribute(CAMP_DEFENSE_COMPLETE);
   api.persistAttribute(CAMP_BATTLE);

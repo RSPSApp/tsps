@@ -81,9 +81,10 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const LEELA_GIVES_KEY = "NVdPNU";
   const LEELA_GIVES_REPLACEMENT_KEY = "QWXeY9";
   const OSMAN_TAKES_IMPRINT = "3VGxE9";
-  // The wig hand-over on Prince Ali Rescue's Ned page, on his post-quest page and on the two Dragon Slayer I Ned
-  // pages that offer the request; every copy of the conversation has its own step id.
-  const NED_GIVES_WIG = new Set(["PNcI7G", "TtiBoa", "CKwuUH", "3YHz-z"]);
+  // The wig hand-over is found by its own box text: Prince Ali Rescue's Ned page, his post-quest page and the
+  // Dragon Slayer I pages that offer the request are copies of one conversation, and each copy's step id changes
+  // whenever the data is regenerated.
+  const NED_GIVES_WIG_TEXT = "Ned gives you a pretty good wig.";
   const AGGIE_TAKES_INGREDIENTS = "NxwQUL";
   const AGGIE_GIVES_PASTE = "pJjbEz";
   const KELI_TAKES_IMPRINT = "yhHGpM";
@@ -531,7 +532,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       return;
     }
 
-    if (NED_GIVES_WIG.has(stepId)) {
+    if (npcId === NED_NPC_ID && event.text === NED_GIVES_WIG_TEXT) {
       if (!held(player, BALL_OF_WOOL_ITEM_ID, 3)) return;
       player.getInventory().deleteNumber(BALL_OF_WOOL_ITEM_ID, 3);
       player.getInventory().adds(GREY_WIG_ITEM_ID, 1);

@@ -25,6 +25,9 @@ before(async () => {
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PluginManager.getCoreApi();
   ({ ItemIdentifiers: I, NpcIdentifiers: N } = core);
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  require("../dist/game/model/container/shop/ShopManager").ShopManager.initialize();
   ds = getRegisteredQuests().findLast((q) => q.key === "dragon_slayer_i");
   prince = getRegisteredQuests().findLast((q) => q.key === "prince_ali_rescue");
 });
@@ -121,4 +124,33 @@ test("Captain Ned and the ship never offer the wig; the ready stage keeps its ow
   assert.ok(!options(p).some((o) => WIG.test(o)), JSON.stringify(options(p)));
   const ready = actor(t, "map", "needs"); ds.setStage(ready, 8);
   talk(ready); assert.ok(options(ready).some((o) => WIG.test(o)), "the Prince page still hands out the wig at the ready stage");
+});
+
+// Every copy of the wig conversation hands the wig over: the Prince Ali Rescue page, Ned's post-quest page and the
+// two Dragon Slayer I pages (asked about Crandor or not). A regeneration that renames a step id must fail here.
+test("the wig is handed over from each of the four copies of the conversation", (t) => {
+  const copies = [
+    ["Prince Ali Rescue page", (p) => { ds.setStage(p, 0); }],
+    ["Ned post-quest page", (p) => { ds.setStage(p, 10); }],
+    ["Dragon Slayer I page", (p) => { ds.setStage(p, 2); }],
+    ["Dragon Slayer I page after asking about Crandor", (p) => { ds.setStage(p, 2); p.setAttribute("dragon-slayer.ned-asked", true); }],
+    ["Prince Ali Rescue page at the ready stage", (p) => { ds.setStage(p, 8); }],
+  ];
+  for (const [name, setup] of copies) {
+    const p = actor(t, "none", "needs"); setup(p);
+    p.getInventory().adds(I.BALL_OF_WOOL, 3);
+    talk(p); choose(p, WIG); spoken(p); choose(p, /wig/); spoken(p); choose(p, /make me a wig/); drain(p);
+    assert.equal(count(p, I.WIG, I.WIG_2), 1, name);
+    assert.equal(count(p, I.BALL_OF_WOOL), 0, name);
+  }
+});
+
+test("before the Oziach step, Ned's standard page opens his rope shop", (t) => {
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  for (const stage of [0, 1]) {
+    const p = actor(t, "none", "none"); ds.setStage(p, stage);
+    talk(p); choose(p, /some rope/); drain(p);
+    const shop = ShopManager.getOpenShop(p);
+    assert.ok(shop && /Ned.s Handmade Rope/.test(shop.name), "stage " + stage);
+  }
 });

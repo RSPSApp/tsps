@@ -628,15 +628,14 @@ class Fight {
       this.count(player, ticks, players.length);
       if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
-    // Under her for those in her chamber (one lying dead there included); where they now are for one who has gone
-    // (Common.lootSpotAway).
+    // Under her for those in her chamber (one lying dead there included); where they can reach it for one who has gone
+    // or is on their way out of the world (Common.lootSpot).
     const { area } = this.arena;
     const present = new Set(this.players());
     const inChamber = (player) => present.has(player) || (!Common.away(player) && player.isRegistered() &&
       this.arena.inChamber(player.getLocation()) && (!area || area.hasMember(player)));
-    require("./Loot.Nex").reward(this, players, centre, (player) => (inChamber(player)
-      ? { where: centre, area: this.arena.area }
-      : Common.lootSpotAway(player, this.arena.area)));
+    require("./Loot.Nex").reward(this, players, centre, (player) => Common.lootSpot(player, area,
+      { inside: inChamber(player), here: centre, logoutTile: Common.data.prison.entryRoom }));
     require("./CombatAchievements.Nex").judge(this, here, ticks);
     this.finish(true);
   }

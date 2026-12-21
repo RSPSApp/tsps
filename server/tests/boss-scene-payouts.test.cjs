@@ -144,10 +144,20 @@ function pickUpAll(watched, player, name) {
     .filter((item) => World.getItems().includes(item) && !item.isPendingRemoval());
   let taken = 0;
   for (const item of mine) {
+    // A big roll can be more items than an inventory holds; what is checked is that each one is within reach.
+    if (player.getInventory().isFull()) player.getInventory().resetItems();
     manager.pickup(player, item);
     if (!World.getItems().includes(item) || item.isPendingRemoval()) taken++;
   }
   return { total: mine.length, taken };
+}
+
+/** Logged in again after leaving: every item of the kill's loot is still on the floor and comes up where they are. */
+async function pickUpOnReturn(t, watched, name) {
+  const back = login(name);
+  t.after(() => { if (online(back)) removeNow(back); });
+  tick(1);
+  assertAllPickedUp(watched, back.player, name, "on their next login");
 }
 
 /** Every item of theirs reached: there was some, and all of it came up. */
@@ -263,11 +273,14 @@ for (const phosani of [false, true]) {
       if (way === "the logout button") assert.ok(leaving.lines.includes(REFUSAL), "the button is refused meanwhile");
       assert.equal(watched.of(leaving.name).length, 1, "paid once");
       assert.equal(nightmareKills(leaving.player, phosani), 1);
+      // The button is refused until the reward comes, so they can take their loot in the dream before they go.
+      if (way === "the logout button") assertAllPickedUp(watched, leaving.player, leaving.name, "before logging out");
       if (way === "the logout button") await leave(leaving, t);
       for (let i = 0; i < 3 && online(leaving); i++) tick(1);
       assert.equal(online(leaving), false, "then they leave");
       await settle();
       assert.equal(savedAttribute(leaving.name, killsKey(phosani)), 1, "their save has the kill");
+      if (way !== "the logout button") await pickUpOnReturn(t, watched, leaving.name);
     });
   }
 
@@ -461,11 +474,17 @@ for (const [way, leave] of Object.entries(WAYS)) {
     }
     if (way === "the logout button") assert.ok(leaving.lines.includes(REFUSAL), "the button is refused meanwhile");
     assert.equal(watched.of(leaving.name).length, 1, "paid once");
-    if (way === "the logout button") await leave(leaving, t);
+    // The button is refused until Wrath lands; they reach their loot under her before they go.
+    if (way === "the logout button") {
+      leaving.player.moveTo(fight.dyingCentre.clone());
+      assertAllPickedUp(watched, leaving.player, leaving.name, "before logging out");
+      await leave(leaving, t);
+    }
     for (let i = 0; i < 3 && online(leaving); i++) tick(1);
     assert.equal(online(leaving), false, "then they leave");
     await settle();
     assert.equal(savedAttribute(leaving.name, NexCommon.KILLS_ATTRIBUTE), 1, "their save has the kill");
+    if (way !== "the logout button") await pickUpOnReturn(t, watched, leaving.name);
   });
 }
 

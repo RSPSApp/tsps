@@ -233,18 +233,28 @@ function updateAway(player, update, reason) {
 }
 
 /**
- * Where the loot of a payee who is no longer in the boss's instance `area` lands: on their tile where they now stand
- * (in their own area, if any), so they can pick it up; the instance can't be entered again and goes when it empties.
- * One who has left the world finds it where they logged out. Neither the Wiki nor any recording covers the case.
+ * Whether a player still in the world is on their way out of it: queued for removal (a lost connection, a kick, a
+ * server update) and only held there until what is owed to them is settled (Player.heldByRewards).
  */
-function lootSpotAway(player, area) {
+const leaving = (player) => !away(player) && core.World?.getRemovePlayerQueue?.()?.includes(player) === true;
+
+/**
+ * Where a payee's loot lands, { where, area }. Inside the boss's instance `area` (`inside`), on the tile `here` in it.
+ * Otherwise where they can pick it up, as the instance can't be entered again and goes when it empties: on their tile
+ * where they now stand, in their own area if any. One who has left the world finds it where they logged out; one held
+ * on their way out finds it where they will be saved, in the open world: `logoutTile` if they are leaving from inside
+ * (where the area puts a player logging out), else where they stand. Neither the Wiki nor any recording covers this.
+ */
+function lootSpot(player, area, { inside, here, logoutTile }) {
+  if (leaving(player)) return { where: inside ? toLocation(logoutTile) : player.getLocation().clone(), area: null };
+  if (inside) return { where: here, area };
   const own = away(player) ? null : player.getPrivateArea?.() ?? null;
   return { where: player.getLocation().clone(), area: own && own !== area && !own.isDestroyed?.() ? own : null };
 }
 
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  payee, away, updateAway, lootSpotAway, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
+  payee, away, leaving, updateAway, lootSpot, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

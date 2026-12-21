@@ -438,7 +438,7 @@ class Fight {
 
   /**
    * The kill's rewards as her death ends, to everyone present when she died (takeOwed): a player who has gone
-   * since is paid all the same, once, their loot where they now are (Common.lootSpotAway). A logout waits for this (owes); one who
+   * since is paid all the same, once, their loot where they can reach it (Common.lootSpot). A logout waits for this (owes); one who
    * has left the world even so has their kill count and best time written to their save (countAway).
    */
   won() {
@@ -459,9 +459,8 @@ class Fight {
     const inDream = (player) => this.dream.present().includes(player);
     this.boss.setNpcTransformationId(this.phosani ? npcs.phosani.dead : npcs.dead);
     this.placeBarriers(Common.data.awaken.barriers.open);
-    Loot.reward(this, players, (player) => (inDream(player)
-      ? { where: player.getLocation().clone(), area: this.dream.area }
-      : Common.lootSpotAway(player, this.dream.area)));
+    Loot.reward(this, players, (player) => Common.lootSpot(player, this.dream.area,
+      { inside: inDream(player), here: player.getLocation().clone(), logoutTile: this.dream.exitTile() }));
     Scoreboard.won(this.phosani, ticks, players.length);
     for (const { key, player } of paid) {
       this.hideHud(key, false);

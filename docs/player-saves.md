@@ -57,6 +57,10 @@ their offers before snapshotting, so received items cannot be counted twice.
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
 queues the write through the same backend, and waits for completion. `update` is a synchronous
 mutation callback. Online accounts are refused: stores must deliver to their live player instead.
+A login that has passed its password check but not yet entered the world isn't online yet: its
+save was read already, so entering reads it again when an offline write for that name landed in
+between (`offlineWriteMark`, `writtenOfflineSince`). The write is kept, not overwritten by the
+login's next save.
 No web-store receiver, high-value gambling/dicing system, bank PIN system, generic reward-casket
 opener, jail system or collection reward-tier claim system exists in this checkout. When those
 features are added, request saving after their successful mutation; use a 10m threshold for gambling.

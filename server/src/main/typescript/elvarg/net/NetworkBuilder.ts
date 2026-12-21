@@ -545,6 +545,8 @@ export class ClientConnection {
   public static readonly PENDING_LOGIN_TIMEOUT_MS = 5 * 60_000;
   private pendingLoginTimeout?: ReturnType<typeof setTimeout>;
   private pending?: PendingLogin;
+  /** PlayerPersistence.offlineWriteMark() as the login began reading saves. */
+  private offlineWriteMark = 0;
   private loginExtension?: PluginLoginExtension;
   /** The pendingNames keys this connection holds: its account and the character it will enter. */
   private reservedNames: string[] = [];
@@ -1783,6 +1785,8 @@ export class ClientConnection {
     let credentials: any | null = null;
     try {
       const persistence = GameConstants.PLAYER_PERSISTENCE;
+      // Before any save is read: enterWorld reads it again if an offline write lands while the login is pending.
+      this.offlineWriteMark = persistence.offlineWriteMark?.() ?? 0;
       save = persistence.load(primaryName, profile);
       const main = profile === MAIN_PROFILE ? save : persistence.load(primaryName, MAIN_PROFILE);
       credentials = main ?? save;
@@ -1992,6 +1996,18 @@ export class ClientConnection {
       this.releasePendingName();
       this.failLogin(4, "Your account has been disabled.");
       return;
+    }
+    if (pending.save && GameConstants.PLAYER_PERSISTENCE.writtenOfflineSince?.(pending.username, this.offlineWriteMark) === true) {
+      // Written offline (updateOffline) after the login read it: that write is kept, not overwritten by the next save.
+      try {
+        const fresh = GameConstants.PLAYER_PERSISTENCE.load(pending.username, pending.profile);
+        if (fresh) pending.save = fresh.isUnmade?.() === true ? null : fresh;
+      } catch (error) {
+        console.error(`[login] failed to reload ${pending.username}`, error);
+        this.releasePendingName();
+        this.failLogin(8, "The login server is busy.");
+        return;
+      }
     }
     const session = new PlayerSession(this.channel);
     session.setTurnPacketProcessor(

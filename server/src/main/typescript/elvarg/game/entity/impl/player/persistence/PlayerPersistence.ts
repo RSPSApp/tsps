@@ -31,6 +31,9 @@ export abstract class PlayerPersistence {
     private readonly requestErrors = new Map<Player, Error>();
     /** While saves are held (holdSaves): the players who asked for one, with the reasons; else null. */
     private heldSaves: Map<Player, Set<string>> | null = null;
+    /** Offline writes, counted (offlineWriteMark), and the count at each account name's last one. One server, one count. */
+    private static offlineWrites = 0;
+    private static readonly lastOfflineWrite = new Map<string, number>();
 
     /** The account's save for `profile` (its main character unless asked for another), or null. */
     abstract load(username: string, profile?: PlayerProfile): PlayerSave;
@@ -59,8 +62,31 @@ export abstract class PlayerPersistence {
         if (!save) return false;
         update(save);
         this.saveOffline(username, save, reason, profile);
+        this.noteOfflineWrite(username);
         await this.flush();
         return true;
+    }
+
+    /**
+     * A login reads its save before the player is in the world (World.getPlayerByName finds them only once they've
+     * entered), so an offline write can land in between. The login takes a mark before reading and, if
+     * `writtenOfflineSince` says the name was written since, reads the save again as it enters.
+     */
+    public offlineWriteMark(): number {
+        return PlayerPersistence.offlineWrites;
+    }
+
+    public writtenOfflineSince(username: string, mark: number): boolean {
+        return (PlayerPersistence.lastOfflineWrite.get(this.offlineKey(username)) ?? -1) > mark;
+    }
+
+    private noteOfflineWrite(username: string): void {
+        PlayerPersistence.lastOfflineWrite.set(this.offlineKey(username), ++PlayerPersistence.offlineWrites);
+    }
+
+    private offlineKey(username: string): string {
+        const { Accounts } = require("../Accounts") as typeof import("../Accounts");
+        return Accounts.key(username);
     }
 
     /**
@@ -77,6 +103,7 @@ export abstract class PlayerPersistence {
         const save = this.load(username, from);
         if (!save) return false;
         this.saveOffline(username, save, reason, to);
+        this.noteOfflineWrite(username);
         await this.flush();
         return true;
     }

@@ -284,6 +284,7 @@ module.exports = function registerSongOfTheElves(api) {
     [Skill.SMITHING, "Smithing"], [Skill.WOODCUTTING, "Woodcutting"],
   ];
   let quest;
+  let retrieval;
   const battleInstances = new Map();
   const arianwynInstances = new Map();
   const libraryInstances = new Map();
@@ -1329,6 +1330,7 @@ module.exports = function registerSongOfTheElves(api) {
         return true;
       }
       if (player.getAttribute(LLETYA_ARIANWYN_CONFRONTED) === true) {
+        if (retrieval.warn(player, "lletya")) return true;
         player.sendMessage("Arianwyn stands in your way. Prepare to fight.");
         return startArianwynBattle(player);
       }
@@ -1466,6 +1468,7 @@ module.exports = function registerSongOfTheElves(api) {
         return true;
       }
       if (player.getAttribute(LLETYA_ARIANWYN_CONFRONTED) === true) {
+        if (retrieval.warn(player, "lletya")) return true;
         player.sendMessage("Arianwyn stands in your way. Prepare to fight.");
         return startArianwynBattle(player);
       }
@@ -1546,6 +1549,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (npcName === "baxtorian" && currentChapter(player) === 19 &&
       player.getAttribute(CAMP_DEFENSE_COMPLETE) === true &&
       player.getAttribute(FRAGMENT_DEFEATED) !== true && !(player.getArea?.() instanceof DwarvenCampArea)) {
+      if (retrieval.warn(player, "pass")) return true;
       ensureDwarvenCamp(player);
       player.sendMessage("Baxtorian leads you back to the dwarven camp to face Essyllt.");
       return true;
@@ -2872,6 +2876,14 @@ module.exports = function registerSongOfTheElves(api) {
     return true;
   }
 
+  /** Whose battle a death now is in, for the Rebel Scouts (Retrieval.SongOfTheElves.js); the rematch loses nothing. */
+  function retrievedBattle(player) {
+    const area = player.getPrivateArea?.();
+    if (area instanceof LletyaArianwynArea) return "lletya";
+    if (area instanceof DwarvenCampArea) return "pass";
+    return area instanceof FragmentArea && !inRematch(player) ? "pass" : null;
+  }
+
   function handleQuestPlayerDeath(event) {
     const player = event?.player;
     if (!player) return;
@@ -2903,7 +2915,7 @@ module.exports = function registerSongOfTheElves(api) {
     const area = player.getAttribute(FRAGMENT_AREA);
     const state = area && fragmentInstances.get(area);
     if (!state || state.player !== player || state.finished) return;
-    event.handled = true;
+    // The player then stands up at their usual respawn (rsprox 236/911325 t4333).
     state.finished = true;
     for (const npc of [...state.beams, ...state.clones, state.boss]) api.removeNpc(npc);
     state.beams.clear();
@@ -2912,9 +2924,6 @@ module.exports = function registerSongOfTheElves(api) {
     area.leave(player, false);
     player.setAttribute(FRAGMENT_AREA, null);
     player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
-    ensureDwarvenCamp(player);
-    player.moveTo(CAMP_CENTER);
-    player.sendMessage("You can return through the cave by the camp and face the Fragment again.");
   }
 
   class FallsStoryArea extends Area {
@@ -4516,6 +4525,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.onNpcsInteraction([...Object.keys(CITIZEN_SUPPORT), "Baker"], { "Talk-to": onTalk });
   api.onAnyNpcInteraction({ "Talk-to": onTalk });
   api.onNpcDeath(handleBattleDeath);
+  retrieval = require("./Retrieval.SongOfTheElves")(api, { battle: retrievedBattle });
   api.onPlayerDeath(handleQuestPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);

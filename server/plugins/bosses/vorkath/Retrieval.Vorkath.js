@@ -43,6 +43,12 @@ const MESSAGE = {
 
 let api = null;
 let core = null;
+/** Dragon Slayer II's assault deaths are Torfinn's too (Retrieval.DragonSlayerII.js). */
+let questDeath = () => false;
+
+function keepQuestDeaths(isQuestDeath) {
+  questDeath = isQuestDeath;
+}
 const COMPONENT = {};
 const VARP = {};
 
@@ -91,7 +97,7 @@ function records(items) {
 }
 
 /**
- * An unsafe death: in the crater Torfinn keeps what it loses (an earlier lot is gone); anywhere
+ * An unsafe death: in the crater or Dragon Slayer II's assault Torfinn keeps what it loses (an earlier lot is gone); anywhere
  * else what he held is lost.
  */
 function deathDrops(event) {
@@ -101,7 +107,7 @@ function deathDrops(event) {
     if (held(player)) setHeld(player, null);
     return;
   }
-  if (!Area.insideCrater(location)) {
+  if (!Area.insideCrater(location) && !questDeath(player)) {
     if (held(player)) setHeld(player, null);
     return;
   }
@@ -298,4 +304,4 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("npc-dialogue:action", openService);
 }
 
-module.exports = { attach, held, open, collect, button, clickItem, deathDrops, announce, summary, wipeForGroupIronman, FEE, ATTR };
+module.exports = { attach, keepQuestDeaths, held, open, collect, button, clickItem, deathDrops, announce, summary, wipeForGroupIronman, FEE, ATTR };

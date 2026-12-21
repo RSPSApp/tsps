@@ -10,7 +10,8 @@
       "implementedIn[] (existing files only)",
       "devNotes[]",
       "taskDetails[4]",
-      "weight? (optional, default 1, 0 = listed but not counted)"
+      "weight? (optional, default 1, 0 = listed but not counted)",
+      "parity? (optional, 1:1 parity metadata; see docs/parity/README.md)"
     ],
     "task": [
       "name",

@@ -1267,21 +1267,29 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       assert.equal(healer.inventory.getAmount(Shared.ITEM.REJUVENATION_3), 1);
       assert.deepEqual(caCompleted, ['Mummy!']);
 
-      // Same-tick Help at tick +0 cancels the pending fall: consumes potion, awards 75 pts, NO Mummy!, Leaving No One Behind stays intact.
+      // Same-tick Help at tick +0 keeps +1 fall presentation (say, anim 7627, sound 512) while skipping
+      // incapacitation, HUD flip, Mummy! CA, and the +3 transform to 7372.
       Corners.resetAll();
       caCompleted.length = 0;
       fakePyro.splats.length = 0;
       fakePyro.anims.length = 0;
       fakePyro.chats.length = 0;
       fakePyro.transforms.length = 0;
+      viewer.areaSounds.length = 0;
       const saver = fighter('SameTickSaver');
       saver.inventory.adds(Shared.ITEM.REJUVENATION_2);
-      Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
+      let sameTickFallBroadcasts = 0;
+      Corners.damagePyromancer(SW, 14, { onFall: () => { sameTickFallBroadcasts++; } });
       hooks.npcs.Pyromancer.Help({ player: saver, npc: fakePyro });
-      ticks(4);
-      assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'same-tick Help prevented fall');
+      ticks(1);
+      assert.equal(fakePyro.chats.at(-1), 'Arg, it got me!', 'same-tick Help still plays +1 fall line');
+      assert.equal(fakePyro.anims.at(-1), Shared.ANIM.PYROMANCER_FALL, 'same-tick Help still plays +1 anim 7627');
+      assert.ok(viewer.areaSounds.some(([id, x, y, r]) => id === Shared.SOUND.PYROMANCER_DEATH && x === pyroTile.x && y === pyroTile.y && r === 3), 'same-tick Help still plays +1 area sound 512 range 3');
+      assert.equal(sameTickFallBroadcasts, 0, 'same-tick Help skips onFall HUD flip');
+      ticks(3);
+      assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'same-tick Help prevented incapacitation');
       assert.equal(Corners.roundEvents.pyromancerFell, false);
-      assert.deepEqual(fakePyro.transforms, [], 'stale transform timer cancelled');
+      assert.deepEqual(fakePyro.transforms, [], 'same-tick Help skipped +3 transform to 7372');
       assert.equal(fakePyro.splats.at(-1).damage, 14);
       assert.deepEqual(fakePyro.splats.at(-1).splat, { mine: 6, others: 6 });
       assert.equal(Round.pointsOf(saver), 75);
@@ -1311,8 +1319,10 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       assert.equal(midHealer.inventory.getAmount(Shared.ITEM.REJUVENATION_1), 0);
       assert.deepEqual(caCompleted, ['Mummy!']);
 
-      // Round reset + immediate restart cancels pending large-brazier +1 pyromancer shrapnel and pending fall without heal splat.
+      // Round reset + immediate restart cancels pending large-brazier +1 pyromancer shrapnel and pending fall (including presentation) without heal splat.
       fakePyro.splats.length = 0;
+      fakePyro.anims.length = 0;
+      fakePyro.chats.length = 0;
       fakePyro.transforms.length = 0;
       Corners.setBrazier(SW, Shared.BRAZIER.LIT);
       Attacks.largeBrazierAttack(SW, ctx);
@@ -1324,6 +1334,8 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       assert.equal(Corners.corner(SW).pyromancerHp, Corners.PYROMANCER_HITPOINTS, 'stale shatter +1 task cancelled by Attacks.reset');
       assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'pending fall cancelled by resetAll');
       assert.equal(Corners.roundEvents.pyromancerFell, false);
+      assert.equal(fakePyro.chats.includes('Arg, it got me!'), false, 'resetAll suppresses +1 fall line');
+      assert.equal(fakePyro.anims.includes(Shared.ANIM.PYROMANCER_FALL), false, 'resetAll suppresses +1 fall anim');
       assert.equal(fakePyro.transforms.includes(Shared.NPC.INCAPACITATED_PYROMANCER), false, 'stale transform cancelled by resetAll');
       assert.equal(fakePyro.splats.filter((s) => s.splat.mine === 6).length, 0, 'resetAll emits no heal splat');
 

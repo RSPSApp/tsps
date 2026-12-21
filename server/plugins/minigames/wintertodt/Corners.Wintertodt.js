@@ -41,8 +41,10 @@ const state = Shared.CORNERS.map((corner) => ({
   brazier: Shared.BRAZIER.UNLIT,
   pyromancerHealthy: true,
   pyromancerFalling: false,
+  fallCancelled: false,
   pyromancerHp: PYROMANCER_HITPOINTS,
   fallGeneration: 0,
+  resetGeneration: 0,
   resumeAt: 0,
   chatterAt: 0,
   /** A Wintertodt attack is on its way to this brazier or pyromancer. */
@@ -129,11 +131,11 @@ function showHit(npc, damage, hp) {
 
 /**
  * Damages a corner's pyromancer; returns true if this hit took her to 0 health.
- * Live (rsprox.com rev 243 f809169e@1145-1148):
+ * Live (rsprox.com rev 241-243, e.g. f809169e@1145-1148; 10/10 same-tick heals):
  * - Tick +0: hit splat (clamped to remaining HP), headbar, area sound 513 (range 10).
- * - Tick +1 (unless healed on tick +0): "Arg, it got me!", anim 7627, area sound 512 (range 3),
- *   and HUD flips to incapacitated (`onFall`).
- * - Tick +3 (+2 after anim 7627): transforms to Incapacitated Pyromancer (7372).
+ * - Tick +1: "Arg, it got me!", anim 7627, area sound 512 (range 3) always play (unless the round
+ *   reset); unless healed on tick +0, she also becomes incapacitated and flips the HUD (`onFall`).
+ * - Tick +3 (+2 after anim 7627): transforms to Incapacitated Pyromancer (7372), unless healed first.
  */
 function damagePyromancer(index, damage, { onFall } = {}) {
   const c = state[index];
@@ -145,19 +147,22 @@ function damagePyromancer(index, damage, { onFall } = {}) {
   Effects.areaSound(Shared.SOUND.PYROMANCER_HIT, c.corner.pyromancer, PYROMANCER_HIT_SOUND_RADIUS);
   if (c.pyromancerHp > 0) return false;
   c.pyromancerFalling = true;
+  c.fallCancelled = false;
   const gen = ++c.fallGeneration;
+  const resetGen = c.resetGeneration;
   Shared.later(`wintertodt-pyro-fall-${index}`, PYROMANCER_FALL_DELAY, () => {
-    if (c.fallGeneration !== gen) return;
-    c.pyromancerFalling = false;
-    c.pyromancerHealthy = false;
-    roundEvents.pyromancerFell = true;
+    if (c.resetGeneration !== resetGen || c.fallGeneration !== gen) return;
     const fallingNpc = pyromancerNpc(index);
     if (fallingNpc) Shared.animate(fallingNpc, Shared.ANIM.PYROMANCER_FALL);
     say(index, "Arg, it got me!");
     Effects.areaSound(Shared.SOUND.PYROMANCER_DEATH, c.corner.pyromancer, PYROMANCER_DEATH_SOUND_RADIUS);
+    if (c.fallCancelled) return;
+    c.pyromancerFalling = false;
+    c.pyromancerHealthy = false;
+    roundEvents.pyromancerFell = true;
     onFall?.();
     Shared.later(`wintertodt-pyro-incap-${index}`, PYROMANCER_INCAP_DELAY, () => {
-      if (c.fallGeneration !== gen) return;
+      if (c.resetGeneration !== resetGen || c.fallGeneration !== gen) return;
       pyromancerNpc(index)?.setNpcTransformationId(Shared.NPC.INCAPACITATED_PYROMANCER);
     });
   });
@@ -168,8 +173,14 @@ function healPyromancer(index, { showSplat = true } = {}) {
   const c = state[index];
   const wasDown = !c.pyromancerHealthy;
   const restored = PYROMANCER_HITPOINTS - c.pyromancerHp;
-  c.fallGeneration++;
-  c.pyromancerFalling = false;
+  if (c.pyromancerFalling) {
+    // Same-tick heal at 0 HP keeps the +1 fall presentation (say, anim 7627, sound 512) while
+    // skipping incapacitation, HUD flip and the +3 transform to 7372.
+    c.fallCancelled = true;
+    c.pyromancerFalling = false;
+  } else {
+    c.fallGeneration++;
+  }
   c.pyromancerHp = PYROMANCER_HITPOINTS;
   c.pyromancerHealthy = true;
   c.resumeAt = now + random(RESUME_DELAY.min, RESUME_DELAY.max);
@@ -188,11 +199,13 @@ function resetAll() {
     c.brazier = Shared.BRAZIER.UNLIT;
     c.brazierTargeted = false;
     c.pyromancerTargeted = false;
+    c.resetGeneration++;
+    c.fallGeneration++;
+    c.pyromancerFalling = false;
+    c.fallCancelled = false;
     setObject(Shared.OBJECT.BRAZIER_UNLIT, c.corner.brazier);
-    if (!c.pyromancerHealthy || c.pyromancerFalling || c.pyromancerHp < PYROMANCER_HITPOINTS) {
+    if (!c.pyromancerHealthy || c.pyromancerHp < PYROMANCER_HITPOINTS) {
       healPyromancer(index, { showSplat: false });
-    } else {
-      c.fallGeneration++;
     }
     c.pyromancerHp = PYROMANCER_HITPOINTS;
   });

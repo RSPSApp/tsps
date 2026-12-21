@@ -53309,7 +53309,8 @@
           ],
           "devNotes": [
             "Do not invent the exact yearly NPC or task; read the chosen year's page and transcript from the OSRS Wiki and npc-dialogues.json.",
-            "Main 3e9ee2d67 (11 November 2026): #2635 implements the 2025 Spook-a-thon with scheduled scene swaps, native dialogue, judging and persistent rewards. The shipped calendar reruns it in 2026. Broader annual coverage and restart parity remain partial."
+            "Main 3e9ee2d67 (11 November 2026): #2635 implements the 2025 Spook-a-thon with scheduled scene swaps, native dialogue, judging and persistent rewards. The shipped calendar reruns it in 2026. Broader annual coverage and restart parity remain partial.",
+            "2026-12-21, https://github.com/RSPSApp/tsps/issues/8908: Diango's unlock of the earlier Halloween rewards now also unlocks the Scared, Zombie Hand, Hypermobile Drinker and Trick emotes, the Deathly mansion house style and the four spider hat variants, with the lines rsprox recording 241/900136 t219 shows, and the Makeover Mage's skins move to that step as recorded. Saves already past Diango get them at login. Verified by server/tests/halloween-2025-event.test.cjs; not run in game."
           ],
           "taskDetails": [
             {
@@ -53407,7 +53408,8 @@
             "The event NPC 'Bunny' exists (NpcIdentifiers.BUNNY); confirm which years used it on the wiki rather than assuming.",
             "Main 3b61a15a8 (6 November 2026): #2636 — The 2026 brave chocolate egg event now has scheduled actors, egg hunt, combination lock, completion and Diango unlocks. Archived camera timing and some reward presentation remain unverified (server/docs/easter-2026-event.md).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2628 Holiday events: a shared once-per-account reward helper, used by the four holiday events.",
-            "2026-11-24, main 74609edfe: a rolled-back save loses a stale Easter egg and gets Diango's unlocks back (https://github.com/RSPSApp/tsps/pull/5774). Verified by server/plugins/world/EasterEvents.plugin.js and server/tests/easter-2026-event.test.cjs. All four tasks remain in-progress: only the 2026 event is implemented and archived presentation remains unverified. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: a rolled-back save loses a stale Easter egg and gets Diango's unlocks back (https://github.com/RSPSApp/tsps/pull/5774). Verified by server/plugins/world/EasterEvents.plugin.js and server/tests/easter-2026-event.test.cjs. All four tasks remain in-progress: only the 2026 event is implemented and archived presentation remains unverified. Existing task statuses are otherwise unchanged.",
+            "2026-12-21, https://github.com/RSPSApp/tsps/issues/8908: finishing the Easter event unlocks the Rabbit Hop emote (Wiki: any Easter event does); saves that already finished it get it at login. Verified by server/tests/easter-2026-event.test.cjs; not run in game."
           ],
           "taskDetails": [
             {
@@ -53504,7 +53506,8 @@
             "A temporary party area can be provisioned with the existing ProceduralRegionStream/EditModeApi world infrastructure instead of hand-editing permanent map data, matching the ephemeral-world rule.",
             "If the celebration includes a festive emote, add it to the Emotes.plugin.js list/emote data rather than a bespoke handler, and verify the sequence against the cache before wiring it.",
             "Main 3b61a15a8 (6 November 2026): #2646 — The 25th Anniversary event now implements 25 Years, 25 Mementos, windowed actors, activity progression and persistent cosmetic unlocks. This credits the new implementation partially, not all historical anniversary events.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2628 Holiday events: a shared once-per-account reward helper, used by the four holiday events."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2628 Holiday events: a shared once-per-account reward helper, used by the four holiday events.",
+            "2026-12-21, https://github.com/RSPSApp/tsps/issues/8908: the 25th Anniversary reward unlocks the Smooth dance, Crazy dance and Party emotes (Wiki: any birthday event does); saves already rewarded get them at login. Verified by server/tests/birthday-anniversary.test.cjs; not run in game."
           ],
           "taskDetails": [
             {

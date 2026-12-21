@@ -42,7 +42,7 @@ Each offering:
 - **Bone:** one removed (or kept, as above).
 - **Experience:** given.
 
-Remaining limit: when walking up to the Chaos Temple altar from a non-adjacent tile (`01341c27` t18720→t18722→t18725→t18729; `1d28e11c` t1926→t1928→t1931→t1935; `764f5cba` t350→t352→t355), live inserts a walk-arrival delay (offer #1 at arrival+2, offer #2 +3 ticks later, then every 4 ticks); TSPS offers on the arrival tick and repeats every 4 ticks, matching the shared `WalkToAction` behavior.
+Remaining limit: when walking up to the Chaos Temple altar from a non-adjacent tile (`01341c27` t18720→t18722→t18725→t18729; `1d28e11c` t1926→t1928→t1931→t1935; `764f5cba` t350→t352→t355), TSPS's first offering comes one tick after arrival, live's two; the following offerings are on the same ticks (arrival+5, +9, ...).
 
 ## House altars
 

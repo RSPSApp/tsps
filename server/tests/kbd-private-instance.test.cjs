@@ -842,10 +842,12 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
         && g.getPosition().getY() === SPIDER_LANDING[1]
         && g.getPosition().getZ() === SPIDER_LANDING[2],
     ).reduce((sum, g) => sum + g.getItem().getAmount(), 0);
-    assert.equal(graveSharks + floorSharks, 5, "all 5 sharks preserved outside (grave or supply pile, never deleted as Wilderness)");
+    assert.equal(graveSharks, 5, "all 5 sharks stored in gravestone (never dumped as Wilderness supply pile or deleted)");
+    assert.equal(floorSharks, 0, "no sharks dumped onto Level 42 Wilderness floor on death-anim logout");
     const publicBones = added.filter((g) => g.getItem().getId() === BONES && g.getPrivateArea() == null);
     assert.equal(publicBones.length, 0, "no bones dropped onto public KBD lair floor");
     for (const g of added) core.ItemOnGroundManager.deregister(g);
+    assert.equal(p.getPrivateArea(), null, "destroyed private area detached on death completion");
     assert.deepEqual(tileOf(p), LUMBRIDGE_TILE, "respawned in Lumbridge");
     assert.equal(p.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), false, "private-inside cleared before respawn save");
 
@@ -890,8 +892,80 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
     assert.equal(added.filter((g) => g.getItem().getId() === BONES && g.getPrivateArea() == null).length, 0, "no public-lair bones");
     for (const g of added) core.ItemOnGroundManager.deregister(g);
     assert.equal(p.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), false);
+    assert.equal(p.getPrivateArea(), null, "destroyed private area detached after UIM death-anim logout");
     const saved = PlayerSave.fromPlayer(p);
     assert.equal(Instance.PRIVATE_INSIDE_ATTRIBUTE in saved.attributes, false);
+  }
+
+  // PKer-damaged death inside private KBD lair: protected charged Webweaver bow keeps its charges/ether,
+  // and PvP drops are not teleported out to Level 42 Wilderness (SPIDER_LANDING).
+  {
+    const WEBWEAVER_BOW = core.ItemIdentifiers.WEBWEAVER_BOW;
+    const SHARK = core.ItemIdentifiers.SHARK;
+    const { player: victim } = makeActor(t, ENTRANCE_TILE);
+    const { player: killer } = makeActor(t, SPIDER_LANDING);
+    victim.getInventory().adds(COINS, 50000);
+    const bow = new core.Item(WEBWEAVER_BOW, 1);
+    bow.setMeta({ charges: 500 });
+    victim.getInventory().add(bow);
+    victim.getInventory().adds(SHARK, 1);
+    clickLever(victim, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(victim, 1), true);
+    tick(6);
+    assert.ok(victim.getPrivateArea()?.isKbdInstance === true);
+    const beforeItems = core.World.getItems().slice();
+
+    victim.getCombat().addDamage(killer, 50);
+    victim.appendDeath();
+    tick(6);
+
+    const keptBow = victim.getInventory().getValidItems().find((it) => it.getId() === WEBWEAVER_BOW);
+    assert.ok(keptBow, "protected Webweaver bow kept charged in non-Wilderness private lair");
+    assert.equal(keptBow.getMeta()?.charges, 500, "Webweaver bow kept its 500 charges");
+    const added = core.World.getItems().filter((g) => !beforeItems.includes(g));
+    const atLever = added.filter(
+      (g) => g.getPrivateArea() == null
+        && g.getPosition().getX() === SPIDER_LANDING[0]
+        && g.getPosition().getY() === SPIDER_LANDING[1]
+        && g.getPosition().getZ() === SPIDER_LANDING[2],
+    );
+    assert.equal(atLever.length, 0, "PvP-attributed death inside private lair does not teleport loot to Level 42 Wilderness");
+    for (const g of added) core.ItemOnGroundManager.deregister(g);
+  }
+
+  // Graves-off (Gravestones:enabled = false) death inside private lair drops lost items beside spider room lever via shared dropOutside.
+  {
+    const WHIP = core.ItemIdentifiers.ABYSSAL_WHIP;
+    const SHARK = core.ItemIdentifiers.SHARK;
+    const { player: p } = makeActor(t, ENTRANCE_TILE);
+    p.getInventory().adds(COINS, 50000);
+    for (let w = 0; w < 4; w++) p.getInventory().adds(WHIP, 1);
+    p.getInventory().adds(SHARK, 1);
+    clickLever(p, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(p, 1), true);
+    tick(6);
+    const beforeItems = core.World.getItems().slice();
+    const origConfig = PluginManager.getPluginConfig.bind(PluginManager);
+    const mockConfig = t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => {
+      if (key === "Gravestones:enabled") return false;
+      return origConfig(key, fallback);
+    });
+    try {
+      p.appendDeath();
+      tick(6);
+    } finally {
+      mockConfig.mock.restore();
+    }
+    const added = core.World.getItems().filter((g) => !beforeItems.includes(g));
+    const outside = added.filter(
+      (g) => g.getPrivateArea() == null
+        && g.getPosition().getX() === SPIDER_LANDING[0]
+        && g.getPosition().getY() === SPIDER_LANDING[1]
+        && g.getPosition().getZ() === SPIDER_LANDING[2],
+    );
+    assert.ok(outside.some((g) => g.getItem().getId() === WHIP), "graves-off 4th whip dropped beside spider room lever");
+    assert.ok(outside.some((g) => g.getItem().getId() === SHARK), "graves-off shark dropped beside spider room lever");
+    for (const g of added) core.ItemOnGroundManager.deregister(g);
   }
 
   // Mid-pull death-animation logout (same-tick before pullTask stops, and next-tick after): 50k refunded once, respawn save omits private-inside, relog stays in Lumbridge.

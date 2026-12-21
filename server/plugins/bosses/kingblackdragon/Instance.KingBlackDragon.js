@@ -138,13 +138,18 @@ function instanceClass() {
 
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) {
+        if (this.isDestroyed()) {
+          if (mobile.getPrivateArea?.() === this) mobile.setArea?.(null);
+          return;
+        }
+        const dying = logout === true && isDyingPlayer(mobile);
         try {
-          const dying = logout === true && isDyingPlayer(mobile);
           mobile.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, logout === true);
           if (dying) {
-            // Stay on non-Wilderness lair coordinates until PlayerDeathTask finishes dropItems()
-            // so Death.Gravestones keeps food/potions/phoenix necklaces; PRIVATE_INSIDE_ATTRIBUTE=true
-            // still recovers the player outside if the server crashes before respawn.
+            // Stay on non-Wilderness lair coordinates and keep this destroyed PrivateArea attached
+            // until PlayerDeathTask finishes dropItems() so Death.Gravestones stores supplies in the
+            // gravestone (not as a Wilderness floor pile) and routes UIM/graves-off drops outside;
+            // PRIVATE_INSIDE_ATTRIBUTE=true still recovers the player outside if the server crashes first.
             dyingInLair.add(mobile);
           } else if (logout === true) {
             mobile.setLocation?.(new Location(...SPIDER_ROOM_LEVER_LANDING));
@@ -153,6 +158,7 @@ function instanceClass() {
         } finally {
           activeRooms.delete(this);
           super.postLeave(mobile, logout);
+          if (dying) mobile.setArea?.(this);
         }
         return;
       }
@@ -167,7 +173,8 @@ function instanceClass() {
 }
 
 function inInstance(entity) {
-  return entity?.getPrivateArea?.()?.isKbdInstance === true;
+  const room = entity?.getPrivateArea?.();
+  return room?.isKbdInstance === true && !room.isDestroyed();
 }
 
 function create(owner) {
@@ -195,6 +202,10 @@ function discard(room) {
 function leave(player) {
   const room = player?.getPrivateArea?.();
   if (room?.isKbdInstance !== true || room.owner !== player) return false;
+  if (room.isDestroyed()) {
+    player.setArea?.(null);
+    return false;
+  }
   room.leave(player, false);
   return true;
 }
@@ -602,7 +613,7 @@ function onPlayerLogout({ player }) {
       refundPending(player, entry);
     }
   }
-  leave(player);
+  if (!dyingInLair.has(player)) leave(player);
 }
 
 function onPlayerLogin({ player }) {
@@ -623,7 +634,7 @@ function onItemDropPolicy(event) {
   event.ground = { ...event.ground, despawnDelay: PLAYER_DROP_DESPAWN_TICKS };
 }
 
-/** Wiki (Ultimate Ironman Mode): death drops inside instances appear outside beside the lever. */
+/** Refunds a cut-short mid-pull death before dropItems(), and suppresses public-lair bones on death-anim logout. */
 function onDeathBones(event) {
   const player = event.player;
   const entry = pendingPulls.get(player);
@@ -632,15 +643,10 @@ function onDeathBones(event) {
     entry.task?.finish?.(false);
     refundPending(player, entry);
   }
-  const room = player?.getPrivateArea?.();
-  const inLair = room?.isKbdInstance === true && room.owner === player;
-  const loggedOutDying = dyingInLair.has(player);
-  if (!inLair && !loggedOutDying) return;
-  event.location = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
-  if (loggedOutDying) event.allow = false;
+  if (dyingInLair.has(player)) event.allow = false;
 }
 
-/** Wiki (Instance, King Black Dragon row): grave spawns beside the Lava Maze Dungeon's lever. */
+/** Wiki (Instance, King Black Dragon row): grave and UIM/graves-off floor drops spawn beside the Lava Maze Dungeon's lever. */
 function onGraveLocation(event) {
   const player = event.player;
   const room = player?.getPrivateArea?.();

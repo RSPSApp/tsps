@@ -71,11 +71,11 @@ Recorded in normal-world rev 243 capture
   destroyed when the player leaves. Leaving via `dragonkingoutlever`, teleporting out
   (`teleport:landed`), dying, logging out, or server shutdown destroys the instance and cancels any
   pending respawn. A player who dies inside receives their gravestone — or, for Ultimate Ironmen
-  (Wiki: `Ultimate Ironman Mode`), their floor death pile via `player:death-bones` — beside the
-  spider room lever at `(3067, 10254, 0)` (Wiki: `Instance`, King Black Dragon row); a player who
-  logs out inside or mid-pull recovers at `(3067, 10254, 0)` on next login. If a pull is cut short
-  before entering (logout, death, server shutdown, teleport, or external move), the 50,000-coin fee
-  is refunded before save.
+  (Wiki: `Ultimate Ironman Mode`) and worlds with gravestones disabled, their floor death pile via
+  `gravestones:grave-location` — beside the spider room lever at `(3067, 10254, 0)` (Wiki:
+  `Instance`, King Black Dragon row); a player who logs out inside or mid-pull recovers at
+  `(3067, 10254, 0)` on next login. If a pull is cut short before entering (logout, death, server
+  shutdown, teleport, or external move), the 50,000-coin fee is refunded before save.
 
 Ours (not shown in `4e067f43`): the 2-tick delay before the clickable lost-items message box (live's
 8-tick gap in `4e067f43` spans the client's `rebuild_region_v2` load), the refusal silence when short

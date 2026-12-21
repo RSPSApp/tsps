@@ -20,7 +20,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = { ...PluginManager.getCoreApi(), TaskManager: { submit() {} } };
   const api = {
-    core, onCustomEvent() {},
+    core, onCustomEvent() {}, onPlayerLogin() {},
     emitCustomEvent: (name, payload) => {
       if (name === "league:profile") payload.league = league;
     },

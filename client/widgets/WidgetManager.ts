@@ -274,6 +274,7 @@ export class WidgetManager {
     private ccByComponent: Map<number, Map<number, WidgetNode>> = new Map();
     /** The model (type-6) widgets in widgetByUid; dropped whenever widgetByUid changes. */
     private modelWidgets?: WidgetNode[];
+    private readonly openModelGroups = new Set<number>();
     private readonly timerWidgets = new Map<number, WidgetNode>();
     private timerWidgetPaths?: TimerWidgetPath[];
     private timerRootInterface = -1;
@@ -764,15 +765,7 @@ export class WidgetManager {
         return parts.join(";");
     }
 
-    /**
-     * Mark a widget's root region as needing redraw.
-     */
-    invalidateWidgetRender(w: WidgetNode | null | undefined, source?: string): void {
-        if (!w) return;
-        if (this.childRebuilds.size > 0 && source !== "dynamic-children" && this.isInChildRebuild(w)) {
-            return;
-        }
-
+    private noteWidgetInvalidation(source?: string): void {
         // PERF: Count invalidations by source
         this._invalidateCount++;
         if (source) {
@@ -784,15 +777,74 @@ export class WidgetManager {
             this._invalidateSources.clear();
             this._lastInvalidateLog = now;
         }
+    }
 
+    private markRootDirty(w: WidgetNode): void {
         const idx = this.resolveRootIndex(w);
         if (typeof idx === "number") {
             this.validRootWidgets[idx] = 1;
             this.dirtyRoots.add(idx); // PERF: O(1) dirty tracking
-            return;
         }
         // invalidateWidget only marks a root when the widget
         // resolves to a tracked root index. Unresolved widgets are ignored here.
+    }
+
+    /**
+     * Mark a widget's root region as needing redraw. Used for structural, layout and anything
+     * whose drawing is not bounded by the widget's own drawn box (text, models, rotated sprites).
+     */
+    invalidateWidgetRender(w: WidgetNode | null | undefined, source?: string): void {
+        if (!w) return;
+        if (this.childRebuilds.size > 0 && source !== "dynamic-children" && this.isInChildRebuild(w)) {
+            return;
+        }
+        this.noteWidgetInvalidation(source);
+        this.markRootDirty(w);
+    }
+
+    /**
+     * Device rect of a render-only change, when redrawing that box is enough to repaint the
+     * widget. Only plain IF3 rectangles and unrotated sprites are bounded by their box; text
+     * can overflow, models draw at their own size, arcs and rotated sprites extend beyond it,
+     * and containers have children to restore. Anything else falls back to a root.
+     */
+    private contentDirtyRect(w: WidgetNode): WidgetDirtyRect | undefined {
+        const type = (w.type ?? -1) | 0;
+        if ((type !== 3 && type !== 5) || w.isIf3 === false) return undefined;
+        if (w.contentType === 1338 || w.contentType === 1339) return undefined;
+        if (type === 3 && (w.arcStart !== undefined || w.arcEnd !== undefined)) return undefined;
+        if (type === 5 && (w as any).spriteAngle) return undefined;
+        if (Array.isArray(w.children) && w.children.length > 0) return undefined;
+        if (w.uid !== undefined) {
+            const staticChildren = this.staticChildrenByParent.get(w.uid);
+            if (staticChildren && staticChildren.length > 0) return undefined;
+        }
+        const anyW = w as any;
+        const x = Number(anyW._absX), y = Number(anyW._absY);
+        const width = Number(anyW._absWidth), height = Number(anyW._absHeight);
+        if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return undefined;
+        return {
+            x: Math.floor(x) - REBUILD_RECT_PAD,
+            y: Math.floor(y) - REBUILD_RECT_PAD,
+            w: Math.ceil(width) + REBUILD_RECT_PAD * 2,
+            h: Math.ceil(height) + REBUILD_RECT_PAD * 2,
+        };
+    }
+
+    /**
+     * Mark a render-only change (no layout or children change). Redraws just the widget's
+     * drawn box when safe, so an orb, item or rectangle update does not repaint the whole HUD.
+     */
+    invalidateWidgetContent(w: WidgetNode | null | undefined, source?: string): void {
+        if (!w) return;
+        if (this.childRebuilds.size > 0 && this.isInChildRebuild(w)) return;
+        this.noteWidgetInvalidation(source);
+        const rect = this.contentDirtyRect(w);
+        if (rect) {
+            this.preciseDirtyRects.push(rect);
+            return;
+        }
+        this.markRootDirty(w);
     }
 
     invalidateWidgetRect(w: WidgetNode | null | undefined): void {
@@ -822,7 +874,9 @@ export class WidgetManager {
         // OSRS only animates the widgets it draws (the open interface tree). Closed interfaces stay
         // loaded here and keep their old root index: the welcome screen (378) animated on after
         // login and redrew the UI ~95 times a second.
-        const openGroups = new Set<number>([this.rootInterface | 0]);
+        const openGroups = this.openModelGroups;
+        openGroups.clear();
+        openGroups.add(this.rootInterface | 0);
         for (const parent of this.interfaceParents.values()) {
             if (parent) openGroups.add(parent.group | 0);
         }
@@ -967,6 +1021,11 @@ export class WidgetManager {
         this._dirtyCheckStats.clean++;
         this._logDirtyStats(null);
         return false;
+    }
+
+    /** Whether invalidateAll() asked for a whole-UI repaint not yet consumed. */
+    isGlobalDirty(): boolean {
+        return this.globalDirty;
     }
 
     private _logDirtyStats(reason: string | null): void {
@@ -1532,9 +1591,12 @@ export class WidgetManager {
         return true;
     }
 
+    private readonly activeTimerWidgetUids = new Set<number>();
+
     getActiveTimerWidgets(): WidgetNode[] {
         const active: WidgetNode[] = [];
-        const visited = new Set<number>();
+        const visited = this.activeTimerWidgetUids;
+        visited.clear();
         for (const path of this.getTimerWidgetPaths()) {
             if (!visited.has(path.widget.uid) && this.isTimerPathVisible(path)) {
                 visited.add(path.widget.uid);

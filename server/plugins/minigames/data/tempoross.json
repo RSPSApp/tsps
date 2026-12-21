@@ -32,10 +32,10 @@
       "south": [[3036, 2835], [3037, 2835], [3046, 2826], [3046, 2827], [3048, 2829]]
     },
     "crates": [
-      { "npc": 10576, "tile": [3038, 2850], "loc": [40968, 40972, 40976], "cannoneer": [10599, 3039, 2850], "cannon": 41238, "cannonTile": [3038, 2851], "muzzle": [3040, 2851], "side": "west" },
-      { "npc": 10577, "tile": [3038, 2848], "loc": [40969, 40973, 40977], "cannoneer": [10600, 3039, 2848], "cannon": 41239, "cannonTile": [3038, 2846], "muzzle": [3040, 2847], "side": "west" },
-      { "npc": 10578, "tile": [3056, 2850], "loc": [40970, 40974, 40978], "cannoneer": [10601, 3055, 2850], "cannon": 41240, "cannonTile": [3054, 2851], "muzzle": [3054, 2851], "side": "east" },
-      { "npc": 10579, "tile": [3056, 2848], "loc": [40971, 40975, 40979], "cannoneer": [10602, 3055, 2848], "cannon": 41241, "cannonTile": [3054, 2846], "muzzle": [3054, 2847], "side": "east" }
+      { "npc": 10576, "tile": [3038, 2850], "loc": [40968, 40972, 40976], "cannoneer": [10599, 3039, 2850], "cannon": 41238, "cannonTile": [3038, 2851], "muzzle": [3040, 2851], "torrentTarget": [3041, 2851], "side": "west" },
+      { "npc": 10577, "tile": [3038, 2848], "loc": [40969, 40973, 40977], "cannoneer": [10600, 3039, 2848], "cannon": 41239, "cannonTile": [3038, 2846], "muzzle": [3040, 2847], "torrentTarget": [3041, 2846], "side": "west" },
+      { "npc": 10578, "tile": [3056, 2850], "loc": [40970, 40974, 40978], "cannoneer": [10601, 3055, 2850], "cannon": 41240, "cannonTile": [3054, 2851], "muzzle": [3054, 2851], "torrentTarget": [3053, 2851], "side": "east" },
+      { "npc": 10579, "tile": [3056, 2848], "loc": [40971, 40975, 40979], "cannoneer": [10602, 3055, 2848], "cannon": 41241, "cannonTile": [3054, 2846], "muzzle": [3054, 2847], "torrentTarget": [3053, 2846], "side": "east" }
     ],
     "hosts": [
       { "id": 10587, "victory": 10588, "tile": [3036, 2852], "side": "west" },
@@ -85,8 +85,9 @@
     "torrentTicks": 6,
     "torrentChance": 0.25,
     "torrentDisabledTicks": 24,
-    "$torrentStunTicks": "no capture of a stunned player; the stars (spotanim 245, seq 1054) last 8 ticks, and the stun ends with them",
-    "torrentStunTicks": 8,
+    "torrentWarnRange": 7,
+    "$torrentStunTicks": "Rev 241-243 normal-world recordings (31/31 decoded torrent hits across 19 recordings, e.g. 46bc97e1@664-674, f3b3009c@6180-6190, 8d814646@1850-1860, e0b3f752@12118-12128, 3212c143@2500-2506, 60cab166@1498-1508): cast +4/+5 electrocute the targeted cannoneer (seq 3170 + spotanim 560 + sounds 577/581 range 5); impact (+6) shocks every player within Chebyshev distance 1 of crate.tile (144/144 vs 0/25 tracked at distance 2, matching Wiki Trivia) with seq 3170 + spotanim 560 on +0 and +1 and holds movement for 4 ticks (free on +4); the cannoneer pulses stunned_thieving (245, height 124) on +1..+25 while the cannon is disabled for 24 ticks (5/5 full restore windows).",
+    "torrentStunTicks": 4,
     "lightningTicks": { "grow": 6, "charge": 11, "cast": 13, "strike": 15, "fire": 16, "shrink": 16 },
     "$strikeSites": "Rev 241-243 normal-world recordings (26 with lightning, 510 shadow events, 78 distinct tiles; e.g. 242/920202 tick 213): every lightning puts one shadow (41006) in each of these eight groups, three on the north island, three on the south island and one on each ship. A recording sees only the islands near the player, but from a ship it sees all eight (114 of 129 lightnings 3 north + 3 south + 1 + 1). Each tile is [x, y, times recorded], and a lightning picks one tile per group weighted by that count. Live also lit 27 rare tiles (1-2 times each, listed with their nearest group); with these groups, 35 of 510 events lit two tiles of one group (10 of them two busy tiles, the rest a rare tile beside a busy one), which is not reproduced. Two of the busiest tiles are on the 1-wide walkways, so a strike site needs no 2x2 floor.",
     "strikeSites": [

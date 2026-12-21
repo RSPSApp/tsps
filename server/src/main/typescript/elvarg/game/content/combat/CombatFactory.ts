@@ -1643,10 +1643,19 @@ export class CombatFactory {
     
     @param target
     */
+    /**
+     * "combat:pvp-skull" { attacker, target, seconds, anywhere, applying }: a world mode (Deadman) skulls everywhere, not only
+     * in the Wilderness, and for its own time instead of the Wilderness's 30 minutes.
+     */
+    private static pvpSkullPolicy(attacker: Player, target: Player, applying = false): { seconds: number; anywhere: boolean } {
+        const policy = { attacker, target, seconds: CombatFactory.PVP_SKULL_SECONDS, anywhere: false, applying };
+        PluginManager.emitCustomEvent("combat:pvp-skull", policy);
+        return policy;
+    }
+
     public static handleSkull(attacker: Player, target: Player) {
-        const attackerInWilderness = Wilderness.isIn(attacker);
-        const targetInWilderness = Wilderness.isIn(target);
-        if (!attackerInWilderness || !targetInWilderness) {
+        const policy = CombatFactory.pvpSkullPolicy(attacker, target, true);
+        if (!policy.anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) {
             return;
         }
         const skulls = CombatFactory.wouldSkull(attacker, target);
@@ -1658,7 +1667,7 @@ export class CombatFactory {
         // run out mid-fight anyway, Player.processSkullTimer holds it).
         if (attacker.isSkulled()) {
             const retaliating = CombatFactory.wasAttackedBy(attacker, target) || attacker.getCombat().getAttacker() == target;
-            if (!retaliating) CombatFactory.extendSkull(attacker, CombatFactory.PVP_SKULL_SECONDS);
+            if (!retaliating) CombatFactory.extendSkull(attacker, policy.seconds);
             return;
         }
 
@@ -1667,7 +1676,7 @@ export class CombatFactory {
         }
 
         // Wiki: a white skull lasts 30 minutes after attacking a player.
-        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, CombatFactory.PVP_SKULL_SECONDS);
+        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, policy.seconds);
     }
 
     /**
@@ -1675,9 +1684,9 @@ export class CombatFactory {
      * only has their timer extended, and retaliation or a fight already underway never skulls.
      */
     public static wouldSkull(attacker: Player, target: Player): boolean {
-        if (!Wilderness.isIn(attacker) || !Wilderness.isIn(target) || attacker.isSkulled()) {
-            return false;
-        }
+        const anywhere = CombatFactory.pvpSkullPolicy(attacker, target).anywhere;
+        if (!anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) return false;
+        if (attacker.isSkulled()) return false;
 
         // Player bots should behave as players so we don't check them here...
 

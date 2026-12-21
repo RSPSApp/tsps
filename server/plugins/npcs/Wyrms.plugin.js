@@ -48,6 +48,12 @@ function travelCycles(npc, target) {
   return delay + length + core().CombatPosition.projectileDistance(npc, target) * perTile;
 }
 
+function sendSounds(target, sounds) {
+  if (!target?.isPlayer?.() || !target.isRegistered?.() || !sounds?.length) return;
+  const { Sound, Sounds } = core();
+  for (const [id, delay] of sounds) Sounds.sendSound(target, new Sound(id, 1, delay, 0));
+}
+
 /** The combat method for one family; the provider makes one per attack, so it keeps no state between attacks. */
 function methodFor(family) {
   if (classes.has(family.name)) return classes.get(family.name);
@@ -71,6 +77,10 @@ function methodFor(family) {
       return character.getCurrentDefinition?.()?.getAttackSpeed?.() || 4;
     }
 
+    playsOwnAttackSound() {
+      return Boolean(family.magic);
+    }
+
     start(character, target) {
       const melee = !family.magic || beside(character, target);
       this.style = melee ? CombatType.MELEE : CombatType.MAGIC;
@@ -81,6 +91,7 @@ function methodFor(family) {
         Projectile.createProjectile(character, target, attack.projectile, delay, travelCycles(character, target), startHeight, endHeight)
           .sendProjectile();
       }
+      if (family.magic) sendSounds(target, attack.sounds);
     }
 
     hits(character, target) {

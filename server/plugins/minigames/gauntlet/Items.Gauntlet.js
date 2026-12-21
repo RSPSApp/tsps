@@ -65,16 +65,16 @@ function nextTier(has, ids) {
 }
 
 /**
- * What the singing bowl offers a player now: one entry per product, each piece and weapon at
- * the tier after the one they have. `has(id)` checks inventory and equipment.
+ * What the singing bowl offers a player now, in the bowl's own order (rsprox 3276 tick 10075: teleport
+ * crystal, vial, helm, body, legs, halberd, staff, bow, crystal paddlefish, escape crystal): one entry
+ * per product, each piece and weapon at the tier after the one they have. `has(id)` checks inventory
+ * and equipment.
  */
 function bowlRecipes(mode, has) {
   const I = itemsFor(mode);
   const recipes = [
-    { id: I.vial, shards: 10, xp: 5, needs: [] },
     { id: I.teleportCrystal, shards: 50, xp: 20, needs: [] },
-    { id: I.escapeCrystal, shards: 200, xp: 100, needs: [] },
-    { id: I.comboFish, shards: 10, xp: 5, needs: [[I.paddlefish, 1]] },
+    { id: I.vial, shards: 10, xp: 5, needs: [] },
   ];
   for (const piece of ["helm", "body", "legs"]) {
     const tier = nextTier(has, I[piece]);
@@ -92,6 +92,10 @@ function bowlRecipes(mode, has) {
         : [[I[weapon][1], 1], [I[WEAPON_COMPONENT[weapon]], 1]];
     recipes.push({ id: I[weapon][tier], shards: tier === 1 ? 50 : 0, xp: tier === 0 ? 10 : tier === 1 ? 30 : 0, needs, gear: true, kind: "weapon", tier });
   }
+  recipes.push(
+    { id: I.comboFish, shards: 10, xp: 5, needs: [[I.paddlefish, 1]] },
+    { id: I.escapeCrystal, shards: 200, xp: 100, needs: [] },
+  );
   return recipes;
 }
 

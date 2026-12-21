@@ -25,6 +25,7 @@ const TARGET_HOLD_MS = 30 * 60 * 1000;
 const ROGUE_HOLD_MS = 2 * 60 * 1000;
 const DECIDE_MS = 1800;
 const ENGAGE_DISTANCE = 12;
+const ROGUE_LEVEL_RANGE = 5;
 const CHASE_STEP = 20;
 const WANDER_RADIUS = 8;
 const RETREAT_FOOD_RESERVE = 6;
@@ -75,9 +76,24 @@ function hunt(ctx, here, nowMs) {
   if (foe) return { do: "fight", target: foe, holdMs: hold(foe) };
   if (nowMs < (memo.decideAt ?? 0) && memo.last) return memo.last;
   memo.decideAt = nowMs + DECIDE_MS;
-  const rogue = () => M.playersAround(S, self)
-    .filter((other) => inArena(S.client.read.location(other)) && !M.engagedElsewhere(S, other, self))
-    .sort((a, b) => M.tileDistance(here, S.client.read.location(a)) - M.tileDistance(here, S.client.read.location(b)))[0] ?? null;
+  const hint = S.client.read.getHintArrow();
+  if (!target && hint?.kind === "tile" && inArena(hint) && S.client.read.getWidgetText(TARGET_NAME)) {
+    const moving = S.client.read.moving(self);
+    const next = !moving && S.client.queries.findPath(hint.x, hint.y).waypoints[0];
+    if (moving || next) {
+      memo.last = moving ? { do: "wait" } : M.stepToward(here, next, CHASE_STEP);
+      return memo.last;
+    }
+  }
+  const rogue = () => {
+    const level = S.client.read.getPlayer().combatLevel;
+    for (const other of S.client.read.getNearbyPlayers()) {
+      if (!inArena(other) || Math.abs(other.combatLevel - level) > ROGUE_LEVEL_RANGE) continue;
+      const player = S.client.read.playerNamed(other.name);
+      if (player && S.client.queries.canAttack(self, player) && !M.engagedElsewhere(S, player, self)) return player;
+    }
+    return null;
+  };
   const quarry = target ?? rogue();
   let order;
   if (!quarry) {
@@ -108,7 +124,7 @@ function fort(ctx, nowMs) {
     memo.depositing = coins;
     return clickLoc(ctx, nowMs, "Coffer", "Use") ?? { do: "wait" };
   }
-  if (wearsNothing(sdk)) return [{ do: "gear" }, { do: "retaliate", on: true }];
+  if (wearsNothing(sdk)) return "stop";
   const refused = sdk.client.read.getNewChat({ types: ["game"] }).some((line) => /coins in your coffer to enter/.test(line.text));
   if (refused) return "stop"; // no coins left for the coffer: done
   return clickLoc(ctx, nowMs, "Arena", "Enter") ?? { do: "travel", ...FORT_ARRIVAL, tolerance: 2 };
@@ -121,16 +137,14 @@ function play(ctx, nowMs) {
   const memo = ctx.minigame.memo;
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
+  if (inFort(here) && memo.entered) return "stop";
   if (memo.retreat) {
-    if (inFort(here)) {
-      memo.retreat = null;
-      return "stop";
-    }
     const exit = clickLoc(ctx, nowMs, "Arena", "Exit", memo.retreat);
     return [{ do: "retaliate", on: false }, exit ?? M.stepToward(here, memo.retreat, CHASE_STEP)];
   }
   if (inArena(here)) {
-    if (wearsNothing(sdk)) return [{ do: "gear" }, { do: "retaliate", on: true }];
+    memo.entered = true;
+    if (wearsNothing(sdk)) return "stop";
     return hunt(ctx, here, nowMs);
   }
   if (inFort(here)) return fort(ctx, nowMs);
@@ -150,7 +164,8 @@ function defensive(ctx, { player, state }) {
   const memo = ctx.minigame.memo;
   const here = S.client.read.location(player);
   if (!inArena(here) && !inFort(here)) return null;
-  if (memo.retreat || wearsNothing(sdk)) return { handled: true, status: "running" };
+  // The exit click and the end of a round both run in play, so leave it this turn.
+  if (inFort(here) || memo.retreat || wearsNothing(sdk)) return { handled: false, status: "running" };
   const left = food(sdk);
   if (left > RETREAT_FOOD_RESERVE) {
     memo.flee = undefined;
@@ -158,7 +173,6 @@ function defensive(ctx, { player, state }) {
   }
   if (memo.flee === undefined) memo.flee = Math.random() >= Number(state?.pvp?.riskTolerance ?? 0.5);
   if (left > 0 && !memo.flee) return { handled: false, status: "running" };
-  if (!inArena(here)) return { handled: false, status: "running" };
   memo.retreat = EXITS.reduce((best, next) => (M.tileDistance(here, next) < M.tileDistance(here, best) ? next : best));
   return { handled: true, status: "running" };
 }
@@ -210,6 +224,11 @@ const bountyHunter = M.defineMinigameScript({
       profileId: params.profile === "elite" || (params.profile === "any" && Number(band.split("-")[0]) >= 111 && Math.random() < 0.5) ? "elite" : null,
       index: params.index, excludeF2p: true,
     });
+  },
+  onStart(ctx) {
+    const { pvp } = ctx.minigame.state;
+    pvp.smiteOnly = true;
+    pvp.noPresets = true;
   },
   play,
   defensive,

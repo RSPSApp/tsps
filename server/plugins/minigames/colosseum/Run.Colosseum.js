@@ -25,6 +25,7 @@ const Effects = require("./ModifierEffects.Colosseum");
 const Hazards = require("./Hazards.Colosseum");
 const Sol = require("./SolHeredit.Colosseum");
 const Rewards = require("./Rewards.Colosseum");
+const EchoSol = require("./Echo.Colosseum");
 const { ModifierSet, byKey } = require("./Modifiers.Colosseum");
 const CombatAchievements = require("./CombatAchievements.Colosseum");
 const Scoreboard = require("./Scoreboard.Colosseum");
@@ -201,8 +202,10 @@ function freeTile(area, x, y) {
 }
 
 class ColosseumRun {
-  constructor(player, { random = Math.random } = {}) {
+  constructor(player, { random = Math.random, echoToken = null } = {}) {
     this.player = player;
+    /** Raging Echoes' Echo Sol Heredit: the echo-boss session's token (Echo.Colosseum), or null for the normal run. */
+    this.echoToken = echoToken;
     this.random = random;
     this.area = new (arenaClass())();
     this.area.run = this;
@@ -270,7 +273,8 @@ class ColosseumRun {
     this.previousStandardHud = player.getPacketSender().getVarbit(STANDARD_HUD_DISABLED_VARBIT) ?? 0;
     player.getPacketSender().sendVarbit(STANDARD_HUD_DISABLED_VARBIT, 1);
     this.resetVars();
-    Rewards.start(this);
+    if (this.echoToken) Rewards.startEcho(this);
+    else Rewards.start(this);
     this.area.enter(player);
     player.moveTo(Shared.loc(Shared.ARENA_START));
     // Capture (R1 t15-22): the teleport faces up the column at Minimus, then a forced walk -
@@ -305,6 +309,12 @@ class ColosseumRun {
       player.getPacketSender().setBusyModal(false);
     });
     this.timer = Shared.repeat(this, 1, () => this.tick());
+    // An Echo run skips the waves and the modifiers: the fight begins as the arrival ends, as a confirmed wave does.
+    if (this.echoToken) {
+      this.wave = Shared.FINAL_WAVE - 1;
+      this.stage = "starting";
+      Shared.later(this, WAVE_START_DELAY, () => this.startWave());
+    }
   }
 
   resetVars() {
@@ -645,6 +655,7 @@ class ColosseumRun {
   }
 
   completeWave() {
+    if (this.echoToken) { this.completeEcho(); return; }
     this.wave++;
     this.totalTicks += this.waveTicks;
     // The scoreboard counts the wave first: the lifetime counter below is its new value.
@@ -681,6 +692,27 @@ class ColosseumRun {
       if (!this.minimus) this.spawnMinimus(this.minimusTileNearPlayer());
       this.openIntermission({ automatic: true });
     });
+  }
+
+  /**
+   * Sol (Echo) is down: the session credits the kill and hands over the Echo equipment, which joins wave 12's loot in the
+   * chest. No wave, Glory, scoreboard or combat-achievement credit (ours: the Wiki says the Echo skips the waves), and the
+   * normal Sol's kill count is not touched.
+   */
+  completeEcho() {
+    this.wave = Shared.FINAL_WAVE;
+    this.totalTicks += this.waveTicks;
+    this.stage = "won";
+    Hazards.waveEnded(this, {});
+    const done = EchoSol.complete(this);
+    Rewards.echoCompleted(this, done.items);
+    Sol.defeated(this);
+    EchoSol.release(this);
+    this.player.sendMessage(completedLine(Shared.FINAL_WAVE, this.totalTicks));
+    Shared.later(this, SOL_REWARD_TICKS, () => {
+      if (this.stage === "won" && !this.dying) Rewards.announceVictory(this);
+    });
+    Shared.later(this, SOL_REWARD_TICKS + 1, () => this.finish());
   }
 
   /** Record the kill on this tick and schedule the rewards. */
@@ -780,6 +812,7 @@ class ColosseumRun {
     this.closeIntermission();
     this.timer?.stop?.();
     runs.delete(this.player);
+    EchoSol.release(this);
     const player = this.player;
     player.setAttribute(ATTR_RUN, null);
     if (reason === "death") {

@@ -442,7 +442,7 @@ import {
     fetchInterfaceDefinition,
     fetchContent,
 } from "../network/serverConnection/contentApi";
-import { resolveWidgetIdentifiers, inferWidgetOpId } from "./widgets/widgetActionPayload";
+import { resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
 import { isPauseButtonWidget, setMenuObjTypeLookup } from "../widgets/menu/utils";
 import { INVENTORY } from "../runelite/api/gameval/InterfaceID";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
@@ -573,6 +573,17 @@ type BurningLogMesh = {
     rotation: number;
     expiresAt: number;
 };
+
+/** Redraw only a widget's own box when a visual-only change is safe to clip, else its root. */
+function invalidateWidgetContent(manager: WidgetManager | undefined, w: any, source?: string): void {
+    if (!manager || !w) return;
+    const contentManager = manager as any;
+    if (typeof contentManager.invalidateWidgetContent === "function") {
+        contentManager.invalidateWidgetContent(w, source);
+    } else {
+        manager.invalidateWidgetRender(w, source);
+    }
+}
 
 export class OsrsClient {
     private static readonly CLIENT_TICK_MS = 20;
@@ -2125,15 +2136,8 @@ export class OsrsClient {
                 queuePacket(pkt);
             },
             sendWidgetOp: (widget, opIndex) => {
-                const uid = widget.uid | 0;
-                sendWidgetAction({
-                    widgetId: uid,
-                    groupId: (uid >>> 16) & 0xffff,
-                    childId: uid & 0xffff,
-                    opId: opIndex,
-                    option: (widget as any).actions?.[opIndex - 1] ?? undefined,
-                    slot: typeof widget.childIndex === "number" && widget.childIndex >= 0 ? widget.childIndex : undefined,
-                });
+                const payload = triggeredOpPayload(self.widgetManager, widget, opIndex);
+                if (payload) sendWidgetAction(payload);
             },
             getWeight: () => {
                 // Return player weight in kg for RUNWEIGHT_VISIBLE opcode
@@ -3248,7 +3252,7 @@ export class OsrsClient {
                     if (!this.customInterfaces.handleSetText(uid, text)) {
                         w.text = text;
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-text");
                     }
                 }
             } else if (payload?.action === "set_actions") {
@@ -3256,7 +3260,7 @@ export class OsrsClient {
                 if (w && Array.isArray(payload.actions)) {
                     w.actions = payload.actions.slice(0, 32).map((action: unknown) => String(action ?? ""));
                     markWidgetInteractionDirty(w);
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-actions");
                 }
             } else if (payload?.action === "set_hidden") {
                 const uid = Number(payload.uid) | 0;
@@ -3285,7 +3289,7 @@ export class OsrsClient {
                     w.modelId = Number(payload.modelId) | 0;
                     w.itemId = -1;
                     w.itemQuantity = 0;
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-model");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-model");
                 }
             } else if (payload?.action === "set_angle") {
                 // IF_SETANGLE: as the cs2 op, the model's x and y angles and zoom.
@@ -3294,14 +3298,14 @@ export class OsrsClient {
                     w.modelAngleX = w.rotationX = Number(payload.angleX) | 0;
                     w.modelAngleY = w.rotationY = Number(payload.angleY) | 0;
                     w.modelZoom = Number(payload.zoom) | 0;
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-angle");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-angle");
                 }
             } else if (payload?.action === "set_rotate_speed") {
                 // IF_SETROTATESPEED: yaw speed in the high short, x speed in the low, per cycle.
                 const w = this.widgetManager?.getWidgetByUid(Number(payload.uid) | 0);
                 if (w) {
                     w.modelRotationSpeed = (((Number(payload.speedY) | 0) & 0xffff) << 16) | ((Number(payload.speedX) | 0) & 0xffff);
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-rotate-speed");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-rotate-speed");
                 }
             } else if (payload?.action === "set_colour") {
                 // IF_SETCOLOUR: as the cs2 op, the colour of text and rectangles alike.
@@ -3310,7 +3314,7 @@ export class OsrsClient {
                 if (w && w.color !== colour) {
                     w.textColor = colour;
                     w.color = colour;
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-colour");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-colour");
                 }
             } else if (payload?.action === "set_position") {
                 // IF_SETPOSITION: as the cs2 op, move within the parent and keep the modes.
@@ -3344,13 +3348,13 @@ export class OsrsClient {
                             (w as any).itemQuantityMode = 2;
                         }
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-item");
                     } else if (normalizedItemId < 0) {
                         (w as any).itemId = -1;
                         (w as any).itemQuantity = 0;
                         (w as any).modelId = -1;
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-item");
                     } else {
                         let obj = this.objTypeLoader?.load?.(normalizedItemId);
                         // For stackable items (coins, etc.), get the correct model
@@ -3374,7 +3378,7 @@ export class OsrsClient {
                         (w as any).modelOrthog = true;
                         if (obj) initializeWidgetItemModel(w, obj);
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-item");
                     }
                 }
             } else if (payload?.action === "set_npc_head") {
@@ -3390,7 +3394,7 @@ export class OsrsClient {
                     (w as any).isPlayerChathead = false;
                     (w as any).isPlayerModel = false;
                     (w as any).playerAppearance = undefined;
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-npc-head");
                 }
             } else if (payload?.action === "set_animation") {
                 const uid = Number(payload.uid) | 0;
@@ -3399,7 +3403,7 @@ export class OsrsClient {
                 if (w) {
                     (w as any).animationId = animationId;
                     (w as any).sequenceId = animationId;
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-animation");
                 }
             } else if (payload?.action === "set_player_head") {
                 const uid = Number(payload.uid) | 0;
@@ -3424,7 +3428,7 @@ export class OsrsClient {
                               equip: Array.from(appearance.equip ?? []),
                           }
                         : undefined;
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-player-head");
                 }
             } else if (payload?.action === "set_flags") {
                 // Set widget flags override (enables/disables click permissions)
@@ -3434,7 +3438,7 @@ export class OsrsClient {
                 if (w && this.widgetManager) {
                     this.widgetManager.setWidgetFlagsOverride(w, flags);
                     markWidgetInteractionDirty(w);
-                    this.widgetManager.invalidateWidgetRender(w, "flags");
+                    invalidateWidgetContent(this.widgetManager, w, "flags");
                 }
             } else if (payload?.action === "set_flags_range") {
                 // IF_SETEVENTS packet - sets flags for a range of child indices.
@@ -3464,12 +3468,12 @@ export class OsrsClient {
                         const child = childIndex >= 0 ? children[childIndex] : parent;
                         if (child) {
                             markWidgetInteractionDirty(child);
-                            this.widgetManager.invalidateWidgetRender(child, "flags-range");
+                            invalidateWidgetContent(this.widgetManager, child, "flags-range");
                         }
                     }
                     if (parent) {
                         markWidgetInteractionDirty(parent);
-                        this.widgetManager.invalidateWidgetRender(parent, "flags-range");
+                        invalidateWidgetContent(this.widgetManager, parent, "flags-range");
                     }
                 }
             } else if (payload?.action === "inventory_stop_transmit") {

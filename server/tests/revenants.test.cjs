@@ -354,6 +354,7 @@ test("loot: under the revenant for the killer through npc-drops:place, ether abs
   const obtains = [];
   Revenants.init({
     core,
+    getPluginConfig: (_key, fallback) => fallback,
     emitCustomEvent: (name, event) => {
       if (name === "collection-log:obtain") obtains.push(event);
       if (name === "npc-drops:place") placed.push(event);
@@ -389,13 +390,17 @@ test("revenant deaths skip generic loot while other NPCs still roll their tables
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   const registered = [];
   const genericKills = [];
-  const ground = { registerLocation: (_owner, drop) => registered.push(drop.getId()) };
+  const groundItems = [];
+  const ground = { registerLocation: (_owner, drop) => {
+    registered.push(drop.getId());
+    groundItems.push({ id: drop.getId(), amount: drop.getAmount() });
+  } };
   NpcDrops.register({ ...PluginManager.createApi("NpcDrops"), getItemOnGroundManager: () => ground });
   const api = PluginManager.createApi("Revenants");
   Revenants.init({ ...api, core: { ...core, ItemOnGroundManager: ground } });
   Loot(api);
   api.onCustomEvent("npc-drops:generated", ({ npcId }) => genericKills.push(npcId));
-  t.mock.method(Math, "random", () => 0.999);
+  const random = t.mock.method(Math, "random", () => 0.999);
 
   const at = new Location(3222, 3218, 0);
   const killer = player({ at });
@@ -440,6 +445,26 @@ test("revenant deaths skip generic loot while other NPCs still roll their tables
   assert.ok(registered.includes(ITEMS.ETHER), "the other drops still land under the revenant");
   assert.deepEqual(killWithRing({ ring: item(RING_OF_WEALTH), collect: false }), { packed: 0, ground: 1 }, "collection off: coins on the ground");
   assert.deepEqual(killWithRing({ ring: null }), { packed: 0, ground: 1 }, "no ring: coins on the ground");
+
+  // Drive the real death hook, custom placement event and NpcDrops noting conversion together.
+  const avarice = player({ at, amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  avarice.getPacketSender = () => ({ sendClientScript() {} });
+  for (const shared of [24589, 24598]) {
+    const rolls = [0.5, 0.999, 0.5, weightedRoll(Drops.MAIN, Drops.MAIN_TOTAL, shared), 0,
+      0, weightedRoll(Drops.BLIGHTED, 100, shared), 0, 0.999];
+    random.mock.mockImplementation(() => {
+      assert.ok(rolls.length, 'unchanged RNG consumption');
+      return rolls.shift();
+    });
+    groundItems.length = 0;
+    PluginManager.emitNpcDeath({ killer: avarice, npc: { ...revenant(7940), getLocation: () => at }, npcId: 7940 });
+    random.mock.mockImplementation(() => 0.999);
+    assert.equal(rolls.length, 0);
+    const note = core.ItemDefinition.forId(shared).getNoteId();
+    assert.ok(note > 0);
+    assert.deepEqual(groundItems.filter(drop => drop.id === note), [{ id: note, amount: shared === 24589 ? 10 : 1 }], 'main-table item becomes an actual bank note');
+    assert.deepEqual(groundItems.filter(drop => drop.id === shared), [{ id: shared, amount: 1 }], 'same item from secondary roll stays usable on the floor');
+  }
 });
 
 // ------------------------------------------------------------------ spawns
@@ -670,5 +695,77 @@ test("a worn bracelet's Check and Toggle absorption work, charged or not", () =>
     click("Toggle absorption");
     assert.equal(messages.at(-1), "Your bracelet will no longer automatically absorb ether from defeated revenants.", `${id} toggles off`);
     assert.ok(!messages.includes("Nothing interesting happens."), `${id}: ${messages.join(" | ")}`);
+  }
+});
+
+
+// Table provenance must survive until avarice conversion: the same supply can be on both tables.
+function weightedRoll(rows, total, id) {
+  let before = 0;
+  for (const row of rows) {
+    if (row[0] === id) return (before + row[1] / 2) / total;
+    before += row[1];
+  }
+  throw new Error(`Missing test row ${id}`);
+}
+
+for (const amulet of [false, true]) {
+  for (const secondary of Drops.BLIGHTED) {
+    test(`avarice ${amulet}: secondary ${secondary[0]} stays usable alongside main-table loot`, t => {
+      const placed = [], obtains = [];
+      Revenants.init({ core, getPluginConfig: (_key, fallback) => fallback, emitCustomEvent(name, event) {
+        if (name === 'npc-drops:place') placed.push(event);
+        if (name === 'collection-log:obtain') obtains.push(event);
+        if (name === 'looting-bag:owned') event.owned = true;
+      } });
+      let death;
+      Loot({ onCustomEvent() {}, onNpcDeath(handler) { death = handler; } });
+      const killer = player({ amulet: amulet ? item(ITEMS.AMULET_OF_AVARICE) : null });
+      const sharedMain = [24589, 24598].includes(secondary[0]) ? secondary[0] : 24589;
+      const rolls = [0.5, 0.999, 0.5, weightedRoll(Drops.MAIN, Drops.MAIN_TOTAL, sharedMain),
+        0, 0, weightedRoll(Drops.BLIGHTED, 100, secondary[0]), 0, 0.999];
+      const random = t.mock.method(Math, 'random', () => {
+        assert.ok(rolls.length, 'the fix must not add random rolls');
+        return rolls.shift();
+      });
+      const at = new Location(3240, 10200, 0);
+      const npc = { getDefinition: () => ({ getCombatLevel: () => 135 }), getLocation: () => at };
+      death({ killer, npc, npcId: 7940 });
+      random.mock.restore();
+      assert.equal(rolls.length, 0, 'all expected rolls are consumed in the same order');
+      assert.equal(placed.length, 1, 'one placement/loot-tracker event per kill');
+      const drops = placed[0].drops;
+      assert.equal(drops.length, 3, 'ether, main and secondary; no extra rewards');
+      assert.deepEqual(drops[1], { itemId: sharedMain, amount: sharedMain === 24589 ? 10 : 1, noted: amulet });
+      assert.deepEqual(drops[2], { itemId: secondary[0], amount: secondary[2], noted: false });
+      assert.equal(obtains.length, 3, 'collection logging still receives every roll');
+      assert.ok(drops.every(drop => !('rollGroup' in drop)), 'private roll metadata does not leak into placement');
+      assert.equal(placed[0].player, killer);
+      assert.ok(placed[0].location.equals(at));
+    });
+  }
+}
+
+test('avarice leaves uniques unnoted and preserves an inherently noted main-table drop', t => {
+  const placed = [];
+  Revenants.init({ core, getPluginConfig: (_key, fallback) => fallback, emitCustomEvent(name, event) {
+    if (name === 'npc-drops:place') placed.push(event);
+    if (name === 'looting-bag:owned') event.owned = true;
+  } });
+  const killer = player({ amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  const npc = { getDefinition: () => ({ getCombatLevel: () => 135 }), getLocation: () => new Location(3240, 10200, 0) };
+  const random = t.mock.method(Math, 'random', () => 0);
+  Loot.dropLoot({ killer, npc, npcId: 7940 });
+  assert.equal(placed[0].drops.find(drop => drop.itemId === ITEMS.AMULET_OF_AVARICE).noted, false);
+  assert.equal(placed[0].drops.find(drop => drop.itemId === 24607).noted, false);
+  random.mock.restore();
+  for (const amulet of [false, true]) {
+    const p = player({ amulet: amulet ? item(ITEMS.AMULET_OF_AVARICE) : null });
+    const rolls = [0.5, 0.999, 0.5, weightedRoll(Drops.MAIN, Drops.MAIN_TOTAL, 453), 0, 0.999, 0.999];
+    const normal = t.mock.method(Math, 'random', () => rolls.shift());
+    Loot.dropLoot({ killer: p, npc, npcId: 7940 });
+    normal.mock.restore();
+    assert.equal(rolls.length, 0);
+    assert.equal(placed.at(-1).drops.find(drop => drop.itemId === 453).noted, true);
   }
 });

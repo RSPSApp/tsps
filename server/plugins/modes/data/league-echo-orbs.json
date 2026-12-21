@@ -17,6 +17,7 @@
     "corrupted-hunllef": { "item": "TIRANNWN_ECHO_ORB", "rate": 15, "sources": ["Corrupted Hunllef"], "titles": { "5": "Fight the Raging Echo of the Hunllef?" }, "title": "Fight the Echo of the Hunllef?" },
     "king-black-dragon": { "item": "WILDERNESS_ECHO_ORB", "rate": 30, "npcs": ["King Black Dragon"], "titles": { "5": "Fight the Raging Echo of the King Black Dragon?" }, "title": "Fight the Echo of the King Black Dragon?", "titleOurs": true },
     "hespori": { "item": "KOUREND_ECHO_ORB", "rate": 1, "npcIds": ["HESPORI"], "titles": { "5": "Fight the Raging Echo of Hespori?" }, "title": "Fight the Echo of Hespori?", "titleOurs": true },
-    "amoxliatl": { "leagues": [6], "item": "VARLAMORE_ECHO_ORB", "rate": 40, "npcIds": ["AMOXLIATL"], "title": "Fight the Echo of Amoxliatl?", "titleOurs": true }
+    "amoxliatl": { "leagues": [6], "item": "VARLAMORE_ECHO_ORB", "rate": 40, "npcIds": ["AMOXLIATL"], "title": "Fight the Echo of Amoxliatl?", "titleOurs": true },
+    "sol-heredit": { "leagues": [5], "item": "VARLAMORE_ECHO_ORB", "rate": 1, "sources": ["Fortis Colosseum"], "titles": { "5": "Fight the Raging Echo of Sol Heredit?" }, "title": "Fight the Echo of Sol Heredit?", "titleOurs": true }
   }
 }

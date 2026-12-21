@@ -214,7 +214,7 @@ test("no prompt without the orb in the inventory, for another boss's orb, or off
 
 test("every boss's entrance has a menu title, the uncaptured ones in the captured pattern", () => {
   const data = require("../plugins/modes/data/league-echo-orbs.json");
-  assert.equal(Object.keys(data.orbs).length, 9);
+  assert.equal(Object.keys(data.orbs).length, 10, "the nine regional bosses and Raging Echoes' Sol Heredit");
   for (const [boss, orb] of Object.entries(data.orbs)) {
     assert.match(orb.title, /^Fight the Echo of .+\?$/, boss);
     assert.ok(Number.isInteger(ORB()[orb.item]), `${boss}: ${orb.item}`);

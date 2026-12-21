@@ -340,9 +340,11 @@ test("league:complete-quests with items: false: Demonic Pacts' start quests hand
   const { ItemIdentifiers: I } = core;
   const rewarded = fresh("start-quests-items");
   Unlocks._test.completeNamedQuests({ player: rewarded, quests: ["Rune Mysteries", "Elemental Workshop I", "Priest in Peril"] });
-  for (const id of [I.AIR_TALISMAN, I.ELEMENTAL_SHIELD, I.WOLFBANE]) {
-    assert.ok(rewarded.getInventory().getAmount(id) > 0, `a pack (items kept) still gives item ${id}`);
-  }
+  // The shield is the one made at the workbench: live ends the quest with that one and the scroll lists only
+  // "Ability to make Elemental Shields" (rsprox 930061 tick 518), so completing it unplayed hands none.
+  assert.ok(named(["Elemental Workshop I"])[0].isComplete(rewarded));
+  assert.deepEqual(rewarded.getInventory().getValidItems().map((item) => [item.getId(), item.getAmount()]).sort(([a], [b]) => a - b),
+    [[I.AIR_TALISMAN, 1], [I.WOLFBANE, 1]].sort(([a], [b]) => a - b), "a pack (items kept) still gives the talisman and Wolfbane, and no shield");
 });
 
 test("every quest the Trailblazer Reloaded areas complete is a registered quest, apart from Recipe for Disaster pages and Desert Treasure II (and the Demonic Pacts Desert list has Black Knights' Fortress)", () => {

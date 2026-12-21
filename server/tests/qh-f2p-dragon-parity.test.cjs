@@ -966,7 +966,10 @@ test('Dragon Slayer Ned selector defers to Prince Ali wig while preserving DS vo
   const completeWithWig = player();
   setStages(completeWithWig, 10, 20);
   completeWithWig.items.set(I.WIG_2, 1);
-  assert.equal(pick(completeWithWig), undefined, 'DS complete does not claim Ned even when Prince has the wig');
+  // rsprox 1718, 900240: with varp dragonquest at 10 he opens "Hello again" (his own page, not a quest's).
+  assert.deepEqual(pick(completeWithWig), { page: 'Ned', variant: 'standard-dialogue-after-completion-of-dragon-slayer-i' },
+    'DS complete with the wig in hand plays Ned\'s post-quest page');
+  assert.equal(pick(completeWithWig, N.CAPTAIN_NED_2), undefined, 'the post-quest page is Draynor Ned\'s, not Captain Ned\'s');
 
   const inactive = player();
   setStages(inactive, 0, 20);

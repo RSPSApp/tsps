@@ -24,6 +24,8 @@
 const Shared = require("./Shared.FracturedArchive");
 const Parties = require("./Parties.FracturedArchive");
 
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+
 const { SCRIPT, SLOT, TILE, MUSIC } = Shared;
 
 const ATTR_RAID = "fractured-archive:raid";
@@ -985,10 +987,19 @@ class Raid {
       return;
     }
     member.dead = true;
+    this.loseRetrievals(player);
     this.deathCount = (this.deathCount ?? 0) + 1;
     if (room.fighters().length > 0) player.sendMessage("You will respawn when your party completes or fails the challenge.");
     this.spectate(player, room);
     this.checkWipe();
+  }
+
+  /**
+   * Wiki (The Fractured Archive, Death mechanics): "Dying in the Fractured Archive causes the contents of an Item
+   * Retrieval Service to be lost", whether or not the party goes on.
+   */
+  loseRetrievals(player) {
+    Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
   /** At the room's corner, out of the fight, with the inventory and combat tabs closed. */
@@ -1097,9 +1108,17 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
-  /** "Yes, abandon the raid.": out to the lobby; there's no coming back to this run. */
+  /**
+   * "Yes, abandon the raid.": out to the lobby; there's no coming back to this run. Not for a member
+   * who has fallen in the fight, or is falling: they stay for its end, which settles their items (the
+   * line is the Tombs of Amascut's for its dead; no recording has the Archive's).
+   */
   abandon(player) {
     if (!this.players.includes(player)) return;
+    if (this.member(player)?.dead || player.isFinishingDeath?.() === true) {
+      Shared.mesbox(player, "A mysterious force prevents you from doing that.");
+      return;
+    }
     player.sendMessage("You abandon the raid and leave the Fractured Archive.");
     record(player, "overall", "failures");
     Shared.fade(player, true);
@@ -1179,6 +1198,8 @@ class Raid {
     this.room?.onPlayerGone?.(player);
     const member = this.member(player);
     const fight = !!this.room?.isStarted() && member.fighting && !member.dead;
+    // Here, not on return: a fight the others win meanwhile no longer counts as a fall then (forgiveAwayFalls).
+    if (fight) this.loseRetrievals(player);
     this.away.set(player.getUsername(), { fight: fight || member.dead, room: member.roomKey });
     player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: fight || member.dead });
     this.players = this.players.filter((other) => other !== player);

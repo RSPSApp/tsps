@@ -24,10 +24,15 @@ export class PlayerDeathTask extends Task {
     public static readonly DEATH_MESSAGE = "Oh dear, you are dead!";
     private player: Player;
     private killer: Player | undefined;
+    /** Everyone whose damage counted when the player died. */
+    private readonly damagers: Player[];
     private loseItems = true;
     private itemsToKeep: Item[] = [];
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
     private ticks = 4;
+    /** The death hooks (`onPlayerDeath`) have run, and the respawn they or the default made is done. */
+    private hooksRan = false;
+    private respawnDone = false;
     /** False when a plugin says the death line itself (onPlayerBeforeDeath's announce). */
     private announce: boolean;
     /** The respawn tick's line: a plugin's own (onPlayerBeforeDeath's message), or the usual one. */
@@ -39,9 +44,15 @@ export class PlayerDeathTask extends Task {
         this.player = player;
         this.announce = announce;
         this.message = message;
-        (this.player as any).__recentDeathDamagerEntries =
-            this.player.getCombat().getRecentDamagerEntries();
+        const entries = this.player.getCombat().getRecentDamagerEntries();
+        (this.player as any).__recentDeathDamagerEntries = entries;
+        this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
+    }
+
+    /** The killer and everyone else who fought them: loot, kill rewards and counts come as the death ends. */
+    public owes(player: Player): boolean {
+        return this.killer != null && (this.killer === player || this.damagers.includes(player));
     }
 
     public execute() {
@@ -79,10 +90,10 @@ export class PlayerDeathTask extends Task {
                             deathPosition
                         );
                     }
+                    // Moved drops lie in the open world, not in the area the player died in.
+                    const dropArea = bones.location !== deathPosition ? null : undefined;
                     if (this.loseItems) {
-                        // Moved drops lie in the open world, not in the area the player died in.
-                        const moved = bones.location !== deathPosition;
-                        this.itemsToKeep = PlayerDeathTask.dropItems(this.player, this.killer, bones.location, moved ? null : undefined);
+                        this.itemsToKeep = PlayerDeathTask.dropItems(this.player, this.killer, bones.location, dropArea);
                     }
                     // Restore the player's default attributes (such as stats)..
                     this.player.resetAttributes();
@@ -102,7 +113,8 @@ export class PlayerDeathTask extends Task {
 
                     // If the player lost items, the ones a death keeps come back.
                     if (this.loseItems) {
-                        PlayerDeathTask.returnKeptItems(this.player, this.itemsToKeep);
+                        PlayerDeathTask.returnKeptItems(this.player, this.itemsToKeep, () =>
+                            PlayerDeathTask.floorSpot(this.player, this.killer, bones.location, dropArea));
                         this.itemsToKeep = [];
                     }
 
@@ -118,6 +130,7 @@ export class PlayerDeathTask extends Task {
                         itemsLost: this.loseItems,
                         handled: false,
                     });
+                    this.hooksRan = true;
                     // Every observer hears the death, whichever death hook took it: `onPlayerDeath`
                     // stops at the first handler that sets `handled` (a quest's own respawn).
                     PluginManager.emitCustomEvent("player:died", {
@@ -135,6 +148,7 @@ export class PlayerDeathTask extends Task {
                             this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
+                    this.respawnDone = true;
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
 
                     // Stop the event..
@@ -172,7 +186,16 @@ export class PlayerDeathTask extends Task {
             super.stop();
             console.error(e);
             this.player.resetAttributes();
-            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
+            // `player:death-failed` { player, handled, hooksRan }: the death stopped on an error. Content that marked
+            // the death as its own forgets it here. Before the death hooks ran (`hooksRan` false) it may take the
+            // respawn (`handled`) as its hook would have; after, the death has been settled and nothing more is done.
+            const failed = { player: this.player, handled: false, hooksRan: this.hooksRan };
+            try {
+                PluginManager.emitCustomEvent("player:death-failed", failed);
+            } catch (error) {
+                console.error(error);
+            }
+            if (!failed.handled && !this.respawnDone) this.player.moveTo(GameConstants.DEFAULT_LOCATION);
         }
     }
 
@@ -198,6 +221,7 @@ export class PlayerDeathTask extends Task {
             player.getInventory().getValidItems().concat(player.getEquipment().getValidItems()));
         const droppedItems: Item[] = [];
         const lostUntradeables: Item[] = [];
+        const extras: Item[] = [];
         const layout = PlayerDeathTask.slotLayout(player);
         let dropped = false;
         let pluginHandledDrop = false;
@@ -224,7 +248,10 @@ export class PlayerDeathTask extends Task {
             // floor, as the rest are, or kept where the death keeps everything.
             for (const extra of deathDropEvent.extraDrops) {
                 if (PlayerDeathTask.keepsEverything(player)) itemsToKeep.push(extra);
-                else droppedItems.push(extra);
+                else {
+                    droppedItems.push(extra);
+                    extras.push(extra);
+                }
             }
             if (handled) {
                 pluginHandledDrop = true;
@@ -269,6 +296,7 @@ export class PlayerDeathTask extends Task {
                 location: position,
                 items: droppedItems,
                 untradeables: lostUntradeables,
+                extras,
                 layout,
             });
             if (droppedItems.length + lostUntradeables.length < before) {
@@ -278,12 +306,13 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
+        const floor = droppedItems.length > 0 ? PlayerDeathTask.floorSpot(player, killer, position, dropArea) : null;
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
             // deathpile); the options are generic so the mode plugin owns the policy.
             const options: { despawnDelay?: number } = {};
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
-            const groundItem = ItemOnGroundManager.registerLocation(owner, item, position, dropArea, {
+            const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, floor.area, {
                 despawnDelay: options.despawnDelay,
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
@@ -315,6 +344,12 @@ export class PlayerDeathTask extends Task {
         equipment.refreshItems();
     }
 
+    /** Gives the killer an item of the kill: on the floor as theirs when it doesn't fit, or when they have left the world. */
+    public static giveKiller(killer: Player, item: Item): void {
+        if (killer.hasLeftWorld?.()) ItemOnGroundManager.registers(killer, item);
+        else killer.getInventory().forceAdd(killer, item);
+    }
+
     /** Ask before an item pays out separate loot, even when it bypasses the normal floor drops. */
     public static allowsLoot(player: Player, killer: Player | null | undefined, itemId: number): boolean {
         const query = { player, killer, itemId, allow: true };
@@ -334,8 +369,28 @@ export class PlayerDeathTask extends Task {
         return query.owner ?? player;
     }
 
-    /** The items a death let the player keep, back in the inventory; what has no room is dropped, never lost. */
-    public static returnKeptItems(player: Player, items: Item[]): void {
+    /**
+     * Where a death at `position` leaves what it drops on the floor. `player-death:floor-location`
+     * { player, location, tile }: a plugin may put a PvM death's on another tile of the open world (outside an
+     * instance that goes with the player). Drops already moved (`area` given) stay put.
+     */
+    private static floorSpot(player: Player, killer: Player | null | undefined, position: Location,
+        area?: PrivateArea | null): { position: Location; area?: PrivateArea | null } {
+        if (area !== undefined || (killer && killer !== player)) return { position, area };
+        const floor: { player: Player; location: Location; tile: { x: number; y: number; z: number } | null } =
+            { player, location: position, tile: null };
+        PluginManager.emitCustomEvent("player-death:floor-location", floor);
+        if (!floor.tile) return { position, area };
+        return { position: new Location(floor.tile.x, floor.tile.y, floor.tile.z), area: null };
+    }
+
+    /**
+     * The items a death let the player keep, back in the inventory; what has no room is dropped, never lost: at
+     * `spot` (a death's own, `floorSpot`), else where the player stands.
+     */
+    public static returnKeptItems(player: Player, items: Item[],
+        spot: () => { position: Location; area?: PrivateArea | null } = () => ({ position: player.getLocation() })): void {
+        let floor: { position: Location; area?: PrivateArea | null } | null = null;
         const worn = player.getEquipment?.().getItems() ?? [];
         for (const it of items) {
             if (worn.includes(it)) continue;
@@ -343,7 +398,8 @@ export class PlayerDeathTask extends Task {
             if (player.getInventory().canTake(item)) {
                 player.getInventory().addItem(item);
             } else {
-                ItemOnGroundManager.registerLocation(player, item, player.getLocation());
+                floor ??= spot();
+                ItemOnGroundManager.registerLocation(player, item, floor.position, floor.area);
             }
         }
     }
@@ -404,8 +460,10 @@ export class PlayerDeathTask extends Task {
     }
 
     /**
-     * What an item is worth when a death picks the kept ones: its Grand Exchange guide price, or its
-     * high alchemy value when it has none (Wiki: Items Kept on Death; rsprox recording 430). Never
+     * What an item is worth when a death picks the kept ones: its Grand Exchange guide price
+     * (item-guide-prices.json; the live quote only when it has none), or its high alchemy value when
+     * it has neither (Wiki: Items Kept on Death; rsprox recording 430). Not the live quote first: a
+     * thin quote (an iron longsword's 1,000,000 against a 122 guide price) would take a kept slot. Never
      * the store value as such: a 35m pair of ranger boots has a store value of 200. An item that
      * cannot be alchemised (a fire cape, a dragon defender) still ranks by the alchemy value its
      * store value gives (60%), as it did before item-alch.json cleared those: the Wiki names no
@@ -413,7 +471,7 @@ export class PlayerDeathTask extends Task {
      */
     public static keepValue(item: Item): number {
         const definition = item.getDefinition();
-        if (definition.hasGrandExchangeValue()) return definition.getGrandExchangeValue();
+        if (definition.hasGuidePrice()) return definition.getGuidePrice();
         const alch = definition.getHighAlchValue();
         return alch > 0 ? alch : Math.floor(Math.max(0, definition.getValue()) * 0.6);
     }

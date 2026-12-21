@@ -51,7 +51,8 @@ gives the ticks still to wait (Araxxor times her brood's death and her health ba
 Venenatis and Spindel dismiss their brood five ticks after their own animation).
 A plugin that plays the death itself from `onNpcBeforeDeath` sets the event's `animateAtOnce`: the
 death task then animates on its first run even if the NPC was walking (the Alchemical Hydra, and
-Lucien in Temple of Ikov, who vanishes in smoke, the Mysterious Figure and Damien). The Nylocas
+Lucien in Temple of Ikov, who vanishes in smoke, the Mysterious Figure and Damien). The Hunllef sets it too:
+live plays its death animation with the killing hit, walking or not (`docs/gauntlet.md`). The Nylocas
 room also opts its small/big wave NPCs out: their existing room-owned effects and splits keep
 counting from the killing tick. Vasilias and Prinkipas retain the general movement wait, and
 Vasilias' room completes when he is actually removed. This preserves the room's existing timing;
@@ -68,7 +69,7 @@ writing).
 the current cache's ids. Two runs over the same transcripts write the same file. Regenerate it
 to pick up new captures; hand-set values in `npc-combat-defs.json` keep winning.
 
-Of the 37 hand-set `deathTicks` with captures, all match (33 before the kings' fix). The Dagannoth Kings' 5 had no capture
+Of the 41 hand-set `deathTicks` with captures, 40 match; the 37 that are not the Hunllef's all do (33 before the kings' fix). The one that differs is meant to: the Crystalline Hunllef's Ranged form (9022) was captured at 6 ticks, its death animation to its removal, and is set to 3, the ticks to its death form, which the Gauntlet then leaves in the world 3 more (`docs/gauntlet.md`). The Dagannoth Kings' 5 had no capture
 behind it and is now 2. Void Flare's was 2 against 15 captured deaths saying 3; the Yama recordings
 (4 kills, 37 flares killed, all removed 3 ticks after animation 12134) are the check it was waiting for, and it is now 3
 (`docs/yama.md`).

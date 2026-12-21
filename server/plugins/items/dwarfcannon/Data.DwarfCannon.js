@@ -17,6 +17,7 @@ const VARP = {
 const VARBIT = {
   WORLD: 1968, // mcannon_world
   SETUP_TIME: 2180, // mcannon_setuptime
+  BROKEN: 13672, // mcannon_decayed: bit 21 of varp 2903 (1 while broken, 0 once repaired or cleared)
   LOAD_X: 17870, // option_cannonballs_load_x
   BUSY: 12393,
 };
@@ -27,8 +28,9 @@ const VARBIT = {
 const WORLD = 301 % 128;
 const FIRING_FLAG = 1 << 20;
 
-const SOUND = { SETUP: 2876, TURN: 2877, FIRE: 1667, PICK_UP: 2581 };
+const SOUND = { SETUP: 2876, TURN: 2877, FIRE: 1667, REPAIR: 1770, PICK_UP: 2581 };
 const SETUP_ANIMATION = 827; // human_pickupfloor
+const REPAIR_ANIMATION = 6845; // professor_fixing_scope_screw_driver (captured)
 /** Ticks before each part goes down, from the click: base, stand, barrels, furnace (captured). */
 const SETUP_TICKS = [2, 2, 3, 3];
 
@@ -44,14 +46,14 @@ const PROJECTILE = {
   endHeight: 35,
   angle: 2,
   progress: 11,
-  /** Flight in cycles: the capture's shot north took 35, the one south-west 40. */
-  straightCycles: 35,
-  diagonalCycles: 40,
+  /** Flight in client cycles: 25 + 5 * Chebyshev distance from cannon centre to target south-west tile (captured). */
+  baseCycles: 25,
+  cyclesPerTile: 5,
 };
 
-/** 25 minutes set up, it breaks; 10 more unrepaired, it's gone (Wiki). */
-const BREAK_TICKS = 2500;
-const LOSE_TICKS = 3500;
+/** Breaks 2,490 ticks after furnace/repair (captured rsprox.com 84ffdbe8 t541->t3031; cache struct 341); gone 1,000 ticks later (cache struct 342). */
+const BREAK_TICKS = 2490;
+const LOSE_TICKS = 3490;
 
 /**
  * Where each direction fires: polygon offsets from the cannon's centre. These are
@@ -92,6 +94,6 @@ function inZone(direction, dx, dy) {
 }
 
 module.exports = {
-  DIRECTIONS, VARP, VARBIT, WORLD, FIRING_FLAG, SOUND, SETUP_ANIMATION, SETUP_TICKS,
+  DIRECTIONS, VARP, VARBIT, WORLD, FIRING_FLAG, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
   CAPACITY, MAX_HIT, RANGED_XP_PER_DAMAGE, PROJECTILE, BREAK_TICKS, LOSE_TICKS, ZONES, NO_CANNON_NPCS, inZone,
 };

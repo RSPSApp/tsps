@@ -156,6 +156,8 @@ function fakeNpc(id, x, y, z) {
     getHitpoints: () => npc.hitpoints,
     setFlag(flag) { npc.flags.add(flag); },
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; }, addSteps(tile) { npc.location = tile; } }),
+    teleports: [],
+    teleportInView(tile) { npc.location = tile; npc.teleports.push(tile); return npc; },
     performAnimation(animation) { npc.animations.push(animation.getId?.() ?? animation.id); },
     setPositionToFace() {},
     interacting: null,
@@ -192,6 +194,7 @@ function fakeApi() {
     onPlayerDisconnect: handler => { (hooks.disconnect ??= []).push(handler); },
     onCanAttack: (handler) => { (hooks.canAttackAll ??= []).push(handler); hooks.canAttack ??= handler; },
     onNpcHitModify: (handler) => { hooks.hitModify = handler; },
+    onNpcBeforeDeath: (handler) => { hooks.npcBeforeDeath = handler; },
     onNpcDeath: (handler) => { hooks.npcDeathHandler = handler; },
     registerWeaponProfile() {},
     registerRangedAmmoHandler() {},
@@ -324,10 +327,14 @@ function fakePlayer(name = 'Tester') {
         sendClientScript: (id, ...args) => { p.scripts.push([id, ...args]); return sender; },
         sendInterfaceScript: (id, args = []) => { p.scripts.push([id, ...args]); return sender; },
         sendCreationMenu: (menu) => { p.menu = menu; return sender; },
+        // As the engine's: whatever is open closes, the make menu and a message box with it.
+        sendInterfaceRemoval: () => { p.menu = null; p.statements.length = 0; return sender; },
+        sendQuickPrayersState: () => sender,
         sendInterface: (id) => { p.interfaces.push(id); return sender; },
         sendString: (text, uid) => { (p.strings ??= new Map()).set(uid, text); return sender; },
         sendSound: (id) => { (p.sounds ??= []).push(id); return sender; },
-        sendTypedMessage: (type, text) => { p.messages.push(text); return sender; },
+        sendSoundEffect: (id, loops, delay) => { (p.effects ??= []).push([id, delay]); return sender; },
+        sendTypedMessage: (type, text) => { p.messages.push(text); (p.typed ??= []).push([type, text]); return sender; },
       };
       return sender;
     },
@@ -912,6 +919,159 @@ test('the singing bowl follows the Wiki costs and upgrades worn gear in place', 
   }
 });
 
+const startBowl = (run) => run.map.getTemplateObjects(run.map.roomTile(run.map.room(run.map.start.x, run.map.start.y), 3, 12))[0];
+const SING_LINE = 'With the help of the crystal bowl, you sing a beautiful song and shape the crystals.';
+
+test('the singing bowl opens on a quantity of 1 and comes straight back after an item (issue 8878; rsprox 3276)', () => {
+  bindPrep();
+  const { player, run } = startedRun('Chorister', { random: seeded(33) });
+  try {
+    const items = Items.itemsFor('regular');
+    const bowl = startBowl(run);
+    player.inventory.resetItems();
+    player.inventory.adds(items.shards, 30);
+    interact('Singing Bowl', 'Sing-crystal', player, bowl);
+    const first = player.menu;
+    assert.equal(first.getOptions().lastAmount, 1, 'the quantity opens on 1, not on All');
+    assert.equal(first.getOptions().mode, 22, "clientscript 2046's first argument at the bowl");
+    assert.deepEqual(first.getItems(), [items.teleportCrystal, items.vial, items.helm[0], items.body[0], items.legs[0],
+      items.halberd[0], items.staff[0], items.bow[0], items.comboFish, items.escapeCrystal], "live's order");
+    player.sounds = []; player.typed = [];
+    first.execute(items.vial, 1);
+    assert.equal(player.inventory.getAmount(items.vial), 1);
+    assert.notEqual(player.menu, first, 'the menu is open again without another click on the bowl');
+    assert.equal(player.menu.getOptions().lastAmount, 1, 'and on 1 again');
+    assert.deepEqual(player.sounds, [8], 'synth 8 as the bowl makes something');
+    assert.deepEqual(player.typed, [[105, SING_LINE]], 'its line goes to the filterable channel');
+    // Several in a row from the menu that came back, until nothing more can be paid for.
+    player.menu.execute(items.vial, 1);
+    const last = player.menu;
+    last.execute(items.vial, 1);
+    assert.equal(player.inventory.getAmount(items.vial), 3);
+    assert.equal(player.inventory.getAmount(items.shards), 0);
+    assert.equal(player.menu, last, 'with nothing left to make it does not come back (Wiki, 8 August 2019)');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test("the bowl's largest quantity: free slots or paddlefish held, and what the shards pay for at 10 each (rsprox 3285)", () => {
+  bindPrep();
+  const { player, run } = startedRun('Counter', { random: seeded(34) });
+  try {
+    const items = Items.itemsFor('regular');
+    const bowl = startBowl(run);
+    const most = (shards, paddlefish, filler) => {
+      player.inventory.resetItems();
+      if (shards) player.inventory.adds(items.shards, shards);
+      if (paddlefish) player.inventory.adds(items.paddlefish, paddlefish);
+      if (filler) player.inventory.adds(items.grymLeaf, filler);
+      interact('Singing Bowl', 'Sing-crystal', player, bowl);
+      return player.menu.getOptions().maxAmount;
+    };
+    assert.equal(most(101, 0, 12), 10, '15 slots free, 101 shards: the shards cap it');
+    assert.equal(most(500, 0, 18), 9, '9 slots free');
+    assert.equal(most(500, 21, 2), 21, '4 slots free and 21 paddlefish: the fish count');
+    assert.equal(most(5, 0, 0), 1, 'never below 1');
+    assert.equal(most(0, 0, 0), 1);
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test('a bowl choice the player cannot pay for: the message box, then the menu again as it is continued (rsprox 3276)', () => {
+  bindPrep();
+  const { player, run } = startedRun('Pauper', { random: seeded(35) });
+  const items = Items.itemsFor('regular');
+  const bowl = startBowl(run);
+  player.inventory.resetItems();
+  interact('Singing Bowl', 'Sing-crystal', player, bowl);
+  const menu = player.menu;
+  player.statements.length = 0;
+  menu.execute(items.helm[0], 1);
+  assert.equal(player.menu, menu, 'no menu while the box is up');
+  assert.equal(player.statements.length, 1);
+  const box = player.statements[0].getDialogues();
+  assert.equal(box.get(0).getText(), 'You do not have the materials required to make that.');
+  box.get(1).send(player);
+  assert.ok(player.menu && player.menu !== menu, 'continuing the box brings the menu back');
+  assert.equal(player.menu.getOptions().lastAmount, 1, 'on 1 again');
+  const back = player.menu;
+  run.end('exit', { fade: false });
+  box.get(1).send(player);
+  assert.equal(player.menu, back, 'not once the run is over');
+});
+
+test('the bowl is out of reach once the timer drags the player to the Hunllef: its menu closes and a late choice makes nothing', () => {
+  bindPrep();
+  const items = Items.itemsFor('regular');
+  // The menu that came back after an item, then the box of a choice the player could not pay for.
+  for (const pending of ['menu', 'box']) {
+    const { player, run } = startedRun(`Latecomer-${pending}`, { random: seeded(36) });
+    try {
+      player.inventory.resetItems();
+      player.inventory.adds(items.shards, 30);
+      interact('Singing Bowl', 'Sing-crystal', player, startBowl(run));
+      player.menu.execute(items.vial, 1);
+      const open = player.menu;
+      player.statements.length = 0;
+      if (pending === 'box') open.execute(items.helm[0], 1);
+      const box = player.statements[0]?.getDialogues();
+      run.prepLeft = 1;
+      ticks(2);
+      assert.equal(run.stage, 'boss');
+      assert.ok(run.inArena(player.getLocation()), 'dragged into the boss room');
+      assert.equal(player.menu, null, 'the open menu closes with the move');
+      open.execute(items.vial, 1);
+      box?.get(1).send(player);
+      assert.equal(player.inventory.getAmount(items.vial), 1, 'nothing more is made');
+      assert.equal(player.inventory.getAmount(items.shards), 20, 'and nothing more is paid');
+      assert.equal(player.menu, null, 'nor does the menu come back');
+    } finally {
+      run.end('exit', { fade: false });
+    }
+  }
+});
+
+test('filling a vial: the tap sound and a filterable line with each (rsprox 3276 tick 10090)', () => {
+  bindPrep();
+  const { player, run } = startedRun('Filler', { random: seeded(36) });
+  try {
+    const items = Items.itemsFor('regular');
+    player.inventory.resetItems();
+    player.inventory.adds(items.vial, 2);
+    player.sounds = []; player.typed = [];
+    interact('Water Pump', 'Fill-from', player, null);
+    ticks(4);
+    assert.equal(player.inventory.getAmount(items.waterVial), 2);
+    assert.deepEqual(player.sounds, [2609, 2609]);
+    assert.deepEqual(player.typed, new Array(2).fill([105, 'You fill a crystal vial with water.']));
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test("what lies on the maze's floor lasts 18,000 ticks, not the usual 300 (issue 8878; rsprox 3276, 3285)", () => {
+  bindPrep();
+  const { Item } = require('../dist/game/model/Item');
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const { player, run } = startedRun('Dropper', { random: seeded(37) });
+  let dropped = null;
+  try {
+    assert.equal(player.getPrivateArea(), run.map, 'in the maze');
+    assert.equal(run.map.groundItemDespawnDelay(), 18000);
+    // A paddlefish dropped by the range, through the engine's own drop registration.
+    dropped = ItemOnGroundManager.registerLocation(player, new Item(Items.itemsFor('regular').paddlefish, 1), player.getLocation().clone());
+    assert.equal(dropped.getPrivateArea(), run.map);
+    assert.equal(dropped.getDespawnDelay(), 18000);
+    for (let tick = 0; tick < 3000; tick++) dropped.process();
+    assert.equal(dropped.isPendingRemoval(), false, 'still there after half an hour');
+  } finally {
+    if (dropped) ItemOnGroundManager.deregister(dropped);
+    run.end('exit', { fade: false });
+  }
+});
+
 test('an Egniol potion: water-filled vial, grym leaf, 10 shards ground to dust', () => {
   bindPrep();
   const { player, run } = startedRun('Brewer', { random: seeded(41) });
@@ -995,7 +1155,8 @@ test('every Gauntlet monster has its own animations, and the casters their proje
     }
   }
   assert.equal(NpcDefinition.forId(9033).getProjectileId(), 1701, 'the dragon breathes its own projectile');
-  assert.equal(NpcDefinition.forId(9048).getProjectileId(), 1606, 'the corrupted dark beast fires its own');
+  assert.equal(NpcDefinition.forId(9048).getProjectileId(), 1706, 'the corrupted dark beast fires its own (crystal_dark_beast_range_travel_hm, rsprox 3285 and 1158)');
+  assert.deepEqual({ ...NpcDefinition.forId(9048).getProjectileArc() }, { startHeight: 19, endHeight: 23.5, angle: 8, progress: 128 });
 });
 
 test('lit rooms hold monsters or their demi-boss, and the maze takes them with it', () => {
@@ -1027,6 +1188,98 @@ test('lit rooms hold monsters or their demi-boss, and the maze takes them with i
   run.end('exit', { fade: false });
   ticks(1);
   assert.ok(spawned.every((npc) => npc.removed), 'the monsters go with the maze');
+});
+
+test("a demi-boss appears on its room's pad, clear of the vines (issue 8878; rsprox 3276, 3285, 1158)", () => {
+  const api = bindHooks();
+  Shared.bind(api);
+  // Live's south-western tile by the room's template chunk Y and its turn: 27 spawns, 12 of the 16.
+  const LIVE = {
+    704: { 1: [4, 6], 2: [6, 8], 3: [8, 6] },
+    706: { 1: [6, 6], 2: [6, 6], 3: [6, 6] },
+    708: { 0: [7, 6], 2: [5, 6], 3: [6, 7] },
+    710: { 1: [7, 6], 2: [6, 5], 3: [5, 6] },
+  };
+  const SIZES = { bear: 3, dragon: 4, dark_beast: 3 };
+  const seen = new Set();
+  let dragonBehindVines = 0;
+  for (const corrupted of [false, true]) {
+    for (let seed = 1; seed <= 16; seed++) {
+      const { run } = startedRun(`Stalker${seed}${corrupted ? 'C' : ''}`, { corrupted, random: seeded(seed * 31) });
+      try {
+        const { map } = run;
+        const blocked = (tile) => (RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), map) & RegionManager.BLOCKED_MASK) !== 0;
+        for (const room of map.rooms.flat()) {
+          if (!room.demiBoss) continue;
+          run.lightRoom(room.gridX, room.gridY);
+          const [npc] = map.entities.filter((entity) => entity.isNpc?.() && map.roomAt(entity.getLocation()) === room);
+          const size = NpcDefinition.forId(npc.getId()).getSize();
+          assert.equal(size, SIZES[room.demiBoss], `${room.demiBoss} is ${SIZES[room.demiBoss]} tiles wide`);
+          const origin = map.roomTile(room, 0, 0);
+          const at = [npc.getLocation().getX() - origin.getX(), npc.getLocation().getY() - origin.getY()];
+          const where = `${room.demiBoss} in template ${room.template.chunkY} turned ${room.rotation}`;
+          for (let x = 0; x < size; x++) {
+            for (let y = 0; y < size; y++) assert.ok(!blocked(map.roomTile(room, at[0] + x, at[1] + y)), `${where} stands in scenery`);
+          }
+          const live = LIVE[room.template.chunkY]?.[room.rotation];
+          if (live) assert.deepEqual(at, live, where);
+          seen.add(`${room.template.chunkY}/${room.rotation}`);
+          // The reported room: vines run along x = 10, and the dragon stood in them at (7, 7).
+          if (room.demiBoss === 'dragon' && room.template.chunkY === 710 && room.rotation === 3) {
+            dragonBehindVines++;
+            assert.ok(blocked(map.roomTile(room, 10, 8)), 'the vines');
+            const shoots = (x, y) => RegionManager.canProjectileAttackBounds(map.roomTile(room, x, y), npc.getLocation(), 1, 1, size, size, map);
+            assert.equal(shoots(11, 8), false, 'no shot through the vines from behind them');
+            assert.equal(shoots(9, 8), true, 'a clear shot from its own side');
+          }
+        }
+      } finally {
+        run.end('exit', { fade: false });
+      }
+    }
+  }
+  assert.equal(seen.size, 16, 'every edge template at every turn');
+  assert.ok(dragonBehindVines > 0, 'the reported room came up');
+  // A room with no pad on record: the middle square (6, 6) when it is free, else the free square nearest it.
+  // A 4x4 always fits there, so wider squares stand in for a room whose middle is taken.
+  const far = (x, y) => Math.max(Math.abs(x - 6), Math.abs(y - 6));
+  let middleTaken = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    const { run } = startedRun(`StalkerFallback${seed}`, { random: seeded(seed * 31) });
+    try {
+      const { map } = run;
+      for (const room of map.rooms.flat()) {
+        if (!room.demiBoss) continue;
+        run.lightRoom(room.gridX, room.gridY);
+        for (const size of [4, 5, 6]) {
+          const free = (x, y) => {
+            for (let dx = 0; dx < size; dx++) {
+              for (let dy = 0; dy < size; dy++) {
+                const tile = map.roomTile(room, x + dx, y + dy);
+                if (RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), map) & RegionManager.BLOCKED_MASK) return false;
+              }
+            }
+            return true;
+          };
+          // Every square of that size clear of the room's walls and doorways (tiles 3 to 12).
+          let nearest = Infinity;
+          for (let x = 3; x + size - 1 <= 12; x++) {
+            for (let y = 3; y + size - 1 <= 12; y++) if (free(x, y)) nearest = Math.min(nearest, far(x, y));
+          }
+          if (nearest === Infinity) continue;
+          const spot = Monsters.demiSpot(map, { ...room, template: { ...room.template, chunkY: -1 } }, size);
+          const where = `${size}x${size} in template ${room.template.chunkY} turned ${room.rotation}`;
+          assert.ok(free(spot.x, spot.y), `a free square (${where})`);
+          assert.equal(far(spot.x, spot.y), nearest, `the nearest one to the middle (${where})`);
+          if (size === 4) assert.equal(nearest, 0, `a demi-boss fits the middle (${where})`);
+          if (nearest > 0) middleTaken++;
+        }
+      }
+    } finally {
+      run.end('exit', { fade: false });
+    }
+  }
+  assert.ok(middleTaken > 0, 'a room whose middle is taken came up');
 });
 
 test('drops follow the Wiki: a frame from the first weak kill, demi-bosses their missing component', () => {
@@ -1114,7 +1367,7 @@ test('the Hunllef waits in its room and fights once the boss phase starts', () =
     assert.ok(fight.npc.flags.has('combat:no-retaliate'));
     assert.equal(run.map.roomAt(fight.npc.getLocation()), run.map.room(3, 3));
     ticks(3);
-    assert.ok(player.damage.length >= 1 || fight.attacks >= 1, 'it attacks');
+    assert.ok(fight.attacks >= 1, 'it attacks');
   } finally {
     run.end('exit', { fade: false });
   }
@@ -1165,6 +1418,34 @@ test('its max hit follows the armour tier and the protection prayer (Wiki)', () 
   }
 });
 
+test("its shot reads the protection prayer up as the attack's tick ends, not as it lands (rsprox 3276, 3285)", () => {
+  const { player, run, fight } = bossRun('Flicker', { corrupted: false });
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES;
+  try {
+    fight.stop(); // only these attacks
+    fight.random = () => 0.999;
+    fight.style = 'ranged';
+    const shot = (clicks) => {
+      player.damage.length = 0;
+      fight.standardAttack(player);
+      clicks();
+      return player.damage;
+    };
+    // Up the tick after it fired, though before it lands: live did full damage (5 of 7 shots, the others 0 and 1).
+    assert.deepEqual(shot(() => { ticks(1); player.prayers[missiles] = true; ticks(10); }), [Hunllef.MAX_HIT.regular.unprayed[0]],
+      'a prayer up the tick after does not protect');
+    // Up on its own tick: the players' turns come after the fight's, so the click is taken after the attack. Live: 7 of 7 protected.
+    player.prayers[missiles] = false;
+    assert.deepEqual(shot(() => { player.prayers[missiles] = true; ticks(10); }), [Hunllef.MAX_HIT.regular.prayed[0]],
+      "a prayer up on the attack's own tick protects");
+    // Up as its tick ended, down before it lands: still protected.
+    assert.deepEqual(shot(() => { ticks(1); player.prayers[missiles] = false; ticks(10); }), [Hunllef.MAX_HIT.regular.prayed[0]],
+      'a prayer dropped after its tick still protects');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('hits it protects against do nothing; the 6th off-prayer hit changes its prayer', () => {
   const { run, fight } = bossRun('Switcher');
   try {
@@ -1199,47 +1480,435 @@ test('a hit that bypasses protection prayers goes through its prayer (issue 5037
   }
 });
 
-test('tornadoes: 1 / 2 / 3 (corrupted 2 / 3 / 4) by its hitpoints, for 20 ticks', () => {
+/** Area sounds played while `action` runs. */
+function areaSoundsDuring(action) {
+  const Sounds = PluginManager.getCoreApi().Sounds, original = Sounds.playAreaSound, played = [];
+  Sounds.playAreaSound = (options) => played.push(options);
+  try { action(); } finally { Sounds.playAreaSound = original; }
+  return played;
+}
+
+/** A boss fight with the player three tiles south of the Hunllef and its hitpoints full. */
+function duel(name, options = {}) {
+  const started = bossRun(name, options);
+  const { player, fight } = started;
+  fight.npc.hitpoints = Hunllef.HITPOINTS[fight.mode];
+  player.moveTo(fight.npc.getLocation().transform(2, -3));
+  return started;
+}
+
+test('the fight opens 3 ticks after the barrier, with an attack every 5 ticks (rsprox 3276, 3285)', () => {
+  const { player, run, fight } = duel('Opener');
+  try {
+    fight.nextSummon = Infinity;
+    const attackTicks = [];
+    const attack = fight.attack.bind(fight);
+    fight.attack = (target) => { attackTicks.push(fight.ticks); attack(target); };
+    ticks(13);
+    assert.deepEqual(attackTicks, [3, 8, 13]);
+    assert.equal(player.damage.length >= 1, true, 'its shots land');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test('its shots: projectile, sounds, impact and the hit as the shot lands (rsprox 3276, 3285)', (t) => {
+  // The projectiles as they are sent: [spotanim, start and end in client cycles], and the last one whole.
+  const shots = [];
+  let sent = null;
+  t.mock.method(PluginManager.getCoreApi().Projectile.prototype, 'sendProjectile', function () {
+    sent = this;
+    shots.push([this.projectileId, this.delay, this.speed]);
+  });
   for (const corrupted of [false, true]) {
-    const { player, run, fight } = bossRun(corrupted ? 'StormC' : 'Storm', { corrupted });
+    const { player, run, fight } = duel(corrupted ? 'TargetC' : 'Target', { corrupted });
     try {
-      const max = Hunllef.HITPOINTS[corrupted ? 'corrupted' : 'regular'];
-      const counts = [];
-      for (const hp of [max, Math.floor(max / 2), Math.floor(max / 4)]) {
-        fight.npc.hitpoints = hp;
-        fight.stop();
-        fight.summonTornadoes(player);
-        counts.push(fight.tornadoes.length);
-      }
-      assert.deepEqual(counts, corrupted ? [2, 3, 4] : [1, 2, 3]);
-      for (let i = 0; i < 21; i++) fight.tickTornadoes(player);
-      assert.equal(fight.tornadoes.length, 0, 'gone after 20 ticks');
+      fight.stop(); // only these attacks
+      fight.nextSummon = Infinity;
+      fight.turnOffPrayers = (target) => target.prayers.fill(false);
+      const ids = Hunllef.SPOTANIM[fight.mode];
+      assert.deepEqual(ids, corrupted
+        ? { ranged: 1712, magic: 1708, magicImpact: 1710, disable: 1714, disableImpact: 1716, tornadoHit: 1718 }
+        : { ranged: 1711, magic: 1707, magicImpact: 1709, disable: 1713, disableImpact: 1715, tornadoHit: 1717 });
+      // Three tiles from its nearest tile: the shot lands 49 + 3 x 5 client cycles on, two ticks.
+      const shot = (style, disableAt) => {
+        Object.assign(fight, { style, disableAt, attacks: 0 });
+        shots.length = 0; player.effects = []; player.graphics.length = 0; player.damage.length = 0; player.messages.length = 0;
+        fight.standardAttack(player);
+        assert.equal(fight.npc.animations.at(-1), 8419);
+        ticks(1);
+        assert.equal(player.damage.length, 0, 'not before the shot lands');
+        ticks(1);
+        assert.equal(player.damage.length, 1, 'the hit lands with the shot');
+        return { shots: [...shots], effects: player.effects, impact: player.graphics.map((g) => [g.getId(), g.getDelay(), g.getHeight()]) };
+      };
+      assert.deepEqual(shot('ranged', -1), { shots: [[ids.ranged, 19, 64]], effects: [[4161, 2], [1965, 6]], impact: [] });
+      // From the middle of its south side to the player, at live's heights and curve.
+      assert.ok(sent.start.equals(fight.npc.getLocation().transform(2, 0)), 'it leaves from its tile nearest the player');
+      assert.ok(sent.end.equals(player.getLocation()));
+      assert.deepEqual([sent.startHeight, sent.endHeight, sent.angle, sent.progress], [53.5, 31, 18, 0]);
+      assert.deepEqual(shot('magic', -1), { shots: [[ids.magic, 19, 64]], effects: [[4154, 2], [222, 6], [223, 64]], impact: [[ids.magicImpact, 64, 124]] });
+      assert.ok(!player.messages.some((line) => /disabled/.test(line)));
+      // The prayer-disabling attack: its own sounds (issue 8878), and the prayers go as it lands.
+      player.prayers[PrayerHandler.PROTECT_FROM_MAGIC] = true;
+      assert.deepEqual(shot('magic', 0), { shots: [[ids.disable, 19, 64]], effects: [[4154, 2], [134, 6], [135, 64]], impact: [[ids.disableImpact, 64, 124]] });
+      assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MAGIC], false);
+      assert.deepEqual(player.messages, ['<col=ef1020>Your prayers have been disabled!</col>']);
     } finally {
       run.end('exit', { fade: false });
     }
   }
 });
 
-test('floor tiles turn blue, then orange, and orange ones hurt', () => {
-  const { player, run, fight } = bossRun('Dancer');
+test('a style change is heard: the growl 3 ticks after the third attack, the transition 2 after the fourth (issue 8878)', () => {
+  const { player, run, fight } = duel('Listener');
   try {
-    fight.stop();
-    fight.ticks = 100;
-    fight.startPattern();
-    const [key, tile] = [...fight.floor][0];
-    assert.ok(key);
-    const spot = fight.arenaTile(tile.x, tile.y);
-    const floor = () => run.map.getObjects().find((o) => o.getType() === 22 && o.getLocation().equals(spot))?.getId();
-    assert.equal(floor(), 36150, 'blue');
-    player.moveTo(spot);
-    player.damage.length = 0;
-    while (fight.ticks < tile.orangeAt) { fight.ticks++; fight.tickFloor(player); }
-    assert.equal(floor(), 36151, 'orange');
-    assert.ok(player.damage.length >= 1 && player.damage.every((d) => d >= 10 && d <= 20), 'orange tiles hurt 10-20');
-    while (fight.floor.size) { fight.ticks++; fight.tickFloor(player); }
-    assert.equal(floor(), 36149, 'back to the plain floor');
+    fight.nextSummon = Infinity;
+    const heard = {}, animated = {};
+    for (let tick = 1; tick <= 41; tick++) {
+      player.effects = [];
+      const before = fight.npc.animations.length;
+      ticks(1);
+      heard[tick] = player.effects;
+      animated[tick] = fight.npc.animations.slice(before);
+    }
+    // Ranged attacks on ticks 3, 8, 13 and 18; Magic ones on 23, 28, 33 and 38.
+    assert.deepEqual(heard[16], [[6997, 0]], 'the growl before it turns to Magic');
+    assert.deepEqual(heard[20], [[6994, 0], [6994, 0]], 'the transition sound, sent twice');
+    assert.deepEqual(animated[20], [8754], 'and its turn to Magic');
+    assert.equal(fight.style, 'ranged', 'back on Ranged after the eighth');
+    assert.deepEqual(heard[36], [[6996, 0]], 'the growl before it turns to Ranged');
+    assert.deepEqual(heard[40], [[6994, 0], [6994, 0]]);
+    assert.deepEqual(animated[40], [8755]);
+    for (const tick of [14, 15, 17, 19, 21, 22]) assert.deepEqual(heard[tick], [], `nothing on tick ${tick}`);
   } finally {
     run.end('exit', { fade: false });
+  }
+});
+
+test('a Magic run holds at most one prayer-disabling attack, four runs in five, at any of its four attacks (rsprox 3276, 3285, 1158)', () => {
+  const { player, run, fight } = duel('Faithful');
+  try {
+    fight.stop();
+    fight.nextSummon = Infinity;
+    const fired = [];
+    fight.shoot = (target, id) => fired.push(id);
+    const magicRun = (roll) => {
+      Object.assign(fight, { style: 'ranged', attacks: 3, random: () => roll });
+      fight.attack(player); // the Ranged run's last attack decides the Magic run to come
+      fired.length = 0;
+      for (let i = 0; i < 4; i++) fight.attack(player);
+      return fired.map((id) => (id === 1713 ? 'disable' : id === 1707 ? 'magic' : id));
+    };
+    assert.equal(Hunllef.DISABLE_RUN_CHANCE, 0.8);
+    assert.deepEqual(magicRun(0), ['disable', 'magic', 'magic', 'magic']);
+    assert.deepEqual(magicRun(0.5), ['magic', 'magic', 'disable', 'magic']);
+    assert.deepEqual(magicRun(0.79), ['magic', 'magic', 'magic', 'disable']);
+    assert.deepEqual(magicRun(0.8), ['magic', 'magic', 'magic', 'magic'], 'one run in five has none');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test('the summon: first at its 6th to 11th attack, then 9 to 14 on, never a style\'s last attack (rsprox 3276, 3285, 1158)', () => {
+  const firsts = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const { player, run, fight } = duel(`Caller${seed}`, { random: seeded(seed * 977) });
+    try {
+      fight.stop();
+      fight.shoot = () => {};
+      const summons = [];
+      fight.summonTornadoes = () => summons.push(fight.attacks + 1);
+      for (let i = 0; i < 80; i++) fight.attack(player);
+      assert.ok(summons.length >= 5);
+      firsts.add(summons[0]);
+      // An 8th-attack summon waits for the 9th, as any due on a style's 4th attack does.
+      assert.ok([6, 7, 9, 10, 11].includes(summons[0]), `first at ${summons[0]}`);
+      assert.ok(summons.every((attack) => attack % 4 !== 0), `never a 4th: ${summons}`);
+      for (let i = 1; i < summons.length; i++) {
+        const gap = summons[i] - summons[i - 1];
+        assert.ok(gap >= 9 && gap <= 15, `gap ${gap}`);
+      }
+      assert.equal(fight.attacks, 80, 'the summon is one of the four attacks before a switch');
+    } finally {
+      run.end('exit', { fade: false });
+    }
+  }
+  assert.ok(firsts.size >= 3, `the first varies: ${[...firsts]}`);
+});
+
+test('tornadoes: 1 / 2 / 3 (corrupted 2 / 3 / 4) by its hitpoints, 3 ticks after the summon, for 20 ticks', () => {
+  for (const corrupted of [false, true]) {
+    const { player, run, fight } = duel(corrupted ? 'StormC' : 'Storm', { corrupted });
+    try {
+      const max = Hunllef.HITPOINTS[fight.mode];
+      const counts = [];
+      for (const hp of [max, Math.floor(max / 2), Math.floor(max / 4)]) {
+        fight.npc.hitpoints = hp;
+        fight.stop();
+        player.effects = [];
+        fight.summonTornadoes(player);
+        assert.equal(fight.npc.animations.at(-1), 8418);
+        assert.deepEqual(player.effects, [[4180, 0], [3752, 60], [975, 65]]);
+        ticks(2);
+        assert.equal(fight.tornadoes.length, 0, 'not for 3 ticks');
+        ticks(1);
+        counts.push(fight.tornadoes.length);
+      }
+      assert.deepEqual(counts, corrupted ? [2, 3, 4] : [1, 2, 3]);
+      assert.ok(fight.tornadoes.every((tornado) => tornado.npc.getId() === (corrupted ? 9039 : 9025)));
+      // One catches the player: the hit, its graphic on them and the area sound on their tile.
+      player.moveTo(fight.tornadoes[0].npc.getLocation());
+      player.damage.length = 0; player.graphics.length = 0;
+      const played = areaSoundsDuring(() => fight.tickTornadoes(player));
+      assert.ok(player.damage.length >= 1);
+      assert.equal(player.graphics[0].getId(), corrupted ? 1718 : 1717);
+      const here = player.getLocation();
+      assert.deepEqual(played.map((sound) => [sound.soundId, sound.x, sound.y, sound.radius]), new Array(player.damage.length).fill([4114, here.getX(), here.getY(), 16]));
+      for (let i = 0; i < 20; i++) fight.tickTornadoes(player);
+      assert.equal(fight.tornadoes.length, 0, 'gone after 20 ticks');
+      // A summon as the player dies: the fight is over, so none appear beside them.
+      fight.summonTornadoes(player);
+      player.hp = 0;
+      ticks(3);
+      assert.equal(fight.tornadoes.length, 0, 'none once the player is dead');
+      player.hp = 99;
+    } finally {
+      run.end('exit', { fade: false });
+    }
+  }
+});
+
+test('a tornado moves a tile a tick by in-view teleports, and holds its tile the tick it hits (rsprox 3276, 3285)', () => {
+  const { player, run, fight } = duel('Chased', { corrupted: true });
+  try {
+    fight.stop();
+    fight.summonTornadoes(player);
+    ticks(3);
+    const [tornado] = fight.tornadoes;
+    const { npc } = tornado;
+    for (const other of fight.tornadoes.slice(1)) other.left = -1; // just the one
+    // 03285 tick 3256: added at (1970, 5688) with the player 3 east and 3 north; diagonal steps, one a tick.
+    npc.location = player.getLocation().transform(-3, -3);
+    fight.tickTornadoes(player);
+    fight.tickTornadoes(player);
+    assert.deepEqual(npc.teleports.map((tile) => [tile.getX() - player.getLocation().getX(), tile.getY() - player.getLocation().getY()]), [[-2, -2], [-1, -1]]);
+    // 03285 ticks 3270-3272: it ended a tick on the player's tile, hurt them and stayed though they stepped off; then it chased again.
+    npc.location = player.getLocation();
+    player.damage.length = 0;
+    const was = npc.location;
+    fight.tickTornadoes(player);
+    player.moveTo(player.getLocation().transform(0, -2));
+    assert.equal(player.damage.length, 1, 'it hurts them');
+    assert.equal(npc.location, was, 'and holds its tile that tick');
+    fight.tickTornadoes(player);
+    assert.deepEqual([npc.location.getX() - was.getX(), npc.location.getY() - was.getY()], [0, -1], 'then chases again');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test('the stomp: its line and sounds at once, the damage 2 ticks on (rsprox 3276)', () => {
+  const { player, run, fight } = duel('Underfoot');
+  try {
+    fight.stop();
+    player.moveTo(fight.npc.getLocation().transform(1, 1));
+    player.effects = []; player.damage.length = 0; player.messages.length = 0;
+    fight.attack(player);
+    assert.equal(fight.npc.animations.at(-1), 8420);
+    assert.deepEqual(player.effects, [[4180, 0], [3752, 60]]);
+    assert.deepEqual(player.messages, ["You're trampled beneath the Hunllef."]);
+    ticks(1);
+    assert.equal(player.damage.length, 0);
+    ticks(1);
+    assert.equal(player.damage.length, 1);
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test('the floor: blue for 8 / 6 / 4 ticks (corrupted 7 / 5 / 3), the first a tick more, orange for twice that, then the next at once', () => {
+  for (const corrupted of [false, true]) {
+    const { player, run, fight } = duel(corrupted ? 'DancerC' : 'Dancer', { corrupted });
+    try {
+      fight.stop();
+      const max = Hunllef.HITPOINTS[fight.mode];
+      const warn = Hunllef.WARN_TICKS[fight.mode];
+      assert.deepEqual(warn, corrupted ? [7, 5, 3] : [8, 6, 4]);
+      const plain = Hunllef.IDS[fight.mode].floor;
+      const look = (tile) => run.map.getObjects().find((o) => o.getType() === 22 && o.getLocation().equals(fight.arenaTile(tile.x, tile.y)))?.getId();
+      const step = () => { fight.ticks++; fight.tickFloor(player); };
+      /** Steps a pattern through: [ticks it was blue, ticks it was orange]. */
+      const cycle = () => {
+        const pattern = fight.pattern, tile = [...fight.floor.values()][0];
+        let blue = 0, orange = 0;
+        assert.equal(look(tile), plain + 1, 'blue');
+        while (pattern.state === 'blue') { step(); blue++; }
+        assert.equal(look(tile), plain + 2, 'orange');
+        while (fight.pattern === pattern) { step(); orange++; }
+        assert.notEqual(look(tile), plain + 2, 'no longer orange');
+        return [blue, orange];
+      };
+      player.moveTo(run.map.roomTile(run.map.room(3, 3), 0, 0)); // off the arena
+      fight.ticks = 100;
+      fight.nextPattern = 107;
+      const room = run.map.roomTile(run.map.room(3, 3), 8, 8);
+      const played = areaSoundsDuring(() => {
+        for (let i = 0; i < 6; i++) step();
+        assert.equal(fight.pattern, null, 'the floor starts 7 ticks into the fight');
+        step();
+        assert.deepEqual(cycle(), [warn[0] + 1, warn[0] * 2], 'the first pattern');
+      });
+      assert.deepEqual(played.map((sound) => [sound.soundId, sound.x, sound.y, sound.radius]),
+        new Array(3).fill([1315, room.getX(), room.getY(), 16]), 'the floor sound as a pattern starts, as it turns orange, and as the next starts');
+      assert.equal(fight.pattern.state, 'blue', 'the next pattern is already down');
+      assert.deepEqual(cycle(), [warn[0], warn[0] * 2], 'later ones have no extra tick');
+      fight.npc.hitpoints = Math.floor(max / 2);
+      assert.deepEqual(cycle(), [warn[1], warn[1] * 2]);
+      fight.npc.hitpoints = Math.floor(max / 4);
+      assert.deepEqual(cycle(), [warn[2], warn[2] * 2]);
+      // It speeds up part-way: a pattern laid above two thirds turns as soon as the faster time is up.
+      fight.npc.hitpoints = max;
+      const slow = fight.pattern;
+      for (let i = 0; i < warn[2]; i++) step();
+      assert.equal(slow.state, 'blue');
+      fight.npc.hitpoints = Math.floor(max / 4);
+      step();
+      assert.equal(slow.state, 'orange');
+      // Orange tiles hurt 10-20 a tick; blue ones do not.
+      while (fight.pattern === slow || fight.pattern.state !== 'blue') step();
+      const tile = [...fight.floor.values()][0];
+      player.moveTo(fight.arenaTile(tile.x, tile.y));
+      player.damage.length = 0;
+      step();
+      assert.equal(player.damage.length, 0, 'blue is a warning');
+      while (fight.pattern.state === 'blue') step();
+      assert.equal(player.damage.length, 0, 'nor does the tick it turns orange');
+      step();
+      assert.equal(player.damage.length, 1, 'it hurts a player who ended the last tick on it');
+      assert.ok(player.damage[0] >= 10 && player.damage[0] <= 20, 'orange tiles hurt 10-20');
+      fight.stop();
+      assert.equal(fight.pattern, null);
+    } finally {
+      run.end('exit', { fade: false });
+    }
+  }
+});
+
+test("the floor patterns are live's sets: squares, bands and rings by its hitpoints (rsprox 3276, 3285)", () => {
+  const sizes = Hunllef.PATTERNS.map((set) => set.map((tiles) => tiles.length));
+  assert.deepEqual(sizes, [
+    new Array(8).fill(36),
+    [36, 36, 36, 36, 48, 48, 48, 48, 72, 72],
+    [64, 64, 52, 80, 36],
+  ]);
+  for (const tiles of Hunllef.PATTERNS.flat()) {
+    assert.ok(tiles.every(([x, y]) => x >= 0 && y >= 0 && x < 12 && y < 12), 'inside the 12x12 arena');
+    assert.equal(new Set(tiles.map(([x, y]) => `${x},${y}`)).size, tiles.length, 'no tile twice');
+  }
+});
+
+test("the Hunllef's death sound (4167) is its definition's, with its hit sound", () => {
+  new NpcDefinitionLoader().load();
+  for (const id of [9021, 9022, 9023, 9035, 9036, 9037]) assert.equal(NpcDefinition.forId(id).getDeathSound(), 4167, String(id));
+});
+
+test('the Hunllef\'s death: its death form, the times a tick later, the lobby and the reward line 3 ticks on (rsprox 3285)', () => {
+  for (const corrupted of [false, true]) {
+    const { player, fight } = bossRun(corrupted ? 'Requiem' : 'Elegy', { corrupted });
+    fight.npc.hitpoints = 0;
+    const event = { npc: fight.npc, npcId: fight.npc.getId(), killer: player, remains: null };
+    const api = Shared.api();
+    const emit = api.emitCustomEvent;
+    api.emitCustomEvent = (name, payload) => {
+      if (name === 'gauntlet:end') player.messages.push('<gauntlet:end>');
+      return emit?.call(api, name, payload);
+    };
+    try {
+      const before = player.messages.length;
+      hooks.npcDeathHandler(event);
+      assert.equal(fight.npc.transform, corrupted ? 9038 : 9024, 'crystal_hunllef_death');
+      assert.equal(fight.npc.animations.at(-1), 8422, 'hunllef_death_part_b');
+      assert.equal(fight.npc.headIcon, -1, 'no prayer overhead');
+      assert.deepEqual(event.remains, { ticks: 3 }, 'it stays 3 ticks more');
+      assert.equal(player.messages.length, before, 'nothing is said yet');
+      ticks(1);
+      const said = player.messages.slice(before);
+      assert.ok(said[0].startsWith(corrupted ? 'Corrupted challenge duration:' : 'Challenge duration:'), said[0]);
+      assert.ok(said[1].startsWith('Preparation time:'), said[1]);
+      assert.ok(said[2].includes('completion count is'), said[2]);
+      assert.equal(said[3], '<gauntlet:end>', 'what the kill completes is told after the times');
+      assert.ok(!said.includes('Your reward awaits you in the nearby chest.'), 'the reward line waits for the lobby');
+      ticks(2);
+      assert.notEqual(player.getLocation().getX(), 3032, 'still in the Hunllef\'s room');
+      ticks(1);
+      assert.equal(player.getLocation().getX(), 3032, 'the lobby 3 ticks after the times');
+      assert.equal(player.messages.at(-1), 'Your reward awaits you in the nearby chest.');
+    } finally {
+      api.emitCustomEvent = emit;
+    }
+  }
+  // Its death delay ends 3 ticks after its death animation starts, whichever prayer it shows.
+  new NpcDefinitionLoader().load();
+  for (const id of [9021, 9022, 9023, 9035, 9036, 9037]) assert.equal(NpcDefinition.forId(id).getDeathTicks(), 3, String(id));
+});
+
+test("the Hunllef's death through the engine's death task: its animation the tick after the hit though it was mid-step, the same for every prayer form (rsprox 3285)", (t) => {
+  new NpcDefinitionLoader().load();
+  const { NPC } = require('../dist/game/entity/impl/npc/NPC');
+  const { World } = require('../dist/game/World');
+  const { NPCDeathTask } = require('../dist/game/task/impl/NPCDeathTask');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const core = PluginManager.getCoreApi();
+  const heard = [];
+  t.mock.method(core.Sounds, 'sendSound', (listener, sound) => heard.push(sound.getId?.() ?? sound.id));
+  const removals = World.getRemoveNPCQueue();
+  const queued = removals.length;
+  t.after(() => removals.splice(queued));
+  for (const id of [9021, 9022, 9023, 9035, 9036, 9037]) {
+    const corrupted = id >= 9035;
+    const { player, fight } = bossRun(`Coda${id}`, { corrupted });
+    // The plugin's hooks as the engine calls them, and the engine's own NPC in the stand-in's place.
+    t.mock.method(PluginManager, 'emitNpcBeforeDeath', (event) => { hooks.npcBeforeDeath(event); return event.preventDeath === true; });
+    t.mock.method(PluginManager, 'emitNpcDeath', (event) => hooks.npcDeathHandler(event));
+    const npc = new NPC(id, fight.npc.getLocation());
+    npc.setRegistered(true);
+    npc.__gauntletHunllef = fight;
+    fight.npc = npc;
+    const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const killer = new Player(new PlayerSession(channel));
+    killer.setIndex(9810);
+    killer.setUsername('codakiller');
+    killer.setRegistered(true);
+    killer.setAttribute('bot-skip-persistence', true);
+    killer.setLocation(npc.getLocation().transform(2, -3));
+    try {
+      npc.getCombat().addDamage(killer, 8);
+      // It took a step on the killing tick: another NPC's death would wait 3 ticks for it to stand still.
+      t.mock.method(npc.getMovementQueue(), 'getLastMoveCycle', () => World.getProcessCycle());
+      assert.equal(NPCDeathTask.ticksUntilAnimation(npc), 3);
+      heard.length = 0;
+      npc.setHitpoints(0);
+      npc.appendDeath();
+      const on = {};
+      const first = (key, tick, seen) => { if (seen && on[key] === undefined) on[key] = tick; };
+      for (let tick = 1; tick <= 8; tick++) {
+        TaskManager.process();
+        first('animation', tick, npc.getAnimation()?.getId() === 8421);
+        first('sound', tick, heard.includes(4167));
+        first('form', tick, npc.getNpcTransformationId() === (corrupted ? 9038 : 9024) && npc.getAnimation()?.getId() === 8422);
+        first('times', tick, player.messages.some((line) => line.includes('hallenge duration:')));
+        first('gone', tick, removals.includes(npc));
+        first('lobby', tick, player.getLocation().getX() === 3032);
+      }
+      assert.deepEqual(on, { animation: 1, sound: 1, form: 4, times: 5, gone: 7, lobby: 8 }, `npc ${id}`);
+      assert.equal(heard.filter((sound) => sound === 4167).length, 1, 'its death sound once');
+    } finally {
+      World.unregisterNpcPosition(npc);
+      npc.setRegistered(false);
+      killer.setRegistered(false);
+      TaskManager.cancelTasks(killer);
+    }
   }
 });
 
@@ -1261,6 +1930,107 @@ test('the Gauntlet weapons: staff max hits by tier, the bows need no arrows', ()
   const { RangedWeapon, Ammunition } = require('../dist/game/content/combat/ranged/RangedData');
   for (const id of [23901, 23902, 23903, 23855, 23856, 23857]) {
     assert.equal(RangedWeapon.getSelfAmmo(id), Ammunition.GAUNTLET_BOW, `${id} fires without arrows`);
+  }
+});
+
+/** A monster (or with `player`, a caster) standing at (x, y) on the Gauntlet's floor, `size` tiles wide. */
+function standing(x, y, size = 1, player = false) {
+  const location = new Location(x, y, 1);
+  return { getLocation: () => location, getSize: () => size, isPlayer: () => player, isNpc: () => !player, getPrivateArea: () => null };
+}
+
+test("the Gauntlet staff's shot is live's: 51 cycles out, 46 + 10 a tile to the nearest tile, the splat as it lands (rsprox 3276, 3285, 1158)", () => {
+  const from = standing(1979, 5692, 1, true);
+  // 03285 tick 3225: from (1979, 5692) at the Hunllef on (1977, 5684), 4 tiles to its nearest: cycle 86, the splat 3 ticks on,
+  // so queued 2 out: a hit on an NPC shows a tick after its delay, on the NPC's turn (CombatFactory.hitProcessingDelay).
+  assert.equal(Weapons.landingCycle(from, standing(1977, 5684, 5)), 86);
+  assert.equal(Weapons.hitDelay(from, standing(1977, 5684, 5)), 2);
+  // The spider (1x1): 56 / 66 / 76 / 86 at 1-4 tiles; next to it, as next to a rat, bat or scorpion, 56.
+  assert.deepEqual([1, 2, 3, 4].map((tiles) => Weapons.landingCycle(from, standing(1979 + tiles, 5692))), [56, 66, 76, 86]);
+  assert.deepEqual([1, 2, 3, 4, 7].map((tiles) => Weapons.hitDelay(from, standing(1979 + tiles, 5692)) + 1), [2, 3, 3, 3, 4],
+    'the splat ceil(landing / 30) ticks after the cast: 56 -> 2, 66-86 -> 3, 116 -> 4 (17 of 19 live casts)');
+  for (let tiles = 1; tiles <= 10; tiles++) {
+    const target = standing(1979 + tiles, 5692);
+    assert.equal(Weapons.hitDelay(from, target) + 1, Math.ceil(Weapons.landingCycle(from, target) / 30), `the splat as it lands, ${tiles} tiles`);
+  }
+  assert.equal(Weapons.landingCycle(from, standing(1977, 5690, 5)), 56, 'under its body counts as one tile');
+  assert.equal(Weapons.landingCycle(from, standing(1989, 5692)), 146, 'ten tiles');
+});
+
+/** A real player wielding the perfected corrupted staff, at (x, y) on the Gauntlet's floor. */
+function staffCaster(t, x, y) {
+  const core = Shared.core();
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername('staffcast'); p.setAttribute('bot-skip-persistence', true);
+  assert.equal(core.World.getPlayers().add(p), true);
+  p.setLocation(new Location(x, y, 1));
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(23854, 1));
+  t.after(() => { core.TaskManager.cancelTasks(p); core.World.getPlayers().removes(p); });
+  return p;
+}
+
+test("the Gauntlet staff's cast goes out as live's: heights 92 -> 60 on the wire, angle 16, progress 64, synth 178 (rsprox 3285)", (t) => {
+  const { PacketSender } = require('../dist/net/packet/PacketSender');
+  const caster = staffCaster(t, 1979, 5692);
+  const spell = Weapons.spellFor(caster);
+  const target = standing(1977, 5684, 5);
+  const projectile = spell.castProjectile(caster, target);
+  const sent = [];
+  const sender = new PacketSender({ getSession: () => ({ sendClientPacket: (packet) => { sent.push(packet); return true; } }) });
+  const timing = projectile.getTiming();
+  sender.sendProjectile(caster.getLocation(), target.getLocation(), 0, timing.endCycleOffset, projectile.projectileId,
+    projectile.startHeight, projectile.endHeight, null, timing.startCycleOffset, projectile.angle, projectile.progress);
+  const packet = sent[0].subarray(sent[0].length - 29);
+  assert.deepEqual([packet.readUInt16BE(7), packet.readUInt16BE(14), packet[16], packet.readUInt16BE(17), packet.readUInt16BE(19), packet.readUInt16BE(21)],
+    [92, 60, 16, 64, 51, 86], 'start height, end height, angle, progress, launch, landing');
+  assert.equal(projectile.projectileId, 1723);
+  const cast = spell.startGraphic();
+  assert.deepEqual([cast.getId(), cast.getHeight()], [1722, 92]);
+  assert.equal(spell.castSound().getId(), 178);
+});
+
+test("the Gauntlet staff's impact or splash goes with the cast, delayed to the landing, and the landing sends neither again (rsprox 3285)", (t) => {
+  const core = Shared.core();
+  const sounds = [];
+  t.mock.method(core.Sounds, 'playAreaSound', (sound) => sounds.push([sound.soundId, sound.delay, sound.radius, sound.x, sound.y]));
+  t.mock.method(core.Sounds, 'playAreaSoundAt', (_at, sound) => sounds.push([sound.getId(), 'at the landing']));
+  const caster = staffCaster(t, 1979, 5692);
+  const method = Weapons.staffMethod();
+  for (const accurate of [true, false]) {
+    sounds.length = 0;
+    const roll = t.mock.method(core.PendingHit.prototype, 'isAccurate', () => accurate);
+    const npc = new core.NPC(9040, new Location(1982, 5692, 1)); // a corrupted rat, 3 tiles east
+    const graphics = [];
+    const perform = npc.performGraphic.bind(npc);
+    npc.performGraphic = (graphic) => { graphics.push(graphic); perform(graphic); };
+    assert.equal(method.canAttack(caster, npc), true);
+    const [hit] = method.hits(caster, npc);
+    assert.equal(hit.getDelay(), 2, '76 cycles: queued 2 out, the splat 3 ticks after the cast');
+    assert.equal(core.CombatFactory.hitProcessingDelay(hit), 1, 'a hit on an NPC shows a tick after its delay');
+    assert.deepEqual(graphics.map((graphic) => [graphic.getId(), graphic.getDelay(), graphic.getHeight()]), [accurate ? [1724, 76, 60] : [85, 76, 124]]);
+    assert.deepEqual(sounds, [[accurate ? 1460 : 227, 76, 10, 1982, 5692]]);
+    method.handleAfterHitEffects(hit);
+    assert.equal(graphics.length, 1, 'no second graphic at the landing');
+    assert.equal(sounds.length, 1, 'no second sound at the landing');
+    roll.mock.restore();
+  }
+});
+
+test('the Gauntlet creatures play no hit reaction, live\'s attack and death animations and the dark beast\'s shot (rsprox 3276, 3285, 1158)', () => {
+  const defs = require('../data/definitions/npc-combat-defs.json').npcs;
+  for (let id = 9026; id <= 9034; id++) {
+    for (const base of [id, id + 14]) assert.equal(defs[base].anims.block, -1, `${defs[base].name} plays no block animation`);
+  }
+  for (const [offset, attack, death] of [[0, 4933, 8334], [1, 8339, 8338], [2, 4915, 4917], [3, 6376, 6377], [4, 6254, 6256], [5, 6559, 8335],
+    [6, 4925, 4929], [7, 81, 92], [8, 2731, 2733]]) {
+    for (const base of [9026 + offset, 9040 + offset]) assert.deepEqual([defs[base].anims.attack, defs[base].anims.death], [attack, death], defs[base].name);
+  }  // The dark beast's shot: crystal_dark_beast_range_travel (1705, corrupted 1706) at 76 -> 94 on the wire, angle 8, progress 128.
+  const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+  for (const [id, projectile] of [[9034, 1705], [9048, 1706]]) {
+    const arc = NpcDefinitionLoader.projectileArc(defs[id].projectileArc);
+    assert.deepEqual([defs[id].projectile, arc.startHeight * 4, arc.endHeight * 4, arc.angle, arc.progress], [projectile, 76, 94, 8, 128], defs[id].name);
   }
 });
 
@@ -1653,6 +2423,75 @@ test('Echo Hunllef: an attack every 4 ticks from 3 after the barrier, two shots 
   }
 });
 
+test("Echo Hunllef: the normal fight's cues: the growl before a style change, the transition sound once, the summon's and stomp's sounds (237/01158)", () => {
+  const GROWLS = [6996, 6997], TRANSITION = 6994;
+  const cues = (effects) => effects.filter(([id]) => GROWLS.includes(id) || id === TRANSITION);
+  {
+    const { player, run, fight } = echoRun('EchoCues', { random: () => 0.9 });
+    try {
+      fight.nextSummon = Infinity;
+      run.startBossPhase();
+      const heard = {}, animated = {};
+      for (let tick = 1; tick <= 36; tick++) {
+        player.effects = [];
+        const before = fight.npc.animations.length;
+        ticks(1);
+        heard[tick] = cues(player.effects);
+        animated[tick] = fight.npc.animations.slice(before);
+      }
+      // Ranged attacks on ticks 3, 7, 11 and 15; Magic ones on 20, 24, 28 and 32.
+      assert.deepEqual(heard[14], [[6997, 0]], 'the growl 3 ticks after the third Ranged attack, naming Magic');
+      assert.deepEqual(heard[17], [[TRANSITION, 0]], 'the transition sound once, 2 ticks after the fourth');
+      assert.ok(animated[17].includes(echoIds().seqs.toMagic));
+      assert.deepEqual(heard[31], [[6996, 0]], 'the growl before it turns back to Ranged');
+      assert.deepEqual(heard[34], [[TRANSITION, 0]]);
+      assert.ok(animated[34].includes(echoIds().seqs.toRanged));
+      for (let tick = 1; tick <= 36; tick++) {
+        if (![14, 17, 31, 34].includes(tick)) assert.deepEqual(heard[tick], [], `no cue on tick ${tick}`);
+      }
+    } finally {
+      run.end('exit');
+    }
+  }
+  {
+    // The summon's three sounds with its animation.
+    const { player, run, fight } = echoRun('EchoCuesSummon', { random: seeded(7) });
+    try {
+      run.startBossPhase();
+      fight.nextAttack = Infinity;
+      let summoned = false;
+      for (let i = 0; i < 20 && !summoned; i++) {
+        player.effects = [];
+        const before = fight.npc.animations.length;
+        fight.attack(player);
+        summoned = fight.npc.animations.slice(before).includes(echoIds().seqs.summon);
+      }
+      assert.ok(summoned, 'a summon in its first 20 attacks');
+      for (const sound of [[4180, 0], [3752, 60], [975, 65]]) assert.ok(player.effects.some(([id, delay]) => id === sound[0] && delay === sound[1]), `synth ${sound[0]}`);
+    } finally {
+      run.end('exit');
+    }
+  }
+  {
+    // The stomp: live's line (23 of 23) and sounds at once, the damage 2 ticks on (22 of 23).
+    const { player, run, fight } = echoRun('EchoCuesStomp');
+    try {
+      run.startBossPhase();
+      player.moveTo(fight.npc.getLocation().transform(1, 1));
+      player.effects = []; player.damage.length = 0; player.messages.length = 0;
+      fight.attack(player);
+      assert.deepEqual(player.effects, [[4180, 0], [3752, 60]]);
+      assert.deepEqual(player.messages, ["You're trampled beneath the Hunllef."]);
+      ticks(1);
+      assert.equal(player.damage.length, 0, 'not the tick after');
+      ticks(1);
+      assert.equal(player.damage.length, 1, 'the damage 2 ticks on');
+    } finally {
+      run.end('exit');
+    }
+  }
+});
+
 test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the right prayer, which needs two accuracy rolls', () => {
   const { player, run, fight } = echoRun('EchoCaps');
   try {
@@ -1679,6 +2518,69 @@ test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the r
     fight.hitPlayer(player, 'ranged', false, 3);
     assert.equal(rolls, 1, 'one roll otherwise');
     assert.equal(player.damage.at(-1), 35);
+  } finally {
+    run.end('exit');
+  }
+});
+
+test("Echo Hunllef: its shots read the protection prayer up as the attack's tick ends, not as they land (237/01158)", () => {
+  const { player, run, fight } = echoRun('EchoPrayerAtFire');
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES, magic = PrayerHandler.PROTECT_FROM_MAGIC;
+  try {
+    run.startBossPhase();
+    fight.stop(); // only these attacks
+    fight.random = () => 0.999;
+    const tier = Hunllef.armourTier(player, fight.mode);
+    const shot = (attack, clicks) => {
+      player.damage.length = 0;
+      attack();
+      clicks();
+      return player.damage;
+    };
+    fight.style = 'ranged';
+    const ranged = () => fight.standardAttack(player);
+    // 82 attacks whose prayer went up the tick after: 31% let a hit of 12 or more through, as with none up (33%).
+    assert.deepEqual(shot(ranged, () => { ticks(1); player.prayers[missiles] = true; ticks(6); }), Array(2).fill(fight.attackCap(false, tier, 'ranged')),
+      'a prayer up the tick after does not protect');
+    // 128 whose prayer went up on the attack's own tick: 2%, as with it up throughout.
+    player.prayers[missiles] = false;
+    assert.deepEqual(shot(ranged, () => { player.prayers[missiles] = true; ticks(6); }), Array(2).fill(fight.attackCap(true, tier, 'ranged')),
+      "a prayer up on the attack's own tick protects");
+    assert.deepEqual(shot(ranged, () => { ticks(1); player.prayers[missiles] = false; ticks(6); }), Array(2).fill(fight.attackCap(true, tier, 'ranged')),
+      'a prayer dropped after its tick still protects');
+    // The prayer-disabling shot too.
+    player.prayers[magic] = false;
+    assert.deepEqual(shot(() => fight.disablingAttack(player), () => { player.prayers[magic] = true; ticks(6); }), [fight.attackCap(true, tier, 'magic')],
+      "the disabling shot: up on the attack's own tick protects");
+  } finally {
+    run.end('exit');
+  }
+});
+
+test("Echo Hunllef: an orange tornado that turns the prayer off the tick after an attack doesn't undo the attack's prayer (237/01158)", () => {
+  const { player, run, fight } = echoRun('EchoPrayerOrange');
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES;
+  try {
+    run.startBossPhase();
+    fight.nextAttack = Infinity; fight.nextPattern = Infinity; fight.nextSummon = Infinity;
+    while (fight.orange.length === 0) ticks(1);
+    fight.random = () => 0.999;
+    const tier = Hunllef.armourTier(player, fight.mode);
+    const [, tornadoMax] = Hunllef.TORNADO_DAMAGE.corrupted[tier];
+    const attack = (onTornado) => {
+      player.damage.length = 0;
+      player.prayers[missiles] = true;
+      fight.style = 'ranged';
+      fight.standardAttack(player);
+      if (onTornado) player.moveTo(fight.orange[0].npc.getLocation());
+      ticks(6);
+      return player.damage;
+    };
+    const prayed = fight.attackCap(true, tier, 'ranged');
+    assert.deepEqual(attack(false), [prayed, prayed], 'away from the tornado');
+    // Seven such attacks hit 6 at most (ticks 10723, 25700, 29041, 30834, 33132, 33298, 35529).
+    assert.deepEqual(attack(true), [tornadoMax, prayed, prayed], 'the tornado hurts and turns the prayer off, the shots stay prayed');
+    assert.equal(player.prayers[missiles], false, 'the tornado turned the prayer off');
   } finally {
     run.end('exit');
   }

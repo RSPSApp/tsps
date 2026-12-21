@@ -60,6 +60,11 @@ const FULL_RUN_ENERGY = 100;
 const MAX_PANEL_TEST_NPCS = 100;
 const panelTestNpcs = new WeakMap();
 const PanelSpawns = require("./Spawns.AdminCommands");
+const {
+  BROADCAST_POLL_SUFFIX,
+  BROADCAST_NEWS_SUFFIX,
+  prepareBroadcastMessage,
+} = require("./BroadcastText.AdminCommands");
 // Short forms ::setlevel takes that aren't the start of the skill's name (att, str, pray are).
 const SKILL_ALIASES = new Map([
   ["hp", "hitpoints"],
@@ -1093,13 +1098,13 @@ function ipPunishmentCommand({ player, raw, parts }) {
     return true;
   }
   const { target } = moderationTarget(raw, parts);
-  const address = target?.getHostAddress() || (removing && isIP(input) ? input : "");
+  const address = PlayerPunishment.canonicalIP(target?.getHostAddress() || (removing && isIP(input) ? input : ""));
   if (!isIP(address)) {
     player.sendMessage(target ? "This player has no IP address." : `Player ${input} is not online.${removing ? " Use their IP address instead." : ""}`);
     return true;
   }
   // The login IP gate has no staff exemption: your own or a proxy's loopback address would lock out you or everyone behind it.
-  if (!removing && (address === player.getHostAddress() || /^(127\.|::1$|::ffff:127\.)/.test(address))) {
+  if (!removing && (address === PlayerPunishment.canonicalIP(player.getHostAddress()) || /^(127\.|::1$)/.test(address))) {
     player.sendMessage(`Refusing to IP ${mute ? "mute" : "ban"} ${address}: it is your own or a loopback address.`);
     return true;
   }
@@ -1119,7 +1124,7 @@ function ipPunishmentCommand({ player, raw, parts }) {
   }
   if (!mute && !removing) {
     World.getPlayers().forEach((other) => {
-      if (other?.getHostAddress() === address) other.requestLogout();
+      if (other && PlayerPunishment.canonicalIP(other.getHostAddress()) === address) other.requestLogout();
     });
   }
   return true;
@@ -1159,6 +1164,79 @@ class UpdateTask extends Task {
     this.fn();
     this.stop();
   }
+}
+
+function commandMessage(raw, base) {
+  const stripped = String(raw ?? "").replace(/^[:/]+/, "").trim();
+  if (stripped.length <= base.length) {
+    return "";
+  }
+  return stripped.slice(base.length).trim();
+}
+
+function sendBroadcast(player, message) {
+  player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.BROADCAST, message);
+}
+
+function preparedBroadcast(player, raw, base, usage, suffix) {
+  const typed = commandMessage(raw, base);
+  if (!typed) {
+    player.sendMessage(usage);
+    return "";
+  }
+  const prepared = prepareBroadcastMessage(typed, suffix);
+  if (prepared.error) {
+    player.sendMessage(prepared.error);
+    return "";
+  }
+  return prepared.message;
+}
+
+function broadcastToWorld(message) {
+  World.getPlayers().forEach((other) => {
+    if (other) {
+      sendBroadcast(other, message);
+    }
+  });
+}
+
+function broadcastCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcast message");
+  if (!message) {
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Broadcast sent.");
+  return true;
+}
+
+function broadcastMeCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastme message");
+  if (!message) {
+    return true;
+  }
+  sendBroadcast(player, message);
+  return true;
+}
+
+function broadcastPollCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastpoll message", BROADCAST_POLL_SUFFIX);
+  if (!message) {
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Poll broadcast sent.");
+  return true;
+}
+
+function broadcastNewsCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastnews message", BROADCAST_NEWS_SUFFIX);
+  if (!message) {
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Newspost broadcast sent.");
+  return true;
 }
 
 let World;
@@ -1592,6 +1670,11 @@ module.exports = {
       );
       return true;
     }, PlayerRights.OWNER, "Start server update");
+
+    api.registerCommand("broadcast", broadcastCommand, PlayerRights.ADMINISTRATOR, "Send a yellow broadcast above the chat box to every online player");
+    api.registerCommand("broadcastme", broadcastMeCommand, PlayerRights.ADMINISTRATOR, "Send a yellow broadcast above the chat box to yourself");
+    api.registerCommand("broadcastpoll", broadcastPollCommand, PlayerRights.ADMINISTRATOR, "Send a yellow poll broadcast (|p) to every online player");
+    api.registerCommand("broadcastnews", broadcastNewsCommand, PlayerRights.ADMINISTRATOR, "Send a yellow newspost broadcast (|4) to every online player");
 
     api.registerCommand("area", ({ player }) => {
       if (player.getArea()) {

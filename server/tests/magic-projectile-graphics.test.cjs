@@ -114,10 +114,12 @@ test("a delayed graphic copy preserves height and priority without mutating the 
     assert.equal(copy.getPriority(),core.Priority.HIGH);assert.equal(copy.getDelay(),76);assert.equal(original.getDelay(),0);
   }
 });
-test("binding debuff still starts at the resolved hit, not the queued graphic",t=>{
+test("binding hold starts with the cast and is not renewed by projectile impact",t=>{
   const f=fixture(t,{spellName:"ENTANGLE"});assert.equal(f.graphics.length,1);
-  assert.equal(f.target.getTimers().has(core.TimerKey.FREEZE),false);
-  f.land();assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),24);assert.equal(f.callbacks.length,1);
+  assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),24,"accurate cast immediately applies the hold");
+  f.target.getTimers().process();f.next();
+  f.land();assert.equal(f.target.getTimers().getTicks(core.TimerKey.FREEZE),23,"impact does not restart the hold");
+  assert.equal(f.callbacks.length,1);
 });
 
 test("the actual Arceuus grasp keeps its own cast-time30-cycle visual and impact callback",t=>{

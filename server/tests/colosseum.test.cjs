@@ -145,6 +145,8 @@ function fakeApi() {
         hooks.dialogues.push(payload.variant);
         payload.handled = true;
       }
+      if (name === 'echo-boss:configure') payload.configured = hooks.echoConfigure !== false;
+      if (name === 'echo-boss:completed') hooks.echoCompleted?.(payload);
       if (name === 'pets:owns') payload.owns = hooks.ownsPet === true;
       if (name === 'pets:award') (hooks.petsAwarded ??= []).push(payload.itemId);
     },
@@ -4719,4 +4721,41 @@ test('the arena lets only its own player fight the run, and never its scenery', 
   run.sol = null;
   run.minimus = shaman;
   assert.equal(run.area.canAttack(player, shaman), false, 'Minimus is scenery');
+});
+
+test("Raging Echoes' Echo Sol: the waves are skipped, the Echo fight lands, pools come every 3 ticks, and its kill goes to the chest", (t) => {
+  hooks.echoCompleted = (request) => {
+    hooks.echoRequest = request;
+    request.completed = true;
+    request.queueReward([{ itemId: 30369, amount: 1 }]);
+  };
+  t.after(() => { delete hooks.echoCompleted; delete hooks.echoRequest; });
+  const player = fakePlayer('EchoRunner');
+  const run = Run.start(player, { echoToken: 'echo-token' });
+  t.after(() => run.end('left'));
+  assert.deepEqual([run.wave, run.stage], [11, 'starting'], 'no waves, no modifiers, no Minimus: the boss fight is next');
+  assert.deepEqual(run.loot.future.length > 0, true, "wave 12's loot is rolled and waiting");
+  ticks(5);
+  assert.equal(run.stage, 'sol', 'the fight begins as a confirmed wave 12 does');
+  run.stage = 'sol-landing';
+  Sol.land(run);
+  assert.equal(run.stage, 'wave');
+  assert.equal(run.solFight.echo, true);
+  const configure = hooks.emitted.findLast(([name, payload]) => name === 'echo-boss:configure' && payload.player === player)[1];
+  assert.deepEqual([configure.boss, configure.role, configure.token, configure.npc], ['sol-heredit', 'boss', 'echo-token', run.solFight.npc]);
+  const sol = run.solFight.npc;
+  sol.maxHp = sol.hp = 1725;
+  ticks(10);
+  assert.ok(run.sand.size > 0, 'molten pools from the start, as the enraged phase places them (every 3 ticks)');
+  sol.hp = 0;
+  sol.registered = false;
+  run.tick();
+  assert.equal(run.stage, 'won');
+  assert.equal(hooks.echoRequest.boss, 'sol-heredit');
+  assert.deepEqual(hooks.echoRequest.npcs, [sol]);
+  assert.ok(run.loot.rewards.some((entry) => entry.id === 30369), 'the Echo equipment is in the chest');
+  assert.ok(hooks.emitted.some(([name, payload]) => name === 'echo-boss:release' && payload.token === 'echo-token'));
+  assert.equal(hooks.emitted.filter(([name, payload]) => name === 'colosseum:wave-completed' && payload.player === player).length, 0, 'an Echo run completes no wave');
+  assert.equal(player.getAttribute(Sol.ATTR.KILLS) ?? 0, 0, "the normal Sol's kill count is left alone");
+  assert.equal(run.glory, 0, 'no Glory');
 });

@@ -57,6 +57,12 @@ export class WidgetTransmitProcessor {
     /** Whether the fade now mounted has had its timer held, so it ends later than the server thinks. */
     private fadeDelayed = false;
     private heldFadeClose: { targetUid: number; close: () => void } | undefined;
+    // Reused across transmit passes (they run synchronously and queue events, never re-enter).
+    private readonly visitedNodes = new Set<number>();
+    private readonly visibleNodes: any[] = [];
+    private readonly queuedTransmitKeys = new Set<string>();
+    private readonly invRefreshGroups = new Set<number>();
+    private readonly transmitStack: any[] = [];
 
     constructor(private readonly deps: WidgetTransmitProcessorDeps) {}
 
@@ -173,11 +179,16 @@ export class WidgetTransmitProcessor {
             return;
         }
 
-        const visited = new Set<number>();
-        const visibleNodes: any[] = [];
-        const queuedTransmitKeys = new Set<string>();
-        const invRefreshGroupsAfterVarTransmit = new Set<number>();
-        const stack: any[] = [];
+        const visited = this.visitedNodes;
+        const visibleNodes = this.visibleNodes;
+        const queuedTransmitKeys = this.queuedTransmitKeys;
+        const invRefreshGroupsAfterVarTransmit = this.invRefreshGroups;
+        const stack = this.transmitStack;
+        visited.clear();
+        visibleNodes.length = 0;
+        queuedTransmitKeys.clear();
+        invRefreshGroupsAfterVarTransmit.clear();
+        stack.length = 0;
         for (const r of allRoots) if (r) stack.push(r);
 
         for (const [containerUid, parent] of widgetManager.interfaceParents) {

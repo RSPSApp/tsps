@@ -644,6 +644,14 @@ function returnHome({ player }) {
   return true;
 }
 
+/** Ours: a death on the trek leaves the grave where it set out from. */
+function graveAtStart(request) {
+  const trek = trekOf(request.player);
+  if (!trek) return;
+  const [x, y] = Common.data.directions[trek.direction].returnTo;
+  request.tile = { x, y, z: 0 };
+}
+
 function attachTrek(api) {
   api.onInterfaceActionClick(mapAction);
   api.onObjectInteraction("Path", {
@@ -654,6 +662,7 @@ function attachTrek(api) {
     "Return-to-Paterdomus": returnHome,
   });
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveAtStart);
 }
 
 module.exports = { attachTrek, registerEvent, onTick, trekOf, start, Trek };

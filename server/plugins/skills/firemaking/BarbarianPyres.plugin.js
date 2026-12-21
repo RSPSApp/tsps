@@ -13,7 +13,8 @@
  * (3 in 920531, both 921978 ships and 923369, 4 in the other four), carved log (25289), 4, pyre boat
  * (25290), 4, with bones (25291), 4, on fire (25292), 6, launched (25293), 2, ready (25294), 2,
  * sinking (25295), 1, back to the empty station. One use of logs on the site (or Construct) runs
- * it all; the player's own construct and light animations are not in any recording yet.
+ * it all. Normal-world rev 243, 9d2729d2b4e6440a9ecc7e8781d5c267: the builder carves at
+ * 9390, 9393 and 9397, then starts lighting at 9401 when the bones appear, before ignition at 9405.
  *
  * The bones going on the boat announce "barbarian-pyre:built" { player, logsId, bonesId }: the
  * diary credits chewed bones on magic logs, Barbarian Training any chewed-bones ship. Lighting it
@@ -154,8 +155,31 @@ function isBow(itemId) {
   return name.endsWith("bow") && !name.includes("crossbow") && !NON_FIREMAKING_BOWS.has(name);
 }
 
-function hasAxe(inventory) {
-  return inventory.getItems().some((item) => item && isAxe(item.getId()));
+// Match the carried axe to its Barbarian carving sequence, not the ordinary canoe animation.
+function carvingSequence(axeId) {
+  const name = core.CacheDefinitions.getObjNames().get(axeId);
+  if (!name) return null;
+  const axe = name === "trail_gilded_axe" ? "gilded_axe" : name;
+  return core.CacheDefinitions.getSeqId("brut_human_canoeing_carve_" + axe);
+}
+
+// Do not let a later stage replace a new action or follow a player away from the site.
+const CARVE_DELAYS = new Map([[CARVED_LOG, 0], [CARVED_LOG_SHAPED, 1], [PYRE_BOAT, 2]]);
+function animateBuilder(use, stage) {
+  const { player, site, axeId } = use;
+  const lighting = stage === PYRE_BOAT_BONES;
+  if (!lighting && !CARVE_DELAYS.has(stage)) return;
+  if (!player.isRegistered() || player.getHitpoints() <= 0 || !near(site, player)
+      || player.getAnimationGeneration() !== use.generation) return;
+  const inventory = player.getInventory();
+  if (lighting ? !hasLighter(inventory) : !inventory.contains(axeId)) return;
+  const id = lighting ? core.CacheDefinitions.getSeqId("human_createfire") : use.carve;
+  if (!Number.isInteger(id) || id < 0) return;
+  const animation = new core.Animation(id);
+  // Constructor arguments 1 and 2 select priority rather than sequence delay.
+  animation.delay = CARVE_DELAYS.get(stage) ?? 0;
+  player.performAnimation(animation);
+  use.generation = player.getAnimationGeneration();
 }
 
 function carriedLog(inventory) {
@@ -342,7 +366,8 @@ function buildPyre(player, site, logsId) {
     return true;
   }
   const inventory = player.getInventory();
-  if (!hasAxe(inventory)) {
+  const axe = inventory.getItems().find(item => item && isAxe(item.getId()));
+  if (!axe) {
     player.sendMessage("You need an axe to carve the pyre.");
     return true;
   }
@@ -371,10 +396,14 @@ function buildPyre(player, site, logsId) {
   inventory.deleteNumber(logsId, 1);
   player.getSkillManager().addExperiences(core.Skill.CRAFTING, row.craftXp);
   const spiritTile = spiritTileFor(station.object, site);
-  const use = { player, logsId, bonesId, spiritTile, object: swap(station.object, CARVED_LOG), spirit: null };
+  const use = {
+    player, site, logsId, bonesId, spiritTile, object: swap(station.object, CARVED_LOG), spirit: null,
+    axeId: axe.getId(), carve: carvingSequence(axe.getId()), generation: player.getAnimationGeneration(),
+  };
   pyres.set(station.key, use);
   player.sendMessage("You place the logs on the pyre.");
   core.TaskManager.submit(pyreTimeline(station.key, use));
+  animateBuilder(use, CARVED_LOG);
   return true;
 }
 
@@ -423,6 +452,7 @@ function pyreTimeline(key, use) {
         }
         if (id === PYRE_LAUNCHED) removeSpirit(use);
         use.object = swap(use.object, id);
+        animateBuilder(use, id);
       }
     }
   })();

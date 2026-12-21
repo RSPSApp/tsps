@@ -10,7 +10,7 @@ Access requires completion of A Kingdom Divided. The Voice turns away players wh
 | --- | --- |
 | `Common.Yama.js` | The data, a fight's rules (the plain fight's, or with a contract's laid over them), the saved attributes, the captured fade, music. |
 | `Domain.Yama.js` | Yama's Domain: the instance, the way in and out, logging out inside, dying there. |
-| `Voice.Yama.js` | The Voice of Yama: its talks, Travel, and the items it holds after a death. |
+| `Voice.Yama.js` | The Voice of Yama: its talks, Travel, the grave beside it, and what older saves left with it. |
 | `Throne.Yama.js` | Yama on his throne: his greetings, the contract, Challenge. |
 | `Fight.Yama.js` | A fight: the summon, the phases, his stance, the HUD, the kill and its loot. |
 | `Attacks.Yama.js` | His rotation, standard attacks and the specials of phases 1 and 2. |
@@ -38,6 +38,15 @@ Access requires completion of A Kingdom Divided. The Voice turns away players wh
 | Glowing portal (56249), Leave | Back to the Voice behind the same fade, "You leave Yama's Domain." | Wiki (the portal); ours (the message and timing) |
 
 Logging out in the domain, or a server stop, puts the player back by the Voice.
+
+## A death
+
+- **Where:** the player wakes by the Voice, at (1439, 10076), and their [grave](gravestones.md) stands there with everything lost (Wiki: Yama, Death mechanics; Instance). Four recorded deaths have the grave at (1439, 10076), (1439, 10077) and twice (1439, 10078) (rsprox 940003, 3386, 799, 900090). Live's player and grave tiles vary by a step or two; ours don't.
+- **The fee:** the usual grave fee, half for Ironmen, with 75% off until 10 successes (Wiki: Yama, Death). Two recorded deaths with more successes than that cost 50,500 and 250,000, which fit the Ironman half of 101,000 and of the 500,000 cap (rsprox 799 and 3386, both Grid Master).
+- **An Ultimate Ironman, or graves off:** the items lie on the same tile.
+- **On the way in or out:** a player who dies before the fade has moved them in has died in the Chasm, with a usual grave there and their usual respawn point (as rsprox 960002's death in the Chasm). One who dies while leaving by the portal has died in the domain.
+- **PvP** can't happen inside: the domain holds one player. A death inside is Yama's, even when a player from the Chasm still has a hit in the air, a burn, a vengeance or a thrall's hit that lands inside: the damage players dealt is dropped as the death starts. A death in the Chasm on the way in keeps its credit.
+- **The Voice holds nothing** on live: no recording or transcript has it offer items, and the Wiki's Item Retrieval Service list doesn't have it. Until December 2026 ours kept tradeables for a fee. What an older save left there is given back by Talk-to, free and as much as fits at a time, until it is gone; no death takes it and none is added (ours).
 
 The Voice of Yama stands still (`wanderRadius` 0). The Chasm's NPC spawns (`npc-spawns.json`) were one plane too high: the Voice, the black demons and the lesser demons stood a floor above where the captures show them. All 45 now stand on the captured planes (black demons and the Voice on 0, greater demons on 1, lesser demons on 2).
 
@@ -185,7 +194,6 @@ Recorded differences (the Wiki's value is used):
 ## Estimates
 
 - The way out through the portal: its message and the fade's timing are ours.
-- The Voice's lines about held items and the fee.
 - The phase 1 specials' ranges (rock 35-53, spike 33-50; 12 samples each, the shape of the roll is a guess); the burn's hitsplat id for other players (75).
 - How often he poisons (1 in 4).
 - The fire streaks' range below 17 and the waves' below 16 (a guess, 16-20 for both); whether the wave's lock needs a prayer on (all 3 captured had one); a click on the wave's own tick (none seen).
@@ -214,4 +222,4 @@ Recorded differences (the Wiki's value is used):
 
 Developer commands: `::yamahp <hitpoints>` (1666 or 833 reach a phase change at his next attack), `::yamakill` (a hit of his remaining hitpoints from the player, in phase 3), `::yamajudgehp <hitpoints>`, `::yamajudgekill`, `::yamacontract <divine|bloodied|glyphic|forfeit|sensory|oathplate|shard|catalyst|worm|harmony|familiar>` (hands the contract over; use it on Yama).
 
-Developers take no damage and keep everything on death. `::mortal` turns both off for the session (and back on), to test deaths and the Voice holding the items.
+Developers take no damage and keep everything on death. `::mortal` turns both off for the session (and back on), to test deaths.

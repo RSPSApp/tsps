@@ -25,6 +25,11 @@ function player({ inventory = {}, levels = {} } = {}) {
   const items = new Map(Object.entries(inventory).map(([id, amount]) => [Number(id), amount]));
   return {
     messages,
+    isRegistered: () => true,
+    getHitpoints: () => 99,
+    animations: [],
+    performAnimation(animation) { this.animations.push([animation.id, animation.delay]); },
+    getAnimationGeneration() { return this.animations.length; },
     getLocation: () => location(2503, 3498),
     sendMessage: (text) => messages.push(text),
     attributes: new Map(),
@@ -57,7 +62,7 @@ function fixture({ trained = false } = {}) {
     ItemDefinition: {
       forId: (id) => ({ getName: () => ({
         1511: "Logs", 1513: "Magic logs", 1517: "Maple logs", 1515: "Yew logs",
-        11337: "Mangled bones", 11338: "Chewed bones", 590: "Tinderbox", 1351: "Rune axe",
+        11337: "Mangled bones", 11338: "Chewed bones", 590: "Tinderbox", 1351: "Bronze axe",
         100: "Ranarr potion (unf)",
         861: "Magic shortbow", 855: "Yew longbow", 837: "Crossbow",
       }[id] ?? "") }),
@@ -68,7 +73,10 @@ function fixture({ trained = false } = {}) {
       getObjectsAt: (loc) => (`${loc.getX()},${loc.getY()}` === STATION_TILE
         ? [{ ...objectAt(T.BOAT_STATION, 2503, 3498), getType: () => 10 }] : []),
     },
-    CacheDefinitions: { getSeqId: () => 1 },
+    CacheDefinitions: {
+      getObjNames: () => new Map([[1351, "bronze_axe"]]),
+      getSeqId: name => ({ brut_human_canoeing_carve_bronze_axe: 6744, human_createfire: 733 }[name] ?? 1),
+    },
     Animation: class { constructor(id) { this.id = id; } },
     NpcIdentifiers: { FEROCIOUS_BARBARIAN_SPIRIT: 5566, PEACEFUL_BARBARIAN_SPIRIT: 5605 },
     Item: class { constructor(id, amount) { this.id = id; this.amount = amount; } },
@@ -341,4 +349,22 @@ test("chewed bones store 3x burial charges after firemaking training, mangled bo
   assert.equal(bonus.scale, 3);
   assert.equal(p.getAttribute(T.BURIAL_CHARGES), T.MAX_BURIAL_CHARGES - 1);
   assert.equal(p.messages.at(-1), "You gain extra prayer experience as the ancestral barbarian spirits watch over you.");
+});
+
+test("later pyre stages do not animate a departed builder or replace a newer animation", () => {
+  for (const interrupt of ["walk", "action", "disconnect", "death"]) {
+    const f = fixture();
+    const p = player({ inventory: { ...CARRY, 1511: 1, 11338: 1 } });
+    const site = objectAt(T.PYRE_SITE, 2503, 3498);
+    T.construct({ player: p, object: site });
+    assert.deepEqual(p.animations, [[6744, 0]]);
+    if (interrupt === "walk") site.isWithinInteractionDistance = () => false;
+    if (interrupt === "action") p.performAnimation({ id: 830, delay: 0 });
+    if (interrupt === "disconnect") f.disconnect(p);
+    if (interrupt === "death") p.getHitpoints = () => 0;
+    const before = p.animations.slice();
+    run(f);
+    assert.deepEqual(p.animations, before, interrupt);
+    assert.equal(T.pyres.size, 0);
+  }
 });

@@ -23,8 +23,14 @@ const SEAWEED_ATTRIBUTE = "karamja-diary:seaweed-collected";
 const BANANA_PLANTATION = { minX: 2880, maxX: 2950, minY: 3140, maxY: 3178 };
 /** The three fishing spots north of it (npc spawns 1521/1522 at 2923-2926, 3179-3181). */
 const BANANA_FISHING_SPOTS = { minX: 2900, maxX: 2950, minY: 3170, maxY: 3195 };
-/** North Brimhaven mine, the Wiki's "north-west peninsula" and "horse shoe mine". */
-const NORTH_BRIMHAVEN_MINE = { minX: 2690, maxX: 2770, minY: 3180, maxY: 3260 };
+/**
+ * North Brimhaven mine, the Wiki's "north-west peninsula" and "horse shoe mine": the peninsula around its ten
+ * gold rocks (2731-2735, 3223-3227) and poison scorpions. Water parts it from Brimhaven town (x 2757 and up)
+ * at every row here; the two only join south of y 3206.
+ */
+const NORTH_BRIMHAVEN_MINE = { minX: 2700, maxX: 2755, minY: 3210, maxY: 3250 };
+/** The underground part of the Shilo Village mine (its gem rocks stand at 2826-2852, 9377-9398). */
+const SHILO_UNDERGROUND_MINE = { minX: 2816, maxX: 2879, minY: 9344, maxY: 9407 };
 /** Brimhaven dock, including Barnaby's wandering tiles around 2773,3229. */
 const BRIMHAVEN_DOCK = { minX: 2760, maxX: 2785, minY: 3215, maxY: 3240 };
 /** The Pothole dungeon's jogre spawns (2825-2836, 9499-9526). */
@@ -99,12 +105,25 @@ function seaweedTaken({ player, groundItem, source, itemId, amount }) {
   count(player, SEAWEED_ATTRIBUTE, SEAWEED, SEAWEED_TASK);
 }
 
-function mined({ player, itemId }) {
+/**
+ * Wiki: the red topaz task's gem rocks are in Shilo Village (its mine is above and below ground) and, rarely, in
+ * the Tai Bwo Wannai Cleanup. The Lunar Isle and Onyx Crest gem rocks are not on Karamja.
+ */
+function redTopaz(player, location) {
+  if (player?.getPrivateArea?.() != null) return;
+  if (onKaramja(location) || inBox(location, SHILO_UNDERGROUND_MINE)) complete(player, "mine-a-red-topaz-from-a-gem-rock");
+}
+
+function cleanupGemMined({ player, itemId, location }) {
+  if (itemId === core.ItemIdentifiers.UNCUT_RED_TOPAZ) redTopaz(player, location);
+}
+
+function mined({ player, itemId, location }) {
   const I = core.ItemIdentifiers;
   if (itemId === I.GOLD_ORE && inBox(here(player), NORTH_BRIMHAVEN_MINE)) {
     complete(player, "mine-some-gold-from-the-rocks-on-the-north-west");
   }
-  if (itemId === I.UNCUT_RED_TOPAZ) complete(player, "mine-a-red-topaz-from-a-gem-rock");
+  if (itemId === I.UNCUT_RED_TOPAZ) redTopaz(player, location ?? here(player));
 }
 
 function caught({ player, itemId }) {
@@ -119,14 +138,23 @@ function cooked({ player, itemId }) {
   if (itemId === I.COOKED_KARAMBWAN) complete(player, "cook-a-karambwan-thoroughly");
 }
 
+/**
+ * Wiki: the teak and mahogany tasks are for Karamja's trees, in the Hardwood Grove or the Kharazi
+ * Jungle, so a chop elsewhere (Ape Atoll, Fossil Island, Castle Wars, Uzer, Prifddinas) does not count.
+ */
 function chopped({ player, logId }) {
   const I = core.ItemIdentifiers;
+  if (player?.getPrivateArea?.() != null || !onKaramja(here(player))) return;
   if (logId === I.TEAK_LOGS) complete(player, "cut-a-log-from-a-teak-tree");
   if (logId === I.MAHOGANY_LOGS) complete(player, "cut-a-log-from-a-mahogany-tree");
 }
 
-function runecrafted({ player, runeId, rolls, amountPerEssence, bonusRunes }) {
-  if (runeId !== core.ItemIdentifiers.NATURE_RUNE) return;
+/**
+ * Wiki, hard task 4 and elite task 1: pure or daeyalt essence and access to the Nature Altar. Ourania and the
+ * Guardians of the Rift's own altars report no "altar" source, so neither counts.
+ */
+function runecrafted({ player, source, runeId, rolls, amountPerEssence, bonusRunes }) {
+  if (source !== "altar" || runeId !== core.ItemIdentifiers.NATURE_RUNE) return;
   complete(player, "craft-some-nature-runes-from-essence");
   if (Number(rolls) * Number(amountPerEssence) + (Number(bonusRunes) || 0) >= NATURE_RUNES_SIMULTANEOUSLY) {
     complete(player, "craft-56-nature-runes-simultaneously-from-essenc");
@@ -213,6 +241,7 @@ module.exports = {
     api.onCustomEvent("banana-tree:picked", bananaPicked);
     api.onCustomEvent("ground-items:taken", seaweedTaken);
     api.onCustomEvent("mining:success", mined);
+    api.onCustomEvent("tai-bwo-wannai-cleanup:gem-mined", cleanupGemMined);
     api.onCustomEvent("fishing:success", caught);
     api.onCustomEvent("cooking:success", cooked);
     api.onCustomEvent("woodcutting:success", chopped);

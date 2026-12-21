@@ -191,42 +191,61 @@ test("yew longbow needs a Seers yew log, an unstrung bow and stringing, all arou
   assert.deepEqual(f.tasks, [T.TASK.yewLongbow]);
 });
 
+// Wiki, Kandarin Diary elite task 3: the range between the Catherby bank and the archery shop (loc 26181 at
+// 2817,3444); the one in the building north of it (2818,3455) does not count.
+const SHARK_RANGE = { objectId: 26181, objectLocation: new core.Location(2817, 3444, 0) };
+
 test("five sharks need five Catherby catches, five gauntlet cooks and reset on another task", (t) => {
   const f = fixture(t);
   at(f.player, 2840, 3430);
   f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new Item(T.COOKING_GAUNTLETS, 1));
   for (let i = 0; i < 5; i++) T.fishingSuccess({ player: f.player, itemId: T.RAW_SHARK });
   for (let i = 0; i < 4; i++) {
-    T.cookingSuccess({ player: f.player, itemId: T.SHARK });
+    T.cookingSuccess({ player: f.player, itemId: T.SHARK, ...SHARK_RANGE });
     if (i === 0) T.fishingSuccess({ player: f.player, itemId: T.RAW_SHARK });
   }
   assert.equal(f.tasks.length, 0);
   assert.deepEqual(f.messages, Array.from({ length: 9 }, (_, index) =>
     `<col=0040ff>Achievement Diary Stage Task - Current stage: ${index + 1}.</col>`),
   "each of the five catches and first four cooks prints the next stage; an extra catch adds none");
-  T.cookingSuccess({ player: f.player, itemId: T.SHARK });
+  T.cookingSuccess({ player: f.player, itemId: T.SHARK, ...SHARK_RANGE });
   assert.deepEqual(f.tasks, [T.TASK.sharks]);
   assert.equal(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 9);
 
   const noGauntlets = fixture(t);
   at(noGauntlets.player, 2840, 3430);
   T.fishingSuccess({ player: noGauntlets.player, itemId: T.RAW_SHARK });
-  T.cookingSuccess({ player: noGauntlets.player, itemId: T.SHARK });
+  T.cookingSuccess({ player: noGauntlets.player, itemId: T.SHARK, ...SHARK_RANGE });
   assert.equal(noGauntlets.tasks.length, 0);
 
   const replacement = fixture(t);
   at(replacement.player, 2840, 3430);
   for (let i = 0; i < 5; i++) T.fishingSuccess({ player: replacement.player, itemId: T.RAW_SHARK });
-  T.cookingSuccess({ player: replacement.player, itemId: T.SHARK });
+  T.cookingSuccess({ player: replacement.player, itemId: T.SHARK, ...SHARK_RANGE });
   replacement.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new Item(T.COOKING_GAUNTLETS, 1));
-  for (let i = 0; i < 4; i++) T.cookingSuccess({ player: replacement.player, itemId: T.SHARK });
+  for (let i = 0; i < 4; i++) T.cookingSuccess({ player: replacement.player, itemId: T.SHARK, ...SHARK_RANGE });
   T.fishingSuccess({ player: replacement.player, itemId: T.RAW_SHARK });
-  T.cookingSuccess({ player: replacement.player, itemId: T.SHARK });
+  T.cookingSuccess({ player: replacement.player, itemId: T.SHARK, ...SHARK_RANGE });
   assert.deepEqual(replacement.tasks, [T.TASK.sharks], "a replacement catch still lets the fifth gauntlet cook complete the task");
   assert.deepEqual(replacement.messages.filter((message) => message.includes("Achievement Diary Stage Task")),
     Array.from({ length: 9 }, (_, index) =>
       `<col=0040ff>Achievement Diary Stage Task - Current stage: ${index + 1}.</col>`),
     "the replacement catch does not print a tenth stage");
+});
+
+test("the Catherby sharks count only on the range between the bank and the archery shop", (t) => {
+  for (const [where, cooked] of [
+    ["the north building's range", { objectId: 26181, objectLocation: new core.Location(2818, 3455, 0) }],
+    ["a fire on the beach", { objectId: 26185, objectLocation: new core.Location(2840, 3430, 0) }],
+    ["no object", {}],
+  ]) {
+    const f = fixture(t);
+    at(f.player, 2840, 3430);
+    f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new Item(T.COOKING_GAUNTLETS, 1));
+    for (let i = 0; i < 5; i++) T.fishingSuccess({ player: f.player, itemId: T.RAW_SHARK });
+    for (let i = 0; i < 5; i++) T.cookingSuccess({ player: f.player, itemId: T.SHARK, ...cooked });
+    assert.deepEqual(f.tasks, [], where);
+  }
 });
 
 test("water obelisk grapple credits only the grapple landing on the Catherby shore", (t) => {

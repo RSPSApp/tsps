@@ -540,7 +540,13 @@ function nestOrphanConditions(steps) {
     if (step.type === "condition" && !(step.steps && step.steps.length)) {
       const branch = [];
       let j = i + 1;
-      while (j < steps.length && steps[j].type !== "condition") branch.push(steps[j++]);
+      while (j < steps.length && steps[j].type !== "condition") {
+        const sibling = steps[j++];
+        branch.push(sibling);
+        // A return to the menu ends a guarded answer. Following siblings
+        // are the ordinary answer when the guard is false (e.g. Pierre).
+        if (sibling.type === "jump" && sibling.reference === "previous") break;
+      }
       if (branch.length) {
         flat.push({ ...step, steps: branch });
         i = j - 1;

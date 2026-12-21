@@ -246,6 +246,7 @@ function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
       player.getInventory().delete(itemId, amount);
     }
   }
+  api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => ids.has(id) });
   refreshPlayerAppearance(player, weaponChanged);
 }
 
@@ -765,12 +766,14 @@ function endGame() {
   recordWinner();
   for (const player of [...game.gameArea.getPlayers()]) {
     rewardPlayer(player);
+    // Drop the flag in the arena, then move before closing Guide prices. A ticket
+    // can occupy the last slot, so personal overflow must land in the lobby.
+    returnToLobby(player);
     clearCastleWarsItems(player);
     setTeamId(player, null);
     closeOverlay(player);
     player.getPacketSender().sendPlayerOption(data.ATTACK_OPTION_SLOT, "", false);
     player.getPacketSender().sendPlayerOption(data.TAKE_FROM_OPTION_SLOT, "", false);
-    returnToLobby(player);
   }
   resetMatchState();
   phase = PHASE.IDLE;

@@ -21,6 +21,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const { ROOMS, VARBIT, SCRIPT, INTERFACE } = Shared;
 
@@ -42,6 +43,9 @@ const BAR_SCALE = 1000;
 const MUSIC_MODE_SETTING = 18;
 /** The jingle when a room is completed, as captured. */
 const ROOM_COMPLETE_JINGLE = 250;
+
+/** The line of a party's end at the notice board (captured, 224/01430 tick 22). */
+const DISBANDED = "Your party has disbanded.";
 
 const STAGE = { IDLE: "idle", STARTED: "started", COMPLETED: "completed" };
 
@@ -312,8 +316,9 @@ class Room {
         return;
       }
       if (this.stage === STAGE.IDLE) {
-        if (!raid.party.isLeader(player)) {
-          Shared.statement(player, `Your leader, ${Shared.partyDisplayName(raid.party.leader)}, must go first.`);
+        const leader = raid.leaderInside();
+        if (leader !== player) {
+          Shared.statement(player, `Your leader, ${Shared.partyDisplayName(leader)}, must go first.`);
           return;
         }
         const ask = () => Shared.options(player, "Is your party ready to fight?",
@@ -445,8 +450,11 @@ class Raid {
     this.party = party;
     party.raid = this;
     this.mode = party.mode;
+    /** Every member who isn't logged out, those who haven't gone in yet too (`isInside`). */
     this.players = [];
     this.members = new Map();
+    /** Members in the entrance's fade: on their way in, though the area hasn't got them yet. */
+    this.entering = new Set();
     /** Members who logged out, by username: { fight } (see ATTR_LOGOUT). */
     this.away = new Map();
     this.size = party.members.length;
@@ -541,7 +549,21 @@ class Raid {
     Shared.sound(player, ENTER_SOUND);
     player.sendMessage(`You enter the Theatre of Blood ${Shared.MODES[this.mode].tag}...`);
     Shared.fade(player, 0, "The Theatre awaits...");
-    Shared.later(player, ENTER_DELAY, () => this.arrive(player, this.room));
+    this.entering.add(player);
+    Shared.later(player, ENTER_DELAY, () => {
+      this.arrive(player, this.room);
+      this.entering.delete(player);
+    });
+  }
+
+  /** Inside the theatre, or in the fade on the way in. */
+  isInside(player) {
+    return this.players.includes(player) && (player.getArea?.() === this.area || this.entering.has(player));
+  }
+
+  /** Who starts each room: the party's leader, or the next member inside while the leader is away (ours). */
+  leaderInside() {
+    return this.party.members.find((member) => this.isInside(member)) ?? this.party.leader;
   }
 
   /** Puts a player at a room's entrance, faded in with its name. */
@@ -728,10 +750,20 @@ class Raid {
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
     // for the rest of the party (Wiki: "drop instantly on death so other players can use it").
     room.onMemberDied?.(player, member);
+    this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.fade(player, 255, "If your party survives the wave, you will respawn.");
     this.jail(player, room);
     this.checkWipe();
+  }
+
+  /**
+   * Wiki (Theatre of Blood, Death mechanics): "Dying in the Theatre of Blood causes the contents of an Item Retrieval
+   * Service to be lost", whether or not the party goes on. Not in Entry Mode: the warning on its own page
+   * (Theatre of Blood/Entry Mode) has a death there "count as a safe death for deathbanks".
+   */
+  loseRetrievals(player) {
+    if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
   /** Captured: "You have died. Death count: N." and "<name> has died. Death count: N." */
@@ -810,6 +842,11 @@ class Raid {
     Shared.later(this, WIPE_DELAY, () => {
       const waiting = this.fightMembers();
       if (this.over || waiting.length === 0 || waiting.some((player) => !this.member(player).jailed)) return;
+      // A death still under way finishes first.
+      if (waiting.some((player) => player.isDyingReturn?.())) {
+        this.checkWipe();
+        return;
+      }
       if (this.isEntry) this.retryRoom();
       else this.fail();
     });
@@ -836,10 +873,16 @@ class Raid {
   }
 
   fail() {
-    if (this.over) return;
+    // Once only: everyone's items are stored here.
+    if (this.over || this.failed) return;
     this.failed = true;
     const Retrieval = require("./Retrieval.TheatreOfBlood");
     for (const player of [...this.players]) {
+      if (player.getArea?.() !== this.area) {
+        this.letGo(player);
+        player.sendMessage(DISBANDED);
+        continue;
+      }
       // Only the dead have items to retrieve. A member who never joined the fight keeps
       // theirs: a wipe in a room they aren't in must not take anything off them.
       if (this.member(player).jailed) {
@@ -865,6 +908,29 @@ class Raid {
     });
   }
 
+  /** A member who never went in leaves the raid and its party right where they are. */
+  letGo(player) {
+    const entering = this.entering.has(player);
+    this.remove(player);
+    if (entering) Shared.fade(player, 200);
+    Shared.api().emitCustomEvent("tob:let-go", { player });
+  }
+
+  /**
+   * Wiki (changes of 26 July 2018): a relog returns you to the party "so long as any of them remain in the instance". With
+   * nobody inside, the raid is over, for members away or still outside too.
+   */
+  closeIfEmpty() {
+    if (this.over || this.players.some((player) => this.isInside(player))) return;
+    const waiting = this.players;
+    this.players = [];
+    this.dispose();
+    for (const player of waiting) {
+      this.letGo(player);
+      player.sendMessage(DISBANDED);
+    }
+  }
+
   /** Takes a player out of the raid and their party. */
   remove(player) {
     const member = this.members.get(player);
@@ -880,14 +946,15 @@ class Raid {
       for (const { uid, group } of JAIL_TABS) sender.sendSubInterface(uid, group, 1);
     }
     this.players = this.players.filter((other) => other !== player);
+    this.entering.delete(player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);
     player.setAttribute(ATTR_LOGOUT, null);
     this.closeHud(player);
     this.party.remove(player);
     for (const other of this.players) this.openHud(other);
-    if (this.players.length === 0 && this.away.size === 0) this.dispose();
-    else this.checkWipe();
+    this.closeIfEmpty();
+    this.checkWipe();
   }
 
   onAreaLeave(player, logout) {
@@ -903,18 +970,17 @@ class Raid {
     const member = this.member(player);
     const fight = !!this.room?.isStarted() && member.inFight && !member.jailed;
     if (fight) member.deaths++;
+    // Once the raid has failed, the dead have paid: their items are in the chest already.
+    const died = !this.failed && (fight || member.jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
-    this.away.set(player.getUsername(), { fight: fight || member.jailed, member });
-    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: fight || member.jailed, mode: this.mode });
+    this.away.set(player.getUsername(), { fight: died, member });
+    // `dead` also once the raid has failed: an escape crystal works for a living member (returnAfterLogout).
+    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);
     for (const other of this.players) this.openHud(other);
-    if (this.players.length === 0) {
-      // Nobody left inside: the raid is over for everyone away too.
-      this.dispose();
-      return;
-    }
+    this.closeIfEmpty();
     this.checkWipe();
   }
 
@@ -922,21 +988,25 @@ class Raid {
   forget(player) {
     this.away.delete(player.getUsername());
     this.party.members = this.party.members.filter((member) => member.getUsername() !== player.getUsername());
-    if (this.players.length === 0 && this.away.size === 0) this.dispose();
   }
 
   /** Back from a logout: into the room the party is in, among the dead if they died. */
   rejoin(player) {
     const away = this.away.get(player.getUsername());
-    if (!away || this.over) return false;
+    if (!away || this.over || this.failed) return false;
     this.away.delete(player.getUsername());
     player.setAttribute(ATTR_LOGOUT, null);
     if (away.member) this.members.set(player, away.member);
     this.add(player);
+    // The jail is entered anew below, if their fight is still on.
+    Object.assign(this.member(player), { jailed: false, inFight: false });
     if (this.party.members.every((member) => member.getUsername() !== player.getUsername())) this.party.members.push(player);
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);
     const room = this.room;
+    // Wiki: a logout during a fight "is treated as a death", also if the others have won it since. Not done at the
+    // logout: an escape crystal still makes that one safe at login (returnAfterLogout).
+    if (away.fight) this.loseRetrievals(player);
     if (away.fight && room?.isStarted()) {
       this.member(player).roomKey = room.key;
       this.jail(player, room);
@@ -944,6 +1014,8 @@ class Raid {
       Shared.later(player, 1, () => {
         if (this.members.get(player)?.jailed) player.getMovementQueue().setBlockMovement(true).reset();
       });
+      // Nobody may be left in the fight to win it or lose it.
+      this.checkWipe();
     } else {
       this.arrive(player, room);
     }

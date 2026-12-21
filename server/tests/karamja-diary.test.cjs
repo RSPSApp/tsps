@@ -139,7 +139,7 @@ test("five Karamja seaweed pickups count; another item or island does not", () =
   for (const [x, y] of [[2760, 3178], [2920, 3170], [2850, 2955], [2765, 2975]]) assert.ok(T.onKaramja(new core.Location(x, y, 0)), `${x},${y}`);
 });
 
-test("gold only in the north-west mine; red topaz from any gem rock", () => {
+test("gold only in the north-west mine", () => {
   const [x, y] = at(T.NORTH_BRIMHAVEN_MINE);
   const inMine = playerAt(x, y);
   emit("mining:success", { player: inMine, itemId: core.ItemIdentifiers.GOLD_ORE });
@@ -148,9 +148,41 @@ test("gold only in the north-west mine; red topaz from any gem rock", () => {
   const elsewhere = playerAt(3200, 3200);
   emit("mining:success", { player: elsewhere, itemId: core.ItemIdentifiers.GOLD_ORE });
   assert.equal(done(elsewhere).has("mine-some-gold-from-the-rocks-on-the-north-west"), false);
+});
 
-  emit("mining:success", { player: elsewhere, itemId: core.ItemIdentifiers.UNCUT_RED_TOPAZ });
-  assert.ok(done(elsewhere).has("mine-a-red-topaz-from-a-gem-rock"));
+test("a red topaz counts from Karamja's gem rocks only", () => {
+  const TASK = "mine-a-red-topaz-from-a-gem-rock";
+  const topaz = core.ItemIdentifiers.UNCUT_RED_TOPAZ;
+  const mine = (event, x, y, z = 0) => {
+    const p = playerAt(x, y, z);
+    emit(event, { player: p, itemId: topaz, location: new core.Location(x, y, z) });
+    return done(p).has(TASK);
+  };
+  // Placed gem rocks (11380/11381, yarn dump:loc): Shilo Village above and below ground.
+  assert.equal(mine("mining:success", 2825, 3001), true);
+  assert.equal(mine("mining:success", 2826, 9389), true);
+  assert.equal(mine("mining:success", 2852, 9390), true);
+  // Lunar Isle's mine (map square 36,161, level 2) and the Onyx Crest (46,35).
+  assert.equal(mine("mining:success", 2335, 10336, 2), false);
+  assert.equal(mine("mining:success", 2970, 2270), false);
+  // The Tai Bwo Wannai Cleanup's own gem rocks.
+  assert.equal(mine("tai-bwo-wannai-cleanup:gem-mined", 2770, 3061), true);
+  const opal = playerAt(2770, 3061);
+  emit("tai-bwo-wannai-cleanup:gem-mined", { player: opal, itemId: core.ItemIdentifiers.UNCUT_OPAL, location: opal.getLocation() });
+  assert.equal(done(opal).has(TASK), false);
+});
+
+test("the horse shoe mine is its peninsula, not Brimhaven town", () => {
+  const TASK = "create-an-antivenom-potion-whilst-standing-in-th";
+  const mix = (x, y) => {
+    const p = playerAt(x, y);
+    emit("herblore:made", { player: p, itemId: obj("antivenom4") });
+    return done(p).has(TASK);
+  };
+  // Among the gold rocks, and by the poison scorpions west of them.
+  for (const [x, y] of [[2732, 3225], [2720, 3212], [2741, 3230]]) assert.equal(mix(x, y), true, `${x},${y}`);
+  // Garth's fruit tree patch, Shipwright Steve, the pirates and the west shore path into town.
+  for (const [x, y] of [[2766, 3212], [2769, 3228], [2763, 3186], [2740, 3195]]) assert.equal(mix(x, y), false, `${x},${y}`);
 });
 
 test("cooked spider on stick or shaft, and thoroughly cooked karambwan", () => {
@@ -172,12 +204,23 @@ test("cooked spider on stick or shaft, and thoroughly cooked karambwan", () => {
   assert.equal(done(poor).has("cook-a-karambwan-thoroughly"), false);
 });
 
-test("teak, mahogany, karambwan, oomlie wrap and nature runes", () => {
+test("teak and mahogany count only on Karamja (#8882)", () => {
+  const chop = (player) => {
+    emit("woodcutting:success", { player, logId: core.ItemIdentifiers.TEAK_LOGS });
+    emit("woodcutting:success", { player, logId: core.ItemIdentifiers.MAHOGANY_LOGS });
+    return ["cut-a-log-from-a-teak-tree", "cut-a-log-from-a-mahogany-tree"].map((task) => done(player).has(task));
+  };
+  // The Hardwood Grove in Tai Bwo Wannai and the Kharazi Jungle.
+  assert.deepEqual(chop(playerAt(2823, 3084)), [true, true]);
+  assert.deepEqual(chop(playerAt(2830, 2910)), [true, true]);
+  // Teaks and mahoganies elsewhere: Ape Atoll, Castle Wars, Uzer, Fossil Island, Prifddinas.
+  for (const [x, y] of [[2772, 2701], [2333, 3048], [3510, 3073], [3712, 3833], [3290, 6120]]) {
+    assert.deepEqual(chop(playerAt(x, y)), [false, false], `${x},${y}`);
+  }
+});
+
+test("karambwan, oomlie wrap and nature runes", () => {
   const player = playerAt(3000, 3000);
-  emit("woodcutting:success", { player, logId: core.ItemIdentifiers.TEAK_LOGS });
-  emit("woodcutting:success", { player, logId: core.ItemIdentifiers.MAHOGANY_LOGS });
-  assert.ok(done(player).has("cut-a-log-from-a-teak-tree"));
-  assert.ok(done(player).has("cut-a-log-from-a-mahogany-tree"));
 
   emit("fishing:success", { player, itemId: core.ItemIdentifiers.RAW_KARAMBWAN });
   assert.ok(done(player).has("catch-a-karambwan"));
@@ -185,18 +228,27 @@ test("teak, mahogany, karambwan, oomlie wrap and nature runes", () => {
   emit("food:eaten", { player, itemId: core.ItemIdentifiers.COOKED_OOMLIE_WRAP });
   assert.ok(done(player).has("eat-an-oomlie-wrap"));
 
-  emit("runecrafting:success", { player, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 28, amountPerEssence: 2 });
+  emit("runecrafting:success", { player, source: "altar", runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 28, amountPerEssence: 2 });
   assert.ok(done(player).has("craft-some-nature-runes-from-essence"));
   assert.ok(done(player).has("craft-56-nature-runes-simultaneously-from-essenc"));
 
   const small = playerAt(3000, 3000);
-  emit("runecrafting:success", { player: small, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2 });
+  emit("runecrafting:success", { player: small, source: "altar", runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2 });
   assert.ok(done(small).has("craft-some-nature-runes-from-essence"));
   assert.equal(done(small).has("craft-56-nature-runes-simultaneously-from-essenc"), false);
 
   // The Raiments of the Eye's bonus runes count toward the total (Wiki: Raiments of the Eye).
-  emit("runecrafting:success", { player: small, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2, bonusRunes: 2 });
+  emit("runecrafting:success", { player: small, source: "altar", runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2, bonusRunes: 2 });
   assert.ok(done(small).has("craft-56-nature-runes-simultaneously-from-essenc"));
+});
+
+test("nature runes from Ourania or the Guardians of the Rift do not count", () => {
+  // As Runecrafting.plugin.js (Ourania) and Altars.GuardiansOfTheRift.js report them: no source.
+  const p = playerAt(2455, 3231);
+  emit("runecrafting:success", { player: p, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 60, amountPerEssence: 1 });
+  emit("runecrafting:success", { player: p, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 28, amountPerEssence: 2 });
+  assert.equal(done(p).has("craft-some-nature-runes-from-essence"), false);
+  assert.equal(done(p).has("craft-56-nature-runes-simultaneously-from-essenc"), false);
 });
 
 test("Horseshoe mine antivenom, Mor Ul Rek cape, graahk and Shilo Slayer master", () => {

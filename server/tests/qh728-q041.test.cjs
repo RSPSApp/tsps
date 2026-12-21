@@ -59,6 +59,7 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
     questCore.CacheDefinitions = {
       // Keep the startup catalog scan empty; the wooden gate table is static.
       getCounts: () => ({ objects: 0 }),
+      getLocNames: () => new Map(),
       getLocId: (name) => require('../dist/game/cache/CacheDefinitions').CacheDefinitions.getLocId(name),
       getObject: (id) => (HEMENSTER_GATE_IDS.has(id) ? { name: 'Gate' } : undefined),
     };
@@ -102,6 +103,7 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
       if (handler) itemOnObjectHandlers.push(handler);
     },
     onObjectRoute(handler) { objectRoutes.push(handler); },
+    onPlayerLogout() {},
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onCustomEvent(name, handler) {
       const handlers = custom.get(name) ?? [];
@@ -165,6 +167,7 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
       items.set(id, (items.get(id) ?? 0) + amount);
       return true;
     },
+    getAddableAmount: (item) => full && !items.has(item.getId()) ? 0 : item.getAmount(),
     getFreeSlots: () => (full ? 0 : 28),
     isFull: () => full,
     full() { messages.push('full'); },
@@ -185,12 +188,15 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
     getSkillManager: () => skills,
     getDialogueManager: () => dialogueManager,
     getLocation: () => location,
+    getIndex: () => 1,
     getPrivateArea: () => null,
     getUsername: () => 'qh728-q041', getDisplayName: () => 'qh728-q041',
     getHitpoints: () => 10,
     isRegistered: () => true,
     moveTo: (next) => { location = next; },
-    performAnimation() {},
+    performAnimation(animation) { this.animation = animation; },
+    isArrivalAnimation() { return false; },
+    isLastAppliedAnimation(animation) { return this.animation === animation; },
     sendMessage: (message) => messages.push(message),
   };
 
@@ -352,13 +358,17 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
 
   // Bonzo's entry fee.
   assert.equal(h.variant(N.BONZO).variant, 'the-contest-speaking-to-bonzo');
-  h.choice(N.BONZO, "I'll enter the competition please.");
+  const entry = h.choice(N.BONZO, "I'll enter the competition please.");
+  assert.equal(h.stage(), S.STARTED);
+  h.action(N.BONZO, entry.steps.find(step => step.type === 'message').id, { kind: 'message' });
   assert.equal(h.stage(), S.COMPETING);
   assert.equal(h.items.get(I.COINS) ?? 0, 0, 'Bonzo takes the 5 coin entry fee');
   assert.equal(h.condition(N.BONZO, 'If garlic was placed in the pipes:'), false);
 
   // Put the garlic in the wall pipe; the stranger moves and the wire advances.
   h.itemOnObject(I.GARLIC, WALL_PIPE, { x: 2638, y: 3446 });
+  assert.equal(h.items.get(I.GARLIC), 1);
+  h.action(N.BONZO, 'fishing-contest:stash-garlic');
   assert.equal(h.items.get(I.GARLIC), undefined, 'the garlic is consumed');
   assert.equal(h.attributes.get('fishing-contest:garlic-in-pipe'), true);
   assert.equal(h.stage(), S.GARLIC);
@@ -742,6 +752,230 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), npcIndex: npc.getIndex(),
       location: { x: at.getX(), y: at.getY(), z: at.getZ() }, definition, clickType, handled: false }), true);
   }
+  await t.test('checking a vine digs now and awards one worm on the next tick', () => {
+    const p = actor('cntvine', S.STARTED);
+    p.setLocation(new Location(2632, 3495, 0));
+    const vine = new core.GameObject(2994, new Location(2633, 3495, 0), 10, 0);
+    const sounds = [];
+    t.mock.method(p.getPacketSender(), 'sendSoundEffect', (...args) => sounds.push(args.slice(0, 3)));
+    const check = () => PluginManager.emitObjectInteraction({ player: p, object: vine, objectId: 2994, clickType: 1,
+      location: { x: 2633, y: 3495, z: 0 }, handled: false });
+    assert.ok(check());
+    assert.equal(messages.get(p).at(-1), 'You need a spade to dig up this vine.');
+    assert.deepEqual(sounds, []);
+    p.getInventory().add(new Item(I.SPADE), true);
+    const worms = () => p.getInventory().getAmount(I.RED_VINE_WORM);
+    assert.ok(check());
+    assert.ok(check(), 'a second click before the task runs is handled');
+    assert.equal(p.getAnimation()?.getId(), 830);
+    assert.deepEqual(sounds, [[1470, 1, 0]]);
+    assert.equal(worms(), 10);
+    World.process();
+    assert.equal(worms(), 11);
+    assert.deepEqual(messages.get(p).slice(-2), ['You dig in amongst the vines.', 'You find a red vine worm.']);
+    check();
+    p.getInventory().deleteNumber(I.SPADE, 1);
+    World.process();
+    assert.equal(worms(), 11, 'cannot finish a dig without the tool');
+    p.getInventory().add(new Item(I.SPADE), true);
+    check();
+    p.setLocation(new Location(2630, 3495, 0));
+    World.process();
+    assert.equal(worms(), 11, 'moving away interrupts the dig');
+    p.setLocation(new Location(2632, 3495, 0));
+    check();
+    p.getInventory().deleteNumber(I.RED_VINE_WORM, 11);
+    p.getInventory().add(new Item(I.FISHING_ROD, p.getInventory().getFreeSlots()), true);
+    assert.ok(p.getInventory().isFull());
+    World.process();
+    assert.equal(worms(), 0, 'no room for a new stack at completion');
+    assert.equal(messages.get(p).filter(line => line === 'You find a red vine worm.').length, 1);
+  });
+
+  function itemBox(p, id, text) {
+    const current = p.getDialogueManager().getCurrent();
+    assert.ok(p.getPacketSender().isChatboxInterface(193), text);
+    assert.equal(current.getItemId(), id);
+    assert.equal(current.getText(), text);
+    assert.ok(!messages.get(p).includes(text), 'no duplicate plain game line');
+  }
+  function useGarlic(p) {
+    const object = new core.GameObject(WALL_PIPE, new Location(2638, 3446, 0), 0, 0);
+    assert.ok(PluginManager.emitItemOnObject({ player: p, itemId: I.GARLIC, objectId: WALL_PIPE, object,
+      location: { x: 2638, y: 3446, z: 0 }, handled: false }));
+  }
+  function stash(p) {
+    useGarlic(p);
+    itemBox(p, I.GARLIC, 'You stash the garlic in the pipe.');
+  }
+  async function enterByTalking(p) {
+    click(p, bonzo, 'Talk-to');
+    const manager = p.getDialogueManager();
+    for (let i = 0; i < 3; i++) assert.ok(manager.handleResume(231 << 16, 0));
+    const prompt = MultiChatboxPrompt.getPending(p);
+    if (prompt) {
+      assert.match(prompt.options[0], /enter the competition/);
+      await clients.get(p).dispatch([{ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }]);
+      clients.get(p).processTurnPackets();
+    } else {
+      assert.match(manager.getCurrent().getOptions()[0], /enter the competition/);
+      assert.ok(manager.handleResume((219 << 16) | 1, 1));
+    }
+    assert.ok(manager.handleResume(217 << 16, 0));
+    bonzoLine(p, ['Marvelous!']);
+  }
+  await t.test('Talk-to takes five coins at the recorded coin box and confirms the willow spot', async () => {
+    const p = actor('cnttalk', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.COINS, 10), true);
+    await enterByTalking(p);
+    assert.equal(inv.getAmount(I.COINS), 10);
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
+    assert.equal(inv.getAmount(I.COINS), 5);
+    assert.equal(quest.getStage(p), S.COMPETING);
+    assert.ok(!messages.get(p).some(line => line.startsWith('You pay Bonzo')));
+    assert.ok(manager.handleResume(193 << 16, 0));
+    bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.match(manager.getCurrent().getText(), /willow tree/);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is beside the willow tree.');
+    await drive(p);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
+  await t.test('garlic before Talk-to skips the willow confirmation and never charges twice', async () => {
+    const p = actor('cntfirst', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.GARLIC), true);
+    inv.add(new Item(I.COINS, 10), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.equal(manager.isActive(), false);
+    await enterByTalking(p);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
+    assert.ok(manager.handleResume(193 << 16, 0));
+    for (let i = 0; i < 4; i++) assert.ok(manager.handleResume(231 << 16, 0));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
+    assert.ok(manager.handleResume(229 << 16, 0));
+    assert.equal(manager.isActive(), false);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
+  await t.test('closing the Talk-to coin box keeps the paid round', async () => {
+    const p = actor('cntpaid', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.COINS, 10), true);
+    await enterByTalking(p);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
+    manager.reset();
+    click(p, bonzo, 'Pay');
+    await drive(p);
+    assert.equal(quest.getStage(p), S.COMPETING);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
+  await t.test('abandoned or unfunded Talk-to entry cannot start a round', async () => {
+    const p = actor('cntpoor', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.COINS, 5), true);
+    await enterByTalking(p);
+    manager.reset();
+    assert.equal(inv.getAmount(I.COINS), 5);
+    await enterByTalking(p);
+    inv.deleteNumber(I.COINS, 5);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.equal(manager.isActive(), false);
+    assert.ok(messages.get(p).includes('You need 5 coins to enter the competition.'));
+  });
+  await t.test('paid garlic Continue plays the Stranger, Bonzo and pipe assignment once', async () => {
+    const p = actor('cntlate', S.COMPETING), manager = p.getDialogueManager();
+    p.getInventory().add(new Item(I.GARLIC), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.equal(p.getInventory().getAmount(I.GARLIC), 0);
+    assert.ok(p.getPacketSender().isChatboxInterface(231));
+    assert.equal(manager.getCurrent().getNpcId(), 6185);
+    assert.equal(manager.getCurrent().getText(), 'Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead...');
+    assert.ok(manager.handleResume(231 << 16, 0));
+    bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
+    await drive(p);
+  });
+  await t.test('closing the payment box cannot charge twice or grant the pipe spot', async () => {
+    const p = actor('cntpay', S.STARTED);
+    click(p, bonzo, 'Pay');
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.equal(p.getPacketSender().isChatboxInterface(193), false);
+    p.getInventory().add(new Item(I.COINS, 10), true);
+    click(p, bonzo, 'Pay');
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins to enter the competition.');
+    p.getDialogueManager().reset();
+    click(p, bonzo, 'Pay');
+    await drive(p);
+    assert.equal(p.getInventory().getAmount(I.COINS), 5);
+    assert.equal(quest.getStage(p), S.COMPETING);
+  });
+  await t.test('garlic commits on Continue, then Pay leads from the coin box to Bonzo and the pipe spot', async () => {
+    const p = actor('cntentry', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.GARLIC), true);
+    inv.add(new Item(I.COINS, 10), true);
+    stash(p);
+    assert.equal(inv.getAmount(I.GARLIC), 1);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.equal(inv.getAmount(I.GARLIC), 0);
+    assert.equal(p.getAttribute('fishing-contest:garlic-in-pipe'), true);
+    click(p, bonzo, 'Pay');
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins to enter the competition.');
+    assert.equal(inv.getAmount(I.COINS), 5);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+    for (let i = 0; i < 10 && p.getPacketSender().isChatboxInterface(231); i++) {
+      assert.ok(manager.handleResume(231 << 16, 0));
+    }
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
+    await drive(p);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    click(p, bonzo, 'Pay');
+    await drive(p);
+    assert.equal(inv.getAmount(I.COINS), 5, 'already paid');
+  });
+  await t.test('an abandoned garlic box or missing garlic cannot move the stranger', () => {
+    const p = actor('cntcancel', S.COMPETING);
+    p.getInventory().add(new Item(I.GARLIC), true);
+    stash(p);
+    p.getDialogueManager().reset();
+    assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
+    stash(p);
+    p.getInventory().deleteNumber(I.GARLIC, 1);
+    assert.ok(p.getDialogueManager().handleResume(193 << 16, 0));
+    assert.equal(quest.getStage(p), S.COMPETING);
+    assert.notEqual(p.getAttribute('fishing-contest:garlic-in-pipe'), true);
+  });
+
+  await t.test('garlic cannot roll back a reassignment, win or completion without the saved garlic flag', () => {
+    for (const stage of [S.GARLIC, S.WON, S.COMPLETE]) {
+      const p = actor('cntpast' + stage, stage);
+      p.getInventory().add(new Item(I.GARLIC), true);
+      useGarlic(p);
+      assert.equal(p.getPacketSender().isChatboxInterface(193), false);
+      assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
+      assert.equal(quest.getStage(p), stage);
+    }
+    const p = actor('cntchanged', S.COMPETING);
+    p.getInventory().add(new Item(I.GARLIC), true);
+    stash(p);
+    quest.setStage(p, S.WON);
+    p.getDialogueManager().handleResume(193 << 16, 0);
+    assert.equal(quest.getStage(p), S.WON);
+    assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
+    assert.notEqual(p.getAttribute('fishing-contest:garlic-in-pipe'), true);
+  });
+
   function ticks() { for (let i = 0; i < 4; i++) World.process(); }
   function cast(p, spot) { click(p, spot, 'Bait'); ticks(); }
   function bonzoLine(p, expected) {
@@ -782,24 +1016,228 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   }
   World.process(); for (const npc of npcs) npc.needsPlacement = false;
   const manual = actor('cntmanual', S.GARLIC);
-  cast(manual, pipe);
+  const beforeCast = messages.get(manual).length;
+  click(manual, pipe, 'Bait');
+  const atStart = messages.get(manual).slice(beforeCast);
+  ticks();
+  assert.deepEqual({ atStart, all: messages.get(manual).slice(beforeCast) },
+    { atStart: [], all: ['You catch a giant carp.'] }, 'only the catch is announced at the pipes');
   assert.equal(manual.getInventory().getAmount(I.RAW_GIANT_CARP), 1, 'control: actual quest Bait produces one carp');
   assert.equal(manual.getInventory().getAmount(I.RED_VINE_WORM), 9, 'control: the catch consumes bait');
-  click(manual, bonzo, 'Talk-to'); await drive(manual);
+  click(manual, bonzo, 'Talk-to');
+  ticks(); ticks();
+  assert.equal(manual.getInventory().getAmount(I.RED_VINE_WORM), 9, 'talking interrupts repeats');
+  await drive(manual);
   assert.equal(quest.getStage(manual), S.WON, 'control: one carp wins through Bonzo dialogue');
   assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
+  await t.test('a step holds animation 622 one tick before the two-tick wait', () => {
+    const p = actor('cntarrival', S.GARLIC);
+    const movement = p.getMovementQueue();
+    const stepped = movement.steppedThisWorldCycle;
+    movement.steppedThisWorldCycle = () => true;
+    try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+    World.process(); World.process();
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+    World.process();
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+    p.stopAction();
+  });
+  await t.test('interruptions stop pipe repeats without spending another worm', () => {
+    for (const [name, interrupt] of [
+      ['cntwalk', p => p.setLocation(new Location(2637, 3444, 0))],
+      ['cntstop', p => p.stopAction()],
+      ['cntrod', p => p.getInventory().deleteNumber(I.FISHING_ROD, 1)],
+    ]) {
+      const p = actor(name, S.GARLIC);
+      cast(p, pipe);
+      interrupt(p);
+      ticks(); ticks();
+      assert.equal(p.getInventory().getAmount(I.RED_VINE_WORM), 9, name);
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1, name);
+    }
+  });
+  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
+  const listener = new NPCOptionPacketListener();
+  for (const [name, change, refusal] of [
+    ['cntlow', p => p.getSkillManager().setCurrentLevel(Skill.FISHING, 9, true),
+      'You need a Fishing level of at least 10 to fish here.'],
+    ['cntnorod', p => p.getInventory().deleteNumber(I.FISHING_ROD, 1),
+      'You need a fishing rod to fish here.'],
+    ['cntnobait', p => p.getInventory().deleteNumber(I.RED_VINE_WORM, 9),
+      'You do not have the required bait.'],
+    ['cntfull', p => p.getInventory().add(new Item(I.FISHING_ROD, p.getInventory().getFreeSlots()), true),
+      'Not enough space in your inventory.'],
+  ]) {
+    await t.test('Bait during a repeat immediately reports: ' + refusal, () => {
+      const p = actor(name, S.GARLIC), inv = p.getInventory();
+      const bait = pipe.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+      listener.executeOption(p, pipe.getIndex(), bait);
+      ticks();
+      assert.equal(inv.getAmount(I.RAW_GIANT_CARP), 1);
+      change(p);
+      const worms = inv.getAmount(I.RED_VINE_WORM), before = messages.get(p).length;
+      listener.executeOption(p, pipe.getIndex(), bait);
+      assert.deepEqual(messages.get(p).slice(before), [refusal]);
+      assert.equal(p.getAnimation()?.getId(), core.Animation.DEFAULT_RESET_ANIMATION.getId());
+      ticks(); ticks();
+      assert.equal(inv.getAmount(I.RAW_GIANT_CARP), 1);
+      assert.equal(inv.getAmount(I.RED_VINE_WORM), worms);
+      assert.deepEqual(messages.get(p).slice(before), [refusal]);
+    });
+  }
+  for (const restoreSpace of [false, true]) {
+    await t.test('a refused willow retry cancels the original cast, restoreSpace=' + restoreSpace, () => {
+      const p = actor(restoreSpace ? 'cntspace' : 'cntpacked', S.COMPETING), inv = p.getInventory();
+      p.setLocation(new Location(2639, 3446, 0));
+      const bait = willow.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+      listener.executeOption(p, willow.getIndex(), bait);
+      World.process();
+      assert.equal(messages.get(p).at(-1), 'You begin to fish..');
+      inv.add(new Item(I.FISHING_ROD, inv.getFreeSlots()), true);
+      const before = messages.get(p).length;
+      listener.executeOption(p, willow.getIndex(), bait);
+      if (restoreSpace) inv.deleteNumber(I.FISHING_ROD, 1);
+      ticks();
+      assert.deepEqual(messages.get(p).slice(before), ['Not enough space in your inventory.']);
+      assert.equal(inv.getAmount(I.RAW_SARDINE), 0);
+      assert.equal(inv.getAmount(I.RED_VINE_WORM), 10);
+    });
+  }
+  await t.test('restoring bait in the refusal tick starts a fresh pipe cast', () => {
+    const p = actor('cntrestore', S.GARLIC), inv = p.getInventory();
+    const bait = pipe.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+    const clickPipe = () => listener.executeOption(p, pipe.getIndex(), bait);
+    clickPipe(); ticks();
+    inv.deleteNumber(I.RED_VINE_WORM, 9);
+    clickPipe();
+    assert.equal(messages.get(p).at(-1), 'You do not have the required bait.');
+    inv.add(new Item(I.RED_VINE_WORM, 1), true);
+    clickPipe();
+    World.process(); World.process();
+    assert.equal(inv.getAmount(I.RAW_GIANT_CARP), 2);
+    p.stopAction();
+  });
+  await t.test('a refusal cancels a fishing animation held on arrival', () => {
+    const p = actor('cnthold', S.GARLIC), movement = p.getMovementQueue();
+    const stepped = movement.steppedThisWorldCycle;
+    movement.steppedThisWorldCycle = () => true;
+    try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+    p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+    click(p, pipe, 'Bait');
+    const generation = p.getAnimationGeneration();
+    World.process();
+    assert.equal(p.getAnimationGeneration(), generation, 'no late fishing animation');
+  });
+  for (const arrival of [false, true]) {
+    await t.test('a refusal preserves a replacement animation, arrival=' + arrival, () => {
+      const p = actor(arrival ? 'cntstepanim' : 'cntanim', S.GARLIC);
+      if (arrival) {
+        const movement = p.getMovementQueue(), stepped = movement.steppedThisWorldCycle;
+        movement.steppedThisWorldCycle = () => true;
+        try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+      } else {
+        cast(p, pipe);
+      }
+      p.performAnimation(new core.Animation(830));
+      p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+      click(p, pipe, 'Bait');
+      assert.equal(p.getAnimation()?.getId(), 830);
+    });
+  }
+  for (const replaceAfter of [false, true]) {
+    await t.test('held cast refusal preserves 830 across sync, replaceAfter=' + replaceAfter, () => {
+      const p = actor(replaceAfter ? 'cntlater' : 'cntearlier', S.GARLIC);
+      const movement = p.getMovementQueue(), stepped = movement.steppedThisWorldCycle;
+      if (!replaceAfter) p.performAnimation(new core.Animation(830));
+      movement.steppedThisWorldCycle = () => true;
+      try { click(p, pipe, 'Bait'); } finally { movement.steppedThisWorldCycle = stepped; }
+      if (replaceAfter) p.performAnimation(new core.Animation(830));
+      const generation = p.getAnimationGeneration();
+      if (replaceAfter) World.process();
+      p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+      click(p, pipe, 'Bait');
+      World.process();
+      assert.equal(p.getAnimationGeneration(), generation, 'neither a reset nor a late 622');
+    });
+  }
+  for (const [name, retry] of [
+    ['cnt357', tick => [3, 5, 7].includes(tick)],
+    ['cnteven', tick => tick % 2 === 0],
+    ['cntalways', () => true],
+  ]) {
+    await t.test(name + ' repeated Bait preserves the original catch ticks', () => {
+      const p = actor(name, S.GARLIC);
+      const bait = pipe.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+      const reclick = () => listener.executeOption(p, pipe.getIndex(), bait);
+      const landings = [];
+      reclick();
+      for (let tick = 1; tick <= 21; tick++) {
+        World.process();
+        if (p.getInventory().getAmount(I.RAW_GIANT_CARP) > landings.length) landings.push(tick);
+        if (tick < 21 && retry(tick)) reclick();
+      }
+      assert.deepEqual(landings, [2, 8, 14]);
+      assert.equal(p.getInventory().getAmount(I.RED_VINE_WORM), 7);
+      bonzoLine(p, ["Okay folks, time's up! Let's see who caught the biggest fish!"]);
+    });
+  }
+  await t.test('a cancelled repeat from a previous tick cannot delay a fresh Bait', () => {
+    const p = actor('cntrecast', S.GARLIC);
+    cast(p, pipe);
+    p.getMovementQueue().walkToReset();
+    World.process();
+    click(p, pipe, 'Bait');
+    World.process();
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+    World.process();
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 2);
+    p.stopAction();
+  });
+  await t.test('duplicate clicks and interrupted results cannot create extra fish or trophies', async () => {
+    const p = actor('cntdupe', S.GARLIC);
+    click(p, pipe, 'Bait'); click(p, pipe, 'Bait');
+    for (let i = 0; i < 21; i++) World.process();
+    assert.equal(p.getInventory().getAmount(I.RED_VINE_WORM), 7);
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 3);
+    p.getDialogueManager().reset();
+    click(p, pipe, 'Bait');
+    assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+    p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 3);
+    assert.ok(p.getDialogueManager().handleResume(229 << 16, 0));
+    assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+    assert.equal(quest.getStage(p), S.GARLIC);
+  });
   const winner = actor('cntwinner', S.GARLIC);
-  cast(winner, pipe);
-  assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 1, 'first catch remains in inventory');
-  assert.equal(quest.getStage(winner), S.GARLIC, 'contest continues after the first catch');
-  cast(winner, pipe);
-  assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 2, 'first two catches remain in inventory');
-  assert.equal(quest.getStage(winner), S.GARLIC, 'contest continues after two catches');
-  cast(winner, pipe);
-  assert.equal(winner.getInventory().getAmount(I.RED_VINE_WORM), 7, 'only three real catches consume worms');
-  assert.deepEqual(errors, [], 'registered handlers and tasks report no hidden errors before the target');
-  assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 0, 'third catch automatically hands over round carp');
-  assert.equal(quest.getStage(winner), S.WON, 'automatic carp result awards the win');
+  // Normal-world rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32, relative to animation 622 at 5139.
+  const sounds = [];
+  const sender = winner.getPacketSender(), sendSound = sender.sendSoundEffect.bind(sender);
+  let elapsed = 0;
+  sender.sendSoundEffect = (...args) => {
+    if (args[0] === 1567) sounds.push([elapsed, ...args]);
+    return sendSound(...args);
+  };
+  click(winner, pipe, 'Bait');
+  for (elapsed = 1; elapsed <= 21; elapsed++) {
+    World.process();
+    if (elapsed === 15 || elapsed === 20) {
+      winner.getMovementQueue().walkToReset();
+      click(winner, pipe, 'Bait');
+    }
+    const caught = [2, 8, 14].filter(tick => tick <= elapsed).length;
+    assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), caught, `carp at +${elapsed}`);
+    assert.equal(winner.getInventory().getAmount(I.RED_VINE_WORM), 10 - caught);
+    assert.equal(winner.getDialogueManager().isActive(), elapsed === 21);
+    assert.equal(quest.getStage(winner), S.GARLIC);
+  }
+  assert.deepEqual(sounds, [[20, 1567, 1, 0]]);
+  bonzoLine(winner, ["Okay folks, time's up! Let's see who caught the biggest fish!"]);
+  assert.ok(winner.getDialogueManager().handleResume(231 << 16, 0));
+  assert.ok(sender.isChatboxInterface(229));
+  assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 3);
+  assert.equal(winner.getInventory().getAmount(I.FISHING_TROPHY), 0);
+  assert.ok(winner.getDialogueManager().handleResume(229 << 16, 0));
+  assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+  assert.equal(quest.getStage(winner), S.WON);
   assert.equal(winner.getInventory().getAmount(I.FISHING_TROPHY), 1);
   bonzoLine(winner, ["We have a new winner! The heroic-looking person who was fishing by the pipes has caught the biggest carp I've seen since Grandpa Jack used to compete!"]);
   await drive(winner);
@@ -816,7 +1254,11 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   assert.equal(stale.getInventory().getAmount(I.RAW_GIANT_CARP), 0, 'pre-win queued cast cannot award a later fish');
   const loser = actor('contestloser', S.COMPETING);
   loser.getInventory().add(new Item(I.RAW_SARDINE, 2), true);
-  cast(loser, willow); cast(loser, willow);
+  const beforeWillow = messages.get(loser).length;
+  cast(loser, willow);
+  assert.deepEqual(messages.get(loser).slice(beforeWillow), ['You begin to fish..', 'You catch a raw sardine.'],
+    'the separate willow spot keeps its existing messages');
+  cast(loser, willow);
   click(loser, willow, 'Bait'); click(loser, willow, 'Bait'); ticks();
   assert.equal(loser.getInventory().getAmount(I.RED_VINE_WORM), 7, 'the queued fourth cast cannot consume bait');
   assert.equal(loser.getInventory().getAmount(I.RAW_SARDINE), 2, 'automatic loss hands over no more than round fish');
@@ -889,13 +1331,13 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   });
 
   await t.test('round survives a serialized save and logout cancels the queued cast', async () => {
-  // A real logout cancels the player-keyed pending cast. Serialize the actual
+  // A real logout cancels the index-keyed pending cast. Serialize the actual
   // PlayerSave through the existing JSON codec, then restore it to a new actor.
   const savedPlayer = actor('cntpersist', S.GARLIC);
   cast(savedPlayer, pipe);
   const previousTasks = new Set(tasks);
   click(savedPlayer, pipe, 'Bait');
-  const pending = [...tasks].filter((task) => !previousTasks.has(task) && task.key === savedPlayer && task.isRunning());
+  const pending = [...tasks].filter((task) => !previousTasks.has(task) && task.key === savedPlayer.getIndex() && task.isRunning());
   assert.equal(pending.length, 1, 'the old player owns an active queued cast before logout');
   assert.equal(World.getPlayers().removes(savedPlayer), true, 'native World removal runs logout');
   assert.equal(savedPlayer.isRegistered(), false);
@@ -914,7 +1356,9 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   ticks();
   assert.equal(reloaded.getInventory().getAmount(I.RED_VINE_WORM), 9, 'old queued cast does not affect the reloaded actor');
   assert.equal(reloaded.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
-  cast(reloaded, pipe); cast(reloaded, pipe);
+  click(reloaded, pipe, 'Bait');
+  for (let tick = 0; tick < 15; tick++) World.process();
+  await drive(reloaded);
   assert.equal(quest.getStage(reloaded), S.WON, 'the restored third catch finishes the round');
   assert.equal(reloaded.getInventory().getAmount(I.FISHING_TROPHY), 1);
   await drive(reloaded);

@@ -104,6 +104,13 @@ export function overlaysForRootInterface<T extends { drawBelowWidgets?: boolean 
     return overlays.filter((overlay) => overlay.drawBelowWidgets !== true);
 }
 
+const EMPTY_DIRTY_RECTS: DirtyRect[] = [];
+const CLEAN_OVERLAY_PLAN: OverlayRedrawPlan = {
+    setChanged: false,
+    needsFullRedraw: false,
+    dirtyRects: EMPTY_DIRTY_RECTS,
+};
+
 /**
  * Decides how the overlays' changes since the last pass redraw. Polls every overlay's
  * signature (and records it): a changed overlay with `coverage()` contributes its previous and
@@ -136,6 +143,7 @@ export function planWidgetOverlayRedraw(
             if (rect) dirtyRects.push(rect);
         }
     }
+    if (!setChanged && !needsFullRedraw && dirtyRects.length === 0) return CLEAN_OVERLAY_PLAN;
     return { setChanged, needsFullRedraw, dirtyRects };
 }
 
@@ -188,6 +196,9 @@ type MouseOverTextVisualState = {
     x?: number;
     y?: number;
 };
+
+const CLOSED_MENU_VISUAL: { signature: string; rect?: DirtyRect } = { signature: "closed" };
+const HIDDEN_MOUSE_OVER_TEXT: MouseOverTextVisualState = { signature: "hidden" };
 
 export class WidgetsOverlay implements Overlay {
     getWidgetInputPoint(widget: WidgetNode): { x: number; y: number } | undefined {
@@ -485,6 +496,12 @@ export class WidgetsOverlay implements Overlay {
             const entry = this.prepareWidgetEntry(source, baseRenderOpts);
             if (entry) this.widgetEntries.push(entry);
         }
+        // Sprite draws can queue cache icons for later (the minimap after a map load): upload a
+        // small slice each rendered frame instead of all of them in the minimap draw.
+        try {
+            const textureCache = (this.glRenderer.canvas as any).__textureCache;
+            textureCache?.warmPendingSprites?.(2);
+        } catch {}
     }
 
     private prepareWidgetEntry(
@@ -585,9 +602,14 @@ export class WidgetsOverlay implements Overlay {
         const owner = typeof widget?.hoverOwnerUid === 'number' ? widgetManager.getWidgetByUid(widget.hoverOwnerUid) : undefined;
         const next = [widget, owner].filter((entry): entry is WidgetNode => !!entry);
         if (next.length === this.lastHoverVisualWidgets.length && next.every((entry, i) => entry === this.lastHoverVisualWidgets[i])) return;
+        const managerAny = widgetManager as any;
         for (const entry of new Set([...this.lastHoverVisualWidgets, ...next])) {
             if (entry.mouseOverColor !== undefined || entry.mouseOverColor2 !== undefined || entry.text2) {
-                widgetManager.invalidateWidgetRender(entry, 'widget-hover');
+                if (typeof managerAny.invalidateWidgetContent === "function") {
+                    managerAny.invalidateWidgetContent(entry, "widget-hover");
+                } else {
+                    widgetManager.invalidateWidgetRender(entry, "widget-hover");
+                }
             }
         }
         this.lastHoverVisualWidgets = next;
@@ -680,6 +702,9 @@ export class WidgetsOverlay implements Overlay {
         null;
     private lastDrawAt = 0;
     private lastDrawMouse = -1;
+    /** When the next HUD redraw is due under the HUD rate cap; keeps the target cadence instead of halving it at 30 FPS. */
+    private nextHudDrawAt = 0;
+    private lastHudMaxHz = 0;
 
     private getOverlayRenderSize(): { width: number; height: number } {
         // Low/Medium can cache the measured size: clientWidth/getBoundingClientRect force
@@ -808,7 +833,7 @@ export class WidgetsOverlay implements Overlay {
     ): { signature: string; rect?: DirtyRect } {
         const menu = sharedUi?.menu;
         if (!(menu && menu.open && Array.isArray(menu.entries) && menu.entries.length > 0)) {
-            return { signature: "closed" };
+            return CLOSED_MENU_VISUAL;
         }
         const fontLoader = this.ctx.getFontLoader?.() || (() => undefined);
         const hostW = this.glRenderer?.width || this.app.width;
@@ -850,15 +875,15 @@ export class WidgetsOverlay implements Overlay {
     private getMouseOverTextVisualState(menuOpen: boolean): MouseOverTextVisualState {
         const client = this.ctx.getGameContext?.()?.osrsClient;
         if (!client?.showMouseOverText || menuOpen || client.menuOpen) {
-            return { signature: "hidden" };
+            return HIDDEN_MOUSE_OVER_TEXT;
         }
         // As the current client (desktop or mobile), the game draws the mouseover text itself
         // (script 4726); drawing ours too showed it twice. Ours is only for older client types.
         if (isCurrentClientType(reportedClientType(client.widgetManager?.rootInterface))) {
-            return { signature: "hidden" };
+            return HIDDEN_MOUSE_OVER_TEXT;
         }
         if (client.varManager?.getVarbit?.(VARBIT_MOUSEOVER_TEXT_DISABLED) === 1) {
-            return { signature: "hidden" };
+            return HIDDEN_MOUSE_OVER_TEXT;
         }
 
         const entries = Array.isArray(client.menuActiveSimpleEntries)
@@ -890,7 +915,7 @@ export class WidgetsOverlay implements Overlay {
             text = `${action}${spellName ? ` ${spellName}` : ""} ->`;
         }
 
-        if (!text || !this.glRenderer) return { signature: "hidden" };
+        if (!text || !this.glRenderer) return HIDDEN_MOUSE_OVER_TEXT;
 
         const viewport = client.renderer?.getSceneViewportWidgetRect?.();
         const viewportX = Math.max(0, viewport?.x | 0);
@@ -905,7 +930,7 @@ export class WidgetsOverlay implements Overlay {
         const { x: uiScaleX, y: uiScaleY } = this.getOverlayTextScale();
         const rectHeight = Math.max(1, Math.min(this.glRenderer.height - rectY, 20 * uiScaleY));
         if (rectX >= this.glRenderer.width || rectY >= this.glRenderer.height) {
-            return { signature: "hidden" };
+            return HIDDEN_MOUSE_OVER_TEXT;
         }
 
         return {
@@ -954,13 +979,34 @@ export class WidgetsOverlay implements Overlay {
             const now = performance.now();
             const im: any = this.ctx.getGameContext?.()?.osrsClient?.inputManager;
             const mouse = im ? ((im.mouseX | 0) << 16) | (im.mouseY | 0) : 0;
-            const urgent = (this.app.gl.canvas as any)?.__ui?.menu?.open || mouse !== this.lastDrawMouse;
-            if (!urgent && this.hasPresentedFrame && now - this.lastDrawAt < 1000 / hudMaxHz) {
+            // Dragging the camera moves the pointer every frame; the world view changes, but
+            // the HUD does not, so keep it on the capped cadence until the drag ends.
+            const cameraDragging =
+                typeof im?.isCameraDragging === "function" && !!im.isCameraDragging();
+            const urgent =
+                !!(this.app.gl.canvas as any)?.__ui?.menu?.open ||
+                (mouse !== this.lastDrawMouse && !cameraDragging);
+            const intervalMs = 1000 / hudMaxHz;
+            if (this.lastHudMaxHz !== hudMaxHz || this.nextHudDrawAt === 0) {
+                this.lastHudMaxHz = hudMaxHz;
+                this.nextHudDrawAt = this.lastDrawAt + intervalMs;
+            }
+            if (!urgent && this.hasPresentedFrame && now + 1 < this.nextHudDrawAt) {
                 processWidgetUiInput(this.glRenderer, im);
                 return;
             }
+            if (urgent || this.nextHudDrawAt <= now - intervalMs) {
+                this.nextHudDrawAt = now + intervalMs;
+            } else {
+                // Keep the phase: at 30 FPS a 25 Hz cap draws most frames and skips one now
+                // and then, instead of drawing every other frame (15 Hz) as an elapsed check does.
+                this.nextHudDrawAt += intervalMs;
+            }
             this.lastDrawAt = now;
             this.lastDrawMouse = mouse;
+        } else if (this.lastHudMaxHz !== 0) {
+            this.lastHudMaxHz = 0;
+            this.nextHudDrawAt = 0;
         }
 
         // A plugin may supply an alternate gameframe (e.g. the classic 317 frame).
@@ -1106,7 +1152,23 @@ export class WidgetsOverlay implements Overlay {
             const forceFullRedraw = fullReasons !== 0;
             // Before-menu overlays (tooltips, rune pouch) take part in partial passes: they are
             // drawn again inside each dirty rect, scissored to it (drawWidgetOverlaysBeforeMenu).
-            const preciseDirtyCount = (preciseDirtyWidgets.length + preciseDirtyRects.length) | 0;
+            // Drop precise entries that clamp off the canvas (a hidden/offscreen widget): they
+            // have nothing to draw and must not count as a reason to redraw or block the
+            // menu-only fast path.
+            let preciseRects: readonly DirtyRect[] = EMPTY_DIRTY_RECTS;
+            if (preciseDirtyWidgets.length > 0 || preciseDirtyRects.length > 0) {
+                const rects: DirtyRect[] = [];
+                for (const widget of preciseDirtyWidgets) {
+                    const rect = this.getWidgetDirtyRect(widget);
+                    if (rect) rects.push(rect);
+                }
+                for (const r of preciseDirtyRects) {
+                    const rect = this.clampRectToCanvas(r.x, r.y, r.w, r.h);
+                    if (rect) rects.push(rect);
+                }
+                preciseRects = rects;
+            }
+            const preciseDirtyCount = preciseRects.length;
             const shouldRedraw =
                 anyDirty ||
                 preciseDirtyCount > 0 ||
@@ -1152,14 +1214,7 @@ export class WidgetsOverlay implements Overlay {
                     }
                 }
                 if (!renderFull && preciseDirtyCount > 0) {
-                    for (const widget of preciseDirtyWidgets) {
-                        const rect = this.getWidgetDirtyRect(widget);
-                        if (rect) dirtyRects.push(rect);
-                    }
-                    for (const r of preciseDirtyRects) {
-                        const rect = this.clampRectToCanvas(r.x, r.y, r.w, r.h);
-                        if (rect) dirtyRects.push(rect);
-                    }
+                    for (const rect of preciseRects) dirtyRects.push(rect);
                 }
 
                 // The tree draws the menu after every dirty rect, whole: what it covered and

@@ -234,11 +234,19 @@ function slayerTaskArea(request) {
   if (session.inArena(request.location)) request.allowed = true;
 }
 
+/** A death leaves the grave outside the altar in the Catacombs (Wiki, Instance). */
+function graveOutside(request) {
+  if (!sessionOf(request.player)) return;
+  const [x, y, z = 0] = Common.DATA.exit.tile;
+  request.tile = { x, y, z };
+}
+
 function attachLair(api) {
   api.persistAttribute(Common.INSIDE_ATTRIBUTE);
   api.onItemOnObject("Dark totem", "Altar", useTotem, { noted: false });
   api.onObjectInteraction("Portal", { Use: usePortal });
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onCustomEvent("slayer:task-area-match", slayerTaskArea);
 }
 

@@ -127,6 +127,13 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // (242/911785 tick 24473, 243/921456 ticks 7342, 8619); actionless and nameless in the cache, so
   // ObjectIdentifiers has none.
   WARRIORS_GUILD_DOOR_OPEN: 24320,
+  // warguild_door_inactive_armour_l/r (24308/24311): Kamfreena's top-floor cyclops room double door (24306/24309)
+  // open leaves (rev 242 6b0bfc11 t2483/7078/7098, 23aa1883 t2747/3809, d2db050d t12055; rev 243 6f2d0236 t814/1644).
+  WARRIORS_GUILD_CYCLOPS_DOOR_SOUTH_OPEN: 24308,
+  WARRIORS_GUILD_CYCLOPS_DOOR_NORTH_OPEN: 24311,
+  // warguild_basement_door_inactive (10044): Lorelai's basement cyclops room door (10043) open leaf
+  // (rev 242 4bdb1923 t808-810, rev 243 fe1eb0e6 t7604-7606).
+  WARRIORS_GUILD_BASEMENT_DOOR_OPEN: 10044,
 });
 
 let SELF_OPENING_DOOR_IDS, IN_PLACE_DOOR_IDS, OWN_TILE_DOOR_IDS, SINGLE_DOOR_OPEN_IDS, COMPOSITE_DOOR_OPENINGS, WOODEN_GATES, WOODEN_GATE_BY_ID;
@@ -1712,6 +1719,45 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 79,
     }),
+    // Warriors' Guild top-floor cyclops room double door (24306/24309, west edge of x=2847). Live, both
+    // ways in and out (rev 242 6b0bfc11 t2483-2485, 5796-5798, 7078-7080, 7098-7100; 23aa1883 t2747,
+    // 3809-3811; d2db050d t12055-12057; rev 243 6f2d0236 t814-816, 1644, 5041-5043): INVISWALL on both
+    // doorway tiles, actionless open leaves 24308 (rot 3) and 24311 (rot 1) on x=2846, private synth 44
+    // (big_wooden_door_open), and the closed leaves return two ticks later. Cyclopes.WarriorsGuild gates
+    // entry and opens it through door:open.
+    Object.freeze({
+      closed: [
+        [O.DOOR_477, 2847, 3540, 2, 0],
+        [O.DOOR_479, 2847, 3541, 2, 0],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2847, 3540, 2, 0],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_CYCLOPS_DOOR_SOUTH_OPEN, 2846, 3540, 2, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2847, 3541, 2, 0],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_CYCLOPS_DOOR_NORTH_OPEN, 2846, 3541, 2, 1],
+      ],
+      crossX: 2847,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 44,
+    }),
+    // Warriors' Guild basement cyclops room door (10043, east edge of 2911,9968,0). Live (rev 242
+    // 4bdb1923 t808-810, rev 243 fe1eb0e6 t7604-7606): INVISWALL on the doorway (rot 2) and actionless
+    // open leaf 10044 on 2912,9968,0 (rot 3), private synth 79 (new_door_open), and the closed leaf
+    // returns two ticks later. Cyclopes.WarriorsGuild gates entry and opens it through door:open.
+    Object.freeze({
+      closed: [[O.DOOR_232, 2911, 9968, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2911, 9968, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_BASEMENT_DOOR_OPEN, 2912, 9968, 0, 3],
+      ],
+      crossX: 2912,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 79,
+    }),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the
     // quest, so the door lets only the checked player through and shuts behind them, as the guild doors
@@ -1892,15 +1938,16 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
-    // The Ranging Guild's entrance (11665 at 2658,3438, a diagonal wall, Open only). Three captures agree
-    // (229/02601.txt ticks 59-69, 230/02966.txt ticks 1560-1567, 232/03142.txt): the opener steps to
-    // 2657,3439 off the diagonal's north-west corner, gate_open (67) plays, and on the tick the door
-    // swaps for an inviswall plus inactivepoordoor (1539, no action) at 2658,3439 the opener moves
-    // the two tiles across the diagonal to 2659,3437; the door is back two ticks later. Only entering
-    // was captured; leaving is the same crossing in reverse. RangingGuild.plugin's 40 Ranged check
-    // runs before this (door:toggle). The inviswall keeps anyone else from following. In all three the
-    // sound is on the opener's arrival tick and the door swaps and they cross two ticks later
-    // (229/02601 sound 65, cross 67, shut 69; 230/02966 sound 1563, cross 1565, shut 1567).
+    // The Ranging Guild's entrance (11665 at 2658,3438, a diagonal wall, Open only). Rev 243 capture
+    // local 1003245 (six crossings, both ways: ticks 5, 13, 21, 76, 109, 340): the opener's route ends
+    // on a tile beside the door (2657,3438 or 2658,3439 outside, 2658,3437 or 2659,3438 inside), the
+    // next tick they walk one step onto the corner tile on their side (2657,3439 outside, 2659,3437
+    // inside), and the tick after that the door swaps for an inviswall plus inactivepoordoor (1539, no
+    // action) at 2658,3439, gate_open (67) plays and they move the two tiles across the diagonal as an
+    // ordinary move at walk speed (player info "walk", no exact_move); the door is back three ticks
+    // later. Revs 229-232 (2601, 2966, 3142) played the sound on arrival and crossed two ticks after;
+    // the newest revision is followed. RangingGuild.plugin's 40 Ranged check runs before this
+    // (door:toggle). The inviswall keeps anyone else from following.
     Object.freeze({
       closed: [[O.GUILD_DOOR, 2658, 3438, 0, 0, 9]],
       opened: [
@@ -1911,9 +1958,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       // The fence is diagonal, so the side comes from x - y, not x alone: 2658,3439 (the doorman's
       // tile) shares the leaf's x but is outside.
       eastwardFrom: (here) => here.getX() - here.getY() <= 2658 - 3438,
-      closeTicks: 2,
-      crossDelay: 2,
-      openSoundId: 67, // gate_open, as captured
+      closeTicks: 3,
+      openSoundId: 67, // gate_open, with the swap and the crossing (1003245)
     }),
     Object.freeze({
       closed: [[O.WALL_9, 2836, 9600, 0, 3]],
@@ -3236,36 +3282,42 @@ function walkOverGate(player, destination, doorLocation = null, strict = false) 
 }
 
 /**
- * A diagonal door crossed corner to corner (the Ranging Guild's): the opener, on or beside its corner
- * tile on their side, is set on that tile and moved the two tiles across in one tick, as captured.
+ * A diagonal door crossed corner to corner (the Ranging Guild's): the opener, on the corner tile on
+ * their side, moves the two tiles across in one tick as an ordinary move at walk speed (1003245: a
+ * player-info walk, no exact_move), over the door tile whose wall the map keeps. False when they are
+ * not on that corner.
  */
 function carryAcrossDiagonal(player, gate, z) {
-  const from = standAtDiagonal(player, gate, z);
-  if (!from) return;
-  const entering = gate.eastwardFrom(from);
+  const here = player.getLocation();
+  const entering = gate.eastwardFrom(here);
+  const [fromX, fromY] = entering ? gate.crossDiagonal.outside : gate.crossDiagonal.inside;
+  if (here.getZ() !== z || here.getX() !== fromX || here.getY() !== fromY) return false;
   const [toX, toY] = entering ? gate.crossDiagonal.inside : gate.crossDiagonal.outside;
-  const [fromX, fromY] = [from.getX(), from.getY()];
-  core.TaskManager.submit(new core.ForceMovementTask(player, 1,
-    new core.ForceMovement(from.clone(), new core.Location(toX - fromX, toY - fromY, 0), 0, 30,
-      entering ? 1 : 3, GATE_WALK_ANIMATION)));
+  const dx = Math.sign(toX - fromX), dy = Math.sign(toY - fromY);
+  player.getMovementQueue().reset();
+  // Two steps in one tick, sent as a run step with the temporary move speed set to walk, the way the
+  // agility runner takes its walk steps (ObstacleRunner.Agility stepTowards).
+  player.setLocation(cloneLocation(fromX + dx, fromY + dy, z));
+  player.setWalkingDirection(core.Direction.fromDeltas(dx, dy));
+  player.setLocation(cloneLocation(toX, toY, z));
+  player.setRunningDirection(core.Direction.fromDeltas(dx, dy));
+  player.getMovementQueue().handleRegionChange?.();
+  player.setTemporaryMovementType?.(1);
+  return true;
 }
 
-/** Sets the opener on the diagonal's corner tile on their side; null when they are not beside it. */
-function standAtDiagonal(player, gate, z) {
+/** The diagonal's corner tile on the opener's side; null when they are not on it or beside it. */
+function standTileOnDiagonal(player, gate, z) {
   const here = player.getLocation();
+  if (here.getZ() !== z) return null;
   const [fromX, fromY] = gate.eastwardFrom(here) ? gate.crossDiagonal.outside : gate.crossDiagonal.inside;
   if (Math.abs(here.getX() - fromX) > 1 || Math.abs(here.getY() - fromY) > 1) return null;
-  const from = cloneLocation(fromX, fromY, z);
-  if (!here.equals(from)) player.moveTo(from.clone());
-  return from;
+  return cloneLocation(fromX, fromY, z);
 }
 
 /** The player crosses on the clicked row or column, from whichever side they stand on. */
 function stepThroughGate(player, gate, x, y, z) {
-  if (gate.crossDiagonal) {
-    carryAcrossDiagonal(player, gate, z);
-    return true;
-  }
+  if (gate.crossDiagonal) return carryAcrossDiagonal(player, gate, z);
   if (gate.crossBetween) {
     carryAcrossGate(player, gate, y, z);
     return true;
@@ -3318,8 +3370,10 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   // standOnRow: an opener beside the wall's end (in reach, off the clicked row) first steps onto the
   // clicked leaf's tile on their side, so the crossing is straight along the row. The step is queued
   // on the next tick (the interaction runs after this turn's movement) and the gate's hold starts with it.
-  const stand = gate.standOnRow ? standTileOnRow(player, gate, y, z) : null;
-  if (gate.standOnRow && !stand) return true;
+  // crossDiagonal: the same, onto the diagonal's corner tile on their side (1003245).
+  const stand = gate.standOnRow ? standTileOnRow(player, gate, y, z)
+    : gate.crossDiagonal ? standTileOnDiagonal(player, gate, z) : null;
+  if ((gate.standOnRow || gate.crossDiagonal) && !stand) return true;
   const crossDelay = typeof gate.crossDelay === "function" ? gate.crossDelay(stand ?? player.getLocation()) : gate.crossDelay;
   const open = () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey);
   if (stand && !player.getLocation().equals(stand)) {
@@ -3344,6 +3398,13 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
         crossDelay ? open : () => { if (open()) sendOpenSound(); });
     };
     core.TaskManager.submit(step);
+    if (outcome) outcome.crossingAccepted = false;
+    return true;
+  }
+  if (gate.crossDiagonal && !crossDelay) {
+    // Already on the corner: they cross a tick later, the sound with the swap. Ours: 1003245 always
+    // stepped onto the corner first, crossing the tick after that step.
+    holdForPassThroughGate(player, gate, z, anchorKey, 1, stand, () => { if (open()) sendOpenSound(); });
     if (outcome) outcome.crossingAccepted = false;
     return true;
   }
@@ -3376,7 +3437,6 @@ function holdStandStepInput(event) {
  */
 function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) {
   PENDING_PASS_THROUGH_GATES.add(anchorKey);
-  if (gate.crossDiagonal) standAtDiagonal(player, gate, z);
   const queue = player.getMovementQueue();
   const wasBlocked = queue.isMovementBlocked() === true;
   const stepping = stand != null && !player.getLocation().equals(stand);

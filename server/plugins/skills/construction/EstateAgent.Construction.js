@@ -179,6 +179,21 @@ function syncChristmasUnlock({ player }) {
   if (request.completed || House.houseStateFor(player).unlockedStyles?.includes(CHRISTMAS_STYLE)) unlockChristmasStyle(player);
 }
 
+/**
+ * `construction:unlock-holiday-style` { player, holiday: "Halloween" } keeps that holiday's style on the house
+ * save. Sets `unlocked` when it was still locked.
+ */
+function unlockHolidayStyle(request) {
+  const { player, holiday } = request;
+  const index = Estate.HOUSE_STYLES.findIndex(style => style.holiday === holiday);
+  if (!player || index < 0) return;
+  const saved = House.houseStateFor(player);
+  if (saved.unlockedStyles?.includes(index)) return;
+  saved.unlockedStyles = [...(saved.unlockedStyles ?? []), index];
+  player.setAttribute(Data.HOUSE_ATTRIBUTE, saved);
+  request.unlocked = true;
+}
+
 /** Whether a style can be picked now: unlocked, or its blueprints carried (Twisted always takes them). */
 function styleAvailable(player, saved, index) {
   const style = Estate.HOUSE_STYLES[index];
@@ -410,6 +425,7 @@ function attachEstateAgents(api) {
   api.onCustomEvent("events:completion-recorded", onChristmasCompletion);
   api.onPlayerLogin(syncWildernessUnlock);
   api.onPlayerLogin(syncChristmasUnlock);
+  api.onCustomEvent("construction:unlock-holiday-style", unlockHolidayStyle);
 }
 
 Object.assign(module.exports, { attachEstateAgents });

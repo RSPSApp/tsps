@@ -761,6 +761,11 @@ module.exports = function registerGettingAheadQuest(api) {
     }
   }
 
+  /** Ours: a death in the beast's lair leaves the grave outside its cave. */
+  function graveOutside(request) {
+    if (lairs.has(request.player)) request.tile = { x: CAVE_OUTSIDE_TILE.x, y: CAVE_OUTSIDE_TILE.y, z: 0 };
+  }
+
   function handleCaveClick(event) {
     const { player, objectId, location } = event;
     if (objectId === ObjectIdentifiers.CAVE_55 && location?.x === CAVE_ENTER_TILE.x && location?.y === CAVE_ENTER_TILE.y) {
@@ -1177,5 +1182,6 @@ module.exports = function registerGettingAheadQuest(api) {
   api.onNpcDeath(handleBeastDeath);
   api.registerNpcCombatMethodProvider(HEADLESS_BEAST_NPC_ID, HeadlessBeastCombat);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onPlayerLogout(handleLogout);
 };

@@ -130,7 +130,7 @@ Selecting a row replaces the item in its own slot, keeps amount and metadata, an
 `You change the style of your <name before the change>.` (same recording).
 
 The server repeats the client's availability proc (`[proc,script6854]`). Spider hat rows
-need their 2023 reward varbits. Treat cauldron rows need the 2022 community-goal stage, a
+need their 2023 reward varbits, which the Halloween event unlocks (`item-styles:unlock-spider-hats`). Treat cauldron rows need the 2022 community-goal stage, a
 client varc that only clientscript 2430 sets; nothing sends it, so the client draws them
 locked and the server keeps them locked. A style option clicked while another modal (or
 this chooser) is open closes it and opens the chooser, as other item actions do.

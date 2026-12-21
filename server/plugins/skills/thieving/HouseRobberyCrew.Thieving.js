@@ -205,14 +205,22 @@ function onChoice(choice) {
   const { player, npcId: id, option } = choice;
   if (!urchinIds().has(id)) return;
   if (option === "Yes." || option === "Yes, don't ask me again.") {
-    if (!gladiator(player)) {
-      player.getInventory().delete(itemId("valuable"), Math.min(DATA.info.cost, holding(player, "valuable")));
-      // `house-robbery:informed` { player, npcId }: an urchin paid for the house (a league's "Pay an Urchin for
-      // Information"); a Gladiator's free word pays nothing, so it isn't sent.
-      pluginApi.emitCustomEvent("house-robbery:informed", { player, npcId: id });
-    }
     const state = houseState();
-    if (state.house && state.status !== "vacant") tellHouse(player, state.house);
+    if (holding(player, "key") <= 0 || !state.house || !["vacant", "leaving-soon"].includes(state.status)) {
+      choice.end = true;
+      return;
+    }
+    if (!gladiator(player)) {
+      if (holding(player, "valuable") < DATA.info.cost) {
+        choice.end = true;
+        return;
+      }
+      player.getInventory().delete(itemId("valuable"), DATA.info.cost);
+    }
+    // This menu follows introductory free intel. Gladiator waives the price, but the
+    // confirmed lookup still counts (League VI player reports, r/2007scape/1t9k690).
+    pluginApi.emitCustomEvent("house-robbery:informed", { player, npcId: id });
+    if (state.status === "leaving-soon") tellHouse(player, state.house);
     return;
   }
   if (option === "Yes please.") {

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/settings-confirmations.test.cjs
 // All Settings confirmations and messages: the clue scroll warnings (374-379), STASH units taking worn items (451),
-// the Plank Make confirmations (420-423), the gravestone fee confirmation (192) and the warning before a teleport
+// the Plank Make confirmations (420-423), that a grave pays without the fee confirmation (192) and the warning before a teleport
 // spell leaves your boat at sea (471). Each acts only while its row is on, and nothing is taken until the player
 // says yes. Real engine: every plugin loaded and a real Player.
 const assert = require("node:assert/strict");
@@ -87,8 +87,8 @@ function toggleReaderCase(settingId) {
 
 test("each row names the varbit the cache's setting reader returns, with live's default", () => {
   const PUSH_VARBIT = 25, RETURN = 21;
-  // Live defaults: every default-state login (rev 235+) in the rsprox captures sends 192's and 205's varbit as 1.
-  const rows = { 192: [13113, 1], 205: [13130, 1], 374: [10693], 375: [10694], 376: [10695], 377: [10723], 378: [10724],
+  // Live defaults: every default-state login (rev 235+) in the rsprox captures sends 205's varbit as 1; a new account sends no 13113.
+  const rows = { 192: [13113], 205: [13130, 1], 374: [10693], 375: [10694], 376: [10695], 377: [10723], 378: [10724],
     379: [10725], 420: [624, 1], 421: [2319], 422: [2320], 423: [3939, 1], 451: [17938], 471: [16620] };
   for (const [id, [varbit, value]] of Object.entries(rows)) {
     assert.deepEqual(toggleReaderCase(Number(id)).slice(0, 2), [[PUSH_VARBIT, varbit], [RETURN, 0]], `row ${id} reads varbit ${varbit}`);
@@ -229,47 +229,17 @@ function graveScene(t, owed) {
   return { ...f, paid, isOpen: () => open };
 }
 
-test("the gravestone fee is paid only on yes when its confirmation is on", (t) => {
+test("a grave's pay button pays at once with the confirmation row on or off, as recorded (rsprox 241/911393 t1037)", (t) => {
   const owed = { value: 15000 };
   const f = graveScene(t, owed);
-  f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, 1);
-  GraveInterface.pay({ player: f.p });
-  assert.deepEqual(f.paid, [], "asked first");
-  assert.equal(MultiChatboxPrompt.getPending(f.p)?.title, "Pay 15,000 coins to retrieve your items?");
-  choose(f.p, 2);
-  assert.deepEqual(f.paid, [], "no: nothing paid");
-  assert.equal(f.isOpen(), true, "no: the grave's interface is back");
-
-  GraveInterface.pay({ player: f.p });
-  choose(f.p, 1);
-  assert.equal(f.paid.length, 1, "yes: paid once");
-  assert.equal(f.isOpen(), true, "the grave's interface is back");
-});
-
-test("the gravestone fee is not paid on a late yes from out of reach, or after the fee changed", (t) => {
-  const owed = { value: 15000 };
-  const f = graveScene(t, owed);
-  f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, 1);
-  GraveInterface.pay({ player: f.p });
-  f.p.setLocation(new core.Location(3220, 3200, 0));
-  choose(f.p, 1);
-  assert.deepEqual(f.paid, []);
-  f.p.setLocation(new core.Location(3200, 3200, 0));
-  GraveInterface.pay({ player: f.p });
-  owed.value = 20000;
-  choose(f.p, 1);
-  assert.deepEqual(f.paid, []);
-});
-
-test("with the gravestone confirmation off, or no fee owed, the pay button acts at once", (t) => {
-  const owed = { value: 15000 };
-  const f = graveScene(t, owed);
-  GraveInterface.pay({ player: f.p });
-  assert.equal(f.paid.length, 1, "off: paid at once");
-  f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, 1);
-  GraveInterface.pay({ player: f.p });
-  assert.equal(f.paid.length, 2, "nothing owed: the paid items are taken at once");
-  assert.equal(MultiChatboxPrompt.getPending(f.p), null);
+  for (const [value, paid] of [[0, 1], [1, 2]]) {
+    f.varbit(GraveInterface.PAY_CONFIRM_VARBIT, value);
+    owed.value = 15000;
+    GraveInterface.pay({ player: f.p });
+    assert.equal(f.paid.length, paid, `row ${value ? "off" : "on"}: paid at once`);
+    assert.equal(MultiChatboxPrompt.getPending(f.p), null, "nothing asked");
+    assert.equal(f.isOpen(), true);
+  }
 });
 
 // ---------------------------------------------------------------- 10c: teleporting off your boat
@@ -337,13 +307,14 @@ test("the boat warning follows a Wilderness warning the spell also has", (t) => 
 
 // ---------------------------------------------------------------- row 278's old varbit
 
-test("a 13113 saved by row 278 before is dropped once at login, so 192 starts at its default", () => {
+test("a 13113 saved while it was read the wrong way round is dropped once at login, so paying asks", () => {
   const Settings = require("../plugins/interface/Settings.plugin");
   let restoreSettings;
   const api = { core, onPlayerLogin: (fn) => { if (fn.name === "restoreSettings") restoreSettings = fn; }, emitCustomEvent: () => {} };
   Settings.register(new Proxy(api, { get: (target, key) => (key in target ? target[key] : () => {}) }));
   const varbits = new Map();
-  const attributes = new Map([["settings:values", { "varbit:13113": 0, "varbit:10693": 1 }]]);
+  // An account the first migration (row 278's old varbit) already went through, with either choice made since.
+  const attributes = new Map([["settings:values", { "varbit:13113": 1, "varbit:10693": 1 }], ["settings:gravestone-confirm-192", true]]);
   const sender = {
     getVarbit: (id) => varbits.get(id) ?? 0,
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
@@ -351,10 +322,10 @@ test("a 13113 saved by row 278 before is dropped once at login, so 192 starts at
   };
   const player = { getAttribute: (k) => attributes.get(k), setAttribute: (k, v) => attributes.set(k, v), getPacketSender: () => sender };
   restoreSettings({ player });
-  assert.equal(varbits.get(13113), 1, "192's default, not the old 278 value");
+  assert.equal(varbits.get(13113) ?? 0, 0, "192's default: ticked, and paying asks");
   assert.deepEqual(attributes.get("settings:values"), { "varbit:10693": 1 }, "only the stale key goes");
   // Once migrated, a 192 choice made since is kept.
-  attributes.set("settings:values", { "varbit:13113": 0 });
+  attributes.set("settings:values", { "varbit:13113": 1 });
   restoreSettings({ player });
-  assert.equal(varbits.get(13113), 0);
+  assert.equal(varbits.get(13113), 1);
 });

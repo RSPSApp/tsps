@@ -2,12 +2,14 @@
 
 Zulrah, built from the [OSRS Wiki](https://oldschool.runescape.wiki/w/Zulrah) and [rotation guide](https://oldschool.runescape.wiki/w/Zulrah/Strategies), cache definitions and RSProx captures. Near-Reality's implementation is still the reference for values the captures do not settle, such as attack timings and many projectile placements.
 
-Captures reviewed (77 fights, all on Leagues or Grid Master worlds, so damage numbers are not used from them):
-- RSProx #3276 (Grid Master): a whole rotation 4, its closing phase, and rotation 2's phases 2-8 (phases numbered as the Wiki does, the opening being phase 1).
-- #1157 (Leagues VI): rotation 1's phases 2-7.
-- #1161 (Leagues VI, 23 kills) and #820 (Grid Master, 47 kills): the opening and every rotation's first phases.
-- #3342: four one-phase kills and the warning at 50 kills that future item returns cost 100,000 coins.
-- None shows the daily resurrection.
+Captures reviewed:
+- Normal world: [rsprox 241/911521](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/) (rev 241, 2026-10-23, 20 multi-rotation kills, 2:45-4:01): full rotation 1 (including phases 7-10), full rotation 2 (including phases 9-10), full rotation 3 (phases 2-11), multiple closing phases, all combat and hazard sound packets (`sound_area_v2` and `synth_sound`), tail animation strike timings, 30-tick cloud duration, and south spawn coordinates.
+- Leagues / Grid Master (77 fights, so damage numbers are not used from them):
+  - RSProx #3276 (Grid Master): a whole rotation 4, its closing phase, and rotation 2's phases 2-8 (phases numbered as the Wiki does, the opening being phase 1).
+  - #1157 (Leagues VI): rotation 1's phases 2-7.
+  - #1161 (Leagues VI, 23 kills) and #820 (Grid Master, 47 kills): the opening and every rotation's first phases.
+  - #3342: four one-phase kills and the warning at 50 kills that future item returns cost 100,000 coins.
+  - None shows the daily resurrection.
 
 Places are read relative to the middle place and the boat's landing tile (the fights are instanced): the player lands at (2268, 3068) in every one.
 
@@ -21,7 +23,8 @@ It is one plugin, `server/plugins/bosses/Zulrah.plugin.js`, which delegates to t
 | `Rotations.Zulrah.js` | The four rotations as data, and the order phases come in. |
 | `Fight.Zulrah.js` | One player's fight: the shrine, Zulrah rising, its attacks, the tail, the dives. |
 | `Hazards.Zulrah.js` | Venom clouds, snakelings and the snakelings' attacks. |
-| `Shrine.*` | The boat, the teleport scrolls, kills and loot, the damage cap, deaths and Zul-Gwenwynig's retrieval interface. |
+| `Shrine.*` | The boat, the teleport scrolls, kills and loot, the damage cap. |
+| `Retrieval.*` | What Zul-Gwenwynig holds after a death, on the [shared retrieval service](gravestones.md#item-retrieval-services). |
 | `Resurrection.Zulrah.js` | The Elite Western Provinces Diary's daily safe resurrection during an active fight. |
 | `Commands.*` | Developer commands. |
 
@@ -70,7 +73,7 @@ The server resolves both per player, so the options are handled by name.
 - An attack is skipped (it still counts) when a pillar blocks Zulrah's line of sight. This is not verified: the Wiki only suggests hiding behind a pillar in the blue phase.
 
 **The tail (red form):**
-- Zulrah looks at the player's tile, then strikes it 5 ticks later (sound 2720). It aims again 7 ticks after the first and strikes 5 ticks after that; the dive, or the next step, comes 8 ticks after the second aim (rsprox, 19 tail phases; Near-Reality had 9 and 15).
+- Zulrah looks at the player's tile, then strikes it (area sound 2720, range 2): 5 ticks after aim with anim 5807 (16/16) and 6 ticks after aim with anim 5806 (6/6) across all 11 complete tail phases (22 swings: `t7632, t7740, t7869, t8517, t8776, t9883, t10133, t10638, t10717, t10875, t10931`) in Kills 1, 2, 5, and 7 of normal-world 241/911521. It aims again 2 ticks after the first strike (11/11: +7 after 5807, +8 after 5806), and the dive or next step comes 3 ticks after the second strike (11/11: +8 after 5807, +9 after 5806), for 15-17 ticks total.
 - Anyone within one tile of the aimed tile is hit; two tiles away is safe (Wiki).
 - The four tiles beside the pillars, (2263/2264/2272/2273, 3072), are never hit (Near-Reality, the Wiki's safespot).
 - In rotations 1 and 2, the first swing never reaches (2274, 3077) on the north-east tip (Near-Reality).
@@ -128,7 +131,7 @@ Zulrah's south-west tile (Near-Reality, east and west corrected from the capture
 - 3 ticks after a phase's last attack it dives (anim 5072); 4 after a barrage or orb.
 - 3 ticks after the dive it moves to its next place in its next form and rises (anim 5073, sound 2496), all in one tick: a telejump.
 - Its next phase starts 3 ticks after it rises.
-- A tail phase takes 15 ticks.
+- A tail phase takes 15-17 ticks depending on anim 5807 (+5) vs 5806 (+6).
 
 **Still open:** the post-first-rotation phase deviation above. Its selection and probability need a longer RSProx capture or a more exact source before implementing it without inventing encounter behavior.
 
@@ -139,8 +142,8 @@ Zulrah's south-west tile (Near-Reality, east and west corrected from the capture
 - Each cloud is loc 11700 on the tile south-west of its centre, covering 3x3 (Wiki).
 - Anyone inside takes damage every tick without being envenomed (Wiki). It shows as a poison hitsplat; our hitsplats have no venom type.
 - A barrage onto a cloud already there makes it last from then.
-- Near-Reality's values: 1-4 a hit, lasting 30 ticks.
-- The Wiki does not give the damage.
+- Each cloud lasts 30 ticks (69/69 unbroken natural expirations in sampled ticks of Kills 1, 2, 5, and 7 of 241/911521, with 0/69 expiry sounds).
+- Near-Reality's damage value: 1-4 a hit (the Wiki does not give the damage, and the player in 241/911521 avoided standing in clouds).
 
 **Snakelings:**
 - An orb (projectile 1047, cycle 40 to 120, heights 92 to 5) becomes a snakeling where it lands, 4 ticks later (rsprox).
@@ -149,7 +152,7 @@ Zulrah's south-west tile (Near-Reality, east and west corrected from the capture
 - They rise with anim 2413 and attack 3 ticks later.
 - They die after 67 ticks (Wiki: 40 seconds) or with Zulrah, turning into 2047 as they do (rsprox), and envenom like it.
 
-**Tiles:** where each barrage and orb lands is Near-Reality's, checked against the captures for the opening, the closing phase, all of rotation 4, rotation 1's phases 2-7 and rotation 2's phases 2-8. Fixed from them: the opening barrages' (2272, 3069) (Near-Reality: 3070), the order of the opening's clouds, and the orb at (2273, 3078) in rotation 1 phase 4 and rotation 2 phase 5 (Near-Reality: 3077). Rotation 1 phase 7's (2273, 3077) is unrecorded and left as it was. Other fixes and caveats:
+**Tiles:** where each barrage and orb lands has now been checked against live captures for every phase of all four rotations (820/1161/3276/1157 plus normal-world 241/911521 for rotation 1 phases 7-10, rotation 2 phases 9-10, rotation 3 phases 2-11, and multiple closing phases). Fixed from them: the opening barrages' (2272, 3069) (Near-Reality: 3070) and cloud order, the orb at (2273, 3078) in rotation 1 phase 4 and rotation 2 phase 5 (Near-Reality: 3077), rotation 1 phase 7's `WAIT` and orbs (2272, 3069) and (2273, 3078) (Near-Reality: 2272, 3071 and 2273, 3077), rotation 3 phase 3's cloud (2272, 3069) (Near-Reality: 3070) and pair order, rotation 3 phase 7's `WAIT` and cloud pair order, rotation 3 phase 9's cloud pair order, and rotation 3 phase 11's orb (2273, 3072) (Near-Reality had 2263, 3072). Other fixes and caveats:
 - Its typo'd (2273, 2075) is (2273, 3075) here.
 - A few of its tiles, such as (2273, 3078), are on the shore by the island's north tips.
 - A cloud there still covers the tip.
@@ -185,16 +188,16 @@ Near-Reality's tables were checked against the Wiki and corrected:
 ## Dying
 
 **Held items:**
-- What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra." (Near-Reality).
-- What is kept on death is kept as usual. Untradeables lost anyway stay lost.
+- What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra."
+- A looting bag's contents and a charged bracelet of ethereum are held too.
+- What is kept on death is kept as usual. Untradeables go to her with the rest (rsprox 237/1161 lists a fire cape and a rune pouch). Her list has the inventory, then what was worn, then the looting bag's contents, the pouch in its inventory place (237/1161; Torfinn's in 229/02785 too). An Ultimate Ironman, who gets everything handed over directly, gets the rune pouch first (Wiki).
 
 **Talk-to** while she holds items: "You left some stuff at Zulrah's shrine when you left earlier." (Near-Reality), then the same as Collect. Otherwise her Wiki transcript plays.
 
 **Collect:**
-- Collect opens the shared `gravestone_retrieval` interface; Take and Examine work per item, and the button pays the fee or takes everything that fits. The interface behavior reuses the captured Vorkath retrieval widget; no Zulrah-specific interface capture was found, so this part is inferred from the shared cache interface.
-- It is free for the first 50 kills, then costs 100,000 coins once per death (Wiki).
+- Collect opens the [shared retrieval service](gravestones.md#item-retrieval-services) (`gravestone_retrieval`, 602).
+- It is free for the first 50 kills (`if1` 0, rsprox 237/01161 t18456), then costs 100,000 coins once per death (Wiki; `if1` 33, then 0 once paid, 227/910306 t29857-29870, from the bank).
 - Ultimate Ironmen retrieve items directly, free, without opening the interface (Wiki).
-- Her line asking for the coins is ours; the Wiki gives none.
 - With nothing held: "I'm afraid I don't have anything for you to collect. …" (Near-Reality).
 
 **Losing them:** an unsafe death anywhere else before collecting loses what she holds (Wiki). A death while carrying nothing droppable does not clear them.
@@ -203,17 +206,18 @@ Near-Reality's tables were checked against the Wiki and corrected:
 
 ## Sounds
 
-Sound effects played to the player (Near-Reality's unless marked):
+Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and 7 in normal-world [rsprox 241/911521](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/) (Zulrah's projectile cast sounds 213, 162, 790 and 788 emit from `Projectile.centreOf(npc)` to match TSPS's projectile origin, 1 tile inset from live's near-edge `[source]` tile; tail strike 2720 emits at `this.tailTarget` to match `aimTail()`):
 
-| Event | Sounds |
+| Event | Live packet(s) in sampled ticks |
 | --- | --- |
-| Zulrah's Ranged attack | 213, then 224 as it lands |
-| Zulrah's Magic attack | 162, then 163 as it lands |
-| Cloud barrage | 790 when spat, 1930 when a cloud lands (rsprox), 795 or 796 when it goes |
-| Snakeling orb | 788 when spat, 797 when it lands (rsprox) |
-| Resurfacing | 2496 (rsprox) |
-| Tail strike | 2720 (rsprox) |
-| Snakelings' attacks | Melee 794; Magic 224, then 794 as it lands |
+| Zulrah's Ranged attack | Area 213 (range 4) from Zulrah (81/81), then synth 214 at delay 90 (81/81; Near-Reality had 224) |
+| Zulrah's Magic attack | Area 162 (range 4) from Zulrah (46/46), then synth 163 at delay 90 (46/46) |
+| Cloud barrage | Area 790 (range 7) when spat (62/62), area 1930 (range 4) at cloud centre when it lands (122/122); no sound on 30-tick expiry (0/69 unbroken lifetimes) |
+| Snakeling orb | Area 788 (range 7) when spat (47/47), area 797 (range 3) at spawn tile when it lands (43/43) |
+| Resurfacing | Area 2496 (range 9) at Zulrah's pre-telejump SW tile (45/45: 32 telejumps, 13 same-spot resurfaces) |
+| Tail strike | Area 2720 (range 2) beside Zulrah's centre on the player's side, rarely on the player's own tile (6 of 145 swings): 5 out and 1 up or down by swing animation, 4 out and 2 up (3 up after a west 5807, one sample) for a player in the north-east or north-west corner (143 of 145 swings across 241/911521, 234/820, 234/3276, 237/1157 and 237/1161) |
+| Snakelings' attacks | Melee: synth 794 (23/23); Magic: area 224 (range 3) at the snakeling's tile (73/73), no impact sound (0/73) |
+| Zulrah and snakelings hit / death | Synth 796 on hit (246 hits) and synth 795 on death (45 deaths), handled via `npc-combat-sounds.json` (Near-Reality had misattributed 795/796 to cloud expiry) |
 
 ## Not carried over from Near-Reality
 
@@ -242,9 +246,8 @@ Sound effects played to the player (Near-Reality's unless marked):
 ## Unverified (for a capture to settle)
 
 - **Timings:** settled by the captures above, except why some orb-to-barrage switches wait a tick and others don't, and what happens to a phase's attacks when the player is out of reach as it starts (in #3276 two such phases had 2 and 3 attacks instead of 4, the first one late).
-- **Placement:** the tiles of phases no capture reaches (rotation 1 phases 8-10, rotation 2 phases 9-10, rotation 3 past phase 3).
+- **Venom cloud damage:** the 1-4 per-tick damage range is still Near-Reality's (the player in 241/911521 avoided standing inside active clouds).
 - **Line of sight:** whether a pillar blocking line of sight skips an attack.
-- **Text:** the boat's "Return to Zulrah's shrine?" choice and the priestess's lines.
-- **Sounds:** the sound effect ids.
+- **Text:** the boat's "Return to Zulrah's shrine?" choice and the priestess's held/empty retrieval lines.
 - **Rare mechanics:** the extra phase deviation after the first rotation is not implemented pending evidence for their selection and odds.
-- **Retrieval UI and resurrection:** the shared cache interface was captured for Vorkath, not Zulrah; the Zulrah-specific UI and daily rescue behavior still need direct capture confirmation.
+- **Resurrection:** the daily rescue still needs direct capture confirmation.

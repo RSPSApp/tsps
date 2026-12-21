@@ -918,12 +918,13 @@ function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefine
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
-  if (amount === stored) return stored;
+  const bonusAmount = request.bonusAmount ?? 0;
+  if (amount === stored) return { credited: stored, bonusAmount };
   const inventory = player.getInventory();
   const item = new Item(itemId, amount - stored);
   const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
   inventory.addItem(item);
-  return stored + accepted;
+  return { credited: stored + accepted, bonusAmount };
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -1149,8 +1150,9 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
+    let bonusAmount = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      credited = giveCatch(player, fish.id, amount, xp, tool, after);
+      ({ credited, bonusAmount } = giveCatch(player, fish.id, amount, xp, tool, after));
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -1159,7 +1161,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     }
     // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
     countFish(player, amount);
-    landed.push({ fish, kind, amount, flaked, credited, regularCatch });
+    landed.push({ fish, kind, amount, flaked, credited, bonusAmount, regularCatch });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
@@ -1186,9 +1188,12 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Wiki (Heron): a big net catch rolls the pet once per kind of fish in it.
   // A listener may take over the session (the tutorial stops after one catch).
   let stop = false;
-  for (const fish of new Set(landed.map((entry) => entry.fish))) {
-    if (fish.junk) continue;
-    const event = { player, skill: Skill.FISHING, itemId: fish.id, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
+  const catches = new Map();
+  for (const { fish, amount, bonusAmount } of landed) {
+    if (!fish.junk) catches.set(fish, (catches.get(fish) ?? 0) + amount + bonusAmount);
+  }
+  for (const [fish, amount] of catches) {
+    const event = { player, skill: Skill.FISHING, itemId: fish.id, amount, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }
@@ -1260,6 +1265,19 @@ function firstCatchTick(player, tool) {
   return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
 }
 
+/**
+ * The tick a player's spot moves, the player lets go of it and turns to the tile it left: live sends one
+ * face-angle update toward that tile and no animation reset, so the player stays in the fishing pose
+ * looking at the water (rsprox captures: local 1001517 t9180, t9658, t12014, t15037 and 13 more moves,
+ * local 1001502 t16665, t16732, t16987: 20 of 20 moves beside the player). Without it the client keeps
+ * facing the spot NPC and turns the player to its new tile, as if still fishing it.
+ */
+function faceLeftSpot(player, npc, session) {
+  if (player.getInteractingMobile() === npc) player.setMobileInteraction(null);
+  // After the clear: it turns the player toward the spot NPC, which already stands on its new tile.
+  player.forcePositionToFace(new pluginApi.core.Location(session.spotX, session.spotY, npc.getLocation().getZ()));
+}
+
 /** Content may keep fishing when its spot would normally end the session. */
 function continuesFishing(player) {
   const request = { player, handled: false };
@@ -1307,6 +1325,7 @@ class FishingTask extends Task {
         // rsprox captures: the player's animation isn't reset when their spot moves (Relocation.Fishing).
         // The minnow platform's own rotation isn't captured, so it keeps the reset.
         stopFishing(this.activeSessions, player, Boolean(session.tool.spot));
+        faceLeftSpot(player, npc, session);
         // A spot module that moves its own spots (the minnow platform) is never followed: the Wiki's
         // Endless Harvest notes, "You will not chase minnows, and will stop harvesting when they move."
         if (!session.tool.spot && continuesFishing(player) && player.getLocation().getZ() === npc.getLocation().getZ() &&
@@ -1459,6 +1478,9 @@ module.exports = {
     World = api.getWorld();
     const activeSessions = new Map();
     activeSessionsRef = activeSessions;
+    // Spots move first in a tick, so a session on one that moved ends, and its player turns, on the move tick itself
+    // (rsprox captures: the face update and the spot's telejump share a tick, Relocation.Fishing).
+    Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
     TaskManager.submit(new FishingTask(activeSessions));
     InfernalHarpoon.attach(api);
     RadasBlessing.attach(api);
@@ -1469,7 +1491,6 @@ module.exports = {
     MinnowPlatform.attach(api);
     KarambwanVessel.attach(api);
     ClueBottles.attach(api);
-    Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
 
     api.onPlayerDisconnect(endFishingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);

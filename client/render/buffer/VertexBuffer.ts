@@ -26,11 +26,46 @@ export class VertexBuffer extends DataBuffer {
     // Compress OSRS face priorities (typically 0..11) into 3 bits (0..7)
     // while preserving useful ordering bands. Collapses 4..7 into two bands
     // and 8..11 into the top two bands so overlays remain clearly above base.
-    private static compressPriority(p: number): number {
+    static compressPriority(p: number): number {
         if (p < 0) return 0;
         if (p <= 3) return p; // 0..3 -> 0..3
         if (p <= 7) return 4 + ((p - 4) >> 1); // 4..5 -> 4, 6..7 -> 5
         return 6 + ((p - 8) >> 1); // 8..9 -> 6, 10..11 -> 7
+    }
+
+    private static readonly packedPriorityTables = new WeakMap<ArrayLike<number>, Uint8Array>();
+
+    /**
+     * The 3-bit band of each face priority one model uses, indexed by priority (0..255). The OSRS
+     * client paints a model's higher priorities over its lower ones, so two priorities the model
+     * uses must not share a band: compressPriority alone puts 4 and 5 together, and the Alchemical
+     * Hydra lair's floor tiles (star at 5 over the tile at 4, both flat at the same height)
+     * z-fought (#8881). Each priority keeps its compressPriority band where it can, moves up past
+     * the one below it, and leaves room for the ones above; with more than 8 distinct priorities
+     * the bands stay compressPriority's.
+     */
+    static packedPriorities(priorities: ArrayLike<number>): Uint8Array {
+        let table = VertexBuffer.packedPriorityTables.get(priorities);
+        if (table) return table;
+        const used = new Uint8Array(256);
+        for (let i = 0; i < priorities.length; i++) used[priorities[i] & 0xff] = 1;
+        let distinct = 0;
+        for (let p = 0; p < 256; p++) distinct += used[p];
+        table = new Uint8Array(256);
+        let previous = -1;
+        let rank = 0;
+        for (let p = 0; p < 256; p++) {
+            const band = VertexBuffer.compressPriority(p);
+            if (!used[p] || distinct > 8) {
+                table[p] = band;
+                continue;
+            }
+            previous = Math.min(Math.max(band, previous + 1), 7 - (distinct - 1 - rank));
+            table[p] = previous;
+            rank++;
+        }
+        VertexBuffer.packedPriorityTables.set(priorities, table);
+        return table;
     }
 
     addVertex(

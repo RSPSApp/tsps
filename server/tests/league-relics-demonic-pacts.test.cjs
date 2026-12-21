@@ -1952,7 +1952,7 @@ test("Map of Alacrity: each destination's tile is in its menu's area, so that un
   // These tiles belong to a neighbouring area by the server's borders; none is Misthalin (1), which this league never opens.
   assert.deepEqual(elsewhere, [
     "Ice dungeon: Giants tunnel: 2", "Trollheim: Wilderness climb: 11",
-    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8", "Stronghold slayer cave: Tunnel: 7",
+    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8",
   ]);
 });
 

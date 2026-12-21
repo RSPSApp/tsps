@@ -1128,6 +1128,14 @@ test('1000-scale warmth damage and half-down hitsplat rounding match live rev 24
     assert.equal(Warmth.warmthDamageFor(p, kind), expectedLoss, `FM ${fm} ${kind} warmth loss`);
     assert.equal(Warmth.damageFor(p, kind), expectedSplat, `FM ${fm} ${kind} hitsplat`);
   }
+  const commands = {};
+  require('../plugins/minigames/wintertodt/Commands.Wintertodt')({
+    core: Shared.core(),
+    registerCommand: (name, handler) => { commands[name] = handler; },
+  });
+  const p79 = withFourWarm(79);
+  commands.wtinfo({ player: p79 });
+  assert.ok(p79.messages.includes('Damage: cold 7 (-7.5%), shrapnel 15 (-15%), area 22 (-22.5%).'), JSON.stringify(p79.messages));
 });
 
 test('standard cold interrupts fletching on tick 0 and deals warmth damage 1 tick later (unless player left)', () => {

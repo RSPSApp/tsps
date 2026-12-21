@@ -379,12 +379,12 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
   const rate = 10 - (5 * (Math.min(level, 50) - 1)) / 49;
   assert.equal(player.getSkillManager().getExperience(core.Skill.COOKING),
     before + Math.floor(10 * rate * core.GameConstants.EXPERIENCE_MULTIPLIER * 10 + 1e-6) / 10);
-  assert.equal(PM.emitCanAttack(player, other), false, "preparation lock remains after expiry (hook boundary only)");
+  assert.equal(PM.emitCanAttack(player, other), false, "expired protection alone does not open PvP: the attacker still risks nothing (deadman-pvp-brackets-safezones.test.cjs covers the rules)");
   player.moveTo(new core.Location(3100, 3540, 0));
   other.moveTo(new core.Location(3101, 3540, 0));
   core.World.process();
   assert.equal(core.CombatFactory.canAttackByPolicy(player, other), core.CanAttackResponse.CANT_ATTACK_IN_AREA,
-    "canonical area/global policy also refuses; no landed combat or PvP runtime claim");
+    "canonical area/global policy also refuses an attacker risking nothing; no landed combat claim");
   const instant = await enter("DmmNow");
   instant.moveTo(new core.Location(3232, 3222, 0));
   await remove(instant, "Yes, remove my PvP protection right now.");
@@ -410,7 +410,7 @@ if (conflict) test("mixed profiles stop actual bootstrap before explicit game/ne
   for (const other of ["main", "league", "hardcore", "deadman"]) {
     assert.equal(backend.exists("DmmSeed", other), false);
   }
-  // Partial registration still retains the existing preparation locks (a non-Deadman actor gets no XP).
+  // Partial registration still retains the XP gate (a non-Deadman actor gets no XP), and PvP between non-participants stays closed.
   const actor = new Player(null);
   const before = actor.getSkillManager().getExperience(core.Skill.COOKING);
   actor.getSkillManager().addExperience(core.Skill.COOKING, 10, true);

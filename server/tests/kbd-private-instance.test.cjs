@@ -171,8 +171,22 @@ test("Private lever prompt, split inventory+bank payment, silent 5-tick pull, di
   player.getBank(0).add(new core.Item(COINS, 60000));
 
   const diaryTasks = [];
+  const landingEvents = [];
   spyCustomEvent(t, "diary:task", (e) => {
-    if (e.player === player) diaryTasks.push(`${e.diary}:${e.task}`);
+    if (e.player === player) {
+      diaryTasks.push(`${e.diary}:${e.task}`);
+      landingEvents.push("diary:task");
+    }
+  });
+  const origSendMsg = player.sendMessage.bind(player);
+  player.sendMessage = (text) => {
+    if (text === Instance.WARNING_CHAT) landingEvents.push("warn:chat");
+    return origSendMsg(text);
+  };
+  const origStmtSend = core.StatementDialogue.send.bind(core.StatementDialogue);
+  t.mock.method(core.StatementDialogue, "send", (target, text, canContinue) => {
+    if (target === player && text === Instance.WARNING_MESBOX) landingEvents.push("warn:mesbox");
+    return origStmtSend(target, text, canContinue);
   });
 
   // Option 5 on dragonkinginlever (1816) is "Private".
@@ -220,8 +234,9 @@ test("Private lever prompt, split inventory+bank payment, silent 5-tick pull, di
   );
   assert.equal(room.boss.getPrivateArea(), room);
 
-  // Easy Wilderness Diary credited on landing + red chat warning + delayed clickable mesbox.
+  // Easy Wilderness Diary credited on landing + red mesbox before red chat before diary (4e067f43 t1441) + delayed clickable mesbox.
   assert.deepEqual(diaryTasks, ["wilderness:enter-the-king-black-dragon-s-lair"]);
+  assert.deepEqual(landingEvents, ["warn:mesbox", "warn:chat", "diary:task"], "landing order matches 4e067f43 t1441");
   assert.ok(messages.some((m) => m.text === "<col=ef1020>Any items you leave in here will be lost.</col>"));
   const dialoguesBefore = dialogues.length;
   tick(2);
@@ -599,7 +614,7 @@ test("Ultimate Ironman death drops appear beside spider room lever, and player d
 test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
   const COINS = core.ItemIdentifiers.COINS;
 
-  // Mid-pull death (at tick 1, after paying from bank) refunds 50k safely after dropItems() before respawn save.
+  // Mid-pull death (at tick 1, after paying from bank) refunds 50k to bank before respawn save.
   {
     const { player } = makeActor(t, ENTRANCE_TILE);
     player.getBank(0).add(new core.Item(COINS, 100000));
@@ -615,10 +630,10 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     tick(4);
   }
 
-  // Mid-pull death (inventory-paid with 4 abyssal whips so refunded coins would be lost if refunded before dropItems) across ticks 0..5.
+  // Unskulled inventory-paid mid-pull death (1 whip + 50k coins, <= 3 items kept) across ticks 0..5 refunds 50k before dropItems and keeps both.
   for (const deathTick of [0, 1, 2, 3, 4, 5]) {
     const { player } = makeActor(t, ENTRANCE_TILE);
-    for (let w = 0; w < 4; w++) player.getInventory().adds(core.ItemIdentifiers.ABYSSAL_WHIP, 1);
+    player.getInventory().adds(core.ItemIdentifiers.ABYSSAL_WHIP, 1);
     player.getInventory().adds(COINS, 50000);
     clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
     assert.equal(chooseOption(player, 1), true);
@@ -627,8 +642,8 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     player.appendDeath();
     tick(6);
     assert.notEqual(player.getPrivateArea()?.isKbdInstance, true, `tick ${deathTick}: never entered private lair`);
-    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ABYSSAL_WHIP), 3, `tick ${deathTick}: real dropItems() kept 3 of 4 whips`);
-    assert.equal(player.getInventory().getAmount(COINS), 50000, `tick ${deathTick}: inventory-paid mid-pull death refunds 50k after dropItems`);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ABYSSAL_WHIP), 1, `tick ${deathTick}: whip kept`);
+    assert.equal(player.getInventory().getAmount(COINS), 50000, `tick ${deathTick}: refunded 50k kept under normal death rules`);
     const respawnSave = PlayerSave.fromPlayer(player);
     assert.equal(
       respawnSave.getInventory().reduce((sum, it) => sum + (it?.getId?.() === COINS ? it.getAmount() : 0), 0),
@@ -641,7 +656,75 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     tick(6);
   }
 
-  // UIM mid-pull death (carries ONLY 50k coins) -> refunded AFTER dropItems so 0 coins drop on Wilderness floor.
+  // Unskulled mid-pull death carrying 4 whips + 50k coins -> refunded BEFORE dropItems so 3 whips are kept and 50k is not sheltered past dropItems.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    for (let w = 0; w < 4; w++) player.getInventory().adds(core.ItemIdentifiers.ABYSSAL_WHIP, 1);
+    player.getInventory().adds(COINS, 50000);
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(1);
+    player.appendDeath();
+    tick(6);
+    assert.notEqual(player.getPrivateArea()?.isKbdInstance, true, "never entered private lair");
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ABYSSAL_WHIP), 3, "3 most valuable whips kept");
+    assert.equal(player.getInventory().getAmount(COINS), 0, "50k coins not sheltered past dropItems");
+    if (player.getPrivateArea() && !player.getPrivateArea().isKbdInstance) {
+      player.getPrivateArea().leave?.(player, false);
+    }
+    tick(6);
+  }
+
+  // Skulled PvP death carrying 100k coins (paid 50k inv) -> refunded BEFORE dropItems so killer gets all 100k and victim keeps 0.
+  {
+    const { player: victim } = makeActor(t, ENTRANCE_TILE);
+    const { player: killer } = makeActor(t, SPIDER_LANDING);
+    victim.setSkullType(core.SkullType.WHITE_SKULL);
+    victim.setSkullTimer(100);
+    victim.getInventory().adds(COINS, 100000);
+    clickLever(victim, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(victim, 1), true);
+    assert.equal(victim.getInventory().getAmount(COINS), 50000);
+    tick(1);
+    const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
+    victim.getCombat().addDamage(killer, 99);
+    victim.appendDeath();
+    tick(6);
+    assert.equal(victim.getInventory().getAmount(COINS), 0, "skulled PvP victim keeps 0 coins");
+    const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
+    const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
+    assert.equal(droppedTotal, 100000, "PvP killer receives full 100k coins (50k fee not sheltered)");
+    for (const g of droppedCoins) core.ItemOnGroundManager.deregister(g);
+    tick(6);
+  }
+
+  // Skulled PvP death carrying 20k inv + 50k bank (paid 20k inv + 30k bank) -> killer gets 20k, bank keeps 50k, victim keeps 0 in inv.
+  {
+    const { player: victim } = makeActor(t, ENTRANCE_TILE);
+    const { player: killer } = makeActor(t, SPIDER_LANDING);
+    victim.setSkullType(core.SkullType.WHITE_SKULL);
+    victim.setSkullTimer(100);
+    victim.getInventory().adds(COINS, 20000);
+    victim.getBank(0).add(new core.Item(COINS, 50000));
+    clickLever(victim, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(victim, 1), true);
+    assert.equal(victim.getInventory().getAmount(COINS), 0);
+    assert.equal(victim.getBank(0).getAmount(COINS), 20000);
+    tick(1);
+    const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
+    victim.getCombat().addDamage(killer, 99);
+    victim.appendDeath();
+    tick(6);
+    assert.equal(victim.getInventory().getAmount(COINS), 0, "skulled PvP victim keeps 0 carried coins");
+    assert.equal(victim.getBank(0).getAmount(COINS), 50000, "bank's 30k share returned to bank");
+    const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
+    const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
+    assert.equal(droppedTotal, 20000, "PvP killer receives victim's carried 20k coins");
+    for (const g of droppedCoins) core.ItemOnGroundManager.deregister(g);
+    tick(6);
+  }
+
+  // UIM mid-pull death (carries ONLY 50k coins) -> refunded BEFORE dropItems so UIM keeps 0 and 50k drops on floor as without a pull.
   {
     const { player } = makeActor(t, ENTRANCE_TILE);
     player.setAttribute("ironman:mode", "ultimate");
@@ -652,9 +735,11 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     player.appendDeath();
     tick(6);
-    assert.equal(player.getInventory().getAmount(COINS), 50000, "UIM keeps refunded 50k after mid-pull death");
+    assert.equal(player.getInventory().getAmount(COINS), 0, "UIM keeps nothing on mid-pull death");
     const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
-    assert.equal(droppedCoins.length, 0, "UIM refunded 50k was not dropped onto Wilderness floor");
+    const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
+    assert.equal(droppedTotal, 50000, "UIM refunded 50k drops onto Wilderness floor as without a pull");
+    for (const g of droppedCoins) core.ItemOnGroundManager.deregister(g);
     tick(6);
   }
 
@@ -716,6 +801,123 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
   PluginManager.emitPlayerLogin({ player: reloaded, username: reloaded.getUsername() });
   assert.deepEqual(tileOf(reloaded), LUMBRIDGE_TILE, "relogging after death stays in Lumbridge (not warped to Wilderness)");
   assert.equal(graveTiles.length <= 1, true);
+
+  // Death-animation logout inside private lair (normal player with 4 whips + Phoenix necklace + 5 sharks):
+  // stays non-Wilderness for dropItems so Phoenix necklace goes to grave and all 5 sharks are preserved (not deleted),
+  // grave lands at SPIDER_LANDING, 0 public-lair bones, and relog stays in Lumbridge.
+  {
+    const SHARK = core.ItemIdentifiers.SHARK;
+    const WHIP = core.ItemIdentifiers.ABYSSAL_WHIP;
+    const PHOENIX = core.ItemIdentifiers.PHOENIX_NECKLACE;
+    const BONES = core.ItemIdentifiers.BONES;
+    const { player: p } = makeActor(t, ENTRANCE_TILE);
+    PluginManager.emitCustomEvent("gravestones:met-death", { player: p });
+    p.getInventory().adds(COINS, 50000);
+    for (let w = 0; w < 4; w++) p.getInventory().adds(WHIP, 1);
+    p.getInventory().adds(PHOENIX, 1);
+    for (let s = 0; s < 5; s++) p.getInventory().adds(SHARK, 1);
+    clickLever(p, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(p, 1), true);
+    tick(6);
+    const lair = p.getPrivateArea();
+    assert.ok(lair?.isKbdInstance === true);
+    const beforeItems = core.World.getItems().slice();
+
+    p.appendDeath();
+    tick(1);
+    p.onLogout();
+    assert.equal(lair.isDestroyed(), true, "logout during death anim destroys private lair");
+    tick(5);
+
+    const grave = p.getAttribute("gravestones:grave");
+    assert.ok(grave, "gravestone created for death-anim logout in private lair");
+    assert.deepEqual([grave.x, grave.y, grave.z], SPIDER_LANDING, "grave placed beside spider room lever");
+    assert.equal(grave.items.some((it) => it.id === PHOENIX), true, "Phoenix necklace preserved in non-Wilderness gravestone (not deleted)");
+    const added = core.World.getItems().filter((g) => !beforeItems.includes(g));
+    const graveSharks = grave.items.filter((it) => it.id === SHARK).reduce((sum, it) => sum + it.amount, 0);
+    const floorSharks = added.filter(
+      (g) => g.getItem().getId() === SHARK
+        && g.getPrivateArea() == null
+        && g.getPosition().getX() === SPIDER_LANDING[0]
+        && g.getPosition().getY() === SPIDER_LANDING[1]
+        && g.getPosition().getZ() === SPIDER_LANDING[2],
+    ).reduce((sum, g) => sum + g.getItem().getAmount(), 0);
+    assert.equal(graveSharks + floorSharks, 5, "all 5 sharks preserved outside (grave or supply pile, never deleted as Wilderness)");
+    const publicBones = added.filter((g) => g.getItem().getId() === BONES && g.getPrivateArea() == null);
+    assert.equal(publicBones.length, 0, "no bones dropped onto public KBD lair floor");
+    for (const g of added) core.ItemOnGroundManager.deregister(g);
+    assert.deepEqual(tileOf(p), LUMBRIDGE_TILE, "respawned in Lumbridge");
+    assert.equal(p.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), false, "private-inside cleared before respawn save");
+
+    const saved = PlayerSave.fromPlayer(p);
+    assert.equal(Instance.PRIVATE_INSIDE_ATTRIBUTE in saved.attributes, false, "respawn save omits private-inside");
+    const relogged = makeActor(t, LUMBRIDGE_TILE).player;
+    saved.applyToPlayer(relogged);
+    PlayerSave.applyAttributeDefaults(relogged);
+    PluginManager.emitPlayerLogin({ player: relogged, username: relogged.getUsername() });
+    assert.deepEqual(tileOf(relogged), LUMBRIDGE_TILE, "relog after in-lair death-anim logout stays in Lumbridge");
+  }
+
+  // Death-animation logout inside private lair (UIM): death drops appear beside spider room lever, 0 public-lair bones, relog stays in Lumbridge.
+  {
+    const SHARK = core.ItemIdentifiers.SHARK;
+    const WHIP = core.ItemIdentifiers.ABYSSAL_WHIP;
+    const BONES = core.ItemIdentifiers.BONES;
+    const { player: p } = makeActor(t, ENTRANCE_TILE);
+    p.setAttribute("ironman:mode", "ultimate");
+    p.getInventory().adds(COINS, 50000);
+    p.getInventory().adds(WHIP, 1);
+    p.getInventory().adds(SHARK, 1);
+    clickLever(p, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(p, 1), true);
+    tick(6);
+    const beforeItems = core.World.getItems().slice();
+
+    p.appendDeath();
+    tick(1);
+    p.onLogout();
+    tick(5);
+
+    const added = core.World.getItems().filter((g) => !beforeItems.includes(g));
+    const pile = added.filter(
+      (g) => g.getPrivateArea() == null
+        && g.getPosition().getX() === SPIDER_LANDING[0]
+        && g.getPosition().getY() === SPIDER_LANDING[1]
+        && g.getPosition().getZ() === SPIDER_LANDING[2],
+    );
+    assert.ok(pile.some((g) => g.getItem().getId() === WHIP), "UIM whip dropped beside spider room lever");
+    assert.ok(pile.some((g) => g.getItem().getId() === SHARK), "UIM shark dropped beside spider room lever");
+    assert.equal(added.filter((g) => g.getItem().getId() === BONES && g.getPrivateArea() == null).length, 0, "no public-lair bones");
+    for (const g of added) core.ItemOnGroundManager.deregister(g);
+    assert.equal(p.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), false);
+    const saved = PlayerSave.fromPlayer(p);
+    assert.equal(Instance.PRIVATE_INSIDE_ATTRIBUTE in saved.attributes, false);
+  }
+
+  // Mid-pull death-animation logout (same-tick before pullTask stops, and next-tick after): 50k refunded once, respawn save omits private-inside, relog stays in Lumbridge.
+  for (const logoutDelay of [0, 1]) {
+    const { player: p } = makeActor(t, ENTRANCE_TILE);
+    p.getInventory().adds(COINS, 50000);
+    clickLever(p, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(p, 1), true);
+    tick(1);
+    p.appendDeath();
+    if (logoutDelay > 0) tick(logoutDelay);
+    p.onLogout();
+    tick(6);
+
+    assert.equal(p.getInventory().getAmount(COINS), 50000, `delay ${logoutDelay}: 50k refunded once on mid-pull death-anim logout`);
+    assert.deepEqual(tileOf(p), LUMBRIDGE_TILE);
+    assert.notEqual(p.getAttribute(Instance.PRIVATE_INSIDE_ATTRIBUTE), true, `delay ${logoutDelay}: private-inside not true before respawn save`);
+    const saved = PlayerSave.fromPlayer(p);
+    assert.equal(Instance.PRIVATE_INSIDE_ATTRIBUTE in saved.attributes, false, `delay ${logoutDelay}: respawn save omits private-inside`);
+    const relogged = makeActor(t, LUMBRIDGE_TILE).player;
+    saved.applyToPlayer(relogged);
+    PlayerSave.applyAttributeDefaults(relogged);
+    PluginManager.emitPlayerLogin({ player: relogged, username: relogged.getUsername() });
+    assert.deepEqual(tileOf(relogged), LUMBRIDGE_TILE, `delay ${logoutDelay}: relog after mid-pull death-anim logout stays in Lumbridge`);
+    tick(4);
+  }
 });
 
 test("multi-tab bank debit, single-tab rollback, and over-capacity bank refund never destroy coins", (t) => {

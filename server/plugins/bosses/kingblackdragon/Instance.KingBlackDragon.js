@@ -43,6 +43,11 @@ let InstanceArea = null;
 
 const activeRooms = new Set();
 const pendingPulls = new Map();
+const dyingInLair = new WeakSet();
+
+function isDyingPlayer(player) {
+  return player?.isDyingReturn?.() === true || (player?.getHitpoints?.() ?? 0) <= 0;
+}
 
 function alive(player) {
   return player != null && player.isRegistered?.() !== false && !player.isLoggingOut?.()
@@ -134,8 +139,16 @@ function instanceClass() {
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) {
         try {
+          const dying = logout === true && isDyingPlayer(mobile);
           mobile.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, logout === true);
-          if (logout === true) mobile.setLocation?.(new Location(...SPIDER_ROOM_LEVER_LANDING));
+          if (dying) {
+            // Stay on non-Wilderness lair coordinates until PlayerDeathTask finishes dropItems()
+            // so Death.Gravestones keeps food/potions/phoenix necklaces; PRIVATE_INSIDE_ATTRIBUTE=true
+            // still recovers the player outside if the server crashes before respawn.
+            dyingInLair.add(mobile);
+          } else if (logout === true) {
+            mobile.setLocation?.(new Location(...SPIDER_ROOM_LEVER_LANDING));
+          }
           this.cleanup();
         } finally {
           activeRooms.delete(this);
@@ -351,11 +364,11 @@ function later(ticks, action, key = null) {
   })());
 }
 
-/** Recorded on landing (4e067f43 t1441, t1449): red chat line + red mesbox, then clickable mesbox. */
+/** Recorded on landing (4e067f43 t1441, t1449): red mesbox + red chat line, then clickable mesbox. */
 function warn(player, room) {
   const { StatementDialogue, DialogueChainBuilder } = core;
-  player.sendMessage(WARNING_CHAT);
   StatementDialogue.send(player, WARNING_MESBOX, false);
+  player.sendMessage(WARNING_CHAT);
   later(WARNING_CONTINUE_TICKS, () => {
     if (player.getPrivateArea?.() !== room || !alive(player) || player.getDialogueManager().getCurrent()) return;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, WARNING_MESBOX)));
@@ -476,7 +489,7 @@ function payPrivate(event, position, area) {
         const wasPending = pendingPulls.get(player) === pullEntry;
         const dying = player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 0) <= 0;
         const deferRefund = dying && player.isLoggingOut?.() !== true;
-        // If dying mid-pull (not logging out), defer refund to onPlayerDeath/player:died (after dropItems, before respawn save).
+        // If dying mid-pull (not logging out), defer refund to onDeathBones (before dropItems so PvP/UIM deaths cannot shelter 50k coins), with onPlayerDeath/player:died as fallback.
         if (wasPending && !deferRefund) pendingPulls.delete(player);
         try {
           prevFinish?.(completed);
@@ -564,7 +577,11 @@ function onPlayerDeath({ player }) {
     entry.task?.finish?.(false);
     refundPending(player, entry);
   }
+  dyingInLair.delete(player);
   leave(player);
+  if (player?.getAttribute?.(PRIVATE_INSIDE_ATTRIBUTE) === true) {
+    player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
+  }
 }
 
 function onPlayerLogout({ player }) {
@@ -608,15 +625,26 @@ function onItemDropPolicy(event) {
 
 /** Wiki (Ultimate Ironman Mode): death drops inside instances appear outside beside the lever. */
 function onDeathBones(event) {
-  const room = event.player?.getPrivateArea?.();
-  if (room?.isKbdInstance !== true || room.owner !== event.player) return;
+  const player = event.player;
+  const entry = pendingPulls.get(player);
+  if (entry) {
+    pendingPulls.delete(player);
+    entry.task?.finish?.(false);
+    refundPending(player, entry);
+  }
+  const room = player?.getPrivateArea?.();
+  const inLair = room?.isKbdInstance === true && room.owner === player;
+  const loggedOutDying = dyingInLair.has(player);
+  if (!inLair && !loggedOutDying) return;
   event.location = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
+  if (loggedOutDying) event.allow = false;
 }
 
 /** Wiki (Instance, King Black Dragon row): grave spawns beside the Lava Maze Dungeon's lever. */
 function onGraveLocation(event) {
-  const room = event.player?.getPrivateArea?.();
-  if (room?.isKbdInstance !== true || room.owner !== event.player) return;
+  const player = event.player;
+  const room = player?.getPrivateArea?.();
+  if (!((room?.isKbdInstance === true && room.owner === player) || dyingInLair.has(player))) return;
   const [x, y, z] = SPIDER_ROOM_LEVER_LANDING;
   event.tile = { x, y, z };
 }

@@ -68,6 +68,8 @@ const SHARDS = { min: 10, max: 30 };
 /** The player's sound when a full inventory stops gathering (rsprox 3276 tick 10599, local 1000628). */
 const FULL_SOUND = 2277;
 const OBJECT_TYPE = 10;
+const GUARANTEED_NODES = 3;
+const MAX_NODES = 5;
 // The doorway strips of a room's inner floor (offsets 2-13), kept clear.
 const DOORWAY = { from: 6, to: 9 };
 
@@ -216,15 +218,20 @@ function stockRoom(map, room, random = Math.random) {
     claim(spots, spot, size);
     placed.push({ key, object: spawnResource(map, room, key, spot, random) });
   };
+  // The inner rooms' guarantee (Map.Gauntlet.js): three nodes of its kind; the monsters' room is stocked as any.
+  const guaranteed = room.guarantee && room.guarantee !== "monsters" ? room.guarantee : null;
+  if (guaranteed) for (let i = 0; i < GUARANTEED_NODES; i++) place(guaranteed);
+  // A room holds at most five nodes (Wiki: "zero to five resource nodes").
+  const room5 = () => Math.max(0, MAX_NODES - placed.length);
   const gathering = random() >= 0.25;
-  room.monsters = !gathering || random() >= 0.25;
+  room.monsters = !gathering || random() >= 0.25 || room.guarantee === "monsters";
   if (gathering) {
     const count = randomInt(random, room.monsters ? 1 : 2, 3);
-    for (let i = 0; i < count; i++) place(GATHERING[Math.floor(random() * GATHERING.length)]);
+    for (let i = 0; i < Math.min(count, room5()); i++) place(GATHERING[Math.floor(random() * GATHERING.length)]);
   }
   if (random() < 0.2) {
     const roots = randomInt(random, 1, random() < 1 / 3 ? 3 : 2);
-    for (let i = 0; i < roots; i++) place("grym");
+    for (let i = 0; i < Math.min(roots, room5()); i++) place("grym");
   }
   return placed;
 }

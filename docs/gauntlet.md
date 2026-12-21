@@ -121,6 +121,7 @@ A spent node turns into its depleted version (the next id). Rooms are stocked as
 - one in five also gets a few grym roots;
 - nodes go on inner floor beside a wall or object, apart from each other and clear of the doorways;
 - demi-boss rooms hold only their demi-boss;
+- the inner 3x3 around the boss room (Wiki, Resource nodes; 2 July 2020): four of its seven resource rooms are picked when the maze is made and hold at least 3 crystal deposits, 3 linum tirinum, 3 phren roots and 3 weak monsters respectively. A Corrupted run has none of these and one room with 3 fishing spots instead. A room holds at most five nodes ("zero to five"). The start room and the boss room are not resource rooms, so the pick is among the other seven. No recording of the update's counts was read.
 - the other rooms are marked for monsters (phase 4).
 
 **Gathering** follows rsprox captures (local recordings 1001295, 1000628, 1000629; index recordings 1158, 3276, 3285; revisions 227-237, both modes):

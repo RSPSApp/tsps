@@ -17,6 +17,7 @@ const { World } = require("../dist/game/World");
 const GauntletMap = require("../plugins/minigames/gauntlet/Map.Gauntlet");
 const RunState = require("../plugins/minigames/gauntlet/RunState.Gauntlet");
 const Monsters = require("../plugins/minigames/gauntlet/Monsters.Gauntlet");
+const Resources = require("../plugins/minigames/gauntlet/Resources.Gauntlet");
 
 let core;
 before(async () => {
@@ -119,6 +120,44 @@ for (const corrupted of [false, true]) {
     } finally {
       run.end("exit", { fade: false });
       await settle(3);
+    }
+  });
+}
+
+// Wiki (The Gauntlet, Resource nodes): the inner 3x3 around the boss room always has rooms with at least 3 crystal
+// deposits, 3 linum tirinum, 3 phren roots and 3 weak monsters; the Corrupted Gauntlet has one room with 3 fishing spots
+// instead. A room holds zero to five nodes. Real Players, real runs, every inner room lit.
+for (const corrupted of [false, true]) {
+  test(`the rooms around the Hunllef's room hold the guaranteed resources in a ${corrupted ? "corrupted" : "crystalline"} run`, async (t) => {
+    const stocked = new Map(), spawned = new Map();
+    const stock = Resources.stockRoom, populate = Monsters.populateRoom;
+    t.mock.method(Resources, "stockRoom", (map, room, random) => { const placed = stock(map, room, random); stocked.set(room, placed.map((entry) => entry.key)); return placed; });
+    t.mock.method(Monsters, "populateRoom", (run, room, random) => { const npcs = populate(run, room, random); spawned.set(room, npcs.map((npc) => npc.getId())); return npcs; });
+    const weakIds = new Set(Monsters.WEAK.map((key) => Monsters.MONSTERS[key].ids[corrupted ? "corrupted" : "regular"]));
+    for (let seed = 1; seed <= 12; seed++) {
+      stocked.clear(); spawned.clear();
+      const player = login(`gauntletinner${corrupted ? "c" : "r"}${seed}${Date.now() % 100000}`);
+      const run = RunState.startRun(player, { corrupted, random: seeded(seed) });
+      try {
+        for (let i = 0; i < 40 && run.stage !== "prep"; i++) await settle(1);
+        assert.equal(run.stage, "prep");
+        for (let x = 2; x <= 4; x++) for (let y = 2; y <= 4; y++) run.lightRoom(x, y);
+        const inner = [];
+        for (let x = 2; x <= 4; x++) for (let y = 2; y <= 4; y++) { const room = run.map.room(x, y); if (!room.special) inner.push(room); }
+        assert.equal(inner.length, 7, "seven resource rooms around the boss room and the start room");
+        const count = (room, key) => (stocked.get(room) ?? []).filter((entry) => entry === key).length;
+        const weak = (room) => (spawned.get(room) ?? []).filter((id) => weakIds.has(id)).length;
+        for (const room of inner) assert.ok((stocked.get(room) ?? []).length <= 5, `seed ${seed}: at most five nodes`);
+        if (corrupted) {
+          assert.ok(inner.some((room) => count(room, "fishing") >= 3), `seed ${seed}: a room with 3 fishing spots`);
+        } else {
+          for (const key of ["deposit", "linum", "roots"]) assert.ok(inner.some((room) => count(room, key) >= 3), `seed ${seed}: a room with 3 ${key}`);
+          assert.ok(inner.some((room) => weak(room) >= 3), `seed ${seed}: a room with 3 weak monsters`);
+        }
+      } finally {
+        run.end("exit", { fade: false });
+        await settle(3);
+      }
     }
   });
 }

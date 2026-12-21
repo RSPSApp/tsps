@@ -386,7 +386,9 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   assert.equal(h.condition(N.BONZO, 'With the giant carp:'), true);
   const step = { generation: h.attributes.get('fishing-contest:round').generation };
   const wait = h.action(N.BONZO, '3xCeSp', { kind: 'message', text: 'You wait', step });
-  assert.deepEqual(wait.box, { statement: true, pauseTicks: 9 });
+  assert.equal(wait.box.statement, true);
+  assert.equal(wait.box.pauseTicks, 9);
+  assert.equal(typeof wait.box.onPause, 'function');
   assert.equal(wait.handled, false, 'the real "You wait" message is shown, not skipped');
   h.action(N.BONZO, 'fishing-contest:take-carp', { step });
   h.action(N.BONZO, 'jUkdtL', { step, kind: 'message', text: 'You are given the Hemenster fishing trophy!' });
@@ -1096,13 +1098,41 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   await drive(manual);
   assert.equal(quest.getStage(manual), S.WON, 'control: one carp wins through Bonzo dialogue');
   assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
+  const sendInput = async (p, packet) => {
+    await clients.get(p).dispatch([packet]);
+    clients.get(p).processTurnPackets();
+  };
+  const talkBonzo = p => sendInput(p, { type: 'npc_option', index: bonzo.getIndex(), clickType: 1 });
+  // 4562c610668e49d4937365bd039b972d: Talk-to at 928 does not restart the wait (920-929).
+  for (const delay of [3, 8]) {
+    await t.test('Bonzo Talk-to at +' + delay + ' preserves the nine-tick handover', async () => {
+      const p = actor('cntwait' + delay, S.GARLIC);
+      cast(p, pipe);
+      click(p, bonzo, 'Talk-to');
+      await drive(p, true);
+      await resumeBox(p);
+      const waiting = p.getDialogueManager().getCurrent();
+      for (let tick = 1; tick <= 8; tick++) {
+        World.process();
+        if (tick === delay) await talkBonzo(p);
+        assert.equal(p.getDialogueManager().getCurrent() === waiting, true, 'still waiting at +' + tick);
+      }
+      World.process();
+      assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'You hand over your catch.');
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+      await resumeBox(p);
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 1);
+      assert.equal(quest.getStage(p), S.WON);
+    });
+  }
   for (const [name, delay, interrupt] of [
-    ['cntrestart', 3, p => click(p, bonzo, 'Talk-to')],
     ['cntquit', 3, p => World.getPlayers().removes(p)],
     ['cntlost', 3, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 1)],
     ['cntdrop', 9, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 1)],
     ['cntnewround', 9, p => p.setAttribute('fishing-contest:round', { ...p.getAttribute('fishing-contest:round'), generation: 99 })],
-    ['cntretry', 9, p => click(p, bonzo, 'Talk-to')],
+    ['cntretry', 9, talkBonzo],
+    ['cntwalk', 3, p => sendInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 })],
   ]) {
     await t.test(name + ' cancels manual handover without a stale trophy', async () => {
       const p = actor(name, S.GARLIC);
@@ -1112,13 +1142,14 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
       await resumeBox(p);
       for (let tick = 0; tick < delay; tick++) World.process();
       assert.equal(p.getPacketSender().isChatboxInterface(229), delay === 9);
-      interrupt(p);
+      await interrupt(p);
       if (delay === 9 && name !== 'cntretry') await resumeBox(p);
       for (let tick = 0; tick < 10; tick++) World.process();
       assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
       assert.equal(quest.getStage(p), S.GARLIC);
       assert.equal(p.getPacketSender().isChatboxInterface(229), false);
-      if (name === 'cntretry' || name === 'cntrestart') {
+      if (name === 'cntwalk') assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+      if (name === 'cntretry') {
         bonzoLine(p, ['So how are you doing so far?']);
         assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
         await drive(p);

@@ -46,6 +46,7 @@ module.exports = function registerFishingContestQuest(api) {
   const PIPE_CAST_TICKS = 2;
   const PIPE_REPEAT_TICKS = 6;
   const activeCasts = new WeakMap();
+  const manualHandoverWaits = new WeakSet();
   const FISHING_ANIMATION = 622;
   const DIG_ANIMATION = 830;
   const DIG_SOUND = 1470;
@@ -377,6 +378,16 @@ module.exports = function registerFishingContestQuest(api) {
       !(step.type === "choice" && step.options?.some((option) => /big fish/i.test(option.text))));
   }
 
+  // World clicks normally close the conversation before the NPC handler runs.
+  // Bonzo's Talk-to at t928 leaves the t929 handover intact. Other inputs still interrupt.
+  function protectManualWait(input) {
+    const { packet, player } = input;
+    if (packet.type !== "npc_option" || packet.clickType !== 1 ||
+        !manualHandoverWaits.has(player.getDialogueManager().getCurrent())) return;
+    const npc = api.core.World.getNpcs().get(packet.index);
+    if (npc?.getContentId(player) === BONZO_NPC_ID) input.handled = true;
+  }
+
   /**
    * Normal Bonzo conversation. Bonzo is owned here (not by the shared
    * NpcDialogues Talk-to) so the Farming plugin can never hijack his Pay option.
@@ -463,7 +474,7 @@ module.exports = function registerFishingContestQuest(api) {
     // Normal rev 243, 4562c610668e49d4937365bd039b972d t920-937 and
     // 8fc558e67cb544009dd0cb5b1fbbb1ec t2874-2883: nine ticks from box close.
     if (npcId === BONZO_NPC_ID && stepId === WAIT_MESSAGE_ID && event.step?.generation !== undefined) {
-      event.box = { statement: true, pauseTicks: 9 };
+      event.box = { statement: true, pauseTicks: 9, onPause: waiting => manualHandoverWaits.add(waiting) };
       return;
     }
     if (npcId === BONZO_NPC_ID && (stepId === CARP_BOX_ID || stepId === TAKE_CARP)) {
@@ -1026,6 +1037,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.persistAttribute(GARLIC_ATTRIBUTE);
   api.persistAttribute(ROUND_ATTRIBUTE, EMPTY_ROUND);
+  api.onCustomEvent("player:world-input", protectManualWait);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handlePassMessage);

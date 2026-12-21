@@ -6,6 +6,7 @@
  * follows the other item-on-item Crafting menus and no message is sent.
  */
 const Shared = require("./Shared.Crafting");
+const { recipeOutput, recipeGranted } = require("../SkillActions");
 
 const BATTLESTAFF_MENU_TITLE = "How many do you wish to make?";
 const BATTLESTAFF_MENU_MODE = 0;
@@ -31,15 +32,28 @@ function hasMaterials(player, recipe) {
   return inventory.contains(recipe.orbId) && inventory.contains(Shared.getCore().ItemIds.BATTLESTAFF);
 }
 
+function recipeKey(recipe) {
+  return `crafting:battlestaff:${recipe.orbId}:${recipe.itemId}`;
+}
+
+function collectRecipes({ recipes }) {
+  for (const recipe of data().staves.values()) {
+    recipes.push({ key: recipeKey(recipe), itemId: recipe.itemId, skill: "crafting",
+      level: recipe.level, members: true, amount: 1 });
+  }
+}
+
 function makeStaff(player, recipe) {
   const { ItemIds: I, Item } = Shared.getCore();
   if (!hasMaterials(player, recipe)) return false;
   const inventory = player.getInventory();
+  const itemId = recipeOutput(Shared.getApi(), player, recipeKey(recipe), recipe.itemId, 1);
   inventory.deleteNumber(recipe.orbId, 1);
   inventory.deleteNumber(I.BATTLESTAFF, 1);
-  inventory.addItem(new Item(recipe.itemId, 1));
+  inventory.addItem(new Item(itemId, 1));
+  recipeGranted(Shared.getApi(), player, recipeKey(recipe), recipe.itemId, itemId, 1);
   Shared.addCraftingXp(player, recipe.xp);
-  Shared.produced(player, recipe.itemId, 1, recipe.xp, "battlestaves");
+  Shared.produced(player, itemId, 1, recipe.xp, "battlestaves");
   return true;
 }
 
@@ -76,4 +90,5 @@ function attachOrb(event) {
 
 module.exports = function attach(api) {
   api.onItemOnItem(attachOrb, { noted: false });
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
 };

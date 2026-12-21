@@ -6,6 +6,7 @@
  * sequence, so the chisel-on-gem sequence is reused; the chat line is not captured.
  */
 const Shared = require("./Shared.Crafting");
+const { recipeOutput, recipeGranted } = require("../SkillActions");
 
 const MENU_TITLE = "How many would you like to make?";
 const MENU_MODE = 0;
@@ -37,16 +38,29 @@ function shellOf(event, chisels) {
   return null;
 }
 
+function recipeKey(recipe) {
+  return `crafting:snelm:${recipe.shell}:${recipe.item}`;
+}
+
+function collectRecipes({ recipes }) {
+  for (const recipe of data().byShell.values()) {
+    recipes.push({ key: recipeKey(recipe), itemId: recipe.item, skill: "crafting",
+      level: recipe.level, members: true, amount: 1 });
+  }
+}
+
 function craftOne(player, recipe) {
   const { Item } = Shared.getCore();
   const inventory = player.getInventory();
   if (!inventory.contains(recipe.shell) || chiselOf(player) === null) return false;
+  const itemId = recipeOutput(Shared.getApi(), player, recipeKey(recipe), recipe.item, 1);
   inventory.deleteNumber(recipe.shell, 1);
-  inventory.addItem(new Item(recipe.item, 1));
+  inventory.addItem(new Item(itemId, 1));
   Shared.addCraftingXp(player, recipe.xp);
-  Shared.produced(player, recipe.item, 1, recipe.xp, "snelms", [[recipe.shell, 1]]);
+  Shared.produced(player, itemId, 1, recipe.xp, "snelms", [[recipe.shell, 1]]);
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.item });
-  Shared.spam(player, `You make a ${Shared.itemName(recipe.item).toLowerCase()}.`);
+  if (itemId === recipe.item) Shared.spam(player, `You make a ${Shared.itemName(recipe.item).toLowerCase()}.`);
+  recipeGranted(Shared.getApi(), player, recipeKey(recipe), recipe.item, itemId, 1);
   return true;
 }
 
@@ -94,6 +108,7 @@ function chiselOnShell(event) {
 
 module.exports = function attach(api) {
   api.onItemOnItem(chiselOnShell, { noted: false });
+  api.onCustomEvent("skilling:recipe-catalog", collectRecipes);
 };
 
 module.exports._test = { data, craftOne, shellOf };

@@ -8,7 +8,8 @@ let api = null;
 function rollCasket(request) {
   if (!request || request.handled) return;
   try {
-    request.drops = Rolls.roll(request.tier, request.rolls, Math.random, Rolls.uniqueMultiplier(api, request.player));
+    request.drops = Rolls.roll(request.tier, request.rolls, Math.random, Rolls.uniqueMultiplier(api, request.player),
+      Rolls.resolveReward(api, request.player, request.tier));
     request.handled = true;
   } catch (error) {
     request.error = error;
@@ -25,6 +26,7 @@ module.exports = {
   members: true,
   register(api) {
     init(api);
+    api.onCustomEvent("rewards:loot-catalog", Rolls.collectRewards);
     api.onCustomEvent("treasure-trails:roll-casket", rollCasket);
   },
 };

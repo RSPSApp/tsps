@@ -22,7 +22,7 @@ const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
 const InfernalShaleDeposit = require("./mining/InfernalShaleDeposit.Mining");
 const RubiumDeposit = require("./mining/RubiumDeposit.Mining");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // rsprox recordings: a mined-out rock becomes "rocks1"/"rocks2" (the digit of the rock's own gameval,
@@ -871,6 +871,26 @@ function wearsBreathingFilter(player) {
 
 const PURE_ESSENCE_LEVEL = 30;
 
+function gatheringKey(rock) {
+  return `mining:rock:${rock.oreId}`;
+}
+
+function canResolveOre(rock) {
+  return rock.oreId > 0 && !rock.runeEssence && !rock.outcomes;
+}
+
+function collectGatheringRecipes({ recipes }) {
+  for (const rock of ROCKS) {
+    if (!canResolveOre(rock)) continue;
+    const facts = recipeItemFacts(pluginApi, rock.oreId);
+    if (!facts) continue;
+    recipes.push({
+      ...facts, key: gatheringKey(rock), itemId: rock.oreId, level: rock.level, skill: "mining",
+      source: "rock", label: rock.objectName, amount: 1, category: "gathering",
+    });
+  }
+}
+
 /** The essence mine's outcrops give rune essence on a free world or below 30 Mining: this session's copy of the rock. */
 function forMiner(player, rock) {
   if (!rock.runeEssence) return rock;
@@ -878,7 +898,7 @@ function forMiner(player, rock) {
   return pure ? rock : { ...rock, oreId: ItemIds.RUNE_ESSENCE };
 }
 
-function startMining(player, rockObject, rock, activeSessions) {
+function startMining(player, rockObject, rock, activeSessions, npcRock = null) {
   rock = forMiner(player, rock);
   if (rock.requiresBreathingFilter && !wearsBreathingFilter(player)) {
     player.sendMessage(NO_BREATHING_FILTER);
@@ -895,8 +915,10 @@ function startMining(player, rockObject, rock, activeSessions) {
     messageBox(player, `You need a Mining level of ${rock.level} to mine this rock.`);
     return false;
   }
-  if (inventoryBlocks(player, rock.oreId)) {
-    inventoryFull(player, rock.oreId, rock);
+  const itemKey = !npcRock && canResolveOre(rock) ? gatheringKey(rock) : null;
+  const outputId = itemKey ? recipeOutput(pluginApi, player, itemKey, rock.oreId, 1) : rock.oreId;
+  if (inventoryBlocks(player, outputId)) {
+    inventoryFull(player, outputId, rock);
     return false;
   }
 
@@ -904,6 +926,8 @@ function startMining(player, rockObject, rock, activeSessions) {
   activeSessions.set(player, {
     rock,
     pickaxe,
+    npcRock,
+    itemKey,
     objectId: rockObject.getId(),
     location: rockObject.getLocation().clone(),
     privateArea: rockObject.getPrivateArea(),
@@ -1121,8 +1145,13 @@ class MiningTask extends Task {
 
       state.pickaxe = pickaxe;
 
-      if (inventoryBlocks(player, state.rock.oreId)) {
-        inventoryFull(player, state.rock.oreId, state.rock);
+      // An active mining session can outlast a change to the player's reward rules.
+      const rollDue = this.cycle >= state.nextRollTick;
+      const ore = state.rock.oreId;
+      const currentOutput = state.itemKey && (rollDue || player.getInventory().isFull())
+        ? recipeOutput(pluginApi, player, state.itemKey, ore, 1) : ore;
+      if (inventoryBlocks(player, currentOutput)) {
+        inventoryFull(player, currentOutput, state.rock);
         stopMining(this.activeSessions, player);
         continue;
       }
@@ -1142,7 +1171,7 @@ class MiningTask extends Task {
         }
       }
 
-      if (this.cycle < state.nextRollTick) {
+      if (!rollDue) {
         continue;
       }
       // Content may mine faster ("skills:action-interval", a league relic's 2-tick pace).
@@ -1186,6 +1215,7 @@ class MiningTask extends Task {
       // coal goes to Miner Magnus): no ore, no count and no sound, only the line naming who took it.
       const handOver = { player, object: rockObject, itemId: oreId, amount, taker: null };
       pluginApi.emitCustomEvent("mining:hand-over", handOver);
+      const outputId = oreId === ore ? currentOutput : oreId;
       const regularOre = !state.npcRock && !state.rock.outcomes && !state.rock.infinite
         && !handOver.taker && CacheDefinitions.getItem(oreId)?.isTradable;
       let pendingOre = null;
@@ -1196,14 +1226,14 @@ class MiningTask extends Task {
           player.performGraphic(new pluginApi.core.Graphic(SMOKEPUFF_GRAPHIC, 0, SMOKEPUFF_HEIGHT));
           player.getPacketSender().sendSoundEffect(SMELT_SOUND, 1, 0, 1);
         } else {
-          pendingOre = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp, after);
+          pendingOre = prepareOre(player, outputId, amount, outcome?.xp ?? state.rock.xp, after);
           countOre(player, state.rock.countEach ? amount : 1);
           kept = true;
           oreYield.spend?.();
         }
         player.getPacketSender().sendSoundEffect(state.rock.sound ?? MINING_SUCCESS_SOUND, 1, 0, 1);
       }
-      if (!state.rock.silent) {
+      if (!state.rock.silent && (!kept || outputId === oreId)) {
         const line = successLine(state.rock, outcome, handOver.taker);
         if (state.rock.gameMessage) player.sendMessage(line);
         else spam(player, line);
@@ -1220,13 +1250,17 @@ class MiningTask extends Task {
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       deliverOre(player, pendingOre);
       // A rock with `outcomes` takes no enhancers unless it says so (rubium deposits' geodes).
-      if (kept && (!state.rock.outcomes || state.rock.enhancers)) mineExtraOre(player, state.rock, outcome, extraOreId, after);
+      if (kept && (!state.rock.outcomes || state.rock.enhancers)) mineExtraOre(player, state.rock, outcome, extraOreId === ore ? currentOutput : extraOreId, after);
       const minedNpcRock = state.npcRock;
-      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
+      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, ...(kept && outputId !== oreId ? { outputItemId: outputId } : {}), petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
       // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
       Storage.sendAfter(after);
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
-      if (regularYield && giveBonusItem(pluginApi, player, "MINING", oreId)) spam(player, "You mine an extra piece of ore.");
+      if (regularYield && giveBonusItem(pluginApi, player, "MINING", outputId)) spam(player, "You mine an extra piece of ore.");
+      if (kept && state.itemKey && oreId === state.rock.oreId) {
+        recipeGranted(pluginApi, player, state.itemKey, oreId, outputId, amount);
+        if (outputId === oreId) giveRecipeBonus(pluginApi, player, state.itemKey, oreId, amount);
+      }
       if (minedNpcRock) {
         stopMining(this.activeSessions, player);
         pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc: minedNpcRock.npc });
@@ -1240,8 +1274,8 @@ class MiningTask extends Task {
         }
       }
       if (state.rock.infinite || state.rock.depletionTicks) {
-        if (inventoryBlocks(player, state.rock.oreId)) {
-          inventoryFull(player, state.rock.oreId, state.rock);
+        if (inventoryBlocks(player, currentOutput)) {
+          inventoryFull(player, currentOutput, state.rock);
           stopMining(this.activeSessions, player);
           continue;
         }
@@ -1412,9 +1446,7 @@ function mineNpcRock({ player, npc, rockName, stands }) {
   const rock = ROCK_BY_NAME.get(rockName);
   if (!rock) return;
   const target = npcRockTarget({ npc, stands });
-  if (target && startMining(player, target, rock, activeSessions)) {
-    activeSessions.get(player).npcRock = { npc, stands };
-  }
+  if (target) startMining(player, target, rock, activeSessions, { npc, stands });
 }
 
 /**
@@ -1512,6 +1544,7 @@ module.exports = {
     api.persistAttribute(ORE_MINED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendOresMined);
     api.onCustomEvent("mining:count-ore", countKeptOre);
+    api.onCustomEvent("skilling:recipe-catalog", collectGatheringRecipes);
     api.onCustomEvent("mining:mine-npc-rock", mineNpcRock);
     api.onCustomEvent("mining:mine-rock", mineOwnedRock);
     api.onCustomEvent("mining:ores-mined", answerOresMined);

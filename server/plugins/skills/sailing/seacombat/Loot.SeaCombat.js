@@ -204,6 +204,7 @@ function loot(player, npc, corpse) {
   corpses.delete(npc);
   removeCorpse(npc);
   if (generated.handled) return;
+  api.emitCustomEvent("npc-drops:finalize", { player, drops: all });
   const kept = all.filter((drop) => Number.isInteger(drop.itemId) && drop.amount > 0);
   // Wiki (Seed box, Herb sack, Rune pouch), 6 May 2026: they "now work with looting Sailing creatures"; the
   // bags while opened, the pouch while Rune-picking is on (`runePicking`).

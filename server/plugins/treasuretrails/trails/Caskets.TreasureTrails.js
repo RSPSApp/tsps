@@ -37,7 +37,7 @@ function roll(tier, { entrana = false, random = Math.random, rolls = null, playe
   const table = TABLES[tier.name];
   if (!table) throw new Error(`No ${tier.name} reward table`);
   const drops = Rolls.rollTable(entrana ? entranaTable(table) : table, rolls ?? between(table.rolls, random), random,
-    Rolls.uniqueMultiplier(api, player));
+    Rolls.uniqueMultiplier(api, player), entrana ? undefined : Rolls.resolveReward(api, player, tier.name, table));
   return [...drops, ...tertiaries(tier, random)];
 }
 

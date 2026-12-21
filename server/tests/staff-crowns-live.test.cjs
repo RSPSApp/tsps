@@ -69,3 +69,47 @@ test("StaffCrowns pushes account:chat-icons on account:refresh-chat-icons (not o
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[1], { channel: "account:chat-icons", data: { chatIcons: [] } });
 });
+
+test("custom account badges share the managed crown dataset and live icon list", (t) => {
+  const Assets = require("../plugins/tools/cache-editor/Assets.CacheEditor.cjs");
+  const row = (frame, colour) => ({ frame, width: 1, height: 1, rgba: Buffer.from(colour).toString("base64") });
+  const rank = row(128, [1, 2, 3, 255]);
+  const badge = row(250, [4, 5, 6, 255]);
+  t.mock.method(Assets, "customModIcons", () => [rank]);
+  let onLogin;
+  let refresh;
+  let crown = { kind: "sprite", id: 2000000 };
+  const sent = [];
+  const live = [];
+  let icons = [];
+  const player = {
+    getRankId: () => 1,
+    getChatIcons: () => icons,
+    setChatIcons: (value) => { icons = value; },
+    getPacketSender: () => ({ sendContentData: (...args) => sent.push(args) }),
+    getSession: () => ({ sendClientPacket: (message) => live.push(message) }),
+  };
+  StaffCrowns.register({
+    core: {
+      PlayerRanks: { all: () => [{ crown }], resolve: () => ({ crown }) },
+      encodeContentData: (_source, datasets) => Buffer.from(JSON.stringify(datasets)),
+      encodePluginMessage: (channel, data) => ({ channel, data }),
+    },
+    onPlayerLogin: (fn) => { onLogin = fn; },
+    onCustomEvent: (_name, fn) => { refresh = fn; },
+    emitCustomEvent(name, request) {
+      if (name === "account:custom-chat-icons") {
+        request.rows.push(row(128, [9, 9, 9, 255]), { ...badge, frame: 251, rgba: "invalid" }, badge);
+      } else if (name === "account:chat-icon") {
+        request.icon = 3;
+        request.badges.push(128, 250, 250, 251);
+      }
+    },
+  });
+  onLogin({ player });
+  assert.deepEqual(sent, [["server", [{ key: "customModIcons", rows: [rank, badge] }]]]);
+  assert.deepEqual(icons, [128, 250]);
+  crown = undefined;
+  refresh({ player });
+  assert.deepEqual(live, [{ channel: "account:chat-icons", data: { chatIcons: [3, 250] } }]);
+});

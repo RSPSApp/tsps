@@ -25,7 +25,7 @@ const NatureOfferings = require("./woodcutting/NatureOfferings.Woodcutting");
 const TwitchersGloves = require("./woodcutting/TwitchersGloves.Woodcutting");
 const EntSeeds = require("./woodcutting/EntSeeds.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem, recipeItemFacts, recipeOutput, recipeGranted, giveRecipeBonus } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 const DEFAULT_TREE_STUMP_ID = ObjectIds.TREE_STUMP_2;
@@ -89,10 +89,9 @@ let activeSessionsRef = null;
 let pluginApi;
 
 /** A full inventory stops chopping unless an open log basket has room ("storage:room"). */
-function inventoryBlocks(player, tree) {
+function inventoryBlocks(player, tree, logId = tree.logId) {
   if (!player.getInventory().isFull()) return false;
   if (tree.storage === false) return true;
-  const logId = tree.logId;
   // `skill`: the skill gathering it, so content storing one skill's resources answers only for those.
   const request = { player, itemId: logId, skill: pluginApi.core.Skill.WOODCUTTING, room: false };
   pluginApi.emitCustomEvent("storage:room", request);
@@ -112,6 +111,26 @@ function deliverLog(player, log) {
   const fits = Math.min(player.getInventory().getAddableAmount(log), log.getAmount());
   if (fits > 0) player.getInventory().add(new Item(log.getId(), fits), true);
   if (fits < log.getAmount()) ItemOnGroundManager.registers(player, new Item(log.getId(), log.getAmount() - fits));
+}
+
+function gatheringKey(tree) {
+  return `woodcutting:tree:${tree.name}:${tree.logId}`;
+}
+
+function collectGatheringRecipes({ recipes }) {
+  for (const tree of TREES) {
+    const facts = recipeItemFacts(pluginApi, tree.logId);
+    if (!facts) continue;
+    recipes.push({
+      ...facts, key: gatheringKey(tree), itemId: tree.logId, level: tree.requiredLevel, skill: "woodcutting",
+      source: "tree", label: tree.name, amount: 1, category: "gathering",
+    });
+  }
+}
+
+function gatheredLog(player, tree, requested) {
+  return !requested && tree.logId > 0
+    ? recipeOutput(pluginApi, player, gatheringKey(tree), tree.logId, 1) : tree.logId;
 }
 
 const BIRD_NESTS = Object.freeze({
@@ -1384,7 +1403,7 @@ function treeAt(id, location, privateArea, type, face) {
   return tree;
 }
 
-function startWoodcutting(player, treeObject, tree, activeSessions) {
+function startWoodcutting(player, treeObject, tree, activeSessions, requested = false) {
   const request = { player, object: treeObject, allow: true };
   pluginApi.emitCustomEvent("woodcutting:validate-tree", request);
   if (!request.allow) return false;
@@ -1400,7 +1419,8 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
     return false;
   }
 
-  if (tree.logId >= 0 && inventoryBlocks(player, tree)) {
+  const logId = gatheredLog(player, tree, requested);
+  if (logId >= 0 && inventoryBlocks(player, tree, logId)) {
     sendInventoryFull(player, tree);
     return false;
   }
@@ -1432,6 +1452,8 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
   activeSessions.set(player, {
     tree,
     axe,
+    logId,
+    requested,
     objectId: treeObject.getId(),
     location,
     privateArea: treeObject.getPrivateArea(),
@@ -1529,7 +1551,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
 
     state.axe = axe;
 
-    if (state.tree.logId >= 0 && inventoryBlocks(player, state.tree)) {
+    if (state.tree.logId >= 0 && inventoryBlocks(player, state.tree, state.logId)) {
       // Live keeps the last chop animation running.
       sendInventoryFull(player, state.tree);
       stopWoodcutting(activeSessions, player, false);
@@ -1579,6 +1601,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       // A row may roll what each chop gives: `main` yields have the log's line and count as one.
       const rolled = state.tree.rollYield?.(player) ?? null;
       const logId = rolled?.itemId ?? state.tree.logId;
+      const outputId = rolled ? logId : state.logId;
       const isLog = rolled?.main !== false;
       const regularLog = isLog && logId === state.tree.logId && state.tree.countsLogs !== false
         && state.tree.petBase > 0 && logId !== ItemIds.BARK;
@@ -1589,12 +1612,12 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       if (!felling.skipLog) {
         burnt = InfernalAxe.tryBurnLog(player, state.axe.id, logId);
         if (!burnt) {
-          pendingLog = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after);
+          pendingLog = prepareLog(player, outputId, xp, logAmount, state.tree.storage !== false, after);
           if (isLog && state.tree.countsLogs !== false) countLog(player);
         }
       }
       // A burnt log still says it was cut (rsprox captures 1637, 3996); a felling skip gives no log.
-      if (!felling.skipLog && isLog && state.tree.logLine !== false) {
+      if (!felling.skipLog && isLog && state.tree.logLine !== false && (burnt || outputId === logId)) {
         if (state.tree.logLineGame) player.sendMessage(logMessage(state.tree));
         else sendSpam(player, logMessage(state.tree));
       }
@@ -1615,7 +1638,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       const freeSlots = player.getInventory().getFreeSlots();
       deliverLog(player, pendingLog);
       if (!felling.skipLog && !burnt && isLog) {
-        NatureOfferings.extraLog(player, state.tree.name, logId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
+        NatureOfferings.extraLog(player, state.tree.name, outputId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
       }
       pluginApi.emitCustomEvent("woodcutting:success", {
         player,
@@ -1625,6 +1648,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         logId,
         // The yield by the name deed tasks match (a league's "Chop a Sulliuscep Cap"); none on a felling skip.
         itemId: felling.skipLog ? null : logId,
+        ...(outputId !== logId && !felling.skipLog && !burnt ? { outputItemId: outputId } : {}),
         location: state.location,
         // Resource-count consumers distinguish a felling omission from the successful action.
         // A burnt log still reports one (as before the headgear), never the doubled amount.
@@ -1634,7 +1658,12 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.
       Storage.sendAfter(after);
       ClueNests.rollClueNests(player, state.tree);
-      if (regularLog && !felling.skipLog && !burnt && giveBonusItem(pluginApi, player, "WOODCUTTING", logId)) {
+      if (!felling.skipLog && !burnt && !rolled && !state.requested && logId === state.tree.logId && logId > 0) {
+        const key = gatheringKey(state.tree);
+        recipeGranted(pluginApi, player, key, logId, outputId, logAmount);
+        if (outputId === logId) giveRecipeBonus(pluginApi, player, key, logId, logAmount);
+      }
+      if (regularLog && !felling.skipLog && !burnt && giveBonusItem(pluginApi, player, "WOODCUTTING", outputId)) {
         sendSpam(player, "You cut an extra log.");
       }
       state.tree.onSuccess?.(player);
@@ -1702,10 +1731,8 @@ function requestedChop(event) {
   // Patch hardwoods share log ids with the wild trees but regrow on farming's own timer.
   let tree = [...FARMED_TREES, ...TREES].find(tree => tree.logId === event.logId);
   if (tree && event.removeOnly) tree = { ...tree, logId: -1, xpReward: 0, multi: false };
-  if (tree) event.handled = startWoodcutting(event.player, event.object, tree, activeSessionsRef);
-  // Another plugin's tree (a farming patch, Trouble Brewing, the dramen tree) takes no Forestry group bonus.
-  const session = event.handled ? activeSessionsRef.get(event.player) : null;
-  if (session) session.requested = true;
+  // Another plugin's tree (a farming patch, Trouble Brewing, the dramen tree) uses its own rewards and group rules.
+  if (tree) event.handled = startWoodcutting(event.player, event.object, tree, activeSessionsRef, true);
 }
 
 function requestedAxe(event) {
@@ -1752,6 +1779,7 @@ module.exports = {
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
     api.onCustomEvent("woodcutting:axe", requestedAxe);
+    api.onCustomEvent("skilling:recipe-catalog", collectGatheringRecipes);
     api.onCustomEvent("woodcutting:group-bonus", answerGroupBonus);
     TaskManager = api.getTaskManager();
     ObjectManager = api.getObjectManager();

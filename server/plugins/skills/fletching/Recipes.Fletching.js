@@ -29,6 +29,7 @@ function attach(api) {
   api.onItemAction("Celastrus bark", { Fletch: fletchBark });
   api.onPlayerDisconnect(stop);
   api.onCustomEvent("level-up:popup-opened", Shared.pauseFletching);
+  api.onCustomEvent("skilling:recipe-catalog", Shared.collectRecipes);
 };
 
 module.exports = { init, attach };

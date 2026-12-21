@@ -32,6 +32,7 @@ function openCrate(event) {
     const reward = Rewards.rollCrate(player);
     if (!reward) continue;
     inventory.forceAdd(player, new Item(reward.id, reward.amount));
+    Rewards.granted(player, reward);
     Shared.api()?.emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
   }
   inventory.refreshItems();

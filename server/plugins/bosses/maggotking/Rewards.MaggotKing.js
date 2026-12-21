@@ -81,11 +81,13 @@ function give(player, drops, leaving = false) {
     if (accepted > 0) inventory.adds(itemId, accepted);
     const overflow = drop.amount - accepted;
     if (overflow <= 0) continue;
+    if (!location) continue;
+    const options = { ...drop.ground, despawnDelay: OVERFLOW_TICKS };
     if (stackable) {
-      manager.registerLocation(player, new core.Item(itemId, overflow), location, area, { despawnDelay: OVERFLOW_TICKS });
+      manager.registerLocation(player, new core.Item(itemId, overflow), location, area, options);
     } else {
       for (let index = 0; index < overflow; index++) {
-        manager.registerLocation(player, new core.Item(itemId, 1), location, area, { despawnDelay: OVERFLOW_TICKS });
+        manager.registerLocation(player, new core.Item(itemId, 1), location, area, options);
       }
     }
   }
@@ -121,6 +123,7 @@ function claim(event, npcKey, boss, { emptyLine = null } = {}) {
     session.pendingLoot = null;
     const online = player.isRegistered();
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: core.NpcIdentifiers.MAGGOT_KING, drops, countKill: false });
+    api.emitCustomEvent("npc-drops:finalize", { player, drops });
     if (online) {
       player.getPacketSender().sendVarbit(Common.BUSY_VARBIT, 0);
       player.getPacketSender().sendSound(LOOT_SOUND, 1, 0);

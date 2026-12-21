@@ -1118,7 +1118,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (`agility:mark`). Pyramid tops and crystal shards (`agility:course-item`), and Hallowed marks and
   Brimhaven vouchers (`minigame:points`; not the arena's tickets) come doubled. It and Trickster
   grant the Sage's greaves: while running in them, about every 10 ticks, Agility XP of 2/3 of the
-  level in Trailblazer Reloaded and 0.66 of it in Raging Echoes.
+  level in Trailblazer Reloaded, 0.66 of it in Raging Echoes and 10 + 2/3 of it on Grid Master. The run
+  is watched from every login (the player login, which Grid Master characters get too; `league:login`
+  is a league character's only) and from the relic's unlock.
 - **Dodgy Deals** (tier 2): every pickpocket lands (`alwaysSucceeds` on
   `thieving:pickpocket-target`) and the pouch limit is tripled, the loot is noted and multiplied
   by the NPCs of the same name alive within 5 tiles of the player (the Wiki's 11x11; coins a pouch

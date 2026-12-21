@@ -20,6 +20,8 @@ const CENTRE = 3;
 const ROOM_CHUNKS = 2;
 const ROOM_TILES = ROOM_CHUNKS * 8;
 const PLANES = [0, 1, 2, 3];
+/** How long an item lasts on the maze's floor, in ticks (see groundItemDespawnDelay). */
+const FLOOR_ITEM_TICKS = 18_000;
 const CORRUPTED_OFFSET = 8;
 const TEMPLATE = {
   start: { chunkX: 238, chunkY: 708 },
@@ -132,6 +134,15 @@ function mapClass() {
       return false;
     }
 
+    /**
+     * What lies on the maze's floor stays for three hours: live sends a kill's drops (rsprox 3285
+     * ticks 2548 and 2552) and what the player drops (rsprox 3276 ticks 10603 and 10608) with 18,000
+     * ticks left, so it outlasts the run instead of going after the usual two or three minutes.
+     */
+    groundItemDespawnDelay() {
+      return FLOOR_ITEM_TICKS;
+    }
+
     isMulti() {
       return true;
     }
@@ -207,6 +218,6 @@ function createMap(options) {
 }
 
 module.exports = {
-  GRID, CENTRE, ROOM_TILES, SIDES,
+  GRID, CENTRE, ROOM_TILES, SIDES, FLOOR_ITEM_TICKS,
   roomType, roomRotation, isDemiBossRoom, planLayout, createMap,
 };

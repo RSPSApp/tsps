@@ -223,6 +223,27 @@ const coffer = (f) => {
   PM.emitCustomEvent("gravestones:state", request);
   return request.coffer;
 };
+const coins = (amount) => `${amount.toLocaleString("en-GB")} x Coins`;
+const dontAsk = (f) => f.player.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId("gravestone_disable_warning"));
+/** The padlock button, and yes to its question. */
+async function pay(f) {
+  await click(f, "button");
+  await pick(f, 1);
+}
+const banked = (player) => {
+  const tab = core.Bank.getTabForItem(player, COINS);
+  return tab < 0 ? 0 : player.getBank(tab).getAmount(COINS);
+};
+/** Coins in Death's Coffer, among the items held, carried and banked: the order they pay in. */
+const purse = (f, boss) => [coffer(f), stored(boss, f.player)[COINS] ?? 0, carried(f.player)[COINS] ?? 0, banked(f.player)];
+/** Dies with a whip, has these coins in the four places, and opens the service. */
+async function holding(f, boss, [inCoffer, held, inInventory, inBank]) {
+  die(f, boss, give({ [WHIP]: 1, ...(held && { [COINS]: held }) }));
+  if (inCoffer) PM.emitCustomEvent("gravestones:coffer-adjust", { player: f.player, amount: inCoffer, ok: false });
+  if (inInventory) f.player.getInventory().adds(COINS, inInventory);
+  if (inBank) f.player.getBank(0).add(new core.Item(COINS, inBank));
+  await claim(f, boss);
+}
 
 for (const boss of [HYDRA, GUARDIANS]) {
   for (const [who, mode, off] of [["a normal player", "none"], ["an Ultimate Ironman", "ultimate"], ["a Hardcore Ironman", "hardcore"], ["a player with graves off", "none", true]]) {
@@ -235,16 +256,17 @@ for (const boss of [HYDRA, GUARDIANS]) {
       const dead = f.lines.indexOf(DEAD);
       assert.ok(dead >= 0 && f.lines.indexOf(boss.retrieved) > dead, f.lines.join("\n"));
 
-      f.player.getInventory().adds(COINS, boss.fee + 7);
       await claim(f, boss);
       assert.ok(isOpen(f));
       assert.equal(state(f), boss.states.unpaid);
-      await click(f, "button");
+      f.player.getInventory().adds(COINS, boss.fee + 7 - LOST[COINS]);
+      await pay(f);
       assert.equal(state(f), boss.states.paid);
+      const { [COINS]: spent, ...rest } = LOST;
       assert.deepEqual(carried(f.player), { [COINS]: 7 }, "only the fee is taken");
-      assert.deepEqual(stored(boss, f.player), LOST);
+      assert.deepEqual(stored(boss, f.player), rest);
       await click(f, "button");
-      const all = { ...LOST, [COINS]: LOST[COINS] + 7 };
+      const all = { ...rest, [COINS]: 7 };
       assert.equal(state(f), -1);
       assert.deepEqual(carried(f.player), all);
       assert.equal(boss.unit.held(f.player), null);
@@ -270,8 +292,9 @@ for (const boss of [HYDRA, GUARDIANS]) {
 
     f.player.getBank(0).add(new core.Item(COINS, boss.fee));
     await claim(f, boss);
+    await pay(f);
     for (let i = 0; i < 3; i++) {
-      await click(f, "button");
+      if (i > 0) await click(f, "button");
       assert.deepEqual(total(), all, `click ${i + 1}`);
     }
     assert.equal(f.player.getInventory().getFreeSlots(), 0);
@@ -292,29 +315,115 @@ for (const boss of [HYDRA, GUARDIANS]) {
     assert.equal(f.player.getBank(0).getAmount(COINS), 0, "paid once, from the bank");
   });
 
-  test(`${boss.name}: without the whole fee nothing is given or taken; Death's Coffer pays first, stored coins last`, async (t) => {
+  test(`${boss.name}: Death's Coffer pays first, then stored coins, then carried ones, then the bank`, async (t) => {
+    const third = Math.floor(boss.fee / 3);
+    const all = `Death charges you ${coins(boss.fee)}.`;
+    const nothingLeft = `${all} You have nothing left in Death's Coffer.`;
+    const from = (source, amount) => `Payment has been taken from your ${source}: ${coins(amount)}`;
+    for (const [has, left, asked, lines] of [
+      // Everything pays a part; the bank only what is still missing.
+      [[1000, 2000, 3000, boss.fee], [0, 0, 0, 6000], true, [from("inventory", 3000), from("bank", boss.fee - 6000), nothingLeft]],
+      // As recorded: 227/910284 t8957, 237/01148 t5368, a grave's 227/910600 t883, 243/980001 t723.
+      [[0, boss.fee + 5, boss.fee, boss.fee], [0, 5, boss.fee, boss.fee], true, [all]],
+      [[third, boss.fee, 0, 0], [0, third, 0, 0], true, [nothingLeft]],
+      [[0, third, 0, boss.fee], [0, 0, 0, third], true, [from("bank", boss.fee - third), all]],
+      [[boss.fee + 9, 7, 8, 9], [9, 7, 8, 9], false, [`${all} You have ${coins(9)} left in Death's Coffer.`]],
+      [[0, 0, 1, boss.fee], [0, 0, 0, 1], true, [from("inventory", 1), from("bank", boss.fee - 1)]],
+    ]) {
+      const f = fixture(t);
+      await holding(f, boss, has);
+      f.lines.length = 0;
+      await click(f, "button");
+      if (asked) {
+        assert.deepEqual(purse(f, boss), has, "nothing taken before the answer");
+        await pick(f, 1);
+      }
+      assert.deepEqual([purse(f, boss), f.lines, state(f)], [left, lines, boss.states.paid], `${has}`);
+      assert.equal(stored(boss, f.player)[WHIP], 1);
+      assert.ok(isOpen(f));
+    }
+  });
+
+  test(`${boss.name}: one coin short, nothing is asked, taken or given`, async (t) => {
     const f = fixture(t);
-    const items = { [WHIP]: 1, [COINS]: 10 };
-    die(f, boss, give(items));
-    PM.emitCustomEvent("gravestones:coffer-adjust", { player: f.player, amount: 20000, ok: false });
-    f.player.getInventory().adds(COINS, boss.fee - 20001);
-    await claim(f, boss);
+    const has = [1000, 2000, 3000, boss.fee - 6001];
+    await holding(f, boss, has);
     await click(f, "button");
     assert.equal(f.lines.at(-1), NO_COINS);
-    assert.deepEqual([stored(boss, f.player), coffer(f), carried(f.player)], [items, 20000, { [COINS]: boss.fee - 20001 }]);
-    assert.equal(state(f), boss.states.unpaid);
+    assert.doesNotMatch(chat(f), /Yes, pay/);
+    assert.deepEqual([purse(f, boss), state(f)], [has, boss.states.unpaid]);
+
+    // Gone between the question and the answer.
     f.player.getInventory().adds(COINS, 1);
     await click(f, "button");
-    assert.deepEqual([stored(boss, f.player), coffer(f), carried(f.player)], [items, 0, {}]);
-    assert.equal(state(f), boss.states.paid);
+    f.player.getInventory().deleteNumber(COINS, 1);
+    await pick(f, 1);
+    assert.equal(f.lines.at(-1), NO_COINS);
+    assert.deepEqual([purse(f, boss), state(f)], [has, boss.states.unpaid]);
+  });
 
-    const poor = fixture(t, "ultimate");
-    die(poor, boss, give({ [WHIP]: 1, [COINS]: boss.fee + 5 }));
-    await claim(poor, boss);
-    await click(poor, "button");
-    assert.deepEqual(stored(boss, poor.player), { [WHIP]: 1, [COINS]: 5 });
-    await click(poor, "button");
-    assert.deepEqual(carried(poor.player), { [WHIP]: 1, [COINS]: 5 });
+  test(`${boss.name}: clicking an item before paying takes nothing, not even the fee`, async (t) => {
+    const f = fixture(t);
+    const has = [boss.fee, 5, boss.fee, boss.fee];
+    await holding(f, boss, has);
+    for (const [slot, entry] of boss.unit.held(f.player).items.entries()) {
+      f.lines.length = 0;
+      await click(f, "items", { buttonNum: 2, slot, itemId: entry.id });
+      assert.deepEqual(f.lines, ["You must first pay to unlock the items. Click the <col=ff0000>padlock</col> button."]);
+    }
+    assert.deepEqual([purse(f, boss), state(f)], [has, boss.states.unpaid]);
+    assert.equal(stored(boss, f.player)[WHIP], 1);
+  });
+
+  test(`${boss.name}: paying asks first until told not to, which a reload keeps and All Settings undoes`, async (t) => {
+    const fee = coins(boss.fee);
+    const f = fixture(t);
+    PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    await holding(f, boss, [0, 0, 0, 9 * boss.fee]);
+    await click(f, "button");
+    assert.equal(isOpen(f), false);
+    for (const text of [`Pay ${fee}?`, `Yes, pay ${fee}.`, `Yes, pay ${fee} and don't ask me again..`, "No, don't pay."]) assert.ok(chat(f).includes(JSON.stringify(text)), text);
+    await pick(f, 3);
+    assert.deepEqual([purse(f, boss)[3], state(f), isOpen(f)], [9 * boss.fee, boss.states.unpaid, true], "no");
+    await pay(f);
+    assert.deepEqual([purse(f, boss)[3], dontAsk(f)], [8 * boss.fee, 0], "yes, and asks the next time");
+
+    await holding(f, boss, [0, 0, 0, 0]);
+    await click(f, "button");
+    await pick(f, 2);
+    assert.deepEqual([purse(f, boss)[3], state(f), dontAsk(f)], [7 * boss.fee, boss.states.paid, 1]);
+
+    const save = PlayerSave.fromPlayer(f.player);
+    save.attributes = JSON.parse(JSON.stringify(save.attributes));
+    const back = fixture(t);
+    save.applyToPlayer(back.player);
+    PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+    assert.equal(dontAsk(back), 1);
+    await holding(back, boss, [0, 0, 0, boss.fee]);
+    const before = purse(back, boss)[3];
+    await click(back, "button");
+    assert.deepEqual([purse(back, boss)[3], state(back)], [before - boss.fee, boss.states.paid], "at once");
+
+    PM.emitCustomEvent("settings:set", { player: back.player, settingId: 192, value: 0 });
+    await holding(back, boss, [0, 0, 0, boss.fee]);
+    await click(back, "button");
+    assert.equal(state(back), boss.states.unpaid);
+    assert.ok(chat(back).includes(`Pay ${fee}?`), "asked again");
+  });
+
+  test(`${boss.name}: a raid's unsafe death, which isn't the engine's, loses what is held, paid for or not`, async (t) => {
+    for (const paid of [false, true]) {
+      const f = fixture(t);
+      await holding(f, boss, [0, 0, 0, boss.fee]);
+      if (paid) await pay(f);
+      assert.equal(boss.unit.held(f.player).paid, paid);
+      f.lines.length = 0;
+      PM.emitCustomEvent("item-retrieval:unsafe-death", { player: f.player });
+      assert.equal(boss.unit.held(f.player), null);
+      assert.deepEqual(f.lines, boss.lost);
+      PM.emitCustomEvent("item-retrieval:unsafe-death", { player: f.player });
+      assert.deepEqual(f.lines, boss.lost, "nothing held, nothing said");
+    }
   });
 
   test(`${boss.name}: another unsafe death loses what was held, paid for or not`, async (t) => {
@@ -322,7 +431,7 @@ for (const boss of [HYDRA, GUARDIANS]) {
     die(f, boss, give({ [WHIP]: 1 }));
     f.player.getInventory().adds(COINS, boss.fee);
     await claim(f, boss);
-    await click(f, "button");
+    await pay(f);
     assert.equal(boss.unit.held(f.player).paid, true);
     assert.deepEqual(pile(die(f, boss, give({ [SHIELD]: 1 }))), {});
     assert.deepEqual(stored(boss, f.player), { [SHIELD]: 1 }, "replaced");
@@ -372,7 +481,7 @@ for (const boss of [HYDRA, GUARDIANS]) {
     });
     f.player.getInventory().adds(COINS, boss.fee);
     await claim(f, boss);
-    await click(f, "button");
+    await pay(f);
     const save = PlayerSave.fromPlayer(f.player);
     save.attributes = JSON.parse(JSON.stringify(save.attributes));
     const back = fixture(t);
@@ -490,7 +599,7 @@ test("the Slayer Tower roof stays shut until the chest is emptied; an empty ches
 
   f.player.getInventory().adds(COINS, GUARDIANS.fee);
   await claim(f, GUARDIANS);
-  await click(f, "button");
+  await pay(f);
   await click(f, "button");
   goUp();
   tick(8);

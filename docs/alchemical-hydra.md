@@ -187,8 +187,12 @@ lost item, untradeables included. Units: `alchemicalhydra/Retrieval.AlchemicalHy
 | Fact | Source |
 |---|---|
 | 100,000 coins for everything, once | Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service); rsprox 227/910506 t5031, 910513 t13033 |
-| Death's Coffer pays first, then the bank, or coins among the items held | Wiki, Item Retrieval Service |
-| Another unsafe death anywhere loses them, paid for or not: "You have died again, so Orrvor quo Maten has lost the items he was holding for you." | Wiki; 227/910513 t13044 |
+| Death's Coffer pays first, then coins among the items held, then the inventory, then the bank. Each pays what it can and the next pays the rest | Coffer and stored coins: 237/01148 t5368. Stored coins alone, with enough in the bank: 227/910284 t8957, 910447 t12542, 236/911325 t4766. Stored coins and the bank: a grave's fee, 227/910600 t883. Inventory and the bank: a boss entry fee, 243/923999 t1435 |
+| "Payment has been taken from your inventory: 1 x Coins" and "... your bank: 23,208 x Coins" name each one's part. Once the Coffer or stored coins paid any of it, "Death charges you 60,000 x Coins." names the whole fee, followed by "You have nothing left in Death's Coffer." or "You have 48,793,280 x Coins left in Death's Coffer." if the Coffer paid | the same; 243/980001 t723 |
+| Paying asks "Pay 100,000 x Coins?" first: "Yes, pay 100,000 x Coins.", "Yes, pay 100,000 x Coins and don't ask me again.." or "No, don't pay." The second sets varbit 13113 `gravestone_disable_warning` to 1, [All Settings row 192](settings.md). A yes brings the interface back, paid | 234/03279 t7915-7919, 227/910463 t829-831 and t4121-4123; Wiki, Item Retrieval Service, 3 November 2021 |
+| A fee the Coffer covers alone isn't asked about | 243/980001 t723, t1049 and t1627, with 13113 at 0 |
+| Clicking an item before paying takes nothing: "You must first pay to unlock the items. Click the padlock button." | 234/03279 t7912-7914, 234/03283 t33-34 |
+| Another unsafe death anywhere, a raid's included (`item-retrieval:unsafe-death` { player }), loses them, paid for or not: "You have died again, so Orrvor quo Maten has lost the items he was holding for you." | Wiki; 227/910513 t13044 |
 | Kept until then: no time limit is given | Wiki |
 | Ultimate Ironmen use it as others do | Wiki, [Ultimate Ironman Mode](https://oldschool.runescape.wiki/w/Ultimate_Ironman_Mode): retrieval services "work as normal", Zulrah's excepted |
 | "Orrvor quo Maten has retrieved some of your items. You can collect them from him in the Karuulm Slayer Dungeon.", the tick after the death line | 227/910506 t4520, 910513 t12835 |
@@ -201,8 +205,9 @@ A PvP death drops for the killer, and a safe death touches nothing.
 
 **Ours:** his warning comes at the Alchemical door, where our private chamber begins (live's begins at the rocks). The
 line about lost items comes just after "Oh dear, you are dead!", not just before. His login line follows the wording
-recorded for the other services. Coins carried are tried before the bank, as for a grave's fee. The line when the fee
-can't be paid is Torfinn's. Discarding is free, paid for or not.
+recorded for the other services. The line when the fee can't be paid is Torfinn's, and it comes instead of the
+question. "No, don't pay." brings the interface back, as a yes does. The whole fee paid from two or more of these places
+is recorded only for the pairs above; all four together follow the same order. Discarding is free, paid for or not.
 
 ## Not reproduced
 

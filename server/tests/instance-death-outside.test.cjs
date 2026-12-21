@@ -489,6 +489,7 @@ const button = (open) => (player) => {
   open(player);
   assert.ok(player.getPacketSender().isSubInterfaceOpen(RETRIEVAL_INTERFACE), "the interface opens");
   const buttonId = core.CacheDefinitions.getComponentId("gravestone_retrieval:button");
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("gravestone_disable_warning"), 1); // paying doesn't ask first
   for (let i = 0; i < 2; i++) PM.emitInterfaceActionClick({ player, buttonId, action: 1, opId: 1, slot: -1, handled: false });
 };
 const keeper = (target) => button((player) => PM.emitCustomEvent("npc-dialogue:action", { player, action: "open_interface", target }));

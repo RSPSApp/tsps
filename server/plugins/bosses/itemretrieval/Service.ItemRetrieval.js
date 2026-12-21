@@ -4,10 +4,11 @@
  * keeper, fee and lines; everything else is here:
  * - an unsafe death in the boss's area stores every lost item, untradeables included, instead of a grave; another
  *   unsafe death anywhere loses what was held, paid for or not;
- * - gravestone_retrieval (602) over inv gravestone (525) shows them: its button first takes the fee, then everything
- *   that fits. Items can also be taken one at a time once it is paid for, and what is left stays paid for;
+ * - gravestone_retrieval (602) over inv gravestone (525) shows them: its button first asks for the fee, then takes
+ *   everything that fits. Items can also be taken one at a time once it is paid for, and what is left stays paid for;
  * - Discard-All asks twice (rsprox 236/911325 t5436-5440).
- * The fee comes from Death's Coffer first, then the inventory or the bank, then coins among the items held (Wiki).
+ * The fee comes from Death's Coffer, then coins among the items held, then the inventory, then the bank, each paying
+ * what it can (rsprox 237/01148 t5368, 227/910284 t8957; a grave's 227/910600 t883; 243/923999 t1435 for the last two).
  *
  * The death-drops hook takes the items before Gravestones does (plugins load in path order: bosses/ before world/).
  */
@@ -24,13 +25,17 @@ const MODAL = 0;
 const TAKE_OP = 2;
 const EXAMINE_OP = 10;
 const EVENTS = (1 << 2) | (1 << 9) | (1 << 10);
+/** All Settings "Show confirmation when paying for items from gravestone"; varbit gravestone_disable_warning, asked while 0. */
+const PAY_CONFIRM_SETTING = 192;
 const SOUND = { discardMenu: 2394, discarded: 1487 };
 const MESSAGE = {
   cannotPay: "You don't have enough coins with you or in your bank to pay the fee.",
+  locked: "You must first pay to unlock the items. Click the <col=ff0000>padlock</col> button.",
   full: "Your inventory is too full.",
   empty: "There's nothing to take.",
 };
 
+const coinText = (amount) => `${amount.toLocaleString("en-GB")} x Coins`;
 const amountOf = (entries) => entries.filter((entry) => entry?.amount > 0);
 const copyMeta = (meta) => (meta ? JSON.parse(JSON.stringify(meta)) : null);
 
@@ -65,6 +70,7 @@ function createItemRetrieval(service) {
   const { attribute, fee, states } = service;
   const component = {};
   const varp = {};
+  let dontAskVarbit = -1;
   let api = null;
   let core = null;
 
@@ -83,13 +89,17 @@ function createItemRetrieval(service) {
     api.emitCustomEvent("persistence:save", { player, reason: attribute });
   }
 
+  /** An unsafe death anywhere loses what is held. "item-retrieval:unsafe-death" { player } is a raid's, which isn't the engine's. */
+  function lose({ player }) {
+    if (!held(player)) return;
+    setHeld(player, null);
+    if (service.lostAgain) player.sendMessage(service.lostAgain);
+  }
+
   /** Only unsafe deaths get here, those that lose nothing included. A PvP death's items are the killer's. */
   function deathDrops(event) {
     const { player, killer } = event;
-    if (held(player)) {
-      setHeld(player, null);
-      if (service.lostAgain) player.sendMessage(service.lostAgain);
-    }
+    lose({ player });
     if ((killer && killer !== player) || !service.inside(player)) return;
     // The contents of a container the death empties go with it; StorageItems' own hook runs after this one.
     StorageDeaths.deathDrops(event);
@@ -154,45 +164,98 @@ function createItemRetrieval(service) {
     sendContents(player);
   }
 
-  /** The shared death-fee payment: one source covers `amount`, Death's Coffer first. */
-  function payFee(player, amount) {
-    const request = { player, amount, office: false, source: null, message: null };
-    api.emitCustomEvent("gravestones:pay-fee", request);
-    return request;
+  const storedCoins = (lot) => lot.items.filter((entry) => entry?.id === core.ItemIdentifiers.COINS);
+
+  function bankedCoins(player) {
+    const tab = core.Bank.getTabForItem(player, core.ItemIdentifiers.COINS);
+    return tab == null || tab < 0 ? 0 : player.getBank(tab)?.getAmount(core.ItemIdentifiers.COINS) ?? 0;
   }
 
-  function payFromHeld(lot, amount) {
-    const coins = lot.items.filter((entry) => entry?.id === core.ItemIdentifiers.COINS);
-    if (coins.reduce((sum, entry) => sum + entry.amount, 0) < amount) return null;
+  /** What each source pays of the fee, each as much as it can before the next; null when all of them fall short. */
+  function split(player, lot) {
+    const parts = {
+      coffer: coffer(player),
+      stored: storedCoins(lot).reduce((sum, { amount }) => sum + amount, 0),
+      inventory: player.getInventory().getAmount(core.ItemIdentifiers.COINS),
+      bank: bankedCoins(player),
+    };
+    let due = fee;
+    for (const source of Object.keys(parts)) {
+      parts[source] = Math.min(parts[source], due);
+      due -= parts[source];
+    }
+    return due > 0 ? null : parts;
+  }
+
+  /** The shared death-fee payment. It tries the same sources in the same order, so each part comes from its own. */
+  function payFee(player, amount) {
+    if (amount <= 0) return null;
+    const request = { player, amount, office: false, source: null, message: null };
+    api.emitCustomEvent("gravestones:pay-fee", request);
+    return request.message;
+  }
+
+  function payFromStored(lot, amount) {
     let due = amount;
-    for (const entry of coins) {
+    for (const entry of storedCoins(lot)) {
       const taken = Math.min(entry.amount, due);
       entry.amount -= taken;
       due -= taken;
     }
     lot.items = lot.items.map((entry) => (entry?.amount > 0 ? entry : null));
-    return { source: "held", message: `Payment has been taken from your stored items: ${amount.toLocaleString("en-GB")} x Coins` };
+  }
+
+  /** Live's line once the Coffer or the stored coins paid any of it: the whole fee, and what the Coffer has left. */
+  function chargeLine(player, parts) {
+    if (parts.coffer + parts.stored <= 0) return null;
+    const line = `Death charges you ${coinText(fee)}.`;
+    if (parts.coffer <= 0) return line;
+    const left = coffer(player);
+    return `${line} You have ${left > 0 ? `${coinText(left)} left` : "nothing left"} in Death's Coffer.`;
+  }
+
+  /**
+   * The button while unpaid. Coins are asked for first, as recorded (227/910463, 234/03279), unless the player
+   * chose not to be; a fee that Death's Coffer covers alone isn't (243/980001 t723).
+   */
+  function requestPayment(player, lot) {
+    const parts = split(player, lot);
+    if (!parts) player.sendMessage(MESSAGE.cannotPay);
+    else if (parts.coffer >= fee || player.getPacketSender().getVarbit?.(dontAskVarbit) === 1) pay(player, lot);
+    else {
+      player.getPacketSender().sendInterfaceRemoval();
+      const answered = (paying) => {
+        if (held(player) !== lot || lot.paid) return;
+        if (paying) pay(player, lot);
+        open(player);
+      };
+      ask(player, `Pay ${coinText(fee)}?`, [
+        [`Yes, pay ${coinText(fee)}.`, () => answered(true)],
+        [`Yes, pay ${coinText(fee)} and don't ask me again..`, () => {
+          api.emitCustomEvent("settings:set", { player, settingId: PAY_CONFIRM_SETTING, value: 1 });
+          answered(true);
+        }],
+        ["No, don't pay.", () => answered(false)],
+      ]);
+    }
   }
 
   function pay(player, lot) {
-    const fromCoffer = Math.min(fee, coffer(player));
-    const payments = fromCoffer > 0 ? [payFee(player, fromCoffer)] : [];
-    if (fromCoffer < fee) {
-      let rest = payFee(player, fee - fromCoffer);
-      if (!rest.source) rest = payFromHeld(lot, fee - fromCoffer);
-      if (!rest) {
-        if (fromCoffer > 0) api.emitCustomEvent("gravestones:coffer-adjust", { player, amount: fromCoffer, ok: false });
-        player.sendMessage(MESSAGE.cannotPay);
-        return;
-      }
-      payments.push(rest);
+    const parts = split(player, lot);
+    if (!parts) {
+      player.sendMessage(MESSAGE.cannotPay);
+      return;
     }
-    setHeld(player, { ...lot, paid: true });
+    payFee(player, parts.coffer);
+    payFromStored(lot, parts.stored);
+    const lines = [payFee(player, parts.inventory), payFee(player, parts.bank), chargeLine(player, parts)];
+    lot.paid = true;
+    setHeld(player, lot);
     save(player);
-    for (const { message } of payments) if (message) player.sendMessage(message);
-    sendContents(player);
+    for (const line of lines) if (line) player.sendMessage(line);
     const sender = player.getPacketSender();
     sender.sendConfig(varp.if2, coffer(player));
+    sendContents(player);
     sender.sendInterfaceScript(PAID_SCRIPT, [fee, coffer(player)]);
   }
 
@@ -218,7 +281,7 @@ function createItemRetrieval(service) {
     if (!isOurs(player)) return false;
     const lot = held(player);
     if (!lot) player.sendMessage(MESSAGE.empty);
-    else if (!lot.paid) pay(player, lot);
+    else if (!lot.paid) requestPayment(player, lot);
     else take(player, lot, amountOf(lot.items));
     return true;
   }
@@ -232,20 +295,20 @@ function createItemRetrieval(service) {
     if (op === EXAMINE_OP) examineItem(player, entry.id, entry.amount);
     else if (op === TAKE_OP) {
       if (lot.paid) take(player, lot, [entry]);
-      else pay(player, lot);
+      else player.sendMessage(MESSAGE.locked);
     }
     return true;
   }
 
-  /** A menu whose `yes`th option goes on; the other closes it. */
-  function ask(player, title, options, yes, action) {
+  /** A menu of [option, action?]; every answer closes it. */
+  function ask(player, title, choices) {
     const { DialogueChainBuilder, OptionDialogue } = core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new OptionDialogue(0, {
       executeOption: (option) => {
         player.getPacketSender().sendInterfaceRemoval();
-        if (Number(option) === yes) action();
+        choices[Number(option) - 1]?.[1]?.();
       },
-    }, ...options).setTitle(title)));
+    }, ...choices.map(([text]) => text)).setTitle(title)));
   }
 
   function discardAll({ player }) {
@@ -253,17 +316,20 @@ function createItemRetrieval(service) {
     const lot = held(player);
     if (!lot) return true;
     const sender = player.getPacketSender();
-    sender.sendInterfaceRemoval();
-    ask(player, "Are you sure you want to discard everything?", ["Yes, discard everything.", "No, I'll keep my stuff."], 1, () => {
+    const discard = () => {
+      if (held(player) !== lot) return;
+      setHeld(player, null);
+      save(player);
+      sender.sendSound(SOUND.discarded, 1, 0);
+      open(player);
+    };
+    const askAgain = () => {
       sender.sendSound(SOUND.discardMenu, 1, 0);
-      ask(player, "Are you REALLY sure you want to discard everything?", ["No, I'll keep my stuff.", "Yes, REALLY discard everything."], 2, () => {
-        if (held(player) !== lot) return;
-        setHeld(player, null);
-        save(player);
-        sender.sendSound(SOUND.discarded, 1, 0);
-        open(player);
-      });
-    });
+      ask(player, "Are you REALLY sure you want to discard everything?",
+        [["No, I'll keep my stuff."], ["Yes, REALLY discard everything.", discard]]);
+    };
+    sender.sendInterfaceRemoval();
+    ask(player, "Are you sure you want to discard everything?", [["Yes, discard everything.", askAgain], ["No, I'll keep my stuff."]]);
     return true;
   }
 
@@ -300,12 +366,14 @@ function createItemRetrieval(service) {
     for (const name of ["items", "button", "discard", "info"]) component[name] = CacheDefinitions.getComponentId(`gravestone_retrieval:${name}`);
     component.mainModal = CacheDefinitions.getComponentId("toplevel_osrs_stretch:mainmodal");
     for (const name of ["if1", "if2", "if3"]) varp[name] = CacheDefinitions.getVarpId(name);
+    dontAskVarbit = CacheDefinitions.getVarbitId("gravestone_disable_warning");
     api.persistAttribute(attribute);
     api.onPlayerDeathDrops(deathDrops);
     api.onInterfaceActionButton(component.button, button);
     api.onInterfaceActionButton(component.items, clickItem);
     api.onInterfaceActionButton(component.discard, discardAll);
     api.onPlayerLogin(loginReminder);
+    api.onCustomEvent("item-retrieval:unsafe-death", lose);
     api.onCustomEvent("item-retrieval:items", retrievalItems);
     api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   }

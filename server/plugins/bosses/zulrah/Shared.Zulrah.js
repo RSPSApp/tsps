@@ -143,8 +143,8 @@ function repeat(key, ticks, action) {
  *   the snakeling's tile with no impact sound (0/73).
  * - Resurface: sound_area_v2 2496 range 9 (45/45: 32 telejumps at Zulrah's pre-jump SW tile, 13
  *   same-spot resurfaces at its current SW tile).
- * - Tail strike: sound_area_v2 2720 range 2 (22/22 across all 11 complete tail phases of Kills 1,
- *   2, 5, and 7).
+ * - Tail strike: sound_area_v2 2720 range 2, beside Zulrah rather than on the player's tile (see
+ *   TAIL.soundRing in Fight.Zulrah.js).
  */
 const SOUND = {
   RANGED: { id: 213, range: 4 },

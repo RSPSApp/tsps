@@ -1103,13 +1103,24 @@ test('Zulrah and snakeling attacks, hazards, resurface and tail emit live rev 24
   fight.resurface({ at: 'west', form: 'blue' });
   assert.deepEqual(player.areaSounds, [{ id: 2496, x: 2266, y: 3073, z: 0, loops: 1, delay: 0, radius: 9 }]);
 
-  // Tail strike emits area 2720 range 2 at the aimed tile.
-  player.sounds.length = 0;
-  player.areaSounds.length = 0;
+  // Tail strike emits area 2720 range 2 beside Zulrah, not by design on the aimed tile (rsprox 241/911521,
+  // 237/1161, 234/3276 (the 5807 north-west corner row is 234/3276 t8689, its only sample): aimed tile at the swing, swing anim -> sound tile; Zulrah's centre is 2268, 3075).
+  const recorded = [
+    [[2272, 3078], 5807, [2272, 3077]], [[2274, 3077], 5807, [2273, 3074]], [[2274, 3077], 5806, [2273, 3076]],
+    [[2264, 3072], 5806, [2263, 3074]], [[2264, 3072], 5807, [2263, 3076]], [[2262, 3076], 5806, [2263, 3074]],
+    [[2262, 3076], 5807, [2263, 3076]], [[2264, 3078], 5806, [2264, 3077]], [[2264, 3078], 5807, [2264, 3078]],
+    [[2272, 3072], 5806, [2273, 3076]], [[2272, 3077], 5807, [2272, 3077]],
+  ];
   fight.zulrah.moveTo(new Location(2266, 3073, 0));
-  fight.tailTarget = new Location(2263, 3076, 0);
-  fight.strikeTail(false);
-  assert.deepEqual(player.areaSounds, [{ id: 2720, x: 2263, y: 3076, z: 0, loops: 1, delay: 0, radius: 2 }]);
+  for (const [[ax, ay], anim, [sx, sy]] of recorded) {
+    player.sounds.length = 0;
+    player.areaSounds.length = 0;
+    player.location = new Location(2213, 3056, 0);
+    fight.tailTarget = new Location(ax, ay, 0);
+    fight.tailAnim = anim;
+    fight.strikeTail(false);
+    assert.deepEqual(player.areaSounds, [{ id: 2720, x: sx, y: sy, z: 0, loops: 1, delay: 0, radius: 2 }], `aimed ${ax},${ay} anim ${anim}`);
+  }
 });
 
 test('tail strike timing follows swing animation: 5806 strikes at +6 (+8 next aim, +9 dive) and 5807 at +5 (+7 next aim, +8 dive)', (t) => {

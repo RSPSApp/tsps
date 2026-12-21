@@ -93,9 +93,9 @@ function scene(t, { npcId, spawn, npcAt, playerAt }) {
   /** The player's magic attack splashing on the NPC, on the cast tick (Combat.executeAttack calls this). */
   const splash = () => npc.getCombat().onPlayerSplash(player);
   /** The player's hit landing on the NPC: the real retaliation path decides what it does. */
-  function hit() {
+  function hit({ splash = false } = {}) {
     npc.getCombat().setUnderAttack(player);
-    core.CombatFactory.handleRetaliation(player, npc);
+    core.CombatFactory.handleRetaliation(player, npc, splash);
   }
   const at = () => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
   t.after(() => {
@@ -208,7 +208,7 @@ test("a giant spider retreats from a caster as in 241/1001421, and turns on them
   let farthest = 0;
   for (let tick = 7250; tick <= 7262; tick++) {
     if (caster[tick]) s.player.setLocation(loc(...caster[tick]));
-    if (tick === 7253) s.hit(); // the t7249 splash lands from outside the range: it keeps retreating
+    if (tick === 7253) s.hit({ splash: true }); // the t7249 splash arrives: it keeps retreating
     // t7255: the caster clicks the spider again and runs in (their own pathing is not under test here).
     if (tick === 7255) t.mock.method(s.player.getCombat(), "getTarget", () => s.npc);
     const before = s.at();
@@ -321,4 +321,47 @@ test("a retreat ends once the player is past the retreat interaction range", (t)
   s.player.setLocation(loc(3215, 3464 - 19));
   s.tick();
   assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null);
+});
+
+test("a splash's arrival neither ends nor starts a retreat", (t) => {
+  // Review of #8888, rev 242 recordings: an ice warrior and a hill giant splashed from out of range keep
+  // retreating after the caster comes into range, until the caster's next spell lands.
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3260, 3290), npcAt: loc(3260, 3286), playerAt: loc(3260, 3279) });
+  t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => false);
+  t.mock.method(CombatSpells.WIND_STRIKE, "canCast", () => true);
+  s.player.getCombat().setCastSpell(CombatSpells.WIND_STRIKE);
+  const splashes = t.mock.method(s.npc.getCombat(), "onPlayerSplash");
+  s.player.getCombat().attack(s.npc);
+  for (let i = 0; i < 3 && splashes.mock.callCount() === 0; i++) s.tick();
+  assert.equal(splashes.mock.callCount(), 1, "it splashed");
+  // The caster stops and steps into range before the splash arrives.
+  s.player.getCombat().reset();
+  s.player.setLocation(loc(3260, 3284));
+  const arrivals = t.mock.method(core.CombatFactory, "handleRetaliation");
+  for (let i = 0; i < 6 && arrivals.mock.callCount() === 0; i++) s.tick();
+  assert.equal(arrivals.mock.callCount(), 1, "the splash arrived");
+  s.ticks(2);
+  assert.ok(s.npc.getMovementCoordinator().getRetreatTarget() === s.player, "still retreating");
+  assert.equal(s.npc.getCombat().getTarget(), null, "and not fighting");
+});
+
+test("a splash cast from inside the range does not start a retreat when it arrives with the player out", (t) => {
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3213, 3459), playerAt: loc(3213, 3457) });
+  s.splash();
+  s.player.setLocation(loc(3213, 3452));
+  s.hit({ splash: true });
+  s.tick();
+  assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null);
+});
+
+test("a walk home after a hit from past the interaction range still reacts to hits", (t) => {
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3260, 3290), npcAt: loc(3260, 3284), playerAt: loc(3260, 3260) });
+  s.hit();
+  assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null, "walking home");
+  assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.RETREATING);
+  s.tick();
+  s.player.setLocation(loc(s.npc.getLocation().getX(), s.npc.getLocation().getY() - 2));
+  s.hit();
+  s.ticks(2);
+  assert.ok(s.npc.getCombat().getTarget() === s.player, "hit from inside its range, it fights back");
 });

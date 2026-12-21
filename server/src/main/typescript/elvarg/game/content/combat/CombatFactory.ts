@@ -23,6 +23,7 @@ import { RangedCombatMethod } from "./method/impl/RangedCombatMethod";
 import { Ammunition, RangedWeapon } from "./ranged/RangedData";
 import { Mobile } from "../../entity/impl/Mobile";
 import type { NPC } from "../../entity/impl/npc/NPC";
+import { CoordinateState } from "../../entity/impl/npc/NPCMovementCoordinator";
 import type { Player } from "../../entity/impl/player/Player";
 import { Animation } from "../../model/Animation";
 import { EffectTimer } from "../../model/EffectTimer"
@@ -1363,7 +1364,7 @@ export class CombatFactory {
             target.getCombat().markHeldHit(attacker);
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
-            CombatFactory.handleRetaliation(attacker, target);
+            CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
     }
@@ -1801,7 +1802,13 @@ export class CombatFactory {
      */
     private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
-    static handleRetaliation(attacker: Mobile, target: Mobile) {
+    /**
+     * @param splash a player's magic splash arriving: it never lands, so it neither starts nor ends a
+     * retreat (that was decided on the cast tick, Combat.onPlayerSplash). rsprox captures (rev 242, from
+     * the review of #8888): an ice warrior and a hill giant splashed from out of range keep retreating
+     * after the caster comes into range, until the caster's next spell lands.
+     */
+    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
         const attackable = () => !target.isPlayer() || !attacker.isNpc()
             || attacker.getAsNpc().getCurrentDefinition(target.getAsPlayer())?.isAttackable() === true;
@@ -1865,7 +1872,9 @@ export class CombatFactory {
                     // retreat rules: from outside the aggression range it starts or renews a retreat from
                     // them, from inside it ends one and the NPC fights back; any other retreat ignores hits
                     // (NPCMovementCoordinator.resolveRetreatOnHit, Combat.retreatReaction, #8831).
-                    && target.getAsNpc().getMovementCoordinator().resolveRetreatOnHit(attacker);
+                    && (splash
+                        ? target.getAsNpc().getMovementCoordinator().getCoordinateState() !== CoordinateState.RETREATING
+                        : target.getAsNpc().getMovementCoordinator().resolveRetreatOnHit(attacker));
             }
 
             if (!auto_ret) {

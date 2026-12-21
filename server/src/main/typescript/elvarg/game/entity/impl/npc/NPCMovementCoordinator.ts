@@ -185,7 +185,9 @@ export class NPCMovementCoordinator {
             + NPCMovementCoordinator.RETREAT_INTERACTION_EXTRA_TILES;
         if (!target.isPlayer() || CombatRange.footprintDistance(this.npc.getSpawnPosition(), definition.getSize(),
             target.getLocation()) > interactionRange) {
-            this.setCoordinateState(CoordinateState.RETREATING);
+            // A walk home for range: a later hit from a player can still turn it into a retreat or end it.
+            if (target.isPlayer()) this.walkHomeOutOfRange();
+            else this.setCoordinateState(CoordinateState.RETREATING);
             return;
         }
         this.coordinateState = CoordinateState.RETREATING;

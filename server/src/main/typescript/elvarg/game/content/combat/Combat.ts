@@ -4,6 +4,7 @@ import { CombatPosition } from "./CombatPosition";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { HitDamageCache } from "../../content/combat/hit/HitDamageCache";
 import { HitQueue } from "../../content/combat/hit/HitQueue";
+import type { PendingHit } from "../../content/combat/hit/PendingHit";
 import type { Mobile } from "../../entity/impl/Mobile";
 import type { Player } from "../../entity/impl/player/Player";
 import type { NPC } from "../../entity/impl/npc/NPC";
@@ -1083,6 +1084,20 @@ export class Combat {
     }
 
     /**
+     * Tells each NPC this cast splashed on, every one of its hits inaccurate (a barrage's victims each on
+     * their own), on the cast tick: a splash never lands (onPlayerSplash).
+     */
+    private noteSplashes(castHits: PendingHit[]): void {
+        const splashed = new Map<Mobile, boolean>();
+        for (const hit of castHits) {
+            const victim = hit.getTarget();
+            if (victim == null || !victim.isNpc()) continue;
+            splashed.set(victim, (splashed.get(victim) ?? true) && !hit.isAccurate());
+        }
+        for (const [victim, all] of splashed) if (all) victim.getCombat().onPlayerSplash(this.character);
+    }
+
+    /**
      * The retreat rules for an attack from `player` reaching this NPC: a hit landing (handleRetaliation,
      * through NPCMovementCoordinator.resolveRetreatOnHit) or a splash (onPlayerSplash). From outside the
      * aggression range it starts a retreat from them, or renews one, also turning a walk home for range
@@ -1415,10 +1430,7 @@ export class Combat {
         }
         for (const hit of hits) CombatFactory.addPendingHit(hit);
         if (hits.length === 0) this.holdTargetWithoutHit(target);
-        if (this.character.isPlayer() && target.isNpc() && method.type() === CombatType.MAGIC && hits.length > 0
-            && hits.every((hit) => !hit.isAccurate())) {
-            target.getCombat().onPlayerSplash(this.character);
-        }
+        const castHits: PendingHit[] = [...hits];
 
         // Area/footprint specials strike additional targets with the same method.
         const targeting = CombatSpecial.activeTargetingFor(this.character);
@@ -1428,14 +1440,16 @@ export class Combat {
                 // Wiki: the large-target second hit has 25% reduced accuracy.
                 const scale = targeting.largeTargetExtraHit?.accuracyMultiplier ?? 1;
                 const extra = AccuracyFormulasDpsCalc.withAccuracyScale(scale, () => method.hits(this.character, target));
-                if (extra) for (const hit of extra) CombatFactory.addPendingHit(hit);
+                if (extra) for (const hit of extra) { CombatFactory.addPendingHit(hit); castHits.push(hit); }
             } else {
                 for (const secondary of resolved.secondaryTargets) {
                     const secondaryHits = method.hits(this.character, secondary);
-                    if (secondaryHits) for (const hit of secondaryHits) CombatFactory.addPendingHit(hit);
+                    if (secondaryHits) for (const hit of secondaryHits) { CombatFactory.addPendingHit(hit); castHits.push(hit); }
                 }
             }
         }
+
+        if (this.character.isPlayer() && method.type() === CombatType.MAGIC) this.noteSplashes(castHits);
 
         method.finished(this.character, target);
         // The swing has used the weapon, style and special it started with (animation, rolls,

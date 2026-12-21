@@ -19,7 +19,10 @@ All measured from the NPC's static spawn (Wiki: Aggressiveness, Retreat).
 It starts when a player's hit lands on the NPC from outside its aggression range: until then it goes
 its own way (`Combat.retreatReaction`, from `CombatFactory.handleRetaliation`). A magic splash never
 lands, and the NPC reacts to it the tick after the cast instead (`Combat.onPlayerSplash`, from
-`executeAttack`). An NPC already fighting another player doesn't start one, nor does one flagged
+`executeAttack`; each NPC a barrage splashed on, on its own). The splash's arrival afterwards neither
+starts nor ends a retreat: an ice warrior and a hill giant splashed from out of range (rev 242
+recordings) keep retreating after the caster comes into range, until the caster's next spell lands.
+An NPC already fighting another player doesn't start one, nor does one flagged
 `combat:no-retaliate` (a Castle Wars barricade never moves). It doesn't attack while it lasts.
 Each tick it:
 
@@ -41,8 +44,11 @@ runs in. It ends when:
 A target that walks out of range mid-fight, without attacking from there, still lets the NPC walk
 straight home (`Combat.shouldRetreat`): every recording of the step-away starts with an attack from
 outside the range, and none shows a player running off. A hit landing from outside on the way turns
-that walk into a retreat from them, and one from inside ends it and the NPC fights back. So does a retreat from another NPC, from low
-hitpoints (`doesRetreat`) or from a content leash; those ignore hits, as before.
+that walk into a retreat from them, and one from inside ends it and the NPC fights back. The same
+holds for the walk home after a hit landed with the player past the retreat interaction range.
+
+A retreat from another NPC, from low hitpoints (`doesRetreat`) or from a content leash also walks
+straight home, and ignores hits, as before.
 
 Ours: an aggressive NPC retreating from a player hunts nobody until the retreat ends
 (`NpcAggression.runAggression`). No recording shows an aggressive NPC in retreat mode.

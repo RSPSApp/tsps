@@ -59,6 +59,7 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
     questCore.CacheDefinitions = {
       // Keep the startup catalog scan empty; the wooden gate table is static.
       getCounts: () => ({ objects: 0 }),
+      getLocNames: () => new Map(),
       getLocId: (name) => require('../dist/game/cache/CacheDefinitions').CacheDefinitions.getLocId(name),
       getObject: (id) => (HEMENSTER_GATE_IDS.has(id) ? { name: 'Gate' } : undefined),
     };
@@ -782,7 +783,12 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   }
   World.process(); for (const npc of npcs) npc.needsPlacement = false;
   const manual = actor('cntmanual', S.GARLIC);
-  cast(manual, pipe);
+  const beforeCast = messages.get(manual).length;
+  click(manual, pipe, 'Bait');
+  const atStart = messages.get(manual).slice(beforeCast);
+  ticks();
+  assert.deepEqual({ atStart, all: messages.get(manual).slice(beforeCast) },
+    { atStart: [], all: ['You catch a giant carp.'] }, 'only the catch is announced at the pipes');
   assert.equal(manual.getInventory().getAmount(I.RAW_GIANT_CARP), 1, 'control: actual quest Bait produces one carp');
   assert.equal(manual.getInventory().getAmount(I.RED_VINE_WORM), 9, 'control: the catch consumes bait');
   click(manual, bonzo, 'Talk-to'); await drive(manual);
@@ -816,7 +822,11 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   assert.equal(stale.getInventory().getAmount(I.RAW_GIANT_CARP), 0, 'pre-win queued cast cannot award a later fish');
   const loser = actor('contestloser', S.COMPETING);
   loser.getInventory().add(new Item(I.RAW_SARDINE, 2), true);
-  cast(loser, willow); cast(loser, willow);
+  const beforeWillow = messages.get(loser).length;
+  cast(loser, willow);
+  assert.deepEqual(messages.get(loser).slice(beforeWillow), ['You begin to fish..', 'You catch a raw sardine.'],
+    'the separate willow spot keeps its existing messages');
+  cast(loser, willow);
   click(loser, willow, 'Bait'); click(loser, willow, 'Bait'); ticks();
   assert.equal(loser.getInventory().getAmount(I.RED_VINE_WORM), 7, 'the queued fourth cast cannot consume bait');
   assert.equal(loser.getInventory().getAmount(I.RAW_SARDINE), 2, 'automatic loss hands over no more than round fish');

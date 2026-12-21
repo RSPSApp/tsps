@@ -540,7 +540,8 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     const spot = npc.getLocation().clone();
-    player.sendMessage("You begin to fish..");
+    // At the pipes only the catch is announced (rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32, ticks 5137–5153).
+    if (fishId === RAW_SARDINE_ITEM_ID) player.sendMessage("You begin to fish..");
     player.performAnimation(new Animation(FISHING_ANIMATION));
     TaskManager.submit(new CountdownTask(player, CAST_TICKS, () => {
       const current = round(player);
@@ -599,7 +600,7 @@ module.exports = function registerFishingContestQuest(api) {
       player,
       npc,
       carp ? RAW_GIANT_CARP_ITEM_ID : RAW_SARDINE_ITEM_ID,
-      carp ? "You catch a raw giant carp." : "You catch a raw sardine."
+      carp ? "You catch a giant carp." : "You catch a raw sardine."
     );
   }
 

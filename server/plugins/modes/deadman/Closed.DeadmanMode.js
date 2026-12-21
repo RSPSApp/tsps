@@ -1,7 +1,8 @@
 "use strict";
 
 /**
- * The minigames permanent Deadman closes (Wiki: Deadman Mode#Minigames: "The following minigames and their reward
+ * Iteration: permanent Deadman (world 345) only (the Wiki notes Nightmare Zone is "unintentionally completely
+ * disabled" there). The minigames permanent Deadman closes (Wiki: Deadman Mode#Minigames: "The following minigames and their reward
  * shops (if any) are not available to players in Deadman Mode": Castle Wars, Clan Wars, Fight Pits, Last Man
  * Standing, Nightmare Zone, Soul Wars, Trouble Brewing, Volcanic Mine), refused at the way in, before the minigame
  * hears the click. Built for the entrances found in the plugins: the Castle Wars portals, Clan Wars' challenge portal,
@@ -10,7 +11,12 @@
  * the Volcanic Mine entrance hole (loc 31031) and Petrified Pete (npc 7776), both from plugins/minigames/data/volcanic-mine.json.
  * The refusal line is ours (the Wiki gives none).
  */
-const Common = require("./Common.DeadmanMode");
+const PROFILE = "deadman";
+const CONFIG = "DeadmanMode:enabled";
+const Common = {
+  enabled: (api) => api.getPluginConfig(CONFIG, false) === true,
+  participant: (player) => player?.getProfile?.() === PROFILE,
+};
 
 const REFUSAL = "That isn't available on this world.";
 const OBJECT_NAMES = new Set(["Challenge portal", "Soul Wars Portal"]);

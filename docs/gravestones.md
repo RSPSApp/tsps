@@ -186,6 +186,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - 500,000 at most in all, and ironmen pay half.
   - The client works out the same bands.
 - **Death's Office:** 5% of each item worth 100,000 or more, and ironmen pay half.
+- **What an item is worth** ([below](#item-values)): a tradeable item's Grand Exchange quote. An untradeable is worth the most of its cache value, Perdu's repair cost if it breaks on a PvP death (`plugins/items/data/broken-items.json`), and its parts' worth if it splits into tradeable parts on a PvP death (`deathComponents` in `item-gameplay.json`). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut.
 - **Paying at a grave:** Death's Coffer pays what it can, then the coins carried. The coins in the grave pay the rest if they cover it, otherwise the bank does. The retrieval services pay the same way: [the rule and its recordings](alchemical-hydra.md#paying-the-fee). `gravestones/Payment.Gravestones.js` has it for all of them.
 - **Paying at Death's Office:** the bank comes before the office's own coins, and those pay what the bank can't:
 
@@ -263,8 +264,34 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
 - **Ending it:** leaving the office by the portal or a teleport starts the timer.
 - **Resuming:** talking to Death again or relogging resumes the tutorial ("I believe I was explaining gravestones to you."). Once all four topics are heard, he greets as usual, so the grave can be collected early. The Wiki has him offer a reminder ("Would you like me to remind you about gravestones?") until the player leaves; we skip that so Collect and early collection work straight away.
 
+### Item values
+Live recordings put untradeables in fee bands their cache values don't reach. Items Kept on Death sends each item's expected fee (inv `diango_hols_sack`, the fee plus one, 35 recordings), a grave's Check sends its contents with the threshold varbits and the fee, and a payment's line gives the total. No recording here records its account mode: the login bursts are cut, and `account_info_update`'s second flag is no Ironman marker (241/911393 has it set and pays a full normal fee). A fee that is half a sum of full bands is read as an Ironman's (or a League account's) half.
+
+| Recording | What live charged | What it shows |
+|---|---|---|
+| 243/924000 t69, Death's Office, normal | 36,097 | 7,500 each for a fire cape and a fighter torso and 12,000 for a dragon defender: 5% of their repair costs (150,000, 150,000, 240,000). The other 9,097 is the dragon boots. Barrows gloves were free |
+| 234/03276 t6354, Death's Office, mode not recorded | 6,000 for a dragon defender | 2.5% of 240,000, half of 5% |
+| 243/940003 t485, grave, mode not recorded | 66,500 | half of 133,000. Seven paid slots of eight (`under100k` = 8): the infernal cape, fighter torso and dragon defender are paid, as here now |
+| Items Kept on Death, 224/01463, 228/02286, 237/04030, 237/04060, 238/01240 | per item | an infernal cape, an infernal max cape (21285), elite void and the Pest Control helms at 1,000 (100,000 to 1m) |
+| Items Kept on Death, 228/02286, 237/04030, 231/02979 | free | Void knight gloves (repair cost 120,000) and the Assembler max cape (240,000), so their repair cost is not their worth. No rule over repair costs fits: the void helms (160,000) and a dragon defender (240,000) are charged. `REPAIR_COST_NOT_WORTH` in `Fees.Gravestones.js` lists them with their (l) forms |
+
+What ours still values lower (the band live charged, then ours):
+
+| Item | Live | Ours | Recordings |
+|---|---|---|---|
+| Neitiznot faceguard, Emberlight, Blue moon tassets (29039, degraded), Ferocious gloves | the fee (133,000 before the half) needs one of the four at 10m or more and three at 1m to 10m; Items Kept on Death puts the gloves at 10m or more | 550,000, 800,000, 289,910, 100,000 | 243/940003; 234/00780 |
+| Abyssal tentacle | 1m to 10m | 289,800 | 228/02286, 234/00780, 237/04030, 237/04060 |
+| Crystal helm, Slayer helmet (i) | 1m to 10m | 500,000, 90,000 | 235/04291, 237/04060, 238/01240 |
+| Crystal body and legs (Iorwerth) | 10m and up | 1.5m, 1m | 231/02979, 239/04266 |
+| Amulet of blood fury, Echo boots | 10m and up | 402,000, 450,000 | 228/02286, 237/04060, 238/01240 |
+| Berserker ring (i) | 1m to 10m | 10,000 | 237/04030 |
+| Ring of suffering (i) | 10m and up | 201,100 | 228/02286, 231/02979 |
+| Black slayer helmet (i) | 100,000 to 1m | 90,000 | 231/02979, 234/00780 |
+
+These are all items made from tradeable parts (or, the tassets, a degraded tradeable). Live seems to value them at their parts' Grand Exchange price, as the treads and the Nightmare staffs here already are (from their `deathComponents`; no recording shows those in a grave or the Office, so their 100,000 grave band and uncapped 5% Office fee, up to 10.4m for the treads and 19.7m for the harmonised staff, follow the Wiki's "5% reclamation fee" without a recording); giving each its parts is item data still to import. Barrows gloves go the other way: live leaves them free, ours charges them (store value 100,000).
+
 ## Not like live
-- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available and the cache item value otherwise. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Live values some untradeables higher than ours. Loot at 243/930009 t1152 cost 201,500 for items ours charges 101,000 for at full fee. The 500 means live applied the Ironman half or the Fortis Colosseum's 75% off (the grave is on the Colosseum's tile), so live's undiscounted fee for them was 403,000 or 806,000: four or eight times ours. A discounted live fee above 125,000 would also mean live applies the 500,000 cap after the discount, where ours applies it first. Which of the two applied isn't known: the recording's login burst is cut. Coffer credit still uses the cache value.
+- **Prices:** grave and Office fees use the existing Grand Exchange quote snapshot for tradeable items where available. The snapshot uses the higher available high/low quote as an approximation of live guide prices; unquoted item fallback remains unverified. Untradeables made from tradeable parts are still worth less here than live ([Item values](#item-values)): Loot at 243/930009 t1152 cost 201,500, half of 403,000, where ours charges an Ironman 157,000 (314,000 in full), and 237/01196 cost 111,000 (half of 222,000) where ours charges 3,000. Whether live applies the 500,000 cap before or after an area's 75% off isn't shown by any recording: every discounted one is under the cap. Coffer credit still uses the cache value.
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.
@@ -286,7 +313,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - five of the entrance exits.
 
 ## Checking it
-`node --test tests/gravestones.test.cjs` (after `yarn build`) covers the fee bands, the threshold varbits, stacking, and which deaths fill a grave. `tests/grave-loot.test.cjs` loots real graves and covers the payment order. `tests/instance-death-outside.test.cjs` dies in each place above as a normal player, an Ultimate Ironman and with graves off. In game, with the agent MCP:
+`node --test tests/gravestones.test.cjs` (after `yarn build`) covers the fee bands, the threshold varbits, stacking, and which deaths fill a grave. `tests/grave-loot.test.cjs` loots real graves and covers the payment order. `tests/grave-fee-untradeables.test.cjs` prices the recorded deaths above. `tests/instance-death-outside.test.cjs` dies in each place above as a normal player, an Ultimate Ironman and with graves off. In game, with the agent MCP:
 - `::mortal` on a test account and an NPC kill make a grave;
 - `npc_option` Check / Loot on the "Grave";
 - `advance_time` collapses it;

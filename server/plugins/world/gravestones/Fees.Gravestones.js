@@ -25,15 +25,44 @@ const BANDS = [
 const FEE_CAP = 500000;
 const OFFICE_PERCENT = 5;
 
+/**
+ * Breakables live leaves free although their repair cost is 100,000 or more, so their repair cost is
+ * not their worth: Void knight gloves (120,000; Items Kept on Death 228/02286 and 237/04030, while
+ * elite void and the void helms in the same lists are charged) and the Assembler max cape (240,000;
+ * 231/02979), each with its (l) form. No rule over the repair costs fits them: a dragon defender at
+ * 240,000 and the void helms at 160,000 are charged.
+ */
+const REPAIR_COST_NOT_WORTH = new Set([8842, 24182, 21898, 24135]);
+
 function discount(fee, iron) {
   return iron ? Math.floor(fee / 2) : fee;
 }
 
-/** The existing GE buy quote for tradeable items; preserve cache value for the rest. */
+/** The existing GE buy quote for tradeable items, else the cache value; untradeables below. */
 function feeValue(id) {
   const definition = Common.definition(id);
-  return definition.isTradeable() && definition.hasGrandExchangeValue()
-    ? Math.max(0, definition.getGrandExchangeValue()) : Common.value(id);
+  if (!definition.isTradeable()) return untradeableValue(id, definition);
+  return definition.hasGrandExchangeValue() ? Math.max(0, definition.getGrandExchangeValue()) : Common.value(id);
+}
+
+/**
+ * An untradeable is worth the most of its cache value, Perdu's repair cost when it is a breakable
+ * (`broken-items:repair-cost`, broken-items.json), and the worth of the tradeable parts it splits
+ * into on a PvP death (`deathComponents`, item-gameplay.json). Live charges an infernal cape, a
+ * fire cape, a fighter torso, a dragon defender, elite void and the Pest Control helms, whose cache
+ * values are under 100,000 (docs/gravestones.md, "Item values").
+ */
+function untradeableValue(id, definition) {
+  let worth = Common.value(id);
+  const repair = { itemId: id, cost: null };
+  if (!REPAIR_COST_NOT_WORTH.has(id)) Common.api().emitCustomEvent("broken-items:repair-cost", repair);
+  if (repair.cost > worth) worth = repair.cost;
+  const parts = definition.getDeathComponents?.() ?? [];
+  if (parts.length > 0) {
+    const sum = parts.reduce((total, part) => (part === id ? total : total + feeValue(part)), 0);
+    if (sum > worth) worth = sum;
+  }
+  return worth;
 }
 
 function isPaid(id) {

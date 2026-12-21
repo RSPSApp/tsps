@@ -718,6 +718,7 @@ test('AFL stages 1-4 as captured: Verity names Wolf (2), the mouse (3), Kiko dis
   // Wind belongs to construction/ClockworkToys.Construction.js (tests/construction-clockwork-toys.test.cjs).
   assert.equal(h.itemActions.get('Toy mouse')?.Wind, undefined, 'the quest leaves Wind to the clockwork toys');
   p.items.set(I.TOY_MOUSE, 0); p.items.set(I.TOY_MOUSE_WOUND_, 1);
+  p.amulet = I.CATSPEAK_AMULET; // Kiko's "A mouse? Fantastic!" needs catspeak (#8549)
   h.hooks.onItemOnNpc[0]({ player: p, itemId: I.TOY_MOUSE_WOUND_, npcId: N.GUILD_HUNTER_KIKO });
   assert.equal(p.items.get(I.TOY_MOUSE_WOUND_), 0); assert.equal(p.varbits.get(9839), 1); assert.equal(p.text, 'Here you go, little guy.');
   p.manager.advance(); assert.equal(p.text, 'A mouse? Fantastic!'); p.manager.reset();

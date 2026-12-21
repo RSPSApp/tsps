@@ -66,11 +66,50 @@ export class ObjectManager {
         return true;
     }
 
-    /** The map objects hidden from this player alone (hideMapObjectFor), while they view the main world. */
+    // A shared replacement can appear after a player has entered a different
+    // quest state. Match its id as well as its tile and shape, so unrelated
+    // objects that later occupy the same slot are unaffected.
+    private static readonly suppressed = new WeakMap<Player, Map<string, GameObject>>();
+
+    public static suppressedFor(player: Player, object: GameObject): boolean {
+        const entries = this.suppressed.get(player);
+        return !!entries?.size && !object.getOwner() && !object.getPrivateArea()
+            && entries.get(this.shownKey(object))?.getId() === object.getId();
+    }
+
+    /** Suppress a shared loc, including future spawns, while a personal replacement is active. */
+    public static suppressShared(player: Player, object: GameObject, active: boolean, notify = true): void {
+        const key = this.shownKey(object);
+        if (active) {
+            this.playerMap(this.suppressed, player).set(key, object.clone());
+        } else {
+            const entries = this.suppressed.get(player);
+            if (entries?.get(key)?.getId() !== object.getId()) return;
+            entries.delete(key);
+        }
+        if (!notify) return;
+        const at = object.getLocation();
+        if (this.viewedArea(player) || !player.getSession().isTileInScene(at.getX(), at.getY(), at.getZ())) return;
+        const standing = MapObjects.get(object.getId(), at.clone(), null);
+        if (!standing) return;
+        if (active) {
+            player.getPacketSender().sendObjectRemoval(standing);
+            this.shownObjects.get(player)?.delete(key);
+            this.missedRemovals.get(player)?.delete(key);
+        } else this.sendShown(player, standing);
+    }
+
+    /** Only subtract clipping for suppressed locs that actually stand in the world. */
     public static hiddenMapObjectsFor(player: Player): GameObject[] {
         const hidden = ObjectManager.hiddenFor.get(player);
-        if (!hidden || hidden.size === 0 || ObjectManager.viewedArea(player)) return [];
-        return [...hidden.values()];
+        const suppressed = this.suppressed.get(player);
+        if ((!hidden?.size && !suppressed?.size) || ObjectManager.viewedArea(player)) return [];
+        const result = hidden ? [...hidden.values()] : [];
+        for (const object of suppressed?.values() ?? []) {
+            const standing = MapObjects.get(object.getId(), object.getLocation().clone(), null);
+            if (standing) result.push(standing);
+        }
+        return result;
     }
 
     /** The objects shown to this player alone (an owner's), in the area their client views. */
@@ -105,7 +144,7 @@ export class ObjectManager {
             missed.delete(key);
             // A removal also hides the map's own loc there, so put that back instead.
             const standing = MapObjects.getType(location.clone(), object.getType(), null);
-            if (standing && !World.getRemovedObjects().some((removed) => ObjectManager.sameObjectIdentity(removed, standing))) {
+            if (standing && !this.suppressedFor(player, standing) && !World.getRemovedObjects().some((removed) => ObjectManager.sameObjectIdentity(removed, standing))) {
                 player.getPacketSender().sendObject(standing);
             } else {
                 player.getPacketSender().sendObjectRemoval(object);
@@ -212,7 +251,7 @@ export class ObjectManager {
             if (!object) {
                 continue;
             }
-            if (viewedArea !== object.getPrivateArea()) {
+            if (this.suppressedFor(player, object) || viewedArea !== object.getPrivateArea()) {
                 continue;
             }
             const location = object.getLocation();
@@ -239,7 +278,7 @@ export class ObjectManager {
                     if (object.getOwner() && object.getOwner() !== player) {
                         continue;
                     }
-                    if (viewedArea !== object.getPrivateArea()) {
+                    if (this.suppressedFor(player, object) || viewedArea !== object.getPrivateArea()) {
                         continue;
                     }
                     if (this.matchesBaseMapObject(object)) {
@@ -402,6 +441,7 @@ export class ObjectManager {
             case OperationType.DESPAWN:
                 World.forEachNetworkPlayer((player) => {
                     if (object.getOwner() && object.getOwner() !== player) return;
+                    if (this.suppressedFor(player, object)) return;
                     if (this.viewedArea(player) != object.getPrivateArea()) {
                         // Inside a private area when a main-world loc it was shown goes: put right on return.
                         if (type == OperationType.DESPAWN && !object.getPrivateArea()) this.recordMissedRemoval(player, object);

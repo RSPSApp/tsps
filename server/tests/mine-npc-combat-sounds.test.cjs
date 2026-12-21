@@ -268,6 +268,133 @@ test('RECORDED_SOUNDS runs before SOUNDS_LIKE for Fire Giants, Turoths, Greater 
   }
 });
 
+test('SCOPED_SOUNDS allows 272 on Aberrant Spectre (5) and 4085 on Wyrmling (13032) while excluding Thermonuclear Smoke Devil (499) and magic-capable Wyrms (8610, 8611)', () => {
+  const mk = (file, npcLabel, seqName, seqId, soundId) => {
+    const lines = [];
+    for (let t = 1; t <= 15; t++) {
+      lines.push(
+        `${file}:[${t}]`,
+        `${file}:    [synth_sound] id=${soundId}, delay=0`,
+        `${file}:    [npc_info_small_v5] `,
+        `${file}:        [walk] npc=(index=31, id=${npcLabel}, coord=(3000, 3000, 0)), newcoord=(3000, 3000, 0), step=south`,
+        `${file}:            [sequence] id=${seqName} (${seqId})`,
+      );
+    }
+    return lines;
+  };
+  const { status, stderr, npcs } = mine([
+    ...mk('sp.txt', 'slayer_aberrant_spectre (5)', 'aberrant_spectre_attack', 1507, 272),
+    ...mk('ts.txt', 'thermonuclear_smoke_devil (499)', 'lore_dust_devil_attack', 3847, 272),
+    ...mk('wl.txt', 'wyrmling (13032)', 'wyrm_attack_melee', 8270, 4085),
+    ...mk('w1.txt', 'wyrm (8610)', 'wyrm_attack_melee', 8270, 4085),
+    ...mk('w2.txt', 'wyrm (8611)', 'wyrm_attack_melee', 8270, 4085),
+  ]);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs['5']?.attack, [[272, 0]]);
+  assert.equal(npcs['499']?.attack, undefined);
+  assert.deepEqual(npcs['13032']?.attack, [[4085, 0]]);
+  assert.equal(npcs['8610']?.attack, undefined);
+  assert.equal(npcs['8611']?.attack, undefined);
+});
+
+test('SOUNDS_LIKE filters scoped sounds via !isKnown for Wyrms (8610, 8611) while populating Spectres, Black Demons, Lesser Demons, Dust Devils and Wyrmlings without leaking into unrelated runs', () => {
+  const lines = [];
+  let t = 1;
+  const emit = (file, id, index, sounds, info) => [
+    `${file}:[${t++}]`,
+    ...sounds.map((s) => `${file}:    [synth_sound] id=${s}`),
+    `${file}:    [npc_info_small_v5] `,
+    `${file}:        [walk] npc=(index=${index}, id=${id}, coord=(3000, 3000, 0)), newcoord=(3000, 3000, 0), step=south`,
+    ...info.map((line) => `${file}:${line}`),
+  ];
+  // Aberrant & Abhorrent Spectres: 2, 4, 5 mined hit + death (attack 272 via RECORDED_SOUNDS), 3/6/7/7402 via SOUNDS_LIKE.
+  for (const [idx, id] of [[1, 2], [2, 4], [3, 5]]) {
+    for (let i = 0; i < 15; i++) lines.push(...emit(`sp${id}.txt`, id, idx, ['275, delay=0'], [SEQ('spectre_defend', 1509), HIT]));
+    for (let i = 0; i < 15; i++) lines.push(...emit(`sp${id}.txt`, id, idx, ['274, delay=0'], [SEQ('spectre_death', 1508), HIT]));
+  }
+  for (let i = 0; i < 15; i++) lines.push(...emit('sp3.txt', 3, 4, ['275, delay=0'], [SEQ('spectre_defend', 1509), HIT]));
+  // Black Demon donor 2050 mined hit + attack (death 403 via RECORDED_SOUNDS), 12 variants via SOUNDS_LIKE.
+  for (let i = 0; i < 15; i++) lines.push(...emit('bd.txt', 2050, 5, ['404, delay=0'], [SEQ('demon_defend', 65), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('bd.txt', 2050, 5, ['400, delay=0'], [SEQ('demon_attack', 64)]));
+  // Lesser Demon donor 2005 mined full hit/attack/death, 5 variants via SOUNDS_LIKE.
+  for (let i = 0; i < 15; i++) lines.push(...emit('ld.txt', 2005, 6, ['404, delay=0'], [SEQ('demon_defend', 65), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('ld.txt', 2005, 6, ['400, delay=0'], [SEQ('demon_attack', 64)]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('ld.txt', 2005, 6, ['403, delay=0'], [SEQ('demon_death', 67), HIT]));
+  // Dust Devil donor 7249 mined full hit/attack/death, 423 & 11238 via SOUNDS_LIKE.
+  for (let i = 0; i < 15; i++) lines.push(...emit('dd.txt', 7249, 7, ['416, delay=0'], [SEQ('dust_devil_defend', 1555), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('dd.txt', 7249, 7, ['414, delay=0'], [SEQ('dust_devil_attack', 1557)]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('dd.txt', 7249, 7, ['415, delay=0'], [SEQ('dust_devil_death', 1558), HIT]));
+  // Wyrmling donor 13032 mined full hit/attack/death; Wyrmlings 13031/16296/16297 get all three, Wyrms 8610/8611 drop attack 4085.
+  for (let i = 0; i < 15; i++) lines.push(...emit('wy.txt', 13032, 8, ['4084, delay=0'], [HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('wy.txt', 13032, 8, ['4085, delay=0'], [SEQ('wyrm_attack_melee', 8270)]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('wy.txt', 13032, 8, ['4105, delay=0'], [SEQ('wyrm_death', 8272), HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('wy2.txt', 13031, 9, ['4084, delay=0'], [HIT]));
+
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  for (const id of [2, 3, 4, 5, 6, 7, 7402]) {
+    assert.deepEqual(npcs[id], { hit: [[275, 0]], attack: [[272, 0]], death: [[274, 0]] }, `spectre ${id}`);
+  }
+  assert.equal(npcs['7279'], undefined, 'Deviant spectre 7279 must not inherit Aberrant Spectre sounds');
+  assert.equal(npcs['7403'], undefined, 'Repugnant spectre 7403 must not inherit Aberrant Spectre sounds');
+  for (const id of [240, 2048, 2049, 2050, 2051, 2052, 5874, 5875, 5876, 5877, 7242, 7243, 7876]) {
+    assert.deepEqual(npcs[id], { hit: [[404, 0]], attack: [[400, 0]], death: [[403, 0]] }, `black demon ${id}`);
+  }
+  for (const id of [2005, 7247, 7248, 7865, 7866, 7867]) {
+    assert.deepEqual(npcs[id], { hit: [[404, 0]], attack: [[400, 0]], death: [[403, 0]] }, `lesser demon ${id}`);
+  }
+  for (const id of [423, 7249, 11238]) {
+    assert.deepEqual(npcs[id], { hit: [[416, 0]], attack: [[414, 0]], death: [[415, 0]] }, `dust devil ${id}`);
+  }
+  for (const id of [13031, 13032, 16296, 16297]) {
+    assert.deepEqual(npcs[id], { hit: [[4084, 0]], attack: [[4085, 0]], death: [[4105, 0]] }, `wyrmling ${id}`);
+  }
+  for (const id of [8610, 8611, 10398, 10399, 12584, 12585]) {
+    assert.deepEqual(npcs[id], { hit: [[4084, 0]], death: [[4105, 0]] }, `wyrm ${id} must inherit hit + death without scoped attack 4085`);
+    assert.equal(npcs[id].attack, undefined, `wyrm ${id} attack must be filtered out`);
+  }
+
+  // Absent families must not leak into an unrelated dark-beast-only run.
+  const beastRun = mine(fight());
+  assert.equal(beastRun.status, 0, beastRun.stderr);
+  for (const id of [2, 3, 5, 7402, 240, 2050, 5874, 7247, 7865, 423, 11238, 8610, 8611, 10398, 10399, 12584, 12585, 13031, 13032, 16296, 16297]) {
+    assert.equal(beastRun.npcs[id], undefined, `unrelated run must not include ${id}`);
+  }
+});
+
+test('RECORDED_SOUNDS preserves Wyrmling (13032) attack 4085 when scoped-out Wyrm 4085 ticks drop 13032 below MIN_SPECIFIC, without leaking 13032 into unrelated runs', () => {
+  const lines = [];
+  let t = 1;
+  const emit = (file, id, index, sounds, info) => [
+    `${file}:[${t++}]`,
+    ...sounds.map((s) => `${file}:    [synth_sound] id=${s}`),
+    `${file}:    [npc_info_small_v5] `,
+    `${file}:        [walk] npc=(index=${index}, id=${id}, coord=(3000, 3000, 0)), newcoord=(3000, 3000, 0), step=south`,
+    ...info.map((line) => `${file}:${line}`),
+  ];
+  // Wyrm 8611 plays 4085 on 60 attack ticks (scoped out by SCOPED_SOUNDS, but still counted in soundTicks.get(4085)).
+  for (let i = 0; i < 60; i++) lines.push(...emit('wyrm.txt', 8611, 1, ['4085, delay=0'], [SEQ('wyrm_attack_melee', 8270)]));
+  // Wyrmling 13032 plays 4085 on 15 attack ticks (15 / 75 = 20% < MIN_SPECIFIC 30%), plus hit 4084 and death 4105.
+  for (let i = 0; i < 15; i++) lines.push(...emit('wyrmling.txt', 13032, 2, ['4085, delay=0'], [SEQ('wyrm_attack_melee', 8270)]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('wyrmling.txt', 13032, 2, ['4084, delay=0'], [HIT]));
+  for (let i = 0; i < 15; i++) lines.push(...emit('wyrmling.txt', 13032, 2, ['4105, delay=0'], [SEQ('wyrm_death', 8272), HIT]));
+
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  for (const id of [13031, 13032, 16296, 16297]) {
+    assert.deepEqual(npcs[id], { hit: [[4084, 0]], attack: [[4085, 0]], death: [[4105, 0]] }, `wyrmling ${id} must retain attack 4085`);
+  }
+  for (const id of [8610, 8611, 10398, 10399, 12584, 12585]) {
+    assert.deepEqual(npcs[id], { hit: [[4084, 0]], death: [[4105, 0]] }, `wyrm ${id} must only receive hit + death`);
+    assert.equal(npcs[id].attack, undefined, `wyrm ${id} must not receive attack 4085`);
+  }
+
+  // An unrelated dark-beast-only run must not emit Wyrmling 13032 (or its SOUNDS_LIKE targets).
+  const beastRun = mine(fight());
+  assert.equal(beastRun.status, 0, beastRun.stderr);
+  assert.equal(beastRun.npcs['13032'], undefined, 'unrelated run must not inject 13032 from RECORDED_SOUNDS');
+});
+
 test('input in neither format is refused', () => {
   const { status, stderr } = mine(['[tick 1] something else', 'SynthSound(id=1)']);
   assert.equal(status, 1);

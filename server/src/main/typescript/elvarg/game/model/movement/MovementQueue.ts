@@ -2032,6 +2032,17 @@ export class MovementQueue {
         const id = routeSpec.id;
         const direction = routeSpec.direction;
 
+        // An approach op clicked from within its range, with a clear line, runs where the player
+        // stands on the click's own turn, with no step first (rsprox local 1003245: Ranging Guild
+        // Fire-at from 7-9 tiles, ticks 157-197; the destination branch above checks at the click too).
+        if (approachRange > 0 && this.withinApproachRange(routeSpec, approachRange)) {
+            this.pathX = this.player.getLocation().getX();
+            this.pathY = this.player.getLocation().getY();
+            this.player.setPositionToFace(new Location(objectX, objectY, this.player.getLocation().getZ()));
+            action.execute();
+            return;
+        }
+
         const queueObjectRoute = () => PathFinder.calculateObjectRoute(
             this.player,
             routeSpec.routeSize,

@@ -5,6 +5,7 @@ import { Location } from "../../../model/Location";
 import { Area } from "../../../model/areas/Area";
 import { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 import { PlayerRights } from "../../../model/rights/PlayerRights";
+import { ObjectManager } from "./ObjectManager";
 import { GameObject } from "./GameObject";
 
 export class MapObjects {
@@ -85,7 +86,7 @@ export class MapObjects {
         if (!object && location.getZ() > 0) {
             object = this.get(id, new Location(location.getX(), location.getY(), location.getZ() - 1), player.getPrivateArea());
         }
-        if (object && !ObjectDefinition.forPlayer(object.getId(), player)) return null;
+        if (object && (ObjectManager.suppressedFor(player, object) || !ObjectDefinition.forPlayer(object.getId(), player))) return null;
         return object;
     }
 

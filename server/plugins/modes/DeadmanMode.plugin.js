@@ -16,5 +16,6 @@ module.exports = {
     require("./deadman/Preparation.DeadmanMode")(api);
     require("./deadman/Safezones.DeadmanMode")(api);
     require("./deadman/Attack.DeadmanMode")(api);
+    require("./deadman/Closed.DeadmanMode")(api);
   },
 };

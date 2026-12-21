@@ -74,7 +74,7 @@ class PvpFreezeAndKiteNode {
     }
 
     const freezeSpell = PROFILE_FREEZE_SPELLS[profile?.id ?? ""] ?? null;
-    if (!freezeSpell) {
+    if (!freezeSpell || !S.client.queries.canCast(player, freezeSpell)) {
       return finish(false, "running");
     }
 

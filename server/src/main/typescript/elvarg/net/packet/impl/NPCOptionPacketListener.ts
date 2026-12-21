@@ -24,32 +24,18 @@ export class NPCOptionPacketListener {
         ` npcId=${npc?.getId?.() ?? "-"} npcHp=${npc?.getHitpoints?.() ?? "-"}` +
         ` busy=${player?.busy?.()} hp=${player?.getHitpoints?.()}`
       );
-    if (!player || player.getHitpoints?.() <= 0 || player.busy?.() || clickType < 1 || clickType > 5) {
-      trace("DROPPED: busy/hp/clickType");
-      return;
-    }
+    if (!player || clickType < 1 || clickType > 5) { trace("DROPPED: clickType"); return; }
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
-    if (!npc) { trace("DROPPED: npc slot empty"); return; }
-    const npcOwner = npc.getOwner?.();
-    if (npcOwner && npcOwner !== player) { trace("DROPPED: foreign owner", npc); return; }
-    const playerBoat = BoatManager.getBoatAboard(player);
+    const dropped = NPCOptionPacketListener.clickDropReason(player, npc);
+    if (dropped) { trace(`DROPPED: ${dropped}`, npc); return; }
     const npcBoat = BoatManager.getBoatAboard(npc);
-    if (npcBoat && npcBoat !== playerBoat) {
-      // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the
-      // shore, without boarding: "I can't reach that!" further away (rsprox). A ship the player
-      // can't see (another player's quest ship) can't be reached at all.
-      if (!npcBoat.static || !BoatManager.canSeeBoat(player, npcBoat)) { trace("DROPPED: other boat", npc); return; }
+    if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
       NPCOptionPacketListener.operateAcross(player, npc, index, clickType);
       return;
     }
-    const npcArea = npc.getPrivateArea?.() ?? null;
-    if (npcArea && npcArea !== player.getPrivateArea?.()) { trace("DROPPED: private area", npc); return; }
-    // Aboard, the client sees main-world NPCs at their root position while the player stands
-    // in a deck scene; range must be measured root-to-root.
     const playerRoot = BoatManager.rootLocation(player);
     const npcRoot = BoatManager.rootLocation(npc);
-    if (!CrossFloor.visible(playerRoot, npcRoot, 24)) { trace("DROPPED: >24 tiles", npc); return; }
 
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
@@ -91,6 +77,31 @@ export class NPCOptionPacketListener {
       }
     }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, routeEvent.range,
     routeEvent.reachDiagonal === true);
+  }
+
+  /**
+   * Why a click on this NPC is dropped before anything is done with it, or null when it gets to the
+   * NPC: an option on it, or an item or a spell used on it. Only a click that gets to the NPC makes
+   * it the one the player last interacted with (Player.getLastInteractedNpc), reached or not.
+   */
+  public static clickDropReason(player: any, npc: any): string | null {
+    if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return "busy/hp";
+    if (!npc) return "npc slot empty";
+    const npcOwner = npc.getOwner?.();
+    if (npcOwner && npcOwner !== player) return "foreign owner";
+    const npcBoat = BoatManager.getBoatAboard(npc);
+    if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
+      // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the
+      // shore, without boarding: "I can't reach that!" further away (rsprox). A ship the player
+      // can't see (another player's quest ship) can't be reached at all.
+      return npcBoat.static && BoatManager.canSeeBoat(player, npcBoat) ? null : "other boat";
+    }
+    const npcArea = npc.getPrivateArea?.() ?? null;
+    if (npcArea && npcArea !== player.getPrivateArea?.()) return "private area";
+    // Aboard, the client sees main-world NPCs at their root position while the player stands
+    // in a deck scene; range must be measured root-to-root.
+    if (!CrossFloor.visible(BoatManager.rootLocation(player), BoatManager.rootLocation(npc), 24)) return ">24 tiles";
+    return null;
   }
 
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {

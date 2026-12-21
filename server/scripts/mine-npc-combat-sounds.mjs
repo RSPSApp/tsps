@@ -80,11 +80,46 @@ const SOUNDS_LIKE = new Map([
     // and upstairs 2463-2468 (rev-243 15a777e3384040ec96e4dc50bd78824b@4759,4763,4812,4887); public
     // captures miss attack/death ticks on some of the other five basement variants.
     [2137, 2140], [2138, 2140], [2139, 2140], [2141, 2140], [2142, 2140],
+    // Fire Giants 2075-2077 inherit any missing hit 451 / attack 447 / death 450 sounds from 2078.
+    [2075, 2078], [2076, 2078], [2077, 2078],
+    // Catacombs Greater Demon 7246 and Wilderness Slayer Cave Greater Demons 7871-7873 keep any mined
+    // sounds (e.g. hit 399) and inherit missing hit 399 / attack 397 / death 398 from 7244.
+    [7246, 7244], [7871, 7244], [7872, 7244], [7873, 7244],
+    // Hellhound 104 (rev-243 4e067f435fb347878b852d8f71da2924@3312,3316 proves attack 3717 and @3385
+    // proves death 3718) and POH Hellhound 135 keep their mined hit 3719 and inherit missing attack 3717 +
+    // death 3718 from 105; Wilderness Slayer Cave Hellhound 7877 inherits missing sounds from 7256.
+    [104, 105], [135, 105], [7877, 7256],
+    // Turoth variants 427 (slayer_turoth_dad: 623cd003d8a14b56939d3c8c8717beb8@8187 hit 875,
+    // @8188,8196 attack 873, @8198 death 874), 428, and 430 (slayer_turoth_baby: @8019,8023 attack 873,
+    // @8022 hit 875) inherit missing hit 875 / attack 873 / death 874 from Turoth 429.
+    [427, 429], [428, 429], [430, 429],
+    // Aberrant & Abhorrent Spectres (2-7, 7402; variants 3, 6, 7, 7402) inherit missing
+    // hit 275 / attack 272 / death 274 from Aberrant Spectre 5.
+    [3, 5], [6, 5], [7, 5], [7402, 5],
+    // Black Demons (240, 2048-2049, 2051-2052, 5874-5877, 7242-7243, 7876) inherit hit 404 / attack 400 /
+    // death 403 from Black Demon 2050 (rev-243 normal de7311f958034c389df17888a319070e@5558-5564 proves
+    // 5874 plays attack 400, hit 404 and death 403).
+    [240, 2050], [2048, 2050], [2049, 2050], [2051, 2050], [2052, 2050],
+    [5874, 2050], [5875, 2050], [5876, 2050], [5877, 2050], [7242, 2050], [7243, 2050], [7876, 2050],
+    // Catacombs and Wilderness Slayer Cave Lesser Demons (7247-7248, 7865-7867) inherit hit 404 /
+    // attack 400 / death 403 from Lesser Demon 2005 (rev-243 normal
+    // cb8f268e2ce7447ab66be3701d09505d@11498-11566 proves 7247 plays 400/404/403).
+    [7247, 2005], [7248, 2005], [7865, 2005], [7866, 2005], [7867, 2005],
+    // Smoke Dungeon (423) and Wilderness Slayer Cave (11238) Dust Devils inherit hit 416 / attack 414 /
+    // death 415 from Catacombs Dust Devil 7249 (rev-243 normal
+    // a2400302a3fb4b8f892795cd970ce45d@3461-3494 proves 423 plays 416/414/415).
+    [423, 7249], [11238, 7249],
+    // Wyrmlings (13031, 16296, 16297) inherit full hit 4084 / attack 4085 / death 4105 from Wyrmling 13032;
+    // Wyrms (8610, 8611) and Shadow / Bloodthirsty Shadow Wyrms (10398, 10399, 12584, 12585; sibling-inferred
+    // from Wyrm 8610/8611, not directly recorded) inherit hit 4084 and death 4105 while SCOPED_SOUNDS filters
+    // out attack 4085 because Wyrms.plugin.js sends melee [4085, 0] vs magic [4085, 5] + [1965, 20] itself.
+    [8610, 13032], [8611, 13032], [10398, 13032], [10399, 13032], [12584, 13032], [12585, 13032],
+    [13031, 13032], [16296, 13032], [16297, 13032],
 ]);
 /**
- * Recorded combat sounds that seasonal/non-normal captures dilute below MIN_SHARE on an otherwise mined NPC
- * (npc id -> { kind: [[sound, delay], ...] }); filled only when the NPC already appears in the run, the
- * kind is missing, and the server does not already play the sound for that NPC.
+ * Recorded combat sounds that seasonal/non-normal captures dilute below MIN_SHARE or miss on an otherwise
+ * mined NPC (npc id -> { kind: [[sound, delay], ...] }); filled only when the NPC already appears in the run,
+ * the kind is missing, and the server does not already play the sound for that NPC.
  */
 const RECORDED_SOUNDS = new Map([
     // Dharok the Wretched (1673): 16 seasonal/non-normal recordings contain ~1,370 attack ticks without
@@ -92,6 +127,37 @@ const RECORDED_SOUNDS = new Map([
     // attacks (rsprox.com 13a4d17371a943bf84cc50321d52be97@1025-1039,
     // 5d4fad13f5f447e281cab63cdba12507@9061-9075, 243/922226 t9061).
     [1673, { attack: [[1319, 0]] }],
+    // Greater Demons (2025-2032, 7244-7245): rev-243 normal captures play black_demon_attack (397)
+    // (2d599546cf384c9abd116c85896e6256@2978,2982,2986,3014,
+    // 55dab8621ea54ba9ba9343b851c84465@2332,2336,2340,2344).
+    ...[2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 7244, 7245].map((id) => [id, { attack: [[397, 0]] }]),
+    // Hellhounds (105, 7256): rev-243 normal capture c8384a71b3a34dcdb26735b9f8076897@28,32,36 proves
+    // dog_attack (3717) on Stronghold Hellhound 105 (and 4e067f435fb347878b852d8f71da2924@3312,3316 proves
+    // 3717, with @3385 proving death 3718, on Hellhound 104); 7256 (kourend_hellhound) is the Catacombs
+    // sibling already sharing hit 3719, death 3718, and attack sequence 6562 (dog_update_small_dog_attack).
+    ...[105, 7256].map((id) => [id, { attack: [[3717, 0]] }]),
+    // Pyrefiends & Pyrelords (433-436, 3139, 6762, 6795): rev-243 normal captures play pyrefiend_attack (696)
+    // (1d894207cf6a4b4b9ba1940ab435f098@9433,9447,9451,9455).
+    ...[433, 434, 435, 436, 3139, 6762, 6795].map((id) => [id, { attack: [[696, 0]] }]),
+    // Fire Giants (2078-2083, 7251-7252): rev-243 normal captures play 447 on both unarmed (4666) and sword (4667)
+    // attacks (4bb7d9a434a049a4ad93afb12063c704@12205,12210,12215,12296,12301).
+    ...[2078, 2079, 2080, 2081, 2082, 2083, 7251, 7252].map((id) => [id, { attack: [[447, 0]] }]),
+    // Turoth (429): in rev-243 normal capture 623cd003d8a14b56939d3c8c8717beb8, 429 (slayer_turoth_child)
+    // plays hit 875 @8211 and attack 873 @8213; sibling 427 (slayer_turoth_dad) plays hit 875 @8187,
+    // attack 873 @8188,8196 and death 874 @8198; sibling 430 (slayer_turoth_baby) plays attack 873
+    // @8019,8023 and hit 875 @8022.
+    [429, { attack: [[873, 0]], death: [[874, 0]] }],
+    // Aberrant & Abhorrent Spectres (2-7, 7402): rev-243 normal capture 7b53bcc897d643bd9606cc6f70948d09@10209,10213,10217,10221
+    // proves attack 272 on 5; 2 and 4 share identical hit 275, death 274 and attack sequence 1507 (3, 6, 7, 7402 inherit via SOUNDS_LIKE).
+    ...[2, 4, 5].map((id) => [id, { attack: [[272, 0]] }]),
+    // Black Demon (2050): rev-243 normal capture de7311f958034c389df17888a319070e@5558-5564 proves 5874
+    // plays attack 400, hit 404 and death 403; donor 2050 already has hit 404 and attack 400.
+    [2050, { death: [[403, 0]] }],
+    // Wyrmling (13032): scoping 4085 off magic-capable Wyrms (8610, 8611, 10398, 10399, 12584, 12585)
+    // leaves their 4085 ticks in soundTicks.get(4085), dropping 13032's share below MIN_SPECIFIC on a
+    // full-corpus rerun, whereas 13032 plays 4085@0 on 133/135 recorded melee ticks (8270) and propagates
+    // to Wyrmlings 13031, 16296, 16297 via SOUNDS_LIKE while !isKnown still strips 4085 from magic-capable Wyrms.
+    [13032, { attack: [[4085, 0]] }],
 ]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -205,9 +271,14 @@ const SCOPED_SOUNDS = new Map([
     [451, [1606]], [399, [1609]], // KOLODION_4's and KOLODION_7's deaths
     [1652, [1605, 1606, 1607, 1608, 1609]], [1654, [1605, 1606, 1607, 1608, 1609]], // Claws of Guthix, Flames of Zamorak
     [448, [8736]], // the Iorwerth moss giant's attack (npcs/IorwerthMossGiants); other giants keep it
+    [397, [3130]], // Tstanon Karlak's attack (bosses/godwars/Zamorak.GodWars); Greater Demons keep it
+    [3717, [7935]], // Revenant hellhound's attack (npcs/revenants/Data.Revenants); Hellhounds keep it
+    [696, [7932]], // Revenant pyrefiend's attack (npcs/revenants/Data.Revenants); Pyrefiends & Pyrelords keep it
     [600, [12818]], // the Colosseum Manticore's hit, an area sound (minigames/colosseum); the TzHaar keep it
     [822, [7859]], // Derwen's summon (Mage Arena II followers); the tanglefoot keeps it
-    [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); spectres keep it
+    [272, [499]], // Thermonuclear smoke devil's attack (bosses/data/thermonuclear-smoke-devil.json, Fight.ThermonuclearSmokeDevil.js); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
+    [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
+    [4085, [8610, 8611, 10398, 10399, 12584, 12585]], // magic-capable Wyrms (npcs/Wyrms.plugin.js sends melee [4085, 0] vs magic [4085, 5] + [1965, 20]); Wyrmlings keep it
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
     [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
@@ -469,12 +540,6 @@ for (const [sound, list] of candidates) {
     }
 }
 for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) list.sort((a, b) => a[0] - b[0]);
-for (const [variant, id] of SOUNDS_AS) if (!npcs[variant] && npcs[id]) npcs[variant] = npcs[id];
-for (const [variant, id] of SOUNDS_LIKE) {
-    if (!npcs[id]) continue;
-    const npc = (npcs[variant] ??= {});
-    for (const [kind, list] of Object.entries(npcs[id])) npc[kind] ??= [...list];
-}
 for (const [id, kinds] of RECORDED_SOUNDS) {
     const npc = npcs[id];
     if (!npc) continue;
@@ -482,6 +547,24 @@ for (const [id, kinds] of RECORDED_SOUNDS) {
         if (npc[kind]) continue;
         const kept = list.filter(([sound]) => !isKnown(sound, id)).map((entry) => [...entry]).sort((a, b) => a[0] - b[0]);
         if (kept.length) npc[kind] = kept;
+    }
+}
+for (const [variant, id] of SOUNDS_AS) {
+    if (!npcs[variant] && npcs[id]) {
+        const copied = {};
+        for (const [k, list] of Object.entries(npcs[id])) {
+            const kept = list.filter(([sound]) => !isKnown(sound, variant)).map((e) => [...e]);
+            if (kept.length) copied[k] = kept;
+        }
+        if (Object.keys(copied).length) npcs[variant] = copied;
+    }
+}
+for (const [variant, id] of SOUNDS_LIKE) {
+    if (!npcs[id]) continue;
+    for (const [kind, list] of Object.entries(npcs[id])) {
+        if (npcs[variant]?.[kind]) continue;
+        const kept = list.filter(([sound]) => !isKnown(sound, variant)).map((e) => [...e]);
+        if (kept.length) (npcs[variant] ??= {})[kind] = kept;
     }
 }
 

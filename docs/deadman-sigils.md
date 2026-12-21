@@ -2,7 +2,7 @@
 
 The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
-Status: attuning, unlocking, unattuning, cash-out and death handling are in the Sigils plugin; drops, the shop and the effects are separate slices and are listed here as the design.
+Status: attuning, unlocking, unattuning, cash-out, death handling and the monster drops are in the Sigils plugin; the shop and the effects are separate slices and are listed here as the design.
 
 ## How they work
 
@@ -24,9 +24,9 @@ Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be att
 
 ### Monster drops
 
-Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts.
+Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts, revenants and the Wilderness bosses included (they place their own loot, so they ask for the sigil themselves). Other kills that take their loot over the same way (Kraken, the Maggot King, Zalcano, the Shellbane Gryphon and Clan Wars were read, not run) do not drop one yet.
 
-Each kill makes two rolls (the whole drop design below is **ours**: the Wiki gives no formula, and drops are a later slice):
+Each kill makes two rolls (the whole drop design below is **ours**: the Wiki gives no formula):
 
 1. **Does a sigil drop?** The more hitpoints the monster has, the better the chance: 1 in 100,000 ÷ its hitpoints (ours).
 
@@ -43,7 +43,7 @@ The server's drop rate boosts the chance too (ours: the `Sigils:dropRateMultipli
 
 ### The Sigil Shop
 
-Every droppable sigil is sold for coins at its price below. The shop is not part of the sigil slices: it will be replaced by the Deadman skull store, and no shop entry exists on ordinary worlds.
+The prices below are the sigils' values for the drop weights. There is no sigil shop in these slices: it will be replaced by the Deadman skull store, and no shop entry exists on ordinary worlds.
 
 ### Duplicates: cash them out
 

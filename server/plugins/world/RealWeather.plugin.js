@@ -30,7 +30,7 @@ function state() {
 }
 
 function send(player, force = false) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   const row = state();
   const key = `${row.shared}:${row.preset}`;
   if (!force && sent.get(player) === key) return;

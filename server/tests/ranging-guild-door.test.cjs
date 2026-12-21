@@ -1,9 +1,11 @@
 // Run after `yarn build`: node --test tests/ranging-guild-door.test.cjs
 // Wiki (Ranging Guild): 40 Ranged to enter, boostable; the doorman turns the rest away. The door is
 // a pass-through gate, so the doorway keeps an inviswall while it stands open and nothing can walk
-// or follow through it — the opener is carried across. The crossing follows three captures (229/02601,
-// 230/02966, 232/03142): from 2657,3439 to 2659,3437, corner to corner, with inactivepoordoor (1539) as
-// the open leaf and gate_open (67). Real engine: every plugin loaded, the real map door 11665 at
+// or follow through it. The crossing follows the rev 243 capture local 1003245 (six crossings, both
+// ways): the route ends beside the door, the next tick the opener walks onto the corner tile on their
+// side, and the tick after that the door swaps (inviswall + inactivepoordoor 1539), gate_open (67)
+// plays and they move the two tiles across at walk speed (a player-info walk, no exact_move); the door
+// is back three ticks later. Real engine: every plugin loaded, the real map door 11665 at
 // 2658,3438 through PluginManager.emitObjectInteraction.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -103,23 +105,58 @@ test("below 40 Ranged the door is refused and never opens", (t) => {
   assert.equal(f.p.getLocation().getX(), OUTSIDE[0], "the player stays outside");
 });
 
-test("40 Ranged opens the gate and is carried across", (t) => {
+test("40 Ranged steps onto the corner, then crosses with the swap and the sound", (t) => {
   const f = actor(t, OUTSIDE, 40);
   const event = openDoor(f);
   assert.equal(event.handled, true, "the pass-through gate takes the click");
-  assert.ok(f.sounds.includes(67), `gate_open plays on the click: ${f.sounds}`);
-  // 229/02601: gate_open at tick 65, the door swapped and the opener across at 67, the door back at 69.
-  assert.deepEqual(at(f), CORNER_OUTSIDE.slice(0, 2), "the opener waits on the corner tile");
-  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "the door is still shut on the click tick");
+  // 1003245 tick 5 click: arrival 2657,3438 at 6, step to 2657,3439 at 7, swap + sound + cross at 8, door back at 11.
+  assert.deepEqual(f.sounds, [], "no sound on the arrival tick");
+  assert.deepEqual(at(f), OUTSIDE.slice(0, 2), "not moved on the arrival tick");
   tick(f, 1);
-  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "and a tick later");
-  assert.deepEqual(at(f), CORNER_OUTSIDE.slice(0, 2), "held, not walking off");
+  assert.deepEqual(at(f), CORNER_OUTSIDE.slice(0, 2), "one walk step onto the corner tile");
+  assert.equal(f.p.getForceMovement?.() ?? null, null, "an ordinary step, not forced movement");
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "the door is still shut");
+  assert.deepEqual(f.sounds, [], "still no sound");
   tick(f, 1);
-  assert.ok(idsAt(DOOR.x, DOOR.y).includes(INVISWALL), "two ticks after the sound the doorway gets its blocker");
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(INVISWALL), "the doorway gets its blocker on the crossing tick");
   assert.ok(idsAt(2658, 3439).includes(OPEN_LEAF), "the open leaf is inactivepoordoor, as captured");
+  assert.deepEqual(f.sounds, [67], "gate_open with the swap");
+  assert.deepEqual(at(f), INSIDE.slice(0, 2), "across corner to corner in one tick");
+  assert.equal(f.p.getForceMovement?.() ?? null, null, "no exact_move");
+  assert.equal(f.p.getTemporaryMovementType(), 1, "the two-tile move is sent at walk speed");
+  assert.equal(f.p.getWalkingDirection(), core.Direction.SOUTH_EAST, "first step south-east");
+  assert.equal(f.p.getRunningDirection(), core.Direction.SOUTH_EAST, "second step south-east");
   tick(f, 2);
-  assert.deepEqual(at(f), INSIDE.slice(0, 2), "the opener crosses corner to corner, as captured");
-  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "the door is back two ticks after opening");
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(INVISWALL), "still open two ticks later");
+  tick(f, 1);
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "the door is back three ticks after opening");
+  assert.equal(idsAt(2658, 3439).includes(OPEN_LEAF), false, "the open leaf is gone");
+});
+
+test("leaving steps onto the inside corner and crosses back the same way", (t) => {
+  // 1003245 tick 13 click: arrival 2658,3437, step to 2659,3437, cross to 2657,3439 the tick after.
+  const f = actor(t, [2658, 3437, 0], 1);
+  openDoor(f);
+  tick(f, 1);
+  assert.deepEqual(at(f), INSIDE.slice(0, 2), "onto the inside corner");
+  tick(f, 1);
+  assert.deepEqual(at(f), CORNER_OUTSIDE.slice(0, 2), "across to the outside corner");
+  assert.equal(f.p.getWalkingDirection(), core.Direction.NORTH_WEST);
+  assert.equal(f.p.getRunningDirection(), core.Direction.NORTH_WEST);
+  assert.deepEqual(f.sounds, [67]);
+  tick(f, 3);
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "shut again");
+});
+
+test("moved off the corner before the crossing (a teleport mid-step), the door stays shut", (t) => {
+  const f = actor(t, OUTSIDE, 40);
+  openDoor(f);
+  tick(f, 1);
+  f.p.moveTo(new core.Location(2655, 3440, 0));
+  tick(f, 4);
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "never opened");
+  assert.deepEqual(f.sounds, [], "no sound");
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, "nothing left held");
 });
 
 test("a second click while the opener is held does not open the door again", (t) => {
@@ -159,7 +196,7 @@ test("the open leaf has no action, so nobody else opens it while it stands", (t)
   const actions = (ObjectDefinition.forId(OPEN_LEAF)?.getActions?.() ?? ObjectDefinition.forId(OPEN_LEAF)?.actions ?? []).filter(Boolean);
   assert.deepEqual(actions, [], "inactivepoordoor has no menu option");
   tick(first, 6);
-  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "the door is back two ticks later");
+  assert.ok(idsAt(DOOR.x, DOOR.y).includes(11665), "the door is back three ticks later");
 });
 
 test("a low-level follower cannot cross the open gate", (t) => {

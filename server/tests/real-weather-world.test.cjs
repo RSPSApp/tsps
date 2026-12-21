@@ -148,11 +148,11 @@ test("a player who logs in during an event gets the event's weather", (t) => {
   assert.deepEqual(p.weather, [{ shared: true, preset: "Storm" }]);
 });
 
-test("a bot is sent nothing", (t) => {
+test("a bot is sent the weather like any client", (t) => {
   const p = player(t, "weatherbot");
   p.isPlayerBot = () => true;
   login({ player: p });
-  assert.deepEqual(p.weather, []);
+  assert.deepEqual(p.weather, [{ shared: false, preset: "Automatic" }]);
 });
 
 test("late activation requests the current weather for the sender only", (t) => {

@@ -232,6 +232,8 @@ class HunllefFight {
     // Which of a Magic run's four attacks disables prayers; the fight opens with a Ranged run.
     this.disableAt = -1;
     this.tornadoes = [];
+    // Shots whose prayer is still to be read (prayerAtFire), read first thing in the next tick.
+    this.unread = [];
     this.floor = new Map();
     this.pattern = null;
     this.patterned = false;
@@ -303,6 +305,7 @@ class HunllefFight {
       this.stop();
       return false;
     }
+    this.readShots();
     this.ticks++;
     if (this.npc.getInteractingMobile?.() !== player) this.npc.setMobileInteraction?.(player);
     this.approach(player);
@@ -441,13 +444,31 @@ class HunllefFight {
    * Whether `style`'s protection prayer is up as this tick ends: what protects against an attack
    * made now (see the header). The fight acts before the players' turns (TaskManager runs first), so
    * it is read at the start of the next tick, before that tick's clicks, as core reads an NPC's
-   * attack in the victim's turn (CombatFactory.addPendingHit). A shot lands a tick on at the
-   * earliest, and this read was queued first, so `prayed` is set by then.
+   * attack in the victim's turn (CombatFactory.addPendingHit). The fight's tick reads it first of
+   * all (readShots), before anything of the fight's can turn prayers off (the Echo's orange
+   * tornadoes); the queued read only covers a tick the fight doesn't run. A shot lands a tick on at
+   * the earliest, after both, so `prayed` is set by then.
    */
   prayerAtFire(player, style) {
-    const shot = { prayed: false };
-    this.later(1, () => { shot.prayed = protects(player, style); });
+    let read = false;
+    const shot = {
+      prayed: false,
+      read: () => {
+        if (read) return;
+        read = true;
+        shot.prayed = protects(player, style);
+      },
+    };
+    this.unread.push(shot);
+    this.later(1, shot.read);
     return shot;
+  }
+
+  /** Reads the prayer of the shots fired last tick (prayerAtFire). */
+  readShots() {
+    const shots = this.unread;
+    this.unread = [];
+    for (const shot of shots) shot.read();
   }
 
   shoot(player, spotanim, start, end) {

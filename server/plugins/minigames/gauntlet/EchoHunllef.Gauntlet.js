@@ -38,7 +38,10 @@
  *   82 attacks whose prayer went up the tick after (31%), as on 26 of 78 with none up (33%), 11 of
  *   the 38 of those landing two ticks on included; on 3 of the 128 whose prayer went up on the
  *   attack's own tick (2%), as on 14 of 1,601 with it up throughout. Two shots landing two ticks on,
- *   whose prayer was down the tick between, hit 0 and 0, and 0 and 7.
+ *   whose prayer was down the tick between, hit 0 and 0, and 0 and 7. An orange tornado that turns
+ *   the prayer off the tick after doesn't undo it either: seven such attacks hit 6 at most (ticks
+ *   10723, 25700, 29041, 30834, 33132, 33298, 35529), so the fight reads its shots' prayer before
+ *   the tornadoes move.
  * - The floor starts 7 ticks into the fight, each pattern as the last one clears: crimson for 7
  *   (the first 8) then orange for 10 (the first 14) above two thirds of its hitpoints; 5 then 10
  *   above a third; 3 then 6 below. The patterns are live's (PATTERNS below). Orange hurts by armour
@@ -235,6 +238,8 @@ class EchoHunllefFight extends HunllefFight {
       return false;
     }
     this.ticks++;
+    // Last tick's shots read the prayer before an orange tornado can turn it off (prayerAtFire).
+    this.readShots();
     // The orange tornadoes step first; one added this tick starts walking the next.
     this.tickOrange(player);
     if (this.ticks === TRIPLE_PRAYER_TICK) {

@@ -2557,6 +2557,35 @@ test("Echo Hunllef: its shots read the protection prayer up as the attack's tick
   }
 });
 
+test("Echo Hunllef: an orange tornado that turns the prayer off the tick after an attack doesn't undo the attack's prayer (237/01158)", () => {
+  const { player, run, fight } = echoRun('EchoPrayerOrange');
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES;
+  try {
+    run.startBossPhase();
+    fight.nextAttack = Infinity; fight.nextPattern = Infinity; fight.nextSummon = Infinity;
+    while (fight.orange.length === 0) ticks(1);
+    fight.random = () => 0.999;
+    const tier = Hunllef.armourTier(player, fight.mode);
+    const [, tornadoMax] = Hunllef.TORNADO_DAMAGE.corrupted[tier];
+    const attack = (onTornado) => {
+      player.damage.length = 0;
+      player.prayers[missiles] = true;
+      fight.style = 'ranged';
+      fight.standardAttack(player);
+      if (onTornado) player.moveTo(fight.orange[0].npc.getLocation());
+      ticks(6);
+      return player.damage;
+    };
+    const prayed = fight.attackCap(true, tier, 'ranged');
+    assert.deepEqual(attack(false), [prayed, prayed], 'away from the tornado');
+    // Seven such attacks hit 6 at most (ticks 10723, 25700, 29041, 30834, 33132, 33298, 35529).
+    assert.deepEqual(attack(true), [tornadoMax, prayed, prayed], 'the tornado hurts and turns the prayer off, the shots stay prayed');
+    assert.equal(player.prayers[missiles], false, 'the tornado turned the prayer off');
+  } finally {
+    run.end('exit');
+  }
+});
+
 test('Echo Hunllef: the 4th Ranged attack is two times in three the inversion; it only hurts a praying player: up to 35, the same in prayer (237/01158: 178 of 269, 109 of 113)', () => {
   const { player, run, fight } = echoRun('EchoInvert');
   try {

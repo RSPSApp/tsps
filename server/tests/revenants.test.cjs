@@ -501,7 +501,7 @@ test("the freeze's Ice Barrage impact is on the ground; the revenant impact at h
 const Maledictus = require("../plugins/npcs/revenants/Maledictus.Revenants");
 const Avarice = require("../plugins/npcs/revenants/Avarice.Revenants");
 
-function maledictusHarness({ players = [] } = {}) {
+function maledictusHarness({ players = [], order = null } = {}) {
   const spawned = [];
   const ground = [];
   const surged = [];
@@ -523,12 +523,12 @@ function maledictusHarness({ players = [] } = {}) {
     },
     removeNpc() {},
     emitCustomEvent(name, event) {
-      if (name === "collection-log:obtain") obtains.push(event);
+      if (name === "collection-log:obtain") { obtains.push(event); order?.push(`log ${event.player.name} ${event.itemId}`); }
       if (name === "loot-tracker:add-npc") tracked.push(event);
-      if (name === "drops:received") received.push(event);
+      if (name === "drops:received") { received.push(event); order?.push(`valuable ${event.player.name}`); }
     },
   };
-  const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => surged.push(p.name) } });
+  const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => { surged.push(p.name); order?.push(`surge ${p.name}`); } } });
   return { m, spawned, ground, surged, obtains, tracked, places, received };
 }
 
@@ -676,8 +676,7 @@ test("maledictus loot: the rolls lie on the boss's centre tile, the supplies und
   const top = caver("top", new Location(3241, 10198, 0));
   const helper = caver("helper", new Location(3238, 10201, 0));
   const group = kill([{ player: helper, damage: 100 }, { player: top, damage: 900 }], [top, helper]);
-  assert.ok(!group.at("top").some(([, id]) => id === 24598), "no pack for the top damager");
-  assert.deepEqual(tile(group.at("top")), ["3241,10203"], "only the centre-tile loot");
+  assert.deepEqual(tile(group.at("top")), ["3241,10203"], "only the centre-tile loot, no pack under the top damager (a main-table roll can also be a restore)");
   assert.deepEqual(group.at("helper").map(([, id]) => id).slice(0, 1), [24598]);
   assert.equal(group.at("helper").length, 3);
   assert.deepEqual(tile(group.at("helper")), ["3238,10201"]);
@@ -715,6 +714,39 @@ test("maledictus announcements: the emblem or totem to the other players only, t
   assert.equal(group.received[0].player, top);
   assert.ok([21807, 21810].includes(group.received[0].drops[0].itemId));
   assert.ok(group.received[0].drops.length >= 2, "and its dragon rolls");
+});
+
+test("maledictus loot: the chat order is the surge line, the Valuable drop lines, the log lines, the packs, then the emblem or totem to the others", () => {
+  const spy = (p, order) => {
+    const send = p.sendMessage;
+    p.sendMessage = (m) => { send(m); if (/received a drop/.test(m)) order.push(`line ${p.name}: ${m.replace(/<[^>]*>/g, "")}`); };
+  };
+  const kind = (x) => (x.startsWith("line") ? (/Blighted/.test(x) ? "pack-line" : "unique-line") : x.split(" ")[0]);
+  // Alone: surge, Valuable, the log lines of the emblem or totem and each roll, then the pack (log, line, log, line).
+  const solo = caver("solo");
+  const soloOrder = [];
+  spy(solo, soloOrder);
+  const alone = maledictusHarness({ players: [solo], order: soloOrder });
+  const npcSolo = deadBoss([{ player: solo, damage: 900 }]);
+  alone.m.rememberDamagers({ npc: npcSolo });
+  alone.m.dropLoot({ npc: npcSolo });
+  const piles = alone.received[0].drops.length; // the emblem or totem and the rolls
+  assert.deepEqual(soloOrder.map(kind), ["surge", "valuable", ...Array(piles).fill("log"), "log", "pack-line", "log", "pack-line"]);
+  // With a helper: the helper hears of its own pack, and only then of the top damager's emblem or totem.
+  const top = caver("top");
+  const helper = caver("helper");
+  const groupOrder = [];
+  spy(top, groupOrder);
+  spy(helper, groupOrder);
+  const group = maledictusHarness({ players: [top, helper], order: groupOrder });
+  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
+  group.m.rememberDamagers({ npc });
+  group.m.dropLoot({ npc });
+  const n = group.received[0].drops.length;
+  assert.deepEqual(groupOrder.map(kind), ["surge", "valuable", ...Array(n).fill("log"),
+    "log", "pack-line", "pack-line", "log", "pack-line", "pack-line", "unique-line"], "the top damager's own piles are not announced to them");
+  assert.match(groupOrder.at(-1), /^line helper: top received a drop: Ancient (emblem|totem) \(Revenant maledictus\)$/);
+  assert.match(groupOrder.at(-2), /^line helper: helper received a drop: 2 x /);
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {
@@ -783,6 +815,17 @@ test("the amulet of avarice: +20% against revenants in the caves, and Forinthry 
   const outside = player({ amulet: item(ITEMS.AMULET_OF_AVARICE), at: new Location(3200, 3600, 0) });
   outside.getCombat = () => ({ getTarget: () => target });
   assert.equal(Avarice.boost(outside, 1000), 1000, "outside the caves");
+});
+
+test("Forinthry surge lines as captured: granted with the amulet, refused without (rev 235 03393, 03396; 03387, 03388)", () => {
+  const worn = player({ amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  Avarice.grant(worn);
+  assert.deepEqual(worn.messages, ["<col=006000>You feel the power of Forinthry Surge granting you additional strength against the revenants.</col>"]);
+  assert.ok(Avarice.surgeActive(worn));
+  const bare = player();
+  Avarice.grant(bare);
+  assert.deepEqual(bare.messages, ["<col=7f007f>You can't have Forinthry Surge without wearing an Amulet of Avarice</col>"]);
+  assert.ok(!Avarice.surgeActive(bare));
 });
 
 // Issue 8086: worn, both bracelets offer "Check" and "Toggle absorption" (cache params 451-452,

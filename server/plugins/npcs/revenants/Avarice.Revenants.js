@@ -29,9 +29,14 @@ function surgeActive(player) {
 }
 
 function grant(player) {
-  if (!wearsAvarice(player)) return;
+  if (!wearsAvarice(player)) {
+    // Captured when the maledictus dies under a player without the amulet (rsprox_transcripts/235/03387.txt, 03388.txt).
+    player.sendMessage("<col=7f007f>You can't have Forinthry Surge without wearing an Amulet of Avarice</col>");
+    return;
+  }
   player.setAttribute(SURGE_ATTRIBUTE, Date.now() + SURGE_MS);
-  player.sendMessage("<col=ef1020>You are empowered by the Forinthry surge.");
+  // Captured (rsprox_transcripts/235/03393.txt, 03396.txt). No recording shows it granted while a surge is already active.
+  player.sendMessage("<col=006000>You feel the power of Forinthry Surge granting you additional strength against the revenants.</col>");
 }
 
 /** Whether the amulet's bonus applies: worn, in the caves, against a revenant. */

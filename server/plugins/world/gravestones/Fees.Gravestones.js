@@ -25,6 +25,15 @@ const BANDS = [
 const FEE_CAP = 500000;
 const OFFICE_PERCENT = 5;
 
+/**
+ * Breakables live leaves free although their repair cost is 100,000 or more, so their repair cost is
+ * not their worth: Void knight gloves (120,000; Items Kept on Death 228/02286 and 237/04030, while
+ * elite void and the void helms in the same lists are charged) and the Assembler max cape (240,000;
+ * 231/02979), each with its (l) form. No rule over the repair costs fits them: a dragon defender at
+ * 240,000 and the void helms at 160,000 are charged.
+ */
+const REPAIR_COST_NOT_WORTH = new Set([8842, 24182, 21898, 24135]);
+
 function discount(fee, iron) {
   return iron ? Math.floor(fee / 2) : fee;
 }
@@ -46,7 +55,7 @@ function feeValue(id) {
 function untradeableValue(id, definition) {
   let worth = Common.value(id);
   const repair = { itemId: id, cost: null };
-  Common.api().emitCustomEvent("broken-items:repair-cost", repair);
+  if (!REPAIR_COST_NOT_WORTH.has(id)) Common.api().emitCustomEvent("broken-items:repair-cost", repair);
   if (repair.cost > worth) worth = repair.cost;
   const parts = definition.getDeathComponents?.() ?? [];
   if (parts.length > 0) {

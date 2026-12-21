@@ -80,19 +80,20 @@ const YAMA_940003 = [
   [22947, 1], // Rada's blessing 4
 ];
 
+// The recording's account mode is not recorded (its login burst is cut), so the fee is checked for each mode.
 test("243/940003: live charges an infernal cape, a fighter torso and a dragon defender, as ours now does", (t) => {
-  const player = account(t, "ironman");
+  const player = account(t);
   die(t, player, YAMA_940003);
   assert.equal(graveOf(player).items.length, 8);
   // Live: gravestone_feethreshold_under100k = 8 (t485), seven paid slots. Ours charged four of them.
   assert.equal(paidSlots(player), 7);
-  assert.equal(Grave.fee(player), 3500, "seven paid items at 1,000 each, halved for an Ironman");
+  assert.equal(Grave.fee(player), 7000, "seven paid items at 1,000 each");
 });
 
-test("the same death: a normal account pays the full fee, an Ultimate Ironman has no grave", (t) => {
-  const normal = account(t);
-  die(t, normal, YAMA_940003);
-  assert.equal(Grave.fee(normal), 7000);
+test("the same death: an Ironman would pay half, an Ultimate Ironman has no grave", (t) => {
+  const ironman = account(t, "ironman");
+  die(t, ironman, YAMA_940003);
+  assert.equal(Grave.fee(ironman), 3500);
   const ultimate = account(t, "ultimate");
   const floor = die(t, ultimate, YAMA_940003);
   assert.equal(graveOf(ultimate), undefined);
@@ -101,6 +102,8 @@ test("the same death: a normal account pays the full fee, an Ultimate Ironman ha
 
 // 243/930009 lost 13 prayer potions; one is carried here so the rest fits an inventory (potions go to the supply pile).
 test("243/930009 t1152 and 237/01196 t963: the breakables in them are paid for", (t) => {
+  // Neither account's mode is recorded. Both live fees are half a sum of full bands (403,000 and 222,000),
+  // as an Ironman's is, so they are compared with Ironmen here.
   const colosseum = account(t, "ironman");
   die(t, colosseum, [
     [1478, 1], [23983, 1], [12697, 1], [169, 1], [29796, 1], [2434, 1], [3028, 1], [13441, 3], [10925, 1], [27281, 1],
@@ -114,7 +117,7 @@ test("243/930009 t1152 and 237/01196 t963: the breakables in them are paid for",
     [12791, 1], [23946, 1], [995, 13276527], [27729, 1], [21295, 1], [24780, 1], [12006, 1], [21736, 1], [30384, 1],
   ]);
   assert.ok(Fees.isPaid(21295), "the infernal cape is paid for");
-  // Live charged 201,500 and 111,000 (Ironmen); ours is lower still: docs/gravestones.md, "Item values".
+  // Live charged 201,500 and 111,000; ours is lower still: docs/gravestones.md, "Item values".
   assert.ok(Grave.fee(colosseum) < 201500 && Grave.fee(leagues) < 111000);
 });
 
@@ -143,4 +146,15 @@ test("243/924000 t69: Death's Office charges the breakables as live; Barrows glo
 
 test("234/03276 t6354: an Ironman pays Death's Office 6,000 for a dragon defender", () => {
   assert.equal(Fees.officeFee(12954, true), 6000);
+});
+
+test("breakables live leaves free stay free; the infernal max cape players wear is priced", () => {
+  // Items Kept on Death sends these to the grave free: Void knight gloves (228/02286, 237/04030) and the
+  // Assembler max cape (231/02979), with their (l) forms. Their repair costs are 120,000 and 240,000.
+  for (const id of [8842, 24182, 21898, 24135]) assert.equal(Fees.isPaid(id), false, "free: " + id);
+  // 224/01463 charges 21285 1,000; 21284 is the cape's options-less dummy that shares its name.
+  assert.equal(Fees.feeValue(21285), 225000, "Infernal max cape at its repair cost");
+  assert.equal(Fees.graveFee([{ id: 21285, amount: 1 }], false), 1000);
+  // The void helms and elite void in the same Items Kept on Death lists stay charged.
+  for (const id of [11663, 11664, 11665, 13072, 13073]) assert.equal(Fees.isPaid(id), true, "paid: " + id);
 });

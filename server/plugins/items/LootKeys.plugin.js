@@ -2,7 +2,6 @@ const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemI
 const { ItemOnGroundManager } = require("../../src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
-const { SkullType } = require("../../src/main/typescript/elvarg/game/model/SkullType");
 const { ItemDefinition } = require("../../src/main/typescript/elvarg/game/definition/ItemDefinition");
 const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/impl/Bank");
 const Food = require("./Food.plugin");
@@ -47,20 +46,18 @@ const setLootKeysEnabled = (player, enabled) => {
   player?.setAttribute?.(ENABLED_ATTRIBUTE, enabled === true);
 };
 const countKeys = (player) => (player?.getInventory?.()?.getValidItems?.() ?? []).filter(isLootKey).length;
-const lootKeySkullByPlayer = new WeakMap();
 let pluginApi;
 
 function initialize(api) {
   pluginApi = api;
 }
 
+/** Draws the keys on the player's skull. A risk skull or the Fight Pits champion's stays; the keys are drawn once it goes. */
 function syncLootKeySkull(player) {
+  if (player?.hasFixedSkullIcon?.()) return;
   const keyCount = countKeys(player);
-  const base = player?.getSkullType?.() === SkullType.FORINTHRY_SURGE ? SURGE_KEY_SKULL_ICON_BASE : LOOT_KEY_SKULL_ICON_BASE;
-  const icon = keyCount ? base + keyCount : null;
-  if (lootKeySkullByPlayer.get(player) === icon) return;
-  lootKeySkullByPlayer.set(player, icon);
-  player?.setSkullIconOverride?.(icon);
+  const surged = keyCount > 0 && player.getSkullType?.() === pluginApi?.core?.SkullType.FORINTHRY_SURGE;
+  player?.setSkullIconOverride?.(keyCount ? (surged ? SURGE_KEY_SKULL_ICON_BASE : LOOT_KEY_SKULL_ICON_BASE) + keyCount : null);
 }
 
 function getSettings(player) {
@@ -556,7 +553,7 @@ module.exports = {
     api.onPlayerLogin(({ player }) => syncLootKeySkull(player));
     // ponytail: scan the 28-slot inventory per tick; use inventory-change hooks if this becomes hot.
     api.onPlayerProcess(({ player }) => syncLootKeySkull(player));
-    api.onPlayerLogout(({ player }) => lootKeySkullByPlayer.delete(player));
+    api.onCustomEvent("forinthry-surge:skull-changed", ({ player }) => syncLootKeySkull(player));
 
     api.onPlayerDefeated((event) => { warnedAtKeyLimit.delete(event.victim); createLootKey(event); });
     // A key never takes a kept slot: the death drop hands it over, and a kept copy would come back to the victim too.

@@ -161,17 +161,62 @@ test("loot keys are drawn on the surge's skull, and on the ordinary one after it
   Avarice.grant(p);
   for (const [keys, surged, ordinary] of [[1, 15, 8], [2, 16, 9], [3, 17, 10], [4, 18, 11], [5, 19, 12]]) {
     holdKeys(p, keys);
-    if (!Avarice.surgeActive(p)) Avarice.grant(p);
-    tick(p);
+    if (!Avarice.surgeActive(p)) {
+      tick(p);
+      Avarice.grant(p);
+      assert.equal(p.getHeadSkullIcon(), surged, `${keys} as the surge is granted`);
+    }
     assert.equal(redraw(p), surged, `${keys} with the surge`);
     t.mock.timers.tick(30 * MINUTE);
-    tick(p);
-    assert.equal(redraw(p), ordinary, `${keys} without`);
+    p.messages.length = 0;
+    assert.equal(redraw(p), ordinary, `${keys} without, on the tick it is lost`);
+    assert.deepEqual(surgeLines(p), [LOST]);
   }
   Avarice.grant(p);
   tick(p);
   holdKeys(p, 0);
   assert.equal(redraw(p), SURGE, "the last key gone");
+});
+
+test("a champion's or a risk skull stays as the surge ends or the keys change, and the keys are drawn once it goes", (t) => {
+  const FightPits = require("../plugins/minigames/TzhaarFightPits.plugin")._test;
+  const champion = wearer(t);
+  holdKeys(champion, 2);
+  Avarice.grant(champion);
+  tick(champion);
+  FightPits.endGame(champion);
+  assert.equal(redraw(champion), RED, "the champion's skull is drawn like a red one");
+  t.mock.timers.tick(30 * MINUTE);
+  assert.equal(redraw(champion), RED, "the surge ran out");
+  Avarice.grant(champion);
+  wear(champion, null);
+  assert.equal(redraw(champion), RED, "the amulet came off");
+  holdKeys(champion, 3);
+  assert.equal(redraw(champion), RED, "another key");
+  assert.ok(FightPits.isChampion(champion));
+
+  const p = wearer(t);
+  holdKeys(p, 1);
+  Avarice.grant(p);
+  p.setSkullIconOverride(29, true); // Daimon's Crater's risk skull
+  assert.equal(redraw(p), 29);
+  p.setSkullIconOverride(null); // leaving it
+  assert.equal(redraw(p), 15);
+});
+
+test("::skull on a surged player changes nothing and says nothing; ::redskull still turns it red", (t) => {
+  const { skullAtLeast } = require("../plugins/commands/PlayerCommands.plugin")._test;
+  const { SkullType } = core;
+  const p = wearer(t);
+  Avarice.grant(p);
+  tick(p);
+  p.messages.length = 0;
+  p.getUpdateFlag().reset();
+  const timer = p.getSkullTimer();
+  skullAtLeast(p, SkullType.WHITE_SKULL, 300);
+  assert.deepEqual([p.getHeadSkullIcon(), p.getSkullTimer(), p.messages.length, redrawn(p)], [SURGE, timer, 0, false]);
+  skullAtLeast(p, SkullType.RED_SKULL, 60 * 30);
+  assert.equal(redraw(p), RED);
 });
 
 test("the icons used are drawn in the cache's headicons_pk", () => {
@@ -196,8 +241,12 @@ test("a login with the surge still running shows its skull; one after it ran out
   assert.equal(p.getHeadSkullIcon(), SURGE);
   t.mock.timers.tick(31 * MINUTE);
   p.setSkullType(SkullType.WHITE_SKULL);
+  p.messages.length = 0;
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
   assert.equal(p.getHeadSkullIcon(), WHITE);
+  tick(p);
+  assert.deepEqual(surgeLines(p), [], "one long gone, as old saves hold, isn't announced");
+  assert.equal(p.getAttribute(Avarice.SURGE_ATTRIBUTE), undefined);
 });
 
 test("other skulls: red stays red, and one drawn over the surge's gives it back", (t) => {

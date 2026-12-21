@@ -22,6 +22,7 @@ const SURGE_WARNINGS = [1, 2, 5];
 const surgeLeft = new WeakMap();
 
 let core = null;
+let emitCustomEvent = null;
 
 function asPlayer(entity) {
   return entity?.isPlayer?.() ? entity.getAsPlayer() : null;
@@ -54,6 +55,7 @@ function showSurgeSkull(player, surged) {
   if (player.getSkullType() !== from) return;
   player.setSkullType(to);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+  emitCustomEvent("forinthry-surge:skull-changed", { player }); // LootKeys draws its keys on the new one
 }
 
 /**
@@ -80,6 +82,12 @@ function keepSurge({ player }) {
     player.sendMessage("<col=7f007f>You have lost your Forinthry Surge.</col>");
   }
   showSurgeSkull(player, surged);
+}
+
+/** A surge that ran out while logged out ends without a word: saves from before it was cleared hold one long gone. */
+function restoreSurge({ player }) {
+  if (player.getAttribute(SURGE_ATTRIBUTE) && !surgeActive(player)) player.setAttribute(SURGE_ATTRIBUTE, undefined);
+  keepSurge({ player });
 }
 
 /** Whether the amulet's bonus applies: worn, in the caves, against a revenant. */
@@ -110,6 +118,7 @@ function keepSkulled({ player }) {
 
 module.exports = function attachAvarice(api) {
   core = api.core;
+  emitCustomEvent = api.emitCustomEvent;
   api.persistAttribute(SURGE_ATTRIBUTE);
   for (const style of ["Melee", "Ranged", "Magic"]) {
     api[`register${style}AttackAccuracyModifier`](boost);
@@ -117,7 +126,7 @@ module.exports = function attachAvarice(api) {
   }
   api.onPlayerProcess(keepSkulled);
   api.onPlayerProcess(keepSurge);
-  api.onPlayerLogin(keepSurge);
+  api.onPlayerLogin(restoreSurge);
   api.onCustomEvent("equipment:changed", keepSurge);
   // Wiki (Amulet of avarice): "The effects of the amulet do not stack with the Slayer helmet (i)": like a salve, it
   // stands in for the helmet's on-task bonus against revenants.

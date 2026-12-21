@@ -430,3 +430,37 @@ test("a dead member with an escape crystal out at any tick of a wipe has their i
     assertOutside(comeBack(name), { stored: true }, `${passed} ticks in`);
   }
 });
+
+test("the party details screen leaves members inside the raid alone", (t) => {
+  const Lobby = require("../plugins/minigames/tob/Lobby.TheatreOfBlood");
+  const { raid, players: [inside, waiting] } = party(t, "normal", 2, { waiting: 1 });
+  const group = raid.party;
+  // First in party order, as once the members ahead of them have resigned.
+  group.members = [waiting, inside];
+  const states = [];
+  t.mock.method(inside.getPacketSender(), "sendVarbit", (id, value) => { if (id === Shared.VARBIT.PARTY_STATE) states.push(value); return inside.getPacketSender(); });
+  const lines = [];
+  t.mock.method(inside, "sendMessage", (line) => lines.push(line));
+  waiting.setAttribute(Lobby.ATTR.VIEWING, group.id);
+  const click = (slot) => Lobby.clickInformation({ player: waiting, slot });
+  click(7 + 1); // Remove the member inside.
+  click(2); // Unblock.
+  assert.ok(Raid.raidOf(inside) === raid && group.has(inside), "still in the raid and the party");
+  assert.deepEqual(lines, []);
+  assert.deepEqual(states, [], "the raid's HUD stays");
+});
+
+test("a raid waits for a death under way before it fails", async (t) => {
+  const { raid, players: [first, second] } = party(t, "normal", 2);
+  const name = first.getUsername();
+  fight(raid, [first, second]);
+  kill(raid, first);
+  kill(raid, second);
+  first.setHitpoints(0);
+  ticks(2);
+  assert.equal(first.isDyingReturn(), true, "dying again in the jail");
+  ticks(12);
+  assert.equal(closed(raid), true);
+  await logout(first);
+  assertOutside(comeBack(name), { stored: true }, "the one who was dying");
+});

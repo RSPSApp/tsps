@@ -842,6 +842,11 @@ class Raid {
     Shared.later(this, WIPE_DELAY, () => {
       const waiting = this.fightMembers();
       if (this.over || waiting.length === 0 || waiting.some((player) => !this.member(player).jailed)) return;
+      // A death still under way finishes first.
+      if (waiting.some((player) => player.isDyingReturn?.())) {
+        this.checkWipe();
+        return;
+      }
       if (this.isEntry) this.retryRoom();
       else this.fail();
     });

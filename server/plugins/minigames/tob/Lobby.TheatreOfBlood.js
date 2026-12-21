@@ -85,7 +85,8 @@ function refreshHud(player) {
 function refreshParty(party, deferHudFor = null) {
   if (!party) return;
   for (const member of party.members) {
-    if (member !== deferHudFor) refreshHud(member);
+    // The members of a running raid have its HUD instead.
+    if (member !== deferHudFor && !party.raid?.players.includes(member)) refreshHud(member);
     if (isViewing(member, party)) openInformation(member, party);
   }
   for (const applicant of party.applicants) {
@@ -131,8 +132,7 @@ function leaveParty(player, { leftLobby = false } = {}) {
   // Varp 1740 (tob_mycontroller) goes back to -1 right after, as the normal-world disbands do
   // (224/01429 tick 156, 224/01430 tick 22, 224/01431 tick 14).
   player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
-  // The members of a raid have its own HUD.
-  if (!raid) refreshParty(party);
+  refreshParty(party);
   if (!leftLobby) refreshHud(player);
 }
 
@@ -453,6 +453,11 @@ function clickInformation(event) {
     }
     if (member === player) {
       primaryAction(player, party);
+      return;
+    }
+    // While the raid runs, only a member who hasn't gone in can be removed.
+    if (party.raid?.isInside(member)) {
+      openInformation(player, party);
       return;
     }
     member.sendMessage("You have been removed from the party.");

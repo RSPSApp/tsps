@@ -236,6 +236,8 @@ A barrier of a room the party has already left lets anyone through.
 - A member who never went in leaves the raid by logging out, by the notice board or by leaving Ver Sinhaza, and simply leaves the raid when it ends, keeping their place, hitpoints and fight (ours).
 - Each room is started by the party's leader; while the leader is logged out, by the next member inside in party order, and the leader leads again on returning (ours: recordings show "Your leader, …, must go first." but never a leader away).
 - Back in the jail with nobody left fighting, the wipe follows (ours).
+- While the raid runs, the party details screen can only remove a member who hasn't gone in, and its buttons leave the raid's HUD in place.
+- A wipe waits for a death still under way to finish (ours).
 
 **Teleports** are blocked, except for spectators and by escape crystal.
 

@@ -112,7 +112,7 @@ function died({ player, killer, skulled }) {
   const cost = deathCost(player, skulled);
   if (cost <= 0 || !core.PlayerDeathTask.allowsLoot(player, killer, core.ItemIdentifiers.COINS)) return;
   player.setAttribute(COFFER_ATTRIBUTE, balance(player) - cost);
-  killer.getInventory().forceAdd(killer, new core.Item(core.ItemIdentifiers.COINS, cost));
+  core.PlayerDeathTask.giveKiller(killer, new core.Item(core.ItemIdentifiers.COINS, cost));
 }
 
 function cofferLine(request) {

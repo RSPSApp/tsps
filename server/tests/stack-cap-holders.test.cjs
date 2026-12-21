@@ -88,7 +88,7 @@ async function npcOption(t, f, id, option) {
 }
 
 const heldRunes = (f, attribute) => (f.p.getAttribute(attribute)?.items ?? [])
-  .reduce((sum, [id, amount]) => sum + (id === I.DEATH_RUNE ? amount : 0), 0);
+  .map((entry) => (Array.isArray(entry) ? entry : [entry?.id, entry?.amount])).reduce((sum, [id, amount]) => sum + (id === I.DEATH_RUNE ? amount : 0), 0);
 
 function holderCases(name, attribute, collect, extra = {}) {
   test(`${name}: what a stack can't hold stays with the holder`, async (t) => {
@@ -140,7 +140,8 @@ function metaCases(name, attribute, collect, extra = {}) {
     await collect(t, f);
     assert.equal(f.inv.getAmount(I.DEATH_RUNE), MAX_STACK_AMOUNT, "the stack fills");
     assert.equal(heldRunes(f, attribute), STORED - 5, "the holder keeps the rest");
-    assert.deepEqual(f.p.getAttribute(attribute).items[0][2], META, "with its meta");
+    const [left] = f.p.getAttribute(attribute).items;
+    assert.deepEqual(Array.isArray(left) ? left[2] : left.meta, META, "with its meta");
 
     const full = actor(t);
     for (let slot = 0; slot < 28; slot++) full.inv.setItem(slot, new core.Item(I.BRONZE_BAR, 1));

@@ -20,7 +20,7 @@ const PHOSANI_DEATHS_ATTRIBUTE = "nightmare:phosani-deaths";
 const SKIP_WARNING_ATTRIBUTE = "nightmare:skip-warning";
 const PHOSANI_SKIP_WARNING_ATTRIBUTE = "nightmare:phosani-skip-warning";
 const SKIP_LEAVE_WARNING_ATTRIBUTE = "nightmare:skip-leave-warning";
-/** What Shura or Sister Senga hold from a death in the dream: { holder, items: [[id, amount]] }. */
+/** What Shura or Sister Senga hold from a death in the dream: { holder, items, paid } (Retrieval.Nightmare). */
 const HELD_ITEMS_ATTRIBUTE = "nightmare:held-items";
 /** Sister Senga's introduction has been heard. */
 const PHOSANI_INTRO_ATTRIBUTE = "nightmare:phosani-intro";

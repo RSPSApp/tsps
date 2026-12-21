@@ -252,7 +252,7 @@ function queueDrop(event) {
 
 function giveKey(killer, key, location) {
   const receivedKey = LootKeys.reindexKey(key, LootKeys.countKeys(killer));
-  if (killer.getInventory().getFreeSlots() > 0) {
+  if (!killer.hasLeftWorld?.() && killer.getInventory().getFreeSlots() > 0) {
     killer.getInventory().addItem(receivedKey);
     syncLootKeySkull(killer);
     return true;

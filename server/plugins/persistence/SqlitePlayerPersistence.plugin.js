@@ -208,7 +208,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
    * here, on the tick: the writer thread validates and stores it.
    */
   save(player, reason = "save") {
-    if (!player || !player.getUsername()) {
+    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
       return;
     }
 

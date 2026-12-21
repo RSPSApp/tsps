@@ -12,8 +12,10 @@
  *   tile, not the death's), left null without a grave.
  * - `gravestones:expire` { player }: the grave collapses now (Death collecting it early).
  * - `gravestones:forfeit` { player }: the grave and Death's Office's items are destroyed.
- * - `gravestones:pay-fee` { player, amount, office } -> source ("coffer", "inventory", "bank" or
- *   null), message: the death-fee payment, Coffer first.
+ * - `gravestones:pay-fee` { player, amount, office } -> source, message, lines: the death-fee payment. For a retrieval
+ *   service, `amount` comes from the first source that covers it ("coffer", "inventory" or "bank", else null), so a
+ *   service asks once for each source's part. With `office`, Death's Office's fee: every source that pays its part, the
+ *   stored coins included ("office", or null when they can't), and `lines` has all the lines.
  * - `gravestones:fee` { player, items } -> fee: what a grave of these { id, amount } would cost.
  * - `gravestones:office-take` { player, slot, count } -> taken: moves up to `count` of an office
  *   stack into the inventory, as far as it fits.
@@ -81,8 +83,18 @@ function forfeit({ player }) {
 
 function payFee(request) {
   const { player, amount, office } = request;
-  request.source = Fees.pay(player, amount);
-  request.message = request.source && amount > 0 ? Fees.paymentMessage(request.source, amount, office) : null;
+  Object.assign(request, { source: null, message: null, lines: [] });
+  if (amount <= 0) {
+    request.source = "free";
+  } else if (office) {
+    const paid = Fees.pay(player, amount, { stored: Storage.office(player), office });
+    if (!paid) return;
+    Storage.setOffice(player, paid.stored);
+    Object.assign(request, { source: "office", message: paid.lines.at(-1), lines: paid.lines });
+  } else {
+    const paid = Fees.payFromOne(player, amount);
+    if (paid) Object.assign(request, paid, { lines: [paid.message] });
+  }
 }
 
 function officeTake(request) {

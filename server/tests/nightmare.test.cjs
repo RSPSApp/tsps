@@ -2,24 +2,24 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
+require("../dist/Server").Server.installProductionPathResolver();
 const Common = require("../plugins/bosses/nightmare/Common.Nightmare");
 
-const hooks = { custom: {}, npc: {}, drop: null, condition: null, buttons: {} };
-const COMPONENTS = { "gravestone_retrieval:items": 602 << 16 | 3, "gravestone_retrieval:button": 602 << 16 | 6, "gravestone_retrieval:discard": 602 << 16 | 14, "toplevel_osrs_stretch:mainmodal": 161 << 16 | 16 };
+const hooks = { custom: {}, npc: {}, condition: null };
 const achievementEvents = [];
 const fakeApi = {
   core: {
     Item: class { constructor(id, amount, meta) { this.id = id; this.amount = amount; this.meta = meta; } },
     ItemDefinition: { forId: (id) => ({ isStackable: () => id === 995, getGrandExchangeValue: () => 0 }) },
-    CacheDefinitions: { getComponentId: (name) => COMPONENTS[name], getVarpId: (name) => (name === "if1" ? 261 : 262) },
+    CacheDefinitions: { getComponentId: () => -1, getVarpId: () => -1, getVarbitId: () => -1 },
     examineItem() {},
   },
   persistAttribute() {},
-  onPlayerDeathItemDrop(handler) { hooks.drop = handler; },
-  onPlayerDeathDrops(handler) { hooks.deathDrops = handler; },
+  onPlayerDeathDrops() {},
+  onPlayerLogin() {},
   onNpcsInteraction(names, actions) { for (const name of names) hooks.npc[name] = actions; },
   onNpcDialogueCondition(handler) { hooks.condition = handler; },
-  onInterfaceActionButton(component, handler) { hooks.buttons[component] = handler; },
+  onInterfaceActionButton() {},
   onCustomEvent(name, handler) { (hooks.custom[name] ??= []).push(handler); },
   emitCustomEvent(name, event) {
     if (name === "combat-achievements:complete") achievementEvents.push(event);
@@ -41,22 +41,6 @@ const CombatAchievements = require("../plugins/bosses/nightmare/CombatAchievemen
 const Dream = require("../plugins/bosses/nightmare/Dream.Nightmare");
 const Retrieval = require("../plugins/bosses/nightmare/Retrieval.Nightmare");
 Retrieval.attachRetrieval(fakeApi);
-// The shared fee contract (Gravestones' in the game): paid from the inventory here.
-fakeApi.onCustomEvent("gravestones:pay-fee", (request) => {
-  const { coins } = request.player;
-  if (coins.amount < request.amount) return;
-  coins.amount -= request.amount;
-  request.source = "inventory";
-  request.message = `Payment has been taken from your inventory: ${request.amount.toLocaleString("en-GB")} x Coins`;
-});
-
-/** Collect on a keeper, then the Item Retrieval Service's button twice: pay, then take. */
-function collectAll(player, name, id) {
-  hooks.npc[name].Collect({ player, definition: { getName: () => name, getId: () => id } });
-  assert.equal(player.open.has(602), true, "Collect opens the Item Retrieval Service (602)");
-  hooks.buttons[COMPONENTS["gravestone_retrieval:button"]]({ player });
-  hooks.buttons[COMPONENTS["gravestone_retrieval:button"]]({ player });
-}
 
 function fakePlayer() {
   const store = new Map();
@@ -241,61 +225,12 @@ test("the captured spore layouts and sleepwalker tiles are on the arena floor", 
   for (const lane of Common.data.surge.lanes) assert.equal(lane.length, 2);
 });
 
-test("a death in a dream leaves the items with its keeper, for 60,000 coins", () => {
+// The deaths, the fee and the interface are in hydra-guardians-retrieval.test.cjs, with the real engine.
+test("only the keeper who holds the items says so", () => {
   const player = fakePlayer();
-  const dream = { phosani: false, players: new Set([player]) };
-  const original = Dream.dreamOf;
-  Dream.dreamOf = (who) => (who === player ? dream : null);
-  try {
-    const event = { player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, handled: false };
-    hooks.drop(event);
-    assert.equal(event.handled, true);
-  } finally {
-    Dream.dreamOf = original;
-  }
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).holder, "shura");
+  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, { holder: "shura", items: [[4151, 1]], paid: false });
   assert.equal(hooks.condition({ player, definition: { getName: () => "Shura" }, text: "If the player has items in Shura's collection:" }), true);
   assert.equal(hooks.condition({ player, definition: { getName: () => "Sister Senga" }, text: "If the player has items in Sister Senga's collection:" }), false);
-  collectAll(player, "Shura", 9414);
-  assert.deepEqual(player.added, [[4151, 1]]);
-  assert.equal(player.coins.amount, 40_000);
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
-  assert.equal(player.configs.get(261), -1, "if1 clears once Shura holds nothing");
-});
-
-test("a second dream death loses the first death's items: the keeper holds only the new death's, fee due again, meta kept", () => {
-  const player = fakePlayer();
-  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, { holder: "shura", items: [[385, 5]], paid: true });
-  const dream = { phosani: false, players: new Set([player]) };
-  const original = Dream.dreamOf;
-  Dream.dreamOf = (who) => (who === player ? dream : null);
-  const death = {};
-  try {
-    hooks.drop({ player, location: death, shouldDropItems: true, item: { getId: () => 6585, getAmount: () => 1, getMeta: () => ({ charges: 30000 }) }, dropEligible: true, handled: false });
-    hooks.drop({ player, location: death, shouldDropItems: true, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, handled: false });
-    hooks.deathDrops({ player, location: death, items: [], untradeables: [] });
-  } finally {
-    Dream.dreamOf = original;
-  }
-  assert.deepEqual(player.messages, ["Your items left with Shura have been lost."], "said once, for the earlier lot");
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).paid, false);
-  collectAll(player, "Shura", 9414);
-  assert.equal(player.coins.amount, 40_000, "the fee is taken for the new lot");
-  assert.deepEqual(player.added, [[6585, 1, { charges: 30000 }], [4151, 1]], "the same death's items stay together; the first death's food is gone");
-});
-
-test("a dream death that loses nothing still loses the earlier lot", () => {
-  const player = fakePlayer();
-  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, { holder: "senga", items: [[385, 5]], paid: false });
-  const original = Dream.dreamOf;
-  Dream.dreamOf = (who) => (who === player ? { phosani: true, players: new Set([player]) } : null);
-  try {
-    hooks.deathDrops({ player, location: {}, items: [], untradeables: [] });
-  } finally {
-    Dream.dreamOf = original;
-  }
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
-  assert.deepEqual(player.messages, ["Your items left with Sister Senga have been lost."]);
 });
 
 test("Sister Senga's introduction never leaves an action mid-chain, and sets its varbits in order", () => {

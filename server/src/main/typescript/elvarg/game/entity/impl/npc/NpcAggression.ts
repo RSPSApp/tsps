@@ -112,6 +112,8 @@ export class NpcAggression {
                 // Ordinary NPCs keep their target until combat ends.
                 continue;
             }
+            // Ours: one retreating from a player hunts nobody until the retreat ends (docs/npc-retreat.md).
+            if (npc.getMovementCoordinator().getRetreatTarget() != null) continue;
 
             if (rule !== true && !liftsCombatLevel && !npc.isAggressiveTo(player)) {
                 // Ensure the NPC can be aggressive to this player.

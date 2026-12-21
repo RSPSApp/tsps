@@ -430,6 +430,8 @@ export class NPC extends Mobile {
                     this.getFollowing() === interactingMobile
                     || this.getCombatFollowing() === interactingMobile
                     || this.getCombat().getTarget() === interactingMobile
+                    // A retreat faces the player it steps away from (rsprox 241/1001421 t7250-7262).
+                    || this.movementCoordinator.getRetreatTarget() === interactingMobile
                     || this.hasFlag("interaction:keep")
                     || heldByDialogue;
                 const targetUnregistered =

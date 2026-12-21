@@ -256,7 +256,7 @@ function removeImbueOnDeath(event, itemOnGroundManager) {
   const coins = new Item(COINS, IMBUE_COST);
   const killer = event.killer;
   if (killer && killer !== event.player && killer.isPlayer?.() === true && killer.getInventory) {
-    if (PlayerDeathTask.lootOwner(event.player, killer) === killer) killer.getInventory().forceAdd(killer, coins);
+    if (PlayerDeathTask.lootOwner(event.player, killer) === killer) PlayerDeathTask.giveKiller(killer, coins);
     else itemOnGroundManager.registerLocation(event.player, coins, event.location);
     return;
   }

@@ -148,7 +148,15 @@ function tetherSite(event) {
   tethers.untether(player);
   if (site.broken) return true;
   if (!hasRope(player)) {
-    player.sendMessage(`You need a rope to tether yourself to the ${site.data.kind}.`);
+    // Live rev 243 capture ac6a503575c8445fb84175431d244b4b@4187: sends both gamemessage and
+    // OBJECTBOX_DOUBLE (interface 11) with Rope (954) and Spirit angler headband (25592).
+    player.sendMessage(`You need a rope or must be wearing a complete Spirit Angler outfit to tether yourself to the ${site.data.kind}.`);
+    Shared.doubleItemStatement(
+      player,
+      ITEM.ROPE,
+      Shared.core().ItemIdentifiers.SPIRIT_ANGLER_HEADBAND,
+      `You need a rope or must be wearing a complete Spirit<br>Angler outfit to tether yourself to the ${site.data.kind}.`,
+    );
     return true;
   }
   tethers.tether(player, site);

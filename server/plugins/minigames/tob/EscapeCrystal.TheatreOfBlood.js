@@ -8,7 +8,7 @@
  * - Auto-afk arms it: on taking any hit (zeros too) after the configured inactivity (2-300 seconds),
  *   or right after logging in, it teleports the player out. It never fires while moving.
  * - Worn and configured for it, it acts as a ring of life.
- * - Logging out in the raid with one in the inventory uses it up, and the player comes back
+ * - Logging out alive in the raid with one in the inventory uses it up, and the player comes back
  *   outside the raid (Raid.returnAfterLogout).
  * Cache: varbits teleport_crystal_afk_mode (14838), teleport_crystal_afk_delay (14849),
  * teleport_crystal_rol (14857). The client shows the armed state from them.

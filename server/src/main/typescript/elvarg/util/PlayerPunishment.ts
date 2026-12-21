@@ -1,3 +1,4 @@
+import { canonicalAddress } from "./IpAddress";
 import { Misc } from "./Misc";
 import * as fs from "fs";
 import * as path from "path";
@@ -33,6 +34,7 @@ export class PlayerPunishment {
     private static readonly BAN_DIRECTORY = "./data/saves/";
     private static readonly MUTE_DIRECTORY = "./data/saves/";
 
+    /** IP addresses in one spelling (canonicalAddress), whichever the file or the caller uses. */
     public static IPSBanned: string[] = [];
     public static IPSMuted: string[] = [];
     public static AccountsBanned: string[] = [];
@@ -44,14 +46,12 @@ export class PlayerPunishment {
         fs.mkdirSync(path.dirname(PlayerPunishment.MUTE_DIRECTORY + "placeholder"), { recursive: true });
 
         // In case we're reloading bans, reset lists first.
-        PlayerPunishment.IPSBanned = [];
-        PlayerPunishment.IPSMuted = [];
         PlayerPunishment.AccountsBanned = [];
         PlayerPunishment.AccountsMuted = [];
 
-        PlayerPunishment.initializeList(PlayerPunishment.BAN_DIRECTORY, "IPBans", PlayerPunishment.IPSBanned);
+        PlayerPunishment.reloadIPBans();
         PlayerPunishment.initializeList(PlayerPunishment.BAN_DIRECTORY, "Bans", PlayerPunishment.AccountsBanned);
-        PlayerPunishment.initializeList(PlayerPunishment.MUTE_DIRECTORY, "IPMutes", PlayerPunishment.IPSMuted);
+        PlayerPunishment.reloadIPMutes();
         PlayerPunishment.initializeList(PlayerPunishment.MUTE_DIRECTORY, "Mutes", PlayerPunishment.AccountsMuted);
     }
 
@@ -68,13 +68,20 @@ export class PlayerPunishment {
         }
     }
 
+    /** The spelling the IP lists use for an address; "" for a player with none. */
+    public static canonicalIP(IP: string | null | undefined): string {
+        return canonicalAddress(IP ?? "");
+    }
+
     public static addBannedIP(IP: string) {
+        IP = canonicalAddress(IP);
         if (!this.IPSBanned.includes(IP)) {
             this.addToFile(`${this.BAN_DIRECTORY}IPBans.txt`, IP);
             this.IPSBanned.push(IP);
         }
     }
     public static addMutedIP(IP: string) {
+        IP = canonicalAddress(IP);
         if (!this.IPSMuted.includes(IP)) {
             this.addToFile(`${this.MUTE_DIRECTORY}IPMutes.txt`, IP);
             this.IPSMuted.push(IP);
@@ -82,13 +89,13 @@ export class PlayerPunishment {
     }
 
     public static removeBannedIP(IP: string) {
-        this.deleteFromFile(`${this.BAN_DIRECTORY}IPBans.txt`, IP);
-        this.IPSBanned = this.IPSBanned.filter(address => address !== IP);
+        this.deleteFromFile(`${this.BAN_DIRECTORY}IPBans.txt`, IP, canonicalAddress);
+        this.IPSBanned = this.IPSBanned.filter(address => address !== canonicalAddress(IP));
     }
 
     public static removeMutedIP(IP: string) {
-        this.deleteFromFile(`${this.MUTE_DIRECTORY}IPMutes.txt`, IP);
-        this.IPSMuted = this.IPSMuted.filter(address => address !== IP);
+        this.deleteFromFile(`${this.MUTE_DIRECTORY}IPMutes.txt`, IP, canonicalAddress);
+        this.IPSMuted = this.IPSMuted.filter(address => address !== canonicalAddress(IP));
     }
 
     public static ban(p: string) {
@@ -140,12 +147,12 @@ export class PlayerPunishment {
     }
 
     public static IPBanned(IP: string): boolean {
-        return IP.trim().length > 0 && this.IPSBanned.includes(IP);
+        return IP.trim().length > 0 && this.IPSBanned.includes(canonicalAddress(IP));
     }
 
     public static IPMuted(IP: string): boolean {
         // A player with no address (a test or scripted player) cannot be IP-muted; it must not make chat throw.
-        return typeof IP === "string" && IP.trim().length > 0 && this.IPSMuted.includes(IP);
+        return typeof IP === "string" && IP.trim().length > 0 && this.IPSMuted.includes(canonicalAddress(IP));
     }
 
     public static unban(player: string) {
@@ -165,24 +172,35 @@ export class PlayerPunishment {
     public static reloadIPBans() {
         this.IPSBanned = [];
         this.initializeList(this.BAN_DIRECTORY, "IPBans", this.IPSBanned);
+        this.IPSBanned = this.IPSBanned.map(canonicalAddress);
     }
 
     public static reloadIPMutes() {
         this.IPSMuted = [];
         this.initializeList(this.MUTE_DIRECTORY, "IPMutes", this.IPSMuted);
+        this.IPSMuted = this.IPSMuted.map(canonicalAddress);
     }
 
-    public static deleteFromFile(file: string, player: string) {
+    /** A list file's text; "" when there is none yet. */
+    private static readList(file: string): Promise<string> {
+        return fs.promises.readFile(file, 'utf8').catch((error) => {
+            if (error.code === "ENOENT") return "";
+            throw error;
+        });
+    }
+
+    public static deleteFromFile(file: string, player: string, spelling = (line: string) => line) {
         this.enqueue(file, async () => {
-            const data = await fs.promises.readFile(file, 'utf8').catch((error) => {
-                if (error.code === "ENOENT") return "";
-                throw error;
-            });
-            await fs.promises.writeFile(file, data.split('\n').filter(p => p !== player).join('\n'));
+            const data = await this.readList(file);
+            await fs.promises.writeFile(file, data.split('\n').filter(p => spelling(p) !== spelling(player)).join('\n'));
         });
     }
 
     public static addToFile(file: string, player: string) {
-        this.enqueue(file, () => fs.promises.appendFile(file, player + '\n'));
+        this.enqueue(file, async () => {
+            const data = await this.readList(file);
+            // A file edited by hand may not end its last line, which this one would then join.
+            await fs.promises.appendFile(file, (data && !data.endsWith('\n') ? '\n' : '') + player + '\n');
+        });
     }
 }

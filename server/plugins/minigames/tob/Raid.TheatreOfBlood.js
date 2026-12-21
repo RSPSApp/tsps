@@ -173,8 +173,9 @@ function returnAfterLogout({ player }) {
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
   if (left) {
     const raid = Raid.byId(left.raid);
-    // Wiki (Escape crystal, 26 March 2025): one carried is used up, and the player returns outside.
-    if (EscapeCrystal.usedOnLogin(player)) {
+    // Wiki (Escape crystal, 26 March 2025): one carried is used up, and the player returns outside. It works for the
+    // living, as inside (EscapeCrystal's `escape`); the dead go back to the jail, or their items to the chest.
+    if (!left.dead && EscapeCrystal.usedOnLogin(player)) {
       raid?.forget(player);
       leaveTheatreItems(player);
       player.setAttribute(Raid.ATTR_LOGOUT, null);

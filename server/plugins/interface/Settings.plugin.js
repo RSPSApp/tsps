@@ -209,10 +209,11 @@ const QUEST_LIST_SHOW_VARBITS = [13775, 13777];
 const QUEST_LIST_SHOW_MIGRATED_ATTRIBUTE = "settings:quest-list-show-242";
 /**
  * Row 278 used to flip varbit 13113, which is row 192's (gravestone payment confirmation); 278 is
- * 14194. A 13113 saved before is 278's, so it is dropped once and 192 starts at its default.
+ * 14194. 192 itself was then read the wrong way round (asking while 1). Whatever was saved under either is dropped
+ * once, so the row starts at live's 0: ticked, and paying asks first. A player who doesn't want that unticks it again.
  */
 const GRAVESTONE_CONFIRM_KEY = "varbit:13113";
-const GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE = "settings:gravestone-confirm-192";
+const GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE = "settings:gravestone-confirm-asks-at-0";
 const QUEST_SETTINGS = { 214:13772, 215:13778, 216:13779, 217:13776, 218:13775, 219:13777, 220:13773, 221:13774, 222:13780, 223:13781, 239:13889, 240:13890 };
 const SETTINGS = { ...require("./data/settings.json").settings, ...Object.fromEntries(Object.entries(QUEST_SETTINGS).map(([id, varbit]) => [id, { varbit }])) };
 const SETTINGS_SEARCH_OVERRIDE_SCRIPT = 5968;

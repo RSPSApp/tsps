@@ -20,7 +20,7 @@ function ui() {
   return Common.data.interface;
 }
 
-function open({ player }) {
+function open({ player, areaId }) {
   const type = Common.leagueOf(player);
   if (type === null) return false;
   const { group, menuFrame, menuFrameSlots } = ui();
@@ -31,7 +31,8 @@ function open({ player }) {
   sender.sendInterface(group);
   sender.sendInterfaceFlagsRange(Common.uid(group, menuFrame), menuFrameSlots[0], menuFrameSlots[1], FLAGS_OP1);
   viewing.set(player, -1);
-  return true;
+  const area = Common.area(areaId);
+  return area ? view(player, type, area) : true;
 }
 
 /** Shows an area's details: the varbit and script 3668 with its state (and, for an area outside the league, why). */

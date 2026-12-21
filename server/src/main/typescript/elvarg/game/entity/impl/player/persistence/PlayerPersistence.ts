@@ -29,6 +29,11 @@ export abstract class PlayerPersistence {
 
     private readonly requestedSaves = new Map<Player, Set<string>>();
     private readonly requestErrors = new Map<Player, Error>();
+    /** While saves are held (holdSaves): the players who asked for one, with the reasons; else null. */
+    private heldSaves: Map<Player, Set<string>> | null = null;
+    /** Offline writes, counted (offlineWriteMark), and the count at each account name's last one. One server, one count. */
+    private static offlineWrites = 0;
+    private static readonly lastOfflineWrite = new Map<string, number>();
 
     /** The account's save for `profile` (its main character unless asked for another), or null. */
     abstract load(username: string, profile?: PlayerProfile): PlayerSave;
@@ -57,8 +62,32 @@ export abstract class PlayerPersistence {
         if (!save) return false;
         update(save);
         this.saveOffline(username, save, reason, profile);
+        this.noteOfflineWrite(username);
         await this.flush();
         return true;
+    }
+
+    /**
+     * A login reads its save before the player is in the world (World.getPlayerByName finds them only once they've
+     * entered), so an offline write can land in between. The login takes a mark before reading and, if
+     * `writtenOfflineSince` says the name was written since, reads the save again as it enters.
+     */
+    public offlineWriteMark(): number {
+        return PlayerPersistence.offlineWrites;
+    }
+
+    public writtenOfflineSince(username: string, mark: number): boolean {
+        return (PlayerPersistence.lastOfflineWrite.get(this.offlineKey(username)) ?? -1) > mark;
+    }
+
+    /** A backend writing a save other than through updateOffline (a rollback) records it here too. */
+    protected noteOfflineWrite(username: string): void {
+        PlayerPersistence.lastOfflineWrite.set(this.offlineKey(username), ++PlayerPersistence.offlineWrites);
+    }
+
+    private offlineKey(username: string): string {
+        const { Accounts } = require("../Accounts") as typeof import("../Accounts");
+        return Accounts.key(username);
     }
 
     /**
@@ -75,6 +104,7 @@ export abstract class PlayerPersistence {
         const save = this.load(username, from);
         if (!save) return false;
         this.saveOffline(username, save, reason, to);
+        this.noteOfflineWrite(username);
         await this.flush();
         return true;
     }
@@ -98,8 +128,15 @@ export abstract class PlayerPersistence {
      * of an account online at a time). Every save is attempted; the first failure is thrown after.
      */
     public async changePassword(player: Player, passwordHashWithSalt: string): Promise<void> {
+        if (this.heldSaves) throw new Error("Cannot change a password while the server is shutting down");
+        // A player who left while the hash was made: their new login takes it, or else their stored save does.
+        if (player.hasLeftWorld?.()) {
+            const { World } = require("../../../../World") as typeof import("../../../../World");
+            player = World.getPlayerByName(player.getUsername()) ?? player;
+        }
+        const offline = player.hasLeftWorld?.() === true;
         player.setPasswordHashWithSalt(passwordHashWithSalt);
-        this.requestSave(player, "password-change");
+        if (!offline) this.requestSave(player, "password-change");
         const { Accounts } = require("../Accounts") as typeof import("../Accounts");
         const liveKey = Accounts.key(player.getUsername());
         const account = Accounts.accountOf(player.getUsername());
@@ -110,7 +147,7 @@ export abstract class PlayerPersistence {
             const live = Accounts.key(name) === liveKey;
             for (const profile of PLAYER_PROFILES) {
                 // The live character's own save is the one requestSave writes.
-                if (live && profile === player.getProfile()) continue;
+                if (live && !offline && profile === player.getProfile()) continue;
                 try {
                     if (!this.exists(name, profile)) continue;
                     await this.updateOffline(name, (save) => this.replaceCredentials(save, passwordHashWithSalt), "password-change", profile, { evenIfOnline: live });
@@ -128,9 +165,43 @@ export abstract class PlayerPersistence {
         save.attributes = { ...(save.attributes ?? {}), [LOGIN_TOKENS_ATTRIBUTE]: [] };
     }
 
+    /**
+     * A shutdown has saved everyone, and that save is their last. Requests still waiting are written first;
+     * later saves of a player are only noted, for resumeSaves. Offline updates still go through.
+     */
+    public holdSaves(): void {
+        this.saveRequested();
+        this.heldSaves ??= new Map();
+    }
+
+    /** The shutdown was cancelled: saves are written again, first those of the players who missed one. */
+    public resumeSaves(): void {
+        const held = this.heldSaves;
+        this.heldSaves = null;
+        for (const [player, reasons] of held ?? []) this.requestSave(player, [...reasons].join(","));
+    }
+
+    /**
+     * For a backend's `save`: whether to leave this one out. A player who has left the world was saved as they
+     * left, and that stays; the caller's change is logged as not saved. While saves are held, it waits for
+     * resumeSaves.
+     */
+    protected holdBack(player: Player, reason: string): boolean {
+        if (player.hasLeftWorld?.()) {
+            console.warn(`[persistence] ${player.getUsername()} has left the world; not saved again (${reason})`);
+            return true;
+        }
+        if (!this.heldSaves) return false;
+        const reasons = this.heldSaves.get(player) ?? new Set<string>();
+        reasons.add(reason);
+        this.heldSaves.set(player, reasons);
+        return true;
+    }
+
     /** Snapshot after the current operation finishes; overlapping triggers share one write. */
     public requestSave(player: Player, reason: string): void {
         if (!player || player.getAttribute?.(SKIP_PERSISTENCE_ATTRIBUTE) === true) return;
+        if (this.holdBack(player, reason)) return;
         if (this.requestedSaves.size === 0) queueMicrotask(() => this.saveRequested());
         const reasons = this.requestedSaves.get(player) ?? new Set<string>();
         reasons.add(reason);
@@ -157,8 +228,10 @@ export abstract class PlayerPersistence {
         }
     }
 
+    /** Waits for the saves made so far. Fails while a held one is missing: nobody may count on it as written. */
     public async flush(): Promise<void> {
         this.saveRequested();
+        if (this.heldSaves?.size) throw new Error("Saves are held: the server is shutting down");
         if (this.requestErrors.size > 0) throw this.requestErrors.values().next().value;
     }
 

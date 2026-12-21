@@ -25,9 +25,11 @@ before(async () => {
     petId = Pets.__internals.PETS.find(p => p.enumName === 'TANGLEROOT').itemId;
 });
 function prepare(t, { level = 34, current = level, xp = 0, roll = 0.99 } = {}) {
-    const player = new Player(null), sender = new Proxy({}, { get: () => () => sender }), petEvents = [];
+    const effects = [], petEvents = [], player = new Player(null);
+    const sender = new Proxy({}, { get: (_, key) => key === 'sendSound'
+        ? (...args) => { effects.push(['sound', ...args]); return sender; } : () => sender });
     player.setUsername('tithe-rules-fixture');
-    player.getPacketSender = () => sender; player.sendMessage = () => {}; player.performAnimation = () => {};
+    player.getPacketSender = () => sender; player.sendMessage = () => {}; player.performAnimation = anim => effects.push(['animation', anim.getId(), anim.getDelay()]);
     player.setAttribute('pets:current', { isRegistered: () => true, getId: () => -1 });
     player.setAttribute(Patches.FARM_ATTRIBUTE, { offset: 0, patches: {}, tools: {} });
     const skills = player.getSkillManager();
@@ -61,8 +63,23 @@ function prepare(t, { level = 34, current = level, xp = 0, roll = 0.99 } = {}) {
         Tithe.titheProcess({ player });
     }
     const harvest = () => Tithe.titheObject({ player, object: { getId: () => core.ObjectIdentifiers.TITHE_PATCH }, location });
-    return { player, inventory, petEvents, harvest, fruit: Data.itemId('Golovanova fruit') };
+    return { player, inventory, petEvents, harvest, effects, fruit: Data.itemId('Golovanova fruit') };
 }
+
+test('Golovanova plays the recorded planting, manual watering and harvest effects only once per success', t => {
+    events.clear();
+    const f = prepare(t);
+    f.harvest();
+    f.harvest(); // The cleared plot must not replay the dig.
+    assert.deepEqual(f.effects, [
+        ['animation', 2291, 15], ['sound', 2432, 1, 15],
+        ['animation', 2293, 0], ['sound', 2446, 1, 0],
+        ['animation', 2293, 0], ['sound', 2446, 1, 0],
+        ['animation', 2293, 0], ['sound', 2446, 1, 0],
+        ['animation', 830, 0], ['sound', 1470, 1, 0],
+    ]);
+    assert.equal(f.inventory.getAmount(f.fruit), 1);
+});
 
 const rulesOf = (name, handler) => events.set(name, handler);
 test('the Tithe seams: a kept seed, an undying plant and a bigger harvest, and none of it with no listener', t => {

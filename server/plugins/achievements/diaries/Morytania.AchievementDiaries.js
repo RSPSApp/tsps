@@ -21,7 +21,11 @@ const NATURE_GROTTO_ALTAR = { x: 3441, y: 9740, z: 1 };
 /** Mazchna's master id in plugins/skills/data/slayer-masters.json. */
 const MAZCHNA_MASTER_ID = 2;
 /** Port Phasmatys objects (cache loc dumps): the town's range and furnace. */
-const PORT_PHASMATYS_RANGE = { id: 16641, x: 3676, y: 3467 };
+/**
+ * The cache places this range (loc 16641) twice: in Port Phasmatys at 3676,3467 and in Slepe at 3697,3360.
+ * The task names the Port Phasmatys one, so its tile is checked too.
+ */
+const PORT_PHASMATYS_RANGE = { id: 16641, x: 3676, y: 3467, z: 0 };
 const PORT_PHASMATYS_FURNACE = { x: 3688, y: 3478 };
 /** Mort Myre Swamp, from NatureSpirit's Boundary (3380, 3590, 3310, 3457, 0): south of the Gate's fence, not Canifis. */
 const SWAMP = { minX: 3380, maxX: 3590, minY: 3310, maxY: 3457, z: 0 };
@@ -82,9 +86,12 @@ function near(player, point, distance = 3) {
 // ---------------------------------------------------------------- easy
 
 /** Cook a thin Snail on the Port Phasmatys range. */
-function cooked({ player, itemId, objectId }) {
+function cooked({ player, itemId, objectId, objectLocation }) {
   if (itemId !== api.core.ItemIdentifiers.THIN_SNAIL_MEAT) return;
-  if (objectId !== PORT_PHASMATYS_RANGE.id) return;
+  if (objectId !== PORT_PHASMATYS_RANGE.id || !objectLocation) return;
+  const { x, y, z } = PORT_PHASMATYS_RANGE;
+  if ((objectLocation.getX?.() ?? objectLocation.x) !== x || (objectLocation.getY?.() ?? objectLocation.y) !== y
+    || (objectLocation.getZ?.() ?? objectLocation.z) !== z) return;
   emit(player, "cook-a-thin-snail-on-the-port-phasmatys-range");
 }
 

@@ -177,6 +177,13 @@ function cleanupPlayer({ player }) {
   player.moveTo(outsideWall());
 }
 
+/** Ours: a death leaves the grave on the near side of the wall the player climbs over. */
+function graveOutside(request) {
+  if (!encounters.has(request.player)) return;
+  const at = outsideWall();
+  request.tile = { x: at.getX(), y: at.getY(), z: at.getZ() };
+}
+
 function restorePlayer({ player }) {
   if (!player.getAttribute(INSIDE_LAIR_ATTRIBUTE)) return;
   player.setAttribute(INSIDE_LAIR_ATTRIBUTE, false);
@@ -266,6 +273,7 @@ module.exports = {
     api.onCustomEvent("elvarg:leave", leaveLair);
     api.onNpcDeath(elvargDied);
     api.onPlayerLogin(restorePlayer);
+    api.onCustomEvent("gravestones:grave-location", graveOutside);
     api.onPlayerLogout(cleanupPlayer);
     api.onPlayerDisconnect(cleanupPlayer);
   },

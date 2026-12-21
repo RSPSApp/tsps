@@ -490,6 +490,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const marketNpcs = new Map();
 
   let quest;
+  let retrieval;
 
   // ==========================================================================
   // Small state helpers
@@ -1069,13 +1070,13 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     ["Brundt the Chieftain", BRUNDT_ISLAND_PRISON],
   ]);
 
-  function playScene(player, npcId, variant) {
+  function playScene(player, npcId, variant, select = (all) => all) {
     const record = loadTranscripts(api)?.[PAGE];
     const steps = record?.variants?.[variant];
     if (!Array.isArray(steps) || steps.length === 0) return false;
     const definition = NpcDefinition.forId(npcId);
     const event = { player, npc: null, npcId, definition };
-    startDialogue(api, event, steps, record.branches, {
+    startDialogue(api, event, select(steps), record.branches, {
       player,
       npc: null,
       npcId,
@@ -1476,9 +1477,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         return;
       case "DwWDam":
         if (player) syncTracked(player, "bakuna", null);
-        return;
-      case "qY-jfP":
-        player.sendMessage("Brundt's item retrieval service isn't available here.");
         return;
       case "TxYAiw":
         player.getPacketSender().sendVarbit(VARBIT_BALLAD, 1);
@@ -2047,7 +2045,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     Scenes.later(player, ISLAND_CLOSE_FADE_TICKS, () => Scenes.closeFade(player));
   }
 
+  /** Whether the player is in the prison during the quest: its map square, stages Typhor and the Jormungand. */
+  function fightingInPrison(player) {
+    const stage = stageOf(player);
+    const at = player.getLocation();
+    return stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && at.getZ() === PRISON_ENTRY.getZ()
+      && at.getX() >> 6 === PRISON_ENTRY.getX() >> 6 && at.getY() >> 6 === PRISON_ENTRY.getY() >> 6;
+  }
+
   function enterIslandCave(player) {
+    if (retrieval.warn(player)) return;
     const stage = stageOf(player);
     if (stage < STAGE_ISLAND || stage >= STAGE_JORMUNGAND_DEAD) return;
     if (!puzzleOpen(player) && stage < STAGE_DOOR_OPEN) {
@@ -2642,7 +2649,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     onReward: grantReward,
   });
 
-  api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talksToMyQuest });
+  api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talksToMyQuest, Collect: (event) => retrieval.collect(event) });
   api.onNpcInteraction("Baba Yaga", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Peer the Seer", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Askeladden", { "Talk-to": talksToMyQuest });
@@ -2669,6 +2676,12 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onNpcHitModify(handleJormungandHit);
   api.onPlayerLogin(handleLogin);
+  retrieval = require("./Retrieval.TheFremennikExiles")(api, {
+    fighting: fightingInPrison,
+    askJormungand: (player) => stageOf(player) >= STAGE_PRISON && stageOf(player) < STAGE_JORMUNGAND_DEAD,
+    reachesIsland: (player) => stageOf(player) >= STAGE_BOAT,
+    play: playScene,
+  });
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

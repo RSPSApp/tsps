@@ -299,6 +299,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     }
   }
 
+  /** Ours: a death in the sourhog's cave leaves the grave by the strange hole. */
+  function graveByHole(request) {
+    if (caves.has(request.player)) request.tile = { x: HOLE_RETURN_TILE.x, y: HOLE_RETURN_TILE.y, z: 0 };
+  }
+
   function enterCave(player) {
     let cave = caves.get(player);
     if (!cave || cave.isDestroyed()) { cave = new SourhogCave(player); caves.set(player, cave); cave.enter(player); }
@@ -1123,6 +1128,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("gravestones:grave-location", graveByHole);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:action", handleAction);

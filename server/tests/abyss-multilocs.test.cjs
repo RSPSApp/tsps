@@ -133,6 +133,8 @@ test("The Golem: hammer on the demon's throne takes the gems", async (t) => {
 
 async function vine(t, { parent, tile, quest = true }) {
   const seen = spy(t, "emitObjectInteraction");
+  const mesboxes = [];
+  t.mock.method(core.StatementDialogue, "send", (_player, text) => { mesboxes.push(text); });
   const f = await fromASide(t, seen, tile, (a) => {
     a.p.getSkillManager().setMaxLevels(core.Skill.AGILITY, 99, false);
     a.p.getSkillManager().setCurrentLevels(core.Skill.AGILITY, 99, false);
@@ -147,7 +149,8 @@ async function vine(t, { parent, tile, quest = true }) {
     f.p.getMovementQueue().process();
     core.TaskManager.process();
   }
-  t.diagnostic(`at ${f.p.getLocation().getX()},${f.p.getLocation().getY()}; said ${f.messages}`);
+  t.diagnostic(`at ${f.p.getLocation().getX()},${f.p.getLocation().getY()}; said ${f.messages}; boxes ${mesboxes}`);
+  f.mesboxes = mesboxes;
   return f;
 }
 
@@ -164,7 +167,7 @@ test("Agility: the Kharazi vine's south end, 26886, lands at its north end", asy
 test("Agility: the Kharazi vine refuses without Legends' Quest", async (t) => {
   const f = await vine(t, { parent: 26884, tile: [2899, 2941, 0], quest: false });
   assert.notDeepEqual(at(f), [2899, 2937], "and doesn't cross");
-  assert.ok(f.messages.some((message) => /Legends' Quest/.test(message)), `and says why: ${f.messages}`);
+  assert.deepEqual(f.mesboxes, ["The vine looks extremely weak. It's not going to be able to support you."], "and says why in a message box");
 });
 
 const RIFT = [3027, 4834, 0];

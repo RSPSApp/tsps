@@ -207,6 +207,17 @@ class PriceCheckerContainer extends ItemContainer {
   }
 }
 
+// Remove temporary items before closing. Returning them first could drop them on
+// the floor if the inventory filled while Guide prices was open.
+function removeTemporaryItems({ player, discard }) {
+  const checker = player.__priceCheckerContainer;
+  if (!checker) return;
+  for (const item of checker.getValidItems()) {
+    if (discard(item.getId())) checker.deleteAtSlot(checker.getItems().indexOf(item), item.getAmount(), false);
+  }
+  if (player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
+}
+
 // Closing the price checker (or logging out) hands everything back, like OSRS.
 function returnItems({ player, interfaceId }) {
   const priceChecker = player?.__priceCheckerContainer;
@@ -332,6 +343,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onCustomEvent("interface:closed", returnItems);
+    api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
     api.onInterfaceActionButton(
       [OPEN_PRICE_CHECKER_BUTTON, PRICE_CHECKER_DEPOSIT_ALL_BUTTON],
       ({ player, buttonId }) => handlePriceCheckerButton(player, buttonId)

@@ -346,26 +346,94 @@ test('every login path is limited: the RuneLite gateway, by each player\'s own a
     'another player behind the same gateway still logs in');
 });
 
-test('a gateway on another host is a shared address: one player\'s guesses lock out only their account', async () => {
+/** A WebSocket from `peer`, naming `realIp` in X-Real-IP unless it is undefined. */
+function socketChannel(peer, realIp) {
+  const sent = [];
+  const socket = { readyState: 1, bufferedAmount: 0, send: (payload) => sent.push(Buffer.from(payload)), close() {}, on() {} };
+  const headers = realIp === undefined ? {} : { 'x-real-ip': realIp };
+  return Object.assign(new WebSocketBinaryChannel(socket, { socket: { remoteAddress: peer }, headers }), { sent });
+}
+
+test('X-Real-IP from a client that is no trusted proxy changes nothing: no extra guesses', async () => {
+  const names = Array.from({ length: ADDRESS_LIMIT + 1 }, (_, i) => `Acct${i}`);
+  for (const name of names) seed(name, 'secret');
+  assert.equal(socketChannel('203.0.113.66', '198.51.100.7').remoteAddress, '203.0.113.66');
+  assert.equal(socketChannel('203.0.113.66', 'x').sharedAddress, false);
+  // A new made-up address each time, and a different account each time.
+  for (let i = 0; i < ADDRESS_LIMIT; i++) {
+    assert.equal((await login(names[i], 'guess', { channel: socketChannel('203.0.113.66', `198.51.100.${i + 1}`) })).code, 3);
+  }
+  assertRefused(await login(names[ADDRESS_LIMIT], 'secret', { channel: socketChannel('203.0.113.66', 'x') }), 'five in all, not five per account');
+  assertRefused(await login(names[ADDRESS_LIMIT], 'secret', { channel: socketChannel('203.0.113.66') }), 'with or without the header');
+  assert.equal(checked.length, ADDRESS_LIMIT);
+});
+
+test('a gateway on another host named in TRUSTED_PROXY_ADDRESSES is limited by each player\'s own address', async (t) => {
+  process.env.TRUSTED_PROXY_ADDRESSES = '192.0.2.50, 10.20.0.0/16, 2001:db8:9::5, not-an-address, 10.0.0.0/99';
+  t.after(() => { delete process.env.TRUSTED_PROXY_ADDRESSES; });
   seed('Victim', 'secret');
   seed('Bystander', 'mine1');
-  // X-Real-IP isn't trusted from another host, so every player comes from the gateway's address.
-  function offHostGateway(playerIp) {
-    const sent = [];
-    const socket = { readyState: 1, bufferedAmount: 0, send: (payload) => sent.push(Buffer.from(payload)), close() {}, on() {} };
-    const channel = new WebSocketBinaryChannel(socket, { socket: { remoteAddress: '192.0.2.50' }, headers: { 'x-real-ip': playerIp } });
-    return Object.assign(channel, { sent });
+  for (const peer of ['192.0.2.50', '::ffff:192.0.2.50', '10.20.3.4', '2001:db8:9::5']) {
+    assert.equal(socketChannel(peer, '198.51.100.7').remoteAddress, '198.51.100.7', peer);
+    assert.equal(socketChannel(peer, '198.51.100.7').sharedAddress, false, peer);
   }
-  assert.equal(offHostGateway('198.51.100.7').remoteAddress, '192.0.2.50');
-  assert.equal(offHostGateway('198.51.100.7').sharedAddress, true);
+  for (const peer of ['192.0.2.51', '10.21.0.1', '2001:db8:9::6', '10.0.0.1', '']) {
+    assert.equal(socketChannel(peer, '198.51.100.7').remoteAddress, peer, `${peer} is not listed`);
+  }
   for (let i = 0; i < ADDRESS_LIMIT; i++) {
-    assert.equal((await login('Victim', `guess${i}`, { channel: offHostGateway('198.51.100.7') })).code, 3);
+    assert.equal((await login('Victim', `guess${i}`, { channel: socketChannel('192.0.2.50', '198.51.100.7') })).code, 3);
   }
-  assertRefused(await login('Victim', 'secret', { channel: offHostGateway('198.51.100.9') }), 'the account guessed at is limited');
-  assert.equal((await login('Bystander', 'mine1', { channel: offHostGateway('198.51.100.8') })).success, true,
+  assertRefused(await login('Bystander', 'mine1', { channel: socketChannel('192.0.2.50', '198.51.100.7') }), 'the guesser is shut out');
+  assert.equal((await login('Bystander', 'mine1', { channel: socketChannel('192.0.2.50', '198.51.100.8') })).success, true,
     'another player behind the same gateway still logs in');
-  assert.equal((await login('Victim', 'secret', { address: '192.0.2.50' })).success, true,
-    'a direct connection from that address is its own');
+  assert.equal((await login('Victim', 'secret', { channel: socketChannel('192.0.2.50', '198.51.100.9') })).success, true);
+
+  // Each unlisted sender is reported once, so one stranger can't use up the operator's only hint.
+  const warnings = [];
+  t.mock.method(console, 'warn', (line) => warnings.push(line));
+  for (const peer of ['192.0.2.60', '192.0.2.60', '192.0.2.61']) void socketChannel(peer, 'x').remoteAddress;
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[1], /192\.0\.2\.61.*TRUSTED_PROXY_ADDRESSES/);
+
+  // One that names no player speaks for all of them, so it counts per account.
+  assert.equal(socketChannel('192.0.2.50').remoteAddress, '192.0.2.50');
+  assert.equal(socketChannel('192.0.2.50').sharedAddress, true);
+  assert.equal(socketChannel('192.0.2.50', 'x').sharedAddress, true);
+});
+
+test('a neighbour\'s wrong passwords don\'t shut an owner out of an address they have used', async () => {
+  // Two players behind one NAT: its address is an ordinary one.
+  seed('Owner', 'secret');
+  seed('Victim', 'other1');
+  assert.equal((await login('Owner', 'secret', { address: '198.51.100.7' })).success, true);
+  await wrongPasswords(ADDRESS_LIMIT, 'Victim', '198.51.100.7');
+  assertRefused(await login('Victim', 'other1', { address: '198.51.100.7' }), 'an account never seen here is still shut out');
+  assert.equal((await login('Owner', 'secret', { address: '198.51.100.7' })).success, true, 'the owner still logs in');
+});
+
+test('an address the owner has used gets five wrong passwords for that account too, no more', async () => {
+  seed('Owner', 'secret');
+  seed('Other', 'other1');
+  assert.equal((await login('Owner', 'secret', { address: '198.51.100.7' })).success, true);
+  // Already shut out for other accounts: that adds no guesses at this one.
+  await wrongPasswords(ADDRESS_LIMIT, 'Other', '198.51.100.7');
+  await wrongPasswords(ADDRESS_LIMIT, 'Owner', '198.51.100.7');
+  const before = checked.length;
+  assertRefused(await login('Owner', 'secret', { address: '198.51.100.7' }));
+  assert.equal(checked.length, before, 'the refused password is never checked');
+  skew = ADDRESS_LOCK_MS;
+  assert.equal((await login('Owner', 'secret', { address: '198.51.100.7' })).success, true);
+});
+
+test('an owner back at their address is not held to the account limit, even while it is shut out', async () => {
+  seed('Owner', 'secret');
+  seed('Other', 'other1');
+  assert.equal((await login('Owner', 'secret', { address: '198.51.100.7' })).success, true);
+  for (let i = 0; i < ACCOUNT_LIMIT; i++) {
+    assert.equal((await login('Owner', `guess${i}`, { address: `10.0.0.${i + 1}` })).code, 3);
+  }
+  await wrongPasswords(ADDRESS_LIMIT, 'Other', '198.51.100.7');
+  assert.equal((await login('Owner', 'secret', { address: '198.51.100.7' })).success, true);
 });
 
 test('every login path is limited: WebRTC, a relayed connection by its relay', async () => {

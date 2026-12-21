@@ -346,6 +346,7 @@ class Fight {
 
   onLeave(player) {
     Shared.stopAction(player);
+    this.cannons.onLeave(player);
     this.tethers.onLeave(player);
     this.closeHud(player);
   }

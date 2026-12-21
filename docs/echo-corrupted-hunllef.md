@@ -40,7 +40,13 @@ attack is 3 ticks later (110 of 111 kills).
 
 **Attacks.** One every 4 ticks (1,428 gaps in kills); Ranged first (108 of 111; the other 3 were
 stomps), 4 to a style. 2 ticks after the 4th comes `hunllef_attack_transition_magic_lowprio` or
-`_ranged_lowprio` (510 of 529) and the next attack 3 ticks after that (442 of 514). Ranged and
+`_ranged_lowprio` (510 of 529) and the next attack 3 ticks after that (442 of 514). The change is
+heard as the normal Hunllef's is (`docs/gauntlet.md`): a growl 3 ticks after a style's third
+attack, synth 6997 before Magic and 6996 before Ranged (601 of 606 in rsprox 1158), and synth 6994
+with the transition, sent once where the normal fight sends it twice (579 of 579). The summon and
+the stomp sound as the normal Hunllef's do too (synths 4180, 3752 and, for the summon, 975), and the
+stomp is the normal one: "You're trampled beneath the Hunllef." (23 of 23) and the damage 2 ticks on
+(the hurt sound 2 ticks after 22 of the 23). Ranged and
 Magic attacks are two projectiles (`leagues_6_crystal_hunleff_range_travel` / `_magic_travel`)
 from its tile nearest the player, launched at cycles 19 and 29 and landing at 49 and 54 + 5 a tile
 from there (1,880 of 1,880); heights 214/124 as rev 237 prints them, slope 18; two hitsplats on the
@@ -54,6 +60,19 @@ prayer 75-77% of hits are 0, the rest spread evenly over 1-7; without, about hal
 single accuracy roll against these players lands 52-58%, so with the prayer a hit lands about as
 often as two rolls both succeed (0.58² = 0.33, so 71% zeros; Leagues VI 0.44² = 0.19 against 0.19-0.20
 recorded).
+
+**Which prayer counts.** The one up as the attack's tick ends, not as the shots land, as for the
+normal Hunllef (`docs/gauntlet.md`). Leagues VI (1158), by a hit of 12 or more (above the prayed
+8-9): 26 of the 82 attacks whose prayer went up the tick after came through (31%), as did 26 of 78
+with none up (33%); of those 82, the 38 landing two ticks on, after the prayer was up, 11 (28%).
+Prayer up on the attack's own tick: 3 of 128 (2%), as with it up throughout (14 of 1,601). Two
+attacks landing two ticks on whose prayer was down the tick between hit 0 and 0, and 0 and 7. An
+orange tornado that turns the prayer off the tick after doesn't undo it either: seven attacks whose
+prayer was up as their tick ended and lost it to a tornado the next tick hit 6 at most (ticks 10723,
+25700, 29041, 30834, 33132, 33298, 35529). The server reads it at the start of the next tick, first
+thing in the fight's tick, before the orange tornadoes move and before that tick's clicks
+(`HunllefFight.prayerAtFire` / `readShots`), for both shots and for the prayer-disabling one; it read
+it as the shots landed before.
 
 - **The inversion** (`leagues_6_hunleff_antiprayer_travel`, landing at cycle 92, 3 ticks): the
   4th Ranged attack about two times in three (recorded: 178 of 269; the Wiki says half), always a
@@ -108,7 +127,8 @@ third: the eight 6x6 squares; the four middle 6x6
 squares, the four 4-wide edge strips and the two 3-wide pairs; and the four 4x4 corners, the four
 inset 4x4 squares, the 3x3 corners with a 4x4 middle, the 2-wide ring and a middle 6x6.
 
-**The kill.** `hunllef_death_part_a` on the killing hit; 3 ticks later `hunllef_death_part_b` and
+**The kill.** `hunllef_death_part_a` on the killing hit, without the wait for a walking NPC to stand
+still (`docs/npc-death-timing.md`); 3 ticks later `hunllef_death_part_b` and
 `crystal_hunllef_death_hm` with model 60374; a tick later the Corrupted times, the Echo kill count,
 the chest's varbit and the fade out; it goes 2 ticks later and the player is in the lobby a tick
 after with "Your reward awaits you in the nearby chest." (111 of 111). The orange tornadoes walk on

@@ -405,7 +405,7 @@ function catchImpling(player, npc, npcId, def) {
   const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const jarred = player.getInventory().contains(I.IMPLING_JAR);
   const puro = inPuroPuro(player);
-  if (!jarred && (net || puro)) { player.sendMessage(NO_JAR_MESSAGE); return; }
+  if (!jarred && puro) { player.sendMessage(NO_JAR_MESSAGE); return; }
   const required = net ? def.level : def.hands;
   if (level(player) < required) {
     player.sendMessage(`You need a Hunter level of at least ${required} to catch this impling${net ? "" : " barehanded"}.`);

@@ -548,6 +548,7 @@ class Fight {
     const { wrath, npcs } = Common.data;
     this.stage = "dying";
     this.endTick = this.tick;
+    this.owed = { players: this.players(), contribution: new Map(this.contribution) };
     this.events = [];
     Specials.interrupt(this);
     this.killReavers(false);
@@ -558,6 +559,7 @@ class Fight {
     this.say(wrath.say);
     this.transform(npcs.dying);
     const centre = this.centre();
+    this.dyingCentre = centre;
     this.at(wrath.deathAnimTick, () => this.boss.performAnimation(Common.animation(wrath.deathAnim)));
     this.at(wrath.blastTick, () => this.blast(centre));
     this.at(wrath.hudFadeTick, () => {
@@ -590,23 +592,67 @@ class Fight {
     for (const sound of wrath.sounds) this.areaSound([sound[0], sound[1], 7], centre);
   }
 
+  /** Whether `player` is still owed this kill: she is dying and they were there. */
+  owes(player) {
+    return Boolean(this.owed?.players.includes(player));
+  }
+
+  /**
+   * The kill's rewards as Wrath lands, to everyone in the chamber as she died (dying() keeps them and their
+   * damage): one who has gone since is paid all the same, once, and one who came in after she died is not. A
+   * logout waits for this (owes); one who has left the world even so has their kill count and best time written
+   * to their save (countAway).
+   */
   won(centre) {
     const ticks = this.endTick - this.startedTick();
-    const players = this.players();
+    const owed = this.owed ?? { players: this.players(), contribution: new Map(this.contribution) };
+    this.owed = null;
+    const paid = owed.players.map((key) => ({ key, player: Common.payee(key) }));
+    const contribution = new Map(owed.contribution);
+    for (const { key, player } of paid) {
+      if (player === key || !contribution.has(key)) continue;
+      contribution.set(player, contribution.get(key));
+      contribution.delete(key);
+    }
+    this.contribution = contribution;
+    const players = paid.map((entry) => entry.player);
+    this.rewarded = players;
     this.stage = "ended";
     if (this.boss?.isRegistered?.()) Common.api.removeNpc(this.boss);
+    const here = players.filter((player) => !Common.away(player));
     for (const player of players) {
+      if (Common.away(player)) {
+        this.countAway(player, ticks);
+        continue;
+      }
       this.count(player, ticks, players.length);
       if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
-    require("./Loot.Nex").reward(this, players, centre);
-    require("./CombatAchievements.Nex").judge(this, players, ticks);
+    // Under her for those in her chamber (one lying dead there included); where they can reach it for one who has gone
+    // or is on their way out of the world (Common.lootSpot).
+    const { area } = this.arena;
+    const present = new Set(this.players());
+    const inChamber = (player) => present.has(player) || (!Common.away(player) && player.isRegistered() &&
+      this.arena.inChamber(player.getLocation()) && (!area || area.hasMember(player)));
+    require("./Loot.Nex").reward(this, players, centre, (player) => Common.lootSpot(player, area,
+      { inside: inChamber(player), here: centre, logoutTile: Common.data.prison.entryRoom }));
+    require("./CombatAchievements.Nex").judge(this, here, ticks);
     this.finish(true);
   }
 
   /** The tick "Fill my soul with smoke!" began the fight (the kill's timer). */
   startedTick() {
     return Common.data.spawn.fillTick;
+  }
+
+  /** The kill count and best time of a payee who has left the world, in their save. */
+  countAway(player, ticks) {
+    Common.updateAway(player, (attributes) => {
+      attributes[Common.KILLS_ATTRIBUTE] = Math.max(0, Math.trunc(Number(attributes[Common.KILLS_ATTRIBUTE]) || 0)) + 1;
+      const best = Math.trunc(Number(attributes[Common.BEST_ATTRIBUTE]) || 0);
+      if (!best || ticks < best) attributes[Common.BEST_ATTRIBUTE] = ticks;
+      return attributes;
+    }, "nex-kill");
   }
 
   count(player, ticks, team) {
@@ -655,6 +701,11 @@ class Fight {
 
   /** Everyone left or she died: clears the chamber and tells the arena. */
   end(killed) {
+    // Everyone left while she was dying: what she owes is paid now, before the chamber goes.
+    if (this.stage === "dying" && this.owed) {
+      this.won(this.dyingCentre);
+      return;
+    }
     if (this.stage === "ended" && !killed) return;
     this.stage = "ended";
     Specials.interrupt(this);
@@ -699,6 +750,11 @@ function open(arena) {
         return;
       }
       fight.process();
+    }
+
+    /** A player owed her kill waits for it before leaving the world, where the engine asks (Task.owes). */
+    owes(player) {
+      return fight.owes(player);
     }
   })());
   return fight;

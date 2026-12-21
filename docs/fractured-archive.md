@@ -225,6 +225,7 @@ Captured details:
 - "You have died. Total deaths: N." The others see the name in red.
 - "You will respawn when your party completes or fails the challenge." while anyone still fights.
 - Then "Spectating the room. Click a fighting player's health display to spectate them." at the corner tile 4097,5569, with `tfa_client_spectate_mode` 1 and the inventory and combat tabs closed. Items stay with the player.
+- What every [item retrieval service](gravestones.md#which-deaths-make-a-grave) holds is lost, even if the party goes on (Wiki, Death mechanics); so it is on a logout in a challenge, which counts as a death.
 - Spectate on a HUD slot (a script trigger on 974:5, `[slot, 1]`) sets `tfa_spectate_slot` to the slot + 1. It sends that player's inventory as another's (inv 93 + 32768), opens `tfa_spectate_hud_inv` (978) on side3 with script 158 and "Ping", and says "Spectating NAME...". `[-1, 1]` goes back to the room.
 - **Estimate:** a won challenge brings the dead back at the room's entrance, and Ocellus' beside where he fell: the way in is gone with the floor, so they could not walk to the Blade. The same holds for anyone else in his room but outside his quadrant, and for a member who logs back in.
 
@@ -239,6 +240,7 @@ Captured details:
 - "Abandon the raid?" with Yes, abandon the raid. / No, I want to stay.
 - "You abandon the raid and leave the Fractured Archive.", a fade, and the move to 4128,5559 three ticks later.
 - The Passageway's ops are off while a challenge runs (opflags 0).
+- A member who has fallen in the challenge, or is falling, can't abandon: "A mysterious force prevents you from doing that." They stay for the fight's end, which settles their items. *Estimate:* the line is the Tombs of Amascut's for its dead; no recording has the Archive's.
 - *Ours:* a member who gives up after someone has reached the vault has their loot banked, as it is already rolled. Before that they get nothing.
 
 **Logouts.** *Estimate*, as the Theatre of Blood: a logout in a challenge counts as a death. Logging back in returns the player to the raid while it lasts. If it has ended, they lose their items as the wipe would have, unless the challenge they logged out in was won: a won challenge brings its dead back, so it does the same for them, and the raid ending without a wipe (everyone left after Ocellus before the vault was built, or gave up after a won room) costs them nothing. Their save keeps the logout, no longer as a fall, from the win on. If the party reached the vault, their loot is also banked at login (see the vault notes below).

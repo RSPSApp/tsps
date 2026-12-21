@@ -123,8 +123,8 @@ class JsonPlayerPersistence extends PlayerPersistence {
     return this.hydratePlayerSave(parsed);
   }
 
-  save(player) {
-    if (!player || !player.getUsername()) {
+  save(player, reason = "save") {
+    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
       return;
     }
 

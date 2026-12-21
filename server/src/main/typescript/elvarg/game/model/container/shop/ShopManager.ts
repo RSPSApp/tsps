@@ -605,6 +605,10 @@ export class ShopManager {
             this.currencyItemId(shop.definition.getCurrency()), this.isGeneralStore(shop), 1, 1, stock, inventoryId
         ));
         if (opening) Sounds.sendSound(player, Sound.CONTAINER_OPEN);
+        // "shop:interface-drawn" { player, shopId }: the shop interface was (re)sent, on opening and on every refresh
+        // (a purchase, sale, restock or quantity switch). Its if_opensub clears the client's events on group 300, so
+        // content that adds a component to the shop sends that component's events again here.
+        PluginManager.emitCustomEvent("shop:interface-drawn", { player, shopId: shop.definition.getId() });
         return true;
     }
 

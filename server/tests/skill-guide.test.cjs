@@ -18,12 +18,14 @@ const NEW_STYLE_VARBIT = 15321;
 
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Skill } = require("../dist/game/model/Skill");
+const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
+const { ItemIds: ItemIdentifiers } = require("../dist/util/IdEnums");
 
 let clickHandler;
 let levelUpAnnounced;
 let claim = () => {};
 SkillGuide.register({
-  core: { CacheDefinitions, Skill },
+  core: { CacheDefinitions, Skill, ItemIdentifiers, ChatTextLayout },
   onInterfaceActionClick(handler) {
     clickHandler = handler;
   },
@@ -42,14 +44,21 @@ before(async () => {
 });
 
 /** A player whose sent packets are recorded; the new-style guide row is on unless `newStyle` is 0. */
-function player(newStyle = 1) {
+function player(newStyle = 1, items = new Map()) {
   const sent = [];
   const sender = new Proxy({}, {
     get: (_, method) => method === "getVarbit"
       ? (id) => (id === NEW_STYLE_VARBIT ? newStyle : 0)
       : (...args) => sent.push([method, ...args]),
   });
-  return { sent, getPacketSender: () => sender };
+  let mounted;
+  return {
+    sent,
+    mount: (group) => { mounted = group; },
+    getPacketSender: () => Object.assign(Object.create(sender), { isSubInterfaceOpen: (group) => group === mounted }),
+    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0 }),
+    sendMessage: (text) => sent.push(["message", text]),
+  };
 }
 
 /** A player whose varbits are kept and whose sends are recorded, at the given levels. */
@@ -132,12 +141,53 @@ test("with the new-style guide row off, View guide opens the old skill_guide wit
     assert.deepEqual(account.sent, [
       ["sendSubInterface", FLOATER_UID, OLD_GUIDE, 1],
       ["sendInterfaceScript", SKILL_GUIDE_CONTENT_INIT, [skill, 0, 0, 0]],
-      ["sendInterfaceFlagsRange", (OLD_GUIDE << 16) | 32, -1, -1, 0],
+      ["sendInterfaceFlagsRange", (OLD_GUIDE << 16) | 32, -1, -1, skill === 22 ? 1 << 23 : 0],
     ]);
   }
   account.sent.length = 0;
   assert.equal(click(account, OLD_GUIDE, 30, { action: 1 }).handled, true);
   assert.deepEqual(account.sent, [["closeInterface", OLD_GUIDE]]);
+});
+
+test("both Construction guides list materials for the display item sent by script 9345", () => {
+  // Surfaces and Rooms emit their display items, which are different from the build rows.
+  const chair = Buffer.concat([triggerInt(22), triggerInt(8309)]);
+  const parlour = Buffer.concat([triggerInt(22), triggerInt(8395)]);
+  for (const [group, child, newStyle] of [[860, 21, 1], [214, 32, 0]]) {
+    const account = player(newStyle);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, false);
+    click(account, 320, 8);
+    account.mount(group);
+    assert.ok(account.sent.some(([name, uid, , , flags]) => name === "sendInterfaceFlagsRange" && uid === ((group << 16) | child) && flags === 1 << 23));
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, true);
+    assert.match(account.sent.at(-1)[1], /^crude wooden chair: <col=ef1020>2\u00a0x\u00a0plank<\/col>/i);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: parlour }).handled, true);
+    assert.match(account.sent.at(-1)[1], /^parlour: <col=ef1020>1,000\u00a0x\u00a0coins<\/col>$/i);
+  }
+});
+
+test("Construction material replies match the rug and armour checks in RSProx 3947, tick 634", () => {
+  const rug = Buffer.from([44, 0xa8, 0x8c, 0x03]);
+  const armour = Buffer.from([44, 0xaa, 0x7e]);
+  for (const [group, child, newStyle] of [[860, 21, 1], [214, 32, 0]]) {
+    const account = player(newStyle);
+    account.mount(group);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: rug }).handled, true);
+    assert.deepEqual(account.sent, [["message", "Trailblazer rug: <col=ef1020>4\u00a0x\u00a0Bolt of cloth</col>, <col=ef1020>1\u00a0x\u00a0Trailblazer rug</col>"]]);
+    account.sent.length = 0;
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: armour }).handled, true);
+    assert.deepEqual(account.sent, [
+      ["message", "Suit of armour: <col=ef1020>2\u00a0x\u00a0Oak plank</col>, <col=ef1020>1\u00a0x\u00a0Mithril platebody</col>, <col=ef1020>1\u00a0x\u00a0Mithril plateskirt</col>, <col=ef1020>1\u00a0x\u00a0Mithril"],
+      ["message", "<col=ef1020>full helm</col>"],
+    ]);
+  }
+});
+
+test("Construction checks distinguish enough carried materials from a short stack", () => {
+  const account = player(1, new Map([[8790, 4], [25096, 0]]));
+  account.mount(GUIDE);
+  assert.equal(click(account, GUIDE, 21, { scriptTrigger: true, argsData: Buffer.from([44, 0xa8, 0x8c, 0x03]) }).handled, true);
+  assert.deepEqual(account.sent, [["message", "Trailblazer rug: 4\u00a0x\u00a0Bolt of cloth, <col=ef1020>1\u00a0x\u00a0Trailblazer rug</col>"]]);
 });
 
 test("op 2 is offered first: a click another plugin claims (the PvP level prompt) opens no guide", (t) => {

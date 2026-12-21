@@ -270,10 +270,18 @@ function recoverOnLogin({ player }) {
   dropCoveItems(player);
 }
 
+/** Ours: a death in the cove leaves the grave on the Ruins of Unkah's dock. */
+function graveOnDock(request) {
+  if (!coveOf(request.player)) return;
+  const [x, y, z = 0] = DATA.lobby.dockTile;
+  request.tile = { x, y, z };
+}
+
 function attachCove(api) {
   Shared.bind(api);
   api.persistAttribute(INSIDE_ATTRIBUTE);
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOnDock);
 }
 
 module.exports = { Cove, coveOf, coveOfNpc, attachCove, INSIDE_ATTRIBUTE, areaClass };

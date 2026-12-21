@@ -3,13 +3,16 @@
 /**
  * Warmth: the meter that stands in for hitpoints inside the prison (varbit 11434, 0-1000).
  *
- * Wiki ("Warmth", "Wintertodt/Strategies"):
- * - Damage, rounded down, with FM the base Firemaking level, W warm items worn (max 4) and
- *   B braziers lit (max 3): standard (16 - W - min(2B, 6)) * 100 / FM; brazier 2 * and area
- *   3 * floor((10 - W) * 100 / FM). The captures' hitsplats are these values and take ten times
- *   as much warmth (6 -> 60 at 99 Firemaking with four warm items).
- * - Food healing at least 4 restores 35% (not triangle sandwiches or wine), a dose of
- *   rejuvenation potion 30%, and the meter regenerates 8% a minute plus 1% per warm item.
+ * Wiki ("Warmth", "Wintertodt/Strategies") + live normal-world rev 241-243 captures (rsprox.com):
+ * - Warmth damage in 0-1000 varbit 11434 units, with FM the base Firemaking level, W warm items
+ *   worn (max 4) and B braziers lit (max 3): standard floor((16 - W - min(2B, 6)) * 1000 / FM),
+ *   brazier 2 * floor((10 - W) * 1000 / FM), area 3 * floor((10 - W) * 1000 / FM).
+ * - The displayed hitsplat (75 yours, 76 others) rounds half-down from warmth/10:
+ *   floor((warmthDamage + 4) / 10) (so .0-.5 round down and .6-.9 round up, e.g. 75 -> 7, 95 -> 9,
+ *   105 -> 10, 315 -> 31, 206 -> 21, 226 -> 23, 117 -> 12, 109 -> 11 across 7 rev 241-243 captures).
+ * - Food healing at least 4 restores 35% (350, verified on cake in rev 241 8b9f6551@836,2882; not
+ *   triangle sandwiches or wine), a dose of rejuvenation potion 30%, and the meter regenerates 8%
+ *   a minute plus 1% per warm item.
  * - At 0% the cold kills you outright. A ring of life (or Defence cape) activates when warmth
  *   drops below 10% ("Wintertodt": "A ring of life will activate if warmth drops below 10%").
  * Captures: the hitsplat is 75 (76 to others) with health bar 79; regeneration came every 100
@@ -70,7 +73,7 @@ const WARM_ITEM_NAMES = new Set([
   "wood camo top", "jungle camo top", "desert camo top", "larupia top", "graahk top", "kyatt top",
   "bomber jacket", "yak-hide armour (top)", "pyromancer garb", "chicken wings",
   "evil chicken wings", "ugly halloween jumper", "christmas jumper", "oldschool jumper",
-  "rainbow jumper", "icy jumper",
+  "rainbow jumper", "icy jumper", "beer belly sweater", "jad jumper",
   // Legs
   "santa pantaloons", "antisanta pantaloons", "bunny legs", "clue hunter trousers",
   "polar camo legs", "wood camo legs", "jungle camo legs", "desert camo legs", "larupia legs",
@@ -135,24 +138,35 @@ function restore(player, amount) {
   return setWarmth(player, warmthOf(player) + amount);
 }
 
-/** Damage, in hitsplat units; the meter loses ten times as much. */
-function damageFor(player, kind) {
+/** Warmth lost in varbit 11434 units (0-1000 scale, 0.1% per unit; rsprox.com rev 241-243). */
+function warmthDamageFor(player, kind) {
   const fm = Math.max(1, Shared.firemakingLevel(player));
   const warm = warmItems(player);
   if (kind === "standard") {
     const braziers = Math.min(2 * Corners.litCount(), 6);
-    return Math.max(1, Math.floor(((16 - warm - braziers) * 100) / fm));
+    return Math.max(10, Math.floor(((16 - warm - braziers) * 1000) / fm));
   }
-  const base = Math.floor(((10 - warm) * 100) / fm);
+  const base = Math.max(10, Math.floor(((10 - warm) * 1000) / fm));
   return (kind === "brazier" ? 2 : 3) * base;
+}
+
+/** Displayed hitsplat for a warmth loss: rounds half-down (.0-.5 down, .6-.9 up). */
+function hitsplatFor(warmthDamage) {
+  return Math.max(1, Math.floor((warmthDamage + 4) / 10));
+}
+
+/** Displayed hitsplat damage for one of the Wintertodt's attacks. */
+function damageFor(player, kind) {
+  return hitsplatFor(warmthDamageFor(player, kind));
 }
 
 /** Takes warmth for one of the Wintertodt's attacks; at 0 the cold kills. */
 function hurt(player, kind, message, { spam = false } = {}) {
-  const damage = damageFor(player, kind);
+  const warmthLoss = warmthDamageFor(player, kind);
+  const damage = hitsplatFor(warmthLoss);
   if (message && spam) Shared.spam(player, message);
   else if (message) player.sendMessage(message);
-  const warmth = setWarmth(player, warmthOf(player) - damage * 10);
+  const warmth = setWarmth(player, warmthOf(player) - warmthLoss);
   player.showHitsplat?.(damage, Shared.COLD_SPLAT, { current: warmth, max: Shared.MAX_WARMTH, bar: Shared.WARMTH_BAR });
   if (warmth > 0 && warmth < RING_OF_LIFE_WARMTH) saveFromCold(player);
   if (warmth <= 0) overcome(player);
@@ -206,5 +220,5 @@ function ateFood(player, itemId, restores) {
 
 module.exports = {
   ATTR_WARMTH, POTION_RESTORE, WARM_ITEM_NAMES, WARM_ITEM_IDS,
-  isWarm, warmItems, warmthOf, setWarmth, restore, damageFor, hurt, tick, enter, leave, ateFood,
+  isWarm, warmItems, warmthOf, setWarmth, restore, warmthDamageFor, hitsplatFor, damageFor, hurt, tick, enter, leave, ateFood,
 };

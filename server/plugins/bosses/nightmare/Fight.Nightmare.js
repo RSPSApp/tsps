@@ -401,6 +401,7 @@ class Fight {
     if (this.stage === "dead") return;
     const { kill, npcs } = Common.data;
     this.stage = "dead";
+    this.owed = this.takeOwed();
     if (this.phosani && [...this.minions].some((npc) => npc.isRegistered?.() && npc.getHitpoints() > 0 &&
         (npc.__nightmareHusk || npc.__nightmareParasite))) {
       CombatAchievements.crushHourFailed(this);
@@ -421,22 +422,68 @@ class Fight {
     this.at(deathAt + kill.lootTicks - kill.deathTicks, () => this.won());
   }
 
+  /**
+   * The kill is owed to everyone in the dream as she dies, with what each had done (Wiki, The Nightmare, 14 April 2021:
+   * drops "factor in the total contribution that is present when the boss dies"), and to no one else.
+   */
+  takeOwed() {
+    const players = this.players().map((player) => ({ player }));
+    return { players, contribution: new Map(this.contribution ?? []) };
+  }
+
+  /** Whether `player` is still owed this kill: she is dying and they were there. */
+  owes(player) {
+    return Boolean(this.owed?.players.some((entry) => entry.player === player));
+  }
+
+  /**
+   * The kill's rewards as her death ends, to everyone present when she died (takeOwed): a player who has gone
+   * since is paid all the same, once, their loot where they can reach it (Common.lootSpot). A logout waits for this (owes); one who
+   * has left the world even so has their kill count and best time written to their save (countAway).
+   */
   won() {
-    const { kill, npcs, varbits } = Common.data;
+    const { npcs, varbits } = Common.data;
+    const owed = this.owed ?? this.takeOwed();
+    this.owed = null;
     this.state = "over";
     const ticks = (this.deathTick ?? this.tick) - this.startTick;
-    const players = this.players();
+    const paid = owed.players.map(({ player }) => ({ key: player, player: Common.payee(player) }));
+    const contribution = new Map(owed.contribution);
+    for (const { key, player } of paid) {
+      if (player === key || !contribution.has(key)) continue;
+      contribution.set(player, contribution.get(key));
+      contribution.delete(key);
+    }
+    this.contribution = contribution;
+    const players = paid.map((entry) => entry.player);
+    const inDream = (player) => this.dream.present().includes(player);
     this.boss.setNpcTransformationId(this.phosani ? npcs.phosani.dead : npcs.dead);
     this.placeBarriers(Common.data.awaken.barriers.open);
-    Loot.reward(this, players);
+    Loot.reward(this, players, (player) => Common.lootSpot(player, this.dream.area,
+      { inside: inDream(player), here: player.getLocation().clone(), logoutTile: this.dream.exitTile() }));
     Scoreboard.won(this.phosani, ticks, players.length);
-    for (const player of players) {
+    for (const { key, player } of paid) {
+      this.hideHud(key, false);
+      if (Common.away(player)) {
+        this.countAway(player, ticks);
+        continue;
+      }
       this.count(player, ticks, players.length);
-      const sender = player.getPacketSender();
-      sender.sendVarbit(varbits.present, 1);
-      this.hideHud(player, false);
+      if (inDream(player)) player.getPacketSender().sendVarbit(varbits.present, 1);
     }
     this.state = "slain";
+  }
+
+  /** The kill count and best time of a payee who has left the world, in their save. */
+  countAway(player, ticks) {
+    const key = this.phosani ? Common.PHOSANI_KILLS_ATTRIBUTE : Common.KILLS_ATTRIBUTE;
+    const bestKey = this.phosani ? Common.PHOSANI_BEST_ATTRIBUTE : Common.BEST_ATTRIBUTE;
+    Common.updateAway(player, (attributes) => {
+      attributes[key] = Math.max(0, Math.trunc(Number(attributes[key]) || 0)) + 1;
+      const best = Math.trunc(Number(attributes[bestKey]) || 0);
+      if (!best || ticks < best) attributes[bestKey] = ticks;
+      return attributes;
+    }, "nightmare-kill");
   }
 
   count(player, ticks, team) {
@@ -516,6 +563,8 @@ class Fight {
 
   stop() {
     if (this.stopped) return;
+    // Everyone left while she was dying: what she owes is paid now, before the dream goes.
+    if (this.owed) this.won();
     this.stopped = true;
     this.events = [];
     Specials.interrupt(this);
@@ -540,6 +589,11 @@ function open(dream) {
         return;
       }
       fight.process();
+    }
+
+    /** A player owed her kill waits for it before leaving the world, where the engine asks (Task.owes). */
+    owes(player) {
+      return fight.owes(player);
     }
   })());
   return fight;

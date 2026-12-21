@@ -200,6 +200,13 @@ function hitModify({ npc, hit }) {
   if (!fight || fight.stopped || !hit?.getAttacker?.()?.isPlayer?.()) return;
   fight.onHit(hit);
 }
+/** A death leaves the grave outside the lair (rsprox 1161: one tile from this one). */
+function graveOutside(request) {
+  if (!sessions.has(request.player)) return;
+  const [x, y, z = 0] = Common.OUTSIDE_TILE;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   api.persistAttribute(INSIDE_ATTRIBUTE);
   api.onNpcHitModify(hitModify);
@@ -208,6 +215,7 @@ function attach(api) {
   api.onPlayerLogout(logout);
   api.onPlayerDeath(playerDeath);
   api.onPlayerLogin(login);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onServerShutdown(shutdown);
 }
 module.exports = { attach, start, end, death, hitModify };

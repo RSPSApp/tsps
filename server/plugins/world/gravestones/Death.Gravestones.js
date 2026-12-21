@@ -4,6 +4,10 @@
  * Which deaths make a grave, and what goes in it (Wiki: Grave, Death):
  * - a PvM death puts every lost item in the grave, untradeables included; a PvP death drops
  *   them for the killer as before, and Ultimate Ironmen drop everything on the floor;
+ * - what a PvM death drops on the floor of an instance lies where a grave would stand, not in an
+ *   instance that is about to go (Wiki: Ultimate Ironman Mode, "Inside instances and the God Wars
+ *   Dungeon items will still be put outside"; Items Kept on Death, "the tile other players would
+ *   find their gravestone");
  * - with "Food/Potions can form supply piles on death" on (gravestone_supplypiles_disabled 0),
  *   lost food and potions are dropped where the player died instead: "Some supplies have been
  *   dropped where you died."; not in a private area (an instance: the Colosseum, Doom), which goes
@@ -11,7 +15,8 @@
  *   unprotected items are moved to the grave"; rsprox 238/04127, a Colosseum death holding an
  *   anglerfish, makes no pile and no message);
  * - in the Wilderness "food, potions, and phoenix necklaces cannot be sent to a grave or dropped,
- *   and are instead deleted", and an existing grave moves to the new death.
+ *   and are instead deleted", but for a looting bag's ("all of its contents will go to the player's
+ *   gravestone, including food and potions"), and an existing grave moves to the new death.
  * World config `Gravestones:enabled` (default true) turns graves off: lost items fall to the
  * floor as they did before.
  */
@@ -81,6 +86,13 @@ function takePvpExceptions(event) {
   Timer.track(player);
 }
 
+/** `gravestones:survives-wilderness` { player, item, survives }: whether the grave takes this supply all the same. */
+function survivesWilderness(player, item) {
+  const query = { player, item, survives: false };
+  Common.api().emitCustomEvent("gravestones:survives-wilderness", query);
+  return query.survives;
+}
+
 function takeDeathDrops(event) {
   const { player, killer, location } = event;
   if (!makesGrave(player, killer)) {
@@ -94,7 +106,7 @@ function takeDeathDrops(event) {
   const toFloor = [];
   for (const item of lost) {
     const supply = Common.isSupply(item.getId());
-    if (wilderness && (supply || isPhoenixNecklace(item))) continue;
+    if (wilderness && (supply || isPhoenixNecklace(item)) && !survivesWilderness(player, item)) continue;
     if (piles && supply) toFloor.push(item);
     else toGrave.push(item);
   }
@@ -106,8 +118,23 @@ function takeDeathDrops(event) {
   Timer.track(player);
 }
 
+/**
+ * `player-death:floor-location` { player, location, tile }: where a PvM death's floor drops go, for a death without a
+ * grave (an Ultimate Ironman's, or any with graves off). A private area always puts them outside. In a shared room they
+ * move only if the room's graves do (a God Wars boss room), and a grave's owner leaves their supplies inside.
+ */
+function dropOutside(request) {
+  const { player, location } = request;
+  const area = player.getPrivateArea?.();
+  const instanced = Boolean(area) && !area.countsAsMainWorld?.();
+  if (!instanced && (area || makesGrave(player, null) || Common.core().Wilderness.isIn(player))) return;
+  const { tile } = Grave.graveSpot(player, location);
+  if (tile) request.tile = Grave.graveTile(new (Common.core().Location)(tile.x, tile.y, tile.z));
+}
+
 function attach(api) {
   Common.bind(api);
+  api.onCustomEvent("player-death:floor-location", dropOutside);
   api.onPlayerDeathDrops(takeDeathDrops);
   api.onCustomEvent("gravestones:makes-grave", queryMakesGrave);
 }

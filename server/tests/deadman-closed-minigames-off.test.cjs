@@ -45,7 +45,10 @@ function character(t, charms = [], profile = "deadman") {
   return player;
 }
 
-const MESSAGE = "That isn't available on this world.";
+const LMS = "Last Man Standing is not available on this world.";
+const MINIGAME = "This minigame is unavailable on this world.";
+const PORTAL = "This portal is unavailable on this world.";
+const ALL = [LMS, MINIGAME, PORTAL, "That isn't available on this world."];
 function click(p, { objectId = 1, name, option = "Enter" }) {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
@@ -63,15 +66,17 @@ function talk(p, name, npcId = 1) {
 }
 test("no minigame is closed in the ordinary world, whatever the profile", (t) => {
   const p = character(t);
-  assert.deepEqual(click(p, { name: "Challenge portal" }).sent.filter((m) => m === MESSAGE), []);
-  assert.deepEqual(click(p, { name: "Soul Wars Portal" }).sent.filter((m) => m === MESSAGE), []);
-  assert.deepEqual(talk(p, "Dominic Onion").sent.filter((m) => m === MESSAGE), []);
-  assert.deepEqual(talk(p, "Honest Jimmy").sent.filter((m) => m === MESSAGE), []);
+  assert.deepEqual(click(p, { name: "Challenge portal" }).sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(click(p, { name: "Barrier", objectId: core.CacheDefinitions.getLocId("soul_wars_main_waiting_area_barrier") }).sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(click(p, { name: "Barrier", objectId: core.CacheDefinitions.getLocId("br_casual_entrance") }).sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(talk(p, "Saradominist recruiter", 8644).sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(talk(p, "Dominic Onion").sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(talk(p, "Honest Jimmy").sent.filter((m) => ALL.includes(m)), []);
 });
 
 test("Fight Pits' door, the Volcanic Mine entrance and Pete are not refused in the ordinary world", (t) => {
   const p = character(t);
-  assert.deepEqual(click(p, { name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }).sent.filter((m) => m === MESSAGE), []);
-  assert.deepEqual(click(p, { name: "Hole", objectId: 31031 }).sent.filter((m) => m === MESSAGE), []);
-  assert.deepEqual(talk(p, "Petrified Pete", 7776).sent.filter((m) => m === MESSAGE), []);
+  assert.deepEqual(click(p, { name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }).sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(click(p, { name: "Hole", objectId: 31031 }).sent.filter((m) => ALL.includes(m)), []);
+  assert.deepEqual(talk(p, "Petrified Pete", 7776).sent.filter((m) => ALL.includes(m)), []);
 });

@@ -45,7 +45,10 @@ function character(t, charms = [], profile = "deadman") {
   return player;
 }
 
-const MESSAGE = "That isn't available on this world.";
+const LMS = "Last Man Standing is not available on this world.";
+const MINIGAME = "This minigame is unavailable on this world.";
+const PORTAL = "This portal is unavailable on this world.";
+const ALL = [LMS, MINIGAME, PORTAL, "That isn't available on this world."];
 function click(p, { objectId = 1, name, option = "Enter" }) {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
@@ -61,17 +64,30 @@ function talk(p, name, npcId = 1) {
   PM.emitNpcInteraction(event);
   return { handled: event.handled, sent };
 }
-test("the closed minigames' entrances refuse a Deadman character", (t) => {
+test("the closed minigames' entrances refuse a Deadman character with the recorded lines", (t) => {
   const p = character(t);
   const O = core.ObjectIdentifiers;
-  for (const e of [{ name: "Challenge portal" }, { name: "Soul Wars Portal" }, { name: "Portal", objectId: O.SARADOMIN_PORTAL }, { name: "Portal", objectId: O.GUTHIX_PORTAL }]) {
+  const locs = core.CacheDefinitions;
+  for (const [e, line] of [
+    [{ name: "Challenge portal" }, PORTAL],
+    [{ name: "Portal", objectId: O.SARADOMIN_PORTAL }, PORTAL],
+    [{ name: "Portal", objectId: O.GUTHIX_PORTAL }, PORTAL],
+    [{ name: "Barrier", objectId: locs.getLocId("soul_wars_main_waiting_area_barrier") }, MINIGAME],
+    [{ name: "Barrier", objectId: locs.getLocId("br_casual_entrance") }, LMS],
+    [{ name: "Barrier", objectId: locs.getLocId("br_competitive_entrance") }, LMS],
+    [{ name: "Barrier", objectId: locs.getLocId("br_highstake_entrance") }, LMS],
+  ]) {
     const r = click(p, e);
-    assert.deepEqual([r.handled, r.sent], [true, [MESSAGE]], JSON.stringify(e));
+    assert.deepEqual([r.handled, r.sent], [true, [line]], JSON.stringify(e));
   }
-  for (const name of ["Dominic Onion", "Lisa", "San Fan", "Fancy Dan", "Honest Jimmy"]) {
+  for (const [name, line] of [["Dominic Onion", MINIGAME], ["Lisa", LMS], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME], ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME]]) {
     const r = talk(p, name);
-    assert.deepEqual([r.handled, r.sent], [true, [MESSAGE]], name);
+    assert.deepEqual([r.handled, r.sent], [true, [line]], name);
   }
+});
+
+test("the Soul Wars portal stays open for its tutorial", (t) => {
+  assert.equal(click(character(t), { name: "Soul Wars Portal" }).handled, false);
 });
 
 test("other doors, other people and main characters are left alone", (t) => {
@@ -87,12 +103,12 @@ test("Fight Pits' door, the Volcanic Mine entrance and Petrified Pete refuse a D
   const p = character(t);
   for (const e of [{ name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }, { name: "Hole", objectId: 31031 }]) {
     const r = click(p, e);
-    assert.deepEqual([r.handled, r.sent], [true, [MESSAGE]], JSON.stringify(e));
+    assert.deepEqual([r.handled, r.sent], [true, [MINIGAME]], JSON.stringify(e));
   }
   const pete = talk(p, "Petrified Pete", 7776);
-  assert.deepEqual([pete.handled, pete.sent], [true, [MESSAGE]]);
+  assert.deepEqual([pete.handled, pete.sent], [true, [MINIGAME]]);
   assert.equal(click(p, { name: "Hole", objectId: 31032 }).handled, false);
   const main = character(t, [], "main");
-  assert.deepEqual(click(main, { name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }).sent.filter((m) => m === MESSAGE), [], "the pits plugin may handle it itself");
-  assert.deepEqual(talk(main, "Petrified Pete", 7776).sent.filter((m) => m === MESSAGE), []);
+  assert.deepEqual(click(main, { name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }).sent.filter((m) => ALL.includes(m)), [], "the pits plugin may handle it itself");
+  assert.deepEqual(talk(main, "Petrified Pete", 7776).sent.filter((m) => ALL.includes(m)), []);
 });

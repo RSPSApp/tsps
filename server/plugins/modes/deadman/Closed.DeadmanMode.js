@@ -6,10 +6,17 @@
  * shops (if any) are not available to players in Deadman Mode": Castle Wars, Clan Wars, Fight Pits, Last Man
  * Standing, Nightmare Zone, Soul Wars, Trouble Brewing, Volcanic Mine), refused at the way in, before the minigame
  * hears the click. Built for the entrances found in the plugins: the Castle Wars portals, Clan Wars' challenge portal,
- * the Soul Wars portal, Nightmare Zone's Dominic Onion, Last Man Standing's Lisa and Trouble Brewing's three
+ * the Soul Wars waiting barrier, Nightmare Zone's Dominic Onion, Last Man Standing's Lisa and Trouble Brewing's three
  * helpers, Fight Pits' city door (HOT_VENT_DOOR_3: the only way to the waiting area, so the zone is never entered), and
  * the Volcanic Mine entrance hole (loc 31031) and Petrified Pete (npc 7776), both from plugins/minigames/data/volcanic-mine.json.
- * The refusal line is ours (the Wiki gives none).
+ * Soul Wars: the Wiki leaves its tutorial open ("tutorial still accessible"), so the portal stays and the lobby's
+ * waiting-area barrier (the way into a game) is refused. Castle Wars' recruiters (Join Castle Wars) and Last Man
+ * Standing's three entrance barriers are refused as well as Lisa.
+ * Refusal lines are the engine's own, recorded when other worlds switch the content off (not on a Deadman world, none
+ * exists): "Last Man Standing is not available on this world." (rsprox_transcripts/241/900123.txt, ticks 9 and 13, the
+ * LMS entrance barrier), "This minigame is unavailable on this world." (234/03279.txt, ticks 19588-19723, the NMZ lobby)
+ * and "This portal is unavailable on this world." (232/00430.txt tick 3728, 241/900076.txt tick 365, a Deadman
+ * All Stars portal). The Wiki gives none.
  */
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
@@ -18,34 +25,45 @@ const Common = {
   participant: (player) => player?.getProfile?.() === PROFILE,
 };
 
-const REFUSAL = "That isn't available on this world.";
-const OBJECT_NAMES = new Set(["Challenge portal", "Soul Wars Portal"]);
-const NPC_NAMES = new Set(["Dominic Onion", "Lisa", "San Fan", "Fancy Dan", "Honest Jimmy"]);
-
+const LMS = "Last Man Standing is not available on this world.";
+const MINIGAME = "This minigame is unavailable on this world.";
+const PORTAL = "This portal is unavailable on this world.";
+const OBJECT_NAMES = new Map([["Challenge portal", PORTAL]]);
+const NPC_LINES = new Map([
+  ["Dominic Onion", MINIGAME], ["Lisa", LMS], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME],
+  ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME],
+]);
+const LMS_ENTRANCES = ["br_casual_entrance", "br_competitive_entrance", "br_highstake_entrance"];
+const SOUL_WARS_BARRIER = "soul_wars_main_waiting_area_barrier";
 const VOLCANIC_ENTRANCE = 31031;
 const PETE = 7776;
-let byId = null;
+let lines = null;
 
-function closedObject(event) {
+function objectLine(event) {
   const name = event.definition?.getName?.();
-  return OBJECT_NAMES.has(name) || byId.has(event.objectId);
+  return OBJECT_NAMES.get(name) ?? lines.get(event.objectId);
 }
 
-function closedNpc(event) {
+function npcLine(event) {
   const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
-  return NPC_NAMES.has(name) || event.npcId === PETE;
+  return event.npcId === PETE ? MINIGAME : NPC_LINES.get(name);
 }
 
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
   const O = api.core.ObjectIdentifiers;
-  byId = new Set([O.ZAMORAK_PORTAL, O.SARADOMIN_PORTAL, O.GUTHIX_PORTAL, O.HOT_VENT_DOOR_3, VOLCANIC_ENTRANCE]);
-  const refuse = (closed) => (event) => {
-    if (!Common.participant(event.player) || !closed(event)) return;
-    event.player.sendMessage(REFUSAL);
+  const ids = api.core.CacheDefinitions;
+  lines = new Map([[O.ZAMORAK_PORTAL, PORTAL], [O.SARADOMIN_PORTAL, PORTAL], [O.GUTHIX_PORTAL, PORTAL],
+    [O.HOT_VENT_DOOR_3, MINIGAME], [VOLCANIC_ENTRANCE, MINIGAME], [ids.getLocId(SOUL_WARS_BARRIER), MINIGAME]]);
+  for (const name of LMS_ENTRANCES) lines.set(ids.getLocId(name), LMS);
+  const refuse = (lineOf) => (event) => {
+    if (!Common.participant(event.player)) return;
+    const line = lineOf(event);
+    if (!line) return;
+    event.player.sendMessage(line);
     event.handled = true;
   };
-  api.onBeforeObjectInteraction(refuse(closedObject));
-  api.onBeforeNpcInteraction(refuse(closedNpc));
+  api.onBeforeObjectInteraction(refuse(objectLine));
+  api.onBeforeNpcInteraction(refuse(npcLine));
 };
-module.exports._test = { REFUSAL };
+module.exports._test = { LMS, MINIGAME, PORTAL };

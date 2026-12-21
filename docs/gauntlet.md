@@ -203,7 +203,7 @@ It restores prayer like a prayer potion, gives 40% run energy, and works as a st
 
 Each demi-boss stands alone on its room's pad. Each of the four edge-room templates has a 4x4 square clear of the vines, which turns with the room, and every demi-boss appears on that square's south-western tile: the 4x4 dragon fills it, the 3x3 bear and dark beast stand in its corner (27 of 27 spawns in rsprox 3276, 3285 and 1158, over the four templates and 12 of their 16 turns). The pad's south-western tile in the unturned room is (6, 4), (6, 6), (7, 6) and (6, 7) for template chunk Y 704, 706, 708 and 710. Standing clear of the vines, a demi-boss can't be attacked through them. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
 
-**Drops.** The plugin replaces the general tables for a run's monsters (the `npc-drops:roll` event). The weights are the Corrupted Gauntlet Wiki pages', which are exact; the crystalline pages only say common/uncommon.
+**Drops.** The plugin replaces the general tables for a run's monsters (the `npc-drops:roll` event). Monster shards go straight to the inventory in both modes ([22 July 2026 update](https://oldschool.runescape.wiki/w/The_Gauntlet#Changes)). Other loot stays on the floor. Any shards that do not fit also fall to the floor to avoid loss. That fallback is unconfirmed on live. The weights are the Corrupted Gauntlet Wiki pages', which are exact; the crystalline pages only say common/uncommon.
 
 | Tier | Always | Then one of (weight) | Weapon frame |
 | --- | --- | --- | --- |

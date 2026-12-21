@@ -191,10 +191,11 @@ It restores prayer like a prayer potion, gives 40% run energy, and works as a st
 
 **Data sources:**
 - Stats, attack styles, aggression and sizes: `monsters-complete.json` (Wiki). Near-Reality's own numbers differ in places (the rat has 14 HP there, 12 on the Wiki), so they aren't used.
-- Animations and projectiles: `npc-combat-defs.json`, Near-Reality's ids. Each lies in the same range as that NPC's cache idle and walk animations.
-  - The dragon's projectile is 1701 (corrupted 1702), the dark beast's 1610 (corrupted 1606).
-  - The spider has no block animation.
-  - The dragon's impact graphic (1703/1704) isn't shown yet.
+- Animations and projectiles: `npc-combat-defs.json`, from live where recorded (rsprox 3276, 3285 and 1158, 30-60 attacks each), the earlier ids otherwise.
+  - The dragon's projectile is 1701 (corrupted 1702); the dark beast's is 1705 (corrupted 1706), at 76 -> 94 on the wire, angle 8, progress 128 (64 live shots; it was 1610 / 1606).
+  - No creature plays a hit reaction: in all three recordings not one of them sends its block animation, so every block is -1.
+  - Live's attacks and deaths where they differ from the cache families: the dragon attacks with 81 (51 of 51, not 84), the rat dies with 8334 (29 of 29, not 4935), the wolf attacks with 6559 and dies with 8335 (24 and 4, not the skeleton hellhound's 6579 and 6576).
+  - Left out, as `npc-combat-defs.json` can't say them for an NPC's spell: the dragon's shot flies at 58 -> 104, angle 12, progress 128, landing on 71 + 3 a tile (51 live shots; ours is the engine's magic shape), and its impact graphic 1703 / 1704 at height 104, sent with the cast and delayed to the landing (19 of the 51). The dark beast's shot leaves on cycle 36 and lands on 56 + 3 a tile (ours: 41 and 46 + 5, the engine's NPC arrow).
 
 **Rooms** (Near-Reality): a room marked for monsters when it was stocked gets:
 - three times in four, away from the rim, 1–4 weak monsters;
@@ -218,7 +219,7 @@ A demi-boss also drops its own component (bear: spike, dragon: orb, dark beast: 
 | --- | --- | --- | --- |
 | Halberd | 4 (not 7) | 2 | |
 | Bow | 5 | 10 | No arrows; the strength is on the bow. Core `RangedWeapon.GAUNTLET_BOW` plus a plugin ammo handler that uses none. |
-| Staff | 4 | 10 | Powered staff with a built-in spell. Max hit 23 / 31 / 39 by tier, regardless of level. The cast is Near-Reality's: animation 1167, graphics 1719/1720/1721 (corrupted 1722/1723/1724). |
+| Staff | 4 | 10 | Powered staff with a built-in spell. Max hit 23 / 31 / 39 by tier, regardless of level. The cast is live's (rsprox 3276, 3285 and 1158, about 10,900 casts): animation 1167, cast graphic 1719 (corrupted 1722) at height 92 and synth 178; projectile 1720 (1723) from cycle 51 to 46 + 10 a tile to the target's nearest tile (at least one), heights 92 -> 60, angle 16, progress 64; the impact 1721 (1724) at height 60 with area sound 1460, or the splash 85 at height 124 with area sound 227, sent with the cast and delayed to the landing. The splat shows as the projectile lands, ceil(landing / 30) ticks after the cast (17 of 19 casts with no other attack near), which the engine's usual magic delay gives at every distance from 1 to 10: the Wiki's 1 + floor((1 + distance) / 3), and a tick more for a hit on an NPC, which waits for the NPC's turn. |
 
 ## The Hunllef
 
@@ -231,7 +232,7 @@ The Hunllef waits in the boss room from the start of a run. It fights once the b
 | Hitpoints | 600 / 1000 |
 | Attack speed | every 5 ticks |
 | Attack style | Ranged first; switches every 4 attacks (tornado and prayer-disabling attacks count, the stomp doesn't) |
-| Protection prayer | Protects against one style (forms 9021 / 9022 / 9023: melee / ranged / magic; corrupted 9035–9037). Every 6th off-prayer hit, zeros included, switches it to that hit's style. Hits it protects against do nothing, unless the hit bypasses protection prayers (Demonic Pacts prayer penetration, or any hit marked to); ours: such a hit still counts as a wrong-style hit and doesn't switch its prayer. |
+| Protection prayer | Protects against one style (forms 9021 / 9022 / 9023: melee / ranged / magic; corrupted 9035–9037). Every 6th off-prayer hit, zeros included, switches it to that hit's style. The protection prayer that counts is the one up as the attack's tick ends, not as the shot lands: in rsprox 3276 and 3285, 7 shots whose right prayer went up the tick after the attack hit 29–38 five times (the prayed cap is 13) and 0 and 1 once each, and 7 of 7 whose prayer went up on the attack's own tick hit 0–9. The Echo's fights in 1158 agree (`docs/echo-corrupted-hunllef.md`). Ours reads it at the start of the next tick, before that tick's clicks, as core reads an NPC's attack in the victim's turn. Hits it protects against do nothing, unless the hit bypasses protection prayers (Demonic Pacts prayer penetration, or any hit marked to); ours: such a hit still counts as a wrong-style hit and doesn't switch its prayer. |
 | Stomp | If you stand under it when it attacks |
 | Tornadoes | Crystalline 1 / 2 / 3, Corrupted 2 / 3 / 4, above 66% / 33–66% / below 33% HP. They chase you for 20 ticks; damage by armour tier is in the table below. The summon is never a style's last attack. |
 | Floor | Three pattern sets by those thirds. Tiles turn blue (crimson) then orange, faster each phase; orange tiles deal 10–20 a tick. Floor loc 36149 (36046), +1 blue, +2 orange. |
@@ -247,6 +248,7 @@ The Crystalline no-prayer maxes aren't on the Wiki: they're the Corrupted ratio 
 
 **From recordings** (the Wiki gives none of these). The fights are rsprox 3276 and 3285 (two Crystalline and one Corrupted, October 2025) and the nine 5-tick fights of 1158 (April 2026), 12 in all. All three are seasonal worlds, and the Hunllef in these fights is the main game's. Ids are the same for both versions unless given as a pair.
 - Timing: the first attack 3 ticks after the barrier, the first floor pattern 7 ticks after it.
+- Tornadoes (9025 / 9039) move a tile a tick by in-view teleports, never a walk (566 of 566 moves; the Echo's chasing ones too, 7,963 of 7,963). One that ended a tick on the player's tile hurts them the next (15 of 16) and holds its tile that tick (15 of 15). They are gone 20 or 21 ticks after they appear (24 of 30 at 21).
 - Shots leave its tile nearest the player (start 19, landing 49 client cycles on and 5 more a tile, angle 18), and the hit lands as the shot does:
   - Ranged: animation 8419, projectile 1711 / 1712, synths 4161 and 1965;
   - Magic: projectile 1707 / 1708, synths 4154 and 222, and as it lands graphic 1709 / 1710 on the player with synth 223;

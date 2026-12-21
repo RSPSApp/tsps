@@ -156,6 +156,8 @@ function fakeNpc(id, x, y, z) {
     getHitpoints: () => npc.hitpoints,
     setFlag(flag) { npc.flags.add(flag); },
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; }, addSteps(tile) { npc.location = tile; } }),
+    teleports: [],
+    teleportInView(tile) { npc.location = tile; npc.teleports.push(tile); return npc; },
     performAnimation(animation) { npc.animations.push(animation.getId?.() ?? animation.id); },
     setPositionToFace() {},
     interacting: null,
@@ -1153,7 +1155,8 @@ test('every Gauntlet monster has its own animations, and the casters their proje
     }
   }
   assert.equal(NpcDefinition.forId(9033).getProjectileId(), 1701, 'the dragon breathes its own projectile');
-  assert.equal(NpcDefinition.forId(9048).getProjectileId(), 1606, 'the corrupted dark beast fires its own');
+  assert.equal(NpcDefinition.forId(9048).getProjectileId(), 1706, 'the corrupted dark beast fires its own (crystal_dark_beast_range_travel_hm, rsprox 3285 and 1158)');
+  assert.deepEqual({ ...NpcDefinition.forId(9048).getProjectileArc() }, { startHeight: 19, endHeight: 23.5, angle: 8, progress: 128 });
 });
 
 test('lit rooms hold monsters or their demi-boss, and the maze takes them with it', () => {
@@ -1415,6 +1418,34 @@ test('its max hit follows the armour tier and the protection prayer (Wiki)', () 
   }
 });
 
+test("its shot reads the protection prayer up as the attack's tick ends, not as it lands (rsprox 3276, 3285)", () => {
+  const { player, run, fight } = bossRun('Flicker', { corrupted: false });
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES;
+  try {
+    fight.stop(); // only these attacks
+    fight.random = () => 0.999;
+    fight.style = 'ranged';
+    const shot = (clicks) => {
+      player.damage.length = 0;
+      fight.standardAttack(player);
+      clicks();
+      return player.damage;
+    };
+    // Up the tick after it fired, though before it lands: live did full damage (5 of 7 shots, the others 0 and 1).
+    assert.deepEqual(shot(() => { ticks(1); player.prayers[missiles] = true; ticks(10); }), [Hunllef.MAX_HIT.regular.unprayed[0]],
+      'a prayer up the tick after does not protect');
+    // Up on its own tick: the players' turns come after the fight's, so the click is taken after the attack. Live: 7 of 7 protected.
+    player.prayers[missiles] = false;
+    assert.deepEqual(shot(() => { player.prayers[missiles] = true; ticks(10); }), [Hunllef.MAX_HIT.regular.prayed[0]],
+      "a prayer up on the attack's own tick protects");
+    // Up as its tick ended, down before it lands: still protected.
+    assert.deepEqual(shot(() => { ticks(1); player.prayers[missiles] = false; ticks(10); }), [Hunllef.MAX_HIT.regular.prayed[0]],
+      'a prayer dropped after its tick still protects');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('hits it protects against do nothing; the 6th off-prayer hit changes its prayer', () => {
   const { run, fight } = bossRun('Switcher');
   try {
@@ -1648,6 +1679,35 @@ test('tornadoes: 1 / 2 / 3 (corrupted 2 / 3 / 4) by its hitpoints, 3 ticks after
   }
 });
 
+test('a tornado moves a tile a tick by in-view teleports, and holds its tile the tick it hits (rsprox 3276, 3285)', () => {
+  const { player, run, fight } = duel('Chased', { corrupted: true });
+  try {
+    fight.stop();
+    fight.summonTornadoes(player);
+    ticks(3);
+    const [tornado] = fight.tornadoes;
+    const { npc } = tornado;
+    for (const other of fight.tornadoes.slice(1)) other.left = -1; // just the one
+    // 03285 tick 3256: added at (1970, 5688) with the player 3 east and 3 north; diagonal steps, one a tick.
+    npc.location = player.getLocation().transform(-3, -3);
+    fight.tickTornadoes(player);
+    fight.tickTornadoes(player);
+    assert.deepEqual(npc.teleports.map((tile) => [tile.getX() - player.getLocation().getX(), tile.getY() - player.getLocation().getY()]), [[-2, -2], [-1, -1]]);
+    // 03285 ticks 3270-3272: it ended a tick on the player's tile, hurt them and stayed though they stepped off; then it chased again.
+    npc.location = player.getLocation();
+    player.damage.length = 0;
+    const was = npc.location;
+    fight.tickTornadoes(player);
+    player.moveTo(player.getLocation().transform(0, -2));
+    assert.equal(player.damage.length, 1, 'it hurts them');
+    assert.equal(npc.location, was, 'and holds its tile that tick');
+    fight.tickTornadoes(player);
+    assert.deepEqual([npc.location.getX() - was.getX(), npc.location.getY() - was.getY()], [0, -1], 'then chases again');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('the stomp: its line and sounds at once, the damage 2 ticks on (rsprox 3276)', () => {
   const { player, run, fight } = duel('Underfoot');
   try {
@@ -1870,6 +1930,107 @@ test('the Gauntlet weapons: staff max hits by tier, the bows need no arrows', ()
   const { RangedWeapon, Ammunition } = require('../dist/game/content/combat/ranged/RangedData');
   for (const id of [23901, 23902, 23903, 23855, 23856, 23857]) {
     assert.equal(RangedWeapon.getSelfAmmo(id), Ammunition.GAUNTLET_BOW, `${id} fires without arrows`);
+  }
+});
+
+/** A monster (or with `player`, a caster) standing at (x, y) on the Gauntlet's floor, `size` tiles wide. */
+function standing(x, y, size = 1, player = false) {
+  const location = new Location(x, y, 1);
+  return { getLocation: () => location, getSize: () => size, isPlayer: () => player, isNpc: () => !player, getPrivateArea: () => null };
+}
+
+test("the Gauntlet staff's shot is live's: 51 cycles out, 46 + 10 a tile to the nearest tile, the splat as it lands (rsprox 3276, 3285, 1158)", () => {
+  const from = standing(1979, 5692, 1, true);
+  // 03285 tick 3225: from (1979, 5692) at the Hunllef on (1977, 5684), 4 tiles to its nearest: cycle 86, the splat 3 ticks on,
+  // so queued 2 out: a hit on an NPC shows a tick after its delay, on the NPC's turn (CombatFactory.hitProcessingDelay).
+  assert.equal(Weapons.landingCycle(from, standing(1977, 5684, 5)), 86);
+  assert.equal(Weapons.hitDelay(from, standing(1977, 5684, 5)), 2);
+  // The spider (1x1): 56 / 66 / 76 / 86 at 1-4 tiles; next to it, as next to a rat, bat or scorpion, 56.
+  assert.deepEqual([1, 2, 3, 4].map((tiles) => Weapons.landingCycle(from, standing(1979 + tiles, 5692))), [56, 66, 76, 86]);
+  assert.deepEqual([1, 2, 3, 4, 7].map((tiles) => Weapons.hitDelay(from, standing(1979 + tiles, 5692)) + 1), [2, 3, 3, 3, 4],
+    'the splat ceil(landing / 30) ticks after the cast: 56 -> 2, 66-86 -> 3, 116 -> 4 (17 of 19 live casts)');
+  for (let tiles = 1; tiles <= 10; tiles++) {
+    const target = standing(1979 + tiles, 5692);
+    assert.equal(Weapons.hitDelay(from, target) + 1, Math.ceil(Weapons.landingCycle(from, target) / 30), `the splat as it lands, ${tiles} tiles`);
+  }
+  assert.equal(Weapons.landingCycle(from, standing(1977, 5690, 5)), 56, 'under its body counts as one tile');
+  assert.equal(Weapons.landingCycle(from, standing(1989, 5692)), 146, 'ten tiles');
+});
+
+/** A real player wielding the perfected corrupted staff, at (x, y) on the Gauntlet's floor. */
+function staffCaster(t, x, y) {
+  const core = Shared.core();
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername('staffcast'); p.setAttribute('bot-skip-persistence', true);
+  assert.equal(core.World.getPlayers().add(p), true);
+  p.setLocation(new Location(x, y, 1));
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(23854, 1));
+  t.after(() => { core.TaskManager.cancelTasks(p); core.World.getPlayers().removes(p); });
+  return p;
+}
+
+test("the Gauntlet staff's cast goes out as live's: heights 92 -> 60 on the wire, angle 16, progress 64, synth 178 (rsprox 3285)", (t) => {
+  const { PacketSender } = require('../dist/net/packet/PacketSender');
+  const caster = staffCaster(t, 1979, 5692);
+  const spell = Weapons.spellFor(caster);
+  const target = standing(1977, 5684, 5);
+  const projectile = spell.castProjectile(caster, target);
+  const sent = [];
+  const sender = new PacketSender({ getSession: () => ({ sendClientPacket: (packet) => { sent.push(packet); return true; } }) });
+  const timing = projectile.getTiming();
+  sender.sendProjectile(caster.getLocation(), target.getLocation(), 0, timing.endCycleOffset, projectile.projectileId,
+    projectile.startHeight, projectile.endHeight, null, timing.startCycleOffset, projectile.angle, projectile.progress);
+  const packet = sent[0].subarray(sent[0].length - 29);
+  assert.deepEqual([packet.readUInt16BE(7), packet.readUInt16BE(14), packet[16], packet.readUInt16BE(17), packet.readUInt16BE(19), packet.readUInt16BE(21)],
+    [92, 60, 16, 64, 51, 86], 'start height, end height, angle, progress, launch, landing');
+  assert.equal(projectile.projectileId, 1723);
+  const cast = spell.startGraphic();
+  assert.deepEqual([cast.getId(), cast.getHeight()], [1722, 92]);
+  assert.equal(spell.castSound().getId(), 178);
+});
+
+test("the Gauntlet staff's impact or splash goes with the cast, delayed to the landing, and the landing sends neither again (rsprox 3285)", (t) => {
+  const core = Shared.core();
+  const sounds = [];
+  t.mock.method(core.Sounds, 'playAreaSound', (sound) => sounds.push([sound.soundId, sound.delay, sound.radius, sound.x, sound.y]));
+  t.mock.method(core.Sounds, 'playAreaSoundAt', (_at, sound) => sounds.push([sound.getId(), 'at the landing']));
+  const caster = staffCaster(t, 1979, 5692);
+  const method = Weapons.staffMethod();
+  for (const accurate of [true, false]) {
+    sounds.length = 0;
+    const roll = t.mock.method(core.PendingHit.prototype, 'isAccurate', () => accurate);
+    const npc = new core.NPC(9040, new Location(1982, 5692, 1)); // a corrupted rat, 3 tiles east
+    const graphics = [];
+    const perform = npc.performGraphic.bind(npc);
+    npc.performGraphic = (graphic) => { graphics.push(graphic); perform(graphic); };
+    assert.equal(method.canAttack(caster, npc), true);
+    const [hit] = method.hits(caster, npc);
+    assert.equal(hit.getDelay(), 2, '76 cycles: queued 2 out, the splat 3 ticks after the cast');
+    assert.equal(core.CombatFactory.hitProcessingDelay(hit), 1, 'a hit on an NPC shows a tick after its delay');
+    assert.deepEqual(graphics.map((graphic) => [graphic.getId(), graphic.getDelay(), graphic.getHeight()]), [accurate ? [1724, 76, 60] : [85, 76, 124]]);
+    assert.deepEqual(sounds, [[accurate ? 1460 : 227, 76, 10, 1982, 5692]]);
+    method.handleAfterHitEffects(hit);
+    assert.equal(graphics.length, 1, 'no second graphic at the landing');
+    assert.equal(sounds.length, 1, 'no second sound at the landing');
+    roll.mock.restore();
+  }
+});
+
+test('the Gauntlet creatures play no hit reaction, live\'s attack and death animations and the dark beast\'s shot (rsprox 3276, 3285, 1158)', () => {
+  const defs = require('../data/definitions/npc-combat-defs.json').npcs;
+  for (let id = 9026; id <= 9034; id++) {
+    for (const base of [id, id + 14]) assert.equal(defs[base].anims.block, -1, `${defs[base].name} plays no block animation`);
+  }
+  for (const [offset, attack, death] of [[0, 4933, 8334], [1, 8339, 8338], [2, 4915, 4917], [3, 6376, 6377], [4, 6254, 6256], [5, 6559, 8335],
+    [6, 4925, 4929], [7, 81, 92], [8, 2731, 2733]]) {
+    for (const base of [9026 + offset, 9040 + offset]) assert.deepEqual([defs[base].anims.attack, defs[base].anims.death], [attack, death], defs[base].name);
+  }  // The dark beast's shot: crystal_dark_beast_range_travel (1705, corrupted 1706) at 76 -> 94 on the wire, angle 8, progress 128.
+  const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+  for (const [id, projectile] of [[9034, 1705], [9048, 1706]]) {
+    const arc = NpcDefinitionLoader.projectileArc(defs[id].projectileArc);
+    assert.deepEqual([defs[id].projectile, arc.startHeight * 4, arc.endHeight * 4, arc.angle, arc.progress], [projectile, 76, 94, 8, 128], defs[id].name);
   }
 });
 
@@ -2357,6 +2518,40 @@ test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the r
     fight.hitPlayer(player, 'ranged', false, 3);
     assert.equal(rolls, 1, 'one roll otherwise');
     assert.equal(player.damage.at(-1), 35);
+  } finally {
+    run.end('exit');
+  }
+});
+
+test("Echo Hunllef: its shots read the protection prayer up as the attack's tick ends, not as they land (237/01158)", () => {
+  const { player, run, fight } = echoRun('EchoPrayerAtFire');
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES, magic = PrayerHandler.PROTECT_FROM_MAGIC;
+  try {
+    run.startBossPhase();
+    fight.stop(); // only these attacks
+    fight.random = () => 0.999;
+    const tier = Hunllef.armourTier(player, fight.mode);
+    const shot = (attack, clicks) => {
+      player.damage.length = 0;
+      attack();
+      clicks();
+      return player.damage;
+    };
+    fight.style = 'ranged';
+    const ranged = () => fight.standardAttack(player);
+    // 82 attacks whose prayer went up the tick after: 31% let a hit of 12 or more through, as with none up (33%).
+    assert.deepEqual(shot(ranged, () => { ticks(1); player.prayers[missiles] = true; ticks(6); }), Array(2).fill(fight.attackCap(false, tier, 'ranged')),
+      'a prayer up the tick after does not protect');
+    // 128 whose prayer went up on the attack's own tick: 2%, as with it up throughout.
+    player.prayers[missiles] = false;
+    assert.deepEqual(shot(ranged, () => { player.prayers[missiles] = true; ticks(6); }), Array(2).fill(fight.attackCap(true, tier, 'ranged')),
+      "a prayer up on the attack's own tick protects");
+    assert.deepEqual(shot(ranged, () => { ticks(1); player.prayers[missiles] = false; ticks(6); }), Array(2).fill(fight.attackCap(true, tier, 'ranged')),
+      'a prayer dropped after its tick still protects');
+    // The prayer-disabling shot too.
+    player.prayers[magic] = false;
+    assert.deepEqual(shot(() => fight.disablingAttack(player), () => { player.prayers[magic] = true; ticks(6); }), [fight.attackCap(true, tier, 'magic')],
+      "the disabling shot: up on the attack's own tick protects");
   } finally {
     run.end('exit');
   }

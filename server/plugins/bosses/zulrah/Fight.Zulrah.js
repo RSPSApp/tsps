@@ -93,14 +93,15 @@ const TAIL = {
   /** Near-Reality: in rotations 1 and 2 the first swing never reaches this tile on the north-east tip. */
   firstSwingSafe: [2274, 3077],
   /**
-   * rsprox 241/911521 (112 of 114 swings; 30 of 31 in 234/3276, 237/1157, 237/1161): the strike
-   * sound 2720 is never on the player's tile. It plays beside Zulrah's centre, on the side the
-   * player stands: 5 tiles out and 1 up (5806) or down (5807) on the east, the reverse on the
-   * west; 4 out and 2 up when the player stands in the north row (y 3077+) within 1 tile of
-   * that corner.
+   * rsprox 241/911521 (112 of 114 swings) and 234/820, 234/3276, 237/1157, 237/1161 (all 31
+   * swings): the strike sound 2720 plays beside Zulrah's centre, on the side the player stands,
+   * and is on the player's own tile only by chance (6 swings). 5 tiles out and 1 up (5806) or
+   * down (5807) on the east, the reverse on the west. A player in the north row (y 3077+) within
+   * 1 tile of that corner gets 4 out and 2 up, or 3 up where the ring would be up (west 5807:
+   * a single recorded swing, 234/3276 t8689; the east 5806 corner was never recorded).
    */
   soundRing: { out: 5, up: 1 },
-  soundCorner: { out: 4, up: 2, fromY: 3077 },
+  soundCorner: { out: 4, up: 2, upRaised: 3, fromY: 3077 },
 };
 
 let StyleMethod = null;
@@ -470,10 +471,10 @@ class ZulrahFight {
     const east = aimed.getX() > centre.x;
     const side = east ? 1 : -1;
     const { soundRing: ring, soundCorner: corner } = TAIL;
-    if (aimed.getY() >= corner.fromY && Math.abs(aimed.getX() - (centre.x + side * corner.out)) <= 1) {
-      return { x: centre.x + side * corner.out, y: centre.y + corner.up };
-    }
     const up = (this.tailAnim === ANIM.TAIL_LEFT ? 1 : -1) * side;
+    if (aimed.getY() >= corner.fromY && Math.abs(aimed.getX() - (centre.x + side * corner.out)) <= 1) {
+      return { x: centre.x + side * corner.out, y: centre.y + (up > 0 ? corner.upRaised : corner.up) };
+    }
     return { x: centre.x + side * ring.out, y: centre.y + up * ring.up };
   }
 

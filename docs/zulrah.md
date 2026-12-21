@@ -214,7 +214,7 @@ Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and
 | Cloud barrage | Area 790 (range 7) when spat (62/62), area 1930 (range 4) at cloud centre when it lands (122/122); no sound on 30-tick expiry (0/69 unbroken lifetimes) |
 | Snakeling orb | Area 788 (range 7) when spat (47/47), area 797 (range 3) at spawn tile when it lands (43/43) |
 | Resurfacing | Area 2496 (range 9) at Zulrah's pre-telejump SW tile (45/45: 32 telejumps, 13 same-spot resurfaces) |
-| Tail strike | Area 2720 (range 2) beside Zulrah's centre on the player's side, not on the player's tile: 5 out and 1 up or down by swing animation, 4 out and 2 up for a player in the north-east or north-west corner (112 of 114 swings in 241/911521; 30 of 31 in 234/3276, 237/1157 and 237/1161) |
+| Tail strike | Area 2720 (range 2) beside Zulrah's centre on the player's side, rarely on the player's own tile (6 of 145 swings): 5 out and 1 up or down by swing animation, 4 out and 2 up (3 up after a west 5807, one sample) for a player in the north-east or north-west corner (143 of 145 swings across 241/911521, 234/820, 234/3276, 237/1157 and 237/1161) |
 | Snakelings' attacks | Melee: synth 794 (23/23); Magic: area 224 (range 3) at the snakeling's tile (73/73), no impact sound (0/73) |
 | Zulrah and snakelings hit / death | Synth 796 on hit (246 hits) and synth 795 on death (45 deaths), handled via `npc-combat-sounds.json` (Near-Reality had misattributed 795/796 to cloud expiry) |
 

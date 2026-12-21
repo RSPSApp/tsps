@@ -1103,12 +1103,12 @@ test('Zulrah and snakeling attacks, hazards, resurface and tail emit live rev 24
   fight.resurface({ at: 'west', form: 'blue' });
   assert.deepEqual(player.areaSounds, [{ id: 2496, x: 2266, y: 3073, z: 0, loops: 1, delay: 0, radius: 9 }]);
 
-  // Tail strike emits area 2720 range 2 beside Zulrah, never on the aimed tile (rsprox 241/911521,
-  // 237/1161, 234/3276: aimed tile at the swing, swing anim -> sound tile; Zulrah's centre is 2268, 3075).
+  // Tail strike emits area 2720 range 2 beside Zulrah, not by design on the aimed tile (rsprox 241/911521,
+  // 237/1161, 234/3276 (the 5807 north-west corner row is 234/3276 t8689, its only sample): aimed tile at the swing, swing anim -> sound tile; Zulrah's centre is 2268, 3075).
   const recorded = [
     [[2272, 3078], 5807, [2272, 3077]], [[2274, 3077], 5807, [2273, 3074]], [[2274, 3077], 5806, [2273, 3076]],
     [[2264, 3072], 5806, [2263, 3074]], [[2264, 3072], 5807, [2263, 3076]], [[2262, 3076], 5806, [2263, 3074]],
-    [[2262, 3076], 5807, [2263, 3076]], [[2264, 3078], 5806, [2264, 3077]], [[2273, 3077], 5807, [2272, 3077]],
+    [[2262, 3076], 5807, [2263, 3076]], [[2264, 3078], 5806, [2264, 3077]], [[2264, 3078], 5807, [2264, 3078]],
     [[2272, 3072], 5806, [2273, 3076]], [[2272, 3077], 5807, [2272, 3077]],
   ];
   fight.zulrah.moveTo(new Location(2266, 3073, 0));

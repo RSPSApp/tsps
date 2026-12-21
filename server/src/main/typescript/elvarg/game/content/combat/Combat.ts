@@ -1103,20 +1103,35 @@ export class Combat {
         // fighting it, or can be reached at all (a safespot), does not matter: a safespotted NPC
         // keeps its target for as long as the target stands in range (#6297). The footprint
         // already extends `size - 1` north and east.
+        // Out of range, the NPC goes into retreat mode away from the target (NPCMovementCoordinator
+        // processEscape): it no longer walks straight back to its spawn (#8831).
+        // One fighting another NPC (NpcRivalries) still walks home.
+        if (this.isOutsideAggressionRange(target, method)) {
+            if (target.isPlayer()) coordinator.retreatFrom(target);
+            else coordinator.setCoordinateState(CoordinateState.RETREATING);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether `target` stands outside this NPC's aggression range (max range + attack range, from the
+     * spawn footprint; see shouldRetreat), measured for `method` (by default the NPC's own).
+     */
+    public isOutsideAggressionRange(target: Mobile, method: CombatMethod = CombatFactory.getMethod(this.character)): boolean {
+        if (!this.character.isNpc()) return false;
+        const npc = this.character.getAsNpc();
+        const definition = npc.getCurrentDefinition();
         const aggressionRange = definition.getAggressionRange(method.attackDistance(npc));
         const crossFloorRangedFight = method.type() !== CombatType.MELEE &&
             CrossFloor.canCross(npc.getLocation(), target.getLocation());
         const targetDistance = CombatRange.footprintDistance(
-            spawn,
+            npc.getSpawnPosition(),
             definition.getSize(),
             target.getLocation(),
             crossFloorRangedFight,
         );
-        if (targetDistance > aggressionRange) {
-            coordinator.setCoordinateState(CoordinateState.RETREATING);
-            return true;
-        }
-        return false;
+        return targetDistance > aggressionRange;
     }
 
     /** An NPC that chases through the route finder instead of the naive one-checkpoint pursuit. */

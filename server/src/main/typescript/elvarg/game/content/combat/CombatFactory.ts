@@ -23,7 +23,6 @@ import { RangedCombatMethod } from "./method/impl/RangedCombatMethod";
 import { Ammunition, RangedWeapon } from "./ranged/RangedData";
 import { Mobile } from "../../entity/impl/Mobile";
 import type { NPC } from "../../entity/impl/npc/NPC";
-import { CoordinateState } from "../../entity/impl/npc/NPCMovementCoordinator";
 import type { Player } from "../../entity/impl/player/Player";
 import { Animation } from "../../model/Animation";
 import { EffectTimer } from "../../model/EffectTimer"
@@ -1862,8 +1861,10 @@ export class CombatFactory {
                     target.hasFlag?.("combat:no-retaliate") !== true;
             } else if (target.isNpc()) {
                 auto_ret = target.hasFlag?.("combat:no-retaliate") !== true
-                    // One walking home (AWAY) still fights back; only a retreat ignores hits.
-                    && target.getAsNpc().getMovementCoordinator().getCoordinateState() != CoordinateState.RETREATING;
+                    // One walking home (AWAY) still fights back. One retreating from a player fights back
+                    // when hit from inside its aggression range, and otherwise retreats from the hitter;
+                    // any other retreat ignores hits (NPCMovementCoordinator.resolveRetreatOnHit, #8831).
+                    && target.getAsNpc().getMovementCoordinator().resolveRetreatOnHit(attacker);
             }
 
             if (!auto_ret) {

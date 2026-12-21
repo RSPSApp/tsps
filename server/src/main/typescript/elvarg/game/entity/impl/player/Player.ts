@@ -158,6 +158,9 @@ export class Player extends Mobile {
     private disconnectSource: string | null = null;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
+    /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
+    private deathTask: PlayerDeathTask | null = null;
+    private deathHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
     // Trading
@@ -400,8 +403,9 @@ export class Player extends Mobile {
             World.getPlayers().forEach((other) => {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
-            TaskManager.submit(new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined));
+            this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+            TaskManager.submit(this.deathTask);
             this.isDying = true;
         }
     }
@@ -815,6 +819,8 @@ export class Player extends Mobile {
     public static readonly LOGOUT_COMBAT_TICKS = 16;
     /** Ticks a player removed in combat stays in the world before being forced out: 60 seconds (OSRS Wiki). */
     public static readonly LOGOUT_HOLD_TICKS = 100;
+    /** Ticks a leaving player waits for their death to finish: twice the 5 a death takes, so only a stuck one runs out. */
+    public static readonly DEATH_HOLD_TICKS = 10;
 
     /** Whether the player was hit in combat too recently to log out. */
     inLogoutCombat(): boolean {
@@ -823,6 +829,8 @@ export class Player extends Mobile {
 
     /** Why the logout button is refused right now, or null when it works. Plugins add their own refusals. */
     logoutRefusal(): string | null {
+        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying is our choice.
+        if (this.isFinishingDeath()) return "You need to wait a few moments before you can log out.";
         return this.inLogoutCombat() ? "You can't log out until 10 seconds after the end of combat." : null;
     }
 
@@ -835,12 +843,34 @@ export class Player extends Mobile {
         return this.disconnectSource;
     }
 
+    /** Whether a death is still running: from the killing blow until the respawn. */
+    isFinishingDeath(): boolean {
+        return this.deathTask?.isRunning() === true;
+    }
+
     /**
-     * Whether a player queued for removal leaves the world this tick. Out of combat they
-     * leave at once; a player hit in the last 16 ticks stays (and can still be attacked)
-     * until combat ends or 60 seconds pass, as after a disconnect in live OSRS.
+     * Whether a player queued for removal must wait for their death to finish, so that what is saved is the death's
+     * outcome. Every way out waits (a lost connection, a kick, an update). A death that never ends holds them for
+     * DEATH_HOLD_TICKS; `onLogout` then drops it.
+     */
+    heldByDeath(): boolean {
+        if (!this.isFinishingDeath()) {
+            this.deathHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.deathHoldCycle < 0) this.deathHoldCycle = cycle;
+        return cycle - this.deathHoldCycle < Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
+     * Whether a player queued for removal leaves the world this tick. A dying player finishes
+     * their death first (`heldByDeath`). Out of combat they leave at once; a player hit in the
+     * last 16 ticks stays (and can still be attacked) until combat ends or 60 seconds pass, as
+     * after a disconnect in live OSRS.
      */
     readyToLeaveWorld(): boolean {
+        if (this.heldByDeath()) return false;
         if (this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished()) return true;
         if (!this.inLogoutCombat()) return true;
         const cycle = World.getProcessCycle();
@@ -872,6 +902,10 @@ export class Player extends Mobile {
 
     onLogout() {
         this.loggingOut = true;
+        // A death still running here (stuck past its hold) ends with this session: the save below has the items as
+        // they are now, and nothing may take them from it afterwards. The task has no key for cancelTasks to match.
+        this.deathTask?.stop();
+        this.deathTask = null;
         // Notify us
         if (!this.isPlayerBot()) {
             console.log("[World] Deregistering player - [username, host] : [" + this.getUsername() + ", " + this.getHostAddress() + "]");

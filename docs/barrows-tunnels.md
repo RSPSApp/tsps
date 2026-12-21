@@ -1,7 +1,11 @@
 # Barrows tunnels and brothers
 
 How the tunnels, their doors, the brothers and the chest behave, from rsprox captures
-(revisions 226-237, [rsprox.net database](https://rsprox.net/database)) and the
+(revisions 226-237 on [rsprox.net database](https://rsprox.net/database), and normal-world
+revisions 242-243 on [rsprox.com](https://rsprox.com):
+[`ebbf322b`](https://rsprox.com/recordings/ebbf322b7f144439b1a7068ad81c0c4a/) rev 242 World 495
+`2026-11-11` and [`617bcca1`](https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/) rev
+243 World 622 `2026-12-14`) and the
 [Barrows strategy guide](https://oldschool.runescape.wiki/w/Barrows/Strategies). The plugin is
 `server/plugins/minigames/Barrows.plugin.js`; the Prayer drain is in
 [barrows-prayer.md](barrows-prayer.md).
@@ -70,11 +74,16 @@ How the tunnels, their doors, the brothers and the chest behave, from rsprox cap
   and closes `barrows_overlay`.
 - The Wiki: "Once the chest is looted, the tunnels will shake and start to collapse, causing
   occasional damage to the player, and the arrangement of the doors and rooms will shift." The
-  server re-rolls the layout as the chest is looted. Ours: the collapse hits for 1-4 every 10 ticks
-  until the player leaves the tunnels; the Wiki gives no numbers.
-  - **Recorded difference:** 37 loots across 227/01885, 227/1000444, 237/04057, 226/01694,
-    227/1000436 and 234/03276 show neither: no damage (one player stayed 135 ticks) and no door
-    varbit change before leaving. The layout is re-rolled again when the next mound is dug.
+  server re-rolls the layout as the chest is looted.
+  - **Collapse rockfalls (`617bcca1`, rev 243, World 622, `2026-12-14`):** looting the chest at
+    tick 1357 starts a 50-tick collapse timer while in the tunnels. At ticks 1407 (+50), 1457
+    (+100) and 1507 (+150), live plays `spotanim` `rockfall` (60, height 92) and `synth_sound`
+    1384 on the player, followed one tick later (ticks 1408, 1458, 1508) by a hitsplat (values
+    4, 3, 4; TSPS rolls 1–4). Leaving the tunnels clears the timer.
+  - **Recorded difference:** door varbits 469–484 did not change on chest loot in `617bcca1`
+    (ticks 1357–1565), `ebbf322b` (ticks 2944–2955), or 37 earlier loots across rev 226–237
+    (where players also took no rockfall damage before leaving). The layout is re-rolled again
+    when the next mound is dug.
 - The elite clue goes through Treasure Trails (`treasure-trails:can-receive`, `clue-item`). None
   is given when the player can hold no more of the tier. It is a scroll box once X Marks the
   Spot unlocks boxes. The Wiki's Scroll box (elite) lists the Barrows chest.

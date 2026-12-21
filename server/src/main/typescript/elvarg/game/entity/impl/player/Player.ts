@@ -1971,6 +1971,11 @@ export class Player extends Mobile {
         this.getUpdateFlag().flag(Flag.APPEARANCE);
     }
 
+    /** Whether the skull drawn is one that shows whatever the player's own skull is (risk skulls, the Fight Pits champion's). */
+    public hasFixedSkullIcon(): boolean {
+        return this.skullIconOverrideAlways;
+    }
+
     /** The skull drawn over the player's head, or -1 for none. */
     public getHeadSkullIcon(): number {
         if (this.skullIconOverrideAlways) {

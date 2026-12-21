@@ -22,7 +22,8 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
 - **Running out:** the skull icon goes from over the player's head on the tick the timer reaches
   zero.
 - **Amulet of avarice:** worn, it keeps the player skulled; the skull lasts until 20 minutes
-  after it comes off. Its effects apply whatever the skull's source.
+  after it comes off. Its effects apply whatever the skull's source. With the Forinthry surge the
+  skull is the surge's own ([Revenants](revenants.md)); it counts as a white one.
 - **Cape of skulls:** putting it on skulls the player for the next 20 minutes. The skull wears
   off after those 20 minutes even while the cape stays on; putting it on again, or hopping
   worlds with it on, skulls the player again. Putting it on asks first ("Attempting to equip

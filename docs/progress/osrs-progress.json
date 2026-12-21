@@ -34266,13 +34266,16 @@
             "server/plugins/npcs/revenants/Data.Revenants.js",
             "server/plugins/npcs/revenants/Loot.Revenants.js",
             "server/plugins/npcs/revenants/Avarice.Revenants.js",
+            "server/plugins/items/LootKeys.plugin.js",
+            "server/tests/forinthry-surge-skull.test.cjs",
             "docs/revenants.md"
           ],
           "devNotes": [
             "Implemented from a captured fight and the wiki: revenant kills build a world total, the boss spawns in one of 11 caves chambers, announces itself with a hint arrow, uses Ranged plus Ice/Blood/Air Surge specials, and despawns after 10 minutes.",
             "Loot splits top-damage emblem/totem and two revenant-dragon rolls from blighted supplies for other participants. The spawn rate and some freeze/surge numbers are documented estimates.",
             "Main 3b61a15a8 (6 November 2026): #2472 Record successful activity rewards in the collection log. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4067 Combat: an NPC's attack reads the prayer in the victim's turn. #3700 Amulet of avarice: its revenant bonus doesn't stack with the slayer helmet."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4067 Combat: an NPC's attack reads the prayer in the victim's turn. #3700 Amulet of avarice: its revenant bonus doesn't stack with the slayer helmet.",
+            "2026-12-21, issue https://github.com/RSPSApp/tsps/issues/8887: the Forinthry surge shows its own skull over the player's head for as long as it lasts, and the surge's version of the loot key skulls with one to five keys. Taking the amulet of avarice off now ends the surge, and the player is told at 5, 2 and 1 minutes left and when it ends. Sources: the cache's headicons_pk frames 3 and 15-19 matched to the images on the Wiki's Skull (status), Wiki Revenant maledictus (Forinthry Surge), and rsprox 3395 (revision 235, a Grid Master world) ticks 969-1471 for the icon and the lines. Tests: server/tests/forinthry-surge-skull.test.cjs. Not done: passing the surge on by killing a surged player, a world hop taking a minute off it, and the worn amulet's Check showing the time left."
           ],
           "taskDetails": [
             {

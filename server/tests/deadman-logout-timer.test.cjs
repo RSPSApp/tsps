@@ -51,7 +51,7 @@ const cycle = (t, n) => t.mock.method(core.World, "getProcessCycle", () => n);
 function watch(t, p) {
   const sent = { subs: [], scripts: [] };
   const sender = p.getPacketSender();
-  t.mock.method(sender, "sendSubInterface", (...a) => { sent.subs.push(a); return sender; });
+  t.mock.method(sender, "sendChatboxInterface", (...a) => { sent.subs.push(a); return sender; });
   t.mock.method(sender, "sendInterfaceScript", (...a) => { sent.scripts.push(a); return sender; });
   t.mock.method(sender, "isSubInterfaceOpen", () => true);
   sent.queued = [];
@@ -66,7 +66,7 @@ test("a Deadman character's logout opens the recorded 7-second interface, and go
   const sent = watch(t, p);
   cycle(t, 100);
   assert.equal(press(p), true, "held back");
-  assert.deepEqual(sent.subs, [[(162 << 16) | 565, 228, 0]]);
+  assert.deepEqual(sent.subs, [[228]], "mounted through the chatbox modal slot (162:568), not 162:565");
   assert.deepEqual(sent.scripts, [[1149, ["before you can logout...", 11, "Running away? Not so fast!", 0]]]);
   cycle(t, 112);
   resume(p);
@@ -119,4 +119,52 @@ test("a skulled character's chosen teleport waits for the timer and then goes ah
   const before = free.proceed;
   PM.emitCustomEvent("teleport:confirm", free);
   assert.equal(free.proceed, before, "unskulled: untouched");
+});
+
+// The real World.answerLogoutRequest seam (no mocked queue): a real Player, a connected session, session.logout observed.
+function realSeam(t, p) {
+  const logouts = [];
+  t.mock.method(core.World, "isPlayerSessionConnected", () => true);
+  t.mock.method(p.getSession(), "logout", () => logouts.push(1));
+  t.mock.method(p.getSession(), "refuseLogout", (m) => logouts.push(m));
+  t.after(() => { const q = core.World.getRemovePlayerQueue(); const i = q.indexOf(p); if (i >= 0) q.splice(i, 1); });
+  return { logouts, answer: () => { const q = core.World.getRemovePlayerQueue(); const i = q.indexOf(p); if (i >= 0) q.splice(i, 1); core.World.answerLogoutRequest(p); } };
+}
+
+test("the real logout answer holds a Deadman character until the resume, but never a main character", (t) => {
+  const p = character(t);
+  const { logouts, answer } = realSeam(t, p);
+  t.mock.method(core.World, "queueLogoutRequest", () => answer());
+  cycle(t, 100);
+  t.mock.method(p.getPacketSender(), "isSubInterfaceOpen", () => true);
+  answer();
+  assert.deepEqual(logouts, [], "held");
+  cycle(t, 112);
+  resume(p);
+  assert.deepEqual(logouts, [1], "logged out after the resume");
+  const main = character(t, [], "main");
+  const m = realSeam(t, main);
+  m.answer();
+  assert.deepEqual(m.logouts, [1], "main: same answer");
+});
+
+test("a logout refused by the combat block is never delayed, and leaves no stale clearance behind", (t) => {
+  const p = character(t);
+  const { logouts, answer } = realSeam(t, p);
+  t.mock.method(p.getPacketSender(), "isSubInterfaceOpen", () => true);
+  let combat = false;
+  t.mock.method(p, "inLogoutCombat", () => combat);
+  cycle(t, 100);
+  answer();
+  assert.deepEqual(logouts, []);
+  cycle(t, 112);
+  combat = true;
+  t.mock.method(core.World, "queueLogoutRequest", () => answer());
+  resume(p);
+  assert.equal(logouts.length, 1, "refused with the combat message");
+  assert.equal(typeof logouts[0], "string");
+  combat = false;
+  cycle(t, 200);
+  answer();
+  assert.equal(logouts.length, 1, "a fresh press opens the timer again instead of logging out at once");
 });

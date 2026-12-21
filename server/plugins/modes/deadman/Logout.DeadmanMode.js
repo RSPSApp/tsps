@@ -8,7 +8,7 @@
  * timer interface ... While this interface is active, the player must not perform any further actions or be attacked.
  * After the timer interface stays open without interruption for 7 seconds, the player will automatically perform the
  * requested action"). Recordings (rsprox 1403, tick 31, and 1682 for the teleport variant): the server opens
- * interface 228 in the chatbox (IfOpenSub 162:565, type 0) and runs client script 1149 with ["before you can
+ * interface 228 in the chatbox (IfOpenSub 162:568 chatbox:chatmodal in the rev 241 world 345 recordings, via sendChatboxInterface; rev 223's 565 is the older numbering) and runs client script 1149 with ["before you can
  * logout...", 11, "Running away? Not so fast!", 0]; the client counts it down and sends ResumePauseButton(228, 4) 12
  * ticks after the open, and the server then logs out. World's `logout:delay` event holds the logout back; the resume
  * is honoured only if the interface is still open, the player has not moved and the ticks have passed.
@@ -27,7 +27,6 @@ const Common = {
 };
 
 const INTERFACE = 228;
-const TARGET = (162 << 16) | 565;
 const RESUME_BUTTON = (INTERFACE << 16) | 4;
 const SCRIPT = 1149;
 const TEXT = "before you can logout...";
@@ -46,7 +45,7 @@ function start(player, text, flag, run, cancel = () => {}) {
   const at = player.getLocation();
   const state = { at: core.World.getProcessCycle(), x: at.getX(), y: at.getY(), z: at.getZ(), run, cancel };
   open.set(player, state);
-  player.getPacketSender().sendSubInterface(TARGET, INTERFACE, 0).sendInterfaceScript(SCRIPT, [text, TICKS, TITLE, flag]);
+  player.getPacketSender().sendChatboxInterface(INTERFACE).sendInterfaceScript(SCRIPT, [text, TICKS, TITLE, flag]);
   // A resume that never comes (they moved, were hit or closed it) is a no after a few ticks.
   core.TaskManager.submit(new core.CountdownTask(player.getIndex(), TICKS + 3, () => {
     if (open.get(player) !== state) return;
@@ -58,12 +57,12 @@ function start(player, text, flag, run, cancel = () => {}) {
 function delay(request) {
   const { player } = request;
   if (!Common.participant(player)) return;
-  if (player.getAttribute(CLEARED) === true) {
-    player.setAttribute(CLEARED, false);
-    return;
-  }
+  // The resume asks again on the same or next tick; a clearance left over from a refused ask (combat) is stale.
+  const granted = player.getAttribute(CLEARED);
+  player.setAttribute(CLEARED, null);
+  if (typeof granted === "number" && core.World.getProcessCycle() - granted <= 1) return;
   start(player, TEXT, 0, () => {
-    player.setAttribute(CLEARED, true);
+    player.setAttribute(CLEARED, core.World.getProcessCycle());
     core.World.queueLogoutRequest(player);
   });
   request.delayed = true;

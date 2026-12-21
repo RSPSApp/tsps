@@ -61,3 +61,8 @@ test("a Deadman character's sell offer pays no convenience fee; a main character
   assert.equal(main.feeFree, undefined);
   assert.equal(GE._test.tax(main), 20_000);
 });
+
+test("a fee-free offer is drawn with a 0 tax rate; a main character's with 2%", (t) => {
+  assert.equal(GE._test.taxRate(sell(character(t))), 0);
+  assert.equal(GE._test.taxRate(sell(character(t, [], "main"))), 20);
+});

@@ -622,6 +622,11 @@ function allMarketVarps(player) {
   return varps;
 }
 
+/** The `ge_transmit_taxrate` value the client draws: 0 for exempt items and fee-free (Deadman) offers. */
+function taxRate(offer) {
+  return offer?.feeFree === true || taxExempt(offer?.itemId) ? 0 : 1000 / TAX_DIVISOR;
+}
+
 function taxExempt(itemId) {
   if (!(itemId > 0)) return false;
   const name = ItemDefinition.forId(ItemDefinition.forId(itemId).unNote()).getName();
@@ -692,7 +697,7 @@ function refreshCollectionBox(player) {
 function refresh(player, offer) {
   player.getPacketSender()
     .sendConfig(SELECTED_ITEM, offer.itemId)
-    .sendVarbit(TAX_RATE, taxExempt(offer.itemId) ? 0 : 1000 / TAX_DIVISOR)
+    .sendVarbit(TAX_RATE, taxRate(offer))
     .sendVarbit(SELL, offer.sell ? 1 : 0)
     .sendVarbit(QUANTITY, offer.quantity)
     .sendVarpLong(PRICE_LONG, offer.itemId > 0 ? offerPrice(offer) : 1)
@@ -774,7 +779,7 @@ function showCompleted(player, slot) {
   viewing.set(player, slot);
   player.getPacketSender()
     .abortInputPrompt()
-    .sendVarbit(TAX_RATE, taxExempt(completedOffers(player)[slot].itemId) ? 0 : 1000 / TAX_DIVISOR)
+    .sendVarbit(TAX_RATE, taxRate(completedOffers(player)[slot]))
     .sendConfig(SELECTED_ITEM, -1)
     .sendVarbit(SELECTED_SLOT, 0)
     .sendVarbit(SELECTED_SLOT, slot + 1)
@@ -1093,7 +1098,7 @@ function confirm(player, offer, warned = null) {
   viewing.set(player, offer.slot);
   player.getPacketSender().abortInputPrompt();
   sender.sendInterfaceScript(786, [], { [SELECTED_ITEM]: -1, ...marketVarps(offer.slot, finished) },
-      { [SELECTED_SLOT]: offer.slot + 1, [TAX_RATE]: taxExempt(offer.itemId) ? 0 : 1000 / TAX_DIVISOR },
+      { [SELECTED_SLOT]: offer.slot + 1, [TAX_RATE]: taxRate(offer) },
       { [COLLECTIONS[offer.slot]]: collection(finished) })
     .sendInterfaceScript(SET_DESCRIPTION_SCRIPT, [examine(offer.itemId), feeLabel(offer), DETAILS_DESC, DETAILS_FEE_INFO])
     .sendMessage("Offer placed. It will fill when the market meets your price.");
@@ -1562,6 +1567,7 @@ module.exports = {
     payout,
     tax,
     taxExempt,
+    taxRate,
     TAX_CAP,
     TAX_DIVISOR,
     MAX_TRADE,

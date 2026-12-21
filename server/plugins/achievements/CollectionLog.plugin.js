@@ -8,7 +8,8 @@
  * finished editing it. A roll that is not the kill itself - a boss's pet re-roll, or loot whose
  * kill its plugin counts through "collection-log:count" - passes `countKill: false` so it logs
  * items without tallying a second kill. Other sources and plugins use events:
- *   api.emitCustomEvent("collection-log:obtain", { player, itemId, amount?, category?, ensure?, silent? })
+ *   api.emitCustomEvent("collection-log:obtain", { player, itemId, amount?, category?, ensure?, silent?, popupLater? })
+ *     (`popupLater`: the popup a tick after the line, as loot gets; see docs/collection-log.md)
  *   api.emitCustomEvent("collection-log:count", { player, category: "Zulrah", amount? })
  *   answer "collection-log:category-count" { player, category, struct, count, extraCounts? } with kept counts
  *   hear "collection-log:category-shown" { player, category, struct } when a page is drawn, for its own varbits
@@ -94,7 +95,8 @@ function onLoot(event) {
     for (const drop of drops) {
       const itemId = Number(drop?.itemId ?? drop?.id);
       const amount = Number(drop?.amount ?? 1);
-      if (Number.isInteger(itemId)) Progress.obtain(player, itemId, amount);
+      // Loot's popup comes a tick after its line (docs/collection-log.md).
+      if (Number.isInteger(itemId)) Progress.obtain(player, itemId, amount, { popupLater: true });
     }
   });
 }

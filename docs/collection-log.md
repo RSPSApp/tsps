@@ -142,15 +142,30 @@ The client reads the log straight from its cache too. It used to override these 
 | 5 ticks later | The total, highscore and tab counts, and the recent items shifted down |
 | 13 ticks after the popup opened | The popup is closed |
 
-**When the popup opens.** Across every recording with a "New item added to your collection log" line (1,345 lines in 464 recordings), where no popup was already up, the popup (660 with script 3343) came on the line's tick or one tick after it. Sorted by the client input in the same tick:
+**When the popup opens.** Every recording with a "New item added to your collection log" line was checked: 1,140 lines in 464 recordings. In 914 of them a popup (660, script 3343) followed. Of those, 890 had no popup already showing, and in all 890 the popup came on the line's tick or one tick after it. Grouped by where the item came from (the tick's client input, then the line's neighbours):
 
-| The tick's client input | Same tick | 1 tick later |
-| --- | --- | --- |
-| A loc or NPC option (oploc, opnpc) | 1 | 33 |
-| An interface or inventory click (if_button, resume) | 35 | 14 |
-| None (drops, timers, delayed rewards) | 48 | 121 |
+| Where the item came from | Live: same tick | Live: 1 tick later | Ours before | Ours now |
+| --- | --- | --- | --- | --- |
+| A loc or NPC option in that tick (oploc, opnpc) | 3 | 71 | 71 match | 71 match |
+| A kill's drop (kill count, drop line or ground drop) | 33 | 349 | 33 match | 349 match |
+| A raid chest's "found something special" (8 Theatre of Blood, 1 Chambers of Xeric) | 1 | 8 | 1 match | 9 match |
+| A Treasure Trail reward casket | 70 | 0 | 70 match | 70 match |
+| Another interface or inventory click (if_button, resume) | 68 | 4 | 68 match | 68 match |
+| No client input, other | 117 | 157 | 117 match | about 201 match |
+| Other (walk clicks, challenge timeboard, an item op) | 4 | 5 | 4 match | 4 match |
 
-An item logged while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`: a chest opened, an NPC handing it over, in the click's own handler rather than a task it starts) gets its popup a tick after the line; the line and the sound stay on their tick, and several such items queue as ever, each popup a tick after its line. Everything else, the no-input group included, opens the popup on the line's tick for now: no rule we found splits that group. A player who leaves the world in that tick gets no popup; the item is logged either way.
+The rule now:
+- **A tick after the line:** loot, meaning every `npc-drops:roll` (a kill's drop, and the reward rolls of Wintertodt, Tempoross, the Guardians of the Rift, the Gauntlet, the raids and the rest), the Theatre of Blood chest (`popupLater` on `collection-log:obtain`), and an item handed over while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`).
+- **On the line's tick:** everything else, including skilling rolls and pets (Hespori seed, Rocky, rock golem), marks of grace, interface rewards (Treasure Trail caskets, the Rogues' Den crates, Kovac's reward) and random events.
+
+The line and the sound always stay on their own tick. Several items queue as ever, each popup a tick after its line. A player who leaves the world in that tick gets no popup; the item is logged either way.
+
+The no-input row is estimated from the items' sources: 118 of its 157 late lines are loot or loc rewards, and 72 of its 117 same-tick lines are skilling, pets or interface rewards. In all, about 772 of the 890 now match, up from 364. About 118 are left that no rule we found separates:
+- 33 kill drops that came on the line's tick;
+- about 73 in the no-input row, 38 of them items we could not place;
+- 3 loc or NPC options on the line's tick;
+- 4 interface clicks a tick later;
+- 5 in the "Other" row.
 
 **The Collection log book** (item 22711), as captured (rsprox local 1001237, rev 231): "Read" opens the log as above on the **next** tick (ticks 2185 and 2245, both one tick late); "Collections overview" opens the overview on the click's tick (tick 2197), sending `current_runeday` first. From the book there is no log to close, so no `if_closesub` or script 2158 comes before it; with the log already open it is closed first, as from the burger.
 

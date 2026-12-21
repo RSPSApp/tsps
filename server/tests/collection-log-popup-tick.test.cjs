@@ -172,3 +172,32 @@ test("a player who leaves the world in that tick gets no popup, and the item is 
   const logged = f.p.getAttribute("clog.items") ?? {};
   assert.equal(Number(logged[ITEMS[0]]), 1, "the item logged once");
 });
+
+test("an item from a kill's drop: the popup a tick after the line (349 of 382 recorded)", async (t) => {
+  const f = actor(t);
+  const npc = PM.spawnNpc({ id: core.NpcIdentifiers.CHICKEN, x: HOME[0] + 1, y: HOME[1], z: 0, wanderRadius: 0 }, "ClogPopupProbe");
+  t.after(() => core.World.getNpcs().remove(npc));
+  // The drop table's own roll, with a logged item put in as content edits a roll.
+  const roll = (event) => { if (event.npc === npc && event.player === f.p) event.drops.push({ itemId: ITEMS[0], amount: 1 }); };
+  api.onCustomEvent("npc-drops:roll", roll);
+  // A killing blow from the player: the damage credited to them, the hit queued on the NPC.
+  npc.getCombat().addDamage(f.p, npc.getHitpoints());
+  npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(npc.getHitpoints(), core.HitMask.RED).setSource(f.p)]);
+  for (let i = 0; i < 12 && popups(f).length === 0; i++) { tick(f); npc.process(); await new Promise(setImmediate); }
+  tick(f, 2); await new Promise(setImmediate);
+  assert.equal(lines(f).length, 1, "the line once");
+  assert.equal(popups(f).length, 1, "the popup once");
+  assert.equal(popups(f)[0][1], lines(f)[0] + 1, "a tick after the line");
+});
+
+test("an item with no client input (a skilling roll, a timer): the popup on the line's tick", async (t) => {
+  const f = actor(t);
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, f.p, false); }
+    execute() { this.stop(); obtainAll([ITEMS[0]])(f.p); }
+  })());
+  tick(f, 3);
+  assert.equal(lines(f).length, 1, "the line once");
+  assert.equal(popups(f).length, 1, "the popup once");
+  assert.equal(popups(f)[0][1], lines(f)[0], "on the line's tick (Hespori seed, pets, marks of grace)");
+});

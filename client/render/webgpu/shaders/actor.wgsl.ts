@@ -496,17 +496,28 @@ fn gfxGroundOffset(modelYOffset: f32) -> f32 {
 
 const ACTOR_FLOOR_MARCH_STEP: f32 = 8.0;
 const ACTOR_FLOOR_MARCH_STEPS: i32 = 128;
-const ACTOR_FLOOR_BISECTIONS: i32 = 6;
+const ACTOR_FLOOR_BISECTIONS: i32 = 10;
+const ACTOR_SUNK_SPREAD: f32 = 0.75;
+const ACTOR_SUNK_SPREAD_DEPTH: f32 = 128.0;
+
+/** height-map.glsl sunkFloorShift: how far under the floor a sunk vertex comes up. */
+fn sunkFloorShift(depth: f32, groundOffset: f32) -> f32 {
+    let clearance = max(-groundOffset, 0.0);
+    return clearance * ACTOR_SUNK_SPREAD * depth / (depth + ACTOR_SUNK_SPREAD_DEPTH);
+}
 
 /**
  * height-map.glsl actorFloorViewPos: for an actor vertex below the floor, the view-space point
- * where its line of sight first comes up through the floor (marched to a bracket, then bisected).
+ * where its line of sight first comes up through the floor (marched to a bracket, then bisected),
+ * a little under it for a deeper vertex so the sunk parts keep their order.
  */
-fn actorFloorViewPos(viewPos: vec4<f32>, localPos: vec4<f32>, plane: u32, groundOffset: f32,
+fn actorFloorViewPos(viewPos: vec4<f32>, localPos: vec4<f32>, plane: u32, floorOffset: f32,
         worldToView: mat4x4<f32>, projection: mat4x4<f32>) -> vec4<f32> {
-    if (localPos.y <= actorFloorY(localPos.xz, plane, groundOffset)) {
+    let sunkDepth = localPos.y - actorFloorY(localPos.xz, plane, floorOffset);
+    if (sunkDepth <= 0.0) {
         return viewPos;
     }
+    let groundOffset = floorOffset + sunkFloorShift(sunkDepth, floorOffset);
     let ortho = projection[3][3] > 0.5;
     let towardEye = select(-viewPos.xyz, vec3<f32>(0.0, 0.0, 1.0), ortho);
     let ray = transpose(mat3x3<f32>(worldToView[0].xyz, worldToView[1].xyz, worldToView[2].xyz)) * towardEye * 128.0;

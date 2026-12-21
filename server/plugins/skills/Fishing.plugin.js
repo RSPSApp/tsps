@@ -1264,8 +1264,8 @@ function firstCatchTick(player, tool) {
 /**
  * The tick a player's spot moves, the player lets go of it and turns to the tile it left: live sends one
  * face-angle update toward that tile and no animation reset, so the player stays in the fishing pose
- * looking at the water (rsprox captures: local 1001517 t9180, t9658, t12014, t15037 and 14 more moves,
- * local 1001502 t16665, t16732, t16987; every move next to the player). Without it the client keeps
+ * looking at the water (rsprox captures: local 1001517 t9180, t9658, t12014, t15037 and 13 more moves,
+ * local 1001502 t16665, t16732, t16987: 20 of 20 moves beside the player). Without it the client keeps
  * facing the spot NPC and turns the player to its new tile, as if still fishing it.
  */
 function faceLeftSpot(player, npc, session) {

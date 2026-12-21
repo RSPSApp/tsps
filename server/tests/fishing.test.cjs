@@ -991,7 +991,7 @@ test("a spot that moves ends the session with no message or animation reset (rsp
     assert.equal(Fishing.isFishingActive(netter), false);
     assert.equal(netter.messages.length, messages, "no message when the spot moves");
     assert.equal(netter.animations.length, animations, "no animation reset when the spot moves");
-    // local 1001517 t9180 and 17 more: the player lets go of the spot and faces the tile it left.
+    // local 1001517 t9180 and 19 more moves: the player lets go of the spot and faces the tile it left.
     assert.equal(netter.interacting, null, "the player stops facing the spot that moved");
     assert.deepEqual(netter.faced, [[3240, 3146, 0]], "the player faces the tile the spot left, not its new one");
     ticks(12);

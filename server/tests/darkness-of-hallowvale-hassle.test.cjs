@@ -290,7 +290,7 @@ test("walking off the menu brings 'what's the rush?' and the menu again; the fou
   assert.equal(varbit(p, VARBIT.IGNORE_COUNT), 0, "cleared once it is over");
 });
 
-test("nobody is stopped before the arrival, in vyre noble clothing, while 2580 is 2, or as a bot", (t) => {
+test("nobody is stopped before the arrival, or in vyre noble clothing, and not while 2580 is 2; a bot is stopped like any player", (t) => {
   const early = player(t, "hassleearly", STAGE.CHUTE_FIXED);
   vyrewatch(t, 3717, [3609, 3187, 0]);
   notice(early.p, 3);
@@ -305,11 +305,12 @@ test("nobody is stopped before the arrival, in vyre noble clothing, while 2580 i
   notice(noble.p, 3);
   assert.deepEqual(noble.seen.messages, []);
 
+  // Bots are players (fbcb94e623): the plugin no longer asks, so a bot is stopped as anyone is.
   const bot = player(t, "hasslebot", STAGE.SENT_BACK, [3630, 3210, 0]);
   bot.p.isPlayerBot = () => true;
   vyrewatch(t, 3719, [3630, 3211, 0]);
   notice(bot.p, 3);
-  assert.deepEqual(bot.seen.messages, []);
+  assert.deepEqual(bot.seen.messages, ["A vyrewatch takes an interest in you."]);
 
   // Back from a mine trip (2580 = 2): left alone (ours) until live's flag drops to 1.
   const punished = player(t, "hasslepunished", STAGE.SARIUS_TALKED, [3594, 3300, 1]);

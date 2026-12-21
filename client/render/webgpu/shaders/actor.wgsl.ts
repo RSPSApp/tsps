@@ -216,7 +216,8 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
+// A tile's surface entry (TileSurface.ts), stored behind the four height layers: the kind in the
+// low byte, TILE_SURFACE_WATER (0x100) on a water floor.
 fn getTileSurfaceEntry(x: i32, z: i32, plane: u32) -> i32 {
     return textureLoad(
         u_mapHeight,
@@ -926,12 +927,13 @@ struct ActorVertexOutput {
     @location(2) @interpolate(flat) v_texId: u32,
     @location(3) @interpolate(flat) v_alphaCutOff: f32,
     @location(4) v_fogAmount: f32,
-    // The fade sits at the last location, clear of the extensions' (from 5 up).
-    // How far under the water's surface (npc and gfx; 0 otherwise), below the fixed ones.
+    // How far under the water's surface (npc and gfx; 0 otherwise), just above the extensions'
+    // locations (5 to 11).
     @location(12) v_waterDepth: f32,
     // Screen-space (noperspective) like the native rasteriser.
     @location(13) @interpolate(linear, centroid) v_hsl: f32,
     @location(14) @interpolate(flat) v_visualHueShift: f32,
+    // The fade sits at the last location, clear of the extensions'.
     @location(15) @interpolate(flat) v_transparency: f32,${ext?.actor.varyings ?? ""}
 };
 

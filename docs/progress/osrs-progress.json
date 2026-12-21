@@ -5060,8 +5060,9 @@
             "2026-12-21 — Talk-to shows the five-coin payment box and willow assignment. Garlic after payment triggers the Stranger, Bonzo and pipe assignment. See https://rsprox.com/recordings/8fc558e67cb544009dd0cb5b1fbbb1ec/?from=2747&to=2833#t2767 and server/tests/qh728-q041.test.cjs. Headless checks only. NPC walking and cutscene delays remain unmodelled.",
             "Transcript page is \"Fishing Contest\"; fishing the contest is Fishing-skill content - the quest plugin should hook a contest result event, not reimplement Fishing.",
             "The tunnel and the contest area are world changes (object-spawns.json / areas).",
-            "2026-12-20 — One Bait at the pipe repeats for three carp. Bonzo calls time after the whistle and awards the trophy on handover. See https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5130&to=5182#t5137 and server/tests/qh728-q041.test.cjs. Headless checks cover timing and interruptions. The walk to Bonzo and handover animation remain outstanding.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2877 Finish Fishing Contest after three catches."
+            "2026-12-20 — One Bait at the pipe repeats for three carp. Bonzo calls time after the whistle and awards the trophy on handover. See https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5130&to=5182#t5137 and server/tests/qh728-q041.test.cjs. Headless checks cover timing and interruptions. The walk to Bonzo and handover animation were deferred to a follow-up.",
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2877 Finish Fishing Contest after three catches.",
+            "2026-12-21, fix/bonzo-handover (#784): After the pipe round the player walks to Bonzo, faces him and plays 832 with the handover box three ticks after arrival. Normal rev 243 https://rsprox.com/recordings/680ffe9f6eb74e66b30e63dae54e657b/?from=3344&to=3357#t3354. Headless qh728-q041 tests cover the walk, cancellation and trophy exchange. Other approaches use normal routing. All four statuses unchanged."
           ],
           "taskDetails": [
             {

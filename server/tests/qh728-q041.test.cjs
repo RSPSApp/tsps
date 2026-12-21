@@ -1202,12 +1202,49 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     p.getDialogueManager().reset();
     click(p, pipe, 'Bait');
     assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+    for (let tick = 0; tick < 12; tick++) World.process();
     p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 3);
     assert.ok(p.getDialogueManager().handleResume(229 << 16, 0));
     assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
     assert.equal(quest.getStage(p), S.GARLIC);
   });
+  for (const [name, delay, interrupt] of [
+    ['cntwalkaway', 3, p => p.getMovementQueue().requestWalk(new Location(2638, 3444, 0))],
+    ['cntpause', 9, p => p.stopAction()],
+    ['cntlogout', 8, p => World.getPlayers().removes(p)],
+    ['cntnocarp', 7, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 3)],
+    ['cntstage', 7, p => quest.setStage(p, S.WON)],
+  ]) {
+    await t.test(name + ' interrupts the handover without settling it', () => {
+      const p = actor(name, S.GARLIC);
+      p.setLocation(new Location(2638, 3444, 0));
+      click(p, pipe, 'Bait');
+      for (let tick = 0; tick < 21; tick++) World.process();
+      const previousTasks = new Set(tasks);
+      assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+      for (let tick = 0; tick < delay; tick++) World.process();
+      assert.equal(p.getLocation().getY(), Math.max(3437, 3444 - delay));
+      const pending = [...tasks].filter(task => !previousTasks.has(task) && task.isRunning() && task.key === p.getIndex());
+      assert.equal(pending.length, 1);
+      interrupt(p);
+      if (name === 'cntlogout') assert.equal(pending[0].isRunning(), false);
+      for (let tick = 0; tick < 12; tick++) World.process();
+      assert.equal(p.getPacketSender().isChatboxInterface(229), false);
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), name === 'cntnocarp' ? 0 : 3);
+      if (name === 'cntwalkaway') {
+        click(p, pipe, 'Bait');
+        assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+        for (let tick = 0; tick < 10; tick++) World.process();
+        assert.ok(p.getDialogueManager().handleResume(229 << 16, 0));
+        assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 1);
+        assert.equal(p.getInventory().getAmount(I.RED_VINE_WORM), 7);
+      }
+    });
+  }
   const winner = actor('cntwinner', S.GARLIC);
+  winner.setRunning(true);
+  winner.setLocation(new Location(2638, 3444, 0));
   // Normal-world rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32, relative to animation 622 at 5139.
   const sounds = [];
   const sender = winner.getPacketSender(), sendSound = sender.sendSoundEffect.bind(sender);
@@ -1215,6 +1252,17 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   sender.sendSoundEffect = (...args) => {
     if (args[0] === 1567) sounds.push([elapsed, ...args]);
     return sendSound(...args);
+  };
+  const flags = [], faces = [];
+  const destination = sender.sendDestination.bind(sender);
+  sender.sendDestination = (x, y) => {
+    flags.push([x, y]);
+    return destination(x, y);
+  };
+  const face = winner.forcePositionToFace.bind(winner);
+  winner.forcePositionToFace = tile => {
+    faces.push([tile.getX(), tile.getY()]);
+    return face(tile);
   };
   click(winner, pipe, 'Bait');
   for (elapsed = 1; elapsed <= 21; elapsed++) {
@@ -1231,11 +1279,33 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   }
   assert.deepEqual(sounds, [[20, 1567, 1, 0]]);
   bonzoLine(winner, ["Okay folks, time's up! Let's see who caught the biggest fish!"]);
-  assert.ok(winner.getDialogueManager().handleResume(231 << 16, 0));
-  assert.ok(sender.isChatboxInterface(229));
+  assert.deepEqual(faces, [[2641, 3437]]);
+  flags.length = 0;
+  await clients.get(winner).dispatch([{ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: 0 }]);
+  clients.get(winner).processTurnPackets();
+  assert.deepEqual(flags.at(-1), [0, 0], 'the scripted walk clears the flag');
+  // 680ffe9f6eb74e66b30e63dae54e657b t3344-3354, from the east pipe tile.
+  assert.equal(sender.isChatboxInterface(229), false, 'no handover at the pipe');
+  const animations = [];
+  const perform = winner.performAnimation.bind(winner);
+  winner.performAnimation = animation => {
+    animations.push([elapsed, animation.getId()]);
+    return perform(animation);
+  };
+  for (elapsed = 1; elapsed <= 10; elapsed++) {
+    World.process();
+    assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()],
+      [2639, Math.max(3437, 3444 - elapsed)], 'walk one tile per tick, then wait');
+    assert.equal(sender.isChatboxInterface(229), elapsed === 10);
+  }
+  assert.deepEqual(animations, [[10, 832]]);
+  assert.deepEqual(faces, [[2641, 3437], [2641, 3437]]);
+  assert.deepEqual(flags.slice(-2), [[0, 0], [0, 0]], 'flag clears on departure and arrival');
   assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 3);
   assert.equal(winner.getInventory().getAmount(I.FISHING_TROPHY), 0);
-  assert.ok(winner.getDialogueManager().handleResume(229 << 16, 0));
+  await clients.get(winner).dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: 0 }]);
+  clients.get(winner).processTurnPackets();
+  assert.deepEqual(faces, [[2641, 3437], [2641, 3437], [2641, 3437]]);
   assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
   assert.equal(quest.getStage(winner), S.WON);
   assert.equal(winner.getInventory().getAmount(I.FISHING_TROPHY), 1);
@@ -1358,6 +1428,8 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   assert.equal(reloaded.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
   click(reloaded, pipe, 'Bait');
   for (let tick = 0; tick < 15; tick++) World.process();
+  assert.ok(reloaded.getDialogueManager().handleResume(231 << 16, 0));
+  for (let tick = 0; tick < 12; tick++) World.process();
   await drive(reloaded);
   assert.equal(quest.getStage(reloaded), S.WON, 'the restored third catch finishes the round');
   assert.equal(reloaded.getInventory().getAmount(I.FISHING_TROPHY), 1);

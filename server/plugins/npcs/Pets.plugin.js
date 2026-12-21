@@ -695,6 +695,24 @@ function deliverPetItem(player, itemId) {
   return false;
 }
 
+/** A pet won by someone who has left the world: insured in their save, for Probita to return, or given to their new login. */
+function insureForAbsent(player, pet) {
+  const name = player.getUsername();
+  const online = World.getPlayerByName(name);
+  if (online) return awardPet(online, pet.itemId);
+  if (pet.reclaimable === false || pet.mainDrop) {
+    ItemOnGroundManager.registerNonGlobal(player, new Item(pet.itemId));
+    return true;
+  }
+  const update = (save) => {
+    const owned = save.attributes?.[OWNED_ATTRIBUTE];
+    save.attributes = { ...(save.attributes ?? {}), [OWNED_ATTRIBUTE]: [...new Set([...(Array.isArray(owned) ? owned : []), pet.itemId])] };
+  };
+  pluginApi.core.GameConstants.PLAYER_PERSISTENCE.updateOffline(name, update, "pet-insurance", player.getProfile())
+    .catch((error) => console.warn(`[pets] could not insure ${name}'s pet`, error));
+  return true;
+}
+
 /**
  * Awards a pet the way OSRS does: a follower if there is none, otherwise into the
  * backpack; a pet the player already owns is a "would have been followed" miss,
@@ -715,6 +733,7 @@ function awardPet(player, itemId, { npc = null } = {}) {
     player.sendMessage(WOULD_HAVE_BEEN_FOLLOWED);
     return false;
   }
+  if (player.hasLeftWorld?.()) return insureForAbsent(player, pet);
   recordOwnership(player, pet, { announce: false });
   const announce = () => {
     if (pet.reclaimable !== false) player.sendMessage(INSURED);

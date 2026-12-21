@@ -24,6 +24,8 @@ export class PlayerDeathTask extends Task {
     public static readonly DEATH_MESSAGE = "Oh dear, you are dead!";
     private player: Player;
     private killer: Player | undefined;
+    /** Everyone whose damage counted when the player died. */
+    private readonly damagers: Player[];
     private loseItems = true;
     private itemsToKeep: Item[] = [];
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
@@ -39,9 +41,15 @@ export class PlayerDeathTask extends Task {
         this.player = player;
         this.announce = announce;
         this.message = message;
-        (this.player as any).__recentDeathDamagerEntries =
-            this.player.getCombat().getRecentDamagerEntries();
+        const entries = this.player.getCombat().getRecentDamagerEntries();
+        (this.player as any).__recentDeathDamagerEntries = entries;
+        this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
+    }
+
+    /** The killer and everyone else who fought them: loot, kill rewards and counts come as the death ends. */
+    public owes(player: Player): boolean {
+        return this.killer != null && (this.killer === player || this.damagers.includes(player));
     }
 
     public execute() {
@@ -320,6 +328,12 @@ export class PlayerDeathTask extends Task {
             if (item.getId() > 0 && !kept.includes(item)) equipment.setItem(slot, new Item(-1, 0));
         });
         equipment.refreshItems();
+    }
+
+    /** Gives the killer an item of the kill: on the floor as theirs when it doesn't fit, or when they have left the world. */
+    public static giveKiller(killer: Player, item: Item): void {
+        if (killer.hasLeftWorld?.()) ItemOnGroundManager.registers(killer, item);
+        else killer.getInventory().forceAdd(killer, item);
     }
 
     /** Ask before an item pays out separate loot, even when it bypasses the normal floor drops. */

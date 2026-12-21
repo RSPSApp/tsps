@@ -1,5 +1,6 @@
 // Run after `yarn build`: node --test tests/death-finishes-before-leaving.test.cjs
-// A dying player leaves the world only once the death is finished and saved (docs/logout.md), whichever way they go:
+// A dying player leaves the world only once the death is finished and saved, and a killer once the rewards due to them
+// are settled (docs/logout.md), whichever way they go:
 // real World ticks, logout packets, closing connections and saves, in the open world and at Vorkath.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -77,7 +78,7 @@ function enter(place, { mode = "none" } = {}) {
   player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   player.setAttribute("ironman:mode", mode);
   PM.emitCustomEvent("gravestones:met-death", { player });
-  const [x, y] = { open: [3205, 3225], wilderness: [3100, 3600], vorkath: [2272, 4065] }[place];
+  const [x, y] = { open: [3205, 3225], wilderness: [3100, 3600], vorkath: [2272, 4065], crater: [3421, 4080] }[place];
   core.RegionManager.loadMapFiles(x, y, true);
   player.moveTo(new core.Location(x, y, 0));
   player.needsPlacement = false;
@@ -432,13 +433,266 @@ test("a password change that ends after the player left reaches their save, or t
   ticks(1);
 });
 
+// ---- A player leaves once the rewards due to them are settled ----
+
+const RING = 12785, GODSWORD = 11802, KEY = 26651, BLOOD_MONEY = 13307, ROCK_GOLEM = 13321;
+const LootKeys = require("../plugins/items/LootKeys.plugin");
+const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
+
+const amount = (player, id) => player.getInventory().getAmount(id);
+const onFloor = (name, id) => World.getItems().filter((item) => item.getOwner() === name && !item.isPendingRemoval() &&
+  item.getItem().getId() === id).reduce((total, item) => total + item.getItem().getAmount(), 0);
+
+/** Leaves by `way`; the button is pressed again once it is no longer refused. */
+async function leaveBy(way, client) {
+  if (way !== "the logout button") return WAYS[way](client);
+  await press(client);
+  World.process();
+  if (!online(client)) return;
+  assert.ok(client.lines.includes(REFUSAL), "refused while a kill is settled");
+  while (client.player.heldByRewards()) World.process();
+  await press(client);
+}
+
+async function goneWithin(client, most, label) {
+  let waited = 0;
+  while (online(client) && waited < 40) { World.process(); waited++; }
+  assert.equal(online(client), false, `${label}: gone`);
+  assert.ok(waited <= Math.max(1, most), `${label}: right after the kill is settled (${waited})`);
+  await saved();
+}
+
+/** A killer with loot keys on and a victim with an imbued ring, a whip and a godsword to lose. */
+function duel(place = "wilderness") {
+  const killer = enter(place);
+  const victim = enter(place);
+  for (const { player } of [killer, victim]) {
+    const host = `10.1.${next >> 8}.${player === killer.player ? next & 255 : (next + 100) & 255}`;
+    player.getHostAddress = () => host;
+  }
+  killer.player.getInventory().resetItems();
+  LootKeys.setLootKeysEnabled(killer.player, true);
+  victim.player.getInventory().adds(GODSWORD, 1);
+  victim.player.getInventory().adds(RING, 1);
+  victim.player.getCombat().addDamage(killer.player, 99);
+  return { killer, victim };
+}
+
+for (const way of Object.keys(WAYS)) {
+  test(`a killer has the loot key, the ring's coins, blood money and the kill before leaving by ${way}`, async (t) => {
+    t.mock.method(Presets, "isEnabled", () => true);
+    for (let passed = 0; passed <= DEATH_TICKS; passed++) {
+      const label = `${passed} ticks into the death`;
+      const { killer, victim } = duel();
+      victim.player.setHitpoints(0);
+      ticks(passed);
+      await leaveBy(way, killer);
+      await goneWithin(killer, DEATH_TICKS - passed, label);
+      const save = stored(killer);
+      const key = save.getInventory().getValidItems().find((item) => LootKeys.isLootKey(item));
+      assert.ok(key, `${label}: the loot key`);
+      const inside = LootKeys.keyItems(key).map((item) => item.id ?? item.getId());
+      assert.ok(inside.includes(WHIP) && inside.includes(GODSWORD), `${label}: with the loot in it`);
+      assert.equal(amount(save, COINS), 50_000, `${label}: the ring's coins`);
+      assert.ok(amount(save, BLOOD_MONEY) > 0, `${label}: blood money`);
+      assert.equal(save.getAttribute("pvp:killstreak"), 1, `${label}: the kill`);
+      victim.socket.close();
+      ticks(1);
+    }
+  });
+
+  test(`a Bounty Hunter's crate, emblem and coins are settled before leaving by ${way}`, async () => {
+    const bh = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+    for (let passed = 0; passed <= DEATH_TICKS; passed++) {
+      const label = `${passed} ticks into the death`;
+      const { killer, victim } = duel("crater");
+      assert.ok(bh.inArena(killer.player) && bh.inArena(victim.player));
+      bh.targets.set(killer.player, victim.player);
+      bh.targets.set(victim.player, killer.player);
+      killer.player.setAttribute("bounty-hunter:earning-potential", 100);
+      victim.player.setAttribute("bounty-hunter:coffer", 1_000_000);
+      victim.player.setHitpoints(0);
+      ticks(passed);
+      await leaveBy(way, killer);
+      await goneWithin(killer, DEATH_TICKS - passed, label);
+      const names = stored(killer).getInventory().getValidItems().map((item) => item.getDefinition().getName());
+      for (const reward of [/bounty crate/i, /esoteric emblem/i]) assert.ok(names.some((name) => reward.test(name)), `${label}: ${reward} in ${names}`);
+      assert.ok(amount(stored(killer), COINS) > 50_000, `${label}: the coffer's coins`);
+      victim.socket.close();
+      ticks(1);
+    }
+  });
+}
+
+const GREEN_DRAGON = 260, SKOTIZO = 7286;
+let creditPet = false;
+let deathsHeard = [];
+
+/** An NPC beside `player` that dies when its hitpoints are set to 0. */
+function monster(player, id = GREEN_DRAGON) {
+  const npc = core.NPC.create(id, player.getLocation().clone());
+  npc.__skipDefaultRespawn = true;
+  if (player.getArea()?.add && player.getPrivateArea()) player.getArea().add(npc);
+  World.getAddNPCQueue().push(npc);
+  World.process();
+  npc.getCombat().addDamage(player, 50);
+  return npc;
+}
+
+function hearDeaths(t) {
+  if (!hearDeaths.api) {
+    hearDeaths.api = PM.createApi("RewardsBeforeLeavingTest");
+    hearDeaths.api.onNpcDeath(({ killer, npc }) => {
+      deathsHeard.push(npc);
+      if (creditPet) PM.emitCustomEvent("pets:award", { player: killer, itemId: ROCK_GOLEM });
+    });
+  }
+  deathsHeard = [];
+  creditPet = true;
+  t.after(() => { creditPet = false; });
+}
+
+/** On a task of three green dragons. */
+function onTask(player) {
+  const Data = require("../plugins/skills/slayer/Data.Slayer");
+  const State = require("../plugins/skills/slayer/State.Slayer");
+  const name = core.NpcDefinition.forId(GREEN_DRAGON).getName();
+  const task = [...Data.get().taskById.values()].find((entry) => Data.npcCountsFor(entry.id, GREEN_DRAGON, name));
+  State.update(player, { slayer_master: 5, slayer_target_bossid: 0 },
+    { slayer_count: 3, slayer_count_original: 3, slayer_target: task.id, slayer_area: 0 });
+  const count = core.CacheDefinitions.getVarpId("slayer_count");
+  return { left: (who) => who.getAttribute("slayer:varps")[count] };
+}
+
+for (const way of Object.keys(WAYS)) {
+  test(`a monster's killer has the Slayer kill and the pet before leaving by ${way}`, async (t) => {
+    hearDeaths(t);
+    const took = 1 + Math.max(1, core.NpcDefinition.forId(GREEN_DRAGON).getDeathTicks());
+    for (let passed = 0; passed <= took; passed++) {
+      const label = `${passed} ticks into the death`;
+      const client = enter("open");
+      const task = onTask(client.player);
+      const xp = client.player.getSkillManager().getExperience(core.Skill.SLAYER);
+      const npc = monster(client.player);
+      npc.setHitpoints(0);
+      ticks(passed);
+      await leaveBy(way, client);
+      await goneWithin(client, took - passed, label);
+      const save = stored(client);
+      assert.equal(task.left(save), 2, `${label}: the task`);
+      assert.ok(save.getSkillManager().getExperience(core.Skill.SLAYER) > xp, `${label}: the experience`);
+      assert.deepEqual(save.getAttribute("pets.owned"), [ROCK_GOLEM], `${label}: the pet`);
+    }
+  });
+}
+
+test("the longest death animation is waited for, by everyone who fought", async (t) => {
+  hearDeaths(t);
+  const client = enter("open");
+  const helper = enter("open");
+  const other = enter("open");
+  const npc = monster(client.player, SKOTIZO);
+  npc.getCombat().addDamage(helper.player, 5);
+  npc.setHitpoints(0);
+  for (const each of [client, helper, other]) each.socket.close();
+  ticks(1);
+  assert.deepEqual([online(client), online(helper), online(other)], [true, true, false]);
+  await goneWithin(client, Player.REWARD_HOLD_TICKS, "Skotizo");
+  assert.ok(deathsHeard.includes(npc), "settled before the limit");
+  assert.equal(online(helper), false);
+});
+
+test("a team in an instance waits for a death in it, and a server update too", async (t) => {
+  t.after(() => Server.setUpdating(false));
+  hearDeaths(t);
+  const [client, mate] = [enter("open"), enter("open")];
+  const room = new (class extends core.PrivateArea {})([new core.Boundary(3200, 3210, 3220, 3230, 0)]);
+  for (const each of [client, mate]) room.enter(each.player);
+  const npc = monster(client.player);
+  npc.setHitpoints(0);
+  Server.setUpdating(true);
+  for (const each of [client, mate]) each.player.requestLogout();
+  ticks(1);
+  assert.deepEqual([online(client), online(mate)], [true, true]);
+  await goneWithin(client, 8, "the instance");
+  ticks(1);
+  assert.equal(online(mate), false);
+  assert.ok(deathsHeard.includes(npc));
+});
+
+test("a change of form instead of a death holds nobody", async (t) => {
+  hearDeaths(t);
+  const client = enter("open");
+  const npc = monster(client.player);
+  let changed = 0;
+  hearDeaths.api.onNpcBeforeDeath((event) => {
+    if (event.npc !== npc) return;
+    changed++;
+    event.preventDeath = true;
+    npc.setHitpoints(50);
+  });
+  npc.setHitpoints(0);
+  assert.equal(changed, 1);
+  assert.ok(!npc.isDyingFunction());
+  await press(client);
+  ticks(1);
+  assert.equal(online(client), false);
+});
+
+test("kills that follow one another hold for a bounded time, on the button too", async (t) => {
+  hearDeaths(t);
+  creditPet = false;
+  const closed = enter("open");
+  const pressing = enter("open");
+  let waited = 0;
+  monster(closed.player).setHitpoints(0);
+  monster(pressing.player).setHitpoints(0);
+  closed.socket.close();
+  while ((online(closed) || online(pressing)) && waited < 60) {
+    for (const each of [closed, pressing]) if (online(each)) monster(each.player).setHitpoints(0);
+    if (online(pressing)) await press(pressing);
+    World.process();
+    waited++;
+  }
+  assert.deepEqual([online(closed), online(pressing)], [false, false]);
+  assert.ok(waited <= Player.REWARD_HOLD_TICKS, `${waited}`);
+});
+
+test("a kill that is settled after the limit still pays: on the floor, and the pet insured", async (t) => {
+  t.mock.method(Presets, "isEnabled", () => true);
+  const { killer, victim } = duel();
+  victim.player.setHitpoints(0);
+  ticks(1);
+  const hold = t.mock.method(core.TaskManager, "owesRewards", () => false);
+  killer.socket.close();
+  ticks(1);
+  hold.mock.restore();
+  assert.equal(online(killer), false);
+  ticks(DEATH_TICKS);
+  const keys = World.getItems().filter((item) => item.getOwner() === killer.name && LootKeys.isLootKey(item.getItem()));
+  assert.equal(keys.length, 1, "the loot key");
+  assert.equal(onFloor(killer.name, COINS), 50_000, "the ring's coins");
+  assert.ok(onFloor(killer.name, BLOOD_MONEY) > 0, "blood money");
+
+  PM.emitCustomEvent("pets:award", { player: killer.player, itemId: ROCK_GOLEM });
+  await saved();
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+  assert.deepEqual(stored(killer).getAttribute("pets.owned"), [ROCK_GOLEM]);
+  assert.equal(stored(killer).getInventory().getValidItems().length, 0);
+  victim.socket.close();
+  ticks(1);
+});
+
 // Last: the server is shut down after it.
 test("a shutdown saves a dying player's items as they are", async (t) => {
   const clients = [];
   for (let passed = DEATH_TICKS; passed >= 0; passed--) {
-    for (const [, place, options] of DEATHS.filter(([, , o]) => !o.killed)) {
+    for (const [, place, options] of DEATHS) {
       const client = enter(place, options);
-      clients.push({ client, passed });
+      const killer = options.killed ? enter(place) : null;
+      killer?.player.getInventory().resetItems();
+      if (killer) client.player.getCombat().addDamage(killer.player, 99);
+      clients.push({ client, killer, passed });
     }
   }
   // Their deaths start one tick apart, so the shutdown finds one at every tick of it.
@@ -449,12 +703,13 @@ test("a shutdown saves a dying player's items as they are", async (t) => {
   const exit = t.mock.method(process, "exit", () => {});
   await Server.gracefulShutdown("test");
   assert.equal(exit.mock.callCount(), 1);
-  for (const { client, passed } of clients) {
+  for (const { client, killer, passed } of clients) {
     const player = new Player(null);
     GameConstants.PLAYER_PERSISTENCE.load(client.name).applyToPlayer(player);
     const carried = {};
     for (const item of player.getInventory().getValidItems()) carried[item.getId()] = (carried[item.getId()] ?? 0) + item.getAmount();
     if (passed < DEATH_TICKS) assert.deepEqual(carried, LOAD, `${passed} ticks into the death: still carried`);
     else assert.deepEqual(carried, {}, "a finished death stays finished");
+    if (killer) assert.equal(stored(killer).getInventory().getValidItems().length, 0, `${passed} ticks into the death: nothing is held twice`);
   }
 });

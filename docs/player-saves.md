@@ -70,11 +70,11 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 - Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows.
 - After that save the backend holds any other save of a player (`PlayerPersistence.holdSaves`) until the process ends. A password change is refused; `updateOffline` still works.
 - A second signal or shutdown request is ignored.
-- If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`).
+- If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
 
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
-A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. Content inside an instance must put a player right at their next login.
+A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
 
 ## Development restarts on Windows
 

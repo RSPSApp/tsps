@@ -22,7 +22,7 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 - `onPlayerDisconnect` hooks fire when the player leaves the world, not when the socket closes,
   so area and minigame state stays in place while a disconnected player is held.
 - `forcedLogoutTimer.start(0)` still removes a player at once (bots, Castle Wars, Pest Control),
-  unless they are dying.
+  unless they are dying or a kill's rewards are due to them.
 
 ## Dying
 
@@ -37,6 +37,21 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 - A server shutdown doesn't wait: it saves every player as they are ([player saves](./player-saves.md)).
 - A player who has left the world can't die in it (`Player.appendDeath`).
 
+## Rewards of a kill
+
+- A player leaves once the rewards due to them are settled. Loot keys, coins, pets, Slayer kills and counts
+  come as the victim's or the monster's death ends, so until then every way out waits as it does for a
+  death: the button is refused with the same line, and a closed connection, a kick, a forced logout or a
+  server update stays until the end of that death (`Player.heldByRewards`). The combat hold comes first.
+- It holds the killer, everyone else whose damage counts for the kill and, for a monster in an instance,
+  everyone in that instance (`Task.owes` of `NPCDeathTask` and `PlayerDeathTask`). Bots are not held. A
+  monster that changes form instead of dying holds nobody.
+- At most **20 ticks**, counted from the first refused click or from joining the removal queue; kills that
+  follow one another don't extend it. The longest death here, Skotizo's, takes 19.
+- A kill settled after that still pays its items: loot keys, coins, blood money, crates and emblems go on
+  the floor as the killer's, and a pet is insured in their save (or given to their new login).
+- A task that pays players later can hold them the same way by overriding `Task.owes`.
+
 ## Sources
 
 - rsprox captures: 2,415 `logout:logout` clicks in 2,296 recordings (rev 223-239). Refusals
@@ -47,7 +62,7 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 
 - "You need to wait a few moments before you can log out." is a live line (rsprox 227/00069,
   227/910251, 228/02178), but no recording has a logout click during a death and the Wiki says
-  nothing about one: refusing it, with this line, is our choice.
+  nothing about one: refusing it, with this line, is our choice. So is refusing it while a kill is settled.
 
 ## Not done yet
 

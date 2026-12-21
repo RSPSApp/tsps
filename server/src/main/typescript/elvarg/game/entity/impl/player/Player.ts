@@ -161,6 +161,7 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
+    private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
     /** Out of the world, with the last save made (`saveLast`). */
@@ -841,6 +842,8 @@ export class Player extends Mobile {
     public static readonly LOGOUT_HOLD_TICKS = 100;
     /** Ticks a leaving player waits for their death to finish: twice the 5 a death takes, so only a stuck one runs out. */
     public static readonly DEATH_HOLD_TICKS = 10;
+    /** Ticks a leaving player waits for the rewards due to them: the longest NPC death (Skotizo's) takes 19. */
+    public static readonly REWARD_HOLD_TICKS = 20;
 
     /** Whether the player was hit in combat too recently to log out. */
     inLogoutCombat(): boolean {
@@ -849,9 +852,12 @@ export class Player extends Mobile {
 
     /** Why the logout button is refused right now, or null when it works. Plugins add their own refusals. */
     logoutRefusal(): string | null {
-        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying is our choice.
-        if (this.isFinishingDeath()) return "You need to wait a few moments before you can log out.";
-        return this.inLogoutCombat() ? "You can't log out until 10 seconds after the end of combat." : null;
+        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying, or while a
+        // kill's rewards are due, is our choice.
+        const wait = "You need to wait a few moments before you can log out.";
+        if (this.isFinishingDeath()) return wait;
+        if (this.inLogoutCombat()) return "You can't log out until 10 seconds after the end of combat.";
+        return this.heldByRewards() ? wait : null;
     }
 
     /** Records why the connection ended; the first reason wins. */
@@ -884,18 +890,41 @@ export class Player extends Mobile {
     }
 
     /**
+     * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
+     * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
+     * removal queue; kills that follow one another don't extend it. A click long ago doesn't use it up.
+     */
+    heldByRewards(): boolean {
+        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+            this.rewardHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.rewardHoldCycle < 0 || cycle - this.rewardHoldCycle > 2 * Player.REWARD_HOLD_TICKS) this.rewardHoldCycle = cycle;
+        return cycle - this.rewardHoldCycle < Player.REWARD_HOLD_TICKS;
+    }
+
+    /** Whether a death, theirs or one they are rewarded for, keeps a leaving player in the world for now. Every way out waits. */
+    heldToSettle(): boolean {
+        return this.heldByDeath() || this.heldByRewards();
+    }
+
+    /**
      * Whether a player queued for removal leaves the world this tick. A dying player finishes
-     * their death first (`heldByDeath`). Out of combat they leave at once; a player hit in the
-     * last 16 ticks stays (and can still be attacked) until combat ends or 60 seconds pass, as
-     * after a disconnect in live OSRS.
+     * their death first (`heldByDeath`), and one with a kill's rewards due gets them first
+     * (`heldByRewards`). Out of combat they leave at once; a player hit in the last 16 ticks stays
+     * (and can still be attacked) until combat ends or 60 seconds pass, as after a disconnect in
+     * live OSRS.
      */
     readyToLeaveWorld(): boolean {
         if (this.heldByDeath()) return false;
-        if (this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished()) return true;
-        if (!this.inLogoutCombat()) return true;
-        const cycle = World.getProcessCycle();
-        if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
-        return cycle - this.logoutHoldCycle >= Player.LOGOUT_HOLD_TICKS;
+        const forced = this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished();
+        if (!forced && this.inLogoutCombat()) {
+            const cycle = World.getProcessCycle();
+            if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
+            if (cycle - this.logoutHoldCycle < Player.LOGOUT_HOLD_TICKS) return false;
+        }
+        return !this.heldByRewards();
     }
 
     /**

@@ -1044,7 +1044,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return ["family_crest", "heroes_quest", "lost_city", "merlins_crystal", "shield_of_arrav",
       "dragon_slayer_i", "shilo_village", "jungle_potion", "druidic_ritual", "underground_pass",
       "biohazard", "plague_city", "waterfall_quest"]
-      .every((key) => completedQuest(player, key)) && (legends?.getStage(player) ?? 0) >= 5;
+      .every((key) => completedQuest(player, key)) && legends?.isStarted(player) === true;
   }
   function rescueRequirement(player, flag) {
     const all = (keys) => keys.every((key) => completedQuest(player, key));
@@ -1145,8 +1145,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
       // Live (RFD-Start ticks 1006-1249): with Pirate Pete inspected, the first talk after the feast is still the
       // opening's time-bubble talk; the pirate's recap is one of its menu options. His own page's copy has no
-      // first-time lines, so it serves only later talks.
-      if ((pirateState(player) & 16) && player.getAttribute(TIMEBUBBLE_ATTRIBUTE)) {
+      // first-time lines, so it serves later talks only while Pete still needs rescuing. Once freed,
+      // use the full common Cook transcript: the pirate page's other topics are partial copies.
+      if (!hasFlag(player, 4) && (pirateState(player) & 16) && player.getAttribute(TIMEBUBBLE_ATTRIBUTE)) {
         const pirateVariant = pages.find((entry) => entry.page === PIRATE_PAGE);
         // RFD-PiratePete ticks 129 and 1776: the recipe talk until all four ingredients are carried, then
         // "I have all the ingredients for fishcakes!".

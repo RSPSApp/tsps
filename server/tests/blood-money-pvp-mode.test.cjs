@@ -94,6 +94,20 @@ test("the repeat-kill guard knows one address however it is written (direct as :
   assert.equal(killer.getAttribute("pvp:killstreak"), 2, "another address is another target");
 });
 
+test("recent kills saved in the other address form, and those of bots, still count as repeated kills", (t) => {
+  const killer = actor(t).p;
+  // The list is saved with the character; a direct connection's entry used to keep its "::ffff:".
+  killer.setAttribute("killstreaks:recent-kills", ["::ffff:192.0.2.9", "bot:bot 1005"]);
+  defeated({ killer, victim: actor(t, { host: "::ffff:192.0.2.9" }).p });
+  defeated({ killer, victim: actor(t, { host: "192.0.2.9" }).p });
+  const bot = actor(t, { bot: true, host: "bot" }).p;
+  bot.setUsername("Bot 1005");
+  defeated({ killer, victim: bot });
+  assert.ok(!killer.getAttribute("pvp:killstreak"));
+  defeated({ killer, victim: actor(t, { host: "192.0.2.10" }).p });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 1, "a new address still counts");
+});
+
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   Presets.register(new Proxy({}, { get: (object, name) => real[name] ?? (() => {}) }));
   assert.equal(Presets.isEnabled(), true);

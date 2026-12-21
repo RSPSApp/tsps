@@ -278,7 +278,8 @@ function shouldRewardPlayerKill(killer, victim) {
     return false;
   }
 
-  if (victimKey && recentKills(killer).includes(victimKey)) {
+  // The list is saved with the character, so an entry can predate the one spelling guardKey now gives.
+  if (victimKey && recentKills(killer).some((key) => canonicalAddress(key) === victimKey)) {
     return false;
   }
 

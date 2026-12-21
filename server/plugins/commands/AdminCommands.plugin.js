@@ -1093,13 +1093,13 @@ function ipPunishmentCommand({ player, raw, parts }) {
     return true;
   }
   const { target } = moderationTarget(raw, parts);
-  const address = target?.getHostAddress() || (removing && isIP(input) ? input : "");
+  const address = PlayerPunishment.canonicalIP(target?.getHostAddress() || (removing && isIP(input) ? input : ""));
   if (!isIP(address)) {
     player.sendMessage(target ? "This player has no IP address." : `Player ${input} is not online.${removing ? " Use their IP address instead." : ""}`);
     return true;
   }
   // The login IP gate has no staff exemption: your own or a proxy's loopback address would lock out you or everyone behind it.
-  if (!removing && (address === player.getHostAddress() || /^(127\.|::1$|::ffff:127\.)/.test(address))) {
+  if (!removing && (address === PlayerPunishment.canonicalIP(player.getHostAddress()) || /^(127\.|::1$)/.test(address))) {
     player.sendMessage(`Refusing to IP ${mute ? "mute" : "ban"} ${address}: it is your own or a loopback address.`);
     return true;
   }
@@ -1119,7 +1119,7 @@ function ipPunishmentCommand({ player, raw, parts }) {
   }
   if (!mute && !removing) {
     World.getPlayers().forEach((other) => {
-      if (other?.getHostAddress() === address) other.requestLogout();
+      if (other && PlayerPunishment.canonicalIP(other.getHostAddress()) === address) other.requestLogout();
     });
   }
   return true;

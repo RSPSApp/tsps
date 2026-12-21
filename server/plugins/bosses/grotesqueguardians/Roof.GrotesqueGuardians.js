@@ -512,6 +512,13 @@ function onLogin({ player }) {
   sendUnlocked(player);
 }
 
+/** Ours: a death's grave stands by the roof entrance; live keeps the items in the Magical chest instead (Wiki). */
+function graveOutside(request) {
+  if (!roofOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.roof.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineAreaClass();
   api.persistAttribute(Common.UNLOCKED_ATTRIBUTE, false);
@@ -521,6 +528,7 @@ function attach(api) {
   api.onObjectInteraction("Roof Exit", { Escape: escape, "Quick-escape": escape });
   api.onNpcHitModify(guardianHit);
   api.onCanSpawnNpc(blockWorldSpawn);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);

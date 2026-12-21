@@ -11,13 +11,14 @@ All measured from the NPC's static spawn (Wiki: Aggressiveness, Retreat).
 - **Max range:** 7 tiles for almost every NPC (`NpcDefinition.combatFollowDistance`).
 - **Aggression range:** max range + attack range, from the spawn footprint. A player standing past
   it can't be attacked by the NPC (`Combat.isOutsideAggressionRange`).
-- **Retreat interaction range:** max range + 11 tiles. A retreat from a player standing past it ends.
+- **Retreat interaction range:** max range + 11 tiles: where the player can cause the NPC to start
+  retreating. Ours: attacked from past it, the NPC lets go and walks home instead.
 
 ## Retreat mode
 
-It starts when the NPC's player target stands outside the aggression range: it was hit from
-there, or its target walked out of range (`Combat.shouldRetreat` -> `retreatFrom`). It doesn't
-attack while it lasts. Each tick it:
+It starts on the tick a player attacks the NPC from outside its aggression range, before the attack
+lands (`Combat.onPlayerAttack`, called from `executeAttack`). It also starts when the NPC's player
+target walks out of range (`Combat.shouldRetreat`). It doesn't attack while it lasts. Each tick it:
 
 - faces the player;
 - takes one step away from them, never past its max range from the spawn
@@ -25,16 +26,16 @@ attack while it lasts. Each tick it:
   level with it or to its west, otherwise west; north when the player is level with it or to its
   south, otherwise south. Then the east/west half, then the north/south half. Cornered, it stands.
 
-It ends when:
+Walking back into the range doesn't end it: the spider below keeps stepping away while the caster
+runs in. It ends when:
 
-- the player stands back inside the aggression range. The NPC stands, and fights again on the next
-  hit from there;
+- the player attacks it from inside the range, on that attack's tick, and it fights back;
 - a hit lands from inside the range, and it fights back (`resolveRetreatOnHit`, called from
-  `CombatFactory.handleRetaliation`). A hit from outside the range keeps it retreating, now from
-  the hitter;
-- the player stands past the retreat interaction range, or is gone (logged out, dead, on
-  another plane);
-- it is out of combat. Then it walks home.
+  `CombatFactory.handleRetaliation`). A hit or an attack from outside the range keeps it retreating,
+  now from that player;
+- the player is gone (logged out, dead, on another plane);
+- it is out of combat, it has been 8 ticks since the attack that started or renewed it (ours: this
+  bridges the time until the attack lands), and the player no longer targets it. Then it walks home.
 
 A retreat from another NPC, from low hitpoints (`doesRetreat`) or from a content leash still walks
 straight home and ignores hits, as before.
@@ -45,11 +46,13 @@ Ours: a large NPC chooses its step from its south-west tile.
 
 rsprox captures, each with the player casting from outside the range. Normal worlds:
 
-- **241/1001421 t7249-7267, giant spider** (spawn 3203,3239): the caster is at 3219,3240. It steps
-  north-west, and west where the map blocks north-west, from 3211,3240 to 3197,3246, facing the
-  caster every tick. It never goes past 7 tiles from its spawn. The caster comes in to 3203,3245
-  and hits it, and it walks back and attacks. `tests/npc-retreat.test.cjs` repeats its 14 steps
-  tile for tile.
+- **241/1001421 t7249-7267, giant spider** (spawn 3203,3239): cast at from 3219,3240 at t7249.
+  It faces the caster from t7250, before the spell lands, and steps north-west, and west where the
+  map blocks north-west, from 3211,3240 to 3197,3246. It never goes past 7 tiles from its spawn.
+  The caster clicks it again at t7255 and runs in: inside its range from t7259 (8, then 6, 4 and 4
+  tiles from its spawn), and it keeps stepping away. They cast at t7262 from 3203,3245, and it turns
+  on them at t7263, before that spell lands, then attacks. `tests/npc-retreat.test.cjs` replays the
+  caster and repeats the spider's 14 steps tile for tile.
 - **228/02316 t271-273, Barbarian Village goblin:** the caster is to its north-east; it steps
   south-west three times, then stands.
 - **236/03920 t480-483, cow:** the caster is to its north, level with it east-west; it steps
@@ -60,9 +63,9 @@ rsprox captures, each with the player casting from outside the range. Normal wor
 Leagues worlds, so they only back up the above (server/docs/agents/sources.md):
 
 - **227/1000359 t2059-2069, Varrock guard** (spawn 3215,3464): hit from 3213,3452, it steps
-  north-east from 3213,3459 to 3216,3462. The caster comes back to 3213,3458 and it stands. Hit
-  from there, it walks in and stabs. This is the only recording of an NPC standing once the player
-  is back in range without being hit; the rule follows it.
+  north-east from 3213,3459 to 3216,3462. The caster comes back to 3213,3458 and casts at t2064, and
+  it stands until t2067 before walking in to stab; the spider turns the tick after, which the rule
+  follows.
 - **237/01102 t11874-11884, jaguar:** it steps east, then south-east, then south once east would
   take it past 7 tiles.
 

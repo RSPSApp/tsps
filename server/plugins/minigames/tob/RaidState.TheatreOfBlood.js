@@ -847,7 +847,8 @@ class Raid {
   }
 
   fail() {
-    if (this.over) return;
+    // Once only: everyone's items are stored here.
+    if (this.over || this.failed) return;
     this.failed = true;
     const Retrieval = require("./Retrieval.TheatreOfBlood");
     for (const player of [...this.players]) {
@@ -897,7 +898,8 @@ class Raid {
     this.closeHud(player);
     this.party.remove(player);
     for (const other of this.players) this.openHud(other);
-    if (this.players.length === 0 && this.away.size === 0) this.dispose();
+    // Wiki (changes of 26 July 2018): a relog returns you to the party "so long as any of them remain in the instance".
+    if (this.players.length === 0) this.dispose();
     else this.checkWipe();
   }
 
@@ -914,9 +916,11 @@ class Raid {
     const member = this.member(player);
     const fight = !!this.room?.isStarted() && member.inFight && !member.jailed;
     if (fight) member.deaths++;
+    // Once the raid has failed, the dead have paid: their items are in the chest already.
+    const died = !this.failed && (fight || member.jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
-    this.away.set(player.getUsername(), { fight: fight || member.jailed, member });
-    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: fight || member.jailed, mode: this.mode });
+    this.away.set(player.getUsername(), { fight: died, member });
+    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);
@@ -933,17 +937,18 @@ class Raid {
   forget(player) {
     this.away.delete(player.getUsername());
     this.party.members = this.party.members.filter((member) => member.getUsername() !== player.getUsername());
-    if (this.players.length === 0 && this.away.size === 0) this.dispose();
   }
 
   /** Back from a logout: into the room the party is in, among the dead if they died. */
   rejoin(player) {
     const away = this.away.get(player.getUsername());
-    if (!away || this.over) return false;
+    if (!away || this.over || this.failed) return false;
     this.away.delete(player.getUsername());
     player.setAttribute(ATTR_LOGOUT, null);
     if (away.member) this.members.set(player, away.member);
     this.add(player);
+    // The jail is entered anew below, if their fight is still on.
+    Object.assign(this.member(player), { jailed: false, inFight: false });
     if (this.party.members.every((member) => member.getUsername() !== player.getUsername())) this.party.members.push(player);
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);
@@ -958,6 +963,8 @@ class Raid {
       Shared.later(player, 1, () => {
         if (this.members.get(player)?.jailed) player.getMovementQueue().setBlockMovement(true).reset();
       });
+      // Nobody may be left in the fight to win it or lose it.
+      this.checkWipe();
     } else {
       this.arrive(player, room);
     }

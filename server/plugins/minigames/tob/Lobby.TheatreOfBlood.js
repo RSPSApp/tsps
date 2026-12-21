@@ -735,9 +735,16 @@ function enterTheatre(player, party) {
     "Cancel.", () => {});
 }
 
-/** Logging out in Ver Sinhaza leaves the party too (the HUD and lists follow). */
+/**
+ * Logging out in Ver Sinhaza leaves the party too (the HUD and lists follow), and its raid if they never went in: they
+ * have no place in it to come back to, and it would never be empty. Inside, the raid sees the logout itself.
+ */
 function logoutFromLobby({ player }) {
-  if (Raid.raidOf(player)) return;
+  const raid = Raid.raidOf(player);
+  if (raid) {
+    if (player.getArea?.() !== raid.area) raid.remove(player);
+    return;
+  }
   leaveParty(player);
   const applied = Parties.applicationOf(player);
   if (applied) {

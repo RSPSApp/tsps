@@ -525,7 +525,7 @@ const RETRIEVALS = [
   ["Zulrah", [2213, 3056], (p) => require("../plugins/bosses/zulrah/Fight.Zulrah").start(p, {}),
     (p) => attribute(require("../plugins/bosses/zulrah/Shared.Zulrah").ATTR.RETRIEVAL)(p),
     (p) => {
-      const collect = (player) => require("../plugins/bosses/zulrah/Shrine.Zulrah").collect({ player });
+      const collect = (player) => require("../plugins/bosses/zulrah/Retrieval.Zulrah").collect({ player });
       (p.getAttribute("ironman:mode") === "ultimate" ? collect : button(collect))(p);
     }, 0],
   ["The Nightmare", [3808, 9755, 1], dream(false), (p) => attribute(require("../plugins/bosses/nightmare/Common.Nightmare").HELD_ITEMS_ATTRIBUTE)(p),

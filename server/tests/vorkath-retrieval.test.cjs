@@ -1,28 +1,12 @@
 // Run with: node --test server/tests/vorkath-retrieval.test.cjs
-// Torfinn's item retrieval (Retrieval.Vorkath) against a stub api: no server boot needed.
+// Torfinn's item retrieval (Retrieval.Vorkath) against a stub api: no server boot needed. What every service does (the
+// fee, the interface, saves) is in hydra-guardians-retrieval.test.cjs, with the real engine.
 const assert = require("node:assert/strict");
-const { beforeEach, test } = require("node:test");
-const Module = require("node:module");
+const { test } = require("node:test");
 
-// The plugin examines through game/content/ExaminePrice; point that at the build and record the
-// calls, since the stub api has no cache to price items from.
-const EXAMINE_PRICE = require.resolve("../dist/game/content/ExaminePrice");
-const resolveFilename = Module._resolveFilename;
-Module._resolveFilename = function (request, ...rest) {
-  return /\/src\/.*\/game\/content\/ExaminePrice$/.test(request) ? EXAMINE_PRICE : resolveFilename.call(this, request, ...rest);
-};
-require(EXAMINE_PRICE).examineItem = (player, id, amount) => player.sendMessage(`Examine ${id} x${amount}.`);
+require("../dist/Server").Server.installProductionPathResolver();
 const Retrieval = require("../plugins/bosses/vorkath/Retrieval.Vorkath");
 const Storage = require("../plugins/items/storage/Common.StorageItems");
-
-const COMPONENTS = {
-  "gravestone_retrieval:items": (602 << 16) | 3,
-  "gravestone_retrieval:button": (602 << 16) | 6,
-  "gravestone_retrieval:discard": (602 << 16) | 10,
-  "toplevel_osrs_stretch:mainmodal": (161 << 16) | 16,
-};
-const VARPS = { if1: 261, if2: 262 };
-const PRICES = { 4151: 1500000, 385: 300, 11212: 2000, 21907: 0 };
 
 class Item {
   constructor(id, amount = 1, meta = null) { this.id = id; this.amount = amount; this.meta = meta; }
@@ -31,19 +15,18 @@ class Item {
   getMeta() { return this.meta; }
 }
 
-const STACKABLE = new Set([11212, 995]);
 const hooks = {};
-let fees;
 
 const core = {
   Item,
-  ItemDefinition: { forId: (id) => ({ getGrandExchangeValue: () => PRICES[id] ?? 0, getExamine: () => `Examine ${id}.` }) },
   CacheDefinitions: {
-    getComponentId: (name) => COMPONENTS[name],
-    getVarpId: (name) => VARPS[name],
+    getComponentId: (name) => name,
+    getVarpId: (name) => name,
     getVarbitId: (name) => (name === "option_item_retrieval_warning_disabled" ? 14700 : -1),
     getItem: (id) => ({ name: id === 3159 ? "Fish barrel" : `item ${id}` }),
   },
+  Task: class { constructor(delay, key) { this.key = key; } stop() {} },
+  TaskManager: { submit: (task) => { hooks.task = task; } },
   DialogueChainBuilder: class { add(...entries) { this.entries = entries; return this; } },
   NpcDialogue: class { constructor(index, npcId, text) { this.npcId = npcId; this.text = text; } },
 };
@@ -52,80 +35,32 @@ const api = {
   core,
   persistAttribute() {},
   onPlayerDeathDrops: (fn) => { hooks.drops = fn; },
-  onPlayerDeath: (fn) => { hooks.death = fn; },
   onPlayerBeforeDeath: (fn) => { hooks.beforeDeath = fn; },
   onNpcInteraction: (name, ops) => { hooks.npc = { name, ops }; },
-  onInterfaceActionButton: (component, fn) => { (hooks.buttons ??= {})[component] = fn; },
+  onInterfaceActionButton() {},
   onCustomEvent: (name, fn) => { (hooks.events ??= {})[name] = fn; },
   onPlayerLogin: (fn) => { hooks.login = fn; },
   onNpcDialogueCondition: (fn) => { hooks.condition = fn; },
-  emitCustomEvent(name, request) {
-    if (name !== "gravestones:pay-fee") return;
-    fees.push(request.amount);
-    if (request.player.coins >= request.amount) {
-      request.player.coins -= request.amount;
-      request.source = "bank";
-      request.message = "Payment has been taken from your bank: 100,000 x Coins";
-    }
-  },
+  emitCustomEvent() {},
 };
 Retrieval.attach(api);
 Storage.init(api);
 Storage.register({ key: "test-fish-barrel", names: ["Fish barrel"], followsOnDeath: true });
 
-function inventory(capacity = 28) {
-  const slots = [];
-  const used = () => slots.length;
-  return {
-    slots,
-    getAddableAmount(item) {
-      if (STACKABLE.has(item.getId())) return slots.some((s) => s.id === item.getId()) || used() < capacity ? item.getAmount() : 0;
-      return Math.min(item.getAmount(), capacity - used());
-    },
-    add(item) {
-      if (STACKABLE.has(item.getId())) {
-        const slot = slots.find((s) => s.id === item.getId());
-        if (slot) slot.amount += item.getAmount();
-        else slots.push({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() });
-      } else {
-        for (let i = 0; i < item.getAmount(); i++) slots.push({ id: item.getId(), amount: 1, meta: item.getMeta() });
-      }
-    },
-    refreshItems() {},
-  };
-}
-
-function fakePlayer({ coins = 0, capacity = 28 } = {}) {
+function fakePlayer() {
   const attributes = new Map();
   const player = {
-    coins,
     messages: [],
-    varps: new Map(),
-    strings: [],
-    scripts: [],
-    invs: [],
-    open: false,
     dialogue: null,
-    inv: inventory(capacity),
     getUsername: () => "Z-Kris",
     getDisplayName: () => "Z-Kris",
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (text) => player.messages.push(text),
-    getInventory: () => player.inv,
     getDialogueManager: () => ({ startDialogues: (chain) => { player.dialogue = chain.entries[0]; } }),
     getPacketSender: () => sender,
   };
-  const sender = {
-    sendInterfaceRemoval() { player.open = false; return sender; },
-    sendConfig(varp, value) { player.varps.set(varp, value); return sender; },
-    sendInventory(id, size, items) { player.invs.push({ id, size, items: items.map((i) => ({ ...i })) }); return sender; },
-    sendInterfaceScript(id, args) { player.scripts.push([id, args]); return sender; },
-    sendSubInterface(component, id) { player.open = id === 602; return sender; },
-    sendInterfaceFlagsRange(component, from, to, flags) { player.flags = [component, from, to, flags]; return sender; },
-    sendString(text, component) { player.strings.push([component, text]); return sender; },
-    isSubInterfaceOpen: (id) => id === 602 && player.open,
-  };
+  const sender = {};
   return player;
 }
 
@@ -136,15 +71,12 @@ const RELLEKKA = at(2640, 3697);
 function die(player, location, items = [], untradeables = [], killer = null) {
   const event = { player, killer, location, items: [...items], untradeables: [...untradeables], layout: {} };
   hooks.drops(event);
-  hooks.death({ player });
+  hooks.task?.execute();
+  hooks.task = null;
   return event;
 }
 
-const lastString = (player) => player.strings.at(-1)[1];
-const button = (player) => hooks.buttons[COMPONENTS["gravestone_retrieval:button"]]({ player });
 const collect = (player) => hooks.npc.ops.Collect({ player, definition: { getId: () => 10405 } });
-
-beforeEach(() => { fees = []; });
 
 test("a death in the crater leaves everything lost with Torfinn, untradeables and meta included", () => {
   const player = fakePlayer();
@@ -188,78 +120,6 @@ test("Collect with nothing held: his transcript line", () => {
   assert.equal(collect(player), true);
   assert.equal(player.dialogue.npcId, 10405);
   assert.equal(player.dialogue.text, "I'm afraid I don't have anything for you Z-Kris. If I did have any of your items, but you died before collecting them, they'll now be lost.");
-  assert.equal(player.open, false);
-});
-
-test("Collect opens gravestone_retrieval as recorded", () => {
-  const player = fakePlayer();
-  die(player, CRATER, [new Item(4151), new Item(11212, 194)]);
-  collect(player);
-  assert.equal(player.open, true);
-  assert.equal(player.varps.get(VARPS.if1), 5);
-  assert.equal(player.varps.get(VARPS.if2), 0);
-  assert.deepEqual(player.invs.at(-1), { id: 525, size: 120, items: [{ id: 4151, amount: 1 }, { id: 11212, amount: 194 }] });
-  assert.deepEqual(player.scripts[0], [2524, [-1, -1]]);
-  assert.deepEqual(player.flags, [COMPONENTS["gravestone_retrieval:items"], 0, 119, (1 << 2) | (1 << 9) | (1 << 10)]);
-  assert.equal(lastString(player), "Stack count: <col=ffffff>2</col><br>Guide value: <col=ffffff>1,888,000</col> (approximately)");
-});
-
-test("the button pays 100,000 first, then takes what fits; the rest waits, free", () => {
-  const player = fakePlayer({ coins: 250000, capacity: 3 });
-  die(player, CRATER, [new Item(4151), new Item(385), new Item(385), new Item(385), new Item(11212, 194)]);
-  collect(player);
-  button(player);
-  assert.deepEqual(fees, [100000]);
-  assert.equal(player.coins, 150000);
-  assert.ok(player.messages.includes("Payment has been taken from your bank: 100,000 x Coins"));
-  assert.equal(player.varps.get(VARPS.if1), 6);
-  assert.deepEqual(player.scripts.at(-1), [3478, [100000, 0]]);
-  assert.equal(player.inv.slots.length, 0, "paying takes nothing yet");
-
-  button(player);
-  assert.deepEqual(player.inv.slots.map((s) => s.id), [4151, 385, 385]);
-  assert.deepEqual(Retrieval.held(player).items, [{ id: 385, amount: 1 }, { id: 11212, amount: 194 }]);
-  assert.equal(lastString(player), "Stack count: <col=ffffff>2</col><br>Guide value: <col=ffffff>388,300</col> (approximately)");
-
-  player.inv = inventory(28);
-  player.open = false;
-  collect(player);
-  assert.equal(player.varps.get(VARPS.if1), 6, "still paid");
-  button(player);
-  assert.deepEqual(fees, [100000], "no second fee");
-  assert.equal(Retrieval.held(player), null);
-  assert.equal(player.varps.get(VARPS.if1), -1);
-  assert.equal(lastString(player), "Stack count: <col=ffffff>0</col><br>Guide value: <col=ffffff>0</col>");
-});
-
-test("without the fee nothing moves; meta comes back on the items", () => {
-  const player = fakePlayer({ coins: 99999 });
-  die(player, CRATER, [new Item(4151, 1, { charges: 9 })]);
-  collect(player);
-  button(player);
-  assert.ok(player.messages.includes("You don't have enough coins with you or in your bank to pay the fee."));
-  assert.equal(Retrieval.held(player).paid, false);
-  assert.equal(player.inv.slots.length, 0);
-  player.coins = 100000;
-  button(player);
-  button(player);
-  assert.deepEqual(player.inv.slots, [{ id: 4151, amount: 1, meta: { charges: 9 } }]);
-});
-
-test("item ops: Take one stack once paid, Examine; nothing while the interface is shut", () => {
-  const player = fakePlayer({ coins: 100000 });
-  die(player, CRATER, [new Item(4151), new Item(11212, 50)]);
-  const click = (slot, opId) => hooks.buttons[COMPONENTS["gravestone_retrieval:items"]]({ player, slot, opId });
-  click(0, 2);
-  assert.equal(fees.length, 0, "shut: ignored");
-  collect(player);
-  click(1, 10);
-  assert.equal(player.messages.at(-1), "Examine 11212 x50.", "the whole stack, priced by examineItem");
-  click(1, 2);
-  assert.equal(Retrieval.held(player).paid, true, "Take before paying pays first");
-  click(1, 2);
-  assert.deepEqual(player.inv.slots, [{ id: 11212, amount: 50, meta: null }]);
-  assert.deepEqual(Retrieval.held(player).items, [{ id: 4151, amount: 1 }]);
 });
 
 test("the item-retrieval query lists what he holds", () => {

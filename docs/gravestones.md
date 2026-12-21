@@ -32,7 +32,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 - **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
-- **Adding a retrieval service:** take `items` and `untradeables` in `onPlayerDeathDrops`, as Vorkath's does, and it has everything. One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Zulrah, The Nightmare, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
+- **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
 - **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
@@ -72,7 +72,7 @@ Each plugin answers `gravestones:grave-location` with its own way-out tile. "Our
 The other bosses' and minigames' spots are in their own docs or plugins. Quest fights not listed here still use the respawn point, except those with an item retrieval service (below).
 
 ### Quest item retrieval services
-A death in these quest fights stores every lost item with the quest's keeper instead of a grave, for every kind of account (Wiki: Item Retrieval Service, and each quest page's Instance notes). They work as [Orrvor quo Maten's](alchemical-hydra.md#item-retrieval-service) does (`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`); Torfinn's is Vorkath's own older one.
+A death in these quest fights stores every lost item with the quest's keeper instead of a grave, for every kind of account (Wiki: Item Retrieval Service, and each quest page's Instance notes). They use the shared service, [below](#item-retrieval-services); Torfinn's is Vorkath's.
 
 | Quest | Keeper | Fee | Fights | File (`server/plugins/quests/quests/`) |
 |---|---|---|---|---|
@@ -85,13 +85,35 @@ A death in these quest fights stores every lost item with the quest's keeper ins
 
 - **Keepers that hide:** the Item Chest, the scouts and Brundt are multinpcs or a multiloc that only show during their part of the quest. While a player has items there and can't see the keeper (quest finished, reset or moved on), they alone see a copy of it on the same tile (`Keeper.ItemRetrieval.js`). After a reset the Island of Stone is out of reach, so the longhall's Brundt hands the items over.
 - **Going back in with items held:** a scout stops the player at the Underground Pass cave (3222 at 2150, 4545, 1; rsprox 236/911325 t4761), at Baxtorian's way back to the camp and before Arianwyn; Brundt stops them at the prison's cave (Transcript:The Fremennik Exiles). The other fights can be re-entered, and another death then loses what was held.
-- **Whose death it is** is decided when the player starts dying, not when the items drop four ticks later (`insideAtDeath` in the shared service, which Torfinn's uses too). A boss' death takes the player out of its fight three ticks after its hitpoints reach 0, so a player dying with Galvek, Robert the Strong, the Fragment, Ranis or the Jormungand would otherwise lose the keeper. A death that began outside a fight stays outside wherever the items drop. Who wins is unchanged: dying together with Galvek or Robert still beats them (Wiki: Dragon Slayer II).
+- **Whose death it is** is decided when the player starts dying, not when the items drop four ticks later (`insideAtDeath` in the shared service). A boss' death takes the player out of its fight three ticks after its hitpoints reach 0, so a player dying with Galvek, Robert the Strong, the Fragment, Ranis or the Jormungand would otherwise lose the keeper. A death that began outside a fight stays outside wherever the items drop. Who wins is unchanged: dying together with Galvek or Robert still beats them (Wiki: Dragon Slayer II).
 - **The way back to the Underground Pass battles** is the scout's cave once he holds nothing: with the Fragment next it asks "Return to the Temple of Light?" and Yes starts her fight again at once (236/911325 t5443-5449); in chapters 18 and 19 before that it leads down to the dwarven camp, by its cave (t3170-3178), for the siege or Essyllt (Wiki: a death there means going back through the Underground Pass). Chapter 17 is still Baxtorian's in Lletya. This also frees players left without a way back after a siege death.
 - **Torfinn** has no Collect before Vorkath is beaten, so his talk asks what the player came for. That menu is ours; the lines are his.
 - **Ver Sinhaza's chest** is shared with the Theatre of Blood: it opens Ranis' items first, then the raid's.
 - **The rematches** (the Pool of Dreams, the Memoriam Device) lose nothing and store nothing.
 - **Fragment of Seren:** a death now ends at the player's usual respawn, as recorded (236/911325 t4333), not in the dwarven camp; the scout's cave leads back.
 - **Sources:** the scout's lines, titles, fee and cave come from 236/911325; Brundt's form on the island from 227/01768 t3705; Brundt's and Torfinn's lines from their transcripts; the rest from the Wiki and the cache (enum 1753 has the interface titles). **Ours:** the "has retrieved" lines of the Item Chest, Ver Sinhaza, Lletya and Brundt, every login line but Torfinn's, what an empty Item Chest and a scout with nothing say, 16 tiles around Ranis as his fight, the cave's fade back into the Fragment's arena (not sent), and "No." leaving the player at the cave.
+
+### Item retrieval services
+`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js` runs these: storing, the question, [the payment](alchemical-hydra.md#paying-the-fee), interface 602 (its count and value on 602:14 `info`), Discard-All, the login line, losing them and the Group Ironman wipe. Each one's `Retrieval.*` unit has only what differs. `if1` picks the interface's title (cache enum 1753).
+
+| Service | Fee | `if1` unpaid / paid | Recorded |
+|---|---|---|---|
+| Alchemical Hydra (Orrvor quo Maten) | 100,000 | 13 / 14 | 227/910506, 910513 |
+| Grotesque Guardians (magical chest) | 50,000 | 3 / 4 | 227/910276, 910284 |
+| Vorkath (Torfinn) | 100,000 | 5 / 6 | 234/03279 (question, locked items), 227/01749 |
+| The Nightmare (Shura) | 60,000 | 25 / 26 | the states only, in the cache |
+| Phosani's Nightmare (Sister Senga) | 60,000 | 27 / 28 | 237/01148, 227/01764, 910426 |
+| The Mimic (strange casket) | 90,000 | 17 / 18 | no; Wiki and cache |
+| Zulrah (Priestess Zul-Gwenwynig) | 100,000 from 50 kills, free before | 33 / 0 | 227/910306 t29857-29870; free, 237/01161 t18456 |
+| Hallowed Sepulchre (Mysterious Stranger) | 25,000 | 29 / 30 | no; Wiki and cache |
+| Theatre of Blood (chest) | 100,000; Entry Mode free | 11 / 12 | 227/910463 t824-831 (question), 237/01162 t15153 |
+| Tombs of Amascut (chest) | a grave's, by value | 39 / 38 | 235/03431 t1352, 227/01762, 243/980001 |
+| Sins of the Father (Veliaf) | 50,000 | 31 / 32 | 227/910447 t12542 |
+
+- **Items** are listed as recorded: the inventory in slot order, what was worn, then what came out of a container; two of the same item are one entry (237/01161 t18456, 227/01762 t18819, 237/01162 t15153).
+- **The login line** names Torfinn, Sister Senga and the Slayer Tower's chest, as recorded, and Orrvor (ours). The others get the general one, "Please visit the last location you died." (27 recordings).
+- **Ultimate Ironmen** pay with coins they carry or left there: they have no bank and can't use Death's Coffer (Wiki, [Death's Coffer](https://oldschool.runescape.wiki/w/Death%27s_Coffer)). Zul-Gwenwynig hands theirs over free.
+- **Nex, Hespori's Arno and Petrified Pete** hold items for a fee too, but still in their own way, without 602. Live opens 602 for all three: `if1` 36 / 37 (227/910540), 15 / 16 (227/910496) and 1 / 2 (227/01858).
 
 ### The Grotesque Guardians' magical chest
 A death on the Slayer Tower roof stores every lost item in the Magical Chest by the roof entrance (`gargboss_gravestone_retrieval`, 31675, at 3422, 3544, 2) instead of a grave, for every kind of account. It is the same service as Orrvor quo Maten's: [how it works](alchemical-hydra.md#item-retrieval-service) (`server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js`). What differs:

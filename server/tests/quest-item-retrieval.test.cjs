@@ -303,7 +303,7 @@ async function claim(f, service) {
   assert.ok(isOpen(f), "open");
   assert.equal(state(f), service.states.unpaid);
   await click(f, "button");
-  if (service !== TORFINN) await pick(f, 1); // Torfinn's older service doesn't ask first
+  await pick(f, 1);
   assert.equal(state(f), service.states.paid);
   await click(f, "button");
 }

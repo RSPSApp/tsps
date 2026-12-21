@@ -804,3 +804,36 @@ test('practice and human matches retain normal Ice Barrage movement and overlay 
     game.gameArea.players.length = 0;
   }
 });
+
+test('Castle Wars exit cleanup includes supplies in Guide prices (#8945)', (t) => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const api = PluginManager.createApi('CastleWarsPriceChecker');
+  t.mock.method(registry, 'emitCustomEvent', api.emitCustomEvent);
+  require('../plugins/items/ItemDefinitionLoader.plugin').register(api);
+  require('../plugins/interface/PriceChecker.plugin').register(api);
+  const p = new Player(new PlayerSession({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} }));
+  p.setUsername('cwchecker');
+  Areas({ ...api, registerArea() {} }, game);
+  p.setLocation(new core.Location(2426, 3080, 0));
+  game.setTeamId(p, TEAM.SARADOMIN);
+  const inv = p.getInventory();
+  const { ROPE, ARMADYL_GODSWORD } = core.ItemIdentifiers;
+  inv.add(new core.Item(ROPE, 1));
+  inv.add(new core.Item(ARMADYL_GODSWORD, 1));
+  const button = (buttonId) => PluginManager.emitInterfaceActionClick({ player: p, buttonId, action: 1, handled: false });
+  button((387 << 16) | 3);
+  assert.equal(p.getInterfaceId(), 464);
+  button((464 << 16) | 10);
+  assert.equal(inv.getAmount(ROPE), 0, 'rope entered the checker');
+  assert.equal(inv.getAmount(ARMADYL_GODSWORD), 0, 'own weapon entered the checker');
+  const portal = { getId: () => [...data.GAME_EXIT_IDS][0], getLocation: () => p.getLocation() };
+  objectHandler({ player: p, object: portal, clickType: 1, handled: false });
+  assert.ok(!game.inGameBounds(p.getLocation()));
+  game.gameArea.postLeave(p, false);
+  const open = p.getInterfaceId();
+  p.getPacketSender().sendInterfaceRemoval();
+  assert.equal(inv.getAmount(ROPE), 0, 'no supplies returned after cleanup');
+  assert.equal(inv.getAmount(ARMADYL_GODSWORD), 1);
+  assert.notEqual(open, 464);
+});

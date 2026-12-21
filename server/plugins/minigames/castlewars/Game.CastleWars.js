@@ -246,6 +246,7 @@ function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
       player.getInventory().delete(itemId, amount);
     }
   }
+  api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => ids.has(id) });
   refreshPlayerAppearance(player, weaponChanged);
 }
 

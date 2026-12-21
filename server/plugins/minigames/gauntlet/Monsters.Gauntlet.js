@@ -223,6 +223,10 @@ function rollDrops(run, player, npcId, random = run.random) {
     }
     roll -= weight;
   }
+  // Since the 22 July 2026 update both the guaranteed and bonus shards go into the pack.
+  for (const drop of drops) {
+    if (drop.itemId === items.shards) drop.autoCollect = true;
+  }
   return drops;
 }
 

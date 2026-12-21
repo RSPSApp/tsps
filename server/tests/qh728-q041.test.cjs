@@ -354,7 +354,9 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
 
   // Bonzo's entry fee.
   assert.equal(h.variant(N.BONZO).variant, 'the-contest-speaking-to-bonzo');
-  h.choice(N.BONZO, "I'll enter the competition please.");
+  const entry = h.choice(N.BONZO, "I'll enter the competition please.");
+  assert.equal(h.stage(), S.STARTED);
+  h.action(N.BONZO, entry.steps.find(step => step.type === 'message').id, { kind: 'message' });
   assert.equal(h.stage(), S.COMPETING);
   assert.equal(h.items.get(I.COINS) ?? 0, 0, 'Bonzo takes the 5 coin entry fee');
   assert.equal(h.condition(N.BONZO, 'If garlic was placed in the pipes:'), false);
@@ -362,7 +364,7 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   // Put the garlic in the wall pipe; the stranger moves and the wire advances.
   h.itemOnObject(I.GARLIC, WALL_PIPE, { x: 2638, y: 3446 });
   assert.equal(h.items.get(I.GARLIC), 1);
-  h.action(N.BONZO, '4pkjIB', { kind: 'message' }).after();
+  h.action(N.BONZO, 'fishing-contest:stash-garlic');
   assert.equal(h.items.get(I.GARLIC), undefined, 'the garlic is consumed');
   assert.equal(h.attributes.get('fishing-contest:garlic-in-pipe'), true);
   assert.equal(h.stage(), S.GARLIC);
@@ -802,6 +804,103 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     useGarlic(p);
     itemBox(p, I.GARLIC, 'You stash the garlic in the pipe.');
   }
+  async function enterByTalking(p) {
+    click(p, bonzo, 'Talk-to');
+    const manager = p.getDialogueManager();
+    for (let i = 0; i < 3; i++) assert.ok(manager.handleResume(231 << 16, 0));
+    const prompt = MultiChatboxPrompt.getPending(p);
+    if (prompt) {
+      assert.match(prompt.options[0], /enter the competition/);
+      await clients.get(p).dispatch([{ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }]);
+      clients.get(p).processTurnPackets();
+    } else {
+      assert.match(manager.getCurrent().getOptions()[0], /enter the competition/);
+      assert.ok(manager.handleResume((219 << 16) | 1, 1));
+    }
+    assert.ok(manager.handleResume(217 << 16, 0));
+    bonzoLine(p, ['Marvelous!']);
+  }
+  await t.test('Talk-to takes five coins at the recorded coin box and confirms the willow spot', async () => {
+    const p = actor('cnttalk', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.COINS, 10), true);
+    await enterByTalking(p);
+    assert.equal(inv.getAmount(I.COINS), 10);
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
+    assert.equal(inv.getAmount(I.COINS), 5);
+    assert.equal(quest.getStage(p), S.COMPETING);
+    assert.ok(!messages.get(p).some(line => line.startsWith('You pay Bonzo')));
+    assert.ok(manager.handleResume(193 << 16, 0));
+    bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.match(manager.getCurrent().getText(), /willow tree/);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is beside the willow tree.');
+    await drive(p);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
+  await t.test('garlic before Talk-to skips the willow confirmation and never charges twice', async () => {
+    const p = actor('cntfirst', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.GARLIC), true);
+    inv.add(new Item(I.COINS, 10), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.equal(manager.isActive(), false);
+    await enterByTalking(p);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
+    assert.ok(manager.handleResume(193 << 16, 0));
+    for (let i = 0; i < 4; i++) assert.ok(manager.handleResume(231 << 16, 0));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
+    assert.ok(manager.handleResume(229 << 16, 0));
+    assert.equal(manager.isActive(), false);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
+  await t.test('closing the Talk-to coin box keeps the paid round', async () => {
+    const p = actor('cntpaid', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.COINS, 10), true);
+    await enterByTalking(p);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
+    manager.reset();
+    click(p, bonzo, 'Pay');
+    await drive(p);
+    assert.equal(quest.getStage(p), S.COMPETING);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
+  await t.test('abandoned or unfunded Talk-to entry cannot start a round', async () => {
+    const p = actor('cntpoor', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.COINS, 5), true);
+    await enterByTalking(p);
+    manager.reset();
+    assert.equal(inv.getAmount(I.COINS), 5);
+    await enterByTalking(p);
+    inv.deleteNumber(I.COINS, 5);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.equal(manager.isActive(), false);
+    assert.ok(messages.get(p).includes('You need 5 coins to enter the competition.'));
+  });
+  await t.test('paid garlic Continue plays the Stranger, Bonzo and pipe assignment once', async () => {
+    const p = actor('cntlate', S.COMPETING), manager = p.getDialogueManager();
+    p.getInventory().add(new Item(I.GARLIC), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.equal(p.getInventory().getAmount(I.GARLIC), 0);
+    assert.ok(p.getPacketSender().isChatboxInterface(231));
+    assert.equal(manager.getCurrent().getNpcId(), 6185);
+    assert.equal(manager.getCurrent().getText(), 'Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead...');
+    assert.ok(manager.handleResume(231 << 16, 0));
+    bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
+    await drive(p);
+  });
   await t.test('closing the payment box cannot charge twice or grant the pipe spot', async () => {
     const p = actor('cntpay', S.STARTED);
     click(p, bonzo, 'Pay');

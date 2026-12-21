@@ -52,7 +52,8 @@ function open(player, id, x, y) {
     objectId: id,
     definition: core.ObjectDefinition.forId(id),
     location: { x, y, z: 0 },
-    option: "open",
+    // As Doors.plugin.js sends it: the click's option index, no option name.
+    clickType: 1,
     handled: false,
   };
   diary._test.toggleDoor(doorIds, event);

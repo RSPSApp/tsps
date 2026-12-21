@@ -52309,7 +52309,8 @@
             "Known gap that makes task 3 wrong in the seed: publicChatMode and tradeChatMode (and PrivateChatStatus) are memory-only. PlayerSave stores friends/ignores/friendRanks/friendsChat* but has no chat-mode fields, so filters reset to On every relog.",
             "PR #213 (f7820a40): public/private/trade filter modes persist as the chat.filters attribute and are pushed to the client on login via the new CHAT_FILTER_SETTINGS (122) packet. Edge cases audited: ignore/filters/mute run before broadcast.",
             "PR #379 (a9f30544): public chat emits a `public_chat` social-packet event after the filter; a plugin marking it handled suppresses the broadcast.",
-            "Main 0a219d100 (2026-11-03): #1917 shows display names in live player-facing chat, PMs, channels and trades while keeping login identity stable for persistence and moderation. Lookup accepts current and held names."
+            "Main 0a219d100 (2026-11-03): #1917 shows display names in live player-facing chat, PMs, channels and trades while keeping login identity stable for persistence and moderation. Lookup accepts current and held names.",
+            "2026-12-21, Fixes #8937: a message's colour and effect (red:wave:, glow1:shake:, pattern...:) show over the speaker's head for everyone in view. The server already sent the style back, but the client's chat handler (inboundUi.ts) dropped it. Both renderers now leave room for the letters wave, wave2 and shake move, and slide passes through a fixed window. Tests: client/tests/chat-style.test.ts and overhead-text-motion.test.ts."
           ],
           "taskDetails": [
             {

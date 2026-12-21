@@ -147,3 +147,10 @@ test('Batch 2 Slayer families (Aberrant & Abhorrent Spectres, Black Demons, Less
   NpcCombatSounds.attack(npc(499), p);
   assert.deepEqual(p.sent, [], 'Thermonuclear smoke devil 499 NpcCombatSounds.attack must stay silent');
 });
+
+test('blue dragon 267 keeps its hit sound and sends one private death synth (#4745)', () => {
+  const p = player();
+  NpcCombatSounds.hit(npc(267), p);
+  NpcCombatSounds.death(npc(267), [p]);
+  assert.deepEqual(p.sent, [[410, 0, 0], [409, 0, 0]]);
+});

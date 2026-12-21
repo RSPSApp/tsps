@@ -122,6 +122,9 @@ const SOUNDS_LIKE = new Map([
  * the kind is missing, and the server does not already play the sound for that NPC.
  */
 const RECORDED_SOUNDS = new Map([
+    // Blue dragon 267: normal rev-243 sequence 92 and synth 409 on the same tick
+    // (rsprox.com db1de8c79abf40dcbc4a6e81251646b3@2208, 7540d1398ade4e04aee69237b00be6fd@3720).
+    [267, { death: [[409, 0]] }],
     // Dharok the Wretched (1673): 16 seasonal/non-normal recordings contain ~1,370 attack ticks without
     // synth 1319, diluting it below MIN_SHARE, whereas normal-world rev-243 captures play 1319 on 46/46
     // attacks (rsprox.com 13a4d17371a943bf84cc50321d52be97@1025-1039,

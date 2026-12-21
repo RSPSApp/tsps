@@ -400,3 +400,13 @@ test('input in neither format is refused', () => {
   assert.equal(status, 1);
   assert.match(stderr, /Nothing written/);
 });
+
+test('a mined blue dragon 267 keeps its recorded death even with too few death ticks', () => {
+  const lines = Array.from({ length: 15 }, (_, i) =>
+    tick(i, ['dragon_hit (410)'], [HIT])).flat()
+    .map(line => line.replace('mourning_dark_beast (4005)', 'blue_dragon3 (267)'));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs[267], { hit: [[410, 0]], death: [[409, 0]] });
+  assert.equal(npcs[269], undefined);
+});

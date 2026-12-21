@@ -1062,6 +1062,7 @@
     "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1}
   },
   "6": {
+    "defeat-5-bunnies": {"kind": "kill", "npcs": ["Bunny", "Rabbit"], "count": 5},
     "achieve-your-first-level-5": {"kind":"any-level","level":5,"excluding":["HITPOINTS","RUNECRAFTING"]},
     "achieve-your-first-level-10": {"kind":"any-level","level":10,"excluding":["HITPOINTS"]},
     "thieve-a-diamond-from-a-gem-stall-in-tirannwn": {"kind": "steal", "stalls": ["Gem stall"], "count": 1, "items": ["Diamond", "Uncut diamond"], "area": 7},

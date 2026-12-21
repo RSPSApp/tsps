@@ -1018,7 +1018,8 @@ function giveGem(player, { itemId }) {
   pluginApi.emitCustomEvent("mining:gem", { player, itemId });
   player.sendMessage(gemMessage(itemId));
   // The find line is the only message. With no room in the inventory or an open gem bag, the gem is dropped.
-  deliverOre(player, prepareOre(player, itemId, 1, 0));
+  const { pendingOre } = prepareOre(player, itemId, 1, 0);
+  deliverOre(player, pendingOre);
   pluginApi.emitCustomEvent("mining:gem-delivered", { player, itemId });
 }
 
@@ -1189,6 +1190,7 @@ class MiningTask extends Task {
       const regularOre = !state.npcRock && !state.rock.outcomes && !state.rock.infinite
         && !handOver.taker && CacheDefinitions.getItem(oreId)?.isTradable;
       let pendingOre = null;
+      let bonusAmount = 0;
       let kept = false;
       const after = [];
       if (!handOver.taker) {
@@ -1196,7 +1198,7 @@ class MiningTask extends Task {
           player.performGraphic(new pluginApi.core.Graphic(SMOKEPUFF_GRAPHIC, 0, SMOKEPUFF_HEIGHT));
           player.getPacketSender().sendSoundEffect(SMELT_SOUND, 1, 0, 1);
         } else {
-          pendingOre = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp, after);
+          ({ pendingOre, bonusAmount } = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp, after));
           countOre(player, state.rock.countEach ? amount : 1);
           kept = true;
           oreYield.spend?.();
@@ -1222,7 +1224,7 @@ class MiningTask extends Task {
       // A rock with `outcomes` takes no enhancers unless it says so (rubium deposits' geodes).
       if (kept && (!state.rock.outcomes || state.rock.enhancers)) mineExtraOre(player, state.rock, outcome, extraOreId, after);
       const minedNpcRock = state.npcRock;
-      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
+      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount + bonusAmount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
       // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
       Storage.sendAfter(after);
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
@@ -1305,7 +1307,10 @@ function giveOre(player, oreId, amount, xp = 0, after = undefined) {
 function prepareOre(player, oreId, amount, xp, after = undefined) {
   const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player), after };
   pluginApi.emitCustomEvent("storage:gather", request);
-  return amount > request.stored ? new pluginApi.core.Item(oreId, amount - request.stored) : null;
+  return {
+    pendingOre: amount > request.stored ? new pluginApi.core.Item(oreId, amount - request.stored) : null,
+    bonusAmount: request.bonusAmount ?? 0,
+  };
 }
 
 function deliverOre(player, ore) {

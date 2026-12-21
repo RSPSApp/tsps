@@ -57,6 +57,7 @@ Its scripts draw it; close (214:30) closes it. The row is an ordinary `settings.
 
 - **Tabs** (860:7): no server response in any capture. The guide's scripts switch them.
 - **Close** (860:4): `if_closesub` on the floater.
+- **Check materials** on Construction furniture uses the old guide icons (214:32) or the new guide list (860:21). Cache scripts 9344 and 9345 send the skill number and display item ID. The server resolves that item against the furniture, house room and amenity tables and lists the cost in game chat. RSProx 4190 tick 1174 shows the old guide enabling the script trigger; the new guide packet follows the current cache script.
 - **A link to another skill's guide** (860:18, sent by cache script 9190 with `if_triggeroplocal` and one int, the skill's number): the guide opens again on that skill, the same three steps as above.
 - **"View-journal" on a Quest XP row** (860:17, sent by cache script 9189 with one int): script 9195 builds each row from a quest table row (table 0, whose column 33 lists the XP rewards) and passes that row's `id` column, the same id the quest list (399:7) sends. Live OSRS closes the guide, sets varp `latest_quest_journal` and opens that quest's journal. tsps closes the guide and runs the quest list's "Read journal": the overview for a quest not started yet, otherwise the journal. A quest tsps neither defines nor has start text for opens nothing, as in the quest list, and the guide stays open.
 
@@ -80,8 +81,7 @@ So that the hover text says what the click does (#779), `SetSkillLevel` relabels
 
 ## Not done yet
 
-- **The old guide's icons** (214:32): live sets `IF_SCRIPT_TRIGGER` on them for Construction and answers a click with the materials as game messages; tsps sends no events there and answers nothing.
-- **Clicking a list entry**: in the captures only Sailing entries answer, with a game message listing that entry's materials (for example "Adamant keel (skiff): # x Adamant keel parts, # x Lead bar").
+- **Clicking a list entry**: Sailing material listings are still unimplemented; the captures show them with a game message listing that entry's materials (for example "Adamant keel (skiff): # x Adamant keel parts, # x Lead bar").
 - **The clickable level-up chat line** (message type 118, "Check the skill guide to see what your new <skill> level unlocks!", a tick after the level-up message): the tsps client has no handling for that type, so it isn't sent.
 - **The Skills tab flash with "Level-up guide list" off**: no capture shows it. tsps sets no level then, so the tab flashes only for a level left waiting from before.
 - **Which levels unlock something**: tsps uses the Wiki unlock table, which differs from live on about 50 of 737 captured level-ups (live probably reads the guide's cache data).

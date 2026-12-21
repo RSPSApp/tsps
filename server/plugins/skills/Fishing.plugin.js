@@ -918,12 +918,13 @@ function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefine
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
-  if (amount === stored) return stored;
+  const bonusAmount = request.bonusAmount ?? 0;
+  if (amount === stored) return { credited: stored, bonusAmount };
   const inventory = player.getInventory();
   const item = new Item(itemId, amount - stored);
   const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
   inventory.addItem(item);
-  return stored + accepted;
+  return { credited: stored + accepted, bonusAmount };
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -1149,8 +1150,9 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
+    let bonusAmount = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      credited = giveCatch(player, fish.id, amount, xp, tool, after);
+      ({ credited, bonusAmount } = giveCatch(player, fish.id, amount, xp, tool, after));
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -1159,7 +1161,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     }
     // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
     countFish(player, amount);
-    landed.push({ fish, kind, amount, flaked, credited, regularCatch });
+    landed.push({ fish, kind, amount, flaked, credited, bonusAmount, regularCatch });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
@@ -1186,9 +1188,12 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Wiki (Heron): a big net catch rolls the pet once per kind of fish in it.
   // A listener may take over the session (the tutorial stops after one catch).
   let stop = false;
-  for (const fish of new Set(landed.map((entry) => entry.fish))) {
-    if (fish.junk) continue;
-    const event = { player, skill: Skill.FISHING, itemId: fish.id, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
+  const catches = new Map();
+  for (const { fish, amount, bonusAmount } of landed) {
+    if (!fish.junk) catches.set(fish, (catches.get(fish) ?? 0) + amount + bonusAmount);
+  }
+  for (const [fish, amount] of catches) {
+    const event = { player, skill: Skill.FISHING, itemId: fish.id, amount, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }

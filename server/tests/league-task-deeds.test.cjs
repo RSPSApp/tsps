@@ -4103,6 +4103,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
+test("Varlamore Rabbits count for Defeat 5 Bunnies as recorded at Fortis", (t) => {
+  const f = pactsCharacter(t, [1732, 3114, 0]);
+  const rabbit = core.NPC.create(core.NpcIdentifiers.RABBIT_14, f.player.getLocation().clone());
+  for (let i = 0; i < 4; i++) PM.emitNpcDeath({ killer: f.player, npc: rabbit });
+  assert.ok(!done(f, "defeat-5-bunnies"));
+  PM.emitNpcDeath({ killer: f.player, npc: rabbit });
+  assert.ok(done(f, "defeat-5-bunnies"));
+});
+
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
   core.RegionManager.loadMapFiles(1471, 3870);
   const f = pactsCharacter(t, [1470, 3870, 0], [20]);

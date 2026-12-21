@@ -18,12 +18,13 @@ const NEW_STYLE_VARBIT = 15321;
 
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Skill } = require("../dist/game/model/Skill");
+const { ItemIds: ItemIdentifiers } = require("../dist/util/IdEnums");
 
 let clickHandler;
 let levelUpAnnounced;
 let claim = () => {};
 SkillGuide.register({
-  core: { CacheDefinitions, Skill },
+  core: { CacheDefinitions, Skill, ItemIdentifiers },
   onInterfaceActionClick(handler) {
     clickHandler = handler;
   },
@@ -49,7 +50,13 @@ function player(newStyle = 1) {
       ? (id) => (id === NEW_STYLE_VARBIT ? newStyle : 0)
       : (...args) => sent.push([method, ...args]),
   });
-  return { sent, getPacketSender: () => sender };
+  let mounted;
+  return {
+    sent,
+    mount: (group) => { mounted = group; },
+    getPacketSender: () => Object.assign(Object.create(sender), { isSubInterfaceOpen: (group) => group === mounted }),
+    sendMessage: (text) => sent.push(["message", text]),
+  };
 }
 
 /** A player whose varbits are kept and whose sends are recorded, at the given levels. */
@@ -132,12 +139,29 @@ test("with the new-style guide row off, View guide opens the old skill_guide wit
     assert.deepEqual(account.sent, [
       ["sendSubInterface", FLOATER_UID, OLD_GUIDE, 1],
       ["sendInterfaceScript", SKILL_GUIDE_CONTENT_INIT, [skill, 0, 0, 0]],
-      ["sendInterfaceFlagsRange", (OLD_GUIDE << 16) | 32, -1, -1, 0],
+      ["sendInterfaceFlagsRange", (OLD_GUIDE << 16) | 32, -1, -1, skill === 22 ? 1 << 23 : 0],
     ]);
   }
   account.sent.length = 0;
   assert.equal(click(account, OLD_GUIDE, 30, { action: 1 }).handled, true);
   assert.deepEqual(account.sent, [["closeInterface", OLD_GUIDE]]);
+});
+
+test("both Construction guides list materials for the display item sent by script 9345", () => {
+  // Surfaces and Rooms emit their display items, which are different from the build rows.
+  const chair = Buffer.concat([triggerInt(22), triggerInt(8309)]);
+  const parlour = Buffer.concat([triggerInt(22), triggerInt(8395)]);
+  for (const [group, child, newStyle] of [[860, 21, 1], [214, 32, 0]]) {
+    const account = player(newStyle);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, false);
+    click(account, 320, 8);
+    account.mount(group);
+    assert.ok(account.sent.some(([name, uid, , , flags]) => name === "sendInterfaceFlagsRange" && uid === ((group << 16) | child) && flags === 1 << 23));
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, true);
+    assert.match(account.sent.at(-1)[1], /^crude wooden chair: 2 x plank/i);
+    assert.equal(click(account, group, child, { scriptTrigger: true, argsData: parlour }).handled, true);
+    assert.match(account.sent.at(-1)[1], /^parlour: 1,000 x coins$/i);
+  }
 });
 
 test("op 2 is offered first: a click another plugin claims (the PvP level prompt) opens no guide", (t) => {

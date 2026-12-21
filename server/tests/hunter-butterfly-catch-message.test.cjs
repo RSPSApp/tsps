@@ -142,6 +142,24 @@ for(const jar of [false,true]){
   });
 }
 
+for (const [puro, jar, catches] of [[false, false, true], [true, false, false], [true, true, true]]) {
+  test("level 28 Gourmet catch with an equipped net: " + JSON.stringify({ puro, jar }), (t) => {
+    const f = fixture(t, I.INSECT_NET);
+    implings.length = 0;
+    if (puro) f.p.setLocation(new core.Location(2580, 4310));
+    if (jar) f.p.getInventory().adds(I.IMPLING_JAR, 1);
+    f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER, 28).setCurrentLevels(core.Skill.HUNTER, 28);
+    const gourmet = core.NPC.create(core.NpcIdentifiers.GOURMET_IMPLING, f.p.getLocation().clone());
+    gourmet.setRegistered(true);
+    gourmet.setNeedsPlacement(false);
+    f.p.setMobileInteraction(gourmet);
+    t.after(() => gourmet.setRegistered(false));
+    Catching.catchNpc({ player: f.p, npc: gourmet, npcId: gourmet.getId() });
+    ticks(6);
+    assert.deepEqual(implings.map(({ key, barehanded }) => [key, barehanded]), catches ? [["GOURMET", false]] : [], f.messages.join(" | "));
+  });
+}
+
 // Leagues' "Catch a Lucky Impling bare-handed": the caught event says which impling and whether a net was used.
 for(const [net,expected] of [[null,true],[I.INSECT_NET,false]]){
   test('a lucky impling caught '+(expected?'bare-handed':'with a net')+' says so',t=>{

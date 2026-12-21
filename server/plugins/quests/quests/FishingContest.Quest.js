@@ -609,7 +609,7 @@ module.exports = function registerFishingContestQuest(api) {
   }
 
   function cancelCast({ player }) {
-    activeCasts.get(player)?.stop();
+    activeCasts.get(player)?.task.stop();
     activeCasts.delete(player);
   }
 
@@ -619,12 +619,13 @@ module.exports = function registerFishingContestQuest(api) {
     if (initial.catches >= 3) {
       // A second Bait cannot skip the whistle. Recover an interrupted result
       // without spending more bait or awarding a fourth fish.
-      if (activeCasts.get(player)?.isRunning()) return;
+      if (activeCasts.get(player)?.task.isRunning()) return;
       if (has(player, RAW_GIANT_CARP_ITEM_ID)) return announcePipeResult(player, initial);
       saveRound(player, { ...initial, closed: true, generation: initial.generation + 1 });
       player.sendMessage(ROUND_ENDED_MESSAGE);
       return;
     }
+    if (fishId === RAW_GIANT_CARP_ITEM_ID && activeCasts.get(player)?.resume?.(npc, initial)) return;
     cancelCast({ player });
     if (fishingLevel(player) < FISHING_LEVEL) {
       player.sendMessage(`You need a Fishing level of at least ${FISHING_LEVEL} to fish here.`);
@@ -658,7 +659,7 @@ module.exports = function registerFishingContestQuest(api) {
       const casting = pipe && action === landFish;
       const key = casting ? player.getIndex() : player;
       const task = new CountdownTask(key, delay, () => {
-        if (activeCasts.get(player) !== task) return;
+        if (activeCasts.get(player)?.task !== task) return;
         activeCasts.delete(player);
         const current = round(player);
         if (current.closed || current.generation !== initial.generation ||
@@ -668,7 +669,21 @@ module.exports = function registerFishingContestQuest(api) {
             !player.getLocation().isWithinDistance(spot, 2) || (pipe && !player.getLocation().equals(origin))) return;
         action(current);
       });
-      activeCasts.set(player, task);
+      // walkToReset stops the index-keyed task before Bait reaches us.
+      // Only resume on the same tile and cycle as the last countdown tick.
+      // A stopped task from an earlier walk must not shorten a new cast.
+      const due = casting ? api.core.World.getProcessCycle() + delay : 0;
+      function resume(target, state) {
+        const remaining = task.getRemainingTicks();
+        if (target !== npc || state.generation !== initial.generation ||
+            !player.getLocation().equals(origin) || !target.getLocation().equals(spot) ||
+            player.getAnimationGeneration() !== generation + 1 ||
+            due !== api.core.World.getProcessCycle() + remaining) return false;
+        task.stop();
+        schedule(remaining, landFish);
+        return true;
+      }
+      activeCasts.set(player, { task, resume: casting ? resume : null });
       TaskManager.submit(task);
     }
     function landFish(current) {

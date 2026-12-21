@@ -957,6 +957,41 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
       assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1, name);
     }
   });
+  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
+  const listener = new NPCOptionPacketListener();
+  for (const [name, retry] of [
+    ['cnt357', tick => [3, 5, 7].includes(tick)],
+    ['cnteven', tick => tick % 2 === 0],
+    ['cntalways', () => true],
+  ]) {
+    await t.test(name + ' repeated Bait preserves the original catch ticks', () => {
+      const p = actor(name, S.GARLIC);
+      const bait = pipe.getCurrentDefinition(p).getActions().indexOf('Bait') + 1;
+      const reclick = () => listener.executeOption(p, pipe.getIndex(), bait);
+      const landings = [];
+      reclick();
+      for (let tick = 1; tick <= 21; tick++) {
+        World.process();
+        if (p.getInventory().getAmount(I.RAW_GIANT_CARP) > landings.length) landings.push(tick);
+        if (tick < 21 && retry(tick)) reclick();
+      }
+      assert.deepEqual(landings, [2, 8, 14]);
+      assert.equal(p.getInventory().getAmount(I.RED_VINE_WORM), 7);
+      bonzoLine(p, ["Okay folks, time's up! Let's see who caught the biggest fish!"]);
+    });
+  }
+  await t.test('a cancelled repeat from a previous tick cannot delay a fresh Bait', () => {
+    const p = actor('cntrecast', S.GARLIC);
+    cast(p, pipe);
+    p.getMovementQueue().walkToReset();
+    World.process();
+    click(p, pipe, 'Bait');
+    World.process();
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+    World.process();
+    assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 2);
+    p.stopAction();
+  });
   await t.test('duplicate clicks and interrupted results cannot create extra fish or trophies', async () => {
     const p = actor('cntdupe', S.GARLIC);
     click(p, pipe, 'Bait'); click(p, pipe, 'Bait');

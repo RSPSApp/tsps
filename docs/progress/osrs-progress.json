@@ -5057,6 +5057,7 @@
           ],
           "devNotes": [
             "Ported in server/plugins/quests/quests/FishingContest.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
+            "2026-12-21, fix/bonzo-manual (#784): On the manual raw-carp route Bonzo waits nine ticks after the wait box closes. Animation 832 accompanies the handover and Continue exchanges the carp for the trophy with the winner line. https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=916&to=938#t929. Headless qh728-q041 covers timing, interrupted handovers and retry. Cooked carp and automatic results are outside this change. All four statuses unchanged.",
             "2026-12-21 — Talk-to shows the five-coin payment box and willow assignment. Garlic after payment triggers the Stranger, Bonzo and pipe assignment. See https://rsprox.com/recordings/8fc558e67cb544009dd0cb5b1fbbb1ec/?from=2747&to=2833#t2767 and server/tests/qh728-q041.test.cjs. Headless checks only. NPC walking and cutscene delays remain unmodelled.",
             "Transcript page is \"Fishing Contest\"; fishing the contest is Fishing-skill content - the quest plugin should hook a contest result event, not reimplement Fishing.",
             "The tunnel and the contest area are world changes (object-spawns.json / areas).",

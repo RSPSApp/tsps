@@ -142,6 +142,8 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
   let location = new core.Location(2821, 3486, 0);
 
   const sender = new Proxy({}, { get: (_target, key) => {
+    if (key === 'sendTypedMessage') return (_type, text) => { messages.push(text); return sender; };
+    if (key === 'getChatboxGroupId') return () => -1;
     if (key === 'sendConfig') return (id, value) => { configs.push({ id, value }); return sender; };
     if (key === 'sendVarbit') return (id, value) => { varbits.push({ id, value }); return sender; };
     return () => sender;
@@ -382,9 +384,12 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   // Bonzo takes the carp and hands over the trophy.
   assert.equal(h.variant(N.BONZO).variant, 'the-contest-speaking-to-bonzo-after-catching-a-fish');
   assert.equal(h.condition(N.BONZO, 'With the giant carp:'), true);
-  const wait = h.action(N.BONZO, '3xCeSp', { kind: 'message', text: 'You wait' });
+  const step = { generation: h.attributes.get('fishing-contest:round').generation };
+  const wait = h.action(N.BONZO, '3xCeSp', { kind: 'message', text: 'You wait', step });
+  assert.deepEqual(wait.box, { statement: true, pauseTicks: 9 });
   assert.equal(wait.handled, false, 'the real "You wait" message is shown, not skipped');
-  h.action(N.BONZO, 'jUkdtL', { kind: 'message', text: 'You are given the Hemenster fishing trophy!' });
+  h.action(N.BONZO, 'fishing-contest:take-carp', { step });
+  h.action(N.BONZO, 'jUkdtL', { step, kind: 'message', text: 'You are given the Hemenster fishing trophy!' });
   assert.equal(h.stage(), S.WON);
   assert.equal(h.items.get(I.RAW_GIANT_CARP), undefined);
   assert.equal(h.items.get(I.FISHING_TROPHY), 1);
@@ -540,6 +545,29 @@ test('Fishing Contest reaches the imported wait message through the real transcr
     assert.equal(h.stage(), S.WON, 'the winning hand-over after the wait completes the contest');
     assert.equal(h.items.get(I.RAW_GIANT_CARP), undefined, 'the winning carp is handed over');
     assert.equal(h.items.get(I.FISHING_TROPHY), 1);
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('losing a cooked carp during Bonzo’s dialogue suppresses the trophy message', () => {
+  const h = transcriptSetup(/big fish/i);
+  const I = core.ItemIdentifiers;
+  try {
+    h.setStage(S.COMPETING);
+    h.items.set(I.GIANT_CARP, 1);
+    h.npcInteraction('Bonzo', core.NpcIdentifiers.BONZO);
+    const manager = h.player.getDialogueManager();
+    for (let i = 0; i < 20 && !manager.getCurrent()?.getText?.().includes('new winner'); i++) {
+      manager.advance();
+    }
+    assert.match(manager.getCurrent().getText(), /new winner/);
+    h.items.delete(I.GIANT_CARP);
+    h.drive();
+    assert.equal(h.stage(), S.COMPETING);
+    assert.equal(h.items.has(I.FISHING_TROPHY), false);
+    assert.equal(h.messages.includes('You are given the Hemenster fishing trophy!'), false);
+    assert.equal(manager.isActive(), false);
   } finally {
     h.cleanup();
   }
@@ -986,7 +1014,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(p.getPacketSender().isChatboxInterface(231), true, 'Bonzo dialogue is mounted');
     assert.ok(expected.map(normalize).includes(normalize(current.getText())), 'the complete existing Bonzo line is shown');
   }
-  async function drive(p) {
+  async function drive(p, stopAtWait = false) {
     const manager = p.getDialogueManager(), sender = p.getPacketSender();
     for (let i = 0; i < 30 && (manager.isActive() || MultiChatboxPrompt.getPending(p)); i++) {
       const prompt = MultiChatboxPrompt.getPending(p);
@@ -999,6 +1027,12 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
         continue;
       }
       const current = manager.getCurrent();
+      if (current instanceof core.StatementDialogue && current.getText() === 'You wait') {
+        if (stopAtWait) return;
+        assert.ok(manager.handleResume(229 << 16, 0));
+        for (let tick = 0; tick < 9; tick++) World.process();
+        continue;
+      }
       if (current instanceof core.OptionDialogue) {
         const options = current.getOptions(), index = options.findIndex((text) => /big fish/i.test(text));
         assert.equal(sender.isChatboxInterface(219), true, 'native option dialogue owns the mounted chatbox');
@@ -1027,9 +1061,72 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   click(manual, bonzo, 'Talk-to');
   ticks(); ticks();
   assert.equal(manual.getInventory().getAmount(I.RED_VINE_WORM), 9, 'talking interrupts repeats');
+  // 4562c610668e49d4937365bd039b972d t920-937: close, wait nine ticks,
+  // hand over, then exchange the carp on Continue before the winner line.
+  const resumeBox = async p => {
+    await clients.get(p).dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: 0 }]);
+    clients.get(p).processTurnPackets();
+  };
+  await drive(manual, true);
+  assert.equal(manual.getDialogueManager().getCurrent()?.getText(), 'You wait');
+  await resumeBox(manual);
+  const handoverAnimations = [];
+  const manualPerform = manual.performAnimation.bind(manual);
+  let handoverTick = 0;
+  manual.performAnimation = animation => {
+    handoverAnimations.push([handoverTick, animation.getId()]);
+    return manualPerform(animation);
+  };
+  for (handoverTick = 1; handoverTick <= 9; handoverTick++) {
+    assert.equal(manual.getPacketSender().isChatboxInterface(229), false);
+    World.process();
+  }
+  assert.deepEqual(handoverAnimations, [[9, 832]]);
+  assert.equal(manual.getDialogueManager().getCurrent().getText(), 'You hand over your catch.');
+  assert.ok(manual.getPacketSender().isChatboxInterface(229));
+  assert.equal(manual.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+  assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 0);
+  await resumeBox(manual);
+  assert.ok(manual.getPacketSender().isChatboxInterface(231));
+  assert.equal(manual.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+  assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
+  assert.equal(quest.getStage(manual), S.WON);
+  assert.ok(manual.getDialogueManager().handleResume(231 << 16, 0));
+  assert.ok(manual.getPacketSender().isChatboxInterface(193));
   await drive(manual);
   assert.equal(quest.getStage(manual), S.WON, 'control: one carp wins through Bonzo dialogue');
   assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
+  for (const [name, delay, interrupt] of [
+    ['cntrestart', 3, p => click(p, bonzo, 'Talk-to')],
+    ['cntquit', 3, p => World.getPlayers().removes(p)],
+    ['cntlost', 3, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 1)],
+    ['cntdrop', 9, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 1)],
+    ['cntnewround', 9, p => p.setAttribute('fishing-contest:round', { ...p.getAttribute('fishing-contest:round'), generation: 99 })],
+    ['cntretry', 9, p => click(p, bonzo, 'Talk-to')],
+  ]) {
+    await t.test(name + ' cancels manual handover without a stale trophy', async () => {
+      const p = actor(name, S.GARLIC);
+      cast(p, pipe);
+      click(p, bonzo, 'Talk-to');
+      await drive(p, true);
+      await resumeBox(p);
+      for (let tick = 0; tick < delay; tick++) World.process();
+      assert.equal(p.getPacketSender().isChatboxInterface(229), delay === 9);
+      interrupt(p);
+      if (delay === 9 && name !== 'cntretry') await resumeBox(p);
+      for (let tick = 0; tick < 10; tick++) World.process();
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+      assert.equal(quest.getStage(p), S.GARLIC);
+      assert.equal(p.getPacketSender().isChatboxInterface(229), false);
+      if (name === 'cntretry' || name === 'cntrestart') {
+        bonzoLine(p, ['So how are you doing so far?']);
+        assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+        await drive(p);
+        assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 1);
+        assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+      }
+    });
+  }
   await t.test('a step holds animation 622 one tick before the two-tick wait', () => {
     const p = actor('cntarrival', S.GARLIC);
     const movement = p.getMovementQueue();

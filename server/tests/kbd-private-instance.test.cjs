@@ -830,7 +830,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     tick(6);
   }
 
-  // Full-inventory mid-pull non-death logout for UIM -> drops 50k on floor beside lever (never into bank).
+  // Full-inventory mid-pull non-death logout for UIM -> 50k saved as owed (never into bank, never on the floor to despawn offline).
   {
     const LOGS = core.ItemIdentifiers.LOGS;
     const HELM = core.ItemIdentifiers.BRONZE_MED_HELM;
@@ -849,21 +849,13 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     player.onLogout();
     assert.equal(player.getBank(0).getAmount(COINS), 0, "UIM never receives coins in bank on logout");
-    const droppedCoins = core.World.getItems().filter(
-      (g) => g.getItem().getId() === COINS
-        && g.getPrivateArea() == null
-        && g.getPosition().getX() === SPIDER_LANDING[0]
-        && g.getPosition().getY() === SPIDER_LANDING[1]
-        && g.getPosition().getZ() === SPIDER_LANDING[2]
-        && !coinsBefore.includes(g),
-    );
-    const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
-    assert.equal(droppedTotal, 50000, "UIM full-inv non-death refund drops 50k beside spider room lever");
-    for (const g of droppedCoins) core.ItemOnGroundManager.deregister(g);
+    const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
+    assert.equal(droppedCoins.length, 0, "UIM full-inv logout leaves no coins on the floor");
+    assert.equal(PlayerSave.fromPlayer(player).attributes[Instance.PRIVATE_FEE_OWED_ATTRIBUTE], 50000, "50k owed in the logout save");
     tick(6);
   }
 
-  // Full-inventory mid-pull reversed fastForward() for UIM -> drops 50k beside spider room lever (never in public KBD lair).
+  // Full-inventory mid-pull reversed fastForward() (a logout or shutdown landing) for UIM -> 50k owed, never on a floor (public KBD lair or lever).
   {
     const LOGS = core.ItemIdentifiers.LOGS;
     const HELM = core.ItemIdentifiers.BRONZE_MED_HELM;
@@ -885,19 +877,12 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     assert.deepEqual(tileOf(player), SPIDER_LANDING, "UIM fastForward ends beside spider room lever");
     assert.equal(player.getBank(0).getAmount(COINS), 0, "UIM never receives coins in bank on fastForward");
     const newCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
-    assert.equal(newCoins.length, 1, "one 50k coin drop registered");
-    assert.equal(newCoins[0].getItem().getAmount(), 50000);
-    assert.equal(newCoins[0].getPrivateArea(), null);
-    assert.deepEqual(
-      [newCoins[0].getPosition().getX(), newCoins[0].getPosition().getY(), newCoins[0].getPosition().getZ()],
-      SPIDER_LANDING,
-      "reversed fastForward drops UIM overflow coins beside spider room lever, not in public KBD lair",
-    );
-    for (const g of newCoins) core.ItemOnGroundManager.deregister(g);
+    assert.equal(newCoins.length, 0, "reversed fastForward leaves no coins on any floor");
+    assert.equal(player.getAttribute(Instance.PRIVATE_FEE_OWED_ATTRIBUTE), 50000, "UIM overflow coins owed for the next login");
     tick(6);
   }
 
-  // Full-inventory mid-pull non-death logout when bank tab 0 is at MAX_SLOTS (1,410) with no coins -> drops 50k on floor instead of losing it.
+  // Full-inventory mid-pull non-death logout when bank tab 0 is at MAX_SLOTS (1,410) with no coins -> 50k owed instead of lost.
   {
     const LOGS = core.ItemIdentifiers.LOGS;
     const HELM = core.ItemIdentifiers.BRONZE_MED_HELM;
@@ -927,17 +912,9 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     player.onLogout();
     assert.equal(bank0.getAmount(COINS), 0, "1,410-slot full bank tab cannot accept new coins stack");
-    const droppedCoins = core.World.getItems().filter(
-      (g) => g.getItem().getId() === COINS
-        && g.getPrivateArea() == null
-        && g.getPosition().getX() === SPIDER_LANDING[0]
-        && g.getPosition().getY() === SPIDER_LANDING[1]
-        && g.getPosition().getZ() === SPIDER_LANDING[2]
-        && !coinsBefore.includes(g),
-    );
-    const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
-    assert.equal(droppedTotal, 50000, "full-inv + 1,410-slot full bank drops 50k beside spider room lever instead of destroying coins");
-    for (const g of droppedCoins) core.ItemOnGroundManager.deregister(g);
+    const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
+    assert.equal(droppedCoins.length, 0, "full-inv + full bank logout leaves no coins on the floor");
+    assert.equal(PlayerSave.fromPlayer(player).attributes[Instance.PRIVATE_FEE_OWED_ATTRIBUTE], 50000, "50k owed in the logout save instead of destroyed");
     tick(6);
   }
 
@@ -1069,6 +1046,141 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
     assert.ok(outside.some((g) => g.getItem().getId() === WHIP), "graves-off 4th whip dropped beside spider room lever");
     assert.ok(outside.some((g) => g.getItem().getId() === SHARK), "graves-off shark dropped beside spider room lever");
     for (const g of added) core.ItemOnGroundManager.deregister(g);
+  }
+});
+
+test("fee coins a logout or shutdown cannot return are saved and paid once at the next login", (t) => {
+  const COINS = core.ItemIdentifiers.COINS;
+  const LOGS = core.ItemIdentifiers.LOGS;
+  const HELM = core.ItemIdentifiers.BRONZE_MED_HELM;
+  const OWED = Instance.PRIVATE_FEE_OWED_ATTRIBUTE;
+  const coinsOnFloor = () => core.World.getItems().filter((g) => g.getItem().getId() === COINS);
+
+  // Pays 50k from the inventory, then fills the freed slot during the pull: nothing can go back in.
+  function fullInventoryPull(player) {
+    player.getInventory().resetItems();
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(HELM, 1));
+    player.getInventory().adds(COINS, 50000);
+    for (let i = 0; i < 27; i++) player.getInventory().add(new core.Item(LOGS, 1));
+    player.setLocation(new core.Location(...ENTRANCE_TILE));
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    assert.equal(player.getInventory().getAmount(COINS), 0, "fee paid from inventory");
+    tick(1);
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+    player.getInventory().add(new core.Item(HELM, 1));
+    assert.equal(player.getInventory().getFreeSlots(), 0);
+  }
+
+  function relog(save, tile = LAIR_LANDING) {
+    const reloaded = makeActor(t, tile).player;
+    save.applyToPlayer(reloaded);
+    PlayerSave.applyAttributeDefaults(reloaded);
+    return reloaded;
+  }
+
+  function login(player) {
+    PluginManager.emitPlayerLogin({ player, username: player.getUsername() });
+  }
+
+  // Ultimate Ironman: logout mid-pull saves the 50k; a login on another copy with a free slot pays it into the inventory, once.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.setAttribute("ironman:mode", "ultimate");
+    fullInventoryPull(player);
+    const floorBefore = coinsOnFloor();
+    player.onLogout();
+    assert.equal(coinsOnFloor().filter((g) => !floorBefore.includes(g)).length, 0, "no coins left on the floor to age offline");
+    const save = PlayerSave.fromPlayer(player);
+    assert.equal(save.attributes[OWED], 50000, "logout save holds the 50k");
+
+    const copy = relog(save);
+    assert.equal(copy.getInventory().getAmount(COINS), 0);
+    copy.getInventory().delete(LOGS, 1);
+    login(copy);
+    assert.equal(copy.getInventory().getAmount(COINS), 50000, "login pays the 50k into the inventory");
+    assert.equal(copy.getBank(0).getAmount(COINS), 0, "Ultimate Ironman never gets coins in a bank");
+    assert.equal(copy.getAttribute(OWED), 0);
+    assert.deepEqual(tileOf(copy), SPIDER_LANDING, "still returned beside the lever");
+
+    const again = relog(PlayerSave.fromPlayer(copy));
+    login(again);
+    assert.equal(again.getInventory().getAmount(COINS), 50000, "second login pays nothing more");
+    tick(4);
+  }
+
+  // Ultimate Ironman whose inventory is still full at login: the 50k goes on the floor under them then, not while offline.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.setAttribute("ironman:mode", "ultimate");
+    fullInventoryPull(player);
+    player.onLogout();
+    const copy = relog(PlayerSave.fromPlayer(player));
+    const floorBefore = coinsOnFloor();
+    login(copy);
+    const dropped = coinsOnFloor().filter((g) => !floorBefore.includes(g));
+    assert.equal(dropped.length, 1, "one stack dropped at login");
+    assert.equal(dropped[0].getItem().getAmount(), 50000);
+    assert.deepEqual(
+      [dropped[0].getPosition().getX(), dropped[0].getPosition().getY(), dropped[0].getPosition().getZ()],
+      tileOf(copy),
+      "dropped under the player at login",
+    );
+    assert.equal(copy.getAttribute(OWED), 0);
+    for (const g of dropped) core.ItemOnGroundManager.deregister(g);
+    tick(4);
+  }
+
+  // Normal account with a full bank coin stack: logout saves the 50k; at login the inventory is full, the stack has room again, so it is banked.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    const nearMax = 0x7fffffff - 10000;
+    player.getBank(0).add(new core.Item(COINS, nearMax));
+    fullInventoryPull(player);
+    player.onLogout();
+    assert.equal(player.getBank(0).getAmount(COINS), nearMax, "full coin stack takes nothing at logout");
+    const save = PlayerSave.fromPlayer(player);
+    assert.equal(save.attributes[OWED], 50000);
+    const copy = relog(save);
+    copy.getBank(0).deleted(COINS, 100000, false);
+    login(copy);
+    assert.equal(copy.getBank(0).getAmount(COINS), nearMax - 100000 + 50000, "login banks the 50k when the inventory is full");
+    assert.equal(copy.getAttribute(OWED), 0);
+    tick(4);
+  }
+
+  // Shutdown mid-pull saves the 50k once; the shutdown is cancelled, a second pull is cut short by a logout, and the next login pays 100k once.
+  {
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.setAttribute("ironman:mode", "ultimate");
+    player.setRegistered(false);
+    assert.equal(core.World.getPlayers().add(player), true);
+    player.setNeedsPlacement(false);
+    try {
+      fullInventoryPull(player);
+      const floorBefore = coinsOnFloor();
+      PluginManager.emitServerShutdown({});
+      assert.equal(player.getAttribute(OWED), 50000, "shutdown save holds the 50k");
+      assert.equal(PlayerSave.fromPlayer(player).attributes[OWED], 50000);
+      assert.equal(coinsOnFloor().filter((g) => !floorBefore.includes(g)).length, 0, "nothing dropped at shutdown");
+      Instance._test.onServerShutdown();
+      assert.equal(player.getAttribute(OWED), 50000, "a second shutdown pass adds nothing");
+      tick(4);
+
+      fullInventoryPull(player);
+      player.onLogout();
+      assert.equal(player.getAttribute(OWED), 100000, "second pull's 50k adds to the first");
+      assert.equal(coinsOnFloor().filter((g) => !floorBefore.includes(g)).length, 0);
+    } finally {
+      core.World.getPlayers().remove(player);
+    }
+    const copy = relog(PlayerSave.fromPlayer(player));
+    copy.getInventory().delete(LOGS, 1);
+    login(copy);
+    assert.equal(copy.getInventory().getAmount(COINS), 100000, "login pays both fees once");
+    login(copy);
+    assert.equal(copy.getInventory().getAmount(COINS), 100000, "a repeated login hook pays nothing more");
+    tick(4);
   }
 });
 

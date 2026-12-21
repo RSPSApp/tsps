@@ -23,6 +23,12 @@ const KBD_SPAWN = [2269, 4697, 0];
 
 const PRIVATE_FEE = 50000;
 const PRIVATE_INSIDE_ATTRIBUTE = "king-black-dragon:private-inside";
+/**
+ * Fee coins a logout or shutdown could not put back in the inventory or bank (a full inventory, an
+ * Ultimate Ironman, a full bank coin stack). Saved with the player and paid at the next login, so
+ * they are not left on the floor to despawn while the player is offline.
+ */
+const PRIVATE_FEE_OWED_ATTRIBUTE = "king-black-dragon:private-fee-owed";
 /** Wiki (King Black Dragon infobox: |respawn = 16, 9.6s). */
 const PRIVATE_RESPAWN_TICKS = 16;
 /** Wiki (King Black Dragon): boss drops last 30 minutes (3,000 ticks); player drops last 3 minutes (300 ticks). */
@@ -310,15 +316,43 @@ function tryBankCoins(player, amount, preferredTab = 0) {
   return true;
 }
 
-function refundOverflow(player, amount, { onDeath = false, dropTile = null } = {}) {
+function owedFee(player) {
+  const owed = Math.trunc(Number(player.getAttribute?.(PRIVATE_FEE_OWED_ATTRIBUTE)));
+  return Number.isFinite(owed) && owed > 0 ? owed : 0;
+}
+
+function refundOverflow(player, amount, { onDeath = false, dropTile = null, owe = false } = {}) {
   if (!(amount > 0)) return;
   if (onDeath) {
     pendingDeathExtraCoins.set(player, (pendingDeathExtraCoins.get(player) ?? 0) + amount);
     return;
   }
   if (isUltimateIronman(player) || !tryBankCoins(player, amount, 0)) {
-    dropCoins(player, amount, dropTile);
+    // Offline the floor stack would keep ageing and be gone by the next login: the save holds it instead.
+    if (owe || player.isLoggingOut?.() === true) {
+      player.setAttribute(PRIVATE_FEE_OWED_ATTRIBUTE, owedFee(player) + amount);
+    } else {
+      dropCoins(player, amount, dropTile);
+    }
   }
+}
+
+/** Pays fee coins a logout or shutdown saved (PRIVATE_FEE_OWED_ATTRIBUTE): inventory, then bank, then the floor. */
+function payOwedFee(player) {
+  const owed = owedFee(player);
+  if (player.getAttribute?.(PRIVATE_FEE_OWED_ATTRIBUTE) !== 0) player.setAttribute(PRIVATE_FEE_OWED_ATTRIBUTE, 0);
+  if (owed <= 0) return;
+  const coinId = core.ItemIdentifiers.COINS;
+  const inv = player.getInventory();
+  const fitsInv = inv.contains(coinId)
+    ? inv.getAmount(coinId) <= 0x7fffffff - owed
+    : inv.getFreeSlots() > 0;
+  if (fitsInv) {
+    inv.adds(coinId, owed);
+    return;
+  }
+  if (!isUltimateIronman(player) && tryBankCoins(player, owed, 0)) return;
+  dropCoins(player, owed, player.getLocation?.());
 }
 
 function refund(player, { fromInv, fromBank, bankTab }, options = {}) {
@@ -528,7 +562,8 @@ function payPrivate(event, position, area) {
               player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
               player.setLocation?.(leverTile);
             }
-            if (!deferRefund) refundPending(player, pullEntry, completed ? { dropTile: leverTile } : {});
+            // A completed pull with no lair is a logout or shutdown fast-forward: the player is saved beside the lever.
+            if (!deferRefund) refundPending(player, pullEntry, completed ? { dropTile: leverTile, owe: true } : {});
           }
         }
       };
@@ -628,22 +663,24 @@ function onPlayerLogout({ player }) {
     if (active) {
       const movedElsewhere = pullTask.movedElsewhere?.() === true;
       pullTask.finish?.(false);
-      refundPending(player, entry, { dropTile: movedElsewhere ? player.getLocation?.() : leverTile });
+      refundPending(player, entry, { dropTile: movedElsewhere ? player.getLocation?.() : leverTile, owe: true });
       if (!movedElsewhere) {
         player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
         player.setLocation?.(leverTile);
       }
     } else {
-      refundPending(player, entry, { dropTile: leverTile });
+      refundPending(player, entry, { dropTile: leverTile, owe: true });
     }
   }
   leave(player);
 }
 
 function onPlayerLogin({ player }) {
-  if (player.getAttribute(PRIVATE_INSIDE_ATTRIBUTE) !== true) return;
-  player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
-  player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+  if (player.getAttribute(PRIVATE_INSIDE_ATTRIBUTE) === true) {
+    player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
+    player.moveTo(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+  }
+  payOwedFee(player);
 }
 
 function onDropClaim(event) {
@@ -700,6 +737,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   if (checkOtherSession) hasOtherSession = checkOtherSession;
   ObstacleRunner.init(api);
   api.persistAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(PRIVATE_FEE_OWED_ATTRIBUTE, 0);
   api.onObjectInteraction("Lever", { Private: privateEntry });
   api.onItemDropPolicy(onItemDropPolicy);
   api.onNpcDeath(onNpcDeath);
@@ -721,6 +759,7 @@ module.exports = {
   leave,
   PRIVATE_FEE,
   PRIVATE_INSIDE_ATTRIBUTE,
+  PRIVATE_FEE_OWED_ATTRIBUTE,
   PRIVATE_RESPAWN_TICKS,
   BOSS_DROP_DESPAWN_TICKS,
   PLAYER_DROP_DESPAWN_TICKS,

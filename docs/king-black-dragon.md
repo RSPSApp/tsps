@@ -75,7 +75,10 @@ Recorded in normal-world rev 243 capture
   `gravestones:grave-location` — beside the spider room lever at `(3067, 10254, 0)` (Wiki:
   `Instance`, King Black Dragon row); a player who logs out inside or mid-pull recovers at
   `(3067, 10254, 0)` on next login. If a pull is cut short before entering (logout, death, server
-  shutdown, teleport, or external move), the 50,000-coin fee is refunded before save.
+  shutdown, teleport, or external move), the 50,000-coin fee is refunded before save. Coins a
+  logout or shutdown cannot put back (a full inventory with an Ultimate Ironman or a full bank coin
+  stack) are kept in the save and paid at the next login: inventory, then bank, then the floor
+  under the player.
 
 Ours (not shown in `4e067f43`): the 2-tick delay before the clickable lost-items message box (live's
 8-tick gap in `4e067f43` spans the client's `rebuild_region_v2` load), the refusal silence when short

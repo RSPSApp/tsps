@@ -431,18 +431,18 @@ captures of this raid; the ids are the cache's.
 **Path of Crondis.** A spear trap hurts one row: its own, from the spear tile to two tiles past it (spear+0..+2),
 on the three ticks after the spear shows (the plugin's `since` 4, 5, 6), and at most once an activation (the
 three tick cooldown). The tiles behind the spear and the rows beside it are never hit. A trap reads the tile the
-player ended the *previous* tick on, not the one a run has taken it to: the traps run in the room's tick, before that
-tick's steps are reported, so `lastTile` is still the previous tick's end. Acid reads the same tile.
+player ended the *previous* tick on, as it already did: the room ticks from the area hook of the first mobile
+processed, and NPCs (the palm among them) are processed before players, so no player has moved yet. The plugin
+reads `lastTile`, the same tile, so that holds whichever mobile runs the tick. Acid reads the same tile.
 
 Replayed tick by tick on 45 player-rooms of 20 public rsprox.net captures (revisions 223-235, 14 of the worlds Leagues
-ones; 74 trap hits, 20 of them spears that no acid cloud could explain): the plugin as it was (a spear hurts its whole row, at the tile after the
-move) lands 21 of the 74 and hurts on 255 ticks live does not; reading the previous tile it lands 72 but still
-hurts on 187 ticks live does not. With the footprint above it lands 67 and hurts on 2 ticks live does not (two acid
-hits a tick off). The local captures of this raid (three rooms, 274 trap hits, 118 of them spears) agree: 250 of 274,
-none false. The earlier reading that live hits "off the trap's own column" (25 of 45 hits, 9.4 % of the row's
+ones; 74 trap hits, 20 of them spears that no acid cloud could explain): the plugin as it was (a spear hurts its
+whole row) lands 72 of the 74 but hurts on 189 ticks live does not. With the footprint above it lands 67 and hurts on
+3 ticks live does not. The local captures of this raid (three rooms, 274 trap hits, 118 of them spears) agree: the
+whole row lands 252 of 274 with 139 false, the footprint 250 with none. The earlier reading that live hits "off the trap's own column" (25 of 45 hits, 9.4 % of the row's
 exposures) counted the whole row as exposed; `223/00014` tick 192, a player on x 3931, is the east statue's spear+2
 and is hit with this footprint. Which cells count at the edge does not fall out of the public archive, where every
-player is running: a reach one tile wider (spear-1..+3) lands the same 74 hits there and the same 3 false ones, and
+player is running: a reach one tile wider (spear-1..+3) lands the same 74 hits there and no more false ones, and
 spear-1..+2 is free there too. The stand-still runs of the local captures are what separate them - spear-1..+3 would
 hurt on 97 of their ticks that live never takes, spear-1..+2 on 25 - so the reach above is the one those runs support,
 not one this archive can prove.
@@ -452,18 +452,18 @@ the tick a run starts (the tick before it does not move) that tile counts one ti
 tick after it does not move) it counts two ticks later (`spearTiles`). So a player who runs through a firing row is hit
 even though neither the tile they started from nor the tile they stopped on is in reach. The interior ticks of a run never expose it (0 of 88 passes, and a
 2-tile-a-tick dodge back and forth over a row was never hit). It takes the public archive from 67 of the 74 hits to all
-74, and the local captures from 250 of 274 to 266, at 3 false hits publicly instead of 2 and 7 locally instead of 0;
-the start half alone is 72 of 74 and 260 of 274 (2 and 5 false).
+74, and the local captures from 250 of 274 to 266, at 4 false hits publicly instead of 3 and 7 locally instead of 0.
 
-Those are the only two ticks the tick order allows: a trap checks inside the room's tick, when the latest moves it can
-see are the previous tick's, so only a run's first or last tick can be told apart from the ticks in the middle of one.
+Those are the only two ticks the tick order allows: a trap checks inside the room's tick, when the latest steps it has
+been told of (`onStep`, reported after the room's tick) are the previous tick's, so only a run's first or last tick can
+be told apart from the ticks in the middle of one.
 Nothing here has to know how the run continues.
 
 What is left:
 
-- No public hit is missed. The 3 false ones are two acid hits a tick off (`227/00553` tick 9938, `227/01759` tick 9167)
-  and one run's middle tile on a firing row that live did not punish (`234/00844` tick 332), the same shape as the hits
-  it explains: this rule is right about most runs and wrong on a few.
+- No public hit is missed. The 4 false ones are two acid hits a tick off (`227/00553` tick 9938, `227/01759` tick 9167),
+  one run's middle tile on a firing row that live did not punish (`234/00844` tick 332), the same shape as the hits it
+  explains, and `231/00389` tick 183: this rule is right about most runs and wrong on a few.
 - 8 hits in the local captures are still missed: the first capture's ticks 1946, 2168, 2464 and 2537 and the third
   capture's 433 and 1209 are spears, its 281 and 301 are acid-or-spear. None of them is a run's middle tile: they are
   the same class as the 7 false hits - the tick a spear's cell is read on is not the tick this rule says - and no
@@ -895,21 +895,23 @@ The first version was written without access to the Wiki or the cache, so it fol
 - **Crondis puzzle:**
   - The palm needs 175 water, plus 125 for each extra player.
   - A crocodile bites for 18, plus 3 for each acid or spear hit in the last 30 seconds, up to 36.
-  - Crocodiles go for anyone carrying water nearby, then a watered palm, and nothing else. The Wiki's third step - turning on
-    someone without a container who hit them - does not happen: in a local solo capture of the room, with the palm dry and nobody carrying
-    water, the player hits a crocodile ten times over 258 ticks and it only turns to face them. The public archive cannot check it, since it holds no
-    crocodile bite on a player at all. The crocodile's combat method also refuses a swing at a player carrying none, so a target
-    the engine sets when the player hits it never lands a bite.
+  - Crocodiles go for anyone carrying water nearby, then a watered palm, then someone without a container who hit them.
+    A player holding an *empty* container is safe, as the Wiki says: in a local solo capture of the room, with the palm dry
+    and nobody carrying water, the player (container in hand, empty) hits a crocodile ten times over 258 ticks and it only
+    turns to face them. The crocodile's combat method refuses a swing at such a player too, so a target the engine sets
+    when they hit it never lands a bite. No capture has a player without a container hit one, so the third step is the
+    Wiki's.
   - Left out: in that capture the crocodiles keep crawling about and closing in on the waterless player. Here they drop their
     target and wait while the palm is dry and nobody carries water; how they choose where to crawl is not measured.
   - One crocodile per corner every 46–50 ticks, at most 8 alive: `231/00389` fills to 8 over eight waves 46-50 ticks apart, and
     `227/01838`, a seven player room, spawns 4 and then 4 and stops. The wave is ceil(players / 2): the rooms' waves are 1, 2,
     3 and 4 as their parties grow.
   - A bite takes half of the water carried and says nothing - the container reads 25 % and then 13 % across one, with no spill
-    line and no sound. A trap's hit is the loud one. The larger half stays and a bite takes at least 1, so the last 1 % goes too;
-    a trap's hit still keeps the smaller half, as before, since no capture reads a container across one. This rests on one solo
-    capture, which is also the only place a crocodile bites a player at all: in the 45 public player-rooms every one of its 98
-    attacks lands on the palm.
+    line and no sound. A trap's hit is the loud one. Both keep the larger half, so neither ever empties a container: in the same
+    capture the player fills once and takes 21 trap hits, each with its spill line, before filling again, and a crocodile
+    still goes for them after 19 of them (a player with no water gets no spill line). This rests on that one solo capture,
+    which is also the only place a crocodile bites a player at all: the public captures' crocodile attacks (25 over the 20
+    captures) all land on the palm.
   - A bite still fails Perfect Crondis: the Wiki's task is "without anyone losing water from their container", and the capture
     cannot say otherwise - it carries no Perfect Crondis line at all, not even after its trap hits.
   - A palm bite is 2–5 from a solo palm in that capture: of its 31 bites the splats read 2 ten times, 3 seven, 4 nine

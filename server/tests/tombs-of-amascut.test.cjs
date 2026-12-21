@@ -5351,6 +5351,8 @@ test('a spear hurts its own row from the spear tile to two tiles past it', () =>
 });
 
 test('the traps read the tile the player ended the previous tick on', () => {
+  // On the real World the palm runs the room's tick before any player moves, so `getLocation()` is that tile too; the
+  // room reads `lastTile`, which this pins, so it holds whichever mobile runs the tick (here the player has moved).
   const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
   const at = (x, y) => ({ getX: () => x, getY: () => y });
   const spearHits = (now, last) => {
@@ -5512,17 +5514,19 @@ test('a spill is a filtered spam line, as live sends it in ten of ten captures',
   assert.equal(room.waterOf(player), 50, 'half of it goes');
 });
 
-test('a crocodile bites the palm or someone carrying water, never a player carrying none', () => {
+test('a crocodile bites someone carrying water, then the palm, then someone without a container who hit it', () => {
   const { Room, Shared, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
   const { Location } = core;
   const player = roomPlayerSeen('c', 3934, 5280);
+  let holding = true;
+  player.getInventory = () => ({ contains: (id) => holding && id === 27295 });
   const calls = [];
   let target = null;
   const crocodile = {
     getHitpoints: () => 100, isRegistered: () => true,
     getLocation: () => new Location(3933, 5278, 0), getSize: () => 1,
     performAnimation() {}, setPositionToFace() {},
-    __toaCrocodile: { attackTicks: 0, wakeAt: 0 },
+    __toaCrocodile: { attackTicks: 0, wakeAt: 0, attackers: new Set([player]) },
     getCombat: () => ({ getTarget: () => target, reset: () => { target = null; calls.push('reset'); },
       attack: (who) => { target = who; calls.push('attack'); } }),
   };
@@ -5533,12 +5537,23 @@ test('a crocodile bites the palm or someone carrying water, never a player carry
     palm: { getLocation: () => new Location(3934, 5278, 0) },
   });
 
-  // The third attempt of a live room: no water anywhere, the player one tile off the crocodile for 258 ticks and it
-  // never bites, even after being hit ten times (the hit hook in tsps used to make it chase).
+  // The third attempt of a live room: no water anywhere, the player holding an empty container one tile off the
+  // crocodile for 258 ticks, and it never bites, even after being hit ten times: it turns to face them and resets.
   calls.length = 0;
   target = player;
   room.tickCrocodiles();
-  assert.deepEqual(calls, ['reset'], 'it drops the target it was on and does not bite');
+  assert.deepEqual(calls, ['reset'], 'an empty container is safe even after hitting it');
+
+  // The Wiki's third target: no container at all, and it hit the crocodile.
+  calls.length = 0;
+  holding = false;
+  target = player;
+  room.tickCrocodiles();
+  assert.deepEqual(calls, [], 'without a container, the one who hit it is kept');
+  crocodile.__toaCrocodile.attackers.clear();
+  room.tickCrocodiles();
+  assert.deepEqual(calls, ['reset'], 'but not someone who never hit it');
+  holding = true;
 
   // Carrying water is what it goes for.
   calls.length = 0;
@@ -5562,31 +5577,40 @@ test('a crocodile bites the palm or someone carrying water, never a player carry
     registerNpcCombatMethodProvider: (_ids, method) => methods.push(method),
   }, { get: (api, name) => (name in api ? api[name] : () => {}) }));
   const method = new methods[0]();
-  const biter = { __toaRoom: room };
+  const biter = { __toaRoom: room, __toaCrocodile: { attackers: new Set([player]) } };
   room.water.set(player, 0);
-  assert.equal(method.canAttack(biter, player), false, 'a player carrying none cannot be swung at');
+  holding = true;
+  assert.equal(method.canAttack(biter, player), false, 'an empty container cannot be swung at, hit or not');
   room.water.set(player, 1);
   assert.equal(method.canAttack(biter, player), true, 'one carrying any water can');
+  room.water.set(player, 0);
+  holding = false;
+  assert.equal(method.canAttack(biter, player), true, 'and so can one without a container who hit it');
+  biter.__toaCrocodile.attackers.clear();
+  assert.equal(method.canAttack(biter, player), false, 'but not one who never did');
 });
 
-test('a crocodile bite takes the larger half silently and still costs Perfect Crondis', () => {
+test('a trap or a bite takes half the water, the larger half staying, a bite silently, both costing Perfect Crondis', () => {
   const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
   const player = roomPlayerSeen('c', 3934, 5280);
   const failed = [];
   const room = Object.assign(Object.create(Room.prototype), {
     water: new Map([[player, 25]]), later: (_ticks, run) => run(), raid: { failTask: (task) => failed.push(task) },
   });
-  room.biteWater(player);
-  assert.equal(room.waterOf(player), 13, 'half of 25 goes and the larger half stays, as live shows 25 % -> 13 %');
+  room.halveWater(player);
+  assert.equal(room.waterOf(player), 13, 'a bite: half of 25 goes and the larger half stays, as live shows 25 % -> 13 %');
   assert.deepEqual(player.sent, [], 'no spill line and no sound');
   assert.deepEqual(failed, ['Perfect Crondis'], 'the Wiki fails the task on anyone losing water');
-  room.water.set(player, 1);
-  room.biteWater(player);
-  assert.equal(room.waterOf(player), 0, 'a bite always takes something, so the last 1 % goes too');
   room.water.set(player, 13);
   room.spill(player);
-  assert.equal(room.waterOf(player), 6, 'a trap’s hit keeps the smaller half, as before');
+  assert.equal(room.waterOf(player), 7, 'a trap’s hit keeps the larger half too');
   assert.equal(player.sent.filter(([name]) => name === 'sendTypedMessage').length, 1, 'and says it');
+  // Live: a player filled once takes 21 trap hits, each with its spill line, before filling again.
+  room.water.set(player, 100);
+  player.sent.length = 0;
+  for (let hit = 0; hit < 21; hit++) room.spill(player);
+  assert.equal(player.sent.filter(([name]) => name === 'sendTypedMessage').length, 21, 'every one of 21 hits still spills');
+  assert.equal(room.waterOf(player), 1, 'the container is never emptied this way');
 });
 
 test('a crocodile takes 2 to 5 from a solo palm, not 3 to 5', () => {

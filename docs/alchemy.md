@@ -12,7 +12,8 @@ Sources: the OSRS Wiki pages
 3215 (rev 232: fifteen warned casts and one on an untradeable item), 338 (rev 230: the
 valuable-item warning and the Warnings option), 4031 (rev 237: a cast inside Pest Control) and
 1098 (rev 237, a Leagues VI world: the Low Level Alchemy animation and graphic), 910209 and
-910597 (rev 227: casts on items worth 0 coins) and 910506 (rev 227: a cast on coins).
+910597 (rev 227, Leagues V worlds: casts on items worth 0 coins) and 910506 (rev 227, a Leagues V
+world: a cast on coins).
 
 | | High Level Alchemy | Low Level Alchemy |
 | --- | --- | --- |
@@ -32,7 +33,9 @@ valuable-item warning and the Warnings option), 4031 (rev 237: a cast inside Pes
   (capture 338) says "Untradeable items will always trigger a warning."
 - **0 coins is not "Not alchemisable".** Live takes an item the Wiki lists at "0 coins": 910209
   (tick 7029) low-alchs an arrow shaft (the stack drops by one, no coins, Magic xp, animation 712),
-  and 910597 (tick 27016) high-alchs Fremennik sea boots 4 the same way. Items the Wiki lists as
+  and 910597 (tick 27016) casts High Level Alchemy on Fremennik sea boots 4 with no warning and no
+  refusal (animation 713, Magic stat update), though no inventory change follows and the boots are
+  still in their slot at tick 27046; the transcript doesn't show why. Items the Wiki lists as
   "Not alchemisable" are refused. A feather is 1 coin high and 0 low, and alchs with both spells.
 - **Coins** answer "Coins are already made of gold." and nothing is cast (capture 910506).
 - **Pest Control** refuses the cast with "There are more pressing matters at hand than alchemy!"

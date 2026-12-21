@@ -101,9 +101,10 @@ test("a noted alchemisable item still alchs as its unnoted copy does", () => {
   assert.ok(note.getHighAlchValue() > 0);
 });
 
-// The Wiki's "0 coins" is not "Not alchemisable": live low-alchs an arrow shaft (rsprox 910209 tick 7029: the stack
-// drops by one, no coins, Magic xp) and high-alchs Fremennik sea boots 4 (910597 tick 27016). item-alch.json writes
-// those as 0, the unalchable ones empty; a feather is 1 coin high and 0 low.
+// The Wiki's "0 coins" is not "Not alchemisable": live (Leagues V worlds) low-alchs an arrow shaft (rsprox 910209
+// tick 7029: the stack drops by one, no coins, Magic xp) and casts High Level Alchemy on Fremennik sea boots 4 with no
+// refusal (910597 tick 27016: animation 713, though the boots stay in their slot). item-alch.json writes those as 0,
+// the unalchable ones empty; a feather is 1 coin high and 0 low.
 const magicXp = (f) => f.p.getSkillManager().getExperience(core.Skill.MAGIC);
 for (const [label, name, id, using, coins] of [['Low', 'an arrow shaft', 52, () => lowSpell, 0], ['High', 'an arrow shaft', 52, () => spell, 0], ['High', 'a feather', 314, () => spell, 1], ['Low', 'a feather', 314, () => lowSpell, 0]]) {
   test(`${label} Level Alchemy takes ${name} (${id}) for ${coins} coins`, async (t) => {

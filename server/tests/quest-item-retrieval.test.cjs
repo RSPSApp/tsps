@@ -627,3 +627,19 @@ for (const name of ["the dwarven camp's siege", "Essyllt"]) {
     else assert.ok(bossOf(f, "Baxtorian"), "Baxtorian, who starts the siege again");
   });
 }
+
+for (const [when, stage, extra] of [
+  ["before her first fight (Iorwerth's scene comes first, 236/911325 t4176-4189)", 190, { "late-chapter": 19, "camp-defense-complete": true, "camp-battle": true }],
+  ["while the charges are still to be placed (t3170-3178)", 180, {}],
+]) {
+  test(`the scout's cave leads down to the dwarven camp ${when}, without the Fragment's question`, (t) => {
+    const f = fixture(t);
+    quest("Song of the Elves").setStage(f.player, stage);
+    for (const [key, value] of Object.entries(extra)) f.player.setAttribute(`${SOTE}${key}`, value);
+    moveTo(f, [2152, 4545, 1]);
+    clickLoc(f, [3222], [2150, 4545, 1], "Descend");
+    tick(4);
+    assert.equal(MultiChatboxPrompt.getPending(f.player), null);
+    assert.equal(f.player.getPrivateArea()?.constructor.name, "DwarvenCampArea");
+  });
+}

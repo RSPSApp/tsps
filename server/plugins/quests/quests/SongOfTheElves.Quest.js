@@ -119,6 +119,8 @@ module.exports = function registerSongOfTheElves(api) {
   const LLETYA_ARIANWYN_CONFRONTED = "quest.song_of_the_elves.lletya-arianwyn-confronted";
   const LLETYA_BOSS = "quest.song_of_the_elves.lletya-boss";
   const FRAGMENT_DEFEATED = "quest.song_of_the_elves.fragment-defeated";
+  // Set once her quest fight has begun: the scout's cave only asks to go back to it after that (returnToBattle).
+  const FRAGMENT_FOUGHT = "quest.song_of_the_elves.fragment-fought";
   const ORB_CAVE_AREA = "quest.song_of_the_elves.orb-cave-area";
   const ORB_CAVE_ENTRY_PENDING = "song-of-the-elves:orb-cave-entry-pending";
   const YSGAWYN_RETURN_MEETING = "quest.song_of_the_elves.ysgawyn-return-meeting";
@@ -2887,16 +2889,17 @@ module.exports = function registerSongOfTheElves(api) {
   }
 
   /**
-   * The cave by the Underground Pass scout (3222) leads back to the battle once the scout has nothing of the player's:
-   * to the Fragment with the recorded question (rsprox 236/911325 t5443-5449: Yes goes straight into her arena), and
-   * otherwise down to the dwarven camp for the siege or Essyllt (Wiki: Song of the Elves, a death there means entering
-   * "via the Underground Pass"; the same recording lands by the camp's cave, t3170-3178). Chapter 17 isn't: the Wiki
-   * has Baxtorian in Lletya send the player there first. True when it did.
+   * The cave by the Underground Pass scout (3222) leads back to the battle once the scout has nothing of the player's.
+   * After a fight with the Fragment it asks to go back to her (rsprox 236/911325 t5443-5449: Yes goes straight into her
+   * arena); before the first one it isn't asked (the same recording meets her through Iorwerth's scene, t4176-4189).
+   * Otherwise, from chapter 17 until she is beaten, it leads down to the dwarven camp, by its cave: the recording does
+   * so while the charges are still to be placed (t3170-3178, the first at t3275), and the Wiki's way back after a
+   * death at the camp is the Underground Pass. True when it did.
    */
   function returnToBattle(player) {
     const chapter = currentChapter(player);
-    if (quest.isComplete(player) || chapter < 18 || chapter > 19 || player.getAttribute(FRAGMENT_DEFEATED) === true) return false;
-    if (chapter === 19 && player.getAttribute(CAMP_BATTLE) === true) {
+    if (quest.isComplete(player) || chapter < 17 || chapter > 19 || player.getAttribute(FRAGMENT_DEFEATED) === true) return false;
+    if (chapter === 19 && player.getAttribute(CAMP_BATTLE) === true && player.getAttribute(FRAGMENT_FOUGHT) === true) {
       api.sendMultiChatboxPrompt(player, "Return to the Temple of Light?", "Yes.", () => startFragmentBattle(player, true), "No.", () => {});
       return true;
     }
@@ -3432,6 +3435,7 @@ module.exports = function registerSongOfTheElves(api) {
     area.enter(boss);
     player.setAttribute(FRAGMENT_AREA, area);
     player.setAttribute(FRAGMENT_DEFEATED, false);
+    player.setAttribute(FRAGMENT_FOUGHT, true);
     player.moveTo(spawn);
     fragmentInstances.set(area, {
       // Captured: her first cast four ticks after she appears.
@@ -4507,6 +4511,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(CAMP_ARRIVAL_STARTED);
   api.persistAttribute(TEMPLE_CUTSCENE_STARTED);
   api.persistAttribute(FRAGMENT_DEFEATED);
+  api.persistAttribute(FRAGMENT_FOUGHT);
   api.persistAttribute(LLETYA_CHILDREN);
   api.persistAttribute(LLETYA_TRAITOR_REVEALED);
   api.persistAttribute(LLETYA_ARIANWYN_CONFRONTED);

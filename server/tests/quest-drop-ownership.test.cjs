@@ -12,9 +12,8 @@ test('The Feud keeps one champion reward when the canonical conditional rows are
     await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
     const core = PluginManager.getCoreApi();
     const listeners = new Map();
-    let questDeath;
     const api = new Proxy({
-        core, onNpcDeath(handler) { questDeath ??= handler; },
+        core,
         onCustomEvent(name, handler) {
             if (!listeners.has(name)) listeners.set(name, []);
             listeners.get(name).push(handler);
@@ -25,21 +24,14 @@ test('The Feud keeps one champion reward when the canonical conditional rows are
     Drops.register(api);
     const blackjack = core.ItemIdentifiers.WILLOW_BLACKJACK;
     const scimitar = core.ItemIdentifiers.ADAMANT_SCIMITAR;
-    for (const questFirst of [false, true]) for (const hasBlackjack of [false, true]) {
+    // The champion drops it (recording 1003247, t5062: an adamant scimitar on the ground for a player carrying a blackjack).
+    for (const hasBlackjack of [false, true]) {
         const player = new Player(null);
         player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
         if (hasBlackjack) player.getInventory().adds(blackjack, 1);
         const npcId = core.NpcIdentifiers.BANDIT_CHAMPION;
-        const npc = { getId: () => npcId };
-        let drops;
-        const roll = () => Drops.__internals.rollTable(dump.tables.bandit_champion, player, npc);
-        if (!questFirst) drops = roll();
-        questDeath({ killer: player, npcId, npc });
-        if (questFirst) drops = roll();
-        assert.deepEqual(drops.map(drop => drop.itemId), [core.ItemIdentifiers.BONES],
-            'the general table does not duplicate the quest-owned conditional rewards');
-        assert.equal(player.getInventory().getAmount(blackjack), 1);
-        assert.equal(player.getInventory().getAmount(scimitar), hasBlackjack ? 1 : 0);
+        const drops = Drops.__internals.rollTable(dump.tables.bandit_champion, player, { getId: () => npcId });
+        assert.deepEqual(drops.map(drop => drop.itemId), [core.ItemIdentifiers.BONES, hasBlackjack ? scimitar : blackjack]);
     }
     const context = { handledItemIds: new Set() };
     api.emitCustomEvent('npc-drops:context', { npcId: core.NpcIdentifiers.MAN, context });

@@ -32,6 +32,7 @@ const PATCHES = new Map([
   // 3274
   ["Now, your final task is one of the upmost importance. It has come to my attention that there is a traitor in our midst.",
     "Now, your final task is one of the utmost importance. It has come to my attention that there is a traitor in our midst."],
+  ["Aw! You can count on me to find the traitor.", "You can count on me to find out."], // 3290
   // 1187
   ["Maybe if I got both gangs a camel, I could use the mutual good will to find out what happened to Ali's nephew.",
     "Maybe if I got both gangs a camel, I could use the mutual goodwill to find out what happened to Ali's nephew."],

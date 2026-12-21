@@ -70,8 +70,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
         const { hook, quest, ...rest } = option;
         if (!hook) return rest;
         return { ...rest, steps: [pick((who) => {
-          // The Wiki: 30 Thieving, not boostable. Ours: the words, no source has them.
-          if (who.getSkillManager().getMaxLevel(Skill.THIEVING) < MIN_THIEVING) {
+          // The Wiki: 30 Thieving, not boostable. Ours: the words, no source has them, and that a drained 30 won't do.
+          const skills = who.getSkillManager();
+          if (Math.min(skills.getMaxLevel(Skill.THIEVING), skills.getCurrentLevel(Skill.THIEVING)) < MIN_THIEVING) {
             who.sendMessage("You need a Thieving level of 30 to start this quest.");
             return [END];
           }
@@ -397,13 +398,19 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     })]);
   }
 
+  /** The page cuts the thug's answer into two lines; live says it in one (t1433), and the bandit's in two (t1452). */
+  const joined = (steps, gang) => (gang === GANG.BANDITS ? steps : steps.flatMap((step, index) => {
+    if (textOf(step) === "mercy.") return [];
+    return textOf(steps[index + 1]) === "mercy." ? [{ ...step, text: `${textOf(step)} mercy.` }] : [step];
+  }));
+
   const CAMELS_FAILED = "The camel approach doesn't seem to be working.";
   function handReceipt(event, gang) {
     const steps = variant(gang === GANG.BANDITS ? "now-we-have-camels-talking-to-a-bandit" : "now-we-have-camels-talking-to-a-menaphite-thug");
     const [none, some] = gang === GANG.BANDITS ? ["DISQTW", "s9HTiy"] : ["lwtOr1", "qd_-9p"];
     const handed = branchOf(steps, some);
     const message = handed.find((step) => step.type === "message").text;
-    const answer = handed.filter((step) => step.type !== "message" && !textOf(step).startsWith(CAMELS_FAILED));
+    const answer = joined(handed.filter((step) => step.type !== "message" && !textOf(step).startsWith(CAMELS_FAILED)), gang);
     return play(event, [steps[0], pick((player) => {
       if (!has(player, ITEM.RECEIPT)) return branchOf(steps, none);
       const given = state.get(player, "compGangs") | gang;
@@ -424,7 +431,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stage === STAGE.RECEIPTS) {
       if ((state.get(player, "compGangs") & GANG.MENAPHITES) === 0) return handReceipt(event, GANG.MENAPHITES);
       // Ours: heard again with nothing new to give, his answer to the receipt.
-      return play(event, branchOf(variant("now-we-have-camels-talking-to-a-menaphite-thug"), "qd_-9p").filter((step) => step.type !== "message"));
+      return play(event, joined(branchOf(variant("now-we-have-camels-talking-to-a-menaphite-thug"), "qd_-9p").filter((step) => step.type !== "message"), GANG.MENAPHITES));
     }
     if (stage === STAGE.RECEIPTS_GIVEN) return play(event, variant("joining-a-gang-talking-to-a-menaphite-thug"));
     if (stage === STAGE.TRAITOR && !state.get(player, "foundTrait")) {

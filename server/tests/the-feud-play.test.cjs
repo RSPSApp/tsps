@@ -307,7 +307,7 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.equal(f.stage(), 24);
 
   // The Menaphites' leader and the Tough Guy (t4547-4672).
-  const fight = (npc) => { npc.setHitpoints(0); PM.emitNpcDeath({ npc, npcId: npc.getId(), killer: f.player, player: f.player }); };
+  const fight = (npc) => { npc.setHitpoints(0); PM.emitNpcDeath({ npc, npcId: npc.getId(), killer: f.player, player: f.player }); core.World.getNpcs().remove(npc); };
   f.player.setLocation(new core.Location(3334, 2954, 0));
   assert.equal(f.click(f.place(6136)), true);
   await f.talkOn();
@@ -348,4 +348,107 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.ok(f.carried(I.COINS) >= before + 490 && f.carried(I.COINS) <= before + 500, "500, less a junk sale");
   assert.ok(f.player.getSkillManager().getExperience(core.Skill.THIEVING) > thieving);
   assert.equal(f.carried(I.KEYS) + f.carried(I.NOTE) + f.carried(I.NOTE_2), 0);
+});
+
+test("what goes wrong on the way: full packs, lost things, the wrong time and the wrong sequence", async (t) => {
+  const fill = (f) => { while (f.player.getInventory().getFreeSlots() > 0) f.give(I.LOGS); };
+
+  // Nobody in reach of the urchin (t1950).
+  const lonely = character(t, { stage: 7, at: [3300, 3100, 0] });
+  said(await lonely.talk(3539), "Listen, you're crazy. I can't see anyone to distract.");
+  assert.equal(lonely.stage(), 7);
+
+  // Someone watching (t2266), and no blackjack in hand.
+  const seen = character(t, { stage: 9, at: [3300, 3100, 0] });
+  const victim = seen.place(6139);
+  seen.click(victim, "Knock-Out");
+  said(seen.log, "You need to equip a blackjack to do this.");
+  seen.wear(core.Equipment.WEAPON_SLOT, I.OAK_BLACKJACK);
+  seen.place(6140);
+  seen.click(victim, "Knock-Out");
+  assert.equal(seen.log.at(-1), "msg Perhaps I shouldn't do this just yet. I think someone will see me.");
+
+  // Refusing the urchin doubles his price.
+  const refuses = character(t, { stage: 9 });
+  refuses.give(I.COINS, 30);
+  await refuses.talk(3539, "What money?");
+  assert.equal(refuses.attr("urchin"), 2);
+  await refuses.talk(3539);
+  assert.deepEqual([refuses.attr("urchin"), refuses.carried(I.COINS)], [1, 10]);
+
+  // Keys: no room at first, a second set when lost (t2392).
+  const keys = character(t, { stage: 12 });
+  fill(keys);
+  await keys.talk(11888);
+  assert.deepEqual([keys.stage(), keys.carried(I.KEYS)], [12, 0]);
+  keys.player.getInventory().deleteNumber(I.LOGS, 1);
+  await keys.talk(11888);
+  assert.deepEqual([keys.stage(), keys.carried(I.KEYS)], [13, 1]);
+  keys.player.getInventory().deleteNumber(I.KEYS, 1);
+  said(await keys.talk(11888), "So you've lost your keys then.");
+  assert.equal(keys.carried(I.KEYS), 1);
+
+  // The safe: a wrong sequence jams on the seventh turn (t2797), the reset clears it, a full pack leaves the jewels.
+  const safe = character(t, { stage: 14, at: [3374, 2975, 1] });
+  const dial = async (...digits) => {
+    safe.operate(6276, 3374, 2974, 1, "Search");
+    await safe.talkOn();
+    safe.turn(1);
+    for (const digit of digits) { safe.press(330, digit + 2); safe.turn(3); }
+  };
+  await dial(1, 1, 2, 3, 5, 7);
+  assert.equal(safe.varbits.get(varb().SAFE_CORRECT), 1);
+  assert.equal(safe.player.getInterfaceId(), 330, "six wrong ones say nothing yet");
+  safe.press(330, 3);
+  await safe.talkOn();
+  said(safe.log, "A rather loud clank reverberates from the safe.");
+  assert.deepEqual([safe.varbits.get(varb().SAFE_DIGIT), safe.stage()], [0, 14]);
+  await dial(4);
+  safe.press(330, 12);
+  assert.equal(safe.log.at(-1), "msg Clank!! That must be the safe resetting itself.");
+  fill(safe);
+  for (const digit of [1, 1, 2, 3, 5, 8]) { safe.press(330, digit + 2); safe.turn(3); }
+  safe.turn(9);
+  await safe.talkOn();
+  said(safe.log, "you have no room in your inventory to take them");
+  assert.equal(safe.stage(), 14);
+  safe.player.getInventory().deleteNumber(I.LOGS, 1);
+  await dial(1, 1, 2, 3, 5, 8);
+  safe.turn(9);
+  await safe.talkOn();
+  assert.deepEqual([safe.stage(), safe.carried(I.JEWELS)], [15, 1]);
+  await dial(1, 1, 2, 3, 5, 8);
+  safe.turn(9);
+  await safe.talkOn();
+  said(safe.log, "There's nothing left in the safe");
+  assert.equal(safe.carried(I.JEWELS), 1);
+
+  // No basket: the snake turns on its charmer (t4143).
+  const charmer = character(t, { stage: 17 });
+  charmer.give(I.SNAKE_CHARM);
+  const snake = charmer.place(3544);
+  charmer.useOnNpc(I.SNAKE_CHARM, snake);
+  charmer.turn(11);
+  assert.equal(charmer.log.at(-1), "msg You have nowhere to put the snake.");
+  assert.equal(charmer.stage(), 17);
+});
+
+test("a fighter left behind is sent again by his leader, and the reward is paid once", async (t) => {
+  const f = character(t, { stage: 24, at: [3334, 2954, 0] });
+  const leader = f.place(6136);
+  f.click(leader);
+  await f.talkOn();
+  assert.ok(f.spawned(core.NpcIdentifiers.TOUGH_GUY));
+  f.logout();
+  assert.equal(Boolean(f.spawned(core.NpcIdentifiers.TOUGH_GUY)), false, "gone with the player");
+  f.click(leader);
+  assert.ok(f.spawned(core.NpcIdentifiers.TOUGH_GUY), "no second talk");
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+
+  // A quest pack's completion pays what the talk would have.
+  const pack = character(t);
+  quest.complete(pack.player, { scroll: false });
+  assert.deepEqual([pack.stage(), pack.carried(I.COINS), pack.carried(I.OAK_BLACKJACK), pack.carried(I.DESERT_DISGUISE)], [28, 500, 1, 1]);
+  assert.equal(quest.complete(pack.player), false);
+  assert.equal(pack.carried(I.COINS), 500);
 });

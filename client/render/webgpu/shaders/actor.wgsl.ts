@@ -499,10 +499,11 @@ const ACTOR_FLOOR_MARCH_STEPS: i32 = 128;
 const ACTOR_FLOOR_BISECTIONS: i32 = 10;
 const ACTOR_SUNK_SPREAD: f32 = 0.75;
 const ACTOR_SUNK_SPREAD_DEPTH: f32 = 128.0;
+const ACTOR_SUNK_CLEARANCE: f32 = 10.0;
 
-/** height-map.glsl sunkFloorShift: how far under the floor a sunk vertex comes up. */
+/** height-map.glsl sunkFloorShift: how far under the floor a sunk vertex comes up (deck heights not counted). */
 fn sunkFloorShift(depth: f32, groundOffset: f32) -> f32 {
-    let clearance = max(-groundOffset, 0.0);
+    let clearance = clamp(-groundOffset, 0.0, ACTOR_SUNK_CLEARANCE);
     return clearance * ACTOR_SUNK_SPREAD * depth / (depth + ACTOR_SUNK_SPREAD_DEPTH);
 }
 

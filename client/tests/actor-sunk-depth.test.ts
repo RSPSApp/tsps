@@ -47,7 +47,7 @@ type FloorY = (x: number, z: number) => number;
 
 /** height-map.glsl sunkFloorShift. */
 function sunkFloorShift(depth: number, clearance: number): number {
-    return Math.max(clearance, 0) * 0.75 * depth / (depth + 128);
+    return Math.min(Math.max(clearance, 0), 10) * 0.75 * depth / (depth + 128);
 }
 
 /**
@@ -243,6 +243,33 @@ test("on flat ground the line of sight meets the floor where it reaches the floo
     assert.deepEqual(actorFloorViewPos(viewPos, vertex, () => 1000, view, camera.projectionMatrix), viewPos);
 });
 
+// Review of #8883: on a boat deck the floor offset also carries the deck height (players draw at
+// u_modelYOffset = -10 + deck, NPCs at -(deck - 10)), and a raised graphic its own height. Sized by
+// the whole offset, the shifted plane fell under a sunk vertex itself, and the part that main shows
+// over the deck (a death folding under it) kept its own depth and hid behind the deck.
+test("a part sunk under a boat deck still comes up over the deck", () => {
+    for (const deck of [0, 80, 240]) {
+        const floor = -deck - 10;
+        for (const below of [5, 20, 60]) {
+            for (const pitch of [128, 300, 383]) {
+                const camera = new Camera(30, -8, 30, pitch, 700);
+                camera.update(800, 600);
+                const view = camera.viewMatrix;
+                const eye = eyeOf(view);
+                const vertex = vec3.fromValues(eye[0] * 128 + 300, -deck + below, eye[2] * 128 - 900);
+                const viewPos = toView(vertex, view);
+                const fixed = actorFloorViewPos(viewPos, vertex, () => floor, view, camera.projectionMatrix, deck + 10);
+                const ray = vec3.sub(vec3.create(), vec3.scale(vec3.create(), eye, 128), vertex);
+                // Where the line of sight meets the deck surface: the sunk part must be in front of it.
+                const deckCrossing = vec4.fromValues(...(vec3.scaleAndAdd(vec3.create(), vertex, ray, below / -ray[1]) as [number, number, number]), 1);
+                const deckView = toView(vec3.fromValues(deckCrossing[0], deckCrossing[1], deckCrossing[2]), view);
+                assert.ok(ndcZ(fixed, camera.projectionMatrix) < ndcZ(deckView, camera.projectionMatrix),
+                    `deck ${deck}, ${below} under, pitch ${pitch}: over the deck`);
+            }
+        }
+    }
+});
+
 // #8881: a swimming Bull shark lies under the water but its fin; its mouth (cache model 59434,
 // 90-107 units under its ground) is behind the body on the camera's line of sight. Sunk parts all
 // took the floor's depth, so mouth and body tied and the mouth showed through. Along one line of
@@ -298,7 +325,7 @@ function shaderSource(name: string): string {
 test("WebGL actor shaders take sunk vertices' depth from actorFloorViewPos", () => {
     const helper = shaderSource("includes/height-map.glsl");
     for (const step of MARCH_STEPS) assert.ok(helper.includes(step), step);
-    assert.ok(helper.includes("const float ACTOR_FLOOR_MARCH_STEP = 8.0;\nconst int ACTOR_FLOOR_MARCH_STEPS = 128;\nconst int ACTOR_FLOOR_BISECTIONS = 10;\nconst float ACTOR_SUNK_SPREAD = 0.75;\nconst float ACTOR_SUNK_SPREAD_DEPTH = 128.0;"));
+    assert.ok(helper.includes("const float ACTOR_FLOOR_MARCH_STEP = 8.0;\nconst int ACTOR_FLOOR_MARCH_STEPS = 128;\nconst int ACTOR_FLOOR_BISECTIONS = 10;\nconst float ACTOR_SUNK_SPREAD = 0.75;\nconst float ACTOR_SUNK_SPREAD_DEPTH = 128.0;\n// The ground clearance actors stand at (RENDER_CONSTANTS.ACTOR_GROUND_CLEARANCE_MODEL_UNITS).\nconst float ACTOR_SUNK_CLEARANCE = 10.0;"));
     assert.ok(helper.includes("return -getHeightInterp(xz, plane) + groundOffset;"));
     assert.ok(helper.includes("transpose(mat3(worldToView)) * towardEye * 128.0"));
     for (const [name, step, info, args] of [
@@ -325,9 +352,10 @@ test("WebGPU npc and player entries take sunk vertices' depth from actorFloorVie
         },
     } as GPUDevice, { alpha: false });
     for (const step of MARCH_STEPS) assert.ok(code.includes(step), step);
-    assert.ok(code.includes("const ACTOR_FLOOR_MARCH_STEP: f32 = 8.0;\nconst ACTOR_FLOOR_MARCH_STEPS: i32 = 128;\nconst ACTOR_FLOOR_BISECTIONS: i32 = 10;\nconst ACTOR_SUNK_SPREAD: f32 = 0.75;\nconst ACTOR_SUNK_SPREAD_DEPTH: f32 = 128.0;"));
+    assert.ok(code.includes("const ACTOR_FLOOR_MARCH_STEP: f32 = 8.0;\nconst ACTOR_FLOOR_MARCH_STEPS: i32 = 128;\nconst ACTOR_FLOOR_BISECTIONS: i32 = 10;\nconst ACTOR_SUNK_SPREAD: f32 = 0.75;\nconst ACTOR_SUNK_SPREAD_DEPTH: f32 = 128.0;\nconst ACTOR_SUNK_CLEARANCE: f32 = 10.0;"));
     for (const helper of [code, shaderSource("includes/height-map.glsl")]) {
         assert.ok(helper.includes("return clearance * ACTOR_SUNK_SPREAD * depth / (depth + ACTOR_SUNK_SPREAD_DEPTH);"));
+        assert.match(helper, /clearance = clamp\(-groundOffset, 0\.0, ACTOR_SUNK_CLEARANCE\);/);
         assert.match(helper, /sunkDepth = localPos\.y - actorFloorY\(localPos\.xz, plane, floorOffset\);/);
         assert.match(helper, /groundOffset = floorOffset \+ sunkFloorShift\(sunkDepth, floorOffset\);/);
     }

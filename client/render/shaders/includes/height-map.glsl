@@ -136,11 +136,15 @@ const int ACTOR_FLOOR_MARCH_STEPS = 128;
 const int ACTOR_FLOOR_BISECTIONS = 10;
 const float ACTOR_SUNK_SPREAD = 0.75;
 const float ACTOR_SUNK_SPREAD_DEPTH = 128.0;
+// The ground clearance actors stand at (RENDER_CONSTANTS.ACTOR_GROUND_CLEARANCE_MODEL_UNITS).
+const float ACTOR_SUNK_CLEARANCE = 10.0;
 
 // How far under the floor (local units, y down) a vertex `depth` under it comes up: rising with
-// the depth, never past ACTOR_SUNK_SPREAD of the clearance above the terrain (-groundOffset).
+// the depth, never past ACTOR_SUNK_SPREAD of the ground clearance. The offset also carries a boat
+// deck's or a raised graphic's height, which is not clearance: sized by it, the plane could fall
+// under the vertex itself and hide it (review of #8883), so only up to the 10 units counts.
 float sunkFloorShift(float depth, float groundOffset) {
-    float clearance = max(-groundOffset, 0.0);
+    float clearance = clamp(-groundOffset, 0.0, ACTOR_SUNK_CLEARANCE);
     return clearance * ACTOR_SUNK_SPREAD * depth / (depth + ACTOR_SUNK_SPREAD_DEPTH);
 }
 

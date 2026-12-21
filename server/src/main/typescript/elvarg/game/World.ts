@@ -1379,8 +1379,8 @@ export class World {
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {
                     existingPlayer.requestLogout();
-                    // A dying player keeps their place until the death is finished.
-                    if (existingPlayer.heldByDeath?.() === true) {
+                    // A player keeps their place until their death, or a kill of theirs, is settled.
+                    if (existingPlayer.heldToSettle?.() === true) {
                         player.getSession()?.logout();
                         continue;
                     }
@@ -1411,7 +1411,7 @@ export class World {
 
         // Deregister queued players. A player hit in combat stays in the world after
         // their connection is gone until combat ends or the hold runs out, and a dying one
-        // until the death is finished.
+        // until the death is finished, or one with rewards due until they have them.
         timed("queue_remove_players", () => {
             let amount = 0;
             let activeRegionsChanged = false;
@@ -1424,8 +1424,8 @@ export class World {
                     World.removePlayerQueue.splice(index, 1);
                     continue;
                 }
-                // An update skips the combat hold, not a death still taking the player's items.
-                if (Server.isUpdating() ? player.heldByDeath?.() !== true : player.readyToLeaveWorld()) {
+                // An update skips the combat hold, not a death still taking the player's items or paying them.
+                if (Server.isUpdating() ? player.heldToSettle?.() !== true : player.readyToLeaveWorld()) {
                     if (player.isPlayerBot?.() !== true) {
                         activeRegionsChanged = true;
                     }

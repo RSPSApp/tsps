@@ -81,6 +81,11 @@ export abstract class Task {
 
     onTick() { }
 
+    /** Whether this task still has rewards to settle for `player`, who then waits to leave the world (`Player.heldByRewards`). */
+    owes(_player: any): boolean {
+        return false;
+    }
+
     abstract execute(): void;
 
     getDelay(): number {

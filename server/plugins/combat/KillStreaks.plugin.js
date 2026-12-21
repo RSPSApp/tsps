@@ -307,10 +307,10 @@ function awardBloodMoney(player, victim, amount) {
     return;
   }
 
-  if (
+  if (!player.hasLeftWorld?.() && (
     player.getInventory?.().contains?.(ItemIdentifiers.BLOOD_MONEY) ||
     (player.getInventory?.().getFreeSlots?.() ?? 0) > 0
-  ) {
+  )) {
     player.getInventory().adds(ItemIdentifiers.BLOOD_MONEY, amount);
   } else {
     ItemOnGroundManager.registerNonGlobals(

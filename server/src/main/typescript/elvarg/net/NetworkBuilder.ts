@@ -2,6 +2,7 @@ import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { GameConstants } from "../game/GameConstants";
 import { World } from "../game/World";
+import { Server } from "../Server";
 import { CrossFloor } from "../game/CrossFloor";
 import { Player } from "../game/entity/impl/player/Player";
 import type { NPC } from "../game/entity/impl/npc/NPC";
@@ -381,6 +382,13 @@ const IMMEDIATE_PACKETS = new Set([
   "movement_input",
   "logout",
 ]);
+
+/** Immediate packets still taken during a shutdown: they change nothing, or (login, handshake) are answered with a refusal. */
+const SHUTDOWN_PACKETS = new Set(["hello", "ping", "login", "handshake", "logout"]);
+
+/** OSRS login response 14, "The server is being updated.": the browser and the gateway both show it. */
+const SERVER_UPDATING = 14;
+const SERVER_UPDATING_MESSAGE = "The server is being updated. Please wait 1 minute and try again.";
 
 /** Packets the client sends on its own, which don't count as the player's input. */
 const NON_INPUT_PACKETS = new Set([
@@ -874,6 +882,8 @@ export class ClientConnection {
         this.turnPackets.push(packet);
         continue;
       }
+      // The world stands still during a shutdown. Queued clicks wait for a turn, so only these could act on it.
+      if (!turn && Server.isShuttingDown() && !SHUTDOWN_PACKETS.has(packet.type)) continue;
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && worldInteraction) {
@@ -1683,6 +1693,7 @@ export class ClientConnection {
       this.failLogin(6, "Please close the client and reload to update.");
       return;
     }
+    if (this.refusedByShutdown()) return;
     if (
       protocolName.length < 1 ||
       protocolName.length > 12 ||
@@ -1905,6 +1916,10 @@ export class ClientConnection {
       this.releasePendingName();
       return;
     }
+    if (this.refusedByShutdown()) {
+      this.endSession(false);
+      return;
+    }
     let username = primaryName;
     if (!this.loginExtension && account && Accounts.key(typedName) !== Accounts.key(primaryName)) username = typedName;
     // An unmade save (PlayerSave.unmake) vouched for the login above; its character is a new one.
@@ -1956,6 +1971,7 @@ export class ClientConnection {
       this.releasePendingName();
       return;
     }
+    if (this.refusedByShutdown()) return;
     const pending = this.pending;
     if (PlayerPunishment.banned(pending.username)) {
       this.releasePendingName();
@@ -2289,6 +2305,15 @@ export class ClientConnection {
     }
   }
 
+  /** Nobody enters a world that is shutting down: the login is answered and its name freed. */
+  private refusedByShutdown(): boolean {
+    if (!Server.isShuttingDown()) return false;
+    this.pending = undefined;
+    this.releasePendingName();
+    this.failLogin(SERVER_UPDATING, SERVER_UPDATING_MESSAGE);
+    return true;
+  }
+
   private failLogin(code: number, message: string): void {
     this.loginFailure = message;
     this.send(encodeLoginResponse(false, code, message));
@@ -2361,7 +2386,8 @@ export class ClientConnection {
     this.clearPendingLoginTimeout();
     this.releasePendingName();
     this.endSession(this.player?.getDisconnectSource() === "logout");
-    if (!this.player) return;
+    // A player who has already left was saved as they left.
+    if (!this.player || this.player.hasLeftWorld?.()) return;
     // The disconnect hooks fire when the player leaves the world, which a player in
     // combat does only when it ends (World's removal queue).
     this.player.setDisconnectSource(source);

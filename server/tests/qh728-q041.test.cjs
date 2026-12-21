@@ -326,15 +326,19 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   h.items.set(I.GARLIC, 1);
   assert.equal(h.stage(), 0);
 
-  // Start: the choice hook starts the quest; the transcript message hands over the pass.
+  // Start: only continuing the pass box starts the quest.
   h.npcInteraction('Vestri', N.VESTRI);
   assert.equal(h.transcripts.at(-1).variant, 'starting-out-speaking-to-vestri-or-austri-to-start-the-quest');
   h.hook(N.VESTRI, START_HOOK);
+  assert.equal(h.stage(), 0);
+  const pass = h.action(N.VESTRI, 'DMXLo9', { kind: 'message', step: { type: 'message', text: 'You got the Fishing Contest Pass!' } });
+  const [box, give] = pass.steps;
+  assert.deepEqual(h.action(N.VESTRI, box.id, { kind: 'message' }).box.items, [I.FISHING_PASS]);
+  assert.equal(h.items.has(I.FISHING_PASS), false);
+  h.action(N.VESTRI, give.id);
   assert.equal(h.stage(), S.STARTED);
-  h.action(N.VESTRI, 'DMXLo9', { kind: 'message', text: 'You got the Fishing Contest Pass!' });
-  assert.equal(h.items.get(I.FISHING_PASS), 1, 'the start transcript gives the pass');
-  // Replaying the message does not duplicate the pass.
-  h.action(N.VESTRI, 'DMXLo9', { kind: 'message', text: 'You got the Fishing Contest Pass!' });
+  assert.equal(h.items.get(I.FISHING_PASS), 1);
+  assert.equal(h.action(N.VESTRI, give.id).end, true);
   assert.equal(h.items.get(I.FISHING_PASS), 1);
 
   // Red vine worm from the McGrubor's Woods vine (spade in the inventory).
@@ -782,6 +786,64 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), npcIndex: npc.getIndex(),
       location: { x: at.getX(), y: at.getY(), z: at.getZ() }, definition, clickType, handled: false }), true);
   }
+  // Normal rev 243, 4562c610668e49d4937365bd039b972d: box at 530, pass and varp 11 at 532.
+  const vestri = makeNpc(N.VESTRI, 2636, 3445);
+  async function sendInput(p, packet) {
+    const client = clients.get(p);
+    await client.dispatch([packet]);
+    client.processTurnPackets();
+  }
+  async function openPass(p, dwarf) {
+    await sendInput(p, { type: 'npc_option', index: dwarf.getIndex(), clickType: 1 });
+    World.process();
+    const sender = p.getPacketSender();
+    for (let i = 0; i < 32 && !sender.isChatboxInterface(193); i++) {
+      const prompt = MultiChatboxPrompt.getPending(p);
+      const current = p.getDialogueManager().getCurrent();
+      const options = prompt?.options ?? current?.getOptions?.();
+      if (options) {
+        const index = options.findIndex(text => /wondering what was down|Why not|If you were my friend|let's be friends|^Yes\./i.test(text));
+        assert.ok(index >= 0, JSON.stringify(options));
+        await sendInput(p, { type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: index + 1 });
+      } else {
+        if (/Go to Hemenster/.test(current?.getText?.())) break;
+        const group = [217, 231, 229].find(id => sender.isChatboxInterface(id));
+        assert.ok(group, JSON.stringify(messages.get(p)));
+        assert.ok(p.getDialogueManager().handleResume(group << 16, 0));
+      }
+    }
+    assert.deepEqual([sender.isChatboxInterface(193), quest.getStage(p), p.getInventory().getAmount(I.FISHING_PASS)], [true, 0, 0]);
+    itemBox(p, I.FISHING_PASS, 'You got the Fishing Contest Pass!');
+  }
+  await t.test('Vestri gives the pass and starts the quest only on Continue', async () => {
+    const p = actor('cntpass', 0);
+    await openPass(p, vestri);
+    await sendInput(p, { type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 });
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.match(p.getDialogueManager().getCurrent().getText(), /Go to Hemenster/);
+  });
+  await t.test('cancelling the pass or filling the last slot leaves the quest restartable', async () => {
+    const p = actor('cntpassfull', 0);
+    const austri = makeNpc(N.AUSTRI, 2637, 3444);
+    await openPass(p, austri);
+    await sendInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    assert.equal(p.getPacketSender().isChatboxInterface(193), false);
+    assert.equal(quest.getStage(p), 0);
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 0);
+    await openPass(p, austri);
+    p.getInventory().add(new Item(I.FISHING_ROD, p.getInventory().getFreeSlots()), true);
+    assert.equal(p.getInventory().getFreeSlots(), 0);
+    await sendInput(p, { type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 });
+    assert.equal(quest.getStage(p), 0);
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 0);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+    await openPass(p, vestri);
+    await sendInput(p, { type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 });
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+  });
   await t.test('checking a vine digs now and awards one worm on the next tick', () => {
     const p = actor('cntvine', S.STARTED);
     p.setLocation(new Location(2632, 3495, 0));
@@ -1098,10 +1160,6 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   await drive(manual);
   assert.equal(quest.getStage(manual), S.WON, 'control: one carp wins through Bonzo dialogue');
   assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
-  const sendInput = async (p, packet) => {
-    await clients.get(p).dispatch([packet]);
-    clients.get(p).processTurnPackets();
-  };
   const talkBonzo = p => sendInput(p, { type: 'npc_option', index: bonzo.getIndex(), clickType: 1 });
   // 4562c610668e49d4937365bd039b972d: Talk-to at 928 does not restart the wait (920-929).
   for (const delay of [3, 8]) {

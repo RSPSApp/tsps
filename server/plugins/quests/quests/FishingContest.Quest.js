@@ -12,7 +12,7 @@
  * Austri and Vestri are not in npc-dialogue-index.json, so their start/hand-in
  * transcripts are replayed from an interaction (as Priest in Peril does for the
  * monks). The plugin supplies the variant selector, the condition answers, the
- * start hook (stage + pass), the win hand-in and the completion action.
+ * initial pass handover, the win hand-in and the completion action.
  *
  * Bonzo is claimed with a name-specific hook so the Farming plugin's generic
  * "NPC advertises Pay, it must be a gardener" handler (Services.Farming.js) can
@@ -53,7 +53,8 @@ module.exports = function registerFishingContestQuest(api) {
   const GARLIC_BOX_ID = "4pkjIB";
   const PAYMENT_BOX_ID = "pudgyY";
 
-  const START_HOOK = "quest:fishing-contest:start";
+  const PASS_BOX = "fishing-contest:pass-box";
+  const GIVE_PASS = "fishing-contest:give-pass";
   /** Transcript action that ends the "returning to Vestri or Austri" branch. */
   const COMPLETE_ACTION_ID = "VGuVO2";
   /** Bonzo's "you are given the trophy" message after catching the winning carp. */
@@ -256,16 +257,38 @@ module.exports = function registerFishingContestQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!DwarfHandlerIds.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) >= STAGE_STARTED) return;
+  // Normal rev 243, 4562c610668e49d4937365bd039b972d t530-532: item box first,
+  // then both the pass and varp 11 on Continue, before the dwarf's final line.
+  function handlePassMessage(event) {
+    const { player, npcId, stepId } = event;
+    if (!DwarfHandlerIds.has(npcId)) return;
+    if (stepId === PASS_MESSAGE_ID) {
+      event.steps = [
+        { ...event.step, id: PASS_BOX },
+        { type: "action", id: GIVE_PASS },
+      ];
+      return;
+    }
+    if (stepId === PASS_BOX) {
+      event.box = { items: [FISHING_PASS_ITEM_ID] };
+      return;
+    }
+    if (stepId !== GIVE_PASS) return;
+    event.handled = true;
+    if (!player.isRegistered() || player.getHitpoints() <= 0 || quest.getStage(player) >= STAGE_STARTED) {
+      event.end = true;
+      return;
+    }
+    if (!has(player, FISHING_PASS_ITEM_ID)) {
+      const inventory = player.getInventory();
+      if (!inventory.getAddableAmount(new Item(FISHING_PASS_ITEM_ID, 1))) {
+        inventory.full();
+        event.end = true;
+        return;
+      }
+      inventory.adds(FISHING_PASS_ITEM_ID, 1);
+    }
     quest.setStage(player, STAGE_STARTED);
-  }
-
-  /** The pass is handed over inside the start transcript, after the choice hook. */
-  function handlePassMessage({ player, npcId, stepId }) {
-    if (!DwarfHandlerIds.has(npcId) || stepId !== PASS_MESSAGE_ID) return;
-    if (!has(player, FISHING_PASS_ITEM_ID)) player.getInventory().adds(FISHING_PASS_ITEM_ID, 1);
   }
 
   /** Vestri/Austri replace a lost pass on the canonical "need another pass" branch. */
@@ -1038,7 +1061,6 @@ module.exports = function registerFishingContestQuest(api) {
   api.persistAttribute(GARLIC_ATTRIBUTE);
   api.persistAttribute(ROUND_ATTRIBUTE, EMPTY_ROUND);
   api.onCustomEvent("player:world-input", protectManualWait);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handlePassMessage);
   api.onCustomEvent("npc-dialogue:action", handleGrandpaPurchase);

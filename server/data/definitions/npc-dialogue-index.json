@@ -4795,7 +4795,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "a-tour-of-lumbridge-duke-horacio",
-        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-huracio-a-second-time"
+        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-horacio-a-second-time"
       ]
     },
     {
@@ -17410,23 +17410,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -17444,8 +17440,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -17471,6 +17469,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -17479,11 +17478,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -19291,7 +19296,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "ham-infiltrators-talking-to-ham-guard-near-the-door",
-        "the-power-of-the-tears-talking-to-a-ham-guard"
+        "the-power-of-the-tears-talking-to-a-ham-guard-or-member"
       ]
     }
   ],
@@ -19306,7 +19311,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "ham-infiltrators-talking-to-ham-guard-near-the-door",
-        "the-power-of-the-tears-talking-to-a-ham-guard"
+        "the-power-of-the-tears-talking-to-a-ham-guard-or-member"
       ]
     }
   ],
@@ -19321,7 +19326,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "ham-infiltrators-talking-to-ham-guard-near-the-door",
-        "the-power-of-the-tears-talking-to-a-ham-guard"
+        "the-power-of-the-tears-talking-to-a-ham-guard-or-member"
       ]
     }
   ],
@@ -20879,7 +20884,8 @@
     {
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
-        "a-tour-of-lumbridge-shop-keeper-assistant"
+        "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again"
       ]
     }
   ],
@@ -23820,7 +23826,7 @@
     {
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
-        "a-tour-of-lumbridge-cooking-tutor"
+        "historical-cooking-tutor"
       ]
     }
   ],
@@ -23844,7 +23850,7 @@
     {
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
-        "a-tour-of-lumbridge-prayer-tutor"
+        "historical-prayer-tutor"
       ]
     }
   ],
@@ -23858,7 +23864,7 @@
     {
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
-        "a-tour-of-lumbridge-smithing-apprentice"
+        "a-tour-of-lumbridge-feoras"
       ]
     }
   ],
@@ -34069,23 +34075,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -34103,8 +34105,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -34130,6 +34134,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -34138,11 +34143,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -40052,23 +40063,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -40086,8 +40093,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -40113,6 +40122,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -40121,11 +40131,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -40198,23 +40214,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -40232,8 +40244,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -40259,6 +40273,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -40267,11 +40282,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -40344,23 +40365,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -40378,8 +40395,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -40405,6 +40424,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -40413,11 +40433,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -40490,23 +40516,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -40524,8 +40546,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -40551,6 +40575,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -40559,11 +40584,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -43290,23 +43321,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -43324,8 +43351,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -43351,6 +43380,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -43359,11 +43389,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -43436,23 +43472,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -43470,8 +43502,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -43497,6 +43531,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -43505,11 +43540,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -43582,23 +43623,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -43616,8 +43653,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -43643,6 +43682,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -43651,11 +43691,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -43728,23 +43774,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -43762,8 +43804,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -43789,6 +43833,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -43797,11 +43842,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -43874,23 +43925,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -43908,8 +43955,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -43935,6 +43984,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -43943,11 +43993,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -50429,23 +50485,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -50463,8 +50515,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -50490,6 +50544,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -50498,11 +50553,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -50876,23 +50937,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -50910,8 +50967,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -50937,6 +50996,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -50945,11 +51005,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -51022,23 +51088,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -51056,8 +51118,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -51083,6 +51147,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -51091,11 +51156,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -51264,23 +51335,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -51298,8 +51365,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -51325,6 +51394,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -51333,11 +51403,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -51448,23 +51524,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -51482,8 +51554,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -51509,6 +51583,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -51517,11 +51592,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -51802,23 +51883,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -51836,8 +51913,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -51863,6 +51942,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -51871,11 +51951,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -53393,7 +53479,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "a-tour-of-lumbridge-duke-horacio",
-        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-huracio-a-second-time"
+        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-horacio-a-second-time"
       ]
     },
     {
@@ -70974,7 +71060,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "a-tour-of-lumbridge-duke-horacio",
-        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-huracio-a-second-time"
+        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-horacio-a-second-time"
       ]
     },
     {
@@ -97835,7 +97921,7 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "a-tour-of-lumbridge-duke-horacio",
-        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-huracio-a-second-time"
+        "a-tour-of-lumbridge-duke-horacio-talking-to-duke-horacio-a-second-time"
       ]
     },
     {
@@ -98980,23 +99066,19 @@
         "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again",
         "a-tour-of-lumbridge-duke-horacio",
         "a-tour-of-lumbridge-cook",
-        "a-tour-of-lumbridge-crafting-tutor",
-        "a-tour-of-lumbridge-banking-tutor",
+        "a-tour-of-lumbridge-cadmus",
         "a-tour-of-lumbridge-hans",
         "a-tour-of-lumbridge-gee-or-donie",
         "a-tour-of-lumbridge-lumbridge-guide",
-        "a-tour-of-lumbridge-cooking-tutor",
         "a-tour-of-lumbridge-bob",
         "a-tour-of-lumbridge-father-aereck",
         "a-tour-of-lumbridge-woodsman-tutor",
-        "a-tour-of-lumbridge-smithing-apprentice",
-        "a-tour-of-lumbridge-ranged-combat-tutor",
-        "a-tour-of-lumbridge-magic-combat-tutor",
-        "a-tour-of-lumbridge-melee-combat-tutor",
-        "a-tour-of-lumbridge-prayer-tutor",
-        "a-tour-of-lumbridge-mining-tutor",
-        "a-tour-of-lumbridge-fishing-tutor",
+        "a-tour-of-lumbridge-feoras",
+        "a-tour-of-lumbridge-captain-harlan",
+        "a-tour-of-lumbridge-monlum",
+        "a-tour-of-lumbridge-finlay",
         "a-tour-of-lumbridge-shop-keeper-assistant",
+        "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again",
         "a-tour-of-lumbridge-walking-near-the-goblins-in-the-forest",
         "a-tour-of-lumbridge-border-guard",
         "a-tour-of-lumbridge-fred-the-farmer",
@@ -99014,8 +99096,10 @@
         "ham-infiltrators-walking-near-the-ham-deacon",
         "ham-infiltrators-talking-to-sigmund",
         "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams",
+        "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams",
         "ham-infiltrators-after-talking-to-hams",
         "ham-infiltrators-walking-near-the-rubble",
+        "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor",
         "ham-infiltrators-trying-to-pick-the-lock-without-23-thieving",
         "ham-seek-talking-to-zanik-inside-the-trapdoor",
         "ham-seek-getting-spotted-by-the-first-guard",
@@ -99041,6 +99125,7 @@
         "showdown-with-sigmund-searching-the-crates-with-parts",
         "showdown-with-sigmund-searching-an-empty-crate",
         "showdown-with-sigmund-carrying-zanik-away-from-the-mill",
+        "showdown-with-sigmund-arriving-in-the-water-mill-cellar",
         "showdown-with-sigmund-trying-to-unlock-the-water-mill-tunnel",
         "showdown-with-sigmund-confronting-sigmund",
         "showdown-with-sigmund-talking-to-zanik-during-the-fight",
@@ -99049,11 +99134,17 @@
         "showdown-with-sigmund-defeating-sigmund",
         "showdown-with-sigmund-talking-to-zanik-before-destroying-the-machine",
         "showdown-with-sigmund-trying-to-unlock-the-tunnel-before-destroying-the-machine",
+        "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine",
         "showdown-with-sigmund-trying-to-leave-via-the-ladder",
         "showdown-with-sigmund-smashing-the-machine",
         "showdown-with-sigmund-talking-to-zanik-after-destroying-the-machine",
         "showdown-with-sigmund-leaving-and-returning-to-the-water-mill-cellar",
-        "showdown-with-sigmund-leaving-through-the-tunnel"
+        "showdown-with-sigmund-leaving-through-the-tunnel",
+        "historical-banking-tutor",
+        "historical-magic-combat-tutor-mikasi",
+        "historical-ranged-combat-tutor",
+        "historical-prayer-tutor",
+        "historical-cooking-tutor"
       ]
     },
     {
@@ -134400,6 +134491,150 @@
       ]
     }
   ],
+  "16804": [
+    {
+      "page": "Transcript:Magic combat tutor",
+      "variants": [
+        "standard-dialogue",
+        "standard-dialogue-unknown-condition",
+        "standard-dialogue-unknown-condition-2",
+        "claim-dialogue-with-at-least-one-mind-rune-in-the-bank",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-and-at-least-one-in-the-inventory",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-but-no-inventory-space",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-is-at-least-one-air-rune-in-the-bank",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-are-no-air-runes-in-the-bank-but-at-least-1-in-the-player-s-inventory",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-with-only-one-inventory-space-open-for-mind-runes",
+        "claim-dialogue-with-no-open-inventory-spaces-and-no-mind-or-air-runes-in-the-bank-or-inventory",
+        "claim-dialogue-during-the-30-minute-cooldown",
+        "deadman-mode"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "historical-magic-combat-tutor-mikasi"
+      ]
+    }
+  ],
+  "16806": [
+    {
+      "page": "Transcript:Smithing apprentice",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-feoras"
+      ]
+    }
+  ],
+  "16807": [
+    {
+      "page": "Transcript:Crafting tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-cadmus"
+      ]
+    }
+  ],
+  "16808": [
+    {
+      "page": "Transcript:Woodsman tutor",
+      "variants": [
+        "before-99-woodcutting",
+        "99-woodcutting"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-woodsman-tutor"
+      ]
+    }
+  ],
+  "16809": [
+    {
+      "page": "Transcript:Mining tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-monlum"
+      ]
+    }
+  ],
+  "16810": [
+    {
+      "page": "Transcript:Fishing tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-finlay"
+      ]
+    }
+  ],
+  "16811": [
+    {
+      "page": "Transcript:Arthur the Clue Hunter",
+      "variants": [
+        "standard-dialogue",
+        "overhead-dialogue"
+      ]
+    }
+  ],
+  "16815": [
+    {
+      "page": "Transcript:Hatius Cosaintus",
+      "variants": [
+        "standard-dialogue",
+        "easy-tasks-completed",
+        "medium-tasks-completed",
+        "hard-tasks-completed",
+        "elite-tasks-completed"
+      ]
+    }
+  ],
+  "16816": [
+    {
+      "page": "Transcript:Master smithing tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    }
+  ],
+  "16821": [
+    {
+      "page": "Transcript:Melee combat tutor",
+      "variants": [
+        "standard-dialogue",
+        "with-99-defence",
+        "deadman-mode",
+        "using-items-on-melee-combat-tutor-training-shield",
+        "using-items-on-melee-combat-tutor-training-sword",
+        "using-items-on-melee-combat-tutor-any-other-item"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-captain-harlan"
+      ]
+    }
+  ],
   "15964": [
     {
       "page": "Transcript:The Blood Moon Rises",
@@ -134451,166 +134686,6 @@
       ]
     }
   ],
-  "16705": [
-    {
-      "page": "Transcript:General Montoya",
-      "variants": [
-        "standard-dialogue"
-      ]
-    }
-  ],
-  "16692": [
-    {
-      "page": "Transcript:Record Keeper",
-      "variants": [
-        "standard-dialogue"
-      ]
-    }
-  ],
-  "16807": [
-    {
-      "page": "Transcript:Crafting tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-cadmus"
-      ]
-    }
-  ],
-  "16821": [
-    {
-      "page": "Transcript:Melee combat tutor",
-      "variants": [
-        "standard-dialogue",
-        "with-99-defence",
-        "deadman-mode",
-        "using-items-on-melee-combat-tutor-training-shield",
-        "using-items-on-melee-combat-tutor-training-sword",
-        "using-items-on-melee-combat-tutor-any-other-item"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-captain-harlan"
-      ]
-    }
-  ],
-  "16806": [
-    {
-      "page": "Transcript:Smithing apprentice",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-feoras"
-      ]
-    }
-  ],
-  "16815": [
-    {
-      "page": "Transcript:Hatius Cosaintus",
-      "variants": [
-        "standard-dialogue",
-        "easy-tasks-completed",
-        "medium-tasks-completed",
-        "hard-tasks-completed",
-        "elite-tasks-completed"
-      ]
-    }
-  ],
-  "16809": [
-    {
-      "page": "Transcript:Mining tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-monlum"
-      ]
-    }
-  ],
-  "16811": [
-    {
-      "page": "Transcript:Arthur the Clue Hunter",
-      "variants": [
-        "standard-dialogue",
-        "overhead-dialogue"
-      ]
-    }
-  ],
-  "16816": [
-    {
-      "page": "Transcript:Master smithing tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    }
-  ],
-  "16810": [
-    {
-      "page": "Transcript:Fishing tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-finlay"
-      ]
-    }
-  ],
-  "16804": [
-    {
-      "page": "Transcript:Magic combat tutor",
-      "variants": [
-        "standard-dialogue",
-        "standard-dialogue-unknown-condition",
-        "standard-dialogue-unknown-condition-2",
-        "claim-dialogue-with-at-least-one-mind-rune-in-the-bank",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-and-at-least-one-in-the-inventory",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-but-no-inventory-space",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-is-at-least-one-air-rune-in-the-bank",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-are-no-air-runes-in-the-bank-but-at-least-1-in-the-player-s-inventory",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-with-only-one-inventory-space-open-for-mind-runes",
-        "claim-dialogue-with-no-open-inventory-spaces-and-no-mind-or-air-runes-in-the-bank-or-inventory",
-        "claim-dialogue-during-the-30-minute-cooldown",
-        "deadman-mode"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "historical-magic-combat-tutor-mikasi"
-      ]
-    }
-  ],
-  "16808": [
-    {
-      "page": "Transcript:Woodsman tutor",
-      "variants": [
-        "before-99-woodcutting",
-        "99-woodcutting"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-woodsman-tutor"
-      ]
-    }
-  ],
   "3217": [
     {
       "page": "Transcript:The Birds and the Wasps",
@@ -134627,6 +134702,22 @@
         "hunting-the-birds-speaking-to-farmer-bea-again",
         "hunting-the-birds-after-crafting-some-wasp-darts-but-less-than-50",
         "hunting-the-birds-after-crafting-50-wasp-darts"
+      ]
+    }
+  ],
+  "16705": [
+    {
+      "page": "Transcript:General Montoya",
+      "variants": [
+        "standard-dialogue"
+      ]
+    }
+  ],
+  "16692": [
+    {
+      "page": "Transcript:Record Keeper",
+      "variants": [
+        "standard-dialogue"
       ]
     }
   ]

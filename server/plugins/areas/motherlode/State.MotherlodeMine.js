@@ -64,9 +64,9 @@ function isUpperLevel(x, y, z = 0) {
 
 /**
  * Lower-level inner-ring veins (175-tick respawn, 5474 = 176): the 33 central-chamber veins
- * reachable from the hopper without clearing rockfalls plus the two recorded SE alcove veins
- * (3770,5646-5647) in rev 242 50e638d4. Lower outer-ring veins across west, north, east, and
- * south-east strictly use the 100-tick respawn (5474 = 101) across 26+ rev 241-243 captures.
+ * reachable from the hopper without clearing rockfalls, (3764,5660) (rev 242 912181 ticks 14091/14621/15496,
+ * 175t respawn at 14266), plus the two recorded SE alcove veins (3770,5646-5647) in rev 242 50e638d4.
+ * Lower outer-ring veins across west, north, east, and south-east strictly use the 100-tick respawn (5474 = 101).
  */
 const LOWER_INNER_VEINS = new Set([
   "3729,5666", "3729,5667", "3729,5668", "3729,5669",
@@ -75,7 +75,7 @@ const LOWER_INNER_VEINS = new Set([
   "3737,5647", "3737,5658", "3738,5647", "3739,5647",
   "3741,5646", "3742,5646", "3743,5646", "3747,5646", "3748,5646", "3749,5646",
   "3751,5647", "3752,5647", "3752,5652", "3754,5654", "3755,5649", "3756,5649", "3758,5651",
-  "3770,5646", "3770,5647",
+  "3764,5660", "3770,5646", "3770,5647",
 ]);
 
 function isLowerInnerVein(x, y, z = 0) {

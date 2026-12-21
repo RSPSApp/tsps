@@ -201,6 +201,7 @@ test("the live veins are spawned over the map's depleted ones", () => {
   assert.equal(locAt(vein.depletedId, vein.tile), null, "and not the depleted one");
   assert.equal(Mine.isUpperLevel(3754, 5682), true, "a captured upper-level vein");
   assert.equal(Mine.isUpperLevel(3729, 5650), false);
+  assert.equal(Veins.veins.get("3764,5660")?.inner, true, "captured lower inner-ring vein (242/912181)");
 });
 
 test("mining a lower inner-ring vein gives pay-dirt with its ore rolled then, expires to a live 5474 timer (176), and depletes on the next pay-dirt", () => {

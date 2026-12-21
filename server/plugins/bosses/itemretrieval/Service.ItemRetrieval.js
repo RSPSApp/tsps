@@ -7,8 +7,9 @@
  * - gravestone_retrieval (602) over inv gravestone (525) shows them: its button first asks for the fee, then takes
  *   everything that fits. Items can also be taken one at a time once it is paid for, and what is left stays paid for;
  * - Discard-All asks twice (rsprox 236/911325 t5436-5440).
- * The fee comes from Death's Coffer, then coins among the items held, then the inventory, then the bank, each paying
- * what it can (rsprox 237/01148 t5368, 227/910284 t8957; a grave's 227/910600 t883; 243/923999 t1435 for the last two).
+ * The fee comes from Death's Coffer, then the inventory, each paying what it can. Coins among the items held pay the
+ * rest if they cover all of it, otherwise the bank does. Every recorded death fee fits: the table is in
+ * docs/alchemical-hydra.md, "Paying the fee".
  *
  * The death-drops hook takes the items before Gravestones does (plugins load in path order: bosses/ before world/).
  */
@@ -171,28 +172,38 @@ function createItemRetrieval(service) {
     return tab == null || tab < 0 ? 0 : player.getBank(tab)?.getAmount(core.ItemIdentifiers.COINS) ?? 0;
   }
 
-  /** What each source pays of the fee, each as much as it can before the next; null when all of them fall short. */
+  /** What each source pays of the fee, or null when they can't. */
   function split(player, lot) {
-    const parts = {
-      coffer: coffer(player),
-      stored: storedCoins(lot).reduce((sum, { amount }) => sum + amount, 0),
-      inventory: player.getInventory().getAmount(core.ItemIdentifiers.COINS),
-      bank: bankedCoins(player),
-    };
-    let due = fee;
-    for (const source of Object.keys(parts)) {
-      parts[source] = Math.min(parts[source], due);
-      due -= parts[source];
-    }
-    return due > 0 ? null : parts;
+    const fromCoffer = Math.min(coffer(player), fee);
+    const inventory = Math.min(player.getInventory().getAmount(core.ItemIdentifiers.COINS), fee - fromCoffer);
+    const due = fee - fromCoffer - inventory;
+    if (storedCoins(lot).reduce((sum, { amount }) => sum + amount, 0) >= due) return { coffer: fromCoffer, inventory, stored: due, bank: 0 };
+    return bankedCoins(player) >= due ? { coffer: fromCoffer, inventory, stored: 0, bank: due } : null;
   }
 
-  /** The shared death-fee payment. It tries the same sources in the same order, so each part comes from its own. */
-  function payFee(player, amount) {
-    if (amount <= 0) return null;
-    const request = { player, amount, office: false, source: null, message: null };
-    api.emitCustomEvent("gravestones:pay-fee", request);
-    return request.message;
+  /**
+   * Takes the Coffer's, inventory's and bank's parts through the shared death-fee payment, which tries them in that
+   * order, so each part comes from its own. False, and nothing taken, when one isn't paid: with the Gravestones plugin
+   * off nobody answers.
+   */
+  function takeParts(player, parts, lines) {
+    const taken = [];
+    for (const amount of [parts.coffer, parts.inventory, parts.bank].filter((part) => part > 0)) {
+      const request = { player, amount, office: false, source: null, message: null };
+      api.emitCustomEvent("gravestones:pay-fee", request);
+      if (!request.source) {
+        for (const part of taken) giveBack(player, part);
+        return false;
+      }
+      taken.push(request);
+      if (request.source === "bank") lines.push(request.message);
+    }
+    return true;
+  }
+
+  function giveBack(player, { source, amount }) {
+    if (source === "coffer") api.emitCustomEvent("gravestones:coffer-adjust", { player, amount, ok: false });
+    else player.getInventory().adds(core.ItemIdentifiers.COINS, amount);
   }
 
   function payFromStored(lot, amount) {
@@ -205,9 +216,9 @@ function createItemRetrieval(service) {
     lot.items = lot.items.map((entry) => (entry?.amount > 0 ? entry : null));
   }
 
-  /** Live's line once the Coffer or the stored coins paid any of it: the whole fee, and what the Coffer has left. */
+  /** Live's line once anything but the bank paid any of it: the whole fee, and what the Coffer has left. */
   function chargeLine(player, parts) {
-    if (parts.coffer + parts.stored <= 0) return null;
+    if (parts.bank >= fee) return null;
     const line = `Death charges you ${coinText(fee)}.`;
     if (parts.coffer <= 0) return line;
     const left = coffer(player);
@@ -242,13 +253,13 @@ function createItemRetrieval(service) {
 
   function pay(player, lot) {
     const parts = split(player, lot);
-    if (!parts) {
+    const lines = [];
+    if (!parts || !takeParts(player, parts, lines)) {
       player.sendMessage(MESSAGE.cannotPay);
       return;
     }
-    payFee(player, parts.coffer);
     payFromStored(lot, parts.stored);
-    const lines = [payFee(player, parts.inventory), payFee(player, parts.bank), chargeLine(player, parts)];
+    lines.push(chargeLine(player, parts));
     lot.paid = true;
     setHeld(player, lot);
     save(player);

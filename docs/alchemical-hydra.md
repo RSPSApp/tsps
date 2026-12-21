@@ -187,8 +187,7 @@ lost item, untradeables included. Units: `alchemicalhydra/Retrieval.AlchemicalHy
 | Fact | Source |
 |---|---|
 | 100,000 coins for everything, once | Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service); rsprox 227/910506 t5031, 910513 t13033 |
-| Death's Coffer pays first, then coins among the items held, then the inventory, then the bank. Each pays what it can and the next pays the rest | Coffer and stored coins: 237/01148 t5368. Stored coins alone, with enough in the bank: 227/910284 t8957, 910447 t12542, 236/911325 t4766. Stored coins and the bank: a grave's fee, 227/910600 t883. Inventory and the bank: a boss entry fee, 243/923999 t1435 |
-| "Payment has been taken from your inventory: 1 x Coins" and "... your bank: 23,208 x Coins" name each one's part. Once the Coffer or stored coins paid any of it, "Death charges you 60,000 x Coins." names the whole fee, followed by "You have nothing left in Death's Coffer." or "You have 48,793,280 x Coins left in Death's Coffer." if the Coffer paid | the same; 243/980001 t723 |
+| Death's Coffer pays first, then coins carried, then coins among the items held if they cover the rest, otherwise the bank | [Paying the fee](#paying-the-fee) |
 | Paying asks "Pay 100,000 x Coins?" first: "Yes, pay 100,000 x Coins.", "Yes, pay 100,000 x Coins and don't ask me again.." or "No, don't pay." The second sets varbit 13113 `gravestone_disable_warning` to 1, [All Settings row 192](settings.md). A yes brings the interface back, paid | 234/03279 t7915-7919, 227/910463 t829-831 and t4121-4123; Wiki, Item Retrieval Service, 3 November 2021 |
 | A fee the Coffer covers alone isn't asked about | 243/980001 t723, t1049 and t1627, with 13113 at 0 |
 | Clicking an item before paying takes nothing: "You must first pay to unlock the items. Click the padlock button." | 234/03279 t7912-7914, 234/03283 t33-34 |
@@ -206,8 +205,47 @@ A PvP death drops for the killer, and a safe death touches nothing.
 **Ours:** his warning comes at the Alchemical door, where our private chamber begins (live's begins at the rocks). The
 line about lost items comes just after "Oh dear, you are dead!", not just before. His login line follows the wording
 recorded for the other services. The line when the fee can't be paid is Torfinn's, and it comes instead of the
-question. "No, don't pay." brings the interface back, as a yes does. The whole fee paid from two or more of these places
-is recorded only for the pairs above; all four together follow the same order. Discarding is free, paid for or not.
+question. "No, don't pay." brings the interface back, as a yes does. Discarding is free, paid for or not.
+
+### Paying the fee
+
+One rule fits all 248 recorded death fees in coins (revisions 227-243, retrieval services and graves alike):
+
+1. Death's Coffer pays what it can.
+2. The coins carried pay what they can.
+3. The coins among the items held pay the rest if they cover all of it. Otherwise they are left alone and the bank pays the rest.
+
+The lines: "Payment has been taken from your bank: 23,208 x Coins" for the bank's part, if it paid any. Then "Death
+charges you 73,000 x Coins." for the whole fee, if anything but the bank paid any. If the Coffer paid, that line goes on
+with "You have 48,793,280 x Coins left in Death's Coffer." or "You have nothing left in Death's Coffer." No line names the
+inventory.
+
+| Recording | Where | Fee | Coffer | Carried | Among the items | Bank | Lines |
+|---|---|---|---|---|---|---|---|
+| 243/980001 t723, t1049, t1627 | service | 116,000 | 48,909,280 → 48,793,280 | 0 | 0 | not seen | Death, Coffer left |
+| 237/01148 t5368 | service | 60,000 | 17,970 → 0 | 0 | 493,587,231 → 493,545,201 | 0 | Death, nothing left |
+| 236/911325 t4766 | service | 80,000 | 0 | 640 → 0 | 999,850 → 920,490 | 134m, untouched | Death |
+| 237/01148 t7222 | service | 60,000 | 0 | 870 → 0 | 494,313,417 → 494,254,287 | 0 | Death |
+| 237/01162 t15155 | service | 100,000 | 0 | 96 → 0 | 1,243,148,609 → 1,243,048,705 | 1, untouched | Death |
+| 237/01156 t27066 | grave | 21,500 | 0 | 768 → 0 | 780,260,961 → 780,240,229 | 0 | Death |
+| 238/04127 t715 | grave | 111,000 | 0 | 55,448 → 0 | 57,794,549 → 57,738,997 | 924m, untouched | Death |
+| 227/910284 t8957 | service | 50,000 | 0 | 0 | 39,868,399 → 39,818,399 | 2,105m, untouched | Death |
+| 227/910447 t12542 | service | 50,000 | 0 | 0 | 9,971,943 → 9,921,943 | 1,700m, untouched | Death |
+| 227/910598 t10862 | grave | 73,000 | 0 | 87,982 → 14,982 | 0 (just taken out) | 1,573m, untouched | Death |
+| 227/910600 t883 | grave | 73,000 | 0 | 49,792 → 0 | 0 | pays 23,208 | bank, Death |
+| 227/910506 t5031 | service | 100,000 | 0 | 0 | 42,926, kept | pays all | bank |
+| 227/01764 t11948 | service | 60,000 | 0 | 0 | 342, kept | pays all | bank |
+| 227/910600 t1273 | grave | 73,000 | 0 | 0 | 3,586, kept | pays all | bank |
+
+- The other bank payments (191) show no coins carried, among the items or handed back. The other "Death charges you" payments (41)
+  either took it all from the items' coins or are graves looted unopened, whose contents aren't sent; none of them names the bank.
+- 236/911325 and 243/980001 are normal worlds; the rest of the table is Leagues.
+- A Coffer of 0 is the balance sent with the payment. The bank column is the bank as last opened, 0 being no coins seen in it.
+- "Payment has been taken from your inventory: ..." is recorded four times, all for a private boss lair's entry fee
+  (237/01150 t11119 and t11201, 237/01151 t3532, 243/923999 t1435), never for a death.
+
+**Ours:** the Coffer and the bank paying together send both lines, and coins among the items that are enough only together
+with the bank's don't pay: the fee is refused. Neither is recorded.
 
 ## Not reproduced
 

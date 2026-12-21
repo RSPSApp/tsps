@@ -234,10 +234,10 @@ const banked = (player) => {
   const tab = core.Bank.getTabForItem(player, COINS);
   return tab < 0 ? 0 : player.getBank(tab).getAmount(COINS);
 };
-/** Coins in Death's Coffer, among the items held, carried and banked: the order they pay in. */
-const purse = (f, boss) => [coffer(f), stored(boss, f.player)[COINS] ?? 0, carried(f.player)[COINS] ?? 0, banked(f.player)];
+/** Coins in Death's Coffer, carried, among the items held and banked: the order they pay in. */
+const purse = (f, boss) => [coffer(f), carried(f.player)[COINS] ?? 0, stored(boss, f.player)[COINS] ?? 0, banked(f.player)];
 /** Dies with a whip, has these coins in the four places, and opens the service. */
-async function holding(f, boss, [inCoffer, held, inInventory, inBank]) {
+async function holding(f, boss, [inCoffer, inInventory, held, inBank]) {
   die(f, boss, give({ [WHIP]: 1, ...(held && { [COINS]: held }) }));
   if (inCoffer) PM.emitCustomEvent("gravestones:coffer-adjust", { player: f.player, amount: inCoffer, ok: false });
   if (inInventory) f.player.getInventory().adds(COINS, inInventory);
@@ -259,14 +259,13 @@ for (const boss of [HYDRA, GUARDIANS]) {
       await claim(f, boss);
       assert.ok(isOpen(f));
       assert.equal(state(f), boss.states.unpaid);
-      f.player.getInventory().adds(COINS, boss.fee + 7 - LOST[COINS]);
+      f.player.getInventory().adds(COINS, boss.fee + 7);
       await pay(f);
       assert.equal(state(f), boss.states.paid);
-      const { [COINS]: spent, ...rest } = LOST;
       assert.deepEqual(carried(f.player), { [COINS]: 7 }, "only the fee is taken");
-      assert.deepEqual(stored(boss, f.player), rest);
+      assert.deepEqual(stored(boss, f.player), LOST);
       await click(f, "button");
-      const all = { ...rest, [COINS]: 7 };
+      const all = { ...LOST, [COINS]: LOST[COINS] + 7 };
       assert.equal(state(f), -1);
       assert.deepEqual(carried(f.player), all);
       assert.equal(boss.unit.held(f.player), null);
@@ -315,26 +314,30 @@ for (const boss of [HYDRA, GUARDIANS]) {
     assert.equal(f.player.getBank(0).getAmount(COINS), 0, "paid once, from the bank");
   });
 
-  test(`${boss.name}: Death's Coffer pays first, then stored coins, then carried ones, then the bank`, async (t) => {
-    const third = Math.floor(boss.fee / 3);
-    const all = `Death charges you ${coins(boss.fee)}.`;
+  test(`${boss.name}: the Coffer pays first, then carried coins, then stored coins if they cover the rest, else the bank`, async (t) => {
+    const { fee } = boss;
+    const all = `Death charges you ${coins(fee)}.`;
     const nothingLeft = `${all} You have nothing left in Death's Coffer.`;
-    const from = (source, amount) => `Payment has been taken from your ${source}: ${coins(amount)}`;
-    for (const [has, left, asked, lines] of [
-      // Everything pays a part; the bank only what is still missing.
-      [[1000, 2000, 3000, boss.fee], [0, 0, 0, 6000], true, [from("inventory", 3000), from("bank", boss.fee - 6000), nothingLeft]],
-      // As recorded: 227/910284 t8957, 237/01148 t5368, a grave's 227/910600 t883, 243/980001 t723.
-      [[0, boss.fee + 5, boss.fee, boss.fee], [0, 5, boss.fee, boss.fee], true, [all]],
-      [[third, boss.fee, 0, 0], [0, third, 0, 0], true, [nothingLeft]],
-      [[0, third, 0, boss.fee], [0, 0, 0, third], true, [from("bank", boss.fee - third), all]],
-      [[boss.fee + 9, 7, 8, 9], [9, 7, 8, 9], false, [`${all} You have ${coins(9)} left in Death's Coffer.`]],
-      [[0, 0, 1, boss.fee], [0, 0, 0, 1], true, [from("inventory", 1), from("bank", boss.fee - 1)]],
+    const bank = (amount) => `Payment has been taken from your bank: ${coins(amount)}`;
+    // Coins in the Coffer, carried, stored and banked, before and after. The recording each case follows, if any.
+    for (const [has, left, lines] of [
+      [[0, 0, 0, fee], [0, 0, 0, 0], [bank(fee)]],
+      [[0, 0, fee - 1, fee], [0, 0, fee - 1, 0], [bank(fee)]], // 227/910506 t5031, 01764 t11948
+      [[0, 0, fee, fee], [0, 0, 0, fee], [all]], // 227/910284 t8957
+      [[0, 640, fee - 640, fee], [0, 0, 0, fee], [all]], // 236/911325 t4766, 237/01148 t7222
+      [[0, 640, fee - 641, fee], [0, 0, fee - 641, 640], [bank(fee - 640), all]],
+      [[0, fee, fee, fee], [0, 0, fee, fee], [all]], // 227/910598 t10862
+      [[0, fee - 1, 0, 1], [0, 0, 0, 0], [bank(1), all]], // 227/910600 t883
+      [[fee - 1, 0, 1, fee], [0, 0, 0, fee], [nothingLeft]], // 237/01148 t5368
+      [[1000, 2000, 3000, fee], [0, 0, 3000, 3000], [bank(fee - 3000), nothingLeft]],
+      [[fee, 7, 8, 9], [0, 7, 8, 9], [nothingLeft]],
+      [[fee + 9, 7, 8, 9], [9, 7, 8, 9], [`${all} You have ${coins(9)} left in Death's Coffer.`]], // 243/980001 t723
     ]) {
       const f = fixture(t);
       await holding(f, boss, has);
       f.lines.length = 0;
       await click(f, "button");
-      if (asked) {
+      if (has[0] < fee) {
         assert.deepEqual(purse(f, boss), has, "nothing taken before the answer");
         await pick(f, 1);
       }
@@ -345,26 +348,49 @@ for (const boss of [HYDRA, GUARDIANS]) {
   });
 
   test(`${boss.name}: one coin short, nothing is asked, taken or given`, async (t) => {
-    const f = fixture(t);
-    const has = [1000, 2000, 3000, boss.fee - 6001];
-    await holding(f, boss, has);
-    await click(f, "button");
-    assert.equal(f.lines.at(-1), NO_COINS);
-    assert.doesNotMatch(chat(f), /Yes, pay/);
-    assert.deepEqual([purse(f, boss), state(f)], [has, boss.states.unpaid]);
+    const { fee } = boss;
+    for (const has of [
+      [fee - 1, 0, 0, 0], [0, fee - 1, 0, 0], [0, 0, fee - 1, 0], [0, 0, 0, fee - 1], [1000, 2000, fee - 3001, 0],
+      [1000, 2000, 3000, fee - 3001], // ours: stored and banked coins don't add up
+    ]) {
+      const f = fixture(t);
+      await holding(f, boss, has);
+      await click(f, "button");
+      assert.equal(f.lines.at(-1), NO_COINS);
+      assert.doesNotMatch(chat(f), /Yes, pay/);
+      assert.deepEqual([purse(f, boss), state(f)], [has, boss.states.unpaid]);
+    }
 
     // Gone between the question and the answer.
-    f.player.getInventory().adds(COINS, 1);
+    const f = fixture(t);
+    await holding(f, boss, [0, fee, 0, 0]);
     await click(f, "button");
     f.player.getInventory().deleteNumber(COINS, 1);
     await pick(f, 1);
     assert.equal(f.lines.at(-1), NO_COINS);
-    assert.deepEqual([purse(f, boss), state(f)], [has, boss.states.unpaid]);
+    assert.deepEqual([purse(f, boss), state(f)], [[0, fee - 1, 0, 0], boss.states.unpaid]);
+  });
+
+  test(`${boss.name}: a part nobody takes the payment for leaves everything where it was, and nothing is free`, async (t) => {
+    const { fee } = boss;
+    const emit = PM.emitCustomEvent.bind(PM);
+    let answers = 0;
+    t.mock.method(PM, "emitCustomEvent", (name, event) => (name === "gravestones:pay-fee" && answers-- <= 0 ? undefined : emit(name, event)));
+    // None answered, as with the Gravestones plugin switched off, then the first one, then the first two.
+    for (const [answered, has] of [[0, [0, 0, 0, fee]], [0, [0, fee, 0, 0]], [1, [1000, 0, 0, fee]], [2, [1000, 2000, 3000, fee]]]) {
+      const f = fixture(t);
+      await holding(f, boss, has);
+      await click(f, "button");
+      answers = answered;
+      await pick(f, 1);
+      assert.equal(f.lines.at(-1), NO_COINS);
+      assert.deepEqual([purse(f, boss), state(f), boss.unit.held(f.player).paid], [has, boss.states.unpaid, false], `${has}`);
+    }
   });
 
   test(`${boss.name}: clicking an item before paying takes nothing, not even the fee`, async (t) => {
     const f = fixture(t);
-    const has = [boss.fee, 5, boss.fee, boss.fee];
+    const has = [boss.fee, boss.fee, 5, boss.fee];
     await holding(f, boss, has);
     for (const [slot, entry] of boss.unit.held(f.player).items.entries()) {
       f.lines.length = 0;

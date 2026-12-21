@@ -236,9 +236,48 @@ function createTour(api, ctx) {
     return request.handled === true;
   }
 
+  const loadOwn = (page, name) => require("../QuestRuntime").loadTranscripts(api)?.[page]?.variants?.[name];
+  /** The option `text` with its answer, anywhere in `steps` (inside conditions and menus too). */
+  const findOption = (steps, text) => {
+    for (const step of steps ?? []) {
+      if (!step || typeof step !== "object") continue;
+      if (step.type === undefined && step.text === text && step.steps?.length) return step;
+      const inside = findOption(step.steps, text) ?? findOption(step.options, text);
+      if (inside) return inside;
+    }
+    return null;
+  };
+  const questIs = (player, key, ask) => {
+    const request = { player, key, complete: false, started: false };
+    api.emitCustomEvent(`quest:is-${ask}`, request);
+    return request[ask === "complete" ? "complete" : "started"] === true;
+  };
+
+  /**
+   * The Cook after Cook's Assistant, before Recipe for Disaster: recording 930057 (cookquest 2) shows the page's own
+   * menu after "Hope the adventuring is going well, my friend." with "Do you have any other quests for me?" first
+   * (Do you have any other quests for me? | Could you give me some cooking advice? | Can I use your range? |
+   * I'd best be off.), where his own page's after-Cook's-Assistant menu is older ("I am getting strong and mighty.").
+   * The page's first option ("Can we talk about what happened in the dining room?") is Recipe for Disaster's; the
+   * quests one takes its answer from his own page. Other states hand over to his own page as before.
+   */
+  function cookMenu(player) {
+    if (!questIs(player, "cooks_assistant", "complete") || questIs(player, "recipe_for_disaster", "started")) return null;
+    const steps = S.variant(TUTORS[N.COOK_7]);
+    const at = steps.findIndex((step) => step.type === "choice");
+    if (at < 0) return null;
+    const own = loadOwn("Cook (Lumbridge)", "standard-dialogue-after-cook-s-assistant");
+    const quests = own && findOption(own, "Do you have any other quests for me?");
+    if (!quests) return null;
+    const [, ...rest] = steps[at].options;
+    return [...steps.slice(0, at), { ...steps[at], options: [quests, ...rest] }];
+  }
+
   function talkTutor({ player, npc, npcId }) {
     const name = TUTORS[npcId];
     if (!name || !touring(player) || !follower.isFollowing(player)) return false;
+    const cook = npcId === N.COOK_7 ? cookMenu(player) : null;
+    if (cook) return S.play(player, npcId, cook, npc);
     return S.play(player, npcId, [...firstLines(name), S.run(() => (npcId === N.CAPTAIN_HARLAN && harlanMenu(player)) || api.emitCustomEvent("npc-dialogue:start", {
       player, npc, npcId, handled: false,
       select: (own) => {

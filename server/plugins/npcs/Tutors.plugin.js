@@ -325,9 +325,10 @@ function handleAction(event) {
 
 /**
  * Wilfred's hand-outs, by the step the transcript gives them on (Transcript:Wilfred, standard dialogue). The
- * offer after "I can see you have a tinderbox already, but I can give you an axe" is an axe, though the Wiki's
- * line there reads "Wilfred gives you a tinderbox."; the item follows the offer. The live page has no line for a
- * full inventory: what fits is given.
+ * branch for a player who already carries a tinderbox offers an axe ("I can see you have a tinderbox already, but I
+ * can give you an axe"), though its hand-out line reads "Wilfred gives you a tinderbox.". No recording shows the
+ * branch and the page history names no correction, so the condition and the offer decide: he gives the axe, with the
+ * page's own axe line (step aaS3Nh). The live page has no line for a full inventory: what fits is given.
  */
 const WILFRED_HANDOUTS = Object.freeze({
   aaS3Nh: ["BRONZE_AXE"], "zbh4-q": ["TINDERBOX"], PtzXfw: ["BRONZE_AXE", "TINDERBOX"],
@@ -338,6 +339,8 @@ const WILFRED_HANDOUTS = Object.freeze({
  * page (no lines), so the skillcape sellers make the sale and the hood with no words of his, as for Captain
  * Harlan (Sellers.SkillCapes: 99 Woodcutting and 99,000 coins for the cape, a cape held for the hood).
  */
+const WILFRED_AXE_FOR_TINDERBOX = "JZxdL7";
+const WILFRED_AXE_LINE = "Wilfred gives you a bronze axe.";
 const WILFRED_CAPE = Object.freeze({ qZVeLc: "skillcapes:buy", fxLwpV: "skillcapes:hood" });
 
 function woodsmanHandout(event, player) {
@@ -348,6 +351,10 @@ function woodsmanHandout(event, player) {
     return;
   }
   for (const name of WILFRED_HANDOUTS[event.stepId] ?? []) give(player, ITEM[name]);
+  if (event.stepId === WILFRED_AXE_FOR_TINDERBOX) {
+    event.handled = true;
+    player.sendMessage(WILFRED_AXE_LINE);
+  }
 }
 
 /**

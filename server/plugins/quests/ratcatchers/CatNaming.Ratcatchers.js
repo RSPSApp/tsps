@@ -48,7 +48,7 @@ function active(player, state) {
     && player.getLocation().getX() === state.x && player.getLocation().getY() === state.y
     && player.getLocation().getZ() === state.z
     && (player.getPrivateArea?.() ?? null) === state.area
-    && quest.isComplete(player) && inConversationRange(player, state.npc)
+    && (state.finish || quest.isComplete(player)) && inConversationRange(player, state.npc)
     && sameCandidate(state.cat, candidate(player));
 }
 
@@ -69,26 +69,25 @@ function eligibility({player, npcId, stepId}) {
 }
 
 function open(event) {
-  const {player, npc, npcId, stepId} = event;
-  if (!player || npcId !== felkrashId || !ACTIONS.has(stepId)) return;
+  const {player, npc, npcId, stepId, finish = null} = event;
+  if (!player || npcId !== felkrashId || (!finish && !ACTIONS.has(stepId))) return;
   const cat = candidate(player);
-  const allowed = quest.isComplete(player) && inConversationRange(player, npc) && !!cat;
+  const allowed = (finish || quest.isComplete(player)) && inConversationRange(player, npc) && !!cat;
   // Reset the original action chain before opening: otherwise NpcDialogues runs
   // its post-enter suffix immediately and can clobber the newly opened modal.
   event.handled = true;
   player.getPacketSender().sendInterfaceRemoval();
   clearContinuation(player, true);
-  if (!allowed) return;
+  if (!allowed) return finish?.();
   const old = player.getAttribute(CAT_NAME_ATTRIBUTE);
-  // Deliberate TSPS policy: first open starts AAAAAA and arrows cycle A-Z, space;
-  // the cache and Wiki do not establish retail initial state or wrap timing.
-  const initial = typeof old === 'string' && /^[A-Z ]{6}$/.test(old) ? old : 'AAAAAA';
+  // A first name starts as six spaces (recording 1003249 tick 6644). Ours: the arrows cycle A-Z, space.
+  const initial = typeof old === 'string' && /^[A-Z ]{6}$/.test(old) ? old : '      ';
   player.getPacketSender().sendInterface(GROUP);
   const mount = player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET);
   // Another synchronous interface:opened listener may replace the mount.
-  if (player.getInterfaceId() !== GROUP || !mount || mount.groupId !== GROUP) return;
+  if (player.getInterfaceId() !== GROUP || !mount || mount.groupId !== GROUP) return finish?.();
   const location = player.getLocation();
-  const state = {npc, cat, stepId, letters:[...initial], x:location.getX(), y:location.getY(), z:location.getZ(),
+  const state = {npc, cat, stepId, finish, letters:[...initial], x:location.getX(), y:location.getY(), z:location.getZ(),
     area:player.getPrivateArea?.() ?? null, mount};
   pending.set(player, state);
   showLetters(player, state.letters);
@@ -134,6 +133,7 @@ function press(event) {
   pending.delete(player); // close emits synchronously; never save or replay twice.
   player.setAttribute(CAT_NAME_ATTRIBUTE, value);
   player.getPacketSender().sendInterfaceRemoval();
+  if (state.finish) return state.finish(value);
   continuations.set(player, state);
   const start = {player, npc:state.npc, npcId:felkrashId,
     variant:{page:'Felkrash',variant:'standard-dialogue-after-ratcatchers'}, exact:true,
@@ -185,7 +185,12 @@ function line(event) {
 }
 
 function closed({player, interfaceId}) {
-  if (interfaceId === GROUP) pending.delete(player);
+  if (interfaceId === GROUP) {
+    // The quest is done however its naming is left (recording 1003249 tick 6649 closed it without a name).
+    const finish = pending.get(player)?.finish;
+    pending.delete(player);
+    if (finish) queueMicrotask(() => { if (player.isRegistered?.() !== false) finish(); });
+  }
   const state = continuations.get(player);
   if (state?.owner && player.getDialogueManager().getOwner() !== state.owner) clearContinuation(player, false);
 }

@@ -28,7 +28,7 @@ before(async () => {
   const api = new Proxy({
     core,
     getWorld: () => world,
-    getRegionManager: () => ({ blocked: () => true, canMovestart: () => true }),
+    getRegionManager: () => ({ blocked: () => true, canMovestart: () => true, canProjectileMove: () => true, getClipping: () => 0 }),
     getItemOnGroundManager: () => ({ registerNonGlobal() {}, registerLocation() {} }),
     onPlayerLogout: handler => { syntheticLogoutHooks.push(handler); },
     onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
@@ -98,6 +98,9 @@ function catNpc(player, npcId) {
     getOwner: () => player,
     getLocation: () => new core.Location(3222, 3219, 0),
     getDefinition: () => ({ getName: () => "cat" }),
+    forceChat() {},
+    exactMove() {},
+    performAnimation() {},
   };
 }
 
@@ -109,7 +112,7 @@ function follow(player, npcId) {
 }
 
 function vermin(name) {
-  const npc = { isRegistered: () => true, getLocation: () => new core.Location(3223, 3219, 0), getDefinition: () => ({ getName: () => name }) };
+  const npc = { isRegistered: () => true, getLocation: () => new core.Location(3223, 3219, 0), getDefinition: () => ({ getName: () => name }), forceChat() {} };
   worldNpcs.length = 0;
   worldNpcs.push(npc);
   return npc;
@@ -122,6 +125,7 @@ function catchOne(player, name) {
   Math.random = () => 0;
   try {
     assert.equal(Pets.__internals.chaseVermin(player, npc, Pets.__internals.PET_BY_ID.get(npc.getId())), true);
+    for (let tick = 0; tick < 7; tick++) core.TaskManager.process();
   } finally {
     Math.random = realRandom;
   }

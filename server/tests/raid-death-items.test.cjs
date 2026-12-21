@@ -109,6 +109,21 @@ const sum = (...lots) => {
 };
 const size = (lot) => Object.values(lot).reduce((a, b) => a + b, 0);
 
+/** The player's next death stops on an error in its last tick, as a broken death hook would make it. */
+function failNextDeath(t, player) {
+  const reset = player.resetAttributes.bind(player);
+  let thrown = false;
+  t.mock.method(console, "error", () => {});
+  player.resetAttributes = () => {
+    if (!thrown && player.isFinishingDeath()) {
+      thrown = true;
+      throw new Error("a broken death");
+    }
+    return reset();
+  };
+  t.after(() => { player.resetAttributes = reset; });
+}
+
 /** Logs out through a closed connection and waits for the save. */
 async function logout(client) {
   client.socket.close();
@@ -267,6 +282,65 @@ test("Tombs of Amascut: a death begun in the tombs after leaving keeps the items
   assert.equal(Tombs.Retrieval.held(a.player)?.items.length, 1, "the chest still holds its lot");
 });
 
+test("Tombs of Amascut: a hit up to the leave's move begins a death that is the raid's: after an abandon and after a failure", (t) => {
+  const lobby = Tombs.Shared.LOBBY_RETURN;
+  for (let at = 0; at < Tombs.Shared.FADE_MOVE_TICKS; at++) {
+    // An abandon, with a lot already in the chest.
+    const { a, raid } = tombs(t);
+    Tombs.Retrieval.store(a.player, [new core.Item(4587, 1)]);
+    raid.leave(a.player);
+    ticks(at);
+    assert.ok(Tombs.Shared.inTombs(a.player.getLocation()), `${at}: not moved yet`);
+    a.player.setHitpoints(0);
+    ticks(12);
+    assert.deepEqual([carried(a.player), grave(a.player), floor(a.player)], [ALL, {}, {}], `${at} ticks after an abandon: everything carried`);
+    assert.equal(Tombs.Retrieval.held(a.player)?.items.length, 1, `${at} ticks after an abandon: the lot stays`);
+    assert.deepEqual([a.player.getLocation().getX(), a.player.getLocation().getY()], [lobby.x, lobby.y], `${at}: in the lobby`);
+
+    // A failure, for a member outside the fight who is hit as the failure moves them out.
+    const { a: first, b: second, others: [away], raid: failing } = tombs(t, 1);
+    failing.member(away.player).roomKey = null;
+    first.player.setHitpoints(0);
+    second.player.setHitpoints(0);
+    until(() => Tombs.State.raidOf(away.player) === null);
+    ticks(at);
+    assert.ok(Tombs.Shared.inTombs(away.player.getLocation()), `${at}: not moved yet after the failure`);
+    away.player.setHitpoints(0);
+    ticks(12);
+    assertWiped(away.player, `${at} ticks into the failure's move`);
+  }
+});
+
+test("Tombs of Amascut: a death that stops on an error is still the raid's", (t) => {
+  // A member down this way is down: the other's death then fails the raid, and both get the failure's share.
+  const { a, b, raid } = tombs(t);
+  failNextDeath(t, a.player);
+  a.player.setHitpoints(0);
+  ticks(8);
+  assert.equal(raid.member(a.player).ghost, true, "down as after any death");
+  b.player.setHitpoints(0);
+  ticks(12);
+  assertWiped(a.player, "the member whose death stopped");
+  assertWiped(b.player, "the other");
+
+  // Out of the raid, its mark goes with it: a later death in the open world is an ordinary one.
+  const { a: left, raid: other } = tombs(t);
+  other.leave(left.player);
+  failNextDeath(t, left.player);
+  left.player.setHitpoints(0);
+  ticks(8);
+  const lobby = Tombs.Shared.LOBBY_RETURN;
+  assert.deepEqual([left.player.getLocation().getX(), left.player.getLocation().getY()], [lobby.x, lobby.y], "up in the lobby");
+  assert.deepEqual(carried(left.player), ALL);
+  core.RegionManager.loadMapFiles(3222, 3218, true);
+  left.player.moveTo(new core.Location(3222, 3218, 0));
+  World.process();
+  left.player.setHitpoints(0);
+  ticks(12);
+  assert.equal(size(carried(left.player)), 3, "an ordinary death keeps three");
+  assert.deepEqual(sum(carried(left.player), grave(left.player), floor(left.player)), ALL, "the rest in a grave or on the floor");
+});
+
 test("Tombs of Amascut: a living member's logout still wipes, and their escape crystal still ejects with everything", async (t) => {
   for (const crystal of [false, true]) {
     const { a, b } = tombs(t);
@@ -352,6 +426,57 @@ test("Chambers of Xeric: a raid ended by its leader leaving waits for a member's
   ticks(14);
   assert.equal(raid.destroyed, true, "no one left to lead it");
   assertSafe(member.player, raid, "the dying member");
+});
+
+for (const [way, leave] of Object.entries(LEAVES)) {
+  test(`Chambers of Xeric: a member who leaves by ${way} while dying and logs out before the death ends is saved outside`, async (t) => {
+    for (let passed = 0; passed <= 3; passed++) {
+      const { member, raid } = chambers(t);
+      member.player.setHitpoints(0);
+      ticks(passed);
+      leave(raid, member.player);
+      await logout(member);
+      const back = login(member.name);
+      World.process();
+      const out = Cox.Shared.OUTSIDE;
+      assert.deepEqual([back.player.getLocation().getX(), back.player.getLocation().getY()], [out.x, out.y], `${passed} ticks in: on Mount Quidamortem`);
+      assert.ok(!raid.map.contains(back.player.getLocation()) && !raid.players.has(back.player), `${passed} ticks in: not in the raid`);
+      assert.deepEqual([carried(back.player), grave(back.player)], [ALL, {}], `${passed} ticks in: every item`);
+      back.socket.close();
+      ticks(2);
+    }
+  });
+}
+
+test("Chambers of Xeric: the last raider who leaves while dying and logs out is saved outside", async (t) => {
+  const { leader, member, raid } = chambers(t);
+  raid.leave(member.player);
+  ticks(3);
+  leader.player.setHitpoints(0);
+  World.process();
+  raid.leave(leader.player);
+  await logout(leader);
+  const back = login(leader.name);
+  World.process();
+  const out = Cox.Shared.OUTSIDE;
+  assert.deepEqual([back.player.getLocation().getX(), back.player.getLocation().getY()], [out.x, out.y]);
+  assert.deepEqual([carried(back.player), grave(back.player)], [ALL, {}]);
+  back.socket.close();
+  ticks(2);
+});
+
+test("Chambers of Xeric: a hit before the move out begins a safe death, whichever way out", (t) => {
+  for (const [way, leave] of Object.entries(LEAVES)) {
+    const { member, raid } = chambers(t);
+    leave(raid, member.player);
+    assert.ok(!raid.players.has(member.player), `${way}: let go`);
+    assert.ok(raid.map.contains(member.player.getLocation()), `${way}: not moved yet`);
+    member.player.setHitpoints(0);
+    ticks(12);
+    assert.deepEqual([carried(member.player), grave(member.player), floor(member.player)], [ALL, {}, {}], `${way}: every item carried`);
+    const out = Cox.Shared.OUTSIDE;
+    assert.deepEqual([member.player.getLocation().getX(), member.player.getLocation().getY()], [out.x, out.y], `${way}: on Mount Quidamortem`);
+  }
 });
 
 test("Chambers of Xeric: a living member still leaves at once with everything", (t) => {

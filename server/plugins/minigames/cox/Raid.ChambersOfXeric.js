@@ -159,15 +159,38 @@ function climbRope(event) {
 
 // ---------------------------------------------------------------- deaths, damage, rules
 
+/**
+ * Deaths in the raid are safe (Wiki), however the raider leaves: so is one begun or under way between the
+ * raid letting them go and their move out (RaidState's raidDeaths), which gets up outside with everything.
+ */
+function markRaidDeath({ player }) {
+  if (inside(player) || Raid.leaving.has(player)) Raid.raidDeaths.add(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (inside(event.player)) event.shouldDrop = false;
+  if (inside(event.player) || Raid.raidDeaths.has(event.player)) event.shouldDrop = false;
 }
 
 function respawnInRaid(event) {
-  const raid = inside(event.player);
-  if (!raid) return;
-  event.handled = true;
-  raid.onDeath(event.player);
+  if (takeRespawn(event.player)) event.handled = true;
+}
+
+function takeRespawn(player) {
+  const raid = inside(player);
+  const marked = Raid.raidDeaths.delete(player);
+  if (raid) {
+    raid.onDeath(player);
+    return true;
+  }
+  if (!marked) return false;
+  removeRaidItems(player);
+  player.moveTo(Shared.loc(Shared.OUTSIDE));
+  return true;
+}
+
+/** A death that stopped on an error is still the raid's: the same respawn, and the mark goes with it. */
+function deathFailed(event) {
+  if (takeRespawn(event.player)) event.handled = true;
 }
 
 /** Points: 5 per hitpoint dealt to the raid's NPCs, within what the room has to give. */
@@ -215,6 +238,7 @@ function removeRaidItems(player) {
 
 /** Back into the raid if it is still on and they were in it from the start; else outside. */
 function returnOnLogin({ player }) {
+  Raid.raidDeaths.delete(player);
   const raid = Raid.takeRejoin(player.getUsername());
   if (raid) {
     raid.admit(player);
@@ -273,6 +297,12 @@ module.exports = function registerCoxRaid(api) {
   api.onObjectInteraction("Rope", { "Climb-up": climbRope });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
+  api.onCustomEvent("player:dying", markRaidDeath);
+  // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
+  api.onCustomEvent("player:died", ({ player }) => Raid.raidDeaths.delete(player));
+  api.onCustomEvent("player:death-failed", deathFailed);
+  // A mark outlives no session: a logout waits for the death it belongs to.
+  api.onPlayerLogout(({ player }) => Raid.raidDeaths.delete(player));
   api.onPlayerDealtDamage(damagePoints);
   Raid.onRaidArea("canTeleport", noTeleporting);
   api.onItemDropPolicy(tidyUntilStarted);

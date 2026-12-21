@@ -140,6 +140,7 @@ function recoverMissingRaid({ player }) {
  */
 function loggedIn(event) {
   const { player } = event;
+  Raid.tombsDeaths.delete(player);
   const noted = player.getAttribute(Raid.ATTR_LOGOUT);
   const raid = Raid.absentees.get(player.getUsername());
   if (raid && raid.rejoin(player)) return;
@@ -194,20 +195,31 @@ function keepItemsOnDeath(event) {
 }
 
 function respawnInRaid(event) {
-  const { player } = event;
+  if (takeRespawn(event.player)) event.handled = true;
+}
+
+/** The respawn of a death that is the tombs': into the raid, or the lobby for someone already out of it. */
+function takeRespawn(player) {
   const raid = Raid.raidOf(player);
   const inTombs = Shared.inTombs(player.getLocation());
   const tombs = Raid.tombsDeaths.delete(player);
   if (raid && inTombs) {
-    event.handled = true;
     raid.onPlayerDied(player);
-    return;
+    return true;
   }
-  if (!tombs && !inTombs) return;
+  if (!tombs && !inTombs) return false;
   // Out of the raid already: up again in the lobby, with what they carry.
-  event.handled = true;
   Raid.removeRaidItems(player);
   player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
+  return true;
+}
+
+/**
+ * A death that stopped on an error is still the raid's: a member is down as after any death (the wipe
+ * check follows), not up and standing elsewhere, and the mark goes with it.
+ */
+function deathFailed(event) {
+  if (takeRespawn(event.player)) event.handled = true;
 }
 
 // ------------------------------------------------------------------ combat
@@ -422,6 +434,9 @@ module.exports = function registerTombsRaid(api) {
   api.onCustomEvent("player:dying", markTombsDeath);
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
   api.onCustomEvent("player:died", ({ player }) => Raid.tombsDeaths.delete(player));
+  api.onCustomEvent("player:death-failed", deathFailed);
+  // A mark outlives no session: a logout waits for the death it belongs to.
+  api.onPlayerLogout(({ player }) => Raid.tombsDeaths.delete(player));
   api.onPlayerDealtDamage(trackDamage);
   api.onCombatHitResolved(afterPlayerHit);
   Raid.onRaidArea("canAttack", blockScriptedNpcs);

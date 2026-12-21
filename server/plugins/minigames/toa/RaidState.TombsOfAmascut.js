@@ -1259,6 +1259,8 @@ class Raid {
     if (this.leader === player && this.players.length > 0) this.promoteLeader();
     if (teleport) {
       Shared.fadeMove(player, () => {
+        // A death begun during the fade is the raid's too, wherever the move puts it.
+        if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();

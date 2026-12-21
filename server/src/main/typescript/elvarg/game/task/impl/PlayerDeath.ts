@@ -173,7 +173,15 @@ export class PlayerDeathTask extends Task {
             super.stop();
             console.error(e);
             this.player.resetAttributes();
-            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
+            // `player:death-failed` { player, handled }: the death stopped on an error. Content that marked the death
+            // as its own forgets it here, and may take the respawn (`handled`) as its death hook would have.
+            const failed = { player: this.player, handled: false };
+            try {
+                PluginManager.emitCustomEvent("player:death-failed", failed);
+            } catch (error) {
+                console.error(error);
+            }
+            if (!failed.handled) this.player.moveTo(GameConstants.DEFAULT_LOCATION);
         }
     }
 

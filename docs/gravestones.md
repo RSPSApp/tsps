@@ -33,7 +33,38 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 - **Plugins that already handle death items** (minigames, Zulrah's, Nightmare's and Yama's retrieval, the looting bag) run first through `onPlayerDeathItemDrop`. A grave only gets what they leave.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted, and an existing grave moves to the new death.
-- **Instances:** an instance plugin can say where its deaths' graves go by answering `gravestones:grave-location`. Otherwise a death in a private area puts the grave at the respawn point.
+- **Instances:** an instance plugin can say where its deaths' graves go by answering `gravestones:grave-location`. Otherwise a death in a private area puts the grave at the respawn point. The spots are [below](#deaths-in-an-instance).
+- **Deaths without a grave in an instance** (an Ultimate Ironman's, or anyone's with graves off): the items drop on the grave's tile, in the open world. The Wiki: Ultimate Ironmen's items "will still be put outside" ([Ultimate Ironman Mode](https://oldschool.runescape.wiki/w/Ultimate_Ironman_Mode)), on "the tile other players would find their gravestone" ([Items Kept on Death](https://oldschool.runescape.wiki/w/Items_Kept_on_Death)). They keep their owner and their timer. Bones stay where the player died. Retrieval services (Vorkath, Nex, Zulrah and others) take the items first, as before, and PvP deaths drop where they happen.
+- **The four God Wars boss rooms**, shared or private: the grave stands outside the room's door, and an Ultimate Ironman's items lie there too. In a shared room a normal player's food and potions stay inside (Wiki, God Wars Dungeon: "Consumables, however, will remain inside"). A private room goes with the player, so there they go in the grave. Elsewhere in the dungeon nothing moves.
+
+### Deaths in an instance
+Each plugin answers `gravestones:grave-location` with its own way-out tile. "Ours" means no recording or Wiki text gives the spot, so we use the walkable tile beside the entrance.
+
+| Place | Tile | Source |
+|---|---|---|
+| Araxxor | 3658, 9815 | rsprox 1084, 1085, 1157: graves on this tile and beside it |
+| Echo Thermonuclear smoke devil | 2379, 9452 | rsprox 1161: a grave one tile away |
+| Brutus | 3264, 3291 | rsprox 911393: a grave on this tile |
+| Obor, Bryophyta | 3095, 9833 and 3174, 9900 | Wiki, Instance: "by the entrance"; the exact tile is ours |
+| Mad Angel | 2539, 2216 | Wiki, Instance: "outside instance entrance"; the exact tile is ours |
+| Skotizo | 1662, 10049 | Wiki, Instance: outside the altar in the Catacombs; the exact tile is ours |
+| Echo King Black Dragon | 3067, 10254 | Wiki, Instance: a private lair's grave is beside the Lava Maze Dungeon's lever; the exact tile is ours |
+| God Wars boss rooms | Bandos 2862, 5354, 2; Armadyl 2839, 5294, 2; Saradomin 2909, 5265, 0; Zamorak 2925, 5333, 2 | Wiki, God Wars Dungeon: outside the boss room; the exact tiles are ours |
+| Alchemical Hydra | 1354, 10259 | ours; live has a retrieval service there (Orrvor quo Maten), not built |
+| Grotesque Guardians | 3426, 3541, 2 | ours; live has a retrieval service there (the Magical chest), not built |
+| Shellbane gryphon | 3176, 2476 | ours |
+| Tempoross | 3137, 2840 | ours: the Ruins of Unkah's dock |
+| Drift net fishing | 3729, 10294, 1 | ours |
+| Tithe Farm | 1804, 3501 | ours: outside the farm door |
+| Camdozaal Vault | 2970, 5823 | ours: outside the vault door |
+| Temple Trekking | 3436, 3485 or 3477, 3235 | ours: where the trek set out |
+| Elvarg | 2845, 9636 | ours: the near side of the wall |
+| Count Draynor | 3115, 3356 | ours: the top of the crypt's stairs |
+| Getting Ahead's beast | 1212, 3648 | ours: outside the cave |
+| A Porcine of Interest's sourhog | 3149, 3347 | ours: by the strange hole |
+| Quest scenes in a copy of the map | the scene's own exit | ours |
+
+The other bosses' and minigames' spots are in their own docs or plugins. Quest fights not listed here still use the respawn point.
 
 ## The grave (captured)
 - **The NPC:** a grave is the NPC `gravestone_default_<n>` (or `gravestone_angel_<n>`). It is the visible "Grave" (Check, Loot) only to a player whose `gravestone_visible` is n. Each live grave takes a free n from 1 to 255, and the NPC is also hidden server-side from everyone else.
@@ -157,7 +188,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
   - five of the entrance exits.
 
 ## Checking it
-`node --test tests/gravestones.test.cjs` (after `yarn build`) covers the fee bands, the threshold varbits, stacking, and which deaths fill a grave. In game, with the agent MCP:
+`node --test tests/gravestones.test.cjs` (after `yarn build`) covers the fee bands, the threshold varbits, stacking, and which deaths fill a grave. `tests/instance-death-outside.test.cjs` dies in each place above as a normal player, an Ultimate Ironman and with graves off. In game, with the agent MCP:
 - `::mortal` on a test account and an NPC kill make a grave;
 - `npc_option` Check / Loot on the "Grave";
 - `advance_time` collapses it;

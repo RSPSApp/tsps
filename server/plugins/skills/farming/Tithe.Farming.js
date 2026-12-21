@@ -29,6 +29,7 @@ class TitheArea extends core.PrivateArea {
     }
 }
 const GAMES = new WeakMap();
+const OUTSIDE_DOOR = { x: 1804, y: 3501, z: 0 };
 function scoreFor(player) { return Patches.farmFor(player).tithe ??= { points: 0, score: 0 }; }
 function inField(player) {
     const p = player.getLocation();
@@ -85,6 +86,10 @@ function titheLogout({ player }) {
     if (player.getArea() === game.area) game.area.leave(player, true);
     else game.area.destroy();
 }
+/** Ours: a death in the field leaves the grave outside the farm door. */
+function graveOutside(request) {
+    if (GAMES.has(request.player)) request.tile = { ...OUTSIDE_DOOR };
+}
 function leave(player) {
     titheLogout({ player });
     const inventory = player.getInventory();
@@ -138,7 +143,7 @@ function titheObject(event) {
         if (inField(player)) {
             Patches.choose(player, [["Leave and discard this batch", () => {
                 if (!player.getLocation().isWithinDistance(object.getLocation(), 3)) return;
-                leave(player); player.moveTo(new core.Location(1804, 3501, 0));
+                leave(player); player.moveTo(new core.Location(OUTSIDE_DOOR.x, OUTSIDE_DOOR.y, OUTSIDE_DOOR.z));
             }], ["Stay", () => {}]]);
         } else if ((player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 34 || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < 34) && !levelWaived(player, 34)) player.sendMessage("You need level 34 Farming to enter.");
         else if (!CROPS.some(c => player.getInventory().contains(Data.itemId(c.name + " seed")))) player.sendMessage("Take some seeds from the table first.");
@@ -289,4 +294,4 @@ function titheDialogueAction(event) {
     event.wait = () => Rewards.open(event);
 }
 
-Object.assign(module.exports, { scoreFor, titheLogin, titheLogout, titheProcess, titheObject, titheItem, titheItemOnNpc, titheNpc, titheDialogueAction });
+Object.assign(module.exports, { scoreFor, graveOutside, titheLogin, titheLogout, titheProcess, titheObject, titheItem, titheItemOnNpc, titheNpc, titheDialogueAction });

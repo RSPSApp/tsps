@@ -29,7 +29,8 @@
  *   choice comes after a week.
  * Emitted: `gravestones:first-grave` { player, accepted } when a player who hasn't met Death gets
  * a grave; `gravestones:grave-location` { player, location, tile } for an instance to say where
- * its deaths' graves go.
+ * its deaths' graves go. A death without a grave (an Ultimate Ironman's, or any with graves off)
+ * drops its items on that tile too.
  */
 const Common = require("./Common.Gravestones");
 const Storage = require("./Storage.Gravestones");

@@ -316,6 +316,13 @@ function exit({ player }) {
   return true;
 }
 
+/** Ours: a death in the cavern leaves the grave outside its plant door. */
+function graveOutside(request) {
+  if (!sessions.has(request.player)) return;
+  const [x, y, z] = OUTSIDE_TILE;
+  request.tile = { x, y, z };
+}
+
 function cleanup({ player }) {
   for (const [npc, run] of chasing) if (run.player === player) chasing.delete(npc);
   const session = sessions.get(player);
@@ -354,4 +361,4 @@ function process() {
 }
 
 module.exports = { ATTRIBUTE, initialize, state, enter, levels, permitted, hasAccess, buyDay, buyPermanent, setup, chase, harvest, inspect, takeDown, use, exit,
-  cleanup, process, login, sync, experience, rewards, fossil, bases };
+  graveOutside, cleanup, process, login, sync, experience, rewards, fossil, bases };

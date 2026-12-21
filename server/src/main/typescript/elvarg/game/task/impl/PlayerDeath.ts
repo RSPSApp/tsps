@@ -278,6 +278,17 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
+        // `player-death:floor-location` { player, location, tile }: a plugin may put what a PvM death drops on the floor
+        // on another tile of the open world (outside an instance that goes with the player). Drops already moved stay put.
+        if (droppedItems.length > 0 && dropArea === undefined && (!killer || killer === player)) {
+            const floor: { player: Player; location: Location; tile: { x: number; y: number; z: number } | null } =
+                { player, location: position, tile: null };
+            PluginManager.emitCustomEvent("player-death:floor-location", floor);
+            if (floor.tile) {
+                position = new Location(floor.tile.x, floor.tile.y, floor.tile.z);
+                dropArea = null;
+            }
+        }
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
             // deathpile); the options are generic so the mode plugin owns the policy.

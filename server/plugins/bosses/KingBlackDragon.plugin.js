@@ -218,6 +218,13 @@ function echoLogout({ player }) {
   endEcho(session);
 }
 function echoPlayerDeath({ player }) { endEcho(echoSessions.get(player)); }
+/** A death in the echo's copy leaves the grave by the lever (Wiki, Instance: a private King Black Dragon). */
+function graveOutside(request) {
+  if (!echoSessions.has(request.player)) return;
+  const [x, y, z = 0] = SPIDER_ROOM_LEVER_LANDING;
+  request.tile = { x, y, z };
+}
+
 function echoShutdown() { for (const session of [...echoSessions.values()]) echoLogout({ player: session.player }); }
 function echoLogin({ player }) {
   if (!player.getAttribute(ECHO_INSIDE_ATTRIBUTE)) return;
@@ -461,6 +468,7 @@ module.exports = {
     pluginApi.onPlayerLogout(echoLogout);
     pluginApi.onPlayerDeath(echoPlayerDeath);
     pluginApi.onPlayerLogin(echoLogin);
+    pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
     pluginApi.onServerShutdown(echoShutdown);
   },
   _test: { breathMax, FIERY_BREATH_MAX, SPECIAL_BREATH_MAX, DragonfireProtectionTier },

@@ -326,10 +326,18 @@ function leaveWorld({ player }) {
   leaveLair(player);
 }
 
+/** Ours: a death's grave stands by the rocks the player climbs in over; live keeps the items with Orrvor quo Maten instead (Wiki). */
+function graveOutside(request) {
+  if (!lairOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.room.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineAreaClass();
   api.onObjectInteraction("Alchemical door", { Open: openDoor, "Quick-open": openDoor });
   api.onCanSpawnNpc(blockWorldSpawn);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onNpcHitModify(hydraHit);
   api.onCustomEvent("combat:damage-apply", directHydraHit);
   api.onCustomEvent("combat:hit-queued", absorbedHit);

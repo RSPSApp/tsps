@@ -1647,6 +1647,7 @@ function attach(api) {
     api.onServerStartup(startTicking);
     api.onPlayerLogin(login);
     api.onPlayerLogin(Tithe.titheLogin);
+    api.onCustomEvent("gravestones:grave-location", Tithe.graveOutside);
     api.onPlayerLogin(Rewards.login);
     api.onPlayerLogin(Services.settingsLogin);
     api.onCustomEvent("group-ironman:wipe-tradeables", Vault.wipeForGroupIronman);

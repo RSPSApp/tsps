@@ -53,6 +53,8 @@ function lotWith(player) {
 }
 
 test("a death inside the Sepulchre leaves the lost items with the Mysterious Stranger", () => {
+  // The death hook answers only once the plugin is attached, as it always is before a death.
+  attach();
   const p = player();
   const event = {
     player: p,

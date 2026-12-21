@@ -302,6 +302,13 @@ module.exports = function registerMudfootsBigAdventureQuest(api) {
   api.onNpcHitModify(scenes.outlawHit);
   api.onNpcBeforeDeath(scenes.outlawDying);
   api.onCustomEvent("npc-drops:claim", scenes.claimLoot);
+  // Another conversation handing over to Captain Harlan's own menu (Death to the Dorgeshuun's tour, after Zanik's
+  // lines: recording 930057 shows his ordinary menu there): { player, handled }.
+  api.onCustomEvent("captain-harlan:menu", (event) => {
+    if (!event?.player || event.handled) return;
+    harlan.mainMenu(event.player);
+    event.handled = true;
+  });
   api.registerNpcCombatMethodProvider([NPC.MUDFOOT_ROCKS_COMBAT], api.core.RangedCombatMethod);
   api.registerNpcCombatMethodProvider([NPC.MAGE_COMBAT], OutlawMageCombat);
   api.onItemAction("Antique lamp", { Rub: rubLamp });

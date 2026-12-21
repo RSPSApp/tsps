@@ -229,10 +229,17 @@ function createTour(api, ctx) {
     [N.LUMBRIDGE_GUIDE]: "a-tour-of-lumbridge-lumbridge-guide",
   };
 
+  /** Captain Harlan's talk is Mudfoot's Big Adventure's, not his transcript's: his own menu comes from there. */
+  function harlanMenu(player) {
+    const request = { player, handled: false };
+    api.emitCustomEvent("captain-harlan:menu", request);
+    return request.handled === true;
+  }
+
   function talkTutor({ player, npc, npcId }) {
     const name = TUTORS[npcId];
     if (!name || !touring(player) || !follower.isFollowing(player)) return false;
-    return S.play(player, npcId, [...firstLines(name), S.run(() => api.emitCustomEvent("npc-dialogue:start", {
+    return S.play(player, npcId, [...firstLines(name), S.run(() => (npcId === N.CAPTAIN_HARLAN && harlanMenu(player)) || api.emitCustomEvent("npc-dialogue:start", {
       player, npc, npcId, handled: false,
       select: (own) => {
         const menu = own.findIndex((step) => step.type === "choice");

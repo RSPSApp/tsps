@@ -28,7 +28,7 @@ module.exports = function registerFishingContestQuest(api) {
     Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     Animation, CountdownTask, Item, TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
 
   const PAGE = "Fishing Contest";
   const VARP_FISHING_CONTEST = 11;
@@ -44,6 +44,10 @@ module.exports = function registerFishingContestQuest(api) {
   /** Ticks between starting a cast and landing the contest fish. */
   const CAST_TICKS = 3;
   const FISHING_ANIMATION = 622;
+  const DIG_ANIMATION = 830;
+  const DIG_SOUND = 1470;
+  const GARLIC_BOX_ID = "4pkjIB";
+  const PAYMENT_BOX_ID = "pudgyY";
 
   const START_HOOK = "quest:fishing-contest:start";
   /** Transcript action that ends the "returning to Vestri or Austri" branch. */
@@ -214,6 +218,11 @@ module.exports = function registerFishingContestQuest(api) {
     return null;
   }
 
+  // Older saves may have progressed past the pipe without the separate garlic flag.
+  function garlicPlaced(player) {
+    return player.getAttribute(GARLIC_ATTRIBUTE) === true || quest.getStage(player) >= STAGE_GARLIC;
+  }
+
   /** Answer the page's prose conditions. */
   function answerCondition({ player, npcId, text }) {
     if (!DwarfHandlerIds.has(npcId) && ![BONZO_NPC_ID, MORRIS_NPC_ID, NpcIdentifiers.SINISTER_STRANGER, NpcIdentifiers.SINISTER_STRANGER_2, NpcIdentifiers.BIG_DAVE, NpcIdentifiers.JOSHUA, NpcIdentifiers.GRANDPA_JACK].includes(npcId)) return null;
@@ -224,7 +233,7 @@ module.exports = function registerFishingContestQuest(api) {
       return fishingLevel(player) < FISHING_LEVEL;
     }
     if (value.includes("garlic was placed in the pipes")) {
-      return player.getAttribute(GARLIC_ATTRIBUTE) === true || stage >= STAGE_GARLIC;
+      return garlicPlaced(player);
     }
     if (value.includes("regular fish")) return has(player, RAW_SARDINE_ITEM_ID);
     if (value.includes("giant carp")) {
@@ -310,8 +319,10 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     if (!chargeEntryFee(player)) return;
-    player.sendMessage(`You pay Bonzo ${ENTRY_FEE} coins to enter the competition.`);
-    startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-speaking-to-bonzo", enterContestBranch);
+    // Rev 243, 680ffe9f6eb74e66b30e63dae54e657b, 3269–3306. Pay has its own
+    // coin box and opening line, then joins the spoken entry after the player's choice.
+    startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-speaking-to-bonzo-if-choosing-bonzo-s-pay-option",
+      paidEntrySteps);
   }
 
   /** The "I'll enter the competition please." branch: explanation + stranger move. */
@@ -319,6 +330,13 @@ module.exports = function registerFishingContestQuest(api) {
     const choice = (steps ?? []).find((step) => step.type === "choice");
     const option = choice?.options?.find((option) => /enter the competition/i.test(option.text));
     return option?.steps ?? steps;
+  }
+
+  function paidEntrySteps(steps) {
+    const entry = loadTranscripts(api)[PAGE].variants["the-contest-speaking-to-bonzo"];
+    const branch = enterContestBranch(entry);
+    const tail = branch[0]?.player ? branch.slice(1) : branch;
+    return [...steps.filter(step => step.type !== "jump" || step.reference !== "above"), ...tail];
   }
 
   /** Without a carp the "big fish" hand-over option must not be offered. */
@@ -359,6 +377,15 @@ module.exports = function registerFishingContestQuest(api) {
   /** Bonzo's winning message hands over the trophy; the dwarves finish it. */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (npcId === BONZO_NPC_ID && stepId === PAYMENT_BOX_ID) {
+      event.box = { items: [COINS_ITEM_ID] };
+      return;
+    }
+    if (npcId === BONZO_NPC_ID && stepId === GARLIC_BOX_ID) {
+      event.box = { items: [GARLIC_ITEM_ID] };
+      event.after = () => stashGarlic(player);
+      return;
+    }
     if (npcId === BONZO_NPC_ID && stepId === REGULAR_FISH_HANDOVER_ID) {
       const state = round(player);
       const stage = quest.getStage(player);
@@ -369,7 +396,12 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     if (npcId === BONZO_NPC_ID && stepId === MOVE_SPOT_ACTION_ID) {
-      // "Your fishing competition spot is now beside the pipes."
+      // The transcript marks the reassignment as an action. Show its text in box 229.
+      if (event.kind === "message") {
+        event.box = { statement: true };
+        return;
+      }
+      event.steps = [{ ...event.step, type: "message" }];
       if (quest.getStage(player) < STAGE_GARLIC) quest.setStage(player, STAGE_GARLIC);
       return;
     }
@@ -416,19 +448,36 @@ module.exports = function registerFishingContestQuest(api) {
     api.emitCustomEvent("fishing-contest:rod-bought", { player });
   }
 
+  const pendingDigs = new WeakMap();
+
   /** Red vine worms: checking the vine or using a spade on it digs one up. */
   function digRedVine(player) {
+    if (pendingDigs.get(player)?.isRunning()) return;
     if (!has(player, SPADE_ITEM_ID)) {
       player.sendMessage("You need a spade to dig up this vine.");
       return;
     }
-    if (player.getInventory().isFull() && !has(player, RED_VINE_WORM_ITEM_ID)) {
+    const worm = new Item(RED_VINE_WORM_ITEM_ID, 1);
+    if (!player.getInventory().getAddableAmount(worm)) {
       player.getInventory().full();
       return;
     }
-    player.sendMessage("You dig in amongst the vines.");
-    player.sendMessage("You find a red vine worm.");
-    player.getInventory().addItem(new Item(RED_VINE_WORM_ITEM_ID, 1));
+    // Rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32, 4828–4837: the worm and both
+    // messages arrive one tick after the dig sequence and private sound.
+    const at = player.getLocation().clone();
+    player.performAnimation(new Animation(DIG_ANIMATION));
+    player.getPacketSender().sendSoundEffect(DIG_SOUND, 1, 0);
+    const dig = new CountdownTask(player, 1, () => {
+      pendingDigs.delete(player);
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(at)
+          || !has(player, SPADE_ITEM_ID)) return;
+      if (!player.getInventory().getAddableAmount(worm)) return;
+      player.getInventory().addItem(worm);
+      player.sendMessage("You dig in amongst the vines.");
+      player.sendMessage("You find a red vine worm.");
+    });
+    pendingDigs.set(player, dig);
+    TaskManager.submit(dig);
   }
 
   function checkVine(event) {
@@ -459,7 +508,7 @@ module.exports = function registerFishingContestQuest(api) {
   function searchWallPipe(event) {
     if (event.objectId !== WALL_PIPE_OBJECT_ID || !inHemenster(event.object.getLocation())) return false;
     event.handled = true;
-    if (event.player.getAttribute(GARLIC_ATTRIBUTE)) {
+    if (garlicPlaced(event.player)) {
       event.player.sendMessage("I shoved some garlic up here.");
       return;
     }
@@ -474,15 +523,20 @@ module.exports = function registerFishingContestQuest(api) {
       startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-trying-to-put-anything-but-garlic-into-the-wall-pipe");
       return;
     }
-    if (player.getAttribute(GARLIC_ATTRIBUTE)) {
+    if (garlicPlaced(player)) {
       player.sendMessage("I shoved some garlic up here.");
       return;
     }
+    startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-putting-the-garlic-into-the-wall-pipe");
+  }
+
+  // The garlic leaves inventory on Continue, unlike the fee paid as the coin box opens.
+  function stashGarlic(player) {
+    if (!player.isRegistered() || garlicPlaced(player) || !has(player, GARLIC_ITEM_ID)) return;
     player.getInventory().deleteNumber(GARLIC_ITEM_ID, 1);
     player.setAttribute(GARLIC_ATTRIBUTE, true);
-    player.sendMessage("You stash the garlic in the pipe.");
     // Paid players see the stranger move now; the entry dialogue covers those who pay after.
-    if (quest.getStage(player) >= STAGE_COMPETING) quest.setStage(player, STAGE_GARLIC);
+    if (quest.getStage(player) === STAGE_COMPETING) quest.setStage(player, STAGE_GARLIC);
   }
 
   const hasRodInInventory = (player) => player.getInventory().contains(FISHING_ROD_ITEM_ID) ||

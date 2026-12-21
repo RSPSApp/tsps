@@ -424,11 +424,10 @@ class Fight {
 
   /**
    * The kill is owed to everyone in the dream as she dies, with what each had done (Wiki, The Nightmare, 14 April 2021:
-   * drops "factor in the total contribution that is present when the boss dies"), and to no one else. Each
-   * player's tile is kept for loot that lands after they have gone.
+   * drops "factor in the total contribution that is present when the boss dies"), and to no one else.
    */
   takeOwed() {
-    const players = this.players().map((player) => ({ player, tile: player.getLocation().clone() }));
+    const players = this.players().map((player) => ({ player }));
     return { players, contribution: new Map(this.contribution ?? []) };
   }
 
@@ -439,7 +438,7 @@ class Fight {
 
   /**
    * The kill's rewards as her death ends, to everyone present when she died (takeOwed): a player who has gone
-   * since is paid all the same, once, their loot on the tile they left. A logout waits for this (owes); one who
+   * since is paid all the same, once, their loot where they now are (Common.lootSpotAway). A logout waits for this (owes); one who
    * has left the world even so has their kill count and best time written to their save (countAway).
    */
   won() {
@@ -448,7 +447,7 @@ class Fight {
     this.owed = null;
     this.state = "over";
     const ticks = (this.deathTick ?? this.tick) - this.startTick;
-    const paid = owed.players.map(({ player, tile }) => ({ key: player, player: Common.payee(player), tile }));
+    const paid = owed.players.map(({ player }) => ({ key: player, player: Common.payee(player) }));
     const contribution = new Map(owed.contribution);
     for (const { key, player } of paid) {
       if (player === key || !contribution.has(key)) continue;
@@ -457,11 +456,12 @@ class Fight {
     }
     this.contribution = contribution;
     const players = paid.map((entry) => entry.player);
-    const inDream = (player) => player.isRegistered() && player.getArea?.() === this.dream.area;
-    const tiles = new Map(paid.map(({ player, tile }) => [player, tile]));
+    const inDream = (player) => this.dream.present().includes(player);
     this.boss.setNpcTransformationId(this.phosani ? npcs.phosani.dead : npcs.dead);
     this.placeBarriers(Common.data.awaken.barriers.open);
-    Loot.reward(this, players, (player) => (inDream(player) ? player.getLocation().clone() : tiles.get(player)));
+    Loot.reward(this, players, (player) => (inDream(player)
+      ? { where: player.getLocation().clone(), area: this.dream.area }
+      : Common.lootSpotAway(player, this.dream.area)));
     Scoreboard.won(this.phosani, ticks, players.length);
     for (const { key, player } of paid) {
       this.hideHud(key, false);

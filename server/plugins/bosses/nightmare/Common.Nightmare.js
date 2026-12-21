@@ -232,9 +232,19 @@ function updateAway(player, update, reason) {
     .catch((error) => console.warn(`[${reason}] could not save ${name}'s kill`, error));
 }
 
+/**
+ * Where the loot of a payee who is no longer in the boss's instance `area` lands: on their tile where they now stand
+ * (in their own area, if any), so they can pick it up; the instance can't be entered again and goes when it empties.
+ * One who has left the world finds it where they logged out. Neither the Wiki nor any recording covers the case.
+ */
+function lootSpotAway(player, area) {
+  const own = away(player) ? null : player.getPrivateArea?.() ?? null;
+  return { where: player.getLocation().clone(), area: own && own !== area && !own.isDestroyed?.() ? own : null };
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  payee, away, updateAway, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
+  payee, away, updateAway, lootSpotAway, tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

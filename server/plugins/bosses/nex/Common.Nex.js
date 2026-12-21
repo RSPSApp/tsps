@@ -287,10 +287,20 @@ function updateAway(player, update, reason) {
     .catch((error) => console.warn(`[${reason}] could not save ${name}'s kill`, error));
 }
 
+/**
+ * Where the loot of a payee who is no longer in the boss's instance `area` lands: on their tile where they now stand
+ * (in their own area, if any), so they can pick it up; the instance can't be entered again and goes when it empties.
+ * One who has left the world finds it where they logged out. Neither the Wiki nor any recording covers the case.
+ */
+function lootSpotAway(player, area) {
+  const own = away(player) ? null : player.getPrivateArea?.() ?? null;
+  return { where: player.getLocation().clone(), area: own && own !== area && !own.isDestroyed?.() ? own : null };
+}
+
 module.exports = {
   init, later, toLocation, randomInt, pick, count, inBox, graphic, animation, sounds, areaSound, tileGraphic,
   projectile, landsIn, styleMethod, protectedStyle, strike, damage, healNpc, say, statement, distanceToBody,
-  payee, away, updateAway, fadeMove, getEssence, setEssence, isZarosian, wearsZarosian, formatTicks, isIronman,
+  payee, away, updateAway, lootSpotAway, fadeMove, getEssence, setEssence, isZarosian, wearsZarosian, formatTicks, isIronman,
   UNLOCKED_ATTRIBUTE, KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, RECLAIM_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, INSTANCE_ATTRIBUTE,
   get api() { return api; },

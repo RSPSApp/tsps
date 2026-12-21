@@ -3,7 +3,8 @@
 // 14 April 2021: drops "factor in the total contribution that is present when the boss dies"), although the
 // reward itself comes as her death scene ends. A logout waits for it (the fight's task `owes` the player, which
 // Player.heldByRewards honours); one who has left the world even so gets their kill count and best time in their
-// save, their loot on the floor as theirs and a pet insured. Real engine: every plugin loaded, real logins through
+// save, their loot on the floor as theirs where they logged out and a pet insured. Loot for a payee no longer in the
+// dream or chamber lands where they now stand, where they can pick it up. Real engine: every plugin loaded, real logins through
 // ClientConnection, a real dream or private chamber, the real persistence and World.process; only the socket is fake.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -103,6 +104,7 @@ const savedAttribute = (name, key) => GameConstants.PLAYER_PERSISTENCE.load(name
 function watch(t, common) {
   const rolls = [];
   const ground = [];
+  const rollCycles = new Set();
   const pets = new Set();
   const emit = common.api.emitCustomEvent.bind(common.api);
   t.mock.method(common.api, "emitCustomEvent", (name, payload) => {
@@ -111,23 +113,48 @@ function watch(t, common) {
       payload.drops.push({ itemId: NIGHTMARE_PET, amount: 1 });
       return;
     }
-    if (name === "npc-drops:roll") rolls.push({ name: payload.player.getUsername(), damagers: payload.damagers.map((p) => p.getUsername()) });
+    if (name === "npc-drops:roll") {
+      rolls.push({ name: payload.player.getUsername(), damagers: payload.damagers.map((p) => p.getUsername()) });
+      rollCycles.add(World.getProcessCycle());
+    }
     emit(name, payload);
   });
   const manager = common.api.getItemOnGroundManager();
   const register = manager.registerLocation.bind(manager);
   t.mock.method(manager, "registerLocation", (player, item, where, ...rest) => {
-    ground.push({ name: player.getUsername(), x: where.getX(), y: where.getY() });
-    return register(player, item, where, ...rest);
+    const placed = register(player, item, where, ...rest);
+    // The kill's loot is placed on the tick of its rolls (a death's own drop, the bones, comes on another).
+    if (rollCycles.has(World.getProcessCycle())) ground.push({ name: player.getUsername(), x: where.getX(), y: where.getY(), item: placed });
+    return placed;
   });
   return { rolls, ground, pets, of: (name) => rolls.filter((roll) => roll.name === name) };
 }
 
-/** Out by a teleport: out of the area, still in the world. */
+/** Out by a teleport, still in the world: moved first, then out of the area, as a teleport goes. */
 function teleportOut(area, player) {
+  player.moveTo(new core.Location(3222, 3218, 0));
   area.leave(player, false);
   player.setArea(null);
-  player.moveTo(new core.Location(3222, 3218, 0));
+}
+
+/** The kill's loot for `name` still on the floor; what `player` (where they stand now) could pick up of it, taken. */
+function pickUpAll(watched, player, name) {
+  const manager = core.ItemOnGroundManager;
+  const mine = watched.ground.filter((drop) => drop.name === name).map((drop) => drop.item)
+    .filter((item) => World.getItems().includes(item) && !item.isPendingRemoval());
+  let taken = 0;
+  for (const item of mine) {
+    manager.pickup(player, item);
+    if (!World.getItems().includes(item) || item.isPendingRemoval()) taken++;
+  }
+  return { total: mine.length, taken };
+}
+
+/** Every item of theirs reached: there was some, and all of it came up. */
+function assertAllPickedUp(watched, player, name, label) {
+  const { total, taken } = pickUpAll(watched, player, name);
+  assert.ok(total > 0, `${label}: their loot is on the floor`);
+  assert.equal(taken, total, `${label}: they can pick all of it up`);
 }
 
 /** Out of the world without waiting, as when a hold has run out: the same removal as any logout. */
@@ -201,11 +228,10 @@ for (const phosani of [false, true]) {
   });
 
   for (let leaveAt = 0; leaveAt < scene; leaveAt++) {
-    test(`${boss}: a player who teleports out ${leaveAt} ticks into her death is still paid, on the tile they left`, (t) => {
+    test(`${boss}: a player who teleports out ${leaveAt} ticks into her death is still paid, their loot where they stand`, (t) => {
       const watched = watch(t, NightmareCommon);
       const { dream, fight, clients } = nightmare(t, { phosani, team });
       const gone = clients[0];
-      const tile = gone.player.getLocation().clone();
       fight.dying();
       tick(leaveAt);
       teleportOut(dream.area, gone.player);
@@ -214,9 +240,11 @@ for (const phosani of [false, true]) {
       assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), all, "one roll each, the one who left included");
       for (const roll of watched.rolls) assert.deepEqual([...roll.damagers].sort(), all, "the damage weighting counts everyone present at her death");
       assert.equal(nightmareKills(gone.player, phosani), 1, "their kill is counted");
-      const theirs = watched.ground.filter((drop) => drop.name === gone.name);
-      assert.ok(theirs.length > 0, "their loot is on the floor as theirs");
-      for (const drop of theirs) assert.deepEqual([drop.x, drop.y], [tile.getX(), tile.getY()], "on the tile they left");
+      for (const drop of watched.ground.filter((each) => each.name === gone.name)) {
+        assert.deepEqual([drop.x, drop.y], [3222, 3218], "where they now stand");
+      }
+      assertAllPickedUp(watched, gone.player, gone.name, "after a teleport");
+      for (const other of clients.slice(1)) assertAllPickedUp(watched, other.player, other.name, "those still in the dream");
     });
   }
 
@@ -278,6 +306,9 @@ for (const phosani of [false, true]) {
       // Alone in the dream, leaving it ends the dream, and the kill is paid then, before the logout's own save.
       assert.equal(watched.of(gone.name).length, 1, "paid as they left");
       assert.equal(savedAttribute(gone.name, killsKey(phosani)), 1, "in the save they left with");
+      const loot = watched.ground.filter((drop) => drop.name === gone.name).map((drop) => drop.item);
+      assert.ok(loot.length > 0 && loot.every((item) => item.getPrivateArea() === null && World.getItems().includes(item)),
+        "their loot is in the open world, where they logged out");
       return;
     }
     assert.equal(savedAttribute(gone.name, killsKey(phosani)) ?? 0, 0, "saved as they left, before the kill");
@@ -285,7 +316,13 @@ for (const phosani of [false, true]) {
     tick(scene);
     await settle();
     assert.equal(watched.of(gone.name).length, 1, "their roll");
-    assert.ok(watched.ground.some((drop) => drop.name === gone.name), "their loot on the floor as theirs");
+    const spot = gone.player.getLocation();
+    const theirs = World.getItems().filter((item) => item.getOwner() === gone.name && !item.isPendingRemoval());
+    assert.ok(theirs.length > 0, "their loot on the floor as theirs");
+    for (const item of theirs) {
+      assert.ok(item.getPrivateArea() === null, "in the open world, not the dream");
+      assert.deepEqual([item.getPosition().getX(), item.getPosition().getY()], [spot.getX(), spot.getY()], "where they logged out");
+    }
     assert.equal(savedAttribute(gone.name, killsKey(phosani)), 1, "the kill count in their save");
     assert.equal(savedAttribute(gone.name, bestKey(phosani)), fight.deathTick - fight.startTick, "and the time");
     assert.equal(nightmareKills(gone.player, phosani), 0, "nothing set on the object that left");
@@ -305,6 +342,7 @@ for (const phosani of [false, true]) {
     tick(scene);
     assert.equal(watched.of(gone.name).length, 1, "one roll, not two");
     assert.equal(nightmareKills(back.player, phosani), 1, "counted on the new login");
+    assertAllPickedUp(watched, back.player, gone.name, "on the new login");
     removeNow(back);
     await settle();
     assert.equal(savedAttribute(gone.name, killsKey(phosani)), 1, "once in their save");
@@ -322,6 +360,7 @@ for (const phosani of [false, true]) {
     assert.ok(!Dream.dreamOf(dead), "the death took them out of the dream");
     assert.equal(watched.of(clients[0].name).length, 1, "their roll");
     assert.equal(nightmareKills(dead, phosani), 1, "their kill is counted");
+    assertAllPickedUp(watched, dead, clients[0].name, "after the death, by the pool");
   });
 
   test(`${boss}: when the last player leaves during her death, the kill is paid as the dream ends`, (t) => {
@@ -335,6 +374,7 @@ for (const phosani of [false, true]) {
     for (const { player } of clients) assert.equal(nightmareKills(player, phosani), 1);
     tick(scene);
     assert.equal(watched.rolls.length, clients.length, "and only once");
+    for (const { player, name } of clients) assertAllPickedUp(watched, player, name, "after the dream has gone");
   });
 }
 
@@ -403,7 +443,7 @@ for (let leaveAt = 0; leaveAt < NEX_SCENE; leaveAt++) {
     assert.deepEqual(watched.rolls.map((roll) => roll.name).sort(), all, "one roll each, the one who left included");
     for (const roll of watched.rolls) assert.deepEqual([...roll.damagers].sort(), all, "everyone's damage still counts");
     assert.equal(nexKills(gone.player), 1, "their kill is counted");
-    assert.ok(watched.ground.some((drop) => drop.name === gone.name), "their loot is under her, as theirs");
+    assertAllPickedUp(watched, gone.player, gone.name, "after a teleport out of her chamber");
   });
 }
 
@@ -429,7 +469,7 @@ for (const [way, leave] of Object.entries(WAYS)) {
   });
 }
 
-test("Nex: someone out of the world before Wrath lands gets the kill in their save, and their loot under her", async (t) => {
+test("Nex: someone out of the world before Wrath lands gets the kill in their save, and their loot where they logged out", async (t) => {
   const watched = watch(t, NexCommon);
   const { fight, clients } = nex(t);
   const gone = clients[1];
@@ -439,7 +479,9 @@ test("Nex: someone out of the world before Wrath lands gets the kill in their sa
   tick(NEX_SCENE);
   await settle();
   assert.equal(watched.of(gone.name).length, 1, "their roll");
-  assert.ok(watched.ground.some((drop) => drop.name === gone.name), "their loot");
+  const theirs = World.getItems().filter((item) => item.getOwner() === gone.name && !item.isPendingRemoval());
+  assert.ok(theirs.length > 0, "their loot");
+  for (const item of theirs) assert.ok(item.getPrivateArea() === null, "in the open world, not the chamber");
   assert.equal(savedAttribute(gone.name, NexCommon.KILLS_ATTRIBUTE), 1, "the kill count in their save");
   assert.equal(savedAttribute(gone.name, NexCommon.BEST_ATTRIBUTE), fight.endTick - fight.startedTick(), "and the time");
   assert.equal(nexKills(gone.player), 0, "nothing set on the object that left");
@@ -458,6 +500,7 @@ test("Nex: someone out of the world who logs in again before Wrath lands is paid
   tick(NEX_SCENE);
   assert.equal(watched.of(gone.name).length, 1, "one roll, not two");
   assert.equal(nexKills(back.player), 1, "counted on the new login");
+  assertAllPickedUp(watched, back.player, gone.name, "on the new login");
 });
 
 test("Nex: a player who dies during her death scene is still paid", (t) => {
@@ -471,6 +514,8 @@ test("Nex: a player who dies during her death scene is still paid", (t) => {
   tick(NEX_SCENE);
   assert.equal(watched.of(clients[1].name).length, 1, "their roll");
   assert.equal(nexKills(dead), 1, "their kill is counted");
+  tick(8);
+  assertAllPickedUp(watched, dead, clients[1].name, "after the death");
 });
 
 test("Nex: someone who comes in after she died is not paid for her", (t) => {
@@ -501,4 +546,5 @@ test("Nex: when everyone leaves the private chamber during her death, the kill i
   for (const { player } of clients) assert.equal(nexKills(player), 1);
   tick(NEX_SCENE);
   assert.equal(watched.rolls.length, clients.length, "and only once");
+  for (const { player, name } of clients) assertAllPickedUp(watched, player, name, "after her chamber has closed");
 });

@@ -81,14 +81,17 @@ function lootOptions(player, itemId, area) {
   return request.options;
 }
 
-/** The kill's loot under her, for each player who is owed some. */
-function reward(fight, players, where) {
+/**
+ * The kill's loot, for each player who is owed some: under her by default; `placeOf(player)` gives { where, area }
+ * otherwise.
+ */
+function reward(fight, players, where, placeOf = () => ({ where, area: fight.arena.area })) {
   const { Item, ItemDefinition } = Common.core;
   const manager = Common.api.getItemOnGroundManager();
-  const area = fight.arena.area;
   const damagers = players.filter((player) => (fight.contribution.get(player) ?? 0) > 0);
   for (const entry of rollLoot(fight.contribution, players)) {
     const { player } = entry;
+    const { where: spot, area } = placeOf(player);
     // The kill is counted by the fight's own count(); this roll only logs the loot.
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false };
     Common.api.emitCustomEvent("npc-drops:roll", request);
@@ -97,9 +100,9 @@ function reward(fight, players, where) {
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
       const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
       if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
+        manager.registerLocation(player, new Item(itemId, drop.amount), spot, area, lootOptions(player, itemId, area));
       } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, area, lootOptions(player, itemId, area));
+        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), spot, area, lootOptions(player, itemId, area));
       }
     }
     if (entry.mvp) player.sendMessage(Common.data.kill.mvp);

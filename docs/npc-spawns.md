@@ -487,3 +487,10 @@ and no recording goes south of z 3393. Details and recordings: [npc-spawn-captur
 One row's id is set by hand: Brundt the Chieftain at 2466,4010 is `vikingexile_brundt_island_multi` (9269), as recorded
 (rsprox 227/01768 t3705, shown there as 9267), not its visible form 9267. Varbit 9459 shows 9267 (Talk-to) at 85-99 and 9268 (Talk-to,
 Collect) at 100-115, and hides him otherwise. See [Quest item retrieval services](gravestones.md#quest-item-retrieval-services).
+
+## The King's Ransom jury
+
+The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the unseen dummy that speaks for the seated jury
+(locs 25944-25947 around it): "Why, that's a very good argument." appears over the jury box in the trial of
+[this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
+No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.

@@ -305,9 +305,12 @@ test("simultaneous visits are private, share the world's stream colours and clea
   Cave.enter(third);
   const thirdArea = third.getPrivateArea();
   third.setLocation(new core.Location(3257, 9517, 2));
-  thirdArea.process(third);
+  thirdArea.process(third); // arrival tick unlocks with full QP remaining
+  assert.equal(Cave._test.games.get(third).started, true);
   assert.equal(Cave._test.games.get(third).leaving, false);
-  thirdArea.process(third);
+  thirdArea.process(third); // tick 1 of 2
+  assert.equal(Cave._test.games.get(third).leaving, false);
+  thirdArea.process(third); // tick 2 of 2
   assert.equal(Cave._test.games.get(third).leaving, true, "one tick per quest point");
   h.hooks.onPlayerBeforeDeath[0][0]({ player: third });
   assert.equal(thirdArea.isDestroyed(), true);
@@ -359,18 +362,24 @@ test("the walk in and out goes past Juna's tail (3253,9516), never through her b
   player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
   player.getInventory().refreshItems = () => {};
   player.getEquipment().refreshItems = () => {};
-  const steps = [];
   const movement = player.getMovementQueue();
-  const add = movement.addSteps.bind(movement);
-  t.mock.method(movement, "addSteps", (to) => { steps.push([to.getX(), to.getY()]); return add(to); });
-  Cave.enter(player);
-  const sourced = (list) => list.map(([x, y]) => {
-    const at = player.getPrivateArea()?.toSource?.(new core.Location(x, y, 2));
-    return at ? [at.getX(), at.getY()] : [x, y];
+  const walked = [];
+  const stepHeld = movement.stepWhileHeld.bind(movement);
+  t.mock.method(movement, "stepWhileHeld", (dx, dy) => {
+    const next = player.getLocation().transform(dx, dy);
+    walked.push([next.getX(), next.getY()]);
+    player.setLocation(next);
+    return stepHeld(dx, dy);
   });
-  assert.deepEqual(sourced(steps), [[3251, 9516], [3253, 9516], [3253, 9517], [3257, 9517]], "in: past her tail, as 1002637 ticks 1251-1258");
-  steps.length = 0;
+  Cave.enter(player);
+  const area = player.getPrivateArea();
+  for (let i = 0; i < 10 && !Cave._test.games.get(player).started; i++) area.process(player);
+  assert.deepEqual(walked, [[3252, 9516], [3253, 9516], [3253, 9517], [3254, 9517], [3255, 9517], [3256, 9517], [3257, 9517]],
+    "in: past her tail, as 1002637 ticks 1251-1258");
+  walked.length = 0;
   Cave.finish(player);
-  assert.deepEqual(sourced(steps), [[3253, 9517], [3253, 9516], [3251, 9516]], "out the same way, as ticks 1264-1266");
+  for (let i = 0; i < 10 && !player.getLocation().equals(new core.Location(3251, 9516, 2)); i++) area.process(player);
+  assert.deepEqual(walked, [[3256, 9517], [3255, 9517], [3254, 9517], [3253, 9517], [3253, 9516], [3252, 9516], [3251, 9516]],
+    "out the same way, as ticks 1264-1266");
   h.hooks.onPlayerLogout[0][0]({ player });
 });

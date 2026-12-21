@@ -11,14 +11,15 @@ All measured from the NPC's static spawn (Wiki: Aggressiveness, Retreat).
 - **Max range:** 7 tiles for almost every NPC (`NpcDefinition.combatFollowDistance`).
 - **Aggression range:** max range + attack range, from the spawn footprint. A player standing past
   it can't be attacked by the NPC (`Combat.isOutsideAggressionRange`).
-- **Retreat interaction range:** max range + 11 tiles: where the player can cause the NPC to start
-  retreating. Ours: attacked from past it, the NPC lets go and walks home instead.
+- **Retreat interaction range:** max range + 11 tiles, "the area in which the player must constrain
+  its movement to for the NPC to still remain in retreat mode". Past it, the NPC walks home.
 
 ## Retreat mode
 
 It starts on the tick a player attacks the NPC from outside its aggression range, before the attack
-lands (`Combat.onPlayerAttack`, called from `executeAttack`). It also starts when the NPC's player
-target walks out of range (`Combat.shouldRetreat`). It doesn't attack while it lasts. Each tick it:
+lands (`Combat.onPlayerAttack`, called from `executeAttack`), or when a hit lands from there on an NPC
+already retreating. An NPC already fighting another player doesn't start one. It doesn't attack
+while it lasts. Each tick it:
 
 - faces the player;
 - takes one step away from them, never past its max range from the spawn
@@ -33,12 +34,14 @@ runs in. It ends when:
 - a hit lands from inside the range, and it fights back (`resolveRetreatOnHit`, called from
   `CombatFactory.handleRetaliation`). A hit or an attack from outside the range keeps it retreating,
   now from that player;
-- the player is gone (logged out, dead, on another plane);
+- the player is gone (logged out, dead, on another plane) or past the retreat interaction range;
 - it is out of combat, it has been 8 ticks since the attack that started or renewed it (ours: this
   bridges the time until the attack lands), and the player no longer targets it. Then it walks home.
 
-A retreat from another NPC, from low hitpoints (`doesRetreat`) or from a content leash still walks
-straight home and ignores hits, as before.
+A target that walks out of range mid-fight, without attacking from there, still lets the NPC walk
+straight home (`Combat.shouldRetreat`): every recording of the step-away starts with an attack from
+outside the range, and none shows a player running off. So does a retreat from another NPC, from low
+hitpoints (`doesRetreat`) or from a content leash; those ignore hits, as before.
 
 Ours: a large NPC chooses its step from its south-west tile.
 

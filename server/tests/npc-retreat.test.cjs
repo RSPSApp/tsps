@@ -232,3 +232,29 @@ test("an NPC that does not wander walks back to its spawn once the retreat and i
   assert.equal(s.at(), "3215,3464", "back at its spawn");
   assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.HOME);
 });
+
+test("a target who walks out of range mid-fight lets the NPC walk home, not retreat from them", (t) => {
+  // Every recording of the step-away starts with an attack from outside the range; one of a player
+  // running off would be needed to do more than main's walk home here.
+  const spawn = loc(3215, 3464);
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn, npcAt: loc(3215, 3460), playerAt: loc(3215, 3459) });
+  s.npc.getCombat().attack(s.player);
+  s.ticks(3);
+  s.player.setLocation(loc(3215, 3452));
+  s.ticks(2);
+  assert.notEqual(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.HOME, "on its way home");
+  assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null, "not retreating from the player");
+  s.ticks(12);
+  assert.equal(s.at(), "3215,3464", "straight home");
+});
+
+test("a retreat ends once the player is past the retreat interaction range", (t) => {
+  const s = scene(t, { npcId: VARROCK_GUARD, spawn: loc(3215, 3464), npcAt: loc(3213, 3459), playerAt: loc(3213, 3452) });
+  s.attack();
+  s.ticks(2);
+  assert.ok(s.npc.getMovementCoordinator().getRetreatTarget() === s.player);
+  // Max range 7 + 11 = 18 tiles from the spawn; 19 is past it.
+  s.player.setLocation(loc(3215, 3464 - 19));
+  s.tick();
+  assert.equal(s.npc.getMovementCoordinator().getRetreatTarget(), null);
+});

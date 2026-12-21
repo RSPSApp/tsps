@@ -9,8 +9,8 @@ export class NPCMovementCoordinator {
     private static readonly RETREAT_REPATH_COOLDOWN_TICKS = 1;
     /**
      * Wiki (Retreat): "the retreat interaction range, which is the max range plus eleven additional game
-     * tiles", from the static spawn: where the player can cause the NPC to start retreating. Ours: from
-     * past it, the NPC lets go and walks home instead.
+     * tiles", from the static spawn: "the area in which the player must constrain its movement to for
+     * the NPC to still remain in retreat mode". Past it, the NPC walks home instead.
      */
     public static readonly RETREAT_INTERACTION_EXTRA_TILES = 11;
     /** Chance per server tick that a wanderer picks a new destination. */
@@ -137,8 +137,8 @@ export class NPCMovementCoordinator {
      * It does not end when the player only walks back into the aggression range: the spider keeps
      * stepping away at t7259-7262 while the caster runs in to 4 tiles from its spawn. It ends when the
      * player attacks it from inside the range (onPlayerAttack: the spider turns at t7263 on the t7262
-     * cast, before the spell lands), a hit lands from there (resolveRetreatOnHit), the player is gone,
-     * or the NPC is out of combat, when it walks home. Ours: a large NPC steps from its south-west tile.
+     * cast, before the spell lands), a hit lands from there (resolveRetreatOnHit), the player is gone
+     * or past the retreat interaction range, or the NPC is out of combat, when it walks home. Ours: a large NPC steps from its south-west tile.
      */
     private processEscape(target: Mobile): void {
         const npc = this.npc;
@@ -147,7 +147,9 @@ export class NPCMovementCoordinator {
         const definition = npc.getCurrentDefinition();
         const maxRange = Math.max(0, definition.getCombatFollowDistance());
         const targetAt = target.getLocation();
-        if (!target.isRegistered() || target.getHitpoints() <= 0 || targetAt.getZ() !== at.getZ()) {
+        const gone = !target.isRegistered() || target.getHitpoints() <= 0 || targetAt.getZ() !== at.getZ();
+        if (gone || CombatRange.footprintDistance(spawn, definition.getSize(), targetAt)
+            > maxRange + NPCMovementCoordinator.RETREAT_INTERACTION_EXTRA_TILES) {
             this.endRetreat();
             return;
         }
@@ -169,7 +171,8 @@ export class NPCMovementCoordinator {
     }
 
     /**
-     * Starts retreat mode away from the player `target` (Combat.shouldRetreat, Combat.onPlayerAttack).
+     * Starts retreat mode away from the player `target`, who attacked from outside the aggression range
+     * (Combat.onPlayerAttack, resolveRetreatOnHit).
      * From past the retreat interaction range, or from an NPC, it walks home instead.
      */
     public retreatFrom(target: Mobile): void {

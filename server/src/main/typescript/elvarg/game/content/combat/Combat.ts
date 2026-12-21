@@ -1138,11 +1138,11 @@ export class Combat {
         // fighting it, or can be reached at all (a safespot), does not matter: a safespotted NPC
         // keeps its target for as long as the target stands in range (#6297). The footprint
         // already extends `size - 1` north and east.
-        // Out of range, the NPC goes into retreat mode away from the target (NPCMovementCoordinator
-        // processEscape): it no longer walks straight back to its spawn (#8831).
-        // One fighting another NPC (NpcRivalries) still walks home (retreatFrom).
+        // A target that walked out of range lets the NPC go home. Being attacked from out of range
+        // is a retreat away from the player instead (onPlayerAttack, resolveRetreatOnHit, #8831):
+        // every recording of the step-away starts with such an attack, none with a target running off.
         if (this.isOutsideAggressionRange(target, method)) {
-            coordinator.retreatFrom(target);
+            coordinator.setCoordinateState(CoordinateState.RETREATING);
             return true;
         }
         return false;

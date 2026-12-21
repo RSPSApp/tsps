@@ -287,49 +287,45 @@ function debitBank(banks, coinId, amount) {
   return { ok: left === 0, firstTab };
 }
 
+function dropCoins(player, amount, dropTile = null) {
+  const tile = dropTile ?? player.getLocation?.() ?? new core.Location(...SPIDER_ROOM_LEVER_LANDING);
+  core.ItemOnGroundManager.registerLocation(player, new core.Item(core.ItemIdentifiers.COINS, amount), tile, null);
+}
+
+function tryBankCoins(player, amount, preferredTab = 0) {
+  const coinId = core.ItemIdentifiers.COINS;
+  const existingTab = core.Bank.getTabForItem(player, coinId);
+  const targetTab = (Number.isInteger(existingTab) && existingTab >= 0 && player.getBank(existingTab)?.contains(coinId))
+    ? existingTab
+    : (Number.isInteger(preferredTab) && preferredTab >= 0 ? preferredTab : 0);
+  const targetBank = player.getBank(targetTab);
+  const stack = new core.Item(coinId, amount);
+  if (!targetBank || core.Bank.withoutLimit(player, () => targetBank.getAddableAmount(stack)) < amount) {
+    return false;
+  }
+  core.Bank.withoutLimit(player, () => {
+    targetBank.add(stack, false);
+  });
+  syncBank(player);
+  return true;
+}
+
 function refundOverflow(player, amount, { onDeath = false, dropTile = null } = {}) {
   if (!(amount > 0)) return;
-  const coinId = core.ItemIdentifiers.COINS;
   if (onDeath) {
     pendingDeathExtraCoins.set(player, (pendingDeathExtraCoins.get(player) ?? 0) + amount);
     return;
   }
-  const dropOnFloor = () => {
-    const tile = dropTile ?? player.getLocation?.() ?? new core.Location(...SPIDER_ROOM_LEVER_LANDING);
-    core.ItemOnGroundManager.registerLocation(player, new core.Item(coinId, amount), tile, null);
-  };
-  if (isUltimateIronman(player)) {
-    dropOnFloor();
-    return;
+  if (isUltimateIronman(player) || !tryBankCoins(player, amount, 0)) {
+    dropCoins(player, amount, dropTile);
   }
-  const existingTab = core.Bank.getTabForItem(player, coinId);
-  const targetTab = (Number.isInteger(existingTab) && existingTab >= 0 && player.getBank(existingTab)?.contains(coinId))
-    ? existingTab
-    : 0;
-  const bankCoins = player.getBank(targetTab)?.getAmount(coinId) ?? 0;
-  if (bankCoins > 0x7fffffff - amount) {
-    dropOnFloor();
-    return;
-  }
-  core.Bank.withoutLimit(player, () => {
-    player.getBank(targetTab)?.add(new core.Item(coinId, amount), false);
-  });
-  syncBank(player);
 }
 
 function refund(player, { fromInv, fromBank, bankTab }, options = {}) {
   const coinId = core.ItemIdentifiers.COINS;
-  const addToBank = (amount) => {
-    const existingTab = core.Bank.getTabForItem(player, coinId);
-    const targetTab = (Number.isInteger(existingTab) && existingTab >= 0 && player.getBank(existingTab)?.contains(coinId))
-      ? existingTab
-      : (Number.isInteger(bankTab) && bankTab >= 0 ? bankTab : 0);
-    core.Bank.withoutLimit(player, () => {
-      player.getBank(targetTab)?.add(new core.Item(coinId, amount), false);
-    });
-    syncBank(player);
-  };
-  if (fromBank > 0) addToBank(fromBank);
+  if (fromBank > 0 && !tryBankCoins(player, fromBank, bankTab) && !(bankTab !== 0 && tryBankCoins(player, fromBank, 0))) {
+    refundOverflow(player, fromBank, options);
+  }
   if (fromInv > 0) {
     const inv = player.getInventory();
     const fitsInv = inv.contains(coinId)
@@ -527,11 +523,12 @@ function payPrivate(event, position, area) {
           prevFinish?.(completed);
         } finally {
           if (wasPending && player.getPrivateArea?.()?.isKbdInstance !== true) {
-            if (!deferRefund) refundPending(player, pullEntry);
+            const leverTile = new core.Location(...SPIDER_ROOM_LEVER_LANDING);
             if (completed) {
               player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, true);
-              player.setLocation?.(new core.Location(...SPIDER_ROOM_LEVER_LANDING));
+              player.setLocation?.(leverTile);
             }
+            if (!deferRefund) refundPending(player, pullEntry, completed ? { dropTile: leverTile } : {});
           }
         }
       };

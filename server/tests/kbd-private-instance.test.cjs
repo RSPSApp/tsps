@@ -863,6 +863,84 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     tick(6);
   }
 
+  // Full-inventory mid-pull reversed fastForward() for UIM -> drops 50k beside spider room lever (never in public KBD lair).
+  {
+    const LOGS = core.ItemIdentifiers.LOGS;
+    const HELM = core.ItemIdentifiers.BRONZE_MED_HELM;
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    player.setAttribute("ironman:mode", "ultimate");
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(HELM, 1));
+    player.getInventory().adds(COINS, 50000);
+    for (let i = 0; i < 27; i++) player.getInventory().add(new core.Item(LOGS, 1));
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(1);
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+    player.getInventory().add(new core.Item(HELM, 1));
+    assert.equal(player.getInventory().getFreeSlots(), 0);
+
+    const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
+    const pullTask = player.getAttribute("agility.obstacle");
+    pullTask.fastForward();
+    assert.deepEqual(tileOf(player), SPIDER_LANDING, "UIM fastForward ends beside spider room lever");
+    assert.equal(player.getBank(0).getAmount(COINS), 0, "UIM never receives coins in bank on fastForward");
+    const newCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
+    assert.equal(newCoins.length, 1, "one 50k coin drop registered");
+    assert.equal(newCoins[0].getItem().getAmount(), 50000);
+    assert.equal(newCoins[0].getPrivateArea(), null);
+    assert.deepEqual(
+      [newCoins[0].getPosition().getX(), newCoins[0].getPosition().getY(), newCoins[0].getPosition().getZ()],
+      SPIDER_LANDING,
+      "reversed fastForward drops UIM overflow coins beside spider room lever, not in public KBD lair",
+    );
+    for (const g of newCoins) core.ItemOnGroundManager.deregister(g);
+    tick(6);
+  }
+
+  // Full-inventory mid-pull non-death logout when bank tab 0 is at MAX_SLOTS (1,410) with no coins -> drops 50k on floor instead of losing it.
+  {
+    const LOGS = core.ItemIdentifiers.LOGS;
+    const HELM = core.ItemIdentifiers.BRONZE_MED_HELM;
+    const { player } = makeActor(t, ENTRANCE_TILE);
+    const bank0 = player.getBank(0);
+    const maxSlots = core.Bank.MAX_SLOTS;
+    const items = [];
+    for (let id = 1; items.length < maxSlots; id++) {
+      if (id === COINS) continue;
+      const def = core.ItemDefinition.forId(id);
+      if (def && def.getName() && !def.isNoted() && def.getPlaceholderId() !== id) {
+        items.push(new core.Item(id, 1));
+      }
+    }
+    bank0.setItems(items);
+    assert.equal(core.Bank.withoutLimit(player, () => bank0.getFreeSlots()), 0, "bank tab 0 at MAX_SLOTS capacity");
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(HELM, 1));
+    player.getInventory().adds(COINS, 50000);
+    for (let i = 0; i < 27; i++) player.getInventory().add(new core.Item(LOGS, 1));
+    clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+    assert.equal(chooseOption(player, 1), true);
+    tick(1);
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+    player.getInventory().add(new core.Item(HELM, 1));
+    assert.equal(player.getInventory().getFreeSlots(), 0);
+
+    const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
+    player.onLogout();
+    assert.equal(bank0.getAmount(COINS), 0, "1,410-slot full bank tab cannot accept new coins stack");
+    const droppedCoins = core.World.getItems().filter(
+      (g) => g.getItem().getId() === COINS
+        && g.getPrivateArea() == null
+        && g.getPosition().getX() === SPIDER_LANDING[0]
+        && g.getPosition().getY() === SPIDER_LANDING[1]
+        && g.getPosition().getZ() === SPIDER_LANDING[2]
+        && !coinsBefore.includes(g),
+    );
+    const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
+    assert.equal(droppedTotal, 50000, "full-inv + 1,410-slot full bank drops 50k beside spider room lever instead of destroying coins");
+    for (const g of droppedCoins) core.ItemOnGroundManager.deregister(g);
+    tick(6);
+  }
+
   // Reversed hook order: Agility fastForward() runs while player is dying during shutdown -> no free public-lair teleport + 50k refunded once.
   {
     const { player } = makeActor(t, ENTRANCE_TILE);

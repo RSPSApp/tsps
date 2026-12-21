@@ -529,8 +529,8 @@ function maledictusHarness({ players = [] } = {}) {
   return { m, spawned, ground, surged, obtains, tracked };
 }
 
-function caver(name, at = new Location(3200, 10100, 0)) {
-  const p = player({ at });
+function caver(name, at = new Location(3200, 10100, 0), amulet = null) {
+  const p = player({ at, amulet });
   p.name = name;
   p.getUsername = () => name;
   p.getDisplayName = () => name;
@@ -598,6 +598,51 @@ test("maledictus loot: the top damager's artefact and dragon rolls, blighted sup
   assert.ok(topTrack?.items.some(([id]) => id === 21807 || id === 21810), "top damager's unique reaches Loot Tracker");
   assert.equal(helperTrack?.npcId, Maledictus.ID);
   assert.ok(helperTrack?.items.some(([id]) => id === 24598), "helper's supplies reach Loot Tracker");
+});
+
+/** A seeded random(), so the kill's rolls can be replayed. */
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
+}
+
+test("maledictus loot with an amulet of avarice: main-table rolls noted, supply and unique rolls, the emblem or totem and the others' supplies not", () => {
+  const killOnce = (seed, amulet) => {
+    const top = caver("top", undefined, amulet);
+    const helper = caver("helper", undefined, amulet ? item(ITEMS.AMULET_OF_AVARICE) : null);
+    const { m, ground } = maledictusHarness({ players: [top, helper] });
+    const npc = { getId: () => Maledictus.ID, getCombat: () => ({ getRecentDamagerEntries: () => [{ player: helper, damage: 100 }, { player: top, damage: 900 }] }) };
+    m.rememberDamagers({ npc });
+    const real = Math.random;
+    Math.random = seeded(seed);
+    try { m.dropLoot({ npc }); } finally { Math.random = real; }
+    return ground;
+  };
+  const noteOf = (id) => core.ItemDefinition.forId(id).getNoteId();
+  const totals = (rows) => {
+    const sums = new Map();
+    for (const [, id, amount] of rows) sums.set(id, (sums.get(id) ?? 0) + amount);
+    return sums;
+  };
+  let notedMain = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const rng = seeded(seed);
+    const first = rng(); // which of the emblem and totem
+    const rolled = [0, 1].flatMap(() => Drops.rollDrops({ npcId: 7940, combat: 135, skulled: false, random: rng, boost: () => 1 }).slice(1));
+    const expected = new Map();
+    for (const drop of rolled) {
+      const noted = drop.noted === true || drop.rollGroup === undefined;
+      const id = noted && noteOf(drop.itemId) >= 0 ? noteOf(drop.itemId) : drop.itemId;
+      if (id !== drop.itemId) notedMain += 1;
+      expected.set(id, (expected.get(id) ?? 0) + drop.amount);
+    }
+    expected.set(first < 0.5 ? 21807 : 21810, 1);
+    const worn = totals(killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "top"));
+    assert.deepEqual([...worn].sort(), [...expected].sort(), `seed ${seed}: the top damager's drops with the amulet`);
+    const helperWorn = killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "helper").map(([, id]) => id);
+    assert.ok(helperWorn.every((id) => id === 24598 || [24589, 24592, 24595].includes(id)), `seed ${seed}: the others' supplies stay unnoted`);
+  }
+  assert.ok(notedMain > 20, "the seeds cover noted main-table rolls");
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {

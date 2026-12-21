@@ -5,7 +5,7 @@
  */
 const { REVENANT_IDS, MALEDICTUS_ID, ITEMS, inCaves } = require("./Data.Revenants");
 const { resetHeals } = require("./Combat.Revenants");
-const { rollDrops } = require("./Drops.Revenants");
+const { rollDrops, avariceNotes } = require("./Drops.Revenants");
 const Bracelet = require("./Bracelet.Revenants");
 const Maledictus = require("./Maledictus.Revenants");
 const Revenants = require("./Common.Revenants");
@@ -60,8 +60,7 @@ function dropLoot({ killer, npc, npcId }) {
     let amount = drop.amount;
     if (drop.itemId === ITEMS.ETHER) amount = Bracelet.absorbEther(player, amount);
     if (amount <= 0) continue;
-    const avariceNotes = avarice && drop.rollGroup !== "secondary" && drop.rollGroup !== "unique";
-    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || avariceNotes });
+    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || (avarice && avariceNotes(drop)) });
   }
   // This claim skips NpcDrops, so the kill's own extra loot (a Deadman sigil, docs/deadman-sigils.md) is asked here, as
   // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.

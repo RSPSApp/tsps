@@ -13,7 +13,7 @@
  *   dragon's table (and Forinthry surge with an amulet of avarice); everyone else who hurt it
  *   gets a blighted super restore and two blighted food, under them.
  */
-const { rollDrops } = require("./Drops.Revenants");
+const { rollDrops, avariceNotes } = require("./Drops.Revenants");
 const { MALEDICTUS_ID, inCaves } = require("./Data.Revenants");
 const Avarice = require("./Avarice.Revenants");
 const Revenants = require("./Common.Revenants");
@@ -282,7 +282,7 @@ function createMaledictus(api, core, { inCaves, surge }) {
   function give(watchers, player, itemId, amount, noted = false, bucket = null) {
     const noteId = core.ItemDefinition.forId(itemId).getNoteId();
     const id = noted && noteId >= 0 ? noteId : itemId;
-    const stackable = noted || core.ItemDefinition.forId(id).isStackable();
+    const stackable = id !== itemId || core.ItemDefinition.forId(id).isStackable();
     const where = player.getLocation().clone();
     if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, undefined, lootOptions(player, id));
     else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, undefined, lootOptions(player, id));
@@ -304,9 +304,10 @@ function createMaledictus(api, core, { inCaves, surge }) {
     const topTracked = [];
     give(watchers, top, Math.random() < 0.5 ? EMBLEM : TOTEM, 1, false, topTracked);
     const boost = Revenants.dropBoost(top, NAME);
+    const avarice = Avarice.wearsAvarice(top); // the top damager's own amulet; the emblem or totem and the others' supplies stay unnoted
     for (let roll = 0; roll < 2; roll++) {
       for (const drop of rollDrops({ npcId: 7940, combat: 135, skulled: top.isSkulled(), random: Math.random, boost }).slice(1)) {
-        give(watchers, top, drop.itemId, drop.amount, drop.noted, topTracked);
+        give(watchers, top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked);
       }
     }
     if (topTracked.length > 0) {

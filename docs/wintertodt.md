@@ -173,9 +173,9 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 **Pyromancer:**
 - 14 health (Wiki). She waits 2-8 ticks after her brazier is lit or she is healed before she drains again (Wiki: "roughly 1-5 seconds").
 - While draining, she sends a green bolt (NPC 7373) from the brazier toward the storm every other tick.
-- Damage & fall (captured in rev 241-243 normal-world recordings, e.g. [rev 243 `f809169e...@1144-1163`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1144&to=1163#t1145) and 16/16 large brazier shatters across 7 recordings):
+- Damage & fall (captured in rev 241-243 normal-world recordings, e.g. [rev 243 `f809169e...@1144-1163`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1144&to=1163#t1145), [rev 242 `3aaf4a87...@3147-3151`](https://rsprox.com/recordings/3aaf4a8761f44e8cb1a2208f646b903c/?from=3147&to=3151#t3148), and 49/49 large brazier shatters across 45+ recordings):
   - Taking damage shows hitsplat 16/17 (clamped to remaining health) with headbar 0 and area sound 513 (`range=10`) on her tile.
-  - At 0 health, unless healed on that same tick, 1 tick later she says `"Arg, it got me!"`, plays anim `7627`, emits area sound 512 (`range=3`), and flips her HUD flag to `0`; 2 ticks after that (`+3` from the lethal hit) she transforms to Incapacitated Pyromancer (`7372`).
+  - At 0 health, unless healed on that same tick, 1 tick later she says `"Arg, it got me!"`, plays anim `7627`, emits area sound 512 (`range=3`), and flips her HUD flag to `0`; 2 ticks after that (`+3` from the lethal hit) she transforms to Incapacitated Pyromancer (`7372`), unless healed mid-fall first (as in [rev 242 `54bac834...@2731-2734`](https://rsprox.com/recordings/54bac834afa1475abfee28c77352ef62/?from=2730&to=2735#t2733)).
 - Healing (captured across 10/10 heals in 7 normal-world rev 241-243 recordings, e.g. [`f809169e...@1162`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1158&to=1164#t1162) and [`8b9f6551...@1935`](https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=1934&to=1938#t1935)): restores to 14 health, transforms back to `7371` with anim `-1` when down, and shows purple heal hitsplat `6` for the exact health restored plus full headbar `0` (`fill=30`).
 - Lines (Wiki transcript), about every 10-14 ticks:
   - "Light this brazier!", "Fix this brazier!", or the chant "Yemalo shi cardito!" with anim 4432;
@@ -231,13 +231,13 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 
 Warmth is varbit 11434, from 0 to 1000. It is full on entering, and entering with fewer than four warm items gives "You feel the cold wind strike you as you enter; perhaps you should find some warmer clothes." (Wiki).
 
-**Damage**, computed directly on the 0-1000 warmth scale (verified across 7 normal-world rev 241-243 captures on `rsprox.com`, e.g. [rev 241 `cbd8e505...@455,779-781`](https://rsprox.com/recordings/cbd8e50579134b01ad1314a95bbb5da9/?from=778&to=783#t779), [rev 241 `4feea069...@238-251,327`](https://rsprox.com/recordings/4feea0694cc045f7a26f72c38f8cc809/?from=237&to=253#t239), [rev 241 `123fb873...@495-496,539`](https://rsprox.com/recordings/123fb873128047e185b18c97a2682510/?from=494&to=498#t496), [rev 243 `f809169e...@1144,1165-1166`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1143&to=1167#t1166)). FM is the base Firemaking level, W the warm items worn (at most 4) and B the braziers lit (at most 3):
+**Damage**, computed directly on the 0-1000 warmth scale (verified across 54/54 decoded hits in normal-world rev 241-243 captures on `rsprox.com`, e.g. [rev 241 `cbd8e505...@455,779-781`](https://rsprox.com/recordings/cbd8e50579134b01ad1314a95bbb5da9/?from=778&to=783#t779), [rev 241 `4feea069...@238-251,327`](https://rsprox.com/recordings/4feea069a84e4ae087b6185d80f4b8bc/?from=237&to=253#t239), [rev 241 `123fb873...@495-496,539`](https://rsprox.com/recordings/123fb87398a34d7c9452a111f63eda3b/?from=494&to=498#t496), [rev 243 `f809169e...@1144,1165-1166`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1143&to=1167#t1166)). FM is the base Firemaking level, W the warm items worn (at most 4) and B the braziers lit (at most 3):
 
 | Attack | Warmth loss (`varbit 11434`, 0-1000) |
 | --- | --- |
 | Standard | `max(10, floor((16 - W - min(2B, 6)) * 1000 / FM))` |
-| Brazier | `max(20, 2 * floor((10 - W) * 1000 / FM))` |
-| Area | `max(10, 3 * floor((10 - W) * 1000 / FM))` |
+| Brazier | `2 * max(10, floor((10 - W) * 1000 / FM))` |
+| Area | `3 * max(10, floor((10 - W) * 1000 / FM))` |
 
 The hitsplat (75 to yourself, 76 to others) displays `max(1, floor((warmthLoss + 4) / 10))` (rounding `.0-.5` down and `.6-.9` up: e.g. `75 -> 7`, `95 -> 9`, `105 -> 10`, `315 -> 31`, `206 -> 21`, `226 -> 23`, `117 -> 12`, `109 -> 11`; and `60/120/180 -> 6/12/18` at 99 Firemaking with four warm items). The health bar is 79, 30 wide.
 
@@ -276,7 +276,7 @@ None reach the safe area by the doors. Its outline is Near-Reality's polygon.
 | --- | --- |
 | Standard | "The cold of the Wintertodt seeps into your bones." (spam) and interrupts fletching/feeding on tick 0, then deals the warmth hit and hitsplat 1 tick later (10-tick cooldown; captured across 5 normal-world rev 241-243 recordings, e.g. [`8b9f6551...@833-834`](https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=831&to=836#t833)). Does not interrupt chopping (Wiki). |
 | Small brazier | Snowfall (26690) on the brazier's centre, with bolt 501 and graphic 502. 4 ticks later the brazier goes out, with area sound 2300 (range 2) on its south-west tile, and anyone feeding it gets "The brazier has gone out.". |
-| Large brazier | Snowfall on the centre and its four sides. 4 ticks later the brazier breaks, with area sound 2299 (range 2) on its south-west tile, and everyone within 2 tiles of its centre takes brazier damage: "The brazier is broken and shrapnel damages you.". 1 tick after breaking (+5), that corner's pyromancer also takes damage (16/16 shatters across 7 rev 241-243 captures). |
+| Large brazier | Snowfall on the centre and its four sides. 4 ticks later the brazier breaks, with area sound 2299 (range 2) on its south-west tile, and everyone within 2 tiles of its centre takes brazier damage: "The brazier is broken and shrapnel damages you.". 1 tick after breaking (+5), that corner's pyromancer also takes damage (49/49 shatters across 45+ rev 241-243 captures). |
 | Pyromancer | Snowfall on her. 3 ticks later she takes 7-13. |
 | Area | Varbit 5354 pulses for the target. Snowfall goes on their tile and the four diagonals, with bolt 501. 3 ticks later spot projectiles 1310 and graphics 1311/502 land. 3 ticks after that, icicle 29324 and snow 29325 stay 7 ticks, and anyone in the 3x3 takes area damage ("The freezing cold attack of the Wintertodt's magic hits you."), as does a pyromancer in it. The target's 3x3 must have no collision at all and not overlap another area attack (Wiki: not next to an obstacle). |
 
@@ -350,7 +350,7 @@ A charged tome of fire is refused: "I think you may want to remove the pages bef
 ## Not captured yet
 
 These follow the Wiki and Near-Reality until a capture says otherwise:
-- **Pyromancer:** exact direct-attack damage roll distribution (large-brazier shrapnel hits observed in rev 241-243 were 10-12; `7-13` is retained so two hits still take her 14 health as the Wiki says).
+- **Pyromancer:** exact direct-attack damage roll distribution (non-lethal large-brazier shrapnel hits observed in rev 241-243 were 10-13, e.g. `13` in [`cbd8e505...@4255`](https://rsprox.com/recordings/cbd8e50579134b01ad1314a95bbb5da9/?from=4254&to=4260#t4255), [`76224f49...@19627`](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=19626&to=19632#t19627), and [`4d146800...@262`](https://rsprox.com/recordings/4d14680072dd43a799b379630030617f/?from=260&to=265#t262); `7-13` is retained so two hits still take her 14 health as the Wiki says).
 - **Warmth restore:** exact potion restore value in `varbit 11434` (cake's `+350` is captured).
 - **Text:** the crate messages other than the knife's, Peek wording, and dropping-shatter messages.
 

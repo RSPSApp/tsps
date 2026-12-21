@@ -82,10 +82,10 @@ function litCount() {
   return state.filter((c) => c.brazier === Shared.BRAZIER.LIT).length;
 }
 
-/** Draining: a lit brazier and a healthy pyromancer who has resumed channelling. */
+/** Draining: a lit brazier and a healthy, non-falling pyromancer who has resumed channelling. */
 function isDraining(index) {
   const c = state[index];
-  return c.brazier === Shared.BRAZIER.LIT && c.pyromancerHealthy && now >= c.resumeAt;
+  return c.brazier === Shared.BRAZIER.LIT && c.pyromancerHealthy && !c.pyromancerFalling && now >= c.resumeAt;
 }
 
 function setObject(id, tile) {

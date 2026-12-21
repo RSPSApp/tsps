@@ -146,8 +146,8 @@ function warmthDamageFor(player, kind) {
     const braziers = Math.min(2 * Corners.litCount(), 6);
     return Math.max(10, Math.floor(((16 - warm - braziers) * 1000) / fm));
   }
-  const base = Math.floor(((10 - warm) * 1000) / fm);
-  return kind === "brazier" ? Math.max(20, 2 * base) : Math.max(10, 3 * base);
+  const base = Math.max(10, Math.floor(((10 - warm) * 1000) / fm));
+  return (kind === "brazier" ? 2 : 3) * base;
 }
 
 /** Displayed hitsplat for a warmth loss: rounds half-down (.0-.5 down, .6-.9 up). */

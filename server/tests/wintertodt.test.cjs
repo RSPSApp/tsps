@@ -1167,9 +1167,27 @@ test('standard cold interrupts fletching on tick 0 and deals warmth damage 1 tic
   ticks(1);
   assert.equal(Warmth.warmthOf(leaver), 1000, 'left prison before tick +1');
   assert.equal(leaver.splats.length, 0);
+
+  // Concurrent lethal shrapnel on tick 0 prevents tick +1 cold hit from double-overcoming the player.
+  const doomed = fighter('Doomed', { firemaking: 54 });
+  Warmth.setWarmth(doomed, 100);
+  Attacks.standardAttack(doomed, ctx);
+  Warmth.hurt(doomed, 'brazier', Attacks.SHRAPNEL_MESSAGE);
+  assert.equal(Warmth.warmthOf(doomed), 0);
+  ticks(1);
+  assert.equal(doomed.messages.filter((m) => m.includes('The cold of the Wintertodt has overcome you!')).length, 1, 'no duplicate overcome');
+  assert.equal(doomed.splats.length, 1, 'no duplicate cold splat after already reaching 0 warmth');
+
+  // Direct call without ctx is cancelled when the round resets before tick +1.
+  const survivor = fighter('Survivor', { firemaking: 54 });
+  Attacks.standardAttack(survivor);
+  Round.endRound();
+  ticks(1);
+  assert.equal(Warmth.warmthOf(survivor), 1000, 'round reset cancelled tick +1 cold hit');
+  assert.equal(survivor.splats.length, 0);
 });
 
-test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3, same-tick heal cancels fall, and heal shows purple splat 6', () => {
+test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3, Help saves on +0 or +2, and reset cancels stale timers', () => {
   startRound();
   const viewer = fighter('Watcher');
   Corners.setBrazier(SW, Shared.BRAZIER.LIT);
@@ -1191,6 +1209,9 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
 
   withNpcsNear(World, [fakePyro], () => {
     const ctx = { players: Round.playersInPrison, isActive: Round.isActive, broadcast: Round.broadcast };
+    const caCompleted = [];
+    const caListener = (payload) => caCompleted.push(payload.task);
+    (hooks.custom['combat-achievements:complete'] ??= []).push(caListener);
     Attacks.useRandom(() => 0.5); // between(7, 13) -> 10
     try {
       Attacks.largeBrazierAttack(SW, ctx);
@@ -1210,8 +1231,15 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       assert.equal(fakePyro.splats[1].damage, 4, 'hitsplat clamped to remaining HP');
       assert.equal(fakePyro.splats[1].health.current, 0);
       assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'tick 0: still healthy until tick +1');
+      assert.equal(Corners.isDraining(SW), false, 'falling pyromancer does not drain on her fall tick');
       assert.equal(fakePyro.transforms.length, 0);
 
+      // While pyromancerFalling is true, specialAttack will not target her and finishLighting will not light her brazier.
+      Corners.setBrazier(SW, Shared.BRAZIER.UNLIT);
+      const lighter = fighter('FallLighter');
+      lighter.inventory.adds(Shared.ITEM.TINDERBOX);
+      hooks.objects.Brazier.Light({ player: lighter, object: swBrazier });
+      // Advance 1 tick: pyromancer falls on tick +1 (anim 7627, chat, sound 512, HUD 0).
       ticks(1);
       assert.equal(Corners.corner(SW).pyromancerHealthy, false, 'tick +1: incapacitated');
       assert.equal(Corners.roundEvents.pyromancerFell, true);
@@ -1224,38 +1252,103 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       assert.equal(fakePyro.transforms.length, 0, 'tick +2: still playing fall animation');
       ticks(1);
       assert.equal(fakePyro.transforms.at(-1), Shared.NPC.INCAPACITATED_PYROMANCER, 'tick +3: transformed to 7372');
+      assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.UNLIT, 'brazier was not lit while she fell');
 
-      // Healing restores exact missing HP (14) with purple splat 6 and full headbar, and reverts to 7371.
-      Corners.healPyromancer(SW);
+      // Healing via Help after +3 restores 14 HP with purple splat 6, consumes potion, awards 75 pts + Mummy!, and reverts to 7371.
+      const healer = fighter('RealHealer');
+      healer.inventory.adds(Shared.ITEM.REJUVENATION_4);
+      hooks.npcs['Incapacitated Pyromancer'].Help({ player: healer, npc: fakePyro });
       assert.equal(fakePyro.transforms.at(-1), Shared.NPC.PYROMANCER);
       assert.equal(fakePyro.anims.at(-1), -1);
       assert.equal(fakePyro.splats.at(-1).damage, 14);
       assert.deepEqual(fakePyro.splats.at(-1).splat, { mine: 6, others: 6 });
       assert.deepEqual(fakePyro.splats.at(-1).health, { current: 14, max: 14 });
+      assert.equal(Round.pointsOf(healer), 75);
+      assert.equal(healer.inventory.getAmount(Shared.ITEM.REJUVENATION_3), 1);
+      assert.deepEqual(caCompleted, ['Mummy!']);
 
-      // Same-tick heal at 0 HP cancels the pending fall (Leaving No One Behind stays intact).
+      // Same-tick Help at tick +0 cancels the pending fall: consumes potion, awards 75 pts, NO Mummy!, Leaving No One Behind stays intact.
       Corners.resetAll();
+      caCompleted.length = 0;
       fakePyro.splats.length = 0;
       fakePyro.anims.length = 0;
       fakePyro.chats.length = 0;
       fakePyro.transforms.length = 0;
+      const saver = fighter('SameTickSaver');
+      saver.inventory.adds(Shared.ITEM.REJUVENATION_2);
       Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
-      Corners.healPyromancer(SW);
+      hooks.npcs.Pyromancer.Help({ player: saver, npc: fakePyro });
       ticks(4);
-      assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'same-tick heal prevented fall');
+      assert.equal(Corners.corner(SW).pyromancerHealthy, true, 'same-tick Help prevented fall');
       assert.equal(Corners.roundEvents.pyromancerFell, false);
       assert.deepEqual(fakePyro.transforms, [], 'stale transform timer cancelled');
       assert.equal(fakePyro.splats.at(-1).damage, 14);
       assert.deepEqual(fakePyro.splats.at(-1).splat, { mine: 6, others: 6 });
+      assert.equal(Round.pointsOf(saver), 75);
+      assert.equal(saver.inventory.getAmount(Shared.ITEM.REJUVENATION_1), 1);
+      assert.deepEqual(caCompleted, [], 'tick +0 save did not fall, so no Mummy! CA');
 
-      // Round reset cancels pending fall without showing a purple heal splat.
-      fakePyro.splats.length = 0;
-      Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
+      // Mid-fall Help at tick +2 (after +1 fall, before +3 transform 7372, as in rev 242 54bac834@2733):
+      // awards 75 pts + Mummy!, shows splat 6, restores HUD, and cancels the pending +3 transform to 7372.
       Corners.resetAll();
-      ticks(4);
+      caCompleted.length = 0;
+      fakePyro.splats.length = 0;
+      fakePyro.transforms.length = 0;
+      const midHealer = fighter('MidFallHealer');
+      midHealer.inventory.adds(Shared.ITEM.REJUVENATION_1);
+      Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
+      ticks(2);
+      assert.equal(Corners.corner(SW).pyromancerHealthy, false);
+      assert.deepEqual(fakePyro.transforms, [], 'still pre-transform at tick +2');
+      hooks.npcs.Pyromancer.Help({ player: midHealer, npc: fakePyro });
+      ticks(2);
       assert.equal(Corners.corner(SW).pyromancerHealthy, true);
+      assert.equal(fakePyro.transforms.includes(Shared.NPC.INCAPACITATED_PYROMANCER), false, 'mid-fall Help cancelled +3 transform to 7372');
+      assert.equal(fakePyro.transforms.at(-1), Shared.NPC.PYROMANCER);
+      assert.equal(fakePyro.splats.at(-1).damage, 14);
+      assert.deepEqual(fakePyro.splats.at(-1).splat, { mine: 6, others: 6 });
+      assert.equal(Round.pointsOf(midHealer), 75);
+      assert.equal(midHealer.inventory.getAmount(Shared.ITEM.REJUVENATION_1), 0);
+      assert.deepEqual(caCompleted, ['Mummy!']);
+
+      // Round reset + immediate restart cancels pending large-brazier +1 pyromancer shrapnel and pending fall without heal splat.
+      fakePyro.splats.length = 0;
+      Corners.setBrazier(SW, Shared.BRAZIER.LIT);
+      Attacks.largeBrazierAttack(SW, ctx);
+      ticks(4);
+      Round.endRound();
+      Round.startRound();
+      ticks(2);
+      assert.equal(Corners.corner(SW).pyromancerHp, Corners.PYROMANCER_HITPOINTS, 'stale shatter +1 task cancelled by Attacks.reset');
       assert.equal(fakePyro.splats.filter((s) => s.splat.mine === 6).length, 0, 'resetAll emits no heal splat');
+
+      // Real TaskManager order on fall tick: Round.tick() and an earlier lighting task run before wintertodt-pyro-fall;
+      // the dying pyromancer does not drain, does not get re-targeted, and cannot have her brazier lit on her fall tick.
+      Corners.setBrazier(SW, Shared.BRAZIER.UNLIT);
+      const fallLighter = fighter('PreFallLighter');
+      fallLighter.inventory.adds(Shared.ITEM.TINDERBOX);
+      hooks.objects.Brazier.Light({ player: fallLighter, object: swBrazier });
+      ticks(2); // Next tick is tick 3 of Light, scheduled before wintertodt-pyro-fall
+      Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
+      TaskManager.process();
+      assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.UNLIT, 'finishLighting did not light brazier on fall tick');
+      assert.equal(Corners.corner(SW).pyromancerHealthy, false);
+
+      Corners.resetAll();
+      Corners.setBrazier(SW, Shared.BRAZIER.LIT);
+      Corners.corner(SW).resumeAt = 0;
+      Round._round.energy = 100;
+      Round._round.ticks = 4;
+      Corners.damagePyromancer(SW, 14, { onFall: ctx.broadcast });
+      const seqRolls = [0.9, 0.0, 0.9]; // roll > energy -> specialAttack, corner 0 (SW), >= 0.5 -> pyromancerAttack
+      Attacks.useRandom(() => seqRolls.shift() ?? 0.5);
+      Round.tick();
+      assert.equal(Round._round.energy, 100, 'falling pyromancer did not drain energy on Round.tick');
+      assert.equal(Corners.corner(SW).pyromancerTargeted, false, 'specialAttack did not target falling pyromancer');
+      TaskManager.process();
+      assert.equal(Corners.corner(SW).pyromancerHealthy, false);
     } finally {
+      hooks.custom['combat-achievements:complete'].splice(hooks.custom['combat-achievements:complete'].indexOf(caListener), 1);
       Attacks.useRandom(Math.random);
     }
   });

@@ -138,6 +138,8 @@ module.exports = function registerSongOfTheElves(api) {
   const CAMP_CAVE_ID = ObjectIdentifiers.CAVE_STAIRS_2;
   const CAMP_HOLE_TILES = [[2439, 6126], [2444, 6129], [2450, 6127], [2452, 6122], [2456, 6119], [2459, 6114], [2457, 6109]];
   const CAMP_CENTER = new Location(2445, 6092, 0);
+  // rsprox 236/911325 t3178: where the Underground Pass scout's cave lands in the camp.
+  const CAMP_CAVE_LANDING = new Location(2464, 6082, 0);
   const LIBRARY_SEAL_DATA = [
     { name: "ithell", id: ObjectIdentifiers.SEAL_OF_ITHELL, mapId: 36730, memory: NpcIdentifiers.MEMORY_OF_SEREN_2, tile: [2676, 6101, 1], tileRotation: 1, source: [2651, 6102, 1], sourceDirection: "south", steps: ["E", "N", "E", "N", "E", "S", "W", "S", "E", "N", "E", "N", "E"], targets: [[2651, 6098, 1], [2655, 6098, 1], [2655, 6106, 1], [2659, 6106, 1], [2659, 6110, 1], [2663, 6110, 1], [2663, 6098, 1], [2659, 6098, 1], [2659, 6094, 1], [2667, 6094, 1], [2667, 6098, 1], [2671, 6098, 1], [2671, 6102, 1]] },
     { name: "cadarn", id: ObjectIdentifiers.SEAL_OF_CADARN, mapId: 36725, memory: NpcIdentifiers.MEMORY_OF_SEREN_3, tile: [2622, 6097, 0], tileRotation: 2, source: [2609, 6130, 1], sourceDirection: "north", steps: ["E", "D", "S", "W", "S", "red", "E", "S"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2609, 6102, 0], [2623, 6102, 0]] },
@@ -2884,6 +2886,25 @@ module.exports = function registerSongOfTheElves(api) {
     return area instanceof FragmentArea && !inRematch(player) ? "pass" : null;
   }
 
+  /**
+   * The cave by the Underground Pass scout (3222) leads back to the battle once the scout has nothing of the player's:
+   * to the Fragment with the recorded question (rsprox 236/911325 t5443-5449: Yes goes straight into her arena), and
+   * otherwise down to the dwarven camp for the siege or Essyllt (Wiki: Song of the Elves, a death there means entering
+   * "via the Underground Pass"; the same recording lands by the camp's cave, t3170-3178). Chapter 17 isn't: the Wiki
+   * has Baxtorian in Lletya send the player there first. True when it did.
+   */
+  function returnToBattle(player) {
+    const chapter = currentChapter(player);
+    if (quest.isComplete(player) || chapter < 18 || chapter > 19 || player.getAttribute(FRAGMENT_DEFEATED) === true) return false;
+    if (chapter === 19 && player.getAttribute(CAMP_BATTLE) === true) {
+      api.sendMultiChatboxPrompt(player, "Return to the Temple of Light?", "Yes.", () => startFragmentBattle(player, true), "No.", () => {});
+      return true;
+    }
+    ensureDwarvenCamp(player);
+    player.moveTo(CAMP_CAVE_LANDING);
+    return true;
+  }
+
   function handleQuestPlayerDeath(event) {
     const player = event?.player;
     if (!player) return;
@@ -4335,6 +4356,8 @@ module.exports = function registerSongOfTheElves(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(fallsInventoryCondition);
   api.onNpcDialogueCondition(preparationCondition);
+  // Before the quest's own login hooks, so they run after the scouts' reminder.
+  retrieval = require("./Retrieval.SongOfTheElves")(api, { battle: retrievedBattle, back: returnToBattle });
   api.onPlayerLogin(syncPreparationLogin);
   api.onPlayerLogin(syncLibraryLogin);
   api.onPlayerLogin(syncYsgawynReturnMeeting);
@@ -4525,7 +4548,6 @@ module.exports = function registerSongOfTheElves(api) {
   api.onNpcsInteraction([...Object.keys(CITIZEN_SUPPORT), "Baker"], { "Talk-to": onTalk });
   api.onAnyNpcInteraction({ "Talk-to": onTalk });
   api.onNpcDeath(handleBattleDeath);
-  retrieval = require("./Retrieval.SongOfTheElves")(api, { battle: retrievedBattle });
   api.onPlayerDeath(handleQuestPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);

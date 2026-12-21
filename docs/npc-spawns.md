@@ -485,5 +485,5 @@ and no recording goes south of z 3393. Details and recordings: [npc-spawn-captur
 ## Brundt on the Island of Stone
 
 One row's id is set by hand: Brundt the Chieftain at 2466,4010 is `vikingexile_brundt_island_multi` (9269), as recorded
-(rsprox 234/00801, 235/03433), not its visible form 9267. Varbit 9459 shows 9267 (Talk-to) at 85-99 and 9268 (Talk-to,
+(rsprox 227/01768 t3705, shown there as 9267), not its visible form 9267. Varbit 9459 shows 9267 (Talk-to) at 85-99 and 9268 (Talk-to,
 Collect) at 100-115, and hides him otherwise. See [Quest item retrieval services](gravestones.md#quest-item-retrieval-services).

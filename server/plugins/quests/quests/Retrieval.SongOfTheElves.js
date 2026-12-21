@@ -2,7 +2,8 @@
  * The Rebel Scouts keep what a death in Song of the Elves' battles loses, for 80,000 coins (Wiki: Item Retrieval
  * Service; Rebel Scout; rsprox 236/911325): the one by Lletya's entrance for Arianwyn, the one by the Underground Pass'
  * cave for the dwarven camp's siege, Essyllt and the Fragment of Seren. A player with items at a scout is stopped on
- * the way back to the battle (t4761, t5361, t5430).
+ * the way back to the battle (t4761, t5361, t5430); once they have nothing there, the cave leads back to it (the quest's
+ * `back`).
  */
 const { createItemRetrieval } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
 const { keepReachable } = require("../../bosses/itemretrieval/Keeper.ItemRetrieval");
@@ -21,8 +22,11 @@ const SCOUTS = {
   pass: { npc: "sote_upass_gravestone", form: 8966, tile: { x: 2153, y: 4546, z: 1 }, states: { unpaid: 21, paid: 22 }, place: "in the Underground Pass" },
 };
 
-/** @param {{ battle: (player) => "lletya" | "pass" | null }} quest which scout's battle the player is in */
-module.exports = function registerSongOfTheElvesRetrieval(api, { battle }) {
+/**
+ * @param {{ battle: (player) => "lletya" | "pass" | null, back: (player) => boolean }} quest which scout's battle the
+ *   player is in, and the cave's way back to it (true when it took them)
+ */
+module.exports = function registerSongOfTheElvesRetrieval(api, { battle, back }) {
   const { ActionDialogue, CacheDefinitions, DialogueChainBuilder, NpcDialogue } = api.core;
 
   function say(player, npcId, text, then) {
@@ -76,7 +80,7 @@ module.exports = function registerSongOfTheElvesRetrieval(api, { battle }) {
   api.onBeforeObjectInteraction((event) => {
     const at = event.object?.getLocation?.();
     if (event.objectId !== CAVE.id || at?.getX() !== CAVE.x || at.getY() !== CAVE.y || at.getZ() !== CAVE.z) return;
-    if (warn(event.player, "pass")) event.handled = true;
+    if (warn(event.player, "pass") || back(event.player)) event.handled = true;
   });
   return { warn };
 };

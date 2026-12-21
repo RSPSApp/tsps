@@ -18,6 +18,7 @@
  * path order: bosses/ before world/).
  */
 const Area = require("./Area.Vorkath");
+const { insideAtDeath } = require("../itemretrieval/Service.ItemRetrieval");
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
@@ -45,6 +46,8 @@ let api = null;
 let core = null;
 /** Dragon Slayer II's assault deaths are Torfinn's too (Retrieval.DragonSlayerII.js). */
 let questDeath = () => false;
+/** Whether a death is his, asked as it starts (insideAtDeath). */
+let keeps = () => false;
 
 function keepQuestDeaths(isQuestDeath) {
   questDeath = isQuestDeath;
@@ -107,7 +110,7 @@ function deathDrops(event) {
     if (held(player)) setHeld(player, null);
     return;
   }
-  if (!Area.insideCrater(location) && !questDeath(player)) {
+  if (!keeps(player, location)) {
     if (held(player)) setHeld(player, null);
     return;
   }
@@ -291,6 +294,7 @@ function attach(pluginApi) {
   VARP.if1 = CacheDefinitions.getVarpId("if1");
   VARP.if2 = CacheDefinitions.getVarpId("if2");
   pluginApi.persistAttribute(ATTR);
+  keeps = insideAtDeath(pluginApi, (player, location) => Area.insideCrater(location) || questDeath(player));
   pluginApi.onPlayerDeathDrops(deathDrops);
   pluginApi.onPlayerDeath(announce);
   pluginApi.onNpcInteraction("Torfinn", { Collect: collect });

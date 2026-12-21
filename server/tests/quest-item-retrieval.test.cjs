@@ -104,7 +104,11 @@ const FIGHTS = [
   }],
   ["the dwarven camp's siege", PASS, [2445, 6092, 0], siege],
   ["Essyllt", PASS, [2445, 6092, 0], (p) => { p.setAttribute(`${SOTE}camp-defense-complete`, true); siege(p); act(p, "YAPX-R"); }],
-  ["the Fragment of Seren", PASS, [3284, 5918, 1], (p) => { quest("Song of the Elves").setStage(p, 190); act(p, "xfnkES"); }],
+  ["the Fragment of Seren", PASS, [3284, 5918, 1], (p) => {
+    quest("Song of the Elves").setStage(p, 190);
+    for (const done of ["camp-defense-complete", "camp-battle"]) p.setAttribute(`${SOTE}${done}`, true); // after Essyllt
+    act(p, "xfnkES");
+  }],
   ["the Jormungand", BRUNDT, [2465, 4010, 0], (p) => {
     quest("The Fremennik Exiles").setStage(p, 105);
     p.setAttribute("quest.the_fremennik_exiles.typhor-dead", true);
@@ -469,8 +473,7 @@ test("a scout stops a player with items at the cave; his talk opens the service 
   assert.match(chat(f), /I don't have anything for you/);
   moveTo(f, [2152, 4545, 1]);
   clickLoc(f, [3222], [2150, 4545, 1], "Descend");
-  tick(4);
-  assert.notEqual(f.player.getLocation().getZ(), 1, "and now goes down");
+  assert.equal(MultiChatboxPrompt.getPending(f.player)?.title, "Return to the Temple of Light?", "and now leads back (t5444)");
 });
 
 test("the Lletya scout stops a player with items from fighting Arianwyn again", async (t) => {
@@ -526,3 +529,101 @@ test("Ver Sinhaza's chest is still the Theatre of Blood's when it has nothing of
   await SINHAZA.collect(f);
   assert.match(f.lines.at(-1), /^The chest seems to be empty\./);
 });
+
+/** The boss whose death is fought, by name, near the player. */
+function bossOf({ player }, name) {
+  const here = player.getLocation();
+  return [...core.World.getNpcs()].find((npc) => npc?.isRegistered?.() && npc.getCurrentDefinition(player)?.getName() === name
+    && Math.abs(npc.getLocation().getX() - here.getX()) < 60 && Math.abs(npc.getLocation().getY() - here.getY()) < 60);
+}
+
+const BOSSES = [["Robert the Strong", "Robert the Strong"], ["Galvek", "Galvek"], ["Ranis Drakan", "Ranis Drakan"],
+  ["the Fragment of Seren", "Fragment of Seren"], ["the Jormungand", "The Jormungand"], ["Essyllt", "Essyllt"], ["Arianwyn", "Arianwyn"]];
+for (const [name, boss] of BOSSES) {
+  test(`${name} falling to the player as they die, from 2 ticks before to 6 after: the items go to the keeper`, (t) => {
+    const entry = fight(name);
+    const [, service, start, enter] = entry;
+    // The boss' death takes the player out of the fight three ticks after its hitpoints reach 0, and the items drop
+    // five ticks after the player's death starts: from 4 ticks before the items drop to 4 after.
+    for (let offset = -2; offset <= 6; offset++) {
+      const f = fixture(t);
+      const { player } = f;
+      moveTo(f, start);
+      enter(player);
+      tick(2);
+      player.getInventory().resetItems();
+      give(LOST)(player);
+      player.setSkullTimer(100);
+      const npc = bossOf(f, boss);
+      assert.ok(npc, `${boss} is there`);
+      const kill = () => {
+        npc.getCombat().addDamage(player, npc.getHitpoints());
+        npc.setHitpoints(0);
+      };
+      const floor = new Set(core.World.getItems());
+      if (offset <= 0) kill();
+      tick(-Math.min(offset, 0));
+      player.appendDeath();
+      if (offset > 0) {
+        tick(offset);
+        kill();
+      }
+      tick(14 - Math.max(offset, 0));
+      const lying = [...core.World.getItems()].filter((item) => !floor.has(item) && !item.isPendingRemoval() && item.getItem().getId() !== BONES);
+      assert.deepEqual([stored(service, player), grave(player), pile(lying)], [LOST, null, {}], `boss at ${offset}`);
+      if (name === "Galvek" && offset === 0) {
+        // Wiki (Dragon Slayer II): dying together with him, he needn't be fought again.
+        assert.equal(player.getAttribute("dragon-slayer-ii:galvek-defeated"), true);
+      }
+    }
+  });
+}
+
+test("a death that begins outside a fight isn't its keeper's, wherever the player is when the items drop", (t) => {
+  for (const name of ["Robert the Strong", "the Fragment of Seren"]) {
+    const [, service, start, enter] = fight(name);
+    const f = fixture(t);
+    const { player } = f;
+    give(LOST)(player);
+    player.setSkullTimer(100);
+    player.appendDeath();
+    moveTo(f, start);
+    enter(player);
+    tick(14);
+    assert.equal(held(service, player), null, name);
+    assert.ok(grave(player), `${name}: a grave instead`);
+  }
+});
+
+test("after a Fragment death the scout's cave asks to go back, and Yes is her fight again (236/911325 t5443-5449)", async (t) => {
+  const f = fixture(t);
+  die(f, fight("the Fragment of Seren"), {});
+  moveTo(f, [2152, 4545, 1]);
+  clickLoc(f, [3222], [2150, 4545, 1], "Descend");
+  assert.deepEqual(MultiChatboxPrompt.getPending(f.player), { title: "Return to the Temple of Light?", options: ["Yes.", "No."] });
+  await pick(f, 2);
+  tick(2);
+  assert.equal(f.player.getPrivateArea?.() ?? null, null, "No stays");
+  clickLoc(f, [3222], [2150, 4545, 1], "Descend");
+  f.lines.length = 0;
+  await pick(f, 1);
+  tick(2);
+  assert.equal(f.player.getPrivateArea()?.constructor.name, "FragmentArea");
+  assert.ok(bossOf(f, "Fragment of Seren"), "she is there");
+  assert.ok(!f.lines.some((line) => line.startsWith("The Fragment of Seren emerges")), "no intro: straight to the fight");
+});
+
+for (const name of ["the dwarven camp's siege", "Essyllt"]) {
+  test(`after a death in ${name} the scout's cave leads down to the dwarven camp (Wiki)`, (t) => {
+    const f = fixture(t);
+    die(f, fight(name), {});
+    assert.equal(bossOf(f, "Baxtorian"), undefined, "nobody to lead back where they stand up");
+    moveTo(f, [2152, 4545, 1]);
+    clickLoc(f, [3222], [2150, 4545, 1], "Descend");
+    tick(4);
+    assert.equal(f.player.getPrivateArea()?.constructor.name, "DwarvenCampArea");
+    assert.equal(String(f.player.getLocation()), String(new core.Location(2464, 6082, 0)), "by the camp's cave (t3178)");
+    if (name === "Essyllt") assert.match(chat(f), /./, "Elena calls him out again");
+    else assert.ok(bossOf(f, "Baxtorian"), "Baxtorian, who starts the siege again");
+  });
+}

@@ -508,6 +508,7 @@ function maledictusHarness({ players = [] } = {}) {
   const obtains = [];
   const tracked = [];
   const places = [];
+  const received = [];
   const fakeCore = {
     ...core,
     World: { ...core.World, getProcessCycle: () => 0, getPlayers: () => players },
@@ -524,10 +525,11 @@ function maledictusHarness({ players = [] } = {}) {
     emitCustomEvent(name, event) {
       if (name === "collection-log:obtain") obtains.push(event);
       if (name === "loot-tracker:add-npc") tracked.push(event);
+      if (name === "drops:received") received.push(event);
     },
   };
   const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => surged.push(p.name) } });
-  return { m, spawned, ground, surged, obtains, tracked, places };
+  return { m, spawned, ground, surged, obtains, tracked, places, received };
 }
 
 /** A dead maledictus: a 5x5 NPC whose south-west tile is (x, y), as rsprox_transcripts/235/03396.txt deletes it at (3239, 10201). */
@@ -685,6 +687,34 @@ test("maledictus loot: the rolls lie on the boss's centre tile, the supplies und
   const left = kill([{ player: gone, damage: 100 }, { player: top, damage: 900 }], [top]);
   assert.equal(left.at("gone").length, 0);
   assert.equal(left.at("top").slice(-3)[0][1], 24598, "the top damager is the sole recipient");
+});
+
+test("maledictus announcements: the emblem or totem to the other players only, the dragon rolls to no one, supplies to their owner; the top damager's piles go to the loot notifications", () => {
+  const dropLines = (p) => p.messages.filter((x) => / received a drop: /.test(x));
+  // Alone: the emblem or totem has no one else to be announced to; only the pack is announced.
+  const solo = caver("solo");
+  const alone = maledictusHarness({ players: [solo] });
+  const npcSolo = deadBoss([{ player: solo, damage: 900 }]);
+  alone.m.rememberDamagers({ npc: npcSolo });
+  alone.m.dropLoot({ npc: npcSolo });
+  assert.equal(dropLines(solo).length, 2, "a restore and the food");
+  assert.ok(dropLines(solo).every((x) => /Blighted/.test(x)), "no line for their own emblem, totem or rolls");
+  // With a helper: the helper hears of the emblem or totem and of nothing the top damager rolled.
+  const top = caver("top");
+  const helper = caver("helper");
+  const group = maledictusHarness({ players: [top, helper] });
+  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
+  group.m.rememberDamagers({ npc });
+  group.m.dropLoot({ npc });
+  const heard = dropLines(helper).filter((x) => /^<col=005f00>top received/.test(x));
+  assert.equal(heard.length, 1, "one line about the top damager's piles");
+  assert.match(heard[0], /Ancient (emblem|totem)<\/col>/);
+  assert.deepEqual(dropLines(top).filter((x) => /^<col=005f00>top received/.test(x)), [], "none for their own piles");
+  // The notifications setting hears the top damager's emblem or totem and rolls, never the supplies.
+  assert.equal(group.received.length, 1);
+  assert.equal(group.received[0].player, top);
+  assert.ok([21807, 21810].includes(group.received[0].drops[0].itemId));
+  assert.ok(group.received[0].drops.length >= 2, "and its dragon rolls");
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {

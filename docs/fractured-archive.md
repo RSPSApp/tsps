@@ -240,6 +240,7 @@ Captured details:
 - "Abandon the raid?" with Yes, abandon the raid. / No, I want to stay.
 - "You abandon the raid and leave the Fractured Archive.", a fade, and the move to 4128,5559 three ticks later.
 - The Passageway's ops are off while a challenge runs (opflags 0).
+- A member who has fallen in the challenge, or is falling, can't abandon: "A mysterious force prevents you from doing that." They stay for the fight's end, which settles their items. *Estimate:* the line is the Tombs of Amascut's for its dead; no recording has the Archive's.
 - *Ours:* a member who gives up after someone has reached the vault has their loot banked, as it is already rolled. Before that they get nothing.
 
 **Logouts.** *Estimate*, as the Theatre of Blood: a logout in a challenge counts as a death. Logging back in returns the player to the raid while it lasts. If it has ended, they lose their items as the wipe would have, unless the challenge they logged out in was won: a won challenge brings its dead back, so it does the same for them, and the raid ending without a wipe (everyone left after Ocellus before the vault was built, or gave up after a won room) costs them nothing. Their save keeps the logout, no longer as a fall, from the win on. If the party reached the vault, their loot is also banked at login (see the vault notes below).

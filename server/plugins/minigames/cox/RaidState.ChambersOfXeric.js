@@ -43,6 +43,8 @@ const POINTS_PER_DAMAGE = 5;
 const ENTER_SOUND = 1952;
 const LEAVE_SOUND = 1956;
 const BUILD_DELAY = 3;
+/** The most ticks a way out waits for a death to finish: twice the 5 a death takes, so only a stuck one runs out. */
+const DEATH_WAIT_TICKS = 10;
 /** rsprox CM runs: raids_timer is sent at least every 7 ticks. */
 const TIMER_REFRESH = 7;
 
@@ -564,6 +566,8 @@ class Raid {
    */
   reload(player) {
     if (this.destroyed || this.stage !== STAGE.WAITING) return;
+    // Not while someone inside is dying: their death finishes in this raid first.
+    if ([...this.players].some((raider) => raider.isFinishingDeath?.() === true)) return;
     const { party } = this;
     this.destroy("reload");
     Shared.later(player, BUILD_DELAY, () => {
@@ -614,9 +618,13 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
-  /** Out through the steps, or kicked: back to Mount Quidamortem. */
-  leave(player, { logout = false } = {}) {
+  /**
+   * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
+   * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
+   */
+  leave(player, { logout = false, afterDeath = false } = {}) {
     if (!this.players.has(player)) return;
+    if (!logout && !afterDeath && this.waitForDeath(player, () => this.leave(player, { afterDeath: true }))) return;
     this.removePlayer(player, logout);
     if (logout) {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
@@ -629,6 +637,18 @@ class Raid {
       });
     }
     this.afterSomeoneLeft(player);
+  }
+
+  /**
+   * Runs `then` once the player's death has finished, if one is under way, and says whether it waits.
+   * A death that never ends holds them for DEATH_WAIT_TICKS at most.
+   */
+  waitForDeath(player, then, waited = 0) {
+    if (player.isFinishingDeath?.() !== true || waited >= DEATH_WAIT_TICKS) return false;
+    Shared.later(this, 1, () => {
+      if (!this.waitForDeath(player, then, waited + 1)) then();
+    });
+    return true;
   }
 
   /** The area noticed a raider leaving (a logout, or a move it didn't make itself). */
@@ -671,8 +691,15 @@ class Raid {
     return false;
   }
 
-  destroy(reason) {
-    if (this.destroyed) return;
+  destroy(reason, waited = 0) {
+    if (this.destroyed || (this.destroyWaiting && waited === 0)) return;
+    // Whoever is still dying finishes as the raid's safe death before anyone is put out.
+    if (waited < DEATH_WAIT_TICKS && [...this.players].some((player) => player.isFinishingDeath?.() === true)) {
+      this.destroyWaiting = true;
+      Shared.later(this, 1, () => this.destroy(reason, waited + 1));
+      return;
+    }
+    this.destroyWaiting = false;
     this.destroyed = true;
     // Nobody can rejoin a raid that's gone: drop its entries, or a raider who never came back kept this raid (its map,
     // rooms and party) in memory until a restart.

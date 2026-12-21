@@ -1127,16 +1127,20 @@ class Raid {
    * items go to the chest, losing what it held). An escape crystal in the inventory is used up and
    * turns all of that into an eject (Wiki, 26 March 2025). Hence the saved note: the raid may not
    * outlive them, or the server.
+   *
+   * A member who has died in the encounter is still in it: a ghost waits for the party to complete
+   * or fail the challenge, wherever in the room it stands. Its logout is counted as the death it
+   * already is, not a second one, and an escape crystal does nothing for it.
    */
   onLogout(player) {
     const room = this.roomFor(player);
     const member = this.member(player);
-    const encounter = !!room?.isStarted() && room.inChallenge(player) && !member.ghost;
-    const crystal = player.getInventory().contains(Shared.escapeCrystalId());
+    const encounter = !!room?.isStarted() && (member.ghost || room.inChallenge(player));
+    const crystal = !member.ghost && player.getInventory().contains(Shared.escapeCrystalId());
     if (crystal) player.getInventory().delete(Shared.escapeCrystalId(), 1);
     player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal });
     const username = player.getUsername();
-    if (encounter && !crystal) this.countDeath(player, member, room);
+    if (encounter && !crystal && !member.ghost) this.countDeath(player, member, room);
     if (crystal) room?.onPlayerLeave(player);
     this.players = this.players.filter((other) => other !== player);
     if (crystal) {
@@ -1377,8 +1381,10 @@ class Raid {
    */
   checkTeamWipe(room) {
     if (!room.isStarted()) return;
-    const standing = this.players.some((player) => this.roomFor(player) === room && player.getHitpoints() > 0
-      && (room.inChallenge(player) || !this.member(player).ghost) && !this.member(player).ghost);
+    // A member whose death is still under way counts until it ends: the death finishes as the raid's,
+    // and its own check follows (onPlayerDied).
+    const standing = this.players.some((player) => this.roomFor(player) === room && !this.member(player).ghost
+      && (player.getHitpoints() > 0 || player.isFinishingDeath?.() === true));
     if (standing) return;
     this.teamDeaths++;
     const retry = this.permittedTeamDeaths === -1 || this.teamDeaths < this.permittedTeamDeaths;
@@ -1407,6 +1413,12 @@ class Raid {
   }
 
   fail() {
+    if (this.over) return;
+    // A death under way finishes first, as the raid's death: its items are then stored with the rest.
+    if (this.players.some((player) => player.isFinishingDeath?.() === true) && (this.failWaits = (this.failWaits ?? 0) + 1) <= FAIL_DEATH_WAIT_TICKS) {
+      Shared.later(this, 1, () => this.fail());
+      return;
+    }
     for (const player of [...this.players]) {
       this.revive(player);
       player.sendMessage("You failed to survive the Tombs of Amascut.");
@@ -1708,6 +1720,8 @@ const WALK_THE_PATH_RAISES = [2, 1, 1];
  */
 const BOSS_DROP_DESPAWN_TICKS = 18000;
 const WIPE_CHECK_TICKS = 2;
+/** The most ticks a failed raid waits for a member's death to finish: twice the 5 a death takes. */
+const FAIL_DEATH_WAIT_TICKS = 10;
 /** 227/00554 tick 11748; one recording, the only wipe with locusts on a raid that retries. */
 const WIPE_HONEY_LOCUSTS = 2;
 const FADE_ARRIVAL_TICKS = 4;

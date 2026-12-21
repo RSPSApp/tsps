@@ -576,6 +576,7 @@ test('the ceremony waits for the player, then the beach, the stage, the scroll a
   assert.equal(h.inventory.get(NET), 0, 'the dream\'s net stays in the dream');
   assert.equal(h.player.held, false);
   assert.deepEqual(h.xp.map(([, amount]) => amount), [10000, 3000]);
+  h.emit('interface:closed', { player: h.player, interfaceId: 153 }); // Escape or a walk closes it as its button does
   h.emit('quest:completed-scroll-closed', { player: h.player, key: 'crab_quest' });
   assert.equal(h.inventory.get(34589), 1);
   assert.deepEqual([h.showing().kind, h.showing().item], ['item', 34589]);
@@ -606,6 +607,11 @@ test('the player\'s own net comes out of the dream', () => {
   h.tick(4);
   assert.equal(quest.isComplete(h.player), true);
   assert.equal(h.inventory.get(NET), 1);
+  h.emit('interface:closed', { player: h.player, interfaceId: 12 });
+  assert.equal(h.inventory.get(34589) ?? 0, 0, 'another interface');
+  h.emit('quest:completed-scroll-closed', { player: h.player, key: 'crab_quest' });
+  h.emit('interface:closed', { player: h.player, interfaceId: 153 });
+  assert.equal(h.inventory.get(34589), 1, 'once');
 });
 
 test('a logout during the ceremony leaves the quest at stage 60 and stops the scene', () => {

@@ -36,7 +36,7 @@ module.exports = function registerCrabQuestQuest(api) {
     NpcIdentifiers,
     Skill,
   } = api.core;
-  const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } =
+  const { completionScrollKey, loadTranscripts, registerQuest, refreshQuestList, startTranscript } =
     require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
   const { createQuestScenes } = require("../QuestScenes");
@@ -233,6 +233,7 @@ module.exports = function registerCrabQuestQuest(api) {
   const BOWSTRING_ITEM_ID = 34586; // Sea-soaked bowstring
   const INSTRUMENT_ITEM_ID = 34587; // Instrument
   const SHELL_COLLECTION_ITEM_ID = 34589; // Shell collection
+  const COMPLETION_SCROLL_GROUP = 153; // questscroll
   const BIG_FISHING_NET_ITEM_ID = ItemIdentifiers.BIG_FISHING_NET; // 305
   const LYRE_ITEM_ID = ItemIdentifiers.LYRE; // 3689
   const ENCHANTED_LYRE_ITEM_IDS = new Set([
@@ -1163,13 +1164,21 @@ module.exports = function registerCrabQuestQuest(api) {
     return true;
   }
 
+  /** Players whose completion scroll is still to be closed. */
+  const asleep = new WeakSet();
+
   /** The completion scroll is closed: the player wakes up among some familiar shells (ticks 4908-4925). */
-  function wakeUp({ player, key }) {
-    if (key !== "crab_quest" || !quest.isComplete(player)) return;
+  function wakeUp({ player }) {
+    if (completionScrollKey(player) !== quest.key || !asleep.delete(player)) return;
     const found = takeCollection(player);
     player.sendMessage(COLLECTION_HINT_TEXT);
     const steps = stepsAfter(variantSteps(CEREMONY_VARIANT), CEREMONY_COMPLETE_STEP) ?? [];
     playSteps(player, MAIN_CRAB_END_NPC_ID, steps.filter((step) => step.id !== COLLECTION_HINT_STEP && (found || step.id !== COLLECTION_FOUND_STEP)));
+  }
+
+  /** The scroll closed another way (Escape, a walk): the same as its close button. */
+  function completionScrollGone(event) {
+    if (event.interfaceId === COMPLETION_SCROLL_GROUP) wakeUp(event);
   }
 
   // ==========================================================================
@@ -2279,6 +2288,7 @@ module.exports = function registerCrabQuestQuest(api) {
   }
 
   function grantReward(player) {
+    asleep.add(player);
     player.getSkillManager().addExperiences(Skill.SAILING, 10000);
     player.getSkillManager().addExperiences(Skill.FISHING, 3000);
   }
@@ -2346,6 +2356,7 @@ module.exports = function registerCrabQuestQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("player:emote", handleEmote);
   api.onCustomEvent("quest:completed-scroll-closed", wakeUp);
+  api.onCustomEvent("interface:closed", completionScrollGone);
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(handleItemOnItem);

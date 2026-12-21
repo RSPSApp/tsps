@@ -65,12 +65,18 @@ function standardChance(energy) {
   return Math.max(0, Math.min(1, energy / Shared.MAX_ENERGY)) ** STANDARD_FALLOFF;
 }
 
-function standardAttack(player) {
+function standardAttack(player, ctx) {
   player.__wintertodtColdAt = player.__wintertodtTick;
-  // rsprox_transcripts/233/03254 and 03262 (53 times): spam. Shrapnel stays a game message, as recorded.
-  Warmth.hurt(player, "standard", COLD_MESSAGE, { spam: true });
+  // rsprox_transcripts/233/03254 and 03262 (53 times) + rev 241-243 captures (10/10 across 5 recordings):
+  // spam message and fletch/feed interruption on tick +0, warmth deduction + hitsplat on tick +1.
+  Shared.spam(player, COLD_MESSAGE);
   const action = Shared.actionOf(player);
   if (action === "fletch" || action?.startsWith("feed")) Shared.stopAction(player);
+  Shared.later(player, 1, () => {
+    if (ctx && (!ctx.isActive() || !ctx.players().includes(player))) return;
+    if (!Shared.inZone(Shared.PRISON_ZONE, player.getLocation())) return;
+    Warmth.hurt(player, "standard", null);
+  });
 }
 
 // ------------------------------------------------------------------ braziers and pyromancers
@@ -121,6 +127,12 @@ function largeBrazierAttack(index, ctx) {
       if (Shared.actionOf(player) === `feed:${index}`) Shared.stopAction(player);
       Warmth.hurt(player, "brazier", SHRAPNEL_MESSAGE);
     }
+    // Live (rsprox.com rev 241-243, 16/16 shatters across 7 recordings): the corner's pyromancer takes
+    // damage 1 tick after the brazier breaks.
+    Shared.later(`wintertodt-brazier-pyro-${index}`, 1, () => {
+      if (!ctx.isActive()) return;
+      Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max), { onFall: ctx.broadcast });
+    });
   });
 }
 
@@ -135,7 +147,7 @@ function pyromancerAttack(index, ctx) {
   Shared.later(`wintertodt-pyromancer-${index}`, 3, () => {
     c.pyromancerTargeted = false;
     if (!ctx.isActive()) return;
-    if (Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max))) ctx.broadcast();
+    Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max), { onFall: ctx.broadcast });
   });
 }
 
@@ -201,8 +213,9 @@ function areaAttack(target, ctx) {
       if (onTiles(player, marked)) Warmth.hurt(player, "area", AREA_MESSAGE);
     }
     Corners.state.forEach((c, index) => {
-      if (marked.some((tile) => tile.x === c.corner.pyromancer.x && tile.y === c.corner.pyromancer.y)
-        && Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max))) ctx.broadcast();
+      if (marked.some((tile) => tile.x === c.corner.pyromancer.x && tile.y === c.corner.pyromancer.y)) {
+        Corners.damagePyromancer(index, between(PYROMANCER_DAMAGE.min, PYROMANCER_DAMAGE.max), { onFall: ctx.broadcast });
+      }
     });
   });
   return true;
@@ -222,7 +235,7 @@ function tick(ctx) {
     for (const player of players) {
       const last = player.__wintertodtColdAt;
       if (last != null && last <= ticks && ticks - last < COLD_COOLDOWN) continue;
-      if (random() < standardChance(energy)) standardAttack(player);
+      if (random() < standardChance(energy)) standardAttack(player, ctx);
     }
     if (random() * Shared.MAX_ENERGY > energy) specialAttack(ctx);
   }

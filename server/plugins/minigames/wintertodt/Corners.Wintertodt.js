@@ -11,8 +11,13 @@
  */
 
 const Shared = require("./Shared.Wintertodt");
+const Effects = require("./Effects.Wintertodt");
 
 const PYROMANCER_HITPOINTS = 14;
+const PYROMANCER_HIT_SOUND_RADIUS = 10;
+const PYROMANCER_DEATH_SOUND_RADIUS = 3;
+const PYROMANCER_FALL_DELAY = 1;
+const PYROMANCER_INCAP_DELAY = 2;
 const RESUME_DELAY = { min: 2, max: 8 };
 const CHATTER_TICKS = { min: 10, max: 14 };
 const INCAPACITATED_LINES = ["Mummy!", "My flame burns low.", "We are doomed.", "I think I'm dying.", "Ugh, help me!"];
@@ -35,7 +40,9 @@ const state = Shared.CORNERS.map((corner) => ({
   corner,
   brazier: Shared.BRAZIER.UNLIT,
   pyromancerHealthy: true,
+  pyromancerFalling: false,
   pyromancerHp: PYROMANCER_HITPOINTS,
+  fallGeneration: 0,
   resumeAt: 0,
   chatterAt: 0,
   /** A Wintertodt attack is on its way to this brazier or pyromancer. */
@@ -117,28 +124,52 @@ function setBrazier(index, brazier) {
 
 /** Shows the pyromancer's health over her head: hits never take her own hitpoints. */
 function showHit(npc, damage, hp) {
-  npc?.showHitsplat?.(damage, { mine: 16, others: 17 }, { current: hp, max: PYROMANCER_HITPOINTS });
+  npc?.showHitsplat?.(damage, Shared.PYROMANCER_HIT_SPLAT, { current: hp, max: PYROMANCER_HITPOINTS });
 }
 
-/** Returns true if this hit incapacitated her. */
-function damagePyromancer(index, damage) {
+/**
+ * Damages a corner's pyromancer; returns true if this hit took her to 0 health.
+ * Live (rsprox.com rev 243 f809169e@1145-1148):
+ * - Tick +0: hit splat (clamped to remaining HP), headbar, area sound 513 (range 10).
+ * - Tick +1 (unless healed on tick +0): "Arg, it got me!", anim 7627, area sound 512 (range 3),
+ *   and HUD flips to incapacitated (`onFall`).
+ * - Tick +3 (+2 after anim 7627): transforms to Incapacitated Pyromancer (7372).
+ */
+function damagePyromancer(index, damage, { onFall } = {}) {
   const c = state[index];
-  if (!c.pyromancerHealthy) return false;
-  c.pyromancerHp = Math.max(0, c.pyromancerHp - damage);
+  if (!c.pyromancerHealthy || c.pyromancerFalling) return false;
+  const actual = Math.min(c.pyromancerHp, Math.max(0, Math.trunc(damage)));
+  c.pyromancerHp -= actual;
   const npc = pyromancerNpc(index);
-  showHit(npc, damage, c.pyromancerHp);
+  showHit(npc, actual, c.pyromancerHp);
+  Effects.areaSound(Shared.SOUND.PYROMANCER_HIT, c.corner.pyromancer, PYROMANCER_HIT_SOUND_RADIUS);
   if (c.pyromancerHp > 0) return false;
-  c.pyromancerHealthy = false;
-  roundEvents.pyromancerFell = true;
-  npc?.setNpcTransformationId(Shared.NPC.INCAPACITATED_PYROMANCER);
-  if (npc) Shared.animate(npc, Shared.ANIM.PYROMANCER_FALL);
-  say(index, "Arg, it got me!");
+  c.pyromancerFalling = true;
+  const gen = ++c.fallGeneration;
+  Shared.later(`wintertodt-pyro-fall-${index}`, PYROMANCER_FALL_DELAY, () => {
+    if (c.fallGeneration !== gen) return;
+    c.pyromancerFalling = false;
+    c.pyromancerHealthy = false;
+    roundEvents.pyromancerFell = true;
+    const fallingNpc = pyromancerNpc(index);
+    if (fallingNpc) Shared.animate(fallingNpc, Shared.ANIM.PYROMANCER_FALL);
+    say(index, "Arg, it got me!");
+    Effects.areaSound(Shared.SOUND.PYROMANCER_DEATH, c.corner.pyromancer, PYROMANCER_DEATH_SOUND_RADIUS);
+    onFall?.();
+    Shared.later(`wintertodt-pyro-incap-${index}`, PYROMANCER_INCAP_DELAY, () => {
+      if (c.fallGeneration !== gen) return;
+      pyromancerNpc(index)?.setNpcTransformationId(Shared.NPC.INCAPACITATED_PYROMANCER);
+    });
+  });
   return true;
 }
 
-function healPyromancer(index) {
+function healPyromancer(index, { showSplat = true } = {}) {
   const c = state[index];
   const wasDown = !c.pyromancerHealthy;
+  const restored = PYROMANCER_HITPOINTS - c.pyromancerHp;
+  c.fallGeneration++;
+  c.pyromancerFalling = false;
   c.pyromancerHp = PYROMANCER_HITPOINTS;
   c.pyromancerHealthy = true;
   c.resumeAt = now + random(RESUME_DELAY.min, RESUME_DELAY.max);
@@ -146,6 +177,9 @@ function healPyromancer(index) {
   if (wasDown) {
     npc?.setNpcTransformationId(Shared.NPC.PYROMANCER);
     if (npc) Shared.animate(npc, -1);
+  }
+  if (showSplat && restored > 0) {
+    npc?.showHitsplat?.(restored, Shared.PYROMANCER_HEAL_SPLAT, { current: PYROMANCER_HITPOINTS, max: PYROMANCER_HITPOINTS });
   }
 }
 
@@ -155,7 +189,11 @@ function resetAll() {
     c.brazierTargeted = false;
     c.pyromancerTargeted = false;
     setObject(Shared.OBJECT.BRAZIER_UNLIT, c.corner.brazier);
-    if (!c.pyromancerHealthy) healPyromancer(index);
+    if (!c.pyromancerHealthy || c.pyromancerFalling || c.pyromancerHp < PYROMANCER_HITPOINTS) {
+      healPyromancer(index, { showSplat: false });
+    } else {
+      c.fallGeneration++;
+    }
     c.pyromancerHp = PYROMANCER_HITPOINTS;
   });
   roundEvents.pyromancerFell = false;
@@ -164,7 +202,7 @@ function resetAll() {
 
 function chatter(index) {
   const c = state[index];
-  if (now < c.chatterAt) return;
+  if (c.pyromancerFalling || now < c.chatterAt) return;
   if (!c.pyromancerHealthy) {
     say(index, INCAPACITATED_LINES[Math.floor(Math.random() * INCAPACITATED_LINES.length)]);
     return;

@@ -81,7 +81,9 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const LEELA_GIVES_KEY = "NVdPNU";
   const LEELA_GIVES_REPLACEMENT_KEY = "QWXeY9";
   const OSMAN_TAKES_IMPRINT = "3VGxE9";
-  const NED_GIVES_WIG = "PNcI7G";
+  // The wig hand-over on Prince Ali Rescue's Ned page, on his post-quest page and on the two Dragon Slayer I Ned
+  // pages that offer the request; every copy of the conversation has its own step id.
+  const NED_GIVES_WIG = new Set(["PNcI7G", "TtiBoa", "CKwuUH", "3YHz-z"]);
   const AGGIE_TAKES_INGREDIENTS = "NxwQUL";
   const AGGIE_GIVES_PASTE = "pJjbEz";
   const KELI_TAKES_IMPRINT = "yhHGpM";
@@ -320,6 +322,9 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     const value = String(text).toLowerCase();
     const stage = quest.getStage(player);
 
+    // Ned's menus offer the wig request only while this quest still needs it (rsprox 900240).
+    if (value.includes("needs a wig for prince ali rescue")) return npcId === NED_NPC_ID && nedVariant(player, stage) !== null;
+
     if (OSMAN_NPC_IDS.has(npcId)) {
       if (value.includes("has the key imprint but no bronze bar")) {
         return held(player, KEY_PRINT_ITEM_ID) && !held(player, BRONZE_BAR_ITEM_ID);
@@ -526,7 +531,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       return;
     }
 
-    if (stepId === NED_GIVES_WIG) {
+    if (NED_GIVES_WIG.has(stepId)) {
       if (!held(player, BALL_OF_WOOL_ITEM_ID, 3)) return;
       player.getInventory().deleteNumber(BALL_OF_WOOL_ITEM_ID, 3);
       player.getInventory().adds(GREY_WIG_ITEM_ID, 1);

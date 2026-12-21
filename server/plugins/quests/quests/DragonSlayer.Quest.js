@@ -654,10 +654,12 @@ module.exports = function registerDragonSlayerQuest(api) {
       // Completed Dragon Slayer: Prince Ali's wig request first, else Ned's post-quest page
       // (rsprox 1718, 1000148, 1000359 open there, with the wool-for-rope option).
       // Draynor Ned only: the page's hand-ins are keyed to him, not Captain Ned.
-      if (stage >= STAGE_COMPLETE) return npcId !== NpcIdentifiers.NED || princeNeedsWig(player) ? null : { page: NED_PAGE, variant: "standard-dialogue-after-completion-of-dragon-slayer-i" };
-      // An active Prince Ali wig request outranks DS land dialogue. DS keeps only the
+      // The page carries the wig request itself, shown while Prince Ali Rescue still needs it (rsprox 900240).
+      if (stage >= STAGE_COMPLETE) return npcId !== NpcIdentifiers.NED ? null : { page: NED_PAGE, variant: "standard-dialogue-after-completion-of-dragon-slayer-i" };
+      // Until the map is handed in, the DS pages carry the wig request themselves (rsprox 921038). From
+      // the ready stage on, an active Prince Ali wig request outranks DS land dialogue; DS keeps only the
       // on-ship departure window so its voyage cannot be blocked by the other quest.
-      if (princeNeedsWig(player) && !(stage === STAGE_NED_READY && onNedShip(player))) return null;
+      if (princeNeedsWig(player) && stage >= STAGE_NED_READY && !(stage === STAGE_NED_READY && onNedShip(player))) return null;
       if (stage === STAGE_CRANDOR) {
         return { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-after-reaching-crandor" };
       }

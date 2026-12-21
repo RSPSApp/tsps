@@ -3,15 +3,30 @@ import { textTemplateValueEnd } from "./textTemplateValueEnd";
 
 /** Revision 243's conditional labels; cache expressions are data, never JavaScript. */
 export function resolveConditionalTextTemplates(text: string): string {
-    const values = new Map<string, boolean | bigint | string>();
+    // A name may be defined more than once (the skill tooltip, script 395, defines int_0 twice):
+    // a condition reads the closest definition before it, or the first one after it if none.
+    const definitions: { name: string; at: number; value: boolean | bigint | string }[] = [];
     for (const match of text.matchAll(/<((?:bool|int|long)[a-z0-9_]+)=([^<>]*)>/gi)) {
-        values.set(match[1].toLowerCase(), match[1].startsWith("bool") ? match[2] === "1" : parseNumericTemplateValue(match[1], match[2]));
+        definitions.push({ name: match[1].toLowerCase(), at: match.index!, value: match[1].startsWith("bool") ? match[2] === "1" : parseNumericTemplateValue(match[1], match[2]) });
     }
     for (const match of text.matchAll(/<(str[a-z0-9_]+)=/gi)) {
         const from = match.index! + match[0].length;
         const end = textTemplateValueEnd(text, from);
-        if (end >= 0) values.set(match[1].toLowerCase(), text.slice(from, end));
+        if (end >= 0) definitions.push({ name: match[1].toLowerCase(), at: match.index!, value: text.slice(from, end) });
     }
+    definitions.sort((a, b) => a.at - b.at);
+    let position = 0;
+    const values = {
+        get(name: string): boolean | bigint | string | undefined {
+            let before: boolean | bigint | string | undefined, after: boolean | bigint | string | undefined;
+            for (const definition of definitions) {
+                if (definition.name !== name) continue;
+                if (definition.at < position) before = definition.value;
+                else if (after === undefined) after = definition.value;
+            }
+            return before ?? after;
+        },
+    };
     const constants = new Map<string, bigint>([
         ["max_int", 2147483647n], ["min_int", -2147483648n],
         ["max_long", 9223372036854775807n], ["min_long", -9223372036854775808n],
@@ -66,6 +81,7 @@ export function resolveConditionalTextTemplates(text: string): string {
         out += text.slice(cursor, start);
         const fields = text.slice(start + 1, end).split(",");
         // The native formatter requires four comma fields, including 'cond'.
+        position = start;
         if (fields.length === 4) out += fields[condition(fields[1]) ? 2 : 3];
         cursor = end + 1;
     }

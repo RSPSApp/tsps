@@ -34,3 +34,7 @@ test("sibling conditional labels do not share variables or leave markup delimite
     assert.equal(resolveTextTemplates("<bool_m=0><cond,!bool_m,Press,Tap> to <cond,!bool_m,play,play>"), "Press to play");
     assert.equal(resolveTextTemplates("<cond,bool_m,YES,NO>"), "NO");
 });
+test("a condition reads the closest definition before it when a name is defined twice", () => {
+    assert.equal(resolveTextTemplates("<int_0=5><cond,int_0>3,Big,Small>|<int_0=1><cond,int_0>3,Big,Small>"), "Big|Small");
+    assert.equal(resolveTextTemplates("<cond,int_0>3,Big,Small><int_0=5>"), "Big");
+});

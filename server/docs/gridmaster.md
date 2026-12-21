@@ -46,6 +46,12 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
   the grid interface (`::grid` or the minimap orb), its Claim and Complete Tutorial buttons, row and
   column rewards, the tile banner, and the claim flow (bank for items, a warning for quests, which complete with their prerequisites from the cache's quest table).
+- **Closing the grid**: its X is child 11 of `bingo_overlay:frame` (926:3), made by the cache's
+  steelborder script 228, and live enables only OP1 on that slot (rsprox 3275). Esc sends no
+  IF_CLOSE while the grid is in the floater (script 2068); with "Esc closes the current interface"
+  on, the X's own onKey (script 8184) triggers its Close op, which the client sends as a click on
+  926:3 sub 11. The grid's onLoad (8093) also triggers Close on a throwaway slot 0 of the frame
+  when it opens; that slot has no op enabled, so it never reaches the server.
 - **Tiles**: 48 complete from game events through the league task engine
   (`data/tile-triggers.json`); the 49th is the tutorial.
 - **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed

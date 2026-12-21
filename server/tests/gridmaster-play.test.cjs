@@ -419,7 +419,7 @@ test("the masteries' effects apply to a Grid Master character at the tier set", 
   assert.equal(Masteries.isEchoes(player), false, "no points or tree");
 });
 
-test("the grid's X (the client's IF_CLOSE) closes the open grid, and does nothing when it is not open", () => {
+test("a close request (IF_CLOSE) closes the open grid, and does nothing when it is not open", () => {
   const player = makePlayer();
   const shut = () => {
     const event = { player, handled: false };
@@ -438,7 +438,7 @@ test("opening the grid enables its X (926:3, child 11), and a click on it closes
   const player = makePlayer();
   Grid.sync(player);
   hooks.commands.get('grid')({ player, parts: ['grid'] });
-  assert.deepEqual(player.sent.flags.find(([uid]) => uid === ((926 << 16) | 3)), [(926 << 16) | 3, 11, 11, 1]);
+  assert.deepEqual(player.sent.flags.find(([uid]) => uid === ((926 << 16) | 3)), [(926 << 16) | 3, 11, 11, 1 << 1], "OP1 on the X only, as live (rsprox 3275)");
   const event = { player, buttonId: (926 << 16) | 3, scriptTrigger: false, handled: false };
   Grid.gridTrigger(event);
   assert.equal(event.handled, true);

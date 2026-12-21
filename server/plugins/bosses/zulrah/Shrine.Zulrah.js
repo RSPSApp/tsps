@@ -23,8 +23,9 @@ const Access = require("./Access.Zulrah");
 const CombatAchievements = require("./CombatAchievements.Zulrah");
 const Fight = require("./Fight.Zulrah");
 const { MeleeSnakeling, MagicSnakeling } = require("./Hazards.Zulrah");
-const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
+const { takeLost, UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { isPouch } = require("../../items/runepouch/Common.RunePouch");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const DAMAGE_CAP = 50;
@@ -295,10 +296,29 @@ function holdForPriestess(event) {
   event.handled = true;
 }
 
-/** A looting bag's contents and the like, which holdForPriestess never sees. They come last, the Wiki's order. */
-function holdExtras(event) {
-  if (!diesAtShrine(event.player)) return;
-  for (const item of takeExtras(event)) hold(event.player, item);
+/** What holdForPriestess never sees: untradeables (rsprox 1161 has a fire cape and a rune pouch), a looting bag's contents and the like. */
+function holdTheRest(event) {
+  const { player } = event;
+  if (!diesAtShrine(player)) return;
+  const rest = takeLost(event);
+  for (const item of rest) hold(player, item);
+  if (rest.length > 0) inHandingOrder(player, event);
+}
+
+/** The Wiki's order for handing back: the rune pouch, the inventory, what was worn, then the looting bag's contents. */
+function inHandingOrder(player, { layout }) {
+  if (!layout) return;
+  const held = heldItems(player);
+  const slots = [...layout.inventory, ...layout.equipment];
+  const place = (id) => {
+    const slot = slots.indexOf(id);
+    if (slot < 0) return slots.length;
+    slots[slot] = -1;
+    return isPouch(new (Shared.core().Item)(id)) ? -1 : slot;
+  };
+  const placed = held.items.map((entry) => ({ entry, at: place(entry[0]) }));
+  held.items = placed.sort((a, b) => a.at - b.at).map(({ entry }) => entry);
+  player.setAttribute(Shared.ATTR.RETRIEVAL, held);
 }
 
 function diesAtShrine(player) {
@@ -545,9 +565,10 @@ module.exports = function registerZulrahShrine(api) {
   api.onNpcHitModify(capDamage);
   api.onCanAttack(onlyWhenSurfaced);
   api.onPlayerDeathItemDrop(holdForPriestess);
-  api.onPlayerDeathDrops(holdExtras);
+  api.onPlayerDeathDrops(holdTheRest);
   api.onPlayerDeath(announceHeld);
   api.onCustomEvent("player:died", loseUnclaimed);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => player.setAttribute(Shared.ATTR.RETRIEVAL, null));
 };
 
 module.exports.board = board;

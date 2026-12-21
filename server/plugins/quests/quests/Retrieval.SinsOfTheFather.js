@@ -8,6 +8,7 @@
  * Wiki's quick guide says; nothing here covers them.
  */
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const HELD_ATTRIBUTE = "sins-of-the-father:veliaf-items";
 const OWNER = "veliaf";
@@ -219,6 +220,7 @@ module.exports = function createSinsRetrieval(api, { cutscenes, inCastle, play, 
   api.onInterfaceActionButton(component.button, button);
   api.onInterfaceActionButton(component.items, clickItem);
   api.onCustomEvent("npc-dialogue:action", openFromTalk);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => setHeld(player, null));
   api.onCustomEvent("item-retrieval:items", retrievalItems);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
 

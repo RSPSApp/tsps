@@ -8,7 +8,7 @@
  */
 const Common = require("./Common.Nightmare");
 const Dream = require("./Dream.Nightmare");
-const { takeExtras } = require("../../world/gravestones/Extras.Gravestones");
+const { takeLost, UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const HOLDERS = { shura: "Shura", senga: "Sister Senga" };
 
@@ -65,7 +65,8 @@ function keep(player, dream, item) {
 
 /**
  * Once per death, also when it loses nothing: an unsafe death with no items still loses the held lot. In a dream the
- * keeper also takes a looting bag's contents and the like, which `hold` never sees.
+ * keeper also takes what `hold` never sees: untradeables (rsprox 1148 has a fire cape and a rune pouch at Sister
+ * Senga), a looting bag's contents and the like.
  */
 function deathDrops(event) {
   const { player } = event;
@@ -73,7 +74,7 @@ function deathDrops(event) {
   const dream = Dream.dreamOf(player);
   if (!dream) return;
   heldDeath.set(player, event.location);
-  for (const item of takeExtras(event)) keep(player, dream, item);
+  for (const item of takeLost(event)) keep(player, dream, item);
 }
 
 /** Said once the player wakes by the Pool (Dream.Nightmare). */
@@ -284,6 +285,7 @@ function attachRetrieval(api) {
   COMPONENT.mainModal = CacheDefinitions.getComponentId("toplevel_osrs_stretch:mainmodal");
   VARP.if1 = CacheDefinitions.getVarpId("if1");
   VARP.if2 = CacheDefinitions.getVarpId("if2");
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => loseHeld(player, null));
   api.onCustomEvent("item-retrieval:items", retrievalItems);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   api.persistAttribute(Common.HELD_ITEMS_ATTRIBUTE);

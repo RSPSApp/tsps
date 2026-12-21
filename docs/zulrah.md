@@ -188,8 +188,8 @@ Near-Reality's tables were checked against the Wiki and corrected:
 
 **Held items:**
 - What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra." (Near-Reality).
-- A looting bag's contents and a charged bracelet of ethereum are held too, after the rest (the Wiki's order puts the bag last).
-- What is kept on death is kept as usual. Untradeables lost anyway stay lost.
+- A looting bag's contents and a charged bracelet of ethereum are held too.
+- What is kept on death is kept as usual. Untradeables go to her with the rest (rsprox 237/1161 lists a fire cape and a rune pouch), and she hands back in the Wiki's order: the rune pouch, the inventory, what was worn, the looting bag's contents.
 
 **Talk-to** while she holds items: "You left some stuff at Zulrah's shrine when you left earlier." (Near-Reality), then the same as Collect. Otherwise her Wiki transcript plays.
 

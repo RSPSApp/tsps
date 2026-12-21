@@ -7,6 +7,7 @@
  */
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 /** Ticks after the death for the line: once the player is back on their feet. */
 const MESSAGE_TICKS = 8;
@@ -50,6 +51,10 @@ function deathDrops(event) {
   }
   if (Game.gameOf(player)) return;
   if (stored(player)) player.setAttribute(Common.data.attributes.stored, null);
+}
+
+function retrievalItems(request) {
+  for (const { id, amount } of stored(request.player) ?? []) request.items.push({ itemId: id, amount });
 }
 
 /** Retrieve (Pete's op 5, or asking him): 150 Numulite from the pack, else from what he holds. */
@@ -106,6 +111,8 @@ function wipeForGroupIronman({ player, lost }) {
 
 function attachRetrieval(api) {
   api.persistAttribute(Common.data.attributes.stored);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => player.setAttribute(Common.data.attributes.stored, null));
+  api.onCustomEvent("item-retrieval:items", retrievalItems);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   api.onPlayerBeforeDeath(beforeDeath);
   api.onPlayerDeathDrops(deathDrops);

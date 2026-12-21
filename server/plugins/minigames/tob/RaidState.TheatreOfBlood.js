@@ -21,6 +21,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const { ROOMS, VARBIT, SCRIPT, INTERFACE } = Shared;
 
@@ -728,10 +729,20 @@ class Raid {
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
     // for the rest of the party (Wiki: "drop instantly on death so other players can use it").
     room.onMemberDied?.(player, member);
+    this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.fade(player, 255, "If your party survives the wave, you will respawn.");
     this.jail(player, room);
     this.checkWipe();
+  }
+
+  /**
+   * Wiki (Theatre of Blood, Death mechanics): "Dying in the Theatre of Blood causes the contents of an Item Retrieval
+   * Service to be lost", whether or not the party goes on. Entry Mode's attempts are unlimited, and no source has one
+   * of its deaths lose anything.
+   */
+  loseRetrievals(player) {
+    if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
   /** Captured: "You have died. Death count: N." and "<name> has died. Death count: N." */
@@ -939,6 +950,7 @@ class Raid {
     const room = this.room;
     if (away.fight && room?.isStarted()) {
       this.member(player).roomKey = room.key;
+      this.loseRetrievals(player); // a logout in a fight is a death
       this.jail(player, room);
       // Finishing logging in lifts movement blocks, so the jail takes hold again a tick on.
       Shared.later(player, 1, () => {

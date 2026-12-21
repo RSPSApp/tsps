@@ -14,6 +14,7 @@
  */
 
 const Shared = require("./Shared.TheatreOfBlood");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const ATTR_STORED = "tob:retrieval";
@@ -69,8 +70,15 @@ function storeAfterWipe(player, { free = false } = {}) {
   }
   Shared.api().getBonusManager().update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+  // Dying here loses what every service held, this chest's last lot too (Wiki, Theatre of Blood, Death mechanics).
+  Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   setLot(player, { items: stored, paid: free });
   return stored;
+}
+
+/** Any unsafe death loses what the chest holds. A raid's own deaths keep their items until it fails, so none is this one's. */
+function lose({ player }) {
+  if (lotOf(player)) setLot(player, null);
 }
 
 function isOpen(player) {
@@ -203,6 +211,8 @@ module.exports = function registerTheatreRetrieval(api) {
   VARP.if1 = CacheDefinitions.getVarpId("if1");
   VARP.if2 = CacheDefinitions.getVarpId("if2");
   api.persistAttribute(ATTR_STORED);
+  api.onPlayerDeathDrops(lose);
+  api.onCustomEvent(UNSAFE_DEATH_EVENT, lose);
   api.onCustomEvent("item-retrieval:items", retrievalItems);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   Shared.onObject(api, Shared.OBJECT.RETRIEVAL_CHEST, searchChest);

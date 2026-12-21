@@ -257,6 +257,7 @@ const PLACES = [
   }, null],
   ["Phantom Muspah", [2909, 10319], (p) => require("../plugins/bosses/phantommuspah/Lair.PhantomMuspah").enter(p), null],
   ["Doom of Mokhaiotl", [1313, 9555], (p) => require("../plugins/bosses/doom/Run.DoomOfMokhaiotl").start(p), [1313, 9555, 0]],
+  ["Yama", [1440, 10080], (p) => require("../plugins/bosses/yama/Domain.Yama").enter(p), [1439, 10076, 0]],
   ["Fortis Colosseum", [1804, 9508], (p) => require("../plugins/minigames/colosseum/Run.Colosseum").start(p), [1804, 9508, 0]],
 ];
 
@@ -479,11 +480,6 @@ test("Scurrius' shared lair and a Moons of Peril arena: an Ultimate Ironman's pi
 // ---------------------------------------------------------------- item retrieval services
 
 const attribute = (key) => (player) => player.getAttribute(key)?.items ?? [];
-const voiceOfYama = (player) => {
-  const npc = core.NPC.create(require("../plugins/bosses/yama/Common.Yama").data.npcs.voiceVariants[0], player.getLocation().clone());
-  const definition = npc.getDefinition();
-  PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
-};
 /** The shared interface's button: pays, then takes what fits. */
 const button = (open) => (player) => {
   open(player);
@@ -516,7 +512,7 @@ const nexChest = (player) => {
 };
 const farm = (player) => require("../plugins/skills/farming/Patches.Farming").farmFor(player);
 
-/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee (null: by value)] */
+/** [service, where the player starts, how they get in, what it holds, how it is claimed, its fee] */
 const RETRIEVALS = [
   ["Vorkath", [2272, 4065], (p) => {
     const Vorkath = require("../plugins/bosses/vorkath/Area.Vorkath");
@@ -529,7 +525,7 @@ const RETRIEVALS = [
   ["Zulrah", [2213, 3056], (p) => require("../plugins/bosses/zulrah/Fight.Zulrah").start(p, {}),
     (p) => attribute(require("../plugins/bosses/zulrah/Shared.Zulrah").ATTR.RETRIEVAL)(p),
     (p) => {
-      const collect = (player) => require("../plugins/bosses/zulrah/Shrine.Zulrah").collect({ player });
+      const collect = (player) => require("../plugins/bosses/zulrah/Retrieval.Zulrah").collect({ player });
       (p.getAttribute("ironman:mode") === "ultimate" ? collect : button(collect))(p);
     }, 0],
   ["The Nightmare", [3808, 9755, 1], dream(false), (p) => attribute(require("../plugins/bosses/nightmare/Common.Nightmare").HELD_ITEMS_ATTRIBUTE)(p),
@@ -554,8 +550,6 @@ const RETRIEVALS = [
         definition: { getName: () => "Arno", getActions: () => ["Talk-to", "Collect"] }, clickType: 2 });
     } finally { Patches.choose = choose; }
   }, 25000],
-  ["Yama", [1440, 10080], (p) => require("../plugins/bosses/yama/Domain.Yama").enter(p),
-    (p) => attribute(require("../plugins/bosses/yama/Common.Yama").HELD_ITEMS_ATTRIBUTE)(p), voiceOfYama, null],
   ["the Mimic", [1646, 3578, 1], (p) => {
     p.getInventory().add(new core.Item(core.ItemIdentifiers.MIMIC, 1), false);
     require("../plugins/bosses/mimic/Lair.Mimic").enterArena(p);
@@ -639,7 +633,7 @@ const everything = (player) => {
   for (let slot = 1; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(WHIP, 1));
 };
 
-for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori", "Yama", "the Alchemical Hydra", "the Grotesque Guardians"]) {
+for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori", "the Alchemical Hydra", "the Grotesque Guardians"]) {
   test(`${name}: a lot bigger than an inventory is paid for once and claimed in parts`, (t) => {
     questsDone(t);
     const [, start, enter, held, claim, fee] = service(name);
@@ -651,7 +645,7 @@ for (const name of ["Nex", "Zulrah", "The Nightmare", "Hespori", "Yama", "the Al
     claim(again);
     const first = holds(again);
     const paid = 1_000_000 - first[COINS];
-    if (fee !== null) assert.equal(paid, fee);
+    assert.equal(paid, fee);
     assert.equal(again.getInventory().getFreeSlots(), 0);
     again = reload(t, again, start);
     claim(again);

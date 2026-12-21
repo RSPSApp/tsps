@@ -121,7 +121,7 @@ function kill(raid, player) {
 
 const tile = (player) => Shared.tileOf(player);
 const carried = (player) => count(player.getInventory().getValidItems().map((item) => [item.getId(), item.getAmount()]));
-const chest = (player) => count(Retrieval.storedOf(player).map(({ id, amount }) => [id, amount]));
+const chest = (player) => count((Retrieval.held(player)?.items ?? []).map(({ id, amount }) => [id, amount]));
 function count(entries) {
   const total = {};
   for (const [id, amount] of entries) if (LOAD[id]) total[id] = (total[id] ?? 0) + amount;
@@ -174,7 +174,7 @@ for (const mode of MODES) {
       const back = comeBack(name);
       assertOutside(back, { stored: true }, `died: ${died}`);
       assert.equal(nex(back), lost);
-      assert.equal(!!Retrieval.lotOf(back).paid, mode === "entry", "the fee, Entry Mode's none");
+      assert.equal(!!Retrieval.held(back).paid, mode === "entry", "the fee, Entry Mode's none");
     }
   });
 
@@ -413,7 +413,7 @@ test("an escape crystal works at a logout for a living member", async (t) => {
   const lost = comeBack(names[2]);
   assertOutside(lost, { stored: true }, "dead");
   assert.equal(has(lost), 0);
-  assert.equal(Retrieval.storedOf(lost).some(({ id }) => id === CRYSTAL), true, "in the chest too");
+  assert.equal((Retrieval.held(lost)?.items ?? []).some(({ id }) => id === CRYSTAL), true, "in the chest too");
 });
 
 test("a dead member with an escape crystal out at any tick of a wipe has their items in the chest", async (t) => {

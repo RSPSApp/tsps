@@ -2371,7 +2371,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   blisterwood = require("./Blisterwood.SinsOfTheFather")(api, { stageOf, advance, held, give, field, setField });
   vanstrom = require("./Vanstrom.SinsOfTheFather")(api, { cutscenes, stageOf, advance, STAGE });
   retrieval = require("./Retrieval.SinsOfTheFather")(api, {
-    cutscenes, inCastle: (player) => castle.inCastle(player), play, veliafIds: VELIAF_IDS,
+    inCastle: (player) => castle.inCastle(player), play, veliafIds: VELIAF_IDS,
   });
   hideout = require("./Hideout.SinsOfTheFather")(api, {
     cutscenes, play, complete: (player) => { if (!quest.isComplete(player)) quest.complete(player); },

@@ -24,7 +24,7 @@ const Shrine = require('../plugins/bosses/zulrah/Shrine.Zulrah');
 const Access = require('../plugins/bosses/zulrah/Access.Zulrah');
 const NpcDrops = require('../plugins/npcs/NpcDrops.plugin');
 
-const hooks = { objects: {}, npcs: {}, prompts: [], custom: {}, attack: [], drops: [], death: [], npcDeath: [], emitted: [], questStages: new Map() };
+const hooks = { objects: {}, npcs: {}, prompts: [], custom: {}, attack: [], npcDeath: [], emitted: [], questStages: new Map() };
 let nextIndex = 1;
 
 function fakeNpc(id, x, y) {
@@ -84,9 +84,8 @@ function fakeApi() {
     onNpcDialogueCondition: (fn) => { hooks.condition = fn; },
     onNpcHitModify() {},
     onCanAttack: (handler) => hooks.attack.push(handler),
-    onPlayerDeathItemDrop: (handler) => hooks.drops.push(handler),
     onPlayerDeathDrops() {},
-    onPlayerDeath: (handler) => hooks.death.push(handler),
+    onInterfaceActionButton() {},
     registerCommand() {},
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),
     spawnNpc: ({ id, x, y }) => fakeNpc(id, x, y),
@@ -680,93 +679,14 @@ test('a kill counts, times the fight, drops the loot under the player and leaves
   fight.end();
 });
 
-test('Zul-Gwenwynig holds what a shrine death would drop, and the boat waits until it is collected', () => {
-  const { Item } = PluginManager.getCoreApi();
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  const drop = (item, eligible = true) => {
-    const event = { player, item, dropEligible: eligible, shouldDropItems: true, handled: false };
-    hooks.drops.forEach((handler) => handler(event));
-    return event.handled;
-  };
-  assert.equal(drop(new Item(4151, 1)), true);
-  assert.equal(drop(new Item(560, 250)), true);
-  assert.equal(drop(new Item(1, 1), false), false, 'what is lost anyway stays lost');
-  hooks.death.forEach((handler) => handler({ player }));
-  assert.match(player.messages.at(-1), /Priestess Zul-Gwenwynig has retrieved some of your items/);
-  fight.end();
-  player.location = new Location(2213, 3056, 0);
-  hooks.prompts.length = 0;
-  Shrine.quickBoard({ player });
-  assert.equal(Fight.fightOf(player), null, 'the boat refuses');
-  Shrine.collect({ player });
-  assert.equal(player.inventory.getAmount(4151), 1);
-  assert.equal(player.inventory.getAmount(560), 250);
-  assert.equal(player.getAttribute(Shared.ATTR.RETRIEVAL), null);
-});
-
-test('after 50 kills reclaiming costs 100,000 coins; dying elsewhere first loses the items', () => {
-  const { Item } = PluginManager.getCoreApi();
+// Her service itself is in hydra-guardians-retrieval.test.cjs and retrieval-service-gaps.test.cjs, with the real engine.
+test('the boat waits while Zul-Gwenwynig holds items', () => {
   const player = fakePlayer();
-  player.setAttribute(Shared.ATTR.KILLS, 50);
+  player.setAttribute('zulrah:access', 3);
   player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[4151, 1]], paid: false });
-  Shrine.collect({ player });
-  assert.equal(player.inventory.getAmount(4151), 0, 'no coins, no items');
-  player.inventory.add(new Item(995, 150000));
-  Shrine.collect({ player });
-  assert.equal(player.inventory.getAmount(4151), 1);
-  assert.equal(player.inventory.getAmount(995), 50000);
-  player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[4151, 1]], paid: false });
-  hooks.drops.forEach((handler) => handler({ player, item: new Item(995, 1), dropEligible: true, shouldDropItems: true, handled: false }));
-  assert.equal(player.getAttribute(Shared.ATTR.RETRIEVAL), null, 'an unsafe death elsewhere loses them');
-});
-
-test('a second shrine death before collecting loses the first death items (Wiki: permanently lost); one death items gather', () => {
-  const { Item } = PluginManager.getCoreApi();
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[11802, 1]], paid: false }); // from an earlier death
-  for (const item of [new Item(4151, 1), new Item(560, 250)]) {
-    hooks.drops.forEach((handler) => handler({ player, item, dropEligible: true, shouldDropItems: true, handled: false }));
-  }
-  assert.deepEqual(player.getAttribute(Shared.ATTR.RETRIEVAL).items, [[4151, 1], [560, 250]], 'only this death items');
-  fight.end();
-});
-
-// Wiki (Zulrah): held items are "permanently lost if the player dies an unsafe death before reclaiming them". A death
-// with nothing to drop never reaches the item-drop hook, so the hold from an earlier death survived it.
-test('an unsafe death with nothing to drop still loses what she held; a safe one keeps it', () => {
-  const died = (player, itemsLost) => {
-    hooks.death.forEach((handler) => handler({ player, itemsLost, handled: false }));
-    (hooks.custom['player:died'] ?? []).forEach((handler) => handler({ player, itemsLost }));
-  };
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[11802, 1]], paid: false }); // from an earlier death
-  const before = player.messages.length;
-  died(player, true); // at the shrine, empty-handed
-  assert.equal(player.getAttribute(Shared.ATTR.RETRIEVAL), null, 'lost at the shrine');
-  assert.equal(player.messages.slice(before).some((m) => /has retrieved some of your items/.test(m)), false, 'nothing new announced');
-  fight.end();
-
-  const elsewhere = fakePlayer();
-  elsewhere.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[4151, 1]], paid: false });
-  died(elsewhere, false); // a safe death (a minigame)
-  assert.deepEqual(elsewhere.getAttribute(Shared.ATTR.RETRIEVAL).items, [[4151, 1]], 'a safe death keeps them');
-  died(elsewhere, true); // an unsafe one elsewhere, empty-handed
-  assert.equal(elsewhere.getAttribute(Shared.ATTR.RETRIEVAL), null, 'lost elsewhere');
-});
-
-test("a shrine death's own items stay held through the death that took them", () => {
-  const { Item } = PluginManager.getCoreApi();
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  hooks.drops.forEach((handler) => handler({ player, item: new Item(4151, 1), dropEligible: true, shouldDropItems: true, handled: false }));
-  hooks.death.forEach((handler) => handler({ player, itemsLost: true, handled: false }));
-  (hooks.custom['player:died'] ?? []).forEach((handler) => handler({ player, itemsLost: true }));
-  assert.deepEqual(player.getAttribute(Shared.ATTR.RETRIEVAL).items, [[4151, 1]]);
-  assert.match(player.messages.at(-1), /Priestess Zul-Gwenwynig has retrieved some of your items/);
-  fight.end();
+  Shrine.quickBoard({ player });
+  ticks(3);
+  assert.equal(Fight.fightOf(player) ?? null, null, 'the boat refuses');
 });
 
 test('the boat asks first; Quick-Board goes straight to the shrine', () => {
@@ -826,6 +746,11 @@ test('Zul-Gwenwynig hands held items back on Talk-to; otherwise her transcript p
 // ------------------------------------------------------------------ drops
 
 test('Zulrah rolls its table twice a kill, and its scales always', () => {
+  // A roll can reach the location talisman, which the plugin names through its registered API.
+  NpcDrops.register({
+    core: PluginManager.getCoreApi(), getItemOnGroundManager() {}, onNpcDeath() {}, registerCommand() {}, log() {},
+    getPluginConfig: (_name, fallback) => fallback, onCustomEvent() {}, emitCustomEvent() {},
+  });
   NpcDrops.__internals.loadDrops();
   const table = NpcDrops.__internals.tablesByNpc.get(Shared.NPC.GREEN)[0];
   assert.equal(table.rolls, 2);

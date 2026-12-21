@@ -9,7 +9,8 @@
  * `item-retrieval:unsafe-death` { player }: an unsafe death that isn't the engine's own (a Theatre of Blood, Fractured
  * Archive or Gauntlet death, a Tombs of Amascut raid that failed for good). Every service loses what it holds, as `onPlayerDeathDrops` makes it do for
  * the engine's (Wiki, Items Kept on Death: "Items already in any Item Retrieval Service anywhere in Gielinor are deleted
- * upon any unsafe death"). Yama's Voice doesn't answer it: live has a grave there, which another death leaves alone.
+ * upon any unsafe death"). Yama's Voice isn't a service and doesn't answer it: it only
+ * gives back what older saves left with it, which no death takes.
  */
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
 const UNSAFE_DEATH_EVENT = "item-retrieval:unsafe-death";
@@ -35,4 +36,4 @@ function takeLost(event) {
   return [...items.splice(0), ...untradeables.splice(0), ...extras];
 }
 
-module.exports = { takeExtras, takeLost, UNSAFE_DEATH_EVENT };
+module.exports = { takeLost, UNSAFE_DEATH_EVENT };

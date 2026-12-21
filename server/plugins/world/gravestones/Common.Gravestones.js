@@ -179,9 +179,9 @@ function sendInventory(player, invId, capacity, records) {
   player.getPacketSender().sendInventory(invId, capacity, records.map(({ id, amount }) => ({ id, amount })));
 }
 
-/** Whether the player's inventory can take `entry` whole. */
-function fits(player, entry) {
-  return player.getInventory().getAddableAmount(toItem(entry)) >= entry.amount;
+/** How many of `entry` the player's inventory can take. */
+function room(player, entry) {
+  return Math.min(entry.amount, player.getInventory().getAddableAmount(toItem(entry)));
 }
 
 /** The ironman mode, through the Ironman plugin; null for a normal account. */
@@ -193,7 +193,7 @@ function ironmanMode(player) {
 
 module.exports = {
   bind, api, core, interfaceId, getVarbit, setVarbit, cycle, later, sound, formatCoins,
-  record, toItem, sameStack, value, definition, isSupply, stack, sendInventory, fits, ironmanMode,
+  record, toItem, sameStack, value, definition, isSupply, stack, sendInventory, room, ironmanMode,
   VARBIT, VARP, COMPONENT, HUD_COMPONENTS, GRAVE_INV, GRAVE_SLOTS, OFFICE_INV, OFFICE_SLOTS,
   TRANSMIT_DATA_SCRIPT, FLOATER_UID, OVERLAY, OP1, OP10, DEPTH2, COINS, MAX_STACK,
 };

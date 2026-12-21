@@ -15,7 +15,8 @@ const WHIP = 4151; // tradeable: lost
 const RANGER_BOOTS = 2577; // kept, as the test below says
 const lost = (id) => id === WHIP;
 
-const Zulrah = require("../plugins/bosses/zulrah/Shrine.Zulrah");
+const Shrine = require("../plugins/bosses/zulrah/Shrine.Zulrah");
+const Zulrah = require("../plugins/bosses/zulrah/Retrieval.Zulrah");
 const ZulrahShared = require("../plugins/bosses/zulrah/Shared.Zulrah");
 const Nightmare = require("../plugins/bosses/nightmare/Retrieval.Nightmare");
 const NightmareCommon = require("../plugins/bosses/nightmare/Common.Nightmare");
@@ -51,7 +52,7 @@ before(async () => {
   require("../plugins/skills/farming/Core.Farming").init({ core });
   Patches = require("../plugins/skills/farming/Patches.Farming");
   Hespori = require("../plugins/skills/farming/Hespori.Farming");
-  for (const attach of [Nightmare.attachRetrieval, Yama.attachVoice, Vorkath.attach, Mimic.attach, Zulrah, Tombs, Theatre, Pete.attachRetrieval, (api) => Patches.attach(api)]) {
+  for (const attach of [Nightmare.attachRetrieval, Yama.attachVoice, Vorkath.attach, Mimic.attach, Shrine, Tombs, Theatre, Pete.attachRetrieval, (api) => Patches.attach(api)]) {
     try {
       attach(stubApi());
     } catch {
@@ -99,7 +100,7 @@ test("the Tombs of Amascut chest's unpaid fee is the fee for what the wipe leave
   assert.equal(player.getAttribute(Tombs.ATTR_STORED).fee, 500, "a paid one stays paid");
 });
 
-test("[id, amount, meta] stores: Zulrah's priestess, The Nightmare's keepers, Yama's Voice", () => {
+test("[id, amount, meta] stores, as older saves have them: Zulrah's priestess, The Nightmare's keepers, Yama's Voice", () => {
   for (const [unit, attribute] of [
     [Zulrah, ZulrahShared.ATTR.RETRIEVAL],
     [Nightmare, NightmareCommon.HELD_ITEMS_ATTRIBUTE],
@@ -108,7 +109,8 @@ test("[id, amount, meta] stores: Zulrah's priestess, The Nightmare's keepers, Ya
     const player = holder();
     player.setAttribute(attribute, { items: [[WHIP, 1, null], [RANGER_BOOTS, 1, null]], paid: false });
     unit.wipeForGroupIronman({ player, lost });
-    assert.deepEqual(player.getAttribute(attribute).items, [[RANGER_BOOTS, 1, null]], attribute);
+    const left = player.getAttribute(attribute).items.filter(Boolean);
+    assert.deepEqual(left, unit === Yama ? [[RANGER_BOOTS, 1, null]] : [{ id: RANGER_BOOTS, amount: 1 }], attribute);
     assert.equal(player.getAttribute(attribute).paid, false, "the rest of the record stays");
     unit.wipeForGroupIronman({ player, lost: () => true });
     assert.equal(player.getAttribute(attribute), null, "an emptied store is cleared");

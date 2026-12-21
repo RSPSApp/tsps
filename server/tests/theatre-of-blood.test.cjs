@@ -662,7 +662,7 @@ test('a logout mid-fight is a death; logging back in rejoins the party among the
   raid.member(ann).inFight = true;
   raid.member(bob).inFight = true;
   raid.onLogout(ann);
-  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, mode: 'normal' });
+  assert.deepEqual(ann.getAttribute(Raid.ATTR_LOGOUT), { raid: raid.id, fight: true, dead: false, mode: 'normal' });
   const returning = fakePlayer('Ann3');
   returning.setAttribute(Raid.ATTR_LOGOUT, ann.getAttribute(Raid.ATTR_LOGOUT));
   returning.location = ann.location;
@@ -1269,12 +1269,12 @@ for (const change of ['starts its raid before opening', 'starts its raid after o
   });
 }
 
-for (const ending of ['disposal', 'the last member leaving', 'the last member logging out', 'the last away member being forgotten']) {
+for (const ending of ['disposal', 'the last member leaving', 'the last member logging out', 'the last member leaving with another logged out']) {
   test(`a party list blank closes up after ${ending}`, (t) => {
     const { middle, viewer } = partyListFixture(t);
     const leader = middle.leader;
     const away = fakePlayer('Away');
-    if (ending === 'the last away member being forgotten') {
+    if (ending === 'the last member leaving with another logged out') {
       middle.apply(away);
       assert.equal(middle.accept(away), true);
     }
@@ -1284,12 +1284,9 @@ for (const ending of ['disposal', 'the last member leaving', 'the last member lo
     if (ending === 'disposal') raid.dispose();
     if (ending === 'the last member leaving') raid.remove(leader);
     if (ending === 'the last member logging out') raid.onAreaLeave(leader, true);
-    if (ending === 'the last away member being forgotten') {
+    if (ending === 'the last member leaving with another logged out') {
       raid.onAreaLeave(away, true);
       raid.remove(leader);
-      assert.equal(raid.over, false);
-      assert.equal(Parties.byId(middle.id), middle);
-      raid.forget(away);
     }
     assert.equal(raid.over, true);
     assert.equal(Parties.byId(middle.id), null);

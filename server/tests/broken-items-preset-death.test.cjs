@@ -204,22 +204,29 @@ test("an Ironman killer's entry fees (Revenant Caves, wilderness boss caves) dro
   }
 });
 
-test("bot versus bot deaths do not pay repair costs, quest item coins or ring imbues", (t) => {
-  const victim = actor(t);
-  const killer = actor(t);
-  victim.p.setPlayerBot(true);
-  killer.p.setPlayerBot(true);
-  for (const [slot, id] of [I.FIRE_CAPE, I.BARROWS_GLOVES, I.RING_OF_WEALTH_I_, I.COINS, I.BLOOD_MONEY].entries()) {
-    assert.ok(id);
-    victim.inv.setItem(slot, new core.Item(id, 1));
-  }
-  victim.p.setAttribute("revenant-caves:fee-paid", true);
-  victim.p.setAttribute("wilderness-bosses:fee-paid", true);
-  victim.p.setAttribute("wilderness-bosses:fee-amount", 50000);
-  victim.p.setAttribute("wilderness-bosses:visited", true);
-  const drops = deathOwners(t, victim, killer);
-  assert.equal(drops.has(I.COINS), false);
-  assert.equal(drops.has(I.BLOOD_MONEY), false);
-  assert.equal(killer.inv.getAmount(I.COINS), 0);
-  assert.equal(killer.inv.getAmount(I.BLOOD_MONEY), 0);
+// The Bots plugin's veto on a bot killer's currency is gone (a bot kill pays as a player's does, see
+// blood-money-pvp-mode.test.cjs): a bot-versus-bot death drops exactly what the same death of two players drops.
+test("bot versus bot deaths pay the repair costs, quest item coins and carried coins as a player death does", (t) => {
+  const death = (bots) => {
+    const victim = actor(t);
+    const killer = actor(t);
+    victim.p.setPlayerBot(bots);
+    killer.p.setPlayerBot(bots);
+    for (const [slot, id] of [I.FIRE_CAPE, I.BARROWS_GLOVES, I.RING_OF_WEALTH_I_, I.COINS, I.BLOOD_MONEY].entries()) {
+      assert.ok(id);
+      victim.inv.setItem(slot, new core.Item(id, 1));
+    }
+    victim.p.setAttribute("revenant-caves:fee-paid", true);
+    victim.p.setAttribute("wilderness-bosses:fee-paid", true);
+    victim.p.setAttribute("wilderness-bosses:fee-amount", 50000);
+    victim.p.setAttribute("wilderness-bosses:visited", true);
+    const role = (name) => (name === killer.p.getUsername() ? "killer" : name === victim.p.getUsername() ? "victim" : name);
+    const drops = new Map([...deathOwners(t, victim, killer)].map(([id, owners]) => [id, owners.map(role)]));
+    return { drops, killer };
+  };
+  const players = death(false);
+  const bots = death(true);
+  assert.ok(players.drops.get(I.COINS)?.length > 1, "the repair costs and the carried coin reach the ground");
+  assert.deepEqual([...bots.drops].sort(), [...players.drops].sort());
+  assert.deepEqual([...new Set(bots.drops.get(I.COINS))], ["killer"]);
 });

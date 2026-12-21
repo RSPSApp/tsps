@@ -126,10 +126,14 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
   Master) click the door from far away and never reach it.
 - **Ours.** Each player sees their own open doorway (as the Hardwood Grove's doors, Cleanup), so two players
   never hold each other's. A second click while crossing does nothing. The step is a force movement, as the
-  Cooks' Guild door's. A teleport between the sound and the step cancels the step, and the hold on movement is
-  only released if it is still this walk's.
+  Cooks' Guild door's, run by a task of its own: a `cancelTasks(player)` from elsewhere cannot strand the hold,
+  the flag or the open doorway, which are all given back once the crossing ends however it ends. A teleport (or
+  any move) between the sound and the step cancels the step, or lands after it: the player ends where it put them.
 - **Statue.** After the quest and Tinsay's repair: the player kneels (human_pray), "You recharge your Prayer
-  points." (a filterable line) and sound 2674 play as the Prayer points are restored (03030 t2110-2115).
+  points." (a filterable line) and sound 2674 play as the Prayer points are restored (03030 t2110-2115). Then it
+  follows the prayer altars: full Prayer only says "You already have full Prayer points.", the Prayer drain is
+  reset, a dying player gets nothing and the altar events go out (the Desert and Falador diaries and the Lumbridge
+  diary only credit their own altars by place; Leagues' prayer-restore counts it).
 
 ## Recorded differences (Wiki values kept)
 
@@ -164,7 +168,7 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
 - Capture alignment against local 1001562 and 75 (and JunglePotion for Timfraku), from a checkpoint per
   conversation: `server/tests/tai-bwo-wannai-trio-capture.test.cjs`.
 
-### 2026-12-21 � agent
+### 2026-12-21 · agent · claude-sonnet-5-5
 
 - Hut doors and the statue after the quest: `server/tests/tai-bwo-wannai-trio-doors.test.cjs` (real object clicks
   at all three doors, before and after the quest, from outside, from the door's tile and from a tile inside, the

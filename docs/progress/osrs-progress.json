@@ -59722,7 +59722,7 @@
             "2026-12-22, branch pr/l6-forestry-events: Demonic Pacts needs a third of the chopping before a Forestry event (the Wiki's 3x); the buffer and falling trees are unchanged, so steady chopping brings only slightly more events. Verified by forestry and league-passives tests.",
             "2026-12-22, branch pr/l6-hydra-tail: an ordinary hydra's tail drops as a bonecrusher necklace for Demonic Pacts characters (Wiki, 29 April 2026). Verified by league-boosted-drops-rollers.",
             "2026-12-22, branch pr/l6-task-item-variants: black (g)/(t), avernic treads, pegasian/primordial boots and magic-for-redwood totem count for their Demonic Pacts tasks (Wiki changes). Verified by league-tasks.",
-            "2026-12-22, branch pr/l6-here-first: joining Demonic Pacts completes the I was here first! combat achievement (Wiki). Verified by league-passives."
+            "2026-12-22, branch pr/l6-here-first: joining Demonic Pacts completes the I was here first! combat achievement (Wiki), silently (rsprox 238/01219). Verified by league-passives."
           ],
           "taskDetails": [
             {

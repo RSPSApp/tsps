@@ -86,10 +86,10 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); completing it again does nothing. */
+/** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
 function hereFirst({ player }) {
   if (!player || Common.leagueOf(player) !== 6) return;
-  Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!" }));
+  Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!", silent: true, unlockMessages: true }));
 }
 
 /** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */

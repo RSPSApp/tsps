@@ -107,6 +107,7 @@
     { "item": "ma2_saradomin_cape", "label": "Imbued god cape", "cape": "skillcape_max_saradomin2", "hood": "skillcape_max_hood_saradomin2" },
     { "item": "ma2_zamorak_cape", "label": "Imbued god cape", "cape": "skillcape_max_zamorak2", "hood": "skillcape_max_hood_zamorak2" },
     { "item": "ma2_guthix_cape", "label": "Imbued god cape", "cape": "skillcape_max_guthix2", "hood": "skillcape_max_hood_guthix2" },
+    { "item": "ma2_zaros_cape", "label": "Imbued god cape", "cape": "skillcape_max_zaros", "hood": "skillcape_max_hood_zaros" },
     { "item": "anma_50_reward", "label": "Ava's Accumulator", "cape": "skillcape_max_anma", "hood": "skillcape_max_hood_anma" },
     { "item": "avas_assembler", "label": "Ava's Assembler", "cape": "skillcape_max_assembler", "hood": "skillcape_max_hood_assembler" },
     { "item": "avas_assembler_masori", "label": "Masori assembler", "cape": "skillcape_max_assembler_masori", "hood": "skillcape_max_hood_assembler_masori" },
@@ -123,5 +124,10 @@
     { "item": "dizanas_quiver_infinite_trouver", "label": "Blessed dizana's quiver", "cape": "skillcape_max_dizanas_trouver", "hood": "skillcape_max_hood_dizanas" }
   ],
   "combinedNotBlessed": "dizanas_quiver_charged",
+  "fabric": {
+    "item": "pvptut_fabric",
+    "capes": ["skillcape_max_saradomin2", "skillcape_max_zamorak2", "skillcape_max_guthix2"],
+    "makes": "skillcape_max_zaros"
+  },
   "combinedPerks": ["COOKING", "CRAFTING", "RUNECRAFTING", "FIREMAKING"]
 }

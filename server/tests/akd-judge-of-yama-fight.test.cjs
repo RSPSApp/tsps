@@ -576,6 +576,75 @@ test("the logout button mid-fight: out at once, saved by the portal, and the sav
   await enter(t, back);
 });
 
+/** What a death by his swings leaves. `drop`: the connection is lost "before" it, in the hold his first hit gives, or "in" it. */
+async function die(t, { drop = null, first = false, respawn = null }) {
+  const f = actor(t);
+  await enter(t, f);
+  carry(f);
+  if (!first) h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+  if (respawn) f.player.setAttribute("quest.a_kingdom_divided.respawn", respawn);
+  stand(f, 1662, 5920);
+  until(f, () => hp(f) < 99, 10, "his first hit");
+  if (drop === "before") f.player.requestLogout();
+  process_(f);
+  f.player.setHitpoints(1);
+  until(f, () => hp(f) <= 0, 20, "his swings kill");
+  if (drop === "in") f.player.requestLogout();
+  assert.equal(f.player.isRegistered(), true, "held while they die");
+  process_(f, 5);
+  assert.equal(f.player.isRegistered(), !drop, "the death over, one with no connection leaves");
+  const at = real(f);
+  if (!drop) process_(f, 2);
+  if (!first) gone(f, drop ? "died with no connection" : "died");
+  if (!first) assert.deepEqual(real(f), at, "and not moved again");
+  const grave = f.player.getAttribute(GRAVE);
+  const ids = (container) => container.getValidItems().map((item) => [item.getId(), item.getAmount()]);
+  return {
+    f,
+    left: {
+      at, hp: hp(f), stage: h.stage(f), kept: ids(f.player.getInventory()), worn: ids(f.player.getEquipment()),
+      grave: { x: grave.x, y: grave.y, z: grave.z, items: grave.items },
+      exit: f.player.getAttribute("quest.a_kingdom_divided.judge-exit") ?? null,
+    },
+  };
+}
+
+for (const [where, options] of [["the world's respawn", {}], ["the world's respawn, lost as they die", { drop: "in" }], ["the quest's own respawn", { respawn: "kourend" }], ["Death's Office, a first death", { first: true }]]) {
+  test(`dead with the connection lost: saved as the same death with it up, at ${where}`, async (t) => {
+    steady(t);
+    const up = await die(t, { ...options, drop: null });
+    const lost = await die(t, { drop: "before", ...options });
+    assertGraveAtDocks(lost.f);
+    assert.notDeepEqual(lost.left.at, DOCKS);
+    if (options.first) { // each has an office of their own
+      delete up.left.at;
+      delete lost.left.at;
+    }
+    assert.deepEqual(lost.left, up.left);
+    if (options.first) return;
+    const back = actor(t, 0);
+    require("../dist/game/entity/impl/player/persistence/PlayerSave").PlayerSave.fromPlayer(lost.f.player).applyToPlayer(back.player);
+    h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+    process_(back, 4);
+    assert.deepEqual(real(back), up.left.at, "and the next login leaves them there");
+  });
+}
+
+test("the connection lost and the fight lived through: saved by the portal", async (t) => {
+  steady(t);
+  const f = actor(t);
+  await enter(t, f);
+  stand(f, 1662, 5920);
+  until(f, () => hp(f) < 99, 10, "his first hit");
+  stand(f, 1689, 5920);
+  f.player.requestLogout();
+  process_(f, 5);
+  assert.equal(f.player.isRegistered(), true, "held for the combat");
+  until(f, () => !f.player.isRegistered(), 30, "the hold's end");
+  assert.deepEqual(real(f), DOCKS);
+  gone(f, "left alive");
+});
+
 test("two players at once: each has a copy, and sees only their own Judge and fires", async (t) => {
   steady(t);
   const pair = [actor(t), actor(t)];

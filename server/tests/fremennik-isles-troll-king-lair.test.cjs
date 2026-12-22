@@ -95,11 +95,8 @@ function actor(t, { stage = 19, kills = 10, at = [2385, 10266, 1], slain = false
   return f;
 }
 
-/** What the world does with a player who logs out. */
-function leave(f) {
-  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
-  core.World.getPlayers().removes(f.player);
-}
+/** What the world does with a player who logs out: Player.onLogout, the area's leave before the logout hooks. */
+const leave = (f) => core.World.getPlayers().removes(f.player);
 
 const tick = (n = 1) => { for (let i = 0; i < n; i++) core.World.process(); };
 function until(what, done, limit = 40) {
@@ -220,6 +217,18 @@ test("Decapitate: a hold on the player, the head after 8 ticks and stage 20", (t
   assert.deepEqual(f.at(), [x, y - 1, 1], "a step west");
 });
 
+test("a kill credited to nobody (recoil alone) leaves the corpse too", (t) => {
+  const f = toFight(t);
+  const [king] = kings(f);
+  king.setHitpoints(0);
+  until("his corpse", () => corpse(f, CORPSE));
+  assert.equal(king.isRegistered(), false);
+  assert.equal(f.player.getAttribute(SLAIN), 1);
+  click(f, [CORPSE, ...corpse(f, CORPSE)]);
+  until("the head", () => f.has(HEAD) === 1);
+  assert.equal(f.stage(), 20);
+});
+
 test("a full inventory leaves the head on the corpse", (t) => {
   const f = toCorpse(t);
   f.player.getInventory().adds(core.ItemIdentifiers.SHARK, 28);
@@ -252,7 +261,8 @@ test("back at the bridge after his death: straight to the corpse, which has a he
   until("the lair's copy", given.inLair);
   assert.deepEqual(corpse(given, CORPSE_NO_HEAD), [2386, 10255], "Mawnis has it");
 
-  const lost = actor(t, { slain: true, stage: 20 });
+  // Stage 20 without the attribute: a save from before the corpse, whose head came with the kill.
+  const lost = actor(t, { stage: 20 });
   click(lost, NORTH_BRIDGE);
   until("the lair's copy", lost.inLair);
   tick(6);
@@ -271,6 +281,15 @@ test("both bridges lead out of the lair, and a King left alive starts afresh", (
   click(f, NORTH_BRIDGE);
   until("a second King", () => kings(f).length === 1, 60);
 
+  // On the tick after the killing blow: the click runs before the area's process has seen him dying.
+  const quick = toFight(t);
+  quick.player.moveTo(tileFor(quick, 2385, 10259));
+  tick(2);
+  kill(quick);
+  click(quick, NORTH_BRIDGE_SOUTH_END);
+  until("the north side", () => !quick.inLair() && quick.player.getLocation().getY() === 10264);
+  assert.equal(quick.player.getAttribute(SLAIN), 1, "the kill counts");
+
   const east = toFight(t);
   click(east, EAST_BRIDGE_WEST_END);
   until("the east side", () => !east.inLair() && east.player.getLocation().getX() === 2398, 60);
@@ -284,6 +303,15 @@ test("logging out, dying and teleporting each end the lair", (t) => {
   const at = out.player.getLocation();
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], NORTH_LANDING, "saved at the bridge");
   assert.deepEqual(kings(out), []);
+
+  // Mid-walk: the runner finishes a walk at logout, which must not put them back in the copy.
+  const walking = actor(t);
+  click(walking, NORTH_BRIDGE);
+  until("the walk over the bridge", () => walking.inLair() && walking.at()[1] < 10263);
+  leave(walking);
+  tick(2);
+  const saved = walking.player.getLocation();
+  assert.deepEqual([saved.getX(), saved.getY(), saved.getZ()], NORTH_LANDING, "saved at the bridge, not in the copy");
 
   const dead = toFight(t);
   dead.player.setSkullTimer(100);

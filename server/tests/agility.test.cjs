@@ -3440,7 +3440,7 @@ test("Agility Pyramid: jump gaps and low walls go straight over, never along (rs
   }
 });
 
-test("the Ice Troll King's lair's rope bridges: a step onto the end, a three-tile gap jump and a step off, both ways, with no level, XP or message (rsprox 3026 ticks 2917, 2291, 2441)", () => {
+test("the Ice Troll King's lair's rope bridges: a step onto the end, a three-tile gap jump and a step off, both ways, with no level, XP or message (rsprox 3026 ticks 2917, 2291, 2440)", () => {
   for (const [objectId, objectTile, from, to, off] of [
     [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263], [2385, 10264, 1]],
     [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260], [2385, 10259, 1]],

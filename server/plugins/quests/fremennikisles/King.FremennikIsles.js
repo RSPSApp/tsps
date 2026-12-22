@@ -64,7 +64,7 @@ const BEHEADING = { holdAloft: 4, stepWest: 7, done: 8 };
 
 const KING_SLAIN_ATTRIBUTE = "quest.the_fremennik_isles.king-slain";
 
-module.exports = function createKingEncounter(api, { killsLeft, isOver, ownsHead, onHeadTaken, headId }) {
+module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTakenHead, ownsHead, onHeadTaken, headId }) {
   const { Animation, Location, MapObjects, NpcIdentifiers, RegionManager } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:lair-exit" });
   /** Players between the bridge and the copy. */
@@ -72,7 +72,8 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, ownsHead
   api.persistAttribute(KING_SLAIN_ATTRIBUTE);
   ObstacleRunner.init(api);
 
-  const slain = (player) => Number(player.getAttribute(KING_SLAIN_ATTRIBUTE)) === 1;
+  // The stage alone tells it for a player who was given the head before there was a corpse.
+  const slain = (player) => Number(player.getAttribute(KING_SLAIN_ATTRIBUTE)) === 1 || hasTakenHead(player);
   const held = (player, on) => player.getMovementQueue().reset().setBlockMovement(on);
   const scripted = (scene) => scene.phase === "crossing" || scene.phase === "beheading";
 
@@ -87,20 +88,32 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, ownsHead
     scenes.camera(player, to, look, { rate: pace, rate2: 0 }, scenes.CAMERA_RATES);
   }
 
+  /** Counted as he starts to die, so a player who leaves before the body settles still finds the corpse. */
+  function noteDeath(player, scene) {
+    if (scene?.phase !== "fight" || !scene.king?.isDyingFunction?.()) return;
+    scene.phase = "slain";
+    player.setAttribute(KING_SLAIN_ATTRIBUTE, 1);
+  }
+
   function rules(player) {
     const sceneOf = () => scenes.get(player);
     return {
+      beforeEnd() {
+        noteDeath(player, sceneOf());
+        // A walk or knockback left running would be finished by the logout's hook, after the scene has moved the player
+        // out, and save them inside the copy.
+        ObstacleRunner.completeNow(player);
+      },
       canAttack: () => (sceneOf()?.phase === "crossing" ? false : null),
       canTeleport: () => (scripted(sceneOf()) ? false : null),
       npcAggression: () => null,
       get musicTrack() { return sceneOf()?.king ? MUSIC : null; },
-      // Counted as he starts to die, so a player who leaves before the body settles still finds the corpse.
       process(mobile) {
         const scene = sceneOf();
-        if (mobile === player && scene?.phase === "fight" && scene.king?.isDyingFunction?.()) {
-          scene.phase = "slain";
-          player.setAttribute(KING_SLAIN_ATTRIBUTE, 1);
-        }
+        if (mobile !== player || !scene) return;
+        noteDeath(player, scene);
+        // A kill credited to nobody (a ring of recoil's alone) has no death hook.
+        if (scene.phase === "slain" && scene.king?.isRegistered() === false) defeated(player, scene.king);
       },
     };
   }

@@ -363,6 +363,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     headId: TROLL_HEAD,
     isOver: (player) => quest.isComplete(player),
     killsLeft: (player) => (stageOf(player) >= STAGE_TEN_TROLLS ? 0 : Math.max(1, 10 - trollKills(player))),
+    hasTakenHead: (player) => stageOf(player) >= STAGE_HEAD_TAKEN,
     ownsHead: (player) => hasItem(player, TROLL_HEAD)
       || (stageOf(player) >= STAGE_HEAD_TAKEN && headGiven(player))
       || player.getBanks().some((bank) => (bank?.getAmount(TROLL_HEAD) ?? 0) > 0),

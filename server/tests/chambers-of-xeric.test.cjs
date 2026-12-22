@@ -1338,7 +1338,7 @@ test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 
     for (const [dx, dy, direction] of [[0, 1, 0], [1, 0, 1], [0, -1, 2], [-1, 0, 3]]) {
       let movement;
       const player = { getLocation: () => new Location(3000 + dx, 5000 + dy), getMovementQueue: () => ({ reset() {} }), getCombat: () => ({ reset() {} }), setForceMovement: (value) => { movement = value; } };
-      const room = { living: () => [{ setPositionToFace() {} }], raid: { stateOf: () => ({}), addPoints() {}, ticks: 1 }, blocked: [new Location(3000, 5000)], raiders: () => [] };
+      const room = { living: () => [{ setPositionToFace() {} }], farTileBy() {}, raid: { stateOf: () => ({}), addPoints() {}, ticks: 1 }, blocked: [new Location(3000, 5000)], raiders: () => [] };
       GuardiansRoom.prototype.knockBack.call(room, player, 0);
       assert.equal(movement.getDirection(), direction, `thrown ${dx},${dy}`);
     }

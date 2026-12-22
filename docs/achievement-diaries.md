@@ -119,6 +119,13 @@ Script 56 reads started and complete; script 2200 reads count, the total and rew
 
 ## Areas that ask for a diary
 
+- **Mining Guild amethyst cave** (Elite Falador): Belona gives access in her dialogue, see [mining.md](mining.md)
+  (`server/plugins/areas/MiningGuild.plugin.js`).
+- **Red chinchompa hunting ground** (hard Western Provinces, completed; the reward need not be claimed): the cave in the
+  south-west of the Feldip Hills, 2525,2893. The Hunting expert tells everyone else "Sorry, but only those who've
+  completed the hard set of the Western Provinces tasks may enter my private hunting ground." (Wiki transcript). Leaving
+  asks for nothing. No recording goes through this cave, so the landing tiles in front of each cave object, and going
+  through without an animation, are ours (`server/plugins/areas/RedChinchompaHuntingGround.plugin.js`).
 - **Shilo Village's underground gem mine** (Medium Karamja): the ladder at 2825,2998 shows once the tier's reward is
   claimed. The cache binds it to `atjun_med_reward` (varbit 3598), which live sets as the reward is handed over (rsprox
   787 tick 1527, 1858 tick 21354), so finishing the tasks alone doesn't show it. The climb is rsprox 3030's, see
@@ -130,7 +137,7 @@ Script 56 reads started and complete; script 2200 reads count, the total and rew
   Provinces achievement diary to use this door." (worded like the Falador shortcut's recorded line), and the open leaf,
   sound 38 and ticks of Marim's warehouse door (`server/plugins/areas/TempleOfMarimbo.plugin.js`).
 
-Tests: `server/tests/diary-area-entrances.test.cjs`.
+Tests: `server/tests/diary-area-gates.test.cjs` and `server/tests/diary-area-entrances.test.cjs`.
 
 ## Fremennik noted drops
 

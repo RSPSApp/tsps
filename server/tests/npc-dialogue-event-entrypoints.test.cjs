@@ -4289,14 +4289,16 @@ test('Lost Tribe witness: Hans tells what he saw as live did, the others answer 
   assert.match(cookLines.map((line) => line.text).join(' '), /rock dust everywhere/);
   assert.equal(other.quest.getStage(other.player), 1);
 
-  // Father Aereck answers too (issue #4071's missing option); his two options with no lines are left out.
+  // Father Aereck answers too (issue #4071's missing option). The re-fetched Wiki gives his prayers and Saradomin
+  // options their lines, so all four show.
   const church = lostTribeFixture(t, 1, [3244, 3207, 0]);
   church.player.setAttribute(LT_WITNESS, LT_HANS);
   const aereck = core.NPC.create(core.NpcIdentifiers.FATHER_AERECK, new core.Location(3244, 3206, 0));
   assert.equal(church.talk(aereck), true);
   await lostTribeLines(church, 2);
   assert.deepEqual(MultiChatboxPrompt.getPending(church.player)?.options,
-    ['Do you know what happened in the castle cellar?', "I'd better be going."]);
+    ['Could you tell me more about prayers?', 'Could you tell me more about Saradomin?',
+      'Do you know what happened in the castle cellar?', "I'd better be going."]);
   await lostTribeChoose(church, 'Do you know what happened in the castle cellar?');
   assert.match((await lostTribeLines(church)).map((line) => line.text).join(' '), /It's a shame, isn't it\?/);
   // Mid-Restless Ghost he keeps that quest's dialogue, and he is never picked as the witness.

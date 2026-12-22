@@ -146,6 +146,8 @@ module.exports = function registerDragonSlayerQuest(api) {
   // Attacks every 4 ticks (2589-2605); kicks only from beside the player.
   const MELZAR_ATTACK_SPEED = 4;
   const MELZAR_KICK = 423;
+  // Normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4: private unarmed_kick with 423 at 19331 and 19335.
+  const MELZAR_KICK_SOUND = 2565;
   // NOT FROM OSRS: the attack tables, the stat gating and the cabbage attack below come from another
   // server's script, LostCity's 2004 (revision 274) melzar_the_mad.rs2 ("data based off of 200 or so
   // attacks"), as server/AGENTS.md rule 10 asks us to say. The capture (5 attacks, no cabbage) is
@@ -219,6 +221,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   };
   const ORACLE_LID_STEPS = new Set(["kMeD2O", "a4P9BG", "BHT54J", MAP_CHESTS.oracle.lidLast]);
   const CRASH_LANDING = { x: 2849, y: 3238 };
+  const CLIMB_WALL_SOUND = 2453;
   const HEAD_CUT_SOUND = 3744, HEAD_OFF_SOUND = 3745, SILENCE_TRACK = 147;
   const HEAD_CUT_WALK_TICKS = 3, HEAD_CUT_WALK_MAX_TILES = 10;
   /** The lair's west edge (east of the low wall) and Elvarg's footprint (cache size 4). */
@@ -1374,6 +1377,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.moveTo(start); player.getMovementQueue().reset().setBlockMovement(true);
     const movement = new ForceMovement(start, new Location(end.getX() - start.getX(), 0), 30, 94, entering ? 1 : 3, 839);
     player.setForceMovement(movement); player.performAnimation(new Animation(839, 30));
+    // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
+    player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
     if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});
@@ -1548,11 +1553,18 @@ module.exports = function registerDragonSlayerQuest(api) {
       let plan = melzarPlan(npc);
       if (plan.approach) plan = { kick: true }; // in reach but not beside (a diagonal past a corner): melee anyway
       this.made = plan;
-      if (plan.kick) { npc.performAnimation(new Animation(MELZAR_KICK)); return; }
+      if (plan.kick) {
+        npc.performAnimation(new Animation(MELZAR_KICK));
+        if (target?.isPlayer() && target.isRegistered()) {
+          target.getPacketSender().sendSoundEffect(MELZAR_KICK_SOUND, 1, 0);
+        }
+        return;
+      }
       if (plan.cabbage) { castCabbage(npc, target); return; }
       npc.getCombat().setCastSpell(castAt(plan.spell, npc, target));
       super.start(npc, target);
     }
+    playsOwnAttackSound() { return this.made?.kick === true; }
     current() { return this.made ?? this.plan(); }
     type() { const plan = this.current(); return plan.kick || plan.approach ? CombatType.MELEE : super.type(); }
     attackDistance(npc) { const plan = this.current(); return plan.kick || plan.approach ? 1 : super.attackDistance(npc); }

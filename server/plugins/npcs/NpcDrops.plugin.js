@@ -1339,8 +1339,8 @@ function droppedItemId(drop) {
 }
 
 /**
- * Puts rolled drops on the ground for `player` (noted where the table says), or currency in the
- * pack when a worn ring of wealth has Coin collection on. A drop may carry its own `ground`
+ * Puts rolled drops on the ground for `player` (noted where the table says), or auto-collected items in the
+ * pack (including currency when a worn ring of wealth has Coin collection on). A drop may carry its own `ground`
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
  * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles.
  */
@@ -1352,8 +1352,8 @@ function placeDrops(player, drops, location, placement = {}) {
     }
     const options = drop.ground ? { ...placement, ...drop.ground } : placement;
     let amount = drop.amount;
-    if (CURRENCY_IDS.has(drop.itemId) && isWearingRingOfWealth(player) && autoCollectCurrencies(player)) {
-      // Into the pack up to the stack cap; anything past it drops to the ground as it would without the ring.
+    if (drop.autoCollect === true || (CURRENCY_IDS.has(drop.itemId) && isWearingRingOfWealth(player) && autoCollectCurrencies(player))) {
+      // Into the pack up to the stack cap; anything past it drops to the ground as usual.
       const inventory = player.getInventory();
       const collected = inventory.getAddableAmount(new Item(drop.itemId, amount));
       if (collected > 0) inventory.adds(drop.itemId, collected);

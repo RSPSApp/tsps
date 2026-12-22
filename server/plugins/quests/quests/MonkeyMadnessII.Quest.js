@@ -98,8 +98,9 @@
  *    is counted on the player's own kills.
  *  - Zooknock's Kruk-greegree conversation has no MM2 transcript anywhere in the
  *    npc-dialogues dump (his page only has the post-quest variant), so it is a
- *    functional message, as is the device's chisel/replace step (the transcript's
- *    own messages cover it).
+ *    functional message.
+ *  - Glough's lab device follows the transcript's own steps: Tamper (a hammer and chisel needed) removes the
+ *    charged onyx, the chisel on it reshapes it, and the reshaped gem used on the device reverses the flow.
  *  - Talking to Awowogei through the throne object (4771) is claimed by the
  *    Monkey Madness I plugin, which sets `handled` even when its own dialogue
  *    no-ops; this plugin spawns its own owner-only mm2_awowogei (6812) instead
@@ -136,6 +137,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const NARNODE_PAGE = "King Narnode Shareen";
   const ANITA_PAGE = "Anita";
   const GARKOR_PAGE = "Garkor";
+  /** Glough's secret lab sections of the quest transcript. */
+  const LAB = "chapter-iii-at-glough-s-secret-lab-";
   const ZOOKNOCK_PAGE = "Zooknock";
   const AWOWOGEI_PAGE = "Awowogei";
   const POST_QUEST = "standard-dialogue-after-monkey-madness-ii";
@@ -550,6 +553,18 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     return player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === KRUK_GREEGREE_ITEM;
   }
 
+  /** Any monkey greegree worn: the transcript's "As a monkey:". */
+  function monkeyForm(player) {
+    const id = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.();
+    if (!(id > 0)) return false;
+    return /greegree/i.test(String(api.core.CacheDefinitions?.getItem?.(id)?.name ?? ""));
+  }
+
+  /** The onyx is out of Glough's device: carried as it came out, or already reshaped. */
+  function labGemRemoved(player) {
+    return hasItem(player, CHARGED_ONYX_ITEM) || hasItem(player, DECONSTRUCTED_ONYX_ITEM);
+  }
+
   function bankHasItem(player, itemId) {
     for (const bank of player.getBanks?.() ?? []) {
       if (bank?.contains?.(itemId) === true || (bank?.getAmount?.(itemId) ?? 0) > 0) return true;
@@ -818,9 +833,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (stage < STAGE_STRONGHOLD_GORILLAS) return "chapter-iv-talking-to-garkor";
       return "chapter-iv-talking-to-garkor-talking-to-garkor-after-killing-enough-tortured-gorillas";
     }
-    if (stage >= STAGE_AWOWOGEI_TOLD) return "chapter-iii-talking-to-garkor-5";
-    if (stage >= STAGE_GARKOR_AFTER_LAB) return "chapter-iii-talking-to-garkor-talking-to-garkor-again-2";
-    if (stage >= STAGE_MUTAGEN_CORRUPTED) return "chapter-iii-talking-to-garkor-4";
+    if (stage >= STAGE_AWOWOGEI_TOLD) return "chapter-iii-talking-to-garkor-4";
+    if (stage >= STAGE_GARKOR_AFTER_LAB) return "chapter-iii-returning-to-garkor-talking-to-garkor-again";
+    if (stage >= STAGE_MUTAGEN_CORRUPTED) return "chapter-iii-returning-to-garkor";
     if (stage >= STAGE_GARKOR_LAB) return "chapter-iii-talking-to-garkor-talking-to-garkor-again";
     if (stage >= STAGE_SHIPS_SABOTAGED) return "chapter-iii-talking-to-garkor-3";
     if (stage >= STAGE_SMITH_TALKED) return "chapter-iii-talking-to-garkor-2";
@@ -858,10 +873,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (variant === "chapter-iii-talking-to-garkor-3" && stage < STAGE_GARKOR_LAB) {
       advance(player, STAGE_GARKOR_LAB);
     }
-    if (variant === "chapter-iii-talking-to-garkor-4" && stage < STAGE_GARKOR_AFTER_LAB) {
+    if (variant === "chapter-iii-returning-to-garkor" && stage < STAGE_GARKOR_AFTER_LAB) {
       advance(player, STAGE_GARKOR_AFTER_LAB);
     }
-    if (variant === "chapter-iii-talking-to-garkor-5" && stage < STAGE_CH3_DONE) {
+    if (variant === "chapter-iii-talking-to-garkor-4" && stage < STAGE_CH3_DONE) {
       advance(player, STAGE_CH3_DONE);
     }
     if (GARKOR_BREACH_IDS.has(npcId) && stage >= STAGE_STRONGHOLD_GORILLAS && stage < STAGE_GARKOR_BREACH) {
@@ -1153,25 +1168,25 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
           addItem(player, CHARGED_ONYX_ITEM);
         }
         return;
-      case "GHfqMr": // the onyx reshaped
+      case "9v0KsH": // the onyx reshaped
         if (hasItem(player, CHARGED_ONYX_ITEM)) {
           player.getInventory().deleteNumber(CHARGED_ONYX_ITEM, 1);
           addItem(player, DECONSTRUCTED_ONYX_ITEM);
         }
         return;
-      case "D48jrs": // the gem replaced, energy reversed
+      case "R4ocx6": // the gem replaced, energy reversed
         if (hasItem(player, DECONSTRUCTED_ONYX_ITEM)) {
           player.getInventory().deleteNumber(DECONSTRUCTED_ONYX_ITEM, 1);
         }
         advance(player, STAGE_MUTAGEN_TAKEN);
         return;
-      case "3ua0rB": // incubator drained
+      case "YJdeBa": // incubator drained
         advance(player, STAGE_MUTAGEN_CORRUPTED);
         return;
-      case "9BK_6I": // the screen rumbles
-      case "UV-ajw": // a shadow is spotted
-      case "zNRRJ4": // the screen fades to black
-      case "lX0-oJ": // camera returns to the player and Garkor
+      case "7DBKa1": // the screen rumbles
+      case "xpKDYg": // a shadow is spotted
+      case "AQmMTq": // the screen fades to black
+      case "xEZGWW": // camera returns to the player and Garkor
         return;
       case "FWgGzC": // Glough's airship arrives
         advance(player, STAGE_NIEVE_RECRUITED);
@@ -1323,6 +1338,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return !petFollowing(player);
       case "VEjijh": // Nieve is not following the player
         return stageOf(player) < STAGE_NIEVE_RECRUITED;
+      case "ZHQpIE": // tampering with the device as a monkey
+        return monkeyForm(player);
+      case "LwALW3": // tampering with the device without a hammer and chisel
+        return !hasItem(player, HAMMER_ITEM) || !hasItem(player, CHISEL_ITEM);
       default:
         return null;
     }
@@ -1448,6 +1467,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (objectId === DEVICE_ID && option === "Tamper") {
       event.handled = true;
+      if (stageOf(player) >= STAGE_LAB_ARRIVED && stageOf(player) < STAGE_LAB_GORILLAS) {
+        play(player, GLOUGH_LAB_ID, `${LAB}tampering-with-the-device-early`);
+        return;
+      }
       if (stageOf(player) < STAGE_LAB_GORILLAS || stageOf(player) >= STAGE_MUTAGEN_TAKEN) {
         player.sendMessage("The device is humming quietly.");
         return;
@@ -1456,17 +1479,23 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         player.sendMessage("You need to dismount the gorilla before approaching the device.");
         return;
       }
+      if (labGemRemoved(player)) {
+        play(player, GLOUGH_LAB_ID, `${LAB}tampering-with-it-again`);
+        return;
+      }
       player.moveTo(LAB_DEVICE_STAND);
-      play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-tampering-the-device");
+      play(player, GLOUGH_LAB_ID, `${LAB}tampering-the-device`);
       return;
     }
     if (INCUBATOR_IDS.has(objectId) && option === "Investigate") {
       event.handled = true;
-      if (stageOf(player) < STAGE_MUTAGEN_TAKEN) {
+      if (stageOf(player) < STAGE_LAB_ARRIVED) {
         player.sendMessage("The incubation chamber is filled with a strange mutagen.");
         return;
       }
-      play(player, NpcIdentifiers.ZOOKNOCK_2, "chapter-iii-at-glough-s-secret-lab-inspecting-the-incubators");
+      const variant = stageOf(player) >= STAGE_MUTAGEN_TAKEN ? "inspecting-the-incubators-again"
+        : labGemRemoved(player) ? "inspecting-the-incubators-after-depowering-them" : "inspecting-the-incubators";
+      play(player, NpcIdentifiers.ZOOKNOCK_2, `${LAB}${variant}`);
       return;
     }
     if (objectId === SATCHEL_CRATE_ID && option === "Search") {
@@ -1595,6 +1624,17 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     player.sendMessage("You see a long passage ahead.");
   }
 
+  /** What each compromised location says before the player has a filled satchel (its own transcript section). */
+  function investigateVariant(objectId) {
+    if (objectId === ObjectIdentifiers.GAS_CYLINDER || objectId === ObjectIdentifiers.GAS_CYLINDER_2) {
+      return "chapter-iii-investigating-gas-cylinder";
+    }
+    if (objectId === ObjectIdentifiers.COMPROMISED_FLOORBOARDS || objectId === ObjectIdentifiers.COMPROMISED_FLOORBOARDS_2) {
+      return "chapter-iii-investigating-compromised-floorboards";
+    }
+    return "chapter-iii-investigating-compromised-support";
+  }
+
   function plantCharge(player, objectId) {
     const stage = stageOf(player);
     if (stage < STAGE_PLATFORM || stage >= STAGE_SHIPS_SABOTAGED) {
@@ -1602,7 +1642,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (!hasItem(player, FILLED_SATCHEL_ITEM)) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-investigating-pillar");
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId));
       return;
     }
     const index = SABOTAGE_TARGET_INDEX.get(objectId);
@@ -1666,6 +1706,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = new Set([usedItemId, usedWithItemId]);
+    if (pair.has(CHISEL_ITEM) && pair.has(CHARGED_ONYX_ITEM)) {
+      const stage = stageOf(player);
+      if (stage < STAGE_LAB_GORILLAS || stage >= STAGE_MUTAGEN_TAKEN) return;
+      event.handled = true;
+      play(player, GLOUGH_LAB_ID, `${LAB}deconstructing-the-onyx`);
+      return;
+    }
     if (pair.has(PESTLE_ITEM) && pair.has(LEMON_ITEM)) {
       event.handled = true;
       if (!hasItem(player, LEMON_ITEM)) return;
@@ -1714,6 +1761,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   function handleItemOnObject(event) {
     const { itemId, objectId, player } = event;
+    if (objectId === DEVICE_ID && itemId === DECONSTRUCTED_ONYX_ITEM) {
+      const stage = stageOf(player);
+      if (stage < STAGE_LAB_GORILLAS || stage >= STAGE_MUTAGEN_TAKEN) return;
+      event.handled = true;
+      play(player, GLOUGH_LAB_ID, `${LAB}returning-the-gem-to-the-device`);
+      return;
+    }
     if (objectId !== CANDLES_ID) return;
     if (itemId === MYSTERIOUS_NOTE_LEMON_ITEM) {
       event.handled = true;

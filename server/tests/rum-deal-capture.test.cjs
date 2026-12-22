@@ -560,12 +560,14 @@ test("pressurising five creatures survives durable saves at delay 0, 1 and 2 wit
         h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
         h.core.TaskManager.cancelTasks(f.player);
         h.core.TaskManager.cancelTasks(f.player.getIndex());
-        h.core.World.getPlayers().remove(f.player);
       }
+      // The save comes before the player leaves the world, as Player.onLogout makes it: a player who has left is
+      // not saved again.
       f.player.setAttribute("bot-skip-persistence", false);
       storage.save(f.player);
       await storage.flush();
       f.player.setAttribute("bot-skip-persistence", true); // only the isolated JSON adapter owns this fixture save
+      if (logout) h.core.World.getPlayers().remove(f.player);
       assert.equal(stage(f), delay < 2 ? S.CATCH : S.PRESSURISED, "snapshot does not advance the live owner");
       const loaded = storage.load(f.player.getUsername());
       const restored = actor(t, { at: [2140, 5102, 2] });

@@ -189,7 +189,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   for (const name of ["Cook", "Hans", "Bob", "Lumbridge Guide", "Millie Miller", "Father Urhney", "Gee", "Donie", "Fred the Farmer", "Candle seller", "Border Guard"]) {
     TALK[name] = tour.talkOptional;
   }
-  for (const name of ["Cadmus", "Wilfred", "Captain Harlan"]) TALK[name] = tour.talkTutor;
+  for (const name of ["Cadmus", "Wilfred", "Captain Harlan", "Feoras", "Monlum", "Finlay"]) TALK[name] = tour.talkTutor;
 
   function answerCondition(event) {
     if (Array.isArray(event.pages) && !event.pages.some((entry) => entry?.page === PAGE)) return null;
@@ -359,6 +359,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:random", tour.chatter);
   api.onCustomEvent("npc-dialogue:menu", hideout.menu);
+  api.onCustomEvent("npc-dialogue:menu", tour.menu);
   api.onCustomEvent("npc-dialogue:choice", tour.chosen);
   api.onCustomEvent("npc-dialogue:choice", tears.chosen);
   api.onCustomEvent("door:toggle", infiltration.useDoor);

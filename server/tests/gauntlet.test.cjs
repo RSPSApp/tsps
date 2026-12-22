@@ -529,7 +529,8 @@ test('running out of time takes you to the Hunllef; the barrier then offers Esca
   bindHooks();
   const player = fakePlayer('Slowpoke');
   const run = Run.startRun(player, { corrupted: true, random: seeded(2) });
-  ticks(3);
+  // In 3 ticks after the fade-out starts (rsprox 3276 ticks 11076-11079), and the timer's first tick the one after.
+  ticks(4);
   assert.equal(run.prepLeft, 750 - 1, 'Corrupted: 7 minutes 30');
   run.prepLeft = 2;
   ticks(2);
@@ -1221,9 +1222,10 @@ test("a demi-boss appears on its room's pad, clear of the vines (issue 8878; rsp
           for (let x = 0; x < size; x++) {
             for (let y = 0; y < size; y++) assert.ok(!blocked(map.roomTile(room, at[0] + x, at[1] + y)), `${where} stands in scenery`);
           }
-          const live = LIVE[room.template.chunkY]?.[room.rotation];
+          // The pads are the edge templates' (a corner room, open to demi-bosses since 22 July 2026, has no recorded pad).
+          const live = room.type === 'EDGE' ? LIVE[room.template.chunkY]?.[room.rotation] : null;
           if (live) assert.deepEqual(at, live, where);
-          seen.add(`${room.template.chunkY}/${room.rotation}`);
+          if (room.type === 'EDGE') seen.add(`${room.template.chunkY}/${room.rotation}`);
           // The reported room: vines run along x = 10, and the dragon stood in them at (7, 7).
           if (room.demiBoss === 'dragon' && room.template.chunkY === 710 && room.rotation === 3) {
             dragonBehindVines++;
@@ -1853,7 +1855,7 @@ test('the Hunllef\'s death: its death form, the times a tick later, the lobby an
   for (const id of [9021, 9022, 9023, 9035, 9036, 9037]) assert.equal(NpcDefinition.forId(id).getDeathTicks(), 3, String(id));
 });
 
-test("the Hunllef's death through the engine's death task: its animation the tick after the hit though it was mid-step, the same for every prayer form (rsprox 3285)", (t) => {
+test("the Hunllef's death through the engine's death task: its animation and sound on the killing hit's own tick though it was mid-step, the same for every prayer form (rsprox 3285 ticks 2348-2355, 3413-3420)", (t) => {
   new NpcDefinitionLoader().load();
   const { NPC } = require('../dist/game/entity/impl/npc/NPC');
   const { World } = require('../dist/game/World');
@@ -1892,16 +1894,21 @@ test("the Hunllef's death through the engine's death task: its animation the tic
       npc.appendDeath();
       const on = {};
       const first = (key, tick, seen) => { if (seen && on[key] === undefined) on[key] = tick; };
-      for (let tick = 1; tick <= 8; tick++) {
-        TaskManager.process();
+      const look = (tick) => {
         first('animation', tick, npc.getAnimation()?.getId() === 8421);
         first('sound', tick, heard.includes(4167));
         first('form', tick, npc.getNpcTransformationId() === (corrupted ? 9038 : 9024) && npc.getAnimation()?.getId() === 8422);
         first('times', tick, player.messages.some((line) => line.includes('hallenge duration:')));
         first('gone', tick, removals.includes(npc));
         first('lobby', tick, player.getLocation().getX() === 3032);
+      };
+      // Tick 0 is the killing hit's own: live shows the hit, the animation and both sounds together (3285 tick 2348).
+      look(0);
+      for (let tick = 1; tick <= 8; tick++) {
+        TaskManager.process();
+        look(tick);
       }
-      assert.deepEqual(on, { animation: 1, sound: 1, form: 4, times: 5, gone: 7, lobby: 8 }, `npc ${id}`);
+      assert.deepEqual(on, { animation: 0, sound: 0, form: 3, times: 4, gone: 6, lobby: 7 }, `npc ${id}`);
       assert.equal(heard.filter((sound) => sound === 4167).length, 1, 'its death sound once');
     } finally {
       World.unregisterNpcPosition(npc);
@@ -2137,7 +2144,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
   Rewards.setReward(player, 'regular', 'completed');
   assert.equal(player.varbits.get(9179), 1, 'the chest shows loot');
   while (player.inventory.getFreeSlots() > 0) player.inventory.adds(1);
-  Rewards.openChest(player, seeded(2));
+  Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
   assert.ok(Rewards.waitingReward(player), 'kept for later');
   player.inventory.resetItems();
   const tracked = [];
@@ -2147,7 +2154,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
     return origEmit?.(name, payload);
   };
   try {
-    Rewards.openChest(player, seeded(2));
+    Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
     assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
     assert.equal(Rewards.waitingReward(player), null);
     assert.equal(player.varbits.get(9179), 0);
@@ -2155,7 +2162,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
     assert.equal(tracked[0].source, 12);
     assert.equal(tracked[0].category, 3);
     assert.ok(tracked[0].items.length > 0);
-    Rewards.openChest(player, seeded(2));
+    Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
     assert.equal(tracked.length, 1, 'reopening empty chest tracks nothing');
   } finally {
     Shared.api().emitCustomEvent = origEmit;
@@ -2193,6 +2200,7 @@ test('the lobby chest opens by its multiloc id, and ::gauntletreward fills it', 
   assert.deepEqual(Rewards.waitingReward(player), { mode: 'corrupted', kind: 'completed' });
   // The click carries the multiloc's id (37341), as the server logged.
   hooks.objects['Reward Chest'].Open({ player, objectId: 37341 });
+  TaskManager.process(); // the loot a tick after the open, which takes the reward
   assert.equal(Rewards.waitingReward(player), null, 'opened');
   assert.ok(player.inventory.contains(Rewards.ID.GAUNTLET_CAPE));
 });
@@ -2220,7 +2228,7 @@ test("a chest reward that overflows to the floor keeps its own ground options; o
     Rewards.setReward(player, 'corrupted', 'completed');
     while (player.inventory.getFreeSlots() > 1) player.inventory.adds(1);
     hooks.groundOptions = [];
-    Rewards.openChest(player, seeded(3));
+    Rewards.openChest(player, seeded(3)); TaskManager.process(); // the loot a tick after the open
     const orb = hooks.groundOptions.find((entry) => entry.id === ORB);
     assert.ok(orb, 'the orb overflowed to the floor');
     assert.deepEqual(orb.options, ground);
@@ -2243,7 +2251,7 @@ test('the chest gives the cape over a cape placeholder in a real bank, and not o
     player.getBank(0).setItem(0, new Item(Rewards.ID.GAUNTLET_CAPE, amount));
     assert.equal(player.getBank(0).contains(Rewards.ID.GAUNTLET_CAPE), true, 'the real bank holds the cape id');
     Rewards.setReward(player, 'corrupted', 'completed');
-    Rewards.openChest(player, seeded(6));
+    Rewards.openChest(player, seeded(6)); TaskManager.process(); // the loot a tick after the open
     return player.getInventory().contains(Rewards.ID.GAUNTLET_CAPE);
   };
   assert.equal(open(0), true, 'a placeholder (amount 0) is no cape');
@@ -2979,9 +2987,11 @@ test('Echo Hunllef chest preserves normal corrupted rewards and saved uniques wi
   Shared.api().emitCustomEvent=(name,event)=>{if(name==='npc-drops:roll')seen.push(event.source)};
   Rewards.setReward(player,'corrupted','completed',[{itemId:I.CORRUPTED_SCEPTRE,amount:1}]);
   const persisted=JSON.parse(JSON.stringify(Rewards.waitingReward(player)));player.setAttribute(Rewards.ATTR_REWARD,persisted);
-  Rewards.openChest(player,seeded(3));assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
+  Rewards.openChest(player,seeded(3)); TaskManager.process(); // the loot a tick after the open
+  assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
   assert.equal(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD),true);assert.deepEqual(seen,[undefined]);
-  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player);assert.equal(seen.length,1);
+  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player); TaskManager.process(); // the loot a tick after the open
+  assert.equal(seen.length,1);
 });
 
 test('Gauntlet entry stores a real player\'s carried slots instead of requiring the bank (#6708)', t => {

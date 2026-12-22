@@ -51,8 +51,10 @@ gives the ticks still to wait (Araxxor times her brood's death and her health ba
 Venenatis and Spindel dismiss their brood five ticks after their own animation).
 A plugin that plays the death itself from `onNpcBeforeDeath` sets the event's `animateAtOnce`: the
 death task then animates on its first run even if the NPC was walking (the Alchemical Hydra, and
-Lucien in Temple of Ikov, who vanishes in smoke, the Mysterious Figure and Damien). The Hunllef sets it too:
-live plays its death animation with the killing hit, walking or not (`docs/gauntlet.md`). The Nylocas
+Lucien in Temple of Ikov, who vanishes in smoke, the Mysterious Figure and Damien). The Hunllef sets `animateNow`
+instead: live plays its death animation and sound with the killing hit's own tick, walking or not
+(`docs/gauntlet.md`); the animation and the death sound play from `onNpcBeforeDeath`'s tick, and `deathTicks`
+still counts from the animation. The Nylocas
 room also opts its small/big wave NPCs out: their existing room-owned effects and splits keep
 counting from the killing tick. Vasilias and Prinkipas retain the general movement wait, and
 Vasilias' room completes when he is actually removed. This preserves the room's existing timing;

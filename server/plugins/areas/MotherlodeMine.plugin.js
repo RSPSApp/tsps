@@ -222,6 +222,7 @@ module.exports = {
     Machine.init(api);
     Crates.init(api);
     Veins.init(api);
+    Rockfalls.init(api);
     api.persistAttribute(Mine.STATE_ATTRIBUTE, { sack: {}, machine: [], held: [] });
     api.onServerStartup(start);
     api.onPlayerLogin(login);

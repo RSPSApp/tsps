@@ -53,6 +53,15 @@ export class PlayerPunishment {
         PlayerPunishment.initializeList(PlayerPunishment.BAN_DIRECTORY, "Bans", PlayerPunishment.AccountsBanned);
         PlayerPunishment.reloadIPMutes();
         PlayerPunishment.initializeList(PlayerPunishment.MUTE_DIRECTORY, "Mutes", PlayerPunishment.AccountsMuted);
+        // A name added by hand may be in any case: hold it in the spelling ban() and banned() use.
+        PlayerPunishment.AccountsBanned = PlayerPunishment.AccountsBanned.map(PlayerPunishment.accountName);
+        PlayerPunishment.AccountsMuted = PlayerPunishment.AccountsMuted.map(PlayerPunishment.accountName);
+    }
+
+    /** The spelling the account lists use for a name; a blank line stays blank. */
+    public static accountName(name: string): string {
+        const trimmed = name.trim();
+        return trimmed ? Misc.formatPlayerName(trimmed.toLowerCase()) : "";
     }
 
     public static initializeList(directory: string, file: string, list: string[]) {
@@ -62,7 +71,8 @@ export class PlayerPunishment {
                 return;
             }
             const data = fs.readFileSync(fullPath, 'utf8');
-            list.push(...data.split('\n'));
+            // A hand-edited file may use Windows line endings.
+            list.push(...data.split(/\r?\n/));
         } catch (e) {
             console.error(e);
         }
@@ -157,14 +167,14 @@ export class PlayerPunishment {
 
     public static unban(player: string) {
         player = Misc.formatPlayerName(player.toLowerCase());
-        this.deleteFromFile(`${this.BAN_DIRECTORY}Bans.txt`, player);
+        this.deleteFromFile(`${this.BAN_DIRECTORY}Bans.txt`, player, PlayerPunishment.accountName);
         this.AccountsBanned = this.AccountsBanned.filter(p => p !== player);
         this.saveOnlineAccount(player);
     }
 
     public static unmute(player: string) {
         player = Misc.formatPlayerName(player.toLowerCase());
-        this.deleteFromFile(`${this.MUTE_DIRECTORY}Mutes.txt`, player);
+        this.deleteFromFile(`${this.MUTE_DIRECTORY}Mutes.txt`, player, PlayerPunishment.accountName);
         this.AccountsMuted = this.AccountsMuted.filter(p => p !== player);
         this.saveOnlineAccount(player);
     }
@@ -192,7 +202,7 @@ export class PlayerPunishment {
     public static deleteFromFile(file: string, player: string, spelling = (line: string) => line) {
         this.enqueue(file, async () => {
             const data = await this.readList(file);
-            await fs.promises.writeFile(file, data.split('\n').filter(p => spelling(p) !== spelling(player)).join('\n'));
+            await fs.promises.writeFile(file, data.split(/\r?\n/).filter(p => spelling(p) !== spelling(player)).join('\n'));
         });
     }
 

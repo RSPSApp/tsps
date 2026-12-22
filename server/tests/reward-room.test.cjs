@@ -240,6 +240,7 @@ test("Gauntlet chest: shards past the cap land on the floor, not nowhere", (t) =
   const control = actor(t);
   GauntletRewards.setReward(control.p, "regular", "completed");
   GauntletRewards.openChest(control.p, low);
+  ticks(control, 1); // the loot a tick after the open
   const paid = control.inv.getAmount(shard);
   assert.ok(paid > 0, "control: the chest pays shards");
 
@@ -247,6 +248,7 @@ test("Gauntlet chest: shards past the cap land on the floor, not nowhere", (t) =
   f.inv.add(item(shard, MAX_STACK - 1), false);
   GauntletRewards.setReward(f.p, "regular", "completed");
   GauntletRewards.openChest(f.p, low);
+  ticks(f, 1); // the loot a tick after the open
   assert.equal(f.inv.getAmount(shard), MAX_STACK, "the stack fills");
   assert.equal(onGround(f, shard), paid - 1, "the rest is on the floor");
 });

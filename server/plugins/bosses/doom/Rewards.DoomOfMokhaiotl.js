@@ -13,9 +13,17 @@
  * "You jump further into the burrow...".
  * Wiki: Investigate shows the rewards so far, to claim and leave or to risk by descending,
  * with a warning when a unique is waiting; leaving without claiming leaves the loot in the
- * chest across from the scoreboard (50938); dying after descending loses it.
+ * chest across from the scoreboard (50938); any death in the run loses it.
+ * Claim & Leave, and Descend with a unique in the loot, first ask in the screen's popup (every
+ * recorded click: 14 claims, 12 risky descents in 235/03340, 03342, 03343): interface 289
+ * (popupoverlay) as an overlay in 919:4, script 4212 with "Title|Body|Cancel|Confirm" and that
+ * component, answered by resume_p_countdialog: 1 confirms, 0 cancels and only closes 919:4. A
+ * confirmed claim closes 919:4, logs the loot, runs script 7928 [1] and reopens 919 on its claiming
+ * screen (235/03340 t3322); a confirmed descent closes 919:4 and 919 and jumps (235/03342 t246).
  * Guesses: how script 7927's second and third arguments map to the hole, claiming and the
- * chest; the chest's messages; Leave ending the run.
+ * chest; the chest's messages; Leave ending the run; which unique a descent names when the loot
+ * holds more than one (the first of cloth, eye, treads); the hole's own Descend option with a unique
+ * waiting (never recorded) opening the screen with the same popup.
  */
 
 const Shared = require("./Shared.DoomOfMokhaiotl");
@@ -34,6 +42,17 @@ const OP1 = 1 << 1;
 const LOOT_OPS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 10);
 const LOOT = 19;
 const BUTTONS = [COMPONENT.CLAIM, COMPONENT.DESCEND, COMPONENT.LEAVE, COMPONENT.TAKE_ALL, COMPONENT.BANK_ALL];
+/** The screen's confirmation popup (captured): 289 in 919:4, filled by script 4212. */
+const POPUP = { GROUP: 289, SLOT: 4, SCRIPT: 4212 };
+const SCRIPT_CHANGE_SCREEN = 7928;
+const CLAIM_TEXT = "Are you sure you want to claim your loot?|Claiming your loot early will <col=ffff00>forfeit your run</col>, not allowing you to proceed any further.|Cancel|Confirm";
+/** The unique as the risk popup names it, captured: "Avernic Treads" with a capital T, "an" before the eye. */
+const UNIQUE_TEXT = {
+  [Loot.ITEM.MOKHAIOTL_CLOTH]: "<col=ffff00>Mokhaiotl cloth</col>",
+  [Loot.ITEM.EYE_OF_AYAK]: "an <col=ffff00>Eye of ayak (uncharged)</col>",
+  [Loot.ITEM.AVERNIC_TREADS]: "<col=ffff00>Avernic Treads</col>",
+};
+const riskText = (unique) => `Are you sure you want to risk your loot?|Your loot contains ${UNIQUE_TEXT[unique]}! Are you sure you want to descend further?|Cancel|Descend`;
 
 function unclaimed(player) {
   const pile = player.getAttribute(Run.ATTR.UNCLAIMED);
@@ -118,18 +137,55 @@ function takeAll(player, destination) {
 
 // ---------------------------------------------------------------- buttons
 
+/** Opens the screen's popup; its answer (resume_p_countdialog) closes it, and 1 confirms. */
+function confirm(player, text, onConfirm) {
+  const sender = player.getPacketSender();
+  sender.abortInputPrompt?.();
+  sender.sendSubInterface(uid(POPUP.SLOT), POPUP.GROUP, 1);
+  sender.sendClientScript(POPUP.SCRIPT, text, uid(POPUP.SLOT));
+  const answer = {
+    acceptsZero: true,
+    execute(value) {
+      if (player.getEnteredAmountAction?.() === answer) player.setEnteredAmountAction(null);
+      sender.closeSubInterface(uid(POPUP.SLOT));
+      if (Number(value) === 1) onConfirm();
+    },
+  };
+  player.setEnteredAmountAction(answer);
+}
+
 function clickClaim({ player }) {
   const run = Run.runOf(player);
   if (run?.stage !== "hole") return;
-  run.claim();
-  openClaim(player, { level: run.level });
+  confirm(player, CLAIM_TEXT, () => {
+    if (Run.runOf(player) !== run || run.stage !== "hole") return;
+    run.claim();
+    player.getPacketSender().sendClientScript(SCRIPT_CHANGE_SCREEN, 1);
+    openClaim(player, { level: run.level });
+  });
 }
 
 function clickDescend({ player }) {
   const run = Run.runOf(player);
   if (run?.stage !== "hole") return;
-  player.getPacketSender().sendInterfaceRemoval();
-  run.askToDescend();
+  askToDescend(run);
+}
+
+/** Descend from the screen or the hole: with a unique in the loot the risk popup asks first. */
+function askToDescend(run) {
+  const player = run.player;
+  const unique = run.waitingUnique();
+  if (unique === null) {
+    player.getPacketSender().sendInterfaceRemoval();
+    run.descend();
+    return;
+  }
+  if (player.getInterfaceId?.() !== INTERFACE) openHole(run);
+  confirm(player, riskText(unique), () => {
+    if (Run.runOf(player) !== run || run.stage !== "hole") return;
+    player.getPacketSender().sendInterfaceRemoval();
+    run.descend();
+  });
 }
 
 function clickLeave({ player }) {
@@ -182,5 +238,5 @@ module.exports = function registerDoomRewards(api) {
 
 Object.assign(module.exports, {
   INTERFACE, INVENTORY, COMPONENT, openHole, openClaim, unclaimed, takeAll,
-  clickClaim, clickDescend, clickLeave, clickTakeAll, clickBankAll, lookInChest,
+  clickClaim, clickDescend, askToDescend, clickLeave, clickTakeAll, clickBankAll, lookInChest,
 });

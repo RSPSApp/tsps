@@ -29,7 +29,7 @@ const CEILINGS = {
     [/getHitpoints\(\)|getMovementQueue|getCombat\(\)|getDialogueManager|getTrading|getInterfaceId|ShopManager|TaskManager/g, 0, "live player state: read the mirror instead"],
   ],
   "Queries.PlayerSdk.js": [
-    [/getPrivateArea/g, 3, "#region (the instance map layer) and the admin-only approachObject helper"],
+    [/getPrivateArea/g, 2, "instance (the plan's: which instance a player is in) and #mapActor's stand-in"],
     [/World\.getPlayerByName/g, 10, "finding the script's own player and, for the agent MCP, any player (handles)"],
     [/getNearbyPlayersForUpdate/g, 1, "nearbyPlayers fallback for the agent MCP and the bot host"],
     [/getNpcsNear/g, 1, "npcsNear fallback for the agent MCP and the bot host"],

@@ -142,6 +142,8 @@ function setup({ withDoors = false, withTranscript = false, promptChoice = null 
   let location = new core.Location(2821, 3486, 0);
 
   const sender = new Proxy({}, { get: (_target, key) => {
+    if (key === 'sendTypedMessage') return (_type, text) => { messages.push(text); return sender; };
+    if (key === 'getChatboxGroupId') return () => -1;
     if (key === 'sendConfig') return (id, value) => { configs.push({ id, value }); return sender; };
     if (key === 'sendVarbit') return (id, value) => { varbits.push({ id, value }); return sender; };
     return () => sender;
@@ -324,15 +326,19 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   h.items.set(I.GARLIC, 1);
   assert.equal(h.stage(), 0);
 
-  // Start: the choice hook starts the quest; the transcript message hands over the pass.
+  // Start: only continuing the pass box starts the quest.
   h.npcInteraction('Vestri', N.VESTRI);
   assert.equal(h.transcripts.at(-1).variant, 'starting-out-speaking-to-vestri-or-austri-to-start-the-quest');
   h.hook(N.VESTRI, START_HOOK);
+  assert.equal(h.stage(), 0);
+  const pass = h.action(N.VESTRI, 'DMXLo9', { kind: 'message', step: { type: 'message', text: 'You got the Fishing Contest Pass!' } });
+  const [box, give] = pass.steps;
+  assert.deepEqual(h.action(N.VESTRI, box.id, { kind: 'message' }).box.items, [I.FISHING_PASS]);
+  assert.equal(h.items.has(I.FISHING_PASS), false);
+  h.action(N.VESTRI, give.id);
   assert.equal(h.stage(), S.STARTED);
-  h.action(N.VESTRI, 'DMXLo9', { kind: 'message', text: 'You got the Fishing Contest Pass!' });
-  assert.equal(h.items.get(I.FISHING_PASS), 1, 'the start transcript gives the pass');
-  // Replaying the message does not duplicate the pass.
-  h.action(N.VESTRI, 'DMXLo9', { kind: 'message', text: 'You got the Fishing Contest Pass!' });
+  assert.equal(h.items.get(I.FISHING_PASS), 1);
+  assert.equal(h.action(N.VESTRI, give.id).end, true);
   assert.equal(h.items.get(I.FISHING_PASS), 1);
 
   // Red vine worm from the McGrubor's Woods vine (spade in the inventory).
@@ -350,11 +356,10 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   assert.equal(h.items.get(I.COINS), 5, 'the rod costs 5 coins');
   assert.equal(h.items.get(I.FISHING_ROD), 1);
 
-  // Morris/gate route accepts the pass and records it.
+  // Requesting a route does not grant entry before the player reaches Morris.
   const gate = h.route(GATE, { x: 2642, y: 3441 });
   assert.equal(gate.handled, false);
-  assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), true);
-  assert.equal(h.transcripts.at(-1).variant, 'entering-the-competition-clicking-on-the-gate');
+  assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), undefined);
 
   // Bonzo's entry fee.
   assert.equal(h.variant(N.BONZO).variant, 'the-contest-speaking-to-bonzo');
@@ -382,9 +387,14 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   // Bonzo takes the carp and hands over the trophy.
   assert.equal(h.variant(N.BONZO).variant, 'the-contest-speaking-to-bonzo-after-catching-a-fish');
   assert.equal(h.condition(N.BONZO, 'With the giant carp:'), true);
-  const wait = h.action(N.BONZO, '3xCeSp', { kind: 'message', text: 'You wait' });
+  const step = { generation: h.attributes.get('fishing-contest:round').generation };
+  const wait = h.action(N.BONZO, '3xCeSp', { kind: 'message', text: 'You wait', step });
+  assert.equal(wait.box.statement, true);
+  assert.equal(wait.box.pauseTicks, 9);
+  assert.equal(typeof wait.box.onPause, 'function');
   assert.equal(wait.handled, false, 'the real "You wait" message is shown, not skipped');
-  h.action(N.BONZO, 'jUkdtL', { kind: 'message', text: 'You are given the Hemenster fishing trophy!' });
+  h.action(N.BONZO, 'fishing-contest:take-carp', { step });
+  h.action(N.BONZO, 'jUkdtL', { step, kind: 'message', text: 'You are given the Hemenster fishing trophy!' });
   assert.equal(h.stage(), S.WON);
   assert.equal(h.items.get(I.RAW_GIANT_CARP), undefined);
   assert.equal(h.items.get(I.FISHING_TROPHY), 1);
@@ -392,7 +402,7 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   // Vestri finishes the quest and consumes the trophy.
   h.npcInteraction('Vestri', N.VESTRI);
   assert.equal(h.transcripts.at(-1).variant, 'returning-to-vestri-or-austri');
-  h.action(N.VESTRI, 'VGuVO2', { kind: 'action', text: 'Congratulations! Quest complete!' });
+  h.action(N.VESTRI, 'VGuVO2', { kind: 'action', text: 'Congratulations! Quest complete!' }).wait(() => {});
   assert.equal(h.stage(), S.COMPLETE);
   assert.equal(h.quest.isComplete(h.player), true);
   assert.equal(h.items.get(I.FISHING_TROPHY), undefined);
@@ -545,6 +555,29 @@ test('Fishing Contest reaches the imported wait message through the real transcr
   }
 });
 
+test('losing a cooked carp during Bonzo’s dialogue suppresses the trophy message', () => {
+  const h = transcriptSetup(/big fish/i);
+  const I = core.ItemIdentifiers;
+  try {
+    h.setStage(S.COMPETING);
+    h.items.set(I.GIANT_CARP, 1);
+    h.npcInteraction('Bonzo', core.NpcIdentifiers.BONZO);
+    const manager = h.player.getDialogueManager();
+    for (let i = 0; i < 20 && !manager.getCurrent()?.getText?.().includes('new winner'); i++) {
+      manager.advance();
+    }
+    assert.match(manager.getCurrent().getText(), /new winner/);
+    h.items.delete(I.GIANT_CARP);
+    h.drive();
+    assert.equal(h.stage(), S.COMPETING);
+    assert.equal(h.items.has(I.FISHING_TROPHY), false);
+    assert.equal(h.messages.includes('You are given the Hemenster fishing trophy!'), false);
+    assert.equal(manager.isActive(), false);
+  } finally {
+    h.cleanup();
+  }
+});
+
 test('Fishing Contest real transcript takes regular fish first when both fish are held', () => {
   const h = transcriptSetup(/big fish/i);
   const N = core.NpcIdentifiers;
@@ -591,7 +624,7 @@ test('Fishing Contest only shows Morris the pass when the player owns one', () =
   assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), true);
 });
 
-test('Fishing Contest gate opens through the registered Doors dispatch only with the pass', () => {
+test('Fishing Contest gate asks for the pass through the registered Doors dispatch', () => {
   const h = setup({ withDoors: true });
   const N = core.NpcIdentifiers;
   const I = core.ItemIdentifiers;
@@ -604,37 +637,11 @@ test('Fishing Contest gate opens through the registered Doors dispatch only with
   assert.equal(refused.opened, true, 'Doors treats the quest claim as handled');
   assert.equal(h.doorOps.length, 0, 'no hinge/extension is replaced while the gate stays shut');
 
-  // With the pass, the quest leaves the interaction to Doors, which opens canonically.
   h.items.set(I.FISHING_PASS, 1);
-  const opened = h.clickGate(GATE, 2642, 3441);
-  assert.equal(opened.opened, true, 'the quest leaves a valid pass click to Doors');
-  assert.deepEqual(h.doorOps.filter(([op]) => op === 'register').map(([, id]) => id).sort(), [49, 50],
-    'Doors swings both Hemenster gate panels');
-});
-
-test('Fishing Contest gate lets a passless player leave from the field side', () => {
-  const h = setup({ withDoors: true });
-  const I = core.ItemIdentifiers;
-
-  h.placeGate(GATE_HINGE, 2642, 3442);
-  h.setStage(S.STARTED);
-  h.items.set(I.FISHING_PASS, 1);
-
-  // Enter with the pass, then lose it inside the field.
-  const entered = h.clickGate(GATE, 2642, 3441);
-  assert.equal(entered.opened, true);
-  assert.deepEqual(h.doorOps.filter(([op]) => op === 'register').map(([, id]) => id).sort(), [49, 50]);
-  h.doorOps.length = 0;
-  h.messages.length = 0;
-  h.items.delete(I.FISHING_PASS);
-  h.setLocation(2641, 3441);
-
-  const exited = h.clickGate(GATE, 2642, 3441);
-  assert.equal(exited.opened, true, 'the field-side gate click is left to Doors');
-  assert.deepEqual(h.doorOps.filter(([op]) => op === 'register').map(([, id]) => id).sort(), [49, 50],
-    'Doors still swings both panels to let the player out');
-  assert.equal(h.messages.some((text) => /need a fishing pass/.test(text)), false,
-    'the exit is not refused for the lost pass');
+  h.setLocation(2643, 3441);
+  assert.equal(h.clickGate(GATE, 2642, 3441).opened, true);
+  assert.equal(h.transcripts.at(-1).variant, 'entering-the-competition-clicking-on-the-gate');
+  assert.equal(h.doorOps.length, 0, 'Morris has not finished speaking');
 });
 
 test('Fishing Contest only claims the canonical Hemenster gate tiles', () => {
@@ -709,11 +716,15 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   console.error = (...args) => { errors.push(args.map(String).join(' ')); return oldError.apply(console, args); };
   // Earlier route tests deliberately replace this; the native case needs the actual transcript runner.
   runtime.startTranscript = originalStartTranscript;
+  // Unit fixtures registered the singleton's widget handlers on a stub API.
+  // Boot a fresh runtime so the real scroll close button is wired too.
+  delete require.cache[require.resolve('../plugins/quests/QuestRuntime')];
+  const nativeRuntime = require('../plugins/quests/QuestRuntime');
   PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   const { World, Location, Item, NPC, Skill, ItemIdentifiers: I, NpcIdentifiers: N } = core;
   core.RegionManager.init(); core.RegionManager.loadMapFiles(2637, 3445);
   PluginManager.emitServerStartup({}); started = true;
-  const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === 'fishing_contest').at(-1);
+  const quest = nativeRuntime.getRegisteredQuests().filter((entry) => entry.key === 'fishing_contest').at(-1);
   assert.ok(quest, 'real plugin registers the quest');
   const channel = () => ({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
@@ -752,6 +763,64 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), npcIndex: npc.getIndex(),
       location: { x: at.getX(), y: at.getY(), z: at.getZ() }, definition, clickType, handled: false }), true);
   }
+  // Normal rev 243, 4562c610668e49d4937365bd039b972d: box at 530, pass and varp 11 at 532.
+  const vestri = makeNpc(N.VESTRI, 2636, 3445);
+  async function sendInput(p, packet) {
+    const client = clients.get(p);
+    await client.dispatch([packet]);
+    client.processTurnPackets();
+  }
+  async function openPass(p, dwarf) {
+    await sendInput(p, { type: 'npc_option', index: dwarf.getIndex(), clickType: 1 });
+    World.process();
+    const sender = p.getPacketSender();
+    for (let i = 0; i < 32 && !sender.isChatboxInterface(193); i++) {
+      const prompt = MultiChatboxPrompt.getPending(p);
+      const current = p.getDialogueManager().getCurrent();
+      const options = prompt?.options ?? current?.getOptions?.();
+      if (options) {
+        const index = options.findIndex(text => /wondering what was down|Why not|If you were my friend|let's be friends|^Yes\./i.test(text));
+        assert.ok(index >= 0, JSON.stringify(options));
+        await sendInput(p, { type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: index + 1 });
+      } else {
+        if (/Go to Hemenster/.test(current?.getText?.())) break;
+        const group = [217, 231, 229].find(id => sender.isChatboxInterface(id));
+        assert.ok(group, JSON.stringify(messages.get(p)));
+        assert.ok(p.getDialogueManager().handleResume(group << 16, 0));
+      }
+    }
+    assert.deepEqual([sender.isChatboxInterface(193), quest.getStage(p), p.getInventory().getAmount(I.FISHING_PASS)], [true, 0, 0]);
+    itemBox(p, I.FISHING_PASS, 'You got the Fishing Contest Pass!');
+  }
+  await t.test('Vestri gives the pass and starts the quest only on Continue', async () => {
+    const p = actor('cntpass', 0);
+    await openPass(p, vestri);
+    await sendInput(p, { type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 });
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.match(p.getDialogueManager().getCurrent().getText(), /Go to Hemenster/);
+  });
+  await t.test('cancelling the pass or filling the last slot leaves the quest restartable', async () => {
+    const p = actor('cntpassfull', 0);
+    const austri = makeNpc(N.AUSTRI, 2637, 3444);
+    await openPass(p, austri);
+    await sendInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    assert.equal(p.getPacketSender().isChatboxInterface(193), false);
+    assert.equal(quest.getStage(p), 0);
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 0);
+    await openPass(p, austri);
+    p.getInventory().add(new Item(I.FISHING_ROD, p.getInventory().getFreeSlots()), true);
+    assert.equal(p.getInventory().getFreeSlots(), 0);
+    await sendInput(p, { type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 });
+    assert.equal(quest.getStage(p), 0);
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 0);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    p.getInventory().deleteNumber(I.FISHING_ROD, 1);
+    await openPass(p, vestri);
+    await sendInput(p, { type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 });
+    assert.equal(quest.getStage(p), S.STARTED);
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+  });
   await t.test('checking a vine digs now and awards one worm on the next tick', () => {
     const p = actor('cntvine', S.STARTED);
     p.setLocation(new Location(2632, 3495, 0));
@@ -824,6 +893,17 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.ok(manager.handleResume(217 << 16, 0));
     bonzoLine(p, ['Marvelous!']);
   }
+  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
+  const sharedStranger = makeNpc(6185, 2637, 3440);
+  const spectator = actor('cntwatch', S.STARTED);
+  function strangerAt(p, x, y) {
+    const visible = p.getLocalNpcs().filter(n => n.getId() === 6185);
+    assert.equal(visible.length, 1, 'one visible Stranger');
+    const at = visible[0].getLocation();
+    assert.deepEqual([at.getX(), at.getY()], [x, y]);
+    assert.deepEqual(spectator.getLocalNpcs().filter(n => n.getId() === 6185).map(n => n.getIndex()), [sharedStranger.getIndex()]);
+    return visible[0];
+  }
   await t.test('Talk-to takes five coins at the recorded coin box and confirms the willow spot', async () => {
     const p = actor('cnttalk', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
     inv.add(new Item(I.COINS, 10), true);
@@ -835,16 +915,96 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(inv.getAmount(I.COINS), 5);
     assert.equal(quest.getStage(p), S.COMPETING);
     assert.ok(!messages.get(p).some(line => line.startsWith('You pay Bonzo')));
+    World.process();
+    assert.equal(World.getNpcs().get(sharedStranger.getIndex()), sharedStranger, "shared actor registered");
+    assert.ok(sharedStranger.canBeObservedBy(p));
+    const { UseItemPacketListener } = require('../dist/net/packet/impl/UseItemPacketListener');
+    const slot = inv.getItems().findIndex(item => item?.getId() === I.COINS);
+    const useCoins = () => UseItemPacketListener.itemOnNpc(p, 149, sharedStranger.getIndex(), I.COINS, slot);
+    const routes = t.mock.method(p.getMovementQueue(), 'walkToEntity', () => {});
+    const uses = t.mock.method(PluginManager, 'emitItemOnNpc', () => {});
+    try {
+      useCoins();
+      assert.equal(routes.mock.callCount(), 1);
+      assert.ok(manager.handleResume(193 << 16, 0));
+      bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+      assert.ok(manager.handleResume(231 << 16, 0));
+      assert.match(manager.getCurrent().getText(), /willow tree/);
+      assert.ok(manager.handleResume(231 << 16, 0));
+      routes.mock.calls[0].arguments[1]();
+      assert.equal(uses.mock.callCount(), 0, 'shared target hidden during approach');
+      useCoins();
+      assert.equal(routes.mock.callCount(), 1, 'hidden target cannot start another approach');
+    } finally {
+      routes.mock.restore();
+      uses.mock.restore();
+    }
+    // 8fc558e6 t2777–2788. Walk starts one tick after Continue.
+    const start = sharedStranger.getLocation();
+    assert.deepEqual([start.getX(), start.getY()], [2631, 3435]);
+    assert.ok(NPC.ownedBy(p).find(n => n.getId() === 6185).getLocation().equals(start));
+    for (const [x, y] of [[2632,3435],[2633,3436],[2634,3437],[2635,3438],[2636,3439],
+      [2637,3439],[2638,3440],[2638,3441],[2638,3442],[2638,3443]]) {
+      assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+      World.process();
+      strangerAt(p, x, y);
+    }
+    assert.ok(p.getPacketSender().isChatboxInterface(229));
+    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is beside the willow tree.');
+    World.process();
+    await drive(p);
+    assert.equal(inv.getAmount(I.COINS), 5);
+    const personal = strangerAt(p, 2638, 3444);
+    assert.equal(NPCOptionPacketListener.clickDropReason(p, sharedStranger), 'hidden from player');
+    assert.equal(NPCOptionPacketListener.clickDropReason(spectator, personal), 'foreign owner');
+    assert.equal(NPCOptionPacketListener.clickDropReason(spectator, sharedStranger), null);
+    inv.add(new Item(I.GARLIC), true);
+    stash(p);
     assert.ok(manager.handleResume(193 << 16, 0));
-    bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+    World.process();
+    assert.ok(manager.handleResume(231 << 16, 0));
+    const back = [[2638,3443],[2638,3442],[2638,3441],[2638,3440],[2637,3439],
+      [2636,3438],[2635,3437],[2634,3436],[2633,3435],[2632,3435],[2631,3435]];
+    for (const [x, y] of back) {
+      strangerAt(p, x, y);
+      World.process();
+    }
+    World.getPlayers().removes(p);
+    World.process();
+    assert.equal(personal.isRegistered(), false);
+  });
+  // 680ffe9f t3280–3289 and t3293–3302, 3c2b27ed t5095–5104 and t5109–5118.
+  function waitForSpotLine(p, npcId) {
+    assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+    for (let tick = 0; tick < 9; tick++) {
+      assert.equal(p.getPacketSender().getChatboxGroupId(), -1, 'chat closed at +' + tick);
+      World.process();
+    }
+    assert.ok(p.getPacketSender().isChatboxInterface(231));
+    assert.equal(p.getDialogueManager().getCurrent().getNpcId(), npcId);
+  }
+  function assignPipeSpot(p) {
+    const manager = p.getDialogueManager();
     assert.ok(manager.handleResume(231 << 16, 0));
     assert.match(manager.getCurrent().getText(), /willow tree/);
     assert.ok(manager.handleResume(231 << 16, 0));
-    assert.ok(p.getPacketSender().isChatboxInterface(229));
-    assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is beside the willow tree.');
-    await drive(p);
-    assert.equal(inv.getAmount(I.COINS), 5);
-  });
+    const approach = [[2632,3435],[2633,3436],[2634,3437],[2635,3438],[2636,3439],[2637,3439],
+      [2638,3440],[2638,3441],[2638,3442],[2638,3443],[2638,3443],[2638,3444]];
+    const personal = NPC.ownedBy(p).find(n => n.getId() === 6185);
+    for (const [tick, [x, y]] of approach.entries()) {
+      if (tick) World.process();
+      assert.deepEqual([personal.getLocation().getX(), personal.getLocation().getY()], [x, y]);
+      if (tick) strangerAt(p, x, y);
+      if (tick < 9) assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+      else assert.equal(manager.getCurrent().getNpcId(), 6185);
+    }
+    assert.match(manager.getCurrent().getText(), /GHASTLY/);
+    World.process();
+    waitForSpotLine(p, N.BONZO);
+    bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.ok(manager.handleResume(231 << 16, 0));
+  }
   await t.test('garlic before Talk-to skips the willow confirmation and never charges twice', async () => {
     const p = actor('cntfirst', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
     inv.add(new Item(I.GARLIC), true);
@@ -856,7 +1016,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.ok(manager.handleResume(231 << 16, 0));
     itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
     assert.ok(manager.handleResume(193 << 16, 0));
-    for (let i = 0; i < 4; i++) assert.ok(manager.handleResume(231 << 16, 0));
+    assignPipeSpot(p);
     assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
     assert.ok(manager.handleResume(229 << 16, 0));
     assert.equal(manager.isActive(), false);
@@ -898,7 +1058,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.ok(p.getPacketSender().isChatboxInterface(231));
     assert.equal(manager.getCurrent().getNpcId(), 6185);
     assert.equal(manager.getCurrent().getText(), 'Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead...');
-    assert.ok(manager.handleResume(231 << 16, 0));
+    waitForSpotLine(p, N.BONZO);
     bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
     assert.ok(manager.handleResume(231 << 16, 0));
     assert.ok(p.getPacketSender().isChatboxInterface(229));
@@ -919,6 +1079,46 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(p.getInventory().getAmount(I.COINS), 5);
     assert.equal(quest.getStage(p), S.COMPETING);
   });
+  await t.test('walking during the first pause cancels the dialogue and Pay resumes without a second fee', async () => {
+    const p = actor('cntpausepay', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.GARLIC), true);
+    inv.add(new Item(I.COINS, 10), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    click(p, bonzo, 'Pay');
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.ok(manager.handleResume(231 << 16, 0));
+    await finishInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    for (let tick = 0; tick < 10; tick++) World.process();
+    assert.equal(manager.isActive(), false);
+    assert.equal(quest.getStage(p), S.COMPETING);
+    click(p, bonzo, 'Pay');
+    assert.ok(manager.handleResume(217 << 16, 0));
+    waitForSpotLine(p, 6185);
+    const retried = strangerAt(p, 2638, 3444);
+    assert.equal(NPC.ownedBy(p).filter(n => n.getId() === 6185).length, 1);
+    // Interrupt during the return. A second Pay must not send him out again.
+    assert.ok(manager.handleResume(231 << 16, 0));
+    World.process();
+    await finishInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    click(p, bonzo, 'Pay');
+    assert.ok(manager.handleResume(217 << 16, 0));
+    waitForSpotLine(p, 6185);
+    strangerAt(p, 2631, 3435);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    for (let tick = 0; tick < 9; tick++) {
+      World.process();
+      strangerAt(p, 2631, 3435);
+    }
+    bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
+    p.moveTo(new Location(3222, 3218, 0));
+    for (let tick = 0; tick < 5; tick++) World.process();
+    assert.equal(retried.isRegistered(), false);
+    assert.equal(sharedStranger.canBeObservedBy(p), true);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
   await t.test('garlic commits on Continue, then Pay leads from the coin box to Bonzo and the pipe spot', async () => {
     const p = actor('cntentry', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
     inv.add(new Item(I.GARLIC), true);
@@ -933,9 +1133,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(inv.getAmount(I.COINS), 5);
     assert.ok(manager.handleResume(193 << 16, 0));
     bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
-    for (let i = 0; i < 10 && p.getPacketSender().isChatboxInterface(231); i++) {
-      assert.ok(manager.handleResume(231 << 16, 0));
-    }
+    assignPipeSpot(p);
     assert.ok(p.getPacketSender().isChatboxInterface(229));
     assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
     await drive(p);
@@ -986,7 +1184,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(p.getPacketSender().isChatboxInterface(231), true, 'Bonzo dialogue is mounted');
     assert.ok(expected.map(normalize).includes(normalize(current.getText())), 'the complete existing Bonzo line is shown');
   }
-  async function drive(p) {
+  async function drive(p, stopAtWait = false) {
     const manager = p.getDialogueManager(), sender = p.getPacketSender();
     for (let i = 0; i < 30 && (manager.isActive() || MultiChatboxPrompt.getPending(p)); i++) {
       const prompt = MultiChatboxPrompt.getPending(p);
@@ -999,6 +1197,12 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
         continue;
       }
       const current = manager.getCurrent();
+      if (current instanceof core.StatementDialogue && current.getText() === 'You wait') {
+        if (stopAtWait) return;
+        assert.ok(manager.handleResume(229 << 16, 0));
+        for (let tick = 0; tick < 9; tick++) World.process();
+        continue;
+      }
       if (current instanceof core.OptionDialogue) {
         const options = current.getOptions(), index = options.findIndex((text) => /big fish/i.test(text));
         assert.equal(sender.isChatboxInterface(219), true, 'native option dialogue owns the mounted chatbox');
@@ -1027,9 +1231,214 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   click(manual, bonzo, 'Talk-to');
   ticks(); ticks();
   assert.equal(manual.getInventory().getAmount(I.RED_VINE_WORM), 9, 'talking interrupts repeats');
+  // 4562c610668e49d4937365bd039b972d t920-937: close, wait nine ticks,
+  // hand over, then exchange the carp on Continue before the winner line.
+  const resumeBox = async p => {
+    await clients.get(p).dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: 0 }]);
+    clients.get(p).processTurnPackets();
+  };
+  await drive(manual, true);
+  assert.equal(manual.getDialogueManager().getCurrent()?.getText(), 'You wait');
+  await resumeBox(manual);
+  const handoverAnimations = [];
+  const manualPerform = manual.performAnimation.bind(manual);
+  let handoverTick = 0;
+  manual.performAnimation = animation => {
+    handoverAnimations.push([handoverTick, animation.getId()]);
+    return manualPerform(animation);
+  };
+  for (handoverTick = 1; handoverTick <= 9; handoverTick++) {
+    assert.equal(manual.getPacketSender().isChatboxInterface(229), false);
+    World.process();
+  }
+  assert.deepEqual(handoverAnimations, [[9, 832]]);
+  assert.equal(manual.getDialogueManager().getCurrent().getText(), 'You hand over your catch.');
+  assert.ok(manual.getPacketSender().isChatboxInterface(229));
+  assert.equal(manual.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+  assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 0);
+  await resumeBox(manual);
+  assert.ok(manual.getPacketSender().isChatboxInterface(231));
+  assert.equal(manual.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+  assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
+  assert.equal(quest.getStage(manual), S.WON);
+  assert.ok(manual.getDialogueManager().handleResume(231 << 16, 0));
+  assert.ok(manual.getPacketSender().isChatboxInterface(193));
   await drive(manual);
   assert.equal(quest.getStage(manual), S.WON, 'control: one carp wins through Bonzo dialogue');
   assert.equal(manual.getInventory().getAmount(I.FISHING_TROPHY), 1);
+  const talkBonzo = p => sendInput(p, { type: 'npc_option', index: bonzo.getIndex(), clickType: 1 });
+  // 4562c610668e49d4937365bd039b972d: Talk-to at 928 does not restart the wait (920-929).
+  for (const delay of [3, 8]) {
+    await t.test('Bonzo Talk-to at +' + delay + ' preserves the nine-tick handover', async () => {
+      const p = actor('cntwait' + delay, S.GARLIC);
+      cast(p, pipe);
+      click(p, bonzo, 'Talk-to');
+      await drive(p, true);
+      await resumeBox(p);
+      const waiting = p.getDialogueManager().getCurrent();
+      for (let tick = 1; tick <= 8; tick++) {
+        World.process();
+        if (tick === delay) await talkBonzo(p);
+        assert.equal(p.getDialogueManager().getCurrent() === waiting, true, 'still waiting at +' + tick);
+      }
+      World.process();
+      assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'You hand over your catch.');
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+      await resumeBox(p);
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 1);
+      assert.equal(quest.getStage(p), S.WON);
+    });
+  }
+  for (const [name, delay, interrupt] of [
+    ['cntquit', 3, p => World.getPlayers().removes(p)],
+    ['cntlost', 3, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 1)],
+    ['cntdrop', 9, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 1)],
+    ['cntnewround', 9, p => p.setAttribute('fishing-contest:round', { ...p.getAttribute('fishing-contest:round'), generation: 99 })],
+    ['cntretry', 9, talkBonzo],
+    ['cntwalk', 3, p => sendInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 })],
+  ]) {
+    await t.test(name + ' cancels manual handover without a stale trophy', async () => {
+      const p = actor(name, S.GARLIC);
+      cast(p, pipe);
+      click(p, bonzo, 'Talk-to');
+      await drive(p, true);
+      await resumeBox(p);
+      for (let tick = 0; tick < delay; tick++) World.process();
+      assert.equal(p.getPacketSender().isChatboxInterface(229), delay === 9);
+      await interrupt(p);
+      if (delay === 9 && name !== 'cntretry') await resumeBox(p);
+      for (let tick = 0; tick < 10; tick++) World.process();
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+      assert.equal(quest.getStage(p), S.GARLIC);
+      assert.equal(p.getPacketSender().isChatboxInterface(229), false);
+      if (name === 'cntwalk') assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+      if (name === 'cntretry') {
+        bonzoLine(p, ['So how are you doing so far?']);
+        assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
+        await drive(p);
+        assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 1);
+        assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
+      }
+    });
+  }
+  const gateAt = (id, x, y) => core.MapObjects.get(id, new Location(x, y, 0), null);
+  const gateInput = (p, y) => sendInput(p, { type: 'object_option', id: y === 3441 ? 48 : 47, x: 2642, y, action: 'Open' });
+  const nextGateLine = (p, group) => sendInput(p, { type: 'dialogue_continue',
+    widgetId: (group << 16) | (group === 231 ? 5 : 0), childIndex: 0 });
+  const gatePlayer = (name, x, y) => {
+    const p = actor(name, S.STARTED);
+    p.setLocation(new Location(x, y, 0));
+    p.getInventory().adds(I.FISHING_PASS, 1);
+    return p;
+  };
+  for (const y of [3441, 3442]) {
+    await t.test('Morris keeps the gate closed through the pass box on row ' + y, async () => {
+      const p = gatePlayer('gate' + y, 2643, y);
+      const facesMorris = () => p.getPositionToFace()?.equals(new Location(2643, 3440, 0));
+      const sounds = [];
+      t.mock.method(p.getPacketSender(), 'sendSoundEffect', (...args) => sounds.push(args.slice(0, 3)));
+      await gateInput(p, y);
+      World.process();
+      const current = () => p.getDialogueManager().getCurrent()?.getText();
+      const closed = () => !!gateAt(47, 2642, 3442) && !!gateAt(48, 2642, 3441);
+      assert.deepEqual(sounds, []);
+      assert.equal(current(), 'Competition pass please.');
+      assert.ok(facesMorris());
+      assert.equal(closed(), true);
+      assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+      await nextGateLine(p, 231);
+      itemBox(p, I.FISHING_PASS, 'You show Morris your pass.');
+      await nextGateLine(p, 193);
+      assert.equal(current(), 'Move on through. Talk to Bonzo to enter the competition.');
+      assert.ok(facesMorris());
+      assert.equal(closed(), true);
+      assert.equal(p.getLocation().getX(), 2643);
+      await nextGateLine(p, 231);
+      assert.ok(gateAt(49, 2643, 3442) && gateAt(50, 2644, 3442));
+      assert.ok(gateAt(38848, 2642, 3441) && gateAt(38848, 2642, 3442));
+      assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+      assert.equal(p.getAttribute('fishing-contest:gate-pass-shown'), true);
+      assert.equal(core.RegionManager.canMove(2643, y, 2642, y, 0, 1, 1), false, 'the shared doorway still blocks ordinary movement');
+      World.process();
+      assert.ok(p.getLocation().equals(new Location(2642, y, 0)));
+      assert.equal(closed(), false);
+      World.process();
+      assert.equal(closed(), true);
+      assert.deepEqual(sounds.filter(([id]) => id === 67), [[67, 0, 0]]);
+    });
+  }
+  await t.test('two entrants can finish during one opening without admitting a bystander', async () => {
+    const first = gatePlayer('gatefirst', 2643, 3441);
+    const second = gatePlayer('gatesecond', 2643, 3442);
+    const bystander = actor('gateother', S.STARTED);
+    bystander.setLocation(new Location(2643, 3441, 0));
+    for (const p of [first, second]) {
+      await gateInput(p, p.getLocation().getY());
+      World.process();
+      await nextGateLine(p, 231);
+      await nextGateLine(p, 193);
+    }
+    await nextGateLine(first, 231);
+    await nextGateLine(second, 231);
+    await sendInput(bystander, { type: 'move', worldX: 2642, worldY: 3441, modifierFlags: 0 });
+    World.process();
+    assert.equal(first.getLocation().getX(), 2642);
+    assert.equal(second.getLocation().getX(), 2642);
+    assert.ok(bystander.getLocation().getX() >= 2643);
+    World.process();
+    assert.ok(gateAt(47, 2642, 3442) && gateAt(48, 2642, 3441));
+    assert.ok(!bystander.getAttribute('fishing-contest:gate-pass-shown'));
+  });
+  await t.test('a distant gate click waits for arrival and walking away cancels the pass box', async () => {
+    const p = gatePlayer('gateroute', 2646, 3441);
+    await gateInput(p, 3441);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+    for (let i = 0; i < 6; i++) World.process();
+    assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'Competition pass please.');
+    await nextGateLine(p, 231);
+    itemBox(p, I.FISHING_PASS, 'You show Morris your pass.');
+    await sendInput(p, { type: 'move', worldX: 2645, worldY: 3441, modifierFlags: 0 });
+    await nextGateLine(p, 193);
+    for (let i = 0; i < 3; i++) World.process();
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+    assert.ok(gateAt(48, 2642, 3441));
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+  });
+  await t.test('switching leaves repeats the question, and losing the pass before the last Continue prevents entry', async () => {
+    const p = gatePlayer('gateswitch', 2643, 3442);
+    await gateInput(p, 3442);
+    World.process();
+    assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'Competition pass please.');
+    await gateInput(p, 3441);
+    for (let i = 0; i < 3; i++) World.process();
+    assert.ok(p.getLocation().equals(new Location(2643, 3441, 0)));
+    assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'Competition pass please.');
+    await nextGateLine(p, 231);
+    itemBox(p, I.FISHING_PASS, 'You show Morris your pass.');
+    await nextGateLine(p, 193);
+    p.getInventory().deleteNumber(I.FISHING_PASS, 1);
+    await nextGateLine(p, 231);
+    World.process();
+    assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+    assert.ok(gateAt(48, 2642, 3441));
+    assert.equal(p.getLocation().getX(), 2643);
+    await gateInput(p, 3441);
+    World.process();
+    assert.ok(messages.get(p).includes('You need a fishing pass to enter the competition.'));
+    assert.ok(gateAt(48, 2642, 3441));
+  });
+  await t.test('a player can leave the field without a pass or a conversation', async () => {
+    const p = actor('gateexit', S.WON);
+    p.setLocation(new Location(2642, 3441, 0));
+    await gateInput(p, 3441);
+    for (let i = 0; i < 4; i++) World.process();
+    assert.ok(p.getLocation().equals(new Location(2643, 3441, 0)));
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.ok(gateAt(48, 2642, 3441));
+  });
   await t.test('a step holds animation 622 one tick before the two-tick wait', () => {
     const p = actor('cntarrival', S.GARLIC);
     const movement = p.getMovementQueue();
@@ -1056,7 +1465,6 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
       assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1, name);
     }
   });
-  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
   const listener = new NPCOptionPacketListener();
   for (const [name, change, refusal] of [
     ['cntlow', p => p.getSkillManager().setCurrentLevel(Skill.FISHING, 9, true),
@@ -1202,12 +1610,49 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     p.getDialogueManager().reset();
     click(p, pipe, 'Bait');
     assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+    for (let tick = 0; tick < 12; tick++) World.process();
     p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 3);
     assert.ok(p.getDialogueManager().handleResume(229 << 16, 0));
     assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
     assert.equal(quest.getStage(p), S.GARLIC);
   });
+  for (const [name, delay, interrupt] of [
+    ['cntwalkaway', 3, p => p.getMovementQueue().requestWalk(new Location(2638, 3444, 0))],
+    ['cntpause', 9, p => p.stopAction()],
+    ['cntlogout', 8, p => World.getPlayers().removes(p)],
+    ['cntnocarp', 7, p => p.getInventory().deleteNumber(I.RAW_GIANT_CARP, 3)],
+    ['cntstage', 7, p => quest.setStage(p, S.WON)],
+  ]) {
+    await t.test(name + ' interrupts the handover without settling it', () => {
+      const p = actor(name, S.GARLIC);
+      p.setLocation(new Location(2638, 3444, 0));
+      click(p, pipe, 'Bait');
+      for (let tick = 0; tick < 21; tick++) World.process();
+      const previousTasks = new Set(tasks);
+      assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+      for (let tick = 0; tick < delay; tick++) World.process();
+      assert.equal(p.getLocation().getY(), Math.max(3437, 3444 - delay));
+      const pending = [...tasks].filter(task => !previousTasks.has(task) && task.isRunning() && task.key === p.getIndex());
+      assert.equal(pending.length, 1);
+      interrupt(p);
+      if (name === 'cntlogout') assert.equal(pending[0].isRunning(), false);
+      for (let tick = 0; tick < 12; tick++) World.process();
+      assert.equal(p.getPacketSender().isChatboxInterface(229), false);
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+      assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), name === 'cntnocarp' ? 0 : 3);
+      if (name === 'cntwalkaway') {
+        click(p, pipe, 'Bait');
+        assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+        for (let tick = 0; tick < 10; tick++) World.process();
+        assert.ok(p.getDialogueManager().handleResume(229 << 16, 0));
+        assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 1);
+        assert.equal(p.getInventory().getAmount(I.RED_VINE_WORM), 7);
+      }
+    });
+  }
   const winner = actor('cntwinner', S.GARLIC);
+  winner.setRunning(true);
+  winner.setLocation(new Location(2638, 3444, 0));
   // Normal-world rev 243, 3c2b27edff574d7d80fbd9f9d85d1f32, relative to animation 622 at 5139.
   const sounds = [];
   const sender = winner.getPacketSender(), sendSound = sender.sendSoundEffect.bind(sender);
@@ -1215,6 +1660,17 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   sender.sendSoundEffect = (...args) => {
     if (args[0] === 1567) sounds.push([elapsed, ...args]);
     return sendSound(...args);
+  };
+  const flags = [], faces = [];
+  const destination = sender.sendDestination.bind(sender);
+  sender.sendDestination = (x, y) => {
+    flags.push([x, y]);
+    return destination(x, y);
+  };
+  const face = winner.forcePositionToFace.bind(winner);
+  winner.forcePositionToFace = tile => {
+    faces.push([tile.getX(), tile.getY()]);
+    return face(tile);
   };
   click(winner, pipe, 'Bait');
   for (elapsed = 1; elapsed <= 21; elapsed++) {
@@ -1231,11 +1687,33 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   }
   assert.deepEqual(sounds, [[20, 1567, 1, 0]]);
   bonzoLine(winner, ["Okay folks, time's up! Let's see who caught the biggest fish!"]);
-  assert.ok(winner.getDialogueManager().handleResume(231 << 16, 0));
-  assert.ok(sender.isChatboxInterface(229));
+  assert.deepEqual(faces, [[2641, 3437]]);
+  flags.length = 0;
+  await clients.get(winner).dispatch([{ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: 0 }]);
+  clients.get(winner).processTurnPackets();
+  assert.deepEqual(flags.at(-1), [0, 0], 'the scripted walk clears the flag');
+  // 680ffe9f6eb74e66b30e63dae54e657b t3344-3354, from the east pipe tile.
+  assert.equal(sender.isChatboxInterface(229), false, 'no handover at the pipe');
+  const animations = [];
+  const perform = winner.performAnimation.bind(winner);
+  winner.performAnimation = animation => {
+    animations.push([elapsed, animation.getId()]);
+    return perform(animation);
+  };
+  for (elapsed = 1; elapsed <= 10; elapsed++) {
+    World.process();
+    assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()],
+      [2639, Math.max(3437, 3444 - elapsed)], 'walk one tile per tick, then wait');
+    assert.equal(sender.isChatboxInterface(229), elapsed === 10);
+  }
+  assert.deepEqual(animations, [[10, 832]]);
+  assert.deepEqual(faces, [[2641, 3437], [2641, 3437]]);
+  assert.deepEqual(flags.slice(-2), [[0, 0], [0, 0]], 'flag clears on departure and arrival');
   assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 3);
   assert.equal(winner.getInventory().getAmount(I.FISHING_TROPHY), 0);
-  assert.ok(winner.getDialogueManager().handleResume(229 << 16, 0));
+  await clients.get(winner).dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: 0 }]);
+  clients.get(winner).processTurnPackets();
+  assert.deepEqual(faces, [[2641, 3437], [2641, 3437], [2641, 3437]]);
   assert.equal(winner.getInventory().getAmount(I.RAW_GIANT_CARP), 0);
   assert.equal(quest.getStage(winner), S.WON);
   assert.equal(winner.getInventory().getAmount(I.FISHING_TROPHY), 1);
@@ -1358,10 +1836,120 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   assert.equal(reloaded.getInventory().getAmount(I.RAW_GIANT_CARP), 1);
   click(reloaded, pipe, 'Bait');
   for (let tick = 0; tick < 15; tick++) World.process();
+  assert.ok(reloaded.getDialogueManager().handleResume(231 << 16, 0));
+  for (let tick = 0; tick < 12; tick++) World.process();
   await drive(reloaded);
   assert.equal(quest.getStage(reloaded), S.WON, 'the restored third catch finishes the round');
   assert.equal(reloaded.getInventory().getAmount(I.FISHING_TROPHY), 1);
   await drive(reloaded);
+  });
+
+  async function finishInput(p, ...packets) {
+    const client = clients.get(p);
+    await client.dispatch(packets);
+    client.processTurnPackets();
+  }
+  async function returnTrophy(p, dwarf, lose = false) {
+    p.getInventory().add(new Item(I.FISHING_TROPHY), true);
+    await finishInput(p, { type: 'npc_option', index: dwarf.getIndex(), clickType: 1 });
+    World.process();
+    for (let i = 0; i < 8; i++) {
+      const group = p.getPacketSender().getChatboxGroupId();
+      const last = /shiny and gold/.test(p.getDialogueManager().getCurrent()?.getText?.());
+      assert.ok([217, 231].includes(group), String(group));
+      if (last && lose) p.getInventory().deleteNumber(I.FISHING_TROPHY, 1);
+      await finishInput(p, { type: 'dialogue_continue', widgetId: group << 16, childIndex: -1 });
+      if (last) return;
+    }
+    assert.fail('did not reach the trophy hand-in');
+  }
+  const finishVestri = makeNpc(N.VESTRI, 2636, 3446);
+  const finishAustri = makeNpc(N.AUSTRI, 2637, 3444);
+  // Normal rev 243: 4562c610 t1003–1005 and 3c2b27ed t5335–5367.
+  for (const [dwarf, groupId, childId, delay] of [[finishVestri, 153, 16, 2], [finishAustri, 983, 14, 31]]) {
+    await t.test('the dwarf waits for dismissal via ' + groupId, async () => {
+      const p = actor('cntend' + groupId, S.WON);
+      const sender = p.getPacketSender();
+      const jingle = t.mock.method(sender, 'sendJingle');
+      const model = t.mock.method(sender, 'sendItemOnInterfaces');
+      const position = t.mock.method(sender, 'sendInterfacePosition');
+      const labels = t.mock.method(sender, 'sendString');
+      await returnTrophy(p, dwarf);
+      assert.equal(quest.getStage(p), S.COMPLETE);
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+      assert.equal(p.getInterfaceId(), 153, p.getDialogueManager().getCurrent()?.getText?.());
+      assert.ok(sender.isChatboxInterface(983));
+      assert.ok(jingle.mock.calls.some(c => c.arguments[0] === 152));
+      assert.ok(model.mock.calls.some(c => c.arguments[0] === ((153 << 16) | 5) && c.arguments[1] === 26 && c.arguments[2] === 400));
+      assert.ok(position.mock.calls.some(c => c.arguments[0] === ((153 << 16) | 5) && c.arguments[1] === 78 && c.arguments[2] === 128));
+      for (const [i, line] of ['1 Quest Point', '2,437 Fishing XP', 'Access to the White Wolf', 'Mountain Tunnel'].entries()) {
+        assert.ok(labels.mock.calls.some(c => c.arguments[1] === ((153 << 16) | (9 + i)) && c.arguments[0] === line), line);
+      }
+      for (let i = 0; i < delay; i++) World.process();
+      assert.equal(p.getInterfaceId(), 153);
+      assert.equal(sender.isChatboxInterface(231), false);
+      await finishInput(p, { type: 'interface_close' }, { type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
+      World.process();
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+      await finishInput(p, { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 });
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /In where/);
+      assert.equal(p.getAttribute('quest.points'), 1);
+    });
+  }
+  await t.test('a missing trophy at Continue cannot finish the quest', async () => {
+    const p = actor('cntlostend', S.WON);
+    await returnTrophy(p, finishVestri, true);
+    assert.equal(quest.getStage(p), S.WON);
+    assert.notEqual(p.getInterfaceId(), 153);
+    assert.ok(!p.getAttribute('quest.points'));
+  });
+
+  for (const [groupId, childId] of [[153, 16], [983, 14]]) {
+    await t.test('button alone dismisses the reward screen via ' + groupId, async () => {
+      const p = actor('cntbtn' + groupId, S.WON);
+      await returnTrophy(p, finishVestri);
+      await finishInput(p, { type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+      assert.equal(p.getInterfaceId(), -1);
+    });
+  }
+  await t.test('a delayed scroll button after IF_CLOSE cannot dismiss the resumed line', async () => {
+    const p = actor('cntsplit', S.WON);
+    await returnTrophy(p, finishVestri);
+    await finishInput(p, { type: 'interface_close' });
+    World.process();
+    assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+    await finishInput(p, { type: 'widget_action', groupId: 153, childId: 16, widgetId: (153 << 16) | 16, buttonNum: 1 });
+    assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+  });
+  await t.test('teleporting off the scroll does not reopen dialogue mid-spell', async () => {
+    const p = actor('cntendtele', S.WON);
+    await returnTrophy(p, finishVestri);
+    core.TeleportHandler.teleport(p, new Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+    assert.ok(p.isTeleportingReturn());
+    World.process();
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.equal(p.getInterfaceId(), -1);
+    assert.equal(p.getAttribute('quest.points'), 1);
+  });
+  await t.test('logout on the reward screen cannot replay the hand-in', async () => {
+    const p = actor('cntendquit', S.WON);
+    await returnTrophy(p, finishVestri);
+    World.getPlayers().removes(p);
+    World.process();
+    assert.equal(p.isRegistered(), false);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.equal(p.getAttribute('quest.points'), 1);
+    assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+  });
+  await t.test('walking away closes the scroll without starting a remote conversation', async () => {
+    const p = actor('cntendwalk', S.WON);
+    await returnTrophy(p, finishVestri);
+    await finishInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    World.process();
+    assert.equal(p.getInterfaceId(), -1);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.equal(quest.getStage(p), S.COMPLETE);
   });
   assert.deepEqual(errors, [], 'real quest and tasks do not report hidden errors');
 });

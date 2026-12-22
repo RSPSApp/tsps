@@ -430,6 +430,8 @@ export class NPC extends Mobile {
                     this.getFollowing() === interactingMobile
                     || this.getCombatFollowing() === interactingMobile
                     || this.getCombat().getTarget() === interactingMobile
+                    // A retreat faces the player it steps away from (rsprox 241/1001421 t7250-7262).
+                    || this.movementCoordinator.getRetreatTarget() === interactingMobile
                     || this.hasFlag("interaction:keep")
                     || heldByDialogue;
                 const targetUnregistered =
@@ -502,7 +504,7 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false };
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false, animateNow: false };
             if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
@@ -516,8 +518,10 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this, beforeDeath.animateAtOnce));
+            const death = new NPCDeathTask(this, beforeDeath.animateAtOnce);
+            TaskManager.submit(death);
             this.isDying = true;
+            if (beforeDeath.animateNow) death.startNow();
         }
     }
 
@@ -920,7 +924,15 @@ export class NPC extends Mobile {
         return this;
     }
 
+    /** Restrict a shared spawn while a viewer sees a personal scene actor in its place. */
+    private observerFilter?: (player: Player) => boolean;
+
+    public setObserverFilter(filter: (player: Player) => boolean): void {
+        this.observerFilter = filter;
+    }
+
     public canBeObservedBy(player: Player): boolean {
+        if (this.observerFilter && !this.observerFilter(player)) return false;
         return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
     }
 

@@ -169,10 +169,12 @@ const RANGED_ACCURACY_MULTIPLIER = 6;
 const ELEMENTAL_HIT_BONUS = 30;
 const ELEMENTAL_HIT_MIN = 30;
 
-/** Claim-anchored corpse schedule, ticks after the corpse click (captured +3/+5, +23/+26,
- * +28/+31, +31/+34 across the two fights). */
-const CLAIM_MESSAGE_TICKS = 4;
-const CLAIM_LOOT_TICKS = 5;
+/** Claim-anchored corpse schedule, ticks after the claim (ours: the click reaching the corpse, when the claim
+ * animation plays). The loot (drop line, collection log line, loot sound) and the reinvigorate message come two ticks
+ * after the animation in all 46 recorded claims (228/02283 t1828-t1830, 235/03398, 235/03402); the later steps were
+ * captured from the click, walking included (+23/+26, +28/+31, +31/+34 across the two fights). */
+const CLAIM_MESSAGE_TICKS = 2;
+const CLAIM_LOOT_TICKS = 2;
 const CLAIM_DEATH_TICKS = 24;
 const CLAIM_REMOVE_TICKS = 29;
 const CLAIM_SPAWN_TICKS = 32;

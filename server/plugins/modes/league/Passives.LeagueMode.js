@@ -91,6 +91,18 @@ function sailingBlocked(request) {
   if (!request?.player || Common.leagueOf(request.player) === null) return;
   request.allow = false;
   request.reason = "Sailing is disabled in this League.";
+/** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */
+function coxUniqueWeights(request) {
+  const type = request?.player && request.challenge ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).coxChallengeWeights;
+  if (rule) Object.assign(request.weights, rule.weights);
+}
+
+/** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
+function forestryEventOdds(request) {
+  const type = request?.player ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).forestry;
+  if (rule) request.multiplier *= rule.multiplier;
 }
 
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
@@ -147,6 +159,13 @@ function refundBiggerAndBadderLater({ player }) {
 /** `loot-keys:disabled` { player, disabled }: loot keys are off on Raging Echoes and Demonic Pacts worlds. */
 function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
+}
+
+/** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
+function pvpKeepsItems(event) {
+  const { player, killer } = event;
+  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !Common.core.Wilderness.isIn(player)) return;
+  event.shouldDrop = false;
 }
 
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
@@ -272,6 +291,8 @@ module.exports = function attach(api) {
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("sailing:can-board", sailingBlocked);
+  api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
+  api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
@@ -280,6 +301,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
+  api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);

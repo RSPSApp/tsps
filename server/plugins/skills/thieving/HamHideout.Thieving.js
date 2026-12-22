@@ -24,6 +24,7 @@
 const { fumbled } = require("./HamTrapdoor.Thieving");
 
 let core;
+let api;
 
 const HAM_MEMBERS = new Set(["H_A_M_MEMBER", "H_A_M_MEMBER_2"]);
 /** The hideout's floor, where its members' blows concuss. */
@@ -273,7 +274,9 @@ function pickJailLock({ player, object }) {
       const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
       const charts = hasLockpick(player) ? LOCK_CHARTS.lockpick : LOCK_CHARTS.bare;
       spam(player, MESSAGE.ATTEMPT);
-      if (random() < chartChance(level, charts[Math.min(thief(player), charts.length - 1)])) {
+      const picked = { player, success: random() < chartChance(level, charts[Math.min(thief(player), charts.length - 1)]) };
+      api.emitCustomEvent("thieving:roll", picked);
+      if (picked.success) {
         sound(player, PICK_SOUND);
         spam(player, MESSAGE.PICKED);
         animate(player, null);
@@ -310,6 +313,7 @@ function cancel({ player }) {
 }
 
 module.exports = function attach(pluginApi) {
+  api = pluginApi;
   core = pluginApi.core;
   pluginApi.onCustomEvent("thieving:struck", struck);
   pluginApi.onCustomEvent("loc-teleports:arrived", leftHideout);

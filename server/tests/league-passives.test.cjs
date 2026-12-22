@@ -907,6 +907,32 @@ test("combo boss drops through the rollers: the Theatre of Blood's avernic defen
   assert.ok(cox(main()).includes(I.KODAI_INSIGNIA), "a main character: the insignia");
   const wand = cox(dp());
   assert.ok(wand.includes(I.KODAI_WAND) && !wand.includes(I.KODAI_INSIGNIA), "Demonic Pacts: the kodai wand");
+
+  // Demonic Pacts' Challenge Mode: the two scrolls weigh 5, not the main game's 12.
+  const weights = (player, challenge) => {
+    const table = { player, challenge, weights: {} };
+    for (const handler of custom["cox:unique-weights"] ?? []) handler(table);
+    return table.weights;
+  };
+  assert.deepEqual(weights(dp(), true), { 21034: 5, 21079: 5 });
+  assert.deepEqual(weights(dp(), false), {});
+  assert.deepEqual(weights(main(), true), {});
+  const scroll = (player) => {
+    const name = player.getUsername();
+    const raid = { players: [player], original: [name], challenge: true, duration: 1, points: new Map([[name, 8676]]), totalPoints: 8676, pointsOf: () => 8676 };
+    // The item's draw just past the reweighted arcane scroll: a twisted buckler here, still the arcane scroll unweighted.
+    const rest = Cox.UNIQUES.reduce((sum, entry) => sum + entry.weight[1], 0) - 24;
+    const draws = [0, 0, 11 / (rest + 10)];
+    Math.random = () => (draws.length ? draws.shift() : 0.99);
+    try {
+      Cox.generate(raid, false);
+    } finally {
+      Math.random = realRandom;
+    }
+    return raid.rewards.get(name).map((entry) => entry.id);
+  };
+  assert.ok(scroll(main()).includes(21034) || scroll(main()).includes(21079));
+  assert.ok(scroll(dp()).includes(21000), "the buckler");
 });
 
 test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refunds 150 points once (Wiki, TR relics, tier 4)", () => {

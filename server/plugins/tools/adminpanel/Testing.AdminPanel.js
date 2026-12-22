@@ -126,7 +126,7 @@ async function apply(api, actor, player, body) {
   if (!["bank", "spawn-npcs", "remove-npcs"].includes(key) && !key.startsWith("mode:")) {
     try {
       persistence.save(player, `admin-testing-${key}`);
-      await persistence.flush();
+      await persistence.flush(player);
     } catch (error) {
       console.error("[admin-panel] Testing change could not be saved", error);
       throw new PlayerToolError(500, "The live change happened, but saving failed. Check the server log before repeating it.");

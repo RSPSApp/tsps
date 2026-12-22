@@ -190,7 +190,10 @@ function searchSack({ player }) {
   if (!Shared.inLobby(player.getLocation())) return false;
   const { Skill } = Shared.core();
   const level = player.getSkillManager().getCurrentLevel(Skill.THIEVING);
-  if (player.getInventory().getFreeSlots() < 1 || Math.random() >= sackChance(level)) {
+  const full = player.getInventory().getFreeSlots() < 1;
+  const picked = { player, success: !full && Math.random() < sackChance(level) };
+  if (!full) Shared.core().PluginManager.emitCustomEvent("thieving:roll", picked);
+  if (!picked.success) {
     sackCaught(player);
     return true;
   }

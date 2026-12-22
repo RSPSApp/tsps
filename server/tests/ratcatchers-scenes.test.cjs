@@ -135,3 +135,10 @@ test("a wrong tune, or the right one before the scroll is paid for, charms nothi
   assert.equal(h.stage(again), 21);
   assert.deepEqual(texts(again).filter((text) => /rats appear/i.test(text)), []);
 });
+
+test("the charm cannot be played for rats before the snake charmer's lesson", async (t) => {
+  const f = actor(t, { stage: 19, at: [3040, 3203, 0], items: [I.SNAKE_CHARM] });
+  await h.dispatch(f, { type: "inventory_action", slot: 0, itemId: I.SNAKE_CHARM, widgetId: 149 << 16, option: "Play", optionIndex: 1 });
+  assert.notEqual(f.player.getInterfaceId(), FLUTE);
+  assert.ok(texts(f).some((text) => /not dexterous enough/.test(text)));
+});

@@ -46,6 +46,15 @@ test("Gertrude's question starts the quest once her conversation is over; No. le
   assert.equal(h.stage(no), 0);
 });
 
+test("Gertrude offers the quest only after her own, Icthlarin's Little Helper and a started Giant Dwarf", async (t) => {
+  for (const [done, attributes] of [[["gertrudes_cat"], DWARF], [["ictlharins_little_helper"], DWARF], [["gertrudes_cat", "ictlharins_little_helper"], {}]]) {
+    const f = h.actor(t, { stage: 0, at: VARROCK, attributes, done });
+    const npc = h.spawn(f, N.GERTRUDE_2, [3151, 3400, 0]);
+    await h.converse(f, () => h.talk(f, npc), ["Yes."]).catch(() => {});
+    assert.equal(h.stage(f), 0, JSON.stringify([done, attributes]));
+  }
+});
+
 test("each conversation moves the quest as recorded, with its hand-over", async (t) => {
   const HELLO = "Talk about something else.", TOPIC = "Talk about the Ratcatchers Quest.";
   const rows = [
@@ -182,6 +191,13 @@ test("Gertrude asks after the ratcatchers only once the player has met them", as
   silent(started, asks);
   says(started, "I think there are some people you should meet.");
   says(await meet(t, N.GERTRUDE_2, { stage: 22, at: VARROCK }), asks);
+});
+
+test("a Ring of Charos(a) gets the lesson for half", async (t) => {
+  const f = await coin(t, { stage: 19, coins: 1000 });
+  f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_CHAROS_A_, 1));
+  await f.coin([CHARMING, "What if I offered you some money?", "(Charm) How about I give you 50 coins?"]);
+  assert.deepEqual([I.COINS, I.SNAKE_CHARM, I.MUSIC_SCROLL].map((id) => amount(f, id)), [949, 1, 1]);
 });
 
 test("a beer is taken for nothing", async (t) => {

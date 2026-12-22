@@ -227,6 +227,27 @@ test("fish through the wall heals the cat: fed in time it outlives the blows tha
   assert.ok(!f.said.some((line) => /killed|died/i.test(line.text)), "still fighting at tick 30");
 });
 
+test("a bucket of milk heals the cat too, and the bucket comes back; bread is refused", async (t) => {
+  const f = await fight(t, NASTY, (who) => who === "rat");
+  h.ticks(f, 16);
+  for (const id of [I.BUCKET_OF_MILK, I.BREAD]) f.player.getInventory().add(new h.core.Item(id, 1), false);
+  await use(f, I.BUCKET_OF_MILK, Warehouse.WALL_HOLE);
+  await use(f, I.BREAD, Warehouse.WALL_HOLE);
+  assert.deepEqual([I.BUCKET_OF_MILK, I.BUCKET, I.BREAD].map((id) => amount(f, id)), [0, 1, 1]);
+});
+
+test("Call follower on the worn tab calls the cat out of the fight", async (t) => {
+  const f = await fight(t, CAREFUL);
+  f.player.setRegistered(true);
+  const request = { player: f.player, handled: false };
+  h.PM.emitCustomEvent("follower:call", request);
+  assert.equal(request.handled, true);
+  assert.equal(catsLeft(f), 1);
+  h.ticks(f, 40);
+  assert.equal(h.stage(f), 12);
+  assert.equal(catsLeft(f), 1);
+});
+
 test("climbing down withdraws the cat", async (t) => {
   const f = await fight(t, CAREFUL);
   f.player.setRegistered(true);
@@ -370,4 +391,16 @@ test("Ali Morrisane looks away for a player who has finished The Feud, and only 
   };
   assert.ok(seen(["the_feud"]).some((text) => text.startsWith("Ali Morrisane spots you")));
   assert.ok(!seen([]).some((text) => text.startsWith("Ali Morrisane spots you")));
+});
+
+test("Remove-rat takes one rat off the pole; an empty pole has none to take", async (t) => {
+  const f = actor(t, { stage: 2, at: [3250, 9860, 0] });
+  const [empty, one, two] = [6773, 6774, 6775];
+  const remove = (itemId) => h.dispatch(f, { type: "inventory_action", slot: 0, itemId, widgetId: 149 << 16, option: "Remove-rat", optionIndex: 2 });
+  f.player.getInventory().setItem(0, new h.core.Item(two, 1));
+  await remove(two);
+  assert.equal(amount(f, one), 1);
+  await remove(one);
+  await remove(empty);
+  assert.equal(amount(f, empty), 1);
 });

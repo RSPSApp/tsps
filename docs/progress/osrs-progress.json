@@ -53432,7 +53432,7 @@
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "4-tick melee (8147, sound 541) and ranged (4410, proj 1686, sound 555) across ~65 kills",
-                      "Web special (4410 + \"Hsss!\", proj 1687, loc 34895) and 2-tile/tick bare-teleport sprint to 4 lair nodes",
+                      "Web special (4410 + \"Hsss!\", proj 1687) and 2-tile/tick bare-teleport sprint to 4 lair nodes; the web loc 34895 is seen in 3927",
                       "Self-heal gfx 1542 (419 hits) and leech message (10 hits)",
                       "Minion pair spawns (128x 8714 + 128x 8715 over ~64 kills)"
                     ],

@@ -209,6 +209,8 @@ function completeQuests(player, name) {
   } finally {
     completing.delete(player);
   }
+  // Kourend III's favour and miniquest tasks: the server has neither to complete (Wiki /Unlocks).
+  Common.api.emitCustomEvent("league:pack-completed", { player, pack: name });
 }
 
 /**

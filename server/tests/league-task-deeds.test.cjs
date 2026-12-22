@@ -6549,3 +6549,12 @@ test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and th
   PM.emitCustomEvent("equipment:changed", { player });
   assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });
+
+test("Shattered Relics: the Kourend III pack completes the favour and Architectural Alliance tasks", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  PM.emitCustomEvent("league:pack-completed", { player: f.player, pack: "Kourend II" });
+  assert.ok(!done(f, "friend-of-house-arceuus"));
+  PM.emitCustomEvent("league:pack-completed", { player: f.player, pack: "Kourend III" });
+  assert.ok(done(f, "friend-of-house-arceuus") && done(f, "friend-of-house-shayzien") && done(f, "architectural-alliance"));
+});

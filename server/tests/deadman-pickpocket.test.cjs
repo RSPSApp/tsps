@@ -55,3 +55,33 @@ test("a held Nimbleness charm keeps a successful pickpocket going; a stun, no ch
   assert.equal(done(character(t, [NIMBLENESS], "main"), true), false, "not a Deadman character");
   assert.equal(done(character(t, [NIMBLENESS]), true, "stall"), false, "a stall");
 });
+
+/** A level-1 man-picker who always fails, run for `ticks`; how many attempts were made. */
+function failing(t, charms, setup) {
+  const p = character(t, charms);
+  setup(p);
+  const man = core.NPC.create(3106, new core.Location(3201, 3200, 0));
+  man.setRegistered(true);
+  let attempts = 0;
+  const sent = p.sendMessage.bind(p);
+  p.sendMessage = (m) => { if (/attempt to pick/.test(m)) attempts++; sent(m); };
+  p.getPacketSender().sendTypedMessage = (type, m) => { if (/attempt to pick/.test(m)) attempts++; };
+  p.setMobileInteraction(man);
+  PM.emitNpcInteraction({ player: p, npc: man, npcId: 3106, definition: core.NpcDefinition.forId(3106), clickType: 3, handled: false });
+  for (let i = 0; i < 14; i++) { core.TaskManager.process(); p.getMovementQueue().process(); }
+  return attempts;
+}
+
+test("a failure that brings no stun (a dodgy necklace) keeps the automatic pickpocketing going", (t) => {
+  Math.random = () => 0.999;
+  const stunned = failing(t, [NIMBLENESS], () => {});
+  Math.random = () => 0.999;
+  let roll = 0;
+  const saved = failing(t, [NIMBLENESS], (p) => {
+    p.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(21143));
+    // Fail the pick (high roll), then the necklace's 25% saves (low roll).
+    Math.random = () => (roll++ % 2 === 0 ? 0.999 : 0);
+  });
+  assert.equal(stunned, 1);
+  assert.ok(saved > 1, `attempts: ${saved}`);
+});

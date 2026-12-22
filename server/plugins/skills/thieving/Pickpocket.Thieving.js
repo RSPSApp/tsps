@@ -470,20 +470,22 @@ function fail(player, npc, target, name, npcId) {
   pluginApi.emitCustomEvent("thieving:failure", { player, method: "pickpocket", target: target.name, npcId, npc });
   if (core.ArceuusSpells.hasShadowVeil(player) && Math.random() < SHADOW_VEIL_CHANCE) {
     player.sendMessage("Your shadow veil prevents you from being noticed.");
-    return;
+    return null;
   }
   say(player, target, target.failLine ?? `You fail to pick ${name}'s pocket.`);
   if (target.catchSound) core.Sounds.sendSound(player, new core.Sound(target.catchSound, 1, 0, 0));
   wearOutGloves(player);
   const catcher = catcherOf(player, npc, target);
   // With no `catcher` in reach, nobody catches the player, as at a stall no guard watches.
-  if (target.catcher && !catcher) return;
+  if (target.catcher && !catcher) return null;
   const striker = catcher ?? npc;
   const line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
   // `catchLine` false: nobody says anything (Movario: no source gives a line).
   if (line !== false) striker.forceChat(line);
   caughtAt.set(player, core.World.getProcessCycle());
-  core.TaskManager.submit(catcher ? approachTask(player, catcher, target) : caughtTask(player, striker, target));
+  const task = catcher ? approachTask(player, catcher, target) : caughtTask(player, striker, target);
+  core.TaskManager.submit(task);
+  return task;
 }
 
 /**
@@ -622,12 +624,14 @@ function caughtTask(player, npc, target, now = false) { return new (class extend
     caughtAt.delete(player);
     if (dodgyNecklaceProtects(player)) {
       this.stop();
+      this.afterStrike?.(false);
       return;
     }
     const outcome = { player, npc, prevented: false };
     pluginApi.emitCustomEvent("thieving:stun-outcome", outcome);
     if (outcome.prevented === true) {
       this.stop();
+      this.afterStrike?.(false);
       return;
     }
     // `thieving:struck` { player, npc, target }: the NPC's blow lands (the H.A.M. Hideout's concussions).
@@ -636,6 +640,7 @@ function caughtTask(player, npc, target, now = false) { return new (class extend
     core.Sounds.sendSound(player, core.Sound.THIEVING_STUNNED);
     core.CombatFactory.stunTicks(player, PICKPOCKET_STUN_TICKS, true, { graphic: new core.Graphic(STUN_GRAPHIC_ID, 0, 124), message: false });
     this.stunned = true;
+    this.afterStrike?.(true);
     // `stunTogether` (the Desert Phoenix, rsprox rec 3168 tick 526): the message and damage land with the strike.
     if (target.stunTogether) this.execute();
   }
@@ -691,10 +696,12 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     }
     this.stop();
     const succeeded = this.succeeded;
+    // The task that will strike, when caught; null when nobody will (not noticed, or no catcher in reach).
+    const caught = succeeded ? null : fail(player, npc, target, name, event.npcId);
     if (succeeded) succeed(player, npc, target, name, event.npcId);
-    else fail(player, npc, target, name, event.npcId);
     // Content may ask for another go ("thieving:done", a league relic that keeps pickpocketing): the same click, a tick later.
-    const done = { player, kind: "pickpocket", npc, succeeded, again: false };
+    // `unstunned`: a failure nobody will punish. `againIfUnstunned`: another go if the strike is then blocked.
+    const done = { player, kind: "pickpocket", npc, succeeded, unstunned: !succeeded && !caught, again: false, againIfUnstunned: false };
     pluginApi.emitCustomEvent("thieving:done", done);
     if (latestAttempt.get(player) !== this) return;
     latestAttempt.delete(player);
@@ -705,6 +712,15 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     // already cleared that, and this task, not keyed to the player, still resolves.
     if (done.again && player.getInteractingMobile?.() === npc) {
       core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+      return;
+    }
+    // ponytail: a `catcher` still walking up (approachTask) never reports back, so its blocked strike ends the chain.
+    if (done.againIfUnstunned && caught && player.getInteractingMobile?.() === npc) {
+      caught.afterStrike = (stunned) => {
+        if (player.getInteractingMobile?.() !== npc) return;
+        if (stunned) player.setMobileInteraction(null);
+        else core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+      };
       return;
     }
     // Capture (a hero): with the outcome the player stops tracking the NPC and keeps facing the

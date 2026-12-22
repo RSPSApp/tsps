@@ -199,10 +199,14 @@ test("Waka travel from Lumbridge to Edgeville emits the Lumbridge diary task", (
   make(p, from, TYPES[3]);
   plugin._test.paddle({ player: p, object: object(from) });
   choose(p, 953, 22);
-  advance(28);
-  assert.ok(events.some((event) => event.name === "diary:task"
+  const credits = () => events.filter((event) => event.name === "diary:task"
     && event.diary === "lumbridge"
-    && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can"));
+    && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can").length;
+  const before = credits();
+  advance(2);
+  assert.equal(credits() - before, 1, "as the ride opens, not on arrival (RSProx 227/1723 tick 9331)");
+  advance(26);
+  assert.equal(credits() - before, 1);
 });
 
 test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the ride opens (RSProx 227/1710 tick 6860)", () => {

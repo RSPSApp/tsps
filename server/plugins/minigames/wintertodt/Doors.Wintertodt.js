@@ -24,6 +24,10 @@ function enter(event) {
     Shared.statement(player, `You require at least ${Shared.FIREMAKING_REQUIRED} Firemaking to take on the Wintertodt.`);
     return true;
   }
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player: player, name: "Wintertodt", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   Shared.fadeMove(player, Shared.randomTile(Shared.ENTER_AREA));
   return true;
 }

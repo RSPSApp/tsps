@@ -22,6 +22,7 @@ QuestRuntime.getRegisteredQuests = () => quests;
 let core;
 let grown = [];
 const travelled = [];
+const arrived = [];
 let loginHook = null;
 let houseTreeBuilt = false;
 
@@ -39,6 +40,7 @@ before(async () => {
     emitCustomEvent: (name, request) => {
       if (name === "spirit-trees:grown") request.patches.push(...grown);
       if (name === "spirit-trees:travelled") travelled.push(request);
+      if (name === "spirit-trees:arrived") arrived.push(request.tree);
       if (name === "construction:spirit-tree") Object.assign(request, { owns: houseTreeBuilt, built: houseTreeBuilt, location: "Rimmington" });
     },
   };
@@ -127,8 +129,12 @@ test("choosing a tree: the bark box and the reach, the move two ticks later, the
   SpiritTrees._test.travelOption({ player: visit.player, object: tree(3184, 3509) });
   visit.ticks.length = 0;
   visit.nextTick();
+  arrived.length = 0;
   assert.equal(choose(visit, 187, 3, 1), true, "slot 1: Gnome Stronghold");
-  runTicks(visit, 3);
+  runTicks(visit, 1);
+  assert.deepEqual(arrived, [], "chosen, not there yet");
+  runTicks(visit, 2);
+  assert.deepEqual(arrived, ["Gnome Stronghold"], "reported once, with the move");
   assert.deepEqual(visit.ticks, [
     ["close 161:16", "restore chat input", "varbit 20252=2", `chat 115 ${BARK}`, "chatbox 193", 'script 2868 [""]',
       "events 193:0 -1..-1 0", "item 193:1 6063 400", `text 193:2 ${BARK_BOX}`, "anim 828"],

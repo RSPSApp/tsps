@@ -58,6 +58,8 @@ function cookVariant(state,hasPlatter){
     default:return null;
   }
 }
+// Below Ice Mountain: Marley sent the player to this Cook for the steak sandwich recipe (BelowIceMountain.Quest.js, 5 until he gives it).
+const wantsRecipe=player=>Number(player.getAttribute('quest.below_ice_mountain.marley'))===5;
 function interact(api,event){
   const {player,npc}=event;
   const definition=npc.getCurrentDefinition(player);
@@ -71,6 +73,8 @@ function interact(api,event){
     return;
   }
   if(definition.getId()!==api.core.CacheDefinitions.getNpcId('fai_varrock_bluemoon_chef'))return;
+  // The quest cannot go on without this talk, so it comes before the event; the quest dialogue takes the click downstream.
+  if(wantsRecipe(player))return;
   const variant=cookVariant(Progress.read(player),Progress.held(api,player));
   // start refuses inactive epochs; the ordinary Cook transcript then remains
   // available through the existing downstream dialogue dispatcher.

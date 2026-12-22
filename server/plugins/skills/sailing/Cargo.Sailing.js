@@ -85,6 +85,11 @@ function capacityOf(boat) {
   return cargoCapacityOf(boat);
 }
 
+/** What a hold without room says (video jQSgW57nehw, 1184 s, 28 November 2025: a max capacity of 210). */
+function fullLine(boat) {
+  return `The cargo hold is full. It has a max capacity of ${capacityOf(boat)}.`;
+}
+
 function inventoryIdOf(boat) {
   return FIRST_CARGO_INVENTORY + boat.slot;
 }
@@ -230,6 +235,7 @@ module.exports = {
   isStorable,
   isStackable,
   capacityOf,
+  fullLine,
   inventoryIdOf,
   sentInventoryIdOf,
   countIn,

@@ -2628,7 +2628,7 @@ test("a stack takes one slot, and a full hold says so", () => {
     h.click(944, 1, 1, h.slotOf(31964), 31964);
     assert.equal(cargo.countIn(h.boat(), 31964), 19, "the raft's 20 slots, one used by the cannonballs");
     assert.equal(h.player.getInventory().getAmount(31964), 7);
-    assert.deepEqual(h.player.messages.slice(-1), ["Your cargo hold is full."]);
+    assert.deepEqual(h.player.messages.slice(-1), ["The cargo hold is full. It has a max capacity of 20."]);
   } finally {
     h.done();
   }

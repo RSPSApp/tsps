@@ -501,7 +501,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `Mining:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mining attempts, including shooting stars, except dense runestone and saltpetre. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Prayer:sequentialBurying` | boolean | `false` | **Bury all bones with one click.** By default Bury buries one bone per click, as in OSRS. On, one click continues through the eligible unnoted bones in the inventory. |
 | `Prayer:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for altar offerings and sequential burials. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
-| `Sailing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for salvaging and sorting. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Sailing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for salvaging, sorting and trawling. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `ShootingStars:announce` | boolean | `false` | **Announce landings.** Tells everyone online where a star landed. Useful on small worlds; OSRS has no such message. |
 | `ShootingStars:intervalMinutes` | number (> 0) | *90* | **Minutes between shooting stars.** Time between stars; a random 15 minutes either way is added on top. |
 | `Smithing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for smelting and smithing. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |

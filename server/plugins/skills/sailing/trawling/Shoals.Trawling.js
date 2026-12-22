@@ -48,6 +48,13 @@ const SOUND_HEARD = 15;
 /** OSRS Wiki, Deep sea trawling (15435465): one departure in ten, for two stops. */
 const MIXED_CHANCE = 0.1;
 const MIXED_STOPS = 2;
+/**
+ * How far a shoal's middle may be from a net or a chum station, in tiles along either axis, by where both
+ * were on the tick before the roll. Crewmates' nets catch at 7.5 (rsprox 941 tick 98, 907 tick 3881) and not
+ * at 10 (907 tick 3880), and one was filmed catching at about 8.75 (video E6_TMkNIGV0, 16 March 2026, 340 to
+ * 364 s). Inferred: that this is a square of eight tiles.
+ */
+const REACH = 8;
 
 const shoals = [];
 
@@ -86,7 +93,9 @@ function spawn(route) {
   const own = species[route.species];
   const shoal = {
     route, boat, at, key: route.species, own, kind: own, mixed: undefined, mixedStops: 0,
-    depth: DEPTH[own.movingDepth], depthChangedAt: undefined, fish: [], ripples: undefined,
+    depth: DEPTH[own.movingDepth], fish: [], ripples: undefined,
+    /** Who has baited it since it last arrived at a stop. */
+    baited: new Set(),
   };
   if (at.stop >= 0 && at.elapsed > 0 && at.elapsed <= route.stopTicks / 2) shoal.depth = stopDepth(own);
   for (let i = 0; i < FISH_COUNT; i++) {
@@ -132,7 +141,6 @@ function setDepth(shoal, depth, seen) {
   if (depth === shoal.depth) return;
   shoal.previousDepth = shoal.depth;
   shoal.depth = depth;
-  shoal.depthChangedAt = common.clock();
   if (!seen) return;
   showDepth(shoal);
   const { tileX: x, tileY: y } = shoal.boat;
@@ -211,6 +219,8 @@ function tick() {
     boat.heading = at.angle;
     const seen = World.isLocationActive(new Location(boat.tileX, boat.tileY, 0));
     if (at.stop >= 0) {
+      // A click comes before this: bait a player spreads on the next tick counts for this stop.
+      if (at.elapsed === 0) shoal.baited.clear();
       if (at.elapsed === 1) setDepth(shoal, stopDepth(shoal.own), seen);
       else if (at.elapsed === route.stopTicks / 2 + 1) setDepth(shoal, DEPTH[shoal.own.movingDepth], seen);
     }
@@ -221,9 +231,32 @@ function tick() {
   }
 }
 
-/** The shoal a world entity is, or undefined. */
-function byBoat(boat) {
-  return shoals.find((shoal) => shoal.boat === boat);
+/** The main-world tile a deck loc was over on the last tick. */
+function lastTileOf(boat, loc) {
+  const x = loc.x * routes.FINE + routes.FINE / 2 - boat.deckCentreX;
+  const y = loc.y * routes.FINE + routes.FINE / 2 - boat.deckCentreY;
+  const [sin, cos] = [Math.sin((boat.angle * Math.PI) / 1024), Math.cos((boat.angle * Math.PI) / 1024)];
+  return tileOf(boat.prevFineX + x * cos + y * sin, boat.prevFineY + y * cos - x * sin);
 }
 
-module.exports = { spawnAll, despawnAll, tick, byBoat, all: () => shoals };
+function tileOf(fineX, fineY) {
+  return { x: Math.floor(fineX / routes.FINE), y: Math.floor(fineY / routes.FINE) };
+}
+
+/** The nearest shoal a net or a chum station on a boat's deck reaches, or undefined. */
+function inReach(boat, loc) {
+  if (boat.level !== 0) return undefined;
+  const from = lastTileOf(boat, loc);
+  let best;
+  let bestDistance = REACH + 1;
+  for (const shoal of shoals) {
+    const middle = tileOf(shoal.boat.prevFineX, shoal.boat.prevFineY);
+    const distance = Math.max(Math.abs(middle.x - from.x), Math.abs(middle.y - from.y));
+    if (distance >= bestDistance) continue;
+    best = shoal;
+    bestDistance = distance;
+  }
+  return best;
+}
+
+module.exports = { spawnAll, despawnAll, tick, inReach, all: () => shoals };

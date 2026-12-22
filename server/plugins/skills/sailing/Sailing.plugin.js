@@ -3,7 +3,7 @@
 module.exports = {
   name: "Sailing",
   config: {
-    "Sailing:tickRateMultiplier": require("../SkillActions").tickRateConfig("salvaging and sorting"),
+    "Sailing:tickRateMultiplier": require("../SkillActions").tickRateConfig("salvaging, sorting and trawling"),
   },
   description: "Sailing boats, travel, shipyards, crews, port tasks, sea charting, deep sea trawling and combat.",
   members: true,

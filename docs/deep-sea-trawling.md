@@ -14,6 +14,11 @@ data in `data/shoals.json` and `data/shoal-routes.json`. It runs while the `Sail
 - **The Wiki**, each shoal's page: giant krill 15357661, haddock 15369366, yellowfin 15357663,
   halibut 15357664, bluefin 15357668, marlin 15436518, shimmering 15357659, glistening 15357658 and
   vibrant 15357660.
+- **Videos**, by id, for what no recording shows, such as a player at a net. Times are seconds into
+  the video: `w-AbsPku-TM` (20 July 2026), `OzvQgErl4Gg` (23 May 2026), `x0dNC52h7k8` (30 November
+  2025), `m1A05FDq4qM` (14 February 2026), `jQSgW57nehw` and `OSLATcYwtg8` (28 November 2025),
+  `_sWbT4kc-DU` (12 May 2026), `W1Qb5fZe0TY` (8 October 2026), `EMqawMDrDiY` (26 January 2026) and `AF-0a3ZmlOE` (4 January 2026).
+  A video from before an update does not count for what the update changed.
 - **The cache** for ids, options, sequences and varbits.
 
 ## Shoals
@@ -54,9 +59,11 @@ bluefin and marlin. Code: `Shoals.Trawling.js` and `Routes.Trawling.js`. Tests:
   50 marlin (Wiki and rsprox). Headbar 73 over the ripples is sent every two ticks from the tick
   after the shoal stops: `ceil(89 * (stop - ticks stood) / stop)`.
 - **Depth.** Giant krill and haddock are always shallow. The others travel at moderate depth. A tick
-  after they stop, yellowfin and halibut come up to shallow and bluefin and marlin swim to shallow
-  or deep; halfway through the stop plus a tick they are back at moderate depth. Each change plays
-  sequence 13430, 13431 or 13432 on the ripples, its silent twin on the fish and area sound 2163.
+  after they stop, yellowfin and halibut come up to shallow and bluefin and marlin swim to shallow or
+  deep, as often one as the other whatever the last stop was (`W1Qb5fZe0TY`, five hours at a marlin shoal:
+  147 deep and 130 shallow over 277 stops; bluefin is taken to follow it); halfway through the stop plus a
+  tick they are back at moderate depth. Each change plays sequence 13430, 13431 or 13432 on the ripples, its
+  silent twin on the fish and area sound 2163.
   Whoever comes into view later sees the shallow look until the next change, since live sends no sequence with a
   shoal, not even with one at a stop (1037 tick 641).
 - **Mixed shoals.** On the last tick of a stop one shoal in ten turns into the mixed kind of its
@@ -64,6 +71,92 @@ bluefin and marlin. Code: `Shoals.Trawling.js` and `Routes.Trawling.js`. Tests:
   glistening, bluefin and marlin vibrant. The fish get a second model at once, the loc changes on
   the ripples' next two-tick turn. Route, stops and depths stay the original's.
 
+## Nets
+
+Rope, linen, hemp and cotton, on the skiff's one net hotspot and the sloop's two. Code:
+`Operate.Trawling.js` (the work), `Nets.Trawling.js` (kinds and depth), `Catch.Trawling.js` (a roll),
+`Storage.Trawling.js` (the fish), `Access.Trawling.js` (who may) and `Lines.Trawling.js`. Tests:
+`server/tests/sailing-trawling.test.cjs`.
+
+| Net | Depths | Most fish | Sailing XP a roll |
+| --- | --- | --- | --- |
+| Rope | shallow | 2 | 7 |
+| Linen | and moderate | 3 | 9 |
+| Hemp | and deep | 4 | 11 |
+| Cotton | and deep | 5 | 15 |
+
+- **Working one.** Operate starts it, until the player walks off, takes another facility or leaves
+  the boat. With a shoal in range and the net down it rolls every three ticks (since 20 May 2026); a click
+  on Operate rolls at once when two ticks have passed, so a click every tick makes it every two (Wiki;
+  `OzvQgErl4Gg`). Each roll gives the net's Sailing XP, caught or not, and half of it at the wrong depth.
+- **Range.** A shoal is in reach with its middle within eight tiles of the net's own tile along either axis, by
+  where both were a tick earlier. The recordings leave a gap: crewmates' nets catch at 7.5 tiles (941 tick 98, 907
+  tick 3881) and not at 10 (907 tick 3880), and `E6_TMkNIGV0` (16 March 2026, 340 to 364) shows one catching at
+  about 8.75. That it is a square, and that it is eight tiles, is inferred: a circle does not fit the video, and
+  no distance from the middle of the boat fits the recordings. Each net checks for itself.
+- **Depth.** Lower and Raise, on the net or the side panel, move it a step at once. A net's depth is
+  the net's: everyone at it shares it, and a boat's two nets are apart.
+- **Levels.** The net's Sailing level counts on every roll, so a boost has to last; the shoal's
+  Fishing level is its own, a mixed shoal's 69, 76 or 86 included.
+- **The catch.** The chance is the shoal page's chart by Fishing level; the net does not change it. It
+  brings up one fish to the net's most, each as likely. At the wrong depth that is halved, an odd one
+  kept half the time. On a baited shoal each fish adds a fifth to the chance of one more, and a keg of
+  trawler's trust gives one more 5% of the time. Fishing XP is per catch, however many fish.
+- **A live bug, kept.** A catch of one at the wrong depth can round down to none. The game then says the
+  nets are full and gives no Fishing XP, no paint and no pet roll (Mod Ash, 24 June 2026, quoted on the
+  Wiki). The line is a full net's, "Your net has no more space for any raw yellowfin.", as `x0dNC52h7k8` 12 shows it
+  at the wrong depth with 17 fish in the nets; "Your nets are too full to hold any more" fish is how the player who
+  asked Mod Ash put it.
+- **Collecting.** The dialog names small numbers in words ("There are six fish across the two nets on the boat.") and
+  17 and 43 in digits (`x0dNC52h7k8` 20, `W1Qb5fZe0TY`). What fits goes, with a line for all of it and one for a part,
+  into the inventory or the hold.
+- **The store.** 250 fish a player over the boat's nets, so two at one net have 250 each. Collect-from on
+  either net asks where they should go. Disembarking, teleporting, sinking, dying, every logout and a
+  server crash lose them; the logout button first puts them into the hold as far as there is room, once nothing
+  refuses the logout or holds it back. The Wiki's two pages differ on that button: this is its Deep sea trawling
+  (15435465), while its Trawling net (15434851) has a warning first.
+- **The cargo hold** refuses whoever works a net, on their own boat or another's: "You cannot do that while operating a
+  boat facility." It is filmed on opening the hold (`w-AbsPku-TM` 309). That it comes on the click, for Open and for
+  Deposit-all, and that the work goes on is inferred from the same line at the helm (rsprox 948 tick 1800, 1004 tick 5593).
+- **Ironmen.** An Ironman works a boat's nets only after building the best kind on it themselves, except on the
+  boats of their Group Ironman group; an ordinary group shares nothing. Others' fish stay out of an Ironman's
+  hold. An Ironman aboard someone else's boat is asked before their fish go into that hold.
+- **Sequences.** Nobody recorded a player at a net, so they play what crewmates do: the raised net's idle
+  (13452 or 13475) and the pull of a lowered one (13451 or 13474) every tick, and at a shoal the pull on two
+  ticks a roll. What the player starts on a tick, such as eating or cutting a fish, shows in its place. Fishing
+  enhancers such as Rada's blessing do nothing at the nets (Wiki, Fishing enhancers 15335618).
+
+### Lines
+
+Word for word from the videos. Green is `229628`, red `ff3045` and blue `3366ff`, the colours of
+Sailing's other lines in the recordings. Catches are on the spam channel, since they are missing where
+Game is set to Filtered.
+
+- "You begin operating the trawling net...", then the net's depth in green or red, or that it "will need
+  lowering to begin catching fish from any nearby shoals.", or nothing without a shoal.
+- The shoal's change of depth is blue and comes with the player's next roll; the red line follows on a
+  later one if the net is still at the wrong depth, once (`w-AbsPku-TM` 155 to 157).
+- "You catch a orangefin!" has no "an": the Wiki marks it as the game's own.
+
 Ours, where no source has it:
 
-- A bluefin, marlin or vibrant shoal dives as often as it comes up; the Wiki says only "either".
+- The order after a success: the wrong depth halves the catch first, then bait, then the keg. Bait before the keg gives
+  the Wiki's table of a baited catch, and halving first leaves what the two add a whole fish.
+- Numbers in the collecting dialog are words up to ten, since six is one and 17 is not.
+- What follows "If you leave, they will be discarded.": a question with two answers, so that a misclick loses nothing.
+- The net's own Lower and Raise work for whoever stands by it, working it or not, since the net has the options for
+  everyone.
+- The lines for a Sailing or Fishing level that is too low, an Ironman's refusals, an empty net, a net that
+  goes no deeper, a single fish and a boat with one net are worded after the game's nearest ones.
+- The side panel's `sailing_boat_facility_lockedin` (19105) stays 0 at a net. No recording shows its value,
+  and the client reads only the helm's and the cannon's.
+- The logout button does not put an Ironman's fish into another player's hold: they never go in unasked.
+- A captain who goes ashore or logs out takes the boat with them, so the fish in their guests' nets are lost
+  too, without a line. No source shows what the game does there.
+- The nets rest from the click that takes a player ashore until they land, a castaway's thanks included, or stay aboard after
+  all: their own net, or every net of the boat for its captain. What came up then would be lost after the question was asked.
+- A server that shuts down first puts everyone's fish into the hold by the logout button's rules, without a line, since
+  its players did nothing to lose them. No source shows what the game does at a restart.
+- A catch for which the nets have no room gives no Fishing XP, no paint and no pet or clue bottle roll. The Wiki
+  has only its line and the lost rare fish; the rest follows the live bug above, which stops at the same line.
+- A Group Ironman's group may put their fish into that boat's hold, as the group shares what it owns.

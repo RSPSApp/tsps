@@ -432,6 +432,7 @@ module.exports.definition = definition;
 module.exports.allDefinitions = allDefinitions;
 module.exports.ownedLevel = ownedLevel;
 module.exports.setTier = setTier;
+module.exports.openSlots = openSlots;
 module.exports.setItem = setItem;
 module.exports.award = award;
 module.exports.findable = findable;

@@ -288,7 +288,29 @@ test('Dragon Slayer map chests open first, then give the map in an item box as t
   h.clicks.get(O.CHEST_14)({ player: p, objectId: O.CHEST_14, object: chest(O.CHEST_14, 3057, 9841) });
   assert.equal(p.text, 'As you open the chest, you notice an inscription on the lid:');
   assert.deepEqual(ids(), []);
-  h.continueUntil(p, () => p.text.startsWith('I cannot stop you')); p.manager.advance();
+  // Normal rev 243, recording 9105ee12 at 2915, 2919 and 2924.
+  const pages = [
+    'Here I rest the map to my beloved home. To whoever finds it, I beg<br>' +
+      'of you, let it be. I was honour-bound not to destroy the map piece,<br>' +
+      'but I have used all my magical skill to keep it from being recovered.',
+    'This map leads to the lair of the beast that destroyed my home,<br>' +
+      'devoured my family, and burned to a cinder all that I love. But<br>' +
+      'revenge would not benefit me now, and to disturb this beast is to risk<br>' +
+      'bringing its wrath down upon another land.',
+    'I cannot stop you from taking this map piece now, but think on this:<br>' +
+      'if you can slay the Dragon of Crandor, you are a greater hero than<br>' +
+      'my land ever produced. There is no shame in backing out now.',
+  ];
+  for (const page of pages) {
+    p.manager.advance();
+    assert.equal(p.text, page);
+    assert.deepEqual(ids(), [], 'the lid stays shut while reading');
+  }
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage').map(row => row[2]), [
+    'As you open the chest, you notice an inscription on the lid:',
+    ...pages.map(page => page.replaceAll('<br>', ' ').slice(0, 200)),
+  ]);
+  p.manager.advance();
   assert.deepEqual(ids(), [O.CHEST_15]); assert.ok(p.animations.includes(536)); assert.deepEqual(sounds(), [52]);
   assert.equal(p.items.get(I.MAP_PART_3), undefined, 'opening gives nothing');
   h.clicks.get(O.CHEST_15)({ player: p, objectId: O.CHEST_15, object: h.objects[0] });
@@ -515,6 +537,33 @@ test('Dragon Slayer replays captured camera commands in order, with dialogue-tri
   h.tick(1); assert.equal(p.log.filter(row => row[0] === 'sendCameraReset').length, 1);
   h.tick(1); assert.deepEqual(p.log.filter(row => /sendCamera(MoveTo|LookAt)/.test(row[0])), [shot('sendCameraMoveTo', 2854, 3241, 300, 232), shot('sendCameraLookAt', 2849, 3238, 200, 232)]);
   h.tick(5); assert.deepEqual(p.log.filter(row => row[0] === 'sendCameraUnlock'), [['sendCameraUnlock', false]]);
+});
+
+test('Crandor wake-up accepts Continue and the old timeout cannot close a later dialogue', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 8);
+  p.moveTo(new core.Location(3048, 3207, 1));
+  h.action(p, N.CAPTAIN_NED, '1nn6tK');
+  h.tick(20);
+  h.action(p, N.CAPTAIN_NED, '9r5-VW');
+  h.tick(4);
+  assert.match(p.text, /ash-strewn<br>beach/);
+  assert.deepEqual(p.log.filter(row => row[0] === 'text' && row[1] === ((229 << 16) | 4)).at(-1),
+    ['text', (229 << 16) | 4, 'Click here to continue']);
+  h.tick(3);
+  assert.equal(p.blocked, true);
+  p.manager.advance();
+  assert.equal(p.blocked, false);
+  assert.equal(p.untargetable, false);
+  assert.equal(p.manager.getCurrent(), undefined);
+  assert.equal(h.quest.getStage(p), 9);
+  const songs = () => p.log.filter(row => row[0] === 'sendSong' && row[1] === 170);
+  assert.equal(songs().length, 1);
+  const next = new core.StatementDialogue(0, 'Another conversation');
+  p.manager.startDialogues(new core.DialogueChainBuilder().add(next));
+  h.tick(5);
+  assert.equal(p.manager.getCurrent(), next);
+  assert.equal(songs().length, 1);
 });
 
 test('Elvarg introduction uses both recorded shots and releases the camera only at tick twenty', () => {

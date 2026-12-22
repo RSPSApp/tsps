@@ -497,9 +497,25 @@ module.exports = function registerDragonSlayerQuest(api) {
         quest.setStage(player, STAGE_CRANDOR); syncState({player});
         player.getMovementQueue().setBlockMovement(true); player.setUntargetable(true); player.performAnimation(new Animation(4191));
         camera(player, null, [2854, 3241, 300], [2849, 3238, 200]); fade(player, false);
-        StatementDialogue.send(player, "You are knocked unconscious and later awake on an ash-strewn<br>beach.", false);
-        const token = {}; actions.set(player, token);
-        later(token, 5, () => { if (actions.get(player) !== token) return; actions.delete(player); player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false); player.getPacketSender().sendCameraUnlock(false).sendCameraReset().sendInterfaceRemoval().closeSubInterface(SCENE_OVERLAY_UID).sendSong(170); });
+        // Rev 243, 31ae2e18 at 12806–12810: the beach box accepts Continue, unlike CRASH.
+        const manager = player.getDialogueManager();
+        const wake = new StatementDialogue(0, "You are knocked unconscious and later awake on an ash-strewn<br>beach.");
+        const token = {};
+        actions.set(player, token);
+        function release() {
+          if (actions.get(player) !== token) return;
+          actions.delete(player);
+          player.getMovementQueue().setBlockMovement(false);
+          player.setUntargetable(false);
+          const sender = player.getPacketSender();
+          sender.sendCameraUnlock(false).sendCameraReset();
+          if (manager.getCurrent() === wake || manager.getCurrent() === done) sender.sendInterfaceRemoval();
+          sender.closeSubInterface(SCENE_OVERLAY_UID).sendSong(170);
+        }
+        const done = new ActionDialogue(1, { execute: release });
+        manager.startDialogues(new DialogueChainBuilder().add(wake).add(done));
+        // Keep the existing safety release if the player never continues or the box is interrupted.
+        later(token, 5, release);
       });
     }
   }
@@ -1256,6 +1272,15 @@ module.exports = function registerDragonSlayerQuest(api) {
     const { player, stepId } = event;
     if (ORACLE_LID_STEPS.has(stepId)) {
       event.box = { statement: true };
+      // Rev 243, 9105ee12 at 2915–2924. Box 229 has explicit breaks, history uses spaces.
+      if (stepId === "a4P9BG") {
+        event.text = event.text.replace("beg of you", "beg<br>of you").replace("piece, but", "piece,<br>but");
+      } else if (stepId === "BHT54J") {
+        event.text = event.text.replace("home, devoured", "home,<br>devoured")
+          .replace("But revenge", "But<br>revenge").replace("risk bringing", "risk<br>bringing");
+      } else if (stepId === MAP_CHESTS.oracle.lidLast) {
+        event.text = event.text.replace("this: if", "this:<br>if").replace("than my land", "than<br>my land");
+      }
       if (stepId === MAP_CHESTS.oracle.lidLast) event.after = () => {
         const object = chestInUse.get(player); chestInUse.delete(player);
         if (object) openChest(player, object, LOC.oracleChestOpen);

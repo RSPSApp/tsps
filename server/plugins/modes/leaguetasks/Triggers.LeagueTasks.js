@@ -203,9 +203,10 @@ function checkAchievements(player) {
     if (trigger.kind === "ca-tier") {
       const query = { player, tier: trigger.tier, unlocked: false };
       Common.api.emitCustomEvent("combat-achievements:tier", query);
-      reached = query.unlocked === true;
+      reached = (trigger.all ? query.allTasksDone : query.unlocked) === true;
     } else if (trigger.kind === "ca-count") {
-      reached = (trigger.type === "speed" ? summary.speed : summary.completed) >= trigger.count;
+      const completed = trigger.tier ? summary.tiers?.[trigger.tier] : trigger.type === "speed" ? summary.speed : summary.completed;
+      reached = completed >= trigger.count;
     } else if (trigger.kind === "ca-points") {
       reached = (summary.points ?? 0) >= trigger.points;
     } else if (trigger.kind === "ca-bosses") {

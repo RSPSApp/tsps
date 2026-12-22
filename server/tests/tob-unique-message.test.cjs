@@ -66,7 +66,7 @@ function vault(t, group, mode = null) {
 
 const special = (f) => f.messages.filter((m) => m.includes("found something special"));
 /** The roll puts the unique first in its finder's loot; the room knows whose chest glows. */
-const finderOf = (v, a, b) => (v.room.slots.get(a.p) === v.room.uniqueSlot ? a : b);
+const finderOf = (v, a, b) => (v.room.uniqueSlots.has(v.room.slots.get(a.p)) ? a : b);
 const step = (f) => { core.TaskManager.processWalkTo(f.p.getIndex()); f.p.getMovementQueue().process(); core.TaskManager.process(); };
 
 /** The native Open on a chest; returns the steps (ticks) at which the chest turned and the line arrived. */
@@ -89,7 +89,7 @@ async function open(f, room, slot, watch = f) {
 test("the vault's build is silent; the finder's own Open tells the party a tick after the chest turns, once", async (t) => {
   const a = actor(t), b = actor(t), v = vault(t, [a, b]);
   const finder = finderOf(v, a, b), other = finder === a ? b : a;
-  assert.ok(v.room.uniqueSlot >= 0, "the roll gives a unique");
+  assert.ok(v.room.uniqueSlots.size > 0, "the roll gives a unique");
   assert.equal(special(a).length + special(b).length, 0, "nobody hears of it as the vault is built");
 
   const otherSlot = v.room.slots.get(other.p), finderSlot = v.room.slots.get(finder.p);

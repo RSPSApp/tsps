@@ -88,9 +88,10 @@ test("Xarth's slash bleeds 2 a hit when its chance comes up, and only then", (t)
   // The chance (ours) is set per slash: an own property shadows the room's roll.
   let bleeds = false;
   room.meleeBleeds = () => bleeds;
+  room.slashes = () => true; // beside him, his ranged turn is only sometimes a slash (tests/tfa-xarth-slash.test.cjs)
   highRolls(t, () => room.ranged());
   ticks(all, 20);
-  assert.equal(log.hits.length, 1, "control: beside him, his ranged turn is a slash");
+  assert.equal(log.hits.length, 1, "control: the ranged turn was a slash");
   assert.ok(log.hits[0] > 0);
   assert.equal(log.starts, 0, "no bleed when the chance does not come up");
   assert.equal(log.bleeds.length, 0);

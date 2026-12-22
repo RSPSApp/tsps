@@ -4,6 +4,7 @@
  * Fever, 40 Cooking, no items, nothing on the head and no follower. The player waits in the real
  * waiting room until both sides are ready, then a 30 second countdown starts the game.
  */
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const Common = require("./Common.TroubleBrewing");
 const Game = require("./Game.TroubleBrewing");
 
@@ -115,6 +116,8 @@ function attachLobby(api) {
   // His Talk-To is his conversation (Rewards); the cache's Join-Team joins the smaller side (rsprox 227/01849 op4).
   api.onNpcInteraction("Honest Jimmy", { "Join-Team": joinAuto });
   api.onPlayerLogout(forget);
+  // The recruiters' check on what comes in holds in the waiting rooms and the round.
+  shutRemoteSupplies(api, (player) => inQueue(player) || Boolean(Game.gameOf(player)));
   Common.every(tick);
 }
 

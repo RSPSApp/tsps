@@ -326,6 +326,11 @@ export interface PluginNpcBeforeDeathEvent {
    * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
    */
   animateAtOnce?: boolean;
+  /**
+   * Set by a plugin whose NPC dies on live with the killing hit's own tick: the death animation and its sound
+   * play here, not on the death task's first run the tick after. `deathTicks` still counts from the animation.
+   */
+  animateNow?: boolean;
 }
 
 /**

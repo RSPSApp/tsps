@@ -158,6 +158,9 @@ function fakePlayer({ worldNpcView = 15 } = {}) {
     colours: [], scriptArgs: [], camera: [], hudLog: [], prayer: 30, maxPrayer: 70, special: 50,
     sounds: [], areaSounds: [], mapGfx: [], tints: [], npcView: worldNpcView,
     tint(tint) { p.tints.push(tint); },
+    amountAction: null,
+    setEnteredAmountAction(action) { p.amountAction = action; },
+    getEnteredAmountAction() { return p.amountAction; },
     setNpcViewDistance(distance) { p.npcView = distance ?? worldNpcView; },
     getNpcViewDistance: () => p.npcView,
     heal(amount) { p.hp = Math.min(99, p.hp + amount); },
@@ -202,6 +205,7 @@ function fakePlayer({ worldNpcView = 15 } = {}) {
         sendConfig: (id, value) => { varps.set(id, value); return sender; },
         getVarbit: (id) => varbits.get(id) ?? 0,
         sendSubInterface: () => sender,
+        closeSubInterface: () => sender,
         sendInterfaceDisplayState: (uid, hidden) => { p.hudLog.push(['hide', uid & 0xffff, hidden]); return sender; },
         sendInterfaceScript: (id, args) => { p.scripts.push(id); p.scriptArgs.push([id, args]); p.hudLog.push(['script', id, args?.at(-1)]); return sender; },
         sendInterfaceColour: (uid, colour) => { p.colours.push([uid & 0xffff, colour]); p.hudLog.push(['colour', uid & 0xffff, colour]); return sender; },
@@ -693,6 +697,9 @@ test('the hole shows the loot; claiming moves it to the chest; Leave ends the ru
   assert.deepEqual(player.inventories[Rewards.INVENTORY.HOLE], run.loot);
   const loot = run.loot.map((item) => ({ ...item }));
   Rewards.clickClaim({ player });
+  assert.equal(run.stage, 'hole', 'Claim asks first');
+  assert.equal(player.clientScripts.at(-1)[0], 4212, 'the claim popup (capture)');
+  player.getEnteredAmountAction().execute(1);
   assert.equal(run.stage, 'claimed');
   assert.deepEqual(player.clientScripts.at(-1), [7927, 0, 1, 0]);
   assert.deepEqual(Rewards.unclaimed(player), loot);
@@ -1673,4 +1680,14 @@ test('a unique waiting asks before descending, but not once content has swapped 
   } finally {
     customEvents.set('npc-drops:roll', previous);
   }
+});
+
+test('the risk question reads the whole pile: a unique from an earlier delve still warns (235/03342 t243-t493, six descents with one Eye of ayak)', () => {
+  const Loot = require('../plugins/bosses/doom/Loot.DoomOfMokhaiotl');
+  const run = Object.create(Run.DoomRun.prototype);
+  run.loot = [{ id: 1150, amount: 1 }, { id: Loot.ITEM.EYE_OF_AYAK, amount: 1 }];
+  assert.equal(run.uniqueWaiting, true);
+  assert.equal(run.waitingUnique(), Loot.ITEM.EYE_OF_AYAK);
+  run.loot = [{ id: 1150, amount: 1 }];
+  assert.equal(run.uniqueWaiting, false);
 });

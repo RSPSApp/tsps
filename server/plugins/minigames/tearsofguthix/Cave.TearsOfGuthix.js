@@ -11,6 +11,9 @@
  * with the hard Lumbridge & Draynor Diary. Leaving any other way (death, logout) drinks nothing
  * and leaves the week's visit unused, as the Wiki notes for death.
  *
+ * The cave is one shared place: players collecting at the same time see each other at the walls, and so
+ * does anyone standing outside Juna (rsprox.com 303ae327 t60-t154, 8d970671 t14-t67).
+ *
  * Ids from the cache: varbits tog_tears_collected (455), tog_minigame_collecting (453),
  * tog_countdown (5099; the side panel's bar runs it down from varp 101, quest points),
  * tog_max_tears_collected (10730, the panel's "PB"); interface tog_sidepanel (276); seqs
@@ -62,11 +65,23 @@ const INSIDE = [3253, 9517];
 const BY_TAIL = [3253, 9516];
 const CENTRE = [3257, 9517];
 const CAVE = [3253, 3261, 9514, 9520];
+/** A tick stood still in a scripted walk. */
+const WAIT = null;
+/**
+ * The walks past Juna, a step a tick, from the tick after she opens (133b499a t53-62, 303ae327 t53-62, 8d970671 t54-63,
+ * 1b129b1c t5527-5536, 3501e226 t2332-2341): by her tail after 2 ticks, inside after 5, the centre after 9. Out, from
+ * two ticks after time is up (t200-212, t225-235, t279-290): a tick's pause inside, by her tail as she opens again, then
+ * outside two ticks later. Live crosses her tail as one two-tile step; here it is two steps landing on the same tick.
+ */
+const WALK_IN = [[3252, 9516], BY_TAIL, WAIT, WAIT, INSIDE, CENTRE];
+const WALK_OUT = [INSIDE, WAIT, BY_TAIL, OUTSIDE];
 /** Ticks the walk out may take before the player is put outside anyway. */
-const WALK_OUT_TICKS = 12;
+const WALK_OUT_TICKS = 16;
 /** Ticks between landing outside Juna and starting the drink/tab restore (133b499a t212->t215, 303ae327 t235->t238, 960 t2057->t2060, 910655 t2790->t2793). */
 const DRINK_DELAY_TICKS = 3;
 const DRINK_TICKS = 2;
+/** The countdown varbit is sent on the first tick and every fourth after it (8d970671 t65, t69, t73; 133b499a t64, t68). */
+const COUNTDOWN_SYNC_TICKS = 4;
 /** An entity flag (MovementQueue): steps go straight on, whatever the map's clipping. */
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
@@ -85,6 +100,8 @@ const TOPLEVEL = 161;
 const TEARS_PANEL = 276;
 const EQUIPMENT_TAB = [80, 387];
 const EQUIPMENT_TAB_INDEX = 4;
+/** The tab live opens once the tabs are back (133b499a t215, 303ae327 t238, 8d970671 t293). */
+const SKILLS_TAB_INDEX = 1;
 const SWITCH_TAB_SCRIPT = 915;
 const HIDDEN_TABS = [
   [77, 320], [78, 629], [79, 149], [81, 541], [87, 116], [88, 216],
@@ -135,7 +152,7 @@ const SKILL_UNLOCKS = {
 let api;
 let core;
 let streams;
-/** player -> { area, tears, ticksLeft, started, countdownGrace, collectStage, scriptedWalk, junaOpenedOnExit, tabsRestored, leaving, wall, collectTile, entry: { questPoints, totalXp }, goal?, onGoal?, reached? } */
+/** player -> { tears, ticksLeft, countdownTicks, opened, outside, started, countdownGrace, collectStage, scriptedWalk, junaOpenedOnExit, tabsRestored, leaving, wall, collectTile, entry: { questPoints, totalXp }, goal?, onGoal?, reached? } */
 const games = new Map();
 
 const today = () => Math.floor(Date.now() / 86400000);
@@ -203,6 +220,7 @@ function startDrink(player, game) {
   if (games.get(player) !== game) return;
   restoreTabs(player);
   game.tabsRestored = true;
+  player.getPacketSender().sendInterfaceScript(SWITCH_TAB_SCRIPT, [SKILLS_TAB_INDEX]);
   player.performAnimation(new core.Animation(DRINK));
   player.getPacketSender().sendSound(SOUND_DRINK, 1, 0);
   // `tears-of-guthix:drank` { player }: a league's "Drink From the Tears of Guthix", the tick "You drink the liquid..." shows (rsprox 90 tick 9807; rev 243 133b499a t215, 303ae327 t238).
@@ -210,6 +228,8 @@ function startDrink(player, game) {
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You drink the liquid...");
     api.emitCustomEvent("tears-of-guthix:drank", { player });
   }
+  // The diary task is done as the drink starts, two ticks before the XP (8d970671 t293, t295).
+  if (game.tears >= DIARY_TEARS) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: DIARY_TASK });
   later(DRINK_TICKS, () => {
     if (games.get(player) !== game) return;
     const previousBest = Number(player.getAttribute(PERSONAL_BEST_ATTRIBUTE)) || 0;
@@ -228,7 +248,6 @@ function startDrink(player, game) {
       player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, SKILL_MESSAGES[lowest.name]);
       player.getSkillManager().addExperiences(lowest.skill, xp);
     }
-    if (game.tears >= DIARY_TEARS) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: DIARY_TASK });
     player.setAttribute(LAST_VISIT_ATTRIBUTE, { day: today(), ...game.entry });
     cleanUp(player);
   });
@@ -276,7 +295,6 @@ function holdBowl(player, held) {
 function cleanUp(player) {
   const game = games.get(player);
   games.delete(player);
-  if (game?.area.hasMember(player)) game.area.leave(player, false);
   releaseWalk(player);
   holdBowl(player, false);
   const sender = player.getPacketSender();
@@ -299,9 +317,19 @@ function later(ticks, action) {
   })());
 }
 
+/** Everyone near sees Juna move (8d970671 t65: she opens for another player leaving). */
+function animateJuna(animation) {
+  core.MapObjects.get(JUNA_LOC, tile(JUNA_TILE), null)?.performAnimation(new core.Animation(animation));
+}
+
+/** In tiles, or Infinity on another floor. */
+function distanceToJuna(player) {
+  const at = player.getLocation();
+  return at.getZ() === PLANE ? Math.max(Math.abs(at.getX() - JUNA_TILE[0]), Math.abs(at.getY() - JUNA_TILE[1])) : Infinity;
+}
+
 function openJuna(player) {
-  const juna = core.MapObjects.get(JUNA_LOC, tile(JUNA_TILE), null);
-  if (juna) player.getPacketSender().sendObjectAnimation(juna, new core.Animation(JUNA_OPEN));
+  animateJuna(JUNA_OPEN);
   player.getPacketSender().sendSound(SOUND_JUNA, 1, 0);
 }
 
@@ -317,14 +345,13 @@ function releaseWalk(player) {
  */
 function stepScriptedWalk(player, game) {
   const path = game.scriptedWalk;
-  if (!path || path.length === 0) return true;
   const at = player.getLocation();
-  if (at.equals(tile(path[path.length - 1]))) {
-    path.length = 0;
-    return true;
-  }
-  while (path.length > 0 && at.equals(tile(path[0]))) path.shift();
+  while (path.length > 0 && path[0] !== WAIT && at.equals(tile(path[0]))) path.shift();
   if (path.length === 0) return true;
+  if (path[0] === WAIT) {
+    path.shift();
+    return false;
+  }
   const [tx, ty] = path[0];
   const dx = Math.sign(tx - at.getX());
   const dy = Math.sign(ty - at.getY());
@@ -336,19 +363,26 @@ function startWalk(player, game, waypoints) {
   player.setFlag(IGNORE_CLIPPING_FLAG);
   player.getMovementQueue().clearHeldStep().setBlockMovement(true).reset();
   game.scriptedWalk = waypoints.slice();
-  stepScriptedWalk(player, game);
+}
+
+/** Juna opens for a player at her tail; one beside her steps there first, and she opens the tick after (133b499a t52-53). */
+function letIn(player, game) {
+  game.opened = true;
+  openJuna(player);
+  startWalk(player, game, WALK_IN);
 }
 
 /** Juna lets the player in (the "enters the Tears of Guthix cave" stage direction). */
 function enter(player, options = {}) {
   if (games.has(player)) return;
   player.getPacketSender().sendInterfaceRemoval();
-  const area = createCave();
   const goal = Number(options.goal) > 0 ? Number(options.goal) : 0;
   const game = {
-    area,
     tears: 0,
     ticksLeft: goal ? Infinity : questPoints(player),
+    countdownTicks: 0,
+    opened: false,
+    outside: false,
     started: false,
     countdownGrace: false,
     collectStage: null,
@@ -364,16 +398,15 @@ function enter(player, options = {}) {
     reached: false,
   };
   games.set(player, game);
-  area.enter(player);
-  Streams.WALLS.forEach((_, index) => Streams.drawWall(core, index, streams.colourAt(index), area));
   holdBowl(player, true);
   const sender = player.getPacketSender();
   sender.sendVarbit(TEARS_VARBIT, 0);
   sender.sendVarbit(COLLECTING_VARBIT, 0);
   sender.sendVarbit(COUNTDOWN_VARBIT, goal ? 0 : questPoints(player));
   showPanel(player);
-  openJuna(player);
-  startWalk(player, game, [OUTSIDE, BY_TAIL, INSIDE, CENTRE]);
+  if (player.getLocation().equals(tile(OUTSIDE))) return letIn(player, game);
+  startWalk(player, game, [OUTSIDE, WAIT]);
+  stepScriptedWalk(player, game);
 }
 
 /** Time is up, or the player asked Juna to let them out: walk out and drink. */
@@ -383,8 +416,7 @@ function finish(player) {
   game.leaving = true;
   stopCollecting(player, game);
   player.getPacketSender().sendInterfaceRemoval();
-  const waypoints = player.getLocation().equals(tile(BY_TAIL)) ? [BY_TAIL, OUTSIDE] : [INSIDE, BY_TAIL, OUTSIDE];
-  startWalk(player, game, waypoints);
+  startWalk(player, game, player.getLocation().equals(tile(BY_TAIL)) ? [OUTSIDE] : WALK_OUT);
   later(WALK_OUT_TICKS, () => {
     if (games.get(player) === game && inCave(player)) {
       game.scriptedWalk.length = 0;
@@ -419,7 +451,14 @@ function collectFrom({ player, location }) {
   const wall = Streams.wallAt(location.x, location.y);
   if (wall < 0) return;
   const at = player.getLocation();
-  if (game.wall === wall && game.collectTile?.equals(at)) return;
+  if (game.wall === wall && game.collectTile?.equals(at)) {
+    // Again on the same wall: the lean plays again and the tears keep coming (3501e226 t2354, t2359; 1b129b1c t5545, t5549).
+    if (game.collectStage === "collecting") {
+      player.performAnimation(new core.Animation(LEAN_FORWARD));
+      player.getPacketSender().sendInterfaceScript(SWITCH_TAB_SCRIPT, [EQUIPMENT_TAB_INDEX]);
+    }
+    return;
+  }
   if (game.wall >= 0) stopCollecting(player, game);
   game.wall = wall;
   game.collectTile = at.clone();
@@ -464,11 +503,11 @@ function collectTick(player, game) {
 // --- The cave as an Area
 
 function createCave() {
-  class TearsOfGuthixCave extends core.PrivateArea {
+  class TearsOfGuthixCave extends core.Area {
     process(mobile) {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       const game = player && games.get(player);
-      if (!game) return;
+      if (!game || game.outside) return;
       if (game.leaving) {
         const at = player.getLocation();
         if (!game.junaOpenedOnExit && at.getY() === BY_TAIL[1] && at.getX() <= BY_TAIL[0] && at.getX() >= OUTSIDE[0]) {
@@ -478,7 +517,7 @@ function createCave() {
         if (at.equals(tile(OUTSIDE))) {
           player.removeFlag(IGNORE_CLIPPING_FLAG);
           player.getMovementQueue().clearHeldStep();
-          this.leave(player, false);
+          reachOutside(player, game);
           return;
         }
         stepScriptedWalk(player, game);
@@ -486,6 +525,11 @@ function createCave() {
       }
       if (!game.started) {
         if (!stepScriptedWalk(player, game)) return;
+        if (!game.opened) {
+          letIn(player, game);
+          stepScriptedWalk(player, game);
+          return;
+        }
         game.started = true;
         game.countdownGrace = true;
         releaseWalk(player);
@@ -508,7 +552,9 @@ function createCave() {
         return;
       }
       game.ticksLeft--;
-      player.getPacketSender().sendVarbit(COUNTDOWN_VARBIT, Math.max(0, game.ticksLeft));
+      if (game.countdownTicks++ % COUNTDOWN_SYNC_TICKS === 0 || game.ticksLeft <= 0) {
+        player.getPacketSender().sendVarbit(COUNTDOWN_VARBIT, Math.max(0, game.ticksLeft));
+      }
       if (game.ticksLeft <= 0) {
         player.sendMessage("Your time in the cave is up.");
         finish(player);
@@ -518,23 +564,24 @@ function createCave() {
     postLeave(mobile, logout) {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       const game = player && games.get(player);
-      super.postLeave(mobile, logout);
-      if (!game) return;
-      const walkedOut = game.leaving && !logout && player.getHitpoints() > 0 && player.getLocation().equals(tile(OUTSIDE));
-      if (game.goal) {
-        // A quest run drinks nothing and leaves the weekly visit untouched.
-        cleanUp(player);
-        if (walkedOut && game.reached) game.onGoal?.(player);
-      } else if (walkedOut) drink(player, game);
-      else cleanUp(player);
+      // Taken out of the cave any other way than the walk: nothing is drunk.
+      if (game && !game.outside) cleanUp(player);
     }
 
-    canTeleport() {
-      return false;
+    canTeleport(player) {
+      return games.has(player) ? false : null;
     }
   }
   const { Boundary } = core;
   return new TearsOfGuthixCave([new Boundary(OUTSIDE[0], CAVE[1], CAVE[2], CAVE[3], PLANE)]);
+}
+
+/** The walk out is over: a weekly visit drinks, a quest run hands over its tears and leaves the week's visit unused. */
+function reachOutside(player, game) {
+  game.outside = true;
+  if (!game.goal) return drink(player, game);
+  cleanUp(player);
+  if (game.reached) game.onGoal?.(player);
 }
 
 /** Logging out mid-game drinks nothing; the player starts outside next time. */
@@ -558,9 +605,6 @@ function startStreams() {
 
 function redrawStreams(index, colour) {
   Streams.drawWall(core, index, colour);
-  for (const game of games.values()) {
-    if (!game.area.isDestroyed()) Streams.drawWall(core, index, colour, game.area);
-  }
 }
 
 function death({ player }) {
@@ -590,6 +634,7 @@ module.exports = function registerCave(pluginApi) {
   core = api.core;
   api.persistAttribute(PERSONAL_BEST_ATTRIBUTE, 0);
   api.persistAttribute(LAST_VISIT_ATTRIBUTE);
+  api.registerArea(createCave());
   api.onServerStartup(startStreams);
   api.onServerShutdown(shutdown);
   api.onObjectInteraction("Weeping wall", { "Collect-from": collectFrom });
@@ -605,8 +650,11 @@ module.exports = function registerCave(pluginApi) {
 
 Object.assign(module.exports, {
   LAST_VISIT_ATTRIBUTE,
+  animateJuna,
+  distanceToJuna,
   enter,
   finish,
+  isOccupied: () => games.size > 0,
   isPlaying,
   isQuestRun,
   questPoints,

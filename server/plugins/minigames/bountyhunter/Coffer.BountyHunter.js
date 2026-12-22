@@ -105,7 +105,8 @@ function deathCost(player, skulled) {
 }
 
 function died({ player, killer, skulled }) {
-  if (!killer) return;
+  // A killer who had left the world before the death began is paid nothing: the coffer keeps its coins.
+  if (!killer || core.PlayerDeathTask.killerLeftBefore(player, killer)) return;
   // An Ironman killer takes no other player's loot (PlayerDeathTask.lootOwner, as every other PvP payout asks): the
   // coins stay in the victim's coffer. This paid the killer directly, so an Ironman got another player's coins.
   if (core.PlayerDeathTask.lootOwner(player, killer) !== killer) return;

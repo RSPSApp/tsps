@@ -62,3 +62,8 @@ test("protected characters cannot fight on Annihilation either", (t) => {
   for (const p of [a, b]) p.setAttribute("deadman:protection-end-online", Number.MAX_SAFE_INTEGER);
   assert.equal(PM.emitCanAttack(a, b), false);
 });
+
+test("Skull Points are saved on iterations without the store", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/modes/DeadmanMode.plugin.js"), "utf8");
+  for (const key of ["skull-points-earned", "skull-points-spent", "free-sigils", "skull-levels", "skull-clue-counts"]) assert.ok(source.includes(`deadman:${key}`), key);
+});

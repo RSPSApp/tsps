@@ -732,6 +732,11 @@ function disconnect({ player }) {
   resetState(player);
   menuState.delete(player);
 }
+/** "player:removing-now": no one has lost; each has their own stake back. */
+function callOff({ player }) {
+  const session = sessions.get(player);
+  if (session) end(session);
+}
 function handleDeath(event) {
   if (pendingSafeDeaths.has(event.player)) {
     pendingSafeDeaths.delete(event.player);
@@ -828,6 +833,7 @@ module.exports = {
     api.onButtonClick(handleInterface);
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
+    api.onCustomEvent("player:removing-now", callOff);
     api.onPlayerDeath(handleDeath);
     api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);

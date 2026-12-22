@@ -80,3 +80,14 @@ test("not in a guarded zone, not for a main character", (t) => {
   assert.notEqual(canEat(town), false, "and upstairs: the safezone covers the floor above");
   assert.notEqual(canEat(main), false, "main character");
 });
+
+test("closing the bank starts the block too, however long it was open", (t) => {
+  const p = character(t);
+  p.setLocation(new core.Location(3200, 3300, 0));
+  cycle(t, 100);
+  p.getBank(0).open();
+  cycle(t, 120);
+  assert.notEqual(canEat(p), false);
+  p.getPacketSender().sendInterfaceRemoval();
+  assert.equal(canEat(p), false);
+});

@@ -2,7 +2,7 @@
 
 /**
  * "Eating and drinking potions is blocked for 3 seconds (5 ticks) after banking or un-noting outside of a safezone"
- * (Wiki: Deadman Mode#Other disabled content and restrictions). A withdrawal (`bank:withdrawn-items`) or a banker
+ * (Wiki: Deadman Mode#Other disabled content and restrictions). A withdrawal (`bank:withdrawn-items`), closing the bank or a banker
  * un-noting (`bank:unnoted`) outside the safezones starts the block; `onCanEat` and `onCanDrink` refuse during it.
  * The refusal is the usual "You cannot eat here." (the Wiki gives no line).
  */
@@ -34,6 +34,10 @@ module.exports = function attach(api) {
   core = api.core;
   api.onCustomEvent("bank:withdrawn-items", started);
   api.onCustomEvent("bank:unnoted", started);
+  // Wiki, update history (27 October 2021): the delay runs from closing the bank, by any route.
+  api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
+    if (interfaceId === core.Bank.MAIN_INTERFACE_ID) started({ player });
+  });
   api.onCanEat(blocked);
   api.onCanDrink(blocked);
 };

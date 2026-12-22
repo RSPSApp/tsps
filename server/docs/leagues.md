@@ -1660,6 +1660,12 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+In Raging Echoes and Demonic Pacts a unique in the Theatre of Blood's Hard Mode, or in a Tombs of
+Amascut raid at level 500 or more, gives every raider a unique of their own (`teamUniques`, event
+`raid:team-uniques`; [Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Changes_from_Trailblazer_Reloaded_League);
+rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). In the Tombs a teammate's is in
+their own chest and only the finder's is in the sarcophagus (rsprox 227/01759 ticks 2695-2737).
+
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
 the uncharged scythe's Charge asks how many charges to apply

@@ -263,6 +263,19 @@ function rollRaidLoot(raid) {
     Shared.api()?.emitCustomEvent?.("drops:rolled", { player: uniqueWinner, source: CHANCE_SOURCE, drops });
     uniqueId = drops[0]?.id ?? uniqueId;
   }
+  // "raid:team-uniques" { player, raid, hardMode, raidLevel, team }: content may give every raider a unique of their own (the leagues' 500+).
+  const request = { player: uniqueWinner, raid: "toa", raidLevel, team: false };
+  if (uniqueWinner) Shared.api()?.emitCustomEvent?.("raid:team-uniques", request);
+  // A teammate's waits in their own chest, not the sarcophagus (rsprox 227/01759 t2695, 227/01852 t12982).
+  const teammates = new Map();
+  if (request.team) {
+    for (const player of players) {
+      if (player === uniqueWinner) continue;
+      const drops = [{ id: weightedPick(uniqueTable(I, raidLevel), (entry) => entry.weight).id, amount: 1 }];
+      Shared.api().emitCustomEvent("drops:rolled", { player, source: CHANCE_SOURCE, drops });
+      teammates.set(player, drops[0].id);
+    }
+  }
   const petChance = petChancePercent(present, raidLevel);
   const petWinner = forced?.pet ? forced.player
     : Math.random() * 100 < petChance ? weightedPick(players, (player) => Math.max(0, pointsOf(player))) : null;
@@ -270,7 +283,7 @@ function rollRaidLoot(raid) {
     // Wiki: the unique waits in Osmumten's sarcophagus, and its finder's chest has no common
     // rolls (its tertiaries still come).
     if (player === uniqueWinner) player.setAttribute(ATTR_SARCOPHAGUS, uniqueId);
-    const loot = rollPlayer(raid, player, player === uniqueWinner);
+    const loot = rollPlayer(raid, player, player === uniqueWinner, teammates.get(player));
     const capped = loot.slice(0, player === petWinner ? LOOT_SLOTS - 1 : LOOT_SLOTS);
     if (player === petWinner) capped.push({ id: I.TUMEKENS_GUARDIAN, amount: 1 });
     setLoot(player, capped);
@@ -286,7 +299,7 @@ function rollRaidLoot(raid) {
   return { uniqueWinner, uniqueId, petWinner };
 }
 
-function rollPlayer(raid, player, foundUnique) {
+function rollPlayer(raid, player, foundUnique, teamUnique) {
   const I = Shared.core().ItemIdentifiers;
   const points = raid.lootPoints(player);
   const raidLevel = raid.raidLevel;
@@ -297,6 +310,7 @@ function rollPlayer(raid, player, foundUnique) {
     if (existing) existing.amount += amount;
     else loot.push({ id, amount });
   };
+  let remnantSlot = 0;
   if (raid.totalDeaths < 1) {
     if (raidLevel >= KIT_LEVEL && !owns(player, I.MASORI_CRAFTING_KIT)) add(I.MASORI_CRAFTING_KIT);
     if (raidLevel >= ORNAMENT_LEVEL && !owns(player, I.MENAPHITE_ORNAMENT_KIT)) add(I.MENAPHITE_ORNAMENT_KIT);
@@ -305,9 +319,17 @@ function rollPlayer(raid, player, foundUnique) {
         invocations.every((name) => raid.settings.isActive(name))
         && (!path || raid.pathLevels[Shared.PATH_BY_KEY[path].index] >= REMNANT_PATH_LEVEL)
         && !owns(player, I[key]));
-      if (remnant) add(I[remnant[0]]);
+      if (remnant) {
+        add(I[remnant[0]]);
+        remnantSlot = loot.length;
+      }
     }
     if (raidLevel >= PHALANX_LEVEL && !owns(player, I.CURSED_PHALANX) && !owns(player, I.OSMUMTENS_FANG_OR_)) add(I.CURSED_PHALANX);
+  }
+  // A teammate's own unique: after a remnant, ahead of the other tertiaries, and no common rolls.
+  if (teamUnique !== undefined) {
+    loot.splice(remnantSlot, 0, { id: teamUnique, amount: 1 });
+    foundUnique = true;
   }
   if (points < DUNG_POINTS && !foundUnique) {
     add(notedId(I.FOSSILISED_DUNG));

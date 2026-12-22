@@ -67,3 +67,13 @@ test("Otto's Farming lessons move brut_miniquest: begun at 1, then one more per 
     learn(t, farmingFirst);
     assert.equal(farmingFirst.getPacketSender().getVarbit(9613), 1, 'training begun with Farming');
 });
+
+test("Otto's two Farming sections are sent again at login", () => {
+    const player = prepare();
+    Patches.farmFor(player).barbarian = { planting: 3, smashing: 3, autoSmash: false };
+    Services.settingsLogin({ player });
+    assert.deepEqual([9609, 9610].map((id) => player.getPacketSender().getVarbit(id)), [3, 3]);
+    const fresh = prepare();
+    Services.settingsLogin({ player: fresh });
+    assert.deepEqual([9609, 9610].map((id) => fresh.getPacketSender().getVarbit(id)), [0, 0]);
+});

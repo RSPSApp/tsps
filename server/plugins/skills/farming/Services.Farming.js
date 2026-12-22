@@ -1033,12 +1033,16 @@ function settingClicked(request) {
     setAutoSmashPots(player, training, !training.autoSmash);
 }
 /**
- * Login: the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
+ * Login: Otto's Farming sections, the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
  * protection confirmation setting once.
  */
 function settingsLogin({ player }) {
     const farm = Patches.farmFor(player);
     if (farm.barbarian?.autoSmash) player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, 1);
+    // Otto's two Farming sections (brut_farming_planting 9609, brut_farming_smashing 9610) are saved
+    // state, sent again at login like the other sections BarbarianTraining restores.
+    if (farm.barbarian?.planting) player.getPacketSender().sendVarbit(9609, farm.barbarian.planting);
+    if (farm.barbarian?.smashing) player.getPacketSender().sendVarbit(9610, farm.barbarian.smashing);
     if (farm.gardenerNoAsk !== undefined) {
         if (farm.gardenerNoAsk) setSkipProtectionConfirmation(player);
         delete farm.gardenerNoAsk;

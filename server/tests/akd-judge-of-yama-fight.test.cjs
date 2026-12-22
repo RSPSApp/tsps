@@ -694,6 +694,62 @@ test("a teleport out ends the fight and the portal still leads back in", async (
   assert.equal(hp(f), 99);
 });
 
+test("moved out on the tick a throw lands, or on any tick around it, the player stays out", async (t) => {
+  steady(t);
+  // He swings on 2, 6 and 10, casts on 14 and the throw lands on 15.
+  const outAt = [];
+  for (let broken = 8; broken <= 13; broken++) {
+    const f = actor(t);
+    const j = await enter(t, f);
+    stand(f, 1662, 5919);
+    pray(f, "PROTECT_FROM_MELEE");
+    let out = null;
+    for (let at = 1; at <= 24; at++) {
+      process_(f);
+      if (at === 11) j.setHitpoints(195);
+      if (at === broken) await breakTablet(f);
+      if (area(f)) assert.equal(out, null, `broken on ${broken}: put back on the pier`);
+      else out ??= at;
+    }
+    assert.notEqual(out, null, `broken on ${broken}: the teleport works`);
+    assert.ok(real(f)[0] > 3000 && real(f)[1] < 3500, `broken on ${broken}: in Varrock, not ${real(f)}`);
+    outAt.push(out);
+    gone(f, "teleported");
+  }
+  for (const at of [14, 15, 16]) assert.ok(outAt.includes(at), `out on ${at}: ${outAt}`);
+
+  // Moved by anything else before his turn on that tick.
+  const moved = actor(t);
+  await besideHim(t, moved, 195);
+  until(moved, () => sounds(moved, 201).length === 1, 6, "the cast");
+  moved.player.moveTo(new h.core.Location(...DOCKS));
+  process_(moved);
+  assert.deepEqual(real(moved), DOCKS);
+  assert.equal(sounds(moved, 198).length, 0);
+  process_(moved, 3);
+  gone(moved, "moved out");
+});
+
+test("back from a death on the tick of his turn, the player is left alone", async (t) => {
+  steady(t);
+  // Six deaths a tick apart, so one comes back on every tick of his six between two waves.
+  for (let dies = 3; dies <= 8; dies++) {
+    const f = actor(t);
+    const j = await enter(t, f);
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    stand(f, 1689, 5920);
+    process_(f, dies);
+    j.setHitpoints(195);
+    f.player.setHitpoints(0);
+    until(f, () => !area(f), 12, "back from the death");
+    const at = real(f), back = f.tick;
+    process_(f, 4);
+    assert.deepEqual(real(f), at, `dead on ${dies}: stays where they came back`);
+    for (const id of [201, 198, 5007, 5018]) assert.ok(sounds(f, id).every((tick) => tick < back), `dead on ${dies}: sound ${id} after it`);
+    gone(f, "dead");
+  }
+});
+
 test("a logout is saved by the portal, and a login there starts nothing by itself", async (t) => {
   steady(t);
   const f = actor(t);

@@ -22,7 +22,7 @@
  *   tick 3134, fight B ticks 3993 and 4058: he still swings). The quarters are fitted: all six recorded throws bound
  *   them, to 189-211, 129-134 and 64-67 of 260.
  * - Ours: one throw for a hit that passes two of them, the same throw for a player who isn't beside him, fires already
- *   on the pier going on, and no throw when either of them is dead by the tick it would land.
+ *   on the pier going on, and no throw when either of them is dead, or the player gone, by the tick it would land.
  */
 const JUDGE = 10938; // akd_judge_of_yama_combat
 const WAVE = 10939; // akd_judge_wave
@@ -154,6 +154,8 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     const before = fight.hitpoints;
     fight.hitpoints = judge.getHitpoints();
     if (player.getHitpoints() <= 0 || judge.getHitpoints() <= 0) return;
+    // A teleport, a respawn or any other move out earlier in this tick: the scene ends on the player's own turn.
+    if (!scene.area.contains(player.getLocation())) return;
     if (tick === fight.thrownAt) return landThrow(fight);
     if (tick < fight.nextTurn) return;
     if (!fight.barShown) showBar(fight);

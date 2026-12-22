@@ -1432,6 +1432,8 @@ class Raid {
     }
     // Everyone's first: the first trade to close gives a raider's offer back too, into the room this makes.
     for (const player of this.players) takeBack(player);
+    // Then what each has in an open window joins their own items, so no offer falls as its trade closes.
+    for (const player of this.players) Shared.api().emitCustomEvent("window-items:hold", { player });
     for (const player of [...this.players]) {
       this.revive(player);
       player.sendMessage("You failed to survive the Tombs of Amascut.");
@@ -1443,6 +1445,7 @@ class Raid {
         teleport: true,
         arrived: () => {
           if (stored > 0) player.sendMessage(Retrieval.RETRIEVED_LINE);
+          Shared.api().emitCustomEvent("window-items:return", { player });
         },
       });
     }

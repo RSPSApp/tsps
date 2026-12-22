@@ -68,6 +68,38 @@ test("the minigame teleports are closed to Deadman characters", (t) => {
   assert.equal(ask("minigame-teleport:allowed", { player: character(t, [], "main"), allowed: true }).allowed, true);
 });
 
+test("no food off the floor within 15 ticks of being hit, and no wild yews, magics or flax in guarded zones", (t) => {
+  const p = character(t);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  const pick = (ticks, groundItemId) => {
+    p.getCombat().ticksSinceAttackedByPlayer = () => ticks;
+    const event = { player: p, groundItem: { getItem: () => ({ getId: () => 0 }) }, groundItemId, clickType: 3, location: { x: 3200, y: 3200, z: 0 }, handled: false };
+    PM.emitGroundItemPickup(event);
+    return sent.splice(0).includes("You can't pick that up so soon after combat.");
+  };
+  assert.equal(pick(14, core.ItemIds.SHARK), true);
+  assert.equal(pick(15, core.ItemIds.SHARK), false);
+  assert.equal(pick(1, core.ItemIds.COINS), false);
+  const id = (name) => { for (let i = 1000; i < 20000; i++) if (core.ObjectDefinition.forId(i)?.getName?.() === name) return i; };
+  const click = (objectId) => {
+    const event = { player: p, objectId, clickType: 1, handled: false, location: { x: 3200, y: 3200, z: 0 }, definition: core.ObjectDefinition.forId(objectId), object: { getId: () => objectId, getLocation: () => ({ x: 3200, y: 3200, z: 0 }) } };
+    PM.emitObjectInteraction(event);
+    return sent.splice(0).includes("That isn't available on this world.");
+  };
+  p.setLocation(new core.Location(3220, 3220, 0));
+  for (const name of ["Yew tree", "Magic tree", "Flax"]) assert.equal(click(id(name)), true, name);
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const patch = require("../plugins/skills/farming/Data.Farming").CACHE.patches.find((entry) => entry.id === 8390);
+  p.setLocation(new core.Location(patch.x, patch.y, patch.z));
+  assert.ok(Patches.findPatch(8390, patch));
+  const grown = { player: p, objectId: 8390, clickType: 1, handled: false, location: { x: patch.x, y: patch.y, z: patch.z }, definition: { getName: () => "Yew tree", getInteractions: () => ["Chop down"] }, object: { getId: () => 8390, getLocation: () => new core.Location(patch.x, patch.y, patch.z) } };
+  PM.emitObjectInteraction(grown);
+  assert.ok(!sent.splice(0).includes("That isn't available on this world."), "grown yew");
+  p.setLocation(new core.Location(3100, 3500, 0));
+  assert.equal(click(id("Yew tree")), false);
+});
+
 test("monks and nurses don't heal a Deadman character, and nobody trades within 20 ticks of being hit", (t) => {
   const p = character(t);
   const other = character(t);

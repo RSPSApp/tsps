@@ -21,6 +21,7 @@
 function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   const { Location, NpcIdentifiers, Misc, Skill, ForceMovement, TaskManager, CountdownTask } = api.core;
   const { createQuestScenes } = require("../QuestScenes");
+  const crushers = require("../QuestWallCrushers").createWallCrushers(api);
 
   const RECOVERY_ATTRIBUTE = "icthlarins-little-helper:pyramid-exit";
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: RECOVERY_ATTRIBUTE });
@@ -765,6 +766,14 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     common.sfx(player, "scarabs_appear", 10);
   }
 
+  /**
+   * The copy's wall crushers (local 1002681 t1003 and t2249, 1003078 t288): the Sophanem Dungeon's, shared code, told the
+   * source tile the player stands on.
+   */
+  function moved({ player, location }) {
+    if (inPyramid(player)) crushers.stepped(player, Scenes.toSource(player, location));
+  }
+
   function inBox(location, box) {
     return location.getX() >= box.minX && location.getX() <= box.maxX && location.getY() >= box.minY && location.getY() <= box.maxY;
   }
@@ -794,7 +803,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   return {
     LOC, Scenes, build, inPyramid, inFlashback, visit, syncJarTable, enterFlashback, leaveFlashback, toTown,
     pyramidDoor, catOpensDoor, ladder, leaveFlashbackEarly, pit, westDoor, eastDoor, jarClicked, apparitionDied,
-    sarcophagus, symbolOnSarcophagus, symbolOnTable, dropJar, died, logout, setPuzzle, setCeremonySetup, onlyLines,
+    sarcophagus, symbolOnSarcophagus, symbolOnTable, dropJar, died, logout, moved, setPuzzle, setCeremonySetup, onlyLines,
     restorePresent, stepThrough, startPending, steps, inBounds, EXIT, ENTRY, SOUTH_OF_PIT, EAST_ROOM, EAST_DOOR,
     _test: { jumpChance, resumeAt, TELEPORT_BLOCKED, MUMMIES, SCARAB_ZONE, RECOVERY_ATTRIBUTE },
   };

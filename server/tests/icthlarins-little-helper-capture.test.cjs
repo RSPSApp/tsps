@@ -986,6 +986,25 @@ test('the swarm past the first mummies (once a copy), a sarcophagus searched, th
   assert.deepEqual(at(g), [3320, 2796, 0]);
 });
 
+test("the copy's wall crushers: thrown off the crusher, 8 damage a tick later (local 1002681 t1003, 1003078 t288)", async (t) => {
+  const f = fixture(t, [3294, 2779, 0]);
+  f.give(4679);
+  await enterPyramid(f, 13);
+  for (const [crusher, landing] of [[[3293, 9171], [3293, 9170]], [[3303, 9184], [3303, 9185]]]) {
+    place(f, ...landing);
+    f.step(3);
+    f.p.setHitpoints(60);
+    const from = f.tick();
+    place(f, ...crusher);
+    f.step(1);
+    assert.deepEqual(sourceOf(f).slice(0, 2), landing);
+    assert.equal(f.since(from).filter((e) => e[1] === 'sendMessage' && e[2] === 'You run into a wall crusher!').length, 1);
+    f.step(1);
+    assert.equal(f.p.getHitpoints(), 52);
+    f.step(2);
+  }
+});
+
 test('dying in a flashback costs the cat (Wiki, Flashback Mechanics)', async (t) => {
   const f = fixture(t, [3294, 2779, 0]);
   f.give(4679);

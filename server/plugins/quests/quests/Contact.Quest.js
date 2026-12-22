@@ -1340,6 +1340,8 @@ module.exports = function registerContactQuest(api) {
   api.onPlayerLogout(handleLogout);
   // The dungeon's spike and spear traps (Evade/Disable, stepping on them).
   require("../contact/Traps.Contact")(api);
+  // Its wall crushers, sand pits and scarab traps.
+  require("../contact/Hazards.Contact")(api);
   // The Giant Scarab's and its Scarab Mage's attacks.
   require("../contact/Boss.Contact")(api);
 };

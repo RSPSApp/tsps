@@ -7,9 +7,9 @@ const SHORTCUT_ATTRIBUTE = "monkey-madness-ii:maze-return";
 const SHORTCUT_VARBIT = 5029; // mm2_maze_return
 const SHORTCUT_MULTI = 28814; // mm2_maze_return_multi
 const SURFACE_LANDING = [2714, 2787, 0];
-// Wiki, Killing Kruk: the rope west of his chamber leads out of the dungeon.
-// Its own surface tile is unrecorded, so it shares the ladder's.
+// Wiki, Rope (Kruk's Dungeon): a one-way way out, into a building in Marim.
 const EXIT_ROPE = [2513, 9206, 1];
+const EXIT_ROPE_LANDING = [2754, 2799, 0];
 const SHORTCUT_ENTRANCE = [2515, 9173, 1];
 const SHORTCUT_ENTRANCE_BANK = [2514, 9173, 1];
 const SHORTCUT_ENDS = [
@@ -373,7 +373,7 @@ function attach(api, { hasAccess, entry }) {
     if (!down && !up) return false;
     if (up && onTile(tile, EXIT_ROPE)) {
       lockChests(event.player);
-      obstacle.run(event, [{ anim: CLIMB_UP }, { wait: 2 }, { tele: SURFACE_LANDING }]);
+      obstacle.run(event, [{ anim: CLIMB_UP }, { wait: 2 }, { tele: EXIT_ROPE_LANDING }]);
       return true;
     }
     // The first hole and its return rope already use recorded LocTeleports entries.

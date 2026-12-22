@@ -466,10 +466,11 @@ test("logging in inside the arena, leaving and entering again brings Kruk back",
   assert.ok(krukOf(f));
 });
 
-test("the rope west of the arena climbs out of the dungeon", async (t) => {
+test("the rope west of the arena climbs out into Marim", async (t) => {
   const f = actor(t, [2515, 9210, 1], [], 66);
   await click(f, 28775, 2513, 9206, "Climb-up", 15);
-  assert.deepEqual(position(f), [2714, 2787, 0]);
+  assert.deepEqual(position(f), [2754, 2799, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
 });
 
 test("a player who lost the paw can enter again without Kruk and take another", async (t) => {

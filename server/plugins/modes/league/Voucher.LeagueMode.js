@@ -46,7 +46,7 @@ function useVoucher(event) {
   const confirm = (choice) => {
     const id = core.CacheDefinitions.getObjId(DATA.options[choice]?.[1]);
     if (!(id >= 0)) return;
-    const item = core.ItemDefinition.forId(id).getName().replace(" (uncharged)", "");
+    const item = core.ItemDefinition.forId(id).getName();
     chain(new ItemStatementDialogue(0, id, line(DATA.picked, item)),
       menu(1, [DATA.no, line(DATA.yes, item)], (answer) => { if (answer === 1) trade(id); }));
   };

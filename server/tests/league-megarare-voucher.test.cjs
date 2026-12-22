@@ -69,7 +69,7 @@ for (const [type, npc] of [[5, "league_sage"], [6, "league_6_tutor"]]) {
     next_(p, 3); // present, rare, trade
     assert.deepEqual(current(p).getOptions(), ["Twisted Bow", "Scythe of Vitur", "Tumeken's Shadow"]);
     choose(p, 2);
-    assert.match(current(p).getText(), /You picked <col=ff3045>Scythe of vitur<\/col>/i);
+    assert.equal(current(p).getText(), "You picked <col=ff3045>Scythe of Vitur (uncharged)</col>. Are you sure? This is not reversible.");
     next_(p);
     choose(p, 1); // changed my mind
     assert.equal(p.getInventory().getAmount(id("leagues_megarare_voucher")), 1);

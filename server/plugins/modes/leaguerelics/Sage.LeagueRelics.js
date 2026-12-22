@@ -67,7 +67,7 @@ function handOver(player) {
     manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, messages.full)));
     return;
   }
-  manager.startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, given[0], messages.received)));
+  manager.startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, given[0], given.length === 1 ? (messages.receivedOne ?? messages.received) : messages.received)));
   if (given.length < items.length) player.sendMessage(messages.full);
 }
 

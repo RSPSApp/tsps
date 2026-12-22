@@ -268,14 +268,22 @@ test("a personal NPC is not stopped by another player's personal NPC, nor by a p
   assert.equal(stopped(dog, 0, 1), false, "a player who cannot see it does not stop it");
 });
 
-test("a personal NPC is still stopped by its owner, by a shared NPC and by its owner's other personal NPCs", (t) => {
-  const owner = playerAt(t, 0, 1);
+test("a personal NPC is still stopped by a shared NPC and by its owner's other personal NPCs", (t) => {
+  const owner = playerAt(t, 5, 5);
   const dog = privateNpcAt(t, 0, 0, owner);
   npcAt(t, 1, 0);
   privateNpcAt(t, -1, 0, owner);
-  assert.equal(stopped(dog, 0, 1), true, "its owner stands there");
   assert.equal(stopped(dog, 1, 0), true, "everyone sees the shared NPC");
   assert.equal(stopped(dog, -1, 0), true, "the owner sees both");
+});
+
+test("a personal NPC is not stopped by its own owner, straight or on a diagonal's side", (t) => {
+  // Live 2026-12-22, A Ruff Situation: a player who clicked her dog from the north stood beside its first diagonal
+  // step of the route to the Cooks' Guild, and the dog waited for that step for good.
+  const owner = playerAt(t, 0, 1);
+  const dog = privateNpcAt(t, 0, 0, owner);
+  assert.equal(stopped(dog, 0, 1), false, "its owner's tile");
+  assert.equal(stopped(dog, 1, 1), false, "the diagonal past its owner");
 });
 
 test("a shared NPC is still stopped by a personal NPC: its owner sees both", (t) => {

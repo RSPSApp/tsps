@@ -382,7 +382,8 @@ export class World {
                 if (World.playerTileOccupants.get(key)?.some((player) => player && player !== ignoredPlayer &&
                     (privateArea === undefined || player.getPrivateArea() === privateArea) &&
                     (!blockingNpcsOnly || player.isOccupyingTile?.() !== false) &&
-                    (!mover || mover.canBeObservedBy(player)))) {
+                    // A personal NPC walks through its owner (a quest dog leading the way) and past players who cannot see it.
+                    (!mover || (mover.canBeObservedBy(player) && !(mover.isOwnerOnly?.() && mover.getOwner() === player))))) {
                     return true;
                 }
             }

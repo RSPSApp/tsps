@@ -220,6 +220,19 @@ function tableRate(player, target, entry) {
   return rateOf(entry.rate);
 }
 
+/** Content may lift the clue cap and box the drops (a Deadman charm, `treasure-trails:scroll-boxes` and `:clue-item`). */
+function uncappedClues(player) {
+  const request = { player, unlocked: false };
+  pluginApi?.emitCustomEvent?.("treasure-trails:scroll-boxes", request);
+  return request.capacity === Infinity;
+}
+
+function clueItem(player, itemId) {
+  const request = { player, itemId };
+  pluginApi?.emitCustomEvent?.("treasure-trails:clue-item", request);
+  return request.itemId;
+}
+
 /** Wiki (Clue scroll): one clue of each tier at a time, in any form, carried or banked. */
 function ownsClue(player, tier) {
   const names = new Set(["clue scroll", "clue bottle", "clue nest", "scroll box"].map((kind) => `${kind} (${tier})`));
@@ -257,9 +270,9 @@ function rollLoot(player, target, random = Math.random) {
     if (random() >= rateOf(entry.rate) * multiplier) continue;
     if (entry.clue) {
       // Wiki: rolling a clue while already holding one of that tier gives nothing.
-      if (ownsClue(player, entry.clue)) return loot;
+      if (!uncappedClues(player) && ownsClue(player, entry.clue)) return loot;
       const [scroll, box] = clueItems()[entry.clue];
-      return [...loot, { id: questComplete(player, "x_marks_the_spot") ? box : scroll, amount: 1, clue: true }];
+      return [...loot, { id: clueItem(player, questComplete(player, "x_marks_the_spot") ? box : scroll), amount: 1, clue: true }];
     }
     return [...loot, rolled(entry, roll(entry.amount, random))];
   }

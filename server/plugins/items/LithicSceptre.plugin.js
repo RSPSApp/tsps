@@ -20,7 +20,7 @@
  *   `lithic-sceptre:stacks` { player, stacks, consume, consumed } reads them and takes `consume`.
  */
 
-const { definePoweredStaff, restricted, plainAmount, takePlain, refundsFit, PRESET_TEXT, distance, ticksFor } = require("./PoweredStaff");
+const { definePoweredStaff, restricted, plainAmount, takePlain, refundsFit, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 const CHARGES_KEY = "lithic-sceptre-charges";
 const MAX_CHARGES = 10000;
@@ -176,7 +176,7 @@ function defineSceptre() {
     attackSpeed: ATTACK_SPEED,
     range: ATTACK_RANGE,
     spell: look,
-    hitDelay: (attacker, target) => ticksFor(projectileEnd(attacker, target)),
+    hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact,
     onHitLanded: gainStack,
     specialId: SPECIAL_ID,

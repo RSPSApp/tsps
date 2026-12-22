@@ -305,6 +305,13 @@ function removeObject(object) {
   if (index !== -1) removed.splice(index, 1);
 }
 
+/** The form a clue takes for this player (`treasure-trails:clue-item`): a scroll box once content unlocks boxes. */
+function clueItem(player, itemId) {
+  const request = { player, itemId };
+  H.api?.emitCustomEvent?.("treasure-trails:clue-item", request);
+  return request.itemId;
+}
+
 function ownsClue(player, tier) {
   const request = { player, tier, allowed: null };
   H.api?.emitCustomEvent?.("treasure-trails:can-receive", request);
@@ -328,4 +335,4 @@ function questStage(player, key) {
 }
 
 module.exports = { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
-  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue };
+  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue, clueItem };

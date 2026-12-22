@@ -5,7 +5,7 @@
  * Stockpiling (what they gather is noted into the inventory, the 5 August 2026 change) from the
  * skills' `storage:gather`, as the leagues' Endless Harvest hears it. Farming's harvests (`farming:pick`: x3 with
  * the XP, noted) and chinchompa catches (`hunter:rewards`: x3 with the XP) follow the same charms (Wiki: Accumulation
- * charm, Stockpiling charm). Runecraft, clues, planks and the minigames are not built yet: no hook exists for them.
+ * charm, Stockpiling charm). Planks are in Planks.DeadmanMode.js; Runecraft, clues and the minigames are elsewhere or not built.
  */
 const Common = require("./Common.DeadmanMode");
 

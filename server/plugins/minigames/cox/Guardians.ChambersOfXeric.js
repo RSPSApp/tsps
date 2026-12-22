@@ -150,7 +150,7 @@ class GuardiansRoom extends Raid.Room {
     const dx = Math.sign(at.getX() - past.getX());
     const dy = Math.sign(at.getY() - past.getY());
     // Facing the gap as they go: thrown east they face west (512).
-    const direction = dx > 0 ? 512 : dx < 0 ? 1536 : dy > 0 ? 0 : 1024;
+    const direction = dx > 0 ? 512 : dx < 0 ? 1536 : dy > 0 ? 2 : 1024; // 2: south (a raw 0 is sent as north)
     const { ForceMovement, ForceMovementTask, Location, TaskManager } = Shared.core();
     player.getMovementQueue().reset();
     TaskManager.submit(new ForceMovementTask(player, 1,

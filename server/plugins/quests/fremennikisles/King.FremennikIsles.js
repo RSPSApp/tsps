@@ -8,8 +8,8 @@
  *
  * The crossing: the screen fades out at the bridge's north end, and a tick later (V1) the player is on the bridge in a copy of
  * the lair (V1: its edges cut the minimap at the chunk borders). In ticks from the copy (R): +5 the fade in, and the same gap
- * jump as the Agility shortcut's; +6 the step off the bridge; +9 "What was that!", the King's roar and the camera's cut to
- * him; +10 to +13 he walks four tiles north; +14 the player's own camera and controls are back and the fade's overlay closes;
+ * jump as the Agility shortcut's; +6 the step off the bridge; +7 the camera shakes; +9 the shaking stops, "What was that!",
+ * the King's roar and the camera's cut to him; +10 to +13 he walks four tiles north; +14 the player's own camera and controls are back and the fade's overlay closes;
  * +15 his first throw. The minimap and side tabs stay up throughout (V1).
  *
  * His death (R, V1): the body lies for 5 ticks after the death animation starts, then the corpse loc takes its place.
@@ -17,7 +17,8 @@
  * camera comes back and the head is in the inventory. The player stands still beside the corpse, south of whichever half is
  * nearer: the west one in R, the east one in V2, each with the camera the same way off. The corpse stays, without its head.
  *
- * Leaving by a bridge (R): the screen fades out at once, +2 the real map, +4 the shortcut's jump over the real bridge.
+ * Leaving by a bridge (R): the screen fades out at once, +2 the real map, +4 the fade in and the shortcut's jump over the
+ * real bridge.
  *
  * Wiki (The Fremennik Isles): "The 10 ice trolls and Ice Troll King do not need to be defeated again; returning to the lair
  * will transport the player directly to the Troll King's corpse", and a lost head "can be recovered" from it. King of the
@@ -25,11 +26,11 @@
  *
  * Ours, for want of a source: a King left alive starts afresh; the return to the corpse uses the crossing's fade, and the
  * corpse lies where he did in R, V1 and V2 (the Wiki's pin, 2386,10255, is the middle of that 2 x 2 body); a corpse whose
- * south side is walled off lies there too; the fade in on the way out comes with the jump, as on the way in; and a head in the
- * bank does not count as lost.
+ * south side is walled off lies there too; and a head in the bank does not count as lost.
  */
 const { createQuestScenes } = require("../QuestScenes");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const CameraShake = require("../../interface/CameraShake.plugin");
 
 const PLANE = 1;
 /** The rope bridges at the lair's north and east (rope_bridge_end_*), with the lair's own side of each. */
@@ -59,12 +60,15 @@ const CORPSE_TILE = [KING_ADVANCE[0], KING_ADVANCE[1]];
 const CORPSE = 21622; // fris_troll_king_dead_head
 const CORPSE_NO_HEAD = 21623; // fris_troll_king_dead_nohead
 const SEQ = { reach: 5776, holdAloft: 5777 }; // fris_human_dead_king_reach, _hold_aloft
+const ROAR = 3405; // fi_trollking_roar
 const MUSIC = 226; // King of the Trolls
+/** Slot, random amplitude, sine amplitude and frequency. */
+const SHAKE = [1, 64, 32, 64];
 
 /** Ticks from the fade out to the copy. */
 const COPY_DELAY = 1;
 /** Ticks from the copy. */
-const CROSSING = { fadeIn: 5, king: 9, advance: 10, fight: 14, firstThrow: 15 };
+const CROSSING = { fadeIn: 5, shake: 7, king: 9, advance: 10, fight: 14, firstThrow: 15 };
 /** Ticks from Decapitate. */
 const BEHEADING = { holdAloft: 4, done: 8 };
 /** Ticks from the click on a bridge in the copy; the shortcut steps onto the bridge a tick before its jump. */
@@ -213,12 +217,15 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
         { walk: [tile(NORTH_LAIR_SIDE)] },
       ], { keepAnimation: true, onFinish: () => { if (scenes.get(player) === scene && scene.phase === "crossing") held(player, true); } });
     });
+    at(scene, CROSSING.shake, () => CameraShake.send(player.getPacketSender(), "atmospheric", ...SHAKE));
     at(scene, CROSSING.king, () => {
       player.forceChat("What was that!");
       scene.king = scenes.actor(scene, NpcIdentifiers.ICE_TROLL_KING, KING_START, [KING_START[0], KING_START[1] - 1]);
       if (!scene.king) return scenes.end(player, false);
+      player.getPacketSender().sendCameraReset();
       drift(player, KING_CAMERA);
       scene.king.forceChat("Gruurg!");
+      player.getPacketSender().sendSoundEffect(ROAR, 1, 0);
     });
     at(scene, CROSSING.advance, () => scenes.walk(scene.king, KING_ADVANCE));
     at(scene, CROSSING.fight, () => {

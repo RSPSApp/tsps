@@ -13,13 +13,14 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const CameraShake = require("../plugins/interface/CameraShake.plugin");
 
 const KING = 5822, HEAD = 10842, CORPSE = 21622, CORPSE_NO_HEAD = 21623;
 const NORTH_BRIDGE = [21316, 2385, 10263], NORTH_BRIDGE_SOUTH_END = [21317, 2385, 10260], EAST_BRIDGE_WEST_END = [21319, 2394, 10258];
 const NORTH_LANDING = [2385, 10264, 1];
 const KILLS = "quest.the_fremennik_isles.troll-kills";
 const SLAIN = "quest.the_fremennik_isles.king-slain";
-const REACH = 5776, HOLD_ALOFT = 5777, GAP_JUMP = 3067, JUMP_SOUND = 2465;
+const REACH = 5776, HOLD_ALOFT = 5777, GAP_JUMP = 3067, JUMP_SOUND = 2465, ROAR = 3405;
 const FADE = 174;
 let core, quest;
 let next = 0;
@@ -70,6 +71,8 @@ function actor(t, { stage = 19, kills = 10, at = [2385, 10266, 1], slain = false
   t.mock.method(sender, "sendCameraMoveTo", (x, y, height, rates) => { f.cameras.push([f.now(), "move", ...f.source(x, y), height, rates.rate, rates.rate2]); return move(x, y, height, rates); });
   const look = sender.sendCameraLookAt.bind(sender);
   t.mock.method(sender, "sendCameraLookAt", (x, y, height, rates) => { f.looks.push([f.now(), ...f.source(x, y), height]); return look(x, y, height, rates); });
+  const shake = sender.sendCameraShake.bind(sender);
+  t.mock.method(sender, "sendCameraShake", (...values) => { f.cameras.push([f.now(), "shake", ...values]); return shake(...values); });
   t.mock.method(sender, "sendCameraReset", () => { f.cameras.push([f.now(), "reset"]); return reset(); });
   const sound = sender.sendSoundEffect.bind(sender);
   t.mock.method(sender, "sendSoundEffect", (id, loops, delay, ...rest) => { f.sounds.push([f.now(), id, delay]); return sound(id, loops, delay, ...rest); });
@@ -192,10 +195,12 @@ test("after ten kills the bridge leads to a private lair where he walks in and f
   assert.deepEqual(f.fades, [[5, "in"]]);
   assert.deepEqual(f.jumps, [[5, 2385, 10263, 0, -3, 53, 85]]);
   assert.deepEqual(f.anims.filter(([, id]) => id === GAP_JUMP), [[5, GAP_JUMP]]);
-  assert.deepEqual(f.sounds, [[5, JUMP_SOUND, 20]]);
+  assert.deepEqual(f.sounds, [[5, JUMP_SOUND, 20], [9, ROAR, 0]]);
   assert.equal(f.now(), 9);
   assert.deepEqual(f.chats, [[9, "What was that!"]]);
-  assert.deepEqual(f.cameras, [[9, "move", 2385, 10258, 550, 232, 100], [9, "move", 2385, 10253, 550, 1, 0]], "a cut, then a slow drift");
+  assert.deepEqual(f.cameras, [
+    [7, "shake", 1, 64, 32, 64], [9, "reset"], [9, "move", 2385, 10258, 550, 232, 100], [9, "move", 2385, 10253, 550, 1, 0],
+  ], "a shake, then a cut and a slow drift");
   assert.deepEqual(f.looks, [[9, 2385, 10252, 300], [9, 2385, 10252, 300]]);
   const [king] = kings(f);
   assert.deepEqual(f.source(king.getLocation().getX(), king.getLocation().getY()), [2385, 10250]);
@@ -211,6 +216,14 @@ test("after ten kills the bridge leads to a private lair where he walks in and f
   assert.deepEqual(f.at(), [2385, 10259, 1]);
   until("his first throw", () => threw !== null);
   assert.equal(threw, 15);
+});
+
+test("a player who turned atmospheric camera shakes off gets none", (t) => {
+  const f = actor(t);
+  f.player.getPacketSender().sendVarbit(CameraShake.EFFECTS.atmospheric.master.varbit, 1);
+  click(f, NORTH_BRIDGE);
+  until("the King", () => kings(f).length > 0);
+  assert.deepEqual(f.cameras.filter(([, kind]) => kind === "shake"), []);
 });
 
 test("his corpse takes his place 5 ticks after his death animation starts, and nothing is given for the kill", (t) => {

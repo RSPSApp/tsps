@@ -249,6 +249,8 @@ function takeShroud(player, shroud) {
     return;
   }
   player.getInventory().adds(shroud.id, 1);
+  // Free to take again, so it counts once. The hood has no slot.
+  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: shroud.id, ensure: true });
   const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new ItemStatementDialogue(0, shroud.id, "You take a mysterious shroud from the chest."),

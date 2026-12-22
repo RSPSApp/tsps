@@ -170,6 +170,16 @@ function give(player, itemId) {
   player.setAttribute(common.UNCLAIMED_ATTRIBUTE, [...(player.getAttribute(common.UNCLAIMED_ATTRIBUTE) ?? []), itemId]);
 }
 
+/**
+ * The shark paint a finished courier or bounty task may add. It is logged as it is won, with the popup on the same
+ * tick (rsprox 242/912183 t1742), also when it waits at the port master: claiming it there logs nothing more.
+ */
+function rollSharkPaint(player, random = Math.random) {
+  if (random() >= SHARK_PAINT_CHANCE) return;
+  give(player, SHARK_PAINT);
+  common.core().PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: SHARK_PAINT, amount: 1 });
+}
+
 /** Tasks completed in all and today (the day's count restarts at midnight, UTC). */
 function countCompletion(player) {
   const today = new Date().toISOString().slice(0, 10);
@@ -188,7 +198,7 @@ function complete(player, index, task, random = Math.random) {
   player.getSkillManager().addExperiences(Skill.SAILING, task.xp);
   if (task.noReward !== true) {
     give(player, rewardBag(task, random));
-    if (random() < SHARK_PAINT_CHANCE) give(player, SHARK_PAINT);
+    rollSharkPaint(player, random);
   }
   countCompletion(player);
   replaceOnBoard(player, task);
@@ -325,5 +335,6 @@ module.exports.countCompletion = countCompletion;
 module.exports.depositWarningText = depositWarningText;
 module.exports.DEPOSIT_OPTIONS = DEPOSIT_OPTIONS;
 module.exports.DEPOSIT_WARNING_VARBIT = DEPOSIT_WARNING_VARBIT;
+module.exports.rollSharkPaint = rollSharkPaint;
 module.exports.SHARK_PAINT = SHARK_PAINT;
 module.exports.SHARK_PAINT_CHANCE = SHARK_PAINT_CHANCE;

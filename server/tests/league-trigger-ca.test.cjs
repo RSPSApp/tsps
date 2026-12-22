@@ -253,7 +253,9 @@ const CA = {
   "ca-count": (tr) => {
     const pool = tr.tier ? tierName(tr.tier).tasks : allTasks().filter((task) => tr.type !== "speed" || /speed/i.test(task.typeName));
     assert.ok(pool.length >= tr.count, `only ${pool.length} tasks`);
-    return { before: pool.slice(0, tr.count - 1), last: [pool[tr.count - 1]] };
+    // A tier's count: as many of another tier done first, which must not count.
+    const others = tr.tier ? allTasks().filter((task) => !pool.includes(task)).slice(0, tr.count) : [];
+    return { before: [...others, ...pool.slice(0, tr.count - 1)], last: [pool[tr.count - 1]] };
   },
   "ca-points": (tr) => {
     // Heaviest tasks first, then lighter ones, to land exactly one point short.

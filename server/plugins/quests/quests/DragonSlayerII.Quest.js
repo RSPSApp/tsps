@@ -1,4 +1,5 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
+const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
 const NPC_TRANSCRIPTS = require("../../../data/definitions/npc-dialogues.json");
 const Saws = require("../../items/Saws");
 const ONEIROMANCER_IDS = new Set([3835, 8049]);
@@ -42,7 +43,6 @@ module.exports = function registerDragonSlayerII(api) {
   // ObjectIdentifiers member; 17025 is the base id at (2072, 3911).
   const LUNAR_MOONCLAN_BRAZIER = 17025;
   const LUNAR_BOB_TILE = new Location(2074, 3912, 0);
-  const S = { START: 1, KARAMJA: 2, TUNNEL: 3, MURAL: 4, MAP: 5, TO_LITHKREN: 6, DREAM: 7, KEYS: 8, FORGE: 9, LITHKREN: 10, LEADERS: 11, FLEET: 12, GALVEK: 13, COMPLETE: 14 };
   // DS2's native main-progress varbit uses the milestones consumed by cache NPC/loc
   // transforms and the client journal. Keep the plugin's compact stage enum private.
   const NATIVE_STAGE = { 0: 0, 1: 5, 2: 10, 3: 15, 4: 30, 5: 40, 6: 55, 7: 90,
@@ -234,11 +234,9 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_KARAMJA_JOURNAL = "dragon-slayer-ii:malumac-journal";
   const ATTR_ROWBOAT_BUILT = "dragon-slayer-ii:lithkren-rowboat-built";
   const ATTR_JARDRIC_TALKED = "dragon-slayer-ii:jardric-talked-about-lithkren";
-  const ATTR_LITHKREN_ARRIVED = "dragon-slayer-ii:lithkren-arrived";
   const ATTR_LITHKREN_NATIVE_STAGE = "dragon-slayer-ii:lithkren-native-stage";
   const ATTR_LITHKREN_DALLAS_TALKED = "dragon-slayer-ii:lithkren-dallas-talked";
   const ATTR_VAULT_SCENE_ACTIVE = "dragon-slayer-ii:vault-scene-active";
-  const ATTR_VAULT_SCENE_COMPLETE = "dragon-slayer-ii:vault-scene-complete";
   const ATTR_AIVAS_DIARY = "dragon-slayer-ii:aivas-diary";
   const ATTR_AIVAS_DIARY_FOUND = "dragon-slayer-ii:aivas-diary-found";
   const ATTR_DREAM_PROGRESS = "dragon-slayer-ii:dream-progress";
@@ -2729,7 +2727,7 @@ module.exports = function registerDragonSlayerII(api) {
   defineArea();
   api.registerArea(new DragonForgeHeadArea());
   quest = registerQuest(api, {
-    key: "dragon_slayer_ii", name: "Dragon Slayer II", varpId: 1685, varbitId: 6104,
+    key: QUEST_KEY, name: "Dragon Slayer II", varpId: 1685, varbitId: 6104,
     varbitValue: (value, player) => {
       const crandorProgress = Number(player?.getAttribute?.(ATTR_CRANDOR_BLOCKAGE_PROGRESS));
       if ((value === S.TUNNEL || value === S.MURAL) && [15, 16, 17, 22, 25, 30].includes(crandorProgress)) {

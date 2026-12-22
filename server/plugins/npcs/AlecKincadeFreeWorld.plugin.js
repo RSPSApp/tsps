@@ -9,6 +9,9 @@
  * also where "How can I gain access to the guild?" continues into that pitch. The prompt's text is
  * live's free-world members prompt (rsprox 235/03437 t40). Members worlds keep DragonSlayerII.Quest.js.
  */
+const { stageAttribute } = require("../quests/QuestRuntime");
+const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../quests/Progress.DragonSlayerII");
+const STAGE_ATTRIBUTE = stageAttribute(QUEST_KEY);
 const ALEC_KINCADE = 7950;
 const NOT_STARTED = "If the player has not started Dragon Slayer II:";
 const CONTINUES_INTO_PITCH = /^Continues above from "For as long as history remembers"$/;
@@ -40,6 +43,28 @@ function freeWorldMenu(menu) {
   });
 }
 
+function answerCondition({ player, npcId, text }) {
+  if (npcId !== ALEC_KINCADE) return;
+  const stage = Number(player.getAttribute(STAGE_ATTRIBUTE)) || 0;
+  const inProgress = stage >= S.START && stage < S.COMPLETE;
+  switch (text) {
+    case NOT_STARTED: return stage === 0;
+    case "If the player has finished Dragon Slayer II:": return stage >= S.COMPLETE;
+    case "If the player has partially completed Dragon Slayer II:": return inProgress;
+    case "If the player is not in the process of completing Dragon Slayer II:": return !inProgress;
+  }
+
+  // Arrival and the vault cutscene each happen within a stage.
+  const arrived = stage > S.TO_LITHKREN || (stage === S.TO_LITHKREN && player.getAttribute(ATTR_LITHKREN_ARRIVED));
+  const released = stage > S.LEADERS || (stage === S.LEADERS && player.getAttribute(ATTR_VAULT_SCENE_COMPLETE));
+  switch (text) {
+    case "If the player has not yet discovered anything:": return !arrived;
+    case "If the player has been to Lithkren but not opened the doors:": return arrived && stage < S.LEADERS;
+    case "If the player has opened the grandiose doors on Lithkren but not entered them:": return stage === S.LEADERS && !released;
+    case "If the player has released Galvek:": return released;
+  }
+}
+
 function showMembersPrompt(player) {
   const { CacheDefinitions } = core;
   const sender = player.getPacketSender();
@@ -61,6 +86,11 @@ module.exports = {
     // Members worlds: DragonSlayerII.Quest.js owns Alec's quest start.
     if (api.core.WorldDefinition.isMembersWorld()) return;
     core = api.core;
+    // PlayerSave only restores registered attributes. The members quest normally registers these.
+    api.persistAttribute(STAGE_ATTRIBUTE, 0);
+    api.persistAttribute(ATTR_LITHKREN_ARRIVED);
+    api.persistAttribute(ATTR_VAULT_SCENE_COMPLETE);
+    api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:menu", freeWorldMenu);
     api.onCustomEvent("npc-dialogue:action", membersEnd);
   },

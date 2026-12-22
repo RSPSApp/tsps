@@ -13,6 +13,7 @@ const WorldDefinition = require("../dist/game/definition/WorldDefinition");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
@@ -105,6 +106,7 @@ test("Am I worthy? on a free world refuses and shows the membership prompt, neve
   const f = fixture(t);
   const opened = openedInterfaces(f);
   const greeting = await talk(f);
+  assert.deepEqual(options(f), ["Tell me about the guild.", "How can I gain access to the guild?", "Goodbye."]);
   assert.ok(greeting.some((line) => /Welcome to the Myths' Guild/.test(line ?? "")), JSON.stringify(greeting));
   await choose(f, "Tell me about the guild.");
   const lines = await readLines(f);
@@ -128,3 +130,44 @@ test("How can I gain access? on a free world ends the same way instead of offeri
   assert.ok(opened.includes(MEMBERS_NOTICE), JSON.stringify(opened));
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), MEMBERS_NOTICE, "the prompt stays open");
 });
+
+function loadProgress(f, stage, attributes = {}) {
+  const save = PlayerSave.fromPlayer(f.player);
+  save.attributes = { ...save.attributes, "quest.dragon_slayer_ii.stage": stage, ...attributes };
+  save.applyToPlayer(f.player);
+  assert.equal(PlayerSave.fromPlayer(f.player).attributes["quest.dragon_slayer_ii.stage"], stage);
+}
+
+test("a returning guild member gets Alec's welcome without a membership prompt", async (t) => {
+  const f = fixture(t);
+  loadProgress(f, 14);
+  const opened = openedInterfaces(f);
+  await talk(f);
+  assert.deepEqual(options(f), ["Tell me about the guild.", "Goodbye."]);
+  await choose(f, "Tell me about the guild.");
+  const lines = await readLines(f);
+  assert.ok(lines.includes("Absolutely. You've proven your worth to the guild and may enter whenever you please."), JSON.stringify(lines));
+  assert.ok(!lines.includes(REFUSAL));
+  assert.ok(!opened.includes(MEMBERS_NOTICE));
+});
+
+for (const [stage, attributes, reply] of [
+  [5, {}, "I'm yet to discover anything."],
+  [6, { "dragon-slayer-ii:lithkren-arrived": true }, "I'm trying to find the key."],
+  [10, {}, "I'm trying to find the key."],
+  [11, {}, "I think something important lies behind them."],
+  [11, { "dragon-slayer-ii:vault-scene-complete": true }, "released a dragonkin."],
+  [13, {}, "released a dragonkin."],
+]) {
+  test(`Alec uses saved quest progress at stage ${stage}: ${reply}`, async (t) => {
+    const f = fixture(t);
+    loadProgress(f, stage, attributes);
+    const opened = openedInterfaces(f);
+    await talk(f);
+    assert.deepEqual(options(f), ["Let's talk about my quest.", "Goodbye."]);
+    await choose(f, "Let's talk about my quest.");
+    const lines = await readLines(f);
+    assert.ok(lines.some((line) => line?.endsWith(reply)), JSON.stringify(lines));
+    assert.ok(!opened.includes(MEMBERS_NOTICE));
+  });
+}

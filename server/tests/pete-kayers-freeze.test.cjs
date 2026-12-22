@@ -36,6 +36,7 @@ let cycle = 1000;
 let next = 6100;
 const D = () => core.CacheDefinitions;
 
+let realProcessCycle;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
@@ -43,8 +44,14 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...BESIDE_PETE);
   PM.emitServerStartup({});
+  // An attack's cooldown is counted on the world's own cycle, which `tick` moves on.
+  realProcessCycle = core.World.getProcessCycle;
+  core.World.getProcessCycle = () => cycle;
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  if (realProcessCycle) core.World.getProcessCycle = realProcessCycle;
+  PM.emitServerShutdown({});
+});
 
 function actor(t) {
   const channel = {
@@ -243,6 +250,21 @@ test("stage 2 is a count out of his sight, which Pete speaks; under him doesn't 
   assert.deepEqual(await listen(f), lines(freeze.stages[2].talk));
 });
 
+test("one freeze is enough for the count, and a step over a seed doesn't start it again", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  const said = overheads(session);
+  freezeAll(f, session);
+  stand(f, session.area.at(BEHIND_TREE));
+  for (let count = 1; count < HIDE; count++) {
+    tick(f, session);
+    assert.equal(session.hidden, count);
+  }
+  tick(f, session);
+  assert.equal(stage(f), 3);
+  assert.equal(said.includes(overhead.planted), true, "he planted during the count");
+});
+
 test("the yard's own tree hides the player from every partner, wherever a seed takes him", async (t) => {
   const f = actor(t);
   const session = await begin(f);
@@ -361,6 +383,7 @@ test("stage 3 needs both frozen; it completes the challenge, and Pete offers it 
     await send(f, { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: choice });
   };
   await talkAndPick(1);
+  assert.equal(box(f), -1, "the options close");
   assert.equal(stage(f), 3);
   assert.equal(session.partners.length, 2);
   await talkToPete(f, session);
@@ -413,15 +436,16 @@ test("Ice Barrage from the client, with the challenge's own runes, freezes him",
     await f.c.dispatch([{ type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
     f.c.processTurnPackets();
   };
+  tick(f, session, 6);
   await cast();
   let ticks = 0;
-  for (; ticks < 40 && !npc.getTimers().has(core.TimerKey.FREEZE); ticks++) {
+  for (; ticks < 90 && !isFrozen(npc); ticks++) {
     f.p.getCombat().performNewAttack(false);
     tick(f, session);
     healthy(f);
     if (ticks % 6 === 5) await cast(); // a cast is one try: it can splash
   }
-  assert.equal(npc.getTimers().has(core.TimerKey.FREEZE), true);
+  assert.equal(isFrozen(npc), true);
   const [death, blood, water] = runes().map((amount) => 1000 - amount);
   const casts = blood / 2;
   assert.ok(casts >= 1);

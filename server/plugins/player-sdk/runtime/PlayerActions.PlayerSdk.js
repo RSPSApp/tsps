@@ -34,6 +34,10 @@ const FOLLOW_SLACK = 3;
 // on average for its routes, up to 4 min, with the server 58% idle, and the paused searches held about 730 MB).
 const PLAN_MS_PER_TICK = 250;
 const PLAN_SLICE = 4000;
+// While a long route's next part is planned, a walk click at most this many tiles toward where it goes (within a client's view).
+const MEANWHILE_STEP = 10;
+// Consecutive walking hops of a long route searched as one (one leg, no stop at each area border), at most this many.
+const MERGE_HOPS = 6;
 const PLAN_ACTIVE = 2;
 // A turn not touched for this many ticks is dropped from the line: every live turn touches its own each tick (waiting or searching), so
 // this is a script that stopped or is paused. A paused one rejoins at the back when it runs again.
@@ -257,11 +261,62 @@ class PlayerActions {
     return fail("timeout", `Gave up walking to (${x}, ${y}) after ${MAX_WALK_LEGS} legs`);
   }
 
+  /**
+   * A search (a generator of planning slices) run beside the walk: within the bots' shared share of each tick, as planRoute's; a hop's
+   * search (small, inside its box) outside its line, a long one (`line`) in it. `{ done, value, error, cancel() }`.
+   */
+  _background(search, { line = false } = {}) {
+    const sdk = this.sdk, state = planning;
+    const job = { done: false, value: null, error: null, cancelled: false, cancel() { this.cancelled = true; } };
+    if (line) {
+      // A search that may be long (the coarse route, which builds areas): it takes its turn in planRoute's line, as any long search.
+      const guarded = (function* () { for (;;) { if (job.cancelled) return null; const next = search.next(); if (next.done) return next.value; yield; } })();
+      runPlanning(sdk, guarded).then((value) => { job.value = value; }, (error) => { job.error = error; }).finally(() => { job.done = true; });
+      return job;
+    }
+    (async () => {
+      try {
+        for (;;) {
+          while (!job.cancelled && state.tick === sdk.client.read.tick() && state.ms >= PLAN_MS_PER_TICK) await sdk.client.actions.waitForTicks(1);
+          if (job.cancelled) return;
+          if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
+          const started = Date.now();
+          const next = search.next();
+          state.ms += Date.now() - started;
+          if (next.done) { job.value = next.value; return; }
+        }
+      } catch (error) { job.error = error; } finally { job.done = true; }
+    })();
+    return job;
+  }
+
+  /**
+   * Wait for a background search, never standing still meanwhile: whenever the player stood on one tile for a tick, a walk click at
+   * most MEANWHILE_STEP tiles toward `toward` (an underground tile counted where it lies under the surface). Its answer, or null.
+   */
+  async _whilePlanning(job, toward, deadline) {
+    const fold = (y) => (y >= 6400 ? y - 6400 : y);
+    const step = (d) => Math.max(-MEANWHILE_STEP, Math.min(MEANWHILE_STEP, d));
+    let last = null;
+    while (!job.done && this.sdk.client.read.tick() < deadline) {
+      const here = this.sdk.client.read.getPlayer();
+      if (toward && (!last || sameTile(last, here))) {
+        const dx = step(toward.x - here.x), dy = step(fold(toward.y) - fold(here.y));
+        if (dx || dy) this.sdk.client.write.walk(here.x + dx, here.y + dy);
+      }
+      last = here;
+      await this.sdk.client.actions.waitForTicks(1);
+    }
+    if (!job.done) job.cancel();
+    if (job.error) throw job.error;
+    return job.done ? job.value : null;
+  }
+
   async _travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
     const avoid = new Set();
     const legs = []; // what was taken, for the result
     const taken = new Set();
-    const done = (result) => ({ ...result, legs });
+    const done = (result) => { pending?.job.cancel(); return { ...result, legs }; };
     const at = () => this.sdk.client.read.getPlayer();
     // The planned legs still ahead: followed as they are, planned again only when a leg fails, after a teleport, or when the player
     // stands off the next leg (live 2026-12-20: each door or stair on a route planned the whole rest of the way again, and route
@@ -270,15 +325,84 @@ class PlayerActions {
     // A walk planned before a door or stair it has since taken can be out of date (a door shut since): it fails once, the rest of the
     // way is planned again from where it stopped, and only a walk that fails on a fresh plan fails the trip.
     let planned = false;
-    for (let leg = 0; leg < MAX_WALK_LEGS; leg++) {
+    // A route more than one area long is walked a hop of the coarse map at a time (TravelAreas): hop 1 at once, the next planned while
+    // this one is walked (`pending`), so the player never stands waiting for the whole plan. `hops` null: not tried yet; empty: the
+    // whole route is planned in one (planRoute), as after anything on the way fails.
+    const Travel = require("../client/navigation/Travel.PlayerSdk");
+    let hops = teleports || typeof this.sdk[Travel.HOPS] !== "function" ? [] : null;
+    let pending = null;
+    const hopJob = (hop) => ({ hop, job: this._background(this.sdk[Travel.HOP_LEGS](hop, { avoid: [...avoid], slice: PLAN_SLICE })) });
+    const walkHop = (hop) => !hop.via || hop.via.type === "map-door";
+    // The next hop, with the walking hops after it on its floor (up to MERGE_HOPS): one search over their boxes, one leg walked.
+    const Areas = require("../client/navigation/TravelAreas.PlayerSdk");
+    const takeHop = () => {
+      let n = 1;
+      if (walkHop(hops[0])) while (n < Math.min(MERGE_HOPS, hops.length) && walkHop(hops[n]) && hops[n].from.z === hops[0].from.z && hops[n].to.z === hops[0].from.z) n++;
+      const run = hops.splice(0, n);
+      if (n === 1) return run[0];
+      const boxes = run.map((hop) => Areas.hopBox(hop));
+      const box = { minX: Math.min(...boxes.map((b) => b.minX)), minY: Math.min(...boxes.map((b) => b.minY)), maxX: Math.max(...boxes.map((b) => b.maxX)), maxY: Math.max(...boxes.map((b) => b.maxY)) };
+      return { from: run[0].from, to: run.at(-1).to, box };
+    };
+    const reset = () => { ahead = []; pending?.job.cancel(); pending = null; hops = []; };
+    // The coarse planning failed or found nothing: the full plan, in one search (not the coarse map again).
+    let coarseFailed = false;
+    // A planning job's answer, or null when it threw: a bug or a bad row in the new paths falls back to the full plan; a stop goes on up.
+    const planned$ = async (job, toward) => {
+      try { return await this._whilePlanning(job, toward, deadline); } catch (error) {
+        if (error?.name === "ExecutionStopped") throw error;
+        await this.sdk.client.actions.checkpoint?.();
+        legs.push({ planError: String(error?.message ?? error).slice(0, 200) });
+        return null;
+      }
+    };
+    // Each hop splits a walk in two: its legs do not count against MAX_WALK_LEGS.
+    let hopLegs = 0;
+    try {
+    for (let leg = 0; leg < MAX_WALK_LEGS + hopLegs; leg++) {
       const here = at();
       if (here.z === z && chebyshev(here, { x, y }) <= tolerance) return done(ok(`Arrived at (${here.x}, ${here.y}, ${here.z})`, { x: here.x, y: here.y, z: here.z }));
       if (this.sdk.client.read.tick() >= deadline) return done(fail("timeout", `Travel timed out at (${here.x}, ${here.y}, ${here.z}), destination (${x}, ${y}, ${z})`));
       // Plans run on the game thread and bots resume together: planRoute spreads each over ticks within their shared share.
       // Off the next walk (a transport landed it elsewhere): planned again from here.
-      if (ahead[0]?.kind === "walk" && !ahead[0].tiles.some((t) => t.z === here.z && chebyshev(t, here) <= FOLLOW_SLACK)) ahead = [];
-      if (!ahead.length) {
-        const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
+      if (ahead[0]?.kind === "walk" && !ahead[0].tiles.some((t) => t.z === here.z && chebyshev(t, here) <= FOLLOW_SLACK)) reset();
+      if (!ahead.length && hops === null) {
+        const goal = { x, y, z };
+        hops = [];
+        if (require("../client/navigation/TravelAreas.PlayerSdk").farApart(here, goal)) {
+          const coarse = await planned$(this._background(this.sdk[Travel.HOPS](x, y, z, { avoid: [...avoid], exact: tolerance === 0, slice: PLAN_SLICE }), { line: true }), goal);
+          if (this.sdk.client.read.tick() >= deadline) continue;
+          hops = coarse?.hops ? [...coarse.hops] : [];
+          coarseFailed = !hops.length && !coarse?.none;
+          // It walked meanwhile: the first hop starts where it stands.
+          const now = at();
+          if (hops.length && !sameTile(now, hops[0].from)) {
+            if (walkHop(hops[0])) hops[0] = { ...hops[0], from: { x: now.x, y: now.y, z: now.z } };
+            else hops.unshift({ from: { x: now.x, y: now.y, z: now.z }, to: hops[0].from });
+          }
+        }
+      }
+      if (!ahead.length && hops?.length) {
+        const { hop, job } = pending ?? hopJob(takeHop());
+        pending = null;
+        let found = await planned$(job, hop.to);
+        if (this.sdk.client.read.tick() >= deadline) continue;
+        // It walked on meanwhile, off the hop's way: the hop from where it stands.
+        const now = at();
+        if (found?.[0]?.kind === "walk" && walkHop(hop) && !found[0].tiles.some((t) => t.z === now.z && chebyshev(t, now) <= FOLLOW_SLACK)) {
+          found = await planned$(hopJob({ ...hop, from: { x: now.x, y: now.y, z: now.z } }).job, hop.to);
+          if (this.sdk.client.read.tick() >= deadline) continue;
+        }
+        if (found?.length) {
+          ahead = found;
+          hopLegs += found.length;
+          // A hop's walk is planned ahead of time: it may be out of date when walked, and fails once into the full plan.
+          planned = false;
+          if (hops.length) pending = hopJob(takeHop());
+        } else reset();
+      }
+      if (!ahead.length && !hops?.length) {
+        const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
         if (route.result === "needs-requirements") {
           return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
         }
@@ -308,7 +432,7 @@ class PlayerActions {
         if (!landed) avoid.add(next.key);
         continue;
       }
-      if (!steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
+      if (!hops.length && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
         // Only walking left: walk the planned tiles to the end, then see where that left us.
         let stale = false;
         for (const walk of steps) {
@@ -317,7 +441,7 @@ class PlayerActions {
           if (!walked.success && !planned) { stale = true; break; }
           if (!walked.success) return done(walked);
         }
-        if (stale) { ahead = []; continue; }
+        if (stale) { reset(); continue; }
         const now = at();
         if (now.z === z && chebyshev(now, { x, y }) <= Math.max(tolerance, 1)) return done(ok(`Arrived at (${now.x}, ${now.y}, ${now.z})`, { x: now.x, y: now.y, z: now.z }));
         return done(fail("cant_reach", `Stopped at (${now.x}, ${now.y}, ${now.z}), short of (${x}, ${y}, ${z})`));
@@ -325,7 +449,7 @@ class PlayerActions {
       if (next.kind === "walk") {
         const walked = await this._walkTiles(next.tiles, deadline);
         legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
-        if (!walked.success && !planned) { ahead = []; continue; }
+        if (!walked.success && !planned) { reset(); continue; }
         if (!walked.success) return done(walked);
         ahead.shift();
         planned = false;
@@ -334,7 +458,7 @@ class PlayerActions {
       // Planned again after taking it: it didn't get the player past it.
       if (taken.has(next.key)) {
         avoid.add(next.key);
-        ahead = [];
+        reset();
         legs.push({ transport: next.transport.menu, failed: "taken, but the route still starts with it" });
         continue;
       }
@@ -342,9 +466,13 @@ class PlayerActions {
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
-      if (!crossed.success) { avoid.add(next.key); ahead = []; } else { ahead.shift(); planned = false; }
+      if (!crossed.success) { avoid.add(next.key); reset(); } else { ahead.shift(); planned = false; }
     }
     return done(fail("timeout", `Gave up travelling to (${x}, ${y}, ${z}) after ${MAX_WALK_LEGS} legs`));
+    } finally {
+      // Thrown out of (a stop, an error a script catches): the next hop's search stops too.
+      pending?.job.cancel();
+    }
   }
 
   /**

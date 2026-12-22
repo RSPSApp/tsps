@@ -28,9 +28,12 @@ const travelFor = (core) => {
 // ponytail: a fixed 5 minutes; a way opened meanwhile (a door, a level, an item) waits that long to be seen.
 const NO_ROUTE_MS = 5 * 60 * 1000;
 const noRoutes = new Map();
-const remember = (key, result) => {
+// A search the planner's own bound stopped proved nothing: kept a minute, for the bot that asked alone (a long search is not run again on
+// every step, and the bots beside it still search for themselves).
+const SEARCH_LIMIT_MS = 60 * 1000;
+const remember = (key, result, ms = NO_ROUTE_MS) => {
   if (noRoutes.size > 5000) noRoutes.clear();
-  noRoutes.set(key, { until: Date.now() + NO_ROUTE_MS, result });
+  noRoutes.set(key, { until: Date.now() + ms, result });
   return result;
 };
 
@@ -159,7 +162,27 @@ class PlayerSDK {
     return this._planning(x, y, z, options);
   }
 
-  *_planning(x, y, z, { exact = false, avoid = [], teleports = false, maxExpansions, slice, reach = null } = {}) {
+  /**
+   * A long route's coarse hops from here (Travel.hopsFor), as a generator: actions.walkTo walks hop 1 while it plans the next. null
+   * when the route is not long or the coarse map finds none (planTravel answers then). `avoid`, `exact` and `reach` as planTravel's.
+   */
+  *[Travel.HOPS](x, y, z, { exact = false, avoid = [], reach = null, slice } = {}) {
+    const goalReach = exact ? 0 : Number.isInteger(reach) && reach >= 0 ? Math.min(reach, 10) : null;
+    // An answer planTravel remembered for this walk (no way, or what this player lacks): no coarse search, and walkTo's plan reads
+    // it at once (review #9192: the same walkTo to a goal with no way searched for 8 s each time).
+    const here = this._here();
+    const memo = [here.x, here.y, here.z, x, y, z ?? here.z, exact, [...avoid].sort(), false, goalReach ?? ""].join(",");
+    for (const k of [memo, memo + "," + this.player().getUsername()]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return null; }
+    return yield* travelFor(this.core).hopsFor(this.player(), { x, y, z: z ?? this._here().z }, { exact, failed: new Set(avoid), reach: goalReach, slice });
+  }
+
+  /** One hop's legs, as planTravel's legs (a transport's with its `key`), or null: a generator (Travel.hopLegs). */
+  *[Travel.HOP_LEGS](hop, { avoid = [], slice } = {}) {
+    const legs = yield* travelFor(this.core).hopLegs(this.player(), hop, { failed: new Set(avoid), slice });
+    return legs && legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg));
+  }
+
+  *_planning(x, y, z, { exact = false, avoid = [], teleports = false, maxExpansions, slice, reach = null, coarse = true } = {}) {
     const p = this.player();
     const { transportKey, describe, itemGroupsOf } = Travel;
     const travel = travelFor(this.core);
@@ -171,16 +194,18 @@ class PlayerSDK {
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
     let limited = false;
-    // One search: null when there is none. A caller's own maxExpansions stopping it is noted (unknown, so not remembered); the
-    // planner's default bound stopping it is a no-route, as before.
-    const search = function* (options) { options = { ...options, reach: goalReach }; const route = travel.planning ? yield* travel.planning(p, goal, { ...options, maxExpansions, slice }) : travel.plan(p, goal, options); if (route?.limited) { limited ||= maxExpansions != null; return null; } return route; };
+    // One search: null when there is none. A bound stopping it (the caller's maxExpansions or the planner's own) is noted: unknown, so
+    // not remembered for others (live 2026-12-21: a long route stopped by the default bound was remembered for every bot on that tile, and 7 bots
+    // at one Rimmington tile failed every walk to Doric for minutes while the same route planned under a fresh key).
+    const search = function* (options) { options = { ...options, reach: goalReach, coarse }; const route = travel.planning ? yield* travel.planning(p, goal, { ...options, maxExpansions, slice }) : travel.plan(p, goal, options); if (route?.limited) { limited = maxExpansions != null ? "caller" : "planner"; return null; } return route; };
     const viaTeleport = (options) => (teleports ? this._viaTeleport(p, search, goal, options) : null);
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
     const walked = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
     // With teleports, a teleport this player can cast here, then the way from where it lands, when that is quicker.
     const planned = function* (route) { return (yield* (viaTeleport({ exact, failed, walking: route && walked(route) }) ?? none())) ?? walked(route); };
     const none = function* () { return null; };
-    const miss = (result, key) => (limited ? { result: "no-route", reason: "search-limit" } : remember(key, result));
+    const bounded = { result: "no-route", reason: "search-limit" };
+    const miss = (result, key) => (limited === "caller" ? bounded : limited ? remember(mine, bounded, SEARCH_LIMIT_MS) : remember(key, result));
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
     const unrestricted = yield* search({ exact, failed, ignoreRequirements: true });
@@ -192,7 +217,9 @@ class PlayerSDK {
     if (!needs.length) return yield* planned(unrestricted);
     const route = yield* search({ exact, failed });
     if (route) return yield* planned(route);
-    return (yield* (viaTeleport({ exact, failed }) ?? none())) || miss({ result: "needs-requirements", needs }, mine);
+    // A way is known past requirements, so what this player lacks is known too, whether or not this second search reached its bound
+    // (review #9192: Karamja, the Crafting Guild and Neitiznot answered "search-limit" and walkTo "cant_reach", not what to get).
+    return (yield* (viaTeleport({ exact, failed }) ?? none())) || remember(mine, { result: "needs-requirements", needs });
   }
 
   /**

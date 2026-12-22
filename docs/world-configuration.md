@@ -520,6 +520,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `DorgeshuunGuides` | DorgeshuunGuides | areas | yes | Kazgar, Mistag and Dartog's guided travel through the Dorgeshuun tunnels. (members only) |
 | `DraynorGuardTree` | DraynorGuardTree | areas | yes | The Draynor Village tree with a guard hiding in it: Chop down gets a complaint instead of logs, Talk to and the stew he asks for. |
 | `EdgevilleDungeon` | EdgevilleDungeon | areas | yes | Edgeville Dungeon's brass key door, the Wilderness warning at its members' gate, and its achievement diary tasks. |
+| `EdgevilleMonastery` | EdgevilleMonastery | areas | yes | Edgeville Monastery's order: joining it with Abbot Langley at 31 Prayer, and the ladders only its members climb. |
 | `EnchantedValley` | EnchantedValley | areas | yes | Enchanted Valley's trees: chopping wakes a level-scaled tree spirit instead of cutting the tree. (members only) |
 | `FeroxEnclave` | FeroxEnclave | areas | yes | Ferox Enclave: its barriers and safe ground, the Pools of Refreshment and the Clan Wars free-for-all arena behind the white portal. |
 | `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the one-way east Temple Door. (members only) |
@@ -652,7 +653,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `LunarCures` | LunarCures | combat | yes | The Lunar spells Cure Me, Cure Other and Cure Group, which remove poison and weaken venom. (members only) |
 | `MonsterInspect` | Monster Inspect | combat | yes | The Lunar Monster Inspect spell, which opens a monster's stats panel for 30.5 Magic XP. |
 | `MultiHitWeapons` | MultiHitWeapons | combat | yes | Twin-hit weapons such as sulphur blades, tecpatls and Torag's hammers: independent accuracy rolls and two hitsplats on the same tick. |
-| `PlayerHitSounds` | PlayerHitSounds | combat | yes | Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses. |
+| `PlayerHitSounds` | PlayerHitSounds | combat | yes | Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses, and the block sound of their shield or body armour when a hit does 0. |
 | `PvpStatistics` | PvpStatistics | combat | yes | Tracks PvP kills, deaths, kill streaks and Elo rating, separating player and bot opponents. |
 | `PvpTutorial` | PvpTutorial | combat | yes | Tells the client at login that no PvP tutorial is running, so spells count the player's own runes in instances and on boats. |
 | `RecoilImmunity` | RecoilImmunity | combat | yes | Exempts the Wiki's list of monsters immune to recoil from ring of recoil, ring of suffering and vengeance rebound damage. (members only) |

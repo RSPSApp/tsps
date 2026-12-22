@@ -5,6 +5,7 @@ const HURT_IDS = {
   body0: [518, 519, 520, 521],
   body1: [509, 510],
 };
+// Every block sound and hurt voice waits 20 client cycles.
 const HURT_DELAY = 20;
 // Retain the existing range boundary for the attacking participant.
 const HURT_LISTENER_RANGE = 15;
@@ -16,6 +17,10 @@ const HIT_SOUNDS_VARBIT = 10731;
 const HIT_SOUNDS_ATTRIBUTE = "hit-sounds:type";
 const TYPE_A = 0;
 const TYPE_B = 1;
+const BlockSounds = require("./data/block-sounds.json");
+const SHIELD_FAMILIES = new Map(BlockSounds.shields.map(({ item, family }) => [item, BlockSounds.families[family]]));
+const BODY_FAMILIES = new Map(BlockSounds.bodies.map(({ item, family }) => [item, BlockSounds.families[family]]));
+const IMPACT_SOUNDS = new Map(BlockSounds.impacts.flatMap(({ npcs, type, sound }) => npcs.map(name => [name, { type, sound }])));
 let core;
 
 /** The player's hit sounds type: their choice, else their body type's. */
@@ -43,6 +48,22 @@ function playHurtSound(listener, hurtIds) {
   // Uniform selection is an inference; the captures do not establish native weights.
   const id = hurtIds[core.Misc.getRandom(hurtIds.length - 1)];
   core.Sounds.sendSound(listener, new core.Sound(id, 1, HURT_DELAY, 1));
+}
+
+/** The sounds a hit for 0 makes on this player: their shield's, else their body armour's, else the plain block. */
+function blockSoundIds(player) {
+  const { Equipment } = core;
+  const worn = player.getEquipment().getItems();
+  return SHIELD_FAMILIES.get(worn[Equipment.SHIELD_SLOT]?.getId())
+    ?? BODY_FAMILIES.get(worn[Equipment.BODY_SLOT]?.getId())
+    ?? BlockSounds.default;
+}
+
+/** The landing sound of a spectre's goo or a troll's rock, which is all the struck player hears; else null. */
+function impactSound(attacker, hit) {
+  if (!attacker.isNpc()) return null;
+  const impact = IMPACT_SOUNDS.get(attacker.getAsNpc().getDefinition()?.getName?.());
+  return impact && hit.getCombatType() === core.CombatType[impact.type] ? impact.sound : null;
 }
 
 function playHurtSoundForListeners(attacker, target, hurtIds) {
@@ -93,15 +114,25 @@ function playResolvedHitSound({ attacker, target, hit }) {
       ? core.Sound.PLAYER_GETTING_HIT : core.Sound.DEFENCE_BLOCK);
     return;
   }
-  if (hit.getTotalDamage() <= 0) {
-    core.Sounds.sendSound(player, core.Sound.DEFENCE_BLOCK);
-    return;
-  }
+  const impact = impactSound(attacker, hit);
+  // One sound for each splat, as it lands: a voice for damage, a block for 0.
   for (const part of hit.getHits()) {
     const mask = part.getHitmask();
     if (part.isReflected() || (mask !== core.HitMask.RED && mask !== core.HitMask.BLUE)) continue;
     part.onApplied(taken => {
-      if (!(taken > 0) || player.getNpcTransformationId() >= 0) return;
+      if (player.getNpcTransformationId() >= 0) return;
+      // Already dead when it landed.
+      if (!(taken > 0) && player.getHitpoints() <= 0) return;
+      if (impact !== null) {
+        core.Sounds.sendSound(player, new core.Sound(impact, 1, 0, 0));
+        return;
+      }
+      if (part.getDamage() <= 0) {
+        playHurtSound(player, blockSoundIds(player));
+        return;
+      }
+      // A developer account sees the damage but loses none.
+      if (!(taken > 0)) return;
       const hurtIds = hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1;
       playHurtSoundForListeners(attacker, player, hurtIds);
     });
@@ -126,7 +157,7 @@ function playReflectedHurtSound({ target, source, taken }) {
 
 module.exports = {
   name: "PlayerHitSounds",
-  description: "Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses.",
+  description: "Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses, and the block sound of their shield or body armour when a hit does 0.",
   hitSoundsType,
   playOwnHurtSound,
   register(api) {

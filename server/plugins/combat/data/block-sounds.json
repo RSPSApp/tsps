@@ -1,0 +1,41 @@
+{
+  "$comment": "What a player hears when a hit on them does 0 (docs/special-attack-sounds.md, Ordinary player block sounds), from rsprox captures of revisions 242 and 243. A worn shield listed here decides; otherwise the worn body; otherwise 'default'. 'impacts' are NPC projectiles whose landing sound replaces both the block sound and the hurt voice. Items not listed are not recorded, or are recorded with the default.",
+  "default": [511],
+  "families": {
+    "granite_shield": [2963, 2964, 2965, 2966, 2967],
+    "dragon_shield": [2958, 2959, 2960, 2961, 2962],
+    "swordclash6": [2746, 2747, 2748, 2749, 2750],
+    "wood_armour3_single": [1980],
+    "wood_armour3": [2756, 2757, 2758, 2759, 2760],
+    "swordclash3": [2831, 2832, 2833, 2834, 2835],
+    "swordclash3_mail": [2826, 2827, 2828, 2829, 2830],
+    "dragon_mail": [2796, 2797, 2798, 2799, 2800],
+    "blade3_mail": [2801, 2802, 2803, 2804, 2805],
+    "leather_hit": [2811, 2812, 2813, 2814, 2815]
+  },
+  "shields": [
+    {"item": 6524, "name": "Toktz-ket-xil", "family": "granite_shield"},
+    {"item": 11924, "name": "Malediction ward", "family": "granite_shield"},
+    {"item": 1540, "name": "Anti-dragon shield", "family": "dragon_shield"},
+    {"item": 11283, "name": "Dragonfire shield", "family": "dragon_shield"},
+    {"item": 1201, "name": "Rune kiteshield", "family": "swordclash6"},
+    {"item": 4156, "name": "Mirror shield", "family": "swordclash6"},
+    {"item": 10826, "name": "Neitiznot shield", "family": "wood_armour3_single", "note": "recorded only over the yak-hide body"}
+  ],
+  "bodies": [
+    {"item": 21301, "name": "Obsidian platebody", "family": "swordclash3"},
+    {"item": 10551, "name": "Fighter torso", "family": "swordclash3"},
+    {"item": 3140, "name": "Dragon chainbody", "family": "dragon_mail"},
+    {"item": 1113, "name": "Rune chainbody", "family": "swordclash3_mail"},
+    {"item": 1101, "name": "Iron chainbody", "family": "blade3_mail"},
+    {"item": 2501, "name": "Red d'hide body", "family": "leather_hit"},
+    {"item": 1133, "name": "Studded body", "family": "leather_hit"},
+    {"item": 1131, "name": "Hardleather body", "family": "leather_hit"},
+    {"item": 13387, "name": "Xerician top", "family": "leather_hit"},
+    {"item": 3387, "name": "Splitbark body", "family": "wood_armour3"}
+  ],
+  "impacts": [
+    {"npcs": ["Aberrant spectre", "Abhorrent spectre"], "type": "MAGIC", "sound": 273},
+    {"npcs": ["Ice troll female", "Frenzied ice troll female", "Thrower troll", "Thrower Troll"], "type": "RANGED", "sound": 860}
+  ]
+}

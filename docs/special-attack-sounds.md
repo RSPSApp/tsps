@@ -137,6 +137,59 @@ producer: the checked normal-death recordings do not establish one. Zeal activat
 Dark Bow impact audio and a replacement for the archer's ordinary private Dark Bow launch also
 remain unverified.
 
+### Ordinary player block sounds (#9342)
+
+A hit on the player for 0 plays one private block sound with 20 client cycles of delay, the hurt
+voice's delay. It depends on what the player wears: the shield's sound if that shield has one, else
+the body armour's, else `human_block_1` (511). The helmet, legs and weapon made no difference where they varied (19, 3 and 27 of
+the 56 recorded shield and body pairs). This was
+measured over 277 public recordings of revisions 242 and 243: 175,217 ticks whose only splat on the
+recorder was a 0 with one block sound, with no outfit ever giving two different families.
+
+| Worn | Sound | Blocked hits | Example |
+|---|---|---|---|
+| Toktz-ket-xil | `granite_shield` 2963-2967 | 56,100 | [2d599546 tick 2873](https://rsprox.com/recordings/2d599546cf384c9abd116c85896e6256/?from=2872&to=2874#t2873) |
+| Malediction ward | `granite_shield` 2963-2967 | 3,605 | [2d599546 tick 1024](https://rsprox.com/recordings/2d599546cf384c9abd116c85896e6256/?from=1023&to=1025#t1024) |
+| Anti-dragon shield | `dragon_shield` 2958-2962 | 6,586 | [db1de8c7 tick 2124](https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=2123&to=2125#t2124) |
+| Dragonfire shield | `dragon_shield` 2958-2962 | 1,663 | [7251163f tick 1052](https://rsprox.com/recordings/7251163fa3134c4d94014d39d552a77d/?from=1051&to=1053#t1052) |
+| Rune kiteshield | `swordclash6` 2746-2750 | 10,749 | [9e8f6506 tick 502](https://rsprox.com/recordings/9e8f650657fa4bb593004acf839977cc/?from=501&to=503#t502) |
+| Mirror shield | `swordclash6` 2746-2750 | 13,201 | [9e8f6506 tick 28](https://rsprox.com/recordings/9e8f650657fa4bb593004acf839977cc/?from=27&to=29#t28) |
+| Neitiznot shield (over a yak-hide body) | `wood_armour3` 1980 | 30 | [41540016 tick 7246](https://rsprox.com/recordings/41540016e140460593ad99f3313e1091/?from=7245&to=7247#t7246) |
+| Obsidian platebody, no sounding shield | `swordclash3` 2831-2835 | 8,219 | [54cd2eb9 tick 29](https://rsprox.com/recordings/54cd2eb928944029be1133561386bc6a/?from=28&to=30#t29) |
+| Fighter torso, no sounding shield | `swordclash3` 2831-2835 | 6,943 | [2325d95e tick 5759](https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=5758&to=5760#t5759) |
+| Dragon chainbody, no sounding shield | `dragon_mail` 2796-2800 | 433 | [10475bff tick 659](https://rsprox.com/recordings/10475bffa56f46318fa9dc992a8c883b/?from=658&to=660#t659) |
+| Rune chainbody, no sounding shield | `swordclash3_mail` 2826-2830 | 2,101 | [e5f91789 tick 15542](https://rsprox.com/recordings/e5f91789ff874b0d9e54d05941f559c6/?from=15541&to=15543#t15542) |
+| Iron chainbody, no sounding shield | `blade3_mail` 2803 | 1 | [262164b0 tick 10175](https://rsprox.com/recordings/262164b03a6948189f514195b39ca1a2/?from=10174&to=10176#t10175) |
+| Red d'hide body, no sounding shield | `leather_hit` 2811-2815 | 15,323 | [4b624e7c tick 2469](https://rsprox.com/recordings/4b624e7c7cc844cda46a44b6030e3c5c/?from=2468&to=2470#t2469) |
+| Studded body, no sounding shield | `leather_hit` 2811-2815 | 899 | [ff298b27 tick 1229](https://rsprox.com/recordings/ff298b272aa3422bacb43862f3a02bec/?from=1228&to=1230#t1229) |
+| Hardleather body, no sounding shield | `leather_hit` 2811-2815 | 698 | [4f6a8e49 tick 1418](https://rsprox.com/recordings/4f6a8e496f954525a39ed559c955298c/?from=1417&to=1419#t1418) |
+| Xerician top, no sounding shield | `leather_hit` 2811-2815 | 2,686 | [9fea59ec tick 2776](https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2775&to=2777#t2776) |
+| Splitbark body, no sounding shield | `wood_armour3_1-5` 2756-2760 | 5,422 | [138260f0 tick 15849](https://rsprox.com/recordings/138260f0d69c4d36bcd69e345fa5be34/?from=15848&to=15850#t15849) |
+| Bandos d'hide body, no sounding shield | `human_block_1` 511 | 15,882 | [4bb7d9a4 tick 16133](https://rsprox.com/recordings/4bb7d9a434a049a4ad93afb12063c704/?from=16132&to=16134#t16133) |
+| Bloodbark body, no sounding shield | `human_block_1` 511 | 4,616 | [a14df37e tick 306](https://rsprox.com/recordings/a14df37e5c9349cfa672a18ab7cac7f5/?from=305&to=307#t306) |
+| Mystic robe top, no sounding shield | `human_block_1` 511 | 415 | [c083e0bc tick 1683](https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=1682&to=1684#t1683) |
+| Nothing worn, no sounding shield | `human_block_1` 511 | 828 | [827919fb tick 2441](https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/?from=2440&to=2442#t2441) |
+
+- Defenders, a lit bug lantern and Kharedst's memoirs have no sound of their own, so the body decides.
+- Every splat makes its own sound: two 0s in a tick give two blocks, and a 0 with damage gives a
+  block and a voice. All 190,527 recorded block sounds came with a splat on the recorder, so a spell
+  that splashes without one plays none.
+- The variants of a family are about equally frequent (`leather_hit`: 4,090, 4,150, 4,052, 4,139,
+  4,117), so one is picked at random.
+- An aberrant spectre's goo (`goo_hit` 273) and a thrown troll rock (`stone_impact` 860) play their
+  landing sound with no delay instead, both for 0 and for damage: no block and no hurt voice
+  ([72d0bbd4 tick 23116](https://rsprox.com/recordings/72d0bbd4ec4a45cb8606077c22ea3690/?from=23115&to=23117#t23116), [72d0bbd4 tick 23119](https://rsprox.com/recordings/72d0bbd4ec4a45cb8606077c22ea3690/?from=23118&to=23120#t23119), [41540016 tick 7261](https://rsprox.com/recordings/41540016e140460593ad99f3313e1091/?from=7260&to=7262#t7261), [0fa27169 tick 24712](https://rsprox.com/recordings/0fa27169aa2042b38b4e7adc9fb0ff7b/?from=24711&to=24713#t24712)).
+
+The Armadyl, Guthix and Saradomin d'hide bodies, the wizards' and black robes, the graceful top and
+the desert shirt are recorded with 511 too. Three 0s from Enakhra's Lament's large boneguard have no
+block sound; that NPC is not changed here.
+
+The data is `server/plugins/combat/data/block-sounds.json`. Not established, and left at 511: any
+other shield or body, other colours, trimmed and charged versions of the listed items, and
+player-versus-player blocks beyond the same rule. The Neitiznot shield was recorded only over a
+yak-hide body, so which of the two makes the sound is an inference; the iron chainbody rests on one
+hit, whose other four variants follow the family. An NPC-morphed player keeps 511 without a delay.
+
 ### Nearby hurt-voice follow-up (#3241)
 
 PR #2562 subsequently added body-type-1 variants 509/510, independently selected private

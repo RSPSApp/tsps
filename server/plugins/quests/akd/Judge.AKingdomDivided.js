@@ -16,8 +16,13 @@
  *   burn but the last, on a dying player too. The same fire can hit twice. For a run through the wall, the row that
  *   counts is the one the first step reached: ours, from the three passes recorded.
  * - He is in the player's view from their arrival, 18 tiles away, as every NPC on the pier is (the large NPC update).
- * - He also throws the player back up the pier as his hitpoints fall. The recordings only bound the hitpoints that
- *   does it at, so it is not modelled.
+ * - Three times he throws the player back up the pier: on his turn he casts (69, sound 201), and a tick later the player
+ *   is on x 1676, on any of the four rows, their attack over. His next turn is 3 ticks after the cast. He does it on his
+ *   first turn at 75%, 50% and 25% of his hitpoints or less, not counting a hit that lands on that same tick (fight A
+ *   tick 3134, fight B ticks 3993 and 4058: he still swings). The quarters are fitted: all six recorded throws bound
+ *   them, to 189-211, 129-134 and 64-67 of 260.
+ * - Ours: one throw for a hit that passes two of them, the same throw for a player who isn't beside him, fires already
+ *   on the pier going on, and no throw when either of them is dead, or the player gone, by the tick it would land.
  */
 const JUDGE = 10938; // akd_judge_of_yama_combat
 const WAVE = 10939; // akd_judge_wave
@@ -35,10 +40,12 @@ const FIRST_TURN = 2;
 const PORTAL = Object.freeze({ arrive: 3, held: 2 });
 const SWING_EVERY = 4;
 const WAVE_EVERY = 6;
+/** The parts of his hitpoints he throws the player at, and the ticks from that cast to the player's move and to his next turn. */
+const THROW = Object.freeze({ at: [0.75, 0.5, 0.25], lands: 1, next: 3 });
 const FIRE = Object.freeze({ fromX: 1663, toX: 1688, moveSeq: 7878, endSeq: 7879, endDelay: 10, damage: [16, 20], burnTicks: 5, burn: [1, 2] });
 const SEQ = Object.freeze({ cast: 69 }); // demon_casting
 const SPOT_ARRIVE = 1911; // akd_judge_teleport
-const SOUND = Object.freeze({ arrive: 198, swing: 5018, cast: 5007, fire: 5020, burn: 4827 });
+const SOUND = Object.freeze({ arrive: 198, throwCast: 201, swing: 5018, cast: 5007, fire: 5020, burn: 4827 });
 const BURN_SOUND_DELAY = 30;
 const MUSIC = 696; // judgeofyama
 
@@ -71,7 +78,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
   function start(player, byPortal = false) {
     const fight = {
       player, began: World.getProcessCycle(), nextTurn: FIRST_TURN + (byPortal ? PORTAL.held : 0), dark: byPortal,
-      fires: [], burn: 0, at: null, passed: null, judge: null, barShown: false,
+      fires: [], burn: 0, throws: 0, thrownAt: null, hitpoints: 0, at: null, passed: null, judge: null, barShown: false,
       viewDistance: player.getNpcViewDistance(),
     };
     const scene = scenes.open(player, "judge-of-yama", [COPY], {
@@ -100,6 +107,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     judge.setFlag("interaction:keep", true);
     judge.setMobileInteraction(player);
     onSpawn(judge);
+    fight.hitpoints = judge.getHitpoints();
     fight.at = sourceTile(player);
     if (byPortal) {
       scenes.controls(player, true);
@@ -110,8 +118,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
       });
       return;
     }
-    player.performGraphic(new Graphic(SPOT_ARRIVE));
-    sound(player, SOUND.arrive);
+    arrive(player);
     showBar(fight);
   }
 
@@ -141,16 +148,43 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
   function turn(fight) {
     const { player, judge, scene } = fight;
     if (scenes.get(player) !== scene) return;
+    // A teleport, a respawn or any other move out earlier in this tick: the scene ends on the player's own turn.
+    if (!scene.area.contains(player.getLocation())) return;
     const tick = World.getProcessCycle() - fight.began;
     burn(fight);
     moveFires(fight);
-    if (player.getHitpoints() <= 0 || judge.getHitpoints() <= 0 || tick < fight.nextTurn) return;
+    const before = fight.hitpoints;
+    fight.hitpoints = judge.getHitpoints();
+    if (player.getHitpoints() <= 0 || judge.getHitpoints() <= 0) return;
+    if (tick === fight.thrownAt) return landThrow(fight);
+    if (tick < fight.nextTurn) return;
     if (!fight.barShown) showBar(fight);
+    const throws = THROW.at.filter((part) => before <= judge.getMaxHitpoints() * part).length;
+    if (throws > fight.throws) {
+      fight.throws = throws;
+      fight.thrownAt = tick + THROW.lands;
+      fight.nextTurn = tick + THROW.next;
+      judge.performAnimation(new Animation(SEQ.cast));
+      return sound(player, SOUND.throwCast);
+    }
     const [x, y] = fight.at;
     const beside = x === JUDGE_TILE[0] + JUDGE_SIZE && y >= JUDGE_TILE[1] && y < JUDGE_TILE[1] + JUDGE_SIZE;
     fight.nextTurn = tick + (beside ? SWING_EVERY : WAVE_EVERY);
     if (beside) swing(fight);
     else sendWave(fight);
+  }
+
+  /** The throw itself, a tick after its cast: back to the start's column, where nothing goes on by itself. */
+  function landThrow({ player, scene }) {
+    player.getCombat().reset();
+    player.getMovementQueue().reset();
+    player.moveTo(scenes.tileFor(scene, [START_TILE[0], PIER.rows[Math.floor(Math.random() * PIER.rows.length)], 0]));
+    arrive(player);
+  }
+
+  function arrive(player) {
+    player.performGraphic(new Graphic(SPOT_ARRIVE));
+    sound(player, SOUND.arrive);
   }
 
   function swing({ judge, player }) {
@@ -184,7 +218,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
   }
 
   function burn(fight) {
-    const { player } = fight;
+    const { player, judge } = fight;
     const hits = [];
     if (fight.burn > 0) {
       fight.burn--;
@@ -197,7 +231,11 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     }
     if (fight.burn > 0) sound(player, SOUND.burn, BURN_SOUND_DELAY);
     // Recorded: a dying player still hears them (fight A, ticks 3156-3161), and takes nothing.
-    if (hits.length && player.getHitpoints() > 0) player.getCombat().getHitQueue().addPendingDamage(hits);
+    if (!hits.length || player.getHitpoints() <= 0) return;
+    const combat = player.getCombat();
+    // His fire and its burn count as combat, as his swings do.
+    for (const hit of hits) hit.onApplied(() => combat.markHeldHit(judge));
+    combat.getHitQueue().addPendingDamage(hits);
   }
 
   function moveFires(fight) {

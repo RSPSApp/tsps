@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.PhantomMuspah");
 const Scoreboard = require("./Scoreboard.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const BOSS_NAME = "Phantom Muspah";
 
@@ -49,6 +50,7 @@ function onMuspahDeath({ npc, killer }) {
   player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
   player.getPacketSender().sendConfig(Common.data.kill.killCountVarp, kills);
   sendBossKillCount(player, `Your Phantom Muspah kill count is: <col=ff0000>${kills}</col>.`);
+  Achievements.judge(fight);
   // Live tells the Muspah's tasks between the count and the duration (15 of 15 kills, e.g. rsprox 227/910663 tick 799).
   Common.api.emitCustomEvent("combat-achievements:tell", { player });
   // From its appearance to this moment, five ticks into its death (captured: 108 ticks, 1:04.80).

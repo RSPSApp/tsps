@@ -297,8 +297,7 @@ function donateBond(event) {
   inventory.deleteNumber(TRADEABLE_BOND, 1).refreshItems();
   if (inventory.getAmount(TRADEABLE_BOND) !== held - 1) return;
   target.getInventory().adds(UNTRADEABLE_BOND, 1);
-  pluginApi.emitCustomEvent("persistence:save", { player, reason: "bond-transfer" });
-  pluginApi.emitCustomEvent("persistence:save", { player: target, reason: "bond-transfer" });
+  pluginApi.emitCustomEvent("persistence:save", { players: [player, target], reason: "bond-transfer" });
   player.sendMessage(`You give ${target.getDisplayName()} a bond.`);
   target.sendMessage(`${player.getDisplayName()} gives you a bond.`);
   event.handled = true;

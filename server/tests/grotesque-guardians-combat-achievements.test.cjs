@@ -224,7 +224,7 @@ function kill(f, { take = [], hit = hasLanded(f), duration = null, last = null, 
   const { roof } = f;
   const { fight, dusk } = roof;
   const landed = (special) => !take.includes(special) || hit(special);
-  until(f, take, () => fight.prisons > 0 && !fight.prison && landed("prison"));
+  until(f, take, () => fight.vulnerable(dusk) && !fight.prison && landed("prison"));
   until(f, take, () => landed("secondPrison"));
   if (duration !== null) until(f, take, () => core.World.getProcessCycle() === roof.startedAt + duration - 3);
   strike(f, dusk, dusk.getHitpoints() - 1);
@@ -307,8 +307,10 @@ test("Dusk finished, his closing prison is no longer the kill's", (t) => {
   goUp(f);
   const hits = [];
   const { hurtPlayer } = Common;
-  t.mock.method(Common, "hurtPlayer", (player, amount) => { const damage = hurtPlayer(player, amount); hits.push(f.roof.dusk.isDyingFunction() && damage > 0); return damage; });
-  kill(f, { last: () => { beside(f, f.roof.dusk); tick(f); f.roof.fight.imprison(f.player); } });
+  // A prison can roll 0; here it always hurts.
+  t.mock.method(Common, "hurtPlayer", (player, amount) => { const damage = hurtPlayer(player, Math.max(1, amount)); hits.push(f.roof.dusk.isDyingFunction() && damage > 0); return damage; });
+  kill(f, { last: () => { beside(f, f.roof.dusk); tick(f); f.roof.fight.imprison(f.player); },
+    finished: () => f.player.moveTo(f.roof.fight.prison.centre) });
   assert.ok(hits.at(-1), "it hurt the player while he was dying");
   assert.ok(done(f).includes(PRISON));
   assert.ok(!done(f).includes(SECOND), "though it was his second");
@@ -374,22 +376,141 @@ test("Dusk left at 0 hitpoints for over a minute: the hammer is the kill, told a
   assert.deepEqual(done(f).filter((name) => SPECIALS.includes(name)), SPECIALS);
 });
 
+test("Dusk rises as recorded: grown 6 ticks after Dawn's death, the player thrown at 10, his last form at 21, attacking from 26", (t) => {
+  const f = fixture(t);
+  goUp(f);
+  toLastPhase(f);
+  const { fight, dusk } = f.roof;
+  const { npcs } = Common.ids;
+  const from = core.World.getProcessCycle() - (fight.tickCount - fight.enraging.since);
+  const at = {};
+  const attacks = fight.attacks.dusk;
+  for (let i = 0; i < 40 && !at.attack; i++) {
+    const before = dusk.getLocation();
+    tick(f);
+    const since = core.World.getProcessCycle() - from;
+    if (dusk.getId() === npcs.duskPhase4Spawn) at.grows ??= since;
+    if (fight.prisons) at.thrown ??= since;
+    if (dusk.getId() === npcs.duskPhase4) at.stands ??= since;
+    if (fight.attacks.dusk > attacks) at.attack ??= since;
+    assert.equal(fight.vulnerable(dusk), at.stands !== undefined);
+    if (!at.stands && at.grows !== since) assert.equal(Common.chebyshev(before, dusk.getLocation()), 0, "he stays where he is");
+  }
+  assert.deepEqual(at, { grows: 6, thrown: 10, stands: 21, attack: 26 });
+});
+
+/** The fight brought to its first cell, with the flames up and the player in the middle. */
+function inCell(f) {
+  goUp(f);
+  toLastPhase(f);
+  const { fight } = f.roof;
+  for (let i = 0; i < 20 && !fight.prison?.flames; i++) tick(f);
+  assert.equal(Common.chebyshev(f.player.getLocation(), fight.prison.centre), 0);
+  return fight.prison;
+}
+/** Whether the player gets from one tile of a cell to the one next to it. */
+const stepsTo = (f, from, to) => {
+  f.player.moveTo(from);
+  return f.player.getMovementQueue().canWalkTo(to);
+};
+const inside = ({ centre }, tile) => {
+  const towards = (a, b) => b + Math.sign(a - b) * Math.min(Math.abs(a - b), 1);
+  return centre.transform(towards(tile.getX(), centre.getX()) - centre.getX(), towards(tile.getY(), centre.getY()) - centre.getY());
+};
+const flamesLeft = (tiles) => tiles.filter((tile) => core.ObjectManager.objectsAt(tile).some((o) => o.getId() === Common.ids.locs.flame)).length;
+
+test("the flames of a cell block walking for 4 ticks and the opening doesn't (rsprox)", (t) => {
+  const other = fixture(t);
+  goUp(other);
+  const f = fixture(t);
+  const cell = inCell(f);
+  const { fight } = f.roof;
+  const start = fight.tickCount;
+  const sides = cell.wall.filter((tile) => Common.chebyshev(inside(cell, tile), tile) === 1);
+  assert.equal(sides.length, 15);
+  assert.ok(sides.every((tile) => !stepsTo(f, inside(cell, tile), tile)));
+  assert.ok(stepsTo(f, inside(cell, cell.gap), cell.gap));
+  // None of them are on another player's roof.
+  assert.ok(sides.every((tile) => stepsTo(other, inside(cell, tile), tile)));
+  // One standing where a flame comes up can go once it is out.
+  f.player.moveTo(cell.wall[0]);
+  while (fight.prison) tick(f);
+  assert.equal(fight.tickCount - start, 4);
+  assert.equal(flamesLeft(cell.wall), 0);
+  assert.ok(stepsTo(f, cell.wall[0], inside(cell, cell.wall[0])));
+  assert.ok(sides.every((tile) => stepsTo(f, inside(cell, tile), tile)));
+});
+
+for (const [how, leave] of [
+  ["a teleport", (f) => { f.player.moveTo(new core.Location(3222, 3218, 0)); tick(f, 2); }],
+  ["death", (f) => {
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    for (let i = 0; i < 12; i++) core.World.process();
+  }],
+  ["logging out", (f) => f.player.getArea().leave(f.player, true)],
+  ["the fight's end", (f) => f.roof.reset()],
+]) {
+  test(`${how} while a cell stands takes its flames with it`, (t) => {
+    const f = fixture(t);
+    const cell = inCell(f);
+    const { roof } = f;
+    assert.equal(flamesLeft(cell.wall), 15);
+    leave(f);
+    assert.equal(flamesLeft(cell.wall), 0);
+    assert.equal(roof.fighting(), false);
+    assert.equal(f.player.getForceMovement(), null);
+    if (how === "logging out") return;
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    const at = f.player.getLocation();
+    assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => stepsTo(f, at, at.transform(x, y))), "they can walk on");
+  });
+}
+
+test("leaving the roof in the air ends the throw", (t) => {
+  const f = fixture(t);
+  goUp(f);
+  toLastPhase(f);
+  for (let i = 0; i < 20 && !f.roof.fight.prison; i++) tick(f);
+  const { prison } = f.roof.fight;
+  const lumbridge = new core.Location(3222, 3218, 0);
+  f.player.moveTo(lumbridge);
+  tick(f, 8);
+  assert.equal(flamesLeft(prison.wall), 0);
+  assert.equal(f.player.getForceMovement(), null);
+  assert.equal(Common.chebyshev(f.player.getLocation(), lumbridge), 0);
+});
+
 test("Dusk's prisons come as far apart as recorded: his first attack from 67-81 ticks after the first, 173-299 after the others", (t) => {
   const f = fixture(t);
   goUp(f);
   toLastPhase(f);
   const { fight } = f.roof;
-  const at = [];
-  for (let i = 0; i < 1000; i++) {
+  const at = [], attacks = [];
+  let swings = fight.attacks.dusk;
+  // Four gaps, at the longest he can take over them.
+  for (let i = 0; i < 1200 && at.length < 5; i++) {
     step(f, []);
     tick(f);
     if (fight.prisons > at.length) at.push(fight.tickCount);
+    if (fight.attacks.dusk > swings) attacks.push(fight.tickCount);
+    swings = fight.attacks.dusk;
   }
   const gaps = at.slice(1).map((tickCount, i) => tickCount - at[i]);
-  assert.ok(gaps.length >= 4, `${gaps}`);
+  assert.equal(gaps.length, 4, `${gaps}`);
   // Up to an attack's 6 ticks later than rolled, and a tick more for each he spends walking to the player.
   assert.ok(gaps[0] >= 67 && gaps[0] <= 81 + 12, `${gaps}`);
   assert.ok(gaps.slice(1).every((gap) => gap >= 173 && gap <= 299 + 12), `${gaps}`);
+  // The first prison comes with no swing of its own; each later one starts as a swing, thrown 3 ticks on, and the next swing is 15 ticks after the throw (rsprox 228/02215 to 02217).
+  for (const [i, thrown] of at.entries()) {
+    if (i === 0) continue;
+    assert.equal(attacks.filter((tickCount) => tickCount === thrown - Common.data.prison.windUp).length, 1, `a swing 3 ticks before the throw at ${thrown}`);
+    const next = attacks.find((tickCount) => tickCount > thrown);
+    if (next !== undefined) assert.ok(next - thrown >= 15 && next - thrown <= 22, `the next swing ${next - thrown} ticks after the throw`);
+  }
+  // An attack every 6 ticks, and his walk to the player.
+  const waits = attacks.slice(1).map((tickCount, i) => tickCount - attacks[i]);
+  assert.ok(Math.max(...waits) <= 20, `${waits}`);
 });
 
 test("kills in one visit: Perfect II at five perfect ones in a row, From Dusk... at ten of any kind, ... 'til Dawn at twenty", (t) => {

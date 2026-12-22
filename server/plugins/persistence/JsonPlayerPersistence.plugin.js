@@ -131,9 +131,32 @@ class JsonPlayerPersistence extends PlayerPersistence {
     this.saveOffline(player.getUsername(), PlayerSave.fromPlayer(player), undefined, player.getProfile?.() ?? MAIN_PROFILE);
   }
 
-  saveOffline(username, save, _reason, profile = MAIN_PROFILE) {
+  /**
+   * Every save is made and checked before any is written, so a refused one leaves all of them as they were. The
+   * files are still written one after another: a crash or a disk error in between can leave only the first.
+   */
+  saveTogether(players, reason = "save") {
+    const saves = players
+      .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
+      .map((player) => ({ player, serialized: this.serialize(PlayerSave.fromPlayer(player), player.getUsername()) }));
+    for (const { player, serialized } of saves) {
+      const username = player.getUsername();
+      this.enqueueSerializedWrite(this.resolveFilePath(username, player.getProfile?.() ?? MAIN_PROFILE), serialized, username);
+    }
+  }
+
+  checkSave(player) {
+    this.serialize(PlayerSave.fromPlayer(player), player.getUsername());
+  }
+
+  serialize(save, username) {
     const serialized = JSON.stringify(save, this.replacer.bind(this), 2);
     this.validateSerializedSave(serialized, username);
+    return serialized;
+  }
+
+  saveOffline(username, save, _reason, profile = MAIN_PROFILE) {
+    const serialized = this.serialize(save, username);
     const filePath = this.resolveFilePath(username, profile);
     this.enqueueSerializedWrite(filePath, serialized, username);
   }
@@ -152,8 +175,20 @@ class JsonPlayerPersistence extends PlayerPersistence {
     fs.rmSync(filePath, { force: true });
   }
 
-  async flush() {
-    await super.flush();
+  async writeDone(username, profile = MAIN_PROFILE) {
+    const filePath = this.resolveFilePath(username, profile);
+    let waiting = this.pendingSerializedSaves.get(filePath);
+    // One replaced by a newer save while queued isn't written itself: the newer one counts.
+    while (waiting && !waiting.error) {
+      await waiting.written;
+      waiting = this.pendingSerializedSaves.get(filePath);
+    }
+    if (waiting) throw waiting.error;
+  }
+
+  async flush(player) {
+    await super.flush(player);
+    if (player) return this.writeDone(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
     await this.pendingWriteChain.catch(() => undefined);
     if (this.failedWrites.size > 0) {
       throw this.failedWrites.values().next().value;
@@ -179,8 +214,9 @@ class JsonPlayerPersistence extends PlayerPersistence {
 
   enqueueSerializedWrite(filePath, serialized, username) {
     const sequence = ++this.nextWriteSequence;
-    this.pendingSerializedSaves.set(filePath, { sequence, serialized });
-    this.pendingWriteChain = this.pendingWriteChain
+    const waiting = { sequence, serialized };
+    this.pendingSerializedSaves.set(filePath, waiting);
+    this.pendingWriteChain = waiting.written = this.pendingWriteChain
       .catch(() => undefined)
       .then(async () => {
         // Deleted (or replaced by a newer write) while queued: don't put the file back.
@@ -194,6 +230,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
           }
           this.failedWrites.delete(filePath);
         } catch (error) {
+          waiting.error = error;
           this.failedWrites.set(filePath, error);
           console.error(`[persistence] async save failed for ${username}`, error);
         }

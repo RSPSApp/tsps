@@ -293,6 +293,74 @@ test("Real Theatre of Blood, leaving the raid: the Dawnbringer in Guide prices s
   for (const [id, count] of OWN_FULL) assert.equal(amount(f, id), count, `${id} is the player's own`);
 });
 
+const DAWNBRINGER_ID = 22516;
+
+function startTheatre(t, count = 1) {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const Raid = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+  const members = Array.from({ length: count }, () => h.actor(t, { at: [3678, 3219, 0], done: [] }));
+  const party = Parties.create(members[0].player);
+  for (const other of members.slice(1)) party.members.push(other.player);
+  const raid = Raid.begin(members[0].player);
+  for (const f of members) raid.enter(f.player);
+  t.after(() => raid.dispose());
+  h.ticks(members[0], 10);
+  for (const f of members) f.player.getInventory().resetItems();
+  return { raid, members };
+}
+
+test("Real Theatre of Blood, full inventory, leaving: the player's own things are outside, at the exit", async (t) => {
+  const { raid, members: [f] } = startTheatre(t);
+  await guidePrices(f, [[SWORD, 1], [DAWNBRINGER_ID, 1]]);
+  fillInventory(f);
+  raid.leave(f.player, "You leave the Theatre.");
+  h.ticks(f, 5);
+  assert.equal(amount(f, DAWNBRINGER_ID), 0);
+  const ground = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername());
+  assert.deepEqual(ground.map((g) => g.getItem().getId()), [SWORD]);
+  assert.ok(h.core.ItemOnGroundManager.canInteract(f.player, ground[0]), "within reach");
+});
+
+test("Real Theatre of Blood, leaving with a trade open: the Dawnbringer stays behind, the rest of the offer comes back", (t) => {
+  const { raid, members: [f, other] } = startTheatre(t, 2);
+  for (const id of [DAWNBRINGER_ID, SWORD]) f.player.getInventory().adds(id, 1);
+  f.player.moveTo(other.player.getLocation().clone());
+  h.ticks(f, 2);
+  const trading = f.player.getTrading();
+  trading.requestTrade(other.player);
+  other.player.getTrading().requestTrade(f.player);
+  for (const id of [DAWNBRINGER_ID, SWORD]) {
+    const inventory = f.player.getInventory();
+    trading.handleItem(id, 1, inventory.getSlotForItemId(id), inventory, trading.getContainer());
+  }
+  assert.equal(trading.getContainer().getValidItems().length, 2, "both on offer");
+  raid.remove(f.player);
+  assert.equal(trading.getContainer().getValidItems().length, 0);
+  assert.equal(amount(f, DAWNBRINGER_ID), 0);
+  assert.equal(amount(f, SWORD), 1);
+});
+
+test("Real Theatre of Blood, a wipe: only the player's own things go to the retrieval chest", (t) => {
+  const { held } = require("../plugins/minigames/tob/Retrieval.TheatreOfBlood");
+  const { raid, members: [f] } = startTheatre(t);
+  for (const id of [DAWNBRINGER_ID, SWORD, 25730]) f.player.getInventory().adds(id, 1);
+  raid.member(f.player).jailed = true;
+  raid.fail();
+  assert.deepEqual(held(f.player).items.filter(Boolean).map((item) => item.id), [SWORD]);
+});
+
+test("A completed Entry Mode raid brought back at login: the Dawnbringer stays in it", (t) => {
+  const Entry = require("../plugins/minigames/tob/Entry.TheatreOfBlood")._test;
+  const f = h.actor(t, { at: [3678, 3219, 0], done: [] });
+  f.player.setAttribute("tob:entry-treasure-ready", true);
+  assert.ok(Entry.restoreCompletedRaid(f.player));
+  for (const id of [DAWNBRINGER_ID, SWORD]) f.player.getInventory().adds(id, 1);
+  f.player.moveTo(new h.core.Location(3677, 3217, 0));
+  h.ticks(f, 3);
+  assert.equal(amount(f, DAWNBRINGER_ID), 0);
+  assert.equal(amount(f, SWORD), 1);
+});
+
 for (const way of ["finish", "remove", "logout"]) {
   test(`Real Soul Wars game, full inventory, ${way}: the player's own things come back in the lobby`, async (t) => {
     const { barricades, lobby } = require("../plugins/minigames/soulwars/Common.SoulWars").data;

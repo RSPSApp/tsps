@@ -1317,7 +1317,7 @@ module.exports = function registerCrabQuestQuest(api) {
     if (!Dream.active(player)) return;
     const stage = quest.getStage(player);
     if (stage < STAGE_INSTRUMENT || stage >= STAGE_RECRUITING || hasItem(player, INSTRUMENT_ITEM_ID)) {
-      playSteps(player, MAIN_CRAB_NPC_ID, variantSteps("drinking-from-bottle-interacting-with-the-floatsam"));
+      playSteps(player, MAIN_CRAB_NPC_ID, variantSteps("drinking-from-bottle-interacting-with-the-flotsam"));
       return;
     }
     if (!hasItem(player, BIG_FISHING_NET_ITEM_ID)) {
@@ -1403,9 +1403,9 @@ module.exports = function registerCrabQuestQuest(api) {
       case "0nXch7":
         for (const itemId of ENCHANTED_LYRE_ITEM_IDS) if (hasItem(player, itemId)) return true;
         return false;
-      case "rpY0DE":
+      case "ISkxDT":
         return !hasItem(player, BIG_FISHING_NET_ITEM_ID);
-      case "6SReDK":
+      case "vB3BuV":
         return player.getInventory().getFreeSlots() === 0;
       case "N8bbIk":
         return !materialsFished(player) && !hasAllMaterials(player) && !instrumentMade(player);

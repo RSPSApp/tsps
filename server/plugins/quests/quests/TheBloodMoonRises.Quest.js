@@ -5886,7 +5886,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const player = event?.player;
     if (!player) return;
     if (quest.isComplete(player)) {
-      if (event.stepId === "8qI8YD") {
+      if (event.stepId === "zysH8P") {
         // Canonical post-quest Efaritay recovery for a lost/destroyed tome.
         // The shared completion add cannot place it in a full inventory, so
         // this is the normal route to reclaim it without duplicating a held,
@@ -6176,7 +6176,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       publishHallIntegrity(player, state);
       spawnSiegeAranei(player);
     }
-    if (event.stepId === "Sut83Q") {
+    if (event.stepId === "4RPoGA") {
       if (!preparationReady(player)) {
         player.sendMessage("Before the siege, finish your preparations with Ivan, Veliaf, Vanescula and Sugadinti, and bring the Hallowed flail and blisterwood stakes.");
         return;
@@ -8805,7 +8805,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     "D5qF0g": STAGE.BLOOD_HUNT,
     "sw9z49": STAGE.BLOOD_HUNT,
     "lKvIyH": STAGE.BLOOD_HUNT,
-    "Sut83Q": STAGE.SIEGE,
+    "4RPoGA": STAGE.SIEGE,
     "vqg4qO": STAGE.SIEGE,
     "1JPVz5": STAGE.THEATRE,
     "4G5OZg": STAGE.WYRDS,

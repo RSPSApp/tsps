@@ -551,6 +551,13 @@ for (const [sound, list] of candidates) {
     }
 }
 for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) list.sort((a, b) => a[0] - b[0]);
+// Melzar's Maze key zombie has too few samples to mine even one kind. Normal rev 243
+// ad3d17b3bc2a41959eb0c3ca0f646ab4: hits 19293/19297/19301, attack 19295, death 19302.
+// Only fill a missing kind if this input pairs that exact event with its named synth.
+for (const [kind, sound] of [["hit", 3765], ["attack", 3763], ["death", 3764]]) {
+    if (npcs[3980]?.[kind] || isKnown(sound, 3980) || !co.has(`${sound}|${kind}:3980`)) continue;
+    (npcs[3980] ??= {})[kind] = [[sound, 0]];
+}
 for (const [id, kinds] of RECORDED_SOUNDS) {
     const npc = npcs[id];
     if (!npc) continue;

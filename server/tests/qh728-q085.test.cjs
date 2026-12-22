@@ -335,8 +335,8 @@ test('mandatory handler route reaches stage 80 on canonical varbit 3534 and surv
   assert.equal(h.items.get(I.WINDSWEPT_LOGS), 1, 'chopping grants windswept logs');
   assert.equal(h.stage(), 10, 'logs alone do not advance the stage');
 
-  assert.equal(h.variant(OLAF), 'talking-to-olaf-talking-to-olaf-with-the-windswept-logs');
-  h.action('b5Mnae');
+  assert.equal(h.variant(OLAF), 'starting-off-talking-to-olaf-with-the-windswept-logs');
+  h.action('-sunJY');
   assert.equal(h.stage(), 20, 'carving the logs advances to stage 20');
   assert.equal(h.items.get(I.WINDSWEPT_LOGS) ?? 0, 0, 'logs are consumed');
   assert.equal(h.items.get(I.CRUDE_CARVING), 1);
@@ -532,9 +532,9 @@ test('fresh stage 0 start requires The Fremennik Trials and the Yes hook advance
   const h = setup();
   assert.equal(h.stage(), 0);
   h.setTrials(false);
-  assert.equal(h.variant(OLAF), 'talking-to-olaf-if-the-fremennik-trials-has-not-been-completed');
+  assert.equal(h.variant(OLAF), 'starting-off-if-the-fremennik-trials-has-not-been-completed');
   h.setTrials(true);
-  assert.equal(h.variant(OLAF), 'talking-to-olaf-if-the-fremennik-trials-has-been-completed');
+  assert.equal(h.variant(OLAF), 'starting-off-if-the-fremennik-trials-has-been-completed');
   assert.equal(h.stage(), 0, 'selecting the start variant does not itself start the quest');
   h.hook('quest:olaf-s-quest:start');
   assert.equal(h.stage(), 10);

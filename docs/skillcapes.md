@@ -76,7 +76,9 @@ Firemaking cape's light, the Slayer cape's repeat chance).
   a destination"), Features ("Select an option": Search, Ring of Life settings, Commune, Stamina
   Boost), worn submenus, combining ("You need your max cape hood to be able to combine those.",
   "You will lose your Infernal cape if you proceed!", locked items "Combine your Infernal cape (l)
-  with your max cape?") and knife disassembly - all as captured.
+  with your max cape?") and knife disassembly - all as captured. Ancient fabric on an imbued god max
+  cape, with its hood, makes the imbued ancient pair for good (Wiki;
+  [Pete Kayer's Challenges](pete-kayers-challenges.md)).
 - **MacIsland**: the way to Mac (evergreen, stump, rockslide, boulder, log raft, row boat back),
   each needing its 99, as captured in recordings 3143-3146. The row boat lands beside the
   Sinclair Mansion (2726,3589), as live OSRS does.

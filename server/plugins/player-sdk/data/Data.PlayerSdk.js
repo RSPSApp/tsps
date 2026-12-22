@@ -154,6 +154,28 @@ function build(core) {
       npc: (name) => core.CacheDefinitions.getNpcId?.(name) ?? null,
       obj: (name) => core.CacheDefinitions.getObjId?.(name) ?? null,
       inv: (name) => core.CacheDefinitions.getInventoryId?.(name) ?? null,
+      /**
+       * A loc's cache type as the client's cache holds it, or null: `{ id, name, actions, sizeX, sizeY, mapSceneId, mapFunctionId,
+       * transforms, transformVarbit, transformVarp }` (transforms: a multi-loc's variants, else null; which one shows is the client's
+       * own varbit or varp). What a client's Quest Helper hands the bridge (actions.questHelper).
+       */
+      locType: (id) => {
+        if (!Number.isInteger(id) || id < 0) return null;
+        let loc;
+        try { loc = core.CacheDefinitions.getObject(id); } catch { return null; }
+        if (!loc) return null;
+        return Object.freeze({ id, name: loc.name ?? null, actions: [...(loc.actions ?? [])], sizeX: loc.sizeX ?? 1, sizeY: loc.sizeY ?? 1,
+          mapSceneId: loc.mapSceneId ?? -1, mapFunctionId: loc.mapFunctionId ?? -1, transforms: Array.isArray(loc.transforms) ? [...loc.transforms] : null,
+          transformVarbit: loc.transformVarbit ?? -1, transformVarp: loc.transformVarp ?? -1 });
+      },
+      /** A varbit's bits in its varp, as the client's cache holds them: `{ varp, lsb, msb }`, or null. */
+      varbitType: (id) => {
+        if (!Number.isInteger(id) || id < 0) return null;
+        let bits;
+        try { bits = core.CacheDefinitions.getVarbit(id); } catch { return null; }
+        const varp = bits?.baseVar ?? bits?.varp, lsb = bits?.startBit ?? bits?.lsb, msb = bits?.endBit ?? bits?.msb;
+        return Number.isInteger(varp) && Number.isInteger(lsb) && Number.isInteger(msb) ? Object.freeze({ varp, lsb, msb }) : null;
+      },
     }),
     /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
     objects: core.ObjectIdentifiers,

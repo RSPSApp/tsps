@@ -467,6 +467,9 @@ function useNet(event) {
   build(event);
 }
 
+/** Hunter level to make a net trap from a rope and a small fishing net (Wiki: Net trap (item), 29). */
+const NET_TRAP_LEVEL = 29;
+
 function combineNet(event) {
   const I = H.core.ItemIdentifiers;
   const pair = [event.usedItemId, event.usedWithItemId];
@@ -478,7 +481,7 @@ function combineNet(event) {
     player.getPacketSender().sendTypedMessage(4, "To use this item please login to a members' server.");
     return;
   }
-  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, 29)) return;
+  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, NET_TRAP_LEVEL)) return;
   if (!exchange(player, [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]], [[I.NET_TRAP, 1]])) {
     player.sendMessage("You need a rope and a small fishing net, and room for the net trap.");
   }
@@ -701,5 +704,5 @@ function cleanup({ player }) {
   }
 }
 
-module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
+module.exports = { NET_TRAP_LEVEL, activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
   find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards, creatureFor, dismantleLines };

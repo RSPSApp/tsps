@@ -321,7 +321,7 @@ class OlmRoom extends Raid.Room {
       return;
     }
     const pass = () => {
-      if (!this.raid.completed) player.sendMessage("As you pass through the barrier, a sense of dread washes over you.");
+      if (!this.raid.completed) Shared.spam(player, "As you pass through the barrier, a sense of dread washes over you.");
       const { Location } = Shared.core();
       const at = player.getLocation();
       Shared.balanceWalk(player, new Location(at.getX(), at.getY() + (inside ? -2 : 2), at.getZ()), -1, null);
@@ -972,7 +972,7 @@ class OlmRoom extends Raid.Room {
   extinguish(player, fire) {
     if (!fire.__coxFireWall) return;
     fire.__coxFireWall = false;
-    player.sendMessage("You douse the flame.");
+    Shared.spam(player, "You douse the flame.");
     Shared.later(this.raid, 1, () => fire.__coxFireLoc?.());
     Shared.later(this.raid, 2, () => this.removeNpc(fire));
   }

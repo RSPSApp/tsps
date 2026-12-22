@@ -3,7 +3,10 @@
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Skilling
 
-const { ANVIL_LAYOUT, SMITH_ALL_COMPONENT, fail, ok, toRegex } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { ANVIL_LAYOUT, CANT_REACH, SMITH_ALL_COMPONENT, fail, ok, toRegex } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+
+/** The jewellery menus' All buttons (crafting.json `quantities`: crafting_gold 64, silver_crafting 36, the cache's make_all). */
+const JEWELLERY_ALL_COMPONENT = { crafting_gold: 64, silver_crafting: 36 };
 
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsSkilling {
@@ -157,13 +160,146 @@ class ActionsActionsSkilling {
       : fail("not_smithed", `Did not smith ${named(slot)}`, { product: named(slot), result: settled.result, message: this.sdk.client.read.getChat({ types: ["game"], limit: 1 }).at(-1)?.text ?? null });
   }
 
-  /** Use a gold or silver bar on a nearby furnace, then pick `product` from its menu. */
-  async craftJewelry(product, bar = /gold bar|silver bar/i) {
+  /**
+   * Use a gold or silver bar on a nearby furnace with the mould carried. That opens crafting_gold (446) or silver_crafting (6),
+   * where this clicks All and then the product's button `component` (a skill-methods row's `at.component`), as a player does;
+   * any other furnace menu is a make menu, where `product` is picked by name.
+   */
+  async craftJewelry(product, bar = /gold bar|silver bar/i, { component = null, timeoutTicks = 120 } = {}) {
     const held = this._inv(bar);
     const furnace = this._loc(/furnace/i);
     if (!held || !furnace) return fail("no_item", "Need a bar and a furnace nearby");
+    const groups = Object.keys(JEWELLERY_ALL_COMPONENT).map((name) => [name, this.sdk.data.cache.interface(name)]).filter(([, id]) => id != null);
+    const since = this._chatSerial();
     this.sdk.client.write.useItemOnLoc(held.slot, furnace.x, furnace.y, furnace.id);
-    return this.makeFromMenu(product);
+    let opened;
+    try {
+      opened = await this.sdk.client.actions.waitForCondition((sdk) => groups.find(([, id]) => sdk.client.read.isInterfaceOpen(id))
+        ?? (sdk.client.read.getCreationMenu() ? "make" : null), 20);
+    } catch {
+      return fail("no_menu", "No jewellery or production menu opened", { message: this._lastGameLine(since) });
+    }
+    if (opened === "make") return this.makeFromMenu(product);
+    const [name, group] = opened;
+    const shut = async (group) => { this.sdk.client.write.closeModal(); await this.sdk.client.actions.waitForCondition((sdk) => !sdk.client.read.isInterfaceOpen(group), 3).catch(() => null); };
+    if (!Number.isInteger(component)) {
+      await shut(group);
+      return fail("no_component", `${name} opened: give the product's button (a skill-methods row's at.component)`, { menu: name });
+    }
+    const before = this.sdk.client.read.getInventory().filter((item) => bar.test(item.name)).reduce((sum, item) => sum + item.count, 0);
+    this.sdk.client.write.clickComponent((group << 16) | JEWELLERY_ALL_COMPONENT[name], 1);
+    this.sdk.client.write.clickComponent((group << 16) | component, 1);
+    const settled = await this.sdk.client.actions.waitForSettle(timeoutTicks);
+    const used = before - this.sdk.client.read.getInventory().filter((item) => bar.test(item.name)).reduce((sum, item) => sum + item.count, 0);
+    if (this.sdk.client.read.isInterfaceOpen(group)) await shut(group);
+    return used > 0 ? ok(`Made ${product ?? "jewellery"}: ${settled.result}`, { product, barsUsed: used })
+      : fail("not_made", `Did not make ${product ?? "the product"}`, { product, component, message: this._lastGameLine(since) });
+  }
+
+  /**
+   * In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc
+   * {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.
+   */
+  async buildFurniture(space, slot, { timeoutTicks = 20 } = {}) {
+    const group = this.sdk.data.cache.interface("poh_furniture_creation");
+    const spot = this._loc(space, "Build");
+    if (!spot || group == null) return fail("no_space", `No ${space} to build on nearby`);
+    // Spaces share tiles (a chair space on a rug space): the piece is a loc the tile did not have before.
+    const at = (loc) => loc.x === spot.x && loc.y === spot.y && loc.z === spot.z;
+    const had = new Set(this.sdk.client.read.getNearbyLocs().filter(at).map((loc) => loc.id));
+    const since = this._chatSerial();
+    this.sdk.client.write.interactLoc(spot.x, spot.y, spot.id, "Build");
+    let opened;
+    try {
+      opened = await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.isInterfaceOpen(group) || (this._cantReach(since) ? CANT_REACH : null), timeoutTicks);
+    } catch {
+      return fail("no_menu", "The furniture menu did not open", { space: spot, message: this._lastGameLine(since) });
+    }
+    if (opened === CANT_REACH) return fail("cant_reach", "I can't reach that!", { space: spot });
+    this.sdk.client.write.chooseFurniture(slot);
+    const standing = () => this.sdk.client.read.getNearbyLocs().find((loc) => at(loc) && !had.has(loc.id));
+    try {
+      const built = await this.sdk.client.actions.waitForCondition(() => standing() ?? null, timeoutTicks);
+      return ok(`Built ${built.name}`, { built: { x: built.x, y: built.y, id: built.id, name: built.name }, space: spot });
+    } catch {
+      if (this.sdk.client.read.isInterfaceOpen(group)) this.sdk.client.write.closeModal();
+      return fail("not_built", `Nothing was built on the ${spot.name}`, { space: spot, slot, message: this._lastGameLine(since) });
+    }
+  }
+
+  /** In your own house in building mode: Remove a built piece (a loc {x, y, id} or a name) and answer "Really remove it?" Yes. */
+  async removeFurniture(piece, { timeoutTicks = 20 } = {}) {
+    const loc = this._loc(piece, "Remove");
+    if (!loc) return fail("not_found", `No ${piece?.name ?? piece} to remove nearby`);
+    const since = this._chatSerial();
+    this.sdk.client.write.interactLoc(loc.x, loc.y, loc.id, "Remove");
+    const asked = await this.navigateDialog(["Yes"], { timeoutTicks });
+    const gone = () => !this.sdk.client.read.getNearbyLocs().some((each) => each.x === loc.x && each.y === loc.y && each.id === loc.id);
+    try {
+      await this.sdk.client.actions.waitForCondition(() => gone() || null, timeoutTicks);
+      return ok(`Removed ${loc.name}`, { removed: loc });
+    } catch {
+      return fail("not_removed", `${loc.name} is still there`, { piece: loc, dialog: asked, message: this._lastGameLine(since) });
+    }
+  }
+
+  /**
+   * In your own house in building mode: a new room of type `roomId` (the cache's poh_room room_type) through the nearest empty doorway.
+   * Build on a door space opens the room list; the room is picked and built from the chat menu as it is first turned (to meet a
+   * doorway). A doorway into a built room asks to remove it: No, and the next doorway is tried. A refusal (level, coins, the house's
+   * size) ends it with the game's words. Judged by the room's cost leaving the bag.
+   */
+  async buildRoom(roomId, { door = /door/i, tries = 6, timeoutTicks = 20 } = {}) {
+    const group = this.sdk.data.cache.interface("poh_add_room");
+    if (group == null) return fail("no_menu", "This cache has no room list");
+    const coins = () => this.sdk.client.read.getInventory().filter((item) => /^coins$/i.test(item.name)).reduce((sum, item) => sum + item.count, 0);
+    const optionsOf = (dialog) => (dialog?.options ?? []).map((option) => String(option?.text ?? option));
+    const doors = this.sdk.client.read.getNearbyLocs().filter((loc) => door.test(loc.name ?? "") && this._hasOption(loc, "Build")).sort((a, b) => a.distance - b.distance);
+    if (!doors.length) return fail("no_space", "No doorway to build from nearby");
+    const tried = [];
+    for (const doorway of doors.slice(0, tries)) {
+      const since = this._chatSerial();
+      this.sdk.client.write.interactLoc(doorway.x, doorway.y, doorway.id, "Build");
+      let opened;
+      try {
+        opened = await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.isInterfaceOpen(group) ? "list"
+          : optionsOf(sdk.client.read.getDialog()).some((o) => /^no$/i.test(o)) ? "remove" : this._cantReach(since) ? CANT_REACH : null, timeoutTicks);
+      } catch { tried.push("no list"); continue; }
+      if (opened === CANT_REACH) { tried.push("cant reach"); continue; }
+      if (opened === "remove") { await this.navigateDialog(["No"], { timeoutTicks: 5 }); tried.push("a built room"); continue; }
+      const before = coins();
+      this.sdk.client.write.chooseRoom(roomId);
+      let answer;
+      try {
+        answer = await this.sdk.client.actions.waitForCondition((sdk) => {
+          const dialog = sdk.client.read.getDialog();
+          if (optionsOf(dialog).some((o) => /^build$/i.test(o))) return "menu";
+          if (dialog && !optionsOf(dialog).length) return "refused";
+          return this._lastGameLine(since) ? "said" : null;
+        }, timeoutTicks);
+      } catch { answer = "timeout"; }
+      if (answer !== "menu") {
+        const why = this.sdk.client.read.getDialog()?.text ?? this._lastGameLine(since) ?? "the room was not offered";
+        if (this.sdk.client.read.isInterfaceOpen(group)) this.sdk.client.write.closeModal();
+        await this.dismissBlockingUI?.();
+        // A doorway on the house's edge, or onto a room already there: another doorway may do.
+        if (/outside your house|already a room|maximum length|no room to support/i.test(String(why))) { tried.push(String(why)); continue; }
+        return fail("refused", String(why), { roomId, doorway });
+      }
+      await this.navigateDialog(["Build"], { timeoutTicks: 5 });
+      try {
+        await this.sdk.client.actions.waitForCondition(() => coins() < before || null, timeoutTicks);
+        return ok("Built the room", { roomId, doorway, paid: before - coins() });
+      } catch {
+        return fail("not_built", this._lastGameLine(since) ?? "The room was not built", { roomId, doorway });
+      }
+    }
+    return fail("no_doorway", "No doorway took the room", { roomId, tried });
+  }
+
+  /** The newest game message since chat line `since`, or null. */
+  _lastGameLine(since) {
+    return (this.sdk.client.read.getChat?.({ types: ["game"], limit: 5 }) ?? []).filter((line) => (line.serial ?? 0) > since).at(-1)?.text ?? null;
   }
 }
 

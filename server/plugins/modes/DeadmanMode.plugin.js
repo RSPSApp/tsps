@@ -1,6 +1,8 @@
 "use strict";
 
 // OPT-IN PREPARATION. Permanent Deadman XP rates and PvP rules apply; see the preparation document.
+const Common = require("./deadman/Common.DeadmanMode");
+
 module.exports = {
   name: "DeadmanMode",
   description: "Unfinished permanent Deadman mode: character entry, protection, XP rates, combat brackets, risk, skulls and guarded towns.",
@@ -10,35 +12,47 @@ module.exports = {
       type: "boolean", label: "Deadman source preparation", default: false,
       help: "Unfinished permanent Deadman world: permanent XP rates, and PvP by combat bracket and risk outside the guarded towns; not yet a playable Deadman world. Restart to change.",
     },
+    "DeadmanMode:iteration": {
+      type: "enum", label: "Deadman iteration", default: Common.ITERATIONS.default,
+      values: Object.entries(Common.ITERATIONS.iterations).map(([value, { name }]) => ({ value, label: name })),
+      help: "Which Deadman's rules apply while Deadman is enabled; each is its own ruleset (data/iterations.json). Restart to change.",
+    },
   },
   register(api) {
-    require("./deadman/WorldType.DeadmanMode")(api);
-    require("./deadman/Survival.DeadmanMode")(api);
-    require("./deadman/Preparation.DeadmanMode")(api);
-    require("./deadman/Safezones.DeadmanMode")(api);
-    require("./deadman/Loot.DeadmanMode")(api);
-    require("./deadman/Attack.DeadmanMode")(api);
-    require("./deadman/PjTimer.DeadmanMode")(api);
-    require("./deadman/Closed.DeadmanMode")(api);
-    require("./deadman/Logout.DeadmanMode")(api);
-    require("./deadman/Features.DeadmanMode")(api);
-    require("./deadman/Charms.DeadmanMode")(api);
-    require("./deadman/Runecraft.DeadmanMode")(api);
-    require("./deadman/Planks.DeadmanMode")(api);
-    require("./deadman/Clues.DeadmanMode")(api);
-    require("./deadman/Shortcuts.DeadmanMode")(api);
-    require("./deadman/Marks.DeadmanMode")(api);
-    require("./deadman/Pickpocket.DeadmanMode")(api);
-    require("./deadman/Gathering.DeadmanMode")(api);
-    require("./deadman/CharmLoot.DeadmanMode")(api);
-    require("./deadman/Chest.DeadmanMode")(api);
-    require("./deadman/Rules.DeadmanMode")(api);
-    require("./deadman/Consume.DeadmanMode")(api);
-    require("./deadman/Perks.DeadmanMode")(api);
-    require("./deadman/Fees.DeadmanMode")(api);
-    require("./deadman/Death.DeadmanMode")(api);
-    require("./deadman/Gates.DeadmanMode")(api);
-    require("./deadman/Drops.DeadmanMode")(api);
-    require("./deadman/Spells.DeadmanMode")(api);
+    // Saved settings are registered on every Deadman world, or a save on another iteration drops them.
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+      for (const key of ["skills:combat-xp-locked", "deadman:hitpoints-xp-off", "deadman:planks"]) api.persistAttribute(key, false);
+      api.persistAttribute("deadman:recent-kills", []);
+    }
+    // A unit the selected iteration does not list is never loaded.
+    const load = (unit) => { if (Common.includes(unit, api)) require(`./deadman/${unit}.DeadmanMode`)(api); };
+    load("WorldType");
+    load("Survival");
+    load("Preparation");
+    load("Safezones");
+    load("Loot");
+    load("Attack");
+    load("PjTimer");
+    load("Closed");
+    load("Logout");
+    load("Features");
+    load("Charms");
+    load("Runecraft");
+    load("Planks");
+    load("Clues");
+    load("Shortcuts");
+    load("Marks");
+    load("Pickpocket");
+    load("Gathering");
+    load("CharmLoot");
+    load("Chest");
+    load("Rules");
+    load("Consume");
+    load("Perks");
+    load("Fees");
+    load("Death");
+    load("Gates");
+    load("Drops");
+    load("Spells");
   },
 };

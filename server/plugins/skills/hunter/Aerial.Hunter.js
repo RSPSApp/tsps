@@ -107,7 +107,7 @@ function rollClues(player) {
       H.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: tier.toLowerCase() });
       continue;
     }
-    const id = require("./Context.Hunter").clueItem(player, I[`${require("./Context.Hunter").questComplete(player,"x_marks_the_spot") ? "SCROLL_BOX" : "CLUE_BOTTLE"}_${tier}_`]);
+    const id = require("./Context.Hunter").clueItem(player, I[`CLUE_BOTTLE_${tier}_`]);
     if (!exchange(player,[],[[id,1]])) require("./Context.Hunter").drop(player,[[id,1]],player.getLocation());
   }
 }

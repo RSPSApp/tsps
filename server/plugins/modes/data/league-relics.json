@@ -53,6 +53,8 @@
     "relicUsage": { "text": "Use ::relic <tier 1-8> <slot 1-3>, or ::relic reset.", "source": "ours" },
     "relicList": { "text": "{league} relics: {relics}", "source": "ours" },
     "relicNone": { "text": "none chosen", "source": "ours" },
+    "areaItemBanked": { "text": "Some {item} have been added to your bank!<br>If lost, you can reclaim the {item} from the Leagues Tutor in Lumbridge.", "source": "rsprox 227/01710 t8167, 227/910219 t9205, 227/910392 t12062: the tick the Fremennik Province is unlocked, before the area's own line (Raging Echoes; the other leagues' wording is not recorded)" },
+    "areaItemNoRoom": { "text": "There is no room in your bank for the {item}. You can claim them from the Leagues Tutor in Lumbridge.", "source": "ours" },
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
@@ -319,8 +321,12 @@
         "name": "Leagues Tutor", "npc": "league_6_tutor",
         "reach": 10, "_reach": "ours: 'near the Leagues Tutor' (237/01102) gives no distance.",
         "bankReach": 4, "_bankReach": "'within a bank' (237/01102): a bank loc or banker within 4 tiles (LeagueMode's league:near-bank), ours. Live unlocked item relics 3 tiles from the Colosseum's bank tables (237/01098, Friendly Forager at 1780,3096) and next to Nemus Retreat's Bank buffalo (237/01098 Evil Eye at 1387,3309; 237/01102 Transmute at 1527,3292), but refused 2 tiles from the Nemus one (237/01098 at 1389,3309): live's bank is an area, not a distance, which the server has no data for.",
-        "_starterSupplies": "Wiki Demonic_Pacts_League, Starting out: Dramen staff, spade, impling jar and both strange devices. The staff is also in the login kit (237/01098).",
-        "starterSupplies": ["dramen_staff", "spade", "ii_impling_jar", "beginner_device", "master_device"]
+        "_starterSupplies": "Wiki Demonic_Pacts_League, Starting out: Dramen staff, spade, impling jar and both strange devices, in the order they are given (237/01098 t300). The staff is also in the login kit (237/01098).",
+        "starterSupplies": ["dramen_staff", "master_device", "beginner_device", "spade", "ii_impling_jar"],
+        "_always": "Given on every ask, owned or not: 237/01098 t300 and 237/01107 t5093 (one carried), 237/01156 t22016 (two banked).",
+        "always": ["DRAMEN_STAFF"],
+        "_areaItems": "Wiki, Demonic_Pacts_League/Areas/Fremennik and Ice gloves: a pair goes in the bank on unlocking the region and the Leagues Tutor in Yama's Lair gives a lost pair back. No recording unlocks it in this league.",
+        "areaItems": { "8": ["ICE_GLOVES"] }
       },
       "toggles": { "table": "league_relic_effect_toggle", "varp": "league_relic_effect_toggle_1", "onColour": "229628", "offColour": "ff3045", "_source": "237/01104, 01106: the row's on or off message after the relic's name, green on, red off." },
       "messages": {
@@ -328,11 +334,15 @@
         "unlocked": "Congratulations, you've unlocked a new Relic: <col=FE206A>{relic}</col>.",
         "received": "You receive {item}.",
         "reloadedRepick": "<col=FE206A>You can now pick another relic below tier seven!",
+        "areaItemBanked": "Some {item} have been added to your bank!<br>If lost, you can reclaim the {item} from the Leagues Tutor in Yama's Lair.",
+        "areaItemNoRoom": "There is no room in your bank for the {item}. You can claim them from the Leagues Tutor in Yama's Lair.",
+        "_areaItemSource": "areaItemBanked is Raging Echoes' recorded line (227/01710) with this league's tutor's place (Wiki); areaItemNoRoom is ours.",
         "collectAsk": "Do I have any League items to collect?",
         "collectReceived": "You receive some items from the Tutor.",
+        "collectReceivedOne": "You receive an item from the Tutor.",
         "collectNothing": "You have no League items to collect.",
         "collectFull": "You don't have enough inventory space for the rest of your League items.",
-        "_source": "237/01102 (needsBank), 237/01098 (unlocked, received), 1135 (reloadedRepick, after the congratulations for Reloaded), 1098 and 1107 (collectAsk, collectReceived: the Tutor's Collect-items); collectNothing and collectFull are ours (no recording has either)."
+        "_source": "237/01102 (needsBank), 237/01098 (unlocked, received), 1135 (reloadedRepick, after the congratulations for Reloaded), 1098 and 1107 (collectAsk, collectReceived: the Tutor's Collect-items); collectReceivedOne is Raging Echoes' recorded line (227/910520) with the Tutor's name; collectNothing and collectFull are ours (no recording has either)."
       }
     },
     "barbarianGathering": {
@@ -780,6 +790,10 @@
         "npc": 14144,
         "page": "The Sage (Raging Echoes League)",
         "items": ["DRAMEN_STAFF", "STRANGE_DEVICE", "STRANGE_DEVICE_2", "SPADE", "IMPLING_JAR"],
+        "_always": "Given on every ask, owned or not: all 14 recorded Collect-items of this league give a Dramen staff first, with one carried (227/910520 t3086, 227/910220 t25877) or up to three banked (227/910334 t2170). The others come only when none is carried, worn or banked.",
+        "always": ["DRAMEN_STAFF"],
+        "_areaItems": "rsprox 227/01710 t8167 (banked on unlocking the Fremennik Province: the message, and the pair in the bank at t8254) and 227/00551 t13702, 227/01750 t264 (the Sage gives a pair, to a character with smiths gloves (i) in the bank); Wiki, Raging_Echoes_League/Areas/Fremennik_Province. No other recorded area unlock names an item.",
+        "areaItems": { "8": ["ICE_GLOVES"] },
         "spawn": [3223, 3214, 0],
         "messages": {
           "ask": "Do I have any League items to collect?",

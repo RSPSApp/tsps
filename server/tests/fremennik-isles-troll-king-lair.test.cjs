@@ -19,7 +19,8 @@ const NORTH_BRIDGE = [21316, 2385, 10263], NORTH_BRIDGE_SOUTH_END = [21317, 2385
 const NORTH_LANDING = [2385, 10264, 1];
 const KILLS = "quest.the_fremennik_isles.troll-kills";
 const SLAIN = "quest.the_fremennik_isles.king-slain";
-const REACH = 5776, HOLD_ALOFT = 5777;
+const REACH = 5776, HOLD_ALOFT = 5777, GAP_JUMP = 3067, JUMP_SOUND = 2465;
+const FADE = 174;
 let core, quest;
 let next = 0;
 
@@ -60,21 +61,38 @@ function actor(t, { stage = 19, kills = 10, at = [2385, 10266, 1], slain = false
   player.setAttribute(KILLS, kills);
   if (slain) player.setAttribute(SLAIN, 1);
 
-  const f = { player, messages: [], anims: [], cameras: [], chats: [], start: 0 };
+  const f = { player, messages: [], anims: [], cameras: [], looks: [], chats: [], sounds: [], fades: [], jumps: [], start: 0 };
   const sender = player.getPacketSender();
   const typed = sender.sendTypedMessage.bind(sender);
   t.mock.method(sender, "sendMessage", (text) => { f.messages.push(text); return sender; });
   t.mock.method(sender, "sendTypedMessage", (type, text, ...rest) => { f.messages.push(text); return typed(type, text, ...rest); });
   const move = sender.sendCameraMoveTo.bind(sender), reset = sender.sendCameraReset.bind(sender);
   t.mock.method(sender, "sendCameraMoveTo", (x, y, height, rates) => { f.cameras.push([f.now(), "move", ...f.source(x, y), height, rates.rate, rates.rate2]); return move(x, y, height, rates); });
+  const look = sender.sendCameraLookAt.bind(sender);
+  t.mock.method(sender, "sendCameraLookAt", (x, y, height, rates) => { f.looks.push([f.now(), ...f.source(x, y), height]); return look(x, y, height, rates); });
   t.mock.method(sender, "sendCameraReset", () => { f.cameras.push([f.now(), "reset"]); return reset(); });
+  const sound = sender.sendSoundEffect.bind(sender);
+  t.mock.method(sender, "sendSoundEffect", (id, loops, delay, ...rest) => { f.sounds.push([f.now(), id, delay]); return sound(id, loops, delay, ...rest); });
+  for (const name of ["mountSubInterface", "sendSubInterface"]) {
+    const mount = sender[name].bind(sender);
+    t.mock.method(sender, name, (uid, group, type, options) => {
+      const state = options?.postScripts?.[0]?.args[3] === 0 ? "out" : "in";
+      if (group === FADE && f.fades.at(-1)?.join() !== [f.now(), state].join()) f.fades.push([f.now(), state]);
+      return mount(uid, group, type, options);
+    });
+  }
+  const force = player.setForceMovement.bind(player);
+  t.mock.method(player, "setForceMovement", (move) => {
+    if (move) f.jumps.push([f.now(), ...f.source(move.getStart().getX(), move.getStart().getY()), move.getEnd().getX(), move.getEnd().getY(), move.getSpeed(), move.getReverseSpeed()]);
+    return force(move);
+  });
   const animate = player.performAnimation.bind(player);
   t.mock.method(player, "performAnimation", (value) => { f.anims.push([f.now(), value.getId()]); animate(value); });
   const say = player.forceChat.bind(player);
   t.mock.method(player, "forceChat", (text) => { f.chats.push([f.now(), text]); return say(text); });
 
   f.now = () => core.World.getProcessCycle() - f.start;
-  f.mark = () => { f.start = core.World.getProcessCycle(); f.anims.length = f.cameras.length = 0; };
+  f.mark = () => { f.start = core.World.getProcessCycle(); for (const list of [f.anims, f.cameras, f.looks, f.sounds, f.fades, f.jumps]) list.length = 0; };
   f.source = (x, y) => {
     const area = player.getPrivateArea();
     if (!area?.toSource) return [x, y];
@@ -84,6 +102,7 @@ function actor(t, { stage = 19, kills = 10, at = [2385, 10266, 1], slain = false
   f.at = () => [...f.source(player.getLocation().getX(), player.getLocation().getY()), player.getLocation().getZ()];
   // By name: a first death ends in Death's Office, which is a private area too.
   f.inLair = () => /Ice Troll King's lair/.test(player.getPrivateArea()?.getName?.() ?? "");
+  f.faded = () => sender.isSubInterfaceOpen(FADE);
   f.stage = () => quest.getStage(player);
   f.has = (id) => player.getInventory().getAmount(id);
   t.after(() => {
@@ -165,19 +184,33 @@ test("after ten kills the bridge leads to a private lair where he walks in and f
   until("the lair's copy", f.inLair);
   f.mark();
   assert.deepEqual(f.at(), [2385, 10263, 1], "on the bridge");
-  assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? true, true);
-  until("the King", () => kings(f).length > 0);
-  assert.equal(f.now(), 8, "eight ticks after the copy, nine after the arrival at the bridge");
-  assert.deepEqual(f.chats, [[8, "What was that!"]]);
-  assert.deepEqual(f.cameras, [[8, "move", 2385, 10258, 540, 232, 100], [8, "move", 2385, 10256, 540, 1, 0]], "a cut, then a slow drift");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  // Ticks from the copy, all from rsprox 243/970784.
+  const places = [];
+  until("the King", () => { places.push(f.at()[1]); return kings(f).length > 0; });
+  assert.deepEqual(places, [10263, 10263, 10263, 10263, 10263, 10260, 10259, 10259, 10259, 10259], "+5 the far end, +6 off the bridge");
+  assert.deepEqual(f.fades, [[5, "in"]]);
+  assert.deepEqual(f.jumps, [[5, 2385, 10263, 0, -3, 53, 85]]);
+  assert.deepEqual(f.anims.filter(([, id]) => id === GAP_JUMP), [[5, GAP_JUMP]]);
+  assert.deepEqual(f.sounds, [[5, JUMP_SOUND, 20]]);
+  assert.equal(f.now(), 9);
+  assert.deepEqual(f.chats, [[9, "What was that!"]]);
+  assert.deepEqual(f.cameras, [[9, "move", 2385, 10258, 550, 232, 100], [9, "move", 2385, 10253, 550, 1, 0]], "a cut, then a slow drift");
+  assert.deepEqual(f.looks, [[9, 2385, 10252, 300], [9, 2385, 10252, 300]]);
   const [king] = kings(f);
   assert.deepEqual(f.source(king.getLocation().getX(), king.getLocation().getY()), [2385, 10250]);
   const rows = [];
-  until("his first attack", () => { rows.push(f.source(0, king.getLocation().getY())[1]); return king.getCombat().getTarget() === f.player; });
-  assert.deepEqual([...new Set(rows)], [10250, 10251, 10252, 10253, 10254], "four tiles north, one a tick");
-  assert.equal(f.now(), 13);
-  assert.deepEqual(f.cameras.at(-1), [13, "reset"]);
+  let threw = null;
+  const animate = king.performAnimation.bind(king);
+  t.mock.method(king, "performAnimation", (value) => { threw ??= f.now(); animate(value); });
+  until("the player's own camera", () => { rows.push(f.source(0, king.getLocation().getY())[1]); return f.cameras.at(-1)[1] === "reset"; });
+  assert.deepEqual(rows, [10250, 10251, 10252, 10253, 10254, 10254], "+10 to +13 four tiles north, one a tick");
+  assert.equal(f.now(), 14);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.faded(), false);
   assert.deepEqual(f.at(), [2385, 10259, 1]);
+  until("his first throw", () => threw !== null);
+  assert.equal(threw, 15);
 });
 
 test("his corpse takes his place 5 ticks after his death animation starts, and nothing is given for the kill", (t) => {
@@ -194,28 +227,34 @@ test("his corpse takes his place 5 ticks after his death animation starts, and n
   assert.equal(f.stage(), 19);
 });
 
-test("Decapitate: a hold on the player, the head after 8 ticks and stage 20", (t) => {
-  const f = toCorpse(t);
-  const [x, y] = corpse(f, CORPSE);
-  click(f, [CORPSE, x, y]);
-  until("the reach", () => f.anims.some(([, id]) => id === REACH));
-  assert.deepEqual(f.at(), [x + 1, y - 1, 1], "south-east of the corpse");
-  const from = f.anims.find(([, id]) => id === REACH)[0];
-  assert.deepEqual(f.cameras.slice(-2).map((entry) => entry.slice(1)), [
-    ["move", x + 4, y + 3, 600, 232, 100], ["move", x + 1, y + 3, 600, 2, 0],
-  ]);
-  until("the head held aloft", () => f.anims.some(([, id]) => id === HOLD_ALOFT));
-  assert.equal(f.now() - from, 4);
-  assert.deepEqual(corpse(f, CORPSE_NO_HEAD), [x, y], "the corpse lost its head");
-  assert.equal(corpse(f, CORPSE), null);
-  assert.equal(f.has(HEAD), 0);
-  until("the head", () => f.has(HEAD) === 1);
-  assert.equal(f.now() - from, 8);
-  assert.deepEqual(f.cameras.at(-1), [from + 8, "reset"]);
-  assert.equal(f.stage(), 20);
-  tick(3);
-  assert.deepEqual(f.at(), [x, y - 1, 1], "a step west");
-});
+for (const [side, column] of [["west", 0], ["east", 1]]) {
+  test(`Decapitate from the ${side}: a hold on the player, the head after 8 ticks and stage 20`, (t) => {
+    const f = toCorpse(t);
+    const [x, y] = corpse(f, CORPSE);
+    f.player.moveTo(tileFor(f, x + column, y - 3));
+    tick();
+    click(f, [CORPSE, x, y]);
+    until("the reach", () => f.anims.some(([, id]) => id === REACH));
+    const at = [x + column, y - 1, 1];
+    assert.deepEqual(f.at(), at, "south of the corpse's nearer half");
+    const from = f.anims.find(([, id]) => id === REACH)[0];
+    assert.deepEqual(f.cameras.slice(-2).map((entry) => entry.slice(1)), [
+      ["move", at[0] + 3, at[1] + 4, 600, 232, 100], ["move", at[0], at[1] + 4, 600, 2, 0],
+    ]);
+    assert.deepEqual(f.looks.at(-1).slice(1), [at[0], at[1], 90]);
+    until("the head held aloft", () => f.anims.some(([, id]) => id === HOLD_ALOFT));
+    assert.equal(f.now() - from, 4);
+    assert.deepEqual(corpse(f, CORPSE_NO_HEAD), [x, y], "the corpse lost its head");
+    assert.equal(corpse(f, CORPSE), null);
+    assert.equal(f.has(HEAD), 0);
+    until("the head", () => f.has(HEAD) === 1);
+    assert.equal(f.now() - from, 8);
+    assert.deepEqual(f.cameras.at(-1), [from + 8, "reset"]);
+    assert.equal(f.stage(), 20);
+    tick(3);
+    assert.deepEqual(f.at(), at, "no step");
+  });
+}
 
 test("a kill credited to nobody (recoil alone) leaves the corpse too", (t) => {
   const f = toFight(t);
@@ -244,8 +283,8 @@ test("back at the bridge after his death: straight to the corpse, which has a he
   click(f, NORTH_BRIDGE);
   until("the lair's copy", f.inLair);
   tick(6);
-  assert.deepEqual(f.at(), [2387, 10254, 1]);
-  assert.deepEqual(corpse(f, CORPSE), [2386, 10255], "the Wiki's map pin");
+  assert.deepEqual(f.at(), [2385, 10253, 1]);
+  assert.deepEqual(corpse(f, CORPSE), [2385, 10254], "where he died in every source; the Wiki's pin is its middle");
   assert.deepEqual(kings(f), [], "he is not fought again");
   leave(f);
 
@@ -253,20 +292,20 @@ test("back at the bridge after his death: straight to the corpse, which has a he
   owner.player.getInventory().adds(HEAD, 1);
   click(owner, NORTH_BRIDGE);
   until("the lair's copy", owner.inLair);
-  assert.deepEqual(corpse(owner, CORPSE_NO_HEAD), [2386, 10255]);
+  assert.deepEqual(corpse(owner, CORPSE_NO_HEAD), [2385, 10254]);
 
   const given = actor(t, { slain: true, stage: 20 });
   given.player.setAttribute("quest.the_fremennik_isles.head-given", 1);
   click(given, NORTH_BRIDGE);
   until("the lair's copy", given.inLair);
-  assert.deepEqual(corpse(given, CORPSE_NO_HEAD), [2386, 10255], "Mawnis has it");
+  assert.deepEqual(corpse(given, CORPSE_NO_HEAD), [2385, 10254], "Mawnis has it");
 
   // Stage 20 without the attribute: a save from before the corpse, whose head came with the kill.
   const lost = actor(t, { stage: 20 });
   click(lost, NORTH_BRIDGE);
   until("the lair's copy", lost.inLair);
   tick(6);
-  click(lost, [CORPSE, 2386, 10255]);
+  click(lost, [CORPSE, 2385, 10254]);
   until("the head again", () => lost.has(HEAD) === 1);
   assert.equal(lost.stage(), 20);
 });
@@ -296,6 +335,96 @@ test("both bridges lead out of the lair, and a King left alive starts afresh", (
   assert.deepEqual(kings(east), []);
 });
 
+test("out by a bridge: the fade at once, the real map after 2 ticks and the shortcut's jump 2 later", (t) => {
+  for (const [bridge, x, y, dx, dy] of [[NORTH_BRIDGE_SOUTH_END, 2385, 10259, 0, 1], [EAST_BRIDGE_WEST_END, 2393, 10258, 1, 0]]) {
+    const f = toFight(t);
+    f.player.moveTo(tileFor(f, x, y));
+    tick(2);
+    f.mark();
+    click(f, bridge);
+    until("the fade out", () => f.fades.length > 0);
+    const from = f.fades[0][0];
+    assert.equal(f.inLair(), true);
+    assert.equal(core.TeleportHandler.checkReqs(f.player, new core.Location(3213, 3424, 0)), false, "no teleport from a black screen");
+    tick();
+    click(f, bridge);
+    until("the real map", () => !f.inLair());
+    assert.equal(f.now() - from, 2);
+    assert.deepEqual(f.at(), [x, y, 1]);
+    until("the jump", () => f.jumps.length > 0);
+    tick(3);
+    assert.deepEqual(f.jumps, [[from + 4, x + dx, y + dy, dx * 3, dy * 3, 53, 85]]);
+    until("the far side", () => f.player.getMovementQueue().isMovementBlocked() === false && f.at().join() === [x + dx * 5, y + dy * 5, 1].join());
+    assert.deepEqual(f.fades, [[from, "out"], [from + 4, "in"]]);
+    leave(f);
+  }
+});
+
+test("killed, moved or logged out on the way out: no King, no copy and no black screen", (t) => {
+  for (const ticks of [0, 1, 2, 3]) {
+    const f = toFight(t);
+    f.player.moveTo(tileFor(f, 2385, 10259));
+    tick(2);
+    click(f, NORTH_BRIDGE_SOUTH_END);
+    until("the fade out", () => f.fades.at(-1)?.[1] === "out" && f.fades.at(-1)[0] >= f.now() - 1);
+    tick(ticks);
+    leave(f);
+    tick(3);
+    const at = f.player.getLocation();
+    assert.deepEqual([at.getX(), at.getZ()], [2385, 1], `${ticks} ticks in`);
+    assert.ok([10259, 10260, 10264].includes(at.getY()), `${ticks} ticks in: ${at.getY()}`);
+    assert.deepEqual(kings(f), []);
+
+    const moved = toFight(t);
+    moved.player.moveTo(tileFor(moved, 2385, 10259));
+    tick(2);
+    moved.mark();
+    click(moved, NORTH_BRIDGE_SOUTH_END);
+    until("the fade out", () => moved.fades.length > 0);
+    tick(ticks);
+    moved.player.moveTo(new core.Location(3213, 3424, 0));
+    tick(6);
+    assert.deepEqual([moved.player.getLocation().getX(), moved.player.getLocation().getY()], [3213, 3424], `${ticks} ticks in`);
+    assert.equal(moved.faded(), false, `${ticks} ticks in: no black screen`);
+    assert.equal(moved.player.getMovementQueue().isMovementBlocked(), false);
+    leave(moved);
+
+    const dead = toFight(t);
+    dead.player.moveTo(tileFor(dead, 2385, 10259));
+    tick(2);
+    dead.mark();
+    click(dead, NORTH_BRIDGE_SOUTH_END);
+    until("the fade out", () => dead.fades.length > 0);
+    tick(ticks);
+    dead.player.setHitpoints(0);
+    dead.player.appendDeath();
+    until("the respawn", () => dead.player.getLocation().getY() < 10000 && dead.player.getHitpoints() > 0);
+    tick(4);
+    assert.equal(dead.faded(), false, `${ticks} ticks in: the fade's overlay is closed`);
+    assert.deepEqual(kings(dead), []);
+    assert.equal(dead.player.getMovementQueue().isMovementBlocked(), false);
+  }
+});
+
+test("moved out of the copy on any tick of the crossing: they stay where that put them", (t) => {
+  const away = new core.Location(3213, 3424, 0);
+  for (let after = 0; after <= 16; after++) for (const when of ["between ticks", "by a task"]) {
+    const f = actor(t);
+    click(f, NORTH_BRIDGE);
+    until("the lair's copy", f.inLair);
+    tick(after);
+    if (when === "by a task") core.TaskManager.submit(new core.CountdownTask({}, 1, () => f.player.moveTo(away)));
+    else f.player.moveTo(away);
+    tick(5);
+    const at = f.player.getLocation(), what = `${after} ticks after the copy, ${when}`;
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3213, 3424, 0], what);
+    assert.deepEqual(kings(f), [], what);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, what);
+    assert.equal(f.faded(), false, what);
+    leave(f);
+  }
+});
+
 test("logging out, dying and teleporting each end the lair", (t) => {
   const out = toFight(t);
   leave(out);
@@ -304,10 +433,10 @@ test("logging out, dying and teleporting each end the lair", (t) => {
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], NORTH_LANDING, "saved at the bridge");
   assert.deepEqual(kings(out), []);
 
-  // Mid-walk: the runner finishes a walk at logout, which must not put them back in the copy.
+  // Mid-jump: the runner finishes a jump at logout, which must not put them back in the copy.
   const walking = actor(t);
   click(walking, NORTH_BRIDGE);
-  until("the walk over the bridge", () => walking.inLair() && walking.at()[1] < 10263);
+  until("the jump over the bridge", () => walking.inLair() && walking.at()[1] < 10263);
   leave(walking);
   tick(2);
   const saved = walking.player.getLocation();

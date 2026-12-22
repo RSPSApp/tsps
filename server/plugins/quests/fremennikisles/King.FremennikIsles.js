@@ -1,30 +1,32 @@
 /**
  * The Fremennik Isles: the bridge to the Ice Troll King's lair, his fight and his head.
  *
- * No recording holds the King (rsprox.net has no result for NPC 5822), so this follows two videos of live OSRS, measured
- * frame by frame, and the OSRS Wiki:
+ * Sources: rsprox 243/970784 (R; the whole way from the bridge to the head, as decoded tick by tick in the review of PR
+ * 9251), two videos of live OSRS measured frame by frame for what that leaves out, and the OSRS Wiki:
  * - V1: https://www.youtube.com/watch?v=lN7lmxbMYfQ (crossing 29:06-29:17, death and head 30:18-30:29);
  * - V2: https://www.youtube.com/watch?v=HcZR9PLnh_s (crossing 22:15-22:22, death and head 22:49-22:59).
  *
- * The crossing, in ticks from the arrival at the bridge's north end: +0 the screen starts to fade out; +1 the player is on the
- * bridge in a copy of the lair (its edges cut the minimap at the chunk borders); +5 the fade in; +6 they cross to the south
- * end, two tiles a tick; +9 "What was that!", the camera cuts to the King, who roars and from +10 walks four tiles north; +14 the
- * player's own camera and controls are back and he attacks. The minimap and side tabs stay up throughout.
+ * The crossing: the screen fades out at the bridge's north end, and a tick later (V1) the player is on the bridge in a copy of
+ * the lair (V1: its edges cut the minimap at the chunk borders). In ticks from the copy (R): +5 the fade in, and the same gap
+ * jump as the Agility shortcut's; +6 the step off the bridge; +9 "What was that!", the King's roar and the camera's cut to
+ * him; +10 to +13 he walks four tiles north; +14 the player's own camera and controls are back and the fade's overlay closes;
+ * +15 his first throw. The minimap and side tabs stay up throughout (V1).
  *
- * His death: the body lies for 5 ticks after the death animation starts, then the corpse loc takes its place.
- * Decapitating it, from the option: +0 the camera cuts to the player, who reaches down; +4 they hold the head up; +7 they step
- * one tile west; +8 the camera comes back and the head is in the inventory. The corpse keeps lying there without its head.
+ * His death (R, V1): the body lies for 5 ticks after the death animation starts, then the corpse loc takes its place.
+ * Decapitating it, from the option (R): +0 the camera cuts to the player, who reaches down; +4 they hold the head up; +8 the
+ * camera comes back and the head is in the inventory. The player stands still beside the corpse, south of whichever half is
+ * nearer: the west one in R, the east one in V2, each with the camera the same way off. The corpse stays, without its head.
  *
- * Both cameras were solved from V2's ground pattern against the cache's map (whole tiles, about 1 px off at 1080p): each keeps
- * drifting at a steady pace, 1 unit a client cycle in the King's shot and 2 in the head's.
+ * Leaving by a bridge (R): the screen fades out at once, +2 the real map, +4 the shortcut's jump over the real bridge.
  *
  * Wiki (The Fremennik Isles): "The 10 ice trolls and Ice Troll King do not need to be defeated again; returning to the lair
- * will transport the player directly to the Troll King's corpse", and a lost head "can be recovered" from it. The corpse's tile
- * is its page's map pin. King of the Trolls plays "during the battle".
+ * will transport the player directly to the Troll King's corpse", and a lost head "can be recovered" from it. King of the
+ * Trolls plays "during the battle"; R has no track of its own for the fight.
  *
- * Ours, for want of a source: leaving by a bridge ends the copy (a King left alive starts afresh), the return to the corpse
- * uses the crossing's fade, a head in the bank does not count as lost, and a corpse whose south side is walled off lies on the
- * Wiki's tile instead.
+ * Ours, for want of a source: a King left alive starts afresh; the return to the corpse uses the crossing's fade, and the
+ * corpse lies where he did in R, V1 and V2 (the Wiki's pin, 2386,10255, is the middle of that 2 x 2 body); a corpse whose
+ * south side is walled off lies there too; the fade in on the way out comes with the jump, as on the way in; and a head in the
+ * bank does not count as lost.
  */
 const { createQuestScenes } = require("../QuestScenes");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -37,7 +39,10 @@ const NORTH_LANDING = [2385, 10264, PLANE];
 const NORTH_LAIR_SIDE = [2385, 10259, PLANE];
 const EAST_LAIR_SIDE = [2393, 10258, PLANE];
 const BRIDGE_TOP = [2385, 10263, PLANE];
-const BRIDGE_WALK = [10262, 10261, 10260, 10259];
+const BRIDGE_END = [2385, 10260, PLANE];
+/** The gap jump of the bridges' Agility shortcuts (agility-shortcuts.json, rsprox 3026). */
+const JUMP = { anim: 3067, delay: 20, speed: [53, 85], dir: "south" };
+const JUMP_SOUND = { sound: 2465, delay: 20 };
 
 /** The copy's 4 x 3 chunks: V1's minimap ends at x 2399 and y 10263. */
 const INSTANCE = { sourceChunk: [296, 1280], size: [4, 3] };
@@ -45,29 +50,32 @@ const BOUNDS = [[2368, 2399, 10240, 10263, PLANE]];
 
 const KING_START = [2385, 10250, PLANE];
 const KING_ADVANCE = [2385, 10254, PLANE];
-/** Heights are over the tile's ground; looking this far down asks for the client's lowest pitch, as filmed. */
-const KING_CAMERA = { from: [2385, 10258, 540], to: [2385, 10256, 540], look: [2385, 10244, 0], pace: 1 };
+const KING_CAMERA = { from: [2385, 10258, 550], to: [2385, 10253, 550], look: [2385, 10252, 300], pace: 1 };
 /** From the player's tile beside the corpse, which it keeps in view as it moves west. */
-const HEAD_CAMERA = { from: [3, 4, 600], to: [0, 4, 600], look: [0, 0, 100], pace: 2 };
-/** The Wiki's corpse pin; where he lies when the player comes back. */
-const CORPSE_TILE = [2386, 10255];
+const HEAD_CAMERA = { from: [3, 4, 600], to: [0, 4, 600], look: [0, 0, 90], pace: 2 };
+/** The corpse's south-west tile when the player comes back. */
+const CORPSE_TILE = [KING_ADVANCE[0], KING_ADVANCE[1]];
 
 const CORPSE = 21622; // fris_troll_king_dead_head
 const CORPSE_NO_HEAD = 21623; // fris_troll_king_dead_nohead
 const SEQ = { reach: 5776, holdAloft: 5777 }; // fris_human_dead_king_reach, _hold_aloft
 const MUSIC = 226; // King of the Trolls
 
-/** Ticks from the arrival at the bridge. */
-const CROSSING = { copy: 1, fadeIn: 5, walk: 6, king: 9, advance: 10, fight: 14 };
+/** Ticks from the fade out to the copy. */
+const COPY_DELAY = 1;
+/** Ticks from the copy. */
+const CROSSING = { fadeIn: 5, king: 9, advance: 10, fight: 14, firstThrow: 15 };
 /** Ticks from Decapitate. */
-const BEHEADING = { holdAloft: 4, stepWest: 7, done: 8 };
+const BEHEADING = { holdAloft: 4, done: 8 };
+/** Ticks from the click on a bridge in the copy; the shortcut steps onto the bridge a tick before its jump. */
+const LEAVING = { map: 2, shortcut: 3 };
 
 const KING_SLAIN_ATTRIBUTE = "quest.the_fremennik_isles.king-slain";
 
 module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTakenHead, ownsHead, onHeadTaken, headId }) {
   const { Animation, Location, MapObjects, NpcIdentifiers, RegionManager } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:lair-exit" });
-  /** Players between the bridge and the copy. */
+  /** Players between the real bridge and the copy, either way. */
   const crossing = new WeakSet();
   api.persistAttribute(KING_SLAIN_ATTRIBUTE);
   ObstacleRunner.init(api);
@@ -75,11 +83,19 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
   // The stage alone tells it for a player who was given the head before there was a corpse.
   const slain = (player) => Number(player.getAttribute(KING_SLAIN_ATTRIBUTE)) === 1 || hasTakenHead(player);
   const held = (player, on) => player.getMovementQueue().reset().setBlockMovement(on);
-  const scripted = (scene) => scene.phase === "crossing" || scene.phase === "beheading";
+  const inTransit = (scene) => scene.phase === "crossing" || scene.outward === true;
+  const scripted = (scene) => inTransit(scene) || scene.phase === "beheading";
 
   function onEnd(player, scene, logout) {
-    // Cut short (an admin teleport): the fade's overlay would otherwise stay up.
+    // Cut short (an admin teleport, a death): the fade's overlay would otherwise stay up.
     if (!logout && scripted(scene)) scenes.closeFade(player);
+  }
+
+  /** A step of the scene. Tasks run before the area sees that something else has moved the player out of the copy. */
+  function at(scene, ticks, run) {
+    scenes.later(scene, ticks, () => {
+      if (scene.area?.contains(scene.owner.getLocation())) run();
+    });
   }
 
   /** Cuts to `from`, then drifts to `to`, `pace` units a client cycle. */
@@ -100,11 +116,11 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
     return {
       beforeEnd() {
         noteDeath(player, sceneOf());
-        // A walk or knockback left running would be finished by the logout's hook, after the scene has moved the player
+        // A jump or knockback left running would be finished by the logout's hook, after the scene has moved the player
         // out, and save them inside the copy.
         ObstacleRunner.completeNow(player);
       },
-      canAttack: () => (sceneOf()?.phase === "crossing" ? false : null),
+      canAttack: () => (inTransit(sceneOf()) ? false : null),
       canTeleport: () => (scripted(sceneOf()) ? false : null),
       npcAggression: () => null,
       get musicTrack() { return sceneOf()?.king ? MUSIC : null; },
@@ -149,72 +165,98 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
     held(player, true);
     player.getCombat().reset();
     scenes.fade(player, true);
-    scenes.later(player, CROSSING.copy, () => {
+    scenes.later(player, COPY_DELAY, () => {
       crossing.delete(player);
-      if (atBridge(player)) return openLair(player);
-      // Killed by a troll, or already teleporting, on the tick between.
-      held(player, false);
-      scenes.closeFade(player);
+      if (stillAt(player, NORTH_LANDING)) openLair(player);
+      else letGo(player);
     });
   }
 
-  const atBridge = (player) => player.getHitpoints() > 0
-    && player.getLocation().getDistance(new Location(...NORTH_LANDING)) <= 2;
+  const stillAt = (player, tile) => player.getHitpoints() > 0
+    && player.getLocation().getDistance(new Location(...tile)) <= 2;
+
+  /** Killed by a troll, or already teleporting, on a tick between the real map and the copy. */
+  function letGo(player) {
+    held(player, false);
+    scenes.closeFade(player);
+  }
 
   function openLair(player) {
     const returning = slain(player);
     const [x, y] = CORPSE_TILE;
     const scene = scenes.open(player, "Ice Troll King's lair", BOUNDS, rules(player), {
-      instance: INSTANCE, at: returning ? [x + 1, y - 1, PLANE] : BRIDGE_TOP, exit: NORTH_LANDING,
+      instance: INSTANCE, at: returning ? [x, y - 1, PLANE] : BRIDGE_TOP, exit: NORTH_LANDING,
     });
     scene.phase = "crossing";
     held(player, true);
-    const at = (tick, run) => scenes.later(scene, tick - CROSSING.copy, run);
-    at(CROSSING.fadeIn, () => scenes.fade(player, false));
     if (returning) {
       layCorpse(scene, CORPSE_TILE);
-      at(CROSSING.fadeIn, () => {
+      at(scene, CROSSING.fadeIn, () => {
+        scenes.fade(player, false);
         scene.phase = "slain";
         held(player, false);
       });
       return;
     }
-    at(CROSSING.walk, () => ObstacleRunner.run({ player }, [{
-      walk: BRIDGE_WALK.map((row) => {
-        const tile = scenes.tileFor(scene, [NORTH_LAIR_SIDE[0], row, PLANE]);
-        return [tile.getX(), tile.getY()];
-      }),
-      tilesPerTick: 2,
-    }], { onFinish: () => { if (scenes.get(player) === scene && scene.phase === "crossing") held(player, true); } }));
-    at(CROSSING.king, () => {
+    at(scene, CROSSING.fadeIn, () => {
+      ObstacleRunner.sendFade(player, false);
+      const tile = (source) => {
+        const to = scenes.tileFor(scene, source);
+        return [to.getX(), to.getY()];
+      };
+      // The player's tile is the far end's from the jump's first tick on, as live sends it.
+      ObstacleRunner.run({ player }, [
+        JUMP_SOUND,
+        { ...JUMP, move: tile(BRIDGE_END), ticks: 0 },
+        { tele: tile(BRIDGE_END), preserveForceMovement: true },
+        { wait: 1 },
+        { walk: [tile(NORTH_LAIR_SIDE)] },
+      ], { keepAnimation: true, onFinish: () => { if (scenes.get(player) === scene && scene.phase === "crossing") held(player, true); } });
+    });
+    at(scene, CROSSING.king, () => {
       player.forceChat("What was that!");
       scene.king = scenes.actor(scene, NpcIdentifiers.ICE_TROLL_KING, KING_START, [KING_START[0], KING_START[1] - 1]);
       if (!scene.king) return scenes.end(player, false);
       drift(player, KING_CAMERA);
       scene.king.forceChat("Gruurg!");
     });
-    at(CROSSING.advance, () => scenes.walk(scene.king, KING_ADVANCE));
-    at(CROSSING.fight, () => {
+    at(scene, CROSSING.advance, () => scenes.walk(scene.king, KING_ADVANCE));
+    at(scene, CROSSING.fight, () => {
       player.getPacketSender().sendCameraReset();
+      scenes.closeFade(player);
       held(player, false);
       scene.phase = "fight";
-      scene.king.getCombat().attack(player);
     });
+    at(scene, CROSSING.firstThrow, () => scene.king?.getCombat().attack(player));
   }
 
   /** The copy ends on the real tile and the player crosses the real bridge by its Agility shortcut. */
   function leaveBy(scene, { objectId, location, definition, clickType, option }) {
     const player = scene.owner;
-    const at = scenes.toSource(player, new Location(location.x, location.y, location.z));
-    scenes.end(player, false);
+    const bridge = scenes.toSource(player, new Location(location.x, location.y, location.z));
+    // The click runs before the area's process has seen a King dying since the last tick.
+    noteDeath(player, scene);
+    scene.outward = true;
     held(player, true);
-    scenes.later(player, 1, () => {
-      held(player, false);
-      const object = MapObjects.get(objectId, at, null);
-      if (!object || player.getHitpoints() <= 0) return;
-      api.emitObjectInteraction({
-        player, object, definition, objectId, clickType, option, handled: false,
-        location: { x: at.getX(), y: at.getY(), z: at.getZ() },
+    player.getCombat().reset();
+    scenes.fade(player, true);
+    at(scene, LEAVING.map, () => {
+      scene.outward = false;
+      scenes.end(player, false);
+      held(player, true);
+      crossing.add(player);
+      const from = player.getLocation().clone();
+      scenes.later(player, LEAVING.shortcut - LEAVING.map, () => {
+        crossing.delete(player);
+        const object = MapObjects.get(objectId, bridge, null);
+        if (!object || !stillAt(player, [from.getX(), from.getY(), from.getZ()])) return letGo(player);
+        held(player, false);
+        api.emitObjectInteraction({
+          player, object, definition, objectId, clickType, option, handled: false,
+          location: { x: bridge.getX(), y: bridge.getY(), z: bridge.getZ() },
+        });
+        // With the jump.
+        scenes.later(player, 1, () => scenes.fade(player, false));
       });
     });
   }
@@ -227,9 +269,7 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
     let tile = null;
     if (NORTH_BRIDGE.has(objectId)) tile = NORTH_LAIR_SIDE;
     else if (EAST_BRIDGE.has(objectId)) tile = EAST_LAIR_SIDE;
-    else if (objectId === CORPSE && standable(scene, scene.corpse[0] + 1, scene.corpse[1] - 1)) {
-      tile = [scene.corpse[0] + 1, scene.corpse[1] - 1, PLANE];
-    }
+    else if (objectId === CORPSE) tile = besideCorpse(scene, player);
     if (!tile) return;
     const to = scenes.tileFor(scene, tile);
     event.destination = { x: to.getX(), y: to.getY(), z: to.getZ() };
@@ -237,6 +277,14 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
 
   function standable(scene, x, y) {
     return !RegionManager.blocked(scenes.tileFor(scene, [x, y, PLANE]), scene.area);
+  }
+
+  /** The tile south of the corpse's half that is nearer to the player; null when neither can be stood on. */
+  function besideCorpse(scene, player) {
+    const [x, y] = scene.corpse;
+    const from = scenes.toSource(player).getX();
+    const halves = (from > x ? [x + 1, x] : [x, x + 1]).filter((half) => standable(scene, half, y - 1));
+    return halves.length > 0 ? [halves[0], y - 1, PLANE] : null;
   }
 
   function layCorpse(scene, [x, y]) {
@@ -275,23 +323,18 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
     }
     scene.phase = "beheading";
     held(player, true);
-    const [x, y] = scene.corpse;
-    scenes.face(player, [scenes.toSource(player).getX(), y]);
-    const beside = ([dx, dy, height]) => [x + 1 + dx, y - 1 + dy, height];
+    const tile = scenes.toSource(player);
+    scenes.face(player, [tile.getX(), scene.corpse[1]]);
+    const beside = ([dx, dy, height]) => [tile.getX() + dx, tile.getY() + dy, height];
     drift(player, {
       from: beside(HEAD_CAMERA.from), to: beside(HEAD_CAMERA.to), look: beside(HEAD_CAMERA.look), pace: HEAD_CAMERA.pace,
     });
     player.performAnimation(new Animation(SEQ.reach));
-    scenes.later(scene, BEHEADING.holdAloft, () => {
+    at(scene, BEHEADING.holdAloft, () => {
       showCorpse(scene, false);
       player.performAnimation(new Animation(SEQ.holdAloft));
     });
-    scenes.later(scene, BEHEADING.stepWest, () => {
-      if (scenes.toSource(player).getX() <= x || !standable(scene, x, y - 1)) return;
-      const to = scenes.tileFor(scene, [x, y - 1, PLANE]);
-      ObstacleRunner.run({ player }, [{ walk: [[to.getX(), to.getY()]] }]);
-    });
-    scenes.later(scene, BEHEADING.done, () => {
+    at(scene, BEHEADING.done, () => {
       scene.phase = "slain";
       player.getPacketSender().sendCameraReset();
       held(player, false);

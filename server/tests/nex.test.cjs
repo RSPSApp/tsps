@@ -186,6 +186,36 @@ test("loot: the uniques keep the Wiki's 1/43 a kill, by share, with the MVP's 10
   }
 });
 
+test("loot: Leagues V triples the Nihil shards, and nothing else; other leagues do not", () => {
+  const SHARD = 26231, KILLS = 4000;
+  const ranges = (league) => {
+    const seen = new Map();
+    const emit = fakeApi.emitCustomEvent;
+    const players = [0, 1].map(() => ({ isPlayer: () => true }));
+    const random = seeded(3);
+    fakeApi.emitCustomEvent = (name, query) => { if (name === "league:profile") query.league = league; };
+    try {
+      for (let i = 0; i < KILLS; i++) {
+        const [mvp, other] = Loot.rollLoot(new Map([[players[0], 510], [players[1], 490]]), players, random).map(({ drops }) => drops);
+        mvp.forEach(({ itemId, amount }, j) => {
+          const [low, high] = seen.get(itemId) ?? [Infinity, 0];
+          const total = amount + other[j].amount;
+          seen.set(itemId, [Math.min(low, total), Math.max(high, total)]);
+        });
+      }
+    } finally {
+      fakeApi.emitCustomEvent = emit;
+    }
+    return seen;
+  };
+  const ordinary = ranges(null), echoes = ranges(5);
+  // rsprox 227/910540 and 910554: pairs' kills gave 251 to 297.
+  assert.ok(echoes.get(SHARD)[0] <= 251 && echoes.get(SHARD)[1] >= 297, String(echoes.get(SHARD)));
+  assert.ok(ordinary.get(SHARD)[1] <= 101, String(ordinary.get(SHARD)));
+  assert.deepEqual(ranges(6).get(SHARD), ordinary.get(SHARD), "Demonic Pacts: no number is known");
+  for (const [id, range] of ordinary) if (id !== SHARD) assert.deepEqual(echoes.get(id), range, String(id));
+});
+
 /** A fight without the engine: the parts act() and the phase rules use. */
 function bareFight() {
   const fight = Object.create(Fight.prototype);

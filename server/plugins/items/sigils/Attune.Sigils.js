@@ -53,7 +53,9 @@ function attune(event) {
   if (blocked(player, "attune")) return true;
   const attuned = Common.attunedSigils(player, core);
   if (attuned.includes(sigil)) {
-    player.sendMessage("You already have this sigil attuned. Use it on your Deadman's skull to sell it back.");
+    // Only the iterations with the Skull Store hand out the skull.
+    const store = require("../../modes/deadman/Common.DeadmanMode").includes("Skull", api);
+    player.sendMessage(`You already have this sigil attuned.${store ? " Use it on your Deadman's skull to sell it back." : ""}`);
     return true;
   }
   const clash = conflictingSigil(sigil, attuned);

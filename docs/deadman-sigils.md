@@ -4,7 +4,7 @@ The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only.
 
 Status: attuning, unlocking, unattuning, death handling and the drops are in the Sigils plugin; the skull and Skull Store are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the passive effects are under "Built effects". The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
 
-The Wiki has the skull, the store and Skull Points only in the seasonal Deadman: Annihilation; having them on the permanent world is **(ours)**, as the sigils there are. A duplicate from this server's monster drops sells for its full store price, so drops are a further source of points (ours).
+The Wiki has the skull, the store and Skull Points only in the seasonal Deadman: Annihilation; having them on the permanent world is **(ours)**, as the sigils there are. `DeadmanMode:iteration` loads them on `permanent` and `annihilation` only; on Reborn, Apocalypse and Armageddon duplicates can't be sold. A duplicate from this server's monster drops sells for its full store price, so drops are a further source of points (ours).
 
 ## How they work
 

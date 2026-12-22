@@ -224,7 +224,7 @@ The buttons: Claim & Leave 14, Descend 23, Leave 16, Take-all 17, Bank-all 26.
 - **Claim & Leave** first asks "Are you sure you want to claim your loot?" ("Claiming your loot early will forfeit your run…", Cancel / Confirm) in the popup overlay 289 (slot 4) filled by script 4212; the answer comes back as a count (`resume_p_countdialog`: 1 Confirm, 0 Cancel), as in all 6 recorded claims (235/03340, 235/03342, 234/03285, 237/01164). Confirm sends script 7928 [1] and moves the loot to the claiming view (7927 with 1 as its second argument): Take-all, Bank-all, then Leave walks out to the lobby. Cancel leaves the screen as it was.
 - **Descend with a unique waiting** asks "Are you sure you want to risk your loot?" ("Your loot contains <the unique>! Are you sure you want to descend further?", Cancel / Descend) in the same popup; Descend jumps, Cancel stays.
 - **Leaving without claiming** (Exit, teleport, logout) leaves the loot in the lobby's chest (50938, Look-inside). The chest uses the same screen (7927 with 1 as its third argument).
-- **Dying after descending** loses the run's loot (Wiki).
+- **Any death in a run**, at a burrow hole too, loses the run's loot (Wiki: "The delve level is reset to 1, and all drops from that run are lost.").
 
 ## The scoreboard
 

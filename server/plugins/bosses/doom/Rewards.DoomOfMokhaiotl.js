@@ -13,7 +13,7 @@
  * "You jump further into the burrow...".
  * Wiki: Investigate shows the rewards so far, to claim and leave or to risk by descending,
  * with a warning when a unique is waiting; leaving without claiming leaves the loot in the
- * chest across from the scoreboard (50938); dying after descending loses it.
+ * chest across from the scoreboard (50938); any death in the run loses it.
  * Claim & Leave, and Descend with a unique in the loot, first ask in the screen's popup (every
  * recorded click: 14 claims, 12 risky descents in 235/03340, 03342, 03343): interface 289
  * (popupoverlay) as an overlay in 919:4, script 4212 with "Title|Body|Cancel|Confirm" and that

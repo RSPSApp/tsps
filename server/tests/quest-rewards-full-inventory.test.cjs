@@ -149,7 +149,7 @@ test("Hazeel Cult's 2,000 coins land under a player with a full inventory when C
 test("Roving Elves' replacement enchanted seed lands under a player with a full inventory", (t) => {
   const f = packed(t);
   const { PluginManager } = require("../dist/plugins/PluginManager");
-  PluginManager.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.ISLWYN, stepId: "yqMnm8", kind: "action" });
+  PluginManager.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: core.NpcIdentifiers.ELUNED, stepId: "yqMnm8", kind: "action" });
   assert.equal(droppedAmount(f, I.CONSECRATION_SEED_2), 1, "the seed is not lost");
   assert.equal(f.p.getInventory().getAmount(I.CONSECRATION_SEED_2), 0);
 });

@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/combat-achievement-line-order.test.cjs
 // A kill's lines in live's order: the boss's own (kill count, fight duration), then the Combat Achievements it finished,
-// then its loot, and the tier unlock a tick later. On the real core with every plugin loaded: real players, NPCs and
+// then its loot, and the tier unlock a tick later; the bosses with another recorded order are named below. On the real core with every plugin loaded: real players, NPCs and
 // boss fights, the death sent through the real dispatch. From rsprox 227/910596 tick 2649 (Vorkath), 227/910663 tick 799
-// (Phantom Muspah), 241/911391 tick 1219 (Brutus), 227/910654 tick 8168 (Duke Sucellus), 3285 tick 18400 (Vardorvis), 227/910264 ticks 5210-5211.
+// (Phantom Muspah), 241/911391 tick 1219 (Brutus), 227/910654 tick 8168 (Duke Sucellus), 3285 tick 18400 (Vardorvis), 227/910541
+// tick 2184 and 910376 tick 13266 (Nex), 231/911269 tick 7267 (Royal Titans), 234/03274 tick 7044 (the Hueycoatl), 227/910264 ticks 5210-5211.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -77,6 +78,9 @@ function lines(player) {
     if (/kill count is/.test(line)) return "count";
     if (/Fight duration/.test(line)) return "duration";
     if (/Combat Achievement tasks to unlock (\w+) Tier/.test(line)) return "tier";
+    if (/^You are eligible to take loot from/.test(line)) return "eligible";
+    if (/The Hueycoatl dropped: /.test(line)) return "dropped";
+    if (/^You were the MVP/.test(line)) return "mvp";
     return line === "loot" ? line : null;
   }).filter(Boolean);
 }
@@ -263,17 +267,64 @@ test("one death inside another, and a plugin that throws: nothing is lost and no
 /** A fight that ends by its own clock rather than in the death's dispatch, reduced to what its real won() reads. */
 const endedFight = (Fight, fields) => Object.assign(Object.create(Fight.prototype), { boss: null, owed: null, ...fields });
 
-test("Nex: the count, the duration, the tasks, then the loot", (t) => {
-  const player = character(t);
+test("Nex: the count, the duration, the loot and the MVP line, then every task, for each player", (t) => {
+  const player = character(t), other = character(t);
   const { Fight } = require("../plugins/bosses/nex/Fight.Nex");
   endedFight(Fight, {
-    endTick: 400, contribution: new Map([[player, 3400]]), musicPlayers: new Set(), deaths: 1, startPlayers: 4,
-    arena: { area: null, private: false, inChamber: () => true }, players: () => [player], finish() {},
+    endTick: 400, contribution: new Map([[player, 2400], [other, 1000]]), musicPlayers: new Set(), deaths: 1, startPlayers: 4,
+    arena: { area: null, private: false, inChamber: () => true }, players: () => [player, other], finish() {},
     record: { siphonHealed: false, hitBy: new Map([[player, new Set(["containment", "dash", "smash"])]]), coughing: new Set() },
   }).won(player.getLocation().clone());
-  assert.deepEqual(lines(player), ["count", "duration", "Nex Veteran", "A siphon will solve this", "loot"]);
+  assert.deepEqual(lines(player), ["count", "duration", "loot", "mvp", "A siphon will solve this", "Nex Veteran"]);
+  assert.deepEqual(lines(other), ["count", "duration", "loot", "A siphon will solve this", "Nex Veteran"]);
+  // Nothing is held past the kill.
+  PM.emitCustomEvent("combat-achievements:complete", { player, task: "Barrows Champion" });
+  assert.equal(lines(player).at(-1), "Barrows Champion");
 });
 
+test("the Royal Titans: the tasks before \"You are eligible to take loot from ...\", for both players", (t) => {
+  const Area = require("../plugins/bosses/royaltitans/Area.RoyalTitans");
+  const pair = [character(t), character(t)];
+  const session = {
+    area: { isDestroyed: () => false, add() {}, remove() {}, getPlayers: () => pair },
+    owner: pair[0], players: pair, branda: null, eldric: null, spawnedAt: 0, over: false, respawnAt: 0,
+    claimedBy: null, corpses: [], rows: new Set(), minions: new Set(), staticLocs: [], tileLocs: new Map(), pendingRows: [],
+  };
+  Area.spawnEncounter(session);
+  const titans = [session.branda, session.eldric];
+  for (const npc of titans) {
+    const queue = World.getAddNPCQueue();
+    if (queue.includes(npc)) queue.splice(queue.indexOf(npc), 1);
+    World.getNpcs().add(npc);
+    t.after(() => World.getNpcs().remove(npc));
+  }
+  for (const player of pair) {
+    player.setLocation(session.branda.getLocation().clone());
+    setKills(player, "Royal Titans", 9);
+    player.setAttribute("royal-titans:kills", 9);
+  }
+  for (const npc of titans) die(npc, pair[0], pair);
+  for (const player of pair) {
+    const order = lines(player).filter((line) => line !== "loot");
+    assert.deepEqual(order.slice(0, 2), ["count", "duration"]);
+    assert.ok(order.length > 3, order.join(", "));
+    assert.equal(order.indexOf("eligible"), order.length - 1, order.join(", "));
+  }
+});
+
+test("the Hueycoatl: the count, the duration and the drop line before the tasks, and without a share the tasks still come", (t) => {
+  const { killed } = require("../plugins/bosses/hueycoatl/Kills.Hueycoatl");
+  const share = character(t), none = character(t);
+  const head = boss(require("../plugins/bosses/hueycoatl/Shared.Hueycoatl").NPC.HEAD, share);
+  const part = (amount) => ({ body: amount, head: amount, tail: amount });
+  const fight = { head, spawnedAt: cycle - 200, joinedAt: new Map(), damage: new Map([[share, part(1300)], [none, part(1)]]) };
+  killed({ fight, area: null, arenaPlayers: () => [share, none], tile: () => share.getLocation().clone(), graphic() {} });
+  const order = lines(share);
+  assert.deepEqual(order.filter((line, i) => order.indexOf(line) === i).slice(0, 4), ["count", "duration", "loot", "dropped"]);
+  assert.ok(order.lastIndexOf("dropped") < order.indexOf("Hueycoatl Champion"), order.join(", "));
+  assert.ok(order.includes("Hueycoatl Speed-Trialist"));
+  assert.deepEqual(lines(none).slice(0, 3), ["count", "duration", "Hueycoatl Champion"]);
+});
 test("the Nightmare: the count, the duration, the tasks, then the loot", (t) => {
   const player = character(t);
   const { Fight } = require("../plugins/bosses/nightmare/Fight.Nightmare");

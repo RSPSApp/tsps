@@ -652,7 +652,20 @@ class Fight {
     this.rewarded = players;
     this.stage = "ended";
     if (this.boss?.isRegistered?.()) Common.api.removeNpc(this.boss);
-    const here = players.filter((player) => !Common.away(player));
+    // Everyone's count, duration, loot and MVP line, then the tasks (rsprox 227/910541 tick 2184, 910376 tick 13266).
+    Common.api.emitCustomEvent("combat-achievements:hold", {});
+    try {
+      this.reward(players, centre, ticks);
+    } finally {
+      Common.api.emitCustomEvent("combat-achievements:release", {});
+    }
+    this.finish(true);
+  }
+
+  /** Each payee's tasks, kill count, duration and share of the loot. */
+  reward(players, centre, ticks) {
+    // Her fight's tasks are told before the ones the count finishes (910376).
+    require("./CombatAchievements.Nex").judge(this, players.filter((player) => !Common.away(player)), ticks);
     for (const player of players) {
       if (Common.away(player)) {
         this.countAway(player, ticks);
@@ -661,8 +674,6 @@ class Fight {
       this.count(player, ticks, players.length);
       if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
-    // The fight's tasks are told before the loot (rsprox 227/910541 tick 2184).
-    require("./CombatAchievements.Nex").judge(this, here, ticks);
     // Under her for those in her chamber (one lying dead there included); where they can reach it for one who has gone
     // or is on their way out of the world (Common.lootSpot).
     const { area } = this.arena;
@@ -671,7 +682,6 @@ class Fight {
       this.arena.inChamber(player.getLocation()) && (!area || area.hasMember(player)));
     require("./Loot.Nex").reward(this, players, centre, (player) => Common.lootSpot(player, area,
       { inside: inChamber(player), here: centre, logoutTile: Common.data.prison.entryRoom }));
-    this.finish(true);
   }
 
   /** The tick "Fill my soul with smoke!" began the fight (the kill's timer). */
@@ -694,7 +704,7 @@ class Fight {
     const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
     player.setAttribute(Common.KILLS_ATTRIBUTE, own);
     player.getPacketSender().sendConfig(varps.kills, own);
-    // The count, then the duration, then any task the count finishes (rsprox 227/910541 tick 2184).
+    // The duration with the count: any task the count finishes comes after both.
     const announce = (kills) => {
       sendBossKillCount(player, kill.count.replace("[n]", kills));
       const best = Common.count(player, Common.BEST_ATTRIBUTE);

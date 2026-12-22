@@ -168,7 +168,7 @@ A cast every 5 ticks with seq 1979, max 29, only once called (captured; the Wiki
 | 1 | Seq 9184. |
 | 4 | Map animation 2013 at her centre, projectiles 2012 to the ring 2 tiles out (angle 32, 16-28 cycles) with map animations 2014 where they land, sounds 5236 (delay 60) and 5241 (delay 90). |
 | 5 | The HUD fades out (and clears four ticks later, BossHud). |
-| 7 | Up to 50 to anyone in the 5x5 around her (Wiki), she is gone, the barrier back to 2. "Your Nex kill count is: N.", "Fight duration: m:ss. Personal best: m:ss" (or "(new personal best)"), the loot under her, "You were the MVP for this fight!". Varp 3269 (`total_nex_kills`). Music silent (147). |
+| 7 | Up to 50 to anyone in the 5x5 around her (Wiki), she is gone, the barrier back to 2. "Your Nex kill count is: N.", "Fight duration: m:ss. Personal best: m:ss" (or "(new personal best)"), the loot under her, "You were the MVP for this fight!", then the Combat Achievements the kill finishes. Varp 3269 (`total_nex_kills`). Music silent (147). |
 
 **HUD:** BossHud (`boss-hud:*`) for everyone in the arena from "AT LAST!", npc id following her form (11279, 11278, 11280, 11281); BossHud's default colours are hers (25600/576/800, captured).
 

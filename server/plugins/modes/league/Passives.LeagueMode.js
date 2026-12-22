@@ -93,6 +93,13 @@ function coxUniqueWeights(request) {
   if (rule) Object.assign(request.weights, rule.weights);
 }
 
+/** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
+function forestryEventOdds(request) {
+  const type = request?.player ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).forestry;
+  if (rule) request.multiplier *= rule.multiplier;
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
@@ -279,6 +286,7 @@ module.exports = function attach(api) {
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
+  api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);

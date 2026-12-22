@@ -258,3 +258,29 @@ test("Theatre of Blood, a failed raid and a partner who is not among the dead: t
   whipAtFeet(b);
   assert.equal(places(a, RAIDS["Theatre of Blood"].chest()).chest[SWORD], 1);
 });
+
+for (const holder of ["the dead player", "the living partner"]) {
+  test(`Theatre of Blood, a failed raid with the Dawnbringer on offer from ${holder}, packs full: it stays behind`, (t) => {
+    const Raid = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+    const { members: [dead, living] } = RAIDS["Theatre of Blood"].start(t, 2);
+    for (const f of [dead, living]) f.player.getInventory().resetItems();
+    living.player.moveTo(dead.player.getLocation().clone());
+    h.ticks(dead, 1);
+    const staff = (f) => (f === (holder === "the dead player" ? dead : living) ? [[DAWNBRINGER, 1]] : []);
+    const offers = [[dead, [[SWORD, 1], ...staff(dead)]], [living, [[WHIP, 1], ...staff(living)]]];
+    for (const [f, items] of offers) give(f, items);
+    trade(dead, living, offers[0][1]);
+    const inventory = living.player.getInventory();
+    for (const [id] of offers[1][1]) living.player.getTrading().handleItem(id, 1, inventory.getSlotForItemId(id), inventory, living.player.getTrading().getContainer());
+    assert.equal(living.player.getTrading().getContainer().getValidItems().length, offers[1][1].length);
+    const added = fill(dead);
+    fill(living);
+    const theatre = Raid.raidOf(dead.player);
+    theatre.member(dead.player).jailed = true;
+    theatre.fail();
+    for (const f of [dead, living]) h.ticks(f, 8);
+    whipAtFeet(living); // Nothing else of theirs lies anywhere.
+    assert.equal(living.player.getInventory().getAmount(DAWNBRINGER), 0);
+    settled(dead, RAIDS["Theatre of Blood"].chest(), [[SWORD, 1], ...added], 0);
+  });
+}

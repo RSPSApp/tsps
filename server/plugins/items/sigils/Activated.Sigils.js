@@ -19,12 +19,14 @@ const seconds = (count) => Math.ceil(count * TICK_SECONDS);
 let clock = () => 0;
 const RECOIL = 4;
 const CHEAPER = 10;
-/** player -> { key: { until, ready } } (game ticks). */
-const state = new WeakMap();
+/** username -> { key: { until, ready } } (game ticks): a relog keeps the cooldown.
+ * ponytail: in memory, a server restart forgets it; persist on the player if that matters. */
+const state = new Map();
 
 function slot(player, key) {
-  if (!state.has(player)) state.set(player, {});
-  const all = state.get(player);
+  const name = player.getUsername();
+  if (!state.has(name)) state.set(name, {});
+  const all = state.get(name);
   return (all[key] ??= { until: 0, ready: 0 });
 }
 const active = (player, key, now = clock()) => slot(player, key).until > now;
@@ -39,7 +41,8 @@ module.exports = function attach(api) {
   const core = api.core;
   clock = () => core.World.getProcessCycle();
   const { attunedSigils } = require("./Common.Sigils");
-  const worn = (player, name) => attunedSigils(player, core).some((entry) => entry.name === name);
+  // These three "must be carried in the inventory to be used" (Wiki), unlike the passive sigils.
+  const worn = (player, name) => attunedSigils(player, core).some((entry) => entry.name === name && player.getInventory().contains(entry.attuned));
   const itemName = (itemId) => core.CacheDefinitions.getItem(itemId).name;
 
   function activate({ player, itemId }) {
@@ -75,12 +78,16 @@ module.exports = function attach(api) {
     if (request.phase === "drain") end(player, "specialised");
   });
 
-  // The next special attack lands; the roll that uses it consumes it.
+  // The next special attack lands, every hit of it; the swing that used it consumes it.
+  const swinging = new WeakSet();
   api.onCombatHitRoll((roll) => {
     const player = roll.attacker;
     if (!player?.isPlayer?.() || !player.isSpecialActivated?.() || !worn(player, "Sigil of Finality") || !active(player, "finality")) return;
     roll.forceAccurate = true;
-    end(player, "finality");
+    swinging.add(player);
+  });
+  api.onCustomEvent("combat:attack-finished", ({ attacker }) => {
+    if (swinging.delete(attacker)) end(attacker, "finality");
   });
 
   // Porcupine: 4 back at the attacker of each hit taken that lands.
@@ -88,7 +95,7 @@ module.exports = function attach(api) {
     const target = event.target;
     if (!target?.isPlayer?.() || !event.attacker || event.damage.getDamage() <= 0 || !worn(target, "Sigil of the Porcupine") || !active(target, "porcupine")) return;
     if (!core.CombatFactory.canReceiveRecoil(event.attacker)) return;
-    event.attacker.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(RECOIL, core.HitMask.RED).markReflected().setOrigin("recoil")]);
+    event.attacker.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(RECOIL, core.HitMask.RED).markReflected().setOrigin("recoil").setSource(target)]);
   });
 };
 Object.assign(module.exports, { SIGILS, state });

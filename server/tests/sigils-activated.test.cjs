@@ -78,6 +78,8 @@ test("Finality: the next special rolls accurate within 12 seconds, an ordinary a
   assert.equal(roll(), false, "an ordinary attack");
   player.isSpecialActivated = () => true;
   assert.equal(roll(), true);
+  assert.equal(roll(), true, "the special's second hit");
+  PluginManager.emitCustomEvent("combat:attack-finished", { attacker: player, target: {}, method: null });
   assert.equal(roll(), false, "used up");
 });
 
@@ -85,7 +87,7 @@ test("Porcupine reflects 4 to the attacker of a hit taken for 25 seconds", (t) =
   at(t, 100);
   const { player, use } = actor(t, "the Porcupine");
   const queued = [];
-  const attacker = { isPlayer: () => false, isNpc: () => true, getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => queued.push(...hits.map((h) => h.getDamage())) }) }) };
+  const attacker = { isPlayer: () => false, isNpc: () => true, getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => queued.push(...hits.map((h) => (assert.equal(h.getSource(), player), h.getDamage()))) }) }) };
   t.mock.method(core.CombatFactory, "canReceiveRecoil", () => true);
   const hitMe = (n) => PluginManager.emitCombatHitDamage({ attacker, target: player, combatType: 0, hit: null, damage: new HitDamage(n, core.HitMask.RED), accurate: true });
   hitMe(7);
@@ -107,4 +109,18 @@ test("Check says active, cooldown or ready", (t) => {
   use("Activate");
   use("Check");
   assert.match(messages.at(-1), /active for 12 more seconds/);
+});
+
+test("a banked sigil does nothing, and a relog keeps the cooldown", (t) => {
+  at(t, 100);
+  const first = actor(t, "Specialised Strikes");
+  first.use("Activate");
+  const entry = DATA.sigils.find((x) => x.name === "Sigil of Specialised Strikes");
+  first.player.getInventory().resetItems();
+  first.player.getBank(0).add(new core.Item(entry.attuned, 1), false);
+  assert.equal(special(first.player, 50).cost, 50);
+  const again = actor(t, "Specialised Strikes");
+  again.player.setUsername(first.player.getUsername());
+  again.use("Activate");
+  assert.match(again.messages.at(-1), /already active|cooldown/);
 });

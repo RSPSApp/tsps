@@ -195,9 +195,7 @@ test('asking for Sedridor himself still ends with "How do you know it?"', async 
   assert.equal(f.has(PACKAGE), 1);
 });
 
-// The shipped dialogue plays the no-talisman scene after the proof; the osrsreboxed-db parser
-// fix has to be imported first. Drop `todo` with that import.
-test('after Sedridor proves who he is, the talisman is handed over', { todo: 'needs the dialogue re-import' }, async (t) => {
+test('after Sedridor proves who he is, the talisman is handed over', async (t) => {
   const f = harness(t);
   await start(f);
   await f.converse(SEDRIDOR, "No, I'll only give it to Sedridor.", "No, I don't think you are Sedridor.", 'Go ahead.', 'Yes, certainly.');

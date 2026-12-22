@@ -12,6 +12,7 @@ const Common = require("./Common.Cerberus");
 const Lair = require("./Lair.Cerberus");
 const FireWall = require("./FireWall.Cerberus");
 const EchoFight = require("./EchoFight.Cerberus");
+const { GHOST_BUSTER_NEGATED } = require("./Fight.Cerberus");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const BOSS = "cerberus";
 const RETURN_ATTRIBUTE = "cerberus:echo-return";
@@ -247,8 +248,13 @@ function died({ npc, killer }) {
   FireWall.clear(session.arena);
   if (session.ended || session.completed || killer !== session.player) return;
   session.completed = true;
-  Common.api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: BOSS, token: session.token,
-    npcs: [npc], location: middleTile(npc), privateArea: session.area, endedAt: session.fight?.diedAt ?? undefined });
+  const completion = { player: session.player, boss: BOSS, token: session.token,
+    npcs: [npc], location: middleTile(npc), privateArea: session.area, endedAt: session.fight?.diedAt ?? undefined, completed: false };
+  Common.api.emitCustomEvent("echo-boss:completed", completion);
+  // The one of her fight tasks recorded on an Echo kill (rsprox 227/910490 tick 2151: nine souls, three of them hitting).
+  if (completion.completed && session.fight?.negated >= GHOST_BUSTER_NEGATED) {
+    Common.api.emitCustomEvent("combat-achievements:complete", { player: session.player, task: "Ghost Buster" });
+  }
   Common.later(echo().respawn.afterDespawn, () => respawn(session));
 }
 

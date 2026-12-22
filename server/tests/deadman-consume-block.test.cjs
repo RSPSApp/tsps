@@ -75,5 +75,8 @@ test("not in a guarded zone, not for a main character", (t) => {
   cycle(t, 100);
   bank(town); bank(main);
   assert.notEqual(canEat(town), false, "banking in Varrock");
+  town.setLocation(new core.Location(3213, 3428, 1));
+  bank(town);
+  assert.notEqual(canEat(town), false, "and upstairs: the safezone covers the floor above");
   assert.notEqual(canEat(main), false, "main character");
 });

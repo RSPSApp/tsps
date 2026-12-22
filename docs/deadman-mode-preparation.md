@@ -155,4 +155,8 @@ Not done: the 500,000 risk near a Deadman chest (chest slice), the Barbarian Ass
 
 ## No eating or drinking after banking (`deadman/Consume.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). A withdrawal or a banker un-noting outside the guarded zones (`data/guarded-zones.json`, the Wiki's town protection polygons) blocks eating and drinking for 5 ticks (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal is the usual "You cannot eat here."
+Iteration: permanent Deadman (world 345). A withdrawal or a banker un-noting outside the safezones (`Safezones.DeadmanMode.js`) blocks eating and drinking for 5 ticks (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal is the usual "You cannot eat here."
+
+## Bolt pouch (`deadman/Closed.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadman character (Wiki: Deadman Mode#Other disabled content and restrictions): storing, Open and ground pickup ask `bolt-pouch:disabled`. The refusal line is ours.

@@ -3,10 +3,10 @@
 /**
  * "Eating and drinking potions is blocked for 3 seconds (5 ticks) after banking or un-noting outside of a safezone"
  * (Wiki: Deadman Mode#Other disabled content and restrictions). A withdrawal (`bank:withdrawn-items`) or a banker
- * un-noting (`bank:unnoted`) outside the guarded zones starts the block; `onCanEat` and `onCanDrink` refuse during it.
+ * un-noting (`bank:unnoted`) outside the safezones starts the block; `onCanEat` and `onCanDrink` refuse during it.
  * The refusal is the usual "You cannot eat here." (the Wiki gives no line).
  */
-const Zones = require("./Zones.DeadmanMode");
+const Safezones = require("./Safezones.DeadmanMode");
 
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
@@ -20,7 +20,7 @@ const ATTRIBUTE = "deadman:no-consume-until";
 let core;
 
 function started({ player }) {
-  if (!Common.participant(player) || Zones.inGuarded(player.getLocation())) return;
+  if (!Common.participant(player) || Safezones.zoneAt(player.getLocation())) return;
   player.setAttribute(ATTRIBUTE, core.World.getProcessCycle() + BLOCK_TICKS);
 }
 

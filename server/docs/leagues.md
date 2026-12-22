@@ -533,6 +533,9 @@ Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMo
 March 2022, before the captures' rev 223), so every packet is from the cache's scripts and every
 rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (varbit 10032).
 
+- **Catherby:** a new character starts beside the Sage and every spellbook's home teleport goes
+  there (Wiki, Shattered Relics League; the tile is ours). Unlocking Obor, Bryophyta or Skotizo
+  gives 5 giant keys, mossy keys or dark totems (Wiki /Guide), into the inventory, else the bank.
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
   (`journal.sidePanelByLeague`). It draws points, tasks and Sage's Renown from varps. Its Info
   button opens the Info panel, Tasks emits `league:open-tasks` (the task list, `Interface.LeagueTasks`

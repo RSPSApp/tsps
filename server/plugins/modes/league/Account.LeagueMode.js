@@ -104,7 +104,7 @@ function login({ player, isNewAccount }) {
       applyStartingLevels(player, type);
       giveStarterKit(player, type);
     }
-    Common.api.emitCustomEvent("league:joined", { player, league: type });
+    Common.api.emitCustomEvent("league:joined", { player, league: type, isNewAccount });
   }
   sendVarbits(player, type);
   applyIronman(player);

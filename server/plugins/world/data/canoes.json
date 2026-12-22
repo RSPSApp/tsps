@@ -1,7 +1,7 @@
 {
   "stations": [
-    { "id": 1, "name": "Lumbridge", "river": 0, "loc": "canoeing_canoestation_lumbridge", "state": "canoestation_state_lumbridge", "tree": [3241, 3235], "landing": [3240, 3242], "sink": [3239, 3240, 1] },
-    { "id": 2, "name": "the Champions' Guild", "river": 0, "loc": "canoeing_canoestation_championsguild", "state": "canoestation_state_championsguild", "tree": [3200, 3341], "landing": [3199, 3344], "sink": [3197, 3342, 1] },
+    { "id": 1, "name": "Lumbridge", "river": 0, "loc": "canoeing_canoestation_lumbridge", "state": "canoestation_state_lumbridge", "tree": [3241, 3235], "landing": [3240, 3242], "sink": [3239, 3240, 1], "chop": [3243, 3235], "shape": [3243, 3237], "facing": [-1, 0] },
+    { "id": 2, "name": "the Champions' Guild", "river": 0, "loc": "canoeing_canoestation_championsguild", "state": "canoestation_state_championsguild", "tree": [3200, 3341], "landing": [3199, 3344], "sink": [3197, 3342, 1], "chop": [3204, 3343], "shape": [3202, 3343], "facing": [0, -1] },
     { "id": 3, "name": "the Barbarian Village", "river": 0, "loc": "canoeing_canoestation_barbarianvillage", "state": "canoestation_state_barbarianvillage", "tree": [3110, 3409], "landing": [3109, 3415], "sink": [3109, 3411, 1] },
     { "id": 4, "name": "Edgeville", "river": 0, "loc": "canoeing_canoestation_edgeville", "state": "canoestation_state_edgeville", "tree": [3130, 3508], "landing": [3128, 3503], "sink": [3127, 3504, 1] },
     { "id": 5, "name": "Ferox Enclave", "river": 0, "ride": "cave", "loc": "canoeing_canoestation_sanctuary", "state": "canoestation_state_sanctuary", "tree": [3155, 3628], "landing": [3154, 3634], "sink": [3155, 3633, 2] },

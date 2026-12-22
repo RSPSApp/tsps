@@ -1,6 +1,6 @@
 // Wiki mechanics and RSProx 4005/4045; current-cache widgets and transforms: docs/canoes.md.
 const { stations } = require("../data/canoes.json");
-// shortcut: Lumbridge/Ferox/pond arrivals use checked cache-bank tiles; replace with captured landings when available.
+// shortcut: Ferox/pond arrivals use checked cache-bank tiles; replace with captured landings when available.
 const { createQuestScenes } = require("../../quests/QuestScenes");
 const TYPES = [
   { id: 1, button: 20, level: 12, xp: 30, name: "log" },
@@ -26,8 +26,14 @@ const ASSISTANTS = ["Barfy Bill", "Tarquin", "Sigurd", "Hari", "Marten", "Lara",
 const SHAPE_CHANCES = [[32, 100], [48, 150], [64, 200], [72, 225], [80, 250], [96, 300], [112, 350], [112, 350]];
 const CHOP_CHANCES = [[70, 200], [96, 296], [144, 360], [128, 496]];
 // shortcut: the Wiki only charts bronze through black tree rolls; higher axes fell the tree on their first attempt.
-/** Ticks from the Chop-down click to the first swing (rsprox 4005: the swing 3 ticks after the click lands). */
+/** Ticks from standing at the chop tile to the first swing (rsprox 4005, and rsprox.com 9bb0c6e2 ticks 1116-1119). */
 const CHOP_DELAY_TICKS = 3;
+/** Shaping starts the tick after the choice, rolls 4 ticks into each attempt, and a failed attempt starts over 2 ticks later (9bb0c6e2 ticks 1130-1141). */
+const CARVE_START_TICKS = 1;
+const CARVE_ROLL_TICKS = 4;
+const CARVE_RETRY_TICKS = 2;
+/** The longest walk along a station to its chop or shape tile. */
+const MAX_STATION_STEPS = 10;
 const TREE_FALL_SOUND = 2734;
 /** Pushing the canoe into the water, on the Float click. */
 const FLOAT_SOUND = 2731;
@@ -37,8 +43,8 @@ const RIDE_SOUND = 2728;
 const RIDE_VARBITS = ["fov_clamp", "draw_distance_max_override"];
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /**
- * The two rowing scenes. Ticks count from the rowing start, when the player is moved to `tile` with the rowing animation,
- * camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut` and the canoe arrives on
+ * The two rowing scenes. The player is moved to `tile` a tick before the rowing starts. Ticks count from the rowing start, with
+ * its animation, camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut` and the canoe arrives on
  * `arrive`. Scenery pieces are NPCs that step one tile north per tick, ignoring the map, from `delay`
  * ticks after the rowing starts: to `endY`, then (with `respawn`) one tick later they are deleted and come back
  * `respawn.delay` ticks after that at `respawn.at` to drift again.
@@ -189,6 +195,43 @@ function startJob(player) {
   return job;
 }
 
+/** The next step towards `[x, y]`: straight at it, or along one axis where the tree is in the way. */
+function stepTowards(player, [x, y]) {
+  const at = player.getLocation();
+  const dx = Math.sign(x - at.getX());
+  const dy = Math.sign(y - at.getY());
+  return [[dx, dy], [dx, 0], [0, dy]].find(([stepX, stepY]) => (stepX || stepY) &&
+    player.getMovementQueue().canWalkTo(new core.Location(at.getX() + stepX, at.getY() + stepY, at.getZ())));
+}
+
+/**
+ * Walks the held player to the station's `spot` ("chop" or "shape"), one tile a tick from the tick after the click, and runs
+ * `then` on the tick of the last step (at once when already there). Stations without recorded tiles act where the player stands.
+ */
+function walkToSpot(player, station, spot, then) {
+  const target = station[spot];
+  let steps = 0;
+  function advance() {
+    const at = player.getLocation();
+    const step = steps++ < MAX_STATION_STEPS ? stepTowards(player, target) : null;
+    if (!step) { then(); return; }
+    player.getMovementQueue().stepWhileHeld(...step);
+    if (at.getX() + step[0] === target[0] && at.getY() + step[1] === target[1]) then();
+    else later(player, 1, advance);
+  }
+  const at = player.getLocation();
+  if (!target || (at.getX() === target[0] && at.getY() === target[1])) then();
+  else later(player, 1, advance);
+}
+
+/** Turns a player standing on the station's `spot` to the tree. */
+function faceTree(player, station, spot) {
+  const at = player.getLocation();
+  const target = station[spot];
+  if (!target || at.getX() !== target[0] || at.getY() !== target[1]) return;
+  player.setPositionToFace(new core.Location(target[0] + station.facing[0], target[1] + station.facing[1], 0));
+}
+
 function chop({ player, object }) {
   const station = stationOf(object);
   if (!usable(player, station)) return false;
@@ -222,14 +265,24 @@ function chop({ player, object }) {
       });
     });
   }
-  later(player, CHOP_DELAY_TICKS, attempt);
+  walkToSpot(player, station, "chop", () => {
+    later(player, 1, () => faceTree(player, station, "chop"));
+    later(player, CHOP_DELAY_TICKS, attempt);
+  });
 }
 
 function shape({ player, object }) {
   const station = stationOf(object);
   if (!usable(player, station)) return false;
   if (state(player, station) !== 10 || !requireAxe(player)) return;
-  openMenu(player, station, SHAPE_INTERFACE, [...TYPES.map((t) => t.button), 9], SHAPE_MODAL_ARGS);
+  startJob(player);
+  walkToSpot(player, station, "shape", () => {
+    finishJob(player, jobs.get(player));
+    openMenu(player, station, SHAPE_INTERFACE, [...TYPES.map((t) => t.button), 9], SHAPE_MODAL_ARGS);
+    // On the click's tick when already on the shape tile, a tick after the last step otherwise (rsprox.com 2548e99e ticks 8712-8731).
+    faceTree(player, station, "shape");
+    scenes.later(player, 1, () => faceTree(player, station, "shape"));
+  });
 }
 
 function carve(player, station, type) {
@@ -244,11 +297,12 @@ function carve(player, station, type) {
       finishJob(player, jobs.get(player));
       return;
     }
+    faceTree(player, station, "shape");
     const animation = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
     player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(animation)));
-    later(player, 4, (job) => {
+    later(player, CARVE_ROLL_TICKS, (job) => {
       if (!near(player, station) || level(player) < type.level || !requireAxe(player)) { finishJob(player, job); return; }
-      if (Math.random() >= chance(level(player), SHAPE_CHANCES[axe.tier])) { attempt(); return; }
+      if (Math.random() >= chance(level(player), SHAPE_CHANCES[axe.tier])) { later(player, CARVE_RETRY_TICKS, attempt); return; }
       setVar(player, station.state, type.id);
       setVar(player, "canoe_avoid_if", 0);
       player.getSkillManager().addExperience(core.Skill.WOODCUTTING, type.xp);
@@ -258,7 +312,7 @@ function carve(player, station, type) {
       finishJob(player, job);
     });
   }
-  attempt();
+  later(player, CARVE_START_TICKS, attempt);
 }
 
 function float({ player, object }) {
@@ -295,6 +349,7 @@ function sceneEnded(player, scene, logout) {
   if (back) player.moveTo(new core.Location(...back));
   player.setAttribute(RETURN_ATTRIBUTE, null);
   scenes.closeFade(player);
+  if (!logout) scenes.restoreTabs(player);
   finishJob(player, jobs.get(player));
   if (logout) clearCanoe(player);
 }
@@ -303,6 +358,7 @@ function arrive(player, from, to, type) {
   player.setAttribute(RETURN_ATTRIBUTE, null);
   scenes.end(player, false);
   player.moveTo(new core.Location(...to.landing, 0));
+  scenes.fade(player, false);
   clearCanoe(player);
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You arrive at ${to.name}.<br>Your canoe sinks into the water after the hard journey.`);
   const sinkId = core.CacheDefinitions.getLocId(`canoeing_${["log", "dugout", "catamaran", "waka"][type.id - 1]}_sinking`);
@@ -342,30 +398,36 @@ function travel(player, from, to, type) {
   player.setAttribute(RETURN_ATTRIBUTE, [at.getX(), at.getY(), at.getZ()]);
   scenes.fade(player, true);
   later(player, 2, () => {
-    // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the ride opens: live awards the
-    // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
-    api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
-    // The Lumbridge Diary's waka counts here too, 26 ticks before the landing (RSProx 227/1723 ticks 9331 and 9357).
-    if (from.id === 1 && to.id === 4 && type.id === 4) {
-      api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
-    }
     const ride = rideFor(from, to);
     const scene = scenes.open(player, "canoe", [ride.bounds], { allowSummonPet: false, barsFollowers: true });
     player.moveTo(new core.Location(...ride.tile, 0));
     scenes.controls(player, true, true);
+    scenes.hideTabs(player);
     for (const name of RIDE_VARBITS) setVar(player, name, 1);
-    player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("canoeing_rowing")));
-    scenes.face(player, ride.face);
-    scenes.camera(player, ...ride.camera, { rate: 100, rate2: 100 });
-    player.getPacketSender().sendSoundEffect(RIDE_SOUND, ride.loops, 0, 255);
-    for (const piece of ride.scenery) {
-      if (piece.delay > 0) scenes.later(scene, piece.delay, () => drift(scene, piece, piece.at));
-      else drift(scene, piece, piece.at);
-    }
-    scenes.later(scene, 1, () => scenes.fade(player, false));
-    scenes.later(scene, ride.fadeOut, () => scenes.fade(player, true));
-    scenes.later(scene, ride.arrive, () => arrive(player, from, to, type));
+    scenes.later(scene, 1, () => row(player, scene, ride, from, to, type));
   });
+}
+
+/** The rowing starts the tick after the player is moved to the scene (rsprox.com 9bb0c6e2 ticks 1162-1163). */
+function row(player, scene, ride, from, to, type) {
+  // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the rowing starts: live awards the
+  // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
+  api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
+  // The Lumbridge Diary's waka counts here too, 26 ticks before the landing (RSProx 227/1723 ticks 9331 and 9357).
+  if (from.id === 1 && to.id === 4 && type.id === 4) {
+    api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
+  }
+  player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("canoeing_rowing")));
+  scenes.face(player, ride.face);
+  scenes.camera(player, ...ride.camera, { rate: 100, rate2: 100 });
+  player.getPacketSender().sendSoundEffect(RIDE_SOUND, ride.loops, 0, 255);
+  for (const piece of ride.scenery) {
+    if (piece.delay > 0) scenes.later(scene, piece.delay, () => drift(scene, piece, piece.at));
+    else drift(scene, piece, piece.at);
+  }
+  scenes.later(scene, 1, () => scenes.fade(player, false));
+  scenes.later(scene, ride.fadeOut, () => scenes.fade(player, true));
+  scenes.later(scene, ride.arrive, () => arrive(player, from, to, type));
 }
 
 function select({ player, buttonId, groupId = buttonId >>> 16, childId = buttonId & 0xffff, opId = 1 }) {
@@ -463,4 +525,4 @@ function attach(pluginApi) {
 }
 
 module.exports = attach;
-module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe };
+module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, stepTowards, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe };

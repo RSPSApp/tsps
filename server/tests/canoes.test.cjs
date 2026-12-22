@@ -14,6 +14,7 @@ const { ChatType } = require("../dist/net/protocol/ClientProtocol");
 const plugin = require("../plugins/world/Canoes.plugin");
 const { stations, TYPES, CHOP_DELAY_TICKS } = plugin._test;
 const spawned = [];
+const walkers = new Set();
 const axe = { id: 1359, requiredLevel: 41, tier: 6, animationId: 867 };
 const tasks = [];
 const events = [];
@@ -36,7 +37,14 @@ function advance(ticks) {
       tasks.splice(tasks.indexOf(task), 1);
       task.run();
     }
+    // The movement pass comes after the tick's tasks.
+    for (const p of walkers) p.step();
   }
+}
+/** Runs ticks until `done`, and returns how many it took. */
+function until(done, max = 20) {
+  for (let n = 0; n <= max; n++) { if (done()) return n; advance(1); }
+  assert.fail(`not done after ${max} ticks`);
 }
 before(async () => {
   await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
@@ -70,7 +78,7 @@ function player(station = stations[0], woodcutting = 99) {
   const attrs = new Map();
   const vars = new Map();
   const p = {
-    hasAxe: true, location: new Location(...station.tree, 0), messages: [], packets: [], xp: 0, interfaceId: -1, blocked: false, animation: -1,
+    hasAxe: true, location: new Location(...(station.shape ?? station.tree), 0), messages: [], packets: [], xp: 0, interfaceId: -1, blocked: false, animation: -1,
     getAttribute: (key, fallback) => attrs.has(key) ? attrs.get(key) : fallback,
     setAttribute: (key, value) => attrs.set(key, value),
     getLocation: () => p.location, moveTo: (at) => { p.location = at; },
@@ -78,12 +86,17 @@ function player(station = stations[0], woodcutting = 99) {
     setUntargetable() {}, setPositionToFace() {},
     setInterfaceId: (id) => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId,
     sendMessage: (text) => p.messages.push(text), isRegistered: () => true, getHitpoints: () => 99,
-    performAnimation: (animation) => { p.animation = animation.getId(); },
+    performAnimation: (animation) => { p.animation = animation.getId(); p.animations.push([tick, animation.getId()]); },
+    animations: [], held: null,
+    step: () => { if (p.held) p.location = new Location(p.location.getX() + p.held[0], p.location.getY() + p.held[1], 0); p.held = null; },
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
     getMovementQueue: () => movement,
     getSkillManager: () => ({ getCurrentLevel: () => woodcutting, addExperience: (skill, xp) => { p.xp += xp; } }),
     getPacketSender: () => sender,
   };
-  const movement = { reset: () => movement, setBlockMovement: (value) => { p.blocked = value; return movement; } };
+  const movement = { reset: () => movement, setBlockMovement: (value) => { p.blocked = value; return movement; },
+    canWalkTo: () => true, stepWhileHeld: (dx, dy) => { p.held = [dx, dy]; return true; } };
+  walkers.add(p);
   const sender = new Proxy({ sendVarbit: (id, value) => vars.set(id, value), getVarbit: (id) => vars.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
   return p;
 }
@@ -98,8 +111,9 @@ function make(p, station, type) {
   const oldRandom = Math.random;
   Math.random = () => 0;
   try {
-    plugin._test.chop({ player: p, object: object(station) }); advance(CHOP_DELAY_TICKS + 2);
-    plugin._test.shape({ player: p, object: object(station) }); choose(p, 416, type.button); advance(4);
+    plugin._test.chop({ player: p, object: object(station) }); until(() => plugin._test.state(p, station) === 10);
+    plugin._test.shape({ player: p, object: object(station) }); until(() => p.interfaceId === 416);
+    choose(p, 416, type.button); until(() => plugin._test.state(p, station) === type.id);
     plugin._test.float({ player: p, object: object(station) }); advance(2);
   } finally { Math.random = oldRandom; }
 }
@@ -159,6 +173,11 @@ test("a real map choice rows privately, lands, consumes the canoe and releases c
   p.setPositionToFace = (at) => { faced = at; };
   const varbit = (name) => p.getPacketSender().getVarbit(CacheDefinitions.getVarbitId(name));
   advance(2); assert.equal(p.location.getX(), 1817); assert.equal(p.blocked, true);
+  assert.equal(spawned.length, 0, "the rowing starts a tick after the player is moved");
+  const closed = () => sent(p, "closeSubInterface").map(([uid]) => uid);
+  const inventoryTab = (161 << 16) | 79;
+  assert.ok(closed().includes(inventoryTab), "the side tabs close for the ride");
+  advance(1);
   assert.deepEqual([faced.getX(), faced.getY()], [1816, 4515], "rowing faces west");
   assert.equal(varbit("fov_clamp"), 1); assert.equal(varbit("draw_distance_max_override"), 1);
   assert.equal(spawned.length, 4);
@@ -172,6 +191,9 @@ test("a real map choice rows privately, lands, consumes the canoe and releases c
   assert.deepEqual([p.location.getX(), p.location.getY()], to.landing);
   assert.equal(p.area, null); assert.equal(p.blocked, false); assert.equal(plugin._test.state(p, from), 0);
   assert.match(spam(p).at(-1), /Your canoe sinks/);
+  assert.ok(sent(p, "sendTabInterface").some(([, group]) => group === 149), "the side tabs come back");
+  const [, , , { postScripts: [fade] }] = sent(p, "mountSubInterface").filter(([, group]) => group === 174).at(-1);
+  assert.deepEqual(fade, { scriptId: 948, args: [0, 0, 0, 255, 50] }, "the landing fades in from black");
 });
 
 test("floating and arriving play their sounds; arrival is a spam line with the sinking canoe at the station's tile", () => {
@@ -185,6 +207,8 @@ test("floating and arriving play their sounds; arrival is a spam line with the s
   assert.deepEqual(sent(p, "sendInterfaceScript").find(([id]) => id === 2524), [2524, [-1, -1]], "the map's modal arguments");
   choose(p, 953, 17);
   advance(28);
+  assert.deepEqual(spam(p), [], "28 ticks after the choice the ride is still on");
+  advance(1);
   assert.deepEqual(spam(p), ["You arrive at the Barbarian Village.<br>Your canoe sinks into the water after the hard journey."]);
   assert.ok(!p.messages.some((text) => /You arrive/.test(text)), "not a plain game message");
   assert.ok(sounds(p).includes(2732), "arrival plays 2732");
@@ -203,23 +227,23 @@ test("Waka travel from Lumbridge to Edgeville emits the Lumbridge diary task", (
     && event.diary === "lumbridge"
     && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can").length;
   const before = credits();
-  advance(2);
+  advance(3);
   assert.equal(credits() - before, 1, "as the ride opens, not on arrival (RSProx 227/1723 tick 9331)");
   advance(26);
   assert.equal(credits() - before, 1);
 });
 
-test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the ride opens (RSProx 227/1710 tick 6860)", () => {
+test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the rowing starts (RSProx 227/1710 tick 6860)", () => {
   const from = stations.find((station) => station.id === 1);
   const p = player(from);
   make(p, from, TYPES[0]);
   plugin._test.paddle({ player: p, object: object(from) });
   events.length = 0;
   choose(p, 953, 12);
+  advance(2);
+  assert.deepEqual(events.filter((event) => event.name === "canoe:departed"), [], "not before the rowing starts");
   advance(1);
-  assert.deepEqual(events.filter((event) => event.name === "canoe:departed"), [], "not before the ride opens");
-  advance(1);
-  assert.deepEqual(events.filter((event) => event.name === "canoe:departed").map(({ from: a, to: b }) => [a, b]), [[1, 2]], "2 ticks after the choice, not at the arrival");
+  assert.deepEqual(events.filter((event) => event.name === "canoe:departed").map(({ from: a, to: b }) => [a, b]), [[1, 2]], "3 ticks after the choice, not at the arrival");
 });
 
 test("only trips from or to Ferox Enclave or the Wilderness pond row through the cave (#7630)", () => {
@@ -242,6 +266,8 @@ test("the cave ride plays the captured scene: tile, camera, short paddle loop, c
   p.setPositionToFace = (at) => { faced = at; };
   advance(2);
   assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492]);
+  assert.equal(spawned.length, 0, "moved a tick before the rowing starts");
+  advance(1);
   assert.deepEqual([faced.getX(), faced.getY()], [1844, 4492]);
   assert.equal(p.animation, CacheDefinitions.getSeqId("canoeing_rowing"));
   assert.deepEqual(sent(p, "sendCameraMoveTo").map(([x, y, h]) => [x, y, h]), [[1838, 4492, 275]]);
@@ -285,7 +311,7 @@ test("the Wilderness pond choice offers paired confirmation options and rows the
   advance(2);
   assert.equal(p.blocked, true);
   assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "the pond is rowed to through the cave");
-  advance(21);
+  advance(22);
   assert.deepEqual([p.location.getX(), p.location.getY()], to.landing);
   assert.equal(p.blocked, false); assert.equal(plugin._test.state(p, from), 0);
   assert.match(spam(p).at(-1), /Your canoe sinks/);
@@ -339,9 +365,10 @@ test("carving rechecks its axe and location at the award tick", () => {
     const p = player(s);
     const random = Math.random; Math.random = () => 0;
     try {
-      plugin._test.chop({ player: p, object: object(s) }); advance(CHOP_DELAY_TICKS + 2);
-      plugin._test.shape({ player: p, object: object(s) }); choose(p, 416, 11);
-      interrupt(p); advance(4);
+      plugin._test.chop({ player: p, object: object(s) }); until(() => plugin._test.state(p, s) === 10);
+      plugin._test.shape({ player: p, object: object(s) }); until(() => p.interfaceId === 416);
+      choose(p, 416, 11);
+      interrupt(p); advance(5);
       assert.equal(p.xp, 0); assert.equal(plugin._test.state(p, s), 10); assert.equal(p.blocked, false);
       assert.equal(p.getPacketSender().getVarbit(CacheDefinitions.getVarbitId("canoe_avoid_if")), 0);
     } finally { Math.random = random; }
@@ -369,4 +396,159 @@ test("assistant storage preserves exact item metadata and refuses withdrawal int
   full = false; plugin._test.storeAxe({ player: p, npc });
   assert.equal(items.length, 1); assert.deepEqual(items[0].getMeta(), { charges: { left: 25 } });
   assert.equal(p.getAttribute("canoes:stored-axe"), null);
+});
+
+/** A station player on the tile the recording's click came from. */
+function at(station, x, y) {
+  const p = player(station);
+  p.location = new Location(x, y, 0);
+  p.faced = null;
+  p.setPositionToFace = (to) => { p.faced = [to.getX(), to.getY()]; };
+  return p;
+}
+const [lumbridge, champions] = stations;
+const tile = (p) => [p.location.getX(), p.location.getY()];
+
+test("Chop-down walks to the chop tile and swings 3 ticks after reaching it", () => {
+  for (const [station, from, chopTile, tree, swingAt] of [
+    [champions, [3201, 3343], [3204, 3343], [3204, 3342], 6], // rsprox.com 9bb0c6e2 ticks 1113-1119, 08ff605c ticks 2771-2777
+    [champions, [3202, 3343], [3204, 3343], [3204, 3342], 5], // df89a2d4 ticks 492-497
+    [lumbridge, [3243, 3236], [3243, 3235], [3242, 3235], 4], // 08ff605c ticks 2056-2060
+  ]) {
+    const p = at(station, ...from);
+    const start = tick;
+    plugin._test.chop({ player: p, object: object(station) });
+    advance(1);
+    assert.equal(Math.abs(tile(p)[0] - from[0]) + Math.abs(tile(p)[1] - from[1]), 1, "one tile, on the tick after the click");
+    advance(swingAt - 1);
+    assert.deepEqual(tile(p), chopTile);
+    assert.deepEqual(p.faced, tree);
+    assert.deepEqual(p.animations, [[start + swingAt, axe.animationId]]);
+    plugin._test.logout({ player: p });
+  }
+});
+
+test("Shape-Canoe walks to the shape tile and opens the menu on the last step, or at once from the tile", () => {
+  for (const [station, from, shapeTile, tree, opensAt] of [
+    [champions, [3204, 3343], [3202, 3343], [3202, 3342], 2], // rsprox.com 9bb0c6e2 ticks 1126-1129
+    [lumbridge, [3243, 3235], [3243, 3237], [3242, 3237], 2], // 08ff605c ticks 2067-2070
+    [champions, [3202, 3343], [3202, 3343], [3202, 3342], 0], // 2548e99e tick 8731
+  ]) {
+    const p = at(station, ...from);
+    p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(station.state), 10);
+    plugin._test.shape({ player: p, object: object(station) });
+    assert.equal(until(() => p.interfaceId === 416), opensAt);
+    assert.deepEqual(tile(p), shapeTile);
+    assert.equal(p.blocked, false, "the menu holds nobody");
+    if (opensAt > 0) advance(1);
+    assert.deepEqual(p.faced, tree);
+  }
+});
+
+test("carving starts a tick after the choice, finishes on the 5th, and each failed attempt adds 6 (rsprox.com 9bb0c6e2 ticks 1130-1141, 08ff605c ticks 2787-2828)", () => {
+  const oldRandom = Math.random;
+  try {
+    for (const [fails, ticks] of [[0, 5], [1, 11], [3, 23], [6, 41]]) {
+      const p = at(champions, ...champions.shape);
+      p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(champions.state), 10);
+      plugin._test.shape({ player: p, object: object(champions) });
+      let rolls = 0;
+      Math.random = () => rolls++ < fails ? 0.999999 : 0;
+      p.getSkillManager = () => ({ getCurrentLevel: () => 42, addExperience: (skill, xp) => { p.xp += xp; } });
+      const start = tick;
+      choose(p, 416, 12);
+      assert.deepEqual(p.animations.filter(([, id]) => id !== -1), [], "not on the choice's tick");
+      assert.equal(until(() => plugin._test.state(p, champions) === 3, 50), ticks);
+      assert.equal(p.xp, 90);
+      assert.deepEqual(p.animations.filter(([, id]) => id !== -1).map(([when]) => when - start), Array.from({ length: fails + 1 }, (_, n) => 1 + 6 * n));
+    }
+  } finally { Math.random = oldRandom; }
+});
+
+test("a logout or death on the way to the chop or shape tile stops the walk", () => {
+  for (const [use, spot, from] of [["chop", 0, [3201, 3343]], ["shape", 10, [3204, 3343]]]) for (const interruption of ["death", "logout"]) {
+    const p = at(champions, ...from);
+    p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(champions.state), spot);
+    plugin._test[use]({ player: p, object: object(champions) });
+    advance(1);
+    if (interruption === "death") p.getHitpoints = () => 0;
+    else plugin._test.logout({ player: p });
+    const stopped = tile(p);
+    advance(8);
+    assert.deepEqual(tile(p), stopped, `${use}, ${interruption}`);
+    assert.equal(p.interfaceId, -1);
+    assert.equal(p.blocked, false);
+    assert.deepEqual(p.animations.filter(([, id]) => id !== -1), []);
+  }
+});
+
+/** A real player whose packets go nowhere, on `[x, y]`. */
+function realPlayer(x, y) {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel)).setUsername("canoeist").setIndex(1900);
+  p.setRegistered(true);
+  p.setLocation(new Location(x, y, 0));
+  p.setNeedsPlacement(false);
+  return p;
+}
+/** One world tick as World.process runs it: the tasks, then the player's movement. */
+function worldTick(p) {
+  require("../dist/game/task/TaskManager").TaskManager.process();
+  p.getMovementQueue().process();
+}
+
+test("on the real map every tile beside the two recorded stations leads to their chop and shape tiles", () => {
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  RegionManager.init();
+  let walks = 0;
+  for (const [station, sizeX, sizeY] of [[lumbridge, 2, 5], [champions, 5, 2]]) {
+    const [treeX, treeY] = station.tree;
+    RegionManager.loadMapFiles(treeX, treeY);
+    for (let x = treeX - 1; x <= treeX + sizeX; x++) for (let y = treeY - 1; y <= treeY + sizeY; y++) {
+      const beside = (x < treeX || x >= treeX + sizeX) !== (y < treeY || y >= treeY + sizeY);
+      if (!beside || RegionManager.blocked(new Location(x, y, 0), null)) continue;
+      for (const spot of ["chop", "shape"]) {
+        const p = realPlayer(x, y);
+        p.getMovementQueue().setBlockMovement(true);
+        const steps = [[x, y]];
+        for (let step; steps.length < 12 && (step = plugin._test.stepTowards(p, station[spot]));) {
+          p.getMovementQueue().stepWhileHeld(...step);
+          worldTick(p);
+          steps.push(tile(p));
+        }
+        assert.deepEqual(steps.at(-1), station[spot], `${station.name} ${spot} from ${steps.join(" ")}`);
+        walks++;
+      }
+    }
+  }
+  assert.ok(walks >= 20, `${walks} walks`);
+});
+
+// Last in the file: it attaches the plugin to the real core.
+test("with the real player, tasks and movement: the walk, the swing and the shaping menu keep the recorded ticks (9bb0c6e2 ticks 1113-1128)", () => {
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const api = PluginManager.createApi("CanoesTickTest");
+  require("../plugins/world/canoes/Network.Canoes")(api);
+  api.onCustomEvent("woodcutting:axe", (request) => { request.axe = axe; });
+  const p = realPlayer(3201, 3343);
+  p.getSkillManager().setCurrentLevel(Skill.WOODCUTTING, 99, false);
+  p.getSkillManager().setMaxLevel(Skill.WOODCUTTING, 99);
+  const seen = [];
+  p.performAnimation = (animation) => seen.push(animation.getId());
+  const oldRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    plugin._test.chop({ player: p, object: object(champions) });
+    const path = [];
+    for (let n = 1; n <= 6; n++) { worldTick(p); path.push(tile(p)[0]); assert.equal(seen.includes(axe.animationId), n === 6, `tick ${n}`); }
+    assert.deepEqual(path, [3202, 3203, 3204, 3204, 3204, 3204]);
+    worldTick(p); assert.equal(plugin._test.state(p, champions), 9);
+    worldTick(p); assert.equal(plugin._test.state(p, champions), 10);
+    plugin._test.shape({ player: p, object: object(champions) });
+    worldTick(p); assert.deepEqual([tile(p)[0], p.getInterfaceId()], [3203, -1]);
+    worldTick(p); assert.deepEqual([tile(p)[0], p.getInterfaceId()], [3202, 416]);
+    worldTick(p); assert.deepEqual([p.getPositionToFace()?.getX(), p.getPositionToFace()?.getY()], [3202, 3342]);
+  } finally { Math.random = oldRandom; }
 });

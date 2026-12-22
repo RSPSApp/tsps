@@ -323,3 +323,27 @@ Ours, where no source has it:
   only that it shows where the shoal is.
 - "There are no shoals within range of the fathom stone." when there is none of any kind: the line for one kind, without
   its name.
+
+## Rod fishing a shoal
+
+Code: `RodFish.Trawling.js`; tests: `server/tests/sailing-rod-fishing.test.cjs`. No recording or video shows it.
+
+- Rod-fish on a shoal takes a fishing rod, the shoal's Fishing level and an offcut its fish take, carried or in the tackle
+  box (Wiki, Fish offcuts 15438131). It rolls every five ticks by the rod's chart on the shoal's page. A catch is one
+  fish for one offcut and a fifth of a net's Fishing XP (Wiki, 15435465 and the shoals' pages). The angler's outfit does
+  nothing for it (Wiki, 15364993), nor do Rada's blessing and spirit flakes (Wiki, Fishing enhancers 15335618).
+- Its rolls go by the skilling timer that Fishing, Mining and Woodcutting share, exactly as those of a rod ashore
+  ([fishing.md](fishing.md); Wiki, Tick manipulation 15398541, which does not name shoals).
+- It rolls the rare fish, the pets and clue bottles as a net does, and never Angler's paint (Wiki, 15435465).
+- At a facility: "You can't rod fish from a shoal while locked into a facility." (rsprox 3467 tick 13059).
+
+Ours, where no source has it:
+
+- The other lines, boxes, sequences (622 and 623) and the sound are those of a rod at any fishing spot here.
+- Casting ends sorting salvage and cutting at a chum station, which are done with the same hands but lock nobody in.
+- A salvaging hook counts as a facility from the cast on, not only once the side panel shows the player at it, since they
+  hold it from then on.
+- The line is lost when the shoal is more than twelve tiles off, as far as its option can be used from.
+- Plain offcuts go before fine ones, as in Barbarian Fishing.
+- A rare fish gives a fifth of its Fishing XP too, as the other fish do.
+- Catches go into an open fish barrel, as any raw fish does.

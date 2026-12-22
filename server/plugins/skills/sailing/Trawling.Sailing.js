@@ -9,6 +9,7 @@ const chumCut = require("./trawling/ChumCut.Trawling");
 const crates = require("./trawling/Crates.Trawling");
 const fathom = require("./trawling/Fathom.Trawling");
 const operate = require("./trawling/Operate.Trawling");
+const rodFish = require("./trawling/RodFish.Trawling");
 const shoals = require("./trawling/Shoals.Trawling");
 const storage = require("./trawling/Storage.Trawling");
 
@@ -26,7 +27,14 @@ function tick() {
 function startTicking(api) {
   if (ticking) return;
   ticking = true;
-  api.core.BoatManager.onAfterTick(tick);
+  const { BoatManager, Task, TaskManager } = api.core;
+  BoatManager.onAfterTick(tick);
+  // The rods roll before the tick's clicks, as at a fishing spot (FishingTask in Fishing.plugin.js): no click comes
+  // before a roll that is due.
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1); }
+    execute() { rodFish.tick(); }
+  })());
 }
 
 module.exports = {
@@ -40,6 +48,7 @@ module.exports = {
     crates.attach(api);
     fathom.attach(api);
     operate.attach(api);
+    rodFish.attach(api);
     storage.attach(api);
     startTicking(api);
   },

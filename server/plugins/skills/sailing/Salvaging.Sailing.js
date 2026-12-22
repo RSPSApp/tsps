@@ -167,6 +167,11 @@ function windInLater(player, { boat, hook, anims }, ticks = HOOK_RESET_TICKS) {
   });
 }
 
+/** Whether a player works a salvaging hook, from the cast on; the side panel has them there once it settles. */
+function isSalvaging(player) {
+  return sessions.get(player)?.hook !== undefined;
+}
+
 /** Whether a player works the hook on this hotspot. */
 function playerAt(boat, hotspot) {
   return [...sessions.values()].some((session) => session.boat === boat && session.hook?.hotspot === hotspot);
@@ -547,6 +552,7 @@ module.exports = {
   outwardFrom,
   hookTile,
   hookAnims,
+  isSalvaging,
   playerAt,
   HOOK_RANGE,
   register(api) {

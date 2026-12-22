@@ -273,9 +273,40 @@ test('A second prod turns the sheep at once, whoever makes it', async (t) => {
   const [x, y] = at(npc);
   stand(other, x, y - 1);
   await other.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType: 1 }]);
-  h.tick(other);
-  turn(other, 5);
-  assert.equal(at(npc)[1], y + 4, 'four tiles north of the second prod');
+  turn(other, 6);
+  assert.deepEqual(at(npc), [x + 1, y + 4], 'the step it was taking, then four tiles north');
+});
+
+test('Prodding on every tick keeps the sheep walking a tile a tick (1001597 t1166 to t1170)', async (t) => {
+  const f = actor(t);
+  t.mock.method(Math, 'random', () => 0.99);
+  const npc = sheepAt(f, 6179, OPEN_GRASS);
+  const path = [];
+  for (let i = 0; i < 6; i++) {
+    stand(f, at(npc)[0], at(npc)[1] - 1);
+    await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType: 1 }]);
+    turn(f);
+    path.push(at(npc)[1] - OPEN_GRASS[1]);
+  }
+  assert.ok(npc.said.length >= 5, `control: ${npc.said.length} prods landed`);
+  const start = path.lastIndexOf(0);
+  assert.ok(start <= 1, `${path}`);
+  assert.deepEqual(path.slice(start), path.slice(start).map((_, i) => i), 'no tick lost to a prod');
+});
+
+test('A prod counts from the tile the sheep is stepping onto: running in from 3 tiles, it jumps', async (t) => {
+  const f = actor(t);
+  t.mock.method(Math, 'random', () => 0.99);
+  const npc = sheepAt(f, 6179, [2590, 3362], OPEN_GRASS);
+  stand(f, 2589, 3362);
+  await prod(f, npc);
+  turn(f, 1);
+  assert.deepEqual(at(npc), [2591, 3362], 'control: 3 tiles from the gate, and walking');
+  stand(f, 2590, 3362);
+  await prod(f, npc);
+  assert.equal(at(npc)[0], 2595, `jumped, at ${at(npc)}`);
+  turn(f, 4);
+  assert.equal(varbit(f, 2231), PENNED);
 });
 
 test('A sheep that cannot go on is nudged one tile, east before south (all 35 recorded cases)', async (t) => {
@@ -356,7 +387,7 @@ test('A closed door keeps the sheep in; once open it goes home, and a prod on th
   stand(f, x, y - 1);
   await prod(f, npc);
   turn(f, 1);
-  assert.deepEqual(at(npc), [x, y + 1], 'the prod wins over the walk home');
+  assert.deepEqual([at(npc)[1], npc.isScriptedMovement()], [y + 1, true], 'the prod wins over the walk home');
 });
 
 test('Cancelling a prodded sheep\'s task, or removing the sheep, gives its movement back', async (t) => {
@@ -624,6 +655,16 @@ test('Song of the Elves keeps its own Halgrive and Orbon', async (t) => {
 test('Logging in sends each sheep where it was left', async (t) => {
   const f = actor(t, { sheep: [PENNED, DEAD, BURNT, LOOSE] });
   assert.deepEqual(COLOURS.map(([, , bit]) => varbit(f, bit)), [PENNED, DEAD, BURNT, LOOSE]);
+});
+
+test('Charged gloves keep their charges when the jacket takes them off', async (t) => {
+  const f = actor(t, { suit: false, prod: false, items: [JACKET] });
+  const bracelet = new core.Item(core.ItemIdentifiers.BRACELET_OF_ETHEREUM, 1);
+  bracelet.setMeta({ charges: 55 });
+  f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, bracelet);
+  await h.dispatch(f, { type: 'inventory_action', itemId: JACKET, slot: inventory(f).getSlotForItemId(JACKET), widgetId: 149 << 16, option: 'Wear' });
+  const back = inventory(f).getItems().find((item) => item?.getId() === bracelet.getId());
+  assert.deepEqual(back?.getMeta(), { charges: 55 });
 });
 
 test('The jacket takes worn gloves off and lets none on (Wiki, Plague jacket)', async (t) => {

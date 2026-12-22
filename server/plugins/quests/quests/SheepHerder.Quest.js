@@ -105,7 +105,7 @@ module.exports = function registerSheepHerderQuest(api) {
    * ticks they were left alone. Ours: one chance for every tick, in the middle of that.
    */
   const RETURN_CHANCE = 1 / 25;
-  /** A sheep prodded within this many tiles of the gate jumps into the enclosure (all 21 jumps, no other prod). */
+  /** A sheep prodded within this many tiles of the gate, counting the step it is taking, jumps in (all 21 jumps). */
   const GATE = [2594, 3362];
   const JUMP_RANGE = 2;
   /** It lands on one of these, just inside the gate, then goes to its place in the pen. */
@@ -428,9 +428,21 @@ module.exports = function registerSheepHerderQuest(api) {
   // Prodding the loose sheep
   // ==========================================================================
 
-  /** Straight away from the player; from the same or a diagonal tile, the way the player faces. */
-  function pushDirection(player, npc) {
+  /**
+   * Live moves the sheep first and handles the prod after: the prod's sound comes from the tile the sheep
+   * steps onto that tick (410 of 410 prods on a walking sheep). Here the prod comes first, so everything it
+   * decides is counted from the tile this tick's step will reach.
+   */
+  function pendingStep(npc) {
+    const next = npc.getMovementQueue().pointsReturn()[0]?.position;
+    if (!next) return null;
     const at = npc.getLocation();
+    const step = [Math.sign(next.getX() - at.getX()), Math.sign(next.getY() - at.getY())];
+    return (step[0] !== 0 || step[1] !== 0) && canStep(npc, at, step) ? step : null;
+  }
+
+  /** Straight away from the player; from the same or a diagonal tile, the way the player faces. */
+  function pushDirection(player, at) {
     const from = player.getLocation();
     const dx = Math.sign(at.getX() - from.getX());
     const dy = Math.sign(at.getY() - from.getY());
@@ -442,11 +454,10 @@ module.exports = function registerSheepHerderQuest(api) {
     return dx !== 0 ? [dx, 0] : [0, -1];
   }
 
-  const canStep = (npc, [dx, dy]) => npc.getMovementQueue().canWalkTo(npc.getLocation().transform(dx, dy));
+  const canStep = (npc, at, [dx, dy]) => npc.getMovementQueue().canWalkTo(at.transform(dx, dy), at);
 
-  function nudgeDirection(player, npc) {
-    const at = npc.getLocation();
-    return NUDGE_ORDER.find(([dx, dy]) => !at.transform(dx, dy).equals(player.getLocation()) && canStep(npc, [dx, dy]));
+  function nudgeDirection(player, npc, at) {
+    return NUDGE_ORDER.find((step) => !at.transform(...step).equals(player.getLocation()) && canStep(npc, at, step));
   }
 
   /** Gives the sheep back to its own wandering, which walks it home when it is far from it. */
@@ -459,7 +470,7 @@ module.exports = function registerSheepHerderQuest(api) {
     if (!npc.isRegistered()) return releaseSheep(npc);
     // The first step is the tick after the prod.
     if (World.getProcessCycle() === state.cycle) return;
-    if (state.left > 0 && canStep(npc, state.step)) {
+    if (state.left > 0 && canStep(npc, npc.getLocation(), state.step)) {
       state.left--;
       npc.getMovementQueue().reset();
       npc.getMovementQueue().walkStep(...state.step);
@@ -469,8 +480,10 @@ module.exports = function registerSheepHerderQuest(api) {
     if (Math.random() < RETURN_CHANCE) releaseSheep(npc);
   }
 
-  function runSheep(npc, step, tiles) {
+  /** `pending` is the step it was already taking this tick: it still takes that one, then turns. */
+  function runSheep(npc, pending, step, tiles) {
     npc.getMovementQueue().reset();
+    if (pending) npc.getMovementQueue().walkStep(...pending);
     let state = prodded.get(npc);
     if (!state) {
       const task = new Task(1, npc);
@@ -542,7 +555,8 @@ module.exports = function registerSheepHerderQuest(api) {
       refuse();
       return;
     }
-    const at = npc.getLocation();
+    const pending = pendingStep(npc);
+    const at = pending ? npc.getLocation().transform(...pending) : npc.getLocation();
     // Ours: with the sheep incinerated, or outside the quest, a prod still moves it but never into the pen.
     const jumps = isDisposing(player) && progress(player, index) !== INCINERATED && besideGate(at);
     player.performAnimation(new Animation(PROD_ANIM));
@@ -555,9 +569,9 @@ module.exports = function registerSheepHerderQuest(api) {
     Sounds.playAreaSound({
       soundId: PROD_SOUND, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), loops: 1, radius: PROD_SOUND_RADIUS,
     });
-    const ahead = pushDirection(player, npc);
-    if (canStep(npc, ahead)) runSheep(npc, ahead, PROD_TILES);
-    else runSheep(npc, nudgeDirection(player, npc) ?? ahead, 1);
+    const ahead = pushDirection(player, at);
+    if (canStep(npc, at, ahead)) runSheep(npc, pending, ahead, PROD_TILES);
+    else runSheep(npc, pending, nudgeDirection(player, npc, at) ?? ahead, 1);
   }
 
   function handleNpcInteraction(event) {
@@ -703,7 +717,8 @@ module.exports = function registerSheepHerderQuest(api) {
       event.allow = false;
       return;
     }
-    player.getInventory().adds(gloves.getId(), gloves.getAmount());
+    // The item itself, not its id: charged gloves keep their charges.
+    player.getInventory().add(gloves.clone());
     player.getEquipment().setItem(Equipment.HANDS_SLOT, new Item(-1, 0));
   }
 

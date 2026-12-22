@@ -29,7 +29,9 @@ What live does, and where it comes from:
 - **Prod.** Animation 799, sound 756 at the sheep (range 5) and "BAAAAA!" on the prod; from the next
   tick the sheep walks 4 tiles straight away, one a tick, or until blocked. If the first tile is blocked
   it is nudged 1 tile to the first open side of east, south, north, west (35 of 35 cases).
-- **Into the pen.** A sheep prodded within 2 tiles of (2594,3362) jumps: inside the gate at once, at its
+- **Prodding a walking sheep.** Live moves the sheep first: the prod's sound comes from the tile it steps onto
+  that tick (410 of 410), so it never loses a tick to a prod, and direction and distance count from there.
+- **Into the pen.** A sheep prodded within 2 tiles of (2594,3362), counted that way, jumps (all 21): inside the gate at once, at its
   place 2 ticks on, varbit and message box 4 ticks on, the player held meanwhile (t768 to t772).
 - **Feeding and burning.** The feed is kept. The sheep falls when the first box is continued and is dead
   3 ticks on; its bones are the player's alone. Bones burn in 3 ticks (t1128 to t1134, t1203 to t1206).

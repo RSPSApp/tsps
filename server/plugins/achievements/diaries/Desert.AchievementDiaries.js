@@ -42,12 +42,6 @@ const UZER_CLAY_MINE = [3390, 3430, 3145, 3175];
 const UZER_TEAK_GROVE = [3495, 3530, 3055, 3090];
 /** The Smoke Dungeon's dust devils (3179-3261, 9347-9402). */
 const SMOKE_DUNGEON = [3170, 3270, 9340, 9410];
-/**
- * The Sophanem dungeon as players walk it: map squares 33,68 (its upper floor, where the ladder lands at 2166,4409)
- * and 37,66. rsprox 227/1788 (tick 6954) killed its locust rider at 2143,4357 level 2. The Wiki's coordinates for them
- * (3270-3430, 9220-9271) are on its display map, as for the Kalphite Lair below.
- */
-const SOPHANEM_DUNGEON = [[2112, 2175, 4352, 4415], [2368, 2431, 4224, 4287]];
 /** Cache map area 42 maps the Hive to region (54,148): upper floor 2, Queen floor 0.
  * Wiki ItemSpawnLine coordinates are display-map positions, not world tiles. */
 const KALPHITE_LAIR = [3456, 3519, 9472, 9535];
@@ -155,7 +149,9 @@ function npcDeath({ killer, npc }) {
   else if (name === "Desert lizard") emit(killer, TASKS.desertLizard);
   else if (name === "Kalphite Queen") emit(killer, TASKS.kalphiteQueen);
   else if (name === "Dust devil" && inside(at, SMOKE_DUNGEON) && knifeBlocked(killer)) emit(killer, TASKS.dustDevil);
-  else if (name === "Locust rider" && SOPHANEM_DUNGEON.some((square) => inside(at, square)) && kerisEquipped(killer)) emit(killer, TASKS.locustRider);
+  // The task names no place (Wiki), and the riders are under Sophanem in more than one map: the dungeon players walk (rsprox
+  // 227/1788 tick 6954 at 2143,4357 level 2, map square 33,68, and 37,66) and the Beneath Cursed Sands tomb (53,144).
+  else if (name === "Locust rider" && kerisEquipped(killer)) emit(killer, TASKS.locustRider);
 }
 
 function thieved({ player, method, target }) {

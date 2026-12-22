@@ -151,6 +151,10 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
   lower.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.KERIS));
   kill(lower, "Locust rider", 2388, 4255);
   assert.equal(done(lower, "defeat-a-locust-rider-with-keris"), true, "the lower floor");
+  const tomb = actor(3411, 9240);
+  tomb.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.KERIS));
+  kill(tomb, "Locust rider", 3410, 9239);
+  assert.equal(done(tomb, "defeat-a-locust-rider-with-keris"), true, "the Beneath Cursed Sands tomb's riders");
 
   // Five potato cactus pickups in the Kalphite Lair.
   const cactus = actor(3460, 9484, 2);

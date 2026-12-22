@@ -30,13 +30,18 @@ A fresh account finished the whole quest without a stage change or a teleport co
 
 **From the Wiki, not recorded:** the cat fleeing or dying in the King Rat fight, milk as cat food, withdrawing by the ladder or Call follower, the tree message, the lost-item talks, the Ring of Charos(a), the rat pole falling to the floor.
 
-**Ours, no source found:** hit chances in the King Rat fight, how often guards mutter, the pause between Ali Morrisane's winks, the wording of "Your fingers are not dexterous enough to play this.", Remove-rat without a message, and guards being set on their rounds when the first player reaches their floor.
+**Ours, no source found:** hit chances in the King Rat fight, how often guards mutter, the pause between Ali Morrisane's winks, the wording of "Your fingers are not dexterous enough to play this.", Remove-rat without a message, where exactly the first three rats appear, and guards being set on their rounds when the first player reaches their floor.
 
 ## Findings
 
 - **open** The trellis' Look-up (loc 10323) answers "Nothing interesting happens."; no source says what live does.
 - **open** The flute can be played with a weapon wielded. The Wiki's quick guide says to empty the hand slots; neither recording tries it.
 - **open** "You are handed the rat pits manual." also shows to a player who holds one and gets none; not recorded.
+- **open** Losing to the King Rat plays no jingle; the Wiki names one ("Long Live The Rat King"), no recording has it.
+- **fixed** A death during the smoke or the rat charm kept the scene's lock: the rat hole did nothing until a relog.
+- **fixed** The side tabs stayed open during the smoke and the rat charm.
+- **fixed** The three rats that appear before the rat charm's fade were missing.
+- **fixed** A bottomless milk bucket was refused for the antipoison and the fight; the plain Ring of Charos halved the price.
 - **fixed** The snake charmer's starter kit was never given outside The Feud.
 - **fixed** Mansion guards skipped the leg after a jump, and stood in odd places when the first player came to their floor.
 - **fixed** The "You've started a new quest" message was missing.

@@ -3,7 +3,7 @@ const fsp = fs.promises;
 const path = require("path");
 const { promisify } = require("util");
 const { isBrowserHost } = require("./IndexedDbPersistenceHandoff");
-const { describeSave, hashOf, refusedSaves, warnUnused, writeRefused } = require("./RecoveryFile");
+const { RecoveryHolds, describeSave, hashOf, refusedSaves, withChanges, writeRefused } = require("./RecoveryFile");
 const { markInUse } = require("./SavesInUse");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
@@ -155,7 +155,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
     let unsaved;
     try {
       unsaved = {
-        key: profileStorageKey(this.normalizeUsername(username), profile),
+        key: this.saveKey(username, profile),
         ...describeSave(PlayerSave.fromPlayer(player), this.replacer.bind(this)),
       };
     } catch {
@@ -192,7 +192,33 @@ class JsonPlayerPersistence extends PlayerPersistence {
   opened() {
     fs.mkdirSync(JsonPlayerPersistence.SAVE_DIRECTORY, { recursive: true });
     markInUse(JsonPlayerPersistence.SAVE_DIRECTORY);
-    warnUnused(JsonPlayerPersistence.recoveryDirectory(), "json");
+    this.recoveryHolds = new RecoveryHolds(JsonPlayerPersistence.recoveryDirectory(), "json");
+  }
+
+  heldFromLogin(username, profile = MAIN_PROFILE, { log = false } = {}) {
+    const key = this.saveKey(username, profile);
+    const held = (this.recoveryHolds?.of(key).length ?? 0) > 0;
+    if (held && log) this.recoveryHolds.logRefused(key);
+    return held;
+  }
+
+  heldPassword(username, profile) {
+    return this.recoveryHolds?.passwordOf(this.saveKey(username, profile)) ?? null;
+  }
+
+  savedText(username, profile) {
+    return this.storedText(this.resolveFilePath(username, profile));
+  }
+
+  followHeld(username, profile, update, { before, after, stored }) {
+    const plain = (save) => JSON.parse(JSON.stringify(save, this.replacer.bind(this)));
+    const change = (raw) => {
+      const save = this.hydratePlayerSave(JSON.parse(JSON.stringify(raw), this.reviver.bind(this)));
+      const was = plain(save);
+      update(save);
+      return withChanges(raw, was, plain(save));
+    };
+    return this.recoveryHolds.follow(this.saveKey(username, profile), { stored, before, after, change });
   }
 
   static recoveryDirectory() {
@@ -236,6 +262,12 @@ class JsonPlayerPersistence extends PlayerPersistence {
     this.failedWrites.delete(filePath);
     this.unstored.delete(filePath);
     fs.rmSync(filePath, { force: true });
+    this.recoveryHolds?.dismissAll(this.saveKey(username, profile));
+  }
+
+  /** The save's key, as in a recovery file: the normalised name, prefixed for any profile but the main one. */
+  saveKey(username, profile = MAIN_PROFILE) {
+    return profileStorageKey(this.normalizeUsername(username), profile);
   }
 
   async writeDone(username, profile = MAIN_PROFILE) {

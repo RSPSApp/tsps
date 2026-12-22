@@ -785,6 +785,6 @@ test("both scripts run through a linked folder", () => {
 
 test("the script runs from the command line", () => {
   const run = spawnSync(process.execPath, [path.join(__dirname, "../scripts/recover-saves.mjs"), "--database", DATABASE, "--characters", JsonPlayerPersistence.SAVE_DIRECTORY], { encoding: "utf8", timeout: 30_000 });
-  assert.match(run.stdout, /0 recovery file\(s\) not restored yet/, run.stderr);
+  assert.match(run.stdout, /0 recovery file\(s\) neither restored nor dismissed/, run.stderr);
   assert.equal(spawnSync(process.execPath, [path.join(__dirname, "../scripts/recover-saves.mjs"), "missing.json"], { encoding: "utf8", timeout: 30_000 }).status, 1);
 });

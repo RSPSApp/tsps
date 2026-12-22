@@ -6,8 +6,10 @@
  *   yarn saves:recover                              # the files not restored yet
  *   yarn saves:recover <file>                       # what restoring it would change
  *   yarn saves:recover <file> --apply [--repair]    # do it
+ *   yarn saves:recover <file> --dismiss             # don't restore it; keeps the file. The server may run
+ *                                                   # (a character that was never stored can only be restored)
  *
- * It refuses a character whose stored save has changed since the file was written: they have played on, and what
+ * The character can't log in until one of the last two is done. It refuses a character whose stored save has changed since the file was written: they have played on, and what
  * they had then could come back beside what they have now. --apply copies what it replaces first, and marks the file
  * as used. The password and remembered logins stay the stored ones.
  */
@@ -18,7 +20,7 @@ import { DatabaseSync } from "node:sqlite";
 import { isRunDirectly } from "./is-run-directly.mjs";
 
 const require = createRequire(import.meta.url);
-const { USED, hashOf, markUsed, readRecoveryFile, unusedRecoveryFiles, writeWhole } = require("../plugins/persistence/RecoveryFile.js");
+const { DISMISSED, NAME, USED, hashOf, mark, ownerOf, readRecoveryFile, unusedRecoveryFiles, writeWhole } = require("../plugins/persistence/RecoveryFile.js");
 const { serverUsing } = require("../plugins/persistence/SavesInUse.js");
 const { SqliteSaveHistory } = require("../plugins/persistence/SaveHistory.SqlitePlayerPersistence.js");
 const { validateSerializedSave } = require("../plugins/persistence/ValidateSave.SqlitePlayerPersistence.js");
@@ -26,23 +28,28 @@ const { validateSerializedSave } = require("../plugins/persistence/ValidateSave.
 const CREDENTIALS = ["passwordHashWithSalt", "isDiscordLogin", "cachedDiscordAccessToken"];
 const LOGIN_TOKENS = "login:tokens";
 const EMPTY_SLOT = { id: -1, amount: 0, meta: null };
+/** A new character's: for one that was never stored, which has no stored value to take. */
+const NEW_POSITION = { x: 3222, y: 3218, z: 0 };
+const HITPOINTS = 3;
+const newSkill = (name, skill) => (name === "experience" ? (skill === HITPOINTS ? 1154 : 0) : skill === HITPOINTS ? 10 : 1);
 const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 
 function parseArgs(argv) {
-  const args = { file: null, apply: false, repair: false, force: false, database: null, characters: null };
+  const args = { file: null, apply: false, repair: false, force: false, dismiss: false, database: null, characters: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (["--apply", "--repair", "--force"].includes(arg)) args[arg.slice(2)] = true;
+    if (["--apply", "--repair", "--force", "--dismiss"].includes(arg)) args[arg.slice(2)] = true;
     else if (["--database", "--characters"].includes(arg)) {
       args[arg.slice(2)] = argv[++i];
       if (!argv[i]) throw new Error(`${arg} needs a path`);
     } else if (arg.startsWith("-") || args.file) throw new Error(`Unknown argument: ${arg}`);
     else args.file = arg;
   }
+  if (args.dismiss && (!args.file || args.apply)) throw new Error("--dismiss needs one file, and not --apply");
   return args;
 }
 
-/** What the server would refuse, put right: an item slot is emptied, the rest comes from the stored save. Returns what was done. */
+/** What the server would refuse, put right: an item slot is emptied, the rest comes from the stored save, or is a new character's without one. Returns what was done. */
 function repair(save, stored) {
   const done = [];
   for (const name of ["inventory", "equipment"]) {
@@ -52,15 +59,17 @@ function repair(save, stored) {
       save[name][slot] = { ...EMPTY_SLOT };
     });
   }
-  if (stored && !["x", "y", "z"].every((axis) => isNumber(save.position?.[axis]))) {
-    done.push("the position is the stored one");
-    save.position = stored.position;
+  const from = stored ? "the stored one" : "a new character's";
+  if (!["x", "y", "z"].every((axis) => isNumber(save.position?.[axis]))) {
+    done.push(`the position is ${from}`);
+    save.position = stored ? stored.position : { ...NEW_POSITION };
   }
   for (const name of ["level", "maxLevel", "experience"]) {
     (Array.isArray(save.skills?.[name]) ? save.skills[name] : []).forEach((value, skill) => {
-      if (isNumber(value) || !isNumber(stored?.skills?.[name]?.[skill])) return;
-      done.push(`skill ${skill}'s ${name} is the stored one`);
-      save.skills[name][skill] = stored.skills[name][skill];
+      const known = stored ? stored.skills?.[name]?.[skill] : newSkill(name, skill);
+      if (isNumber(value) || !isNumber(known)) return;
+      done.push(`skill ${skill}'s ${name} is ${from}`);
+      save.skills[name][skill] = known;
     });
   }
   return done;
@@ -99,6 +108,19 @@ function differences(stored, save) {
     if (!same(stored?.attributes?.[key], save.attributes?.[key])) lines.push(`attribute ${key} differs`);
   }
   return lines;
+}
+
+/** Whether there is a stored save for `key`. Only reads, so a server may be running. */
+function isStored(backend, key, { databasePath, characters }) {
+  if (backend === "json") return openJson(characters).read(key) !== null;
+  if (!fs.existsSync(databasePath)) throw new Error(`No save database at ${databasePath}`);
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    database.exec("PRAGMA busy_timeout = 5000");
+    return database.prepare("SELECT 1 FROM player_saves WHERE username = ?").get(key) !== undefined;
+  } finally {
+    database.close();
+  }
 }
 
 /** The stored saves of a backend: `saves` is the database or folder the server marks as in use. */
@@ -169,13 +191,25 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
         log(`  ${error.message}`);
       }
     }
-    log(`${files.length} recovery file(s) not restored yet.`);
+    log(`${files.length} recovery file(s) neither restored nor dismissed.`);
     return { files };
   }
 
   const file = path.resolve(args.file);
   if (file.endsWith(USED)) throw new Error(`${file} was restored already`);
+  if (file.endsWith(DISMISSED)) throw new Error(`${file} was dismissed`);
   if (!file.endsWith(".json")) throw new Error(`${file} is not a recovery file`);
+  if (args.dismiss) {
+    // Also for one that is damaged. A running server looks for the new name at the character's next login.
+    if (!NAME.test(path.basename(file))) throw new Error(`${file} is not a recovery file`);
+    const { key, backend } = ownerOf(file);
+    if (key !== null && !isStored(backend, key, { databasePath, characters })) {
+      throw new Error(`${key} has no stored save${backend === "json" ? ` in ${characters}` : ` in ${databasePath}`}. A character that was never stored can only be restored: stop the server and use --apply.`);
+    }
+    const dismissed = mark(file, DISMISSED);
+    log(`Dismissed. The character can log in again, with their stored save. The file is kept as ${dismissed}.`);
+    return { restored: false, dismissed };
+  }
   const record = readRecoveryFile(file);
   const saves = record.backend === "sqlite" ? databasePath : characters;
   const refuseRunning = () => {
@@ -222,7 +256,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
       check: (current) => { if (current !== storedText) throw new Error(`${record.key}'s stored save changed just now. Nothing was restored.`); },
     });
     if (backup) log(`Copied what it replaces to ${backup}.`);
-    const used = markUsed(file);
+    const used = mark(file, USED);
     log(`Restored ${record.key}. The file is now ${used}.`);
     return { restored: true, newer, repairs: repairs.length, backup, used };
   } finally {

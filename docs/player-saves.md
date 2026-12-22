@@ -120,27 +120,47 @@ A shutdown save stores players where they stand, without the logout steps, so no
 A save can be refused for what it holds: an item amount that isn't a number, a missing skill level. That character's stored save then stays the previous one. When the server stops with such a character, everyone else is saved and the refused state is written to `data/saves/recovery/<time>-<random>.json` (beside the SQLite database, or beside the JSON backend's `characters` folder). It covers characters who are online and those whose logout save was refused. The log says `COULD NOT BE SAVED`, with the character and the file.
 
 - **The file** is written to a temporary name, flushed, then renamed, and never replaces an earlier one. It has a checksum. It holds what a save holds, the password hash included: it is readable only by the server's user, git ignores it and nothing serves it. Don't share it.
-- **Every way of stopping** does this: Ctrl+C, `::gameUpdate`, the panel, and `systemctl restart` (SIGTERM), as in a deploy. The files are written after the saves, within the same 30 seconds, so systemd's 60 seconds cover them. A shutdown cancelled later removes them again; one that can't be removed is named in the log, to be removed by hand.
-- **At startup** the log names each file not restored yet.
+- **Every way of stopping** does this: Ctrl+C, `::gameUpdate`, the panel, and `systemctl restart` (SIGTERM), as in a deploy. The files are written after the saves, within the same 30 seconds, so systemd's 60 seconds cover them. A shutdown cancelled later removes them again; one that can't be removed is named in the log. Remove it by hand, or its character is kept out after the next start.
+- **The character can't log in** until their file is restored or dismissed, because playing on from the older stored save would make a restore impossible. See [below](#while-a-character-waits).
+- **At startup** the log names each file neither restored nor dismissed, and its character.
 - **The browser (IndexedDB) backend** has no recovery files: a refused save still cancels its shutdown.
 
 To restore one, from `server/`:
 
 ```sh
 systemctl stop rsps-game-server                 # stop the server first, however it runs
-yarn saves:recover                              # the files not restored yet
+yarn saves:recover                              # the files neither restored nor dismissed
 yarn saves:recover data/saves/recovery/<file>   # what would change
 yarn saves:recover data/saves/recovery/<file> --apply
 ```
 
-- **Do it before the character plays again.** Any save after the file was written, an autosave included, makes the script refuse: they may have used or passed on those items since, and would have them twice. So does an update to their stored save (a delivery while they were away), which a restore would undo. `--force` overrides this; compare the listed items first.
-- **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save. Give an emptied item back by hand if it was real.
+The character can log in again once the server has started. To leave the file unrestored instead, with the server running or not:
+
+```sh
+yarn saves:recover data/saves/recovery/<file> --dismiss
+```
+
+- **A dismissed file** is renamed to `.json.dismissed` and kept, but not used. The character logs in again at once, with their stored save: what they did after that save isn't part of it, so staff may have to put some of it right by hand. To take it back, stop the server and rename the file to `.json` before the character plays. `--database` or `--characters` applies here too.
+- **A character that was never stored** can only be restored: `--dismiss` refuses their file.
+- **When the stored save has changed** since the file was written, the script refuses: what they had then could come back beside what they have now, and what they did since would be undone. `--force` overrides this; compare the listed items first.
+- **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save (without one, it is a new character's). Give an emptied item back by hand if it was real.
 - **The password and remembered logins** stay the stored ones.
 - **`--apply`** first copies what it replaces: the database to `players-before-recovery-<time>.sqlite`, with the old save in the history as `pre-recovery`, or the JSON file to `recovery/before-recovery-<time>.json.bak`. It then renames the file to `.json.used`, so it can't be restored twice.
 - **It refuses to run under a running server** (`players.sqlite.pid`, or `characters.pid` for the JSON backend).
 - **`--database <path>`** or **`--characters <folder>`** points it at other saves.
 
 A character that isn't restored keeps their previous save. Anything they traded or were given since then is only in the file, so restore it or check with the other player.
+
+### While a character waits
+
+- **A login** is refused after the password with OSRS response 24: "Your character is being restored. Please contact staff.", in the web client and in RuneLite. For a character that was never stored, the password is checked against the one in the file. The log names the character and the file, at most once in ten minutes for each character.
+- **Only that character** is kept out: the account's other characters log in, by name or with the picker, and so does the same character on a world with another profile (league, Deadman, Hardcore). A changed display name makes no difference.
+- **Offline updates** (`updateOffline`: a delivery, a rank, a new password) are stored and made to the file too, so a restore keeps them. The callback runs a second time for that, on the state in the file. When it can't be done, the update is still stored, the log says so, and the script then refuses the file without `--force`.
+- **`copyProfile`** refuses to copy from or to them. After a `::rollback` of them the script refuses the file without `--force`: dismiss it.
+- **Deleting the character** dismisses their files. A new character of that name starts clean.
+- **A damaged file** still keeps its character out when it says whose it is: restore a copy of it from a backup, or dismiss it (not when the character was never stored). When it doesn't, the log says so and nobody is kept out.
+- **A bot** with a file isn't spawned.
+- The files are read once, at startup, and only those with a name the server gave. A login looks at no file but the character's own. A file moved away by hand counts from the next start.
 
 ## Plugin attributes
 
@@ -276,6 +296,8 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 `tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
 
 `tests/save-rollback.test.cjs`: `::rollback` of players who are online, in a trade, a fight, a death, a staked duel or a rat pit match, through real connections.
+
+`tests/recovery-login.test.cjs`: characters kept out by a recovery file, through real logins.
 
 `tests/shutdown-recovery.test.cjs`: recovery files, and saves the disk failed, through the real shutdown.
 

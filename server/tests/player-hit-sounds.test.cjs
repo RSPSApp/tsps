@@ -74,7 +74,7 @@ test('a positive NPC hit nearby does not give a zero-hit observer a hurt voice',
   c.CombatFactory.executeHit(f.hit());f.tick();
   observer.p.getCombat().getHitQueue().process(c.World.processCycle);
   assert.equal(observer.p.getHitpoints(),50);
-  assert.deepEqual(observer.frames,[legacy(511)],'only their own block plays, not a voice from another target');
+  assert.deepEqual(observer.frames,[hurt(511)],'only their own block plays, not a voice from another target');
   assert.deepEqual(f.frames,[hurt()],'the genuine positive hit still speaks');
 });
 
@@ -112,7 +112,7 @@ test('final mitigation to zero produces no hurt sound, while a resolved zero ret
   c.CombatFactory.executeHit(f.hit());f.tick();
   assert.equal(f.p.getHitpoints(),50);assert.deepEqual(f.frames,[]);assert.deepEqual(f.spectator.frames,[]);
   c.CombatFactory.executeHit(f.hit([0]));f.tick();
-  assert.deepEqual(f.frames,[legacy(511)]);assert.deepEqual(f.spectator.frames,[]);
+  assert.deepEqual(f.frames,[hurt(511)]);assert.deepEqual(f.spectator.frames,[]);
 });
 test('a hit a plugin marks silentImpact (a blow that missed its tile) plays no block sound, an unmarked one still does',t=>{
   const f=fixture(t);
@@ -120,7 +120,7 @@ test('a hit a plugin marks silentImpact (a blow that missed its tile) plays no b
   c.CombatFactory.executeHit(missed);f.tick();
   assert.deepEqual(f.frames,[],'no splat and no sound');
   c.CombatFactory.executeHit(f.hit([0]));f.tick();
-  assert.deepEqual(f.frames,[legacy(511)],'a resolved zero still blocks');
+  assert.deepEqual(f.frames,[hurt(511)],'a resolved zero still blocks');
 });
 test('delayed multipart damage waits through a real hit-queue stall and speaks per positive applied part',t=>{
   const f=fixture(t);t.mock.method(Math,'random',()=>0);

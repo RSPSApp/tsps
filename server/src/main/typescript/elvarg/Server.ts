@@ -257,7 +257,7 @@ export class Server {
         recoveryFiles = persistence.writeRecoveryFiles(refused);
         refused.forEach(({ key, refusal }, index) => console.error(
           `[shutdown] ${key} COULD NOT BE SAVED (${refusal}). Their unsaved progress is in ${recoveryFiles[index]}. `
-          + 'Restore it with "yarn saves:recover" before they log in again.'
+          + 'They can\'t log in until it is restored or dismissed with "yarn saves:recover".'
         ));
       }
       console.info("[shutdown] Player persistence completed.");

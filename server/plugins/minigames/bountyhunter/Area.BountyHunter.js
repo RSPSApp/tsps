@@ -351,6 +351,11 @@ function claimPvpGround(query) {
   if (bh.isArenaTile(query.location)) query.level = ARENA_DEATH_LEVEL;
 }
 
+/** A kill's loot keys go by where the victim died: the killer may have taken the Exit gate since. */
+function allowArenaKeys(request) {
+  if (bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
+}
+
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
 function respawnInLobby(event) {
   const player = event.player;
@@ -379,7 +384,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCombatHitResolved(endImmunity);
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
-  api.onCustomEvent("loot-keys:eligible-kill", allowArenaKill);
+  api.onCustomEvent("loot-keys:eligible-kill", allowArenaKeys);
   api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
   api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
   api.onCustomEvent("player:respawn", respawnInLobby);

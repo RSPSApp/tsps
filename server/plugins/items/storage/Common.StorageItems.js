@@ -361,7 +361,7 @@ function pickupInto(event, choose) {
 
 /** `storage:room`: an open container of any family with room answers yes. */
 function answerRoom(event) {
-  if (event.room) return;
+  if (event.room || event.containers === false) return;
   for (const family of FAMILIES.values()) {
     if (!family.gathers?.(event.player, event) || !family.accepts(event.itemId)) continue;
     if (family.room(event.player, event.itemId, contents(event.player, family)) > 0) {

@@ -21,7 +21,7 @@
  * and Uncharge messages. Combat styles: Melee Stab/Aggressive, Ranged Rapid (4 ticks), Magic Defensive (Wiki).
  * The 1/15 drop (30th kill guaranteed) is data/league-5-echo-equipment.json's. Raging Echoes ended 22 January 2025.
  */
-const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor } = require("./PoweredStaff");
+const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 const CHARGES_KEY = "natures-reprisal-charges";
 const MAX_CHARGES = 5000;
@@ -84,7 +84,7 @@ function initialize(pluginApi) {
       castSound: () => ATTACK_SOUND,
       castProjectile: (cast, castOn) => projectile(cast, castOn, LOOKS.magic),
     }),
-    hitDelay: (attacker, target) => ticksFor(projectileEnd(attacker, target)),
+    hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact: (attacker, target, accurate) => impactOf(attacker, target, accurate, LOOKS.magic),
     chargeUsed: (player, _item, left) => {
       if (left > 0 && left % WARNING_EVERY === 0) player.sendMessage(`Your ${NAME} has ${format(left)} charges left.`);
@@ -163,7 +163,7 @@ function styleMethod(Base, look) {
       staff.useCharge(character.getAsPlayer());
     }
     hits(character, target) {
-      const hit = new core.PendingHit(character, target, this, ticksFor(projectileEnd(character, target)));
+      const hit = new core.PendingHit(character, target, this, hitDelayFor(core, target, ticksFor(projectileEnd(character, target))));
       sendImpact(character, target, hit.isAccurate(), look);
       return [hit];
     }

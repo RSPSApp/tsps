@@ -326,6 +326,16 @@ function initialize(api) {
   ]);
 }
 
+/**
+ * What content multiplies a craft's runes by ("runecrafting:rune-multiplier" { player, runeId, altarId, multiplier },
+ * a Deadman charm). 1 with no listener; only a whole number of at least 1 counts.
+ */
+function craftMultiplier(player, runeId, altarId) {
+  const request = { player, runeId, altarId, multiplier: 1 };
+  pluginApi.emitCustomEvent("runecrafting:rune-multiplier", request);
+  return Number.isInteger(request.multiplier) && request.multiplier >= 1 ? request.multiplier : 1;
+}
+
 function runeMultiplier(level, runeData) {
   let amount = 1;
   for (const [requiredLevel, multiplier] of runeData.multiplier) {
@@ -458,25 +468,27 @@ function craftOurania(player) {
     while (preview.contains(essence.id)) {
       preview.deleted(essence.id, 1, false);
       const rune = rollOuraniaRune(weights);
-      const amount = diary && Math.random() * 100 < rune.extraChance ? 2 : 1;
+      const multiplier = craftMultiplier(player, rune.runeId, OURANIA_ALTAR);
+      const amount = (diary && Math.random() * 100 < rune.extraChance ? 2 : 1) * multiplier;
       const output = new Item(rune.runeId, amount);
       if (preview.getAddableAmount(output) < amount) {
         inventory.full();
         return;
       }
       preview.add(output, false);
-      plan.push({ essence, rune, amount });
+      plan.push({ essence, rune, amount, multiplier });
     }
   }
 
   /** The essence each rune was crafted from, for the rift guardian's rolls. */
   const crafted = new Map();
   let xp = 0;
-  for (const { essence, rune, amount } of plan) {
+  for (const { essence, rune, amount, multiplier } of plan) {
     inventory.deleteNumber(essence.id, 1);
     inventory.addItem(new Item(rune.runeId, amount));
     xp += rune.xp * essence.xpScale;
-    const entry = crafted.get(rune) ?? { essence: 0, runeAmount: 0, essenceIds: new Set() };
+    const entry = crafted.get(rune) ?? { essence: 0, base: 0, runeAmount: 0, essenceIds: new Set() };
+    entry.base += multiplier;
     entry.essence++;
     entry.runeAmount += amount;
     entry.essenceIds.add(essence.id);
@@ -484,7 +496,7 @@ function craftOurania(player) {
   }
   // The raiments' bonus runes, a share of each colour's base runes and no XP (Wiki: Ourania Altar).
   for (const [rune, entry] of crafted) {
-    const bonus = Raiments.bonusRunes(player, entry.essence);
+    const bonus = Raiments.bonusRunes(player, entry.base);
     if (bonus <= 0) continue;
     inventory.addItem(new Item(rune.runeId, bonus));
     entry.runeAmount += bonus;
@@ -604,7 +616,7 @@ function handleCraftRunes(event) {
     return true;
   }
 
-  const amountPerEssence = runeMultiplier(level, runeData);
+  const amountPerEssence = runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   let craftedXp = 0;
   const inventory = player.getInventory();
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
@@ -694,7 +706,7 @@ function bindCores(player, event, runeData, level) {
   const inventory = player.getInventory();
   const cores = core ? inventory.getAmount(core.itemId) : 0;
   if (cores <= 0) return false;
-  const runeAmount = cores * core.essence * runeMultiplier(level, runeData);
+  const runeAmount = cores * core.essence * runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
   preview.deleted(core.itemId, cores, false);
   if (preview.getAddableAmount(new Item(runeData.runeId, runeAmount)) < runeAmount) {
@@ -722,7 +734,7 @@ function answerAltarRune(request) {
   if (!runeData || !request.player) return;
   const level = request.player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING);
   request.rune = {
-    runeId: runeData.runeId, level: runeData.level, xp: runeData.xp, amount: runeMultiplier(level, runeData),
+    runeId: runeData.runeId, level: runeData.level, xp: runeData.xp, amount: runeMultiplier(level, runeData) * craftMultiplier(request.player, runeData.runeId, request.objectId),
     petBase: riftGuardianBase(request.objectId),
   };
 }

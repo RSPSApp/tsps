@@ -25,9 +25,10 @@ events["destroy-item:confirm"] = (request) => {
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  core.ItemOnGroundManager.registerLocation = (owner, item) => ground.push({ owner, item }); // PlayerDeathTask.dropLoot's
   require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   Bow.register({
-    core: { ...core, World: { getProcessCycle: () => cycle }, ItemOnGroundManager: { registerLocation: (owner, item) => ground.push({ owner, item }) } },
+    core: { ...core, World: { getProcessCycle: () => cycle } },
     onItemOnItem: (handler) => { hooks.charge = handler; },
     onItemAction() {},
     registerRangedAmmoHandler: (handler) => { hooks.ammo = handler; },

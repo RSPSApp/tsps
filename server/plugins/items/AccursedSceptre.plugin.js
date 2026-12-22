@@ -368,7 +368,7 @@ function deathItemDrop(event) {
   if (!event.shouldDropItems || !staff || !isActivated(item) || restricted(item)
       || !core.PlayerDeathTask.isPvpDeath(player, killer, location)) return;
   const lost = depositOf(item) + staff.chargesOf(item);
-  if (lost > 0) core.ItemOnGroundManager.registerLocation(killer, new core.Item(ids().REVENANT_ETHER, lost), location);
+  if (lost > 0) core.PlayerDeathTask.dropLoot(event, new core.Item(ids().REVENANT_ETHER, lost));
   staff.setCharges(item, 0);
   if (!(depositOf(item) > 0)) item.setMetaValue(UNPAID_META, true);
   item.setMetaValue(DEPOSIT_META, undefined);

@@ -49,7 +49,8 @@ function bloodMoney({ killer, victim }) {
   if (eligibility.allow === false) return;
   if (!core.PlayerDeathTask.allowsLoot(victim, killer, BLOOD_MONEY) || isRepeatKill(killer, victim, RECENT_KILLS_ATTRIBUTE)) return;
   trackRecentKill(killer, victim, RECENT_KILLS_ATTRIBUTE);
-  api.getItemOnGroundManager().registerLocation(killer, new core.Item(BLOOD_MONEY, 1), victim.getLocation());
+  api.getItemOnGroundManager().registerLocation(killer, new core.Item(BLOOD_MONEY, 1), victim.getLocation(),
+    core.PlayerDeathTask.dropArea({ player: victim }));
 }
 
 module.exports = function attach(pluginApi) {

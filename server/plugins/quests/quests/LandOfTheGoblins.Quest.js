@@ -310,13 +310,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD; // 307
   const RAW_SLIMY_EEL_ITEM_ID = ItemIdentifiers.RAW_SLIMY_EEL; // 3379
 
-  const DYE_TO_MAIL = new Map([
-    [ItemIdentifiers.YELLOW_DYE, ItemIdentifiers.YELLOW_GOBLIN_MAIL], // 1765 -> 9056
-    [ItemIdentifiers.BLUE_DYE, ItemIdentifiers.BLUE_GOBLIN_MAIL], // 1767 -> 287
-    [ItemIdentifiers.ORANGE_DYE, ItemIdentifiers.ORANGE_GOBLIN_MAIL], // 1769 -> 286
-    [ItemIdentifiers.PURPLE_DYE, ItemIdentifiers.PURPLE_GOBLIN_MAIL], // 1773 -> 9058
-    [ItemIdentifiers.BLACK_DYE, ItemIdentifiers.BLACK_GOBLIN_MAIL], // 4622 -> 9055
-  ]);
   const DYED_MAIL_ITEM_IDS = new Set([
     ItemIdentifiers.YELLOW_GOBLIN_MAIL,
     ItemIdentifiers.BLUE_GOBLIN_MAIL,
@@ -2061,22 +2054,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       }
       grindDye(player, { mushroomSlot });
       return;
-    }
-    const mail = first === GOBLIN_MAIL_ITEM_ID ? second : second === GOBLIN_MAIL_ITEM_ID ? first : null;
-    if (mail !== null && DYE_TO_MAIL.has(mail)) {
-      event.handled = true;
-      // The clicked copies are the ones consumed; a preset dye or mail never makes a fresh, tradeable coloured mail.
-      const mailFirst = event.usedItem?.getId?.() === GOBLIN_MAIL_ITEM_ID;
-      const mailSlot = mailFirst ? event.usedItemSlot : event.usedWithItemSlot;
-      const dyeSlot = mailFirst ? event.usedWithItemSlot : event.usedItemSlot;
-      const inventory = player.getInventory();
-      if (restricted(inventory.get(mailSlot)) || restricted(inventory.get(dyeSlot))) {
-        player.sendMessage(PRESET_TEXT);
-        return;
-      }
-      inventory.deleteAtSlot(mailSlot, 1);
-      inventory.deleteAtSlot(dyeSlot, 1);
-      player.getInventory().adds(DYE_TO_MAIL.get(mail), 1);
     }
   }
 

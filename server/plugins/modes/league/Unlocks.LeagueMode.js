@@ -360,6 +360,17 @@ function completeSkillQuest(player, statId) {
   if (gained > 0) skills.setCurrentLevels(skill, skills.getCurrentLevel(skill) + gained);
 }
 
+/** The keys an unlocked boss comes with (data `bosses.unlockItems`): the inventory, then the bank, then the floor. */
+function giveBossItems(player, npc) {
+  const row = config().bosses.unlockItems[npc];
+  if (!row) return;
+  const item = new (Common.core.Item)(row.item, 1);
+  for (let n = 0; n < row.amount; n++) {
+    if (player.getInventory().getAddableAmount(item) > 0) player.getInventory().add(item.clone(), true);
+    else if (!Common.bank(player, row.item, 1)) player.getInventory().forceAdd(player, item.clone());
+  }
+}
+
 function unlock(player, tab, entry) {
   const state = unlocked(player);
   if (TABS[tab] === "skills") state.skills.push(entry.skill);
@@ -367,6 +378,7 @@ function unlock(player, tab, entry) {
   else state.quests = [...new Set([...state.quests, entry.name, ...prerequisites(entry.name)])];
   save(player, state);
   if (TABS[tab] === "skills") completeSkillQuest(player, entry.skill);
+  if (TABS[tab] === "bosses") giveBossItems(player, entry.npc);
   if (TABS[tab] === "quests") completeQuests(player, entry.name);
 }
 

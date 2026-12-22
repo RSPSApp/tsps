@@ -1,0 +1,82 @@
+{
+  "arrows": [
+    "ADAMANT_ARROW",
+    "BROAD_ARROWS_2",
+    "DRAGON_ARROW",
+    "RUNE_ARROW"
+  ],
+  "bolts": [
+    "BROAD_BOLTS",
+    "DRAGONSTONE_BOLTS_E_",
+    "BOLT_RACK"
+  ],
+  "koWeapons": [
+    "RUNE_2H_SWORD",
+    "RUNE_BATTLEAXE",
+    "RUNE_WARHAMMER"
+  ],
+  "specWeapons": [
+    "ARMADYL_GODSWORD",
+    "ANCIENT_GODSWORD",
+    "BANDOS_GODSWORD",
+    "DARK_BOW",
+    "DRAGON_CLAWS",
+    "DRAGON_DAGGER_P_PLUS_PLUS_",
+    "DRAGON_WARHAMMER",
+    "HEAVY_BALLISTA",
+    "GRANITE_MAUL",
+    "GRANITE_MAUL_5",
+    "MAGIC_SHORTBOW",
+    "MAGIC_SHORTBOW_I_",
+    "MAGIC_SHORTBOW_3",
+    "SARADOMIN_GODSWORD",
+    "VOLATILE_NIGHTMARE_STAFF",
+    "ZAMORAK_GODSWORD",
+    "BARRELCHEST_ANCHOR",
+    "DARK_BOW_BH_",
+    "ABYSSAL_DAGGER_BH_P_PLUS_PLUS_",
+    "VESTAS_LONGSWORD_BH_",
+    "STATIUSS_WARHAMMER_BH_",
+    "BONE_DAGGER_P_PLUS_PLUS_"
+  ],
+  "specAmmo": {
+    "DARK_BOW": [
+      "DRAGON_ARROW"
+    ],
+    "MAGIC_SHORTBOW": [
+      "RUNE_ARROW",
+      "ADAMANT_ARROW",
+      "BROAD_ARROWS_2"
+    ],
+    "MAGIC_SHORTBOW_I_": [
+      "RUNE_ARROW",
+      "ADAMANT_ARROW",
+      "BROAD_ARROWS_2"
+    ],
+    "MAGIC_SHORTBOW_3": [
+      "RUNE_ARROW",
+      "ADAMANT_ARROW",
+      "BROAD_ARROWS_2"
+    ],
+    "HEAVY_BALLISTA": [
+      "DRAGON_JAVELIN",
+      "RUNE_JAVELIN",
+      "ADAMANT_JAVELIN"
+    ],
+    "DARK_BOW_BH_": [
+      "DRAGON_ARROW"
+    ]
+  },
+  "specialCases": {
+    "magicFinisherWeapon": "VOLATILE_NIGHTMARE_STAFF",
+    "oneTickWeapon": "GRANITE_MAUL",
+    "ornateMaul": "GRANITE_MAUL_5"
+  },
+  "startCombatPotions": [
+    "Strength potion",
+    "Super attack",
+    "Super strength",
+    "Super combat potion",
+    "Ranging potion"
+  ]
+}

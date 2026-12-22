@@ -21,6 +21,7 @@
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { loadTranscripts } = require("../QuestRuntime");
+const CameraShake = require("../../interface/CameraShake.plugin");
 
 const PAGE = "Cabin Fever";
 const VARIANT = "end-of-quest-cutscene";
@@ -336,7 +337,7 @@ module.exports = function createCabinFeverScenes(api, { onBook, onFinished } = {
       Scenes.face(player, ENCOUNTER.bill);
       for (const tile of ENCOUNTER.hullTiles) hullLoc(ENCOUNTER.hull, tile);
       Scenes.camera(player, ENCOUNTER.camera.move, ENCOUNTER.camera.look, ENCOUNTER.camera.rates);
-      player.getPacketSender().sendCameraShake(...ENCOUNTER.shake);
+      CameraShake.send(player.getPacketSender(), "atmospheric", ...ENCOUNTER.shake);
     });
     at(ET.fadeIn, () => Scenes.fade(player, false));
     for (const [t, tile] of ENCOUNTER.shots) at(t, () => {

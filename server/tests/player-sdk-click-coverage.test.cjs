@@ -11,7 +11,8 @@ const protocol = fs.readFileSync(path.join(__dirname, "../src/main/typescript/el
 const union = protocol.slice(protocol.indexOf("export type ClientMessage"), protocol.indexOf("/** An interaction click"));
 const types = [...new Set([...union.matchAll(/type: "(\w+)"/g)].map((match) => match[1]))];
 const sdkDir = path.join(__dirname, "../plugins/player-sdk");
-const sources = fs.readdirSync(sdkDir).filter((name) => name.endsWith(".js")).map((name) => fs.readFileSync(path.join(sdkDir, name), "utf8")).join("\n");
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+const sources = walk(sdkDir).filter((name) => name.endsWith(".js")).map((name) => fs.readFileSync(name, "utf8")).join("\n");
 
 // Not a click, or the same click under another message: why the SDK has no builder of its own.
 const EXCLUDED = {
@@ -30,13 +31,13 @@ const EXCLUDED = {
 
 test("every client message has a click in the SDK, or a reason it has none", () => {
   // A builder produces the message: `type: "x"` in Messages.PlayerSdk.js / Sdk.PlayerSdk.js, not just the word somewhere in a comment or a list.
-  const builders = ["Messages.PlayerSdk.js", "Sdk.PlayerSdk.js"].map((name) => fs.readFileSync(path.join(sdkDir, name), "utf8")).join("\n");
+  const builders = walk(sdkDir).filter((name) => /(Messages|Sdk)\.PlayerSdk\.js$|client[\\/]write[\\/]|client[\\/]actions[\\/]/.test(name)).map((name) => fs.readFileSync(name, "utf8")).join("\n");
   const missing = types.filter((type) => !EXCLUDED[type] && !new RegExp(`type:\\s*["']${type}["']`).test(builders));
   assert.deepEqual(missing, [], "a ClientMessage type without a builder in plugins/player-sdk (add a click, or an EXCLUDED reason)");
 });
 
 test("an excluded message really has no builder, and a reason", () => {
-  const builders = ["Messages.PlayerSdk.js", "Sdk.PlayerSdk.js"].map((name) => fs.readFileSync(path.join(sdkDir, name), "utf8")).join("\n");
+  const builders = walk(sdkDir).filter((name) => /(Messages|Sdk)\.PlayerSdk\.js$|client[\\/]write[\\/]|client[\\/]actions[\\/]/.test(name)).map((name) => fs.readFileSync(name, "utf8")).join("\n");
   for (const [type, reason] of Object.entries(EXCLUDED)) {
     // An excuse that has gone stale (the builder exists now) is dropped, so the list only shrinks.
     assert.equal(new RegExp(`type:\\s*["']${type}["']`).test(builders), false, `${type} has a builder now: drop it from EXCLUDED`);

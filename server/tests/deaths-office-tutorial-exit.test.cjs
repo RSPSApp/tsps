@@ -75,12 +75,15 @@ test("stepping into the office tells the league (Visit Death's Domain, rsprox 17
   assert.deepEqual(seen, [player]);
 });
 
-test("a scripted bot's first grave skips Death's tutorial (the bots plugin answers deaths-office:skip-tutorial); a player's goes to it", (t) => {
+test("an account the plan set up as onboarded skips Death's tutorial on its first grave; a player's goes to it", (t) => {
   const api = PM.createApi("DeathsOfficeTutorialBotTest");
   const firstGrave = (player) => { const ask = { player, accepted: false }; api.emitCustomEvent("gravestones:first-grave", ask); return ask.accepted; };
   assert.equal(firstGrave(actor(t)), true);
   const bot = actor(t);
   bot.setPlayerBot(true);
   bot.setAttribute(SCRIPT_BOT_ATTRIBUTE, true);
-  assert.equal(firstGrave(bot), false);
+  assert.equal(firstGrave(bot), true, "a scripted bot the plan did not mark onboarded goes to the tutorial like anyone");
+  const onboarded = actor(t);
+  onboarded.setAttribute("account:onboarded", true);
+  assert.equal(firstGrave(onboarded), false);
 });

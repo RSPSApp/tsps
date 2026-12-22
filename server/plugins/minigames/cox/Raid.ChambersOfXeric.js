@@ -293,6 +293,15 @@ function roomNpcRolledHit({ target, hit, damage }) {
   hit.rolledResistance = true;
 }
 
+/** The bosses' forms, from the vanguards (7525) to the guardians' remains (7572). */
+const BOSS_FORMS = Array.from({ length: 7572 - 7525 + 1 }, (_, index) => 7525 + index);
+
+/** A hit rolled at a raid boss its room holds immune (Room.immune). */
+function roomNpcImmune(event) {
+  const room = event.npc.__coxRoom;
+  if (room && !room.raid.destroyed && room.immune(event.npc, event.hit)) event.immune = true;
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INSIDE);
@@ -322,6 +331,7 @@ module.exports = function registerCoxRaid(api) {
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);
   api.onCombatHitDamage(roomNpcRolledHit);
+  api.onNpcImmune(BOSS_FORMS, roomNpcImmune);
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 

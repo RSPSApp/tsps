@@ -1,4 +1,4 @@
-// The Group Ironman group storage through the SDK, from the bank's Group Storage button (plugins/player-sdk/PlayerActions.PlayerSdk.js,
+// The Group Ironman group storage through the SDK, from the bank's Group Storage button (plugins/player-sdk/runtime/PlayerActions.PlayerSdk.js,
 // plugins/interface/groupstorage/): openGroupStorage, depositToGroupStorage, withdrawFromGroupStorage, saveGroupStorage, getGroupStorage.
 // Run after `yarn build`: node --test tests/player-sdk-group-storage.test.cjs
 

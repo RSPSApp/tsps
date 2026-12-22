@@ -34,7 +34,8 @@ const KING_TASKS = {
 const RELLEKKA = { minX: 2600, maxX: 2720, minY: 3640, maxY: 3740, z: 0 };
 const RELLEKKA_FURNACE = { minX: 2615, maxX: 2620, minY: 3665, maxY: 3670, z: 0 };
 const RELLEKKA_WELL = { minX: 2666, maxX: 2671, minY: 3658, maxY: 3663, z: 0 };
-const FREMENNIK_PROVINCE = { minX: 2550, maxX: 2800, minY: 3550, maxY: 3850, z: 0 };
+// Map-square row 56 up (league-areas.json, area 8); row 55 is Kandarin's Sinclair Mansion and its oaks (y 3551-3566).
+const FREMENNIK_PROVINCE = { minX: 2550, maxX: 2800, minY: 3584, maxY: 3850, z: 0 };
 const WATERBIRTH = { minX: 2450, maxX: 2600, minY: 3680, maxY: 3800, z: 0 };
 const KELDAGRIM = { minX: 2800, maxX: 2950, minY: 10150, maxY: 10260, z: 0 };
 const JATIZSO_MINE = { minX: 2370, maxX: 2430, minY: 10180, maxY: 10235, z: 0 };
@@ -319,12 +320,19 @@ function onLoginApproval({ player }) {
   }
 }
 
-function onDialogueLine({ player, npcId, text }) {
-  if (npcId !== api.core.NpcIdentifiers.BLAST_FURNACE_FOREMAN) return;
-  if (text !== "A human has level 60 smithing? How extraordinary!") return;
-  if (!questStarted(player, THE_GIANT_DWARF)) return;
-  if (player.getSkillManager().getMaxLevel(api.core.Skill.SMITHING) < 60) return;
-  complete(player, "obtain-the-blast-furnace-foreman-s-permission-to");
+/** The last of the foreman's lines to someone with 60 Smithing: closing it is the permission (rsprox 227/1757 tick 22780). */
+const FOREMAN_PERMISSION_LINE = "Feel free to use the furnace. Remember, you only need half as much coal as with a regular furnace.";
+
+function onDialogueLine(event) {
+  const { player, npcId, text } = event;
+  if (npcId !== api.core.NpcIdentifiers.BLAST_FURNACE_FOREMAN || text !== FOREMAN_PERMISSION_LINE) return;
+  const after = event.after;
+  event.after = () => {
+    after?.();
+    if (!active(player) || !questStarted(player, THE_GIANT_DWARF)) return;
+    if (player.getSkillManager().getMaxLevel(api.core.Skill.SMITHING) < 60) return;
+    complete(player, "obtain-the-blast-furnace-foreman-s-permission-to");
+  };
 }
 
 function onShieldMade({ player }) {
@@ -368,6 +376,14 @@ function onDiaryTask(request) {
   }
 }
 
+/**
+ * Another task's completion starts the rock crabs again: rsprox 227/70 has one crab at stage 1 (tick 2804), the
+ * cerulean twitch task done (2969), and the next crab at stage 1 again (3078), then 2, 3, 4 and done.
+ */
+function onTaskCompleted({ player, diary, task }) {
+  if (player && !(diary === DIARY && task === "kill-5-rock-crabs")) player.setAttribute(ROCK_CRABS_ATTRIBUTE, 0);
+}
+
 module.exports = {
   dependsOn: ["Quests"],
   register(pluginApi) {
@@ -405,6 +421,7 @@ module.exports = {
     api.onCustomEvent("runecrafting:success", onRunecraftingSuccess);
     api.onCustomEvent("godwars:kill", onGodWarsKill);
     api.onCustomEvent("diary:task", onDiaryTask);
+    api.onCustomEvent("diary:task-completed", onTaskCompleted);
     require("./NotedDrops.FremennikDiary")(api);
   },
   _test: {
@@ -412,7 +429,7 @@ module.exports = {
     onMiningSuccess, onSmeltingSuccess, onCraftingMade, onWoodcuttingSuccess, onFiremakingSuccess,
     onHerbloreMade, onThievingSuccess, onTrollStrongholdEnter, onEagleArrived, onFairyRingLanded, onSpellArrival,
     onWaterSourceFilled, onPetRockTaken, onMenageriePetPickedUp, onApprovalChanged, onLoginApproval, onDialogueLine, onShieldMade,
-    onRunecraftingSuccess, onGodWarsKill, onDiaryTask,
+    onRunecraftingSuccess, onGodWarsKill, onDiaryTask, onTaskCompleted, FOREMAN_PERMISSION_LINE,
     RELLEKKA, RELLEKKA_FURNACE, RELLEKKA_WELL, FREMENNIK_PROVINCE, WATERBIRTH, KELDAGRIM,
     JATIZSO_MINE, ARZINIAN_MINE, NEITIZNOT_CLAY_FORGE,
   },

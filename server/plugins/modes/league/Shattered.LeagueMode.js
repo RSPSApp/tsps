@@ -282,7 +282,23 @@ function buttons() {
   };
 }
 
+function homeTile() {
+  const [x, y, z] = data.home;
+  return new (Common.core.Location)(x, y, z);
+}
+
+/** A new character starts by the Sage, and every home teleport goes there. */
+function joined({ player, isNewAccount }) {
+  if (isNewAccount && isShattered(player)) player.moveTo(homeTile());
+}
+
+function homeDestination(request) {
+  if (isShattered(request.player)) request.destination = homeTile();
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("league:joined", joined);
+  api.onCustomEvent("magic:home-teleport-destination", homeDestination);
   const ids = buttons();
   api.persistAttribute(RENOWN_ATTRIBUTE, 0);
   api.persistAttribute(CLASS_ATTRIBUTE, 0);

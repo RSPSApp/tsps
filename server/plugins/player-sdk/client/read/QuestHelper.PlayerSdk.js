@@ -1,0 +1,55 @@
+"use strict";
+
+// The `read` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Quest Helper
+
+const { track } = require("../../runtime/Sdk.PlayerSdk").shared;
+
+// Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class SdkReadQuestHelper {
+  /**
+   * What the client's Quest Helper panel was told (the "quest-helper" plugin messages, ClientQuestHelper.PlayerSdk.js): the quest
+   * list (`catalog`), the newest step (`result`: text, targets, dialogue choices, requirements, the quest's progress) and the last
+   * few (`results`), or the `error` the server sent instead. A player who runs Quest Helper sees all of it.
+   */
+  getQuestHelper() {
+    const qh = track(this.player(), this.core.World).questHelper; // the quest-helper plugin messages the client was sent
+    if (!qh) return { catalog: null, result: null, results: [], error: null };
+    return { catalog: qh.catalog, result: qh.results[qh.results.length - 1] ?? null, results: [...qh.results], error: qh.error };
+  }
+
+  /**
+   * The snapshot a client's Quest Helper sends with an evaluate request, built from what this client holds: its scene (NPCs, locs and
+   * ground items in view), what it carries and wears, its skills, the variables and interface text it was sent, and its position.
+   * The same shape the agent MCP's headless snapshot has (Snapshot.QuestHelper.js); the server then puts its own vars, quest
+   * states, containers and position over it, as it does for a browser.
+   */
+  getQuestHelperSnapshot({ radius = 32 } = {}) {
+    const view = track(this.player(), this.core.World); // what the client was sent
+    const me = this.getPlayer();
+    const base = (tile) => ((tile >> 3) - 6) * 8;
+    const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
+    const skills = {};
+    for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
+    const widgets = [];
+    for (const [id, text] of view.widgets.text) if (typeof text === "string" && text.length && widgets.length < 2000) widgets.push({ id, text });
+    for (const [group, open] of view.widgets.opened) if (open?.modal && !widgets.some((widget) => widget.id === group << 16)) widgets.push({ id: group << 16 });
+    return {
+      hintArrowNpcIndex: -1,
+      varps: { ...view.widgets.vars.varps }, varbits: { ...view.widgets.vars.varbits }, varbitDefinitions: {}, questStates: {},
+      inventory: items(this.getInventory()), equipment: items(this.getEquipment()),
+      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z },
+      skills,
+      npcs: this.getNearbyNpcs({ radius }).map((npc) => ({
+        index: npc.index, ecsIndex: npc.index, id: npc.id, transformedId: npc.id, name: npc.name ?? "", x: npc.x, y: npc.y, plane: npc.z,
+        animation: npc.animation ?? -1, orientation: 0, combatLevel: npc.combatLevel ?? 0, interactingIndex: npc.interactingIndex ?? -1,
+      })),
+      objects: this.getNearbyLocs({ radius }).map((loc) => ({ id: loc.id, x: loc.x, y: loc.y, plane: loc.z ?? me.z, type: loc.type ?? 10, orientation: loc.orientation ?? 0 })),
+      groundItems: this.getGroundItems({ radius }).map((item) => ({ id: item.id, quantity: item.amount, x: item.x, y: item.y, plane: item.z })),
+      widgets,
+      baseX: base(me.x), baseY: base(me.y), plane: me.z, tick: this.tick(),
+    };
+  }
+}
+
+module.exports = { Sdk: SdkReadQuestHelper };

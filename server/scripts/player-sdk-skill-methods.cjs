@@ -366,7 +366,7 @@ function build(core) {
   const runesOf = (items) => (items ?? []).filter(Boolean)
     .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
     .filter((rune) => rune.name);
-  const Data = require("../plugins/player-sdk/Data.PlayerSdk");
+  const Data = require("../plugins/player-sdk/data/Data.PlayerSdk");
   // The quests a cast needs, as the game checks them: a locked book's (SpellbookLocks: Desert Treasure I for the Ancients), a standard
   // teleport's (the SpellTeleports plugin's QUEST_LOCKED_SPELLS), Watchtower's own (Watchtower.Quest mayCastWatchtower) and Ape Atoll's
   // (King Awowogei's rescue in Recipe for Disaster, the plugin's mayCastApeAtoll; started is enough, so the quest is named).
@@ -464,7 +464,7 @@ function slayerNeeds(core) {
   };
   const names = (ids) => [...new Set((ids ?? []).map(itemName))];
   const gear = require("../plugins/skills/data/slayer-gear.json"), finishers = require("../plugins/skills/data/slayer-finishers.json").finishers ?? [];
-  const { combatSpellNameOf } = require("../plugins/player-sdk/Data.PlayerSdk");
+  const { combatSpellNameOf } = require("../plugins/player-sdk/data/Data.PlayerSdk");
   const spellName = (key) => combatSpellNameOf(core.CombatSpells?.[key]) ?? key.toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   // Equipment.Slayer: a helmet protects against a monster that also takes Reinforced goggles only once A Porcine of Interest is done.
   const GOGGLES = "Reinforced goggles", HELMET = "Slayer helmet";

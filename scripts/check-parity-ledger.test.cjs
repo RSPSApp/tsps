@@ -668,7 +668,7 @@ test('handles stale implementedIn as warnings for seeded items, hard errors for 
     assert.equal(res.staleImplementedInWarnings[0].path, 'server/plugins/bosses/MissingFile.plugin.js');
     const report = formatReport(res);
     assert.match(report, /Stale implementedIn paths in osrs-progress\.json \(1\)/);
-    assert.match(report, /Capture Ready Queue \(typed-id hits on rsprox\.net, 0 items\)/);
+    assert.match(report, /Capture Ready Queue .*0 items/);
     assert.match(report, /Unverified Text-Mention Leads .*1 items/);
     assert.throws(() => validateLedger({ repoRoot: dStaleCurated }), /referenced file does not exist/);
     assert.throws(() => validateLedger({ repoRoot: dBadDoc }), /referenced file does not exist/);
@@ -900,6 +900,54 @@ test('validateLedger throws if an explicit censusPath does not exist', async () 
     );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('supports rsprox.com UUID recording IDs and dual-archive rsproxCom generated-index summaries', async () => {
+  const { validateLedger, formatReport } = await import(checkerUrl);
+  const { queryRsproxCom } = await import(refreshUrl);
+
+  const uuid = 'e6a7fb89742846ab9310683e0a033f3b';
+  const mockFetch = async url => {
+    if (url.includes('/search?')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          count: 102,
+          results: [{ recording: uuid, tick: 1384, kind: 'message', text: 'The gemstone crab burrows away' }],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        recording: { name: uuid, revision: 243, start_time: '2026-12-01T22:18:36', world_type: 'normal' },
+      }),
+    };
+  };
+  const comSummary = await queryRsproxCom('Bosses/Gemstone Crab', 'Gemstone Crab', 'normal', { fetchImpl: mockFetch, baseDelayMs: 1 });
+  assert.equal(comSummary.eventHits, 102);
+  assert.equal(comSummary.qualifyingRecordings, 1);
+  assert.equal(comSummary.newestQualifyingId, `rsprox.com:${uuid}`);
+  assert.equal(comSummary.newestQualifyingRevision, 243);
+  assert.equal(comSummary.newestQualifyingDate, '2026-12-01');
+
+  const dOk = makeFixture(({ parity, generated }) => {
+    parity.aspects[0].rsprox[0].id = `rsprox.com:${uuid}`;
+    parity.aspects[0].rsprox[0].revision = 243;
+    parity.aspects[0].rsprox[0].captureDate = '2026-12-01';
+    parity.aspects[0].rsprox[0].worldActivity = 'normal';
+    generated.items['Bosses/Sample Boss'].rsproxCom = comSummary;
+  });
+  try {
+    const res = validateLedger({ repoRoot: dOk });
+    assert.equal(res.trackedItems.length, 1);
+    const report = formatReport(res);
+    assert.match(report, /rsprox\.com/);
+  } finally {
+    fs.rmSync(dOk, { recursive: true, force: true });
   }
 });
 

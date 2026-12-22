@@ -9884,7 +9884,8 @@
             "Ported in server/plugins/quests/quests/MonksFriend.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "Transcript page is \"Monk's Friend\"; the tree/blanket are object/item interactions.",
             "Confirm the exact reward and any Woodcutting level on the wiki before asserting a number.",
-            "2026-11-24, main 74609edfe: The ladder spawns on its recorded tile and rotation (https://github.com/RSPSApp/tsps/pull/4604). Verified by server/tests/qh728-q074.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The ladder spawns on its recorded tile and rotation (https://github.com/RSPSApp/tsps/pull/4604). Verified by server/tests/qh728-q074.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22: The stages and hand-overs come at the line of each conversation where live has them, and Cedric gulps as his next line shows (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-hand-overs.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -22678,6 +22679,7 @@
           "devNotes": [
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ShiloVillage.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: no world object hot-swapping (rope on the fissure, opened doors) and no raft/waterfall/cave-in cinematic - the waterfall exit and Bervirius crawl teleport straight to the next tile; Shilo's roaming undead and Rashiliyia's timed summon are only spawned by the transcript's own action markers; the locating crystal's leading \"missing\" export step aborts that transcript, so its glow tiers are sent directly and the always-draw option is not offered; reading the scrolls/notes plays their messages but the nested reference pages are not opened; Trufitus is shared with Jungle Potion, so once this quest has started the plugin plays his Shilo variant itself from a Talk-to interaction instead of relying on selector registration order; the requirements condition only checks combat level.",
+            "2026-12-22, branch fix/shilo-village-messages-rsprox-parity: the spade used on the mound of earth digs it as soon as the quest has started, without a search or a sound, two ticks after a walk there, with BUSY set and cleared on the recorded ticks (the spade's own Dig option is unchanged: no public recording), and Nazastarool's curse is split over its two chat lines as live splits it; normal-world recordings on rsprox.com, rev 243 be4024c7, 59a6ff70, c01f812a, 961aabd8, 0854cee5 and rev 242 491323d8. Verified by server/tests/shilo-village-ahzarhoon.test.cjs, server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
             "Main 3b61a15a8 (6 November 2026): #2554 Restore Shilo Village fissure progression and confirmation handling; #2592 Shilo Village scrolls and the way into Rashiliyia's tomb; #2651 Finish the Shilo Village followup: cart, gate, Mosol Rei, Yanni, drops, rocks, bridge. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3375 Yanni Salika and the Biohazard courier refund pay only coins that fit.",
@@ -22818,7 +22820,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: digging before searching the mound is refused instead of advancing varp 116 from 1 to 4.",
+                  "The spade's Dig option beside the mound before it is searched answers \"Nothing interesting happens.\": no public recording (all four first digs use the spade on the mound).",
                   "Refusals below the skill levels, and logout part-way through: no public recording."
                 ]
               },
@@ -22844,8 +22846,7 @@
                 ],
                 "uncovered": [
                   "Lines for the smashed table, raft and waterfall: no public recording, Wiki transcript only.",
-                  "Trufitus's stage 9 words that differ from stage 8 are not told apart.",
-                  "On main: Nazastarool's curse is split over its chat lines at other words than in live (be4024c7 t2412, 59a6ff70 t5577, 961aabd8 t938, 491323d8 t4851)."
+                  "Trufitus's stage 9 words that differ from stage 8 are not told apart."
                 ]
               },
               {
@@ -33931,7 +33932,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4355 Interaction parity with Jordan's testing scenarios. #4093 Fix quest progression, temple repair, and bone shortbow combat.",
             "2026-11-24, main 74609edfe: A rope on the rock above the pit starts the swing, which can fail into the pit and always uses the rope (https://github.com/RSPSApp/tsps/pull/5876, https://github.com/RSPSApp/tsps/pull/5932); Koftik's Diary of Randas opens the book (https://github.com/RSPSApp/tsps/pull/5873). Verified by server/tests/underground-pass-route.test.cjs, server/tests/underground-pass-diary.test.cjs. Existing task statuses are unchanged.",
             "2026-12-07, branch feat/quest-underground-pass (draft PR, osrsreboxed-db#192): the quest is rebuilt from the user's whole-quest capture (rev 243.1) on live's varp 161 (stages 0-11) and varp 162 (varbits 9114-9143), with older saves migrated at login. The pass's real tiles and obstacles are used: the bridge and fire arrow, rockslides, the grid with a saved per-player path, the traps, the orbs and furnace, the well, the cells and ledges, the unicorn and boulder, the paladins and badges, the dwarves, the witch, the doll's four elements, the temple, the doll scene, and King Lathas's rewards. The pass tile map limitation above no longer applies. underground-pass-route.test.cjs is replaced by server/tests/underground-pass-{state,talk,upper,maze,lair}.test.cjs. The remaining scope is in docs/quests/underground-pass/README.md. Existing task statuses are unchanged.",
-            "2026-12-22, branch data/import-full-dialogue-refetch: Koftik's 'unavailable' marker in Iban's lair is gone from the re-fetched transcript and from the plugin, so his two lines follow each other as recorded. Verified by server/tests/dialogue-refetch-import.test.cjs and server/tests/underground-pass-talk.test.cjs."
+            "2026-12-22, branch data/import-full-dialogue-refetch: Koftik's 'unavailable' marker in Iban's lair is gone from the re-fetched transcript and from the plugin, so his two lines follow each other as recorded. Verified by server/tests/dialogue-refetch-import.test.cjs and server/tests/underground-pass-talk.test.cjs.",
+            "2026-12-22 (#8322): jumping an Iban's lair bridge southwards faces south (it was sent as north, so the jump looked backwards). Still open: plank orientation on the flat rocks, journal text (no source)."
           ],
           "taskDetails": [
             {
@@ -38739,7 +38741,8 @@
             "2026-12-14: The tormented demons routefind (Combat.SMART_PATHING_FLAG; the Wiki: they \"possess the ability to routefind, allowing them to move around objects\"), so they walk around the Ancient Guthixian Temple's pillars instead of pinning on them - the naive chase has no legal step on 14 of the 50 recorded pursuit ticks. A full anonymised live capture (revision 243; one of the local recordings 1002648 and 1002653) replays 50/50 pursuit steps through the real engine (server/tests/smart-pathing.test.cjs); their hold-still-while-trying-to-melee attack cycle is their own mechanic and is unchanged. See docs/smart-pathing.md. The Balance Elemental routefinds too (the Wiki: \"makes use of routefinding to avoid being safe-spotted in its melee form\"); the quest script holds it in place, so the flag changes nothing there today. PR https://github.com/RSPSApp/tsps/pull/7895.",
             "2026-12-19, branch fix/bank-contains-placeholder-other-plugins: a bank placeholder (the item id at amount 0) no longer counts as owning Duradel's notes (Kuradal hands out a fresh unread copy) or a Silif robe piece (Silif replaces it); a real banked copy still counts. Wiki (Bank, Placeholders: a greyed-out slot left after the last item is withdrawn; the server keeps it as the id at amount 0); server/tests/quest-plugins.test.cjs (Duradel's notes, Silif robes). No live run.",
             "2026-12-22: a login that finds the player in Surok's room moves them out without his lit explosive. Verified by server/tests/activity-items-login.test.cjs. Task statuses unchanged.",
-            "2026-12-22, branch pr/l5-tormented-demons-no-wgs: a Raging Echoes character reaches the Ancient Guthixian Temple and its tormented demons without the quest (sapphire lantern or the temple teleport). Verified by wgs-raging-echoes-access and tormented-demons tests."
+            "2026-12-22, branch pr/l5-tormented-demons-no-wgs: a Raging Echoes character reaches the Ancient Guthixian Temple and its tormented demons without the quest (sapphire lantern or the temple teleport). Verified by wgs-raging-echoes-access and tormented-demons tests.",
+            "2026-12-22, branch fix/light-creature-travel: the light creatures of the Chasm of Tears offer the way across or down into the chasm, and the way down plays as recorded (fade, fall, camera, landing; on the first descent Movario's light spell and the player's line). Sources: rsprox 226/1696, 226/1698, 227/552, 227/1754, 227/910655, 234/3308. Not recorded: a logout or death on the way, the trip back up. Verified by server/tests/light-creature-travel.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -64560,7 +64563,8 @@
             "The POH League hall room and its furniture can be built (cache rows; Wiki experience).",
             "2026-12-22, branch pr/l4-mixed-prospector: 'Equip a Full Prospector Outfit' takes any mix of prospector and golden prospector pieces (Wiki, Trailblazer Reloaded League, 6 December 2023 changes).",
             "2026-12-22, branch pr/l4-holy-elixir: the Corporeal Beast's holy elixir gets the league drop rate in Trailblazer Reloaded too (Wiki, Trailblazer Reloaded League, 21 November 2023 changes).",
-            "2026-12-22, branch pr/l4-guardian-kree: the Guardian uses Magic against Kree'arra (Wiki, Trailblazer Reloaded League, 29 November 2023 changes; rsprox 234/801 shows it in Grid Master). At his full Defence the lowest-defence pick was Magic already; it now stays Magic when his Defence is drained."
+            "2026-12-22, branch pr/l4-guardian-kree: the Guardian uses Magic against Kree'arra (Wiki, Trailblazer Reloaded League, 29 November 2023 changes; rsprox 234/801 shows it in Grid Master). At his full Defence the lowest-defence pick was Magic already; it now stays Magic when his Defence is drained.",
+            "The League Firsts board stands in Lumbridge on a league world and opens the firsts table (Wiki)."
           ],
           "taskDetails": [
             {
@@ -83320,7 +83324,8 @@
             "All 440 route/type pairs are covered; native journeys and stored-axe use were exercised. Some Lum landing tiles are provisional, rowing duration is shared across routes, and the underground Wilderness tunnel, soundscape and exact native warning remain presentation limits.",
             "Main 3b61a15a8 (6 November 2026): #2704 Repair the Wilderness canoe confirmation callback. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4368 Pets: follow into areas that only refuse dropping a pet; only a barsFollowers area keeps them out. #4259 Pets: keep followers out of the canoe ride. #4226 Settings: dialogues, messages and switches follow their All Settings rows.",
-            "2026-11-24, main 74609edfe: canoe arrivals now send the arrival line as spam chat, play the recorded float and arrival sounds, and show the sinking canoe on the recorded tiles before it is removed (https://github.com/RSPSApp/tsps/pull/4825). Verified by server/tests/canoes.test.cjs and server/docs/canoes.md. Sinking canoes are still shown only to the traveller. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: canoe arrivals now send the arrival line as spam chat, play the recorded float and arrival sounds, and show the sinking canoe on the recorded tiles before it is removed (https://github.com/RSPSApp/tsps/pull/4825). Verified by server/tests/canoes.test.cjs and server/docs/canoes.md. Sinking canoes are still shown only to the traveller. Existing task statuses are otherwise unchanged.",
+            "2026-12-22: at nine of the ten stations (all but Barbarian Village) the player walks to the recorded chop and shape tiles, and without an axe is refused at the tree. An axe, level or station that changes during the walk or the carving is checked again. Everywhere carving starts a tick after the choice and a failed attempt takes 6 ticks (was 4), the rowing starts 3 ticks after the choice (was 2; live's minimum, as it waits for the client's map), the side tabs and XP drops close for the ride, the player is moved to the landing just before the arrival and the landing fades in. The first trip from Lumbridge sets steam_ride_lumbridge_canoe. Evidence: rsprox.com recordings 9bb0c6e2, 08ff605c, 2548e99e and df89a2d4 (revision 243, normal world) and rsprox.net 3996, 4005 and 4045 (revision 237, normal world), in server/docs/canoes.md; tests in server/tests/canoes.test.cjs and canoes-packets.test.cjs. Ferox Enclave's chop and shape tiles are from recordings the reviewer of https://github.com/RSPSApp/tsps/pull/9426 read; not public. Barbarian Village has no public recording of the walk, so it is not built there. Task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -83565,8 +83570,9 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6. All 9 rsprox.com trips (world 498, tagged bot) use only a steel axe and carve only Stable dugout (8) and Dugout (1); all 11 trips in rsprox.net 4005, 4045 and 3996 carve a Waka with an infernal or dragon axe. Carving a Log, and every other axe, have no public recording read here.",
-                  "The chop and shape tiles of Barbarian Village and Ferox Enclave have no public recording read here.",
+                  "All 9 rsprox.com trips (world 498, tagged bot) use only a steel axe and carve only Stable dugout (8) and Dugout (1); all 11 trips in rsprox.net 4005, 4045 and 3996 carve a Waka with an infernal or dragon axe. Carving a Log, every other axe, and a failed attempt with any axe but steel have no public recording read here; ours uses the same ticks for them by inference.",
+                  "The chop and shape tiles of Barbarian Village and Ferox Enclave have no public recording read here. Ferox Enclave's (chop 3154,3632, shape 3154,3630, facing east) are from recordings the reviewer of #9426 read; not public. At Barbarian Village ours acts where the player stands.",
+                  "Every recorded walk is a straight line of 0 to 4 tiles along one side of the tree; ours also finds a route round the tree, from up to 8 tiles away, by inference. The refusal without an axe is recorded at Edgeville only (4045 t48-t54); the walk to it at the other eight stations is inferred.",
                   "No public recording read here shows a failed Chop-down attempt, a level or distance refusal, or Float and Paddle used away from the shape tile."
                 ]
               },
@@ -83651,11 +83657,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the rowing (T+2) and arrival (T+28) are 1 tick earlier than live's 8-of-9 minimum (T+3/T+29; and 2 and 3 ticks earlier than 08ff605c t2122-t2155 at T+4/T+31), the side tabs stay open and the landing does not fade in.",
-                  "Live moves the player to the landing at rowing+25 under the black screen, then arrives after map_build_complete (on rsprox.com +1 tick in 8 of 9 trips, +2 ticks in 08ff605c t2151-t2153); ours does both on the arrival.",
-                  "Live waits for client map_build_complete after each rebuild (minimum +1): on rsprox.com 8 of 9 trips row at T+3 and arrive at T+29 (+1 after each rebuild), while 08ff605c t2122-t2155 waits +2 after each rebuild and compounds to T+4 rowing (t2126) and T+31 arrival (t2153, rowing+27). On rsprox.net, counted from the fade, all 11 trips row at +3; 4005's nine arrive at +29, 4045 and 3996 at +30. Ours uses fixed ticks.",
-                  "Ours does not close the XP drops, send busy, or set the area-sound override during the ride.",
-                  "The cave ride and the native Wilderness warning have no public recording read here. The assistants' dialogue is on rsprox.net 4005, 4045 and 3996 but was not compared with ours line by line."
+                  "Live moves the player to the landing at rowing+25 under the black screen, then arrives after map_build_complete (on rsprox.com +1 tick in 8 of 9 trips, +2 ticks in 08ff605c t2151-t2153); on the river ride ours always arrives 1 tick after the move.",
+                  "Live waits for client map_build_complete after each rebuild (minimum +1): on rsprox.com 8 of 9 trips row at T+3 and arrive at T+29 (+1 after each rebuild), while 08ff605c t2122-t2155 waits +2 after each rebuild and compounds to T+4 rowing (t2126) and T+31 arrival (t2153, rowing+27). On rsprox.net, counted from the fade, all 11 trips row at +3; 4005's nine arrive at +29, 4045 and 3996 at +30. Ours does not receive the client's report and uses fixed ticks, on the river ride live's minimum: rowing at T+3, arrival at T+29.",
+                  "Ours does not hide object options during the ride (hidelocops), or re-send what changes nothing visible: the orbs opened again at the ride's start and end, and a first camera height replaced in the same tick (9bb0c6e2 t1162-t1163, t1189).",
+                  "The cave ride and the native Wilderness warning have no public recording read here; the cave ride's start tick, closed side tabs and XP drops, area sounds, move to the landing and arrival match five trips the reviewer of #9426 read, not public; its busy and the fade-in at the landing are inferred from the river ride. The assistants' dialogue is on rsprox.net 4005, 4045 and 3996 but was not compared with ours line by line."
                 ]
               },
               {

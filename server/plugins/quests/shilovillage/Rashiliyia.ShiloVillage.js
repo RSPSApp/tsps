@@ -96,7 +96,7 @@ module.exports = function attachRashiliyia(api, sv) {
   ];
   const CURSE = Object.freeze({
     appears: "You see something appear on the dolmen.", // dBR0dC (chat), WVfIey (box)
-    chat: ["Nazastarool: May you perish in the fires of Zamorak's furnace! Rashiliyia's", "Nazastarool: curse is upon you!"], // J26ciO, olIIJD
+    chat: ["Nazastarool: May you perish in the fires of Zamorak's furnace!", "Nazastarool: Rashiliyia's curse is upon you!"], // J26ciO, olIIJD, split as be4024c7 t2412
     voice: "You hear a disembodied voice fading away into the distance, 'May you perish in the fires of Zamorak's furnace! Rashiliyia's curse is upon you!'", // 1uC0er
   });
   const RUMBLE_SOUND = 1678;

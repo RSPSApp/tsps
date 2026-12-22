@@ -240,3 +240,59 @@ test("the candies' chances are the Wiki's", () => {
   assert.deepEqual(count, { "Brown candy": 150, "Red candy": 150, "Blue candy": 150, "Pink candy": 150, "Purple candy": 150,
     "Orange candy": 150, "Green candy": 98, "White candy": 1, "Black candy": 1 });
 });
+
+// A piece that cost nothing gives nothing back, by how it was built and not by the mode it is removed in.
+const STATUE = () => C.getObjId("greenman_statue");
+const LOC = "poh_greenman_statue_rot2";
+function creativeStatue(t, { room = "GARDEN", hotspot = "BIG_PLANT_1" } = {}) {
+  const f = builder(t, "GREENMAN_STATUE", null, { room });
+  f.inventory.delete(STATUE(), 1); // no statue, no tools: nothing to spend
+  f.player.setAttribute("construction:creative", true);
+  build(f, hotspot, "GREENMAN_STATUE");
+  assert.deepEqual(drawn(f.house, hotspot), [LOC]);
+  assert.deepEqual(held(f.inventory), [], "building in creative mode took nothing");
+  return f;
+}
+
+for (const [built, removed] of [["creative", "creative"], ["creative", "normal"]]) {
+  test(`a statue built in creative mode gives nothing back when removed in ${removed} mode`, (t) => {
+    const f = creativeStatue(t);
+    f.player.setAttribute("construction:creative", removed === "creative");
+    const id = C.getLocId(LOC);
+    remove(t, f, id, pieceAt(f.house, id))();
+    assert.deepEqual(drawn(f.house, "BIG_PLANT_1"), []);
+    assert.equal(f.inventory.getAmount(STATUE()), 0, "nothing for a piece that cost nothing");
+  });
+}
+
+test("a statue built in creative mode still gives nothing after a relog", (t) => {
+  const f = creativeStatue(t);
+  f.player.setAttribute("construction:creative", false);
+  f.player.setAttribute("construction:house", JSON.parse(JSON.stringify(f.house.save)));
+  House.releaseHouse(f.player, true);
+  assert.equal(House.enterHouse(f.player, true), true);
+  const house = House.houseFor(f.player);
+  const id = C.getLocId(LOC);
+  remove(t, { player: f.player, house }, id, pieceAt(house, id))();
+  assert.equal(f.inventory.getAmount(STATUE()), 0);
+});
+
+test("a statue built normally comes back when removed in creative mode, and one built again after a creative one does too", (t) => {
+  const f = builder(t, "GREENMAN_STATUE", null, { tools: tools() });
+  build(f, "BIG_PLANT_1", "GREENMAN_STATUE");
+  f.player.setAttribute("construction:creative", true);
+  const id = C.getLocId(LOC);
+  remove(t, f, id, pieceAt(f.house, id))();
+  assert.equal(f.inventory.getAmount(STATUE()), 1, "it cost one, it gives one");
+  // Creative again on the same space, removed, then built normally: the first one's mark is not carried over.
+  f.inventory.delete(STATUE(), 1);
+  build(f, "BIG_PLANT_1", "GREENMAN_STATUE");
+  remove(t, f, id, pieceAt(f.house, id))();
+  assert.equal(f.inventory.getAmount(STATUE()), 0, "creative build, creative removal: nothing");
+  f.player.setAttribute("construction:creative", false);
+  f.inventory.add(new core.Item(STATUE(), 1), false);
+  for (const tool of tools()) f.inventory.add(new core.Item(tool), false);
+  build(f, "BIG_PLANT_1", "GREENMAN_STATUE");
+  remove(t, f, id, pieceAt(f.house, id))();
+  assert.equal(f.inventory.getAmount(STATUE()), 1, "a normal build over the free one's space gives one back");
+});

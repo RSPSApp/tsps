@@ -268,7 +268,8 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   /** Building on a hotspot furnishes all of its placements in the room. */
-  setFurniture(target, buildable) {
+  /** `free`: built in creative mode, where it cost nothing (kept on the piece, so removing it gives nothing back either). */
+  setFurniture(target, buildable, free = false) {
     const room = this.getRoom(target.position);
     if (!room) return;
     // An upgrade row (a display's next wood) saves as the furniture it makes.
@@ -287,6 +288,8 @@ class PlayerHouseInstance extends PrivateArea {
         type: placement.type,
         face: placement.face,
       };
+      if (free) furnitureByLocation[key].free = true;
+      else delete furnitureByLocation[key].free;
     }
     this.save.rooms[target.position.plane][target.position.x][target.position.y] = {
       ...room,

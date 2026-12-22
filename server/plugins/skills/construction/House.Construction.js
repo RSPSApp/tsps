@@ -1626,7 +1626,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 
 /** The piece goes in and the house redraws (what a build does once its costs are paid). */
 function placeFurniture(player, house, target, buildable) {
-  house.setFurniture(target, buildable);
+  house.setFurniture(target, buildable, isCreative(player));
   GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
@@ -1730,6 +1730,8 @@ function tryRemoveFurniture(event) {
 
 /** What removing a piece gives back (`returnsMaterials`): the Greenman statue (Wiki: Greenman statue (Construction)). */
 function returnedMaterials(furniture) {
+  // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
+  if (furniture?.free) return [];
   const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
   return buildable?.returnsMaterials ? buildable.materials : [];
 }

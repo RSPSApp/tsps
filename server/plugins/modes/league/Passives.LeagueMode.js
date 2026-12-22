@@ -91,7 +91,7 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing). */
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter). */
 function minigameClosed(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
   if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
@@ -102,6 +102,17 @@ function sailingBlocked(request) {
   if (!request?.player || Common.leagueOf(request.player) === null) return;
   request.allow = false;
   request.reason = "Sailing is disabled in this League.";
+}
+
+/**
+ * The quests that need Sailing. The Wiki's pages say Pandemonium, Prying Times, Current Affairs, Troubled Tortugans and
+ * The Red Reef can't be done in Demonic Pacts; Crab Quest and Fallen From Grace came later and start across the sea.
+ */
+const SAILING_QUESTS = new Set(["pandemonium", "prying_times", "current_affairs", "troubled_tortugans", "the_red_reef", "crab_quest", "fallen_from_grace"]);
+
+/** `quest:closed` { player, key, closed }: no league has Sailing, so its quests can't be started. */
+function sailingQuestClosed(request) {
+  if (request?.player && SAILING_QUESTS.has(request.key) && Common.leagueOf(request.player) !== null) request.closed = true;
 }
 
 /** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
@@ -312,6 +323,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("minigame:closed", minigameClosed);
   api.onCustomEvent("sailing:can-board", sailingBlocked);
+  api.onCustomEvent("quest:closed", sailingQuestClosed);
   api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
   api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);

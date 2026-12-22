@@ -435,6 +435,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `DeadmanMode:enabled` | boolean | `false` | **Deadman source preparation.** Unfinished permanent Deadman world: permanent XP rates, and PvP by combat bracket and risk outside the guarded towns; not yet a playable Deadman world. Restart to change. |
+| `DeadmanMode:iteration` | enum: `permanent` (Permanent (World 345)), `reborn` (Deadman: Reborn), `apocalypse` (Deadman: Apocalypse), `armageddon` (Deadman: Armageddon), `annihilation` (Deadman: Annihilation) | `"permanent"` | **Deadman iteration.** Which Deadman's rules apply while Deadman is enabled; each is its own ruleset (data/iterations.json). Restart to change. |
 | `GridMaster:enabled` | boolean | `false` | **Grid Master world.** Runs this world as Grid Master: every login is the account's Grid Master character, kept apart from its other saves. Restart to change. |
 | `HardcoreWorld:enabled` | boolean | `false` | **Hardcore world.** Every character on this world is Hardcore, with its own save (docs/hardcore-worlds.md). |
 | `league:end` | date | *Not set* | **League end date.** When the league ends, as YYYY-MM-DD. The welcome message then shows how many days remain. |
@@ -631,7 +632,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
 | `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks. |
-| `AnimationOverrides` | AnimationOverrides | combat | yes | The Trailblazer Reloaded scrolls' death, Vengeance and alchemy animation overrides, and their animation picker. |
+| `AnimationOverrides` | AnimationOverrides | combat | yes | The league reward scrolls' death, Vengeance, alchemy and Astral Contact animation overrides, and their animation picker. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
 | `Bleed` | Bleed | combat | yes | Bleed on players: Vardorvis's and the Emissary Enforcer's bleeding and its cures. (members only) |

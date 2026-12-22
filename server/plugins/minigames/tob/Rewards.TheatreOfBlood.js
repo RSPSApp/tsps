@@ -38,6 +38,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const ATTR_LOOT = "tob:loot";
 const INTERFACE = 23;
@@ -211,7 +212,10 @@ function rollRaid(raid, random = Math.random) {
       }
     }
     const own = standing(member);
-    if (random() < table.clue * own) addLoot(loot, I.CLUE_SCROLL_ELITE_, 1);
+    if (random() < table.clue * own) {
+      const clue = awardClue(Shared.api(), player, "elite", I.CLUE_SCROLL_ELITE_);
+      if (clue !== null) addLoot(loot, clue, 1);
+    }
     if (random() < table.pet * own) addLoot(loot, I.LIL_ZIK, 1);
     if (inTarget) {
       // The dust and the kits are announced like a unique (Leagues V 227/910318, 227/910403, 227/910344).
@@ -557,6 +561,7 @@ module.exports = function registerTheatreRewards(api) {
   Shared.bind(api);
   Raid.registerRoom("REWARDS", RewardsRoom);
   api.persistAttribute(ATTR_LOOT);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => items.push(...lootOf(player)));
   Shared.onObject(api, ["Monumental chest", ...CHESTS.map((chest) => chest.id)], useChest);
   Shared.onObject(api, Shared.OBJECT.TELEPORT_CRYSTAL, useCrystal);
   Shared.onObject(api, CLAIM_CHEST.id, claimChest);

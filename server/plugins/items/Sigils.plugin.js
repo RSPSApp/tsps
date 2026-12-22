@@ -19,7 +19,8 @@ module.exports = {
     if (api.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
     require("./sigils/Attune.Sigils")(api);
     require("./sigils/Death.Sigils")(api);
-    require("./sigils/Drops.Sigils")(api);
+    // Annihilation sells its sigils in the Skull shop instead of dropping them (Wiki).
+    if (api.getPluginConfig("DeadmanMode:iteration", "permanent") !== "annihilation") require("./sigils/Drops.Sigils")(api);
     require("./sigils/Effects.Sigils")(api);
     require("./sigils/Activated.Sigils")(api);
   },

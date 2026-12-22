@@ -23,6 +23,9 @@ function owns(player, id) {
   return containers.some(container => (container?.getAmount?.(id) ?? 0) > 0);
 }
 
+/** A first book already received, or held from elsewhere: its runescroll comes in its place. */
+const hasBook = (player, book) => player.getAttribute(book.received) === true || owns(player, Common.objId(book.book));
+
 function wearingWealth(player) {
   const ring = player.getEquipment?.()?.getItems?.()?.[Common.core.Equipment.RING_SLOT];
   const gameval = Common.core.CacheDefinitions.getObjNames().get(ring?.getId?.()) ?? "";
@@ -77,7 +80,7 @@ function rollSilver(player, colour, random = Math.random) {
   if (random() < (boosts[0] + boosts[1]) / 2 / (76 - quality - (wealth ? 2 : 0))) {
     const book = BOOKS[random() * (boosts[0] + boosts[1]) < boosts[0] ? 0 : 1];
     // Receiving, not merely rolling, the first book commits this attribute in chest().
-    return (player.getAttribute(book.received) === true || owns(player, Common.objId(book.book)))
+    return hasBook(player, book)
       ? { id: Common.objId(book.scroll), amount: 1 }
       : { id: Common.objId(book.book), amount: 1, receivedAttribute: book.received };
   }
@@ -88,13 +91,10 @@ function rollSilver(player, colour, random = Math.random) {
     roll -= row.weight;
     if (roll < 0) { selected = row; break; }
   }
-  let id = selected.id;
-  if (id === Common.objId("trail_clue_hard_map001")) {
-    const request = { player, itemId: id, box: false };
-    Common.api.emitCustomEvent("treasure-trails:clue-item", request);
-    id = request.itemId;
-  }
-  return { id, amount: selected.min + Math.floor(random() * (selected.max - selected.min + 1)), noted: selected.noted };
+  const amount = selected.min + Math.floor(random() * (selected.max - selected.min + 1));
+  // The clue: as the chest opens, its tier decides whether it comes, and as a scroll or a box.
+  if (selected.id === Common.objId("trail_clue_hard_map001")) return { id: selected.id, amount, tier: "hard" };
+  return { id: selected.id, amount, noted: selected.noted };
 }
 
 /** The bag replaces swamp paste. Bank placeholders don't count as ownership. */
@@ -132,4 +132,4 @@ function attachRewards(api) {
   api.onItemAction("Bloody notes", { Read: readBook });
 }
 
-module.exports = { attachRewards, rollSilver, rollSecondary, mainRows, owns, wearingWealth, BOOKS };
+module.exports = { attachRewards, rollSilver, rollSecondary, mainRows, owns, hasBook, wearingWealth, BOOKS };

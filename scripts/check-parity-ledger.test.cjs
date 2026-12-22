@@ -903,6 +903,29 @@ test('validateLedger throws if an explicit censusPath does not exist', async () 
   }
 });
 
+test('accepts rsprox.com recording ids and rejects malformed ones, as the schema does', async () => {
+  const { validateLedger } = await import(checkerUrl);
+  const schema = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'docs', 'parity', 'schema.json'), 'utf8'));
+  const pattern = new RegExp(schema.$defs.rsproxCapture.properties.id.pattern);
+  const uuid = 'e6a7fb89742846ab9310683e0a033f3b';
+  const cases = [
+    [`rsprox.com:${uuid}`, true],
+    [`rsprox.com:${uuid.toUpperCase()}`, false],
+    [`rsprox.com:${uuid.slice(1)}`, false],
+    [uuid, false],
+  ];
+  for (const [id, valid] of cases) {
+    const dir = makeFixture(({ parity }) => { parity.aspects[0].rsprox[0].id = id; });
+    try {
+      assert.equal(pattern.test(id), valid, `schema: ${id}`);
+      if (valid) assert.doesNotThrow(() => validateLedger({ repoRoot: dir }));
+      else assert.throws(() => validateLedger({ repoRoot: dir }), /invalid recording id/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test('validates the real repository parity ledger, generated index, live census, and protocol ledger', async () => {
   const { validateLedger } = await import(checkerUrl);
   const { buildCensusSummary } = await import(censusUrl);

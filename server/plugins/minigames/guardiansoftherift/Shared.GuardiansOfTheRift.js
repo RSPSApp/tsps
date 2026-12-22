@@ -318,10 +318,10 @@ function statement(player, text) {
 }
 
 /** An objectbox: the item's model beside the text. */
-function itemStatement(player, item, text) {
-  const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = core();
+function itemStatement(player, item, text, secondId = null) {
+  const { DialogueChainBuilder, ItemStatementDialogue, DoubleItemStatementDialogue, EndDialogue } = core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new ItemStatementDialogue(0, obj(item), text),
+    secondId === null ? new ItemStatementDialogue(0, obj(item), text) : new DoubleItemStatementDialogue(0, obj(item), secondId, text),
     new EndDialogue(1),
   ));
 }

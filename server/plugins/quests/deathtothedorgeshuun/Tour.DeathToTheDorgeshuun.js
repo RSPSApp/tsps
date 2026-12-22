@@ -210,8 +210,9 @@ function createTour(api, ctx) {
    * Lumbridge's tutors, the Cook and the Lumbridge Guide. Zanik's part of the conversation is the page's, up to the
    * NPC's menu; then the NPC's own talk carries on from their menu, as the recording's does (930057: each one's menu is
    * their ordinary one, Captain Harlan's not the page's). The page leaves most of those menus' options without an answer
-   * (the Cook's, the Guide's and the tutors'), and the NPC's own page has them. An own talk with no menu (Feoras's
-   * Smithing apprentice page) plays whole.
+   * (the Cook's, the Guide's and the tutors'), and the NPC's own page has them (Feoras's, Finlay's and Monlum's
+   * pages are their own since the Wiki renamed them; the tour's copies of those menus now carry the same answers).
+   * An own talk with no menu plays whole.
    */
   const firstLines = (name) => {
     const steps = S.variant(name);

@@ -79,7 +79,7 @@ function createPlayer(items) {
 
 test("the ornament table maps every cosmetic variant to its base", () => {
   const kits = OrnamentKits._test.loadKits();
-  assert.equal(kits.length, 246);
+  assert.equal(kits.length, 252);
   // The Tombs of Amascut's challenge rewards (cache: osmumtens_fang_ornament_kit,
   // elidinis_ward_ornament_kit, avas_assembler_ornament_kit).
   const toa = (kit) => kits.find((entry) => entry.kit === kit);

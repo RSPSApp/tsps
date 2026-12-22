@@ -72,14 +72,14 @@ function tryStart(player, corrupted) {
 
 /** Down from Prifddinas. */
 function enterPortal(event) {
-  Shared.fadeMove(event.player, () => event.player.moveTo(Shared.loc(Shared.LOBBY_ENTRY)));
+  Shared.portalMove(event.player, () => event.player.moveTo(Shared.loc(Shared.LOBBY_ENTRY)));
   return true;
 }
 
 /** The lobby's platform channels you back up to the city; the maze's ones are exits (Run). */
 function channelUp(event) {
   if (event.objectId !== Shared.OBJECT.LOBBY_PLATFORM) return false;
-  Shared.fadeMove(event.player, () => event.player.moveTo(Shared.loc(Shared.PRIFDDINAS)));
+  Shared.portalMove(event.player, () => event.player.moveTo(Shared.loc(Shared.PRIFDDINAS)));
   return true;
 }
 

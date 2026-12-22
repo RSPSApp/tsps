@@ -444,7 +444,7 @@ test("Solztun offers the imbue with the boots worn, not only carried", () => {
   const definition = { getName: () => "Solztun" };
   const ask = (stepId) => Sceptre.solztunCondition({ player, definition, stepId });
   assert.equal(ask("KfXhQ0"), true, "the imbue option shows with worn boots");
-  assert.equal(ask("VxmOO-"), true);
+  assert.equal(ask("eL1jmV"), true);
   assert.equal(ask("DM2B8U"), true);
 });
 
@@ -455,9 +455,12 @@ test("Solztun: banked fancy or fighting boots count, a boots placeholder in a re
   const bank = player.getBank(0);
   bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FIGHTING_BOOTS, 0));
   assert.equal(bank.contains(Ids.FIGHTING_BOOTS), true, "the real bank keeps the amount-0 placeholder");
-  assert.deepEqual(["rctGRz", "Jvhok1"].map(ask), [false, true], "a placeholder is no boots");
+  assert.deepEqual(["UHYEnR", "gvVmMn"].map(ask), [false, true], "a placeholder is no boots");
   bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FIGHTING_BOOTS, 1));
-  assert.deepEqual(["rctGRz", "Jvhok1"].map(ask), [true, false], "banked boots count");
+  assert.deepEqual(["UHYEnR", "gvVmMn"].map(ask), [true, false], "banked boots count");
+  // The transcript's own condition names Fancier boots too ("Fancy boots, Fighting boots, or Fancier boots").
+  bank.setItem(0, new (PluginManager.getCoreApi().Item)(Ids.FANCIER_BOOTS, 1));
+  assert.deepEqual(["UHYEnR", "gvVmMn"].map(ask), [true, false], "banked fancier boots count");
 });
 
 test("transcript: Solztun's imbue needs the sceptre and boots, and imbues every sceptre the player has", () => {

@@ -2,7 +2,7 @@
 
 /**
  * Captain Khaled: which transcript he plays (standard / task assigned / delivering / after a
- * loss), the Wiki's missing assignment step (id RK5KyB, after "We'll see about that.") and the
+ * loss), the Wiki's missing assignment step (id U7CpW_, after "We'll see about that.") and the
  * delivery stage direction (id slk6Qf). The right-click Task option starts the same
  * conversation.
  *
@@ -12,7 +12,7 @@
 const Common = require("./Common.StealingArtefacts");
 
 /** Transcript step anchors from npc-dialogues.json. */
-const ASSIGN_STEP = "RK5KyB";
+const ASSIGN_STEP = "U7CpW_";
 const DELIVER_STEP = "slk6Qf";
 
 function onDialogueVariant(context) {
@@ -25,7 +25,7 @@ function talk({ player, npc, npcId }) {
   });
 }
 
-/** RK5KyB: the missing assignment line. Under 49 the level line plays instead. */
+/** U7CpW_: the missing assignment line. Under 49 the level line plays instead. */
 function assignStep(request) {
   request.handled = true;
   request.steps = [{

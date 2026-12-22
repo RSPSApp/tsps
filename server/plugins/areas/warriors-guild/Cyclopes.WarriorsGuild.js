@@ -380,7 +380,7 @@ function keepCapeOn(event) {
   const state = inside.get(event.player);
   if (!state?.free || event.slot !== Guild.core.Equipment.CAPE_SLOT) return;
   event.allow = false;
-  Guild.playTranscript(api, event.player, host(state.room), "attempting-to-take-off-the-attack-cape-or-max-cape-while-in-the-room");
+  Guild.playTranscript(api, event.player, host(state.room), "getting-kicked-out-after-unequipping-attack-cape-or-max-cape-while-in-the-room");
 }
 
 /** Logging out inside a room keeps its clock and the defender it drops; nothing is charged or reset. */

@@ -65,7 +65,8 @@ function methodClass() {
       const { stomp, spores } = stalkers.get(npc.getRealId());
       this.blocked = PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MAGIC);
       npc.performAnimation(new Animation(stomp));
-      target.performGraphic(new Graphic(spores));
+      // Delay 60 on every recorded sighting (rsprox 242/912056).
+      target.performGraphic(new Graphic(spores, 60));
     }
 
     hits(npc, target) {

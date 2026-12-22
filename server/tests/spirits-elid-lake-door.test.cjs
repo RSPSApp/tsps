@@ -157,7 +157,7 @@ function setup(username = 'elid-lake-door-test') {
     return at();
   }
 
-  return { quest, player, messages, setLocation, at, cross, clickCaveExit };
+  return { hooks, quest, player, messages, setLocation, at, cross, clickCaveExit };
 }
 
 test('defect (BEFORE fails here): the lake landing is walkable and has no cave exit on it', () => {
@@ -169,6 +169,17 @@ test('defect (BEFORE fails here): the lake landing is walkable and has no cave e
     null,
     'no Cave exit footprint covers the lake landing (BEFORE: the plugin placed one at 3347,9563)',
   );
+});
+
+test("the genie's door: going in is the Desert Diary's visit, coming out is not (rsprox 227/1788 tick 5434)", () => {
+  const GENIE_DOOR = 10431;
+  const h = setup();
+  const visits = [];
+  h.hooks.custom.set('diary:task', [({ diary, task }) => visits.push(`${diary}:${task}`)]);
+  assert.deepEqual(h.cross(GENIE_DOOR, [3371, 9311, 0]), [3371, 9316, 0]);
+  assert.deepEqual(visits, ['desert:visit-the-genie']);
+  assert.deepEqual(h.cross(GENIE_DOOR, [3371, 9313, 0]), [3371, 9311, 0]);
+  assert.deepEqual(visits, ['desert:visit-the-genie']);
 });
 
 test('the cache cave exit stays beside the rope landing and still leaves the cave', () => {

@@ -825,7 +825,7 @@ test('Lumbridge tutors hand out what their transcripts say', () => {
   // No runes and room for both: mind and air runes, then the shared 30-minute cooldown.
   const mage = player();
   hooks['Magic combat tutor'].Claim({ player: mage, npcId: 3218 });
-  play(mage, 3218, transcript('Magic combat tutor', hooks.started));
+  play(mage, 3218, transcript('Mikasi', hooks.started));
   assert.equal(mage.inventory.getAmount(I.MIND_RUNE), 30);
   assert.equal(mage.inventory.getAmount(I.AIR_RUNE), 30);
   assert.deepEqual(mage.messages, ['Mikasi gives you 30 mind runes.', 'Mikasi gives you 30 air runes.']);

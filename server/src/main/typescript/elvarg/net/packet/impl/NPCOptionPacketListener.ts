@@ -89,6 +89,7 @@ export class NPCOptionPacketListener {
     if (!npc) return "npc slot empty";
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) return "foreign owner";
+    if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
       // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the

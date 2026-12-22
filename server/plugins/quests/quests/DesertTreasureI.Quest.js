@@ -2814,7 +2814,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onAnyNpcInteraction({ "Smash-ice": smashIceBlock });
   // Smash-ice starts a fight, as Attack does (Wiki, Ice block: "smashing them does damage").
-  api.registerNpcCombatOption?.("Smash-ice");
+  api.registerNpcCombatOption?.("Smash-ice", [706, 707]);
   api.onCanAttack(iceBlockAttack);
   api.onCustomEvent("npc:added", passiveIceBlock);
   api.onNpcBeforeDeath(freeIceBlock);

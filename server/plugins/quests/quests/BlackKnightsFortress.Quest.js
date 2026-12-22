@@ -16,6 +16,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   const { registerQuest, startTranscript, QUEST_POINTS_ATTRIBUTE, questStartMessage } = require("../QuestRuntime");
 
   const BKF_PAGE = "Black Knights' Fortress";
+  /** Sir Amik gives the lamps again that were lost before they were used. */
+  const AMIK_LAMPS = { page: "Sir Amik Varze", variant: "when-claiming-the-antique-lamps-from-black-knights-fortress" };
 
   const SIR_AMIK_VARZE_NPC_ID = NpcIdentifiers.SIR_AMIK_VARZE_4;
   const FORTRESS_GUARD_NPC_IDS = new Set([
@@ -395,6 +397,11 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
       return true;
     }
     if (!quest.isComplete(player)) return false;
+    // Before the other quests' talks with him: it takes one visit, and the next is theirs again.
+    if (lamps.missing(player) > 0) {
+      event.handled = true;
+      return startTranscript(api, player, SIR_AMIK_VARZE_NPC_ID, AMIK_LAMPS.page, AMIK_LAMPS.variant, undefined, event.npc);
+    }
     const request = { player, key: "wanted", started: false };
     api.emitCustomEvent("quest:is-started", request);
     if (request.started) return false;
@@ -728,15 +735,15 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   pluginApi = api;
   ObstacleRunner.init(api);
   // The 3 November 2026 update's quest XP: lamps (plugins/items/QuestRewardLamps.plugin.js) (Wiki: Update:Quest Month Kick Off, TFA Tweaks & More),
-  // paid on completion; held back for a completion not played through (experience: false).
-  function grantCompletionLamps(player, _quest, options = {}) {
-    if (options.experience === false) return;
-    api.emitCustomEvent("quest-lamps:give", { player, lamp: "BLACK_KNIGHTS_FORTRESS", count: 2 });
-  }
+  // paid on completion.
+  const lamps = require("../../items/Replacements.QuestRewardLamps")(api, {
+    lamp: "BLACK_KNIGHTS_FORTRESS", count: 2, attribute: "black-knights-fortress:unused-lamps", ...AMIK_LAMPS,
+    isComplete: (player) => quest.isComplete(player),
+  });
 
   function rewardOnCompletion(player, completed, options) {
     reward(player, completed, options);
-    grantCompletionLamps(player, completed, options);
+    lamps.pay(player, options);
   }
 
   quest = registerQuest(api, {
@@ -772,5 +779,5 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   api.onItemOnObject(handleItemOnHole);
   api.onPlayerLogout(handleLogout);
   api.onPlayerLogin(handleLogin);
-  api.persistAttribute(SCENE_ATTRIBUTE, 0);
+  api.persistAttribute(SCENE_ATTRIBUTE, 0, { boundToPlace: true });
 };

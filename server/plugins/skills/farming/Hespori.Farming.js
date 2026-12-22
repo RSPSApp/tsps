@@ -450,8 +450,9 @@ function hesporiInput(event) {
     if (!vines?.held) return;
     if (packet.type === "npc_option") {
         const npc = core.World.getNpcs().get(packet.index);
-        const option = npc?.getCurrentDefinition(player)?.getActions()?.[packet.clickType - 1];
-        if (!core.NpcDefinition.isCombatOption(option)) return;
+        const definition = npc?.getCurrentDefinition(player);
+        const option = definition?.getActions()?.[packet.clickType - 1];
+        if (!core.NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
     } else if (packet.type !== "move" && packet.type !== "spell_on_npc") return;
 
     const cycle = core.World.getProcessCycle();
@@ -845,7 +846,7 @@ function echoShutdown() { for (const player of [...ECHO_FIGHTS.keys()]) hesporiL
 function attachEcho(pluginApi) {
     api = pluginApi;
     api.persistAttribute(ECHO_LOOT_ATTRIBUTE, []);
-    api.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
+    api.persistAttribute(ECHO_INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
     api.onCustomEvent("echo-boss:start", startEcho);
     api.onPlayerLogin(echoLogin);
     api.onServerShutdown(echoShutdown);

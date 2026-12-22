@@ -4816,7 +4816,8 @@ export class PluginManager {
       registerItemShopCurrency: (itemId, options) => {
         ShopManager.registerItemCurrency(itemId, options);
       },
-      persistAttribute: (key, defaultValue) => PlayerSave.persistAttribute(key, defaultValue),
+      persistAttribute: (key, defaultValue, options) => PlayerSave.persistAttribute(key, defaultValue, options),
+      displacedAttribute: (player, key) => PlayerSave.displacedAttribute(player, key),
       setPlayerPersistence: (persistence) => {
         if (
           !persistence ||
@@ -5131,8 +5132,13 @@ export class PluginManager {
         }
         PluginManager.registerCombatMethodResolverInternal(pluginName, resolver);
       },
-      registerNpcCombatOption: (option) => {
-        require("../game/definition/NpcDefinition").NpcDefinition.addCombatOption(option);
+      registerNpcCombatOption: (option, npcIds) => {
+        const normalized = Array.isArray(npcIds) ? npcIds : [npcIds];
+        if (!option || !normalized.length || normalized.some((id) => !Number.isInteger(id))) {
+          console.warn(`[plugins] ${pluginName} registered a combat option without an option name or npc ids`);
+          return;
+        }
+        require("../game/definition/NpcDefinition").NpcDefinition.addCombatOption(option, normalized);
       },
       registerNpcCombatMethodProvider: (npcIds, methodCtor, options) => {
         const normalized = Array.isArray(npcIds) ? npcIds : [npcIds];

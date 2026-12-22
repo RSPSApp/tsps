@@ -203,7 +203,7 @@ class MoonArena {
       for (const fight of this.fights.values()) fight.setFocus(segment.focus);
       if (segment.special) {
         this.attackable = false;
-        for (const fight of this.fights.values()) fight.startSpecial(special, 0);
+        for (const fight of this.fights.values()) fight.beginSpecial(special);
       } else {
         // A special that took the Moon away has always brought it back by now.
         if (this.hidden) this.setHidden(false);

@@ -247,14 +247,17 @@ function removeRaidItems(player) {
 function returnOnLogin({ player }) {
   Raid.raidDeaths.delete(player);
   const raid = Raid.takeRejoin(player.getUsername());
-  if (raid) {
+  // Somewhere else than they left the raid: only what it lent them goes.
+  const away = Shared.api().displacedAttribute(player, Shared.ATTR.INSIDE);
+  if (raid && !away) {
     raid.admit(player);
     return;
   }
-  if (!player.getAttribute(Shared.ATTR.INSIDE)) return;
+  if (!away && !player.getAttribute(Shared.ATTR.INSIDE)) return;
   player.setAttribute(Shared.ATTR.INSIDE, null);
   removeRaidItems(player);
   Shared.restoreStats(player);
+  if (away) return;
   player.moveTo(Shared.loc(Shared.OUTSIDE));
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
@@ -304,7 +307,7 @@ function roomNpcImmune(event) {
 
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Shared.ATTR.INSIDE);
+  api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
   api.onInterfaceActionButton(uid(TAB.REFRESH), refreshTab);
   api.onInterfaceActionButton(uid(TAB.START), startRaid);
   api.onObjectInteraction("Steps", { Climb: climbSteps, Reload: reloadRaid });

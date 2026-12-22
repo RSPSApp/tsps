@@ -231,8 +231,10 @@ function startRow(npc, target) {
 }
 
 /** Clicking Douse/Melt with the right element in hand clears the tile; anything else
- * hints, as captured ("...strong enough to..."). */
+ * hints, as captured ("...strong enough to..."). The Great Olm's and Tempoross' flames share the
+ * fire walls' name and Douse: those are left to their own handlers. */
 function tryRowClear({ player, npc }) {
+  if (!Shared.isRowHitbox(npc.getId())) return false;
   const kind = npc.getId() === Shared.FIRE_ROW_ID ? "fire" : "ice";
   const session = sessionOfNpc(npc);
   if (session && Minions.clearsRow(player, kind)) {
@@ -844,8 +846,8 @@ function attach(api) {
   api.onCustomEvent("twinflame:weakness", rowWeakness);
   api.onNpcInteraction(Shared.FIRE_ROW_NAME, { Douse: tryRowClear });
   api.onNpcInteraction(Shared.ICE_ROW_NAME, { Melt: tryRowClear });
-  api.registerNpcCombatOption("Douse");
-  api.registerNpcCombatOption("Melt");
+  api.registerNpcCombatOption("Douse", Shared.FIRE_ROW_ID);
+  api.registerNpcCombatOption("Melt", Shared.ICE_ROW_ID);
   core.TaskManager.submit(new (defineEngineTask())());
 }
 

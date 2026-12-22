@@ -30,11 +30,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /**
    * Rohak sobers a step every 100 ticks, counted from his first ale; a step that falls due while a chat or window is
    * open waits for it to close (RFD-MountainDwarf: ale at 976, steps at 1089, 1189, 1290 and 1392; recordings 1003072
-   * and 1003172 alike).
+   * and 1003172 alike). It runs before the deal too (Wiki: "Quickly give them to him to get him drunk, or he will sober
+   * up and you will need to get more Asgoldian ales again"); every recording is quicker than that.
    */
   const DWARF_SOBER_TICKS = 100;
-  /** The cycle Rohak drank his first ale on, this login. */
-  const DWARF_FIRST_ALES = new WeakMap();
+  /** wornitems, the equipment tab. */
+  const WORN_ITEMS_GROUP = 387;
   /** Players held while Rohak drinks the rest of his beers or bakes. */
   const DWARF_HELD = new WeakMap();
   /** Rohak's latest bake, which keeps him at his fire. */
@@ -716,18 +717,21 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // 100dwarfvisible: the frozen dwarf still sits at the banquet (cleared on the rescue, tick 1301).
     sender.sendVarbit(1858, stage(player) >= STAGE_OPENING_COMPLETE && progress < 60 ? 1 : 0);
   }
-  /** Rohak sobers from the agreed fee on; `ticks` is how far off his next step is. */
-  function startDwarfSobering(player, ticks = DWARF_SOBER_TICKS) {
-    if (DWARF_SOBER_TIMERS.has(player) || (dwarfState(player) & 7) === 0 || dwarfQuestStage(player) < 30) return;
+  /**
+   * Rohak sobers from his first ale on (DWARF_SOBER_TICKS). Ours: sobering below four ales before the deal, he is up from
+   * his table and needs another ale, as the Wiki has it but no recording shows.
+   */
+  function startDwarfSobering(player) {
+    if (DWARF_SOBER_TIMERS.has(player) || (dwarfState(player) & 7) === 0) return;
     const { Task, TaskManager, World } = api.core;
-    let due = World.getProcessCycle() + ticks;
+    let due = World.getProcessCycle() + DWARF_SOBER_TICKS;
     const task = new (class extends Task {
       constructor() { super(1, {}); }
       execute() {
         const count = dwarfState(player) & 7;
         if (player.isRegistered?.() === false || count === 0) return this.stop();
         if (World.getProcessCycle() < due || player.hasBlockingInterface?.()) return;
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count - 1));
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~(7 | DWARF_DRUNK_AT_TABLE)) | (count - 1));
         syncDwarfQuestVarbits(player);
         due = World.getProcessCycle() + DWARF_SOBER_TICKS;
       }
@@ -851,9 +855,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       event.before = () => {
         player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x200);
         setDwarfStage(player, 30);
-        const firstAle = DWARF_FIRST_ALES.get(player);
-        startDwarfSobering(player, firstAle === undefined ? DWARF_SOBER_TICKS
-          : Math.max(0, firstAle + DWARF_SOBER_TICKS - api.core.World.getProcessCycle()));
       };
     } else if (text?.startsWith("You didn't say I'd have to run around... but ok!")) {
       // Stage 40 on the line after the fee's box (tick 1086).
@@ -3024,6 +3025,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function seatDrunkDwarf(player) {
     player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DRUNK_AT_TABLE);
   }
+  /** Catches up on a talk closed, or a logout, between the fourth ale and his table, or the fee and its line. */
+  function resumeDwarf(player) {
+    const state = dwarfState(player);
+    if ((state & 7) >= 4 && dwarfQuestStage(player) < 30 && !DWARF_HELD.has(player)) seatDrunkDwarf(player);
+    if (state & 0x400 && dwarfQuestStage(player) < 40) setDwarfStage(player, 40);
+  }
+  /** Worn items can't be taken off in his scenes: clicks at ticks 1017 (beers) and 1123 (bake) did nothing. */
+  function keepWornItems(event) {
+    if (event?.packet?.groupId === WORN_ITEMS_GROUP && DWARF_HELD.has(event.player)) event.handled = true;
+  }
 
   function dwarfIngredients() {
     return [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG, ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
@@ -3073,8 +3084,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         if ((dwarfState(player) & 7) === 0 && has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
           player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
           player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
-          DWARF_FIRST_ALES.set(player, api.core.World.getProcessCycle());
           syncDwarfQuestVarbits(player);
+          startDwarfSobering(player);
         }
         event.box = aleBox;
         return true;
@@ -3087,6 +3098,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return true;
       case "f9I7o9":
         player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
+        // Paid with the coins: a talk closed on this box is not charged again. The stage follows on the next line.
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
         event.box = coinBox;
         return true;
       case "v6k1zE": case "ALTCu0":
@@ -3347,6 +3360,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (option !== "Talk-to") return false;
     event.handled = true;
     const { startTranscript } = require("../QuestRuntime");
+    if (ROHAK_IDS.has(npcId)) resumeDwarf(player);
     const variant = dwarfNpcVariant(player, npcId);
     const speaker = event.definition?.getName?.() ?? api.core.NpcDefinition.forId(npcId)?.getName?.();
     const select = [NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.KAYLEE_2,
@@ -5363,11 +5377,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ensureOgreBoatTalkActions();
     handlePirateLogin({ player });
     syncRescueQuestVarbits(player);
-    // Logged out while the beers scene played: he is at his table already.
-    if ((dwarfState(player) & 7) >= 4 && dwarfQuestStage(player) < 30) {
-      seatDrunkDwarf(player);
-      syncDwarfQuestVarbits(player);
-    }
+    resumeDwarf(player);
+    syncDwarfQuestVarbits(player);
     startDwarfSobering(player);
     spawnCouncil(player);
     Culinaromancer.recover(player);
@@ -5515,6 +5526,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
   api.onCustomEvent("skill-level-up:hold", holdRescueLevelUps);
   api.onCustomEvent("interface:close", keepDwarfScene);
+  api.onCustomEvent("player:widget-action", keepWornItems);
   api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });

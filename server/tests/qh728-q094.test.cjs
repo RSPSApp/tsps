@@ -573,6 +573,9 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     const closeAsked = { player: p, handled: false };
     custom(h, 'interface:close').forEach(handler => handler(closeAsked));
     assert.equal(closeAsked.handled, true, 'Esc cannot end the scene');
+    const worn = { player: p, packet: { type: 'widget_action', groupId: 387 }, handled: false };
+    custom(h, 'player:widget-action').forEach(handler => handler(worn));
+    assert.equal(worn.handled, true, 'worn items stay on (tick 1017)');
     for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
     assertLatestVarbit(p, 1890, 1, 'still standing behind the black screen');
     core.TaskManager.process();
@@ -819,6 +822,55 @@ test('Rohak sobers 100 ticks after his first ale, once the chat is closed, paid 
     assertLatestVarbit(p, 1893, 2);
     to(1411);
     assertLatestVarbit(p, 1893, 0);
+  } finally {
+    World.getProcessCycle = realCycle;
+    h.restoreTranscripts();
+  }
+});
+
+test('Rohak sobers before the deal too, and closed talks pick up where they were (#8301)', () => {
+  const h = harness();
+  const { World } = core;
+  const realCycle = World.getProcessCycle;
+  let cycle = 1000;
+  World.getProcessCycle = () => cycle;
+  try {
+    const p = dialoguePlayer();
+    p.hasBlockingInterface = () => false;
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:dwarf-stage', 20);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100 | 16);
+    p.items.set(core.ItemIdentifiers.ASGOLDIAN_ALE, 1);
+    const state = () => Number(p.getAttribute('recipe-for-disaster:dwarf-state'));
+    const pages = [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }];
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
+    const to = target => { while (cycle < target) { cycle++; core.TaskManager.process(); } };
+    action({ player: p, npcId: 6254, stepId: 'dqFo5Y', kind: 'message', handled: false, pages });
+    to(1099);
+    assert.equal(state() & 7, 1);
+    to(1100);
+    assert.equal(state() & 7, 0, 'one ale wears off without a deal');
+
+    // Closed on the fourth ale's line: the next talk finds him drunk at his table.
+    const talkTo = h.npcInteraction.find(([target, options]) => target === 'Rohak' && options?.['Talk-to']?.name === 'handleDwarfNpc')[1]['Talk-to'];
+    const talk = () => {
+      talkTo({ player: p, npcId: 6254, clickType: 1, definition: { getActions: () => ['Talk-to'], getName: () => 'Rohak' }, handled: false });
+      return h.transcriptCalls.at(-1)[4];
+    };
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100 | 16 | 4);
+    talk();
+    assert.equal(state() & 0x1000, 0x1000);
+    assertLatestVarbit(p, 1890, 2);
+
+    // Closed on "You hand over 100 gold.": paid, and not asked again.
+    p.setAttribute('recipe-for-disaster:dwarf-stage', 30);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x300 | 16 | 3);
+    p.items.set(core.ItemIdentifiers.COINS, 1000);
+    action({ player: p, npcId: 6255, stepId: 'f9I7o9', kind: 'message', handled: false, pages });
+    assert.equal(p.items.get(core.ItemIdentifiers.COINS), 900);
+    assertLatestVarbit(p, 1892, 20, 'the stage waits for the next line');
+    assert.equal(talk(), 'getting-the-recipe-talking-to-rohak-again');
+    assertLatestVarbit(p, 1892, 40);
   } finally {
     World.getProcessCycle = realCycle;
     h.restoreTranscripts();

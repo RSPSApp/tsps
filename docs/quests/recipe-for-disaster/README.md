@@ -209,12 +209,12 @@ From rsprox captures 1003231 (RFD-MountainDwarf), 1003172 and 1003072, all revis
 - **Ales two to four:** the ale goes and 1893 rises as "Don't mind if I do!" shows (1003231 ticks 994, 1004, 1008). The "looks a bit drunk" messages come when it is continued.
 - **"Several beers later....":** the fourth ale's line is continued at 1009 and the screen fades out. The box shows at 1011 with no continue. At 1015 drunk Rohak (npc 6255) takes over and the screen fades in; at 1018 the box closes with "Rohak the dwarf looks very drunk."
 - **Drunk Rohak:** npc 6255 stands with seq 900 (`dwarf_drunkready`), a slump on his feet, and walks with seq 104. No recording has him lying down. In 31 recordings he keeps to x 2864-2866, y 9875-9878, and sober Rohak (6254) to x 2864-2866, y 9875-9877, so both spawns wander one tile.
-- **Sobering:** he stands sober for the deal (1046) and is drunk again at his first sobering step (1089, 1003172 tick 755, 1003072 tick 1181), before the fee in the last two. Steps are 100 ticks apart and wait for an open chat or window to close.
+- **Sobering:** he stands sober for the deal (1046) and is drunk again at his first sobering step (1089, 1003172 tick 755, 1003072 tick 1181), before the fee in the last two. Steps are 100 ticks apart, from the first ale, and wait for an open chat or window to close. The Wiki has him sober up before the deal too, so more ales are needed; all three recordings give the fourth ale within 70 ticks.
 - **The fee:** "100 gold, no less!", the ingredients line, then "You hand over 100 gold." No recording and no Wiki transcript has a choice to pay here. The choice ("Okay, 100 coins will be fine." / "No thanks.") belongs to the cake after the rescue (tick 1554).
 - **The bake:** as the egg box is continued (1108) he is moved to (2866,9875). Three ticks later he faces (2865,9875) and plays seq 3398 with sound 1017. The ingredients go, and the cake is on the table, at +21 (1129). The player's clicks do nothing meanwhile. He stays at the fire at 1555-1577 and in 1003072; at 1108 and in 1003172 he wanders as he cooks. We keep him there.
 - **Aris:** her "council members left" line follows the scroll's close (1309), and the reward's level-ups follow her line (1316). The live client sends IF_CLOSE before the scroll's button; the web client sends it after, which used to close her line.
 
-Ours: where a player logs in partway through his sobering, the next step is 100 ticks from the login.
+Ours: sobering below four ales before the deal puts him back on his feet until he gets another. Where a player logs in partway through his sobering, the next step is 100 ticks from the login.
 
 ## Freeing Sir Amik Varze parity — 16 December 2026
 

@@ -101,6 +101,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Varbit 13612 lotg_player_is_a_goblin (varp 3355 bit 31).
   const VARBIT_GOBLIN_FORM = 13612;
   const VARBIT_GOBLIN_TYPE = 13615; // lotg_goblin_type (varp 3356 bits 11-13)
+  const VARBIT_AUTO_SMASH_VIALS = 5668; // auto_smash_vials
   const VARBIT_KNOWS_WHITEFISH = 13602; // lotg_know_about_fish (varp 3355 bit 11)
   const VARBIT_MACHINE_1 = 13603; // lotg_connectors_1 (varp 3355 bits 12-15)
   const VARBIT_MACHINE_2 = 13604; // lotg_connectors_2
@@ -2180,11 +2181,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const index = GOBLIN_POTION_DOSE_ITEMS.indexOf(itemId);
     player.getInventory().deleteNumber(itemId, 1);
     const next = GOBLIN_POTION_DOSE_ITEMS[index + 1];
-    player.getInventory().adds(next ?? VIAL_ITEM_ID, 1);
+    // The last dose leaves no vial while automatic smashing is on, as in Potions.plugin.js (1702 tick 4529).
+    const smashVial = !next && player.getPacketSender().getVarbit(VARBIT_AUTO_SMASH_VIALS) === 1;
+    if (!smashVial) player.getInventory().adds(next ?? VIAL_ITEM_ID, 1);
     // rsprox 1694 ticks 951 and 1661, 1702 ticks 4529 and 4726: spam messages.
     const left = GOBLIN_POTION_DOSE_ITEMS.length - 1 - index;
     const doses = left > 0 ? `You have ${left} ${left === 1 ? "dose" : "doses"} of potion left.` : "You have finished your potion.";
-    for (const line of ["You drink some of your goblin transmogrification potion.", doses]) {
+    const lines = ["You drink some of your goblin transmogrification potion.", doses];
+    if (smashVial) lines.push("You quickly smash the empty vial using the trick a Barbarian taught you.");
+    for (const line of lines) {
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
     }
     player.setAttribute(GOBLIN_TYPE_ATTRIBUTE, goblinType(player));

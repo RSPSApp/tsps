@@ -7,6 +7,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const POTION_STAGE = 16, TEMPLE_STAGE = 22, KEYS_STAGE = 34;
 const SELECTION = 739, CONFIRM = 30, INVENTORY = 3214;
+const AUTO_SMASH_SETTING = 380, AUTO_SMASH_VARBIT = 5668;
 const BIGHEAD = 11267, AGGIE_OUTSIDE = 4284;
 const CRATE = 43085, CRATE_ANIMATION = 9293, CRATE_SOUND = 2581;
 let core, I;
@@ -51,6 +52,43 @@ test("each drink of the goblin potion sends its two lines as spam", async (t) =>
     ]);
     assert.deepEqual([count(f, dose), count(f, next)], [0, 1]);
   }
+});
+
+/** A player past the Barcrawl who clicks the "Automatically smash empty vials" setting `clicks` times. */
+function smasher(t, items, clicks) {
+  const f = actor(t, { stage: POTION_STAGE, at: [2582, 9849, 0], items, done: ["alfred-grimhands-barcrawl"] });
+  for (let i = 0; i < clicks; i++) h.PM.emitCustomEvent("settings:setting-clicked", { player: f.player, settingId: AUTO_SMASH_SETTING });
+  assert.equal(f.player.getPacketSender().getVarbit(AUTO_SMASH_VARBIT), clicks % 2);
+  f.messages.length = 0;
+  return f;
+}
+const spamLines = (...lines) => lines.map((line) => [core.ChatType.SPAM, line]);
+const DRINK_LINE = "You drink some of your goblin transmogrification potion.";
+
+test("with automatic vial smashing on, the last dose leaves no vial and says so", async (t) => {
+  const f = smasher(t, [I.GOBLIN_POTION_1_], 1);
+  await drink(f, I.GOBLIN_POTION_1_);
+  await confirm(f);
+  // 1702 tick 4529: the three lines in this order, and the potion's slot is empty.
+  assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), spamLines(DRINK_LINE, "You have finished your potion.",
+    "You quickly smash the empty vial using the trick a Barbarian taught you."));
+  assert.deepEqual([count(f, I.GOBLIN_POTION_1_), count(f, I.VIAL), f.player.getInventory().getFreeSlots()], [0, 0, 28]);
+});
+
+test("with automatic vial smashing turned off again, the last dose leaves its vial", async (t) => {
+  const f = smasher(t, [I.GOBLIN_POTION_1_], 2);
+  await drink(f, I.GOBLIN_POTION_1_);
+  await confirm(f);
+  assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), spamLines(DRINK_LINE, "You have finished your potion."));
+  assert.deepEqual([count(f, I.GOBLIN_POTION_1_), count(f, I.VIAL)], [0, 1]);
+});
+
+test("with automatic vial smashing on, an earlier dose smashes nothing", async (t) => {
+  const f = smasher(t, [I.GOBLIN_POTION_2_], 1);
+  await drink(f, I.GOBLIN_POTION_2_);
+  await confirm(f);
+  assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), spamLines(DRINK_LINE, "You have 1 dose of potion left."));
+  assert.deepEqual([count(f, I.GOBLIN_POTION_2_), count(f, I.GOBLIN_POTION_1_), count(f, I.VIAL)], [0, 1, 0]);
 });
 
 test("the potion with something worn answers with a box", async (t) => {

@@ -1514,6 +1514,8 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Challenge Mode scrolls** (Demonic Pacts): the Chambers of Xeric Challenge Mode weighs the arcane and
+  dexterous prayer scrolls 5 (`cox:unique-weights`).
 - **Dizana's quiver** (Demonic Pacts, always): ammo saving is on without an Ava's device applied
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes): "Dizana's quiver had ammo saving enabled by default").
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the

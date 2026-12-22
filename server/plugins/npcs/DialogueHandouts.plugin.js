@@ -108,6 +108,11 @@ const HEALS = new Map([
 const MUSEUM = "Information clerk";
 const MUSEUM_HAS_REWARDS = "bU8ZZL";
 const MUSEUM_NO_REWARDS = "XVrZwL";
+/**
+ * "Would I qualify, then?": the Kudos from which and below which each answer applies. The dig (Bone Voyage) asks for
+ * 100, and the museum has 243 to give (Wiki: Bone Voyage, Kudos).
+ */
+const MUSEUM_KUDOS = new Map([["t2Ov3U", [0, 100]], ["eNO8YQ", [100, 243]], ["MMe-Sc", [243, Infinity]]]);
 const MUSEUM_MAP_STEP = "SBlG_X";
 
 
@@ -211,7 +216,11 @@ function answerCondition(event) {
     // Kudos skill rewards are not built here, so the clerk never has one to give.
     if (event.stepId === MUSEUM_HAS_REWARDS) return false;
     if (event.stepId === MUSEUM_NO_REWARDS) return true;
-    return null;
+    if (!MUSEUM_KUDOS.has(event.stepId)) return null;
+    const [from, below] = MUSEUM_KUDOS.get(event.stepId);
+    const query = { player, kudos: 0 };
+    pluginApi.emitCustomEvent("museum:get-kudos", query);
+    return query.kudos >= from && query.kudos < below;
   }
   const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
   if (scripted) return scripted(player);

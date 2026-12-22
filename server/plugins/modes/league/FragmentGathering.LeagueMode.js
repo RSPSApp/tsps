@@ -110,7 +110,7 @@ function gather(request) {
   if (!Number.isSafeInteger(amount) || amount <= 0 || skill === undefined) return;
   const times = resources(player, skill);
   let change = changed(player, skill, itemId);
-  const toBank = banks(player, skill);
+  const toBank = !request.noBank && banks(player, skill);
   if (times === 1 && !change && !toBank) return;
   const left = Math.max(0, amount - (Number(request.stored) || 0));
   const extra = amount * (times - 1);

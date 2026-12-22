@@ -477,3 +477,12 @@ test("Greedy Gatherer answers minigame catches too (Tempoross, aerial fishing)",
   assert.equal(request.stored, 1);
   assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
 });
+
+test("Personal Banker leaves a catch that must stay in the pack (noBank, Tempoross)", () => {
+  const player = shattered("harpooner");
+  equip(player, F.messageInABottle, F.justDruid, F.smithingDouble, F.alchemaniac);
+  Math.random = () => 0;
+  const request = emit("league:minigame-gather", { player, itemId: I.RAW_SHARK, amount: 1, stored: 0, skill: core.Skill.FISHING, xp: 10, noBank: true });
+  assert.equal(request.stored, 1);
+  assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
+});

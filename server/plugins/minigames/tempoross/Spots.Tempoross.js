@@ -243,9 +243,12 @@ function landRaw(player, harpoon) {
   return ITEM.RAW;
 }
 
-/** The fish to the pack, unless a league fragment or set took it (`league:minigame-gather`). */
+/**
+ * The fish to the pack, unless a league fragment or set took it (`league:minigame-gather`).
+ * Harpoonfish never leave the cove, so Personal Banker doesn't bank them (`noBank`).
+ */
 function keep(player, itemId, xp) {
-  const request = { player, itemId, amount: 1, stored: 0, skill: Shared.core().Skill.FISHING, xp };
+  const request = { player, itemId, amount: 1, stored: 0, skill: Shared.core().Skill.FISHING, xp, noBank: true };
   Shared.api().emitCustomEvent("league:minigame-gather", request);
   if (request.stored < 1) player.getInventory().adds(itemId, 1);
 }

@@ -290,6 +290,7 @@ const SCOPED_SOUNDS = new Map([
     [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
     [4085, [8610, 8611, 10398, 10399, 12584, 12585]], // magic-capable Wyrms (npcs/Wyrms.plugin.js sends melee [4085, 0] vs magic [4085, 5] + [1965, 20]); Wyrmlings keep it
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
+    [713, []], // a cat pet's catch of a rat, the same rat_hit synth (npcs/pets/Chase.Pets); the rats' own hit keeps it
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
     [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
     [512, []], // Wintertodt's pyromancer falling, an area sound at the brazier (minigames/wintertodt); humans keep their death synth

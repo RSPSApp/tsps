@@ -77,7 +77,7 @@ function areaLocked(player, task) {
  * Completes a task of the character's league once; false when it isn't one, isn't in the league or
  * is done, or its area is locked. `type` is the league a caller already looked up, else it is asked for here.
  */
-function complete(player, id, type = Common.leagueOf(player)) {
+function complete(player, id, type = Common.leagueOf(player), gift = false) {
   if (type === null) return false;
   const task = Common.task(type, id);
   if (!task) return false;
@@ -85,7 +85,7 @@ function complete(player, id, type = Common.leagueOf(player)) {
   if (completed.includes(task.id)) return false;
   const external = Common.catalog(type).external;
   if (external) return external.complete(player, task);
-  if (areaLocked(player, task)) return false;
+  if (!gift && areaLocked(player, task)) return false;
   sendBits(player, bitsOf(type, [...completed, task.id]));
   const award = { player, id: task.id, points: task.points, name: task.name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);
@@ -104,12 +104,12 @@ function complete(player, id, type = Common.leagueOf(player)) {
   return true;
 }
 
-/** `league:complete-task` { player, id } -> found (the id is a task of the character's league), completed (awarded now). */
+/** `league:complete-task` { player, id, gift? } (`gift`: an area gives it, its own area locked or not) -> found (the id is a task of the character's league), completed (awarded now). */
 function completeRequest(request) {
   if (!request?.player) return;
   const type = Common.leagueOf(request.player);
   request.found = type !== null && Common.task(type, request.id) !== null;
-  request.completed = request.found ? complete(request.player, request.id, type) : false;
+  request.completed = request.found ? complete(request.player, request.id, type, request.gift === true) : false;
 }
 
 function pointsChanged({ player }) {

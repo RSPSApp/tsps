@@ -864,6 +864,7 @@ export class ClientConnection {
     const dispatchedPlayer = this.player;
     for (const packet of packets) {
       if ((dispatchedPlayer && this.player !== dispatchedPlayer) || (this.closed && !turn)) return;
+      if (dispatchedPlayer?.hasLeftWorld?.()) return;
       if (this.control?.readOnly && !["ping", "hello", "logout"].includes(packet.type)) continue;
       // A spell selected on the inventory uses the same action and interface rules as an inventory click.
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;

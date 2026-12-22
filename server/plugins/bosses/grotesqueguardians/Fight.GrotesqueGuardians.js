@@ -8,8 +8,8 @@
  * - phase 3: lightning across the roof (5-10 a vortex, one always on the player), then Dawn sends
  *   three energy spheres that heal her 90 each unless the player walks into them;
  * - phase 4, once Dawn is finished with a hammer: Dusk takes in her essence and fights alone,
- *   imprisoning the player in a cell of fire now and then - one gap out, up to 65 on whoever is
- *   still inside after 5 ticks, healing Dusk (who can't be hurt during the first one);
+ *   now and then throwing the player across the roof into a cell of fire - one gap out, up to 65 on
+ *   whoever is still inside when it closes, healing Dusk (who can't be hurt until he has risen, after the first one);
  * - standing under Dusk while he fights alone (phases 2 and 4) gets the player trampled for 30-40;
  * - both are finished with a rock hammer at 9 hitpoints or below (Finishers.Slayer.js).
  * Combat.GrotesqueGuardians.js picks each attack; this runs the phases and the roof's hazards.
@@ -33,6 +33,10 @@ class Fight {
     this.spheres = [];
     this.prison = null;
     this.prisons = 0;
+    /** While Dusk takes in Dawn's essence: { since }, the tick it began (tickEnrage). */
+    this.enraging = null;
+    /** A later prison being wound up: { at, target }, the tick he throws (windUp). */
+    this.winding = null;
     /** The tick from which Dusk's next attack is another prison. */
     this.nextPrison = Infinity;
     this.lightningUntil = 0;
@@ -54,7 +58,7 @@ class Fight {
   /** Whether a hit on this guardian lands at all (before the weapon rules). */
   vulnerable(npc) {
     if (npc === this.dawn) return this.phase === 1 || (this.phase === 3 && this.tickCount >= this.lightningUntil);
-    if (npc === this.dusk) return this.phase === 2 || (this.phase === 4 && !(this.prisons === 1 && this.prison));
+    if (npc === this.dusk) return this.phase === 2 || (this.phase === 4 && !this.enraging);
     return false;
   }
 
@@ -120,21 +124,54 @@ class Fight {
     this.dawn.setUntargetable?.(false);
   }
 
-  /** Dawn finished: Dusk takes in her essence and fights alone, opening with a prison. */
+  /** Dawn finished: Dusk takes in her essence and fights alone, opening with a prison (tickEnrage). */
   dawnDied() {
     if (this.phase >= 4) return;
-    const { ids } = Common;
     this.phase = 4;
+    this.enraging = { since: null };
     this.vortices = [];
     this.spheres = [];
-    this.changeForm(this.dusk, "duskPhase4Spawn");
-    this.dusk.performAnimation(new Common.core.Animation(ids.seqs.duskEnrage));
-    Common.later(3, () => {
-      if (this.stopped) return;
+    this.changeForm(this.dusk, "duskToPhase4");
+  }
+
+  /** Dusk taking in her essence, by ticks from Dawn finished (_enrage). He neither attacks nor walks meanwhile. */
+  tickEnrage(players) {
+    if (!this.enraging) return;
+    const { Animation } = Common.core;
+    const { enrage } = Common.data;
+    const { seqs } = Common.ids;
+    if (this.enraging.since === null) {
+      this.enraging.since = this.tickCount;
+      this.dusk.getCombat().setAttackDelay(enrage.attacks);
+      this.holdDusk();
+    }
+    const ticks = this.tickCount - this.enraging.since;
+    if (ticks === enrage.starts) this.dusk.performAnimation(new Animation(seqs.duskEnrage));
+    if (ticks === enrage.grows) {
+      this.changeForm(this.dusk, "duskPhase4Spawn");
+      this.settleDusk();
+      this.dusk.performAnimation(new Animation(seqs.duskEnrageSpawn));
+    }
+    if (ticks === enrage.prison && players[0]) this.imprison(players[0]);
+    if (ticks === enrage.stands) {
       this.changeForm(this.dusk, "duskPhase4");
-      const target = this.roof.players()[0];
-      if (target) this.imprison(target);
-    });
+      this.enraging = null;
+      this.holdDusk();
+    }
+  }
+
+  /** He stays where he is while he takes in her essence and while a cell stands (_enrage, _prison). */
+  holdDusk() {
+    this.dusk.getMovementQueue?.().setBlockMovement?.(Boolean(this.enraging || this.prison || this.winding));
+  }
+
+  /** Two tiles wider from here on, Dusk grows about his middle and stays on the roof (_duskGrows). */
+  settleDusk() {
+    const [minX, maxX, minY, maxY] = Common.data.roof.floor;
+    const at = this.dusk.getLocation();
+    const size = Math.max(1, this.dusk.getSize?.() ?? 1);
+    const fit = (value, min, max) => Math.max(min, Math.min(max - size + 1, value - 1));
+    this.dusk.moveTo?.(Common.toLocation([fit(at.getX(), minX, maxX), fit(at.getY(), minY, maxY), at.getZ()]));
   }
 
   // --- A tick
@@ -146,6 +183,8 @@ class Fight {
     // Dawn finished, whoever is credited with her death (Kills.GrotesqueGuardians.js also calls it);
     // at 0 hitpoints she waits for the rock hammer first.
     if (this.phase === 3 && this.dawn.getHitpoints() <= 0 && (this.dawn.isDyingFunction?.() || this.dawn.isRegistered?.() === false)) this.dawnDied();
+    this.tickEnrage(players);
+    this.tickWindUp(players);
     this.tickDawnFlight();
     if (this.phase === 2 && this.tickCount >= this.nextRockfall && players[0]) {
       this.nextRockfall = this.tickCount + Common.randomInt(...Common.data.rockfall.every);
@@ -303,26 +342,110 @@ class Fight {
 
   // --- Phase 4: the prison
 
-  /** A 5x5 wall of fire round the 3x3 cell, with one tile open. */
+  /** Every tile a cell can be centred on for a player at `from`: another tile, all of its 5x5 on the roof and clear of Dusk (_prison). */
+  cellCentres(from) {
+    const [minX, maxX, minY, maxY] = Common.data.prison.centres;
+    const dusk = this.dusk.getLocation();
+    const size = Math.max(1, this.dusk.getSize?.() ?? 1);
+    const beside = (centre, base) => centre + 2 < base || centre - 2 >= base + size;
+    const centres = [];
+    for (let x = minX; x <= maxX; x++) for (let y = minY; y <= maxY; y++) {
+      if (x === from.getX() && y === from.getY()) continue;
+      if (beside(x, dusk.getX()) || beside(y, dusk.getY())) centres.push([x, y, dusk.getZ()]);
+    }
+    return centres;
+  }
+
+  /**
+   * A later prison: his special animation, the throw 3 ticks on, and his next attack 15 ticks after the throw
+   * (_prison, rsprox 228/02215 to 02217). The first one is thrown at once, by tickEnrage.
+   */
+  windUp(target) {
+    const { prison } = Common.data;
+    if (this.winding || this.prison) return;
+    // His swing starts ahead of this tick's fight tick, so the throw is windUp + 1 fight ticks on.
+    this.winding = { at: this.tickCount + 1 + prison.windUp, target };
+    this.dusk.performAnimation(new Common.core.Animation(Common.ids.seqs.enragedSpecial));
+    this.dusk.getCombat().setAttackDelay(prison.windUp + prison.pause);
+    this.holdDusk();
+  }
+
+  /** The throw, unless he or the player is gone from the fight meanwhile. */
+  tickWindUp(players) {
+    const wind = this.winding;
+    if (!wind || this.tickCount < wind.at) return;
+    this.winding = null;
+    if (this.dusk.getHitpoints() > 0 && wind.target.getHitpoints() > 0 && players.includes(wind.target)) this.imprison(wind.target);
+    else this.holdDusk();
+  }
+
+  /** The player is thrown to a cell's middle; its 5x5 wall of fire, one tile open, is up as they land. */
   imprison(target) {
     const { prison } = Common.data;
-    const centre = target.getLocation();
+    const pick = (list) => list[Math.floor(this.random() * list.length)];
+    const centre = Common.toLocation(pick(this.cellCentres(target.getLocation())));
     const ring = [];
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) ring.push([dx, dy]);
-    const gap = ring[Math.floor(this.random() * ring.length)];
+    // Never a corner.
+    const gap = pick(ring.filter(([dx, dy]) => Math.abs(dx) !== Math.abs(dy)));
     this.prisons += 1;
     this.nextPrison = this.tickCount + Common.randomInt(...(this.prisons === 1 ? prison.second : prison.later));
     if (this.prisons === 2) CombatAchievements.specialLanded(this, "secondPrison");
-    this.prison = { centre, gap: centre.transform(gap[0], gap[1]), closes: this.tickCount + prison.escapeTicks, target };
-    this.dusk.performAnimation(new Common.core.Animation(Common.ids.seqs.forcefield));
-    for (const [dx, dy] of ring) if (dx !== gap[0] || dy !== gap[1]) Common.tileGraphic(this.roof.players(), centre.transform(dx, dy), Common.ids.spotanims.enragedLightning);
+    const lands = this.tickCount + prison.throwTicks;
+    this.prison = {
+      centre, gap: centre.transform(gap[0], gap[1]), lands, closes: lands + prison.escapeTicks, target,
+      wall: ring.filter((tile) => tile !== gap).map(([dx, dy]) => centre.transform(dx, dy)),
+    };
+    this.holdDusk();
+    this.throwTo(target, centre);
+  }
+
+  /** Through the air and down on `centre`, unless something else has moved the player meanwhile. */
+  throwTo(player, centre) {
+    const { ForceMovement } = Common.core;
+    const { prison, trample } = Common.data;
+    const from = player.getLocation().clone();
+    const delta = Common.toLocation([centre.getX() - from.getX(), centre.getY() - from.getY()]);
+    player.getCombat().reset();
+    player.getMovementQueue().reset();
+    const flight = new ForceMovement(from, delta, 0, prison.throwCycles, 0, Common.ids.seqs.flyback);
+    player.setForceMovement(flight);
+    Common.later(prison.throwTicks, () => {
+      if (player.getForceMovement() !== flight) return;
+      player.setForceMovement(null);
+      if (!this.stopped && player.getLocation().equals(from)) player.moveTo(centre);
+    });
+    player.forceChat?.(prison.throwSay);
+    player.getPacketSender().sendSound(prison.throwSound, 1, 0);
+    // Not trampled in the air.
+    this.lastTrample = Math.max(this.lastTrample, this.tickCount + prison.throwTicks - trample.every);
+  }
+
+  /** The flames: nobody walks through them until they are out (_prison). */
+  raiseFlames() {
+    const { GameObject, ObjectManager } = Common.core;
+    const { wall } = this.prison;
+    this.prison.flames = wall.map((tile) => {
+      Common.tileGraphic(this.roof.players(), tile, Common.ids.spotanims.enragedLightning);
+      const flame = new GameObject(Common.ids.locs.flame, tile, Common.data.prison.flameShape, 0, this.roof.area);
+      ObjectManager.register(flame, true);
+      return flame;
+    });
+  }
+
+  endPrison() {
+    for (const flame of this.prison?.flames ?? []) Common.core.ObjectManager.deregister(flame, true);
+    this.prison = null;
+    this.holdDusk();
   }
 
   /** Still inside when it closes: the hit heals Dusk. The opening itself is safe, even by a wall. */
   tickPrison() {
     const prison = this.prison;
-    if (!prison || this.tickCount < prison.closes) return;
-    this.prison = null;
+    if (!prison) return;
+    if (this.tickCount === prison.lands) this.raiseFlames();
+    if (this.tickCount < prison.closes) return;
+    this.endPrison();
     const at = prison.target.getLocation();
     if (Common.chebyshev(at, prison.centre) > 2 || (at.getX() === prison.gap.getX() && at.getY() === prison.gap.getY())) return;
     const damage = Common.hurtPlayer(prison.target, Common.randomInt(0, Common.data.prison.max));
@@ -338,7 +461,9 @@ class Fight {
     this.rocks = [];
     this.vortices = [];
     this.spheres = [];
-    this.prison = null;
+    this.enraging = null;
+    this.winding = null;
+    this.endPrison();
     this.shelter();
     if (this.dusk.__ggFight === this) this.dusk.__ggFight = null;
     if (this.dawn.__ggFight === this) this.dawn.__ggFight = null;

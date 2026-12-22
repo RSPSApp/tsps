@@ -23,6 +23,8 @@ const { getDragonfireProtectionTier, DragonfireProtectionTier } = require("../..
 
 /** Cerberus npc -> her current fight's record for Combat Achievements (see the header). */
 const lives = new WeakMap();
+/** Soul attacks prayed against that finish Ghost Buster (its cache text). */
+const GHOST_BUSTER_NEGATED = 6;
 
 function lifeOf(npc) {
   return lives.get(npc) ?? null;
@@ -252,4 +254,4 @@ function begin(arena, npc) {
   return fight;
 }
 
-module.exports = { Fight, begin, soulHit, lavaTickDamage, lifeOf, SOUL_PRAYER };
+module.exports = { Fight, begin, soulHit, lavaTickDamage, lifeOf, SOUL_PRAYER, GHOST_BUSTER_NEGATED };

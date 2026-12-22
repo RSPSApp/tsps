@@ -135,3 +135,22 @@ test("a Frozen Cache's ancient icon is an ancient sceptre for a Demonic Pacts ch
   league.setAttribute("league:type", 6);
   assert.deepEqual(open(league), [I.ANCIENT_SCEPTRE], "Demonic Pacts, no relic yet: the sceptre");
 });
+
+test("an ordinary hydra's tail is a bonecrusher necklace for a Demonic Pacts character only (29 April 2026)", (t) => {
+  const { finishDrops } = require("../plugins/modes/league/ComboDrops.LeagueMode");
+  const roll = (player, npcId = core.NpcIdentifiers.HYDRA) => {
+    const drops = [{ itemId: I.HYDRA_TAIL, amount: 1 }];
+    finishDrops({ player, npcId, drops });
+    return drops[0].itemId;
+  };
+  const league = (type) => {
+    const player = character(t);
+    player.setProfile("league");
+    player.setAttribute("league:type", type);
+    return player;
+  };
+  assert.equal(roll(league(6)), I.BONECRUSHER_NECKLACE);
+  assert.equal(roll(league(6), 10402), I.BONECRUSHER_NECKLACE, "Colossal Hydra, its superior");
+  assert.equal(roll(league(5)), I.HYDRA_TAIL);
+  assert.equal(roll(character(t)), I.HYDRA_TAIL);
+});

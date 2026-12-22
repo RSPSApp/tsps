@@ -223,7 +223,7 @@ function applyCorrections(transports, input, itemGroups = null) {
       || !Array.isArray(input.corrections) || !input.corrections.length) {
     throw new Error("Malformed transport correction input");
   }
-  // A row takes one move and at most one other correction (ticks, quest or items); moves also may not share a target.
+  // A row takes one move and at most one other correction (ticks, quest, items or varbits); moves also may not share a target.
   const seen = new Set();
   const moved = new Set();
   const targets = new Set();
@@ -239,12 +239,14 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
     // for the pass (bought from Shantay on the way), but the gate itself takes only a pass.
+    // Varbits: a need the source leaves out, like having joined the order whose ladder it is.
     const duration = Object.hasOwn(correction, "ticks");
     const items = Object.hasOwn(correction, "items");
-    const field = duration ? "ticks" : items ? "items" : "quests";
-    const expected = duration ? correction.expectedTicks : items ? correction.expectedItems : correction.expectedQuest;
-    const replacement = duration ? correction.ticks : items ? correction.items : correction.quest;
-    const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"] : ["expectedQuest", "quest"];
+    const varbits = Object.hasOwn(correction, "varbits");
+    const field = duration ? "ticks" : items ? "items" : varbits ? "varbits" : "quests";
+    const keys = duration ? ["expectedTicks", "ticks"] : items ? ["expectedItems", "items"]
+      : varbits ? ["expectedVarbits", "varbits"] : ["expectedQuest", "quest"];
+    const [expected, replacement] = keys.map((key) => correction[key]);
     if (!exactKeys(correction, ["table", "from", "to", "menu", "id", ...keys])
         || !FILES.includes(`${correction.table}.tsv`)
         || !validTile(correction.from) || !validTile(correction.to)
@@ -253,7 +255,8 @@ function applyCorrections(transports, input, itemGroups = null) {
         || (duration
           ? !Number.isInteger(expected) || expected < 1 || !Number.isInteger(replacement) || replacement < 1
           : !(expected === null || (typeof expected === "string" && expected.trim()))
-            || typeof replacement !== "string" || !replacement.trim())
+            || typeof replacement !== "string" || !replacement.trim()
+            || (varbits && !/^\d+[=&<>]\d+(;\d+[=&<>]\d+)*$/.test(replacement)))
         || replacement === expected) {
       throw new Error("Malformed transport correction");
     }

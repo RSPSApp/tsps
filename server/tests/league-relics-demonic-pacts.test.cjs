@@ -208,12 +208,16 @@ test("Leagues Tutor hands out missing starter supplies and relics through either
   assert.match(clickAndContinue(), /enough inventory space/);
   inventory.delete(I.BUCKET, 2);
   assert.match(clickAndContinue(), /receive some items/);
-  assert.deepEqual([I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [1, 1, 0, 0, 0]);
-  inventory.delete(I.BUCKET, 3);
+  // The staff comes although one is banked, first of all, then the devices (rsprox 237/01156 t22016, 237/01098 t300).
+  assert.deepEqual([I.DRAMEN_STAFF, master, beginner, I.SPADE, I.IMPLING_JAR, relic].map((id) => inventory.getAmount(id)), [1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(manager.getCurrent().getItemIds(), [I.DRAMEN_STAFF, master], "one box with both");
+  inventory.delete(I.BUCKET, 5);
   const claim = emit("npc-dialogue:action", { player, npcId, text: "Player receives missing items" });
   assert.equal(claim.handled, true);
-  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [0, 1, 1, 1, 1, 1]);
-  assert.match(clickAndContinue(), /no League items/);
+  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [2, 1, 1, 1, 1, 1]);
+  inventory.delete(I.BUCKET, 1);
+  assert.equal(clickAndContinue(), "You receive an item from the Tutor.");
+  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [3, 1, 1, 1, 1, 1], "only the staff again");
   assert.equal(collect({ player: character("normal", "main"), npcId }), false);
   assert.equal(collect({ player, npcId: core.NpcIdentifiers.LEAGUES_TUTOR_2 }), false);
 });
@@ -1704,6 +1708,16 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
   assert.deepEqual([pickaxe.id, pickaxe.key, pickaxe.attemptIntervalTicks, pickaxe.requiredLevel], [null, "crystal", crystalPickaxe.attemptIntervalTicks, 1]);
 
   assert.equal(pickaxe.animation.getId(), 13869);
+
+  // The Great Guardians' weight, asked of empty hands: a dragon pickaxe's (50 + Mining + 61) / 150.
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const Guardians = require("../plugins/minigames/cox/Guardians.ChambersOfXeric");
+  Shared.bind(skillApi());
+  assert.equal(Guardians.pickaxeFactor(who.relic), (50 + Shared.level(who.relic, "MINING") + 61) / 150);
+  for (const player of others(who)) assert.equal(Guardians.pickaxeFactor(player), 0);
+  const hit = (type) => ({ getCombatType: () => type });
+  assert.ok(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MELEE)) > 0, "a punch");
+  assert.equal(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MAGIC)), 0, "not a spell");
 
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
   who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));

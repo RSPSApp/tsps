@@ -50,6 +50,22 @@ export class PlayerDeathTask extends Task {
         this.killer = player.getCombat().getKiller(true);
     }
 
+    /**
+     * Items the player owns that a full inventory has no room for: what was in an open window as the death began
+     * (`window-items:hold`, kept by Player.keepForNextLogin). The same rows are always the same items.
+     */
+    private static besideInventory(player: Player): Item[] {
+        const rows = player.getAttribute?.(Player.WINDOW_ITEMS_ATTRIBUTE);
+        if (!Array.isArray(rows)) return [];
+        return rows.map((row) => {
+            let item = PlayerDeathTask.besideItems.get(row);
+            if (!item) PlayerDeathTask.besideItems.set(row, item = new Item(row.id, row.amount, row.meta ?? null));
+            return item;
+        });
+    }
+
+    private static readonly besideItems = new WeakMap<object, Item>();
+
     /** The killer and everyone else who fought them: loot, kill rewards and counts come as the death ends. */
     public owes(player: Player): boolean {
         return this.killer != null && (this.killer === player || this.damagers.includes(player));
@@ -149,6 +165,8 @@ export class PlayerDeathTask extends Task {
                         }
                     }
                     this.respawnDone = true;
+                    // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
+                    PluginManager.emitCustomEvent("window-items:return", { player: this.player });
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
 
                     // Stop the event..
@@ -170,6 +188,9 @@ export class PlayerDeathTask extends Task {
 
                     // Mark us as untargetable..
                     this.player.setUntargetable(true);
+
+                    // What is in an open window or on offer in a trade is the player's as the rest is.
+                    PluginManager.emitCustomEvent("window-items:hold", { player: this.player });
 
                     // Close all open interfaces..
                     this.player.getPacketSender().sendInterfaceRemoval();
@@ -196,6 +217,7 @@ export class PlayerDeathTask extends Task {
                 console.error(error);
             }
             if (!failed.handled && !this.respawnDone) this.player.moveTo(GameConstants.DEFAULT_LOCATION);
+            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
         }
     }
 
@@ -206,6 +228,7 @@ export class PlayerDeathTask extends Task {
      */
     public static dropItems(player: Player, killer: Player | null | undefined, position: Location,
         dropArea?: PrivateArea | null): Item[] {
+        const beside = PlayerDeathTask.besideInventory(player);
         // `player-death:treat-as-pvm` { player, killer, pvm }: a world mode may have a player's death count as a PvM one
         // (a league's Wilderness), so every item rule below (kept items, components, Ironman loot, broken items, the
         // grave) takes the PvM branch.
@@ -218,7 +241,7 @@ export class PlayerDeathTask extends Task {
             PlayerDeathTask.protectsCosmetics(player, killer));
         const itemsToKeep: Item[] = Array.isArray(kept) ? kept : [];
         const playerItems = PlayerDeathTask.splitIntoComponents(player, killer, itemsToKeep,
-            player.getInventory().getValidItems().concat(player.getEquipment().getValidItems()));
+            player.getInventory().getValidItems().concat(player.getEquipment().getValidItems(), beside));
         const droppedItems: Item[] = [];
         const lostUntradeables: Item[] = [];
         const extras: Item[] = [];
@@ -327,6 +350,7 @@ export class PlayerDeathTask extends Task {
 
         // Reset items
         player.getInventory().resetItems().refreshItems();
+        if (beside.length > 0) player.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, null);
         if (PlayerDeathTask.keepsEverything(player)) PlayerDeathTask.leaveWornOn(player, itemsToKeep);
         else player.getEquipment().resetItems().refreshItems();
         return itemsToKeep;
@@ -409,6 +433,7 @@ export class PlayerDeathTask extends Task {
      * its dead until the whole party falls takes their items then (The Fractured Archive).
      */
     public static loseItemsAsDeath(player: Player, position: Location): void {
+        PluginManager.emitCustomEvent("window-items:hold", { player });
         PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, null, position));
         GameConstants.PLAYER_PERSISTENCE.requestSave(player, "death");
     }
@@ -511,7 +536,7 @@ export class PlayerDeathTask extends Task {
      * skulled). The Items Kept on Death interface passes the count its own toggles give.
      */
     public static getItemsToKeep(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
-        beside: Item[] = []): Item[] {
+        beside: Item[] = PlayerDeathTask.besideInventory(player)): Item[] {
         const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics, beside);
         return [...ranked, ...always, ...cosmetic];
     }
@@ -524,7 +549,7 @@ export class PlayerDeathTask extends Task {
      * was in an open window and has no room in the inventory), which count the same.
      */
     public static getKeptItems(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
-        beside: Item[] = []):
+        beside: Item[] = PlayerDeathTask.besideInventory(player)):
         { ranked: Item[]; always: Item[]; cosmetic: Item[] } {
         const items: Item[] = [];
         const alwaysKept: Item[] = [];

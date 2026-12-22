@@ -31,7 +31,7 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes and Demonic Pacts). */
+/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes, Demonic Pacts, Deadman). */
 const lootKeysDisabled = (player) => {
   const request = { player, disabled: false };
   pluginApi?.emitCustomEvent("loot-keys:disabled", request);
@@ -315,12 +315,16 @@ function setFloorValue(player) {
   player.getPacketSender().sendEnterAmountPrompt("Set Loot Key floor-value threshold (0 to disable)");
 }
 
+const KEYS_OFF = "That isn't available on this world.";
+
 function openSkullyPrompt(api, player) {
+  if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF); // never sell what the mode turned off
   const enabled = LootKeys.hasEnabledLootKeys(player);
   const settings = LootKeys.getSettings(player);
   api.sendMultiChatboxPrompt(
     player, "Skully's Loot Keys",
     enabled ? "Disable Loot Keys" : LootKeys.hasUnlockedLootKeys(player) ? "Enable Loot Keys" : "Unlock Loot Keys (1,000,000 coins)", () => {
+      if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF);
       if (LootKeys.hasEnabledLootKeys(player)) {
         LootKeys.setLootKeysEnabled(player, false);
         player.sendMessage("You will now receive normal PvP loot piles.");
@@ -578,5 +582,5 @@ module.exports = {
     api.onPlayerDeathItemDrop(handleDeathItemDrop);
   },
   ...LootKeys,
-  _test: { createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
+  _test: { LootKeys, createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
 };

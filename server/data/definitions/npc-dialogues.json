@@ -10570,7 +10570,7 @@
                 {
                   "type": "line",
                   "speaker": "Pixie",
-                  "text": "Hic*",
+                  "text": "*Hic*",
                   "presentation": "overhead"
                 }
               ]
@@ -25366,7 +25366,7 @@
                 {
                   "type": "line",
                   "speaker": "Killer",
-                  "text": "ouch*",
+                  "text": "*ouch*",
                   "presentation": "overhead",
                   "speaker_ids": [
                     7632,
@@ -86576,7 +86576,7 @@
         {
           "type": "line",
           "speaker": "Goose",
-          "text": "HONK*",
+          "text": "*HONK*",
           "presentation": "overhead",
           "speaker_ids": [
             12605
@@ -90709,7 +90709,7 @@
                 {
                   "type": "line",
                   "speaker": "Guss Mistletoad",
-                  "text": "Thwak*",
+                  "text": "*Thwak*",
                   "presentation": "overhead"
                 },
                 {
@@ -108582,7 +108582,7 @@
         {
           "type": "line",
           "speaker": "Goose",
-          "text": "HONK*",
+          "text": "*HONK*",
           "presentation": "overhead",
           "speaker_ids": [
             12605
@@ -119275,7 +119275,7 @@
                 {
                   "type": "line",
                   "speaker": "Upset easter egg hunter",
-                  "text": "hic*",
+                  "text": "*hic*",
                   "presentation": "overhead"
                 }
               ]
@@ -186993,7 +186993,7 @@
         {
           "type": "line",
           "speaker": "Pig Thing",
-          "text": "Sniff* *Sniff*",
+          "text": "*Sniff* *Sniff*",
           "presentation": "overhead",
           "speaker_ids": [
             10436,
@@ -187003,7 +187003,7 @@
         {
           "type": "line",
           "speaker": "Pig Thing",
-          "text": "Snort*",
+          "text": "*Snort*",
           "presentation": "overhead",
           "speaker_ids": [
             10436,
@@ -206747,7 +206747,7 @@
                         {
                           "type": "line",
                           "speaker": "[current leech name]",
-                          "text": "noms [item name]*",
+                          "text": "*noms [item name]*",
                           "presentation": "overhead"
                         }
                       ]
@@ -206812,7 +206812,7 @@
       ],
       "overhead-dialogue-when-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "chitter*",
+          "npc": "*chitter*",
           "presentation": "overhead"
         },
         {
@@ -206876,7 +206876,7 @@
       ],
       "overhead-dialogue-when-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "chitter*",
+          "npc": "*chitter*",
           "presentation": "overhead"
         },
         {
@@ -262785,7 +262785,7 @@
       "overhead-dialogue-when-a-wealthy-citizen-is-about-to-re-enter-their-house": [
         {
           "presentation": "overhead",
-          "npc": "whistle*"
+          "npc": "*whistle*"
         }
       ]
     },
@@ -264230,7 +264230,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -284185,7 +284185,7 @@
         {
           "type": "line",
           "speaker": "Fox",
-          "text": "chomp* Delicious!",
+          "text": "*chomp* Delicious!",
           "presentation": "overhead"
         }
       ],
@@ -284266,7 +284266,7 @@
         {
           "type": "line",
           "speaker": "Pheasant",
-          "text": "chomp* Scrummy!",
+          "text": "*chomp* Scrummy!",
           "presentation": "overhead"
         }
       ],
@@ -284516,7 +284516,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ],
@@ -284550,7 +284550,7 @@
         {
           "type": "line",
           "speaker": "Pheasant",
-          "text": "Peck*",
+          "text": "*Peck*",
           "presentation": "overhead"
         }
       ]
@@ -330869,11 +330869,11 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "squeal*",
+          "npc": "*squeal*",
           "presentation": "overhead"
         },
         {
-          "npc": "snuffle*",
+          "npc": "*snuffle*",
           "presentation": "overhead"
         }
       ]
@@ -335071,19 +335071,19 @@
       ],
       "overhead-dialogue-when-charging": [
         {
-          "npc": "growls*",
+          "npc": "*growls*",
           "presentation": "overhead"
         }
       ],
       "overhead-dialogue-when-stomping": [
         {
-          "npc": "snorts*",
+          "npc": "*snorts*",
           "presentation": "overhead"
         }
       ],
       "overhead-dialogue-switching-into-smart-pathing": [
         {
-          "npc": "huff*",
+          "npc": "*huff*",
           "presentation": "overhead"
         }
       ],
@@ -341638,7 +341638,7 @@
           "player": "I think you've been hypnotised. I wonder what happens if I click my fingers?"
         },
         {
-          "player": "click*",
+          "player": "*click*",
           "presentation": "overhead"
         },
         {
@@ -344113,7 +344113,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -360674,7 +360674,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ],
@@ -372989,7 +372989,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -382396,7 +382396,7 @@
     "variants": {
       "overhead-dialogue-interacting-with-a-scratching-post-or-battling-another-pet-in-the-menagerie": [
         {
-          "npc": "snap*",
+          "npc": "*snap*",
           "presentation": "overhead"
         },
         {
@@ -418743,7 +418743,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -479597,7 +479597,7 @@
       ],
       "overhead-dialogue-upon-killing-the-player": [
         {
-          "npc": "huff*",
+          "npc": "*huff*",
           "presentation": "overhead"
         }
       ],
@@ -490537,8 +490537,8 @@
         },
         {
           "type": "action",
-          "text": "The player walks towards the nearest building, stepping on a tendril which goes crunch* and climbing over a barricade.",
-          "id": "nJRAbJ"
+          "text": "The player walks towards the nearest building, stepping on a tendril which goes *crunch* and climbing over a barricade.",
+          "id": "_BZGaE"
         },
         {
           "player": "That was a close one."
@@ -647807,11 +647807,11 @@
         },
         {
           "presentation": "overhead",
-          "npc": "-#"
+          "npc": ":-#"
         },
         {
           "presentation": "overhead",
-          "npc": "-("
+          "npc": ":-("
         }
       ]
     }
@@ -699874,7 +699874,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "crunch*",
+          "npc": "*crunch*",
           "presentation": "overhead"
         },
         {
@@ -730150,7 +730150,7 @@
     "variants": {
       "standard-dialogue": [
         {
-          "npc": "HONK*",
+          "npc": "*HONK*",
           "presentation": "overhead"
         },
         {
@@ -730203,7 +730203,7 @@
       ],
       "standard-dialogue-during-the-2022-christmas-event": [
         {
-          "npc": "HONK*",
+          "npc": "*HONK*",
           "presentation": "overhead"
         },
         {
@@ -730256,7 +730256,7 @@
       ],
       "standard-dialogue-during-the-2023-christmas-event": [
         {
-          "npc": "HONK*",
+          "npc": "*HONK*",
           "presentation": "overhead"
         },
         {
@@ -742061,7 +742061,7 @@
       ],
       "overhead-dialogue": [
         {
-          "npc": "HIC*",
+          "npc": "*HIC*",
           "presentation": "overhead"
         }
       ]
@@ -776146,7 +776146,7 @@
       ],
       "heron-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -800467,7 +800467,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -831632,7 +831632,7 @@
         },
         {
           "presentation": "overhead",
-          "npc": "Woof*"
+          "npc": "*Woof*"
         }
       ],
       "overhead-dialogue-upon-playing-fetch-with-joe": [
@@ -831646,7 +831646,7 @@
         },
         {
           "presentation": "overhead",
-          "npc": "Woof*"
+          "npc": "*Woof*"
         }
       ],
       "overhead-dialogue-at-random-intervals": [
@@ -831656,11 +831656,11 @@
         },
         {
           "presentation": "overhead",
-          "npc": "Woof*"
+          "npc": "*Woof*"
         },
         {
           "presentation": "overhead",
-          "npc": "Woof* Woof*"
+          "npc": "*Woof* Woof*"
         }
       ]
     }
@@ -832115,7 +832115,7 @@
               "text": "Dialogue 1",
               "steps": [
                 {
-                  "npc": "purrrrr*",
+                  "npc": "*purrrrr*",
                   "presentation": "overhead"
                 },
                 {
@@ -832129,7 +832129,7 @@
               "text": "Dialogue 2",
               "steps": [
                 {
-                  "npc": "purrrrr*",
+                  "npc": "*purrrrr*",
                   "presentation": "overhead"
                 },
                 {
@@ -832143,7 +832143,7 @@
               "text": "Dialogue 3",
               "steps": [
                 {
-                  "npc": "purrrrr*",
+                  "npc": "*purrrrr*",
                   "presentation": "overhead"
                 },
                 {
@@ -838819,7 +838819,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -861794,7 +861794,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "splash*",
+          "npc": "*splash*",
           "presentation": "overhead"
         },
         {
@@ -882856,7 +882856,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -914584,7 +914584,7 @@
                       "steps": [
                         {
                           "presentation": "overhead",
-                          "npc": "Sobbing*"
+                          "npc": "*Sobbing*"
                         }
                       ]
                     },
@@ -914651,7 +914651,7 @@
               "steps": [
                 {
                   "presentation": "overhead",
-                  "npc": "Sobbing*"
+                  "npc": "*Sobbing*"
                 },
                 {
                   "type": "random",
@@ -914688,7 +914688,7 @@
                       "steps": [
                         {
                           "presentation": "overhead",
-                          "npc": "Sobbing*"
+                          "npc": "*Sobbing*"
                         }
                       ]
                     }
@@ -918537,7 +918537,7 @@
       "lil-nylo-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "lil-sot-standard-dialogue": [
@@ -918590,7 +918590,7 @@
       "lil-sot-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "lil-xarp-standard-dialogue": [
@@ -918610,15 +918610,15 @@
       "lil-xarp-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ]
     },
     "branches": {
-      "ZsgOqZ": [
+      "DMZUMK": [
         {
           "presentation": "overhead",
-          "npc": "slap*"
+          "npc": "*slap*"
         },
         {
           "presentation": "overhead",
@@ -927199,7 +927199,7 @@
       ],
       "overhead-dialogue-when-a-wealthy-citizen-is-about-to-re-enter-their-house": [
         {
-          "npc": "whistle*",
+          "npc": "*whistle*",
           "presentation": "overhead"
         }
       ]
@@ -941412,7 +941412,7 @@
           "player": "I think you've been hypnotised. I wonder what happens if I click my fingers?"
         },
         {
-          "player": "click*",
+          "player": "*click*",
           "presentation": "overhead"
         },
         {
@@ -961537,7 +961537,7 @@
         {
           "type": "line",
           "speaker": "Wise Old Man",
-          "text": "snore *",
+          "text": "* snore *",
           "presentation": "overhead",
           "speaker_ids": [
             2108,
@@ -961585,7 +961585,7 @@
         {
           "type": "line",
           "speaker": "Wise Old Man",
-          "text": "parp *",
+          "text": "* parp *",
           "presentation": "overhead",
           "speaker_ids": [
             2108,
@@ -975461,11 +975461,11 @@
           "presentation": "overhead"
         },
         {
-          "npc": "-#",
+          "npc": ":-#",
           "presentation": "overhead"
         },
         {
-          "npc": "-(",
+          "npc": ":-(",
           "presentation": "overhead"
         }
       ]
@@ -995037,7 +995037,7 @@
                 {
                   "type": "line",
                   "speaker": "Killer",
-                  "text": "ouch*",
+                  "text": "*ouch*",
                   "presentation": "overhead",
                   "speaker_ids": [
                     7632,
@@ -997887,7 +997887,7 @@
         {
           "type": "line",
           "speaker": "Monk",
-          "text": "yawn*",
+          "text": "*yawn*",
           "presentation": "overhead",
           "speaker_ids": [
             2579,
@@ -1061397,7 +1061397,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1067628,7 +1067628,7 @@
       "noon-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "midnight-standard-dialogue": [
@@ -1067686,14 +1067686,14 @@
       "midnight-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ]
     },
     "branches": {
-      "ZsgOqZ": [
+      "DMZUMK": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1083301,7 +1083301,7 @@
       ],
       "overhead-dialogue-when-a-wealthy-citizen-is-about-to-re-enter-their-house": [
         {
-          "npc": "whistle*",
+          "npc": "*whistle*",
           "presentation": "overhead"
         }
       ],
@@ -1084020,7 +1084020,7 @@
       "olmlet-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "puppadile-standard-dialogue": [
@@ -1084081,7 +1084081,7 @@
       "puppadile-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "tektiny-standard-dialogue": [
@@ -1084131,7 +1084131,7 @@
       "tektiny-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "vanguard-standard-dialogue": [
@@ -1084148,7 +1084148,7 @@
       "vanguard-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "vasa-minirio-standard-dialogue": [
@@ -1084168,7 +1084168,7 @@
       "vasa-minirio-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "vespina-standard-dialogue": [
@@ -1084209,14 +1084209,14 @@
       "vespina-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ]
     },
     "branches": {
-      "ZsgOqZ": [
+      "DMZUMK": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1104121,7 +1104121,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1107597,7 +1107597,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ],
@@ -1116198,7 +1116198,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -1123819,7 +1123819,7 @@
       "pet-dark-core-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "presentation": "overhead",
-          "npc": "slap*"
+          "npc": "*slap*"
         },
         {
           "presentation": "overhead",
@@ -1123911,11 +1123911,11 @@
           "presentation": "overhead"
         },
         {
-          "npc": "-#",
+          "npc": ":-#",
           "presentation": "overhead"
         },
         {
-          "npc": "-(",
+          "npc": ":-(",
           "presentation": "overhead"
         }
       ]
@@ -1127317,7 +1127317,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1140889,7 +1140889,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "Sigh.* Will nothing sacred be safe?",
+          "npc": "*Sigh.* Will nothing sacred be safe?",
           "presentation": "overhead"
         }
       ],
@@ -1155632,7 +1155632,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1174721,72 +1174721,99 @@
           ]
         },
         {
-          "type": "message",
-          "text": "The sisters pick up your cat and take a powerful whiff of it before placing it gently back on the ground.",
-          "id": "y8ZblR"
-        },
-        {
-          "player": "Are you alright, cat?"
-        },
-        {
           "type": "condition",
-          "text": "If the player is wearing a catspeak amulet:",
+          "text": "If the player's cat is following them:",
           "steps": [
             {
+              "type": "message",
+              "text": "The sisters pick up your cat and take a powerful whiff of it before placing it gently back on the ground.",
+              "id": "kwVmuI"
+            },
+            {
+              "player": "Are you alright, cat?"
+            },
+            {
+              "type": "condition",
+              "text": "If the player is wearing a catspeak amulet:",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Cat",
+                  "text": "I'll live.",
+                  "speaker_ids": [
+                    1619,
+                    1620,
+                    1621,
+                    1622,
+                    1623,
+                    1624,
+                    6662,
+                    6663,
+                    6664,
+                    6665,
+                    6666,
+                    6667
+                  ]
+                }
+              ],
+              "id": "qPzFE2"
+            },
+            {
+              "type": "condition",
+              "text": "If the player is not wearing a catspeak amulet:",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Cat",
+                  "text": "Miaoww!",
+                  "speaker_ids": [
+                    1619,
+                    1620,
+                    1621,
+                    1622,
+                    1623,
+                    1624,
+                    6662,
+                    6663,
+                    6664,
+                    6665,
+                    6666,
+                    6667
+                  ]
+                }
+              ],
+              "id": "p6XN7V"
+            },
+            {
               "type": "line",
-              "speaker": "Cat",
-              "text": "I'll live.",
+              "speaker": "Phingspet",
+              "text": "Yup. Definitely a cat!",
               "speaker_ids": [
-                1619,
-                1620,
-                1621,
-                1622,
-                1623,
-                1624,
-                6662,
-                6663,
-                6664,
-                6665,
-                6666,
-                6667
+                4587
               ]
             }
           ],
-          "id": "ISEuKW"
+          "id": "W34JbN"
         },
         {
           "type": "condition",
-          "text": "If the player is not wearing a catspeak amulet:",
+          "text": "If the player's cat is in their inventory:",
           "steps": [
             {
+              "type": "message",
+              "text": "The sisters walk over and take a powerful whiff of your bag.",
+              "id": "L5RSkS"
+            },
+            {
               "type": "line",
-              "speaker": "Cat",
-              "text": "Miaoww!",
+              "speaker": "Phingspet",
+              "text": "There's a cat in there alright!",
               "speaker_ids": [
-                1619,
-                1620,
-                1621,
-                1622,
-                1623,
-                1624,
-                6662,
-                6663,
-                6664,
-                6665,
-                6666,
-                6667
+                4587
               ]
             }
           ],
-          "id": "22paRj"
-        },
-        {
-          "type": "line",
-          "speaker": "Phingspet",
-          "text": "Yup. Definitely a cat!",
-          "speaker_ids": [
-            4587
-          ]
+          "id": "vBRIIK"
         },
         {
           "type": "line",
@@ -1174878,7 +1174905,12 @@
           "text": "If you haven't caught any rats:",
           "steps": [
             {
-              "player": "Nope!"
+              "type": "line",
+              "speaker": "Phingspet",
+              "text": "Nope!",
+              "speaker_ids": [
+                4587
+              ]
             },
             {
               "type": "line",
@@ -1174889,7 +1174921,12 @@
               ]
             },
             {
-              "player": "Rubbish!"
+              "type": "line",
+              "speaker": "Phingspet",
+              "text": "Rubbish!",
+              "speaker_ids": [
+                4587
+              ]
             },
             {
               "type": "line",
@@ -1175142,7 +1175179,7 @@
         {
           "type": "line",
           "speaker": "Phingspet",
-          "text": "You can stick all the ratsies your cat splats on it.",
+          "text": "You can stick the ratsies your cat splats on it.",
           "speaker_ids": [
             4587
           ]
@@ -1175312,7 +1175349,12 @@
           ]
         },
         {
-          "player": "I will absolutely not be doing that."
+          "type": "line",
+          "speaker": "Phingspet",
+          "text": "I will absolutely not be doing that.",
+          "speaker_ids": [
+            4587
+          ]
         }
       ],
       "jimmy-dazzler-s-task-after-helping-grimesquit-and-phingspet": [
@@ -1175835,7 +1175877,7 @@
                 {
                   "type": "line",
                   "speaker": "Guard",
-                  "text": "Whistles*",
+                  "text": "*Whistles*",
                   "presentation": "overhead",
                   "speaker_ids": [
                     998,
@@ -1176348,26 +1176390,7 @@
           ]
         },
         {
-          "player": "A what?"
-        },
-        {
-          "type": "line",
-          "speaker": "Cat",
-          "text": "Well, we had better get out of here. Let's do it quietly.",
-          "speaker_ids": [
-            1619,
-            1620,
-            1621,
-            1622,
-            1623,
-            1624,
-            6662,
-            6663,
-            6664,
-            6665,
-            6666,
-            6667
-          ]
+          "player": "Well, we had better get out of here. Let's do it quietly."
         }
       ],
       "jimmy-dazzler-s-task-returning-to-jimmy": [
@@ -1176743,6 +1176766,37 @@
               ]
             },
             {
+              "type": "condition",
+              "text": "If the player has a vial, kwuarm, and red spiders' eggs in their inventory:",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Hooknosed Jack",
+                  "text": "Oh, looks like you've actually got all the ingredients on you at the moment.",
+                  "speaker_ids": [
+                    4588
+                  ]
+                },
+                {
+                  "player": "What a coincidence!"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Hooknosed Jack",
+                  "text": "Hand them over, and I'll get to work.",
+                  "speaker_ids": [
+                    4588
+                  ]
+                },
+                {
+                  "type": "message",
+                  "text": "You hand Jack the ingredients and quick as a flash he hands you back a vial of the rat poison.",
+                  "id": "DenKMw"
+                }
+              ],
+              "id": "SmLs0E"
+            },
+            {
               "type": "jump",
               "reference": "continue",
               "id": "6SG_45"
@@ -1177093,7 +1177147,7 @@
                           ]
                         },
                         {
-                          "player": "How about rat poisons and anti-posisons for cats?"
+                          "player": "How about rat poisons and anti-poisons for cats?"
                         },
                         {
                           "type": "line",
@@ -1177408,6 +1177462,19 @@
               ]
             }
           ]
+        }
+      ],
+      "hooknosed-jack-talking-to-jack-before-speaking-to-the-apothecary": [
+        {
+          "type": "line",
+          "speaker": "Hooknosed Jack",
+          "text": "Have you spoken to the apothecary yet?",
+          "speaker_ids": [
+            4588
+          ]
+        },
+        {
+          "player": "Not yet. I'll do that right away."
         }
       ],
       "hooknosed-jack-returning-to-jack": [
@@ -1178640,7 +1178707,7 @@
         {
           "type": "line",
           "speaker": "The Face",
-          "text": "Stop right there. You'll get not hints out of me.",
+          "text": "Stop right there. You'll get no hints out of me.",
           "speaker_ids": [
             4590
           ]
@@ -1178832,7 +1178899,7 @@
         {
           "type": "line",
           "speaker": "The Face",
-          "text": "Felkrash told me of the task she set you.",
+          "text": "Felkrash told me about the task she set you.",
           "speaker_ids": [
             4590
           ]
@@ -1225718,7 +1225785,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1225927,7 +1225994,7 @@
       "tanuki-dialogue-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ],
       "red-panda-dialogue": [
@@ -1225996,7 +1226063,7 @@
       "red-panda-dialogue-overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
           "type": "call",
-          "branch": "ZsgOqZ"
+          "branch": "DMZUMK"
         }
       ]
     },
@@ -1226015,10 +1226082,10 @@
           "npc": "Ssss!"
         }
       ],
-      "ZsgOqZ": [
+      "DMZUMK": [
         {
           "presentation": "overhead",
-          "npc": "slap*"
+          "npc": "*slap*"
         },
         {
           "presentation": "overhead",
@@ -1243050,7 +1243117,7 @@
       "overhead-dialogue-when-a-wealthy-citizen-is-about-to-re-enter-their-house": [
         {
           "presentation": "overhead",
-          "npc": "whistle*"
+          "npc": "*whistle*"
         }
       ]
     },
@@ -1264817,7 +1264884,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1268222,7 +1268289,7 @@
             {
               "type": "line",
               "speaker": "King's men and the Player",
-              "text": ".",
+              "text": "********.",
               "presentation": "overhead"
             },
             {
@@ -1269039,7 +1269106,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1312381,7 +1312448,7 @@
                   "id": "pu9um4"
                 },
                 {
-                  "player": "Gulp! **",
+                  "player": "** Gulp! **",
                   "presentation": "overhead"
                 }
               ]
@@ -1312516,7 +1312583,7 @@
                   "id": "avxI_K"
                 },
                 {
-                  "player": "Uh oh! *",
+                  "player": "* Uh oh! *",
                   "presentation": "overhead"
                 },
                 {
@@ -1314612,7 +1314679,7 @@
               "id": "GFDIbl"
             },
             {
-              "player": "Gaaaa.... *",
+              "player": "* Gaaaa.... *",
               "presentation": "overhead"
             },
             {
@@ -1375682,7 +1375749,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ],
@@ -1375704,7 +1375771,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -1376799,7 +1376866,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slither*",
+          "npc": "*slither*",
           "presentation": "overhead"
         },
         {
@@ -1416057,11 +1416124,11 @@
           "presentation": "overhead"
         },
         {
-          "npc": "-#",
+          "npc": ":-#",
           "presentation": "overhead"
         },
         {
-          "npc": "-(",
+          "npc": ":-(",
           "presentation": "overhead"
         }
       ]
@@ -1419924,7 +1419991,7 @@
       ],
       "overhead-dialogue-when-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1606975,7 +1607042,7 @@
         {
           "type": "line",
           "speaker": "Mi-Gor",
-          "text": "Wheeze* And now I will take my leave.",
+          "text": "*Wheeze* And now I will take my leave.",
           "presentation": "overhead",
           "speaker_ids": [
             547
@@ -1710807,7 +1710874,7 @@
       "tumeken-s-guardian-when-battling-another-pet-the-menagerie-arena-space": [
         {
           "presentation": "overhead",
-          "npc": "Brrrrrrr*"
+          "npc": "*Brrrrrrr*"
         },
         {
           "presentation": "overhead",
@@ -1710852,7 +1710919,7 @@
       "elidinis-guardian-when-battling-another-pet-the-menagerie-arena-space": [
         {
           "presentation": "overhead",
-          "npc": "Brrrrrrr*"
+          "npc": "*Brrrrrrr*"
         },
         {
           "presentation": "overhead",
@@ -1738699,7 +1738766,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1741368,7 +1741435,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {
@@ -1798270,7 +1798337,7 @@
           "presentation": "overhead"
         },
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         }
       ]
@@ -1824519,7 +1824586,7 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "npc": "slap*",
+          "npc": "*slap*",
           "presentation": "overhead"
         },
         {

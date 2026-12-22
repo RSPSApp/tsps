@@ -217,7 +217,13 @@ plot 100 ticks later. Grown plants stay.
 
 A deposit lands a tick after its swing too. Reaching the 75th fruit says "You receive a bonus for harvesting fruit
 from at least 75 seeds."; the 100th opens the box about the farmer emptying the sack. The overlay shows the counts,
-so a smaller deposit says nothing. Live also shows the full sack after any deposit, once for 19 ticks; ours does not.
+so a smaller deposit says nothing. The sack looks full (loc 27432) from the landing for 19 ticks, then empty again
+(27431), for everyone in the run's own area. A deposit in that time starts it again, by inference. A click sent for
+the sack as it looked before does nothing, as live ignores one at 4692.
+
+Watering, harvesting and depositing after a walk hold the `busy` varbit (12393) from the swing to the landing, or
+until the 100-fruit box closes. Planting never sends it, nor does an action from beside the plant or sack. Each harvest
+enters the loot tracker (`loot-tracker:add`, source 15, category 11) with the fruit it gave.
 
 Source: [rsprox.com af6afa0d](https://rsprox.com/recordings/af6afa0d78294779aa9b7d8bdf23f8a5/?from=321&to=333#t322)
 (revision 243, normal world, Golovanova only):
@@ -230,6 +236,11 @@ Source: [rsprox.com af6afa0d](https://rsprox.com/recordings/af6afa0d78294779aa9b
 - The alcove plot planted at 1143.
 - A deposit of 105 fruit: last step 4689, swing 4691, 100 taken at 4692 for 9,060 XP and 35 points. One of 20 fruit:
   last step 5357, swing 5359, 1,200 XP and 6 points at 5360, with no line.
+- The sack full at 4692 and empty at 4711, the one complete sample; full again at 5360, and the player left with it full.
+- Busy on and off at 520/521, 1425/1426 and 5359/5360, the same in all 312 walked waterings and 120 harvests; at
+  4691/4693 around the box, which a second click on the sack closed. None in the 200 plantings and 200 waterings from
+  beside the plant.
+- Loot tracker scripts 7197 (15, key, 11, -1) and 7198 (15, key, the fruit, 1) at 1426, the same in all 120 harvests.
 
 By inference: Bologano, Logavano and the Water option follow the same timing, a harvest or deposit from beside the plant
 or sack swings at once, and a dead fertilised plant takes 100 ticks to clear. No public recording shows any of these.

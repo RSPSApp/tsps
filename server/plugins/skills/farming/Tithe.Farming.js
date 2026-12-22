@@ -16,6 +16,12 @@ const BOLOGA_UNLOCK_COST = 75000;
 const GOLOVANOVA_EFFECTS = { plantDelay: 15, plantSound: 2432, waterSound: 2446, waterGraphic: 410, waterHeight: 92, harvestAnimation: 830, harvestSound: 1470 };
 /** A deposit at the sack, same recording at 4691. */
 const DEPOSIT = { animation: 832, sound: 1859, delay: 10 };
+/** How long the sack looks full after a deposit: 4692 to 4711, the recording's one complete sample. The player left with it full after 5360. */
+const FULL_SACK_TICKS = 19;
+/** Live's "busy": on for the swing of an action that waited after a walk (all 434 in the recording), never for a planting or a standing watering. */
+const BUSY_VARBIT = 12393;
+/** Every harvest's loot tracker entry (all 120, 1426 among them): the farm's source and Farming's category (LootTracker.plugin.js). */
+const LOOT_SOURCE = 15, LOOT_CATEGORY = 11;
 const CROPS = [
     { name: "Golovanova", level: 34, xp: 6, effects: GOLOVANOVA_EFFECTS, object: core.ObjectIdentifiers.GOLOVANOVA_SEEDLING },
     { name: "Bologano", level: 54, xp: 14, object: core.ObjectIdentifiers.BOLOGANO_SEEDLING },
@@ -76,23 +82,49 @@ function enter(player) {
     sync(player);
     showOverlay(player);
 }
+/** Puts loc `id` on a tile of the run's own area, in place of the area's `old` one there. */
+function place(game, old, id, location, shape, face) {
+    if (old) {
+        core.ObjectManager.deregister(old, false);
+        game.area.detach(old);
+    }
+    const object = new core.GameObject(id, location, shape, face, game.area);
+    core.ObjectManager.register(object, true);
+    return object;
+}
 function redraw(game, plot) {
     const p = plot.plant;
     const id = !p ? core.ObjectIdentifiers.TITHE_PATCH : CROPS[p.crop].object + (p.stage === 3 ? 9 : p.stage * 3 + (p.dead ? 2 : p.watered ? 1 : 0));
     if (plot.object?.getId() === id) return;
-    if (plot.object) {
-        core.ObjectManager.deregister(plot.object, false);
-        game.area.detach(plot.object);
-    }
     const b = plot.base;
-    plot.object = new core.GameObject(id, new core.Location(b.x, b.y, b.z), b.shape, b.face, game.area);
-    core.ObjectManager.register(plot.object, true);
+    plot.object = place(game, plot.object, id, new core.Location(b.x, b.y, b.z), b.shape, b.face);
+}
+/** Shows the sack full or empty again, for everyone in the run's own area as live's zone packet does. */
+function showSack(game, id) {
+    const { object } = game.sack;
+    if (object.getId() === id) return;
+    game.sack.object = place(game, object.getPrivateArea() === game.area ? object : null, id, object.getLocation().clone(), object.getType(), object.getFace());
+}
+/** The sack turns full as a deposit lands; another deposit meanwhile starts the time again (ours: not recorded). */
+function fillSack(game, object) {
+    game.sack ??= { object };
+    game.sack.filledAt = core.World.getProcessCycle();
+    showSack(game, core.ObjectIdentifiers.SACK_17);
+}
+/** Busy goes off unless an open screen (PacketSender.setBusyModal) holds it too; closing that one sends it. */
+function clearBusy(player, game) {
+    if (!game.busyShown) return;
+    game.busyShown = false;
+    game.box = undefined;
+    const sender = player.getPacketSender();
+    if (!sender.isBusyModal()) sender.sendVarbit(BUSY_VARBIT, 0);
 }
 function titheLogin({ player }) { if (inField(player)) enter(player); }
 function titheLogout({ player }) {
     const game = GAMES.get(player);
     if (!game) return;
     GAMES.delete(player);
+    clearBusy(player, game);
     closeOverlay(player);
     if (player.getArea() === game.area) game.area.leave(player, true);
     else game.area.destroy();
@@ -124,31 +156,44 @@ function titheProcess({ player }) {
         if (Model.advanceTithe(plot.plant, Date.now())) plot.plant = undefined;
         redraw(game, plot);
     }
+    if (game.sack && core.World.getProcessCycle() - game.sack.filledAt >= FULL_SACK_TICKS) showSack(game, core.ObjectIdentifiers.SACK_16);
+    if (game.box && player.getDialogueManager().getCurrent() !== game.box) clearBusy(player, game);
 }
 /**
  * Watering, harvesting and depositing wait live's arrive delay (ArriveDelay.js): after a walk they swing two ticks after
- * the last step, and at once for a player already standing there. Planting never waits: one tick after the last step
+ * the last step, and at once for a player already standing there (recorded for watering only). Planting never waits: one tick after the last step
  * (same recording: a harvest steps at 1423 and swings at 1425, a planting steps at 328 and swings at 329).
+ * `action` learns whether it waited.
  */
 function onArrival(player, game, action) {
+    let waited = false;
     afterArrival(core, player, () => {
         titheProcess({ player });
-        if (GAMES.get(player) === game && !game.busy) action();
+        if (GAMES.get(player) === game && !game.busy) action(waited);
     });
+    waited = true;
 }
 /**
  * The tick after a plant, water, harvest or deposit swing, when live changes the plot or sack and hands over what it gave
  * (recording above: 322/323, 325/326, 1425/1426, 4691/4692). The farm takes no other click until then; nothing lands
- * once the run is over.
+ * once the run is over. After a walk (`waited`) the busy varbit is on from the swing to the landing (520/521, 1425/1426,
+ * 5359/5360), or until the box the action opened and returns has closed (4691/4693).
  */
-function land(player, game, action) {
+function land(player, game, waited, action) {
     game.busy = true;
+    if (waited) {
+        game.busyShown = true;
+        player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    }
     Patches.after(player, 1, () => {
         game.busy = false;
-        if (GAMES.get(player) === game) action();
+        if (GAMES.get(player) !== game) return;
+        const box = action();
+        if (box && game.busyShown) game.box = box;
+        else clearBusy(player, game);
     });
 }
-function water(player, game, plot, id, slot) {
+function water(player, game, plot, waited, id, slot) {
     const plant = plot.plant;
     if (!plant || plant.dead || plant.watered || plant.stage === 3) return;
     const used = id === undefined ? undefined : core.CacheDefinitions.getItem(id).name;
@@ -158,12 +203,12 @@ function water(player, game, plot, id, slot) {
         player.getPacketSender().sendSound(effects.waterSound, 1, 0);
         player.performGraphic(core.Graphic.atHeight(effects.waterGraphic, effects.waterHeight));
     }
-    land(player, game, () => {
+    land(player, game, waited, () => {
         if (!plant.dead) plant.watered = true;
         redraw(game, plot);
     });
 }
-function harvest(player, game, plot) {
+function harvest(player, game, plot, waited) {
     const plant = plot.plant;
     if (plant?.stage !== 3) return;
     const crop = CROPS[plant.crop], fruit = Data.itemId(crop.name + " fruit"), inventory = player.getInventory();
@@ -171,28 +216,31 @@ function harvest(player, game, plot) {
     const effects = crop.effects;
     player.performAnimation(new core.Animation(effects?.harvestAnimation ?? 2282));
     if (effects) player.getPacketSender().sendSound(effects.harvestSound, 1, 0);
-    land(player, game, () => {
+    land(player, game, waited, () => {
         // Content may change a harvest's fruit and XP ("tithe-farm:pick", a league relic's tenfold yield).
         const pick = { player, crop: crop.name, amount: 1, experience: crop.xp };
         core.PluginManager.emitCustomEvent("tithe-farm:pick", pick);
-        if (!Patches.give(player, fruit, Math.max(1, pick.amount | 0))) return;
+        const amount = Math.max(1, pick.amount | 0);
+        if (!Patches.give(player, fruit, amount)) return;
         plot.plant = undefined;
         redraw(game, plot);
+        core.PluginManager.emitCustomEvent("loot-tracker:add", { player, source: LOOT_SOURCE, category: LOOT_CATEGORY, items: [[fruit, amount]] });
         Patches.award(player, pick.experience);
         core.PluginManager.emitCustomEvent("farming:success", { player, petBase: TANGLEROOT_BASE_DENOMINATOR });
     });
 }
-function deposit(player, game) {
+function deposit(player, game, sack, waited) {
     if (!CROPS.some(c => player.getInventory().contains(Data.itemId(c.name + " fruit")))) { player.sendMessage("You have no fruit to deposit."); return; }
     player.performAnimation(new core.Animation(DEPOSIT.animation, DEPOSIT.delay));
     player.getPacketSender().sendSound(DEPOSIT.sound, 1, DEPOSIT.delay);
-    land(player, game, () => {
+    land(player, game, waited, () => {
         const crop = CROPS.find(c => player.getInventory().contains(Data.itemId(c.name + " fruit")));
         if (!crop) return;
         const score = scoreFor(player), fruit = Data.itemId(crop.name + " fruit");
         const result = Model.titheDeposit(score.score, player.getInventory().getAmount(fruit), crop.xp);
         player.getInventory().deleteNumber(fruit, result.count);
         score.score = result.score;
+        fillSack(game, sack);
         const award = { player, minigame: "tithe-farm", points: result.points };
         core.PluginManager.emitCustomEvent("minigame:points", award);
         score.points = Math.min(16000, score.points + award.points);
@@ -202,6 +250,7 @@ function deposit(player, game) {
             "The farmer empties the fruit sack as it's filled with 100 fruit, and provides you with a bonus 2 points.")));
         Patches.award(player, result.xp);
         player.getSkillManager().addExperiences(core.Skill.FARMING, result.bonus);
+        return result.score === 0 ? player.getDialogueManager().getCurrent() : undefined;
     });
 }
 function plant(player, game, plot, crop, seed) {
@@ -209,7 +258,7 @@ function plant(player, game, plot, crop, seed) {
     if (!Patches.hasLevel(player, level, "tithe") || !Patches.requireTool(player, "Seed dibber")) return;
     player.performAnimation(new core.Animation(2291, effects?.plantDelay ?? 0));
     if (effects) player.getPacketSender().sendSound(effects.plantSound, 1, effects.plantDelay);
-    land(player, game, () => {
+    land(player, game, false, () => {
         if (!inventory.contains(seed)) return;
         // Content may keep the seed or keep the crop from dying ("tithe-farm:plant-rules", a league relic).
         const rules = { player, crop: name, keepSeed: false, undying: false };
@@ -279,7 +328,9 @@ function titheObject(event) {
     if (!game) return;
     if ([core.ObjectIdentifiers.SACK_16, core.ObjectIdentifiers.SACK_17].includes(id)) {
         event.handled = true;
-        if (!game.busy) onArrival(player, game, () => deposit(player, game));
+        // A click sent for the sack as it looked before is ignored: 4692's second click left the last 5 fruit in the pack.
+        if (id !== (game.sack?.object.getId() ?? core.ObjectIdentifiers.SACK_16)) return;
+        if (!game.busy) onArrival(player, game, waited => deposit(player, game, object, waited));
         return;
     }
     const plot = game.plots.get(`${event.location.x}:${event.location.y}`);
@@ -289,8 +340,8 @@ function titheObject(event) {
     const state = plot.plant;
     if (!state || game.busy) return;
     if (state.dead) { if (Patches.requireTool(player, "Spade")) { plot.plant = undefined; player.performAnimation(new core.Animation(830)); } }
-    else if (state.stage === 3) onArrival(player, game, () => harvest(player, game, plot));
-    else if (!state.watered) onArrival(player, game, () => water(player, game, plot));
+    else if (state.stage === 3) onArrival(player, game, waited => harvest(player, game, plot, waited));
+    else if (!state.watered) onArrival(player, game, waited => water(player, game, plot, waited));
     redraw(game, plot);
 }
 function titheItem(event) {
@@ -313,7 +364,7 @@ function titheItem(event) {
             plot.plant.nextAt = Date.now() + Math.max(0, plot.plant.nextAt - Date.now()) / 2;
             player.performAnimation(new core.Animation(2283));
         } else if (!plot.plant.watered && /watering can|Gricoller's can/i.test(core.CacheDefinitions.getItem(id).name)) {
-            onArrival(player, game, () => water(player, game, plot, id, event.itemSlot));
+            onArrival(player, game, waited => water(player, game, plot, waited, id, event.itemSlot));
         }
     }
     redraw(game, plot);

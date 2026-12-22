@@ -12,6 +12,7 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const EMPTY = 27383, DRY = 27384, WET = 27385, DEAD = 27386, STAGE2 = 27387, GROWN = 27393;
+const SACK_EMPTY = 27431, SACK_FULL = 27432, BUSY = 12393;
 const PLOT = { x: 1810, y: 3497 }, ALCOVE = { x: 1820, y: 3482 };
 let core, Data, clock = Date.UTC(2026, 11, 22), index = 1300;
 const errors = [], originalError = console.error, realNow = Date.now;
@@ -58,7 +59,7 @@ const plotId = (f, plot) => f.area.getObjects().find(o => o.getLocation().getX()
 const use = (f, name, plot) => ({ type: 'item_on_object', itemId: Data.itemId(name), slot: f.p.getInventory().getSlotForItemId(Data.itemId(name)),
   widgetId: 149 << 16, objectId: plotId(f, plot), x: plot.x, y: plot.y });
 const click = (f, action, plot) => ({ type: 'object_option', id: plotId(f, plot), x: plot.x, y: plot.y, action });
-const deposit = () => ({ type: 'object_option', id: core.ObjectIdentifiers.SACK_16, ...SACK, action: 'Deposit' });
+const deposit = (id = SACK_EMPTY) => ({ type: 'object_option', id, ...SACK, action: 'Deposit' });
 const walk = (x, y) => ({ type: 'move', worldX: x, worldY: y, modifierFlags: 0 });
 /** Walks to a tile with a walk click and stands there. */
 async function stand(f, x, y) {
@@ -106,7 +107,11 @@ async function farm(t, items = [['Golovanova seed', 5], ['Seed dibber', 1], ['Sp
     .setCurrentLevel(core.Skill.FARMING, 34, false);
   for (const [name, count] of items) p.getInventory().add(new core.Item(Data.itemId(name), count), false);
   const c = new ClientConnection(ch); c.player = p;
-  const f = { p, c, swings: [], graphics: [], said: [] };
+  const f = { p, c, swings: [], graphics: [], said: [], busy: [], scripts: [] };
+  // What the client is sent: the busy varbit with its tick, and the loot tracker's scripts.
+  const sender = p.getPacketSender(), varbit = sender.sendVarbit.bind(sender), script = sender.sendClientScript.bind(sender);
+  sender.sendVarbit = (id, value) => { if (id === BUSY) f.busy.push([value, core.World.getProcessCycle()]); return varbit(id, value); };
+  sender.sendClientScript = (id, ...args) => { if (id === 7197 || id === 7198) f.scripts.push([id, ...args]); return script(id, ...args); };
   const say = p.sendMessage.bind(p); p.sendMessage = text => { f.said.push(text); return say(text); };
   const animate = p.performAnimation.bind(p), draw = p.performGraphic.bind(p);
   p.performAnimation = a => { if (a.getId() >= 0) f.swings.push(a.getId()); return animate(a); };
@@ -261,7 +266,7 @@ test("a deposit swings two ticks after the last step, and from beside the sack o
   assert.deepEqual([step, landed], [2, 1]);
   f.p.getInventory().add(new core.Item(Data.itemId('Golovanova fruit'), 5), false);
   wait(f, 2);
-  assert.deepEqual(await timing(f, deposit(), () => amount(f, 'Golovanova fruit') === 0), { step: null, click: 1, landed: 1 });
+  assert.deepEqual(await timing(f, deposit(sackId(f)), () => amount(f, 'Golovanova fruit') === 0), { step: null, click: 1, landed: 1 });
 });
 
 test('clicks on the tick the swing is due are ignored, and two clicks in one tick pour once', async t => {
@@ -360,4 +365,184 @@ test('a death on the swing tick ends the run with no plant left behind', async t
   assert.equal(f.area.getObjects().length, 0);
   wait(f, 2);
   assert.equal(f.area.getObjects().length, 0);
+});
+
+const sackId = f => f.area.getObjects().find(o => o.getLocation().getX() === SACK.x && o.getLocation().getY() === SACK.y)?.getId() ?? SACK_EMPTY;
+const fruitOnly = count => [['Golovanova seed', 1], ['Golovanova fruit', count]];
+/** The busy varbit's sends since `from`, as [value, ticks after the swing]. */
+const busySince = (f, swung) => f.busy.map(([value, at]) => [value, at - swung]);
+
+test('the sack looks full for 19 ticks from the landing, for the whole area of the run (t5360, t4692 to t4711)', async t => {
+  const f = await farm(t, fruitOnly(20));
+  await swing(f, deposit());
+  assert.equal(sackId(f), SACK_EMPTY);
+  turn(f);
+  const full = f.area.getObjects().find(o => o.getId() === SACK_FULL);
+  assert.deepEqual([full.getLocation().getX(), full.getLocation().getY(), full.getType(), full.getFace(), full.getOwner() ?? null], [1820, 3500, 10, 1, null]);
+  wait(f, 18); assert.equal(sackId(f), SACK_FULL);
+  wait(f, 1); assert.equal(sackId(f), SACK_EMPTY);
+  f.p.getInventory().add(new core.Item(Data.itemId('Golovanova fruit'), 5), false);
+  await swing(f, deposit());
+  turn(f);
+  assert.deepEqual([amount(f, 'Golovanova fruit'), sackId(f)], [0, SACK_FULL], 'and the emptied sack takes a deposit again');
+});
+
+test('a full sack takes a deposit and starts its time again, and a click sent for the empty one does nothing (t4692, t4693)', async t => {
+  const f = await farm(t, fruitOnly(105));
+  await swing(f, deposit());
+  turn(f);
+  assert.equal(amount(f, 'Golovanova fruit'), 5);
+  await f.c.dispatch([deposit(SACK_EMPTY)]);
+  wait(f, 3);
+  assert.deepEqual([amount(f, 'Golovanova fruit'), f.swings.filter(id => id === 832).length], [5, 1]);
+  wait(f, 7);
+  await swing(f, deposit(SACK_FULL));
+  turn(f);
+  assert.deepEqual([amount(f, 'Golovanova fruit'), sackId(f)], [0, SACK_FULL]);
+  wait(f, 18); assert.equal(sackId(f), SACK_FULL);
+  wait(f, 1); assert.equal(sackId(f), SACK_EMPTY);
+});
+
+test('a refused deposit leaves the sack as it was', async t => {
+  const f = await farm(t, [['Golovanova seed', 1]]);
+  await f.c.dispatch([deposit()]);
+  wait(f, 12);
+  assert.deepEqual([f.said, f.swings, f.busy, sackId(f)], [['You have no fruit to deposit.'], [], [], SACK_EMPTY]);
+});
+
+test('leaving by the door, a teleport, a logout or a death with the sack full takes it with the run, and the next run starts with it empty', async t => {
+  const filled = async () => { const f = await farm(t, fruitOnly(20)); await swing(f, deposit()); turn(f); assert.equal(sackId(f), SACK_FULL); return f; };
+  const ended = f => {
+    assert.deepEqual([f.area.isDestroyed(), f.area.getObjects().length], [true, 0]);
+    // The map's own sack, which anyone outside a run sees, is untouched.
+    assert.equal(core.MapObjects.get(SACK_FULL, new core.Location(SACK.x, SACK.y, 0), null), null);
+    assert.ok(core.MapObjects.get(SACK_EMPTY, new core.Location(SACK.x, SACK.y, 0), null));
+  };
+  const door = await filled();
+  door.p.getInventory().add(new core.Item(Data.itemId('Golovanova seed'), 1), false);
+  await stand(door, 1807, 3501);
+  await door.c.dispatch([{ type: 'object_option', id: core.ObjectIdentifiers.FARM_DOOR, x: 1805, y: 3501, action: 'Open' }]);
+  wait(door, 4);
+  const menu = door.p.getDialogueManager().getCurrent();
+  assert.ok(menu, "the door's menu");
+  await door.c.dispatch([{ type: 'dialogue_continue', widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  wait(door, 2);
+  ended(door);
+  const gone = await filled();
+  gone.p.moveTo(new core.Location(3222, 3218, 0)); gone.p.needsPlacement = false;
+  wait(gone, 2);
+  ended(gone);
+  wait(gone, 20);
+  ended(gone);
+  const leaver = await filled();
+  PM.emitPlayerLogout({ player: leaver.p, username: leaver.p.getUsername() });
+  ended(leaver);
+  const dying = await filled();
+  dying.p.setHitpoints(0); dying.p.appendDeath();
+  for (let i = 0; i < 30 && !dying.area.isDestroyed(); i++) turn(dying);
+  ended(dying);
+  const next = await farm(t, fruitOnly(20));
+  assert.equal(sackId(next), SACK_EMPTY);
+});
+
+test('a harvest enters the loot tracker with the fruit it gave, as Tithe Farm under Farming (t1426)', async t => {
+  const f = await farm(t);
+  await grown(f);
+  await swing(f, click(f, 'Harvest', PLOT));
+  assert.deepEqual(f.scripts, []);
+  turn(f);
+  const fruit = Data.itemId('Golovanova fruit'), key = f.scripts[0]?.[2];
+  assert.ok(Number.isInteger(key));
+  assert.deepEqual(f.scripts, [[7197, 15, key, 11, -1], [7198, 15, key, fruit, 1]]);
+  const full = await farm(t);
+  await grown(full);
+  full.p.getInventory().add(new core.Item(Data.itemId('Spade'), 28), false);
+  assert.ok(full.p.getInventory().isFull());
+  await full.c.dispatch([click(full, 'Harvest', PLOT)]);
+  wait(full, 4);
+  assert.deepEqual([full.scripts, full.busy, plotId(full, PLOT)], [[], [], GROWN], 'a harvest refused for a full pack enters nothing');
+});
+
+for (const [name, tick, items, ready, packet] of [
+  ['a can used on the plant', 't520, t521', undefined, planted, f => use(f, 'Watering can(8)', PLOT)],
+  ['the Water option', 'by inference', undefined, planted, f => click(f, 'Water', PLOT)],
+  ['a harvest', 't1425, t1426', undefined, grown, f => click(f, 'Harvest', PLOT)],
+  ['a deposit', 't5359, t5360', fruitOnly(20), async () => {}, () => deposit()],
+]) test(`${name} after a walk is busy from its swing to its landing, and one from beside it is not (${tick})`, async t => {
+  const f = await farm(t, items);
+  await ready(f);
+  await stand(f, 1813, 3501);
+  f.busy.length = 0;
+  await swing(f, packet(f));
+  const swung = core.World.getProcessCycle();
+  assert.deepEqual(busySince(f, swung), [[1, 0]]);
+  wait(f, 3);
+  assert.deepEqual(busySince(f, swung), [[1, 0], [0, 1]]);
+  const still = await farm(t, items);
+  await ready(still);
+  if (name === 'a deposit') await stand(still, 1819, 3500);
+  wait(still, 2);
+  still.busy.length = 0;
+  await swing(still, packet(still));
+  wait(still, 3);
+  assert.deepEqual(still.busy, []);
+});
+
+test('planting is not busy, after a walk or standing there (t329, t322)', async t => {
+  const f = await farm(t);
+  await stand(f, 1813, 3501);
+  f.busy.length = 0;
+  await planted(f);
+  const beside = { x: 1810, y: 3494 };
+  await swing(f, use(f, 'Golovanova seed', beside));
+  wait(f, 2);
+  assert.deepEqual(f.busy, []);
+});
+
+test('the deposit that opens the box is busy until the box closes: another click on the sack, Continue or a walk (t4691, t4693)', async t => {
+  for (const close of [
+    f => f.c.dispatch([deposit(SACK_EMPTY)]),
+    f => f.p.getDialogueManager().advance(),
+    f => f.c.dispatch([walk(1816, 3500)]),
+  ]) {
+    const f = await farm(t, fruitOnly(105));
+    f.busy.length = 0;
+    await swing(f, deposit());
+    const swung = core.World.getProcessCycle();
+    turn(f);
+    assert.deepEqual(busySince(f, swung), [[1, 0]]);
+    assert.ok(f.p.getDialogueManager().getCurrent());
+    await close(f);
+    turn(f);
+    assert.ok(!f.p.getDialogueManager().getCurrent());
+    assert.deepEqual(busySince(f, swung), [[1, 0], [0, 2]]);
+    wait(f, 3);
+    assert.equal(f.busy.length, 2);
+  }
+});
+
+test('busy goes off when the run ends between the swing and the landing, and stays on for a screen that is still open', async t => {
+  const swung = async () => { const f = await farm(t); await planted(f); await stand(f, 1813, 3501); f.busy.length = 0; await swing(f, use(f, 'Watering can(8)', PLOT)); return f; };
+  const gone = await swung();
+  gone.p.moveTo(new core.Location(3222, 3218, 0)); gone.p.needsPlacement = false;
+  wait(gone, 3);
+  assert.deepEqual(gone.busy.map(([value]) => value), [1, 0]);
+  const leaver = await swung();
+  PM.emitPlayerLogout({ player: leaver.p, username: leaver.p.getUsername() });
+  // Other content clears busy at a logout too.
+  assert.deepEqual(leaver.busy.map(([value]) => value).slice(0, 2), [1, 0]);
+  const dying = await swung();
+  dying.p.setHitpoints(0); dying.p.appendDeath();
+  wait(dying, 3);
+  assert.deepEqual(dying.busy.map(([value]) => value), [1, 0]);
+  const walker = await swung();
+  await walker.c.dispatch([walk(1808, 3501)]);
+  wait(walker, 3);
+  assert.deepEqual(walker.busy.map(([value]) => value), [1, 0]);
+  const open = await swung();
+  open.p.getPacketSender().setBusyModal(true);
+  wait(open, 3);
+  assert.equal(open.busy.at(-1)[0], 1);
+  open.p.getPacketSender().setBusyModal(false);
+  assert.equal(open.busy.at(-1)[0], 0);
 });

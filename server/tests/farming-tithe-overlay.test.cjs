@@ -42,7 +42,7 @@ function prepare(t, { crop = 0, seeds = 1, fruit = 0, score = 0, points = 0 } = 
     t.after(logout);
     return { player, inventory, sender, packets, mounts, closes, enter, logout, seedId, fruitId,
         process: () => Tithe.titheProcess({ player }),
-        deposit: () => { Tithe.titheObject({ player, object: { getId: () => core.ObjectIdentifiers.SACK_16 } }); Patches.tick(); } };
+        deposit: () => { Tithe.titheObject({ player, object: new core.GameObject(core.ObjectIdentifiers.SACK_16, new core.Location(1820, 3500, 0), 10, 1, null) }); Patches.tick(); } };
 }
 for (let crop = 0; crop < CROPS.length; crop++) test(`entry opens the native Tithe overlay with the ${CROPS[crop]} icon`, t => {
     const f = prepare(t, { crop, points: 101, score: 27 });

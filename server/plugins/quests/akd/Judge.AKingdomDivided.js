@@ -12,8 +12,10 @@
  *   east each tick to x 1688, play their end a tick after that and are gone the next.
  * - A fire burns a player who ends a tick on its tile, or who passes through it on its row, the tick after: 16-20
  *   through Protect from Melee (the only prayer on in either fight; that no other prayer stops it is ours), then five
- *   ticks of 1 or 2, which a new hit starts again. The same fire can hit twice. For a run through the wall, the row that counts is the one the first step reached: ours, from the
- *   three passes recorded.
+ *   ticks of 1 or 2, which a new hit starts again. The burn's sound is sent a tick ahead: with the hit and with every
+ *   burn but the last, on a dying player too. The same fire can hit twice. For a run through the wall, the row that
+ *   counts is the one the first step reached: ours, from the three passes recorded.
+ * - He is in the player's view from their arrival, 18 tiles away, as every NPC on the pier is (the large NPC update).
  * - He also throws the player back up the pier as his hitpoints fall. The recordings only bound the hitpoints that
  *   does it at, so it is not modelled.
  */
@@ -27,6 +29,8 @@ const COPY = Object.freeze([1616, 1719, 5888, 5991, 0]);
 const JUDGE_TILE = Object.freeze([1658, 5918, 0]);
 const JUDGE_SIZE = 4;
 const START_TILE = Object.freeze([1676, 5920, 0]);
+/** From the pier's east end (x 1690) to his tile is 32 tiles; the usual 15 would not show him from START_TILE. */
+const NPC_VIEW_DISTANCE = 32;
 const FIRST_TURN = 2;
 const PORTAL = Object.freeze({ arrive: 3, held: 2 });
 const SWING_EVERY = 4;
@@ -68,6 +72,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     const fight = {
       player, began: World.getProcessCycle(), nextTurn: FIRST_TURN + (byPortal ? PORTAL.held : 0), dark: byPortal,
       fires: [], burn: 0, at: null, passed: null, judge: null, barShown: false,
+      viewDistance: player.getNpcViewDistance(),
     };
     const scene = scenes.open(player, "judge-of-yama", [COPY], {
       canTeleport: () => null, // no recording has a teleport tried here: the normal checks decide
@@ -79,10 +84,13 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
       },
       beforeEnd: () => {
         if (fight.dark) scenes.closeFade(player);
+        player.setNpcViewDistance(fight.viewDistance);
+        releaseDying(fight);
         api.emitCustomEvent("boss-hud:hide", { player });
       },
     }, { instance: PIER, at: START_TILE, exit });
     fight.scene = scene;
+    player.setNpcViewDistance(Math.max(fight.viewDistance, NPC_VIEW_DISTANCE));
     for (let dx = 0; dx < JUDGE_SIZE; dx++) for (let dy = 0; dy < JUDGE_SIZE; dy++) {
       scenes.loc(scene, { id: BLOCKER, x: JUDGE_TILE[0] + dx, y: JUDGE_TILE[1] + dy });
     }
@@ -107,6 +115,13 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     showBar(fight);
   }
 
+  /** Dying, he is his death task's to take out of the world: the scene ends without him. */
+  function releaseDying({ scene, judge }) {
+    if (!judge?.isDyingFunction()) return;
+    scene.actors.splice(scene.actors.indexOf(judge), 1);
+    judge.getArea()?.remove(judge);
+  }
+
   function showBar(fight) {
     const { player, judge } = fight;
     fight.barShown = true;
@@ -127,7 +142,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     const { player, judge, scene } = fight;
     if (scenes.get(player) !== scene) return;
     const tick = World.getProcessCycle() - fight.began;
-    if (player.getHitpoints() > 0) burn(fight);
+    burn(fight);
     moveFires(fight);
     if (player.getHitpoints() <= 0 || judge.getHitpoints() <= 0 || tick < fight.nextTurn) return;
     if (!fight.barShown) showBar(fight);
@@ -174,14 +189,15 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     if (fight.burn > 0) {
       fight.burn--;
       hits.push(new HitDamage(between(FIRE.burn), HitMask.RED));
-      sound(player, SOUND.burn, BURN_SOUND_DELAY);
     }
     if (fight.fires.some((fire) => !fire.ending && met(fight, fire))) {
       fight.burn = FIRE.burnTicks;
       hits.push(new HitDamage(between(FIRE.damage), HitMask.RED));
       sound(player, SOUND.fire);
     }
-    if (hits.length) player.getCombat().getHitQueue().addPendingDamage(hits);
+    if (fight.burn > 0) sound(player, SOUND.burn, BURN_SOUND_DELAY);
+    // Recorded: a dying player still hears them (fight A, ticks 3156-3161), and takes nothing.
+    if (hits.length && player.getHitpoints() > 0) player.getCombat().getHitQueue().addPendingDamage(hits);
   }
 
   function moveFires(fight) {
@@ -196,7 +212,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
         fire.npc.performAnimation(new Animation(FIRE.endSeq, FIRE.endDelay));
         return true;
       }
-      fire.npc.moveTo(scenes.tileFor(fight.scene, [++fire.x, fire.row, 0]));
+      fire.npc.teleportInView(scenes.tileFor(fight.scene, [++fire.x, fire.row, 0]));
       return true;
     });
   }
@@ -207,5 +223,11 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     if (player) api.emitCustomEvent("boss-hud:update", { player, npcId: JUDGE, current: target.getHitpoints() });
   });
 
-  return { start, enterByPortal };
+  /** Whether the player is on the pier, alive, in the fight `npc` belongs to. */
+  function standing(player, npc) {
+    const scene = scenes.get(player);
+    return scene !== null && npc.getArea() === scene.area && player.getHitpoints() > 0 && !player.isDyingReturn();
+  }
+
+  return { start, enterByPortal, standing };
 };

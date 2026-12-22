@@ -32,16 +32,21 @@ note below). A full native route was not replayed.
 | His turn | beside him a swing (9043), then 4 ticks; otherwise a wave (69), then 6 ticks |
 | A wave | three fires (10939) on four rows, one row free; x 1663 to 1688, a tile a tick; gone 27 ticks after they appear |
 | A fire's hit | the tick after it meets the player: 16-20 in 20 of 21 hits (the other took the 5 hitpoints left), through Protect from Melee; then 1 or 2 a tick for 5 ticks |
+| A fire's sounds | 5020 with the hit; 4827 (delay 30) with the hit and each burn but the last, so a tick ahead of every burn. A: they go on while the player dies (3156-3161) |
+| In view | he and every fire, from the arrival tick to the pier's far end (the large NPC update); a fire moves by an in-view teleport each tick |
 | The kill | B: 0 hitpoints 4174, death 9042 at 4175, the quest moves on at 4179 |
 
 **Not modelled: he throws the player back up the pier.** On his next turn once his hitpoints are low
 enough he casts (69, sound 201) and the player is on x 1676 a tick later, three times in each fight.
 The hitpoints he does it at are only bounded: the first between 189 and 211 of 260, the second between
-129 and 134, the third between 47 and 67. A fight in which his hitpoints fall in small steps would settle it.
+129 and 134, the third between 64 and 67. These are his hitpoints before a hit that lands on the same tick: fight A's
+third throw (3138) comes as a hit takes him from 64 to 51. A fight with a weak weapon, in which his hitpoints fall in
+small steps, would settle it.
 
 Ours, not recorded: that no prayer but the recorded Protect from Melee softens a fire, that a run
-through the wall is judged on the row of its first step (three passes recorded), and what a logout
-does (saved beside the portal).
+through the wall is judged on the row of its first step (three passes recorded), what a logout
+does (saved beside the portal), and that he counts as killed when the player dies with him, or dies or teleports away
+during his death animation: the player's own death then runs its course, with the grave beside the portal.
 
 ## Findings
 

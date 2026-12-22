@@ -326,6 +326,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const HUGHES_JUDGE_PORTAL_ID = 42442; // (1823,3684,0) Port Piscarilius re-entry
   /** Where a logout or a death in the fight comes back to: the tile the recorded player clicked the portal from. */
   const JUDGE_EXIT = [1822, 3686, 0];
+  /** Outside Kourend Castle, where the quest goes on once he is dead. */
+  const AFTER_JUDGE = [1634, 3684, 0];
   const ARCHIVE_DISPLAY_ID = 42443; // (1559,10219,0)
   const FORTHOS_VINES_ID = 42444; // (1671,3577,0)
   const FORTHOS_PANEL_ID = 42445; // (1672,3579,0)
@@ -1749,8 +1751,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
         if (stage >= STAGE_JUDGE && stage < STAGE_JUDGE_DEAD) {
           quest.setStage(killer, STAGE_JUDGE_DEAD);
           killer.getPacketSender().sendVarbit(VARBIT_DEMON_FOUND, 1);
+          // The kill counts for a player dying with him, or gone by now; their own way out stays theirs.
+          if (!judgeFight.standing(killer, event.npc)) return;
           Scenes.end(killer, false);
-          killer.moveTo(new Location(1634, 3684, 0));
+          killer.moveTo(new Location(...AFTER_JUDGE));
         }
         return;
       case ASSASSIN_SETTLEMENT_ID:

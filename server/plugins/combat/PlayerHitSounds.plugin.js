@@ -161,7 +161,8 @@ function playResolvedHitSound({ attacker, target, hit }) {
       // The player who dealt this splat still hears it; only the struck player has the impact instead.
       const except = playImpact(player) ? player : undefined;
       if (player.getNpcTransformationId() >= 0) return;
-      if (zero) return playBlockSound(attacker, player, except);
+      // A splat made 0 as it landed blocks like any other; one 0 only because an earlier splat killed them stays silent.
+      if (part.getDamage() <= 0 && (zero || player.getHitpoints() > 0)) return playBlockSound(attacker, player, except);
       if (!(taken > 0)) return;
       const hurtIds = hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1;
       playHurtSoundForListeners(attacker, player, hurtIds, except);

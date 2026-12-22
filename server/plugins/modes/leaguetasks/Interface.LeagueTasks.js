@@ -49,6 +49,8 @@ function open({ player }) {
   sender.sendInterfaceScript(Common.data.interface.scripts.taskWipe, []);
   viewing.add(player);
   searching.delete(player);
+  // `league:task-list-opened` { player }: the Trailblazer Boon completes on it.
+  Common.api.emitCustomEvent("league:task-list-opened", { player });
   return true;
 }
 

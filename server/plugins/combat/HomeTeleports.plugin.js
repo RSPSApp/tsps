@@ -21,6 +21,8 @@ const LAST_HOME_TELEPORT_ATTRIBUTE = "home-teleport:last-minute";
 const ANIMATION_PICKER = 525;
 const ANIMATION_PICKER_INIT = 7707;
 const ANIMATION_TOGGLE_CHILD = 8;
+/** Which picker list the player has open (its DB row); AnimationOverrides.plugin.js shares the interface. */
+const PICKER_ATTRIBUTE = "animation-picker:category";
 const LAST_ANIMATION_SLOT = 10;
 const TRANSMIT_OP1 = 1 << 1;
 const ANIMATION_CATEGORY_VARP = 4559;
@@ -32,7 +34,8 @@ const HOME_TELEPORT_LANDED = "magic:home-teleport-landed";
 
 /**
  * The league scrolls (Read): picker bit (CS2 7758), unlock varbit, read animation, and the Wiki's
- * texts (Twisted/Trailblazer/Shattered teleport scroll pages; the Echo and Impish scrolls reuse them).
+ * texts (Twisted/Trailblazer/Shattered/Trailblazer reloaded teleport scroll pages; the Echo and Impish
+ * scrolls reuse them).
  */
 const SCROLLS = [
   { item: "TWISTED_TELEPORT_SCROLL", bit: 4, varbit: 10112, animation: 8535,
@@ -41,6 +44,8 @@ const SCROLLS = [
     incantation: "an incantation", name: "Leagues II - Trailblazer" },
   { item: "SHATTERED_TELEPORT_SCROLL", bit: 6, varbit: 13343, animation: 9247,
     incantation: "an incantation", name: "Leagues III - Shattered Relics" },
+  { item: "TRAILBLAZER_RELOADED_HOME_TELEPORT_SCROLL", bit: 7, varbit: 17329, animation: 10625,
+    incantation: "an incantation", name: "Leagues IV - Trailblazer Reloaded" },
   { item: "ECHO_HOME_TELEPORT_SCROLL", bit: 8, varbit: 17584, animation: 11886,
     incantation: "an incantation", name: "Leagues V - Raging Echoes" },
   { item: "IMPISH_RITUAL_SCROLL", bit: 10, varbit: 13332, animation: 13902,
@@ -107,6 +112,7 @@ function castHomeTeleport(event) {
       .sendInterface(ANIMATION_PICKER)
       .sendInterfaceFlagsRange((ANIMATION_PICKER << 16) | ANIMATION_TOGGLE_CHILD, 0, LAST_ANIMATION_SLOT, TRANSMIT_OP1)
       .sendClientScript(ANIMATION_PICKER_INIT);
+    player.setAttribute(PICKER_ATTRIBUTE, HOME_ANIMATION_CATEGORY);
     return;
   }
   if (op !== 1) return;
@@ -179,8 +185,9 @@ function toggleAnimation(event) {
   if (event.groupId !== ANIMATION_PICKER || event.childId !== ANIMATION_TOGGLE_CHILD
       || (event.opId ?? event.action ?? 1) !== 1
       || !Number.isInteger(event.slot) || event.slot < 0 || event.slot > LAST_ANIMATION_SLOT) return;
-  event.handled = true;
   const { player, slot } = event;
+  if ((player.getAttribute(PICKER_ATTRIBUTE) ?? HOME_ANIMATION_CATEGORY) !== HOME_ANIMATION_CATEGORY) return;
+  event.handled = true;
   const next = toggles(player) ^ (1 << slot);
   if (next <= 0 || (slot > 0 && !(unlocked(player) & (1 << slot)))) return;
   player.setAttribute(TOGGLES_ATTRIBUTE, next);
@@ -223,6 +230,7 @@ module.exports = {
     api.onItemAction("Twisted teleport scroll", { Read: readScroll });
     api.onItemAction("Trailblazer teleport scroll", { Read: readScroll });
     api.onItemAction("Shattered teleport scroll", { Read: readScroll });
+    api.onItemAction("Trailblazer reloaded home teleport scroll", { Read: readScroll });
     api.onItemAction("Echo home teleport scroll", { Read: readScroll });
     api.onItemAction("Impish ritual scroll", { Read: readScroll });
     api.onPlayerLogin(sendLastHomeTeleport);
@@ -230,4 +238,4 @@ module.exports = {
   },
 };
 
-module.exports._test = { castHomeTeleport, minutesLeft, clientMinute, sendLastHomeTeleport, HOMES, LAST_HOME_TELEPORT_ATTRIBUTE };
+module.exports._test = { toggleAnimation, castHomeTeleport, minutesLeft, clientMinute, sendLastHomeTeleport, HOMES, LAST_HOME_TELEPORT_ATTRIBUTE };

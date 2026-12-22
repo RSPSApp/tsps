@@ -27,6 +27,8 @@ const DRAG_TARGET = 1 << 20;
 const FRAGMENTS_ATTRIBUTE = "league:fragments";
 /** The seven slots' fragment ids (0 = empty). */
 const SLOTS_ATTRIBUTE = "league:fragment-slots";
+/** How many slots' free fragments the character has had. */
+const SLOT_REWARDS_ATTRIBUTE = "league:fragment-slot-rewards";
 
 /** The cache's fragment ids (enum 4136's structs, param 1455), read once. */
 let fragmentIds = null;
@@ -92,6 +94,11 @@ function openSlots(player) {
   return thresholds().filter((needed) => earned >= needed).length;
 }
 
+/** `league:highest-tier`: this league's passive tiers (leagues.json `fromTier`) are its open fragment slots. */
+function slotTier(query) {
+  if (query?.player && isShattered(query.player)) query.tier = openSlots(query.player) - 1;
+}
+
 function sendFragments(player) {
   const sender = player.getPacketSender();
   const xp = owned(player);
@@ -102,6 +109,7 @@ function sendFragments(player) {
 function sendSlots(player) {
   const sender = player.getPacketSender();
   slots(player).forEach((id, slot) => sender.sendVarbit(config().slotVarbits[slot], id));
+  reportTasks(player);
 }
 
 function grant(request) {
@@ -221,9 +229,53 @@ function award(player, id) {
   return { duplicate: had > 0 };
 }
 
+/**
+ * Shattered Relics' fragment tasks: fragments at the last level, and sets active at their last tier
+ * with the equipped fragments. Completing a task twice does nothing.
+ */
+function reportTasks(player) {
+  const done = (id) => Common.api.emitCustomEvent("league:complete-task", { player, id });
+  const maxed = Object.values(owned(player)).filter((xp) => Number(xp) >= maxXp()).length;
+  if (maxed >= 1) done("max-out-1-fragment");
+  if (maxed >= 10) done("max-out-10-fragments");
+  if (maxed >= ids().size) done("max-out-all-fragments");
+  readSetPieces();
+  const full = [...setPieces].filter(([set, [, second]]) => setTier(player, set) === (second > 0 ? 2 : 1)).length;
+  for (let count = 1; count <= Math.min(full, 3); count++) done(`activate-${count}-set-effect${count > 1 ? "s" : ""}`);
+}
+
 /** Whether a fragment can still be found: not owned yet, or owned below the last level. */
 function findable(player, id) {
   return xpOf(player, id) < maxXp();
+}
+
+/** Whether a fragment's cache row is what a slot's free fragment asks for. */
+function fits(row, reward) {
+  if (reward.name) return row.name === reward.name;
+  if (reward.tier) return row.tier === reward.tier;
+  return row.item === data.fragmentDrops.items[reward.category];
+}
+
+/**
+ * "league:points-changed" and at login: each newly opened slot's free fragment (Wiki, Tiers; data
+ * `slotRewards`), once. A random one is taken from those not mastered, as a duplicate is XP.
+ */
+function slotRewards({ player }) {
+  if (!isShattered(player)) return;
+  const open = openSlots(player);
+  const had = Number(player.getAttribute(SLOT_REWARDS_ATTRIBUTE)) || 0;
+  if (open <= had) return;
+  player.setAttribute(SLOT_REWARDS_ATTRIBUTE, open);
+  for (let slot = had + 1; slot <= open; slot++) {
+    const reward = data.slotRewards[slot];
+    if (!reward) continue;
+    const options = [...allDefinitions()].filter(([id, row]) => fits(row, reward) && findable(player, id));
+    if (!options.length) continue;
+    const [id, row] = options[Math.floor(Math.random() * options.length)];
+    const { duplicate } = award(player, id);
+    player.sendMessage((duplicate ? data.messages.fragmentDuplicate : data.messages.fragmentFound)
+      .replace("{name}", row.name).replace("{xp}", data.fragmentXp.duplicate));
+  }
 }
 
 /** onExperienceGained: each equipped fragment gains XP, at most once per `everyTicks` (Wiki). */
@@ -247,6 +299,7 @@ function experienceGained({ player }) {
   player.setAttribute(FRAGMENTS_ATTRIBUTE, xp);
   const sender = player.getPacketSender();
   for (const id of equipped) sender.sendVarbit(config().xpVarbitBase + id - 1, Math.min(0xffff, Number(xp[id]) || 0));
+  reportTasks(player);
 }
 
 function levelQuery(request) {
@@ -367,7 +420,9 @@ function close({ player }) {
 }
 
 function login({ player }) {
-  if (isShattered(player)) sendFragments(player);
+  if (!isShattered(player)) return;
+  sendFragments(player);
+  slotRewards({ player });
 }
 
 function buttons() {
@@ -379,9 +434,12 @@ module.exports = function attach(api) {
   const buttonIds = buttons();
   api.persistAttribute(FRAGMENTS_ATTRIBUTE, {});
   api.persistAttribute(SLOTS_ATTRIBUTE, []);
+  api.persistAttribute(SLOT_REWARDS_ATTRIBUTE, 0);
+  api.onCustomEvent("league:points-changed", slotRewards);
   api.onCustomEvent("league:grant-fragment", grant);
   api.onCustomEvent("league:open-fragments", open);
   api.onCustomEvent("league:login", login);
+  api.onCustomEvent("league:highest-tier", slotTier);
   api.onCustomEvent("league:fragment-level", levelQuery);
   api.onExperienceGained(experienceGained);
   api.onInterfaceActionButton(buttonIds.list, equip);
@@ -397,6 +455,7 @@ module.exports.definition = definition;
 module.exports.allDefinitions = allDefinitions;
 module.exports.ownedLevel = ownedLevel;
 module.exports.setTier = setTier;
+module.exports.openSlots = openSlots;
 module.exports.setItem = setItem;
 module.exports.award = award;
 module.exports.findable = findable;

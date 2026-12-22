@@ -303,7 +303,7 @@ function tileInArea(area, type) {
     areaTilesByLeague.set(type, areaTiles);
     for (let x = 1000; x < 4000; x += 16) {
       for (let y = 2500; y < 4200; y += 16) {
-        const query = { x, y, league: type, area: null };
+        const query = { x, y, league: type, orBase: true, area: null };
         PM.emitCustomEvent("league:area-at", query);
         if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
       }
@@ -518,6 +518,7 @@ const NEEDS_FALLBACK = new Set([
   "3/equip-a-crystal-bow:Crystal bow",
   "3/equip-a-crystal-shield:Crystal shield",
   "3/equip-a-dragon-archer-chompy-hat:2993",
+  "3/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
   "3/equip-a-dragon-scimitar:Dragon scimitar",
   "3/equip-a-dragon-weapon:Dragon battleaxe",
   "3/equip-a-dragon-weapon:Dragon halberd",
@@ -677,9 +678,26 @@ for (const league of LEAGUES) {
     };
     walk(path.resolve(__dirname, "../plugins"));
     walk(path.resolve(__dirname, "../src/main/typescript"));
+    // The task list's own file sends an event too; the rest of its folder only names them.
+    sources.push(fs.readFileSync(path.resolve(__dirname, "../plugins/modes/leaguetasks/Interface.LeagueTasks.js"), "utf8"));
     const text = sources.join("\n");
     const missing = [...new Set(tasksOf(league.type).filter((task) => task.trigger?.kind === "deed").map((task) => task.trigger.event))]
       .filter((event) => !text.includes(`"${event}"`) && !text.includes(`'${event}'`) && !text.includes(`\`${event}\``));
     assert.deepEqual(missing, [], "a deed event no plugin names is never sent");
   });
 }
+
+// The kill drivers make an NPC of the trigger's own name anywhere in the area, so this asks the spawn list whether one really stands there.
+test("harness: every Shattered Relics area kill has a spawn of its NPC inside its area", () => {
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const areaAt = ({ x, y }) => {
+    const query = { x, y, league: 3, orBase: true, area: null };
+    PM.emitCustomEvent("league:area-at", query);
+    return query.area;
+  };
+  const missing = tasksOf(3)
+    .filter(({ trigger }) => trigger?.kind === "kill" && trigger.area !== undefined && trigger.npcs)
+    .filter(({ trigger }) => !spawns.some((spawn) => trigger.npcs.some((npc) => npc === spawn.id || npc === spawn.name) && areaAt(spawn) === trigger.area))
+    .map((task) => task.id);
+  assert.deepEqual(missing, []);
+});

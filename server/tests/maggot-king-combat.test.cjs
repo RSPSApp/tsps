@@ -4,7 +4,7 @@
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { before, after, test, mock } = require('node:test');
+const { before, after, beforeEach, test, mock } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
@@ -89,9 +89,33 @@ before(async () => {
   core.RegionManager.loadMapFiles(...Common.data.entrance.slice(0, 2));
 });
 after(() => {
-  try { fs.rmSync(SCOREBOARD_FILE, { force: true }); PM.emitServerShutdown({}); }
+  try { assertUnobserved(); fs.rmSync(SCOREBOARD_FILE, { force: true }); PM.emitServerShutdown({}); }
   finally { console.error = originalError; assert.deepEqual(errors, [], 'no caught runtime/plugin errors'); }
 });
+
+/** Every test leaves the plugin events as it found them: an observer left on slows each later one and keeps its events. */
+const WATCHED = ['emitCustomEvent', 'emitObjectInteraction', 'emitItemAction', 'emitNpcDeath', 'emitCombatHitResolved'];
+const nativeEmits = new Map(WATCHED.map(name => [name, PM[name]]));
+function assertUnobserved() {
+  for (const [name, native] of nativeEmits) assert.ok(PM[name] === native, `an earlier test still observes PM.${name}`);
+}
+beforeEach(assertUnobserved);
+
+/**
+ * Wraps a method for the rest of the test. Observers of one method may stack, so they come off newest first;
+ * t.mock takes them off oldest first, which puts the older observer back.
+ */
+const observers = new WeakMap();
+function observe(t, object, name, replacement) {
+  if (!observers.has(t)) {
+    const stack = [];
+    observers.set(t, stack);
+    t.after(() => { while (stack.length) stack.pop()(); });
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(object, name);
+  observers.get(t).push(() => (descriptor ? Object.defineProperty(object, name, descriptor) : delete object[name]));
+  object[name] = replacement;
+}
 
 function player(t, complete = true) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
@@ -1944,7 +1968,7 @@ function bileFixture(t) {
   session.fight.nextAttack = 1000; // ordinary 99HP, no survival invulnerability or contact-handler replacement
   connection.player = p;
   const seen = [], emit = PM.emitItemAction.bind(PM);
-  t.mock.method(PM, 'emitItemAction', event => {
+  observe(t, PM, 'emitItemAction', event => {
     if (event.player === p) seen.push({ uid: event.interfaceId, id: event.itemId, slot: event.slot,
       click: event.clickType, option: event.option });
     return emit(event);
@@ -2367,7 +2391,7 @@ function resupplySnapshot(p) {
 function observeResupply(t, p) {
   const rows = [], operated = [];
   const original = PM.emitObjectInteraction;
-  const dispatch = t.mock.method(PM, 'emitObjectInteraction', function(event) {
+  observe(t, PM, 'emitObjectInteraction', function(event) {
     const match = event.player === p && event.objectId === RESUPPLY.root
       && event.location?.x === RESUPPLY.x && event.location?.y === RESUPPLY.y && event.location?.z === RESUPPLY.z;
     const row = match ? { cycle: core.World.getProcessCycle(), child: event.definition?.id,
@@ -2378,11 +2402,10 @@ function observeResupply(t, p) {
     return result;
   });
   const originalCustom = PM.emitCustomEvent;
-  const custom = t.mock.method(PM, 'emitCustomEvent', function(name, event) {
+  observe(t, PM, 'emitCustomEvent', function(name, event) {
     if (name === 'object:operated' && event.player === p && event.objectId === RESUPPLY.root) operated.push(event.option);
     return Reflect.apply(originalCustom, this, [name, event]);
   });
-  t.after(() => { custom.mock.restore(); dispatch.mock.restore(); });
   return { rows, operated };
 }
 function resupplyClick(t, f, action = 'Build', observer = observeResupply(t, f.p)) {
@@ -2476,7 +2499,7 @@ test('optional Maggot chest stale canonical-built entry and commit reject duplic
 test('optional Maggot chest repeated clicks and reentrant material callbacks commit only one recipe', t => {
   const f = resupplyActor(t), before = resupplySnapshot(f.p), original = PM.emitCustomEvent;
   let reentered = 0;
-  const observer = t.mock.method(PM, 'emitCustomEvent', function(name, event) {
+  observe(t, PM, 'emitCustomEvent', function(name, event) {
     if (name === 'construction:materials' && event.player === f.p && event.buildable?.key === 'maggot-resupply-chest') {
       reentered++;
       // Native listener receives another click during the synchronous commit; no direct handler call.
@@ -2485,7 +2508,6 @@ test('optional Maggot chest repeated clicks and reentrant material callbacks com
     }
     return Reflect.apply(original, this, [name, event]);
   });
-  t.after(() => observer.mock.restore());
   const witness = resupplyClick(t, f);
   // A new ordinary click cancels/replaces the pending index-key action; the replacement may build once.
   resupplyClick(t, f, 'Build', witness); ticks(5); resupplyAssertBuilt(f.p);
@@ -2565,7 +2587,7 @@ test('optional Maggot chest carried Ironwood sack, bounded material discount and
   assert.equal(f.p.getAttribute('storage-items:plank-sack'), null);
   const g = resupplyActor(t), before = resupplySnapshot(g.p), original = PM.emitCustomEvent;
   let materialCalls = 0, outfitCalls = 0;
-  const observer = t.mock.method(PM, 'emitCustomEvent', function(name, event) {
+  observe(t, PM, 'emitCustomEvent', function(name, event) {
     const result = Reflect.apply(original, this, [name, event]);
     if (event.player === g.p && name === 'construction:materials') {
       materialCalls++;
@@ -2574,7 +2596,6 @@ test('optional Maggot chest carried Ironwood sack, bounded material discount and
     if (event.player === g.p && name === 'construction:outfit-multiplier') { outfitCalls++; event.multiplier *= 1.025; }
     return result;
   });
-  t.after(() => observer.mock.restore());
   resupplyClick(t, g); ticks(3); resupplyAssertBuilt(g.p);
   assert.equal(materialCalls, 1); assert.equal(outfitCalls, 1);
   assert.equal(g.p.getInventory().getAmount(core.ItemIdentifiers.IRONWOOD_PLANK), 4);
@@ -2602,10 +2623,9 @@ test('optional Maggot chest full inventory and Inspect retain tools and expose o
   const f = resupplyActor(t);
   while (f.p.getInventory().getFreeSlots() > 0) f.p.getInventory().adds(core.ItemIdentifiers.LOGS, 1);
   const before = resupplySnapshot(f.p), lines = [], send = f.p.sendMessage;
-  const observer = t.mock.method(f.p, 'sendMessage', function(text, ...args) {
+  observe(t, f.p, 'sendMessage', function(text, ...args) {
     lines.push(text); return Reflect.apply(send, this, [text, ...args]);
   });
-  t.after(() => observer.mock.restore());
   resupplyClick(t, f, 'Inspect'); ticks(3); resupplyAssertNoCost(f, before); resupplyAssertBuilt(f.p, false);
   assert.ok(lines.some(text => text.includes('70 Construction') && text.includes('4 ironwood planks')),
     'repository-owned requirement text, not a captured retail sentence');
@@ -2634,11 +2654,10 @@ test('optional Maggot chest wrong anchor or supplied private copy cannot start a
   assert.equal(site?.site.loc, 'amenity_bankchest_sangvesti');
   const sailingBuilt = Amenities._test.BUILT_ATTRIBUTE(site.site.varbit);
   const saves = [], originalCustom = PM.emitCustomEvent;
-  const saveObserver = t.mock.method(PM, 'emitCustomEvent', function(name, event) {
+  observe(t, PM, 'emitCustomEvent', function(name, event) {
     if (name === 'persistence:save') saves.push(event.player);
     return Reflect.apply(originalCustom, this, [name, event]);
   });
-  t.after(() => saveObserver.mock.restore());
   function refused(f, object) {
     const before = resupplySnapshot(f.p), previousSailing = f.p.getAttribute(sailingBuilt);
     const at = object.getLocation(), saveCount = saves.filter(p => p === f.p).length;

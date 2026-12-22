@@ -225,9 +225,9 @@ function enterWaiting(player, mode, x) {
   }
   if (mode.selected != null) Common.varbit(player, "br_mode_selected", mode.selected);
   const at = x ?? Common.randomInt(...Common.data.lobby.entryX);
-  player.moveTo(new Common.core.Location(at, mode.insideY, mode.plane));
   // Everyone waits empty-handed; their things come back as they leave or after their game.
   Stash.save(player);
+  player.moveTo(new Common.core.Location(at, mode.insideY, mode.plane));
 }
 
 /** Out through the barrier: their own things back. */

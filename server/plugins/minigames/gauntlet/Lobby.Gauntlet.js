@@ -46,6 +46,10 @@ function startRun(player, corrupted) {
 
 function tryStart(player, corrupted) {
   if (Run.runOf(player)) return true;
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player: player, name: "Crystalline Hunllef", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   const quest = { player, key: "song_of_the_elves", complete: null };
   Shared.api().emitCustomEvent("quest:is-complete", quest);
   if (quest.complete !== true) {

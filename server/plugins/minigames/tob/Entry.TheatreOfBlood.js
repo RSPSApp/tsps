@@ -238,9 +238,15 @@ function removeBandages(player) {
   const bandages=player.getInventory().getAmount(core.ItemIdentifiers.BANDAGES_4);
   if(bandages>0)player.getInventory().delete(core.ItemIdentifiers.BANDAGES_4,bandages);
 }
+/** The skeleton's Dawnbringer and the bandages stay in the Theatre, as when leaving a party's raid. */
+function leaveTheatreItems(player) {
+  const Shared=require("./Shared.TheatreOfBlood");
+  Shared.removeDawnbringer(player,{overflowAt:Shared.loc(Shared.OUTSIDE)});
+  removeBandages(player);
+}
 function leave(raid, teleport=true) {
   RAIDS.delete(raid.player);
-  removeBandages(raid.player);
+  leaveTheatreItems(raid.player);
   clearRoom(raid);
   raid.player.getMovementQueue().setBlockMovement(false);
   raid.player.getArea()?.leave(raid.player,false);
@@ -589,7 +595,7 @@ function createArea() {
       return null;
     }
     canTeleport(){return false;}
-    postLeave(mobile,logout){if(mobile.isPlayer?.()){const raid=RAIDS.get(mobile.getAsPlayer());if(raid){RAIDS.delete(raid.player);clearRoom(raid);raid.player.getMovementQueue().setBlockMovement(false);removeBandages(raid.player);}}super.postLeave(mobile,logout);}
+    postLeave(mobile,logout){if(mobile.isPlayer?.()){const raid=RAIDS.get(mobile.getAsPlayer());if(raid){RAIDS.delete(raid.player);clearRoom(raid);raid.player.getMovementQueue().setBlockMovement(false);leaveTheatreItems(raid.player);}}super.postLeave(mobile,logout);}
   })();
 }
 function enter({player,objectId}) {

@@ -946,7 +946,8 @@ class Raid {
   /** Takes a player out of the raid and their party. */
   remove(player) {
     const member = this.members.get(player);
-    Shared.removeDawnbringer(player);
+    // Their own items must not fall in the instance they are leaving.
+    Shared.removeDawnbringer(player, { overflowAt: this.isInside(player) ? Shared.loc(Shared.OUTSIDE) : undefined });
     Shared.removeBandages(player);
     if (member?.jailed) {
       member.jailed = false;

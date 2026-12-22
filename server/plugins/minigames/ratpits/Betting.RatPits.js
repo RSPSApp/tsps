@@ -224,6 +224,12 @@ function escrow(session) {
   return true;
 }
 
+/** "persistence:window-items": a save made before the match is settled has the player's own bet, as a refund would. */
+function savedBet({ player, items }) {
+  const amount = sessionFor?.(player)?.escrow?.get(player);
+  if (amount > 0) items.push(new core.Item(core.ItemIdentifiers.COINS, amount));
+}
+
 /** Coins go to the inventory as far as they fit (stack included); overflow is dropped under the player. */
 function payCoins(player, amount) {
   const total = Math.max(0, Math.trunc(Number(amount) || 0));
@@ -309,6 +315,7 @@ function attach(pluginApi, hooks = {}) {
   startFight = hooks.startFight;
   api.onInterfaceActionClick(handleClick);
   api.onCustomEvent("interface:closed", interfaceClosed);
+  api.onCustomEvent("persistence:window-items", savedBet);
 }
 
 module.exports = {

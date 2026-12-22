@@ -41,9 +41,8 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   [Into the chasm](#into-the-chasm).
 - **open** Not recorded, so ours or left alone: closing the menu (nothing happens), a logout, death or teleport on the way,
   the menu before `wgs` 780 (ours: from the first landing on), the creatures between Tears of Guthix and Movario's plan
-  (they do nothing), and the trip back up from the creature at the bottom (at once). Live has nine creatures drifting at
-  the bottom (x 4070-4090, y 4597-4611); ours is one that stands still. Entering the chasm in the quest removes boosted
-  stats (Wiki); that is not done yet.
+  (they do nothing), and the trip back up from a creature at the bottom (at once, to 3229,9527). Every recorded player goes
+  on to the temple or teleports. Entering the chasm in the quest removes boosted stats (Wiki); that is not done yet.
 
 ## Into the chasm
 
@@ -81,6 +80,18 @@ rsprox: 226/1696 (ticks 401-452 and 1220-1265), 226/1698 (6858-6905), 227/552 (1
   `wgs` moves on as they land, and the player's "Interesting..." line comes with the screen.
 - **Ours.** The player cannot teleport during the fall. A logout or a death on the way down puts the player, or their
   grave, on the ledge tile they left. The creature goes back to drifting once the player is off the ledge.
+
+- **At the bottom** six light creatures (401) wander, made as the player lands: six npc indices in a row, with that tick as
+  their creation cycle, on other tiles each time (1696 ticks 448 and 1261, 1698 tick 6900, 552, 1754, 910259, 910330,
+  910655 and 3308; sometimes only five are in view). So they are not in `npc-spawns.json`. They walk a tile a tick over the
+  pit and the floor, inside x 4068-4090, y 4595-4611. A still one sets off on 32 of 279 ticks; a moving one keeps its heading
+  on 65% of steps and turns 45 degrees on 23%. Ours (`wgs/Creatures.WhileGuthixSleeps.js`) pick an even tile of that box on
+  1 tick in 8 and go there: 63% of ticks moving (55% recorded), 77% straight on. 4090 is as far as the recorded players could
+  see, so live's box may reach further east.
+- **`wgs_temple_instance`** (10827) goes to 1 with the screen, two ticks after landing. In the quest it goes to 2 the tick
+  after entering the temple (1698 tick 7301), in Leagues V to 0 (552 tick 14302), and to 0 the tick after leaving (1698 tick
+  8460). A player who has finished the quest never gets it (3308). No loc or NPC in the cache reads it. Ours: it follows the
+  same rule after a scroll, a login or the way back from the temple.
 
 ## Runs
 

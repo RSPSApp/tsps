@@ -599,7 +599,9 @@ function searchTask(player, visit) {
       visit.progress -= 1;
       setVarbit(player, "lootProgress", visit.progress);
       animate(player, "search");
-      if (Math.random() < successChance(player)) {
+      const rolled = { player, success: Math.random() < successChance(player) };
+      pluginApi.emitCustomEvent("thieving:roll", rolled);
+      if (rolled.success) {
         steal(player, visit, DATA.search.valuables, DATA.search.xp);
         extraValuable(player);
       }

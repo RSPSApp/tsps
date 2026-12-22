@@ -119,7 +119,7 @@ function searchUrn(event, random = Math.random) {
     Common.busy(player, true);
   });
   step(URN.resultAt, () => {
-    if (!Common.roll(chance, random)) {
+    if (!Common.thievingRoll(player, chance, random)) {
       animate(player, Common.ids().anim.urnBitten);
       step(URN.biteAt - URN.resultAt, () => {
         bite(player, random);
@@ -153,7 +153,7 @@ function checkUrn(event, random = Math.random) {
   const player = event.player;
   if (Common.varbitOf(player, varbit) !== URN_STATE.CLOSED) return true;
   if (!Common.takeAction(run, SEARCH_TICKS)) return true;
-  if (!Common.roll(Common.chanceOf("checkForSnakes", Common.thievingLevel(player), run.room), random)) {
+  if (!Common.thievingRoll(player, Common.chanceOf("checkForSnakes", Common.thievingLevel(player), run.room), random)) {
     animate(player, Common.ids().anim.urnBitten);
     bite(player, random);
     return true;
@@ -218,7 +218,7 @@ function openChest(player, run, random) {
   const api = Common.getApi();
   if (petBase && api) api.emitCustomEvent("pets:skilling-roll", { player, skill: api.core.Skill.THIEVING, petBase, handled: false });
   const room = Common.roomData(run.room);
-  const swarm = !Common.roll(Common.chanceOf("chestNoSwarm", Common.thievingLevel(player), run.room), random);
+  const swarm = !Common.thievingRoll(player, Common.chanceOf("chestNoSwarm", Common.thievingLevel(player), run.room), random);
   if (swarm) {
     Common.spam(player, Common.MESSAGES.swarm);
     Common.hit(player, Common.rollHit(random)); // the trap deals 1-4 (Wiki)

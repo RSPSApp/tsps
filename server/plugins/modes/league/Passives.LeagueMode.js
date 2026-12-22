@@ -90,6 +90,8 @@ function chompyKills(request) {
 function hereFirst({ player }) {
   if (!player || Common.leagueOf(player) !== 6) return;
   Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!" }));
+}
+
 /** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
 function forestryEventOdds(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;

@@ -239,3 +239,99 @@ test("Shades of Mort'ton: with a full inventory Ulsquire's olive oil lies by the
   for (let i = 0; i < 20 && !onFloor(f, OLIVE_OIL) && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
   assert.equal(held(f, OLIVE_OIL) + onFloor(f, OLIVE_OIL), 1);
 });
+
+/** The test's actor belongs to quest `key`. */
+function useQuest(t, key) {
+  h.key = key;
+  t.after(() => { h.key = "the_fremennik_isles"; });
+}
+
+/** Talks to `npc`, taking `answers` where they are offered, until a line starts with `text` or, without one, the chat ends. */
+async function talkUntil(f, npc, answers, text) {
+  await h.talk(f, npc);
+  for (let i = 0; i < 80; i++) {
+    const line = h.shown(f);
+    if (!line || (text && line.text.startsWith(text))) return line;
+    if (line.who === "menu") {
+      const answer = answers.find((option) => line.text.split("|").includes(option));
+      assert.ok(answer, line.text);
+      await h.choose(f, answer);
+      h.ticks(f, 1);
+    } else await h.continueLine(f);
+  }
+  assert.fail(JSON.stringify(f.said.slice(-4)));
+}
+
+for (const where of ["gone", "banked"]) {
+  test(`Mountain Daughter: a necklace given before and now ${where}`, async (t) => {
+    useQuest(t, "mountain_daughter");
+    const f = actor(t, { stage: 60, attributes: { "mountain-daughter:has-necklace": true } });
+    if (where === "banked") f.player.getBank(0).add(new h.core.Item(NECKLACE, 1), false);
+    const ragnar = h.spawn(f, RAGNAR, BESIDE);
+    await talkUntil(f, ragnar, ["Thank you. I will make sure she's given a proper burial now."]);
+    assert.equal(held(f, NECKLACE), where === "gone" ? 1 : 0);
+    await talkUntil(f, ragnar, []);
+    assert.equal(held(f, NECKLACE), where === "gone" ? 1 : 0, "no second one");
+  });
+}
+
+test("Mountain Daughter: Ragnar has no other necklace once Asleif is buried", async (t) => {
+  useQuest(t, "mountain_daughter");
+  const f = actor(t, { stage: 60, attributes: { "mountain-daughter:has-necklace": true, "mountain-daughter:buried": true } });
+  await talkUntil(f, h.spawn(f, RAGNAR, BESIDE), []);
+  assert.equal(held(f, NECKLACE), 0);
+});
+
+const APOTHECARY = 5036;
+const AIRTIGHT_POT = 4436;
+const BREATHING_SALTS = 4442;
+
+test("One Small Favour: the Apothecary takes the airtight pot with the salts (rsprox 243/970399 t1684)", async (t) => {
+  useQuest(t, "one_small_favour");
+  const f = actor(t, { stage: 235, items: [AIRTIGHT_POT] });
+  const apothecary = h.spawn(f, APOTHECARY, BESIDE);
+  const answers = ["Talk about One Small Favour.", "I have an airtight pot for you."];
+  await talkUntil(f, apothecary, answers, "The Apothecary busily fills");
+  closeChat(f);
+  assert.deepEqual([held(f, AIRTIGHT_POT), held(f, BREATHING_SALTS)], [1, 0]);
+  await talkUntil(f, apothecary, answers, "The Apothecary gives you a pot");
+  assert.deepEqual([held(f, AIRTIGHT_POT), held(f, BREATHING_SALTS), h.stage(f)], [0, 1, 240]);
+});
+
+const SHEARS = 1735;
+
+test("Sheep Shearer: a start cut short before the shears, then Fred's reminder gives them", async (t) => {
+  useQuest(t, "sheep_shearer");
+  const f = actor(t, {});
+  const fred = h.spawn(f, 732, BESIDE);
+  await talkUntil(f, fred, ["I'm looking for a quest.", "Yes."], "Good! Now one more thing");
+  closeChat(f);
+  assert.deepEqual([h.stage(f), held(f, SHEARS)], [1, 0]);
+  await talkUntil(f, fred, ["I need to talk to you about shearing these sheep!", "How do I shear sheep, again?", "Yes, I know how to spin wool."]);
+  assert.equal(held(f, SHEARS), 1);
+});
+
+const EMPTY_BUCKET = 1925;
+
+test("Rum Deal: Braindeath's bucket comes with the line that names it", async (t) => {
+  useQuest(t, "rum_deal");
+  const f = actor(t, { stage: 7 });
+  await talkUntil(f, h.spawn(f, 603, BESIDE), [], "Don't ferget yer bucket!");
+  closeChat(f);
+  assert.deepEqual([h.stage(f), held(f, EMPTY_BUCKET)], [8, 1]);
+});
+
+for (const [who, npcId, itemId, line] of [
+  ["Franklin's tinderbox", 4292, 590, "Anyway, take this tinderbox"], ["Arnold's net", 4293, 303, "I'll need a net"],
+]) {
+  test(`Swan Song: ${who} is still offered after a chat closed just before it`, async (t) => {
+    useQuest(t, "swan_song");
+    const f = actor(t, { stage: 65 });
+    const npc = h.spawn(f, npcId, BESIDE);
+    assert.ok(await talkUntil(f, npc, [], line));
+    closeChat(f);
+    assert.equal(held(f, itemId), 0);
+    await talkUntil(f, npc, []);
+    assert.equal(held(f, itemId), 1);
+  });
+}

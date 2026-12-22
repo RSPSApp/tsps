@@ -495,8 +495,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   function ragnarVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return null; // own post-quest page
     if (stage >= STAGE_BURIAL) {
-      // The receipt flag stops Ragnar from handing over a second necklace.
-      return flag(player, NECKLACE_ATTRIBUTE) ? null : "fighting-the-kendal-talking-to-ragnar-again";
+      return needsNecklace(player) ? "fighting-the-kendal-talking-to-ragnar-again" : null;
     }
     if (stage >= STAGE_CORPSE) return "fighting-the-kendal-talking-to-ragnar-before-hamal";
     if (stage >= STAGE_HELPING) return "crisis-speaking-with-ragnar-again";
@@ -730,9 +729,27 @@ module.exports = function registerMountainDaughterQuest(api) {
     setFood(player, 20);
   }
 
+  /** The necklace is still the player's: carried, in a bank tab, in their grave or with Death, or kept by an item retrieval service. */
+  function necklaceOwned(player) {
+    if (hasNecklace(player) || player.getBanks().some((bank) => (bank?.getAmount(NECKLACE_ITEM_ID) ?? 0) > 0)) return true;
+    const stored = { player, grave: null, office: [] };
+    api.emitCustomEvent("gravestones:state", stored);
+    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === NECKLACE_ITEM_ID && item.amount > 0)) return true;
+    const kept = { player, items: [] };
+    api.emitCustomEvent("item-retrieval:items", kept);
+    return kept.items.some((item) => item?.itemId === NECKLACE_ITEM_ID && item.amount > 0);
+  }
+
+  /**
+   * The burial needs the necklace, so until then Ragnar gives a lost one again, in the same talk. That is ours: the Wiki
+   * (Asleif's necklace) only says a dropped one can lead to a second, and no recording has a lost one.
+   */
+  const needsNecklace = (player) => !flag(player, BURIED_ATTRIBUTE)
+    && (!flag(player, NECKLACE_ATTRIBUTE) || !necklaceOwned(player));
+
   function receiveNecklace(player) {
-    if (hasNecklace(player)) return;
-    // With no room he keeps it: the burial needs it, and the flag stops a second one.
+    if (necklaceOwned(player)) return;
+    // With no room he keeps it: the flag is for a necklace handed over.
     if (give(player, NECKLACE_ITEM_ID)) setFlag(player, NECKLACE_ATTRIBUTE, true);
   }
 
@@ -842,7 +859,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     player.getInventory().deleteNumber(CORPSE_ITEM_ID, 1);
     if (has(player, NECKLACE_ITEM_ID)) player.getInventory().deleteNumber(NECKLACE_ITEM_ID, 1);
     setFlag(player, CORPSE_ATTRIBUTE, false);
-    // The necklace flag stays set so Ragnar does not offer a second one.
+    // The necklace flag stays set, as live's does. Once she is buried Ragnar has no other to give.
     // The varbit draws the mound on this player's client only (5861 multiloc).
     setFlag(player, BURIED_ATTRIBUTE, true);
   }

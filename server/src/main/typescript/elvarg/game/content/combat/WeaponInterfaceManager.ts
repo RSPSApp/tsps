@@ -23,7 +23,7 @@ export class WeaponInterfaceManager {
         13: "Polestaff", 14: "Scythe", 15: "Spear", 16: "Spiked", 17: "Stab Sword", 18: "Staff",
         19: "Thrown", 20: "Whip", 21: "Bladed Staff", 22: "Bladed Staff", 23: "2h Sword",
         24: "Powered Staff", 25: "Banner", 26: "Polearm", 27: "Blunt", 28: "Bulwark", 30: "Partisan",
-        31: "Multi-Style", 33: "Cannon", 34: "Multi-melee", 35: "Flail", 36: "Extending Chain Mace",
+        31: "Multi-style", 33: "Cannon", 34: "Multi-melee", 35: "Flail", 36: "Extending Chain Mace",
     };
 
     /**

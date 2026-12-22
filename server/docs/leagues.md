@@ -602,8 +602,11 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   XP; a kill may turn up the combat one, by the NPC's hitpoints, carrying the NPC's tier on the
   item (the Wiki's boss lists; any other NPC tier 1). Break opens it into a fragment not yet
   mastered whose own item it is (enum 4136 param 1462), for combat of its tier (param 1454) or the
-  nearest with one left: new at level 1, or 500 XP for one already owned (Wiki). The rates are this
-  server's; misc fragments have no listed source, so only `::fragment` gives their item.
+  nearest with one left: new at level 1, or 500 XP for one already owned (Wiki). A skill's item
+  opens only into that skill's fragments (data `skillFragments`; once all are level 3 it drops no
+  more), one not yet owned three times as likely (a hotfix favoured them; the weight is ours).
+  Magic XP rolls only out of combat. Misc items come from clue caskets and minigame payouts
+  (Wiki). The rates are this server's.
 - **Effects (batch 1):** Unholy Warrior / Ranger / Wizard (accuracy at 0 Prayer points),
   Bottomless Quiver (ammunition and bow charges saved, through the core `combat:ammo-saving`),
   Arcane Conduit (runes and powered-staff charges), Larger Recharger, Divine Restoration,

@@ -787,16 +787,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
   ours).
 
-<<<<<<< HEAD
 Not yet: the ranged weapons' own charges, which
-no hook reports; the league's waystone objects themselves (only the portable one's teleports
-are here). Fishing has no clue bottles of
-=======
-Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at
-the end of the maze, whose roll here is a slip chance it gives no base for); Plank
-Stretcher outside a house build, as Mahogany Homes; the ranged weapons' own charges, which
 no hook reports. Fishing has no clue bottles of
->>>>>>> upstream/main
 its own, so Message In A Bottle reaches only Hunter's aerial fishing and drift nets for bottles.
 A listed fragment can also be dragged onto a slot (no recording; the cache's drag scripts):
 each fragment's icon gets DEPTH1, a slot's fragment (735:36) and its frame (735:35) DRAGTARGET,

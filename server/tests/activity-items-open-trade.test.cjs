@@ -11,7 +11,7 @@ const OWN = 1319; // Rune 2h sword
 const PARTNERS = 4151; // Abyssal whip
 const OUTSIDE = [3165, 3487, 0];
 
-before(() => h.setup([[3165, 3487], [3362, 9640], [2381, 9489], [2421, 9524], [2426, 3076], [2440, 3090]]));
+before(() => h.setup([[3165, 3487], [3362, 9640], [2381, 9489], [2421, 9524], [2426, 3076], [2440, 3090], [3141, 3635]]));
 after(() => h.teardown());
 
 const loc = (tile) => new h.core.Location(...tile);
@@ -252,6 +252,80 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leavi
       if (!name.startsWith("Creature")) for (const id of items) assert.equal(all(next, id), 0, `${id} stays behind`);
     });
   }
+}
+
+// ---- A lost connection closes the trade before the logout itself.
+const WAITING = "inventory:window-items";
+const waiting = (f, id) => (f.player.getAttribute(WAITING) ?? []).filter((row) => row.id === id).reduce((n, row) => n + row.amount, 0);
+const lose = (f) => f.connection.cleanup("socket_close");
+const gone = (...fs) => fs.every((f) => f.player.hasLeftWorld());
+
+for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leaving|Soul Wars|Brewing/.test(name))) {
+  test(`${name.split(",")[0]}, a lost connection with a full pack: the offer comes back at the next login`, (t) => {
+    const { a, b, items } = enter.call(ACTIVITIES, t);
+    h.ticks(b, 1);
+    for (const f of [a, b]) f.player.getInventory().resetItems();
+    trade(a, b, [...items, OWN], 1);
+    for (const f of [a, b]) fill(f, (k) => JUNK[k]);
+    lose(a);
+    h.core.World.process();
+    assert.ok(gone(a));
+    assert.equal(lying(a, OWN), 0, "nothing of theirs is left where they were");
+    assert.equal(all(b, PARTNERS), 1, "the partner's offer, where they stand");
+    const next = relogin(t, a);
+    assert.equal(all(next, OWN), 1);
+    if (!name.startsWith("Creature")) for (const id of items) assert.equal(all(next, id), 0, `${id} stays behind`);
+  });
+}
+
+const WILDERNESS = [3141, 3635, 0];
+for (const [place, at] of [["outside", OUTSIDE], ["in the Wilderness", WILDERNESS]]) {
+  const traders = (t) => {
+    const [a, b] = [0, 1].map(() => actor(t, at));
+    for (const f of [a, b]) h.ticks(f, 1);
+    trade(a, b, [OWN], 1);
+    for (const f of [a, b]) fill(f, (k) => JUNK[k]);
+    return [a, b];
+  };
+
+  test(`both sides of a trade ${place} lose their connection in the same tick`, (t) => {
+    const [a, b] = traders(t);
+    lose(a);
+    lose(b);
+    h.core.World.process();
+    assert.ok(gone(a, b));
+    assert.deepEqual([lying(a, OWN), waiting(a, OWN)], [0, 1]);
+    assert.equal(all(relogin(t, a), OWN), 1);
+    // The first one's close declined the trade with the other still connected: theirs came back as to anyone there.
+    assert.deepEqual([lying(b, PARTNERS), waiting(b, PARTNERS)], [1, 0]);
+  });
+
+  test(`both sides of a trade ${place} are logged out in the same tick`, (t) => {
+    const [a, b] = traders(t);
+    for (const f of [a, b]) h.core.World.getRemovePlayerQueue().push(f.player);
+    h.core.World.process();
+    assert.ok(gone(a, b));
+    for (const [f, id] of [[a, OWN], [b, PARTNERS]]) assert.deepEqual([lying(f, id), waiting(f, id)], [0, 1]);
+  });
+
+  test(`a lost connection during a fight ${place}: they are still there, and so is what does not fit`, (t) => {
+    const [a, b] = traders(t);
+    a.player.getCombat().setUnderAttack(b.player);
+    lose(a);
+    assert.deepEqual([lying(a, OWN), waiting(a, OWN)], [1, 0]);
+    h.core.World.process();
+    assert.equal(gone(a), false);
+  });
+
+  test(`a lost connection during a death ${place}: they are still there, and so is what does not fit`, (t) => {
+    const [a] = traders(t);
+    a.player.isFinishingDeath = () => true;
+    lose(a);
+    assert.deepEqual([lying(a, OWN), waiting(a, OWN)], [1, 0]);
+    h.core.World.process();
+    assert.equal(gone(a), false);
+    delete a.player.isFinishingDeath;
+  });
 }
 
 /** One of two trading beside an activity is moved into it as it starts; the other is not in it. */

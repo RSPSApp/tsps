@@ -41,8 +41,6 @@ class PlayerItemContainer extends ItemContainer {
   }
 
 export class Trading {
-    /** PlayerSave.WINDOW_ITEMS_ATTRIBUTE: a player's items that wait beside a full inventory for the next login. */
-    private static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
     /** How far apart the two may be as they accept: as far as players see each other. */
     private static readonly MAX_DISTANCE = 15;
     public static readonly INVENTORY_CONTAINER_INTERFACE: number = 3322;
@@ -250,26 +248,21 @@ export class Trading {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
         let dropped = false;
-        // Not on the floor at a logout: the next login may be elsewhere, and an instance's floor goes with it. What does not
-        // fit waits beside the inventory, as Guide prices keeps it: an activity being left takes its own items from there,
-        // and the rest comes back at the login (OpenWindowItems).
-        const waiting: { id: number, amount: number, meta: unknown }[] = [];
+        // Not on the floor as a player leaves the world: the next login may be elsewhere, and an instance's floor goes with it.
+        const waiting: Item[] = [];
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
-            } else if (this.player.isLoggingOut?.()) {
-                waiting.push({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null });
+            } else if (this.player.isLeavingWorld?.()) {
+                waiting.push(item.clone());
             } else {
                 // resetAttributes clears the container below.
                 ItemOnGroundManager.registers(this.player, item.clone());
                 dropped = true;
             }
         });
-        if (waiting.length > 0) {
-            const rows = this.player.getAttribute(Trading.WINDOW_ITEMS_ATTRIBUTE);
-            this.player.setAttribute(Trading.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(rows) ? rows : []), ...waiting]);
-        }
+        if (waiting.length > 0) this.player.keepForNextLogin(waiting);
         inventory.refreshItems();
         this.resetAttributes();
         this.player.sendMessage(message);

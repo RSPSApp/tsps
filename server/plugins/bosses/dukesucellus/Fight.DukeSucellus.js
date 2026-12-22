@@ -16,6 +16,7 @@ class Fight {
     this.player = session.player;
     this.boss = boss;
     this.active = false;
+    this.wokeAt = Infinity;
     this.over = false;
     this.stopped = false;
     this.perfect = true;
@@ -48,11 +49,11 @@ class Fight {
     if (this.active || !this.valid())
       return;
     this.active = true;
+    this.wokeAt = this.session.tick;
     this.started = Common.core.World.getProcessCycle();
     this.events = [];
     Hazards.clear(this);
-    for (const eye of Common.data.extremities)
-      this.animateEye(eye, Common.data.animations.eyeWake);
+    Common.animateEyes(this.session, Common.data.animations.eyeWake);
     // 1751/3285: the wake animation plays on the sleeping locs, which become
     // their awake variants (id + 3) on the next tick.
     this.at(1, () => this.placeEyes(Common.data.objects.eyeAwakeOffset));
@@ -102,6 +103,8 @@ class Fight {
       return;
     }
     this.observeSlayerTask();
+    if (this.session.tick > this.wokeAt)
+      this.idleEyes();
     Common.api.emitCustomEvent('boss-hud:update', { player: this.player, current: this.boss.getHitpoints() });
     if (this.stats.awakened)
       Hazards.awakened(this);
@@ -195,7 +198,7 @@ class Fight {
         // Normal kills in 1751 (ticks 9807/9808, 11055/11056): the failure line and spotanim 369,
         // then the freeze line and the damage a tick later.
         spam(this.player, messages.gazeFailed);
-        this.player.performGraphicInSlot(Common.data.preparation.iceFreezeSlot, new Common.core.Graphic(Common.data.graphics.gazeFail));
+        this.player.performGraphicInSlot(Common.data.preparation.eyeFreezeSlot, new Common.core.Graphic(Common.data.graphics.gazeFail));
         this.at(1, () => {
           this.player.getTimers().registers(Common.core.TimerKey.FREEZE, timing.gazeFreeze);
           this.player.sendMessage(messages.gazeFrozen);
@@ -233,31 +236,34 @@ class Fight {
     for (let i = 1; i < amount; i++)
       this.at(i * Common.data.timing.gasSpitInterval, spit);
   }
-  animateEye(eye, animation) {
-    const object = new Common.core.GameObject(eye.id, this.session.tile(eye.tile), 10, eye.face, this.session.area);
-    this.player.getPacketSender().sendObjectAnimation(object, new Common.core.Animation(animation));
+  /** 555/1703/1751/3285: the awake idle loop goes to all six extremities on every tick from the one after waking until the death. */
+  idleEyes() {
+    Common.animateEyes(this.session, Common.data.animations.eyeAwake);
   }
   sleepEyes() {
-    for (const eye of Common.data.extremities)
-      this.animateEye(eye, Common.data.animations.eyeSleep);
+    Common.animateEyes(this.session, Common.data.animations.eyeSleep);
   }
   /** Swap every extremity to its sleeping (offset 0), awake (3) or dead (6) loc. */
   placeEyes(offset) {
-    for (const eye of Common.data.extremities)
-      this.session.place(eye.id + offset, eye.tile, eye.face);
+    Common.placeEyes(this.session, offset);
   }
-  freeze(ticks, ice = false) {
-    const { graphics, preparation } = Common.data;
+  /**
+   * A preparation freeze, `by` 'eye' or 'ice'. Both stun (1575 in slot 4); an extremity's beam adds the ice barrage
+   * impact (369 in slot 2) and its two sounds (7200 red beam detection, 171), the icefall only the stun sound 2727
+   * (1703, 1751, 1827, 555, 3285: 5 of 5 eye catches and 8 of 8 icefall hits).
+   */
+  freeze(ticks, by) {
+    const { graphics, preparation, sounds } = Common.data;
     this.player.getTimers().registers(Common.core.TimerKey.FREEZE, ticks);
     this.player.sendMessage(Common.data.messages.frozen);
     this.player.performGraphicInSlot(preparation.freezeSlot, new Common.core.Graphic(graphics.freeze, 0, preparation.freezeHeight));
-    if (ice) {
-      this.player.performGraphicInSlot(preparation.iceFreezeSlot, new Common.core.Graphic(graphics.iceFreeze));
-      for (const id of Common.data.sounds.iceFreeze)
+    if (by === 'eye') {
+      this.player.performGraphicInSlot(preparation.eyeFreezeSlot, new Common.core.Graphic(graphics.eyeFreeze));
+      for (const id of sounds.eyeFreeze)
         Common.sound(this.player, id);
     }
     else
-      Common.sound(this.player, Common.data.sounds.eyeFreeze);
+      Common.sound(this.player, sounds.iceFreeze);
   }
   preparationHazards() {
     Hazards.preparation(this);
@@ -284,14 +290,14 @@ class Fight {
     this.coldFeetEligible = this.perfect && !this.session.ranSinceKill;
     this.session.ranSinceKill = false;
     this.respawnAt = this.session.tick + Common.data.timing.respawn;
-    // 1751/3285: the extremities close (10190, sent on two ticks), then become their dead locs.
-    for (const eye of Common.data.extremities)
-      this.animateEye(eye, Common.data.animations.eyeDeath);
-    this.at(1, () => {
-      for (const eye of Common.data.extremities)
-        this.animateEye(eye, Common.data.animations.eyeDeath);
-    });
-    this.at(Common.data.timing.eyeDeadSwap, () => this.placeEyes(Common.data.objects.eyeDeadOffset));
+    // 91/555/1751/1827/3285: the extremities close (10190) on the tick of his death animation and the next, and become
+    // their dead locs two ticks after it (72 of 72 kills). The killing hit's tick still has the idle loop. His death
+    // animation plays on the tick after this hook, when the engine's death task starts.
+    const { deathAnimation, eyeDeadSwap } = Common.data.timing;
+    const close = () => Common.animateEyes(this.session, Common.data.animations.eyeDeath);
+    this.at(deathAnimation, close);
+    this.at(deathAnimation + 1, close);
+    this.at(deathAnimation + eyeDeadSwap, () => this.placeEyes(Common.data.objects.eyeDeadOffset));
     this.session.setExit(false);
     Common.api.emitCustomEvent('boss-hud:update', { player: this.player, current: 0 });
   }
@@ -380,6 +386,12 @@ function death(event) {
   if (f?.wonAlready && f.player === event.killer && !f.stopped && !f.session.ended)
     event.remains = { ticks: Math.max(1, f.respawnAt - f.session.tick), respawnTicks: 0 };
 }
+/** The player's hits on him play his positioned hit sound, once a tick (Common.hitSound). */
+function hitSound({ attacker, target, hit }) {
+  const f = fightOf(target);
+  if (f && f.boss === target && attacker === f.player && !f.stopped && !f.session.ended && f.session.fight === f)
+    Common.hitSound(f.session, hit);
+}
 function playerAttack({ attacker, target }) {
   const f = fightOf(target);
   if (f && f.boss === target && attacker === f.player && f.active && !f.over && !f.stopped && !f.session.ended && f.session.fight === f && f.lastAttackCycle !== Common.core.World.getProcessCycle())
@@ -428,6 +440,7 @@ function attach(api) {
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(death);
   api.onCombatHitRoll(playerAttack);
+  api.onCombatHitResolved(hitSound);
   api.onCustomEvent('npc-drops:context', context);
   api.onCustomEvent('npc-drops:location', lootLocation);
 }

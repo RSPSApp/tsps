@@ -41,15 +41,17 @@ function eye(fight, ordinal) {
     const cone = s.spawnPassive(Common.data.npcs.cones[variant], [Common.data.preparation.eyeConeX[west ? "west" : "east"], spec.tile[1] - 1], (west ? Common.core.Direction.EAST : Common.core.Direction.WEST).getId());
     if (cone)
       s.passiveExpiry.set(cone, s.tick + 4);
-    fight.at(5, () => {
-      if (Model.extremityHit(spec, Common.source(s, s.player.getLocation()))) {
-        const protectedMagic = Common.protectedFrom(s.player, 'PROTECT_FROM_MAGIC');
-        Common.hurt(fight, protectedMagic ? 55 : 70, { min: protectedMagic ? 40 : 50 });
-        Common.drainPrayer(s.player, Math.floor(s.player.getSkillManager().getCurrentLevel(Common.core.Skill.PRAYER) / 4));
-        fight.freeze(5);
-      }
-      s.player.getPacketSender().sendObjectAnimation(object, new Common.core.Animation(Common.data.animations.eyeSleep));
+    // The eye catches four ticks after it rouses and falls asleep again a tick later (1703, 1751, 1827, 3285:
+    // 5 of 5 catches at +4); the freeze shows at once and the damage lands a tick later (13 of 13 freezes, eye and ice).
+    fight.at(Common.data.timing.eyeCatch, () => {
+      if (!Model.extremityHit(spec, Common.source(s, s.player.getLocation())))
+        return;
+      const protectedMagic = Common.protectedFrom(s.player, 'PROTECT_FROM_MAGIC');
+      Common.drainPrayer(s.player, Math.floor(s.player.getSkillManager().getCurrentLevel(Common.core.Skill.PRAYER) / 4));
+      fight.freeze(5, 'eye');
+      fight.at(1, () => Common.hurt(fight, protectedMagic ? 55 : 70, { min: protectedMagic ? 40 : 50 }));
     });
+    fight.at(Common.data.timing.eyeReset, () => s.player.getPacketSender().sendObjectAnimation(object, new Common.core.Animation(Common.data.animations.eyeSleep)));
   }
 }
 function ice(fight, tile) {
@@ -59,16 +61,20 @@ function ice(fight, tile) {
     Common.graphic(s, Common.data.graphics.iceImpact, tile);
     Common.areaSound(s, Common.data.sounds.iceImpact, tile);
     if (Model.near(Common.source(s, s.player.getLocation()), tile, 0)) {
-      Common.hurt(fight, 18);
-      fight.freeze(2, true);
+      fight.freeze(2, 'ice');
+      fight.at(1, () => Common.hurt(fight, 18));
     }
   });
 }
 function preparation(fight) {
-  const s = fight.session, tick = s.tick;
+  // The three room clocks (eyes, vents, icefalls) start two ticks after the arrival's rebuild: eyes at +4, +6, +8,
+  // icefall warnings at +6, the first vents at +17, in all sixteen captured entries (91, 555, 1703 (the quest's),
+  // 1751, 1827, 3285). The session's tick 0 is the rebuild. A respawn restarts them (Session.reset sets the origins).
+  const s = fight.session, start = Common.data.timing.prepClockStart;
+  const eyeTick = s.tick - (s.eyeClockAt ?? start), tick = s.tick - (s.hazardClockAt ?? start);
   // Independent room clocks, observed repeatedly in normal-variant actors in event captures 1751/1827.
-  const eyePhase = (tick - 2) % 15;
-  if (tick >= 2 && [0, 2, 4].includes(eyePhase))
+  const eyePhase = (eyeTick - 2) % 15;
+  if (eyeTick >= 2 && [0, 2, 4].includes(eyePhase))
     eye(fight, eyePhase / 2);
   if (tick >= 15 && (tick - 15) % 25 === 0) {
     const phase = Math.floor((tick - 15) / 25) % 3;

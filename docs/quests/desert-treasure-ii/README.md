@@ -58,6 +58,15 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-22) Ghorrock, the asylum: the Duke's room follows the boss's on what the
+  quest's capture shows (1703 ticks 10463-11235): the supplies two ticks after the arrival and the
+  room's clocks from the arrival's tick; a feeding faces the Duke for a tick and he roars the tick
+  after with no delay (was a 30-cycle delay); the player's hits play his hit sound (7181, range 9,
+  his centre tile) once a tick; the extremities wake with him (10186), turn to their awake locs and
+  idle (10185) every tick to the lethal hit, close (10190) on his death animation and the next tick
+  and turn to their dead locs two ticks after it; he plays his death animation (10181), which the
+  quest's form lacked, and the kill count and odd key come four ticks after it (were six); he is
+  seen from the entrance (NPC view distance 32 in the asylum).
 - **fixed** (2026-12-11, review of #7681) Reward lamps could be banked, and banked ones counted
   as owed, so the Mysterious Bandit handed out more lamps with each talk. The lamp is now refused
   by the bank (Wiki, Ancient lamp: "Bankable: No"). The bandit's lamps are now a saved count, not

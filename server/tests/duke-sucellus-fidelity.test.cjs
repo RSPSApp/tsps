@@ -267,7 +267,7 @@ test('a fermenting vat has its native six-tick progress actor and removes it on 
 });
 
 test('preparation eyes use independent staggered native cones, not the vent clock',t=>{
-  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(2);
+  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(4);
   const cones=()=>[...s.passive].filter(n=>[12199,12200,12201].includes(n.getId()));
   assert.deepEqual(cones().map(n=>[n.getId(),h.C.source(s,n.getLocation())]),[[12199,[3028,6444]],[12201,[3046,6444]]]);
   h.step(2);assert.ok(cones().some(n=>n.getId()===12200));
@@ -290,7 +290,7 @@ test(`extremity gaze damage is ${damage} at the ${roll===0?'lower':'upper'} boun
 });
 
 test('preparation vents move east independently in each row every 25 ticks',t=>{
-  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(15);
+  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(17);
   const vents=()=>[...s.passive].filter(n=>n.getId()===12198);
   assert.deepEqual(vents().map(n=>h.C.source(s,n.getLocation())),[[3041,6441],[3038,6445],[3035,6449]]);
   assert.equal(vents()[0].getGraphic().getId(),2431);assert.equal(vents()[0].getGraphic().getDelay(),120);
@@ -305,8 +305,9 @@ test('icefall uses the native shadow and impact four ticks apart with safe mushr
   const h=H.harness(t),s=h.enter(),Hazards=require('../plugins/bosses/dukesucellus/Hazards.DukeSucellus');h.move([3031,6442]);
   t.mock.method(Math,'random',()=>.5);Hazards.ice(h.fight,[3031,6442]);
   assert.equal(h.packets.filter(x=>x[0]==='sendGraphic').at(-1)[1].getId(),1447);
-  h.step(3);assert.equal(h.p.getHitpoints(),99);h.step();assert.ok(h.p.getHitpoints()<99);
+  h.step(3);assert.equal(h.p.getHitpoints(),99);h.step();
   assert.ok(h.packets.some(x=>x[0]==='sendGraphic'&&x[1].getId()===538));
+  assert.equal(h.p.getHitpoints(),99,'frozen on the impact, hurt a tick later (8 of 8 live icefall hits)');h.step();assert.ok(h.p.getHitpoints()<99);
   h.move([3031,6453]);t.mock.method(Math,'random',()=>0);h.step(8);
   const warned=h.packets.filter(x=>x[0]==='sendGraphic'&&x[1].getId()===1447).map(x=>h.C.source(s,x[2]));
   assert.equal(warned.some(([x,y])=>y>=6451),false);
@@ -350,7 +351,7 @@ test(`an off-centre north extremity gaze reaches ${tile}`,t=>{
 
 test('icefall covers the four corridor entrance corner tiles recorded in ordinary preparation',t=>{
   const h=H.harness(t),s=h.enter();h.move([3039,6434]);
-  t.mock.method(Math,'random',()=>0);h.step(4);
+  t.mock.method(Math,'random',()=>0);h.step(6);
   const warned=h.packets.filter(x=>x[0]==='sendGraphic'&&x[1].getId()===1447).map(x=>h.C.source(s,x[2]));
   for(const tile of [[3033,6435],[3033,6436],[3045,6435],[3045,6436]])
     assert.ok(warned.some(at=>at[0]===tile[0]&&at[1]===tile[1]),`missing warning at ${tile}`);

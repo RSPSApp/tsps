@@ -74,7 +74,8 @@ module.exports = function registerMonksFriendQuest(api) {
    * The party as live plays it (RSProx 105422 ticks 984-1020, 105691 2237-2267): the overheads of
    * the transcript's "brother-cedric-dancing-cutscene", each with the dance, three ticks apart from
    * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. The
-   * player keeps control throughout (105422 pops a balloon at 1011).
+   * player keeps control here; live keeps the player busy (varbit 12393) and ignores clicks (public rsprox.com
+   * recordings 29dea326 t1011, 35a6a565 t880).
    */
   const PARTY_LINES = [
     ["omad", "Party!"], ["player", "Woop!"], ["monk", "Yeah!"],

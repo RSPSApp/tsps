@@ -174,3 +174,7 @@ Iteration: permanent Deadman (world 345). A withdrawal, closing the bank or a ba
 ## Bolt pouch (`deadman/Closed.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadman character (Wiki: Deadman Mode#Other disabled content and restrictions): storing, Open and ground pickup ask `bolt-pouch:disabled`. The refusal line is ours.
+
+## Healing and trade (`deadman/Rules.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). Monks, Abbot Langley and the Emir's Arena nurses don't heal a Deadman character (`npc-healing:allowed`), and a trade is refused within 20 ticks of either side being hit (Wiki: Deadman Mode#Other disabled content and restrictions).

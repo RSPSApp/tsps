@@ -67,3 +67,21 @@ test("the minigame teleports are closed to Deadman characters", (t) => {
   assert.equal(ask("minigame-teleport:allowed", { player: character(t), allowed: true }).allowed, false);
   assert.equal(ask("minigame-teleport:allowed", { player: character(t, [], "main"), allowed: true }).allowed, true);
 });
+
+test("monks and nurses don't heal a Deadman character, and nobody trades within 20 ticks of being hit", (t) => {
+  const p = character(t);
+  const other = character(t);
+  const main = character(t, [], "main");
+  assert.equal(ask("npc-healing:allowed", { player: p, allowed: true }).allowed, false);
+  assert.equal(ask("npc-healing:allowed", { player: main, allowed: true }).allowed, true);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  p.setHitpoints(1);
+  require("../plugins/minigames/duelarena/Hospital.DuelArena").healOption({ player: p, definition: { getName: () => "Jaraah" } });
+  assert.deepEqual([p.getHitpoints(), sent], [1, ["That isn't available on this world."]]);
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+  other.getCombat().ticksSinceAttacked = () => 19;
+  assert.equal(PM.emitCanTrade(p, other), false);
+  other.getCombat().ticksSinceAttacked = () => 20;
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+});

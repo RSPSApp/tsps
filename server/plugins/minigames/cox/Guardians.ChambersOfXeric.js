@@ -70,7 +70,7 @@ function guardianHitpoints(team, averageMining, challenge) {
 }
 
 /** Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe. */
-function pickaxeFactor(player) {
+function pickaxeFactor(player, hit) {
   const { Equipment } = Shared.core();
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   // Any pickaxe Mining knows (crystal, 3rd age, trailblazer...), by the level it needs.
@@ -78,7 +78,8 @@ function pickaxeFactor(player) {
   Shared.api().emitCustomEvent("mining:pickaxe", request);
   let pickaxe = request.pickaxe;
   // Barbarian Gathering's empty hands punch as a dragon pickaxe or better (Wiki): content's stand-in ("mining:tool").
-  if (!pickaxe && !(weapon > 0)) {
+  // Only a punch or kick: a spell cast with empty hands is not one.
+  if (!pickaxe && !(weapon > 0) && (!hit || hit.getCombatType() === Shared.core().CombatType.MELEE)) {
     const hands = { player, pickaxes: require("../../skills/Mining.plugin").PICKAXES, pickaxe: null };
     Shared.api().emitCustomEvent("mining:tool", hands);
     pickaxe = hands.pickaxe && { rank: DRAGON_PICKAXE_LEVEL };
@@ -218,7 +219,7 @@ class GuardiansRoom extends Raid.Room {
   immune(npc, hit) {
     if (!this.guardians.includes(npc)) return false;
     const attacker = hit.getAttacker?.();
-    return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer()) === 0;
+    return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer(), hit) === 0;
   }
 
   /** What lands once it has crumbled does nothing: its remains are kept at 1 hitpoint. */
@@ -234,7 +235,7 @@ class GuardiansRoom extends Raid.Room {
   resistance(npc, hit) {
     const attacker = hit.getAttacker?.();
     if (!this.guardians.includes(npc) || npc.__coxCrumbled || !attacker?.isPlayer?.()) return 1;
-    return pickaxeFactor(attacker.getAsPlayer()) || 1;
+    return pickaxeFactor(attacker.getAsPlayer(), hit) || 1;
   }
 
   /** ::coxclear: the guardians go and the gap opens at once. */

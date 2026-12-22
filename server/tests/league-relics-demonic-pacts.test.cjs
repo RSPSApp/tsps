@@ -1715,6 +1715,9 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
   Shared.bind(skillApi());
   assert.equal(Guardians.pickaxeFactor(who.relic), (50 + Shared.level(who.relic, "MINING") + 61) / 150);
   for (const player of others(who)) assert.equal(Guardians.pickaxeFactor(player), 0);
+  const hit = (type) => ({ getCombatType: () => type });
+  assert.ok(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MELEE)) > 0, "a punch");
+  assert.equal(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MAGIC)), 0, "not a spell");
 
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
   who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));

@@ -332,6 +332,7 @@ Recording 3389 (solo).
 
 - The orb fizzles at the end of its path (gfx 119, sound 219) and the next comes as it goes a tick later; meeting a crab it takes its colour (sound 3274). At the wrong crystal it bursts as a bolt, on a player as a wave.
 - Lighting a crystal turns it white (29762, sound 1476), gives 400 points, and the dark crystal brightens a step 1-3 ticks later; with all four the crabs go at 4 ticks and the dark crystal shatters at 5 (gfx 1326).
+- Every hitsplat on a crab is a 0 and pays no combat XP (3389, 236/911325, 239/930011, 239/930012). They take no damage from anything (`NPC.setTakesNoDamage`), recoil, Vengeance and League reflects included; those rebounds on a crab are not recorded.
 - Struck crabs keep their colour about 12 ticks; smashing: player 1755, crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
 
 ## Thieving, from rsprox captures

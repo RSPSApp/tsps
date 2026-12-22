@@ -600,3 +600,51 @@ test("Accursed and Thammaron's sceptres: Uncharge asks first and plays the destr
   assert.equal(p.amounts.get(I.SKULL_OF_VETION), 1);
   assert.deepEqual(p.state.messages, []);
 });
+
+// Live shows a powered staff's hit ceil(end / 30) ticks after the cast (public rsprox captures: the seas
+// trident 471-476 and 4288, the Eye of Ayak 3080 and the Tombs of Amascut runs, Soul Rend 3080). The engine
+// shows a hit on an NPC a tick after its delay (CombatFactory.hitProcessingDelay), so the staff takes it off.
+async function realCaster(weapon) {
+  const path = require("node:path");
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+  const { Skill } = require("../dist/game/model/Skill");
+  const caster = new Player(null, new Location(3200, 3200, 0));
+  caster.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+  caster.getSkillManager().setMaxLevel(Skill.MAGIC, 99).setCurrentLevel(Skill.MAGIC, 99, false);
+  caster.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] = weapon;
+  CombatSpecial.assign(caster);
+  return caster;
+}
+const shownOn = (hit) => hit.getDelay() + core.CombatFactory.hitProcessingDelay(hit);
+const npcsAt = (tiles) => tiles.map((d) => core.NPC.create(3106, new Location(3200 + d, 3200, 0)));
+
+test("trident hits on an NPC show when live's do: 2, 3, 3, 3, 4, 4, 4 ticks for 1 to 7 tiles (rsprox 471-476, 4288)", async () => {
+  for (const id of [I.TRIDENT_OF_THE_SEAS, I.TRIDENT_OF_THE_SWAMP]) {
+    const caster = await realCaster(staffItem(id, Trident._test.TRIDENT_CHARGE_META_KEY, 100));
+    const method = trident.resolvers[0].resolve(caster);
+    assert.deepEqual(npcsAt([1, 2, 3, 4, 5, 6, 7]).map((npc) => shownOn(method.hits(caster, npc)[0])), [2, 3, 3, 3, 4, 4, 4], String(id));
+  }
+});
+
+test("the Eye of Ayak's hits on an NPC show when live's do: 2, 2, 3, 3, 3, 3, 3, 3 ticks for 1 to 8 tiles, Soul Rend 5 (rsprox 3080, Tombs of Amascut)", async () => {
+  const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+  let soulRend;
+  require("../plugins/combat/specials/EyeOfAyak.SpecialAttack")({
+    core,
+    registerCombatSpecial: (definition) => { soulRend = definition; CombatSpecial.register(definition); },
+    emitCustomEvent: (name, payload) => (eye.events.get(name) ?? []).forEach((handler) => handler(payload)),
+  });
+  const caster = await realCaster(staffItem(I.EYE_OF_AYAK, EyeOfAyak._test.CHARGES_KEY, 100));
+  const method = eye.resolvers[0].resolve(caster);
+  assert.deepEqual(npcsAt([1, 2, 3, 4, 5, 6, 7, 8]).map((npc) => shownOn(method.hits(caster, npc)[0])), [2, 2, 3, 3, 3, 3, 3, 3]);
+  assert.equal(shownOn(soulRend.combatMethod.hits(caster, npcsAt([3])[0])[0]), 5);
+});
+
+test("hitDelayFor takes the NPC's tick off, and nothing against a player (PID decides there)", () => {
+  const { hitDelayFor } = require("../plugins/items/PoweredStaff");
+  assert.equal(hitDelayFor(core, core.NPC.create(3106, new Location(3201, 3200, 0)), 3), 2);
+  assert.equal(hitDelayFor(core, player(), 3), 3);
+});

@@ -17,7 +17,7 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `disconnect` | A closed connection, including x-logs, of a player still in the world; the logout saves the final state again after combat |
 | `shutdown` | A successful graceful stop or restart: Ctrl+C, online local-panel Stop/Restart, `::gameUpdate`, or POSIX SIGTERM/SIGHUP/SIGUSR2 (nodemon). Windows watch restarts are excluded; see below. |
 | `tick-error` | Everyone, after a game tick throws |
-| `trade` | Both players, after a completed trade |
+| `trade` | Both players, after a completed trade. A trade is called off, with both offers returned, when either of them couldn't be saved (`PlayerPersistence.checkSave`) |
 | `grand-exchange` | A Grand Exchange offer changing |
 | `doom`, `colosseum`, `gauntlet` | Starting (and for the Gauntlet, ending) a run, so the fee and items are on disk |
 | `saveall`, `save` | `::saveall`, `::save` and other plugin saves |
@@ -102,6 +102,7 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 - A second signal or shutdown request is ignored.
 - If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
 
+`checkSave(player)` throws when a save of the player as they are now would be refused, and writes nothing.
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
@@ -117,6 +118,10 @@ for the next world that registers them.
 - An attribute registered after the login is saved from the player once it has been set on them. Set and then
   removed, it stays removed.
 - A value content sets for an attribute nothing registers isn't saved.
+- Values must be JSON-compatible. One value that isn't doesn't stop the player's save: that part is left out (null in a
+  list, and for a number that isn't finite), and the rest of the attribute and of the player is saved as it is now. When
+  the whole attribute is such a value, it isn't in the save and loads as its default. The log names the attribute, its
+  plugin and the part, once per player and session. Undefined in an object is left out without a word, as JSON does.
 - `PlayerSave.unmake` keeps only the login tokens, and each profile (main, league, Deadman, Hardcore) has its own save.
 - `{ boundToPlace: true }` as the third argument is for the mark of being in a room or a scene, which moves the player
   out at login. The save has the tile it was saved at (`attributePlaces`), and a login more than 32 tiles from there, or

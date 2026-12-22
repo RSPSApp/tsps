@@ -113,7 +113,9 @@ function open(event) {
   player.getMovementQueue().reset();
   run.schedule(2, () => Common.animate(player, "picklock"));
   run.schedule(5, () => {
-    if (Math.random() >= successChance(player)) {
+    const rolled = { player, success: Math.random() < successChance(player) };
+    Common.api.emitCustomEvent("thieving:roll", rolled);
+    if (!rolled.success) {
       player.performAnimation(new Common.core.Animation(-1));
       player.sendMessage(Common.message("coffinFail"));
       Common.core.CombatFactory.poisonEntity(player, Common.data.thieving.poison);

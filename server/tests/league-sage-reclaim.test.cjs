@@ -275,3 +275,26 @@ test("the Reloaded Sage opens the task list, and toggles vial smashing", async (
   await converse(p, "More options...", "More options...", "More options...", "Can you help me smash vials?");
   assert.equal(smashing(), false);
 });
+
+test("unlocking the Fremennik Province banks ice gloves, and the tutor gives lost ones back (Wiki)", (t) => {
+  const GLOVES = core.ItemIdentifiers.ICE_GLOVES;
+  for (const type of [2, 4]) {
+    const { p } = leaguer(t, type);
+    p.setAttribute("league:areas", [2, 8]);
+    PM.emitCustomEvent("league:area-unlocked", { player: p, league: type, area: 8, slot: 2 });
+    assert.equal(core.Bank.owns(p, GLOVES), true, `league ${type}: banked`);
+    const Collect = require("../plugins/modes/leaguerelics/Collect.LeagueRelics");
+    assert.ok(!Collect.owed(p, type).includes(GLOVES), "owned: not owed");
+    p.getBank(core.Bank.getTabForItem(p, GLOVES)).delete(GLOVES, 1);
+    assert.ok(Collect.owed(p, type).includes(GLOVES), "lost: the tutor owes them");
+    p.setAttribute("league:areas", [2]);
+    assert.ok(!Collect.owed(p, type).includes(GLOVES), "not without the region");
+  }
+});
+
+test("Trailblazer Reloaded's Desert unlocks the Flex emote (Wiki, Leagues IV post-launch)", (t) => {
+  const { p } = leaguer(t, 4);
+  assert.ok(!p.getAttribute("quest.below_ice_mountain.flex-unlocked"));
+  PM.emitCustomEvent("league:area-unlocked", { player: p, league: 4, area: 6, slot: 2 });
+  assert.equal(p.getAttribute("quest.below_ice_mountain.flex-unlocked"), 1);
+});

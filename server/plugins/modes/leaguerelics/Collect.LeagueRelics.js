@@ -25,13 +25,33 @@ function owns(player, itemId) {
   return query.owned;
 }
 
-/** Starter supplies and relic items the character owns none of, each once. */
+/** The league's `sage.areaItems` for `areaId`: items the region's unlock hands out (ice gloves in the Fremennik Province). */
+function areaItems(type, areaId) {
+  return Unlock.grantedItems({ grants: Common.data.leagues[String(type)]?.sage?.areaItems?.[areaId] });
+}
+
+/** The unlock's own handover: into the bank, unless the character has one already. */
+function bankAreaItems({ player, league, area }) {
+  const { Bank, Item } = Common.core;
+  for (const id of areaItems(league, area).filter((item) => !owns(player, item))) {
+    player.getBank(Bank.getTabForItem(player, id)).add(new Item(id, 1), false);
+  }
+}
+
+function unlockedAreaItems(player, type) {
+  const query = { player, unlocked: [] };
+  Common.api.emitCustomEvent("league:areas", query);
+  return query.unlocked.flatMap((areaId) => areaItems(type, areaId));
+}
+
+/** Starter supplies, relic items and unlocked regions' items the character owns none of, each once. */
 function owed(player, type) {
   const supplies = Common.cacheLeague(type)?.tutor?.starterSupplies ?? [];
   const ids = supplies.map((name) => Common.core.CacheDefinitions.getObjId(name)).filter(Number.isInteger);
   ids.push(...heldRelics(player, type).flatMap((relic) => Unlock.grantedItems(relic)));
   // A league's Sage hands out more than the relics' items (Trailblazer Reloaded's crystal of memories).
   ids.push(...Unlock.grantedItems({ grants: Common.data.leagues[String(type)]?.sage?.items }));
+  ids.push(...unlockedAreaItems(player, type));
   return [...new Set(ids)].filter((id) => !owns(player, id));
 }
 
@@ -86,6 +106,7 @@ function collectFromDialogue(event) {
 }
 
 module.exports = function attach(api) {
+  api.onCustomEvent("league:area-unlocked", bankAreaItems);
   api.onNpcInteraction("Leagues Tutor", { "Collect-items": collectItems });
   api.onCustomEvent("npc-dialogue:action", collectFromDialogue);
 };

@@ -201,6 +201,8 @@ function guardCave({ player, previous, location }) {
       turnedBack.delete(player);
       const at = player.getLocation();
       if (!player.isRegistered() || !inCaveMouth(at)) return;
+      // The click or follow that led in ends here: one walk back and one line for each try (rsprox 3239).
+      player.clearPendingAction();
       ObstacleRunner.run({ player }, [
         { walk: [[CAVE_MOUTH.maxX + 1, at.getY()]], tilesPerTick: 2, traversalType: 1 },
         { run: () => pluginApi.emitCustomEvent("npc-dialogue:start", { player, npcId: BELONA, variant: CAVE_REFUSAL_VARIANT, handled: false }) },
@@ -277,7 +279,7 @@ module.exports = {
     pluginApi = api;
     ObstacleRunner.init(api);
     api.persistAttribute(MINERALS_ATTRIBUTE, true);
-    api.persistAttribute(CAVE_ATTRIBUTE, true);
+    api.persistAttribute(CAVE_ATTRIBUTE, false);
     api.onPlayerLocationChange(guardCave);
     api.onCustomEvent("npc-dialogue:line", grantCave);
     api.onCustomEvent("ladders:climb", guardLadder);

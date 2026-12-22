@@ -12,6 +12,11 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { SqlitePlayerPersistence } = require("../plugins/persistence/SqlitePlayerPersistence.plugin");
+
+/** The save store's own JSON writing and reading, without its database. */
+const SAVES = SqlitePlayerPersistence.prototype;
 
 const CAVE_ACCESS = "mining-guild:amethyst-cave";
 const BELONA = 7719;
@@ -118,6 +123,46 @@ test("a player inside without access can stay and walk out", async (t) => {
   await walk(visit, 3017, 9724, 7);
   assert.deepEqual(at(visit), [3017, 9724]);
   assert.equal(said(visit, REFUSAL), false);
+});
+
+/** Ticks spent west of 3015, and how often Belona's line opened, over `ticks`. */
+async function tries(visit, packet, ticks) {
+  const trail = await send(visit, packet, ticks);
+  const steps = trail.filter(([x], i) => x < 3015 && (i === 0 || trail[i - 1][0] >= 3015)).length;
+  const lines = visit.texts.filter((text) => text.replaceAll("<br>", " ").includes(REFUSAL)).length;
+  return { steps, lines, end: trail.at(-1) };
+}
+
+test("following someone inside: one walk back and one line", async (t) => {
+  const inside = visitor(t, 3010, 9724);
+  const visit = visitor(t, 3016, 9724);
+  core.World.process();
+  const packet = { type: "player_option", index: inside.player.getIndex(), option: 3 };
+  assert.deepEqual(await tries(visit, packet, 20), { steps: 1, lines: 1, end: [3015, 9724] });
+  assert.ok(visit.player.getFollowing() === null);
+});
+
+test("clicking a crystal inside: one walk back and one line", async (t) => {
+  const visit = visitor(t, 3016, 9724);
+  const [id, x, y] = [11389, 3010, 9727];
+  const object = core.World.findCacheObject(visit.player, id, new core.Location(x, y, 0));
+  assert.ok(object, "the crystal is on the map");
+  assert.deepEqual(await tries(visit, { type: "object_option", id, x, y, clickType: 1 }, 20), { steps: 1, lines: 1, end: [3015, 9724] });
+});
+
+test("access is kept by a save and load, and a player who has not asked loads without it", async (t) => {
+  for (const [granted, end] of [[true, 3008], [false, 3015]]) {
+    const saved = visitor(t, 3016, 9724, { diaries: true });
+    if (granted) await askForCave(saved, GRANT);
+    const record = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(saved.player), SAVES.replacer.bind(SAVES)), SAVES.reviver.bind(SAVES));
+    const loaded = visitor(t, 3016, 9724);
+    SAVES.hydratePlayerSave(record).applyToPlayer(loaded.player);
+    loaded.player.moveTo(new core.Location(3016, 9724, 0));
+    loaded.player.setNeedsPlacement(false);
+    assert.equal(loaded.player.getAttribute(CAVE_ACCESS), granted);
+    await walk(loaded, 3008, 9722, 6);
+    assert.equal(at(loaded)[0], end);
+  }
 });
 
 const CONTINUE = { 193: 0, 229: 4 };

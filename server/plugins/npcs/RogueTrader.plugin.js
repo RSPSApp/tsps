@@ -63,8 +63,7 @@ const MAIN_MODAL = (161 << 16) | 16;
 /** Wiki (Ali's Discount Wares., Junk): one of these, 1/5 each; rsprox 3169 t8287 gave a raw chicken for 10 coins. */
 const JUNK_ITEMS = [1265, 1925, 946, 2138, 590]; // bronze pickaxe, bucket, knife, raw chicken, tinderbox
 const LOCKPICK = 1523;
-const FEUD_FLAGS = "quest.the_feud.flags";
-const FEUD_URCHIN_PAID = 1 << 4; // TheFeud.Quest.js FLAG_URCHIN_PAID
+const FEUD_URCHIN = "the-feud:urchin"; // TheFeud State: 1 once he has been paid
 const OPEN_SOUND = 1227, PICK_FAIL_SOUND = 1228, IMPOSSIBLE_SOUND = 2402;
 let shops, runedoku;
 const talkingTo = new WeakMap(); // the Ali the player is talking to, for the generated page's conversation
@@ -653,7 +652,7 @@ function sellerTalk(event) {
 
 /** 100 gold after the Feud payment, otherwise the wiki's 300. */
 function urchinPrice(player) {
-  const paid = (Number(player.getAttribute(FEUD_FLAGS)) & FEUD_URCHIN_PAID) !== 0;
+  const paid = Number(player.getAttribute(FEUD_URCHIN)) === 1;
   return paid ? 100 : 300;
 }
 

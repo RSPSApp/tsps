@@ -92,19 +92,98 @@ test("shares: present players over 1% of the damage, the MVP the biggest", () =>
   assert.equal(owed[0].share, 0.3);
 });
 
-test("loot: the MVP alone gets the big bones, the lump split by share, share-scaled rolls", () => {
+test("loot: the MVP alone gets the big bones, uniques and tertiaries by share", () => {
   const [a, b] = [{}, {}];
   const loot = Loot.rollLoot(new Map([[a, 700], [b, 300]]), [a, b], () => 0.5);
-  const of = (player) => loot.find((entry) => entry.player === player).drops;
-  const ids = (player) => of(player).map((drop) => drop.itemId);
+  const ids = (player) => loot.find((entry) => entry.player === player).drops.map((drop) => drop.itemId);
   assert.equal(ids(a).includes(532), true);
   assert.equal(ids(b).includes(532), false);
-  // Two rolls of the main table (100 blood runes each): 70% (+10% MVP) and 30%.
-  assert.equal(of(a).filter((drop) => drop.itemId === 565).reduce((sum, drop) => sum + drop.amount, 0), 2 * Math.floor(100 * 0.7 * 1.1));
-  assert.equal(of(b).filter((drop) => drop.itemId === 565).reduce((sum, drop) => sum + drop.amount, 0), 2 * 30);
   // random() = 0.5: kept for the 70% player (0.77 for the unique), not for the 30% one.
-  assert.equal(ids(a).includes(26235), true);
-  assert.equal(ids(b).includes(26235), false);
+  assert.deepEqual([26235, 12073].map((id) => ids(a).includes(id)), [true, true]);
+  assert.deepEqual([26235, 12073].map((id) => ids(b).includes(id)), [false, false]);
+});
+
+/** A repeatable random(). */
+function seeded(seed) {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** `kills` kills by players with these `shares`, on her real table: each kill's list of [itemId, amount] per player. */
+function simulate(kills, shares, onKill) {
+  const definitions = require("../data/definitions/npc-drops.json").tables.nex;
+  const random = seeded(7);
+  const emit = fakeApi.emitCustomEvent;
+  fakeApi.emitCustomEvent = (name, request) => {
+    if (name !== "npc-drops:roll-table") return;
+    for (const entry of definitions.entries) {
+      if (request.entryFilter(entry) && (entry.always || random() < entry.rarity)) request.drops.push({ itemId: entry.item_id, amount: entry.quantity[0] });
+    }
+  };
+  try {
+    const players = shares.map(() => ({}));
+    const contribution = new Map(players.map((player, i) => [player, shares[i]]));
+    for (let i = 0; i < kills; i++) onKill(Loot.rollLoot(contribution, players, random).map(({ drops }) => drops));
+  } finally {
+    fakeApi.emitCustomEvent = emit;
+  }
+}
+const UNIQUES = new Set([26370, 26372, 26376, 26378, 26380, 26235]);
+/** The second half of the two paired drops, and the MVP's bones: not common drops of their own. */
+const WITH = new Set([532, 2434, 3024]);
+const commonsOf = (drops) => drops.filter((drop) => !UNIQUES.has(drop.itemId) && !WITH.has(drop.itemId));
+
+test("loot: exactly two common drops a kill, the same for everyone, the recorded amounts alone", () => {
+  const seen = new Map();
+  simulate(20000, [1], ([drops]) => {
+    assert.equal(commonsOf(drops).length, 2);
+    for (const { itemId, amount } of drops) {
+      const [low, high] = seen.get(itemId) ?? [Infinity, 0];
+      seen.set(itemId, [Math.min(low, amount), Math.max(high, amount)]);
+    }
+  });
+  // rsprox 234/00806, 00807 and 227/910376 to 910400: solo kills, the MVP's 10% in them.
+  const recorded = { 385: [10, 10], 2434: [3, 3], 6685: [10, 10], 3024: [5, 5], 554: [11000, 11000], 555: [11000, 11000], 26390: [3, 3],
+    566: [565, 966], 565: [629, 1056], 560: [550, 930], 26231: [90, 97], 1619: [95, 102], 1617: [66, 71], 451: [88, 93], 21930: [240, 563],
+    2: [1107, 2302], 453: [1698, 1943], 9245: [112, 112], 26388: [38, 38], 573: [91, 93], 245: [60, 66] };
+  for (const [id, [low, high]] of Object.entries(recorded)) {
+    const [min, max] = seen.get(Number(id));
+    assert.ok(min <= low && max >= high, `${id}: ${min} to ${max} covers ${low} to ${high}`);
+  }
+  assert.ok(seen.get(566)[1] <= 1.1 * 985 && seen.get(26231)[1] <= 104);
+});
+
+test("loot: a pair shares one lump by damage, and in a mass everyone gets at least the least amount", () => {
+  simulate(5000, [0.6, 0.4], ([mvp, other]) => {
+    const [mine, theirs] = [commonsOf(mvp), commonsOf(other)];
+    assert.deepEqual(theirs.map((drop) => drop.itemId), mine.map((drop) => drop.itemId));
+    mine.forEach(({ itemId, amount }, i) => {
+      if (![566, 565, 560].includes(itemId)) return;
+      const lumps = [amount / 1.1 / 0.6, theirs[i].amount / 0.4];
+      assert.ok(Math.abs(lumps[0] - lumps[1]) < 4, `${itemId}: one lump, ${lumps}`);
+    });
+  });
+  const least = { 566: 86, 565: 84, 560: 85, 573: 6, 1619: 3, 26388: 6, 995: 8539, 245: 4, 385: 3, 6685: 2, 2434: 1, 3024: 1, 1289: 1 };
+  simulate(3000, Array.from({ length: 30 }, (_, i) => (i === 0 ? 0.042 : 0.033)), (players) => {
+    const last = players.at(-1);
+    assert.equal(commonsOf(last).length, 2);
+    for (const { itemId, amount } of last) if (least[itemId]) assert.equal(amount, least[itemId], `${itemId} in a mass`);
+  });
+});
+
+test("loot: the uniques keep the Wiki's 1/43 a kill, by share, with the MVP's 10%", () => {
+  const kills = 200000;
+  for (const [shares, rate] of [[[0.5, 0.5], 1.05], [[0.4, 0.2, 0.2, 0.2], 1.04]]) {
+    let uniques = 0;
+    simulate(kills, shares, (players) => { for (const drops of players) uniques += drops.filter((drop) => UNIQUES.has(drop.itemId)).length; });
+    const expected = kills * rate / 43;
+    assert.ok(Math.abs(uniques - expected) < 4 * Math.sqrt(expected), `${shares}: ${uniques} for ${expected}`);
+  }
 });
 
 /** A fight without the engine: the parts act() and the phase rules use. */
@@ -357,6 +436,8 @@ test("an eligible Ironman keeps a personal Nex reward after a shared kill", asyn
   Iron.init(api);
   require(ironLootPath)(api);
   require("../plugins/bosses/Nex.plugin").register(api);
+  // Blood runes for both common drops.
+  Common.data.loot.commons = [1, 2].map(() => [{ item: 565, weight: 1, amount: [200, 200], floor: 1 }]);
   for (const [gameval, key] of [["nex", "nex"], ["nex_spawning", "spawning"], ["nex_soulsplit", "soulSplit"], ["nex_deflect", "deflect"], ["nex_dying", "dying"]]) {
     assert.equal(core.CacheDefinitions.getNpcId(gameval), Common.data.npcs[key], `${gameval} matches the active cache`);
   }

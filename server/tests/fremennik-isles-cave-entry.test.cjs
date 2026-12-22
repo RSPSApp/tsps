@@ -63,7 +63,7 @@ function actor(t, { stage = CHAMPION, kills = 0, at = OUTSIDE, attributes = {} }
   player.setAttribute(KILLS, kills);
 
   // `log`: everything the client is told that the scene is made of, as [tick since the last mark, what, ...].
-  const f = { player, log: [], start: 0, mounted: new Set([INVENTORY_TAB]) }; // the login's gameframe, which sends raw packets
+  const f = { player, log: [], songs: [], start: 0, mounted: new Set([INVENTORY_TAB]) }; // the login's gameframe, which sends raw packets
   const note = (...entry) => f.log.push([f.now(), ...entry]);
   const sender = player.getPacketSender();
   const spy = (name, record) => {
@@ -81,10 +81,13 @@ function actor(t, { stage = CHAMPION, kills = 0, at = OUTSIDE, attributes = {} }
   spy("sendTabInterface", (_slot, group) => { if (group === INVENTORY) f.mounted.add(INVENTORY_TAB); });
   spy("sendVarbit", (id, value) => {
     if (id === MINIMAP) note(value ? "minimap off" : "minimap on");
-    if (id === CUTSCENE_STATUS && value) note("interface hidden");
+    if (id === CUTSCENE_STATUS) note(value ? "cutscene on" : "cutscene off");
   });
   spy("sendCameraMoveTo", (x, y, height, rates) => note("camera", ...f.source(x, y), height, rates.rate, rates.rate2));
   spy("sendCameraReset", () => note("camera back"));
+  // What the session starts for the area the player is in, once nothing holds it back.
+  const startTrack = session.startAreaTrack.bind(session);
+  t.mock.method(session, "startAreaTrack", (...args) => { f.songs.push([core.World.getProcessCycle(), args[1]]); return startTrack(...args); });
   f.now = () => core.World.getProcessCycle() - f.start;
   f.mark = () => { f.start = core.World.getProcessCycle(); f.log.length = 0; };
   f.source = (x, y) => {
@@ -150,6 +153,11 @@ function readTo(f, stretch) {
 }
 const actors = (f) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player);
 const where = (f, npc) => f.source(npc.getLocation().getX(), npc.getLocation().getY());
+const tracksAt = ([x, y, z]) => core.Music.tracksAt(x, y, z);
+const facing = (f) => {
+  const at = f.player.getPositionToFace();
+  return at && f.source(at.getX(), at.getY());
+};
 /** The player has everything back: the screen, the minimap, the side tabs and their feet. */
 function assertFree(f, message) {
   assert.equal(f.inScene(), false, message);
@@ -158,6 +166,8 @@ function assertFree(f, message) {
   assert.equal(f.log.filter((entry) => /minimap/.test(entry[1])).at(-1)?.[1] ?? "minimap on", "minimap on", message);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${message}: free to walk`);
   assert.equal(f.player.isUntargetable(), false, message);
+  assert.notEqual(f.player.getAttribute("music:hold"), true, `${message}: the music follows them again`);
+  assert.notEqual(f.log.filter(([, what]) => /cutscene/.test(what)).at(-1)?.[1], "cutscene on", message);
   assert.deepEqual(actors(f), [], message);
 }
 
@@ -170,13 +180,13 @@ test("before the oaths the eastern cave refuses, as before", (t) => {
   assert.deepEqual(f.log, []);
 });
 
-test("the scene plays on the video's ticks, from the click to the real cave", (t) => {
+test("the scene plays on the recording's ticks, from the click to the real cave", (t) => {
   const f = enter(t);
   const { log } = f;
   const since = (from) => log.splice(0).map(([at, ...what]) => [at - from, ...what]);
 
-  assert.equal(heard(f)[0], 4, "the player's line, over black");
-  assert.deepEqual(since(0), [[0, "fade out"], [3, "minimap off"], [3, "camera", 2386, 10292, 550, 232, 100]]);
+  assert.equal(heard(f)[0], 5, "the player's line, over black");
+  assert.deepEqual(since(0), [[0, "fade out"], [3, "minimap off"], [3, "cutscene on"], [3, "camera", 2386, 10292, 550, 232, 100]]);
   assert.equal(f.mounted.has(INVENTORY_TAB), false, "no side tabs");
   read(f);
 
@@ -186,13 +196,14 @@ test("the scene plays on the video's ticks, from the click to the real cave", (t
   readAll(f, 3);
 
   const waited = f.end;
-  assert.deepEqual(f.at(), [2394, 10301, 0], "still at the entrance");
-  const greeting = heard(f);
-  assert.equal(greeting[0] - waited, 2, "Bork greets the player");
+  assert.deepEqual(f.at(), [2393, 10299, 0], "still behind the militia");
+  tick();
+  assert.deepEqual(f.at(), [2393, 10299, 0]);
+  assert.equal(heard(f)[0] - waited, 2, "Bork greets the player");
+  assert.deepEqual(f.at(), [2394, 10297, 0], "who runs into the middle of it on the same tick");
   readAll(f, 5);
 
   const greeted = f.end;
-  assert.deepEqual(f.at(), [2394, 10297, 0], "in the middle of the militia");
   assert.equal(heard(f)[0] - greeted, 2);
   assert.deepEqual(since(greeted).filter(([, what]) => what === "camera"), [[2, "camera", 2390, 10292, 450, 2, 0]], "the camera glides closer");
   readAll(f, 9);
@@ -203,11 +214,15 @@ test("the scene plays on the video's ticks, from the click to the real cave", (t
 
   const advance = f.end;
   until("the real cave", () => !f.inScene());
-  until("the picture", () => !f.mounted.has(FADE));
-  assert.deepEqual(since(advance), [
-    [0, "camera", 2394, 10292, 300, 4, 4], [2, "fade out"], [4, "minimap on"], [4, "camera back"], [5, "black off"],
-  ]);
   assert.deepEqual(f.at(), AFTER_CHARGE);
+  tick(6);
+  assert.deepEqual(since(advance), [
+    [0, "camera", 2394, 10292, 300, 4, 4], [2, "fade out"], [4, "minimap on"], [4, "cutscene off"], [4, "camera back"],
+    [7, "fade in"], [10, "black off"],
+  ]);
+  const [outside, cave, ...more] = f.songs;
+  assert.deepEqual([tracksAt(OUTSIDE).includes(outside[1]), tracksAt(AFTER_CHARGE).includes(cave[1]), more], [true, true, []], "two songs in all");
+  assert.equal(cave[0] - f.start - advance, 7, "the cave's comes with the picture");
   assertFree(f, "after the charge");
 });
 
@@ -232,7 +247,7 @@ test("the words and the heads that say them", (t) => {
 test("the militia: three guards and Bork, the player's alone, on a copy of the cave's own floor", (t) => {
   const f = readTo(enter(t), "waiting");
   assert.deepEqual(actors(f).map((npc) => [npc.getId(), ...where(f, npc)]).sort(), [
-    [2981, 2392, 10296], [2981, 2396, 10296], [2982, 2393, 10295], [BORK, 2395, 10295],
+    [2981, 2392, 10296], [2981, 2393, 10295], [2982, 2396, 10296], [BORK, 2395, 10295],
   ]);
   const area = f.player.getPrivateArea();
   assert.equal(area.getChunk(0, 6, 6).sourcePlane, 1);
@@ -243,45 +258,45 @@ test("the militia: three guards and Bork, the player's alone, on a copy of the c
   assert.equal(other.player.getLocalNpcs().some((npc) => npc.getOwner?.() === f.player), false);
 });
 
-test("the player runs in from the entrance, and turns to whoever speaks", (t) => {
+test("once with the militia, the player turns to whoever speaks", (t) => {
   const f = readTo(enter(t), "runIn");
-  const rows = [];
-  for (let i = 0; i < 4; i++) { tick(); rows.push(f.at()[1]); }
-  assert.deepEqual(rows, [10301, 10299, 10297, 10297], "a tick after the last line, two tiles a tick");
-  const facing = () => {
-    const at = f.player.getPositionToFace();
-    return at && f.source(at.getX(), at.getY());
-  };
   assert.equal(heard(f)[1], "Bork Sigmundson");
-  assert.deepEqual(facing(), [2395, 10295]);
+  assert.deepEqual(facing(f), [2395, 10295]);
   readAll(f, 4);
   assert.equal(heard(f)[1], "Honour guard");
-  assert.deepEqual(facing(), [2392, 10296]);
+  assert.deepEqual(facing(f), [2392, 10296]);
 });
 
-test("the answers and the charge: shouts over their heads, all but Bork head south", (t) => {
+test("the answers and the charge: shouts over their heads, and everyone's steps", (t) => {
   const f = enter(t);
   readAll(f, 17);
   heard(f);
   const shouts = [];
   for (const npc of actors(f)) {
     const say = npc.forceChat.bind(npc);
-    t.mock.method(npc, "forceChat", (text) => { shouts.push([f.now(), npc.getId(), text]); return say(text); });
+    t.mock.method(npc, "forceChat", (text) => { shouts.push([f.now(), npc.getId(), ...where(f, npc), text]); return say(text); });
   }
   read(f);
   const ready = f.end;
   heard(f);
-  assert.deepEqual(shouts.splice(0), [[ready, 2982, "Aye Champion!."], [ready, BORK, "Aye sir!"]]);
+  assert.deepEqual(shouts.splice(0), [[ready, 2981, 2393, 10295, "Aye Champion!."], [ready, BORK, 2395, 10295, "Aye sir!"]]);
+  const cast = actors(f).sort((a, b) => where(f, a)[0] - where(f, b)[0]);
   read(f);
-  const advance = f.end;
-  tick();
-  assert.deepEqual(shouts, [[advance, BORK, "Charge!"]]);
-  assert.deepEqual(f.at().slice(0, 2), [2394, 10295], "at a run");
-  tick(2);
-  assert.deepEqual(f.at().slice(0, 2), [2394, 10294]);
-  assert.deepEqual(actors(f).map((npc) => [npc.getId(), ...where(f, npc)]).sort(), [
-    [2981, 2392, 10294], [2981, 2396, 10294], [2982, 2393, 10293], [BORK, 2395, 10295],
+  const steps = [];
+  for (let i = 0; i < 4; i++) {
+    tick();
+    steps.push([f.at().slice(0, 2), ...cast.map((npc) => where(f, npc))]);
+  }
+  assert.deepEqual(shouts, [[f.end, BORK, 2395, 10295, "Charge!"]]);
+  // The player, then west to east: the guard who speaks, the one who answered, Bork, the third guard.
+  assert.deepEqual(steps, [
+    [[2394, 10295], [2392, 10295], [2393, 10294], [2395, 10295], [2396, 10295]],
+    [[2394, 10294], [2392, 10294], [2393, 10295], [2396, 10295], [2396, 10294]],
+    [[2394, 10294], [2392, 10293], [2393, 10295], [2396, 10295], [2396, 10293]],
+    [[2394, 10294], [2392, 10292], [2393, 10295], [2395, 10295], [2396, 10292]],
   ]);
+  tick();
+  assert.deepEqual(actors(f), [], "gone with the scene");
 });
 
 // The capital mid-sentence is the video's ("I knew He wouldn't let us down!").
@@ -329,14 +344,17 @@ test("having seen it is saved, and so is the way out of a scene the server stopp
   assert.equal(Number(stopped.player.getAttribute(SEEN) ?? 0), 0);
   readAll(f, 10);
   until("the real cave", () => !f.inScene());
-  assert.equal(Number(reload(f).player.getAttribute(SEEN)), 1);
+  const arrived = reload(f);
+  assert.equal(Number(arrived.player.getAttribute(SEEN)), 1);
+  assert.deepEqual(arrived.at(), AFTER_CHARGE, "saved in the black after the scene: in the cave");
+  assertFree(arrived, "signed in again");
 });
 
 test("a logout at any point of the scene leaves the player outside, and it plays again", (t) => {
   for (const [name, at] of [
     ["before the copy", (f) => f],
     ["over the first line", (f) => { heard(f); return f; }],
-    ["on the run in", (f) => { readTo(f, "runIn"); until("the run", () => f.at()[1] < 10301); return f; }],
+    ["on the run in", (f) => { readTo(f, "runIn"); until("the run", () => f.at()[1] < 10299); return f; }],
     ["during the orders", (f) => { readTo(f, "orders"); heard(f); return f; }],
     ["on the charge", (f) => { readTo(f, "charge"); tick(2); return f; }],
     ["in the black after it", (f) => { readTo(f, "charge"); tick(4); assert.equal(f.inScene(), true); return f; }],
@@ -384,7 +402,7 @@ test("a chatbox closed by something else doesn't strand the scene", (t) => {
     tick();
   }
   until("the real cave", () => !f.inScene());
-  tick(2);
+  tick(6);
   assert.deepEqual(f.at(), AFTER_CHARGE);
   assertFree(f, "after the charge");
 });
@@ -400,11 +418,11 @@ test("moved out of the scene by a game master, the player gets everything back",
 });
 
 test("moved out on any tick round the run-in and the charge, the player stays where they were put", (t) => {
-  for (const stretch of ["runIn", "charge"]) for (let ticks = 0; ticks < 6; ticks++) {
+  for (const stretch of ["runIn", "charge"]) for (let ticks = 0; ticks < 9; ticks++) {
     const f = readTo(enter(t), stretch);
     tick(ticks);
     f.player.moveTo(new core.Location(2410, 3880, 0));
-    tick(6);
+    tick(8);
     assert.deepEqual(f.at(), [2410, 3880, 0], `${stretch} +${ticks}`);
     assertFree(f, `${stretch} +${ticks}`);
     leave(f);
@@ -412,14 +430,18 @@ test("moved out on any tick round the run-in and the charge, the player stays wh
 });
 
 const npcsOf = (id) => [...core.World.getNpcs()].filter((npc) => npc?.getId() === id);
-/** Every spawn of the battle's own data in the northern cave, as the world loads them. */
-function battle(t) {
-  const spawns = require("../data/definitions/npc-spawns.json")
-    .filter(({ id, level }) => level === 1 && [CAVE_GUARD, BORK, ...TROLLS].includes(id));
+/** Every spawn of the battle's own data in the northern cave, as the world loads them; or of some of its `ids` alone. */
+function battle(t, ids = [CAVE_GUARD, BORK, ...TROLLS]) {
+  const spawns = require("../data/definitions/npc-spawns.json").filter(({ id, level }) => level === 1 && ids.includes(id));
   for (const { id, x, y } of spawns) core.World.getAddNPCQueue().push(core.NPC.create(id, new core.Location(x, y, 1)));
   t.after(() => {
-    for (const npc of core.World.getNpcs()) if (npc && [CAVE_GUARD, BORK, ...TROLLS].includes(npc.getId())) core.World.getRemoveNPCQueue().push(npc);
-    tick(2);
+    // One that fell comes back on its own timer, whatever became of the test: outlast the longest, or it turns up in the next.
+    const longest = Math.max(...ids.map((id) => core.NpcDefinition.forId(id).getRespawn()));
+    for (let i = 0; i < longest + 10; i++) {
+      for (const npc of core.World.getNpcs()) if (npc && ids.includes(npc.getId())) core.World.getRemoveNPCQueue().push(npc);
+      tick();
+    }
+    assert.deepEqual(ids.flatMap(npcsOf), []);
   });
   tick(2);
 }
@@ -463,8 +485,8 @@ test("the militia and the frenzied trolls fight: guards hit up to 11 and Bork wa
 });
 
 test("a dead runt or female is back nine ticks after it goes, a guard four", (t) => {
-  battle(t);
   for (const [id, ticks] of [[5823, 9], [5825, 9], [CAVE_GUARD, 4]]) {
+    battle(t, [id]); // alone, so that no other one falls meanwhile
     const count = npcsOf(id).length, [npc] = npcsOf(id);
     npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(npc.getHitpoints(), core.HitMask.RED)]);
     until("it goes", () => npcsOf(id).length === count - 1);

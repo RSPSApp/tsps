@@ -1,25 +1,25 @@
 /**
  * The Fremennik Isles: the militia's muster behind the eastern cave mouth, and the battle that follows it.
  *
- * The words are the Wiki's transcript ("entering the eastern cave"). No public recording has the scene, so its timing, cameras
- * and tiles follow a video of live OSRS measured frame by frame, https://www.youtube.com/watch?v=lN7lmxbMYfQ (25:29-25:57),
- * checked against https://www.youtube.com/watch?v=HcZR9PLnh_s (20:55-21:06, sped up). In ticks:
+ * The words are the Wiki's transcript ("entering the eastern cave"). The ticks, tiles, cameras' look heights, flags and music
+ * are rsprox capture 243/970784's (not public), ticks 7303-7397, as decoded in the review of PR 9412. Live footage shows the
+ * same scene, and gave the cameras' tiles and glide rates: https://www.youtube.com/watch?v=lN7lmxbMYfQ (25:29-25:57),
+ * https://www.youtube.com/watch?v=HcZR9PLnh_s (20:55-21:06, sped up). In ticks:
  *
- * - From the click: +0 the screen fades out; +3 the minimap and side tabs go; +4 the player's first line, over black.
+ * - From the click: +0 the screen fades out; +3 the copy, with the minimap and side tabs gone; +5 the player's first line, over
+ *   black.
  * - From that line's end: +2 the screen fades in on the waiting guards; +4 Bork speaks.
- * - From his third line's end: +1 the player runs in from the entrance; +2 he greets them.
+ * - From his third line's end: +2 the player runs in and he greets them.
  * - From the guard's "supplies" line's end: +2 the talk goes on and the camera glides closer.
  * - From "Ready, men?": +0 a guard and Bork answer over their heads; +2 "Warriors, advance!".
- * - From that line's end: +0 "Charge!", all but Bork head south and the camera drops in front of them; +2 the screen fades out;
- *   +4 the player stands in the real cave, minimap and tabs back; +5 the black goes at once.
- *
- * The cameras were solved from the ground pattern against the cache's map (whole tiles, 3-8 px off at 1080p). The client's
- * lowest pitch is what the video shows throughout, so the height looked at only has to be high enough to ask for it.
+ * - From that line's end: +0 "Charge!", the outer guards and the player head south, and the camera drops in front of them; +2 the
+ *   screen fades out; +4 the player stands in the real cave, minimap and tabs back, still in black; +7 the screen fades in and
+ *   the cave's music starts.
  *
  * After the quest the same entrance leads straight to the exit's own side (Transports: 21584 to 2394,10300,1).
  *
  * Ours, for want of a source: a player who has seen the scene through, or already killed a troll, goes straight in too; one
- * who logs out during it comes back outside and sees it again; how far the third guard walks (he leaves the picture).
+ * who logs out during it comes back outside and sees it again.
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { loadTranscripts, startTranscript } = require("../QuestRuntime");
@@ -44,34 +44,35 @@ const LANDING = [2394, 10300, PLANE];
 const OUTSIDE = [2401, 3888, 0];
 const AFTER_CHARGE = [2393, 10295, PLANE];
 
-/** The player's tiles, all in a line: from the entrance a run in to the middle of the militia, then on with the charge. */
-const ENTRANCE = [2394, 10301, PLANE];
+/** The player's tiles: behind the militia, a tick's run in to the middle of it, then on with the charge. */
+const ENTRANCE = [2393, 10299, PLANE];
 const RUN_IN = [2394, 10297, PLANE];
 const CHARGE = [2394, 10294, PLANE];
-/** The militia: `charge` is where each walks on "Charge!". Bork stays. */
+/** The militia; `charge` is each one's way on "Charge!", a tile a tick. The guard who answered only steps out and back. */
 const BORK = [2395, 10295, PLANE];
 const GUARDS = [
-  { id: 2981, at: [2392, 10296, PLANE], charge: [2392, 10294, PLANE] }, // frisd_brg_grd1; speaks for the guards
-  { id: 2982, at: [2393, 10295, PLANE], charge: [2393, 10293, PLANE] }, // frisd_brg_grd2; answers over his head
-  { id: 2981, at: [2396, 10296, PLANE], charge: [2396, 10294, PLANE] },
+  { id: 2981, at: [2392, 10296, PLANE], charge: [[2392, 10292, PLANE]] }, // frisd_brg_grd1; speaks for the guards
+  { id: 2981, at: [2393, 10295, PLANE], charge: [[2393, 10294, PLANE], [2393, 10295, PLANE]] }, // answers over his head
+  { id: 2982, at: [2396, 10296, PLANE], charge: [[2396, 10292, PLANE]] }, // frisd_brg_grd2
 ];
+/** Bork's own two steps, by their tick after "Charge!". */
+const BORK_STEPS = [[1, [2396, 10295, PLANE]], [3, BORK]];
 
 /** Heights are over the tile's ground. */
-const LOOK = [2394, 10297, 200];
 const CAMERA = {
-  waiting: { at: [2386, 10292, 550] },
-  orders: { at: [2390, 10292, 450], rates: { rate: 2, rate2: 0 } },
-  charge: { at: [2394, 10292, 300], rates: { rate: 4, rate2: 4 } },
+  waiting: { at: [2386, 10292, 550], look: [2394, 10297, 300] },
+  orders: { at: [2390, 10292, 450], look: [2394, 10297, 200], rates: { rate: 2, rate2: 0 } },
+  charge: { at: [2394, 10292, 300], look: [2394, 10297, 150], rates: { rate: 4, rate2: 4 } },
 };
 
 /** Ticks from the click, then from the end of the talk before each. */
 const TICKS = {
-  copy: 3, lost: 4,
+  copy: 3, lost: 5,
   fadeIn: 2, waiting: 4,
-  runIn: 1, greeting: 2,
+  greeting: 2,
   orders: 2,
   advance: 2,
-  fadeOut: 2, cave: 4, show: 5,
+  fadeOut: 2, cave: 4, show: 7,
 };
 
 /**
@@ -84,7 +85,7 @@ const CAVE_GUARD_COMBAT = { maxHit: 11 };
 const SEEN_ATTRIBUTE = "quest.the_fremennik_isles.cave-scene";
 
 module.exports = function createCaveEntry(api, { trollKills, isOver }) {
-  const { Location, NpcDefinition, NpcIdentifiers } = api.core;
+  const { Location, NpcDefinition, NpcIdentifiers, PlayerSession } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:cave-mouth" });
   /** Players between the click and the copy. */
   const entering = new WeakSet();
@@ -93,6 +94,8 @@ module.exports = function createCaveEntry(api, { trollKills, isOver }) {
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onServerStartup(() => Object.assign(NpcDefinition.forId(NpcIdentifiers.HONOUR_GUARD_4), CAVE_GUARD_COMBAT));
 
+  /** While it is on, the music of wherever the player came from plays on. */
+  const holdMusic = (player, on) => player.setAttribute(PlayerSession.MUSIC_HOLD_ATTRIBUTE, on);
   const held = (player, on) => player.getMovementQueue().reset().setBlockMovement(on);
   const seen = (player) => isOver(player) || trollKills(player) > 0 || Number(player.getAttribute(SEEN_ATTRIBUTE)) === 1;
 
@@ -124,18 +127,20 @@ module.exports = function createCaveEntry(api, { trollKills, isOver }) {
       beforeEnd: () => ObstacleRunner.completeNow(player),
       process(mobile) { if (mobile === player) listen(scenes.get(player)); },
     }, { instance: INSTANCE, at: ENTRANCE, exit: OUTSIDE });
-    scenes.controls(player, true); // Without cutscene_status, which hides the side panel: live keeps the interface up.
+    holdMusic(player, true);
+    scenes.controls(player, true, true);
     scenes.hideTabs(player);
-    scene.bork = scenes.actor(scene, NpcIdentifiers.BORK_SIGMUNDSON, BORK, [BORK[0], BORK[1] - 1]);
     scene.guards = GUARDS.map(({ id, at: [x, y, z] }) => scenes.actor(scene, id, [x, y, z], [x, y - 1]));
-    scenes.camera(player, CAMERA.waiting.at, LOOK);
+    // After the guards, so that the third has left the tile he steps onto by his own turn.
+    scene.bork = scenes.actor(scene, NpcIdentifiers.BORK_SIGMUNDSON, BORK, [BORK[0], BORK[1] - 1]);
+    scenes.camera(player, CAMERA.waiting.at, CAMERA.waiting.look);
     const after = (ticks, run) => scenes.later(scene, ticks, run);
 
     after(TICKS.lost - TICKS.copy, () => talk(scene, TALK.lost, () => {
       after(TICKS.fadeIn, () => scenes.fade(player, false));
       after(TICKS.waiting, () => talk(scene, TALK.waiting, () => {
-        after(TICKS.runIn, () => run(scene, RUN_IN));
         after(TICKS.greeting, () => {
+          run(scene, RUN_IN);
           scene.arrived = true;
           talk(scene, TALK.greeting, () => after(TICKS.orders, () => {
             glide(player, CAMERA.orders);
@@ -156,7 +161,13 @@ module.exports = function createCaveEntry(api, { trollKills, isOver }) {
     const player = scene.owner;
     shout(scene, scene.bork, OVERHEAD.charge);
     run(scene, CHARGE);
-    scene.guards.forEach((guard, index) => scenes.walk(guard, GUARDS[index].charge));
+    scene.guards.forEach((guard, index) => {
+      GUARDS[index].charge.forEach((tile) => scenes.walk(guard, tile));
+      // The NPCs have had this tick's turn, and the recording has their first step on the tick of the shout.
+      const steps = guard?.getMovementQueue();
+      if (steps && !steps.steppedThisWorldCycle()) steps.process();
+    });
+    for (const [ticks, tile] of BORK_STEPS) scenes.later(scene, ticks, () => scenes.walk(scene.bork, tile));
     glide(player, CAMERA.charge);
     scenes.later(scene, TICKS.fadeOut, () => scenes.fade(player, true));
     scenes.later(scene, TICKS.cave, () => {
@@ -171,12 +182,20 @@ module.exports = function createCaveEntry(api, { trollKills, isOver }) {
   function onEnd(player, scene, logout) {
     if (logout) return;
     scenes.restoreTabs(player);
-    if (scene.finished) scenes.later(player, TICKS.show - TICKS.cave, () => scenes.closeFade(player));
-    else scenes.closeFade(player); // Cut short (an admin teleport): the black would otherwise stay up.
+    if (scene.finished) {
+      scenes.later(player, TICKS.show - TICKS.cave, () => {
+        scenes.fade(player, false);
+        holdMusic(player, false);
+      });
+      return;
+    }
+    // Cut short (an admin teleport): the black would otherwise stay up.
+    scenes.closeFade(player);
+    holdMusic(player, false);
   }
 
-  function glide(player, { at, rates }) {
-    scenes.camera(player, at, LOOK, rates, scenes.CAMERA_RATES);
+  function glide(player, { at, look, rates }) {
+    scenes.camera(player, at, look, rates, scenes.CAMERA_RATES);
   }
 
   /** A player moved out by something else this tick: the area only sees it after the scene's own tasks have run. */

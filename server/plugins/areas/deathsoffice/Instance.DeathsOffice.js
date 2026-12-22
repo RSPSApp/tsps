@@ -151,9 +151,12 @@ function portalOverlay(player) {
 function throughPortal(player, move) {
   const { COMPONENT, SCRIPT } = Common;
   portalOverlay(player);
-  player.getMovementQueue().reset();
+  player.getMovementQueue().setBlockMovement(true).reset();
+  player.setTeleporting(true);
   Common.later(player, PORTAL_TELEPORT_TICKS, () => {
     move();
+    player.getMovementQueue().setBlockMovement(false).reset();
+    player.setTeleporting(false);
     player.getPacketSender().sendInterfaceScript(SCRIPT.overlayPortalRemove, [COMPONENT.portalBackground, COMPONENT.portalForeground, -1, -1]);
     Common.later(player, 1, () => player.getPacketSender().closeInterface(Common.ID.portalInterface));
   });

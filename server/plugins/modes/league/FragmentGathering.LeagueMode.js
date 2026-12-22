@@ -133,8 +133,12 @@ function gather(request) {
   const skills = player.getSkillManager();
   if (extra > 0 && request.xp > 0) skills.addExperiences(skill, (request.xp * extra) / amount);
   if (change?.xp > 0) skills.addExperiences(change.skill, change.xp * pieces);
-  // Burnt logs are lit logs to the other fragments (Hot On The Trail, Wiki).
-  if (change?.burnt) for (let piece = 0; piece < pieces; piece++) Common.api.emitCustomEvent("league:log-burnt", { player, itemId });
+  // Burnt logs are lit logs to the burn tasks and the other fragments (Hot On The Trail, Wiki).
+  if (change?.burnt) for (let piece = 0; piece < pieces; piece++) Common.api.emitCustomEvent("league:log-burnt", { player, itemId, tasks: true });
+  // Chef's Catch's fish count for the Cooking tasks (Wiki), as a cooked batch does.
+  if (change?.skill === core().Skill.COOKING) {
+    Common.api.emitCustomEvent("league:food-cooked", { player, itemId: change.itemId, amount: pieces, skill: change.skill, kind: "hotfoot" });
+  }
 }
 
 /** `storage:room`: with every resource of Personal Banker's skills banked, a full inventory keeps gathering. */

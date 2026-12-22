@@ -213,6 +213,15 @@
     }
   },
 
+  "_slotRewards": "Wiki Shattered_Relics_League, Tiers: the free fragment each slot brings, by slot number (the first slot's combat fragment is the class choice's). `name` a fragment, `tier` a combat fragment of that tier, `category` one whose Unidentified fragment item is that category's.",
+  "slotRewards": {
+    "2": { "name": "Smooth Criminal" },
+    "3": { "tier": 1 },
+    "4": { "category": "skilling" },
+    "5": { "tier": 2 },
+    "6": { "category": "skilling" },
+    "7": { "tier": 3 }
+  },
   "_fragmentXp": "Wiki /Fragments: \"Gaining any experience in any unlocked skill while the fragment is equipped will gain 1 XP, at a maximum of one per 4 ticks\"; a duplicate gives 500 XP even unequipped. Levels from client script 5789: 1 from 1 XP, 2 from 2,000, 3 from 8,000; a fragment stops at 8,000 and then leaves the drop pool (Wiki).",
   "fragmentXp": { "everyTicks": 4, "perGain": 1, "levels": [1, 2000, 8000], "duplicate": 500 },
 

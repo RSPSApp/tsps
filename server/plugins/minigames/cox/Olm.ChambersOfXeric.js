@@ -63,8 +63,8 @@
  *   ticks, the Fire NPCs at 4, all gone at 10. Dousing is the Fire NPC's own option (7558, op1
  *   "Douse", in the cache and all 8 captured douses): the player's spell plays from where they stand
  *   (ice rush, ice burst, water bolt and Humidify's 6294 + projectile 1669 are all seen), sound 1876
- *   60 cycles in, "You douse the flame." The loc goes a tick later, the NPC 2. No XP or inventory
- *   change in any of them.
+ *   60 cycles in beside the spell's own impact sound (its cast sound at once, to the raider only),
+ *   "You douse the flame." The loc goes a tick later, the NPC 2. No XP or inventory change in any.
  * - Falling crystals: every 2 ticks gfx 246 on the target and projectile 1352 from a tile beside,
  *   from height 1000; 2 ticks on gfx 1353, sound 3821. Bombs: projectile 1357, sound 3120 on landing,
  *   11 ticks to gfx 40, sound 1021; as many as raiders, sometimes one more (1 or 2 solo, 4 or 5 with
@@ -164,7 +164,7 @@ const EMPTY_GOURD = 20800;
 /** Wiki: the spells that douse, by their names in CombatSpells; autocast first when it is one. */
 const DOUSING_SPELLS = ["Water Surge", "Water Wave", "Water Blast", "Water Bolt", "Water Strike", "Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"];
 /** Humidify's level and runes (astral, 3 water, fire; its cache spell obj), which LunarSpells keeps to itself. */
-const HUMIDIFY = { LEVEL: 68, RUNES: [[9075, 1], [555, 3], [554, 1]], ANIMATION: 6294, PROJECTILE: 1669 };
+const HUMIDIFY = { LEVEL: 68, RUNES: [[9075, 1], [555, 3], [554, 1]], ANIMATION: 6294, PROJECTILE: 1669, SOUND: 3614 };
 const DOUSE_REACH = 10;
 /** The Fire's Douse is its op1 (cache). */
 const DOUSE_OP = 1;
@@ -946,7 +946,7 @@ class OlmRoom extends Raid.Room {
    * captures: no XP or inventory change), or failing that a vessel of water (Wiki) is used.
    */
   douse(player, fire, vessel = null) {
-    const { Animation, Projectile } = Shared.core();
+    const { Animation, MagicCombatMethod, Projectile } = Shared.core();
     const tile = fire.getLocation();
     const spell = vessel ? null : this.dousingSpell(player);
     const humidify = !vessel && !spell && this.canHumidify(player);
@@ -961,17 +961,23 @@ class OlmRoom extends Raid.Room {
       return;
     }
     player.setPositionToFace(tile);
+    Shared.areaSound(this.viewers(), 1876, tile, { delay: 60 });
     if (spell) {
       spell.startCast(player, fire);
+      // rsprox 3389 tick 5024, 3282 tick 7286, 3285 tick 16864: the cast to its caster, the impact at the flame.
+      const castSound = MagicCombatMethod.castSoundFor(spell);
+      if (castSound) Shared.sound(player, castSound.getId());
+      const impactSound = MagicCombatMethod.impactSoundFor(spell);
+      if (impactSound) Shared.areaSound(this.viewers(), impactSound.getId(), tile, { delay: 60 });
       const impact = spell.endGraphic?.()?.getId?.();
       if (impact) Shared.graphicAt(this.viewers(), impact, tile, { delay: 60 });
     } else if (humidify) {
       player.performAnimation(new Animation(HUMIDIFY.ANIMATION));
       new Projectile(player.getLocation(), tile, null, HUMIDIFY.PROJECTILE, 0, 60, 2.5, 0, this.map).withAngle(0).withProgress(32).sendProjectile();
+      Shared.sound(player, HUMIDIFY.SOUND); // 820 ticks 6345, 6426, 8794 and 9093
     } else {
       this.useVessel(player, item);
     }
-    Shared.areaSound(this.viewers(), 1876, tile, { delay: 60 });
     this.extinguish(player, fire);
   }
 

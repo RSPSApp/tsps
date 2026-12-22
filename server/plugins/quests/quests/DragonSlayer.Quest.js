@@ -223,6 +223,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const ORACLE_LID_STEPS = new Set(["kMeD2O", "a4P9BG", "BHT54J", MAP_CHESTS.oracle.lidLast]);
   const CRASH_LANDING = { x: 2849, y: 3238 };
   const CLIMB_WALL_SOUND = 2453;
+  const SHIP_REPAIR_SOUND = 938;
   const HEAD_CUT_SOUND = 3744, HEAD_OFF_SOUND = 3745, SILENCE_TRACK = 147;
   const HEAD_CUT_WALK_TICKS = 3, HEAD_CUT_WALK_MAX_TILES = 10;
   /** The lair's west edge (east of the low wall) and Elvarg's footprint (cache size 4). */
@@ -833,15 +834,27 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
 
     if (npcId === WORMBRAIN_NPC_ID && stepId === "I8YYjs") {
-      if (hasItem(player, ITEM.coins, 10000) && !ownsMapPiece(player, ITEM.mapWormbrain)) {
-        const inventory = player.getInventory();
-        if (inventory.isFull() && inventory.getAmount(ITEM.coins) > 10000) {
-          player.sendMessage("You need a free inventory slot for the map piece."); event.handled = true; event.end = true; return;
-        }
-        inventory.deleteNumber(ITEM.coins, 10000);
-        if (!giveItem(player, ITEM.mapWormbrain)) { inventory.adds(ITEM.coins, 10000); event.handled = true; event.end = true; }
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19583: payment and map arrive
+      // with objectbox 193. Continue at t19586 leads to Wormbrain's thanks.
+      const inventory = player.getInventory();
+      const coins = inventory.getAmount(ITEM.coins);
+      if (coins < 10000 || ownsMapPiece(player, ITEM.mapWormbrain)) {
+        event.end = true;
+        return;
       }
-      return; // leave the transcript's own message to play
+      if (inventory.isFull() && coins > 10000) {
+        player.sendMessage("You need a free inventory slot for the map piece.");
+        event.end = true;
+        return;
+      }
+      inventory.deleteNumber(ITEM.coins, 10000);
+      if (!giveItem(player, ITEM.mapWormbrain)) {
+        inventory.adds(ITEM.coins, 10000);
+        event.end = true;
+        return;
+      }
+      event.box = { items: [ITEM.mapWormbrain] };
+      return;
     }
 
     if (handleMapChestStep(event)) return;
@@ -1710,7 +1723,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!hasItem(player, ITEM.hammer)) { player.sendMessage("You need a hammer to attach the plank with."); return; }
     if (actions.has(player)) return;
     const token = {}; actions.set(player, token);
+    // Rev 243 ad3d17b3, ticks 19697, 19702 and 19708. The message follows two ticks later.
     player.performAnimation(new Animation(3676));
+    player.getPacketSender().sendSoundEffect(SHIP_REPAIR_SOUND, 1, 0);
     player.getMovementQueue().reset().setBlockMovement(true);
     later(token, 2, () => {
       if (actions.get(player) !== token) return;
@@ -1721,8 +1736,8 @@ module.exports = function registerDragonSlayerQuest(api) {
       const next = stage === STAGE_BOUGHT_SHIP ? STAGE_REPAIR_1 : stage === STAGE_REPAIR_1 ? STAGE_REPAIR_2 : STAGE_REPAIR_3;
       quest.setStage(player, next); syncState({player});
       const text = next === STAGE_REPAIR_3
-        ? "You nail a final plank over the hole. You have successfully patched the hole in the ship."
-        : `You nail a plank over the hole, but you still need ${next === STAGE_REPAIR_1 ? "more planks" : "one more plank"} to close the hole completely.`;
+        ? "You nail a final plank over the hole. You have successfully patched<br>the hole in the ship."
+        : `You nail a plank over the hole, but you still need ${next === STAGE_REPAIR_1 ? "more planks" : "one more plank"} to<br>close the hole completely.`;
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
     });
   }

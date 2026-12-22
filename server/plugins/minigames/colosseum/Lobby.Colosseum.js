@@ -54,12 +54,16 @@ function goUp(event) {
  * Into the arena. A league character carrying the Varlamore echo orb is asked first ("echo-boss:entry"); No (or an Echo's
  * own Yes, which brings its `echoToken`) goes on to `enter`.
  */
-function enterArena(player, { echoToken = null, asked = false } = {}) {
-  if (Run.runOf(player)) return;
+function entryRefused(player) {
   // `colosseum:enter` { player, refused }: asked on the warning's "Yes" too (Deadman: the skulled).
   const request = { player, refused: false };
   Shared.api().emitCustomEvent("colosseum:enter", request);
-  if (request.refused) return;
+  return request.refused;
+}
+
+function enterArena(player, { echoToken = null, asked = false } = {}) {
+  if (Run.runOf(player)) return;
+  if (entryRefused(player)) return;
   if (!echoToken && !asked) {
     const entry = { player, boss: "sol-heredit", enter: () => enterArena(player, { asked: true }), handled: false };
     Shared.api().emitCustomEvent("echo-boss:entry", entry);
@@ -79,6 +83,7 @@ function confirmEntry(player) {
   Shared.options(player, "Are you sure you wish to enter the Fortis Colosseum?",
     "Yes, I understand the risks.", () => enterArena(player),
     "Yes, and don't ask again.", () => {
+      if (entryRefused(player)) return; // a refused answer changes nothing
       player.setAttribute(Shared.ATTR.NO_WARNING, true);
       enterArena(player);
     },

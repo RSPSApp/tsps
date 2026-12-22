@@ -135,6 +135,7 @@ function descend(player) {
 }
 
 function stopWarning(player) {
+  if (diveRefused(player)) return;
   player.setAttribute(NO_DIVE_WARNING_ATTRIBUTE, true);
   player.sendMessage(NO_WARNING_MESSAGE);
   descend(player);

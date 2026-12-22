@@ -721,6 +721,91 @@ test("a kill that is settled after the limit still pays: on the floor, and the p
   ticks(1);
 });
 
+/** Boss and minigame areas with a logout spot of their own: [name, start, the way in, what a retrieval service holds]. */
+const boss = (file) => require(`../plugins/bosses/${file}`);
+const AREAS = [
+  ["Skotizo", [1662, 10049, 0], (p) => boss("skotizo/Lair.Skotizo").arrive(p)],
+  ["Vardorvis", [1116, 3431, 0], (p) => boss("vardorvis/Site.Vardorvis").enterQuest(p)],
+  ["Phantom Muspah", [2909, 10319, 0], (p) => boss("phantommuspah/Lair.PhantomMuspah").enter(p)],
+  ["Mad Angel", [2539, 2216, 0], (p) => { const C = boss("madangel/Instance.MadAngel"); C.enter(C.open(p)); }],
+  ["the Shellbane gryphon", [3176, 2476, 0], (p) => boss("shellbane/Cave.ShellbaneGryphon").goIn(p)],
+  ["Tempoross", [3137, 2840, 0], (p) => new (require("../plugins/minigames/tempoross/Cove.Tempoross").Cove)().arrive(p, 0)],
+  ["Elvarg", [2848, 9636, 0], (p) => PM.emitCustomEvent("elvarg:enter", { player: p, handled: false })],
+  ["Nex", [2905, 5203, 0], (p) => {
+    const Nex = boss("nex/Instance.Nex");
+    const instance = new Nex.Instance(p);
+    Nex.instances.set(p, instance);
+    instance.addPlayer(p);
+    instance.area.enter(p);
+    p.moveTo(instance.tile(boss("nex/Common.Nex").data.chamber.entry));
+  }, (p) => p.getAttribute("nex:reclaim")],
+  ["the Alchemical Hydra", [1354, 10259, 0], (p) => boss("alchemicalhydra/Lair.AlchemicalHydra").enterLair(p),
+    (p) => boss("alchemicalhydra/Retrieval.AlchemicalHydra").held(p)?.items],
+  ["the Grotesque Guardians", [3426, 3541, 2], (p) => boss("grotesqueguardians/Roof.GrotesqueGuardians").goUp(p),
+    (p) => boss("grotesqueguardians/Retrieval.GrotesqueGuardians").held(p)?.items],
+];
+const tileOf = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+
+/** Goes into an area by its own code, the load carried. */
+function enterArea(start, goIn) {
+  const client = enter("open");
+  const { player } = client;
+  core.RegionManager.loadMapFiles(start[0], start[1], true);
+  player.moveTo(new core.Location(...start));
+  World.process();
+  goIn(player);
+  for (let i = 0; i < 40 && !player.getPrivateArea(); i++) World.process();
+  assert.ok(player.getPrivateArea(), "inside");
+  World.process();
+  return client;
+}
+
+for (const [name, start, goIn, held] of AREAS) {
+  test(`${name}: a death ends the same way with the connection lost as with it up`, async () => {
+    const die = (first) => {
+      const client = enterArea(start, goIn);
+      if (first) client.player.setAttribute("gravestones:met-death", null);
+      client.player.setHitpoints(0);
+      World.process();
+      return client;
+    };
+    const outcome = (player) => ({ tile: tileOf(player), hitpoints: player.getHitpoints(), carried: player.getInventory().getValidItems().length,
+      grave: player.getAttribute("gravestones:grave")?.items.length ?? null, held: JSON.stringify(held?.(player) ?? null) });
+
+    const up = die();
+    ticks(DEATH_TICKS);
+    assert.equal(up.player.isFinishingDeath(), false);
+    const expected = outcome(up.player);
+    up.socket.close();
+    ticks(2);
+
+    for (const first of held ? [false] : [false, true]) {
+      const lost = die(first);
+      lost.socket.close();
+      ticks(DEATH_TICKS);
+      assert.equal(online(lost), false, "gone as the death ends");
+      await saved();
+      const back = login(lost.name);
+      // A first death ends in Death's Office, which has a logout spot of its own and takes them back in at the login.
+      const tile = first ? require("../plugins/areas/deathsoffice/Common.DeathsOffice").DATA.loginArrival : expected.tile;
+      assert.deepEqual({ ...outcome(back.player), tile: tileOf(lost.player) }, { ...expected, tile: [...tile, 0].slice(0, 3) }, first ? "a first death" : "a later one");
+      if (!first) assert.deepEqual(tileOf(back.player), expected.tile, "and at the login");
+      back.socket.close();
+      World.process();
+    }
+
+    const alive = enterArea(start, goIn);
+    alive.socket.close();
+    for (let i = 0; i < 20 && online(alive); i++) World.process();
+    await saved();
+    const again = login(alive.name);
+    assert.notDeepEqual(tileOf(again.player), expected.tile, "alive, still the area's own logout spot");
+    assert.equal(again.player.getInventory().getValidItems().length > 0, true);
+    again.socket.close();
+    World.process();
+  });
+}
+
 // Last: the server is shut down after it.
 test("a shutdown saves a dying player's items as they are", async (t) => {
   const clients = [];

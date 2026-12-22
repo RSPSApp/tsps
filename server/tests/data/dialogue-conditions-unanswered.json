@@ -43,13 +43,6 @@
    "scene": {
     "If the player has at least one free inventory space:": 1,
     "If the player has no free inventory spaces:": 1
-   },
-   "quest": {
-    "If the player has not joined the Edgeville Monastery order:": 1
-   },
-   "skill": {
-    "If the player does not have 31 prayer:": 1,
-    "If the player has 31 prayer:": 1
    }
   },
   "Abigaila": {

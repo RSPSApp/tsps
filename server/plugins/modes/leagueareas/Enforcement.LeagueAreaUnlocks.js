@@ -22,6 +22,9 @@ const respawning = new WeakSet();
 /** Players being moved by this unit: the move's own map-square event is not a new crossing. */
 const correcting = new WeakSet();
 
+/** The Kharidian Desert, in the areas' numbering. */
+const DESERT = 6;
+
 function home(type, player) {
   const { WorldDefinition, Location } = Common.core;
   const spawn = WorldDefinition.WORLD_SPAWN;
@@ -72,6 +75,20 @@ function locationChanged(event) {
   const type = Common.leagueOf(player);
   if (type === null || !Regions.hasTileDetail(type, location.getX(), location.getY())) return;
   mapSquareChanged(event);
+}
+
+/**
+ * `spell:teleport-cast`: Wiki (Demonic Pacts League changes): "Casting Paddewwa Teleport spell in the desert will now
+ * complete the task, without actually teleporting the player." (Its landing is in Misthalin, never open.)
+ */
+function teleportCast(event) {
+  const { player, name, destination } = event;
+  if (name !== "paddewwa teleport") return;
+  if (Common.leagueOf(player) !== 6 || Regions.isOpenAt(6, player, destination)) return;
+  const at = player.getLocation();
+  if (Regions.areaAt(6, at.getX(), at.getY()) !== DESERT) return;
+  event.handled = true;
+  Common.api.emitCustomEvent("league:complete-task", { player, id: "cast-paddewwa-teleport" });
 }
 
 function canTeleport(event) {
@@ -146,6 +163,7 @@ module.exports = function attach(api) {
   api.onPlayerMapSquareChange(mapSquareChanged);
   api.onPlayerLocationChange(locationChanged);
   api.onCanTeleport(canTeleport);
+  api.onCustomEvent("spell:teleport-cast", teleportCast);
   api.onPlayerDeath(died);
   api.onCustomEvent("player:respawn", respawn);
   api.onCustomEvent("league:respawn-tile", respawnTile);

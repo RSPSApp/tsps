@@ -53,7 +53,7 @@ const CLOSING_FADE_TICKS = 4;
 const CLOSING_MOVE_TICKS = 3;
 const CAMERA_OPENING = { rate: 232, rate2: 232 };
 const CAMERA_PAN = { rate: 1, rate2: 1 };
-const CAMERA_TURN = { rate: 1, rate2: 2 };
+const CAMERA_TURN = { rate: 2, rate2: 2 }; // the look alone; the move beside it is a CAMERA_PAN
 
 module.exports = function createTreatyScene(api, complete) {
   const { ActionDialogue, Animation, DialogueChainBuilder, ForceMovement, GameObject, Location,
@@ -248,7 +248,7 @@ module.exports = function createTreatyScene(api, complete) {
     } else if (text.includes("Lumbridge is in your debt")) {
       event.before = () => {
         Scenes.face(scene.duke, PLAYER_WITNESS);
-        Scenes.camera(player, [3213, 3222, 300], [3206, 3223, 100], CAMERA_TURN);
+        Scenes.camera(player, [3213, 3222, 300], [3206, 3223, 100], CAMERA_PAN, CAMERA_TURN);
       };
     } else if (text.startsWith("I too thank you")) {
       event.before = () => walkActor(scene, scene.urTag, UR_TAG_THANKS);

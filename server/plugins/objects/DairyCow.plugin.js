@@ -62,7 +62,6 @@ function milkCow(event) {
   const from = player.getLocation().clone();
   const token = {};
   milking.set(player, token);
-  player.performAnimation(MILKING_ANIMATION);
   TaskManager.submit(new pluginApi.core.CountdownTask(player, MILK_TICKS, () => {
     if (milking.get(player) !== token) return;
     milking.delete(player);
@@ -70,7 +69,8 @@ function milkCow(event) {
         !player.getInventory().containsNumber(ItemIdentifiers.BUCKET)) return;
     player.getInventory().deleteNumber(ItemIdentifiers.BUCKET, 1);
     player.getInventory().adds(ItemIdentifiers.BUCKET_OF_MILK, 1);
-    player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    // Live animates on the fill tick, not on the click (rsprox 3179 t11866, 1718 t2211).
+    player.performAnimation(MILKING_ANIMATION);
     Sounds.sendSoundEffect(player, MILK_SOUND, 1, 0, 0);
     // rsprox: a spam line (10 recordings).
     player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");

@@ -174,12 +174,14 @@ test('milking a bucket takes two ticks with sound 372, with or without a cowbell
     onObjectInteraction: (name, actions) => { handlers[name] = actions; }, onItemOnObject: noop, emitCustomEvent: name => emitted.push(name),
   });
   for (const amuletId of [0, I.COWBELL_AMULET, I.COWBELL_AMULET_2]) {
-    const s = scene(); s.p.performAnimation = noop; s.p.isRegistered = () => true;
+    const s = scene(); const anims = []; s.p.performAnimation = a => anims.push(a.getId()); s.p.isRegistered = () => true;
     s.counts.set(I.BUCKET, 1);
     s.equipment[core.Equipment.AMULET_SLOT] = new core.Item(amuletId, 1);
     handlers['Dairy cow'].Milk({ player: s.p });
     assert.equal(s.counts.get(I.BUCKET), 1, 'milk is not granted at click time');
+    assert.deepEqual(anims, [], 'no animation on the click');
     const task = tasks.at(-1); assert.equal(task.getDelay(), 2); task.execute();
+    assert.deepEqual(anims, [2305], 'the milking animation plays on the fill tick');
     assert.deepEqual(s.sounds.map(([id]) => id), [372]);
     assert.equal(s.counts.get(I.BUCKET), 0); assert.equal(s.counts.get(I.BUCKET_OF_MILK), 1);
     assert.equal(s.messages.at(-1), 'spam: You milk the cow.', 'a spam line (rsprox)');

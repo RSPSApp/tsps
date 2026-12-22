@@ -42,6 +42,9 @@ const SHARED = {
 /** Shards ground per pestle use, and dust per potion (Wiki). */
 const DUST_PER_POTION = 10;
 
+/** Shards from grinding one spare weapon component (Wiki, Crystal shards (The Gauntlet)). */
+const SHARDS_PER_COMPONENT = 80;
+
 /** Armour: per piece and tier, the resources (ore, bark and linum each) and shards. */
 const ARMOUR_COST = {
   helm: [{ each: 1, shards: 50, xp: 20 }, { each: 1, shards: 50, xp: 30 }, { each: 2, shards: 100, xp: 40 }],
@@ -109,4 +112,4 @@ function allItemIds() {
   return ids;
 }
 
-module.exports = { MODES, SHARED, DUST_PER_POTION, ARMOUR_COST, itemsFor, bowlRecipes, allItemIds };
+module.exports = { MODES, SHARED, DUST_PER_POTION, SHARDS_PER_COMPONENT, WEAPON_COMPONENT, ARMOUR_COST, itemsFor, bowlRecipes, allItemIds };

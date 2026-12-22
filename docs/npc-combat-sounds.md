@@ -8,7 +8,7 @@ An NPC makes three sounds in a fight. Live sends each as a **private synth** (a 
 | The NPC starts an attack | the player it attacks | `Combat`, right after the combat method's `start` |
 | The NPC dies | every player who damaged it | `NPCDeathTask` |
 
-`NpcCombatSounds` (`server/src/main/typescript/elvarg/game/definition/NpcCombatSounds.ts`) plays them from `server/data/definitions/npc-combat-sounds.json`: `npcs[id]` has `hit`, `attack` and `death`, each a list of `[sound, delay]`; one is picked at random per event. A death sound in the definition itself (`npc-combat-defs.json` `sounds.death`) wins over the captured one. So a placeholder there hides a recorded sound: 512 is a human man's scream, so give it to human men only (the Ravagers 1705 and 1706 still have it, as no recording of their death sound was found).
+`NpcCombatSounds` (`server/src/main/typescript/elvarg/game/definition/NpcCombatSounds.ts`) plays them from `server/data/definitions/npc-combat-sounds.json`: `npcs[id]` has `hit`, `attack` and `death`, each a list of `[sound, delay]`; one is picked at random per event. A death sound in the definition itself (`npc-combat-defs.json` `sounds.death`) wins over the captured one. So a placeholder there hides a recorded sound: 512 is a human man's scream, so give it to human men only. Women die with 505, also where they share a man's name (the guards 11914 to 11916 and the farmers 11918 to 11920).
 
 The NPC attack and death sounds used to go out as area sounds of range 0, which the client drops, so they were silent; they now reach the player.
 

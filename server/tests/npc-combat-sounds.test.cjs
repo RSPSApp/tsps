@@ -184,8 +184,9 @@ test("monsters die with their own recorded sound, not the human scream 512 (#474
     NpcCombatSounds.death({ getCurrentDefinition: () => NpcDefinition.forId(id) }, [p]);
     return p.sent;
   };
-  // 512 is a human man's. Ravagers (1705, 1706) have no recorded death sound yet.
-  const men = ['Man', 'Farmer', 'Guard', 'Melzar the Mad', 'Gadderanks', 'Weaponsmaster', 'Ravager'];
+  // 512 is a human man's. The women among the guards and farmers share the men's names, so they go by id.
+  const men = ['Man', 'Farmer', 'Guard', 'Melzar the Mad', 'Gadderanks', 'Weaponsmaster'];
+  const women = [11914, 11915, 11916, 11918, 11919, 11920];
   for (const [id, def] of Object.entries(combatDefs)) {
     if (def.sounds?.death === 512) assert.ok(men.includes(def.name), `${id} ${def.name} must not scream`);
   }
@@ -207,6 +208,8 @@ test("monsters die with their own recorded sound, not the human scream 512 (#474
   }
   assert.equal(seen.size, Object.keys(byAnimation).length);
 
-  for (const id of [11914, 11915, 11916]) assert.deepEqual(died(id), [[505, 0, 0]], `female guard ${id}`);
-  for (const id of [3106, 11911, 11912, 11913, 11917, 823]) assert.deepEqual(died(id), [[512, 0, 0]], `human ${id}`);
+  for (const id of women) assert.deepEqual(died(id), [[505, 0, 0]], `woman ${id}`);
+  // rsprox 0ced99abe6c245cab031e622b7e68db4 ticks 357 (1705) and 3332 (1706): 715 on the dying Ravager's tile.
+  for (const id of [1705, 1706]) assert.deepEqual(died(id), [[715, 0, 0]], `Ravager ${id}`);
+  for (const id of [3106, 3114, 11911, 11912, 11913, 11917, 11921, 823]) assert.deepEqual(died(id), [[512, 0, 0]], `human ${id}`);
 });

@@ -93,6 +93,16 @@ function dialogueAction(event) {
     handOver(event.player);
     return;
   }
+  // The coins leave with the hand-over below, so the line before it does nothing on its own.
+  if (event.text === "(Player loses 2,277,000 coins.)") {
+    event.handled = true;
+    return;
+  }
+  if (event.text === "a max cape and max hood") {
+    event.handled = true;
+    if (!sellMaxCape(event.player)) event.end = true;
+    return;
+  }
   if (event.action !== "open_interface") return;
   const open = OPENS.find(([words]) => words.test(event.target))?.[1];
   if (!open) return;
@@ -107,6 +117,37 @@ function dialogueAction(event) {
   })(1));
 }
 
+/** Wiki (Transcript:The Sage): at a total level of 2,277 (every skill but Sailing, which leagues disable) she sells a max cape. */
+const MAX_TOTAL = 2277;
+const MAX_PRICE = 2277000;
+
+function leagueTotal(player) {
+  const { Skill } = Common.core;
+  const skills = player.getSkillManager();
+  return skills.getTotalLevel() - skills.getMaxLevel(Skill.SAILING);
+}
+
+/** The transcript's "(Player loses 2,277,000 coins.)" then "receives a max cape and max hood": one exchange. */
+function sellMaxCape(player) {
+  const { ItemIdentifiers } = Common.core;
+  const inventory = player.getInventory();
+  if (leagueTotal(player) < MAX_TOTAL || inventory.getFreeSlots() < 2 || inventory.getAmount(ItemIdentifiers.COINS) < MAX_PRICE) return false;
+  inventory.delete(ItemIdentifiers.COINS, MAX_PRICE);
+  inventory.adds(ItemIdentifiers.MAX_CAPE, 1);
+  inventory.adds(ItemIdentifiers.MAX_HOOD, 1);
+  return true;
+}
+
+function maxCapeCondition(player, text) {
+  const coins = () => player.getInventory().getAmount(Common.core.ItemIdentifiers.COINS) >= MAX_PRICE;
+  const room = () => player.getInventory().getFreeSlots() >= 2;
+  if (text === "If the player has a total level of 2,277:") return leagueTotal(player) >= MAX_TOTAL;
+  if (text === "If the player does not have at least two free inventory spaces:") return !room();
+  if (text === "If the player doesn't have at least 2,277,000 coins in their inventory:") return !coins();
+  if (text === "If the player has at least 2,277,000 coins in their inventory and at least two free inventory spaces:") return coins() && room();
+  return null;
+}
+
 function smashing(player, on) {
   const request = { player, on, enabled: false };
   Common.api.emitCustomEvent("vials:auto-smash", request);
@@ -119,7 +160,7 @@ function condition({ player, npcId, text }) {
   if (text === "If the player does have smashing vials enabled:") return smashing(player);
   // The box itself says when nothing fits.
   if (text === "If the player has insufficient inventory space:") return false;
-  return null;
+  return maxCapeCondition(player, text);
 }
 
 /** The Sage's "You will now / no longer smash vials" line is what turns it on or off. */

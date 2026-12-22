@@ -35327,7 +35327,8 @@
             "docs/metallic-dragon-specials.md",
             "docs/galvek.md",
             "server/plugins/quests/quests/Retrieval.DragonSlayerII.js",
-            "server/tests/quest-item-retrieval.test.cjs"
+            "server/tests/quest-item-retrieval.test.cjs",
+            "server/tests/alec-kincade-quest-start.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -35338,7 +35339,8 @@
             "2026-11-24, main 74609edfe: Hrafn's dialogue follows catspeak, including the Sphinx's permanent grant (https://github.com/RSPSApp/tsps/pull/6249); the Lithkren rowboat stays usable after the quest (https://github.com/RSPSApp/tsps/pull/6041); the Lithkren Vault barriers pass after the quest (https://github.com/RSPSApp/tsps/pull/5150). Verified by server/tests/fremennik-isles-ore-lines.test.cjs, server/tests/andras-boat.test.cjs and docs/ds2-barriers.md. All tasks were already done; no status change.",
             "2026-12-10, branch fix/metallic-dragon-specials: the post-quest Lithkren Vault adamant and rune dragons get their ranged, magic and special attacks: the adamant dragon's splitting poison bolt and Blood Forfeit, the rune dragon's chasing sparks (insulated boots cut them to 1-2) and Life Leech. Before this they only bit and breathed fire. Sources are the Wiki (Adamant dragon, Rune dragon) and rsprox recordings 579 and 1851. Verified by server/tests/metallic-dragon-specials.test.cjs; see docs/metallic-dragon-specials.md for the sources and limits (the poison hit is the same on every tile; the attack mix is the recordings' share while the player stood still). All tasks were already done; no status change.",
             "2026-12-20, branch fix/galvek-specials-8062 (Refs https://github.com/RSPSApp/tsps/issues/8062): three of Galvek's special attacks, shared by the quest fight and the Pool of Dreams rematch, are now seen and act as the Wiki says instead of being chat messages. The fireball is a lobbed projectile that kills on its tile and deals half beside it; the phase II hurricane drains every stat but Hitpoints by 2 and run energy by 40% and deals no damage; the phase III tsunami is a wall of Tsunami NPCs across the deck with one tile missing, crossing a tile a tick and hitting 70-120 off the gap. Sources: the Wiki (Galvek, Tsunami), cache gamevals for the ids, and recording 243/923997 for the wave speed and animations of A Kingdom Divided's waves that reuse them. Verified by server/tests/galvek-specials.test.cjs; see docs/galvek.md. Not done, for want of a source: the phase I fire bombs, the phase IV bind, his moves around the ship and Robert the Strong's special. All tasks were already done; no status change.",
-            "2026-12-21, feat/quest-item-retrieval: a death to Robert the Strong leaves its items in the Item Chest on Lunar Isle, and one in the assault or to Galvek leaves them with Torfinn, for 100,000 coins, instead of a grave (docs/gravestones.md). Verified by server/tests/quest-item-retrieval.test.cjs. Existing task statuses are unchanged."
+            "2026-12-21, feat/quest-item-retrieval: a death to Robert the Strong leaves its items in the Item Chest on Lunar Isle, and one in the assault or to Galvek leaves them with Torfinn, for 100,000 coins, instead of a grave (docs/gravestones.md). Verified by server/tests/quest-item-retrieval.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22: Alec Kincade starts the quest when the player says Yes. to his challenge, with the requirements checked again there. Verified by server/tests/alec-kincade-quest-start.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {

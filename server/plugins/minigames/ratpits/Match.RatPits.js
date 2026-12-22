@@ -276,6 +276,7 @@ function attach(pluginApi) {
     startFight: (session) => startFight(session),
   });
   Challenge.addBusyCheck((player) => sessions.has(player));
+  api.onCustomEvent("player:removing-now", callOff);
   Challenge.onAccepted((data) => startSession(data));
 }
 
@@ -298,6 +299,11 @@ function cancelForPlayer(player, notify = true) {
   if (!session) return false;
   if (session.phase === "fight" && session.escrowed) return forfeitSession(session, player);
   return cancelSession(session, player, { notify });
+}
+
+/** "player:removing-now": a fight under way has no result either; each has their own bet back. */
+function callOff({ player }) {
+  cancelSession(sessions.get(player), player);
 }
 
 function cancelAll(notify = false) {

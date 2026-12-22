@@ -1,3 +1,4 @@
+import type { PlayerPersistence } from "../entity/impl/player/persistence/PlayerPersistence";
 import { GameConstants } from "../GameConstants";
 import { ItemDefinition } from "../definition/ItemDefinition";
 import { ItemOnGroundManager } from "../entity/impl/grounditem/ItemOnGroundManager";
@@ -366,8 +367,7 @@ export class Trading {
                 // Reset attributes for both players...
                 this.resetAttributes();
                 interact_.getTrading().resetAttributes();
-                Trading.save(this.player);
-                Trading.save(interact_);
+                Trading.saveBoth(this.player, interact_);
                 this.player.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 interact_.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 // Send interface removal for both players...
@@ -527,12 +527,15 @@ export class Trading {
         }
     }
 
-    private static save(player: Player): void {
-        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return;
+    /** Both in one write where the backend can: a trade is stored for the two of them or for neither. */
+    private static saveBoth(...traders: Player[]): void {
+        const persistence = GameConstants.PLAYER_PERSISTENCE;
+        const players = traders.filter((player) => player.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true);
         try {
-            GameConstants.PLAYER_PERSISTENCE.save(player, "trade");
+            if (typeof persistence.saveTogether === "function") persistence.saveTogether(players, "trade");
+            else for (const player of players) (persistence as PlayerPersistence).save(player, "trade");
         } catch (err) {
-            console.error(`[trade] Failed to save ${player.getUsername()} after a trade`, err);
+            console.error(`[trade] Failed to save ${players.map((player) => player.getUsername()).join(" and ")} after a trade`, err);
         }
     }
 

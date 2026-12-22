@@ -2274,6 +2274,11 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     syncNpcs(player);
   }
 
+  /** The player's own NPCs leave with them; the next login places a new set. */
+  function handleLogout({ player }) {
+    for (const key of [...(tracked.get(player)?.keys() ?? [])]) remove(player, key);
+  }
+
   quest = registerQuest(api, {
     key: "writings_on_the_wall",
     name: "The Writing's on the Wall",
@@ -2334,6 +2339,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   api.onItemAction("Bloody knife", { Inspect: inspectKnife });
   api.onItemAction("Human head", { Inspect: inspectHead });
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(handleLogout);
 };
 
 /** Every tile the plugin moves a player to (z 0), so the test can check each against the map's collision. */

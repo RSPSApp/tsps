@@ -208,6 +208,15 @@ test("it takes the stance the target is weakest to and attacks every 4 ticks, hi
   assert.ok(player.target.hits.every((hit) => hit.getOrigin() === "thrall"));
 });
 
+test("at Kree'arra the stance is magic, whatever the defences say (29 November 2023 changes)", () => {
+  const player = fakePlayer();
+  itemActions.Summon({ player });
+  player.target = Object.assign(fakeNpc(1), { getDefinition: () => ({ getName: () => "Kree'arra" }) });
+  defence = { melee: 10, ranged: 100, magic: 100 };
+  step(player);
+  assert.equal(spawned[0].id, npcId("magic"));
+});
+
 test("the highest hit is 13, and a miss does nothing", () => {
   const player = fakePlayer();
   itemActions.Summon({ player });

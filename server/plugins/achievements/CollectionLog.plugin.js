@@ -108,10 +108,11 @@ function onLoot(event) {
 }
 
 function onObtain(request) {
-  const itemId = Data.logItemId(Number(request?.itemId));
+  if (!request?.player) return;
+  const { itemId } = Progress.slotFor(request.player, request.itemId);
   if (itemId == null) return;
   if (request.category && !Data.categoriesOf(itemId).some((category) => category.name === request.category)) return;
-  if (request.player) request.added = Progress.obtain(request.player, itemId, Number(request.amount ?? 1), request);
+  request.added = Progress.obtain(request.player, request.itemId, Number(request.amount ?? 1), request);
 }
 
 function isLoggedItem(request) {

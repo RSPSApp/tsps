@@ -50,6 +50,7 @@ function fixture({ awakened = false, quest = false } = {}) {
         getMovementQueue: () => movement,
         sendMessage(text) { messages.push(text); }, performAnimation() {}, performGraphicInSlot() {},
         getEquipment: () => ({ get: () => null, getItems: () => [] }),
+        getInventory: () => ({ getItems: () => [] }),
     };
     const queue = new HitQueue(player);
     queue.addPendingHit = hit => pending.push(hit);

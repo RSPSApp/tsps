@@ -104,9 +104,12 @@ class Lair {
     }
   }
 
-  /** After a kill, another Hydra comes back in this chamber (Wiki infobox: 43 ticks). */
+  /** After a kill, another Hydra comes back in this chamber: sooner on a league world (data.kill). */
   respawnLater() {
-    Common.later(Common.data.kill.respawnTicks, () => {
+    const { respawnTicks, leagueRespawnTicks } = Common.data.kill;
+    const timing = { npc: this.hydra, ticks: respawnTicks, leagueTicks: leagueRespawnTicks };
+    Common.api.emitCustomEvent("npc:respawn-ticks", timing);
+    Common.later(timing.ticks, () => {
       if (this.area.isDestroyed?.() === true || this.hydraAlive()) return;
       if (this.players().length === 0) return;
       this.spawnHydra();

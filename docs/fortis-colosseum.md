@@ -52,7 +52,7 @@ Rules marked "capture" were measured from RSProx recordings, by tick. Two sets:
 | `Loot.Colosseum.js` | The rewards chest's tables (from the Wiki) and the rolls. |
 | `Rewards.*` | The run's loot and Glory, and the rewards chest. |
 | `Scoreboard.Colosseum.js` | The lobby scoreboard, the waves/deaths/kills counters and the best run. |
-| `CombatAchievements.Colosseum.js` | The Colosseum's combat achievement checks. |
+| `CombatAchievements.Colosseum.js` | The Colosseum's combat achievement checks. See [Combat Achievements](#combat-achievements). |
 | `QuiverExchange.Colosseum.js` | Minimus's quiver exchange. |
 | `Commands.*` | Developer commands. |
 
@@ -496,6 +496,21 @@ The Wiki's two pages disagree with the recordings on the bees, in both direction
 - `NPC.WALK_THROUGH_ENTITIES_FLAG` (the warband, the orbs, swarms).
 - `Mobile.performGraphicInSlot(slot, graphic)`: several spotanims on one actor at once, each in its own slot (the Manticore's orbs). The update block already carried a slot list; the server now sends every slot. The client already decoded and drew them.
 - Per-NPC **enabled ops**: `NPC.setEnabledOps(mask)` and an `enabledOps` field on the NPC update view (an update-mask block of the server's own, 0x2, one byte after the mask). The gateway re-encodes it into the real 242 protocol's OPS block (mask 0x8000, one `g1Alt1` byte = raw-128), which RuneLite's menu honours (the post-win Minimus's Leave-only menu, a downed bee swarm's missing Attack); the web client only decodes it to keep the stream in step.
+
+## Combat Achievements
+
+The tasks with a rule of their own (`CombatAchievements.Colosseum.js`); none of them in an Echo run:
+
+- **Furball:** wave 4 cleared with no damage from the Manticore. A prayed orb does none, so any damage is
+  avoidable. It finishes just before the wave's line (1150 t12656, 3285 t10891). No recording has it fail.
+- **Denied:** wave 7 cleared without a heal from the Minotaur. The first heal sends "You have failed Denied: An enemy was
+  healed by the Minotaur." (1150 t13045, t13864, t22831, t23987). That a wave cleared before he comes counts is ours.
+- **I was here first!:** a claw's special attack takes a Jaguar Warrior's last hitpoints.
+- **Showboating:** a Fortis Salute facing north, east, south and west while Sol is below 10%, then his defeat. Each
+  one that counts says "The crowd to the north goes wild." in green, a diagonal nothing (Wiki, Showboating,
+  revision 14874258). The salute is allowed in combat then; other emotes stay refused. No recording has
+  one, so two things are ours: the player faces the nearest of the eight compass points, and a salute
+  above 10% is refused in combat like any emote.
 
 ## Developer commands
 

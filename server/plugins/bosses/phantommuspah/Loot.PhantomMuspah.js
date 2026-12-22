@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.PhantomMuspah");
 const Scoreboard = require("./Scoreboard.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const BOSS_NAME = "Phantom Muspah";
 
@@ -49,6 +50,9 @@ function onMuspahDeath({ npc, killer }) {
   player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
   player.getPacketSender().sendConfig(Common.data.kill.killCountVarp, kills);
   sendBossKillCount(player, `Your Phantom Muspah kill count is: <col=ff0000>${kills}</col>.`);
+  Achievements.judge(fight);
+  // Live tells the Muspah's tasks between the count and the duration (15 of 15 kills, e.g. rsprox 227/910663 tick 799).
+  Common.api.emitCustomEvent("combat-achievements:tell", { player });
   // From its appearance to this moment, five ticks into its death (captured: 108 ticks, 1:04.80).
   const ticks = Common.core.World.getProcessCycle() - fight.startCycle;
   const best = Common.count(player, Common.BEST_TICKS_ATTRIBUTE);
@@ -170,6 +174,9 @@ function openCache({ player, itemId }) {
   Common.api.emitCustomEvent("phantom-muspah:frozen-cache", { player, itemId: reward.itemId });
   inventory.adds(rewardId, reward.amount);
   inventory.refreshItems();
+  // Another cache, the ancient icon, a Venator shard and ancient essence have collection log slots. No recording shows a
+  // cache filling one for the first time; it follows the ore pack's (227/910574 tick 7697).
+  Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: reward.itemId, amount: reward.amount });
   return true;
 }
 

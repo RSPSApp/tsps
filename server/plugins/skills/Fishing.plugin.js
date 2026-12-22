@@ -913,17 +913,29 @@ function storageRoom(player, itemId) {
   return request.room;
 }
 
+/**
+ * A catch the player keeps, for the collection log: the big fish and Camdozaal's barronite handle. A chromium ingot
+ * from the Stranglewood does not fill its slot (Wiki: Chromium ingot).
+ */
+function logCatch(player, itemId, amount) {
+  if (amount > 0 && itemId !== ItemIds.CHROMIUM_INGOT) pluginApi?.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+}
+
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
 function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefined) {
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
   const bonusAmount = request.bonusAmount ?? 0;
-  if (amount === stored) return { credited: stored, bonusAmount };
+  if (amount === stored) {
+    logCatch(player, itemId, stored + bonusAmount);
+    return { credited: stored, bonusAmount };
+  }
   const inventory = player.getInventory();
   const item = new Item(itemId, amount - stored);
   const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
   inventory.addItem(item);
+  logCatch(player, itemId, stored + accepted + bonusAmount);
   return { credited: stored + accepted, bonusAmount };
 }
 

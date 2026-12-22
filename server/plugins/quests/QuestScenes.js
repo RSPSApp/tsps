@@ -26,8 +26,11 @@
  * as live's rebuild_region lays it out (Daddy's Home's lecture rooms): every ground chunk a copy of `filler`, then each
  * `[x, y, plane, sourceChunkX, sourceChunkY, sourcePlane]` of `chunks` at its slot. A layout has no one source, so its tiles
  * are offsets from the copy's south-west corner, as the capture's raw coordinates are from the instance's. `swap` replaces a
- * scene's copy with a new one, as a second rebuild_region does, without ending the scene. A logout, a death or a server stop inside it all come back to `exit`: a
- * factory given `recoveryAttribute` saves the exit while the scene plays and restores it at login.
+ * scene's copy with a new one, as a second rebuild_region does, without ending the scene. `plane: 1` copies that plane
+ * alone onto the copy's ground (The Fremennik Isles' cave), and tiles keep naming it by its source plane; it takes a square
+ * `size` and no `fill` or `layout`. A logout or a server stop inside a scene comes back to `exit`: a factory given
+ * `recoveryAttribute` saves the exit while the scene plays and restores it at login. A death inside it leaves its grave at
+ * `exit`, and the player respawns as after any death.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -162,13 +165,15 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   let QuestInstanceScene = null;
   // Built on first use, so a factory whose core has no instances (a test's stub) still works.
   const instanceScene = () => QuestInstanceScene ??= class extends sceneRules(TemplatedInstanceArea) {
-    constructor(owner, bounds, { sourceChunk: [chunkX, chunkY] = [0, 0], size, fill = false, layout = null }) {
+    constructor(owner, bounds, { sourceChunk: [chunkX, chunkY] = [0, 0], size, plane = null, fill = false, layout = null }) {
       super(...(layout ? layout.size : Array.isArray(size) ? size : [size, size]));
       this.owner = owner;
       this.bounds = bounds;
       this.sourceX = chunkX * 8;
       this.sourceY = chunkY * 8;
+      this.sourcePlane = plane ?? 0;
       this.layout = layout;
+      if (plane !== null && (layout || fill || Array.isArray(size))) throw new Error("A scene's `plane` takes a square size, without fill or layout.");
       if (layout) {
         // `layout`: live's rebuild_region grid, every ground chunk a filler copy and the rooms at their slots.
         const [width, height] = layout.size;
@@ -189,6 +194,10 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
         }
         return;
       }
+      if (plane !== null) {
+        this.copySquare(size, chunkX, chunkY, plane, 0, 0, 0, 0);
+        return;
+      }
       if (Array.isArray(size)) {
         // A block that isn't square (a Temple Trekking event): chunk by chunk.
         const [width, height] = size;
@@ -200,9 +209,10 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       for (let z = 0; z < PLANES; z++) this.copySquare(size, chunkX, chunkY, z, 0, 0, z, 0);
     }
     getName() { return `${scenes.get(this.owner)?.name ?? "quest"} scene`; }
-    sourceTile(x, y, z = 0) { return this.tile(x - this.sourceX, y - this.sourceY, z); }
+    /** `face` and `camera` have no plane to name, so theirs can lie under a copied one. */
+    sourceTile(x, y, z = 0) { return this.tile(x - this.sourceX, y - this.sourceY, Math.max(0, z - this.sourcePlane)); }
     toSource(location) {
-      return new Location(location.getX() - this.getBaseX() + this.sourceX, location.getY() - this.getBaseY() + this.sourceY, location.getZ());
+      return new Location(location.getX() - this.getBaseX() + this.sourceX, location.getY() - this.getBaseY() + this.sourceY, location.getZ() + this.sourcePlane);
     }
     inBounds(location) {
       const at = this.toSource(location);
@@ -352,7 +362,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   function newCopy(player, bounds, instance) {
     return new (instanceScene())(player, bounds, {
-      sourceChunk: instance.sourceChunk, size: instance.size ?? INSTANCE_CHUNKS, fill: instance.fill === true, layout: instance.layout ?? null,
+      sourceChunk: instance.sourceChunk, size: instance.size ?? INSTANCE_CHUNKS, plane: instance.plane ?? null, fill: instance.fill === true, layout: instance.layout ?? null,
     });
   }
 
@@ -387,7 +397,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
    */
   function actor(scene, id, [x, y, z = 0], faceTile, { wanderRadius = 0, direction } = {}) {
     const at = tileFor(scene, [x, y, z]);
-    const npc = api.spawnNpc({ id, x: at.getX(), y: at.getY(), z, owner: scene.owner, ownerOnly: true, wanderRadius, face: direction });
+    const npc = api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: at.getZ(), owner: scene.owner, ownerOnly: true, wanderRadius, face: direction });
     if (!npc) return null;
     npc.__skipDefaultRespawn = true;
     npc.__questSceneOwner = scene.owner;
@@ -425,8 +435,11 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     // Out of a copy before it goes: a logout is saved at the exit, otherwise the player stands on
     // the real tile their copy's tile stands for (a caller's own move comes after this).
     // A layout's offsets stand for no real tile; its caller moves the player out.
-    const from = copy?.contains(player.getLocation()) && !copy.layout ? copy.toSource(player.getLocation()) : null;
-    if (copy && logout && scene.exit) player.setLocation(new Location(...scene.exit));
+    const inside = copy?.contains(player.getLocation()) === true;
+    const from = inside && !copy.layout ? copy.toSource(player.getLocation()) : null;
+    // One already out of it is saved where they are: a death that ends after the connection was lost has respawned
+    // them on the tick they leave the world.
+    if (inside && logout && scene.exit) player.setLocation(new Location(...scene.exit));
     if (copy && recoveryAttribute) player.setAttribute(recoveryAttribute, null);
     scenes.delete(player);
     TaskManager.cancelTasks(scene);

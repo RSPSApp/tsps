@@ -133,16 +133,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   ];
   const GOBLIN_TRANSFORM_GRAPHIC = 2039;
   const GOBLIN_TRANSFORM_ANIMATION = 9286;
-  // lotg_goblin_to_player_goblin_anim..6, one for each type. Recorded: type 4 (rsprox 1694 tick 1923) and 2 (1702 tick
-  // 4784). Types 1, 3, 5 and 6 are inferred from the order of the ids and their names.
-  const HUMAN_AGAIN_GRAPHICS = [2042, 2043, 2044, 2045, 2046, 2047];
-  const HUMAN_AGAIN_ANIMATION = 9285;
-  const HUMAN_AGAIN_SOUND = 5323;
-  const HUMAN_AGAIN_SOUND_DELAY = 6;
-  const GIVING_UP_ANIMATION = 9312; // lotg_high_priest_giving_up
-  const GIVING_UP_SOUND = 5328;
-  /** How far from the beaten priest its first words still open. Ours. */
-  const GHOST_SPEAKS_DISTANCE = 15;
   const GOBLIN_TYPE_ATTRIBUTE = "land-of-the-goblins:goblin-type";
   const MIGRATION_ATTRIBUTE = "land-of-the-goblins:migration";
   const MIGRATION_VERSION = 3;
@@ -225,6 +215,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     NpcIdentifiers.REDEYES, // 11272
     NpcIdentifiers.STRONGBONES, // 11273
   ];
+  // lotg_goblin_to_player_goblin_anim..6, one for each type. Recorded: type 4 (rsprox 1694 tick 1923) and 2 (1702 tick
+  // 4784). Types 1, 3, 5 and 6 are inferred from the order of the ids and their names.
+  const HUMAN_AGAIN_GRAPHICS = [2042, 2043, 2044, 2045, 2046, 2047];
+  const HUMAN_AGAIN_ANIMATION = 9285;
+  const HUMAN_AGAIN_SOUND = 5323;
+  const HUMAN_AGAIN_SOUND_DELAY = 6;
+  const GIVING_UP_ANIMATION = 9312; // lotg_high_priest_giving_up
+  const GIVING_UP_SOUND = 5328;
+  /** How far from the beaten priest its first words still open. Ours. */
+  const GHOST_SPEAKS_DISTANCE = 15;
   const CRYPT_GHOST_NPC_IDS = [
     NpcIdentifiers.SNOTHEAD_2, // 11274
     NpcIdentifiers.SNAILFEET_2, // 11275
@@ -521,10 +521,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const guardPassMoves = new WeakMap();
   /** Potion showed the makeover interface but has not been confirmed. */
   const pendingGoblinPotion = new WeakMap();
-  /** High priests beaten and about to become their ghosts. */
-  const givingUp = new WeakSet();
   /** The 9-4-1 relay values while the player is using interface 738. */
   const machinePower = new WeakMap();
+  /** High priests beaten and about to become their ghosts. */
+  const givingUp = new WeakSet();
   /** Captured machine animation values 1/2 while the Yu'biusk cutscene plays. */
   const fairyRingAnimating = new WeakMap();
   const Scenes = createQuestScenes(api);

@@ -204,7 +204,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const RANDOM_STORY_STEP_IDS = new Set(["s6cYli", "nBzoOC"]);
   /** Juna's "You tell Juna some stories of your adventures." box, which the export lost. */
   const TELL_STORIES_STEP_ID = "0upJBS";
-  /** The quest's own copy of it is a statement box with its continue (1001964 tick 19414). */
+  /** The quest's own copy of it is a statement box (1001964 tick 19414), and so is hers (133b499a t25, 303ae327 t28, 8d970671 t26). */
   const QUEST_TELL_STORIES_STEP_ID = "zK1Z1j";
   const TELL_STORIES_MESSAGE = "You tell Juna some stories of your adventures.";
   const RANDOM_STORIES_VARIANT = "starting-off-random-stories";
@@ -810,6 +810,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       player.sendMessage(`You need at least ${MIN_QUEST_POINTS} Quest Points to start this quest.`);
       return;
     }
+    Juna.wake();
     const firstMeeting = stage === STAGE_NOT_STARTED && !Juna.introHeard(player);
     api.emitCustomEvent("npc-dialogue:start", { player, npcId: JUNA_NPC_ID, ...(firstMeeting ? { select: introduction } : {}) });
   }
@@ -834,7 +835,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   function handleStoryActions(event) {
     if (event.npcId !== JUNA_NPC_ID) return;
     if (event.stepId === TELL_STORIES_STEP_ID) {
-      event.player.sendMessage(TELL_STORIES_MESSAGE);
+      event.steps = [{ type: "message", id: QUEST_TELL_STORIES_STEP_ID, text: TELL_STORIES_MESSAGE }];
       event.handled = true;
       return;
     }

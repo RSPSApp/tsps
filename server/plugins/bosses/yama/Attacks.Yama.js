@@ -147,7 +147,7 @@ function cast(fight, style, element) {
   player.performGraphicInSlot(spec.impactSlot, Hits.graphic(spec.impact));
   const hit = Hits.strike(yama, player, style, rules.maxHit, spec.hitDelay, {
     penetration: rules.penetration.cast[phase], bonusPercent: wretchedPercent(fight),
-    guard: () => Glyphs.absorbs(fight, element),
+    guard: () => Glyphs.absorbs(fight, element), source: element,
   });
   maybePoison(fight, hit, spec.hitDelay);
 }
@@ -159,7 +159,7 @@ function swing(fight) {
   const { yama, player } = fight;
   animate(yama, attacks.melee.anim);
   const hit = Hits.strike(yama, player, "melee", rules.maxHit, attacks.melee.hitDelay, {
-    penetration: rules.penetration.melee[String(fight.phase)], bonusPercent: wretchedPercent(fight),
+    penetration: rules.penetration.melee[String(fight.phase)], bonusPercent: wretchedPercent(fight), source: "melee",
   });
   maybePoison(fight, hit, attacks.melee.hitDelay);
   return hit;
@@ -192,7 +192,7 @@ function fallingSpecial(fight, spec, element, onHit) {
       return;
     }
     const value = Hits.randomInt(spec.minHit ?? 0, spec.maxHit);
-    Hits.damage(player, value);
+    Hits.damage(player, value, { source: element });
     onHit?.(value);
   });
 }
@@ -244,7 +244,7 @@ function meteor(fight) {
     const band = spec.byDistance.find(([tiles]) => distance <= tiles);
     if (!band) return;
     const value = band[1] === "kill" ? player.getHitpoints() : band[1];
-    Hits.damage(player, value);
+    Hits.damage(player, value, { source: "fire" });
     fight.at(1, () => Hits.burn(fight, spec.burn));
   });
 }
@@ -268,7 +268,7 @@ function stomp(fight) {
       return;
     }
     const value = Hits.randomInt(0, spec.maxHit);
-    Hits.damage(player, value);
+    Hits.damage(player, value, { source: "shadow" });
     Hits.root(player, spec.rootTicks);
     Hits.drainPrayer(player, value * spec.prayerDrainShare);
   });

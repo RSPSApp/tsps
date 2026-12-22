@@ -198,6 +198,10 @@ function isIronman(player) {
 
 /** Why a player can't wait for a mode, or null. */
 function refusal(player, mode) {
+  // "minigame:closed" { player, minigame, closed }: a world mode may shut a minigame (the leagues' Last Man Standing).
+  const shut = { player, minigame: "last-man-standing", closed: false };
+  Common.api.emitCustomEvent("minigame:closed", shut);
+  if (shut.closed) return { line: "Last Man Standing is disabled on this world." };
   if (!Profile.tutorialDone(player)) return { box: Common.message("introNeeded") };
   if (!mode.ranked) return null;
   if (forfeitsToday(player) >= Common.data.forfeitsPerDay) return { line: Common.message("forfeited", { mode: mode.name }) };

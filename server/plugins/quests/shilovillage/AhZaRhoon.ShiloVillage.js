@@ -43,6 +43,8 @@ module.exports = function attachAhZaRhoon(api, sv) {
   /** Agility XP: the narrow gap (Wiki, Cave in; be4024c7 t1051) and the loose rocks (Wiki; 2 or 1 a drop, be4024c7 t1086, c01f812a t4358). */
   const GAP_XP = 1;
   const LOOSE_ROCKS_XP = 1.5;
+  /** Down the rope: 3 with the third line (be4024c7 t1008, 59a6ff70 t4075, c01f812a t4210, 0854cee5 t27076, 491323d8 t2922; Wiki, Fissure). */
+  const CLIMB_DOWN_XP = 3;
   /** The plaque: 5 Crafting XP (be4024c7 t1030), and the Wiki's level for a chisel (Strange looking stone). */
   const PLAQUE_XP = 5;
   const PLAQUE_LEVEL = 9;
@@ -360,7 +362,11 @@ module.exports = function attachAhZaRhoon(api, sv) {
       { wait: 1 }, { msg: CLIMB_DOWN_LINES[0] },
       { wait: 1 }, { msg: CLIMB_DOWN_LINES[1] }, { anim: PICK_UP },
       { wait: 1 }, { msg: CLIMB_DOWN_LINES[2] },
-      { run: () => sv.advance(player, STAGE.ENTERED_TEMPLE) },
+      // The XP is not an `xp` step: a logout part-way skips the stage, and would still pay that.
+      { run: () => {
+        sv.advance(player, STAGE.ENTERED_TEMPLE);
+        player.getSkillManager().addExperiences(Skill.AGILITY, CLIMB_DOWN_XP);
+      } },
       { tele: AH_ZA_RHOON_TILE },
     ]);
   }

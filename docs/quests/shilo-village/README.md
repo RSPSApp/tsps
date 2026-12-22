@@ -118,7 +118,12 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   and 5 Crafting XP (be4024c7 t1029-1030). The Wiki's 9 Crafting is needed; after the quest it is only "You notice
   nothing significant about this."
 - **XP.** The drops are whole points, so a fraction shows as the number above or below it. The bone beads drop 4 or 3
-  and the Beads of the Dead 3 or 4 (be4024c7 t1610, t1617; c01f812a t5573, t5581): 3.5 Crafting XP each. The narrow
+  and the Beads of the Dead 3 or 4 (be4024c7 t1610, t1617; c01f812a t5573, t5581): 3.5 Crafting XP each, the half
+  inferred. The bone key drops 4 (be4024c7 t1987, 59a6ff70 t5265, 491323d8 t4407, 961aabd8 t525), which rules 3 out, and
+  the Wiki's rounded 3 rules 4 out: 3.5 again, inferred from the other two. The climb down the fissure is 3 Agility XP
+  (all five: be4024c7 t1008, 59a6ff70 t4075, c01f812a t4210, 0854cee5 t27076, 491323d8 t2922; Wiki), a fall from the
+  bridge 1 (all five: be4024c7 t1478, t2656; f4b5faa8 t2208; c01f812a t4769, t5000). A logout part-way through the climb
+  or the fall lands the player at its end without the stage or the hits, and without that XP. The narrow
   gap is 1 Agility XP, the loose rocks 1.5 (2 at be4024c7 t1086, 1 at c01f812a t4358 and 491323d8 t3110) and the rocks
   in Rashiliyia's tomb 0.5 each way (0 then 1 at be4024c7 t2036, t2485; 1 then 0 at 491323d8 t4453, t4957). The
   recordings, by their first eight letters, all of normal worlds on rsprox.com:
@@ -132,9 +137,6 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 
 ## Recorded differences (Wiki values kept)
 
-- The bone key's 3 Crafting XP: all four recorded keys drop 4 (be4024c7 t1987, 59a6ff70 t5265, 491323d8 t4407,
-  961aabd8 t525), which 3 can't, but they fit 3.5 and 4 alike.
-- Cairn Isle's bridge fall pays 1 Agility XP and the climb down the fissure 3 (be4024c7 t1478, t1008); ours pay none.
 - Crafting the beads, the necklace and the bone key: the Wiki's 20 Crafting.
 
 ## Not covered

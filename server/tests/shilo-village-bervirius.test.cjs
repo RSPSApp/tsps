@@ -74,15 +74,19 @@ test("bridge: a run across its middle rolls once, a tick on; a success is the li
   assert.equal(lines(f).filter((line) => /keep your balance/.test(line)).length, 1);
 });
 
-test("bridge: a fall carries the player through the river to 2782,2971 and, 12 ticks on, the two lines and three hits of floor(HP / 10) (t3398-3410)", async (t) => {
+test("bridge: a fall carries the player through the river to 2782,2971 and, 12 ticks on, the two lines, three hits of floor(HP / 10) and 1 Agility XP (t3398-3410; XP be4024c7 t1478)", async (t) => {
   const f = h.actor(t, { at: [2782, BRIDGE_Y], stage: STAGE.LEFT_TEMPLE, levels: { HITPOINTS: 54 } });
   const damage = hits(f, t);
+  const before = h.xp(f, "AGILITY");
   t.mock.method(Math, "random", () => 0.999);
   runOverTheMiddle(f);
   h.tick(f);
   const fell = f.messages.find((m) => m.text === "You fall!");
   assert.ok(fell, JSON.stringify(f.messages));
-  h.ticks(f, 14);
+  h.ticks(f, 11);
+  assert.equal(h.xp(f, "AGILITY"), before, "no XP before the bank");
+  h.ticks(f, 3);
+  assert.equal(h.xp(f, "AGILITY") - before, 1);
   assert.deepEqual(h.at(f), [2782, 2971]);
   const ashore = f.messages.find((m) => m.text === "You just manage to drag your pitiful frame onto the river bank.");
   assert.ok(ashore && lines(f).includes("Though you nearly drowned in the river!"));
@@ -102,6 +106,35 @@ test("bridge: the fall's hits follow the current hitpoints, not the level (c01f8
     random.mock.restore();
     assert.deepEqual(damage, [each, each, each], `${current} HP`);
   }
+});
+
+test("bridge: a logout during the fall lands the player ashore with no hits and no XP", async (t) => {
+  const f = h.actor(t, { at: [2782, BRIDGE_Y], stage: STAGE.LEFT_TEMPLE, levels: { HITPOINTS: 54 } });
+  const damage = hits(f, t);
+  const before = h.xp(f, "AGILITY");
+  t.mock.method(Math, "random", () => 0.999);
+  runOverTheMiddle(f);
+  h.ticks(f, 3);
+  assert.ok(lines(f).includes("You fall!"), "control: falling");
+  f.player.onLogout();
+  h.ticks(f, 14);
+  assert.deepEqual(h.at(f), [2782, 2971]);
+  assert.deepEqual(damage, []);
+  assert.equal(h.xp(f, "AGILITY"), before);
+});
+
+test("bridge: a player moved away during the fall gets no hits and no XP", async (t) => {
+  const f = h.actor(t, { at: [2782, BRIDGE_Y], stage: STAGE.LEFT_TEMPLE, levels: { HITPOINTS: 54 } });
+  const damage = hits(f, t);
+  const before = h.xp(f, "AGILITY");
+  t.mock.method(Math, "random", () => 0.999);
+  runOverTheMiddle(f);
+  h.ticks(f, 3);
+  h.leave(f, true);
+  h.ticks(f, 14);
+  assert.deepEqual(h.at(f), [3222, 3218]);
+  assert.deepEqual(damage, []);
+  assert.equal(h.xp(f, "AGILITY"), before);
 });
 
 // ------------------------------------------------------------------ the crawl-way
@@ -227,7 +260,7 @@ test("bronze wire on the beads: the Beads of the Dead in the wire's slot, 3.5 Cr
   assert.equal(inv(low).getAmount(I().BEADS_OF_THE_DEAD), 0);
 });
 
-test("chisel on the bone shard: not before the lock is seen; after it, the key in the shard's slot, 3 Crafting XP (t4011; Wiki)", async (t) => {
+test("chisel on the bone shard: not before the lock is seen; after it, the key in the shard's slot, 3.5 Crafting XP, so 7 for two (t4011; 4 at be4024c7 t1987)", async (t) => {
   const f = h.actor(t, { at: [2766, 9366], stage: STAGE.ENTERED_BERVIRIUS, items: [I().CHISEL, I().BONE_SHARD] });
   await itemOnItem(f, I().CHISEL, I().BONE_SHARD);
   assert.ok(lines(f).some((line) => /not quite sure what to make/.test(line)), JSON.stringify(lines(f)));
@@ -236,11 +269,18 @@ test("chisel on the bone shard: not before the lock is seen; after it, the key i
   const sv = h.quest().state;
   sv.mechSet(f.player, sv.MECH.FOUND_BONE_DOOR, true);
   const shardSlot = slot(f, I().BONE_SHARD);
-  const before = xp(f, "CRAFTING");
+  const before = h.xp(f, "CRAFTING");
   await itemOnItem(f, I().CHISEL, I().BONE_SHARD);
   assert.equal(h.shown(f)?.who, "StatementDialogue");
   assert.equal(slot(f, I().BONE_KEY), shardSlot);
-  assert.equal(xp(f, "CRAFTING") - before, 3);
+  assert.equal(h.xp(f, "CRAFTING") - before, 3.5);
+
+  await h.continueLine(f);
+  await h.drop(f, I().BONE_KEY);
+  inv(f).add(new h.core.Item(I().BONE_SHARD, 1), false);
+  await itemOnItem(f, I().CHISEL, I().BONE_SHARD);
+  assert.equal(inv(f).getAmount(I().BONE_KEY), 1, "a second key");
+  assert.equal(h.xp(f, "CRAFTING") - before, 7);
 });
 
 // ------------------------------------------------------------------ the crystal

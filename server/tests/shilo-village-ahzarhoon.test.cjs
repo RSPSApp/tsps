@@ -299,21 +299,49 @@ test("the rope: 827 two ticks on, then the roped fissure, stage 6 and the rope's
   assert.ok(pickup && h.shown(f) && pickup.tick < f.tick, "827 before the box");
 });
 
-test("down the rope: the three lines a tick apart, 827 with the second, stage 7 in Ah Za Rhoon with the third (t2563-2566)", async (t) => {
+test("down the rope: the three lines a tick apart, 827 with the second, stage 7 in Ah Za Rhoon and 3 Agility XP with the third (t2563-2566; XP be4024c7 t1008; Wiki, Fissure)", async (t) => {
   const f = h.actor(t, { at: BY_THE_MOUND, stage: 6 });
   unit().placeFissure(f.player, ROPE_FISSURE);
   await h.clickObject(f, ROPE_FISSURE, MOUND_TILE, 2);
   assert.match(shownText(f), /would you like to climb down\?$/);
   await h.continueLine(f);
   assert.equal(h.shown(f).title, "Climb into the fissure?");
+  const before = h.xp(f, "AGILITY");
   await h.choose(f, "Yes, I'll give it a go!");
+  for (let i = 0; i < 5 && h.stage(f) === 6; i++) {
+    assert.equal(h.xp(f, "AGILITY"), before, "no XP on the way down");
+    h.tick(f);
+  }
+  assert.equal(h.xp(f, "AGILITY") - before, 3, "with the stage");
   h.ticks(f, 5);
+  assert.equal(h.xp(f, "AGILITY") - before, 3, "once");
   const lines = f.messages.filter((m) => /contort your body|small crack in the rock|lower yourself to the floor/.test(m.text));
   assert.deepEqual(lines.map((m) => m.tick - lines[0].tick), [0, 1, 2], JSON.stringify(f.messages));
   assert.equal(f.animations.find((a) => a.id === 827)?.tick, lines[1].tick);
   assert.deepEqual(h.at(f), IN_AH_ZA_RHOON);
   assert.equal(h.stage(f), 7);
 });
+
+for (const [name, leave, at] of [
+  ["a logout", (f) => f.player.onLogout(), IN_AH_ZA_RHOON],
+  ["a move by something else", (f) => h.leave(f, true), [3222, 3218]],
+]) {
+  test(`down the rope: ${name} part-way gives neither the stage nor XP`, async (t) => {
+    const f = h.actor(t, { at: BY_THE_MOUND, stage: 6 });
+    unit().placeFissure(f.player, ROPE_FISSURE);
+    await h.clickObject(f, ROPE_FISSURE, MOUND_TILE, 2);
+    await h.continueLine(f);
+    const before = h.xp(f, "AGILITY");
+    await h.choose(f, "Yes, I'll give it a go!");
+    h.tick(f);
+    assert.equal(h.stage(f), 6, "control: still climbing");
+    leave(f);
+    h.ticks(f, 5);
+    assert.deepEqual(h.at(f), at);
+    assert.equal(h.stage(f), 6);
+    assert.equal(h.xp(f, "AGILITY"), before);
+  });
+}
 
 test("loose rocks: the scroll on Yes's object box (t2644); searched again with it, the empty bookcase (t2648)", async (t) => {
   const f = h.actor(t, { at: [2886, 9318], stage: 7 });

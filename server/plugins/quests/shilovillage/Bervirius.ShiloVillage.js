@@ -47,6 +47,8 @@ module.exports = function attachBervirius(api, sv) {
    * floor(HP / 11).
    */
   const BRIDGE_HIT_DIVISOR = 10;
+  /** Agility XP for a fall, with its hits: 1 in all five recorded (be4024c7 t1478, t2656; f4b5faa8 t2208; c01f812a t4769, t5000). */
+  const BRIDGE_FALL_XP = 1;
 
   // --- Bervirius' tomb --------------------------------------------------------------------------
   const BERVIRIUS_TOMB_TILE = [2760, 9389, 0];
@@ -78,12 +80,14 @@ module.exports = function attachBervirius(api, sv) {
   /**
    * Wiki (Bone beads, Beads of the Dead, Bone key): 20 Crafting each. The beads and the necklace each drop 3 for one
    * player and 4 for another (4 then 3 at be4024c7 t1610, t1617; 3 then 4 at c01f812a t5573, t5581), so both pay a
-   * fraction between; the .5 is inferred. The Wiki's 3 and 4 are such drops. The key keeps the Wiki's 3.
+   * fraction between; the .5 is inferred. The Wiki's 3 and 4 are such drops. The key's four drops are all 4 (be4024c7
+   * t1987, 59a6ff70 t5265, 491323d8 t4407, 961aabd8 t525), which 3 can't be; the Wiki's 3 can't be a drop of 4. So it
+   * pays a fraction between too, and 3.5 is inferred from the other two.
    */
   const CRAFT_LEVEL = 20;
   const BEADS_XP = 3.5;
   const NECKLACE_XP = 3.5;
-  const KEY_XP = 3;
+  const KEY_XP = 3.5;
   /** Ours: the refusal for the beads and the necklace (the transcript words only the key's). */
   const CRAFT_REFUSAL = "You need a Crafting level of at least 20 to complete this task.";
   const BEADS_DONE_STEP = "TNglOw";
@@ -234,7 +238,7 @@ module.exports = function attachBervirius(api, sv) {
   /**
    * The fall (t3398-3410, relative ticks): 0 the line and the stumble sound; 1 a step into the river and
    * "Ahhhhhhhhhh!"; 2 "Choke!" and the splash; 3-12 carried down to 2782,2971 ("Gulp!" at 4, "Cough!" at 8);
-   * 12 the two lines, the three hits and "Gasp!".
+   * 12 the two lines, the three hits, "Gasp!" and the XP.
    */
   function fallIntoRiver(player) {
     const hit = Math.floor(player.getHitpoints() / BRIDGE_HIT_DIVISOR);
@@ -267,6 +271,8 @@ module.exports = function attachBervirius(api, sv) {
       { hit },
       { hit },
       { hit },
+      // Not an `xp` step: a logout part-way skips the hits, and would still pay that.
+      { run: () => player.getSkillManager().addExperiences(Skill.AGILITY, BRIDGE_FALL_XP) },
       { say: "Gasp!" },
     ], { busyVarbit: true });
   }

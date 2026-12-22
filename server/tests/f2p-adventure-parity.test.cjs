@@ -124,6 +124,33 @@ test('Dragon Slayer dialogue selection is read-only; challenge and purchase adva
   h.action(p,N.OZIACH,'0KEI_n');assert.equal(h.quest.getStage(p),3,'completion cannot bypass killing Elvarg');
 });
 
+test('Oracle recites two four-line verses and unlocks the riddle on the first reply', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 0);
+  const question = 'I seek a piece of the map to the island of Crandor.';
+  const first = "The map's behind a door below,<br>but entering is rather tough.<br>This is what you need to know:<br>You must use the following stuff.";
+  const second = "First, a drink used by a mage.<br>Next, some worm string, changed to sheet.<br>Then, a small crustacean cage.<br>Last, a bowl that's not seen heat.";
+  h.talk(p, N.ORACLE);
+  continueToMenu(h, p);
+  h.choose(p, question);
+  assert.equal(p.text, question);
+  assert.notEqual(p.varbits.get(1832), 1);
+  p.manager.advance();
+  assert.equal(p.attrs.get('dragon-slayer.oracle'), 2);
+  assert.equal(p.varbits.get(1832), 1);
+  const pageOne = p.text;
+  p.manager.advance();
+  assert.deepEqual([pageOne, p.text], [first, second]);
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'), [
+    ['sendInterfaceAnimation', (217 << 16) | 2, 588],
+    ['sendInterfaceAnimation', (231 << 16) | 2, 591],
+    ['sendInterfaceAnimation', (231 << 16) | 2, 591],
+  ]);
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    ['Parity|' + question, 'Oracle|' + first.replaceAll('<br>', ' '), 'Oracle|' + second.replaceAll('<br>', ' ')]);
+});
+
 test('Dragon Slayer deposits Oracle offerings individually and repairs ship only with a hammer and two-tick delay', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,3);p.attrs.set('dragon-slayer.oracle',2);
   const object={getLocation:()=>new core.Location(3050,9839,0)};
@@ -327,6 +354,48 @@ test("Dragon Slayer's Guildmaster offers the captured follow-up menus after each
   ask(BREATH, [MAP, SHIP, OKAY]);
   ask(MAP, [MELZAR, THALZAR, LOZAR]);
   ask(THALZAR, [MELZAR, LOZAR, SHIP, BREATH, OKAY]);
+});
+
+test('Duke Horacio uses the recorded shield dialogue and gives one shield before the warning', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  const lines = [
+    [231, 588, "Greetings. Welcome to my castle."],
+    [217, 567, "I seek a shield that will protect me from dragonbreath."],
+    [231, 555, "A knight going on a dragon quest, hmm? What dragon<br>do you intend to slay?"],
+    [217, 567, "Elvarg, the dragon of Crandor island!"],
+    [231, 596, "Elvarg? Are you sure?"],
+    [217, 567, "Yes!"],
+    [231, 588, "Well, you're braver than I!"],
+    [217, 554, "Why is everyone so scared of this dragon?"],
+    [231, 590, "Back in my father's day, Crandor was an important<br>city-state. Politically, it was as important as Falador or<br>Varrock and its ships traded with every port."],
+    [231, 590, "But, one day when I was little, all contact was lost. The<br>trading ships and the diplomatic envoys just stopped<br>coming."],
+    [231, 591, "I remember my father being very scared. He posted<br>lookouts on the roof to warn if the dragon was<br>approaching. All the city rulers were worried that<br>Elvarg would devastate the whole continent."],
+    [217, 554, "So, are you going to give me the shield or not?"],
+    [231, 589, "If you really think you're up to it then perhaps you<br>are the one who can kill this dragon."],
+    [231, 588, "Take care out there. If you kill it..."],
+    [231, 597, "If you kill it, for Saradomin's sake make sure it's really<br>dead!"],
+  ];
+  h.talk(p, N.DUKE_HORACIO);
+  for (const answer of [lines[1][2], lines[3][2], 'Yes', lines[11][2]]) {
+    continueToMenu(h, p);
+    h.choose(p, answer);
+  }
+  h.continueUntil(p, () => p.text.startsWith('If you really think'));
+  assert.ok(!p.items.get(I.ANTI_DRAGON_SHIELD));
+  p.manager.advance();
+  assert.equal(p.text, 'The Duke hands you a heavy orange shield.');
+  assert.equal(p.items.get(I.ANTI_DRAGON_SHIELD), 1);
+  p.manager.advance();
+  assert.equal(p.text, lines[13][2]);
+  p.manager.advance();
+  assert.equal(p.items.get(I.ANTI_DRAGON_SHIELD), 1);
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    lines.map(([group, seq]) => ['sendInterfaceAnimation', (group << 16) | 2, seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && (uid & 65535) === 6).map(row => row[2]),
+    lines.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => ((group === 217 ? 'Parity|' : 'Duke Horacio|') + text.replaceAll('<br>', ' ')).slice(0, 200)));
 });
 
 test('Dragon Slayer map pieces can be studied: their transcript line in an item box (rev242 ticks 2942-2948)', () => {
@@ -840,6 +909,39 @@ test('Wormbrain trades the map piece at the item box and thanks the player after
   assert.match(p.text, /Fank you very much/);
   assert.equal(p.items.get(I.COINS), 1);
   assert.equal(p.items.get(I.MAP_PART_2), 1);
+});
+
+test('Wormbrain uses the recorded expressions and line breaks for the map piece sale', () => {
+  // Rev 243, five normal-world captures, e.g. 654dcbf7 ticks 11176-11206.
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 0);
+  p.items.set(I.COINS, 10001);
+  const lines = [
+    [231, 614, "Whut you want?"],
+    [217, 588, "I believe you've got piece of a map that I need."],
+    [231, 555, "So? Why should I be giving it to you? What you do<br>for Wormbrain?"],
+    [217, 593, "I suppose I could pay you for the map piece. Say, 500<br>coins?"],
+    [231, 605, "Me not stoopid, it worth at least 10,000 coins!"],
+    [217, 588, "Alright then, 10,000 coins it is."],
+    [231, 606, "Fank you very much! Now me can bribe da guards,<br>hehehe."],
+  ];
+  h.talk(p, N.WORMBRAIN);
+  for (const option of [
+    "I believe you've got a piece of map that I need.",
+    "I suppose I could pay you for the map piece...",
+    "Alright then, 10,000 it is.",
+  ]) {
+    continueToMenu(h, p);
+    h.choose(p, option);
+  }
+  h.continueUntil(p, () => p.text.startsWith('Fank you'));
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    lines.map(([group, seq]) => ['sendInterfaceAnimation', (group << 16) | 2, seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && (uid & 65535) === 6).map(row => row[2]),
+    lines.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => (group === 217 ? 'Parity|' : 'Wormbrain|') + text.replaceAll('<br>', ' ')));
 });
 
 test('Wormbrain only shows a receipt when payment and delivery succeed', () => {

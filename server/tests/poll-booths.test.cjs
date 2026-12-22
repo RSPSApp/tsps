@@ -1,0 +1,120 @@
+// Run after `yarn build`: node --test tests/poll-booths.test.cjs
+//
+// Use on a poll booth opens the poll window (ballot, 928) with an empty Poll History, and its Close
+// closes it (docs/poll-booths.md). Real plugins, player and map; clicks go through the packet
+// listener and the native widget_action packet.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { after, before, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
+
+const BALLOT = 928;
+const FLOATER = (161 << 16) | 18;
+const POLL_ACCESS_LOCATION = 10066;
+const POLL_PLAYER_SHOULD_VOTE = 4337;
+const BOOTHS = [8720, 26813, 26814, 26815, 26816, 26817, 26818];
+const TUTORIAL_BOOTH = { id: 26815, x: 3119, y: 3121, z: 0 };
+
+let core;
+let playerIndex = 1950;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PluginManager.loadPluginSwitches = () => ({ switches: new Map() });
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PluginManager.getCoreApi();
+  ObjectDefinition.init();
+});
+
+after(() => setImmediate(() => process.exit()));
+
+function createPlayer(t, x = 3092, y = 3487) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(playerIndex++);
+  player.setUsername(`poll-booths-${playerIndex}`);
+  player.setRegistered(true);
+  player.needsPlacement = false;
+  player.setLocation(new core.Location(x, y, 0));
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  const sent = [];
+  const sender = player.getPacketSender();
+  for (const name of ["sendVarbit", "sendSubInterface", "sendClientScript", "sendMessage"]) {
+    const original = sender[name];
+    t.mock.method(sender, name, function (...args) { sent.push([name, ...args]); return original.apply(this, args); });
+  }
+  t.after(() => player.setRegistered(false));
+  return { player, connection, sent };
+}
+
+/** Use as ObjectActionPacketListener reports it: the definition is the form this player sees. */
+function use(player, { id, x, y, z }) {
+  const location = new core.Location(x, y, z);
+  const definition = ObjectDefinition.forPlayer(id, player);
+  assert.equal(definition?.getName(), "Poll booth");
+  assert.equal(definition.getInteractions()[0], "Use");
+  return PluginManager.emitObjectInteraction({
+    player, object: new core.GameObject(id, location, 10, 0, null), objectId: id, clickType: 1,
+    definition, location: { x, y, z }, handled: false,
+  });
+}
+
+function openedWindow() {
+  return [
+    ["sendVarbit", POLL_ACCESS_LOCATION, 1],
+    ["sendSubInterface", FLOATER, BALLOT, 1],
+    ["sendClientScript", 8324],
+    ["sendClientScript", 8325, new Date().getUTCFullYear(), 0, [], [], [], []],
+  ];
+}
+
+test("every colour of booth, in both its forms, opens the poll window on an empty history", (t) => {
+  for (const id of BOOTHS) {
+    for (const shouldVote of [0, 1]) {
+      const { player, sent } = createPlayer(t);
+      player.getPacketSender().sendVarbit(POLL_PLAYER_SHOULD_VOTE, shouldVote);
+      sent.length = 0;
+      assert.equal(use(player, { id, x: 3092, y: 3488, z: 0 }), true, `booth ${id}, varbit ${shouldVote}`);
+      assert.deepEqual(sent, openedWindow(), `booth ${id}, varbit ${shouldVote}`);
+    }
+  }
+});
+
+test("the window's Close button closes it, and the booth opens it again", async (t) => {
+  const { player, connection } = createPlayer(t);
+  const close = core.CacheDefinitions.getComponentId("ballot:close");
+  const isOpen = () => player.getPacketSender().isSubInterfaceOpen(BALLOT);
+  const booth = { id: 8720, x: 3092, y: 3488, z: 0 };
+  use(player, booth);
+  assert.equal(isOpen(), true);
+  await connection.dispatch([{
+    type: "widget_action", widgetId: close, groupId: close >>> 16, childId: close & 0xffff, slot: -1, buttonNum: 1,
+  }]);
+  connection.processTurnPackets();
+  assert.equal(isOpen(), false);
+  use(player, booth);
+  assert.equal(isOpen(), true);
+});
+
+test("Tutorial Island's booth never opens the poll window, before its step or at it", (t) => {
+  const step = require("../plugins/areas/data/tutorial-island.json");
+  assert.equal(step.objects.pollBooth, TUTORIAL_BOOTH.id);
+  for (const progress of [1, 520]) {
+    const { player, sent } = createPlayer(t, 3119, 3120);
+    player.setAttribute("tutorial-island:progress", progress);
+    sent.length = 0;
+    assert.equal(use(player, TUTORIAL_BOOTH), true, `the island answers at progress ${progress}`);
+    assert.ok(!sent.some(([name, , group]) => name === "sendSubInterface" && group === BALLOT), `progress ${progress}`);
+    assert.ok(!sent.some(([name, id]) => name === "sendVarbit" && id === POLL_ACCESS_LOCATION), `progress ${progress}`);
+  }
+});

@@ -154,8 +154,8 @@ function openBank(player, event) {
 }
 
 function pollBooth(player, event) {
+  event.handled = true; // never the mainland booths' poll window
   if (T.progress(player) < STEP.POLL_BOOTH) return;
-  event.handled = true;
   const { pollBooth: lines, pollBoothItem } = T.data.messages;
   T.showBoxes(player, [{ text: lines[0] }, { text: lines[1] }, { item: pollBoothItem, text: lines[2] }],
     () => T.advance(player, STEP.BANK_DOOR));

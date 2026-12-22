@@ -4,7 +4,8 @@ The quest starts as the Cook's "I have given you 100 coins…" line shows (captu
 218): varp 678 = 1, "You've started a new quest" and the coins, not at the earlier "Yes.".
 A player who closes the chat before that line has not started it. The Cook accepts the
 four ingredients and awards the opening quest point before the player enters the dining
-room; his next line brings live's "Honestly, you must go and look at the amazing feast
+room. The hand-in opens Another Cook's Quest's completion scroll on its tick (354); once it is
+closed, his next line brings live's "Honestly, you must go and look at the amazing feast
 that's been prepared!" (tick 364). First entry then plays live's timed feast cutscene, as
 the RFD-Start capture (revision 242) records it: introductions, Awowogei's kick, the
 Mysterious Old Man taking the Duke away, Evil Bob taking Selim (or Osman), the player's

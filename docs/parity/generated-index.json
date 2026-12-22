@@ -2768,7 +2768,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "varbit:487 OR text:Something screams into life right in front of you. OR npc:882 OR obj:4818",
+        "query": "varbit:487 OR message:Something screams into life right in front of you. OR npc:882 OR obj:4818",
         "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -2804,7 +2804,7 @@
         "latestChangeDate": "2025-11-05"
       },
       "publicArchive": {
-        "query": "varp:655 OR text:You light the fuse... OR npc:4014 OR obj:7144",
+        "query": "varp:655 OR message:You light the fuse... OR npc:4014 OR obj:7144",
         "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -3308,7 +3308,7 @@
         "latestChangeDate": "2021-07-21"
       },
       "publicArchive": {
-        "query": "text:You carefully fill the bucket with the foul-smelling swill. OR varp:600 OR npc:603 OR obj:6714",
+        "query": "message:You carefully fill the bucket with the foul-smelling swill. OR varp:600 OR npc:603 OR obj:6714",
         "totalHits": 6,
         "qualifyingHits": 3,
         "newestQualifyingId": "3034",
@@ -3506,8 +3506,8 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "varbit:9459 OR text:You board the boat and travel to the Island of Stone. OR npc:9289 OR obj:24266",
-        "totalHits": 2,
+        "query": "varbit:9459 OR message:You board the boat and travel to the Island of Stone. OR npc:9289 OR obj:24266",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4136,7 +4136,7 @@
         "latestChangeDate": "2024-09-04"
       },
       "publicArchive": {
-        "query": "text:You reach your destination. OR varbit:1958 OR interface:329 OR interface:274 OR npc:5643",
+        "query": "message:You reach your destination. OR varbit:1958 OR interface:329 OR interface:274 OR npc:5643",
         "totalHits": 8,
         "qualifyingHits": 1,
         "newestQualifyingId": "1637",
@@ -4712,13 +4712,13 @@
         "latestChangeDate": "2026-09-02"
       },
       "publicArchive": {
-        "query": "text:Runelink OR text:Runeversi OR text:Runesquares OR text:Draughts",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3024",
-        "newestQualifyingDate": "2025-06-19",
-        "newestQualifyingRevision": 231,
-        "newestQualifyingWorldActivity": "-"
+        "query": "interface:31 OR interface:32 OR interface:36 OR interface:40 OR interface:44 OR varbit:61 OR varbit:63",
+        "totalHits": 0,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Minigames/Rat Pits": {

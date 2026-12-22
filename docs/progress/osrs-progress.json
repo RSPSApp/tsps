@@ -23305,7 +23305,7 @@
               {
                 "id": "missing-pages-and-glue",
                 "name": "Three pages, swamp paste and Bailey's glue",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -23328,7 +23328,7 @@
               {
                 "id": "rune-shaping-and-empowering",
                 "name": "Shaping and empowering the runes",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -23339,7 +23339,7 @@
               {
                 "id": "imposing-door-and-slug-prince",
                 "name": "Door and Slug Prince",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -23361,7 +23361,7 @@
               {
                 "id": "rewards",
                 "name": "Quest points, experience and Proselyte",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -27264,7 +27264,7 @@
             "targetMode": "normal",
             "searchHints": [
               "varbit:487",
-              "text:Something screams into life right in front of you.",
+              "message:Something screams into life right in front of you.",
               "npc:882",
               "obj:4818"
             ],
@@ -27354,11 +27354,13 @@
               {
                 "id": "item-recovery",
                 "name": "Lost key, tankard, prism, page, books, potion, artefact",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [],
+                "uncovered": [
+                  "The evidence is the code only: no Wiki text is cited for how each item is got back."
+                ],
                 "notes": "Each has a way back (ZogreFleshEaters.Quest.js, Tomb.ZogreFleshEaters.js)."
               },
               {
@@ -27743,7 +27745,7 @@
             "targetMode": "normal",
             "searchHints": [
               "varp:655",
-              "text:You light the fuse...",
+              "message:You light the fuse...",
               "npc:4014",
               "obj:7144"
             ],
@@ -33043,7 +33045,7 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:You carefully fill the bucket with the foul-smelling swill.",
+              "message:You carefully fill the bucket with the foul-smelling swill.",
               "varp:600",
               "npc:603",
               "obj:6714"
@@ -34968,7 +34970,7 @@
             "targetMode": "normal",
             "searchHints": [
               "varbit:9459",
-              "text:You board the boat and travel to the Island of Stone.",
+              "message:You board the boat and travel to the Island of Stone.",
               "npc:9289",
               "obj:24266"
             ],
@@ -35733,7 +35735,7 @@
               {
                 "id": "wedding-dung-and-notes",
                 "name": "Wedding, goat dung and fire notes",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -35755,7 +35757,7 @@
               {
                 "id": "rewards",
                 "name": "Quest points, experience and unlocks",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -36250,7 +36252,7 @@
               {
                 "id": "top-and-trousers",
                 "name": "Cleaning the top and repairing the trousers",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
@@ -42352,7 +42354,7 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:You reach your destination.",
+              "message:You reach your destination.",
               "varbit:1958",
               "interface:329",
               "interface:274",
@@ -42393,7 +42395,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Follower combat levels not compared."
+                  "Hard followers always spawn 5 monsters in temple-trekking.json:88 (OSRS Wiki: 5-6); follower combat levels not compared."
                 ]
               },
               {
@@ -42547,7 +42549,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Lumberjack-version share and outfit rate are estimates."
+                  "Bridge.TempleTrekking.js:43-135 never mixes undead lumberjacks with trees (OSRS Wiki: rarely) and ignores plank sack and log basket; lumberjack-version share is an estimate and outfit drop rate is 1/3 vs Wiki 25%."
                 ]
               },
               {
@@ -42562,12 +42564,12 @@
               {
                 "id": "abidor",
                 "name": "Abidor Crank",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Boost formula below the cap is a guess."
+                  "Samaritan.TempleTrekking.js:29 caps Hitpoints heal at base max level; OSRS Wiki Abidor Crank boosts Hitpoints by 15 up to 15 above base level (Defence formula 3 + floor(Defence / 10) matches the Wiki)."
                 ]
               },
               {
@@ -42602,12 +42604,12 @@
               {
                 "id": "lumberjack",
                 "name": "Lumberjack outfit and boost",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Drop rate is unpublished."
+                  "Bridge.TempleTrekking.js:23 rolls a 1/3 (33.3%) drop chance; OSRS Wiki Lumberjack outfit states 25%."
                 ]
               },
               {
@@ -49059,10 +49061,13 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Runelink",
-              "text:Runeversi",
-              "text:Runesquares",
-              "text:Draughts"
+              "interface:31",
+              "interface:32",
+              "interface:36",
+              "interface:40",
+              "interface:44",
+              "varbit:61",
+              "varbit:63"
             ],
             "verifiedCommit": "cac78994b588181e3927f687d5896ec0b4fe91eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",

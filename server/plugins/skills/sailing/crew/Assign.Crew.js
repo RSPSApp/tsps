@@ -234,7 +234,7 @@ function helmTaken({ player, boat }) {
   setPosition(player, boat, member, POSITION.IDLE);
 }
 
-/** The captain deploys the hook a crewmate works: the crewmate leaves it (rsprox). */
+/** The facility a crewmate works is taken, by the captain or a guest: the crewmate leaves it (rsprox, the captain at a hook). */
 function hookTaken({ player, boat, hotspot }) {
   const member = common.crewAboard(boat).find((candidate) => candidate.position === POSITION.HOTSPOT0 + hotspot);
   if (member) setPosition(player, boat, member, POSITION.IDLE);

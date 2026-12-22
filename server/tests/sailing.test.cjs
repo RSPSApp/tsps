@@ -4126,14 +4126,13 @@ test("salvaging stops the tick after the inventory fills, and the hook winds in 
     tick();
     assert.equal(h.locAnims.at(-1), 13575, "the hook winds in 2 ticks later");
 
-    // Walking away: the hook winds in 2 ticks later too.
+    // Walking away: 2 ticks after the step, which the salvage sees on the next.
     h.player.getInventory().delete(32847, 1);
     deploy();
     tick(2);
     h.steps.pending = 1;
     tick();
     assert.equal(h.animation(), 65535);
-    tick();
     assert.equal(h.locAnims.at(-1), 13573, "not yet");
     tick();
     assert.equal(h.locAnims.at(-1), 13575);

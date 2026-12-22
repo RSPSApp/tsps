@@ -77,7 +77,7 @@ class Tethers {
       });
     });
     Shared.later(player, 2, () => {
-      if (this.tethered.get(player) === entry) player.sendMessage(`You securely tether yourself to the ${site.data.kind}.`);
+      if (this.tethered.get(player) === entry) Shared.spam(player, `You securely tether yourself to the ${site.data.kind}.`);
     });
   }
 
@@ -95,7 +95,7 @@ class Tethers {
     Shared.animate(player, ANIM.UNTETHER);
     Shared.graphic(player, GFX.UNTETHER, TETHER_HEIGHT);
     sender.sendSound(SOUND.UNTETHER, 100, 0);
-    Shared.later(player, 1, () => player.sendMessage(`You untether yourself from the ${entry.site.data.kind}.`));
+    Shared.later(player, 1, () => Shared.spam(player, `You untether yourself from the ${entry.site.data.kind}.`));
     return true;
   }
 
@@ -121,7 +121,7 @@ class Tethers {
   repair(player, site) {
     site.broken = false;
     site.loc = this.cove.replaceLoc(site.loc, site.data.loc);
-    player.sendMessage(`You repair the ${site.data.kind}.`);
+    Shared.spam(player, `You repair the ${site.data.kind}.`);
     this.fight.addPoints(player, DATA.points.repair);
     CombatAchievements.repaired(player);
     Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));

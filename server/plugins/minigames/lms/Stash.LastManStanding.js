@@ -35,9 +35,15 @@ function stashed(player) {
   return player.getAttribute(Common.ATTRIBUTES.stash) ?? null;
 }
 
+/** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
+function closeWindows(player) {
+  if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
+}
+
 /** Saves everything the game replaces; a second call while one is held keeps the first. */
 function save(player) {
   if (stashed(player)) return;
+  closeWindows(player);
   // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
   // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
   Common.core.Spell.endSpellbookSwap(player);
@@ -133,6 +139,9 @@ function fill(container, items) {
 function restore(player) {
   const stash = stashed(player);
   if (!stash) return false;
+  // Emptied first: what an open window still holds is the game's, and goes with the rest of its items.
+  clear(player);
+  closeWindows(player);
   const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = Common.core;
   fill(player.getInventory(), stash.inventory);
   fill(player.getEquipment(), stash.equipment);
@@ -177,9 +186,18 @@ function exchangeEntry(event) {
   if (stashed(event.player)) event.allow = false;
 }
 
+/** Shops stay shut while the player's things are held, as the Grand Exchange does. */
+function shopsHeld(event) {
+  if (!stashed(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
+}
+
 function attachStash(api) {
   api.persistAttribute(Common.ATTRIBUTES.stash, null);
   api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
+  api.onCanShop(shopsHeld);
+  api.onCustomEvent("custom-shops:can-open", shopsHeld);
   api.onPlayerLogin(login);
 }
 

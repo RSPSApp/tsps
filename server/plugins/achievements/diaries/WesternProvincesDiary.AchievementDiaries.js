@@ -19,12 +19,16 @@ const PISCATORIS_HUNTER = [2295, 2350, 3575, 3610, 0];
 const FELDIP_HUNTER = [2535, 2580, 2875, 2915, 0];
 const PISCATORIS_FALCONRY = [2360, 2400, 3570, 3595, 0];
 const TERRORBIRD_ENCLOSURE = [2365, 2390, 3425, 3450, 0];
-const APE_ATOLL = [2650, 2800, 2650, 2800, 0];
+// The atoll's map squares 42-43,42-43. West of x 2688 is the Void Knights' Outpost (Pest Control); the island itself
+// runs on past 2800, where the old box ended (the temple, Garkor and Lumdo's beach).
+const APE_ATOLL = [2688, 2815, 2688, 2815, 0];
 const PISCATORIS_COLONY = [2290, 2370, 3680, 3720, 0];
 const SWAMP_TOAD_PEN = [2400, 2435, 3500, 3525, 0];
 const PISCATORIS_MINE = [2332, 2345, 3634, 3646, 0];
 const GRAND_TREE_MINE = [2482, 2497, 9902, 9916, 0];
 const ISAFDAR_MINE = [2272, 2286, 3152, 3166, 0];
+// The Trahaearn mine's map square; its adamantite rocks stand at 3282-3286, 12455-12459.
+const TRAHAEARN_MINE = [3264, 3327, 12416, 12479, 0];
 const THERMONUCLEAR_ROOM = [2351, 2378, 9438, 9461, 0];
 const APE_ATOLL_TELEPORT = [2790, 2802, 2792, 2804, 0];
 const LLETYA_PALM_PATCH = { x: 2346, y: 3161, z: 0 };
@@ -109,7 +113,8 @@ function minigameTeleported({ player, minigame }) {
   if (active(player) && minigame === "Pest Control") done(player, TASK.pestControlTeleport);
 }
 
-function spiritTreeTravelled({ player, tree }) {
+/** On arriving, not on choosing the destination (rsprox 243/921762), by a tree or a fairy mushroom (234/3275: landed at tick 10113, credited at 10114). */
+function spiritTreeArrived({ player, tree }) {
   if (active(player) && tree === "Gnome Stronghold") done(player, TASK.spiritTree);
 }
 
@@ -193,7 +198,7 @@ function oreMined({ player, itemId }) {
   const I = api.core.ItemIdentifiers;
   if (itemId === I.IRON_ORE && inBox(at, PISCATORIS_MINE)) done(player, TASK.ironPiscatoris);
   else if (itemId === I.GOLD_ORE && inBox(at, GRAND_TREE_MINE)) done(player, TASK.goldGrandTree);
-  else if (itemId === I.ADAMANTITE_ORE && inBox(at, ISAFDAR_MINE)) done(player, TASK.adamantiteTirannwn);
+  else if (itemId === I.ADAMANTITE_ORE && (inBox(at, ISAFDAR_MINE) || inBox(at, TRAHAEARN_MINE))) done(player, TASK.adamantiteTirannwn);
 }
 
 function fished({ player, itemId }) {
@@ -266,7 +271,9 @@ function chompyHatClaimed({ player, kills }) {
 
 function obstacleCompleted({ player, shortcut }) {
   if (!active(player)) return;
-  if (shortcut === "Rocks (Tree Gnome Stronghold, down)") done(player, TASK.grandTreeShortcut);
+  // "From the Grand Tree to Otto's Grotto": up and out of the Stronghold (rsprox 237/1149 tick 8633, landing on
+  // 2489,3521). The way back in is "(Tree Gnome Stronghold, down)".
+  if (shortcut === "Rocks (Tree Gnome Stronghold, up)") done(player, TASK.grandTreeShortcut);
   else if (shortcut === "Rocks (Tirannwn advanced)") done(player, TASK.elvenOverpass);
 }
 
@@ -296,7 +303,7 @@ module.exports = {
     api.onCustomEvent("hunter:success", hunted);
     api.onCustomEvent("pest-control:won", pestControlWon);
     api.onCustomEvent("minigame-teleport:arrived", minigameTeleported);
-    api.onCustomEvent("spirit-trees:travelled", spiritTreeTravelled);
+    api.onCustomEvent("spirit-trees:arrived", spiritTreeArrived);
     api.onCustomEvent("gnome-gliders:arrived", gliderArrived);
     api.onCustomEvent("eagle-transport:arrived", eagleArrived);
     api.onCustomEvent("farming:check-health", farmingChecked);

@@ -160,7 +160,8 @@ function load(core, tier) {
     if (definition.name === scrollName && !itemByRow.has(row)) itemByRow.set(row, id);
     if (definition.name === challengeName && !challengeByRow.has(row)) challengeByRow.set(row, id);
   }
-  // Paired items go by gameval name: a puzzle box is "<clue gameval>_puzzlebox"; where a row has
+  // Paired items go by gameval name: a puzzle box is "<clue gameval>_puzzlebox", which is also what marks
+  // the hard cryptics that have one, as the cryptic table has no challenge column; where a row has
   // no challenge scroll of its own (elite), the tier shares "trail_<tier>_<family>_challenge", and
   // Sherlock's clues ("trail_<tier>_skill_exp<n>") share "trail_<tier>_skill_challenge".
   const objIdByName = new Map([...C.getObjNames()].map(([id, objName]) => [objName, id]));
@@ -176,9 +177,9 @@ function load(core, tier) {
     const resolved = { ...step, itemId };
     if (step.challenge) resolved.challenge = { ...step.challenge,
       itemId: challengeByRow.get(step.row) ?? objIdByName.get(`trail_${tier.name}_${step.family}_challenge`) ?? null };
-    if (step.puzzle) {
-      const kind = step.puzzle.kind;
-      const itemIds = tierBoxes ?? [objIdByName.get(`${C.getObjNames().get(itemId)}_puzzlebox`)].filter(id => id != null);
+    const itemIds = tierBoxes ?? [objIdByName.get(`${C.getObjNames().get(itemId)}_puzzlebox`)].filter(id => id != null);
+    const kind = step.puzzle?.kind ?? (!tierBoxes && itemIds.length ? "puzzle" : null);
+    if (kind) {
       // "puzzle_or_light": the NPC hands over one or the other.
       resolved.puzzle = kind === "light" ? null : { kind, itemId: itemIds[0] ?? null, itemIds };
       if (kind !== "puzzle") resolved.light = { itemId: objIdByName.get("light_puzzle_box") ?? null };

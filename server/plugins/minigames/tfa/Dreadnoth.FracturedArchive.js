@@ -26,6 +26,9 @@
  *   jellies (37 hitpoints); the room is won when the last of them dies.
  * - It faces its target as an entity. The jellies are ordinary combat NPCs that always go for
  *   the nearest fighter, and they and it pass through other NPCs.
+ * From the Wiki (The Fractured Archive/Strategies 15437710): its melee goes through Protect from
+ * Melee, "up to 30 damage" of its 45 (two thirds); a jelly's melee "can be prayed against; however,
+ * the damage they would have dealt is instead replaced by prayer point drain".
  * Estimates (a spectator sees no damage on players): every damage figure, what a damage tile
  * does (a burn each tick), a jelly's damage and speed (the cache's), its melee rate.
  */
@@ -68,6 +71,8 @@ const TIME = {
  * projectiles with Protect from Missiles (Wiki); its tiles burn 6-8 a tick (Wiki).
  */
 const DAMAGE = { MELEE: 45, SPIT: 20, VOLLEY: 20, TILE: [6, 8], SLAM: 40, HEAL_SHARE: 0.01 };
+/** What Protect from Melee lets through of its melee (Wiki: "up to 30 damage" of 45, "even with Protect from Melee active"). */
+const MELEE_THROUGH_PRAYER = 30 / 45;
 /** Lets it and the jellies pass other NPCs (the jellies stack, and never block it). */
 const WALK_THROUGH = "movement:walk-through-entities";
 const PROJ01 = [{ delay: 10, end: 90 }, { delay: 12, end: 120 }, { delay: 14, end: 150 }];
@@ -151,7 +156,7 @@ class DreadnothRoom extends Raid.Room {
     if (beside.length === 0) return;
     this.nextMelee = now + TIME.MELEE;
     this.boss.performAnimation(anim("dreadnoth_melee01"));
-    for (const player of beside) this.strike(this.boss, player, "melee", DAMAGE.MELEE, 1, { prayerMultiplier: 0 });
+    for (const player of beside) this.strike(this.boss, player, "melee", DAMAGE.MELEE, 1, { prayerMultiplier: MELEE_THROUGH_PRAYER });
   }
 
   // ---------------------------------------------------------------- volleys and jellies
@@ -418,9 +423,34 @@ function inArena(tile, size) {
   return x >= arena.minX && y >= arena.minY && x + size - 1 <= arena.maxX && y + size - 1 <= arena.maxY;
 }
 
+function isJelly(npc) {
+  const room = npc?.__tfaRoom;
+  return room instanceof DreadnothRoom && room.jellies.has(npc);
+}
+
+/** A jelly's melee rolled on a player, before prayer: kept on the hit for when it lands. */
+function jellyRoll(event) {
+  if (!event.target?.isPlayer?.() || !isJelly(event.attacker) || !event.hit) return;
+  event.hit.__tfaJellyRoll = (event.hit.__tfaJellyRoll ?? 0) + Math.max(0, event.damage?.getDamage?.() ?? 0);
+}
+
+/**
+ * Landed through Protect from Melee (which took the damage): the prayer points it would have
+ * dealt are drained instead (Wiki, The Fractured Archive/Strategies 15437710).
+ */
+function jellyLanded({ target, hit }) {
+  const rolled = hit?.__tfaJellyRoll ?? 0;
+  if (rolled <= 0 || !target?.isPlayer?.() || !Shared.isProtected(target, "melee")) return;
+  const { Skill, applyPrayerDrainModifiers } = Shared.core();
+  const drain = applyPrayerDrainModifiers ? applyPrayerDrainModifiers(target, rolled, { attacker: hit.getAttacker?.() }) : rolled;
+  if (drain > 0) target.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, drain, 0);
+}
+
 module.exports = function registerDreadnoth(api) {
   Shared.bind(api);
   Raid.registerRoom("DREADNOTH", DreadnothRoom);
+  api.onCombatHitDamage(jellyRoll);
+  api.onCombatHitResolved(jellyLanded);
 };
 
-Object.assign(module.exports, { DreadnothRoom, LAYOUT, HITPOINTS, WAVES, TIME, DAMAGE });
+Object.assign(module.exports, { DreadnothRoom, LAYOUT, HITPOINTS, WAVES, TIME, DAMAGE, MELEE_THROUGH_PRAYER });

@@ -3268,8 +3268,11 @@ test('real JSON writes preserve original gear and the recovery record across a f
     persistence.save(p, 'gauntlet-mid-run'); await persistence.flush();
     TaskManager.cancelTasks(p); Run.forgetRun(run); run.map.destroy(); p.setRegistered(false); // An interrupted process cannot finish its old fade or write again.
     const freshBackend = new plugin.JsonPlayerPersistence(), saved = freshBackend.load(p.getUsername());
-    assert.ok(saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE], 'the real backend committed escrow before the kit');
-    assert.equal(saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE].stored, true);
+    assert.equal(EquipmentStore.ESCROW_ATTRIBUTE in saved.attributes, false, 'a save made in a run holds the original gear itself');
+    const whole = new Player(null); saved.applyToPlayer(whole); assert.deepEqual(originals(whole), before);
+    // A save from before that holds the kit, with the original gear in its recovery record.
+    saved.setInventory(p.getInventory().getCopiedItems()); saved.setEquipment(p.getEquipment().getCopiedItems());
+    saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE] = JSON.parse(JSON.stringify(p.getAttribute(EquipmentStore.ESCROW_ATTRIBUTE)));
     const fresh = new Player(null); fresh.setUsername(p.getUsername()); saved.applyToPlayer(fresh);
     const sender = new Proxy({}, { get: () => () => sender }); fresh.getPacketSender = () => sender;
     const refreshedWeapons = [], assign = Shared.core().WeaponInterfaceManager.assign;

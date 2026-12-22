@@ -7929,6 +7929,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
   };
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
+      : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation() {} })
       : prop === 'onObjectInteraction' ? (handler) => objectHooks.push(handler)
         : prop === 'onNpcDeath' ? (handler) => deathHooks.push(handler)
           : prop === 'onNpcInteraction' ? (name, options) => interactions.push({ name, options })
@@ -7953,7 +7954,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
         deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
         adds: (id, amount) => counts.set(id, (counts.get(id) ?? 0) + amount), refreshItems() {},
       }),
-      getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
+      getBanks: () => [], getEquipment: () => ({ getAmount: () => 0, refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
       getPacketSender: () => { const sender = new Proxy({}, { get: () => () => sender }); return sender; }, getDialogueManager: () => ({ startDialogues() {}, reset() {} }), performAnimation() {}, sendMessage() {},
     };
     quest.setStage(p, 7);
@@ -10302,7 +10303,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     && object.getLocation().y === area.tile(x - 2056, y - 6336, 0).y);
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
-      : prop === 'getItemOnGroundManager' ? () => ({ registerLocation: (...args) => groundDrops.push(args) })
+      : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation: (...args) => groundDrops.push(args) })
       : prop === 'sendMultiChatboxPrompt' ? (_player, title, ...options) => prompts.push({ title, options })
       : prop === 'onObjectInteraction' ? (handler) => objectHooks.push(handler)
         : prop === 'onObjectRoute' ? (handler) => objectRouteHooks.push(handler)
@@ -10329,7 +10330,7 @@ test('Desert Treasure II enters the Scar through the Catalytic Guardian and requ
     const player = {
       getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getUsername: () => 'dt2-scar-test', getDisplayName: () => 'dt2-scar-test',
-      getEquipment: () => divingGear,
+      getBanks: () => [], getEquipment: () => divingGear ?? { getAmount: () => 0 },
       isPlayer: () => true, getAsPlayer() { return this; },
       getLocation() { return { x: this.location.x, y: this.location.y, getX: () => this.location.x, getY: () => this.location.y, getZ: () => this.location.z ?? 0 }; },
       getInventory: () => ({
@@ -12229,6 +12230,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
   };
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
+      : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation() {} })
       : prop === 'onObjectInteraction' ? (name, actions) => { if (typeof name === 'function') objects.push(name); }
         : prop === 'onItemAction' ? (handler) => itemActions.push(handler)
           : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
@@ -12258,7 +12260,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
     getMovementQueue: () => ({ reset() {}, addSteps(location) { player.location = location; } }),
     performGraphic() {}, performAnimation() {},
     getPacketSender: () => new Proxy({}, { get: (_t, prop) => prop === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {} }),
-    getEquipment: () => ({ getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
+    getEquipment: () => ({ getAmount: () => 0, getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0,
       getItems: () => Array.from({ length: 28 }, (_, slot) => { const [id, amount] = [...inventory].filter(([,n]) => n > 0)[slot] ?? [-1, 0]; return new core.Item(id, amount); }),
       setItems(items) { inventory.clear(); for (const item of items) if (item.getId() >= 0) inventory.set(item.getId(), item.getAmount()); },

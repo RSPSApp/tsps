@@ -15,6 +15,7 @@ module.exports = function registerDesertTreasureII(api) {
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const { createJournal } = require("../dt2/Journal.DesertTreasureII");
   const { setCutsceneInterface } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const WAR_ROOM_GOLEM_LOC = 49511; // Cache multiloc bases are the actual map objects.
   const WAR_ROOM_ALTAR_LOC = 49512;
   const DIGSITE_CREVICE_LOC = 49510; // Cache dt2_digsite_crevice multiloc has no generated constant.
@@ -1459,7 +1460,8 @@ module.exports = function registerDesertTreasureII(api) {
       this.lastProcessCycle = cycle;
       const player = this.questPlayer;
       saveSucellusPrisonCheckpoint(player, this);
-      if (player.getAttribute(SUCELLUS_PRISON_ENTERED) && !player.getAttribute(SUCELLUS_CELL_ENTERED) && !this.knockout) {
+      if (player.getAttribute(SUCELLUS_PRISON_ENTERED) && !player.getAttribute(SUCELLUS_CELL_ENTERED)
+        && !player.getAttribute(SUCELLUS_CELL_ESCAPED) && !player.getAttribute(SUCELLUS_DEFEATED) && !this.knockout) {
         const loc = player.getLocation();
         const x = loc.getX() - this.getBaseX() + 2872;
         const y = loc.getY() - this.getBaseY() + 6336;
@@ -2768,6 +2770,14 @@ module.exports = function registerDesertTreasureII(api) {
     ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY);
     nextTicks(p, 3, () => {
       p.setAttribute(SUCELLUS_PRISON_ENTERED, true);
+      // Out of the cell already: back to where the player got to, as a login at the door goes. The guard and the
+      // cell are behind them, and the cell's own way out no longer answers.
+      if (p.getAttribute(SUCELLUS_CELL_ESCAPED) || p.getAttribute(SUCELLUS_DEFEATED)) {
+        resumeSucellusPrison(p);
+        showChapterTitle(p, "Ghorrock Prison");
+        syncNativeProgress(p);
+        return;
+      }
       p.setAttribute(SUCELLUS_CELL_ENTERED, false);
       p.setAttribute(SUCELLUS_CELL_PROGRESS, 0);
       setPursuerChecker(p, 3);
@@ -2775,6 +2785,20 @@ module.exports = function registerDesertTreasureII(api) {
       showChapterTitle(p, "Ghorrock Prison");
       syncNativeProgress(p);
     });
+  }
+
+  /** The prison again for a player out of the cell: their last place in it, or the asylum's gate once the Duke is dead. */
+  function resumeSucellusPrison(p) {
+    const area = enterSucellusArea(p, false);
+    if (!p.getAttribute(SUCELLUS_DEFEATED)) {
+      p.moveTo(restoredSucellusPrisonTile(p, area) ?? area.tile(...SUCELLUS_ESCAPE_TILE));
+      api.emitCustomEvent("dt2:sucellus-prison-resume", { player: p, area });
+      return;
+    }
+    p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
+    if (p.getAttribute(SUCELLUS_WEST_ROOM) && !p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED)) {
+      spawnSucellusWestAssassin(p, area);
+    }
   }
 
   /**
@@ -4177,17 +4201,8 @@ module.exports = function registerDesertTreasureII(api) {
       const defeated = p.getAttribute(SUCELLUS_DEFEATED) === true;
       if (p.getAttribute(SUCELLUS_CELL_ENTERED) || escaped || defeated) {
         if (!escaped && !defeated && !p.getAttribute(SUCELLUS_PRISON_GEAR)) storeSucellusPrisonGear(p);
-        const area = enterSucellusArea(p, false);
-        if (!escaped && !defeated) p.moveTo(area.tile(...SUCELLUS_CELL_LANDING));
-        else if (!defeated) {
-          p.moveTo(restoredSucellusPrisonTile(p, area) ?? area.tile(...SUCELLUS_ESCAPE_TILE));
-          api.emitCustomEvent("dt2:sucellus-prison-resume", { player: p, area });
-        } else {
-          p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
-          if (p.getAttribute(SUCELLUS_WEST_ROOM) && !p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED)) {
-            spawnSucellusWestAssassin(p, area);
-          }
-        }
+        if (escaped || defeated) resumeSucellusPrison(p);
+        else p.moveTo(enterSucellusArea(p, false).tile(...SUCELLUS_CELL_LANDING));
       }
     }
     if (!inChapter(p, "leviathan")) return;
@@ -4468,17 +4483,26 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   /**
-   * The Wiki has a lost medallion recovered from the remains. Not during the last chapter's trial, where
-   * rsprox 1703 t16397 has it missing as the story and it comes back by its own drop.
+   * The Figure has taken the last medallion (rsprox 1703 t16397): it is missing as the story and comes back by her
+   * own drop, so nothing else may give it. Found but not yet taken, it can be lost like the others.
    */
+  function lastMedallionTaken(p) {
+    return inLastMedallionTrial(p) && [FINAL_CELL_ACTIVE, FINAL_FIGURE_STARTED, FINAL_FIGURE_DEFEATED].some((key) => p.getAttribute(key));
+  }
+  /**
+   * Whether the chapter's chest, debris or remains hold its medallion: until it is on its statue the Wiki has a lost
+   * one had again from where it was found, but only when the player has none anywhere.
+   */
+  function medallionClaimable(p, key) {
+    return inChapter(p, key) && !lastMedallionTaken(p) && !ownsAnywhere(api, p, chapterMedallion(key));
+  }
   function whispererMedallionOpen(p) {
-    return inChapter(p, "whisperer") && !inLastMedallionTrial(p);
+    return inChapter(p, "whisperer") && !lastMedallionTaken(p);
   }
 
   function syncWhispererRemains(p, state = p?.getAttribute?.(LASSAR) ?? {}) {
     const existing = whispererRemains.get(p);
-    const shouldExist = state.whispererDefeated === true && whispererMedallionOpen(p)
-      && !has(p, I.WHISPERERS_MEDALLION);
+    const shouldExist = state.whispererDefeated === true && medallionClaimable(p, "whisperer");
     if (shouldExist && !existing) {
       // The boss's death tile, sent by the Whisperer plugin (rsprox 1703, 309713). The cache
       // loc has no map placement; register it only for the player who earned the kill.
@@ -5420,7 +5444,7 @@ module.exports = function registerDesertTreasureII(api) {
       && p.getAttribute(LASSAR)?.whispererDefeated
       && (option === "search" || option === "take" || option === "inspect")) {
       const state = p.getAttribute(LASSAR) ?? {};
-      if (has(p, I.WHISPERERS_MEDALLION) || !whispererMedallionOpen(p)) return true;
+      if (!medallionClaimable(p, "whisperer")) return true;
       if (p.getInventory().getFreeSlots() < 1) {
         // Not recorded; the chapter's own full-inventory box (rsprox 1703, recall).
         statement(p, "You don't have enough inventory space to do that.");
@@ -5527,10 +5551,11 @@ module.exports = function registerDesertTreasureII(api) {
         }
         // 1703 (230159-230207): sounds 52 and 51, the medallion's objectbox, 68 (dt2 +2) and 15161 back to 0.
         if (visibleId === SUCELLUS_MEDALLION_CHEST && sucellusTile.x === 3021 && sucellusTile.y === 6420) {
-          if (!p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED) || has(p, I.SUCELLUS_MEDALLION) || chapterFound(p, "sucellus")) return false;
+          if (!p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED) || !medallionClaimable(p, "sucellus")) return false;
           event.handled = true;
           if (p.getInventory().getFreeSlots() < 1) {
-            p.sendMessage("You need an empty inventory slot to take the medallion.");
+            // Not recorded at this chest; the quest's own full-inventory box (rsprox 1703, recall).
+            statement(p, "You don't have enough inventory space to do that.");
             return true;
           }
           ghorrock.sound(p, 52, 10);
@@ -5589,8 +5614,8 @@ module.exports = function registerDesertTreasureII(api) {
       }
       if ([49218, 49219].includes(visibleId) && leviathanTile.x === 2099 && leviathanTile.y === 6374) {
         if (!p.getAttribute(SCAR_PERSTEN_LEFT_SHIP)) return true;
-        if (!p.getAttribute(SCAR_LEVIATHAN_DEBRIS_SEARCHED)) {
-          if (p.getInventory().getFreeSlots() < 1 && !has(p, I.PERSERIYAS_MEDALLION)) {
+        if (medallionClaimable(p, "leviathan")) {
+          if (p.getInventory().getFreeSlots() < 1) {
             p.sendMessage("You need an empty inventory slot to take the medallion.");
             return true;
           }
@@ -6167,6 +6192,7 @@ module.exports = function registerDesertTreasureII(api) {
       && Math.abs(location.x - 1196) <= 2 && Math.abs(location.y - 3411) <= 2
       && (Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= 21) {
       if (!has(p, I.VARDORVIS_MEDALLION)) {
+        if (!medallionClaimable(p, "vardorvis")) return false;
         if (p.getInventory().getFreeSlots() < 1) return p.sendMessage("You don't have enough inventory space.");
         p.getInventory().adds(I.VARDORVIS_MEDALLION, 1);
       }
@@ -6825,7 +6851,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     owned[key] = null;
     if (!inChapter(killer, key)) return;
-    if (!has(killer, chapterMedallion(key))) killer.getInventory().forceAdd(killer, new Item(chapterMedallion(key), 1));
+    if (!has(killer, chapterMedallion(key))) killer.getInventory().adds(chapterMedallion(key), 1);
     markMedallionFound(killer, key);
     killer.sendMessage("The medallion has fallen. Take it back to the Ancient Vault and place it on its statue.");
   }

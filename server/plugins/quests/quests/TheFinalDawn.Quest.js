@@ -88,6 +88,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Graphic,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectManager,
@@ -98,6 +99,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
 
   const PAGE = "The Final Dawn";
@@ -890,7 +892,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
-    const loot = stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND
+    // The purse is there again for a player whose blackjack is lost: another needs both parts.
+    const purse = (stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND)
+      || (stage === STAGE_TRAP && !ownsAnywhere(api, player, MAKESHIFT_BLACKJACK_ITEM));
+    const loot = purse
       ? [...SAFEHOUSE_LOOT, { itemId: COIN_PURSE_ITEM, x: 1649, y: 3096, z: 1 }]
       : SAFEHOUSE_LOOT;
     for (const entry of loot) {
@@ -1338,10 +1343,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Owner-only open-door state at the captured west tile; global map door stays untouched. */
   function ensureSafehouseDoorState(player) {
     const stage = quest.getStage(player);
-    const doorOpen = stage >= STAGE_HOUSE_OPEN && (stage < STAGE_TRAP || stage === STAGE_JANUS);
+    const doorOpen = stage >= STAGE_HOUSE_OPEN && stage <= STAGE_JANUS;
     if (!doorOpen || !inSafehouseZone(player)) return;
     const current = Scenes.get(player);
-    if (current?.name === "safehouse-door") return;
+    if (current?.name === "safehouse-door" || current?.name === "safehouse-trap") return;
     const scene = Scenes.open(player, "safehouse-door", [
       [SAFEHOUSE_ZONE.minX, SAFEHOUSE_ZONE.maxX, SAFEHOUSE_ZONE.minY, SAFEHOUSE_ZONE.maxY, 0],
       [SAFEHOUSE_ZONE.minX, SAFEHOUSE_ZONE.maxX, SAFEHOUSE_ZONE.minY, SAFEHOUSE_ZONE.maxY, 1],
@@ -1409,7 +1414,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleSafehouseZoneEnter({ player }) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_HOUSE_OPEN || (stage >= STAGE_TRAP && stage !== STAGE_JANUS)) return;
+    // Open while the trap is still to be sprung too: a player who left has to get back to Vibia, and to the plant.
+    if (stage < STAGE_HOUSE_OPEN || stage > STAGE_JANUS) return;
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
     ensureSafehouseTopObjects(player);
@@ -1552,7 +1558,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage >= STAGE_TRAP && stage < STAGE_JANUS) {
-      openSafehouseScene(player);
+      // The trap scene holds the player until Janus is caught, so it waits until they have what it takes.
+      if (held(player, MAKESHIFT_BLACKJACK_ITEM) && (hasBit(player, BIT_SACK_GIVEN) || held(player, EMPTY_SACK_ITEM))) {
+        openSafehouseScene(player);
+      }
       play(player, npcId, "home-invasion-talking-to-captain-vibia-2", selectTrapSteps(player, npcId),
         tracked(player, "vibia-house"));
       return true;
@@ -1717,14 +1726,23 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
       event.handled = true;
-      if (quest.getStage(player) !== STAGE_PURSE_SAND || held(player, BRANCH_ITEM)) return;
-      if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You go to cut a dead branch from the plant, but realise you don't have room to hold it.");
+      // A lost branch can be cut again (Wiki, Dead branch: "You can obtain another from Janus' house") until the
+      // blackjack is made. Wiki: the cut, the refusal and the second try are all item boxes with the branch.
+      const stage = quest.getStage(player);
+      if (stage < STAGE_PURSE_SAND || stage > STAGE_TRAP) return;
+      const box = (text) => player.getDialogueManager().startDialogues(
+        new DialogueChainBuilder().add(new ItemStatementDialogue(0, BRANCH_ITEM, text)));
+      if ([BRANCH_ITEM, MAKESHIFT_BLACKJACK_ITEM].some((id) => ownsAnywhere(api, player, id))) {
+        box("You've already cut a dead branch from the plant.");
+        return;
+      }
+      if (freeSlots(player) < 1) {
+        box("You go to cut a dead branch from the plant, but realise you don't have room to hold it.");
         return;
       }
       player.getInventory().adds(BRANCH_ITEM, 1);
-      setStage(player, STAGE_TRAP);
-      player.sendMessage("You cut a dead branch from the plant.");
+      if (stage === STAGE_PURSE_SAND) setStage(player, STAGE_TRAP);
+      box("You cut a dead branch from the plant.");
       return;
     }
     if (itemId === CANVAS_PIECE_ITEM && TEMPLE_PAINTING_OBJECTS.has(objectId)) {
@@ -2053,13 +2071,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const stage = quest.getStage(player);
 
     if (objectId === SAFEHOUSE_WINDOW_OBJECT) {
-      if (stage !== STAGE_VIBIA && stage !== STAGE_WINDOW) return;
+      if (stage < STAGE_VIBIA || stage > STAGE_JANUS) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
         setStage(player, STAGE_WINDOW);
         player.sendMessage("You manage to force open the window cover. Inside the room you see a dog roaming around.");
       } else {
-        setStage(player, STAGE_HOME);
+        // The window is the only way in from the street, so it stays one for a player who left the house.
+        if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
       return;
@@ -2846,8 +2865,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage !== STAGE_FIGHT) return;
       syncTracked(player, "enforcer", null);
       setStage(player, STAGE_ENFORCER);
-      give(player, EMISSARY_SCROLL_ITEM, "You pick up the emissary scroll.");
-      player.sendMessage("You pick up the emissary scroll.");
+      // With no room it stays behind: the chest gives it at this stage.
+      if (give(player, EMISSARY_SCROLL_ITEM)) player.sendMessage("You pick up the emissary scroll.");
       // The fight happens in the walled-off room; leave it with the scroll.
       player.moveTo(new Location(TEMPLE_CORRIDOR_TILE.x, TEMPLE_CORRIDOR_TILE.y, TEMPLE_CORRIDOR_TILE.z));
       return;

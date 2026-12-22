@@ -691,7 +691,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Motherlode Mine's golden nuggets and Fossil Island's unidentified fossils, from drift nets and
   the Volcanic Mine, likelier) pay x2/x3/x4, through the
   minigames' `minigame:points` (tier passives, below) and new `minigame:chance`, and the quest's
-  `big-chompy-bird-hunting:kill-credit`.
+  `big-chompy-bird-hunting:kill-credit`. Rogues' Chompy Farm also raises the Rogues' Den maze safe's chance by 10/20/40% of itself (ours: the safe's roll is Mod Ash's slip chance, scaled).
 - **The Sage's items** (`league/FragmentSage.LeagueMode.js`, data `sageEffects`): Endless
   Knowledge, Last Recall and Trailblazer give the item their set struct names (param 1471: the
   Arcane grimoire, the Crystal of memories, which this cache calls Crystal of Echoes, and the
@@ -782,9 +782,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
   ours).
 
-Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at
-the end of the maze, whose roll here is a slip chance it gives no base for); Plank
-Stretcher outside a house build, as Mahogany Homes; the ranged weapons' own charges, which
+Not yet: the ranged weapons' own charges, which
 no hook reports; the league's waystone objects themselves (only the portable one's teleports
 are here). Fishing has no clue bottles of
 its own, so Message In A Bottle reaches only Hunter's aerial fishing and drift nets for bottles.

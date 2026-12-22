@@ -97,6 +97,16 @@ test("the closed minigames' entrances refuse a Deadman character with the record
   }
 });
 
+test("Pete Kayer says why before his message box", (t) => {
+  const { PETE_KAYER_SAYS } = require("../plugins/modes/deadman/Closed.DeadmanMode")._test;
+  const p = character(t);
+  const chains = [];
+  p.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain) });
+  const definition = { getName: () => "Pete Kayer" };
+  PM.emitNpcInteraction({ player: p, npc: { getDefinition: () => definition }, definition, npcId: 16576, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false });
+  assert.deepEqual([chains.length, holds(chains[0], PETE_KAYER_SAYS), holds(chains[0], PETE_KAYER)], [1, true, true]);
+});
+
 test("the Yanille house portal is closed to a Deadman character only", (t) => {
   const e = { name: "Portal", objectId: 15482 };
   const r = click(character(t), e);

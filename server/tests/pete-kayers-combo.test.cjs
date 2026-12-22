@@ -16,6 +16,7 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
+const Completion = require("../plugins/minigames/petekayer/Completion.PeteKayer");
 const { besideInventory } = require("../plugins/interface/WindowItems");
 
 const { data } = Common;
@@ -31,6 +32,7 @@ const KARAMBWAN = 2;
 const TRIPLE = [SHARK, BREW, KARAMBWAN];
 const CRATE_SLOT = 27;
 const KIT_ROWS = 9;
+const OPTIONS = 219;
 const GUIDE_PRICES = [387, 3];
 const ADD_ALL = [464, 10];
 
@@ -80,7 +82,30 @@ const count = (f, id) => f.inv.getItems().filter((item) => item?.getId() === id)
 function begin(f) {
   const session = Session.start(f.p, Common.row(Combo.NAME), Combo.begin);
   f.p.setNeedsPlacement(false);
+  clickAway(f);
   return session;
+}
+
+/** Closes what Pete is saying, as walking off does. */
+function clickAway(f) {
+  if (f.sender.getChatboxGroupId() >= 0) f.sender.sendInterfaceRemoval();
+}
+
+/** Walks to Pete, asks him, and takes one of his two options (1-based). */
+async function askPete(f, session, option) {
+  const send = async (packet) => {
+    await f.c.dispatch([packet]);
+    f.c.processTurnPackets();
+  };
+  f.row = 0;
+  f.p.setLocation(session.pete.getLocation().transform(1, 0));
+  await send({ type: "npc_option", index: session.pete.getIndex(), clickType: 1 });
+  for (let i = 0; i < 6 && f.sender.getChatboxGroupId() < 0; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    await tick(f);
+  }
+  assert.deepEqual(f.p.getDialogueManager().getCurrent().getOptions(), [combo.ask.extended, combo.ask.leave]);
+  await send({ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: option });
 }
 
 function step(f, session, tile = BESIDE_BLINK) {
@@ -118,11 +143,12 @@ async function tick(f, foods = []) {
   f.p.getTimers().process();
 }
 
-/** Beside Blink, and past the pause that follows a stage, to the tick the round begins. */
+/** Beside Blink with nothing left to read, to the tick the round begins. */
 async function stepUp(f, session) {
   f.row = 0;
+  clickAway(f);
   step(f, session);
-  for (let i = 0; i <= combo.restTicks && !session.round; i++) await tick(f);
+  await tick(f);
 }
 
 /** Plays the round that is about to begin, eating as `eats` says ({ [the tick after which it is seen]: foods }). */
@@ -148,7 +174,9 @@ async function reach(f, session, wanted) {
   while (session.stage < wanted) {
     const at = session.stage;
     await play(f, session, WINNING[at]);
-    assert.equal(session.stage, at + 1, `stage ${at} is won by eating as the Wiki says`);
+    assert.equal(session.fallen === true, false, `stage ${at} is won by eating as the Wiki says`);
+    if (at === combo.stages.length) await askPete(f, session, 1);
+    assert.equal(session.stage, at + 1);
   }
 }
 
@@ -214,19 +242,18 @@ test("each stage is won by the foods the Wiki names, with 5 hitpoints to spare",
     assert.equal(count(f, D().getObjId("br_shark")), KIT_ROWS, "and a full kit");
     assert.equal(session.round === null, true);
   }
-  assert.equal(stage(f), EXTENDED);
   assert.equal(varbit(f, "pvptut_combo_eating_complete"), 1);
 });
 
-test("a stage leaves a pause before the next, for a player who stays beside Blink", async (t) => {
+test("the next stage waits until Pete has been heard, for a player who stays beside Blink", async (t) => {
   const f = actor(t);
   const session = begin(f);
-  await reach(f, session, 2);
+  await play(f, session, WINNING[1]);
+  assert.equal(session.stage, 2);
   assert.equal(Session.beside(f.p, session.partner), true);
-  for (let i = 0; i < combo.restTicks; i++) {
-    await tick(f);
-    assert.equal(session.round === null, true, `tick ${i + 1}`);
-  }
+  for (let i = 0; i < 10; i++) await tick(f);
+  assert.equal(session.round === null, true);
+  clickAway(f);
   await tick(f);
   assert.equal(session.round !== null, true);
 });
@@ -427,7 +454,7 @@ test("brews poured together are still the kit's: the crate takes their place and
 async function endure(f, session, foods, attacks) {
   const { firstAt, everyTicks } = combo.extended;
   let ready = 0;
-  await stepUp(f, session);
+  await askPete(f, session, 1);
   while (!session.fallen && session.round.tick < firstAt + everyTicks * attacks + 1) {
     const { tick: now } = session.round;
     const eating = now >= ready && f.p.getHitpoints() <= FULL - 20;
@@ -463,7 +490,7 @@ test("the extended challenge counts attacks survived, keeps the best, and fallin
   assert.ok(best() >= reached, "the best stays");
 });
 
-test("the first completion gives 100 manta rays and 50 karambwans on the way out, once", async (t) => {
+test("the first completion leaves 100 manta rays and 50 karambwans to claim, once", async (t) => {
   const f = actor(t);
   for (const skill of core.Skill.values()) f.p.getSkillManager().setMaxLevels(skill, FULL, false);
   const amounts = () => data.challenges[Combo.NAME].rewards.map(([name]) => f.inv.getAmount(core.ItemDefinition.forId(D().getObjId(name)).getNoteId()));
@@ -471,6 +498,8 @@ test("the first completion gives 100 manta rays and 50 karambwans on the way out
     const session = begin(f);
     await reach(f, session, EXTENDED);
     Session.end(f.p);
+    assert.equal(Completion.due(f.p).length, visit === 0 ? 1 : 0);
+    Completion.claim(f.p);
     f.p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
     assert.deepEqual(amounts(), [100, 50], `after visit ${visit + 1}`);
   }

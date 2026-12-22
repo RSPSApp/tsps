@@ -19,7 +19,7 @@
  * All Stars portal). The portal and minigame lines are message boxes there (type=mesbox), the LMS line a game
  * message. The Wiki gives none.
  * Pete Kayer, menu and all (Wiki, Pete Kayer's Challenges: "The challenges are not accessible on Deadman Mode worlds").
- * His message box is his own (Wiki, Transcript:Pete Kayer). The line he says before it comes with the rest of his dialogue.
+ * What he says and the message box after it are his own (Wiki, Transcript:Pete Kayer).
  */
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
@@ -32,6 +32,7 @@ const LMS = "Last Man Standing is not available on this world.";
 const MINIGAME = "This minigame is unavailable on this world.";
 const PORTAL = "This portal is unavailable on this world.";
 const PETE_KAYER = "You can only talk to Pete Kayer on a non-Deadman world.";
+const PETE_KAYER_SAYS = "It's a little too dangerous for us to have a chat right now. Come find me another time.";
 const OBJECT_NAMES = new Map([["Challenge portal", PORTAL]]);
 const NPC_LINES = new Map([
   ["Dominic Onion", MINIGAME], ["Lisa", LMS], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME],
@@ -79,16 +80,19 @@ module.exports = function attach(api) {
     [O.HOT_VENT_DOOR_3, MINIGAME], [VOLCANIC_ENTRANCE, MINIGAME], [YANILLE_PORTAL, PORTAL], [ids.getLocId(SOUL_WARS_BARRIER), MINIGAME]]);
   for (const name of LMS_ENTRANCES) lines.set(ids.getLocId(name), LMS);
   /** The portal and minigame lines are recorded as one-line message boxes (type=mesbox, 229:3); only the LMS line is a game message. */
-  const messageBox = (api2, player, text) => {
-    const { DialogueChainBuilder, StatementDialogue } = api2.core;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  const messageBox = (api2, player, text, npcId) => {
+    const { DialogueChainBuilder, NpcDialogue, StatementDialogue } = api2.core;
+    const chain = new DialogueChainBuilder();
+    if (text === PETE_KAYER) chain.add(new NpcDialogue(0, npcId, PETE_KAYER_SAYS), new StatementDialogue(1, text));
+    else chain.add(new StatementDialogue(0, text));
+    player.getDialogueManager().startDialogues(chain);
   };
   const refuse = (lineOf) => (event) => {
     if (!Common.participant(event.player)) return;
     const line = lineOf(event);
     if (!line) return;
     if (line === LMS) event.player.sendMessage(line);
-    else messageBox(api, event.player, line);
+    else messageBox(api, event.player, line, event.npcId);
     event.handled = true;
   };
   const { closed = [], pickpocketClosedInGuardedZones } = require("./Common.DeadmanMode").iteration(api);
@@ -116,4 +120,4 @@ module.exports = function attach(api) {
   api.onBeforeObjectInteraction(refuse(objectLine));
   api.onBeforeNpcInteraction(refuse(npcLine));
 };
-module.exports._test = { LMS, MINIGAME, PORTAL, PETE_KAYER };
+module.exports._test = { LMS, MINIGAME, PORTAL, PETE_KAYER, PETE_KAYER_SAYS };

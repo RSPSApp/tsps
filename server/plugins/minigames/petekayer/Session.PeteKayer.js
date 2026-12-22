@@ -144,7 +144,7 @@ function start(player, row, begin) {
   if (sessionOf(player) || stash.stashed(player)) return null;
   const { PrayerHandler, CacheDefinitions } = Common.core;
   const area = new (arenaClass())(player);
-  const session = { player, row, area, npcs: new Set(), tick: 0, over: false, onEnd: null };
+  const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
   sessions.set(player, session);
   player.getCombat().reset();
   PrayerHandler.deactivatePrayers(player);
@@ -298,7 +298,6 @@ function finish(player, left) {
   sendActive(player, NO_CHALLENGE);
   Common.api.emitCustomEvent("pvp-icons:remount", { player });
   session.area.destroy();
-  session.onEnd?.(session);
 }
 
 /** Leaves the challenge for Pete's side. The move comes first, so anything dropped for want of room lands there. */

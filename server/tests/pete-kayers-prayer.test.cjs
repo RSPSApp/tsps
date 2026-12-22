@@ -18,6 +18,7 @@ const Dragonfire = require("../plugins/combat/DragonfireProtection");
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const { START_BUTTON, starters } = require("../plugins/minigames/petekayer/Menu.PeteKayer");
+const Completion = require("../plugins/minigames/petekayer/Completion.PeteKayer");
 
 const { data } = Common;
 const PETE = [3139, 3630];
@@ -123,7 +124,13 @@ async function startPrayer(t, f) {
   const session = Session.sessionOf(f.p);
   assert.equal(session !== null, true, "the challenge is running");
   arrive(f);
+  clickAway(f);
   return session;
+}
+
+/** Closes what Pete is saying, as walking off does. */
+function clickAway(f) {
+  if (f.sender.getChatboxGroupId() >= 0) f.sender.sendInterfaceRemoval();
 }
 
 const BESIDE_PARTNER = [2660, 5929];
@@ -132,6 +139,7 @@ const pace = (session) => (session.endless ? data.prayer.fasterTicks : data.pray
 /** Runs to just after the partner's next attack, praying against it (or against nothing). */
 function nextAttack(f, session, protect = true) {
   const { PrayerHandler } = core;
+  clickAway(f);
   f.p.setLocation(session.area.at(BESIDE_PARTNER));
   do {
     ticks();
@@ -496,7 +504,7 @@ test("the Pete in the arena doesn't start the conversation he has outside", asyn
     core.TaskManager.processWalkTo(f.p.getIndex());
     ticks();
   }
-  assert.equal(f.sender.getChatboxGroupId(), -1);
+  assert.equal(f.p.getDialogueManager().getCurrent().getText(), data.prayer.talk[1][1], "he explains the challenge again");
   assert.equal(inChallenge(f), true);
 });
 
@@ -573,7 +581,7 @@ test("stepping away puts an attack off and doesn't call it off", async (t) => {
   assert.equal(queue.hasPendingWork(), true);
 });
 
-test("the first completion's supplies wait for a total level of 750, and come once", async (t) => {
+test("the first completion's supplies are due from a total level of 750, and come once", async (t) => {
   const f = actor(t);
   const restore = D().getObjId("cert_blighted_4dose2restore");
   const finishOne = async () => {
@@ -581,13 +589,17 @@ test("the first completion's supplies wait for a total level of 750, and come on
     assert.equal(session.endless, false, "every visit counts to seven again");
     for (let i = 0; i < data.prayer.goal; i++) nextAttack(f, session);
     Session.end(f.p);
+    assert.equal(f.inv.getAmount(restore), 0, "nothing on the way out");
+    Completion.claim(f.p);
   };
   await finishOne();
   assert.equal(f.inv.getAmount(restore), 0, "below 750");
   const skills = f.p.getSkillManager();
   for (const skill of core.Skill.values()) if (skills.getTotalLevel() < data.claimTotalLevel) skills.setMaxLevels(skill, 99, false);
-  await finishOne();
+  assert.equal(Completion.due(f.p).length, 1, "it waited");
+  Completion.claim(f.p);
   assert.equal(f.inv.getAmount(restore), 20);
+  f.inv.delete(restore, 20);
   await finishOne();
-  assert.equal(f.inv.getAmount(restore), 20, "once");
+  assert.equal(f.inv.getAmount(restore), 0, "once");
 });

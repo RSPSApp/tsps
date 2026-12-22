@@ -7,6 +7,21 @@
   "arena": { "chunk": [328, 736], "size": [8, 8], "player": [2660, 5927], "opponent": [2660, 5930], "pete": [2657, 5932] },
   "arenaPete": "pvptut_tutor_instance",
   "claimTotalLevel": 750,
+  "noRoomMessage": "You don't have enough inventory space.",
+  "outside": {
+    "npc": "pvptut_tutor",
+    "callEvery": 50,
+    "show": {
+      "npc": "pvptut_npc_to_kill_1",
+      "victim": [3139, 3628],
+      "ticks": 6,
+      "strikes": [
+        { "at": 2, "anim": 7045, "hits": [41] },
+        { "at": 3, "anim": 1667, "spot": 340, "hits": [32, 32] }
+      ]
+    }
+  },
+  "invite": { "text": "When you're ready, stand next to me!", "everyTicks": 12 },
   "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count"],
   "challenges": {
     "pvptut_prayer": {
@@ -32,10 +47,28 @@
     "everyTicks": 4,
     "fasterTicks": 3,
     "warningTicks": 2,
+    "talk": [
+      ["pvptut_tutor_instance", "Greetings! In this scenario, you'll practice switching prayers in response to your opponent switching equipment. This is a vital skill out in the wilds!"],
+      ["pvptut_tutor_instance", "However, unlike monsters, in a real fight against another hunter, your protection prayers will only reduce damage by 40%."],
+      ["pvptut_tutor_instance", "Still, that is often enough to save your skin. When you're ready, step up to your partner and he will attack!"],
+      ["pvptut_tutor_instance", "Oh and don't worry about getting hurt. You're perfectly safe here."],
+      ["pvptut_tutor_instance", "En garde!"]
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Excellent show! You've skilfully protected against all the sets in this scenario and completed the challenge!"],
+      ["pvptut_tutor_instance", "Your partner will now speed up, so feel free to keep practicing, then speak to me when you're ready to call it a day."]
+    ],
+    "wonAgain": [
+      ["pvptut_tutor_instance", "Once again, you've skilfully protected against all the sets in this scenario!"],
+      ["pvptut_tutor_instance", "Your partner will now speed up, so feel free to keep practicing, then speak to me when you're ready to call it a day."]
+    ],
+    "overhead": { "missed": "Not quite!", "blocked": "Well done!" },
     "attacks": [
       { "npc": "pvptut_prayer_npc_ags_spec", "style": "MELEE", "maxHit": 60, "anim": 7644, "spot": 1211 },
-      { "npc": "pvptut_prayer_npc_voidwaker", "style": "MAGIC", "maxHit": 60, "anim": 11275, "spot": 2834, "impact": 2363 },
-      { "npc": "pvptut_prayer_npc_gmaul_spec", "style": "MELEE", "maxHit": 50, "anim": 1667, "spot": 340, "spotHeight": 96 },
+      { "npc": "pvptut_prayer_npc_voidwaker", "style": "MAGIC", "maxHit": 60, "anim": 11275, "spot": 2834, "impact": 2363,
+        "missed": "Ah-ha, this one's not what it seems!", "blocked": "Well spotted!" },
+      { "npc": "pvptut_prayer_npc_gmaul_spec", "style": "MELEE", "maxHit": 50, "anim": 1667, "spot": 340, "spotHeight": 96,
+        "missed": "Ah yes, the granite maul has a rather speedy special attack!" },
       { "npc": "pvptut_prayer_npc_dclaws_spec", "style": "MELEE", "maxHit": 55, "anim": 7514, "spot": 1171 },
       { "npc": "pvptut_prayer_npc_crossbow", "style": "RANGED", "maxHit": 45, "anim": 7552, "projectile": 27 },
       { "npc": "pvptut_prayer_npc_ranged_dbow_spec", "style": "RANGED", "maxHit": 60, "anim": 426, "projectile": 1099 },
@@ -50,9 +83,15 @@
       "doses": ["br_4dosepotionofsaradomin", "br_3dosepotionofsaradomin", "br_2dosepotionofsaradomin", "br_1dosepotionofsaradomin"],
       "emptyVial": "br_vial_empty"
     },
-    "fallenMessage": "You didn't eat enough to survive. Step up to Blink to try again.",
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
-    "restTicks": 8,
+    "back": [
+      ["pvptut_tutor_instance", "Back again are we? Well, stand in front of your opponent and eat a shark and karambwan once you get hurt!"]
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Well done, you've proven you're a master at eating. If you'd like an extended combo eating challenge, just ask!"],
+      ["pvptut_tutor_instance", "Come talk to me."]
+    ],
+    "ask": { "extended": "Let me try the extended challenge!", "leave": "Let me leave." },
     "cast": {
       "pvptut_combo_eating_npc_wizard": [2662, 5931],
       "pvptut_combo_eating_npc_harm_orb_spec": [2663, 5929],
@@ -60,50 +99,83 @@
       "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2662, 5927]
     },
     "stages": [
-      { "ends": 10, "events": [
-        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 12 },
-        { "at": 3, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7045, "hits": [45] },
+      { "ends": 10,
+        "talk": [
+          ["pvptut_tutor_instance", "Greetings! In this scenario, you'll master combo eating."],
+          ["pvptut_tutor_instance", "What is combo eating? It's just eating multiple pieces of food, fast."],
+          ["pvptut_tutor_instance", "Your sole job will be to survive! It sounds easy, but let's put you to the test."],
+          ["pvptut_tutor_instance", "Some food can be eaten much faster than others. For example, karambwan. When your opponent hits you, eat a shark and then a karambwan quickly, in that order!"],
+          ["pvptut_tutor_instance", "Stand next to your opponent when you are ready."]
+        ],
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 12 },
+        { "at": 3, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7045, "hits": [45], "pete": "Eat now!" },
+        { "at": 5, "pete": "Shark-Karam, in that order, as soon as you get hit!" },
         { "at": 9, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7644, "spot": 1211, "hits": [55, 32] }
       ] },
-      { "ends": 7, "events": [
-        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 9 },
+      { "ends": 7,
+        "talk": [
+          ["pvptut_tutor_instance", "Great job."],
+          ["pvptut_tutor_instance", "This next stage will test your timing and speed!"]
+        ],
+        "again": "It's tight timing, but you'll get it down!",
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 9 },
         { "at": 2, "npc": "pvptut_combo_eating_npc_elder_maul_spec" },
         { "at": 2, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec" },
-        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70] },
+        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70], "pete": "Eat now!" },
+        { "at": 5, "pete": "Shark-Brew-Karam, as soon as the first attack hurts you!" },
         { "at": 6, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34] }
       ] },
-      { "ends": 6, "events": [
-        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 8 },
+      { "ends": 6,
+        "talk": [
+          ["pvptut_tutor_instance", "Let's make sure that wasn't a fluke..."]
+        ],
+        "again": "Let's make sure it wasn't a fluke!",
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 8 },
         { "at": 2, "npc": "pvptut_combo_eating_npc_elder_maul_spec" },
         { "at": 2, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec" },
-        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70] },
-        { "at": 5, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34] }
+        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70], "pete": "Eat now!" },
+        { "at": 5, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34], "pete": "Shark-Brew-Karam, it's all about timing!" }
       ] },
-      { "ends": 28, "survivedAt": [6, 17, 28], "events": [
-        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 30 },
+      { "ends": 28, "survivedAt": [6, 17, 28],
+        "talk": [
+          ["pvptut_tutor_instance", "You're doing well."],
+          ["pvptut_tutor_instance", "Well done! Now make sure you keep eating after you survive the first attack!"]
+        ],
+        "againMessage": "Opening the supply crate will give you more food in the same spots in your inventory!",
+        "again": "Shark-Brew-Karam! You must try eat it in one go!",
+        "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 30 },
         { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1" },
         { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2" },
-        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "anim": 426, "projectile": 1099 },
-        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "anim": 426, "projectile": 1099 },
-        { "at": 4, "impact": 1100, "hits": [42, 42] },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 4, "impact": 1100, "hits": [42, 42], "pete": "Eat now and keep eating!" },
         { "at": 5, "impact": 1100, "hits": [32, 32] },
         { "at": 12, "npc": "pvptut_combo_eating_npc_dclaws_spec" },
         { "at": 12, "npc": "pvptut_combo_eating_npc_dharoks_spec" },
         { "at": 15, "npc": "pvptut_combo_eating_npc_dclaws_spec", "anim": 7514, "spot": 1171, "hits": [16, 32] },
         { "at": 16, "hits": [8, 7] },
         { "at": 16, "npc": "pvptut_combo_eating_npc_dharoks_spec", "anim": 2067, "hits": [79] },
-        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "anim": 426, "projectile": 1099 },
-        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "anim": 426, "projectile": 1099 },
-        { "at": 26, "impact": 1100, "hits": [42, 42] },
-        { "at": 27, "impact": 1100, "hits": [32, 32] }
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 26, "impact": 1100, "hits": [42, 42], "pete": "Eat now!" },
+        { "at": 27, "impact": 1100, "hits": [32, 32], "pete": "Shark-Brew-Karam, there's no time to waste!" }
       ] }
     ],
     "extended": {
       "firstAt": 4,
       "everyTicks": 4,
       "extraEvery": 5,
+      "starts": "Keep your health high!",
+      "cheers": ["Impressive.", "It's all about consistency!"],
+      "cheerEvery": 5,
+      "beaten": { "pete": "Eat three food in one go, or you will fall behind!", "attacker": "F" },
+      "staysTicks": 3,
       "opening": [
-        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 32000 },
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 32000 },
         { "at": 2, "npc": "pvptut_combo_eating_npc_harm_orb_spec" },
         { "at": 2, "npc": "pvptut_whip_maul_combo_spec" }
       ],
@@ -175,15 +247,18 @@
     "tooFarMessage": "Moving further than ten tiles away from your opponent will remove their freeze."
   },
   "ours": [
+    "outside.callEvery (Pete's lines to passers-by), outside.show's tile, ticks and hits, and noRoomMessage",
     "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
     "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks and the side he steps to (random), where the partners stand, that they can't be beaten, and full prayer points for each stage",
-    "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words; and in a stage his Talk-to repeats what it asks for",
+    "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words",
     "prayer.everyTicks, fasterTicks and warningTicks: the client only says the partner attacks far faster than normal, and the Wiki that he speeds up once the seven are done; the weapon shows this long before it strikes",
     "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",
     "the endless mode's score goes back to 0 on an attack that isn't protected against",
     "combo.stages 1 to 3: the Wiki gives the attackers, their order and what has to be eaten; the hits are sized so exactly that food survives (5 hitpoints left, as the Wiki's own stage 4 leaves), and the ticks are ours",
     "combo.cast: where the opponents stand; the hand-to-hand ones take a free tile beside the player",
-    "combo.extended: the Wiki gives the attackers and that anything short of three foods at a time falls behind; the hits, their speed and how often Combo Cameron joins are ours (three foods every 3 ticks last for good, two don't), and it begins as the other stages do",
-    "combo.fallenMessage, and combo.restTicks: a stage ends with full hitpoints and a full kit, and the next one waits this long for a player who stays beside Blink"
+    "combo.extended: the Wiki gives the attackers and that anything short of three foods at a time falls behind; the hits, their speed and how often Combo Cameron joins are ours (three foods every 3 ticks last for good, two don't)",
+    "a stage of combo ends with full hitpoints and a full kit",
+    "which tick each of Pete's calls in combo.stages falls on, combo.extended.cheerEvery and staysTicks (how long the opponents stay once they have won), and invite.everyTicks",
+    "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge"
   ]
 }

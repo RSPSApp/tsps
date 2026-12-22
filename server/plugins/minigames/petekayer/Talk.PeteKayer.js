@@ -1,6 +1,8 @@
 /** What is said in a challenge, in the chat box or over someone's head. The words are in the challenge's own data. */
 const Common = require("./Common.PeteKayer");
 
+const { data } = Common;
+
 /**
  * Lines in the chat box, each [who, text]: "player", or the cache's name of the NPC speaking. `choice` follows the last
  * one: { options: [[text, chosen]] }. The challenge waits until they are read or clicked away (`listening`).
@@ -29,4 +31,14 @@ function listening(session) {
   return session.listening;
 }
 
-module.exports = { converse, listening };
+/** Asked again, Pete says what there is to do without the greeting or praise it opened with. */
+function repeat(session, lines) {
+  converse(session, lines.length > 1 ? lines.slice(1) : lines);
+}
+
+/** What a partner calls out now and then to a player who hasn't stepped up to them. */
+function invite(session, partner) {
+  if (session.tick % data.invite.everyTicks === 0) partner.forceChat(data.invite.text);
+}
+
+module.exports = { converse, listening, repeat, invite };

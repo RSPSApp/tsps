@@ -419,12 +419,9 @@ test("stage 3 needs both frozen; it completes the challenge, and Pete offers it 
   assert.deepEqual(await listen(f), lines(freeze.stages[2].talk.slice(1)), "while it runs he repeats what it asks for");
   await win(f, session);
   await listen(f);
-  f.p.getSkillManager().getTotalLevel = () => 750;
   await talkAndPick(2);
   assert.equal(Session.sessionOf(f.p) === null, true);
-  const amount = (name) => f.inv.getAmount(D().getObjId(name));
-  assert.deepEqual([amount("blighted_sack_icebarrage"), amount("blighted_sack_entangle")], [100, 100]);
-  assert.equal(f.inv.getValidItems().length, 2);
+  assert.equal(f.inv.getValidItems().length, 0, "the supplies wait for Pete outside");
 });
 
 test("an answer that arrives after the player has left does nothing", async (t) => {

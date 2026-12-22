@@ -2,12 +2,14 @@
  * Combo Eating (pvptut_combo_eating). Wiki: four stages, each "require eating combo foods in one tick to survive a series
  * of attacks", which "will always play out exactly the same way". Every hit is therefore fixed, and each stage is a list
  * of what happens on which tick (`combo.stages` in data/pete-kayers-challenges.json; stage 4 is the Wiki's own table).
- * The player walks up to Blink to begin a stage, and one that kills them starts over. After the fourth, the extended
- * challenge counts attacks survived (the scoreboard's "Score" and "Best").
+ * The player walks up to Blink to begin a stage, and one that kills them starts over. After the fourth, Pete offers the
+ * extended challenge to a player who asks; it counts attacks survived (the scoreboard's "Score" and "Best"). What is said
+ * is Transcript:Pete Kayer's Challenges.
  */
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
+const Talk = require("./Talk.PeteKayer");
 
 const { data } = Common;
 const { combo } = data;
@@ -36,18 +38,20 @@ const kit = () => [...Common.core.CacheDefinitions.getEnumValues(combo.kitEnum)]
 /** Everything the kit is or can become: its brews pour together into fuller ones, and leave a vial. */
 const handsOut = () => new Set([...kit().map(([, id]) => id), ...[...combo.brew.doses, combo.brew.emptyVial].map(objId)]);
 
+const stageOf = (session) => combo.stages[session.stage - 1];
+
 function begin(session) {
-  Object.assign(session, {
-    round: null,
-    rest: 0,
-    handsOut: handsOut(),
-    process,
-    onEnd: ({ player }) => Completion.claim(player),
-  });
+  const { player } = session;
+  Object.assign(session, { round: null, handsOut: handsOut(), process, talkTo: explainAgain });
   setStage(session, 1);
   session.partner = Session.spawn(session, npcId(combo.partner), data.arena.opponent, SOUTH);
-  Session.spawn(session, npcId(data.arenaPete), data.arena.pete, SOUTH);
-  supply(session.player);
+  session.pete = Session.spawn(session, npcId(data.arenaPete), data.arena.pete, SOUTH);
+  supply(player);
+  Talk.converse(session, Common.saved(player, data.challenges[NAME].complete) ? combo.back : stageOf(session).talk);
+}
+
+function explainAgain(session) {
+  Talk.repeat(session, stageOf(session).talk);
 }
 
 function setStage(session, stage) {
@@ -76,13 +80,19 @@ function supply(player) {
 function process(session) {
   if (session.fallen) return startOver(session);
   if (!session.round) {
-    if (session.rest > 0) session.rest--;
-    else if (Session.beside(session.player, session.partner)) session.round = { tick: 0, cast: new Map() };
+    if (Talk.listening(session)) return;
+    if (Session.beside(session.player, session.partner)) startRound(session);
+    else Talk.invite(session, session.partner);
     return;
   }
+  // Nothing Pete is asked holds a round up once it has begun.
   session.round.tick++;
   if (session.stage === EXTENDED) extended(session);
-  else scripted(session, combo.stages[session.stage - 1]);
+  else scripted(session, stageOf(session));
+}
+
+function startRound(session) {
+  session.round = { tick: 0, cast: new Map() };
 }
 
 /** A stage's own tick: what the list has for it, then the pairs of attacks survived, then the end. */
@@ -92,10 +102,40 @@ function scripted(session, stage) {
   if (stage.survivedAt?.includes(round.tick)) setScore(session, session.score + 1);
   if (round.tick < stage.ends) return;
   finishRound(session);
-  if (session.stage === combo.stages.length) Completion.complete(session.player, NAME);
-  setStage(session, session.stage + 1);
   recover(session);
-  session.rest = combo.restTicks;
+  if (session.stage === combo.stages.length) return complete(session);
+  setStage(session, session.stage + 1);
+  Talk.converse(session, stageOf(session).talk);
+}
+
+/** Nothing follows the fourth stage until the player goes back to Pete. */
+function complete(session) {
+  Completion.complete(session.player, NAME);
+  session.process = idle;
+  session.talkTo = offer;
+  Talk.converse(session, combo.won);
+}
+
+function offer(session) {
+  const { extended: more, leave } = combo.ask;
+  Talk.converse(session, [], { options: [[more, () => beginExtended(session)], [leave, () => Session.end(session.player)]] });
+}
+
+/** It begins where the player stands as soon as they ask, also in the middle of one, which then counts from 0. */
+function beginExtended(session) {
+  session.fallen = false;
+  session.player.getCombat().getHitQueue().clear();
+  finishRound(session);
+  recover(session);
+  setStage(session, EXTENDED);
+  session.process = process;
+  startRound(session);
+  session.pete.forceChat(combo.extended.starts);
+}
+
+/** Until Pete is asked. Those who beat the player in the extended challenge stay long enough to be heard. */
+function idle(session) {
+  if (session.round && ++session.round.tick > combo.extended.staysTicks) finishRound(session);
 }
 
 /** Ours: a new stage, or another go at one, begins with full hitpoints and a full kit. */
@@ -119,21 +159,25 @@ function extended(session) {
 }
 
 function survived(session) {
+  const { cheers, cheerEvery } = combo.extended;
   setScore(session, session.score + 1);
   if (session.score > Common.saved(session.player, BEST)) Common.saveVarbit(session.player, BEST, session.score);
+  if (session.score % cheerEvery === 0) session.pete.forceChat(cheers[Math.floor(Math.random() * cheers.length)]);
 }
 
-/** One thing an opponent does: appears, holds the player, or attacks for its fixed hits. */
+/** One thing an opponent does: appears, speaks, holds the player, or attacks for its fixed hits. Pete may call out too. */
 function play(session, event) {
   const { player } = session;
   const { Animation, Graphic, HitDamage, HitMask, Projectile, TimerKey } = Common.core;
   const npc = opponent(session, event.npc);
   if (npc) {
     npc.setPositionToFace(player.getLocation());
+    if (event.says) npc.forceChat(event.says);
     if (event.anim) npc.performAnimation(new Animation(event.anim));
     if (event.spot) npc.performGraphic(Graphic.atHeight(event.spot, event.spotHeight ?? 0));
     if (event.projectile) Projectile.createProjectile(npc, player, event.projectile, 41, 60, 43, 36).sendProjectile();
   }
+  if (event.pete) session.pete.forceChat(event.pete);
   if (event.impact) player.performGraphic(new Graphic(event.impact));
   if (event.holds) {
     player.getMovementQueue().reset();
@@ -153,10 +197,10 @@ function opponent(session, name) {
 
 /** A free tile next to the player for an opponent who fights hand to hand. */
 function besidePlayer(session) {
-  const { player, partner, round } = session;
+  const { player, partner, pete, round } = session;
   const { RegionManager, Location } = Common.core;
   const at = player.getLocation();
-  const taken = [partner, ...round.cast.values()].filter(Boolean).map((npc) => npc.getLocation());
+  const taken = [partner, pete, ...round.cast.values()].filter(Boolean).map((npc) => npc.getLocation());
   return NEIGHBOURS.map(([dx, dy]) => new Location(at.getX() + dx, at.getY() + dy, at.getZ()))
     .find((tile) => !taken.some((other) => other.equals(tile)) && !RegionManager.blocked(tile, session.area)) ?? at;
 }
@@ -172,12 +216,25 @@ function finishRound(session) {
 function startOver(session) {
   const { player } = session;
   session.fallen = false;
-  finishRound(session);
+  if (session.stage === EXTENDED) beaten(session);
+  else finishRound(session);
   player.getCombat().getHitQueue().clear();
   player.moveTo(session.area.at(data.arena.player));
   recover(session);
   setScore(session, 0);
-  player.sendMessage(combo.fallenMessage);
+  const { again, againMessage } = stageOf(session) ?? {};
+  if (againMessage) player.sendMessage(againMessage);
+  if (again) session.pete.forceChat(again);
+}
+
+/** The extended challenge is over until Pete is asked again. */
+function beaten(session) {
+  const { attack, beaten: said } = combo.extended;
+  session.pete.forceChat(said.pete);
+  session.round.cast.get(attack.npc)?.forceChat(said.attacker);
+  session.round.tick = 0;
+  session.player.getTimers().cancel(Common.core.TimerKey.FREEZE);
+  session.process = idle;
 }
 
 /** The client's page: no raising hitpoints over 99 with brews in this challenge. */

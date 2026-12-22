@@ -26,7 +26,7 @@ const sameTile = (a, b) => a.getLocation().equals(b.getLocation());
 function begin(session) {
   const { player } = session;
   const { CacheDefinitions, MagicSpellbook } = Common.core;
-  Object.assign(session, { partners: [], flowers: [], hidden: 0, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
+  Object.assign(session, { partners: [], flowers: [], hidden: 0, process });
   Session.giveKit(session);
   session.area.multi = true; // Pete: "draw them together", then "freeze them both"
   player.setSpellbook(MagicSpellbook.ANCIENT);
@@ -48,9 +48,8 @@ function startStage(session, stage) {
   });
 }
 
-/** What this stage asks for, without his greeting. */
 function explainAgain(session) {
-  Talk.converse(session, stageOf(session).talk.slice(1));
+  Talk.repeat(session, stageOf(session).talk);
 }
 
 function clearStage(session) {

@@ -739,6 +739,12 @@ module.exports = function registerARuffSituationQuest(api) {
       startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog");
       return;
     }
+    // Talked to again while she should be leading (the step's "If she isn't there, return to the guard"): his line restarts her
+    // walk (handleLine begins the den route on it), so a dog left at the bank is not stranded.
+    if (stage === STAGE_LEADING) {
+      startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-again");
+      return;
+    }
     if (stage === STAGE_DOG || stage === STAGE_DEN) {
       startTranscript(api, player, npcId, PAGE, "at-the-dog-s-house-talking-to-the-guard");
       return;

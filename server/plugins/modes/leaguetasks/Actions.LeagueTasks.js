@@ -28,7 +28,7 @@
  *   that much, `food:eaten` { restores }.
  * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }, or burnt by a relic
  *   as they are chopped where its league's tasks count them, `league:log-burnt` { itemId, amount?, tasks: true }
- *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn sends none, unconfirmed); `burn-food
+ *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn: Wiki); `burn-food
  *   { count }`: food burnt cooking it, `cooking:burnt`; `bury { items | any, count }`: bones buried,
  *   `prayer:buried` { itemId } (by hand, not a bonecrusher's).
  * - `cast { spells, count }`: a spell whose cost is paid, `magic:cast-committed` { spell } (a
@@ -1099,6 +1099,9 @@ module.exports = function attach(api) {
   api.onCombatHitResolved?.(hitLanded);
   api.onCustomEvent("woodcutting:success", onEvent("chop-logs"));
   api.onCustomEvent("skills:produced", onEvent("cook"));
+  // Food a fragment cooked as it was caught (Shattered Relics' Chef's Catch).
+  api.onCustomEvent("league:food-cooked", produced);
+  api.onCustomEvent("league:food-cooked", onEvent("cook"));
   api.onCustomEvent("ground-items:taken", onEvent("take"));
   // The loot as given, not as rolled: "thieving:loot" listeners may still replace it (the 40-pick house key).
   api.onCustomEvent("thieving:looted", onEvent("pickpocket-loot"));

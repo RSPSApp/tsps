@@ -23,6 +23,25 @@ been played in a client.
 
 ## Findings
 
+### 2026-12-22 · checked against a second whole-quest recording (rsprox.com, rev 243)
+
+Two normal-world recordings play the whole quest: 317dacf489ae4a2db13f59e894d3a491 (called A here) and
+c083e0bca0444119b7e065a14d8b64d3 (B). A starts on the same tick as local 1003132, so it is probably the
+recording the quest was aligned with; B is independent. What changed:
+
+- Zooknock falls silent for four ticks before each spell, then the light on him (spotanim 160), the sound and the
+  item box come together (A 3186-3190 and 6557-6561, B 3393-3397, 6948-6952, 7129-7133 and 7201-7205).
+- The tunnel's hits play the player's own hurt voice, 518 to 521, not always 521 (A 2600-2838, B 2841-2943).
+- The mould crate sounds as the dentures' does (A 2130 and 2182).
+- Every banana tree in Marim empties. The one at 2742,2797 gave bananas without end (B 5139-5154).
+- The Jungle Demon's waves fly 46 + 20 client ticks a tile: 186 at seven tiles (A), 206 at eight (B 9260-9332).
+
+"You pick a banana." is a game message without a sound on these trees (B 4861-4877); on Karamja's it is spam.
+
+Open: an emptied tree was full again after 499 ticks (B 4877 to 5376), ours takes 500; B has two roof shakes 14 ticks
+apart (2884 and 2898), ours come 20 to 30 apart; the demon and the squad arrive on other tiles in B than in A, ours
+always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A.
+
 ### 2026-12-17 · aligned with a whole-quest capture (rsprox local 1003132, rev 243)
 
 One recording covers the quest from the King to the reward. The quest was aligned with it and then
@@ -132,10 +151,9 @@ Newest first. Nothing is filed as an issue yet; the fixes are in this branch's P
   inventory 221 `reinitialisation_inv`, and the panel sets `if1` to 7; pieces are the
   objs `reinitialisation_01`-`24`, which cache enum 1872 lists in piece order and enum 1873 inverts;
   inventory 221 is the one RuneLite's Puzzle Solver reads); stage 5 comes when
-  the last piece slides home. Evidence: Wiki "Monkey Madness I" ("similar to the puzzle boxes") and
-  the cache. No rsprox capture of the puzzle was found (searched object 4871, NPC 2021 and the
-  text), so the scramble (a puzzle box's 101 random slides) and closing the interface on the last
-  slide are inference. Test: `server/tests/monkey-madness-hangar-puzzle.test.cjs`.
+  the last piece slides home. Evidence: Wiki "Monkey Madness I" ("similar to the puzzle boxes"),
+  the cache, and since 2026-12-22 recording A (opened at tick 1049, closed by the last slide at 1275).
+  The scramble (a puzzle box's 101 random slides) is inference. Test: `server/tests/monkey-madness-hangar-puzzle.test.cjs`.
 - **open** Zooknock's first talk repeats its opening three lines. The Wiki transcript has the same
   repeat, so the export is faithful to it.
 - **open** `travel_to`: the Grand

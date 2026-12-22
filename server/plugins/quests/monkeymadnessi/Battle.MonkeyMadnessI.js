@@ -53,7 +53,13 @@ const DEMON_SPEED = 6;
 const DEMON_REACH = 2;
 const DEMON_RANGE = 10;
 const CLAW = 64;
-const CAST = Object.freeze({ animation: 69, height: 92, start: 51, end: 186, from: 87, to: 31, impactHeight: 124, ticks: 6 });
+/**
+ * The flight grows with the distance, 46 + 20 client ticks a tile: 186 at seven tiles, all 36 casts of local 1003132,
+ * and 206 at eight (rsprox.com c083e0bca0444119b7e065a14d8b64d3 ticks 9260-9332). Both landed six ticks on, as the
+ * flight ends; other distances follow the same line, which is ours.
+ */
+const CAST = Object.freeze({ animation: 69, height: 92, start: 51, flight: 46, perTile: 20, from: 87, to: 31, impactHeight: 124 });
+const CLIENT_TICKS = 30;
 const SPLASH = 85;
 const WAVES = Object.freeze([
   { cast: 158, shot: 159, impact: 160, hit: 2374, miss: 2375 }, // wind
@@ -272,6 +278,8 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     return gap(target, npc).reach;
   }
 
+  const castEnd = (npc, target) => CAST.flight + CAST.perTile * Math.max(1, separation(npc, target));
+
   class JungleDemonCombat extends CombatMethod {
     constructor(npc) {
       super();
@@ -298,13 +306,14 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
       }
       npc.performAnimation(new Animation(CAST.animation));
       npc.performGraphic(Graphic.delayed(this.wave.cast, 0, CAST.height));
-      Projectile.createProjectile(npc, target, this.wave.shot, CAST.start, CAST.end, CAST.from, CAST.to).sendProjectile();
+      Projectile.createProjectile(npc, target, this.wave.shot, CAST.start, castEnd(npc, target), CAST.from, CAST.to).sendProjectile();
     }
     hits(npc, target) {
       if (this.style === CombatType.MELEE) return [new PendingHit(npc, target, this, { delay: 1, ordinary: true })];
-      const hit = new PendingHit(npc, target, this, { delay: CAST.ticks, ordinary: true });
-      target.performGraphic(Graphic.delayed(hit.isAccurate() ? this.wave.impact : SPLASH, CAST.end, CAST.impactHeight));
-      if (target.isPlayer?.()) common.sound(target, hit.isAccurate() ? this.wave.hit : this.wave.miss, CAST.end);
+      const end = castEnd(npc, target);
+      const hit = new PendingHit(npc, target, this, { delay: Math.floor(end / CLIENT_TICKS), ordinary: true });
+      target.performGraphic(Graphic.delayed(hit.isAccurate() ? this.wave.impact : SPLASH, end, CAST.impactHeight));
+      if (target.isPlayer?.()) common.sound(target, hit.isAccurate() ? this.wave.hit : this.wave.miss, end);
       return [hit];
     }
   }

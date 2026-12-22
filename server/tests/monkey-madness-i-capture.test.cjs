@@ -431,6 +431,34 @@ test("the Jungle Demon's kill counts when the player falls as it dies", async (t
   assert.equal(p.getAttribute(ATTRIBUTE("demon-killed")), true);
 });
 
+test("the Jungle Demon's waves fly longer the further off the player stands", async (t) => {
+  const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
+    attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });
+  await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"], 70);
+  const demon = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1443 && npc.getOwner?.() === f.player);
+  assert.ok(demon, "the Jungle Demon is unleashed");
+  const { Projectile } = require("../dist/game/model/Projectile");
+  const shots = [];
+  t.mock.method(Projectile, "createProjectile", (...args) => {
+    shots.push(args.slice(3, 5));
+    return { sendProjectile() {} };
+  });
+  const impacts = [];
+  t.mock.method(f.player, "performGraphic", (graphic) => impacts.push(graphic.getDelay()));
+  const south = demon.getLocation();
+  // 317dacf4 ticks 8902-9112 at seven tiles, c083e0bc ticks 9260-9332 at eight.
+  for (const [tiles, end] of [[7, 186], [8, 206]]) {
+    f.player.moveTo(new h.core.Location(south.getX(), south.getY() - tiles, 1));
+    const wave = h.core.CombatFactory.getMethod(demon);
+    wave.style = h.core.CombatType.MAGIC;
+    wave.start(demon, f.player);
+    const [hit] = wave.hits(demon, f.player);
+    assert.deepEqual(shots.at(-1), [51, end], `${tiles} tiles`);
+    assert.equal(impacts.at(-1), end);
+    assert.equal(hit.getDelay(), 6);
+  }
+});
+
 test("a gorilla guard's punch puts the player in the cell standing again", async (t) => {
   const f = await onAtoll(t, [2768, 2800, 0], { stage: 7 });
   const guard = h.spawn(f, 5247, [2768, 2799, 0]);

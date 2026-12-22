@@ -9,7 +9,12 @@ const SESSION_MODE = Object.freeze({
   TEND: "tend",
 });
 
-let TINDERBOX_ID, FIRE_OBJECT_ID, CAMPFIRE_OBJECT_ID, LIGHT_FIRE_ANIMATION;
+let TINDERBOX_ID, FIRE_OBJECT_ID, CAMPFIRE_OBJECT_ID, LIGHT_FIRE_ANIMATION, SHORTBOW_LIGHT_ANIMATION;
+
+/** The lighting animation: a shortbow's own (brut_player_firemaking_shortbow, rsprox 243/970002 and 970004), else the tinderbox's. Other bows have no recording. */
+function lightAnimation(session) {
+  return session?.bow && session.bowId === ItemIds.SHORTBOW ? SHORTBOW_LIGHT_ANIMATION : LIGHT_FIRE_ANIMATION;
+}
 const FIRE_OBJECT_TYPE = 10;
 const FIRE_OBJECT_FACE = 0;
 const LIGHTABLE_LOGS = [];
@@ -448,7 +453,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   // No explicit FIRE_LIGHT here: animation 733 has sound 2597 baked into
   // frames 8 and 10 in the cache, so sending it too made lighting a fire
   // play three overlapping "strike" sounds instead of one.
-  player.performAnimation(LIGHT_FIRE_ANIMATION);
+  player.performAnimation(lightAnimation(activeSessions.get(player)));
   return true;
 }
 
@@ -703,7 +708,7 @@ function processFiremakingTick(activeSessions, currentTick) {
     const light = { player, success: !!session.log.colour || rollLightingSuccess(getFiremakingLevel(player)) };
     pluginApi.emitCustomEvent("firemaking:light-roll", light);
     if (!light.success) {
-      player.performAnimation(LIGHT_FIRE_ANIMATION);
+      player.performAnimation(lightAnimation(session));
       // Content may light faster ("skills:action-interval", a league relic's 2-tick pace).
       session.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.FIREMAKING, "light", LIGHT_ATTEMPT_INTERVAL_TICKS);
       continue;
@@ -1114,6 +1119,7 @@ function attach(api) {
   FIRE_OBJECT_ID = ObjectIds.FIRE_23; // cache gameval fire: ordinary player-made and permanent fires
   CAMPFIRE_OBJECT_ID = ObjectIds.FORESTERS_CAMPFIRE;
   LIGHT_FIRE_ANIMATION = new Animation(733);
+  SHORTBOW_LIGHT_ANIMATION = new Animation(6714);
   TENDING_ANIMATIONS.clear();
   // Cache forestry_campfire_burning_* sequences; willow is also observed in recording 1723.
   for (const [itemId, seq] of [

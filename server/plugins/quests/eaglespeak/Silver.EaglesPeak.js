@@ -251,6 +251,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     kebbit.setPositionToFace(player.getLocation());
     if (scene.staring) return;
     scene.staring = true;
+    kebbit.setFlag("combat:no-retaliate");
     releaseAfterTalk(player, scene, kebbit);
   }
 
@@ -258,7 +259,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
    * The tick after the talk ends without a taunt, it turns away and wanders, and a fight from before the stare does not
    * go on (rsprox 243/930060 t1280-1285, "Try something else." in a fight, as read by the reviewer of #9396). Ours: the
    * same after Escape or walking away. An Attack clicked during the stare closes it on that tick and lands after this
-   * runs, so it starts a new fight; a shot from before the stare that landed during it does not.
+   * runs, so it starts a new fight; a shot or spell from before the stare that lands by the tick it closes does not.
    */
   function releaseAfterTalk(player, scene, kebbit) {
     Scenes.later(scene, 1, () => {
@@ -267,6 +268,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
         return;
       }
       scene.staring = false;
+      kebbit.removeFlag("combat:no-retaliate");
       if (scene.fleeing || liveKebbit(scene) !== kebbit) return;
       kebbit.setScriptedMovement(false);
       // An NPC with a target or an attacker, or still turned to a player, does not wander.

@@ -552,6 +552,67 @@ test("a shot from before the stare that lands during it starts no fight once the
   assert.equal(kebbit.getCombat().getTarget() == null, true);
 });
 
+/** Fires one shot, or casts one spell, from three tiles off. */
+const FROM_AFAR = {
+  "a shot": (f, kebbit) => {
+    const { Equipment, Item } = H.core;
+    f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(841, 1)); // shortbow
+    f.player.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(882, 50)); // bronze arrows
+    return attackKebbit(f, kebbit);
+  },
+  "a spell": (f, kebbit) => {
+    const spell = H.core.CombatSpells.getCombatSpellByName("Wind Strike");
+    const widget = H.core.CacheDefinitions.getSpellByName("Wind Strike");
+    for (const rune of spell.itemsRequired(f.player)) f.player.getInventory().add(rune.clone(), false);
+    return f.connection.dispatch([{ type: "spell_on_npc", targetIndex: kebbit.getIndex(), spellWidget: widget.widgetId, spellChild: -1, spellItemId: widget.itemId }]);
+  },
+};
+for (const [what, fire] of Object.entries(FROM_AFAR)) {
+  for (const [how, stop] of [
+    ["Escape", (f) => f.connection.dispatch([{ type: "interface_close" }])],
+    ["walking away", walkOff],
+  ]) {
+    test(`${what} from before the stare that lands on the tick ${how} closes the box starts no fight`, async (t) => {
+      const { f, at, kebbit } = await kebbitOut(t);
+      const { CombatFactory } = H.core;
+      let fired = null;
+      let landed = null;
+      let attacks = 0;
+      const queue = CombatFactory.addPendingHit;
+      t.mock.method(CombatFactory, "addPendingHit", function (hit, ...rest) {
+        if (hit.getAttacker() === kebbit) attacks++;
+        else fired ??= f.tick;
+        return queue.call(this, hit, ...rest);
+      });
+      const land = CombatFactory.executeHit;
+      t.mock.method(CombatFactory, "executeHit", function (hit, ...rest) {
+        if (hit.getAttacker() === f.player) landed ??= f.tick;
+        return land.call(this, hit, ...rest);
+      });
+      const still = t.mock.method(Math, "random", () => 0.99); // over the wander chance: it stays three tiles off
+      kebbit.getMovementQueue().reset();
+      const [x, y] = H.xy(kebbit.getLocation());
+      place(f, [x, y - 3, 2]);
+      await fire(f, kebbit);
+      for (let i = 0; i < 10 && fired == null; i++) wholeTick(f);
+      await stareInFight(f, kebbit);
+      still.mock.restore();
+      assert.equal(landed, null, "still in the air as the box opens");
+      await stop(f, at);
+      wholeTick(f);
+      assert.equal(landed, f.tick, "it lands on the tick the box closes");
+      assert.equal(H.shown(f), null, "the box is closed");
+      for (let i = 0; i < 30; i++) wholeTick(f);
+      assert.equal(attacks, 0);
+      assert.equal(kebbit.isScriptedMovement(), false, "let go");
+      attacks = 0;
+      await attackKebbit(f, kebbit);
+      for (let i = 0; i < 40 && !attacks; i++) wholeTick(f);
+      assert.ok(attacks > 0, "attacked again, it fights back");
+    });
+  }
+}
+
 test("a fight, then an attack during the stare: the fight goes on", async (t) => {
   const { f, kebbit, swings } = await kebbitFight(t);
   await stareInFight(f, kebbit);

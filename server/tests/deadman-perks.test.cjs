@@ -49,6 +49,21 @@ test("a Deadman character uses Rigour with 1 Defence; a main character doesn't",
   }
 });
 
+test("a Deadman character wears a Nightmare staff without the Hitpoints level; a main character doesn't", (t) => {
+  for (const [profile, expected] of [["deadman", true], ["main", false]]) {
+    const player = character(t, profile);
+    const skills = player.getSkillManager();
+    skills.setMaxLevel(core.Skill.HITPOINTS, 10);
+    skills.setMaxLevel(core.Skill.MAGIC, 99);
+    for (const id of [24422, 24423, 24424, 24425]) {
+      assert.equal(core.EquipmentRequirements.meets(player, new core.Item(id).getDefinition()), expected, `${profile} ${id}`);
+    }
+    // Only the Hitpoints requirement goes.
+    skills.setMaxLevel(core.Skill.MAGIC, 1);
+    assert.equal(core.EquipmentRequirements.meets(player, new core.Item(24422).getDefinition()), false);
+  }
+});
+
 function answer(enabled, name, query) {
   const custom = {};
   attach({ getPluginConfig: () => enabled, onPlayerLogin: () => {}, onCustomEvent: (event, handler) => (custom[event] = handler) });

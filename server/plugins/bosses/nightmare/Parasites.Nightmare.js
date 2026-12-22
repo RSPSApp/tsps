@@ -11,6 +11,7 @@
  * magic, then ranged, which the right protection stops in full.
  */
 const Common = require("./Common.Nightmare");
+const CombatAchievements = require("./CombatAchievements.Nightmare");
 
 function targets(fight) {
   const players = Common.shuffled(fight.players());
@@ -66,6 +67,7 @@ function burst(fight, player, state) {
   player.performGraphic(Common.graphic(state.weak ? parasite.vomitWeak : parasite.vomit));
   Common.sounds(player, parasite.burstSounds);
   Common.damage(player, Common.randomInt(...range), fight, state.weak);
+  if (!state.weak) CombatAchievements.imperfect(fight, player, "got hit by an un-cured parasite.");
   const ids = fight.phosani ? npcs.phosani : npcs;
   const id = state.weak ? ids.parasiteWeak : ids.parasite;
   const npc = fight.dream.spawn(id, [...fight.dream.arenaTile(player.getLocation()), Common.data.arena.plane]);
@@ -94,7 +96,7 @@ function act(fight, npc, state) {
     npc.performAnimation(Common.animation(parasite.heal.anim));
     npc.setPositionToFace(fight.boss.getLocation());
     Common.projectile(fight.dream.area, npc, fight.boss, parasite.heal.projectile);
-    fight.at(2, () => fight.healShield(amount));
+    fight.at(2, () => CombatAchievements.parasiteHealed(fight, fight.healShield(amount)));
     return;
   }
   if (fight.stage === "totems") {

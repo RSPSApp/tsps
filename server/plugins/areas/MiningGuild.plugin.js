@@ -4,8 +4,13 @@
  * The members' area (behind the two inner doors) gives an invisible +7 Mining level to the success
  * rolls and empties rocks for half as long: iron 5.4 s -> 2.4 s, adamantite 4 -> 2 minutes, runite
  * 12 -> 6 minutes (Wiki rock pages). Amethyst keeps its own 75 seconds (Wiki Amethyst crystals).
+ *
+ * The amethyst cave west of the bank is for players Belona has let in: she does so in her dialogue
+ * once the Elite Falador Diary is complete (Wiki Belona).
  * Docs: docs/mining.md.
  */
+
+const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 
 const REQUIRED_LEVEL = 60;
 /** Wiki Mining Guild: the invisible boost inside the members' area. */
@@ -30,6 +35,12 @@ const MEMBERS_AREA_TILES = [
 const MINERALS_ATTRIBUTE = "mining-guild:minerals";
 const MINERAL_ITEM = 21341;
 const BELONA = 7719;
+/** Set when Belona lets the player into the amethyst cave. */
+const CAVE_ATTRIBUTE = "mining-guild:amethyst-cave";
+const CAVE_GRANT_LINE = /you may access the cave/i;
+const CAVE_REFUSAL_VARIANT = "attempting-to-enter-the-diary-amethyst-mine-without-granted-access";
+/** The cave's mouth is two tiles high; its first column is x 3014 and the guild's last is x 3015. */
+const CAVE_MOUTH = { minX: 3013, maxX: 3014, minY: 9724, maxY: 9725 };
 /** Ore item -> the rock's 1-in-N chance (Wiki). Noted forms never come out of a rock. */
 const MINERAL_CHANCE = new Map([
   [440, 100], // iron
@@ -137,10 +148,74 @@ function hasFee(player) {
   return player.getInventory().getAmount(MINERAL_ITEM) >= COMBINE_FEE;
 }
 
+function hasCaveAccess(player) {
+  return player.getAttribute(CAVE_ATTRIBUTE) === true;
+}
+
+function hasEliteFalador(player) {
+  const request = { player, diary: "falador", tier: "elite", complete: false };
+  pluginApi.emitCustomEvent("diary:is-complete", request);
+  return request.complete === true;
+}
+
+/** "Go on in, you may access the cave.": the access is given as the line is shown. */
+function grantCave(request) {
+  if (request.npcId !== BELONA || !CAVE_GRANT_LINE.test(String(request.text))) return;
+  const prior = request.before;
+  request.before = () => {
+    prior?.();
+    if (hasEliteFalador(request.player)) request.player.setAttribute(CAVE_ATTRIBUTE, true);
+  };
+}
+
+/** On one of the mouth's tiles, or the two behind them that a runner can reach. */
+function inCaveMouth(location) {
+  const { minX, maxX, minY, maxY } = CAVE_MOUTH;
+  return location.getZ() === 0 && location.getX() >= minX - 2 && location.getX() <= maxX
+    && location.getY() >= minY && location.getY() <= maxY;
+}
+
+/** A step west through the mouth: walking out, and arriving any other way, is never stopped. */
+function stepsIntoCave(previous, location) {
+  const steps = previous.getX() - location.getX();
+  return inCaveMouth(location) && previous.getZ() === 0 && previous.getX() >= CAVE_MOUTH.minX
+    && steps > 0 && steps <= 2 && Math.abs(previous.getY() - location.getY()) <= 2;
+}
+
+const TURN_BACK_TASK = "mining-guild:turn-back";
+const turnedBack = new WeakSet();
+
+/**
+ * Belona turns back a player she has not let in. rsprox 3239 (ticks 1641-1646, 1662-1667) and 792
+ * (ticks 16714-16716): the step into the mouth is finished, a runner's too; the next tick they walk
+ * back to x 3015, and the tick after that she speaks.
+ */
+function guardCave({ player, previous, location }) {
+  if (!stepsIntoCave(previous, location) || hasCaveAccess(player) || turnedBack.has(player) || ObstacleRunner.isBusy(player)) return;
+  turnedBack.add(player);
+  core.TaskManager.submit(new (class extends core.Task {
+    // Not keyed by the player: a cancel of their tasks must not leave them on the way in.
+    constructor() { super(1, TURN_BACK_TASK, false); }
+    execute() {
+      this.stop();
+      turnedBack.delete(player);
+      const at = player.getLocation();
+      if (!player.isRegistered() || !inCaveMouth(at)) return;
+      ObstacleRunner.run({ player }, [
+        { walk: [[CAVE_MOUTH.maxX + 1, at.getY()]], tilesPerTick: 2, traversalType: 1 },
+        { run: () => pluginApi.emitCustomEvent("npc-dialogue:start", { player, npcId: BELONA, variant: CAVE_REFUSAL_VARIANT, handled: false }) },
+      ]);
+    }
+  })());
+}
+
 /** Belona's dialogue branches are guarded by wiki prose; answer them from the toggle and the inventory. */
 function answerMineralCondition({ npcId, player, text }) {
   if (npcId !== BELONA) return null;
   const value = String(text).toLowerCase();
+  if (value.includes("not been granted access to the diary amethyst mine")) return !hasCaveAccess(player);
+  if (value.includes("has not completed the elite falador diary")) return !hasEliteFalador(player);
+  if (value.includes("has completed the elite falador diary")) return hasEliteFalador(player);
   if (value.includes("currently receiving unidentified minerals")) return mineralsEnabled(player);
   if (value.includes("currently not receiving unidentified minerals")) return !mineralsEnabled(player);
   // The three combine branches, in the transcript's order: no gloves, too few minerals, everything.
@@ -195,12 +270,16 @@ function rollMinerals({ player, itemId, location }) {
 
 module.exports = {
   name: "MiningGuild",
-  description: "Mining Guild entry needs 60 Mining; its members' area gives an invisible +7 Mining level, halves rock respawn times and rolls unidentified minerals; Belona combines mining gloves into Expert mining gloves.",
+  description: "Mining Guild entry needs 60 Mining; its members' area gives an invisible +7 Mining level, halves rock respawn times and rolls unidentified minerals; its amethyst cave opens once Belona grants access for the Elite Falador Diary; Belona combines mining gloves into Expert mining gloves.",
   _test: { mineralsEnabled, setMinerals, toggleMinerals, answerMineralCondition, chooseMinerals, combineGloves, rollMinerals, inMembersArea, MINERALS_ATTRIBUTE, MINERAL_ITEM },
   register(api) {
     core = api.core;
     pluginApi = api;
+    ObstacleRunner.init(api);
     api.persistAttribute(MINERALS_ATTRIBUTE, true);
+    api.persistAttribute(CAVE_ATTRIBUTE, true);
+    api.onPlayerLocationChange(guardCave);
+    api.onCustomEvent("npc-dialogue:line", grantCave);
     api.onCustomEvent("ladders:climb", guardLadder);
     api.onCustomEvent("door:toggle", useDoor);
     api.onCustomEvent("mining:level-boost", boostMining);

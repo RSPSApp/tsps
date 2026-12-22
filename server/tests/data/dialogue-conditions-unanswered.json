@@ -749,13 +749,6 @@
     "Upon spawning in for the player & waiting for a response by the player:": 1
    }
   },
-  "Belona": {
-   "quest": {
-    "If the player has completed the Elite Falador Diary:": 1,
-    "If the player has not been granted access to the diary amethyst mine:": 1,
-    "If the player has not completed the Elite Falador Diary:": 1
-   }
-  },
   "Below Ice Mountain": {
    "refused": {
     "If the player has already joined the Black Arm Gang:": 1,
@@ -2857,12 +2850,6 @@
    },
    "quest": {
     "After While Guthix Sleeps:": 1
-   }
-  },
-  "Hunting expert (Red chinchompa hunting ground)": {
-   "quest": {
-    "If the player has completed the hard tier of the Western Provinces achievement diary:": 1,
-    "If the player has not completed the hard tier of the Western Provinces achievement diary:": 1
    }
   },
   "Huntmaster Gilman (Novice)": {

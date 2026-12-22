@@ -35,13 +35,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   const DWARF_SOBER_TICKS = 100;
   /**
-   * The interfaces that still answer during his scenes: none of them ends one, and the client changes some of their
-   * settings itself (attack style, special attack), which a dropped click would leave out of step.
+   * The interfaces that still answer during his scenes: none of them ends one, but for the All Settings window's close
+   * button (DWARF_HELD_BUTTON), and the client changes some of their settings itself (attack style, special attack),
+   * which a dropped click would leave out of step.
    */
   const DWARF_OPEN_INTERFACES = [
     "orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap", "combat_interface", "settings_side", "settings", "logout",
     "chatbox", "toplevel", "toplevel_osrs_stretch", "toplevel_pre_eoc", "toplevel_osm",
   ];
+  /** It closes the talk along with its window, as Esc would. */
+  const DWARF_HELD_BUTTON = "settings:close";
   let dwarfOpenGroups;
   /** An item's Examine. */
   const EXAMINE_OP = 10;
@@ -3071,7 +3074,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function holdDwarfClicks(event) {
     if (!event?.player || !DWARF_HELD.has(event.player) || event.packet?.type !== "widget_action") return;
     dwarfOpenGroups ??= new Set(DWARF_OPEN_INTERFACES.map((name) => api.core.CacheDefinitions.getInterfaceId(name)));
-    if (event.packet.buttonNum !== EXAMINE_OP && !dwarfOpenGroups.has(event.packet.groupId)) event.handled = true;
+    const { groupId, widgetId, buttonNum } = event.packet;
+    if (buttonNum === EXAMINE_OP) return;
+    if (!dwarfOpenGroups.has(groupId) || widgetId === api.core.CacheDefinitions.getComponentId(DWARF_HELD_BUTTON)) event.handled = true;
   }
   /** Ours: no teleport starts in his scenes, wherever it was clicked (the Grouping tab's, say). */
   function keepAtDwarfTable(event) {

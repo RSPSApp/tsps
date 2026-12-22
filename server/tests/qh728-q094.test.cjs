@@ -573,14 +573,14 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     const closeAsked = { player: p, handled: false };
     custom(h, 'interface:close').forEach(handler => handler(closeAsked));
     assert.equal(closeAsked.handled, true, 'Esc cannot end the scene');
-    const clickTab = ([groupId, buttonNum]) => {
-      const click = { player: p, packet: { type: 'widget_action', groupId, buttonNum }, handled: false };
+    const clickTab = ([groupId, buttonNum, childId = 0]) => {
+      const click = { player: p, packet: { type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum }, handled: false };
       custom(h, 'player:widget-action').forEach(handler => handler(click));
       return click.handled;
     };
-    assert.deepEqual([[387, 1], [218, 1], [149, 7], [399, 2], [76, 1], [149, 10], [160, 1], [593, 5], [182, 8]].map(clickTab),
-      [true, true, true, true, true, false, false, false, false],
-      'worn items stay on (tick 1017), no spell, Drop, quest list row or minigame; Examine, orbs, styles and logout work');
+    assert.deepEqual([[387, 1], [218, 1], [149, 7], [399, 2], [76, 1], [149, 10], [160, 1], [593, 5], [182, 8], [116, 1, 32], [134, 1, 4]].map(clickTab),
+      [true, true, true, true, true, false, false, false, false, false, true],
+      'worn items stay on (tick 1017), no spell, Drop, quest list row or minigame; Examine, orbs, styles, logout and All Settings work, but its close waits');
     const mayTeleport = () => {
       const teleport = { player: p, allow: null };
       custom(h, 'teleport:can-start').forEach(handler => handler(teleport));

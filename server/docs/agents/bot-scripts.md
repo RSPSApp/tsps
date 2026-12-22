@@ -635,7 +635,7 @@ Everything before the file is over the MCP:
 4. `bot_plan op run` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
 SDK changes also need a restart (the MCP loads them at startup). `yarn start` runs the server under nodemon, which restarts
-it when an SDK or other server file is saved (bots and players drop; script files are left to `reload_scripts`); a server run from `dist` needs `yarn build` and a restart.
+it when an SDK or other server file is saved (bots and players drop; script and plan files are left to `reload_scripts`); a server run from `dist` needs `yarn build` and a restart.
 
 ## Building a script from an RSProx log
 
@@ -837,7 +837,7 @@ server log (`[player-sdk]` and `[Bots]` lines). In game, `::bots` shows plans an
 | The script restarts again and again | it throws; the runtime restarts it after 5, 15, 30, 60 s and fails it after 6 | the error in `execution_status`/`list_bots` (`lastError`) |
 | A plan update restarted the script | it does not take parameters live | `onParams` or `liveParams: true`; `setParams` answers `applied: "live"` or `"restart"` |
 | `execute_code` on a new bot: not online | a bot logs in a few ticks after `bot_plan run` returns | wait, or poll `list_bots` |
-| A draft vanished, its bots stopped | a server restart (nodemon restarts on any saved `.js`, `.ts`, `.json`) | `define_script` again; drafts live in memory and cannot be saved in a plan |
+| A draft vanished, its bots stopped | a server restart (nodemon restarts on any saved `.js`, `.ts`, `.json` but the script and plan files) | `define_script` again; drafts live in memory and cannot be saved in a plan |
 | A named player stopped when another run ended | (fixed) only the run that last played a player stops it | `bot_plan get`: which run has the player |
 | `sdk.llm` is undefined | a draft or `execute_code` (by design), or no grant | a saved script on a bot whose plan row has a `brain` |
 | `sdk.llm` answers `refused` / `rate_limited` / `over_budget` / `timeout` / `error` | no grant or the grant changed; under 4 s since the last ask or 10 calls a minute; 20,000 tokens used; no answer in time; no provider | the row's `brain` and its `limits`; the provider env in the shell that started the server |

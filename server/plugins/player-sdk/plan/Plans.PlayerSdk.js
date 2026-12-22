@@ -53,7 +53,7 @@ const KEEP_EVERY_TICKS = 8;
 const EMPTY_REGION_MS = 60_000;
 const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 
-// The plans the server ships with: the folder the BotScripts plugin names (useShipped), read once. Each plan is
+// The plans the server ships with: the folder the BotScripts plugin names (useShipped), read at the start and on a reload (Plan.prepareShipped). Each plan is
 // one JSON file (a plan object, `requires` listing the scripts, triggers and generators it needs), so a plan
 // can be packaged, added or removed on its own.
 let shippedFile = null;

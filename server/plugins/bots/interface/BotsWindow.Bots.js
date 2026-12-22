@@ -654,7 +654,7 @@ function makeHandlers(ctx) {
     return Object.fromEntries(names.map((key) => [key, draft.params[key] !== undefined ? { ...plan.variables[key], default: draft.params[key] } : plan.variables[key]]));
   }
 
-  /** The Running tab: Stop the selected run, Stop all (asks to press again), Reload (the bot script files, without a restart). */
+  /** The Running tab: Stop the selected run, Stop all (asks to press again), Reload (the bot script and plan files, without a restart). */
   function pressRunning(player, state, slot, variant, row) {
     if (slot === 0) {
       if (!row?.instance) return "Select a run first";

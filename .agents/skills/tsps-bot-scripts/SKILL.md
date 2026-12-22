@@ -81,7 +81,7 @@ When something goes wrong, the symptom table is [bot-scripts.md, "When a bot scr
 - Look a name up in API.md before using it; the error for a wrong one only shows when the bot runs.
 - `sdk.data.cache.objectSites({ name })` lists sites in map order, across the whole world; pass `near: { x, y, z }`
   (and `radius`) for the nearest first.
-- A draft script lives in memory: a server restart (nodemon restarts on any saved `.js`, `.ts` or `.json`) drops it
+- A draft script lives in memory: a server restart (nodemon restarts on any saved `.js`, `.ts` or `.json` but the script and plan files) drops it
   and every bot running it. Redefine it after a restart.
 - A bot spawned by `bot_plan op run` is not online at once; wait a few seconds, or read `list_bots`, before an
   `execute_code` on it.

@@ -22971,7 +22971,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the cart's Pay-fare teleports instantly with no fare line, fade, BUSY, or delay, and sends the arrival line as a game message instead of spam.",
+                  "On main: the cart's Pay-fare waits a fixed 2 ticks after landing instead of waiting for map_build_complete, sets BUSY on the fare line's tick rather than 1 tick after, and the dialogue ride teleports instantly without a fade.",
                   "Vigroy's Pay-fare (fare line seen in Leagues V rsprox.net 1858), the carts' Board fare and a player without 200 coins: no normal-world public recording.",
                   "The quest journal's text at each stage: no public recording."
                 ]
@@ -40546,7 +40546,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the Ferox Enclave portal differs from live on warning/question text, timing, sound 200, landing tile (22 recorded arrivals span 18 of 49 tiles within 3 of 2440,3089), and the rev 241-243 busy varbit (varp 3077 bit 16, set 1 tick after the warning opens; absent in rev 232 recording 428).",
+                  "On main: the Ferox Enclave portal matches live on warning/question text, same-tick arrival, sound 200 and landing square (within 3 of 2440,3089, inferred from 22 recorded arrivals spanning 18 of its 49 tiles), and differs on the rev 241-243 busy varbit (live sets varp 3077 bit 16 one tick after the warning opens, absent in rev 232 recording 428; main holds busy only from the question prompt).",
                   "On main: blighted supplies are refused in the lobby. The recordings show only varbit 11028, and they disagree on when it turns off: 3238 clears it on teleporting out, while rsprox.net 4005 (revision 237) turns it on at t40 and never clears it, on foot out of the lobby or on later teleports.",
                   "No public recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
                   "The lobby double doors stand open in every recorded visit; whether they can be closed is not shown."

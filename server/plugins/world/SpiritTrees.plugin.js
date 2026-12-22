@@ -290,6 +290,8 @@ function travel(player, tree, to) {
         player.moveTo(destination);
         // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
         pluginApi?.emitCustomEvent?.("teleport:landed", { player, from, fromInstance, to: destination });
+        // `spirit-trees:arrived` { player, tree }: the trip made, where "spirit-trees:travelled" is only its start.
+        pluginApi?.emitCustomEvent?.("spirit-trees:arrived", { player, tree: tree.name });
       } else if (this.ticks >= MOVE_TICKS + LANDED_BOX_TICKS) {
         sendBark(player, true);
         this.stop();

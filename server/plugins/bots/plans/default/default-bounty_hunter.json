@@ -1,7 +1,7 @@
 {
   "id": "default-bounty_hunter",
   "name": "Bounty Hunter (default setup)",
-  "description": "Coins to pay with, and a PvP kit for the crater drawn for its combat band and style (the crater's gear swaps applied). After a death the plan puts its kit back on (restore).",
+  "description": "All quests complete, coins to pay with, and a PvP kit for the crater drawn for its combat band and style (the crater's gear swaps applied). After a death the plan puts its kit back on (restore).",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -32,6 +32,9 @@
             "style": "$style",
             "profile": "$profile",
             "index": "$index"
+          },
+          "quests": {
+            "all": "complete"
           }
         }
       ]

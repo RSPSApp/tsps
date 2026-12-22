@@ -1,7 +1,7 @@
 {
   "id": "default-pvp_fighter",
   "name": "PvP fighter (default behaviour)",
-  "description": "What the plan does for every PvP fighter: each new bot logs in with a PvP kit drawn for it (the script's profile, kit, style and hotspot parameters pin it; 'any' is drawn, and what was drawn is pinned on the bot's parameters). After a kill, once it has been out of combat for 30 seconds (50 ticks, restarted by an attack on it), it is put back as it logged in (its kit, full health). A fighter that kills another bot is paid no coins or blood money, and the dead bot drops none to it (noBotDrops). After a death, once it is back up, it gets its kit back (restore) and goes back to where its row put it (return).",
+  "description": "What the plan does for every PvP fighter: each new bot logs in with all quests complete and a PvP kit drawn for it (the script's profile, kit, style and hotspot parameters pin it; 'any' is drawn, and what was drawn is pinned on the bot's parameters). After a kill, once it has been out of combat for 30 seconds (50 ticks, restarted by an attack on it), it is put back as it logged in (its kit, full health). A fighter that kills another bot is paid no coins or blood money, and the dead bot drops none to it (noBotDrops). After a death, once it is back up, it gets its kit back (restore) and goes back to where its row put it (return).",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -27,6 +27,9 @@
           "profile": "$profile",
           "style": "$style",
           "hotspot": "$hotspot"
+        },
+        "quests": {
+          "all": "complete"
         }
       }
     }

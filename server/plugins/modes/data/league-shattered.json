@@ -341,7 +341,7 @@
     "dineAndDash": { "fragment": 40, "kinds": ["cook"] },
     "mixologist": { "fragment": 43, "secondarySavePercent": [20, 50, 100] },
     "justDruid": { "fragment": 44, "kinds": ["clean"] },
-    "runeEscape": { "fragment": 48, "runes": ["MIND_RUNE", "BODY_RUNE", "AIR_RUNE", "WATER_RUNE", "EARTH_RUNE", "FIRE_RUNE"] },
+    "runeEscape": { "fragment": 48, "runesByLevel": [["MIND_RUNE"], ["BODY_RUNE"], ["AIR_RUNE", "WATER_RUNE", "EARTH_RUNE", "FIRE_RUNE"]] },
     "rootyTooty": { "fragment": 47 },
     "theAlchemist": { "set": 2, "actions": 28, "batch": { "COOKING": ["cook", "wine"], "HERBLORE": ["clean", "mix"] } },
     "theCraftsman": {

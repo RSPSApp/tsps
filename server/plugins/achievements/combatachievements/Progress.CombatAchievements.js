@@ -181,7 +181,7 @@ function popup(player, task) {
  * Finishes a task, by id, cache name or task. True when it was not done before. `silent` skips the
  * messages and popup (retroactive completions at login).
  */
-function complete(player, taskRef, { silent = false } = {}) {
+function complete(player, taskRef, { silent = false, unlockMessages = false } = {}) {
   const task = typeof taskRef === "object" ? taskRef : typeof taskRef === "string" ? Data.taskNamed(taskRef) : Data.task(taskRef);
   if (!player || !task || isComplete(player, task.id)) return false;
   const before = points(player);
@@ -206,6 +206,9 @@ function complete(player, taskRef, { silent = false } = {}) {
     announce(player, task);
     for (const each of unlocked) announceUnlock(player, each);
     popup(player, task);
+  } else if (unlockMessages) {
+    // A task handed out with an area (Demonic Pacts): no task line or popup, but a tier it reaches is still announced.
+    for (const each of unlocked) announceUnlock(player, each);
   }
   pluginApi?.emitCustomEvent("combat-achievements:completed", { player, silent, task: { id: task.id, name: task.name, tier: task.tier } });
   return true;

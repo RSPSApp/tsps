@@ -151,6 +151,14 @@ test("a Frozen cache's reward fills its slot, once for each cache", async (t) =>
   }
 });
 
+test("Raging Echoes' ancient sceptre from a Frozen cache fills the ancient icon's slot", async (t) => {
+  const f = actor(t, { league: 5 });
+  await open(f, FROZEN_CACHE, 7.5 / 500); // the icon's roll
+  assert.equal(f.p.getInventory().contains(ANCIENT_ICON), false, "it comes finished");
+  assert.equal(Progress.obtained(f.p, ANCIENT_ICON), 1);
+  assert.deepEqual(lines(f).map(([, text]) => text), [`${LINE}: <col=ff0000>Ancient icon</col>`]);
+});
+
 test("a Frozen cache's ancient essence counts the whole stack", async (t) => {
   const f = actor(t);
   for (let i = 0; i < 60 && !f.p.getInventory().contains(ANCIENT_ESSENCE); i++) await open(f, FROZEN_CACHE, 0.03 + i * 0.016);

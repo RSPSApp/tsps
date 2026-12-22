@@ -146,9 +146,12 @@ for (const scenario of ["spare bolts", "no bolts", "frozen without food", "block
       const start = npc.getHitpoints();
       npc.getCombat().attack(bot);
       for (let tick = 0; tick < 22 && npc.getHitpoints() === start; tick++) step();
+      if (scenario === "no bolts") {
+        assert.equal(bot.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "unarmed after the quest-locked dagger was refused");
+        assert.ok(bag.contains(core.ItemIdentifiers.RUNE_CROSSBOW), "the empty crossbow was put back in the bag");
+      }
       assert.ok(npc.getHitpoints() < start, "the skeleton took damage");
       if (scenario === "spare bolts") assert.equal(bot.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getId(), core.ItemIdentifiers.DRAGONSTONE_BOLTS_E_);
-      if (scenario === "no bolts") assert.equal(bot.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "unarmed after the quest-locked dagger was refused");
       if (!retreating) assert.ok(bot.getHitpoints() > 14, "ate when injured");
     } finally {
       stopBot(bot, npc);

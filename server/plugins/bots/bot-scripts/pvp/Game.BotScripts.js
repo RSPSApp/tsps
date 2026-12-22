@@ -12,7 +12,7 @@ let bound = null;
 /** Binds the server the engine asks (tests bind their own). */
 function bindServer(server) {
   // A test's fake is flat (every name on one object): it stands for each group.
-  bound = server && !(server.read && server.queries) ? { read: server, queries: server, write: server, actions: server } : server;
+  bound = server && !(server.client?.read && server.client?.queries) ? { client: { read: server, queries: server, write: server, actions: server }, data: { cache: server, db: server, server } } : server;
 }
 
 /**

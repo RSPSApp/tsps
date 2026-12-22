@@ -712,18 +712,9 @@ function wildernessLevel(player) {
   return Number(core().Wilderness.levelAt(location.getX(), location.getY())) || 0;
 }
 
-function shouldKeepQuiver({ player, item }) {
-  if (!stageOf(item?.getId?.())) return null;
-  const level = wildernessLevel(player);
-  if (level <= 0) return null;
-  if (level <= 20 || isLocked(item.getId())) return true;
-  return null;
-}
-
 function dropCoins(event, amount) {
   if (!event.location || !PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
-  const { Item, ItemOnGroundManager } = core();
-  ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(event.player, event.killer), new Item(COINS, amount), event.location);
+  PlayerDeathTask.dropLoot(event, new (core().Item)(COINS, amount));
 }
 
 function clearQuiverState(player, item) {
@@ -750,14 +741,19 @@ function maxCapeDeathAmmo(event) {
   const ammo = stored(player);
   if (level <= 0 || !ammo || event.shouldDropItems === false) return;
   if (event.location && (level <= 20 || !locked)) {
-    const { Item, ItemOnGroundManager } = core();
-    ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, event.killer), new Item(ammo.id, ammo.amount), event.location);
+    PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   store(player, null);
 }
 
+/**
+ * A Wilderness death's rules for a quiver it does not protect. One of the kept items does not break (Wiki,
+ * Spindel/Strategies 15433868: the repair fee is due "if not a protected item in a PVP death"). Ours: it keeps its
+ * charges and ammo too, also in a death to no player. The ammo still goes when an unprotected quiver is lost with it.
+ */
 function deathItemDrop(event) {
   const { player, item } = event;
+  if (event.kept) return;
   if (!stageOf(item?.getId?.())) {
     maxCapeDeathAmmo(event);
     return;
@@ -777,8 +773,7 @@ function deathItemDrop(event) {
   }
   // Above 20 a locked quiver is kept, but its ammo is lost rather than dropped (Wiki).
   if (ammo && event.location && (level <= 20 || !locked)) {
-    const { Item, ItemOnGroundManager } = core();
-    ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, event.killer), new Item(ammo.id, ammo.amount), event.location);
+    PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   clearQuiverState(player, item);
 }
@@ -858,7 +853,6 @@ module.exports = {
     api.onInterfaceActionClick(slotClicked);
     api.onItemOnItem(itemOnItem, { noted: false });
     api.onCombatHitResolved(spendCharge);
-    api.onShouldKeepItemOnDeath(shouldKeepQuiver);
     api.onPlayerDeathItemDrop(deathItemDrop);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
     api.onCustomEvent("item:fill-charges", fillCharges);
@@ -882,5 +876,5 @@ module.exports = {
   stored,
   firedAmmunition,
   slotClicked,
-  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, shouldKeepQuiver, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges },
+  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges },
 };

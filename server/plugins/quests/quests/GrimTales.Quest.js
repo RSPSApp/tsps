@@ -28,13 +28,12 @@
  * and /Transcript:Grim_Tales), plus the cache dumps for ids and placements.
  *
  * Gaps / approximations:
- * - the cache map has no placement for the earth mound (24730/24731), the
- *   beanstalks (24733/24735/24738), the piano (24721/24722), the music stand
- *   (24728) or the beard (24767); the plugin registers them at their wiki tiles
- *   on first login. The pendant is the cache map's own multiloc 24886 (varbit
- *   3721: Pendant 24780 / Rock 24781), answered by its shown child. Growing/
- *   shrinking/chopping swaps the world object, so the beanstalk is shared world
- *   state, not per-player;
+ * - the cache map has no placement for the beard (24767); the plugin registers it, and the music
+ *   stand, at their wiki tiles on first login. The pendant is the cache map's own multiloc 24886
+ *   (varbit 3721: Pendant 24780 / Rock 24781), answered by its shown child;
+ * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
+ *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
+ *   sees their own. Climbing down lands beside it, on a tile inferred from the map;
  * - the piano has no cache interface: Play opens a two-step chatbox prompt
  *   (right-hand keys, then left-hand keys) instead of the piano interface;
  * - the music sheet is given silently (the transcript page has no line for
@@ -193,7 +192,8 @@ module.exports = function registerGrimTalesQuest(api) {
 
   // World tiles (wiki pins; the mound/beanstalk objects come from the cache map
   // signpost and the "Earth Mound" page: x=2921 y=3424 pin, 3x3 object).
-  const EARTH_MOUND_TILE = { x: 2920, y: 3423, z: 0 };
+  const EARTH_MOUND_TILE = { x: 2921, y: 3424, z: 0 }; // multiloc 24884, 3x3
+  const BEANSTALK_FOOT_TILE = { x: 2921, y: 3423, z: 0 };
   const BEARD_GROUND_TILE = { x: 2966, y: 3464, z: 0 };
   const BEARD_TOP_TILE = { x: 2966, y: 3468, z: 2 };
   const TOWER_TOP_TILE = { x: 2968, y: 3468, z: 2 };
@@ -296,7 +296,8 @@ module.exports = function registerGrimTalesQuest(api) {
     else if (stage >= STAGE_RUPERT_MET) dwarfQuest = 15;
     else if (hasBit(player, BIT_BEARD_DOWN)) dwarfQuest = 10;
     else if (hasBit(player, BIT_RUPERT_SPOKEN)) dwarfQuest = 5;
-    const stalkState = stage >= STAGE_STALK_SHRUNK ? 3
+    const stalkState = stage >= STAGE_STALK_CUT ? 4
+      : stage >= STAGE_STALK_SHRUNK ? 3
       : stage >= STAGE_BEANSTALK_GROWN ? 2
        : stage >= STAGE_BEAN_PLANTED ? 1 : 0;
     player.getPacketSender()
@@ -430,21 +431,9 @@ module.exports = function registerGrimTalesQuest(api) {
     return object;
   }
 
-  function swapQuestObject(oldId, newId, tile) {
-    for (let index = installedObjects.length - 1; index >= 0; index--) {
-      const object = installedObjects[index];
-      if (object.getId() === oldId && sameTile(object.getLocation(), tile)) {
-        ObjectManager.deregister(object, true);
-        installedObjects.splice(index, 1);
-      }
-    }
-    registerQuestObject(newId, tile);
-  }
-
   function installWorld() {
     if (worldInstalled) return;
     worldInstalled = true;
-    registerQuestObject(EARTH_MOUND_OBJECT_ID, EARTH_MOUND_TILE);
     registerQuestObject(BEARD_OBJECT_ID, BEARD_GROUND_TILE);
     registerQuestObject(BEARD_OBJECT_ID, BEARD_TOP_TILE);
     // The cache piano transforms per player from varbit 3698; do not register
@@ -1070,25 +1059,30 @@ module.exports = function registerGrimTalesQuest(api) {
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-reading-the-signpost-next-to-the-earth-mound");
   }
 
+  /** The map's multiloc is clicked by its own id and shows the child the player's varbit picks. */
+  function shownObjectId(event) {
+    return event.definition?.id ?? event.objectId;
+  }
+
   function plantBeans(event) {
-    const { player, itemId, objectId } = event;
+    const { player, itemId } = event;
+    const objectId = shownObjectId(event);
     if (itemId !== MAGIC_BEANS_ITEM_ID || objectId !== EARTH_MOUND_OBJECT_ID) return;
     if (quest.getStage(player) !== STAGE_BEANS_OBTAINED) return;
     if (!held(player, SEED_DIBBER_ITEM_ID)) return;
     event.handled = true;
     player.getInventory().deleteNumber(MAGIC_BEANS_ITEM_ID, 1);
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-planting-the-bean-in-the-earth-mound");
-    swapQuestObject(EARTH_MOUND_OBJECT_ID, BEAN_MOUND_OBJECT_ID, EARTH_MOUND_TILE);
     quest.setStage(player, STAGE_BEAN_PLANTED);
   }
 
   function waterMound(event) {
-    const { player, objectId } = event;
+    const { player } = event;
+    const objectId = shownObjectId(event);
     if (objectId === BEAN_MOUND_OBJECT_ID) {
       if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player)) return;
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
-      swapQuestObject(BEAN_MOUND_OBJECT_ID, BEANSTALK_OBJECT_ID, EARTH_MOUND_TILE);
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
       ensureGlod(player);
       return;
@@ -1113,17 +1107,16 @@ module.exports = function registerGrimTalesQuest(api) {
 
   function climbDownBeanstalk(event) {
     event.handled = true;
-    event.player.moveTo(new Location(EARTH_MOUND_TILE.x + 1, EARTH_MOUND_TILE.y + 3, EARTH_MOUND_TILE.z));
+    event.player.moveTo(new Location(BEANSTALK_FOOT_TILE.x, BEANSTALK_FOOT_TILE.y, BEANSTALK_FOOT_TILE.z));
   }
 
   function shrinkBeanstalk(event) {
-    const { player, itemId, objectId } = event;
-    if (itemId !== SHRINK_ME_QUICK_ITEM_ID || objectId !== BEANSTALK_OBJECT_ID) return;
+    const { player, itemId } = event;
+    if (itemId !== SHRINK_ME_QUICK_ITEM_ID || shownObjectId(event) !== BEANSTALK_OBJECT_ID) return;
     if (quest.getStage(player) !== STAGE_GOBLIN_GIVEN) return;
     event.handled = true;
     player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-shrinking-the-beanstalk");
-    swapQuestObject(BEANSTALK_OBJECT_ID, SHRUNK_BEANSTALK_OBJECT_ID, EARTH_MOUND_TILE);
     quest.setStage(player, STAGE_STALK_SHRUNK);
   }
 
@@ -1140,12 +1133,12 @@ module.exports = function registerGrimTalesQuest(api) {
       return;
     }
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-chopping-down-the-beanstalk");
-    swapQuestObject(SHRUNK_BEANSTALK_OBJECT_ID, BEANSTUMP_OBJECT_ID, EARTH_MOUND_TILE);
     quest.setStage(player, STAGE_STALK_CUT);
   }
 
   function handleItemOnBeanstalk(event) {
-    const { player, itemId, objectId } = event;
+    const { player, itemId } = event;
+    const objectId = shownObjectId(event);
     if (!BEANSTALK_OBJECT_IDS.has(objectId) && objectId !== BEANSTUMP_OBJECT_ID) return;
     if (itemId === SHRINK_ME_QUICK_ITEM_ID) {
       shrinkBeanstalk(event);
@@ -1230,7 +1223,8 @@ module.exports = function registerGrimTalesQuest(api) {
       searchMusicStand(event);
       return;
     }
-    if (objectId === BEANSTALK_OBJECT_ID && event.clickType === 1) {
+    const shownId = shownObjectId(event);
+    if (shownId === BEANSTALK_OBJECT_ID && event.clickType === 1) {
       climbBeanstalk(event);
       return;
     }
@@ -1238,7 +1232,7 @@ module.exports = function registerGrimTalesQuest(api) {
       climbDownBeanstalk(event);
       return;
     }
-    if (objectId === BEANSTALK_OBJECT_ID || objectId === SHRUNK_BEANSTALK_OBJECT_ID) {
+    if (shownId === BEANSTALK_OBJECT_ID || shownId === SHRUNK_BEANSTALK_OBJECT_ID) {
       chopBeanstalk(event);
       return;
     }
@@ -1261,7 +1255,8 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function handleItemOnObject(event) {
-    const { itemId, objectId } = event;
+    const { itemId } = event;
+    const objectId = shownObjectId(event);
     if (WATERING_CAN_DOSES.has(itemId) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
       waterMound(event);
       return;

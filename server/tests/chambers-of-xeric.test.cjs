@@ -47,6 +47,8 @@ function channelView(key) {
 
 /** A test's answer to "group-pvm:can-start" (Group Ironman's rules), or null for none. */
 let groupPvm = null;
+/** A test's answer to "league:boss-locked", or null for none. */
+let lockBoss = null;
 
 function fakeApi() {
   return {
@@ -68,6 +70,8 @@ function fakeApi() {
         payload.mode = modes.get(payload.player) ?? 'none';
       } else if (name === 'group-pvm:can-start') {
         groupPvm?.(payload);
+      } else if (name === 'league:boss-locked') {
+        lockBoss?.(payload);
       }
     },
     sendMultiChatboxPrompt(player, title, ...args) { player.prompts.push({ title, args }); },
@@ -360,6 +364,20 @@ test('team sizes and the completion message are as live has them', () => {
   assert.equal(Rewards.teamSize(3), '3 players');
   assert.equal(Rewards.teamSize(50), '24+ players');
   assert.equal(Shared.formatTicks(905), '9:03');
+});
+
+test('a league with the Chambers locked (Shattered Relics) refuses the entrance, before the warning', (t) => {
+  Parties.clear();
+  const leader = fakePlayer('Locked');
+  channelWith('Locked', leader);
+  Lobby.makeParty(leader);
+  const asked = [];
+  lockBoss = (query) => { asked.push(query.name); query.locked = true; };
+  t.after(() => { lockBoss = null; });
+  Lobby.enterChambers({ player: leader });
+  assert.deepEqual(asked, ['Great Olm']);
+  assert.equal(leader.statements.length, 0);
+  assert.ok(!Parties.partyOf(leader).raid);
 });
 
 test('a raid: in, started by the leader, points, a safe death, and out', () => {
@@ -691,6 +709,7 @@ test('a Challenge Mode raid loads every room without errors', () => {
   ticks(8);
   assert.equal(ice.stage, 'fighting');
   assert.equal(demon.getNpcTransformationId(), 7585);
+  assert.equal(demon.getCombatXpMultiplier(), 1.075, 'Wiki, Ice demon: +7.5% in Challenge Mode');
   // Its third comes off the rolled hitsplat, before the hitpoints cap: at 2 hitpoints a ranged hit of
   // 30 still kills (taken off after the cap, 2 / 3 was 0 and the demon couldn't die).
   const { CombatType } = PluginManager.getCoreApi();
@@ -743,6 +762,82 @@ test('a Challenge Mode raid loads every room without errors', () => {
   assert.equal(raid.olmRoom.totalPhases, 3, 'solo: three claw phases, then the final stand');
   assert.equal(raid.roomAt(raid.map.olmTile(3232, 5734)), raid.olmRoom);
   for (let i = 0; i < 20; i++) raid.tick();
+  raid.destroy();
+  Parties.clear();
+});
+
+/** A solo raid begun by a raider on 126 combat and 99 Hitpoints, who scales the monsters to their Wiki stats. */
+function maxedRaid(name, challenge) {
+  Parties.clear();
+  spawned.length = 0;
+  const leader = fakePlayer(name);
+  leader.level = 99;
+  const skills = leader.getSkillManager;
+  leader.getSkillManager = () => ({ ...skills(), getCombatLevel: () => 126 });
+  channelWith(name, leader);
+  Lobby.makeParty(leader);
+  if (challenge) {
+    Lobby.clickPartyButton({ player: leader, slot: 9 });
+  } else {
+    Lobby.clickPartyButton({ player: leader, slot: 10 });
+    leader.prompts.at(-1).args[5]();
+  }
+  leader.setAttribute(Shared.ATTR.WARNED, true);
+  Lobby.enterChambers({ player: leader });
+  const raid = Parties.partyOf(leader).raid;
+  ticks(5);
+  RaidUnit.startRaid({ player: leader });
+  leader.prompts.at(-1).args[1]();
+  assert.equal(raid.challenge, challenge);
+  assert.deepEqual([raid.scaling.maxCombat, raid.scaling.maxHitpoints], [126, 99]);
+  return { leader, raid };
+}
+
+test('the Vanguards give the Wiki\'s combat XP bonus for each form in both modes, through their shuffles', () => {
+  // Wiki (Vanguard, revision 15402259), at the stats a maxed raider scales them to: melee 7.5% and
+  // 12.5% in Challenge Mode, ranged 5% and 7.5%, magic 27.5% and 40%.
+  const WIKI = { false: { 7527: 1.075, 7528: 1.05, 7529: 1.275 }, true: { 7527: 1.125, 7528: 1.075, 7529: 1.4 } };
+  for (const challenge of [false, true]) {
+    const { leader, raid } = maxedRaid(challenge ? 'VanguardsCm' : 'Vanguards', challenge);
+    const room = raid.rooms.find((candidate) => candidate.key === 'VANGUARD');
+    assert.equal(room.vanguards.length, 3);
+    for (const npc of room.vanguards) npc.isRegistered = () => true;
+    leader.moveTo(room.vanguards[0].getLocation().clone());
+    ticks(1);
+    assert.equal(room.stage, 'rising', 'a raider beside them wakes them');
+    // rsprox captures: they take their roles 5 ticks after stirring.
+    ticks(5);
+    assert.equal(room.stage, 'fighting');
+    const check = (when) => {
+      for (const npc of room.vanguards) {
+        assert.equal(npc.getCombatXpMultiplier(), WIKI[challenge][npc.__coxForm], `${npc.__coxForm}, ${challenge ? 'Challenge Mode' : 'Normal'}, ${when}`);
+      }
+    };
+    assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);
+    check('risen');
+    room.shuffle();
+    assert.ok(room.vanguards.every((npc) => npc.getNpcTransformationId() === 7526), 'in their shells');
+    // They stand up 9-13 ticks later.
+    ticks(13);
+    assert.equal(room.stage, 'fighting');
+    assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);
+    check('after a shuffle');
+    raid.destroy();
+    Parties.clear();
+  }
+});
+
+test('the Ice demon of a Normal raid gives the formula\'s 2.5% (Wiki, Ice demon: Normal mode)', () => {
+  const { raid } = maxedRaid('IceNormal', false);
+  const ice = raid.rooms.find((room) => room.key === 'ICE_DEMON');
+  const demon = spawned.find((npc) => npc.getId() === 7584);
+  demon.isRegistered = () => true;
+  ice.stormLeft = 50;
+  ice.tick();
+  ticks(8);
+  assert.equal(ice.stage, 'fighting');
+  assert.equal(demon.getNpcTransformationId(), 7585);
+  assert.equal(demon.getCombatXpMultiplier(), 1.025);
   raid.destroy();
   Parties.clear();
 });
@@ -1223,4 +1318,12 @@ test('Tekton is never frozen or bound (Wiki: "immune to binding effects, should 
   assert.equal(spawned.hasFlag('combat:unfreezable'), true);
   core.CombatFactory.freezeTicks(spawned, 20, null, null, 'bind');
   assert.equal(spawned.getTimers().has(core.TimerKey.FREEZE), false);
+});
+
+test('a Demonic Pacts Challenge Mode monster has +50% hitpoints and +25% Defence', () => {
+  const inputs = { size: 1, maxCombat: 126, maxHitpoints: 99, challenge: true };
+  const plain = Monsters.scale(7540, inputs);
+  const tough = Monsters.scale(7540, { ...inputs, buffs: { hitpoints: 1.5, defence: 1.25, damage: 1.25 } });
+  assert.equal(tough.hitpoints, Math.floor(plain.hitpoints * 1.5));
+  assert.equal(tough.stats[Monsters.LEVELS.DEFENCE], Math.floor(plain.stats[Monsters.LEVELS.DEFENCE] * 1.25));
 });

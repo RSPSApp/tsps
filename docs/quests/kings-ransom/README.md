@@ -17,6 +17,53 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
+- **Partial fix for [#8835](https://github.com/RSPSApp/tsps/issues/8835).**
+  The [reporter's walkthrough](https://youtu.be/CjuSY543Scc?t=144) shows entry through the
+  east window. Cache revision 243 places the wall between (2748,3577) and (2747,3577).
+  The [transcript](https://oldschool.runescape.wiki/w/Transcript:King%27s_Ransom?oldid=15389571)
+  supplies the locked-door message, Pierre's lost-thread branch and Donovan's testimony.
+  The plugin keeps the front doors locked from quest start through completion. The precise
+  unlock stage has not been confirmed by a packet capture.
+  The [trial footage](https://youtu.be/CjuSY543Scc?t=285) shows the judge returning to witness
+  selection. The [quick guide](https://oldschool.runescape.wiki/w/King%27s_Ransom/Quick_guide?oldid=15173607)
+  allows any witness to rebut the thread. Two recordings show Mary's answer
+  ([6:28](https://youtu.be/USeqrx3FaB0?t=388), [7:34](https://youtu.be/UJz9ZfF3uCY?t=454)).
+  The other four witnesses use a shortened defence argument until their replies are known.
+  Physical witness staging and other missing testimony remain incomplete.
+  The window and trial tests use server packets with quest state supplied. Neither covers
+  a full playthrough or visual verification on the web client or RuneLite.
+
+- **The trial is staged (follow-up to [#8835](https://github.com/RSPSApp/tsps/issues/8835)), played on a local server.**
+  No rsprox recording of the trial was found (rsprox.net, 2026-12-21: the prosecution's three game messages,
+  "Are you sure you are prepared for court", NPC 4333 and loc 26123 all return nothing), so it follows cache
+  revision 243 and the [reporter's video](https://youtu.be/CjuSY543Scc?t=285):
+  - **Where the player stands.** `kr_court_invis_loc` (25829) stands on every tile round (1821,4271), and the
+    defence's desk (26044) is north of it, so that is the one tile the cache leaves for the player. The video
+    shows the player there for the whole hearing. Nothing in court is walked to: the judge, the witness, the
+    Prosecutor, Anna and the gate's Exit are all used from that tile.
+  - **The cast.** Anna (4220) on the next tile east, the Prosecutor (4337, no spawn before this) at the other
+    desk, and the witness stand `kr_court_witness` (4338) in the box east of the judge, each shown to the one
+    player. Those three tiles are read off the video, not captured. The stand is a multinpc on varbit 3907:
+    0 is nobody, 1-6 are Donovan, Pierre, Hobbes, Louisa, Mary and Stanford.
+  - **Calling a witness.** The judge's menu now plays only "The defence calls...". The servant then takes the
+    stand with `kr_smoke_puff_player` (spot animation 1180, the quest's one smoke puff; the id is matched to the
+    video by its cache name) and says nothing until spoken to: "Talk-to Pierre" then "What's your name and
+    occupation?" ([4:59](https://youtu.be/CjuSY543Scc?t=299)). Calling another servant replaces the first, and
+    the stand is empty after the verdict ([5:47](https://youtu.be/CjuSY543Scc?t=347)).
+  - **The room's reaction.** Each credited rebuttal has the jury say "Why, that's a very good argument."
+    overhead ([5:04](https://youtu.be/CjuSY543Scc?t=304), [5:41](https://youtu.be/CjuSY543Scc?t=341)) and each
+    jury loc play its own `kr_jury_nodding_group` (6904-6907); the judge's "Order! ORDER!" plays
+    `kr_judge_hammering_order` (6899). The remark holds two ticks before the judge speaks, which is this
+    server's choice. The `Jury` dummy (4334) no longer wanders ([npc-spawns.md](../../npc-spawns.md), "The King's Ransom jury").
+  - **Checked on a local server and the web client (2026-12-21):** a full hearing through the verdict, the
+    Prosecutor and Anna afterwards, and the gate, by client packets; the cast, the witness in the box with the
+    puff, the remark over the jury and the judge's gavel were seen in the client.
+  - **Still open.** The camera's cuts to the witness and the jury, the blacked-out minimap and hidden side
+    tabs, the fade into court and the verdict's balloons are not played. The cook and the gardener still offer
+    only the thread question, the four servants' thread replies are still the shortened argument, and options
+    the Wiki transcript has no lines for close the chatbox. The window's timing and the front doors' unlock
+    stage are as before.
+
 - **fixed (source and test level, not played in game)** The grail riddle's box selection. The table
   used to play the riddle lines and a "Box 1..9" chatbox prompt; it now opens the cache's interface 390
   (`kr_jewellery_boxes`). CS2 171 draws "Show riddle" / "Hide riddle" and the riddle text; components 9-17

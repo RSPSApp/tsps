@@ -1,7 +1,9 @@
 // Run after `yarn build`: node --test tests/npc-dialogue-other-options.test.cjs
 // #7940: "shows other options" ({{tact|other}}) after the player replies to a question the NPC asked under another
-// menu's option goes back to that menu, without the option that led down; a topic picked from a list of topics keeps
-// the list.
+// menu's option goes back to that menu, without the option that led down. Any other option's "other options" are its
+// own menu again, whole: live does that for some NPCs (Dusty Aliv, RSProx 3009; Irene, 711) and leaves the topic just
+// heard out for others (Jex, 331). osrsreboxed-db writes "without" where a capture shows the leave-out, and "same" where
+// one shows the menu again with every option.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const fs = require('node:fs');
@@ -14,12 +16,15 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/definitions/npc-dialogues.json'), 'utf8'));
 
 /**
- * Plays `steps`, picking `picks` in order, and returns every menu drawn: its options, and the `via` and `chosen` its
- * npc-dialogue:menu notice had. `conditions(text)` answers the transcript's conditions (null leaves one unanswered).
+ * Plays `steps`, picking `picks` in order, and returns every menu drawn: its options, the `via`, `chosen` and
+ * `leaveOut` its npc-dialogue:menu notice had, and the options the notice came with (`seen`). `conditions(text)`
+ * answers the transcript's conditions (null leaves one unanswered); `onMenu(notice)` is a menu handler; `onDraw(menu)`
+ * runs once a menu is drawn, before its pick.
  */
-function converse(steps, picks, { branches = {}, conditions = () => null } = {}) {
+function converse(steps, picks, { branches = {}, conditions = () => null, onMenu = () => {}, onDraw = () => {} } = {}) {
   const menus = [];
   let notice = null;
+  let seen = null;
   const hook = { pluginName: 'test', handler: ({ text }) => conditions(String(text ?? '')) };
   PluginManager.npcDialogueConditionHooks.unshift(hook);
   const player = {
@@ -33,10 +38,17 @@ function converse(steps, picks, { branches = {}, conditions = () => null } = {})
   const definition = { getName: () => 'Tester', getId: () => 1 };
   const event = { player, npcId: 1, definition, npc: null };
   const api = {
-    emitCustomEvent(name, request) { if (name === 'npc-dialogue:menu') notice = request; },
+    emitCustomEvent(name, request) {
+      if (name !== 'npc-dialogue:menu') return;
+      notice = request;
+      seen = (request.options ?? []).map((option) => option.text);
+      onMenu(request);
+    },
     sendMultiChatboxPrompt(_player, _title, ...pairs) {
       const labels = pairs.filter((_, index) => index % 2 === 0);
-      menus.push({ options: labels, via: notice?.via ?? null, chosen: notice?.chosen ?? null });
+      menus.push({ options: labels, via: notice?.via ?? null, chosen: notice?.chosen ?? null,
+        leaveOut: notice?.leaveOut ?? null, seen });
+      onDraw(menus[menus.length - 1]);
       const pick = picks.shift();
       if (pick === undefined) return true;
       const at = labels.indexOf(pick);
@@ -54,6 +66,7 @@ function converse(steps, picks, { branches = {}, conditions = () => null } = {})
 }
 
 const other = { type: 'jump', reference: 'other' };
+const without = { type: 'jump', reference: 'without' };
 const texts = (menu) => menu.options.join(' | ');
 
 test('replies and offer menus are told from topics', () => {
@@ -97,31 +110,187 @@ test('a reply to a question asked under a menu option goes back to that menu', (
       'Yes, tell me of my future... | Hmm, no thanks...',
       'Who are you? | Bye!',
     ], reply);
-    // Quests that act on "other options" see the option that led down, as they do for the menu's own topics.
-    assert.deepEqual([menus[2].via, menus[2].chosen], ['other', 'What do you do here?']);
+    // Quests that act on "other options" see the option that led down, as they do for the menu's own topics, and the
+    // whole menu: the engine leaves the option out after them.
+    assert.deepEqual([menus[2].via, menus[2].chosen, menus[2].leaveOut], ['other', 'What do you do here?', 'What do you do here?']);
+    assert.deepEqual(menus[2].seen, ['Who are you?', 'What do you do here?', 'Bye!']);
   }
-  // The menu's own topic comes back to that menu, not above it. Live also leaves out the topic just heard (RSProx
-  // 3173), which the engine doesn't do for topics yet, so that part isn't asserted.
+  // The menu's own topic comes back to that menu, not above it, whole: "shows other options" doesn't say more.
   const menus = converse(tree, ['Who are you?', 'Bye!']);
-  assert.ok(['What do you do here?', 'Bye!'].every((option) => menus[1].options.includes(option)), texts(menus[1]));
-  assert.deepEqual([menus[1].via, menus[1].chosen], ['other', 'Who are you?']);
+  assert.deepEqual([texts(menus[1]), menus[1].via, menus[1].chosen, menus[1].leaveOut],
+    ['Who are you? | What do you do here? | Bye!', 'other', 'Who are you?', null]);
+  // A "without" jump (a capture shows the leave-out) comes back without the topic just heard (RSProx 3173).
+  tree[0].options[0].steps[1] = without;
+  const left = converse(tree, ['Who are you?', 'Bye!']);
+  assert.deepEqual([texts(left[1]), left[1].via, left[1].chosen, left[1].leaveOut],
+    ['What do you do here? | Bye!', 'other', 'Who are you?', 'Who are you?']);
 });
 
-test('a topic picked from a list of topics keeps the list', () => {
-  const topics = { type: 'choice', options: [
-    { text: 'Tell me about the strength training area.', steps: [{ npc: 'Sloane guards it.' }, other] },
-    { text: 'Tell me about the attack training area.', steps: [{ npc: 'Dummies.' }, other] },
-  ] };
-  const tree = [{ type: 'choice', options: [
-    { text: "Quite a place you've got here.", steps: [{ npc: 'Would you like to know more about it?' }, topics] },
+test('a topic picked from a list of topics comes back to the list, without it where marked "without"', () => {
+  const area = (name, answer, back = without) => ({ text: `Tell me about the ${name} training area.`,
+    steps: [{ npc: answer }, back] });
+  const tree = (...areas) => [{ type: 'choice', options: [
+    { text: "Quite a place you've got here.", steps: [{ npc: 'Would you like to know more about it?' },
+      { type: 'choice', options: areas }] },
     { text: 'Bye!' },
   ] }];
-  const menus = converse(tree, ["Quite a place you've got here.", 'Tell me about the strength training area.']);
-  // The list again, not the menu above it. Live also leaves out the topic just heard (RSProx 3173); that isn't
-  // asserted, as this change leaves topics alone.
-  assert.ok(menus[2].options.includes('Tell me about the attack training area.'), texts(menus[2]));
-  assert.ok(!menus[2].options.includes("Quite a place you've got here."), texts(menus[2]));
-  assert.deepEqual([menus[2].via, menus[2].chosen], ['other', 'Tell me about the strength training area.']);
+  const picks = () => ["Quite a place you've got here.", 'Tell me about the strength training area.'];
+  const menus = converse(tree(area('strength', 'Sloane guards it.'), area('attack', 'Dummies.'), area('defence', 'Shields.')),
+    picks());
+  // The list again, not the menu above it, without the topic just heard.
+  assert.deepEqual([texts(menus[2]), menus[2].via, menus[2].chosen],
+    ['Tell me about the attack training area. | Tell me about the defence training area.', 'other',
+      'Tell me about the strength training area.']);
+  // "other": the list again, whole.
+  const whole = converse(tree(area('strength', 'Sloane guards it.', other), area('attack', 'Dummies.', other)), picks());
+  assert.deepEqual([texts(whole[2]), whole[2].via],
+    ['Tell me about the strength training area. | Tell me about the attack training area.', 'other']);
+  // A list that would be left with one option comes back whole, as it did before, not that option and the engine's
+  // "Goodbye.": no recording shows a menu of one.
+  const short = converse(tree(area('strength', 'Sloane guards it.'), area('attack', 'Dummies.')), picks());
+  assert.deepEqual([texts(short[2]), short[2].via],
+    ['Tell me about the strength training area. | Tell me about the attack training area.', 'other']);
+  // So do In Aid of the Myreque's citizens: their one question and "Okay, thanks.".
+  const myreque = data['In Aid of the Myreque'];
+  const citizen = myreque.variants['entering-burgh-de-rott-speaking-to-citizens-while-clearing-the-inn'];
+  const asked = converse(citizen, ['What do you do here?'], { branches: myreque.branches });
+  assert.deepEqual(asked.map(texts), ['What do you do here? | Okay, thanks.', 'What do you do here? | Okay, thanks.']);
+});
+
+test("two topics whose answers both end in \"other options\" come back whole, not one after the other", () => {
+  // Prospector Percy's "Tell me about yourself." questions. The Fairy Godfather's recorded two (455-457) play the other
+  // at once, which his plugin does; as the engine's rule that would go back and forth between Percy's two for ever.
+  const percy = data['Prospector Percy'];
+  const LANGUAGE = 'Excuse me, but what language are you speaking?';
+  const MINE = 'You discovered this mine?';
+  const menus = converse(percy.variants['standard-dialogue'], ['Tell me about yourself.', LANGUAGE, MINE, LANGUAGE],
+    { branches: percy.branches });
+  assert.deepEqual(menus.slice(1).map(texts), Array(4).fill(`${LANGUAGE} | ${MINE}`));
+  assert.deepEqual(menus.slice(2).map((menu) => [menu.via, menu.chosen]),
+    [['other', LANGUAGE], ['other', MINE], ['other', LANGUAGE]]);
+});
+
+test('a menu drawn again because a guard no longer holds at the click keeps "other options" and what it leaves out', () => {
+  // The [Charm] shape (npc-dialogue-guard-at-click.test.cjs): the guard held when the menu was drawn and not at the
+  // click. The menu drawn again is still the "other options" one, for its listeners (Dunstan's "See you!") as well.
+  const guard = 'If the player is holding the key:';
+  let held = true;
+  const topic = (text) => ({ text, steps: [{ npc: `About that: ${text}` }, without] });
+  const tree = [{ type: 'choice', options: [topic('What is this place?'), topic('Who are you?'),
+    { text: 'Can I use the key?', condition: guard, steps: [{ npc: 'Go ahead.' }] }, { text: 'Bye!' }] }];
+  const menus = converse(tree, ['What is this place?', 'Can I use the key?'], {
+    conditions: (text) => (text === guard ? held : null),
+    onDraw: (menu) => { if (menu.via === 'other') held = false; },
+  });
+  assert.deepEqual(menus.map(texts), ['What is this place? | Who are you? | Can I use the key? | Bye!',
+    'Who are you? | Can I use the key? | Bye!', 'Who are you? | Bye!']);
+  assert.deepEqual(menus.slice(1).map((menu) => [menu.via, menu.chosen, menu.leaveOut]),
+    [['other', 'What is this place?', 'What is this place?'], ['other', 'What is this place?', 'What is this place?']]);
+});
+
+test('"without" leaves out only the topic just heard: one heard before comes back', () => {
+  // RSProx 331: Jex leaves out each question as it is asked, and Apmeken, left out at t2806, is back at t3014.
+  const topic = (text) => ({ text, steps: [{ npc: `About that: ${text}` }, without] });
+  const tree = [{ type: 'choice', options: [topic('Who are you?'), topic('What is this place?'), topic('Any news?'),
+    { text: 'Bye!' }] }];
+  const menus = converse(tree, ['Who are you?', 'What is this place?', 'Any news?', 'Bye!']);
+  assert.deepEqual(menus.map(texts), [
+    'Who are you? | What is this place? | Any news? | Bye!',
+    'What is this place? | Any news? | Bye!',
+    'Who are you? | Any news? | Bye!',
+    'Who are you? | What is this place? | Bye!',
+  ]);
+  assert.deepEqual(menus.slice(1).map((menu) => [menu.via, menu.chosen, menu.leaveOut]), [
+    ['other', 'Who are you?', 'Who are you?'],
+    ['other', 'What is this place?', 'What is this place?'],
+    ['other', 'Any news?', 'Any news?'],
+  ]);
+});
+
+test('"same" shows the menu again whole, the option just picked included', () => {
+  // osrsreboxed-db writes {{tact|same}} where a capture shows that: Client of Kourend's store owners, Enlightened Journey's
+  // item menu (tick 765), One Small Favour and Garden of Tranquillity's Charm refusals (ticks 908, 1316, 1755).
+  const same = { type: 'jump', reference: 'same' };
+  const tree = [{ type: 'choice', options: [{ text: 'Who are you?', steps: [{ npc: 'Me.' }, same] },
+    { text: 'What is this place?', steps: [{ npc: 'Here.' }, same] }, { text: 'Bye!' }] }];
+  const menus = converse(tree, ['Who are you?', 'Who are you?', 'What is this place?', 'Bye!']);
+  assert.deepEqual(menus.map(texts), Array(4).fill('Who are you? | What is this place? | Bye!'));
+  assert.deepEqual(menus.slice(1).map((menu) => [menu.via, menu.chosen, menu.leaveOut]), [
+    ['same', 'Who are you?', null], ['same', 'Who are you?', null], ['same', 'What is this place?', null]]);
+});
+
+test('menu handlers see the whole menu, and the engine leaves the option out of what they leave', () => {
+  const topic = (text) => ({ text, steps: [{ npc: `About that: ${text}` }, without] });
+  const tree = [{ type: 'choice', options: [topic('Who are you?'), topic('What is this place?'), { text: 'Bye!' }] }];
+  // A handler that tells its menu by its options sees the one just heard too (the Mage of Zamorak's two topics).
+  const plain = converse(tree, ['Who are you?']);
+  assert.deepEqual([plain[1].seen, plain[1].leaveOut], [['Who are you?', 'What is this place?', 'Bye!'], 'Who are you?']);
+  assert.equal(texts(plain[1]), 'What is this place? | Bye!');
+  // One whose NPC offers it again clears `leaveOut` (Rantz's first menu after "How many chompies do I have to stick?").
+  const kept = converse(tree, ['Who are you?'], { onMenu: (notice) => { if (notice.via === 'other') notice.leaveOut = null; } });
+  assert.equal(texts(kept[1]), 'Who are you? | What is this place? | Bye!');
+  // Options a handler puts in place of the menu's lose it too.
+  const replaced = converse(tree, ['Who are you?'], { onMenu: (notice) => {
+    if (notice.via === 'other') notice.options = [...notice.options].reverse();
+  } });
+  assert.equal(texts(replaced[1]), 'Bye! | What is this place?');
+});
+
+test('the Cooking tutor leaves out the topic just heard, as RSProx 3173 shows', () => {
+  const tutor = data['Cooking tutor'].variants['dialogue-on-members-worlds'];
+  // t350, then t358 after "How can I train my cooking?".
+  const main = converse(tutor, ['How can I train my cooking?']);
+  assert.deepEqual(main.map(texts), ['How can I train my cooking? | What kinds of things can I cook? | No, thank you.',
+    'What kinds of things can I cook? | No, thank you.']);
+  // t595, then t799, t1071, t1224 and t1386: the foods less the one just heard. Live also offers "Not right now.",
+  // which isn't in his transcript.
+  const foods = ['Tell me about Fish and Meat.', 'Tell me about Brewing.', 'Tell me about Vegetables.',
+    'Tell me about Pies and Pizzas.'];
+  const menus = converse(tutor, ['What kinds of things can I cook?', ...foods]);
+  assert.deepEqual(menus.slice(1).map(texts), [foods.join(' | '),
+    ...foods.map((heard) => foods.filter((food) => food !== heard).join(' | '))]);
+});
+
+test('Jex leaves out the god just asked about, as RSProx 331 shows', () => {
+  // Ticks 2800-2806, 3006-3014, 3224-3237 and 3508-3520 (osrsreboxed-db marks his gods menu "without").
+  const jex = data.Jex.variants['standard-dialogue'];
+  const gods = ['Could you tell me more about Apmeken?', 'Could you tell me more about Het?',
+    'Could you tell me more about Crondis?', 'Could you tell me more about Scabaras?', 'Interesting. Thanks for the information.'];
+  const asked = gods.slice(0, 4);
+  const opening = converse(jex, []);
+  const into = opening[0].options.find((option) => /gods|Menaphite/i.test(option));
+  assert.ok(into, texts(opening[0]));
+  const menus = converse(jex, [into, ...asked]);
+  assert.deepEqual(menus.slice(1).map(texts), [gods.join(' | '),
+    ...asked.map((god) => gods.filter((option) => option !== god).join(' | '))]);
+});
+
+test('Dusty Aliv and Irene show the whole menu again, as RSProx 3009 and 711 show', () => {
+  // 3009 ticks 1623, 1777 and 1894: "What is this place?" and "Who are you?" each come back. The menu is his default.
+  const dusty = pickVariant(data['Dusty Aliv']);
+  const first = converse(dusty, []);
+  const asked = ['What is this place?', 'Who are you?'];
+  const menus = converse(dusty, [...asked]);
+  assert.ok(asked.every((option) => first[0].options.includes(option)), texts(first[0]));
+  assert.deepEqual(menus.slice(1, 3).map(texts), [texts(first[0]), texts(first[0])]);
+  // 711 ticks 9825, 9951 and 10074: "Have you tried..." comes back with all three each time.
+  const irene = data.Irene;
+  const tried = ['Drinking it?', 'Sampling it?', 'Putting random things in it?'];
+  const path = [];
+  const find = (steps, trail) => {
+    for (const step of steps ?? []) {
+      if (step?.options?.some((option) => option.text === tried[0])) { path.push(...trail); return true; }
+      for (const option of step?.options ?? []) if (find(option.steps, [...trail, option.text])) return true;
+    }
+    return false;
+  };
+  const variant = Object.values(irene.variants ?? {}).find((steps) => { path.length = 0; return find(steps, []); })
+    ?? (find(irene.steps, []) ? irene.steps : null);
+  assert.ok(variant, 'Irene has the "Have you tried..." menu');
+  const played = converse(variant, [...path, ...tried], { branches: irene.branches });
+  const shown = played.filter((menu) => menu.options.includes(tried[0])).map(texts);
+  assert.ok(shown.length >= 3, shown.join(' / '));
+  assert.ok(shown.every((menu) => tried.every((option) => menu.includes(option))), shown.join(' / '));
 });
 
 test('the way up passes over menus that were questions too, and stays when nothing else is above', () => {
@@ -217,7 +386,7 @@ test('Marwolaeth Dawnsio, Lucrezia and Harrallak Menarous end on the right menu'
   const record = data['Harrallak Menarous'];
   const harrallak = record.variants[record.default];
   const menus = converse(harrallak, ["Quite a place you've got here.", 'Tell me about the strength training area.']);
-  // The training-area list again, not the main menu (whether the topic just heard is in it isn't asserted).
+  // The training-area list again, not the main menu (no capture says whether the area just heard is in it).
   assert.ok(menus[2].options.every((option) => menus[1].options.includes(option)), texts(menus[2]));
   assert.ok(menus[2].options.includes('Tell me about the attack training area.'), texts(menus[2]));
 });

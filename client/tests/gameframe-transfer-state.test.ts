@@ -27,7 +27,8 @@ wm.onLoadListener=(_id,w)=>{vm.runScriptEvent({args:w.onLoad,widget:w});assert.e
 wm.setRootInterface(548);
 let opens=0, hiddenReplay=0, transmits=[], invalidations=0;
 const client=Object.assign(Object.create(prototypes), {
- widgetManager:wm, varManager:vm.context.varManager,cs2Vm:vm,
+ loginState:{hideWorldList:false},
+ widgetManager:wm, varManager:vm.context.varManager,cs2Vm:vm, enableCameraZoomSlider(){},
  gameframePaneRedirects:new Map(),loaderFactory:{getEnumTypeLoader:()=>vm.context.enumTypeLoader},
  serverSubInterfaces:new Map(),widgetInputController:{invalidateHoverCache(){invalidations++;}},
  triggerInitialVarTransmitForGroup:g=>transmits.push(g),customInterfaces:{onInterfaceOpened(){opens++;}},

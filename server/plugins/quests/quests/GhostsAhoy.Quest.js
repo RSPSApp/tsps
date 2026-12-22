@@ -612,7 +612,10 @@ module.exports = function registerGhostsAhoyQuest(api) {
       if (State.get(e.player, State.VARBIT.TOY_BOAT) < 1) {
         State.set(e.player, State.VARBIT.TOY_BOAT, 1);
         Shipwreck.mastFlag(e.player);
-        if (!held(e.player, ids.MODEL_SHIP) && !held(e.player, ids.REPAIRED_SHIP)) e.player.getInventory().adds(ids.MODEL_SHIP, 1);
+        if (!held(e.player, ids.MODEL_SHIP) && !held(e.player, ids.REPAIRED_SHIP)) {
+          // She gives it once: with no room it lies by the player.
+          e.player.getInventory().forceAdd(e.player, new api.core.Item(ids.MODEL_SHIP, 1));
+        }
       }
     },
     // The ritual (1805-1808): the chat closes, the crone dances, the amulet glows three ticks later.

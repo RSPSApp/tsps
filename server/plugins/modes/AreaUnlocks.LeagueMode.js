@@ -27,6 +27,7 @@ module.exports = {
     require("./leagueareas/YamaLair.LeagueAreaUnlocks")(api);
     require("./leagueareas/YamaExit.LeagueAreaUnlocks")(api);
     require("./leagueareas/YamaStones.LeagueAreaUnlocks")(api);
+    require("./leagueareas/Waystones.LeagueAreaUnlocks")(api);
     require("./leagueareas/Slayer.LeagueAreaUnlocks")(api);
   },
 };

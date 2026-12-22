@@ -99,6 +99,147 @@ test("a watched bot's scene is what the server holds: its own tile, the players 
   }
 });
 
+test("an idle bot is not re-synced every tick; anything that happens near it is sent the tick it happens", () => {
+  const me = player(-30, 20);
+  const other = player(-28, 20);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 32, y: AT.y + 22, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  try {
+    // Counted on the mirror's stream: a second tap added later would get a stream of its own, which is always flushed.
+    let syncs = 0;
+    me.getSession().addFrameTap((frame) => { if (frame[0] === Scene.OP.PLAYER_SYNC) syncs++; });
+    const view = ClientView.track(me, core.World);
+    tick(3);
+    syncs = 0;
+    tick(9);
+    // BOT_IDLE_FLUSH_STRIDE (3 by default): nothing moved, so one sync in three ticks.
+    assert.ok(syncs <= 4, `an idle bot is synced ${syncs} times in 9 ticks`);
+    assert.ok(syncs >= 3, `it is still synced every third tick (${syncs} in 9)`);
+
+    for (let t = 0; t < 3; t++) {
+      other.performAnimation(new core.Animation(422 + t));
+      tick();
+      assert.equal(view.scene.players.get(other.getIndex())?.anim?.id, 422 + t, `a nearby animation is seen at once (tick ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      npc.performAnimation(new core.Animation(423 + t));
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.anim?.id, 423 + t, `an NPC's animation is seen at once (tick ${t})`);
+    }
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x - 26, AT.y + 21, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "a nearby player's move is seen at once");
+    me.moveTo?.(new core.Location(AT.x - 31, AT.y + 19, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "its own move is seen at once");
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
+test("an idle bot whose mirror restarted (a stream of its own) is skipped too, and its mirror keeps decoding", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const me = player(-30, 60);
+    const other = player(-28, 60);
+    let syncs = 0;
+    me.getSession().addFrameTap((frame) => { if (frame[0] === Scene.OP.PLAYER_SYNC) syncs++; });
+    const view = ClientView.track(me, core.World);
+    tick(3);
+    // Its mirror loses its place and asks for a stream of its own (PlayerSession.restartTapStream), as live mirrors sometimes do.
+    view.scene.sync = Scene.newScene().sync;
+    me.getMovementQueue().reset?.();
+    me.getMovementQueue().requestWalk?.(new core.Location(me.getLocation().getX() + 1, me.getLocation().getY(), 0), false);
+    tick(4);
+    assert.equal(failures.length, 1, "it lost its place once");
+    tick(3);
+    syncs = 0;
+    tick(9);
+    assert.ok(syncs <= 4, `an idle bot with its own stream is synced ${syncs} times in 9 ticks`);
+    other.performAnimation(new core.Animation(424));
+    tick();
+    assert.equal(view.scene.players.get(other.getIndex())?.anim?.id, 424, "a nearby animation is seen at once");
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x - 27, AT.y + 61, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "a nearby move is seen at once");
+    tick(9);
+    assert.equal(failures.length, 1, "no more failures on its own stream");
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("an idle bot sees a player swap at once: one leaves and another arrives on the same tick", () => {
+  const me = player(-30, 40);
+  const leaving = player(-28, 40);
+  const arriving = player(-300, 40);
+  const view = ClientView.track(me, core.World);
+  tick(4);
+  for (let t = 0; t < 3; t++) {
+    const [gone, come] = t % 2 === 0 ? [leaving, arriving] : [arriving, leaving];
+    gone.moveTo?.(new core.Location(AT.x - 300, AT.y + 40 + t, 0));
+    come.moveTo?.(new core.Location(AT.x - 28, AT.y + 41 + t, 0));
+    tick();
+    assert.equal(view.scene.players.has(come.getIndex()), true, `the arrival is in the scene (swap ${t})`);
+    assert.equal(view.scene.players.has(gone.getIndex()), false, `the leaver is gone from the scene (swap ${t})`);
+  }
+});
+
+test("an idle bot sees an NPC swap, an NPC's options and its head icon change at once, wherever they fall in the stride (review #9195)", () => {
+  const me = player(-30, 80);
+  const view = ClientView.track(me, core.World);
+  const spawn = (dy) => PM.spawnNpc({ id: 3106, x: AT.x - 32, y: AT.y + 80 + dy, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  let npc = spawn(2);
+  try {
+    tick(4);
+    for (let t = 0; t < 3; t++) {
+      // One NPC is removed and another arrives on the same tick: as many NPCs in view as before.
+      const gone = npc;
+      PM.removeNpc(gone);
+      npc = spawn(t % 2 === 0 ? 3 : 2);
+      tick();
+      assert.equal(view.scene.npcs.has(npc.getIndex()), true, `the arrival is in the scene (swap ${t})`);
+      if (gone.getIndex() !== npc.getIndex()) assert.equal(view.scene.npcs.has(gone.getIndex()), false, `the removed NPC is gone (swap ${t})`);
+      assert.deepEqual(sceneTile(view.scene.npcs.get(npc.getIndex())), tileOf(npc), `the scene has the new NPC's tile (swap ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      const mask = [0x01, 0x1f, 0x03][t];
+      npc.setEnabledOps(mask);
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.enabledOps, mask, `its options change at once (tick ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      const before = JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null);
+      npc.setHeadIcon(t % 2 === 0 ? 1 : 2);
+      tick();
+      assert.notEqual(JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null), before, `its head icon changes at once (tick ${t})`);
+    }
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
+test("a dialogue click goes to the chatbox's modal, not to another interface in the chatbox (Tutorial Island's hint, 263)", () => {
+  const Messages = require("../plugins/player-sdk/Messages.PlayerSdk");
+  const me = player(-20, -20);
+  const view = ClientView.track(me, core.World);
+  tick();
+  // Tutorial Island keeps its hint box in the chatbox (162:567) under the dialogue (the modal, 162:568).
+  me.getPacketSender().sendSubInterface((162 << 16) | 567, 263, 1);
+  let picked = null;
+  core.MultiChatboxPrompt.showPrompt("PlayerSdkSyncTest", me, "Skip tutorial island?", ["Yes, skip", () => { picked = "yes"; }, "No, continue", () => { picked = "no"; }]);
+  tick();
+  assert.equal(view.widgets.mounts.get(263)?.targetUid, (162 << 16) | 567, "the hint is mounted first");
+  const choose = Messages.chooseDialogueOption(core, me, 0);
+  assert.deepEqual(choose, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }, "option 1 of the prompt");
+  assert.equal(Messages.continueDialogue(me).widgetId >>> 16, 219, "a continue goes to the dialogue too");
+  assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({ player: me, buttonId: choose.widgetId, groupId: choose.widgetId >>> 16, slot: choose.childIndex, action: 0 }), true);
+  assert.equal(picked, "yes");
+});
+
 test("a loc added near the client is in its scene's locs, and a removed one is noted removed", () => {
   const me = player(10);
   const view = ClientView.track(me, core.World);
@@ -199,6 +340,10 @@ test("a mirror that loses its place in the stream starts again from a fresh one,
     const view = ClientView.track(me, core.World);
     tick(2);
     view.scene.sync = Scene.newScene().sync; // its decoders forget where they were: the next sync cannot be read
+    // It walks a tile, so the next syncs carry a move the forgotten decoders cannot place (an idle bot is synced every
+    // BOT_IDLE_FLUSH_STRIDE ticks, and a sync with nothing in it can happen to decode even from a fresh start).
+    me.getMovementQueue().reset?.();
+    me.getMovementQueue().requestWalk?.(new core.Location(me.getLocation().getX() + 1, me.getLocation().getY(), 0), false);
     tick(4);
     assert.equal(failures.length, 1, "one failure, logged once");
     assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "the scene is back");

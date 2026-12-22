@@ -252,11 +252,12 @@ Captured buying a raft from Shipwright Sam at Port Sarim (rev 241, 2026-10-18) a
 
 From a capture of docking at Port Sarim's buoy and disembarking at its gangplank. The ports are the cache's, in `server/plugins/skills/sailing/data/sailing-ports.json`.
 
-**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 59 rows. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
+**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 62 rows in revision 243. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
 
 **Every port has a docking buoy and a gangplank**, placed by the cache map:
 - the buoy is loc **59769 + port id**, "Buoy" with op "Dock";
 - the gangplank is loc **59835 + port id**, a multiloc on varbit 19104 (Board / Disembark; ports also have Board-previous and Board-friend).
+- The Graveyard (61, revision 243) is outside both runs: its buoy is loc 63924 (`sailing_docking_buoy_the_graveyard`) and its mooring point 63925 (`sailing_mooring_the_graveyard`).
 
 Red Rock and Last Light have neither, so they're left out.
 
@@ -367,7 +368,7 @@ Transcript:Junior Jim).
 - **Flags** (column 29, table 184): oak logs ×4 and a rope are used, the fabric roll is needed and kept (Wiki: Flags). 34 XP. `sailing_boat_N_flag` (block +13; sidepanel 19169) is the row's column 13 (1-3); swamp cruiser's set 0 → 2.
 - **Eternal brazier** (column 31, table 185): Sailing 78, Construction 72, 1,373 XP (capture and Wiki). Sets `sailing_boat_N_brazier` (block +14; sidepanel 19170) to 1 and `sailing_sidepanel_boat_icyseas_resistant` (19255), from its stats row's column 32.
 - Each row's loc column is `[coord, id, rotation, shape]`; the coord is a tile of the type's base template, so its deck tile is the coord less the template's corner.
-- Sail patterns (column 27, table 230) are newer than the captures (rev 241); tsps doesn't build them yet.
+- **Sail patterns** (column 27, table 230; newer than the captures, so from the rev 243 cache and the Wiki's Sail patterns page): ten rows a boat type, in the order Plain, Black, Yellow, Purple, Green, Blue, Pink, Red, Fremennik, Ghostly. `sailing_boat_N_sail_pattern` (13313-13317, one per slot, outside the boat's block) is the option's position in that list, which script 9498 reads and 9067 looks up; there is no sidepanel varbit for it. Sailing 41 and Construction 27, for 10 dye, one Fremennik sail fabric (35029) or one ghostly sail fabric (35031), all used up; Plain needs level 1 and nothing. 10 Construction XP, or 1 for Plain (Wiki). The row's loc takes the plain cloth's place on the deck whatever the sails are made of, and has the same name, options and animations. Ours, for want of a recording: the build's message ("the sail pattern on your boat", after the tab's name), and that a pattern stays through a swap of the mast and sails.
 
 ### The cache's sailing tables
 
@@ -381,6 +382,7 @@ Everything a part is lives in db tables. tsps reads them at runtime (`CacheDefin
 | 179 | Masts and sails | 15 loc [id, coord, rotation, shape], 6 Sailing, 7 Construction, 11 materials, 16 stats row |
 | 181 | Helms | 6 loc [coord, id, rotation, shape], 9 Sailing, 10 Construction, 14 materials, 15 stats row |
 | 164 | Part stats | 0 HP, 10 armour, 21 storm resistance, 22 rapids resistance, 24 base speed, 25 speed cap, 26 extra acceleration, 27 boost duration, 29 fetid water immunity (the inoculation station's row 8260), 30 crystal-flecked immunity, 31 tangled kelp immunity (adamant helms and better), 32 icy seas immunity (the eternal brazier) |
+| 230 | Sail patterns | 0 name, 6 Sailing, 7 Construction, 11 materials, 12 loc [id, coord, rotation, shape, seq] |
 | 184 | Flags | 0 name, 5 loc, 6 Sailing, 7 Construction, 11 materials, 13 flag number |
 | 185 | Eternal brazier (one per size) | 0 name, 6 loc, 7 Sailing, 8 Construction, 12 materials, 13 stats row |
 | 186 | Trims (cosmetic painted trims) | 0 name, 2 loc, 5 Sailing, 6 Construction, 10 materials (the paint) |

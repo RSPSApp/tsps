@@ -130,5 +130,4 @@ These are isolated in code and marked in comments; none has an authoritative rec
 - `server/tests/rat-pits-match-betting.test.cjs`
 - `server/tests/rat-pits-scoring-rewards.test.cjs`
 - `server/tests/rat-pits-arena-cleanup.test.cjs`
-- Existing `server/tests/ratcatchers-rat-pit-manholes.test.cjs` and
-  `server/tests/ratcatchers-ali-reclaim.test.cjs` pass alongside them.
+- Existing `server/tests/ratcatchers-rat-pit-manholes.test.cjs` passes alongside them.

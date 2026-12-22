@@ -1,0 +1,86 @@
+"use strict";
+
+/**
+ * Iteration: permanent Deadman (world 345) only (the Wiki notes Nightmare Zone is "unintentionally completely
+ * disabled" there). The minigames permanent Deadman closes (Wiki: Deadman Mode#Minigames: "The following minigames and their reward
+ * shops (if any) are not available to players in Deadman Mode": Castle Wars, Clan Wars, Fight Pits, Last Man
+ * Standing, Nightmare Zone, Soul Wars, Trouble Brewing, Volcanic Mine), refused at the way in, before the minigame
+ * hears the click. Built for the entrances found in the plugins: the Castle Wars portals, Clan Wars' challenge portal,
+ * the Soul Wars waiting barrier, Nightmare Zone's Dominic Onion, Last Man Standing's Lisa and Trouble Brewing's three
+ * helpers, Fight Pits' city door (HOT_VENT_DOOR_3: the only way to the waiting area, so the zone is never entered), and
+ * the Volcanic Mine entrance hole (loc 31031) and Petrified Pete (npc 7776), both from plugins/minigames/data/volcanic-mine.json.
+ * Soul Wars: the Wiki leaves its tutorial open ("tutorial still accessible"), so the portal stays and the lobby's
+ * waiting-area barrier (the way into a game) is refused. Castle Wars' recruiters (Join Castle Wars) and Last Man
+ * Standing's three entrance barriers are refused as well as Lisa.
+ * Refusal lines are the engine's own, recorded when other worlds switch the content off (not on a Deadman world, none
+ * exists): "Last Man Standing is not available on this world." (rsprox_transcripts/241/900123.txt, ticks 9 and 13, the
+ * LMS entrance barrier), "This minigame is unavailable on this world." (234/03279.txt, ticks 19588-19723, the NMZ lobby)
+ * and "This portal is unavailable on this world." (232/00430.txt tick 3728, 241/900076.txt tick 365, a Deadman
+ * All Stars portal). The portal and minigame lines are message boxes there (type=mesbox), the LMS line a game
+ * message. The Wiki gives none.
+ * Pete Kayer, menu and all (Wiki, Pete Kayer's Challenges: "The challenges are not accessible on Deadman Mode worlds").
+ * His message box is his own (Wiki, Transcript:Pete Kayer). The line he says before it comes with the rest of his dialogue.
+ */
+const PROFILE = "deadman";
+const CONFIG = "DeadmanMode:enabled";
+const Common = {
+  enabled: (api) => api.getPluginConfig(CONFIG, false) === true,
+  participant: (player) => player?.getProfile?.() === PROFILE,
+};
+
+const LMS = "Last Man Standing is not available on this world.";
+const MINIGAME = "This minigame is unavailable on this world.";
+const PORTAL = "This portal is unavailable on this world.";
+const PETE_KAYER = "You can only talk to Pete Kayer on a non-Deadman world.";
+const OBJECT_NAMES = new Map([["Challenge portal", PORTAL]]);
+const NPC_LINES = new Map([
+  ["Dominic Onion", MINIGAME], ["Lisa", LMS], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME],
+  ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME],
+  ["Pete Kayer", PETE_KAYER],
+]);
+const LMS_ENTRANCES = ["br_casual_entrance", "br_competitive_entrance", "br_highstake_entrance"];
+const SOUL_WARS_BARRIER = "soul_wars_main_waiting_area_barrier";
+const VOLCANIC_ENTRANCE = 31031;
+/** The Yanille house portal (Construction's house-locations.json), closed on Deadman (Wiki: "Yanille POH Portal"). */
+const YANILLE_PORTAL = 15482;
+const PETE = 7776;
+let lines = null;
+
+function objectLine(event) {
+  const name = event.definition?.getName?.();
+  return OBJECT_NAMES.get(name) ?? lines.get(event.objectId);
+}
+
+function npcLine(event) {
+  const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
+  return event.npcId === PETE ? MINIGAME : NPC_LINES.get(name);
+}
+
+module.exports = function attach(api) {
+  if (!Common.enabled(api)) return;
+  // Wiki (Deadman Mode#Other disabled content and restrictions): the bolt pouch is disabled. The line is ours.
+  api.onCustomEvent("bolt-pouch:disabled", (request) => {
+    if (Common.participant(request.player)) request.disabled = true;
+  });
+  const O = api.core.ObjectIdentifiers;
+  const ids = api.core.CacheDefinitions;
+  lines = new Map([[O.ZAMORAK_PORTAL, PORTAL], [O.SARADOMIN_PORTAL, PORTAL], [O.GUTHIX_PORTAL, PORTAL],
+    [O.HOT_VENT_DOOR_3, MINIGAME], [VOLCANIC_ENTRANCE, MINIGAME], [YANILLE_PORTAL, PORTAL], [ids.getLocId(SOUL_WARS_BARRIER), MINIGAME]]);
+  for (const name of LMS_ENTRANCES) lines.set(ids.getLocId(name), LMS);
+  /** The portal and minigame lines are recorded as one-line message boxes (type=mesbox, 229:3); only the LMS line is a game message. */
+  const messageBox = (api2, player, text) => {
+    const { DialogueChainBuilder, StatementDialogue } = api2.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  };
+  const refuse = (lineOf) => (event) => {
+    if (!Common.participant(event.player)) return;
+    const line = lineOf(event);
+    if (!line) return;
+    if (line === LMS) event.player.sendMessage(line);
+    else messageBox(api, event.player, line);
+    event.handled = true;
+  };
+  api.onBeforeObjectInteraction(refuse(objectLine));
+  api.onBeforeNpcInteraction(refuse(npcLine));
+};
+module.exports._test = { LMS, MINIGAME, PORTAL, PETE_KAYER };

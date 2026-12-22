@@ -241,11 +241,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   // Action + condition step ids handled below (all from the ME2 transcript page).
   const ACTION_STEP_IDS = new Set([
-    "_RGtoi", "8y9fFM", "hI2ckG", "vIeP1X", "whXSmi", "sbwN7P", "uE8R1r",
+    "SmowPk", "nm6-Ym", "hI2ckG", "vIeP1X", "whXSmi", "sbwN7P", "uE8R1r",
     "GOaSlo", "w-k6Vo", "Vm3Uax", "RkA8UR", "oF2-c3", "vExKj3", "IvFJds",
   ]);
   const CONDITION_STEP_IDS = new Set([
-    "Dd-_Wd", "YLGj-v", "iQOpYQ", "mQu-Pn", "nKELKC", "EKz9kc", "PMOAnI",
+    "moiZQH", "u8yH7K", "A-zdhj", "8jrXeC", "nKELKC", "EKz9kc", "PMOAnI",
     "CtRddU", "HMxi_o", "XK9eNO", "4mvfGW", "D9BEmz", "ax9rpu", "yACKOx",
     "yt4j4P",
   ]);
@@ -546,14 +546,14 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const stage = stageOf(player);
     if (stage === 0) return false;
     if (stage < STAGE_TUNNEL_ACCESS) {
-      startTranscript(api, player, npcId, PAGE, "talking-to-essylt");
+      startTranscript(api, player, npcId, PAGE, "talking-to-essyllt");
       return;
     }
     if (stage < STAGE_TEMPLE_FOUND || stage >= STAGE_COMPLETE) {
-      startTranscript(api, player, npcId, PAGE, "talking-to-essylt-talking-to-essylt-again");
+      startTranscript(api, player, npcId, PAGE, "talking-to-essyllt-talking-to-essyllt-again");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "reaching-the-temple-talking-to-essylt-after-finding-the-temple");
+    startTranscript(api, player, npcId, PAGE, "reaching-the-temple-talking-to-essyllt-after-finding-the-temple");
   }
 
   function talkToThorgel(event) {
@@ -583,11 +583,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const { player, stepId } = event;
     if (!CONDITION_STEP_IDS.has(stepId) && !THORGEL_OPTION_ITEMS.has(stepId)) return null;
     switch (stepId) {
-      case "Dd-_Wd":
-      case "YLGj-v":
+      case "moiZQH":
+      case "u8yH7K":
         return inventoryFull(player);
-      case "iQOpYQ":
-      case "mQu-Pn":
+      case "A-zdhj":
+      case "8jrXeC":
         return !hasItem(player, NEW_KEY);
       case "nKELKC":
         return freeSlots(player) < 2;
@@ -630,7 +630,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   function handleCondition(event) {
     const { player, stepId } = event;
     if (!CONDITION_STEP_IDS.has(stepId)) return;
-    if (stepId === "mQu-Pn") {
+    if (stepId === "8jrXeC") {
       grantKey(player);
       return;
     }
@@ -654,8 +654,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const { player, stepId } = event;
     if (!ACTION_STEP_IDS.has(stepId)) return;
     switch (stepId) {
-      case "_RGtoi":
-      case "8y9fFM":
+      case "SmowPk":
+      case "nm6-Ym":
         grantKey(player);
         return;
       case "hI2ckG":
@@ -727,7 +727,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   function searchSlave(player) {
     if (stageOf(player) < STAGE_TUNNEL_ACCESS) return;
-    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-slaves");
+    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-slaves-and-some-of-the-slaves");
   }
 
   function searchPillar(player) {

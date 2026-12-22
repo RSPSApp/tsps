@@ -335,6 +335,17 @@ test('logging out during the flush leaves the items in the save for the next log
   assert.equal(restarted.getInventory().getAmount(COINS), 100, 'the next login returns it');
 });
 
+test('leaving with the screen open and a full inventory: the offer waits for the next login', async () => {
+  present();
+  const player = await offering('fullleaver');
+  while (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(WHIP, 1);
+  player.isLeavingWorld = () => true;
+  screen().playerGone(player);
+  assert.deepEqual(player.getAttribute('inventory:window-items'), [{ id: COINS, amount: 100, meta: null }]);
+  assert.equal(offerOf(player), undefined);
+  assert.equal(core.ItemOnGroundManager.ownedBy(player.getUsername()).length, 0);
+});
+
 test('during the flush an offer, a take-back and a reopen change nothing', async () => {
   present();
   const flush = gate();

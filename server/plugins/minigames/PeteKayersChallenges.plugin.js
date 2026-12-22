@@ -1,0 +1,57 @@
+/**
+ * Pete Kayer's Challenges (https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges), the PvP
+ * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): his menu, the session every
+ * challenge runs in (petekayer/) and the crate beside him. Prayer Protection is the only challenge
+ * built, so nothing completes the final one yet.
+ *
+ * Pete's crate (Wiki, "Pete's crate"): its Loot gives an ancient fabric to a player who has completed
+ * the final challenge and has a total level of 750. Completion is the cache's own varbit, which
+ * Justine's shop reads as well. No recording has the crate, so its lines are ours.
+ */
+const Common = require("./petekayer/Common.PeteKayer");
+const Completion = require("./petekayer/Completion.PeteKayer");
+const Menu = require("./petekayer/Menu.PeteKayer");
+const Prayer = require("./petekayer/Prayer.PeteKayer");
+const Session = require("./petekayer/Session.PeteKayer");
+
+const FINAL_CHALLENGE_VARBIT = "pvptut_boss_expert_complete";
+const FABRIC = "pvptut_fabric";
+const TOTAL_LEVEL = 750;
+const TEXT = {
+  notCompleted: "You need to complete Pete's final challenge before you can loot his crate.",
+  totalLevel: `You need a total level of ${TOTAL_LEVEL} to loot Pete's crate.`,
+  noRoom: "You don't have enough inventory space.",
+  looted: "You find some ancient fabric in the crate.",
+};
+
+let core;
+
+/** Why the crate stays shut for this player, or null when it opens. */
+function refusal(player) {
+  const { CacheDefinitions } = core;
+  if (player.getPacketSender().getVarbit(CacheDefinitions.getVarbitId(FINAL_CHALLENGE_VARBIT)) !== 1) return TEXT.notCompleted;
+  if (player.getSkillManager().getTotalLevel() < TOTAL_LEVEL) return TEXT.totalLevel;
+  return player.getInventory().getFreeSlots() < 1 ? TEXT.noRoom : null;
+}
+
+function lootCrate({ player }) {
+  const refused = refusal(player);
+  if (!refused) player.getInventory().adds(core.CacheDefinitions.getObjId(FABRIC), 1);
+  player.sendMessage(refused ?? TEXT.looted);
+}
+
+module.exports = {
+  name: "PeteKayersChallenges",
+  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection challenge, and his crate.",
+  members: true,
+  register(api) {
+    core = api.core;
+    Common.init(api);
+    Session.attachSession(api);
+    Completion.attachCompletion(api);
+    Menu.starters.set(Prayer.NAME, Prayer.begin);
+    Menu.attachMenu(api);
+    api.onObjectInteraction("Pete's crate", { Loot: lootCrate });
+  },
+  _test: { FINAL_CHALLENGE_VARBIT, TOTAL_LEVEL, TEXT },
+};

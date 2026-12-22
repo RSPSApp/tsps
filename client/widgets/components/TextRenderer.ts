@@ -175,6 +175,16 @@ export function parseOsrsMarkup(
                 continue;
             }
 
+            // Handle <str=XXXXXX> strikethrough with color
+            if (tagContent.startsWith("str=")) {
+                const parsed = parseInt(tagContent.slice(4), 16);
+                if (!isNaN(parsed)) {
+                    currentStrikethrough = parsed;
+                }
+                i = tagEnd + 1;
+                continue;
+            }
+
             // Handle <str> strikethrough
             if (tagContent === "str") {
                 currentStrikethrough = 0x800000; // Default RS strikethrough color (dark red)

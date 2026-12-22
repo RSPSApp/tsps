@@ -41,7 +41,7 @@ From `server/`, after building:
 node --test tests/lumbridge-vampyre-parity.test.cjs tests/climb-links.test.cjs tests/npc-dialogues.test.cjs tests/cooking-gauntlets.test.cjs
 ```
 
-The focused tests cover delayed rewards, partial ingredient deliveries and interrupted conversations, duplicate prevention, partial wool deliveries, sheep regrowth, native spinning amount selection, Harlow's beer/stake progression and banked stake checks, tools required to finish the Count, his private coffin sequence, garlic stat reductions, regeneration, reduced combat XP, remaining in the basement, and the special range's quest gate and food-specific burn levels.
+The focused tests cover delayed rewards, partial ingredient deliveries and interrupted conversations, duplicate prevention, partial wool deliveries, sheep regrowth, native spinning amount selection, Harlow's beer/stake progression and banked stake checks, tools required to finish the Count, his private coffin sequence, garlic stat reductions, regeneration, remaining in the basement, and the special range's quest gate and food-specific burn levels. The Count's -97.5% combat XP bonus comes from `npc-combat-xp-bonuses.json` ([combat-xp-bonus.md](combat-xp-bonus.md)).
 
 ## Shearing sheep
 
@@ -84,7 +84,7 @@ No capture picks either option of Harlow's held-beer menu, loses the stake, or t
 
 The Ides of Milk now attaches `ides-of-milk/CowbellAmulet.Quest.js`. [Cowbell amulet](https://oldschool.runescape.wiki/w/Cowbell_amulet) mechanics are implemented for inventory and worn actions. Charges are saved on each individual item under `cowbell-amulet:charges` (absent means zero), with selected/worn charges mirrored to cache varbit 20097. Air runes add chosen amounts up to 1,000; stale amount prompts cannot charge an amulet the player no longer holds. Uncharge refunds runes only with room to hold them. Blocked teleports consume no charge.
 
-Recording **4153**, ticks 815 and 820, confirms the no-air warning uses a plain messagebox, while Ring shows the charged amulet model 33104 in an item statement, plus sound 2192 at delays 0, 8 and 16. Ring emits `ides-of-milk:cowbell-ring` for the boss encounter. Dairy cow milking now takes seven ticks, or six with either cowbell amulet worn; using a bucket directly shares the same interaction.
+Recording **4153**, ticks 815 and 820, confirms the no-air warning uses a plain messagebox, while Ring shows the charged amulet model 33104 in an item statement, plus sound 2192 at delays 0, 8 and 16. Ring emits `ides-of-milk:cowbell-ring` for the boss encounter. Milking a dairy cow into an empty bucket takes two ticks; using a bucket on the cow shares the same interaction. The bottomless milk bucket fills a use every seven ticks, or six with either cowbell amulet worn.
 
 Additional RSProx searches for item 33104, sequence 13811 and charge/check messages found no charged teleport. The only item-33104 recording was 4153 (reward/Ring model). Animation search results 4222 and 4242 decode to bank-management recordings without the teleport being played. The teleport uses the revision 241 cache's `human_cowboss_teleport` animation 13811 and graphic 3603, but its precise landing tile and timing still need a live OSRS teleport capture. Check/charge wording outside 4153 is also not captured.
 

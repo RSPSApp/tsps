@@ -366,12 +366,15 @@ export class MagicOnItemPacketListener {
     // the server's own untradeable flag (PvP preset items) keeps an item out. A plugin that turns
     // the cast into something else clears `confirm`, `keepItem` and `recast`.
     const policy = { player, itemId, spellId, high: isHighAlch, allowed: !item.isUntradeable?.()
-      && definition.getHighAlchValue() > 0 && definition.getLowAlchValue() > 0,
+      && (definition.isAlchable?.() ?? (definition.getHighAlchValue() > 0 && definition.getLowAlchValue() > 0)),
       coins: isHighAlch ? definition.getHighAlchValue() : definition.getLowAlchValue(),
       castTicks: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_CAST_TICKS : MagicOnItemPacketListener.LOW_ALCH_CAST_TICKS,
       confirm: [warning.text, warning.box].some(line => typeof line === "string" && line.length > 0),
       // Content may lower the level, waive the runes, keep the item or cast again on what is left (a league relic).
-      requiredLevel, freeRunes: false, keepItem: false, recast: false };
+      requiredLevel, freeRunes: false, keepItem: false, recast: false,
+      // The cast's own animation and graphic (a cosmetic override may swap them).
+      animation: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_ANIMATION : MagicOnItemPacketListener.LOW_ALCH_ANIMATION,
+      graphic: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC };
     PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
     // `pause`: a relic's automatic cast waits a tick (Golden God: paused during production skilling, tried again on the
     // next tick); the keep roll it made is made again then.
@@ -391,7 +394,12 @@ export class MagicOnItemPacketListener {
     if (PluginManager.emitSpellDisabled(player, MagicSpellbook.NORMAL, spellId, spell) === true) {
       return;
     }
-    if (itemId === ItemIdentifiers.COINS || !policy.allowed || !Number.isSafeInteger(policy.coins) || policy.coins < 0) {
+    // rsprox 910506: coins have their own line.
+    if (itemId === ItemIdentifiers.COINS) {
+      player.sendMessage("Coins are already made of gold.");
+      return;
+    }
+    if (!policy.allowed || !Number.isSafeInteger(policy.coins) || policy.coins < 0) {
       player.sendMessage("This spell can not be cast on this item.");
       return;
     }
@@ -461,19 +469,18 @@ export class MagicOnItemPacketListener {
     // Level Alchemy"); combat casts report "magic:cast-committed" instead.
     PluginManager.emitCustomEvent("magic:item-spell-cast", { player, spell });
 
-    player.performAnimation(new Animation(isHighAlch
-      ? MagicOnItemPacketListener.HIGH_ALCH_ANIMATION
-      : MagicOnItemPacketListener.LOW_ALCH_ANIMATION));
+    player.performAnimation(new Animation(policy.animation));
     Sounds.sendSound(player, isHighAlch ? Sound.HIGH_ALCHEMY : Sound.LOW_ALCHEMY);
     if (policy.coins > 0) inventory.adds(ItemIdentifiers.COINS, policy.coins);
     payment.commit?.();
     // `coins`: what the cast paid (a league's "Convert an item into at least 500 coins").
     PluginManager.emitCustomEvent("magic:alchemy-completed", { player, itemId, spellId, coins: policy.coins });
-    player.performGraphic(new Graphic(isHighAlch
-      ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC
-      : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC, GraphicHeight.HIGH));
+    player.performGraphic(new Graphic(policy.graphic, GraphicHeight.HIGH));
     if (payment.experience > 0) player.getSkillManager().addExperiences(Skill.MAGIC, payment.experience);
-    if (!payment.keepTab) player.getPacketSender().sendTab(6);
+    // Only a clicked cast opens the spellbook: a relic's automatic recast leaves the open tab alone (Leagues V
+    // recordings 227/00075: 14 clicked casts, 13 toplevel_sidebutton_switch 6, none among the automatic ones;
+    // 227/00086: 4 and 4).
+    if (!payment.keepTab && !automatic) player.getPacketSender().sendTab(6);
     // Cast again on what is left in the slot, once this cast ends (a league relic's automatic alchemy).
     if (policy.recast === true && inventory.getItems()[slot]?.getId() === itemId) {
       this.queueAlchemy(player, { spellId, slot, itemId, item: inventory.getItems()[slot], source, automatic: true }, policy.castTicks);

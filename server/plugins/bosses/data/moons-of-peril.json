@@ -118,8 +118,8 @@
     "anim": 11042,
     "fish": 2799,
     "spots": [
-      { "tile": [1501, 9698], "axis": "x", "lanes": [1500, 1501, 1502], "zones": { "x": [1500, 1502], "y": [9694, 9698] }, "path": [[4, -9], [1, -5], [0, 0]], "wobble": true, "legDelay": 3, "arrive": 6, "$path": "the fish swim from the south; rec 1693: the river bends, the first leg starts 4 columns east of the lanes and turns 1 east of them" },
-      { "tile": [1521, 9689], "axis": "y", "lanes": [9688, 9689, 9690], "zones": { "x": [1521, 1526], "y": [9688, 9690] }, "path": [[7, 0], [3, 0], [0, 0]], "wobble": true, "legDelay": 3, "arrive": 6, "$path": "the fish swim from the east" },
+      { "tile": [1501, 9698], "axis": "x", "lanes": [1500, 1501, 1502], "zones": { "x": [1500, 1502], "y": [9694, 9698] }, "path": [[4, -9], [0, 0]], "legs": [[15, 195]], "arrive": 7, "$path": "the fish swim from the south; rec 1693: the river bends, the first leg starts 4 columns east of the lanes and turns 1 east of them" },
+      { "tile": [1521, 9689], "axis": "y", "lanes": [9688, 9689, 9690], "zones": { "x": [1521, 1526], "y": [9688, 9690] }, "path": [[7, 0], [0, 0]], "legs": [[15, 195]], "arrive": 7, "$path": "the fish swim from the east" },
       { "method": "leechfin", "tile": [2710, 7819], "axis": "x", "lanes": [2709, 2710, 2711], "zones": { "x": [2709, 2711], "y": [7819, 7822] }, "path": [[0, 9], [0, 5], [0, 0]], "$path": "Vampyrium, south of the Ruined Village: the spot and its click zones are the cache's; the fish swim in from the north, the zones' side (the legs' distances are Neypotzli's)" },
       { "method": "leechfin", "tile": [2721, 7825], "axis": "x", "lanes": [2720, 2721, 2722], "zones": { "x": [2720, 2722], "y": [7825, 7828] }, "path": [[0, 9], [0, 5], [0, 0]], "$path": "the second Vampyrium spot, laid out like the first" }
     ],
@@ -145,7 +145,7 @@
         "timeout": 50
       }
     },
-    "$spots": "the two Neypotzli spots and their click zones (cache); a lane is the column or row of zones; the fish's two legs as captured (90 and 80 cycles); rec 1693 ticks 1869-2400: a fish every 2 ticks at each spot, the second leg 3 ticks after the first, and the start, turn and end columns each one of the three independently (265 and 173 whole fish); `arrive` is ours, the tick the second leg reaches the net",
+    "$spots": "the two Neypotzli spots and their click zones (cache); a lane is the column or row of zones; rsprox 930111 (rev 243, normal world, after the Wiki's 30 June 2026 river fishing update; the eastern spot, ticks 529-1051): a fish every 2 ticks in a random lane, each one projanim of cycles 15-195 straight down its lane from x 1528 to the spot (269 fish, no lane changes), and caught 6 ticks after that projanim by the lane the net is in once that tick's clicks are in (61 of 61 catches; three on an Align-net into the lane that tick, one on the Fish click itself); the projanim goes out a tick after the release, so `arrive` 7; five fish reached the net without a catch (ticks 745, 841, 931, 933, 997), unexplained, and here every one is caught; the western spot is unrecorded since the update: its fish swim straight in the same lane from the old first leg's start (4 columns east, 9 rows south, where the river bends), timed the same (estimate); the top-level two `legs` (rec 1693, rev 226, before the update) stay for leechfin, which has no recording of its own",
     "legs": [90, 80],
     "every": 2,
     "arrive": 5,
@@ -226,13 +226,14 @@
     "maxHits": [4, 8, 20],
     "accuracyBonus": 100,
     "$maxHits": "wiki: a series of three typeless hits, each rolled against slash defence; once one misses the rest miss",
-    "offGlyph": { "first": 1, "max": 16, "$": "wiki: standing off the imbued sigil deals 1 a tick, doubling to 16, and adds a curse stack" }
+    "offGlyph": { "first": 1, "max": 16, "every": 2, "repeats": 2, "stacks": { "blue": 2, "default": 1 }, "$": "league worlds only (no normal-world recording stands off the glyph): every 2 ticks, 1, 1, 2, 2, 4, 4, 8 through the fight (rsprox 3276 rev 234 ticks 29921, 30010, 30053, 30055, 30065, 30210, 30221; its extra 4 at 30208 is unexplained, not modelled; rsprox 1104 rev 237 ticks 24414/24416); 16 is the Wiki cap; Blue +2 cold only in a local rev-243 recording not in the archive (world type unrecorded); Eclipse 1 is the Wiki curse stack" }
   },
   "selfDamage": { "divisor": 100, "$": "capture 1693 pmoon_boss_hp: max(1, floor(hp / 100)) on each of an attack's first three ticks, all three Moons" },
 
   "curses": {
     "decayTicks": 5,
     "decayAmount": 2,
+    "$decay": "wiki: 2 every 5 ticks, for a curse marked decays",
     "max": 127,
     "stacks": [2, 4, 10],
     "$stacks": "condition added by the attack's three hits (capture)",
@@ -241,12 +242,15 @@
         { "at": 3, "message": "<col=00e6e6>The Blue Moon pierces your defence. The cold is starting to get in...</col>" },
         { "at": 9, "message": "<col=00e6e6>The Blue Moon pierces your defence. Your joints are starting to lock up...</col>" }
       ],
+      "decays": false,
+      "$decays": "capture 1693 (rev 226, normal world): the cold holds 2 from tick 2703 to 2772 (Weapon Freeze included) and 10 from 2778 to 2790, never falling on its own; only the lock (lockLeaves) and the second brazier take it. This departs from Moons of Peril/Strategies, Standard attacks: the curse 'slowly degrades by 2 every 5 ticks', which holds for the Eclipse Moon's blinding (1693 ticks 3272, 3277, 3282: 22, 20, 18, 16). 3276 (rev 234, Grid Master) and 1104 (rev 237, Leagues VI) agree, as corroboration only",
       "lockAt": 18,
-      "lockRemoves": 16,
+      "lockLeaves": 2,
+      "$lockLeaves": "the lock sets the cold to 2: capture 1693 (rev 226, normal world) tick 2703, 18 -> 22 -> 2, the only normal-world lock. Departs from Moons of Peril/Strategies ('18 stacks are removed from the Curse', which would leave 4 there). 3276 (rev 234, Grid Master) and 1104 (rev 237, Leagues VI) remove 16 above 18 (22 -> 6 at 1104 tick 24301, 24 -> 8 at 26709, 26 -> 10 at 26779; 30 -> 14 at 3276 tick 30388), other game modes; their 18 -> 2 locks fit either rule",
       "lockMessage": "<col=00e6e6>Your joints lock up as you go to attack. The cold is too much to bear!</col>",
       "lockSpot": { "id": 502, "height": 60, "slot": 2 }
     },
-    "blind": { "glanceMaxHit": 12, "fullAt": 100, "$": "wiki: glancing attacks lose 12 max hit (8 during Clones), certain at 100 stacks" }
+    "blind": { "decays": true, "glanceMaxHit": 12, "fullAt": 100, "$": "wiki: glancing attacks lose 12 max hit (8 during Clones), certain at 100 stacks" }
   },
 
   "kill": {
@@ -353,7 +357,7 @@
       "blockHp": 72,
       "healthBar": { "id": 22, "width": 160 },
       "$healthBar": "capture: headbar 22 over the block, 160 wide, down to 0 on the last punch",
-      "punch": 8,
+      "punch": 9, "$punch": "9 a punch in rsprox 1693 (rev 226, normal world: 72 to 0 in eight, ticks 2719-2748) and a local rev-243 recording; the league-world recordings show 8 (rsprox 3276 rev 234, rsprox 1104 rev 237)",
       "punchSplat": 43,
       "punchSound": 8919,
       "blocksAt": 2,
@@ -368,7 +372,7 @@
       "freezeSound": 8918,
       "freezeProjectile": { "id": 2756, "start": 0, "end": 90, "angle": 150, "progress": 10, "startHeight": 17, "endHeight": 25 },
       "glowAnim": 11031,
-      "noWeapon": [3, 15],
+      "noWeapon": [3, 15], "noWeaponMessage": "<col=00e6e6>With no weapon in hand, your hands begin to freeze over!</col>",
       "disappearAt": 6,
       "disappearAnim": 11012,
       "leaveAt": 8,
@@ -445,6 +449,8 @@
       "max": 8,
       "$max": "capture: 5 and 6 seen",
       "cold": 6,
+      "walkTicks": 2,
+      "$walkTicks": "Wiki (Blue Moon, Frost Storm): the storms force you to walk for two ticks, so run is off for 2 ticks and the player keeps walking. Recorded difference, not followed: capture 3276 (Grid Master world 683, not a normal world) has run back 7 (30431-30438) and 6 (30447-30453) ticks after a hit; no normal-world recording (1693, 2278) shows a storm hit",
       "hitSpot": { "id": 502, "height": 60 },
       "braziers": { "left": 52992, "right": 52993 },
       "relightAnim": 811,

@@ -36,7 +36,7 @@ const KINDS = {
 
 // The reasons, shared by the files they apply to.
 const HANDLES = "a handle: the SDK's handles and its own player are server objects, found by the index or name the client knows; identity only, nothing is read from them";
-const ELSEWHERE = "the agent MCP's, the plan's and the bot host's reads of a player that is not the script's own (sdk.read's 'self' reads are the decoded scene; a script never reaches these branches)";
+const ELSEWHERE = "the agent MCP's, the plan's and the bot host's reads of a player that is not the script's own (sdk.client.read's 'self' reads are the decoded scene; a script never reaches these branches)";
 
 // file -> kind -> [ceiling today, why it stays]
 const CEILINGS = {
@@ -55,6 +55,7 @@ const CEILINGS = {
   "Queries.PlayerSdk.js": {
     entities: [3, ELSEWHERE], boats: [3, ELSEWHERE], ownTile: [4, ELSEWHERE], liveMovement: [9, ELSEWHERE], liveSkills: [7, ELSEWHERE],
     handles: [11, HANDLES],
+    instance: [1, "which instance a player is in (PLAN_READS, the plan's trigger and briefing; never on a script's sdk): Pest Control's area is on the real map, so its client is not told of one"],
     planReads: [3, "the plan's rosters (realPlayers, realPlayersInWilderness, allPlayers): PLAN_READS, never on a script's sdk"],
     botFlag: [6, "isBot, online and a bot's owner (PLAN_READS, the plan's), the plan's rosters, and the saved script-attribute store (script notes)"],
     events: [2, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],

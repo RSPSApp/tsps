@@ -285,7 +285,7 @@ export class CombatFactory {
     }
 
     /** Reacts once to the selected damage roll, before any per-hit multiplier and HP cap. */
-    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage): HitDamage {
+    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage, protectionType?: CombatType): HitDamage {
         // The Elysian spirit shield cuts damage by 25% 70% of the time (Wiki).
         if (victim.isPlayer() && Math.random() < CombatConstants.ELYSIAN_ACTIVATION_CHANCE) {
             if (victim.getAsPlayer().getEquipment().getItems()[Equipment.SHIELD_SLOT].getId() == ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD) {
@@ -299,7 +299,7 @@ export class CombatFactory {
             const meleeAttackBonusIndex = type == CombatType.MELEE && entity.isPlayer()
                 ? entity.getAsPlayer().getFightType().getBonusType()
                 : undefined;
-            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex });
+            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex, protectionType: protectionType ?? type });
         }
 
         if (type == CombatType.MELEE && isDeveloperQueuedAttackSpec(entity)) {
@@ -434,7 +434,7 @@ export class CombatFactory {
     private static applyImpactIncomingDamage(hit: PendingHit, hits: HitDamage[], attacker: Mobile, victim: Mobile): void {
         for (let i = 0; i < hits.length; i++) {
             if (hits[i].getDamage() <= 0) continue;
-            const resolved = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i]);
+            const resolved = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i], hit.getProtectionType?.());
             if (resolved !== hits[i]) hits[i] = resolved;
         }
     }
@@ -1364,9 +1364,10 @@ export class CombatFactory {
             target.getCombat().markHeldHit(attacker);
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
-            CombatFactory.handleRetaliation(attacker, target);
+            CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
+        target.getCombat().noteAttackBy?.(attacker);
     }
 
     public static rewardExp(player: Player, hit: PendingHit) {
@@ -1386,9 +1387,9 @@ export class CombatFactory {
         // hitpoints 1.33 (4/3), defensive-autocast magic 1.33 (4/3) and
         // defensive-autocast defence 1 (4/4). addExperience keeps the tenths
         // (1 damage is 1.3 hitpoints XP), so nothing is floored here.
-        // Some NPCs give less (the Gemstone Crab 87.5%: 3.5 per damage).
+        // The target's combat XP bonus scales all of these (docs/combat-xp-bonus.md).
         const target = hit.getTarget?.();
-        const OSRS_DAMAGE_XP = 4 * (target?.isNpc?.() ? target.getAsNpc().getCombatXpMultiplier?.() ?? 1 : 1);
+        const OSRS_DAMAGE_XP = 4 * CombatFactory.combatXpMultiplier(target, player);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1417,7 +1418,7 @@ export class CombatFactory {
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
             CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
-            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, (hitDamage * OSRS_DAMAGE_XP) / 4);
             return;
         }
 
@@ -1430,6 +1431,18 @@ export class CombatFactory {
             }
             CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    /**
+     * The bonus on the per-damage combat XP for hitting `target`: an NPC's own, or against a player
+     * the Wiki's PvP bonus (Combat, revision 15419318, "PvP bonus experience", from Mod Ash on
+     * 30 August 2018): min(1 + floor(their combat level / 20) / 40, 1.125).
+     */
+    private static combatXpMultiplier(target: Mobile | undefined, player: Player): number {
+        if (target?.isNpc?.()) return target.getAsNpc().getCombatXpMultiplier?.(player) ?? 1;
+        if (!target?.isPlayer?.()) return 1;
+        const level = target.getAsPlayer()?.getSkillManager?.()?.getCombatLevel?.();
+        return Number.isFinite(level) ? Math.min(1 + Math.floor(level / 20) / 40, 1.125) : 1;
     }
 
     public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {
@@ -1631,10 +1644,19 @@ export class CombatFactory {
     
     @param target
     */
+    /**
+     * "combat:pvp-skull" { attacker, target, seconds, anywhere, applying }: a world mode (Deadman) skulls everywhere, not only
+     * in the Wilderness, and for its own time instead of the Wilderness's 30 minutes.
+     */
+    private static pvpSkullPolicy(attacker: Player, target: Player, applying = false): { seconds: number; anywhere: boolean } {
+        const policy = { attacker, target, seconds: CombatFactory.PVP_SKULL_SECONDS, anywhere: false, applying };
+        PluginManager.emitCustomEvent("combat:pvp-skull", policy);
+        return policy;
+    }
+
     public static handleSkull(attacker: Player, target: Player) {
-        const attackerInWilderness = Wilderness.isIn(attacker);
-        const targetInWilderness = Wilderness.isIn(target);
-        if (!attackerInWilderness || !targetInWilderness) {
+        const policy = CombatFactory.pvpSkullPolicy(attacker, target, true);
+        if (!policy.anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) {
             return;
         }
         const skulls = CombatFactory.wouldSkull(attacker, target);
@@ -1646,7 +1668,7 @@ export class CombatFactory {
         // run out mid-fight anyway, Player.processSkullTimer holds it).
         if (attacker.isSkulled()) {
             const retaliating = CombatFactory.wasAttackedBy(attacker, target) || attacker.getCombat().getAttacker() == target;
-            if (!retaliating) CombatFactory.extendSkull(attacker, CombatFactory.PVP_SKULL_SECONDS);
+            if (!retaliating) CombatFactory.extendSkull(attacker, policy.seconds);
             return;
         }
 
@@ -1655,7 +1677,7 @@ export class CombatFactory {
         }
 
         // Wiki: a white skull lasts 30 minutes after attacking a player.
-        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, CombatFactory.PVP_SKULL_SECONDS);
+        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, policy.seconds);
     }
 
     /**
@@ -1663,9 +1685,9 @@ export class CombatFactory {
      * only has their timer extended, and retaliation or a fight already underway never skulls.
      */
     public static wouldSkull(attacker: Player, target: Player): boolean {
-        if (!Wilderness.isIn(attacker) || !Wilderness.isIn(target) || attacker.isSkulled()) {
-            return false;
-        }
+        const anywhere = CombatFactory.pvpSkullPolicy(attacker, target).anywhere;
+        if (!anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) return false;
+        if (attacker.isSkulled()) return false;
 
         // Player bots should behave as players so we don't check them here...
 
@@ -1781,7 +1803,13 @@ export class CombatFactory {
      */
     private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
-    static handleRetaliation(attacker: Mobile, target: Mobile) {
+    /**
+     * @param splash a player's magic splash arriving: it never lands, so it neither starts nor ends a
+     * retreat (that was decided on the cast tick, Combat.onPlayerSplash). rsprox captures (rev 242, from
+     * the review of #8888): an ice warrior and a hill giant splashed from out of range keep retreating
+     * after the caster comes into range, until the caster's next spell lands.
+     */
+    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
         const attackable = () => !target.isPlayer() || !attacker.isNpc()
             || attacker.getAsNpc().getCurrentDefinition(target.getAsPlayer())?.isAttackable() === true;
@@ -1841,8 +1869,13 @@ export class CombatFactory {
                     target.hasFlag?.("combat:no-retaliate") !== true;
             } else if (target.isNpc()) {
                 auto_ret = target.hasFlag?.("combat:no-retaliate") !== true
-                    // One walking home (AWAY) still fights back; only a retreat ignores hits.
-                    && target.getAsNpc().getMovementCoordinator().getCoordinateState() != CoordinateState.RETREATING;
+                    // One walking home (AWAY) still fights back. A player's hit landing goes through the
+                    // retreat rules: from outside the aggression range it starts or renews a retreat from
+                    // them, from inside it ends one and the NPC fights back; any other retreat ignores hits
+                    // (NPCMovementCoordinator.resolveRetreatOnHit, Combat.retreatReaction, #8831).
+                    && (splash
+                        ? target.getAsNpc().getMovementCoordinator().getCoordinateState() !== CoordinateState.RETREATING
+                        : target.getAsNpc().getMovementCoordinator().resolveRetreatOnHit(attacker));
             }
 
             if (!auto_ret) {

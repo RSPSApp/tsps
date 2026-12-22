@@ -52,46 +52,39 @@ function createHideout(api, ctx) {
     let name;
     if (!ctx.wearingHam(player)) name = "ham-infiltrators-talking-to-zanik-without-the-ham-disguise";
     else if (!inBase(player)) name = "ham-infiltrators-talking-to-zanik-while-in-disguise";
-    else if (ctx.stage(player) === STAGE.TRAPDOOR) return S.play(player, npcId, trapdoorFound(), npc);
-    else if (!ctx.hasBit(player, BIT.TALKED_GUARD) || !ctx.hasBit(player, BIT.TALKED_JOHANHUS)) {
-      name = "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams";
-    } else name = "ham-infiltrators-after-talking-to-hams";
+    else if (ctx.stage(player) === STAGE.TRAPDOOR) name = "ham-infiltrators-talking-to-zanik-after-finding-the-trapdoor";
+    else {
+      // The page's three: before talking to any of them, after some, and after both. Ours: either one counts as
+      // "some", since the page does not say which.
+      const talked = [BIT.TALKED_GUARD, BIT.TALKED_JOHANHUS].filter((bit) => ctx.hasBit(player, bit)).length;
+      name = talked === 0 ? "ham-infiltrators-talking-to-zanik-without-talking-to-all-the-hams"
+        : talked === 1 ? "ham-infiltrators-talking-to-zanik-after-talking-to-some-of-the-hams"
+          : "ham-infiltrators-after-talking-to-hams";
+    }
     return S.talk(player, npcId, name, undefined, npc);
   }
 
-  /** The Wiki's "Talking to Zanik after finding the trapdoor", which npc-dialogues.json lacks. */
-  function trapdoorFound() {
-    const how = "How do you know they're down there?";
-    return [
-      S.say("Zanik", "What are we waiting for? We ought to go down that trapdoor and find out where the HAM people are making their plans!"),
-      S.menu(
-        S.option("out-of-the-dark-talking-to-zanik-after-giving-her-the-disguise", "I need to do something else for a bit."),
-        { text: how, steps: [S.say("Player", how), S.say("Zanik", "It's got to be somewhere. Down there is worth a try!")] },
-      ),
-    ];
-  }
-
-  /** A guard or an ordinary member; the page has the guard's words for both. */
+  /** A guard or an ordinary member; the page writes the one talked to as "H.A.M. Guard" or "H.A.M. Guard/Member". */
+  const SPOKEN_AS = new Set(["H.A.M. Guard", "H.A.M. Guard/Member"]);
   function talkMember({ player, npcId, npc, definition }) {
     if (!inBase(player)) return false;
     const stage = ctx.stage(player);
     const asked = (steps) => steps.map((step) => ({
       ...step,
-      ...(step.speaker === "H.A.M. Guard" ? { speaker: definition.getName() } : {}),
+      ...(SPOKEN_AS.has(step.speaker) ? { speaker: definition.getName() } : {}),
       ...(Array.isArray(step.steps) ? { steps: asked(step.steps) } : {}),
     }));
     if (stage === STAGE.INFILTRATING && follower.isFollowing(player) && !ctx.hasBit(player, BIT.TALKED_GUARD)) {
       return S.talk(player, npcId, "ham-infiltrators-talking-to-ham-guard-near-the-door", asked, npc);
     }
-    if (stage === STAGE.JAILED) return S.talk(player, npcId, "the-power-of-the-tears-talking-to-a-ham-guard", asked, npc);
+    if (stage === STAGE.JAILED) return S.talk(player, npcId, "the-power-of-the-tears-talking-to-a-ham-guard-or-member", asked, npc);
     return false;
   }
 
   function talkJohanhus({ player, npcId, npc }) {
     const stage = ctx.stage(player);
     if ((stage === STAGE.INFILTRATING || stage === STAGE.TRAPDOOR) && follower.isFollowing(player)) {
-      return S.talk(player, npcId, "ham-infiltrators-talking-to-johanhus-ulsbrecht", (steps) => S.withLine(steps,
-        "And I've heard that there's a whole city", S.say("Johanhus Ulsbrecht", "We've got to get them before they get us!")), npc);
+      return S.talk(player, npcId, "ham-infiltrators-talking-to-johanhus-ulsbrecht", undefined, npc);
     }
     if (stage >= STAGE.JAILED && stage < STAGE.REVIVED) {
       return S.talk(player, npcId, "the-power-of-the-tears-talking-to-johanhus-ulsbrecht", undefined, npc);
@@ -379,7 +372,7 @@ function createHideout(api, ctx) {
 
   function answer({ player, stepId }) {
     if (stepId === "S5VUdE") return !hasBody(player);
-    if (stepId === "IsXND5") return ctx.wearingHam(player);
+    if (stepId === "BcYbI0") return ctx.wearingHam(player);
     return null;
   }
 

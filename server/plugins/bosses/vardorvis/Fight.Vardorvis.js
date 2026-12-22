@@ -371,6 +371,9 @@ function spawnBoss(session) {
   npc.__vardorvisFight = fight;
   session.fight = fight;
   fight.scaleStats();
+  // His Strength and Defence move with his hitpoints, so he keeps the combat XP bonus of the levels
+  // this first scaling gives him at full hitpoints, his listed ones (docs/combat-xp-bonus.md).
+  npc.setCombatXpMultiplier?.(npc.getCombatXpMultiplier());
   fight.at(1, () => fight.showHud());
   // Every capture's spawn: an axe prop (12229) rises with him, plays 10335 eight ticks later and
   // goes two ticks after the first hit.

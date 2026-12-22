@@ -83,7 +83,7 @@ class Session {
     npc.setNpcTransformationId(Common.data.npcs.boss);
     const awakened = this.awakened ? Common.data.awakened : null;
     const hitpoints = awakened?.hitpoints ?? 900;
-    npc.setCombatOverride(awakened ? { stats: awakened.stats } : null);
+    npc.setCombatOverride(awakened ? { stats: Common.awakenedStats(awakened) } : null);
     npc.setStatDrainImmune(!!awakened);
     npc.setMaxHitpoints(hitpoints);
     npc.setHitpoints(hitpoints);

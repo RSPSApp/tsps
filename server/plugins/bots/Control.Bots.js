@@ -22,10 +22,11 @@
 //   plans                                          the bot plans (sdk.plan), each with its running copies
 //   plan-save   plan                               add or replace a plan
 //   plan-delete id                                 delete a plan (stops it first)
-//   plan-deploy id, location?, variables?, players?, trigger?, ask?  run a plan (a copy, castle-wars_1): with its
+//   plan-deploy id, location?, variables?, players?, trigger?, ask?, minutes?  run a plan (a copy, castle-wars_1): with its
 //                                                   trigger it waits and logs bots in as the trigger fires; trigger "now" (or
 //                                                   none) logs them in at once; rows without a location use this one;
-//                                                   players: named players run the plan's bots (one each) instead of new bots
+//                                                   players: named players run the plan's bots (one each) instead of new bots,
+//                                                   for minutes (a row's own, or the runner's 10) when given
 //   plan-players id, players, variables?            the plan's rows with those players in the bots' places
 //                                                  are values for the plan's declared variables (defaults otherwise)
 //   play-many   players, script, params            one script on several online players (bots or real)
@@ -222,20 +223,20 @@ const actions = {
   "plan-categories": () => [...Plan.CATEGORIES],
   // The rows of a plan as players run them (one named player per bot), for plan-deploy/-preview `rows`.
   "plan-players": ({ id, players, variables, rows }) => Plan.players(id, players, variables, rows),
-  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask }),
+  "plan-deploy": ({ id, location, source = "plan", rows, players, variables, trigger, ask, minutes }) => Plan.deploy(id, { location, source, rows, players, variables, trigger, ask, minutes }),
   "plan-preview": ({ id, location, rows, players, variables, trigger, ask }) => Plan.preview(id, { location, rows, players, variables, trigger, ask }),
   "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
   // online players (players: names, your own too). What the agent MCP's bot_plan op run run calls.
   // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
-  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, brain, source = "control" }) => {
+  "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, brain, minutes, source = "control" }) => {
     // A script runs on one player: several names are one solo run each.
     if (script && players?.length > 1) {
-      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, source }));
+      const results = players.map((name) => Plan.run({ script, params, players: [name], setup, minutes, source }));
       const first = results[0];
       return { ...first, players: results.flatMap((result) => result.players), setUp: results.flatMap((result) => result.setUp), problems: results.flatMap((result) => result.problems), ok: results.some((result) => result.ok) };
     }
-    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, brain, source });
+    return Plan.run({ script, params, count, at: location, players: players?.length ? players : undefined, setup, names, prefix, trigger, ask, brain, minutes, source });
   },
   // Draft scripts: in-memory run scripts (the agent MCP's define_script). A redefined draft restarts its bots.
   "draft-define": (args) => defineDraft(args),
@@ -287,12 +288,12 @@ function play({ username, script, params = {}, origin = "control" }) {
 }
 
 /** The host's own run on one player, for sdk.plan's player rows. */
-function hostPlay({ username, script, params = {}, origin = "control" }) {
+function hostPlay({ username, script, params = {}, origin = "control", timeoutMs }) {
   const name = String(username ?? "").trim();
   if (!name) throw new Error("Name a player");
   if (!script) throw new Error("Name a script");
   if (isScriptedBot(name)) return { username: name, bot: true, ...describe(assign({ username: name, script, params })) };
-  const event = { username: name, id: script, params, origin };
+  const event = { username: name, id: script, params, origin, ...(timeoutMs ? { timeoutMs } : {}) };
   emit("sdk:run-script", event);
   if (event.error) throw new Error(event.error);
   if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
@@ -358,6 +359,8 @@ function runs(name, script) {
 Plan.useHost({
   deployBots: hostDeploy,
   removeBot: (name) => Host.remove(name),
+  restoreLoadout: (name) => Host.restoreLoadout(name),
+  restoreWait: (name, waiting) => Host.restoreWait(name, waiting),
   setParams: (name, params, replace, restart) => setParams({ username: name, params, replace, restart }),
   entries: () => Host.entryList(),
   play: (args) => hostPlay(args),

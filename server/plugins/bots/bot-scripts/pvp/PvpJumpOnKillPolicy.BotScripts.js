@@ -26,7 +26,7 @@ class PvpJumpOnKillPolicy {
 
   resolvePrimaryRealPlayerDamager(victim, killer) {
     const S = server();
-    if (killer && !Briefing.isBot(S, killer) && S.read.online(killer) && S.read.healthRatio(killer) > 0) {
+    if (killer && !Briefing.isBot(S, killer) && S.client.read.online(killer) && S.client.read.healthRatio(killer) > 0) {
       return killer;
     }
 
@@ -39,7 +39,7 @@ class PvpJumpOnKillPolicy {
       if (!target || Briefing.isBot(S, target)) {
         continue;
       }
-      if (!S.read.online(target) || S.read.healthRatio(target) <= 0) {
+      if (!S.client.read.online(target) || S.client.read.healthRatio(target) <= 0) {
         continue;
       }
 
@@ -75,8 +75,8 @@ class PvpJumpOnKillPolicy {
     }
 
     const S = server();
-    const nearbyPlayers = S.read.nearbyPlayers(victim);
-    const victimLoc = S.read.location(victim);
+    const nearbyPlayers = S.client.read.nearbyPlayers(victim);
+    const victimLoc = S.client.read.location(victim);
     const victimInstance = Briefing.instance(S, victim);
     const candidates = [];
 
@@ -84,10 +84,10 @@ class PvpJumpOnKillPolicy {
       if (!candidate || candidate === victim || candidate === target) {
         continue;
       }
-      if (!Briefing.isBot(S, candidate) || !S.read.online(candidate)) {
+      if (!Briefing.isBot(S, candidate) || !S.client.read.online(candidate)) {
         continue;
       }
-      if (S.read.healthRatio(candidate) <= 0) {
+      if (S.client.read.healthRatio(candidate) <= 0) {
         continue;
       }
       if (Briefing.instance(S, candidate) !== victimInstance) {
@@ -96,11 +96,11 @@ class PvpJumpOnKillPolicy {
       // A jump-on-kill response is still a Wilderness attack: only bots that may actually
       // attack the real player at this depth join in. Otherwise a low-level bystander turns
       // at a player it can never hit, and core refuses it a tick later (#5329).
-      if (!S.queries.inLevelRange(candidate, target)) {
+      if (!S.client.queries.inLevelRange(candidate, target)) {
         continue;
       }
 
-      const state = this.botStatesByName.get(S.read.name(candidate));
+      const state = this.botStatesByName.get(S.client.read.name(candidate));
       if (!this.isPersistentPvpState(state)) {
         continue;
       }
@@ -108,7 +108,7 @@ class PvpJumpOnKillPolicy {
         continue;
       }
 
-      const candidateLoc = S.read.location(candidate);
+      const candidateLoc = S.client.read.location(candidate);
       if (!victimLoc || !candidateLoc || victimLoc.z !== candidateLoc.z) {
         continue;
       }
@@ -135,11 +135,11 @@ class PvpJumpOnKillPolicy {
       1000,
       Number(this.config.immediatePjDurationMs ?? IMMEDIATE_PJ_DURATION_MS)
     );
-    const targetUsername = server().read.name(target);
+    const targetUsername = server().client.read.name(target);
     if (!targetUsername) {
       return false;
     }
-    if (!server().queries.inLevelRange(bot, target)) {
+    if (!server().client.queries.inLevelRange(bot, target)) {
       return false;
     }
 
@@ -153,12 +153,12 @@ class PvpJumpOnKillPolicy {
 
   handle({ killer, victim, nowMs = Date.now() }) {
     const S = server();
-    if (!victim || !Briefing.isBot(S, victim) || !S.queries.inWilderness(victim)) {
+    if (!victim || !Briefing.isBot(S, victim) || !S.client.queries.inWilderness(victim)) {
       return;
     }
 
     const target = this.resolvePrimaryRealPlayerDamager(victim, killer);
-    if (!target || !S.queries.inWilderness(target)) {
+    if (!target || !S.client.queries.inWilderness(target)) {
       return;
     }
 

@@ -308,6 +308,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   let quest;
   const spawnedByPlayer = new Map();
   const fightByPlayer = new Map();
+  const RANIS_FIGHT_RADIUS = 16; // ours
   const warningPending = new WeakSet();
   const flailPurchasePending = new WeakSet();
   const lastImmuneMessage = new WeakMap();
@@ -1367,6 +1368,13 @@ module.exports = function registerTasteOfHopeQuest(api) {
     }
   }
 
+  /** Whether a death now is one to Ranis: his fight is in the open courtyard. */
+  function fightingRanis(player) {
+    const ranis = fightByPlayer.get(player)?.ranis;
+    return quest.getStage(player) === STAGE_FIGHT && ranis?.isRegistered?.() === true
+      && player.getLocation().isWithinDistance(ranis.getLocation(), RANIS_FIGHT_RADIUS);
+  }
+
   function handleRanisDeath(player, npc) {
     const state = fightByPlayer.get(player);
     if (state?.ranis !== npc) return;
@@ -1977,5 +1985,6 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onItemAction("Tome of Experience", { Read: readTome });
   api.registerArea(new HideoutWarningArea([HIDEOUT_BOUNDS]));
   api.onPlayerLogin(handleLogin);
+  require("./Retrieval.TasteOfHope")(api, { fighting: fightingRanis });
   api.onPlayerLogout(handleLogout);
 };

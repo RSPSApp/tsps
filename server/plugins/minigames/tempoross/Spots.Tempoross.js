@@ -62,7 +62,9 @@ class Spots {
     /** { npc, group, site, moveAt } */
     this.regular = [];
     this.special = null;
-    this.nextSpecialAt = 0;
+    /** When the next jumping spot falls due; -1 before the first surfacing and after the game. */
+    this.nextSpecialAt = -1;
+    this.surfacedBefore = false;
     this.pools = [];
     this.poolsOpenAt = -1;
   }
@@ -77,7 +79,6 @@ class Spots {
       }
     }
     for (const tile of DATA.cove.spiritPools) this.pools.push(this.cove.spawnNpc(NPC.POOL_INACTIVE, tile));
-    this.nextSpecialAt = Shared.randomInt(...F.specialSpotTicks);
   }
 
   stop() {}
@@ -87,12 +88,13 @@ class Spots {
     for (const spot of this.regular) {
       if (now >= spot.moveAt) this.move(spot);
     }
-    if (this.special && now >= this.special.until) {
-      this.cove.removeNpc(this.special.npc);
-      this.special = null;
-      this.nextSpecialAt = now + Shared.randomInt(...F.specialSpotTicks);
+    if (this.special && now >= this.special.until) this.removeSpecial();
+    // Recorded: one falls due every 70-80 ticks, and the timer keeps running while Tempoross is
+    // under; one that falls due then is skipped.
+    if (this.nextSpecialAt >= 0 && now >= this.nextSpecialAt) {
+      this.nextSpecialAt = now + Shared.randomInt(...F.specialSpotEveryTicks);
+      if (this.fight.phase === "surfaced" && !this.special) this.spawnSpecial();
     }
-    if (!this.special && now >= this.nextSpecialAt && this.fight.phase !== "over") this.spawnSpecial();
     if (this.special && now % 2 === 0) this.cove.mapGraphic(GFX.SPOT_SPLASH, this.special.npc.getLocation());
   }
 
@@ -114,7 +116,13 @@ class Spots {
     const site = Shared.pick(sites);
     const npc = this.cove.spawnNpc(NPC.SPOT_SPECIAL, site);
     if (!npc) return;
-    this.special = { npc, site, until: this.fight.ticks + F.specialSpotLifeTicks };
+    this.special = { npc, site, until: this.fight.ticks + Shared.randomInt(...F.specialSpotLifeTicks) };
+  }
+
+  removeSpecial() {
+    if (!this.special) return;
+    this.cove.removeNpc(this.special.npc);
+    this.special = null;
   }
 
   tickSubmerged() {
@@ -124,17 +132,33 @@ class Spots {
     }
   }
 
+  /**
+   * Recorded: the jumping spot goes 1-4 ticks after Tempoross submerges (Wiki: "these disappear
+   * when Tempoross goes under"); its 70-80 tick timer keeps running.
+   */
   onSubmerge() {
     this.poolsOpenAt = this.fight.ticks + F.poolsActiveAfter;
+    if (this.special) {
+      this.special.until = Math.min(this.special.until, this.fight.ticks + Shared.randomInt(...F.specialSpotGoneAfterSubmergeTicks));
+    }
   }
 
+  /** Recorded: the first jumping spot of a game comes 5-17 ticks after Tempoross first surfaces. */
   onSurface() {
-    this.poolsOpenAt = -1;
-    for (const pool of this.pools) pool?.setNpcTransformationId(NPC.POOL_INACTIVE);
+    this.resetPools();
+    if (this.surfacedBefore) return;
+    this.surfacedBefore = true;
+    this.nextSpecialAt = this.fight.ticks + Shared.randomInt(...F.specialSpotFirstTicks);
   }
 
   onOver() {
-    this.onSurface();
+    this.resetPools();
+    this.nextSpecialAt = -1;
+  }
+
+  resetPools() {
+    this.poolsOpenAt = -1;
+    for (const pool of this.pools) pool?.setNpcTransformationId(NPC.POOL_INACTIVE);
   }
 
   poolsOpen() {
@@ -196,11 +220,6 @@ function canHarpoon(player) {
   return harpoon;
 }
 
-/** Spot lines go on the spam channel (rsprox captures 552, 1858, 3275). */
-function spam(player, text) {
-  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, text);
-}
-
 /** rsprox capture 552: a full inventory is a message box, a reset animation and a sound. */
 function inventoryFull(player) {
   Shared.animate(player, -1);
@@ -229,7 +248,7 @@ function catchFish(player, fight, harpoon, special) {
   const crystallised = harpoon.tier === "crystal" && Math.random() < DATA.catch.crystallisedChance;
   const landed = crystallised ? ITEM.CRYSTALLISED : landRaw(player, harpoon);
   inventory.adds(landed, 1);
-  spam(player, "You catch a harpoonfish!");
+  Shared.spam(player, "You catch a harpoonfish!");
   // tracking_fish_caught: +1 a harpoonfish, then +1 after the extra's line (241/1001563 l.3743-3745,
   // 242/1001799 l.5048-5050).
   Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
@@ -241,7 +260,7 @@ function catchFish(player, fight, harpoon, special) {
   const extra = special && inventory.getFreeSlots() > 0 && Math.random() < DATA.catch.bonusChance;
   if (extra) {
     inventory.adds(landRaw(player, harpoon), 1);
-    spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
+    Shared.spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
     Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
     fight.addPoints(player, DATA.points.fish);
   }
@@ -266,7 +285,7 @@ function harpoonSpot(event) {
   const tile = npc.getLocation();
   const level = Math.min(99, player.getSkillManager().getCurrentLevel(Shared.core().Skill.FISHING));
   player.setPositionToFace(tile);
-  spam(player, "You start harpooning fish.");
+  Shared.spam(player, "You start harpooning fish.");
   Shared.animate(player, harpoonAnim(harpoon, true));
   // Content may pace the catches ("skills:action-interval", a league relic's 2 ticks).
   const harpoonTicks = SkillActions.actionInterval(Shared.api(), player, Shared.core().Skill.FISHING, "tempoross", DATA.ticks.harpoon);
@@ -302,7 +321,7 @@ function harpoonPool(event) {
   const fight = cove.fight;
   const poolTicks = SkillActions.actionInterval(Shared.api(), player, Shared.core().Skill.FISHING, "tempoross", DATA.ticks.pool);
   player.setPositionToFace(npc.getLocation());
-  spam(player, "You start harpooning fish.");
+  Shared.spam(player, "You start harpooning fish.");
   Shared.animate(player, harpoonAnim(harpoon, true));
   Shared.startAction(player, "pool", (ticks) => {
     if (fight.phase !== "submerged" || npc.getContentId() !== NPC.POOL) return false;
@@ -319,7 +338,7 @@ function scatter(player, fight, npc) {
   const damage = Shared.randomInt(DATA.damage.poolMin / 10, DATA.damage.poolMax / 10);
   const success = damage > 0 && fight.phase === "submerged";
   if (success) {
-    spam(player, "The glowing fish scatter, shedding their magical scales.");
+    Shared.spam(player, "The glowing fish scatter, shedding their magical scales.");
     const here = npc.getLocation();
     player.getPacketSender().sendAreaSound(SOUND.POOL, here.getX(), here.getY(), here.getZ(), 1, 0, 11);
     Shared.addXp(player, "FISHING", (Shared.xpBase(player) * 11) / 100);

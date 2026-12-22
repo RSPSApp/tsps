@@ -82,7 +82,7 @@ It appears at local (29, 35), its south-west tile (it is 5×5), with anim 12418 
 The varps set are 4807 (all completions), 4808–4816 (this level's), 4798 (the level, 0-based), 4804 (its ticks) and 4803 (the run's ticks).
 
 Five ticks later the burrow hole (57285) opens where the Doom was, with loc anim 12477. The Doom goes at seven. As in the game, it's used from wherever it's clicked, with no walk to it (an `onObjectRoute` to the player's own tile).
-- **Descend** follows it to the next delve. With a unique waiting, it asks first (Wiki).
+- **Descend** follows it to the next delve. With a unique (Mokhaiotl cloth, Eye of ayak, Avernic treads) anywhere in the run's loot, it opens the reward screen and asks first, in the same popup as the claim (below).
 - **Investigate** opens the reward screen (see [Rewards](#rewards)).
 
 **Leaving:** claiming, dying or teleporting out ends the run, so the delve level starts again at 1 (Wiki). Delve 1's gap: **Exit** asks first, **Quick-exit** leaves at once.
@@ -172,6 +172,7 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
   - Headbar 81 runs 510 cycles (17 ticks) at every delve. Each demonbane hit restarts it (12410 in place of the loop that tick; a larva bursting on the shield doesn't), and shows the shield's points on headbar 11 (120 wide) instead of hitpoints. Anything else is "The demonic shield resists your attack!" (Wiki).
   - A larva bursting on it takes 100, shown as a type-17 hitsplat. Larvae come every 7–9 ticks from the north-west, 8–12 tiles out, the first 5 ticks in.
   - Broken, it becomes the Doom again with a rock throw (delves 3–4), or burrows (delve 5).
+  - What it resists does nothing from its roll (`onNpcImmune`), and thralls do nothing to that form (Wiki). A hit rolled before the shield was up lands in full, on the Doom while it draws back and on the shield's points after, and restarts the charge (capture, 235/03340).
   - Left to charge, the beam fires and the shield drops (Wiki). Stored damage from larvae killed during it, up to 50, lands as it drops (Wiki; none was seen).
 
 ## Delves 5–8+
@@ -221,9 +222,10 @@ The capture's piles were 18 sun-kissed bones (delve 1), then a noted mystic eart
 
 The buttons: Claim & Leave 14, Descend 23, Leave 16, Take-all 17, Bank-all 26.
 
-- **Claim & Leave** moves the loot to the claiming view (7927 with 1 as its second argument): Take-all, Bank-all, then Leave walks out to the lobby.
+- **Claim & Leave** first asks "Are you sure you want to claim your loot?" ("Claiming your loot early will forfeit your run…", Cancel / Confirm) in the popup overlay 289 (slot 4) filled by script 4212; the answer comes back as a count (`resume_p_countdialog`: 1 Confirm, 0 Cancel), as in all 6 recorded claims (235/03340, 235/03342, 234/03285, 237/01164). Confirm sends script 7928 [1] and moves the loot to the claiming view (7927 with 1 as its second argument): Take-all, Bank-all, then Leave walks out to the lobby. Cancel leaves the screen as it was.
+- **Descend with a unique waiting** asks "Are you sure you want to risk your loot?" ("Your loot contains <the unique>! Are you sure you want to descend further?", Cancel / Descend) in the same popup; Descend jumps, Cancel stays.
 - **Leaving without claiming** (Exit, teleport, logout) leaves the loot in the lobby's chest (50938, Look-inside). The chest uses the same screen (7927 with 1 as its third argument).
-- **Dying after descending** loses the run's loot (Wiki).
+- **Any death in a run**, at a burrow hole too, loses the run's loot (Wiki: "The delve level is reset to 1, and all drops from that run are lost.").
 
 ## The scoreboard
 

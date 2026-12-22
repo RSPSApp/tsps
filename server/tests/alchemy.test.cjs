@@ -201,7 +201,8 @@ test('server-flagged untradeables (PvP preset items) and coins are still refused
   const player = fakePlayer([fakeItem(RUNE_PLATELEGS, { presetUntradeable: true }), fakeItem(COINS, { high: 1, low: 1 })]);
   listener.castOnItem(player, HIGH_ALCHEMY, RUNE_PLATELEGS, 0);
   listener.castOnItem(player, HIGH_ALCHEMY, COINS, 1);
-  assert.deepEqual(player.log.messages, ['This spell can not be cast on this item.', 'This spell can not be cast on this item.']);
+  // Coins have their own line (rsprox 910506).
+  assert.deepEqual(player.log.messages, ['This spell can not be cast on this item.', 'Coins are already made of gold.']);
   assert.equal(player.log.dialogues.length, 0);
   assert.equal(player.amounts.get(NATURE_RUNE), 100);
 });
@@ -486,4 +487,15 @@ test('a waiting alchemy does nothing for a caster who has since died or logged o
     assert.equal(player.amounts.get(NATURE_RUNE), 99, `${what}: no runes for the waiting cast`);
     assert.equal(player.log.xp, 65, `${what}: no experience for it`);
   }
+});
+
+test('a cosmetic override may swap the cast animation and graphic', (t) => {
+  const { listener } = harness(t);
+  const player = fakePlayer([fakeItem(RUNE_PLATELEGS)]);
+  const api = PluginManager.createApi('AlchemyLookTest');
+  api.onCustomEvent('magic:alchemy-policy', (policy) => {
+    if (policy.player === player) Object.assign(policy, { animation: 10624, graphic: 2609 });
+  });
+  listener.castOnItem(player, HIGH_ALCHEMY, RUNE_PLATELEGS, 0);
+  assert.deepEqual([player.log.animations, player.log.graphics], [[10624], [2609]]);
 });

@@ -98,6 +98,7 @@ export abstract class Mobile extends Entity {
     public animation: Animation;
     /** Retained after sync so delayed cleanup can identify the last accepted animation. */
     private animationGeneration = 0;
+    private lastAppliedAnimation: Animation | null = null;
     public graphic: Graphic;
     private following: Mobile;
     /**
@@ -474,6 +475,7 @@ export abstract class Mobile extends Entity {
             }
         }
         this.animation = animation;
+        this.lastAppliedAnimation = animation;
         this.animationGeneration++;
         this.getUpdateFlag().flag(Flag.ANIMATION);
     }
@@ -629,6 +631,11 @@ export abstract class Mobile extends Entity {
 
     getAnimation(): Animation {
         return this.animation;
+    }
+
+    /** Sync clears the outgoing update. Match the exact request, even across ticks. */
+    isLastAppliedAnimation(request: Animation): boolean {
+        return this.lastAppliedAnimation === request;
     }
 
     getAnimationGeneration(): number {
@@ -832,6 +839,10 @@ export abstract class Mobile extends Entity {
     decrementHealth(hit: HitDamage): HitDamage {
         hit.setHealthLost(0);
         if (this.getHitpoints() <= 0) {
+            hit.setDamage(0);
+            return hit;
+        }
+        if (this.isNpc() && this.getAsNpc().isTakingNoDamage?.() && !hit.isCounted?.()) {
             hit.setDamage(0);
             return hit;
         }

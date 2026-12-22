@@ -572,3 +572,13 @@ test("vengeance goes off against a monster immune to recoil but deals it nothing
     done();
   }
 });
+
+test("a cosmetic override may swap Vengeance's graphic", () => {
+  const player = lunarPlayer();
+  const graphics = [];
+  player.performGraphic = (graphic) => graphics.push(graphic.id);
+  const api = PluginManager.createApi("VengeanceLookTest");
+  api.onCustomEvent("magic:vengeance-graphic", (look) => { if (look.player === player) look.graphic = 2605; });
+  castVengeance(player);
+  assert.deepEqual(graphics, [2605]);
+});

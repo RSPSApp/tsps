@@ -66,6 +66,7 @@ label.host-setting.host-switch-field { cursor: pointer; }
 .host-page .host-map-picker-use { border-color: #caa95e; color: #f6f2e8; background: #383120; }
 
 .host-player-table .host-player-name {
+    position: relative; display: inline-flex; align-items: center; white-space: nowrap;
     appearance: none; min-height: 0; height: auto; padding: 0; border: 0;
     background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
@@ -171,7 +172,7 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
     gap: 4px 12px;
     min-width: 0;
 }
-.host-images-panel .host-image-button {
+.host-image-setting .host-image-button {
     min-height: 34px;
     padding: 0 10px;
     border: 1px solid rgba(202, 169, 94, .26);
@@ -182,11 +183,11 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
     font: inherit;
     white-space: nowrap;
 }
-.host-images-panel .host-image-button:hover:not(:disabled) {
+.host-image-setting .host-image-button:hover:not(:disabled) {
     background: #2a2c30;
     border-color: #8f784e;
 }
-.host-images-panel .host-image-button:disabled {
+.host-image-setting .host-image-button:disabled {
     opacity: .5;
     cursor: wait;
 }
@@ -199,7 +200,7 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
 }
 .host-image-setting .host-image-error { color: #ff9a91; }
 @media (max-width: 520px) {
-    .host-images-rows > .host-setting {
+    .host-setting.host-image-setting {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 8px 12px;
@@ -208,6 +209,50 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
     .host-image-actions { grid-column: 1 / -1; justify-content: flex-start; }
     .host-image-filename { text-align: left; }
 }
+
+.host-command-permissions { min-width: 0; border: 1px solid #2a2b30; border-radius: 8px; background: #1c1d21; }
+.host-command-permissions-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 18px; }
+.host-command-permissions-heading h3 { margin: 0; color: #e4dfd3; font-size: var(--fs-md); font-weight: 500; }
+.host-command-permissions-list { max-height: 60vh; border-radius: 0 0 8px 8px; overflow: auto; border-top: 1px solid var(--host-rule); }
+.host-command-search { position: relative; flex: 1 1 180px; max-width: 300px; min-width: 0; }
+.host-command-search svg { position: absolute; top: 50%; left: 11px; width: 15px; height: 15px; transform: translateY(-50%); color: #a8a295; pointer-events: none; }
+.host-page .host-command-search input { width: 100%; padding-left: 34px; }
+.host-client-profile .host-command-permissions-heading { justify-content: space-between; }
+.host-client-count, .host-client-profile p { color: #a8a295; font-size: var(--fs-sm); }
+.host-client-profile p { margin: 5px 0 0; line-height: 1.45; }
+.host-client-grid > p { grid-column: 1 / -1; padding: 16px 18px; margin: 0; }
+.host-client-profile .host-command-search { min-width: min(100%, 190px); }
+.host-client-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+    gap: 10px;
+    padding: 12px;
+    background: #16171a;
+}
+.host-client-card {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 5px 12px;
+    padding: 13px 14px 8px 10px;
+    color: #e4dfd3;
+    background: #1c1d21;
+    border: 1px solid #2a2b30;
+    border-radius: 7px;
+    cursor: pointer;
+}
+.host-client-card:has(:disabled) { cursor: default; }
+.host-client-card:hover:not(:has(:disabled)) { background: #222328; }
+.host-client-card:has(:checked) { border-color: #a88a49; }
+.host-client-card > img { grid-row: 1 / 4; align-self: center; width: 48px; height: 72px; object-fit: contain; image-rendering: pixelated; }
+.host-client-card > span { grid-column: 2; }
+.host-client-title, .host-client-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.host-client-title strong, .host-client-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.host-client-title strong { font-size: var(--fs-md); font-weight: 500; }
+.host-client-card small { font-size: var(--fs-xs); color: #a8a295; }
+.host-client-title small { max-width: 40%; color: #d8b65f; }
+.host-client-description { color: #b6b1a6; font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.host-client-action .host-switch-control { min-height: 28px; }
 
 :root {
   --hub-bg: #16171a; --hub-sidebar: #121315; --hub-panel: #1c1d21;

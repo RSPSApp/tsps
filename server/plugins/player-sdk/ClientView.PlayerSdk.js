@@ -18,7 +18,7 @@ const MAX_VISUALS = 64;
 /**
  * Every PacketSender method, classified:
  * - "state": kept in the mirror (varbits, interfaces, prompts, ...), readable at any time;
- * - "event": appended to the event log (`sdk.read.getClientEvents()`), newest last;
+ * - "event": appended to the event log (`sdk.client.read.getClientEvents()`), newest last;
  * - "query": reads the sender's own state, nothing goes to the client;
  * - "presentation": camera, sound and music only, which change nothing a player acts on.
  */

@@ -32,5 +32,5 @@ test("no saved script or plan references sdk.admin or sdk.plan", () => {
 
 test("the guard matches what it should", () => {
   for (const text of ["sdk.admin.setup()", "await sdk . plan.x", "sdk?.admin.read", 'sdk["admin"]']) assert.ok(FORBIDDEN.test(text), text);
-  for (const text of ["sdk.read.admin", "sdk.queries.plan", "const planner = 1"]) assert.ok(!FORBIDDEN.test(text), text);
+  for (const text of ["sdk.client.read.admin", "sdk.client.queries.plan", "const planner = 1"]) assert.ok(!FORBIDDEN.test(text), text);
 });

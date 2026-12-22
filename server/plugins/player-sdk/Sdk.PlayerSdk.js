@@ -125,9 +125,9 @@ class PlayerSDK {
     return p;
   }
 
-  /** Static game data a client also has: items, spells, prayers, slots (sdk.data, Data.PlayerSdk). */
+  /** Static knowledge in three buckets, `sdk.data.cache`, `.db` and `.server` (DataBuckets.PlayerSdk), plus the flat entries it always had. */
   get data() {
-    return gameData();
+    return require("./DataBuckets.PlayerSdk").dataOf();
   }
 
   /**
@@ -591,6 +591,50 @@ class PlayerSDK {
     return { state, isOpen: true, partner: other.name || null, myOffer: offer(self), theirOffer: offer(other) };
   }
 
+  /**
+   * What the client's Quest Helper panel was told (the "quest-helper" plugin messages, ClientQuestHelper.PlayerSdk.js): the quest
+   * list (`catalog`), the newest step (`result`: text, targets, dialogue choices, requirements, the quest's progress) and the last
+   * few (`results`), or the `error` the server sent instead. A player who runs Quest Helper sees all of it.
+   */
+  getQuestHelper() {
+    const qh = track(this.player(), this.core.World).questHelper; // the quest-helper plugin messages the client was sent
+    if (!qh) return { catalog: null, result: null, results: [], error: null };
+    return { catalog: qh.catalog, result: qh.results[qh.results.length - 1] ?? null, results: [...qh.results], error: qh.error };
+  }
+
+  /**
+   * The snapshot a client's Quest Helper sends with an evaluate request, built from what this client holds: its scene (NPCs, locs and
+   * ground items in view), what it carries and wears, its skills, the variables and interface text it was sent, and its position.
+   * The same shape the agent MCP's headless snapshot has (Snapshot.QuestHelper.js); the server then puts its own vars, quest
+   * states, containers and position over it, as it does for a browser.
+   */
+  getQuestHelperSnapshot({ radius = 32 } = {}) {
+    const view = track(this.player(), this.core.World); // what the client was sent
+    const me = this.getPlayer();
+    const base = (tile) => ((tile >> 3) - 6) * 8;
+    const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
+    const skills = {};
+    for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
+    const widgets = [];
+    for (const [id, text] of view.widgets.text) if (typeof text === "string" && text.length && widgets.length < 2000) widgets.push({ id, text });
+    for (const [group, open] of view.widgets.opened) if (open?.modal && !widgets.some((widget) => widget.id === group << 16)) widgets.push({ id: group << 16 });
+    return {
+      hintArrowNpcIndex: -1,
+      varps: { ...view.widgets.vars.varps }, varbits: { ...view.widgets.vars.varbits }, varbitDefinitions: {}, questStates: {},
+      inventory: items(this.getInventory()), equipment: items(this.getEquipment()),
+      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z },
+      skills,
+      npcs: this.getNearbyNpcs({ radius }).map((npc) => ({
+        index: npc.index, ecsIndex: npc.index, id: npc.id, transformedId: npc.id, name: npc.name ?? "", x: npc.x, y: npc.y, plane: npc.z,
+        animation: npc.animation ?? -1, orientation: 0, combatLevel: npc.combatLevel ?? 0, interactingIndex: npc.interactingIndex ?? -1,
+      })),
+      objects: this.getNearbyLocs({ radius }).map((loc) => ({ id: loc.id, x: loc.x, y: loc.y, plane: loc.z ?? me.z, type: loc.type ?? 10, orientation: loc.orientation ?? 0 })),
+      groundItems: this.getGroundItems({ radius }).map((item) => ({ id: item.id, quantity: item.amount, x: item.x, y: item.y, plane: item.z })),
+      widgets,
+      baseX: base(me.x), baseY: base(me.y), plane: me.z, tick: this.tick(),
+    };
+  }
+
   /** The selected attack style: its combat-tab button (slot) and fight type name. */
   getCombatStyle() {
     const p = this.player();
@@ -695,6 +739,40 @@ class PlayerSDK {
   /** Whether a widget (group << 16 | child) is hidden. */
   isWidgetHidden(widgetId) {
     return track(this.player(), this.core.World).hidden.get(widgetId) === true;
+  }
+
+  /**
+   * The Slayer task as the client's task overlay and Rewards interface show it, from the Slayer varps and varbits the client was
+   * sent (slayer_target, slayer_count, slayer_count_original, slayer_target_bossid, slayer_area, slayer_master, slayer_points,
+   * slayer_tasks_completed, slayer_wilderness_tasks_completed), the task named from the cache's slayer_task table, the area from its
+   * slayer_area table and the master from the Slayer plugin's master list (the name a player sees): `{ task, taskId, bossId, area,
+   * remaining, assigned, master, masterId, points, streak }`. `task` is the lower-case task name ("birds", a boss's own name on a boss
+   * task), null when it has none; `taskId` is slayer_target as sent (98 on any boss task) and `bossId` slayer_target_bossid on a boss
+   * task; `area` is the overlay's Area line (a Konar task), null when there is none. `streak` is the one the overlay shows: the
+   * Wilderness streak on a Krystilia task (cache script helper_slayer_streak: slayer_master 7), the standard streak otherwise.
+   */
+  getSlayerTask() {
+    const varp = (name) => { const id = this.data.cache.varp(name); return id == null ? 0 : this.getVarp(id); };
+    const varbit = (name) => { const id = this.data.cache.varbit(name); return id == null ? 0 : this.getVarbit(id); };
+    const Slayer = require("../skills/slayer/Data.Slayer"); // the cache's slayer tables and the master list: the names a client shows
+    const data = Slayer.get();
+    const remaining = varp("slayer_count");
+    const target = varp("slayer_target");
+    let task = remaining > 0 ? data.taskById.get(target) ?? null : null;
+    const bossId = task && task.id === Slayer.BOSS_TASK_ID ? varbit("slayer_target_bossid") : null;
+    if (bossId != null) task = data.bosses.get(bossId) ?? task;
+    const areaId = task ? varp("slayer_area") : 0;
+    const area = areaId > 0 ? [...data.areas.values()].find((row) => row.id === areaId) ?? null : null;
+    const masterId = varbit("slayer_master");
+    const master = data.masters.get(masterId) ?? null;
+    const KRYSTILIA = 7; // the cache's helper_slayer_streak tests slayer_master = 7
+    return {
+      task: task?.name ? String(task.name).toLowerCase() : null, taskId: task ? target : null, bossId,
+      area: area ? (area.name || area.text || null) : null,
+      remaining: task ? remaining : 0, assigned: task ? varp("slayer_count_original") : 0,
+      master: master?.names?.[0] ?? null, masterId: master?.id ?? null,
+      points: varbit("slayer_points"), streak: varbit(masterId === KRYSTILIA ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed"),
+    };
   }
 
   /** A varp's value, as the client was told it. */
@@ -1013,6 +1091,16 @@ class PlayerSDK {
     return this.#dispatch(message);
   }
 
+  /**
+   * One frame to the client's Quest Helper channel, as its panel sends it: `{ type: "catalog" | "select" | "evaluate" | "close" |
+   * "chunk", protocol: 1, session, ... }` (QuestHelperRuntime.receive). A frame over the plugin packet's size goes as chunks
+   * (actions.questHelper does that).
+   */
+  sendQuestHelper(frame) {
+    if (!frame || typeof frame !== "object" || Array.isArray(frame)) throw new Error("questHelper needs a frame object");
+    return this.#dispatch({ type: "plugin_message", channel: "quest-helper", data: frame });
+  }
+
   #dispatch(message) {
     if (!message || typeof message.type !== "string") throw new Error("send needs a client message with a type");
     if (SESSION_MESSAGES.has(message.type)) throw new Error(`${message.type} is a session message, not player input`);
@@ -1054,7 +1142,12 @@ class PlayerSDK {
     const npc = require("./ClientScene.PlayerSdk").clientScene(this.core, this.player()).npcs.find((entry) => entry.index === index); // what the client shows
     if (!npc) throw new Error(`No NPC at index ${index} in view`);
     if (this.#widgets().hideNpcOps) throw new Error("The client shows no NPC options now (a cutscene or a scripted scene hides them)");
-    if (typeof option === "number") return this.send({ type: "npc_option", index, clickType: option });
+    if (typeof option === "number") {
+      if (option >= 1 && option <= 5 && !require("./Scene.PlayerSdk").opShown(npc.enabledOps, option - 1)) {
+        throw new Error(`The NPC shows no option ${option} now (its enabled options hide it)`);
+      }
+      return this.send({ type: "npc_option", index, clickType: option });
+    }
     const vars = require("./Doors.PlayerSdk").clientVars(this.player(), this.core.World, this.core.CacheDefinitions);
     const definition = require("./ClientWorld.PlayerSdk").npcDefinitionFor(this.core, npc.typeId, vars);
     return this.send(Messages.npcOption(this.core, npc, option, definition));
@@ -1801,7 +1894,7 @@ const SAILING_MOORED = 4;
 const SAILING_ROLE_VARBIT = 19233;
 const SAILING_ROLE_CAPTAIN = 10;
 
-/** What sdk.read and sdk.queries delegate to: always the client's own view ("self"), for a script and for the agent MCP alike. */
+/** What sdk.client.read and sdk.client.queries delegate to: always the client's own view ("self"), for a script and for the agent MCP alike. */
 function queriesOf(sdk) {
   if (!sdk.queryEngine) {
     const { ClientQueries } = require("./Queries.PlayerSdk");

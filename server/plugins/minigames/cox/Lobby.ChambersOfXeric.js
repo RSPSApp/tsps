@@ -320,6 +320,10 @@ function clickPartyButton(event) {
 
 function enterChambers(event) {
   const { player } = event;
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player, name: "Great Olm", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   if (!player.getAttribute(Shared.ATTR.WARNED)) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(

@@ -4,7 +4,7 @@
  * The words come from the "Rag and Bone Man II" transcript page and, for the start
  * and post-quest reclaim/exchange conversations, the "Odd Old Man" page
  * (npc-dialogues.json). This plugin owns the variant selector, the prose-condition
- * answers, the 27-bone wish list, the hand-in, the 1/4 drop rolls, the
+ * answers, the 27-bone wish list, the hand-in, the quest's drop condition, the
  * vinegar and cleaning chain and the reward.
  *
  * Durable stages stay 1 started / 2 complete. The cache's progress reader
@@ -17,8 +17,10 @@
  * SPECIES order below); the chosen reward(s) in
  * "quest.rag_and_bone_man_ii.rewards" (bit 1 ram skull helm, bit 2 bonesack).
  *
- * Drops (OSRS Wiki, each bone's "Item sources"): npc-drops.json lists the dirty bone 1/4 from
- * the monster ids on the Wiki, while the quest is in progress and the bone has not been handed
+ * Drops (OSRS Wiki, each bone's "Item sources"): npc-drops.json lists the dirty bone as a
+ * guaranteed drop from the monster ids on the Wiki (osrsreboxed-db #228; three rows the Wiki still
+ * lists at 1/4: Basilisk bone from the Bloodthirsty basilisk and its sentinel, and Rat bone in the
+ * level 26 Giant rat's tertiary table), while the quest is in progress and the bone has not been handed
  * in. This plugin answers the table's quest condition (`npc-drops:quest-item`), so the rows are
  * the single source of the drop and nothing drops before the quest starts or after it ends.
  * The Wish-list is object 14010 at 3361,3507,0 and the Odd Old Man is npc 1259 at 3361,3505,0.
@@ -40,7 +42,6 @@
  * - RagAndBoneManI.Quest.js cleans both quests' bones on a fire or range: this quest passes its
  *   vinegar/clean bone ids to it. The shared Wish-list object's Read is also theirs; after Rag and
  *   Bone Man I it lists this quest's species, so no separate handler is registered here.
- * - The same update made the bones a guaranteed drop; npc-drops.json still has them at 1/4.
  * - The Wiki's walkthrough gives both rewards at once since that update, but its transcript still
  *   has the choice and is marked unchecked, so the choice ("both" included) stays.
  * - npc-drops.json writes the Wiki's quest condition for each bone as free text; the plugin

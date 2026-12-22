@@ -230,6 +230,15 @@ function clearWeaponSlot(player) {
   refreshPlayerAppearance(player, true);
 }
 
+function clearPack(player, ids = data.CLEANUP_ITEM_IDS) {
+  for (const itemId of ids) {
+    const amount = player.getInventory().getAmount(itemId);
+    if (amount > 0) {
+      player.getInventory().delete(itemId, amount);
+    }
+  }
+}
+
 function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
   const { CAPE_SLOT, WEAPON_SLOT } = core.Equipment;
   let weaponChanged = false;
@@ -240,12 +249,8 @@ function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
     weaponChanged ||= slot === WEAPON_SLOT;
     player.getEquipment().setItem(slot, new core.Item(-1, 0));
   }
-  for (const itemId of ids) {
-    const amount = player.getInventory().getAmount(itemId);
-    if (amount > 0) {
-      player.getInventory().delete(itemId, amount);
-    }
-  }
+  clearPack(player, ids);
+  api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => ids.has(id) });
   refreshPlayerAppearance(player, weaponChanged);
 }
 
@@ -763,14 +768,22 @@ function endGame() {
   // and would otherwise find no players left to clear.
   stopFlagHints();
   recordWinner();
-  for (const player of [...game.gameArea.getPlayers()]) {
+  const players = [...game.gameArea.getPlayers()];
+  for (const player of players) {
     rewardPlayer(player);
+    // Drop the flag in the arena, then move before closing Guide prices or a trade. A ticket
+    // can occupy the last slot, so personal overflow must land in the lobby. Everyone first:
+    // the first trade to close gives a teammate's offer back too.
+    returnToLobby(player);
+    clearPack(player);
+    api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => data.CLEANUP_ITEM_IDS.has(id), keepOpen: true });
+  }
+  for (const player of players) {
     clearCastleWarsItems(player);
     setTeamId(player, null);
     closeOverlay(player);
     player.getPacketSender().sendPlayerOption(data.ATTACK_OPTION_SLOT, "", false);
     player.getPacketSender().sendPlayerOption(data.TAKE_FROM_OPTION_SLOT, "", false);
-    returnToLobby(player);
   }
   resetMatchState();
   phase = PHASE.IDLE;

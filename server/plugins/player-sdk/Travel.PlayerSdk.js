@@ -7,7 +7,8 @@
 // click a transport takes (the loc or NPC near its origin, and the option).
 const path = require("node:path");
 const { searchTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
-const { clientWorld, tile } = require("./ClientWorld.PlayerSdk");
+const { clientWorld, tile, npcDefinitionFor } = require("./ClientWorld.PlayerSdk");
+const Messages = require("./Messages.PlayerSdk");
 const Quests = require("./ClientQuests.PlayerSdk");
 
 const DATA_FILE = path.join(__dirname, "..", "agent", "data", "transports.json");
@@ -49,12 +50,12 @@ function createTravel(core) {
     const { npcs, objects } = clientWorld(core, p, radius);
     return { npcs, objects };
   };
-  // An NPC click: the option's place in the menu the client shows (the cache's actions of the NPC it was sent).
-  const npcClick = (npc, option) => {
-    const actions = npc.options ?? [];
-    const clickType = actions.findIndex((action) => action?.toLowerCase() === option.toLowerCase()) + 1;
-    if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
-    return { type: "npc_option", index: npc.index, clickType };
+  // An NPC click: the option's slot among the five of the form the client draws, less those its enabled-ops byte hides. The slot
+  // comes from the full list, not the shown one, so a hidden or empty slot before the option does not shift the click.
+  const npcClick = (p, npc, option) => {
+    const entry = require("./ClientScene.PlayerSdk").clientScene(core, p).npcs.find((seen) => seen.index === npc.index);
+    const definition = npcDefinitionFor(core, npc.id, require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
+    return Messages.npcOption(core, { index: npc.index, typeId: npc.id, enabledOps: entry?.enabledOps }, option, definition);
   };
 
   const opens = (transport) => /^open /i.test(transport.menu);
@@ -84,17 +85,24 @@ function createTravel(core) {
   };
 
   // A closed door or gate on the map, for walls no transport row crosses.
-  const doorAt = (p) => (x, y, z) => {
+  // The search asks for every tile it opens: the player's client variables and the Doors module are looked up once per search (live
+  // 2026-12-20: 230 000 require calls in 10 s from here, and the variables rebuilt per object per tile).
+  const doorAt = (p) => {
+    let Doors = null, vars = null;
+    return (x, y, z) => {
     RegionManager.getClipping(x, y, z, null);
     for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
+      Doors ??= require("./Doors.PlayerSdk");
+      vars ??= Doors.clientVars(p, World, CacheDefinitions);
+      const definition = ObjectDefinition.forPlayer(object.getId(), vars);
       const name = definition?.getName?.() ?? "";
-      const option = require("./Doors.PlayerSdk").passName(definition?.getInteractions?.());
+      const option = Doors.passName(definition?.getInteractions?.());
       if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
+  };
   };
 
   // The requirements of a transport this player doesn't meet, as readable reasons.
@@ -111,7 +119,9 @@ function createTravel(core) {
       count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
       // What the client can tell: the diary tab's varbits and the quest list's varps. An unlock only the server keeps
       // (the axe stored at a canoe station) is not known to a client, so those transports count as locked.
-      unlocked: (name) => name === "KARAMJA_ELITE" && Quests.diaryComplete(view.widgets.vars, "karamja", "elite"),
+      // UNLOCK_<DIARY>_<TIER> (KARAMJA_ELITE, DESERT_ELITE: the Shantay pass gates let the elite Desert Diary through): the diary
+      // tab's complete varbit.
+      unlocked: (name) => { const m = /^([A-Z]+)_(EASY|MEDIUM|HARD|ELITE)$/.exec(name); return Boolean(m) && Quests.diaryComplete(view.widgets.vars, m[1].toLowerCase(), m[2].toLowerCase()); },
       questComplete: (name) => Quests.questComplete(core, view.widgets.vars, name) === true,
       varbit: (id) => View.varbitOf(view.widgets.vars, id, CacheDefinitions),
       varp: (id) => view.widgets.vars.varps[id] ?? 0,
@@ -221,7 +231,7 @@ function createTravel(core) {
   };
 
   const clickPacket = (p, { kind, thing, option }) => kind === "npc"
-    ? npcClick(thing, option)
+    ? npcClick(p, thing, option)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
   return { plan, planning, resolveClick, clickPacket, unmet, family, descent, opens, nearby };

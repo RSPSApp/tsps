@@ -1952,7 +1952,7 @@ test("Map of Alacrity: each destination's tile is in its menu's area, so that un
   // These tiles belong to a neighbouring area by the server's borders; none is Misthalin (1), which this league never opens.
   assert.deepEqual(elsewhere, [
     "Ice dungeon: Giants tunnel: 2", "Trollheim: Wilderness climb: 11",
-    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8", "Stronghold slayer cave: Tunnel: 7",
+    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8",
   ]);
 });
 
@@ -3640,12 +3640,24 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     assert.ok(ge, "the Grand Exchange tree");
     player.getMovementQueue().addStep(3201, 3200, 0);
     assert.ok(player.getMovementQueue().size() > 0);
+    // Live credits the Western Provinces spirit tree task for the mushroom's trip (234/3275 ticks 10113-10114).
+    const arrived = [];
+    const savedArrived = custom["spirit-trees:arrived"];
+    custom["spirit-trees:arrived"] = [...(savedArrived ?? []), (event) => arrived.push([event.player === player, event.tree])];
     pick(player, "Grand Exchange");
     assert.equal(player.getMovementQueue().size(), 0, "the mushroom stops the queued walk too");
     assert.equal(player.getMovementQueue().isMovementBlocked(), true);
     assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("human_fairy_vanish"), "the mushroom's own cast (234/3275)");
     const landed = ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() });
     assert.equal(landed, 3, "at the tree, three ticks after the pick");
+    assert.deepEqual(arrived, [[true, "Grand Exchange"]], "reported once, on landing");
+    relocate(player, new Location(3200, 3200, 0));
+    arrived.length = 0;
+    click(player, I.FAIRY_MUSHROOM, "Last-destination");
+    assert.deepEqual(arrived, [], "cast, not there yet");
+    assert.equal(ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() }), 3);
+    assert.deepEqual(arrived, [[true, "Grand Exchange"]], "Last-destination to a tree too");
+    arrived.length = 0;
 
     // Fairy rings: the real dials, with no staff or quest; Confirm keeps the relic's areas.
     relocate(player, new Location(3200, 3200, 0));
@@ -3666,6 +3678,13 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     hooks.onInterfaceActionClick({ player, groupId: 398, childId: 26, handled: false });
     assert.ok(ticksTo(player, { x: open.location.getX(), y: open.location.getY(), z: open.location.getZ() }) > 0, `${open.code} by the dials`);
     assert.equal(player.getAttribute("league:last-destination:fairy-mushroom")?.label, open.code, "its Last-destination");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process(); // the ring's trip ends a few ticks after its landing
+    relocate(player, new Location(3200, 3200, 0));
+    click(player, I.FAIRY_MUSHROOM, "Last-destination");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assert.ok(player.getLocation().getDistance(open.location) <= 4, "back at the ring, beside it when its tile is solid");
+    assert.deepEqual(arrived, [], "a fairy ring is no spirit tree");
+    if (savedArrived) custom["spirit-trees:arrived"] = savedArrived; else delete custom["spirit-trees:arrived"];
 
     // The grant ends with the dials: closed, a late Confirm is a ring's own (a staff asked); so too once the relic is gone.
     const wield = /only works for those who wield fairy magic/;
@@ -3821,4 +3840,76 @@ test("Transmute: Low and High Level Alchemy cost nature runes only while the rel
     for (const player of others(who)) assert.equal(bypass(player, spellId, I.FIRE_RUNE), null, "without the relic it costs fire runes");
   }
   assert.equal(bypass(who.relic, 1158, I.FIRE_RUNE), null, "other spells keep their fire runes");
+});
+
+test("Hotfoot: a processed catch with nowhere to go is not lost: a full inventory's open fish barrel takes it raw; what an open Knapsack can't take goes on the floor (review of #6799)", () => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  Fishing.register(skillApi());
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const fill = (player) => {
+    while (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(I.BRONZE_DAGGER, 1);
+  };
+  const angler = character("hotfoot-barrel", "league", HOTFOOT);
+  angler.getSkillManager().setCurrentLevel(Skill.FISHING, 99, false).setMaxLevels(Skill.FISHING, 99, false);
+  angler.getEquipment().set(core.Equipment.FEET_SLOT, new core.Item(I.SEARING_BOOTS, 1));
+  const barrel = core.CacheDefinitions.getObjId("fish_barrel_open");
+  angler.getInventory().adds(barrel, 1);
+  angler.getInventory().adds(I.SMALL_FISHING_NET, 1);
+  fill(angler);
+  const barrelFamily = Storage.familyOf(new core.Item(barrel, 1));
+  const cooking = xp(angler, Skill.COOKING);
+  const net = Fishing.TOOLS.NET;
+  // The native catch: Fishing's room check passes on the barrel's room for raw shrimps.
+  Fishing.landCatch(angler, net, Fishing.hasToolRequirements(angler, net), [Fishing.FISH.SHRIMP]);
+  assert.deepEqual(Storage.contents(angler, barrelFamily), [{ id: I.RAW_SHRIMPS, amount: 1 }], "the barrel takes the shrimp raw");
+  assert.equal(angler.getInventory().getAmount(I.SHRIMPS), 0);
+  assert.equal(xp(angler, Skill.COOKING) - cooking, 0, "nothing cooked, no Cooking XP");
+  assert.ok(!angler.sent.messages.includes("You couldn't hold all those items."));
+
+  // The Knapsack answers room for 1 more, then a 2-fish gather: 1 goes in, the other on the floor.
+  const both = character("hotfoot-knapsack", "league", { ...HOTFOOT, ...BARBARIAN_GATHERING });
+  both.getEquipment().set(core.Equipment.FEET_SLOT, new core.Item(I.SEARING_BOOTS, 1));
+  const knapsack = core.CacheDefinitions.getObjId("barbarian_knapsack");
+  both.getInventory().adds(knapsack, 1);
+  fill(both);
+  const knapsackFamily = Storage.familyOf(new core.Item(knapsack, 1));
+  Storage.setContents(both, knapsackFamily, [{ id: I.SHRIMPS, amount: 139 }]);
+  const registered = [];
+  const registers = core.ItemOnGroundManager.registers;
+  core.ItemOnGroundManager.registers = (player, item) => registered.push([player, item.getId(), item.getAmount()]);
+  try {
+    assert.equal(gather(both, I.RAW_SHRIMPS, 2, Skill.FISHING, 10).stored, 2);
+  } finally {
+    core.ItemOnGroundManager.registers = registers;
+  }
+  assert.equal(Storage.total(both, knapsackFamily), 140);
+  assert.deepEqual(registered, [[both, I.SHRIMPS, 1]], "the shrimp nothing holds goes on the floor");
+});
+
+test("Infernal Gathering: a cooked catch with nowhere to go is not lost: a full inventory's open fish barrel takes it raw", () => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  Fishing.register(skillApi());
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const RELOADED_LEAGUE = 4;
+  const INFERNAL_GATHERING = { 4: 3 };
+  const HARPOON = 50005;
+  const fill = (player) => {
+    while (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(I.BRONZE_DAGGER, 1);
+  };
+  const angler = character("infernal-barrel", "league", INFERNAL_GATHERING, RELOADED_LEAGUE);
+  angler.getSkillManager().setCurrentLevel(Skill.FISHING, 99, false).setMaxLevels(Skill.FISHING, 99, false);
+  // Wielded, the Trailblazer harpoon cooks at any spot.
+  angler.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(HARPOON, 1));
+  const barrel = core.CacheDefinitions.getObjId("fish_barrel_open");
+  angler.getInventory().adds(barrel, 1);
+  angler.getInventory().adds(I.SMALL_FISHING_NET, 1);
+  fill(angler);
+  const barrelFamily = Storage.familyOf(new core.Item(barrel, 1));
+  const cooking = xp(angler, Skill.COOKING);
+  const net = Fishing.TOOLS.NET;
+  // The native catch: Fishing's room check passes on the barrel's room for raw shrimps.
+  Fishing.landCatch(angler, net, Fishing.hasToolRequirements(angler, net), [Fishing.FISH.SHRIMP]);
+  assert.deepEqual(Storage.contents(angler, barrelFamily), [{ id: I.RAW_SHRIMPS, amount: 1 }], "the barrel takes the shrimp raw");
+  assert.equal(angler.getInventory().getAmount(I.SHRIMPS), 0);
+  assert.equal(xp(angler, Skill.COOKING) - cooking, 0, "nothing cooked, no Cooking XP");
 });

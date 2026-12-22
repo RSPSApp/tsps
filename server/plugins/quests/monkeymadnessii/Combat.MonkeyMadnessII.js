@@ -1,43 +1,24 @@
-/**
- * Glough's Chapter V attacks, as the PR author recorded them on live OSRS (five relived fights at
- * Zooknock's brazier, about 330 of his attacks; rev 243.1). The recordings are the author's own and
- * are not in the public captures archive; docs/quests/monkey-madness-ii/README.md ("Which source
- * each value follows") names the five Wiki values they depart from (protected stamp 21, spell only
- * after damage or from range, the pull to melee reach, attack speed 6, "up to 66"):
- * - room one: melee only (4666), every 6 ticks, the hit landing a tick later with a water splash
- *   (95) and the player knocked down (7210);
- * - room two: beside the player he melees one attack in three, otherwise (and always from further
- *   away) he stamps (7183): a splash on his tile, then rocks falling tile by tile along the line to
- *   the player (60, 6 client cycles a tile), the hit 2 ticks after the stamp; every 6 ticks;
- * - room three: he stands still and adds his spell (7176). Beside the player: melee 1, stamp 2,
- *   spell 1; further away: stamp 1, spell 2. 5 ticks between attacks, 9 after a spell. The spell
- *   holds the player for 5 ticks (busy), moves them two ticks in and hits on the fifth: it pulls
- *   them in, up to 4 tiles (lined up with him first when the pull reaches him), unless most of
- *   the last 7 hits he took were melee, when it throws them away from him instead;
- * - the right protection prayer halves every attack, in every room.
- * Wiki: 575 Hitpoints, melee up to 61 (the cache's maximum), magic reach 11. The stamp's and the
- * spell's maximum aren't published: 44 is the recordings' (stamps up to 43 unprotected and 22
- * through Protect from Missiles; spells up to 39 unprotected).
- */
+// Chapter V follows the Wiki where the author's private brazier rematches disagree.
+// See docs/quests/monkey-madness-ii/README.md for the sources and remaining estimates.
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const ATTACK_SPEED = 6;
-const FINAL_ATTACK_SPEED = 5;
-const SPELL_ATTACK_SPEED = 9;
+// With half protection, 42 gives the guide's room-two ceiling of 21.
+const SECOND_ROOM_STAMP_MAX = 42;
+const FINAL_MELEE_MAX = 66;
 const FINAL_MAGIC_REACH = 11;
 const SPECIAL_MAXIMUM = 44;
 const PROTECTION_SHARE = 0.5;
 const BLOCKED_TILE = 0x200100;
 
 /** Room two beside the player: melee 1, stamp 2. Room three: as below (recorded frequencies). */
-const SECOND_ROOM_ADJACENT = { melee: 1, stamp: 2 };
-const FINAL_ROOM_ADJACENT = { melee: 1, stamp: 2, spell: 1 };
+const ADJACENT_WITHOUT_SPELL = { melee: 1, stamp: 2 };
+const ADJACENT_WITH_SPELL = { melee: 1, stamp: 2, spell: 1 };
 const FINAL_ROOM_DISTANT = { stamp: 1, spell: 2 };
 
 /** The spell's push or pull follows the style of most of the last 7 hits he took. */
 const RECENT_HITS = 7;
-const PULL_TILES = 4;
 const PUSH_TILES = 5;
 /** A push from close in lands 6 tiles from him (recorded from 1 and 2 tiles away). */
 const PUSH_LANDING_DISTANCE = 6;
@@ -127,13 +108,8 @@ function attach(api, { lifecycle, contains, sceneFor }) {
     return tile;
   }
 
-  /**
-   * Where the spell moves the player: `sidestep` (lining them up with him, a tick before) and
-   * `landing`. A pull brings them up to 4 tiles closer along the line they're on, lined up with
-   * him first when it reaches him; beside him it doesn't move them. A push throws them straight
-   * away: to 6 tiles from him from close in, 5 tiles further from further out.
-   */
-  function spellPath(scene, boss, player, push) {
+  /** Line up a pull with the nearest edge of his footprint. Walls stop either move. */
+  function displacement(scene, boss, player, pushDistance) {
     const box = footprint(boss), at = player.getLocation();
     const gapX = at.getX() < box.minX ? box.minX - at.getX() : at.getX() > box.maxX ? at.getX() - box.maxX : 0;
     const gapY = at.getY() < box.minY ? box.minY - at.getY() : at.getY() > box.maxY ? at.getY() - box.maxY : 0;
@@ -141,25 +117,16 @@ function attach(api, { lifecycle, contains, sceneFor }) {
     const gap = alongX ? gapX : gapY;
     const away = alongX ? Math.sign(at.getX() - box.minX) || 1 : Math.sign(at.getY() - box.minY) || 1;
     const [dx, dy] = alongX ? [away, 0] : [0, away];
-    if (push) {
-      const tiles = gap < PUSH_LANDING_DISTANCE ? PUSH_LANDING_DISTANCE - gap : PUSH_TILES;
+    if (pushDistance) {
+      const tiles = pushDistance - gap;
       return { sidestep: null, landing: slide(scene, at, dx, dy, tiles) };
     }
-    if (gap <= 1) return { sidestep: null, landing: at };
-    const tiles = Math.min(PULL_TILES, gap - 1);
-    let start = at, sidestep = null;
-    if (tiles === gap - 1) {
-      const lined = alongX
-        ? new Location(at.getX(), Math.max(box.minY, Math.min(box.maxY, at.getY())), at.getZ())
-        : new Location(Math.max(box.minX, Math.min(box.maxX, at.getX())), at.getY(), at.getZ());
-      if (!lined.equals(at)) {
-        const offset = alongX ? lined.getY() - at.getY() : lined.getX() - at.getX();
-        const [sx, sy] = alongX ? [0, Math.sign(offset)] : [Math.sign(offset), 0];
-        const reached = slide(scene, at, sx, sy, Math.abs(offset));
-        if (!reached.equals(at)) sidestep = start = reached;
-      }
-    }
-    return { sidestep, landing: slide(scene, start, -dx, -dy, tiles) };
+    const lined = alongX
+      ? new Location(at.getX(), Math.max(box.minY, Math.min(box.maxY, at.getY())), at.getZ())
+      : new Location(Math.max(box.minX, Math.min(box.maxX, at.getX())), at.getY(), at.getZ());
+    const offset = alongX ? lined.getY() - at.getY() : lined.getX() - at.getX();
+    const start = slide(scene, at, alongX ? 0 : Math.sign(offset), alongX ? Math.sign(offset) : 0, Math.abs(offset));
+    return { sidestep: start.equals(at) ? null : start, landing: slide(scene, start, -dx, -dy, gap - 1) };
   }
 
   function recordHit(boss, melee) {
@@ -231,7 +198,9 @@ function attach(api, { lifecycle, contains, sceneFor }) {
   function spell(state, boss, player) {
     const scene = sceneFor(player);
     if (!scene) return;
-    const { sidestep, landing } = spellPath(scene, boss, player, pushes(boss));
+    const gap = distance(boss, player);
+    const throwDistance = gap < PUSH_LANDING_DISTANCE ? PUSH_LANDING_DISTANCE : gap + PUSH_TILES;
+    const { sidestep, landing } = displacement(scene, boss, player, pushes(boss) ? throwDistance : 0);
     const sender = player.getPacketSender();
     player.getCombat().reset();
     player.getCombat().holdFullStall(false);
@@ -272,8 +241,7 @@ function attach(api, { lifecycle, contains, sceneFor }) {
       onFinish: () => {
         player.getCombat().releaseFullStall();
         if (player.isRegistered()) sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-        // Moving the player is a placement teleport, which drops his target for that tick; he keeps
-        // fighting them on live, so take it back up and his next attack comes SPELL_ATTACK_SPEED after the cast.
+        // Placement can clear his target. Reacquire it without resetting the attack timer.
         if (live(state, player) && boss.isRegistered() && boss.getCombat().getTarget() !== player) {
           boss.getCombat().attack(player);
         }
@@ -289,17 +257,15 @@ function attach(api, { lifecycle, contains, sceneFor }) {
       this.phase = this.state?.phase ?? 0;
       const adjacent = this.state && distance(npc, this.state.player) <= 1;
       if (!this.state || this.phase === 0) this.action = "melee";
-      else if (this.phase === 1) this.action = adjacent ? pick(SECOND_ROOM_ADJACENT) : "stamp";
-      else this.action = pick(adjacent ? FINAL_ROOM_ADJACENT : FINAL_ROOM_DISTANT);
+      else if (!adjacent) this.action = this.phase === 1 ? "stamp" : pick(FINAL_ROOM_DISTANT);
+      else this.action = pick(this.phase === 2 && this.state.damagedSinceSpell ? ADJACENT_WITH_SPELL : ADJACENT_WITHOUT_SPELL);
     }
     type() {
       if (this.action === "stamp") return CombatType.RANGED;
       return this.action === "spell" ? CombatType.MAGIC : CombatType.MELEE;
     }
     attackSpeed(npc) {
-      if (this.fallback) return this.fallback.attackSpeed(npc);
-      if (this.phase < 2) return ATTACK_SPEED;
-      return this.action === "spell" ? SPELL_ATTACK_SPEED : FINAL_ATTACK_SPEED;
+      return this.fallback ? this.fallback.attackSpeed(npc) : ATTACK_SPEED;
     }
     attackDistance(npc) {
       if (this.fallback) return this.fallback.attackDistance(npc);
@@ -330,21 +296,36 @@ function attach(api, { lifecycle, contains, sceneFor }) {
         stamp(this.state, npc, target);
       } else {
         npc.performAnimation(new Animation(ANIM.spell, SPELL_DELAY_CYCLES));
+        this.state.damagedSinceSpell = false;
         spell(this.state, npc, target);
       }
     }
     hits(npc, target) {
       if (this.fallback) return this.fallback.hits(npc, target);
       if (!live(this.state, target) || this.state.phase !== this.phase) return [];
-      // Melee rolls his own maximum (the cache's 61); the stamp and the spell roll up to 44. Both
-      // go through the ordinary accuracy roll and damage hooks.
+      let maximum = SPECIAL_MAXIMUM;
+      if (this.action === "melee") maximum = this.phase === 2 ? FINAL_MELEE_MAX : null;
+      else if (this.phase === 1) maximum = SECOND_ROOM_STAMP_MAX;
       const hit = new PendingHit(npc, target, this, {
         delay: HIT_DELAY[this.action], ordinary: true,
-        ...(this.action === "melee" ? {} : { damage: Math.floor(Math.random() * (SPECIAL_MAXIMUM + 1)) }),
+        ...(maximum === null ? {} : { damage: Math.floor(Math.random() * (maximum + 1)) }),
       });
       hit.setProtectionShare(PROTECTION_SHARE);
       attacks.set(hit, this.state);
       return [hit];
+    }
+    handleAfterHitEffects(hit) {
+      if (this.fallback) return this.fallback.handleAfterHitEffects(hit);
+      const player = hit.getTarget();
+      if (this.phase !== 2 || this.action !== "melee" || !hit.getTotalDamage() || !live(this.state, player)) return;
+      const scene = sceneFor(player);
+      if (!scene) return;
+      // Melee only knocks the player out of reach. The long throw belongs to the spell.
+      const { landing } = displacement(scene, this.state.boss, player, 2);
+      if (!landing.equals(player.getLocation())) {
+        player.getMovementQueue().reset();
+        player.moveTo(landing);
+      }
     }
   }
 
@@ -361,9 +342,15 @@ function attach(api, { lifecycle, contains, sceneFor }) {
     recordHit(npc, hit.getCombatType?.() === CombatType.MELEE);
   }
 
+  function damageApplied({ target, hit }) {
+    const state = lifecycle.forBoss(target);
+    if (state && hit.getHealthLost() > 0) state.damagedSinceSpell = true;
+  }
+
   api.registerNpcCombatMethodProvider(api.core.NpcIdentifiers.GLOUGH_4, GloughCombat, { singleton: false });
   api.onPlayerHitModify(incoming);
   api.onNpcHitModify(taken);
+  api.onCustomEvent("combat:damage-applied", damageApplied);
 }
 
 module.exports = { attach };

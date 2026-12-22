@@ -206,8 +206,12 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   by a different one of these types. These three sites therefore allow that cross-type sharing;
   own tiles and same-type occupants remain excluded. Other sites retain their existing occupancy
   rule. No spawn count, destination coordinate or timer changes are needed.
-- **The fisher:** a session on a spot that moves ends with no message, no animation reset and no
-  facing change (about 25 captured cases, e.g. local 1001517 ticks 9180-15037). Endless Harvest
+- **The fisher:** a session on a spot that moves ends with no message and no animation reset. On
+  the same tick the player lets go of the spot and faces the tile it left: one face-angle update
+  toward that tile (`angle=0` for a spot to the south, `1536` to the east), never toward the new one.
+  Every move beside the player in rsprox captures does it, 20 of 20 (local 1001517 ticks 9180,
+  9658, 12014, 15037 and 13 more; local 1001502 ticks 16665, 16732, 16987). Before this the spot
+  stayed the player's face target and the client turned them to its new tile. Endless Harvest
   follows the spot as before. The minnow platform's own rotation isn't captured, so its sessions
   keep the animation reset.
 - **Not captured:** a spot on no captured site doesn't move. It keeps the old 1-in-91 chance per

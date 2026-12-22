@@ -824,7 +824,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /** "If Animal Magnetism is completed:" guards each of the stories Juna can be told. */
   function storyCondition(player, text) {
-    const match = /^If (.+?) is complete(?:d:| \()/.exec(String(text));
+    const match = /^If (.+?) is complete(?:d?:| \()/.exec(String(text));
     if (!match) return null;
     const told = getRegisteredQuests().find((registered) => registered.name === match[1]);
     return told ? told.isComplete(player) : false;

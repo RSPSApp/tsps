@@ -14,19 +14,25 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const STAGE_ATTRIBUTE = "quest.one_small_favour.stage";
 const STAGE_RANTZ = 115; // live varp 416: Rantz asked the player to help Gnormadium
 const VARIANT = "the-various-favours-are-asked-helping-gnormadium-with-the-gnome-glider";
 const GNORMADIUM_IDS = [7516, 7517, 10445, 10446, 10447, 10448, 10450, 10451];
 
+const STAGE_TINDEL = 110; // Tindel's mattress in hand, before Rantz's favour
+const RANTZ_SPAWN = 1470;
+
 let core;
 let variant;
+const choices = [];
 
 function api() {
   return new Proxy({
     core,
     onNpcDialogueVariant(handler) { variant = handler; },
+    onCustomEvent(name, handler) { if (name === "npc-dialogue:choice") choices.push(handler); },
   }, { get: (object, key) => object[key] ?? (() => {}) });
 }
 
@@ -41,6 +47,24 @@ test("every Gnormadium pilot form selects the quest transcript at the landing-li
   player.setAttribute(STAGE_ATTRIBUTE, STAGE_RANTZ);
   for (const npcId of GNORMADIUM_IDS) {
     assert.equal(variant({ player, npcId }), VARIANT, `npc ${npcId}`);
+  }
+});
+
+// #8752: Rantz becomes 14794 once Big Chompy Bird Hunting is complete; his talk played but the favour was never taken.
+test("agreeing to Rantz's favour opens Gnormadium's quest talk, whichever form Rantz shows", () => {
+  const forms = [...new Set(core.CacheDefinitions.getNpc(RANTZ_SPAWN).transforms)].filter((id) => id >= 0);
+  assert.deepEqual(forms, [14793, 14794], "before and after Big Chompy Bird Hunting");
+  const page = "One Small Favour";
+  const rantzVariant = "the-various-favours-are-asked-asking-rantz-the-ogre-for-a-mattress";
+  for (const npcId of forms) {
+    const player = new Player(new PlayerSession({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {} }));
+    player.setAttribute(STAGE_ATTRIBUTE, STAGE_TINDEL);
+    const event = { player, npcId, definition: core.NpcDefinition.forId(npcId), option: "Ok, I'll see what I can do.",
+      chosen: { steps: [{ player: "Ok, I'll see what I can do." }] }, playing: { page, variant: rantzVariant } };
+    for (const choose of choices) choose(event);
+    assert.equal(player.getAttribute(STAGE_ATTRIBUTE), STAGE_RANTZ, `stage after agreeing with Rantz ${npcId}`);
+    assert.equal(variant({ player, npcId: 7516 }), VARIANT, `Gnormadium after Rantz ${npcId}`);
   }
 });
 

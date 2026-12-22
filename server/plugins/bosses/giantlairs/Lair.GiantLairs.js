@@ -378,6 +378,12 @@ function collectionLogCount(request) {
 }
 
 /** The lairs' gates, exits and chests, their saved progress, and the bosses' deaths. */
+/** A death in a lair leaves the grave by its entrance (Wiki, Instance). */
+function graveOutside(request) {
+  const session = sessionOf(request.player);
+  if (session) request.tile = { ...session.lair.outside };
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -388,6 +394,7 @@ function attach(pluginApi) {
   pluginApi.onObjectInteraction("Chest", { Open: openChest });
   pluginApi.onNpcDeath(onBossDeath);
   pluginApi.onCustomEvent("collection-log:category-count", collectionLogCount);
+  pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
 module.exports = attach;

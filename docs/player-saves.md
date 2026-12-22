@@ -14,7 +14,7 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | --- | --- |
 | `autosave` | Every 5–10 minutes while online (below) |
 | `logout` | Logging out (`Player.onLogout`) |
-| `disconnect` | A closed connection, including x-logs; a later logout saves the final state again after combat |
+| `disconnect` | A closed connection, including x-logs, of a player still in the world; the logout saves the final state again after combat |
 | `shutdown` | A successful graceful stop or restart: Ctrl+C, online local-panel Stop/Restart, `::gameUpdate`, or POSIX SIGTERM/SIGHUP/SIGUSR2 (nodemon). Windows watch restarts are excluded; see below. |
 | `tick-error` | Everyone, after a game tick throws |
 | `trade` | Both players, after a completed trade |
@@ -46,20 +46,65 @@ drains pending requests and waits for player and punishment writes. A failed sna
 cancels shutdown and logs an error; the operator must fix the failure and retry. Save reasons are combined when
 several events share a snapshot. An ordinary coin purchase or cheap tradeable discard adds no write.
 
-An unfinished trade's snapshot includes the player's offered items, preserving their metadata;
-the live trade is unchanged. A disconnect cancels the trade before saving. Completed trades clear
-their offers before snapshotting, so received items cannot be counted twice.
+A player who has left the world is not saved again: the `logout` save, made even if a logout step fails, is their last
+(`Player.hasLeftWorld`). A later save of them is logged and not written, so content must settle by the logout
+hook, or use `updateOffline` afterwards. Grand Exchange offers stay in the save and complete at the next login.
+
+Items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's
+stake and a Rat Pits bet. The snapshot has them back in the inventory with their metadata, as closing the window
+would; the live window is unchanged. Content that takes items out of the inventory and keeps them only in memory
+adds them on `persistence:window-items` `{ player, items }`. Items the saved inventory has no room for (it can fill
+up behind the price checker) are saved beside it in the `inventory:window-items` attribute, and
+`OpenWindowItems.plugin.js` gives them back a tick after the login, on the ground if there is still no room.
+An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`
+`{ player, discard(id, item) }`, which removes them there and from the price checker.
+A logout closes the windows before saving, and completed trades clear their offers first, so no item is counted twice.
+
+A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
+`{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
+into `inventory:window-items`; the Tombs' `storeLost` and the Theatre's `storeAfterWipe` then send both to their chest.
+`window-items:return` `{ player }` gives back what the raid let them keep and the inventory still has no room for.
+A death does the same as it begins, and so does `PlayerDeathTask.loseItemsAsDeath` (a wipe in the Fractured Archive): the
+items beside the inventory count for the kept slots, the grave, the floor or a retrieval service as the carried ones do
+([items kept on death](items-kept-on-death.md)). A death that loses nothing gives them back after the respawn. Inside an
+instance, where the floor goes with it, they wait for room in the inventory or for the player to leave.
+A window that closes between the killing blow and the death's start (the trade partner declines or dies in the same tick)
+leaves what doesn't fit beside the inventory for that death.
+
+A player whose connection is gone while a fight, a death or a kill's rewards hold them in an instance
+(`Player.isHeldInInstance`) keeps the same way what a closing window has no room for. A death or a failed raid takes it
+from there with the rest; otherwise it comes back at the next login. When either side of a trade logs out, loses their
+connection or dies, a partner in an instance gets what doesn't fit once there is room, or outside the instance.
+
+`persistence:snapshot` `{ player, save }` runs last. A handler that sets another inventory (the PvP Arena, which
+lends a character) replaces the window items with it. One that only takes items out edits the array it finds.
 
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
 queues the write through the same backend, and waits for completion. `update` is a synchronous
 mutation callback. Online accounts are refused: stores must deliver to their live player instead.
+A login that has passed its password check but not yet entered the world isn't online yet: its
+save was read already, so entering reads it again when an offline write for that name landed in
+between (`offlineWriteMark`, `writtenOfflineSince`): `updateOffline`, `copyProfile` or an offline
+rollback (`restoreSnapshot`). The write is kept, not overwritten by the login's next save; an
+unmade save read then enters as a new character with its remembered logins, as at the password check.
 No web-store receiver, high-value gambling/dicing system, bank PIN system, generic reward-casket
 opener, jail system or collection reward-tier claim system exists in this checkout. When those
 features are added, request saving after their successful mutation; use a 10m threshold for gambling.
 
 A hard kill (`kill -9`, a power cut, `wsl --shutdown`) runs no shutdown save. It loses online changes since the latest completed save, plus any snapshots still queued for the writer.
 
-A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. Content inside an instance must put a player right at their next login.
+While a shutdown runs, the world stands still and everyone is saved once, as they are:
+
+- The tick under way finishes first; then no tick runs (`GameEngine.run`), so nothing in the world changes.
+- Logins are refused with OSRS response 14, "The server is being updated.", also for a client already past its password. Packets change nothing: clicks wait for a turn, and a lost connection waits in the world.
+- Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows.
+- After that save the backend holds any other save of a player (`PlayerPersistence.holdSaves`) until the process ends. A password change is refused; `updateOffline` still works.
+- A second signal or shutdown request is ignored.
+- If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
+
+A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
+
+A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
 
 ## Development restarts on Windows
 

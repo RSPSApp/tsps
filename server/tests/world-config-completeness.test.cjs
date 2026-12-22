@@ -84,11 +84,14 @@ function jsonLiteral(expr) {
   try { return { value: JSON.parse(text) }; } catch { return undefined; }
 }
 
-/** A numeric constant a default names, e.g. `const MAX = 60 * 60_000`, as a literal; undefined for anything else. */
+/** A numeric or plain string constant a default names, e.g. `const MAX = 60 * 60_000`, as a literal; undefined for anything else. */
 function constNumber(expr, file) {
   if (!file || !/^[\w$]+$/.test(expr)) return undefined;
   const m = new RegExp('const\\s+' + expr + '\\s*=\\s*([\\d_ *()+-]+);').exec(sourceOf(file));
-  return m ? { value: Function('return ' + m[1].replace(/_/g, ''))() } : undefined;
+  if (m) return { value: Function('return ' + m[1].replace(/_/g, ''))() };
+  // A plain string constant (const AUTOMATIC = "Automatic";) is as literal as an inline one.
+  const str = new RegExp('const\\s+' + expr + '\\s*=\\s*("[^"\\\\\\n]*"|\'[^\'\\\\\\n]*\');').exec(sourceOf(file));
+  return str ? { value: JSON.parse('"' + str[1].slice(1, -1).replace(/"/g, '\\"') + '"') } : undefined;
 }
 
 const fileCache = new Map();

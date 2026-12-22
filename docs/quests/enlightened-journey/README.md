@@ -128,8 +128,9 @@ the Grand Tree's waterfalls (zep_waterfall 5157) were wrong.
 ## Dialogue
 
 Imported from osrsreboxed-db (RSPSApp/osrsreboxed-db#138), which adds to both pages from the capture: the "What
-motivates you?" option with its five lines, and the hand-in menu's way back ("shows other options", the item menu
-again) in place of the Wiki's "previous".
+motivates you?" option with its five lines, and the hand-in menu's way back in place of the Wiki's "previous": after a
+hand-in `without`, the item menu without it (757, 769, 774); after a refusal `same`, the item menu again with the item
+just refused included (765).
 
 ## Not capture-verified
 

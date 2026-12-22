@@ -144,6 +144,38 @@ test("building mode is refused while sitting on a chair, and the panel closes", 
   assert.equal(House.isBuildingMode(f.p), false);
 });
 
+test("refused once sat down on a chair, the player gets up off it (229/00275 tick 11475)", (t) => {
+  const f = actor(t);
+  f.p.getAttribute("construction:house").rooms[1][4][5].furniture.CHAIR_1 = "OAK_CHAIR";
+  assert.equal(House.enterHouse(f.p, false), true);
+  const house = House.houseFor(f.p);
+  const chair = house.furnitureObjects.find(object => {
+    const at = object.getLocation();
+    return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType())?.buildableKey === "OAK_CHAIR";
+  });
+  assert.ok(chair, "the chair was built in the parlour");
+  const [dx, dy] = (chair.getType() === 11 ? [[-1, -1], [-1, 1], [1, 1], [1, -1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[chair.getFace() & 3];
+  const at = chair.getLocation(), front = at.transform(dx, dy);
+  f.p.moveTo(front); f.p.setNeedsPlacement(false);
+  const definition = ObjectDefinition.forPlayer(chair.getId(), f.p) ?? ObjectDefinition.forId(chair.getId());
+  const option = definition.getInteractions().findIndex(o => o?.toLowerCase() === "sit-on");
+  PM.emitObjectInteraction({ player: f.p, object: chair, objectId: chair.getId(), definition, clickType: option + 1,
+    location: { x: at.getX(), y: at.getY(), z: at.getZ() }, sourceLocation: f.p.getLocation(), handled: false });
+  // Two ticks later the player has turned and sat down on the chair tile.
+  const cycle = core.World.getProcessCycle();
+  t.mock.method(core.World, "getProcessCycle", () => cycle + 2);
+  House.processOccupant(f.p, house);
+  assert.ok(f.p.getLocation().equals(at), "sat down on the chair");
+  const ready = f.p.getSkillAnimation();
+  openPanel(f);
+  assert.deepEqual(press(f, 5), ["You cannot enter or leave building mode while sitting down."]);
+  assert.equal(closed(f), true);
+  assert.equal(House.isBuildingMode(f.p), false);
+  assert.ok(f.p.getLocation().equals(front), "back on the tile they sat down from");
+  assert.equal(f.p.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("chair_get_up"), "chair_get_up");
+  assert.notEqual(f.p.getSkillAnimation(), ready, "the seated ready pose is gone");
+});
+
 test("Expel Guests reports what it did and closes the panel", (t) => {
   const f = actor(t);
   assert.equal(House.enterHouse(f.p, false), true);

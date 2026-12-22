@@ -21,7 +21,7 @@
  * 1042).
  */
 
-const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor } = require("./PoweredStaff");
+const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 const TRIDENT_CHARGE_META_KEY = "trident-charges";
 const TRIDENT_MAX_CHARGES = 2500;
@@ -190,7 +190,7 @@ function staffConfig(recipe) {
     levelRequired: recipe.levelRequired,
     canAttack,
     spell: look(recipe),
-    hitDelay: (attacker, target) => ticksFor(projectileEnd(attacker, target)),
+    hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact: impact(recipe),
     onHitLanded: recipe.venom ? venom : undefined,
     chargeUsed: chargeUsed(recipe),

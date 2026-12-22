@@ -392,7 +392,7 @@ function kitAccountSetup(kitId = null, profileId = "standard") {
 
 /** True when a PvP bot has nothing on, or is wearing armour but no weapon. */
 function needsLoadoutRestore(player) {
-  const items = player ? server().read.equipment(player) : [];
+  const items = player ? server().client.read.equipment(player) : [];
   if (!items.some((item) => (item?.id ?? 0) > 0)) {
     return true;
   }
@@ -401,7 +401,7 @@ function needsLoadoutRestore(player) {
 
 /** True when the bot wears nothing: a regear cannot disturb any fight. */
 function hasNoEquipment(player) {
-  return !server().read.equipment(player).some((item) => (item?.id ?? -1) > 0);
+  return !server().client.read.equipment(player).some((item) => (item?.id ?? -1) > 0);
 }
 
 /** Leaves the named equipment slots of a kit empty (a minigame's bots wear no cape: the game gives its own). */
@@ -469,25 +469,25 @@ function recordKit(state, generated = null) {
 function applyGeneratedPvpLoadout(player, state) {
   const S = server();
   recordKit(state);
-  // A player the host did not log in (yours, another player's) fights in its own gear.
-  if (state?.pvp?.ownGear) return true;
+  // A player using their own gear or a fixed minigame kit never loads a preset.
+  if (state?.pvp?.ownGear || state?.pvp?.noPresets) return true;
   if (!player || !Briefing.isBot(S, player)) return false;
-  if (S.read.target(player) || S.read.attacker(player)) {
+  if (S.client.read.target(player) || S.client.read.attacker(player)) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;
   }
-  const client = S.read.client(player);
-  if (!S.read.presetsOpen(player)) {
+  const client = S.client.read.client(player);
+  if (!S.client.read.presetsOpen(player)) {
     client.say("::presets");
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;
   }
-  client.sendClickComponent(S.read.presetsLoadButton());
+  client.sendClickComponent(S.data.server.presetsLoadButton());
   if (state?.pvp) {
     state.pvp.loadoutPending = false;
     state.pvp.nextVengeanceAttemptAt = 0;
   }
-  S.read.log("bot_pvp_loadout_applied", { username: S.read.name(player), kitId: state?.pvp?.kitId ?? null });
+  S.client.read.log("bot_pvp_loadout_applied", { username: S.client.read.name(player), kitId: state?.pvp?.kitId ?? null });
   return true;
 }
 

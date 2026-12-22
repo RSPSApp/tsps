@@ -260,14 +260,15 @@ test("every skillcape master is named after an NPC in the active cache", () => {
   assert.deepEqual(missing, []);
 });
 
-test("Captain Harlan sells the Defence cape to a player with 99 Defence", () => {
-  const { sellerVariant, sellerAction } = Sellers._test;
-  const definition = { getName: () => "Captain Harlan" };
-  const buyer = player({ ninetyNines: ["DEFENCE"], coins: 99000 });
-  assert.equal(sellerVariant({ player: buyer, definition }), "with-99-defence");
-  sellerAction({ player: buyer, definition, text: "a Defence cape and hood" });
-  assert.equal(buyer.getInventory().contains(obj("skillcape_defence")), true);
-  assert.equal(sellerVariant({ player: player({ ninetyNines: ["WOODCUTTING"] }), definition: { getName: () => "Wilfred" } }), "99-woodcutting");
+test("Captain Harlan and Wilfred play no cape variant: their live transcripts' cape menus sell through skillcapes:buy", () => {
+  // Their "with 99" variants were the Wiki's Historical sections (rev 242 rework); the live menus' sale lines are
+  // missing on the Wiki, so Mudfoot's Big Adventure (Harlan) and Tutors.plugin.js (Wilfred) ask for the sale.
+  const { sellerVariant } = Sellers._test;
+  const harlan = { getName: () => "Captain Harlan" };
+  const wilfred = { getName: () => "Wilfred" };
+  assert.equal(sellerVariant({ player: player({ ninetyNines: ["DEFENCE"], coins: 99000 }), definition: harlan }), null);
+  assert.equal(sellerVariant({ player: player({ ninetyNines: ["WOODCUTTING"] }), definition: wilfred }), null);
+  assert.equal(sellerVariant({ player: player(), definition: wilfred }), null);
 });
 
 test("skillcapes:buy and skillcapes:hood sell the Defence cape for Captain Harlan's own menu", () => {

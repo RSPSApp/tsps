@@ -398,16 +398,30 @@ test("someone else's cannon: 'This isn't your cannon.'", () => {
   assert.ok(stranger.ticks[0].includes(Ammo.MESSAGE.NOT_YOURS));
 });
 
-test("decay: broken at 25 minutes, Repair; gone 10 minutes on, and Nulodion gives it back", () => {
+test("decay: broken at 2,490 ticks, Repair; gone 1,000 ticks on, and Nulodion gives it back", () => {
   const p = gunner();
   const cannon = built(p);
-  cannon.age = Data.BREAK_TICKS - 1;
+  const initialSetupTime = cannon.setupTime;
+  cannon.age = 2489;
   runTicks(p, 1);
   assert.equal(cannon.broken, true);
   assert.ok(locAt(cannon.sw).includes(core.ObjectIdentifiers.BROKEN_MULTICANNON_2));
+  assert.ok(p.ticks[p.ticks.length - 1].includes("<col=ef1020>Your cannon has broken!"));
+  assert.ok(p.ticks[p.ticks.length - 1].includes("varbit 13672=1"));
   Decay.repair({ player: p, object: cannon.object });
+  const repairStart = p.ticks[p.ticks.length - 1];
+  assert.ok(repairStart.includes("varbit 12393=1") && repairStart.includes("anim 6845") && repairStart.includes("synth 1770"));
+  assert.equal(cannon.broken, true, "still broken until the next tick");
+  runTicks(p, 1);
+  const repaired = p.ticks[p.ticks.length - 1];
+  assert.equal(cannon.broken, false);
+  assert.ok(cannon.setupTime > initialSetupTime, "mcannon_setuptime advances on repair");
+  assert.ok(repaired.includes("varbit 12393=0"));
+  assert.ok(repaired.includes(`varbit 2180=${cannon.setupTime}`));
+  assert.ok(repaired.includes("varbit 13672=0"));
+  assert.ok(repaired.includes("spam You repair your cannon, restoring it to working order."));
   assert.ok(locAt(cannon.sw).includes(core.ObjectIdentifiers.DWARF_MULTICANNON));
-  cannon.age = Data.LOSE_TICKS - 1;
+  cannon.age = 3489;
   runTicks(p, 1);
   assert.equal(Cannon.cannonOf(p), null);
   assert.deepEqual(p.getAttribute(Cannon.LOST_ATTRIBUTE), { kind: "plain", stage: 4, steel: 30, granite: 0 });
@@ -526,11 +540,32 @@ test("every id the cannon uses is in the cache", () => {
   const { ConfigType } = require("../dist/game/cache/codec/rs/cache/ConfigType");
   const { IndexType } = require("../dist/game/cache/codec/rs/cache/IndexType");
   const seqs = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore()).getArchive(ConfigType.DAT2.seqs);
+  assert.equal(Data.SETUP_ANIMATION, 827);
+  assert.equal(Data.REPAIR_ANIMATION, 6845);
+  assert.ok(seqs.getFile(Data.SETUP_ANIMATION)?.data, `setup ${Data.SETUP_ANIMATION}`);
+  assert.ok(seqs.getFile(Data.REPAIR_ANIMATION)?.data, `repair ${Data.REPAIR_ANIMATION}`);
   for (const kind of Object.values(Cannon.KINDS)) {
     for (let d = 0; d < 8; d++) {
       assert.ok(seqs.getFile(kind.fire + d)?.data, `fire ${kind.fire + d}`);
       assert.ok(seqs.getFile(kind.turn + d)?.data, `turn ${kind.turn + d}`);
     }
+  }
+  const sounds = CacheIndexDat2.fromStore(IndexType.DAT2.soundEffects, CachePipeline.getStore());
+  assert.equal(Data.SOUND.REPAIR, 1770);
+  for (const [name, id] of Object.entries(Data.SOUND)) {
+    assert.ok(sounds.getArchive(id), `sound ${name} (${id})`);
+  }
+  for (const [key, id, baseVar, startBit, endBit] of [
+    ["WORLD", 1968, 259, 0, 6],
+    ["SETUP_TIME", 2180, 259, 7, 31],
+    ["BROKEN", 13672, 2903, 21, 21],
+    ["BUSY", 12393, 3077, 16, 16],
+    ["LOAD_X", 17870, 4849, 1, 7],
+  ]) {
+    assert.equal(Data.VARBIT[key], id, `VARBIT.${key}`);
+    const vb = CacheDefinitions.getVarbit(id);
+    assert.ok(vb, `cache varbit ${id}`);
+    assert.deepEqual({ baseVar: vb.baseVar, startBit: vb.startBit, endBit: vb.endBit }, { baseVar, startBit, endBit }, `varbit ${id}`);
   }
 });
 
@@ -950,4 +985,240 @@ test("6782: a cannon miss stays zero and never rolls the owner's worn weapon eff
   assert.equal(weaponEffects.mock.calls.length, 0);
   assert.equal(npc.getHitpoints(), 100);
   assert.equal(p.getSkillManager().getExperience(core.Skill.RANGED), 0);
+});
+
+test("firing cannon break & repair matches rev 241 capture (rsprox.com 84ffdbe8 t541->t3031..t3039)", () => {
+  const p = gunner();
+  Setup.setUp({ player: p, itemId: Items.CANNON_BASE });
+  runTicks(p, 10); // tick 10 adds the furnace and resets age to 0
+  const cannon = Cannon.cannonOf(p);
+  assert.equal(cannon.stage, 4);
+  assert.equal(cannon.age, 0, "furnace resets decay age to 0 (matching mcannon_setuptime)");
+  runTicks(p, 1); // tick 11 auto-loads 30 balls
+  const stop = watch(p);
+  try {
+    Ammo.fire({ player: p, object: cannon.object });
+    runTicks(p, 4); // t+1 varp 1, t+2 NE(515), t+3 E(516), t+4 SE(517); direction is now 3 (SE)
+    assert.equal(cannon.direction, 3);
+    assert.equal(cannon.firing, true);
+
+    // 2,489 ticks after furnace it is still standing; on tick 2,490 it turns once more (S, 518), then resets north (514) and breaks.
+    cannon.age = 2488;
+    runTicks(p, 1);
+    assert.equal(cannon.broken, false, "still intact at 2,489 ticks");
+    runTicks(p, 1);
+    const breakTick = p.ticks[p.ticks.length - 1];
+    assert.deepEqual(
+      breakTick.filter((x) => x.startsWith("loc anim") || x.startsWith("sound")),
+      ["sound 2877", "loc anim 519", "loc anim 514"],
+      "final turn followed by north reset before swapping to broken loc"
+    );
+    assert.ok(breakTick.includes("<col=ef1020>Your cannon has broken!"));
+    assert.ok(breakTick.includes("varbit 13672=1"));
+    assert.equal(breakTick.includes("varp 1=0"), false, "varp 1 stays set while broken");
+    assert.equal(cannon.direction, 0);
+    assert.equal(cannon.firing, true);
+    assert.ok(locAt(cannon.sw).includes(core.ObjectIdentifiers.BROKEN_MULTICANNON_2));
+
+    // Silent while broken.
+    runTicks(p, 1);
+    assert.equal(p.ticks[p.ticks.length - 1].filter((x) => x.startsWith("loc anim")).length, 0);
+
+    // Repair click: sets busy (12393=1), anim 6845 + synth 1770; duplicate click on the same tick is ignored.
+    Decay.repair({ player: p, object: cannon.object });
+    Decay.repair({ player: p, object: cannon.object });
+    const clickTick = p.ticks[p.ticks.length - 1];
+    assert.equal(clickTick.filter((x) => x === "varbit 12393=1").length, 1);
+    assert.equal(clickTick.filter((x) => x === "anim 6845").length, 1);
+    assert.equal(clickTick.filter((x) => x === "synth 1770").length, 1);
+    assert.equal(cannon.broken, true);
+
+    // +1 tick: clears busy (12393=0), restores loc 6, updates varbit 2180, clears varbit 13672=0, spam line; no turn yet on repair tick.
+    runTicks(p, 1);
+    const repairTick = p.ticks[p.ticks.length - 1];
+    assert.equal(cannon.broken, false);
+    assert.equal(cannon.age, 0);
+    assert.ok(repairTick.includes("varbit 12393=0"));
+    assert.ok(repairTick.includes(`varbit 2180=${cannon.setupTime}`));
+    assert.ok(repairTick.includes("varbit 13672=0"));
+    assert.ok(repairTick.includes("spam You repair your cannon, restoring it to working order."));
+    assert.equal(repairTick.filter((x) => x.startsWith("loc anim")).length, 0, "no turn on the repair tick itself");
+    assert.ok(locAt(cannon.sw).includes(core.ObjectIdentifiers.DWARF_MULTICANNON));
+
+    // +2 ticks (next tick after repair): automatically resumes turning from north to NE (515) without re-sending varp 1.
+    runTicks(p, 1);
+    const resumeTick = p.ticks[p.ticks.length - 1];
+    assert.deepEqual(resumeTick.filter((x) => x.startsWith("loc anim") || x.startsWith("sound")), ["sound 2877", "loc anim 515"]);
+    assert.equal(resumeTick.includes(`varp 1=${Data.FIRING_FLAG}`), false, "varp 1 was never cleared");
+  } finally {
+    stop();
+  }
+});
+
+test("varbit 13672 (mcannon_decayed) stays quiet on unbroken setup/pickup/decay, resends on broken login, clears on broken pickup and broken decay, and writes varp 2903 bit 21 via real PacketSender", () => {
+  const p = gunner();
+  const cannon = built(p);
+  assert.equal(p.ticks.flat().some((x) => x.startsWith("varbit 13672=")), false, "setup never touches varbit 13672");
+
+  // Unbroken pickup leaves varbit 13672 untouched.
+  Decay.pickUp({ player: p, object: cannon.object });
+  assert.equal(p.ticks[p.ticks.length - 1].some((x) => x.startsWith("varbit 13672=")), false, "unbroken pickup skips varbit 13672");
+
+  // Unbroken synthetic decay leaves varbit 13672 untouched.
+  const u = gunner();
+  const unbroken = built(u);
+  unbroken.age = 3489;
+  runTicks(u, 1);
+  assert.equal(Cannon.cannonOf(u), null);
+  assert.equal(u.ticks[u.ticks.length - 1].some((x) => x.startsWith("varbit 13672=")), false, "unbroken decay skips varbit 13672");
+
+  // Broken cannon: login resends varbit 13672=1; pickup during pending repair clears varbit 13672=0, clears busy, and aborts repair.
+  const q = gunner();
+  const broken = built(q);
+  broken.age = 2489;
+  runTicks(q, 1);
+  assert.equal(broken.broken, true);
+  Decay.detach({ player: q });
+  q.nextTick();
+  Decay.reattach({ player: q });
+  assert.ok(q.ticks[q.ticks.length - 1].includes("varbit 13672=1"), "login resends broken varbit");
+
+  q.nextTick();
+  Decay.repair({ player: q, object: broken.object });
+  Decay.pickUp({ player: q, object: broken.object });
+  assert.ok(q.ticks[q.ticks.length - 1].includes("varbit 13672=0"), "broken pickup clears varbit 13672");
+  runTicks(q, 1);
+  assert.ok(q.ticks[q.ticks.length - 1].includes("varbit 12393=0"), "pending repair still clears busy");
+  assert.equal(Cannon.cannonOf(q), null, "pending repair aborts cleanly after pickup");
+  assert.equal(locAt(broken.sw).includes(core.ObjectIdentifiers.DWARF_MULTICANNON), false);
+
+  // Broken cannon decaying to Nulodion (LOSE_TICKS) clears varbit 13672=0.
+  const r = gunner();
+  const decaying = built(r);
+  decaying.age = 2489;
+  runTicks(r, 1);
+  assert.equal(decaying.broken, true);
+  assert.ok(r.ticks[r.ticks.length - 1].includes("varbit 13672=1"));
+  decaying.age = 3489;
+  runTicks(r, 1);
+  assert.equal(Cannon.cannonOf(r), null);
+  assert.ok(r.ticks[r.ticks.length - 1].includes("varbit 13672=0"), "broken decay clears varbit 13672");
+  assert.ok(r.ticks[r.ticks.length - 1].includes(Decay.LOST));
+  assert.ok(r.getAttribute(Cannon.LOST_ATTRIBUTE));
+
+  // Real PacketSender.sendVarbit: breaking flips varp 2903 bit 21 (+2097152) and never touches varp 1668 (mcannon_last_balltype).
+  const realPlayer = new Player({ sendClientPacket() { return true; }, write() {} });
+  realPlayer.setUsername(`realgunner${Math.random()}`);
+  realPlayer.setLocation(CENTRE.clone());
+  realPlayer.isRegistered = () => true;
+  for (const part of Cannon.KINDS.plain.parts) realPlayer.getInventory().add(new core.Item(part, 1), false);
+  realPlayer.getInventory().add(new core.Item(Items.STEEL_CANNONBALL, 30), false);
+  Setup.setUp({ player: realPlayer, itemId: Items.CANNON_BASE });
+  for (let i = 0; i < 11; i++) {
+    World.processCycle = (World.processCycle + 1) & 0x7fffffff;
+    core.TaskManager.process();
+    HitQueue.processAll(World.processCycle);
+  }
+  const realCannon = Cannon.cannonOf(realPlayer);
+  const realSender = realPlayer.getPacketSender();
+  assert.equal(realSender.getVarp(2903), 0);
+  assert.equal(realSender.getVarp(1668), 0);
+  realCannon.age = 2489;
+  World.processCycle = (World.processCycle + 1) & 0x7fffffff;
+  core.TaskManager.process();
+  assert.equal(realSender.getVarp(2903), 1 << 21, "varp 2903 bit 21 set on break");
+  assert.equal(realSender.getVarbit(13672), 1);
+  assert.equal(realSender.getVarp(1668), 0, "varp 1668 (varbit 13671) stays untouched");
+  Decay.repair({ player: realPlayer, object: realCannon.object });
+  assert.equal(realSender.getVarbit(12393), 1, "busy set on repair start");
+  assert.equal(realSender.getVarp(3077), 1 << 16, "varp 3077 bit 16 set on repair start");
+  World.processCycle = (World.processCycle + 1) & 0x7fffffff;
+  core.TaskManager.process();
+  assert.equal(realSender.getVarp(2903), 0, "varp 2903 bit 21 cleared on repair");
+  assert.equal(realSender.getVarbit(13672), 0);
+  assert.equal(realSender.getVarbit(12393), 0, "busy cleared on repair completion");
+  assert.equal(realSender.getVarbit(2180), realCannon.setupTime);
+  assert.equal(realSender.getVarp(1668), 0);
+});
+
+test("Decay.repair aborts and clears busy (varbit 12393) if the player teleports away, enters a private area, or dies during the 1-tick delay", () => {
+  for (const [label, disrupt, recover] of [
+    ["teleports away", (p) => p.setLocation(new core.Location(3222, 3218, 0)), (p, loc) => p.setLocation(loc)],
+    ["enters a private area", (p) => { p.getPrivateArea = () => ({}); }, (p) => { p.getPrivateArea = () => null; }],
+    ["dies (0 hitpoints)", (p) => p.setHitpoints(0), null],
+  ]) {
+    const p = gunner();
+    const cannon = built(p);
+    cannon.age = 2489;
+    runTicks(p, 1);
+    assert.equal(cannon.broken, true, label);
+    const savedLoc = p.getLocation().clone();
+    Decay.repair({ player: p, object: cannon.object });
+    assert.ok(p.ticks[p.ticks.length - 1].includes("varbit 12393=1"), `${label}: busy set`);
+    disrupt(p);
+    runTicks(p, 1);
+    assert.ok(p.ticks[p.ticks.length - 1].includes("varbit 12393=0"), `${label}: busy cleared on abort`);
+    assert.equal(cannon.broken, true, `${label}: cannon stays broken`);
+    assert.equal(cannon.repairPending, false, `${label}: repairPending cleared`);
+    assert.ok(locAt(cannon.sw).includes(core.ObjectIdentifiers.BROKEN_MULTICANNON_2), `${label}: broken loc remains`);
+    assert.equal(p.ticks[p.ticks.length - 1].includes("varbit 13672=0"), false, `${label}: broken varbit stays set`);
+
+    if (recover) {
+      recover(p, savedLoc);
+      p.nextTick();
+      Decay.repair({ player: p, object: cannon.object });
+      runTicks(p, 1);
+      assert.equal(cannon.broken, false, `${label}: subsequent valid repair succeeds`);
+    }
+    Cannon.forget(cannon);
+  }
+});
+
+test("firing and turning area sounds play at cannon.sw (range 10), not cannon.centre", (t) => {
+  const p = gunner();
+  const cannon = built(p);
+  spawnNpc(core.NpcIdentifiers.GIANT_BAT, 3260, 3262);
+  const calls = [];
+  t.mock.method(core.Sounds, "playAreaSound", (args) => calls.push(args));
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+
+  Ammo.fire({ player: p, object: cannon.object });
+  runTicks(p, 2);
+  const fire = calls.find((c) => c.soundId === Data.SOUND.FIRE);
+  const turn = calls.find((c) => c.soundId === Data.SOUND.TURN);
+  assert.ok(fire && turn, "both fire (1667) and turn (2877) area sounds played");
+  for (const sound of [fire, turn]) {
+    assert.deepEqual(
+      { x: sound.x, y: sound.y, level: sound.level, radius: sound.radius },
+      { x: cannon.sw.getX(), y: cannon.sw.getY(), level: cannon.sw.getZ(), radius: 10 },
+      `sound ${sound.soundId} at cannon.sw`
+    );
+  }
+});
+
+test("cannonball projectile flight scales as 25 + 5 * Chebyshev distance from centre to target south-west tile", (t) => {
+  const p = gunner();
+  const cannon = built(p);
+  const sent = [];
+  t.mock.method(core.Projectile.prototype, "sendProjectile", function () {
+    sent.push(this.getTiming());
+  });
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => false);
+
+  const cases = [
+    [core.NpcIdentifiers.GIANT_BAT, 3261, 3261, 30],     // d = 1 (diagonal) -> 25 + 5*1 = 30
+    [core.NpcIdentifiers.GIANT_BAT, 3260, 3262, 35],     // d = 2 (straight N) -> 25 + 5*2 = 35
+    [core.NpcIdentifiers.GIANT_BAT, 3257, 3257, 40],     // d = 3 (diagonal SW) -> 25 + 5*3 = 40
+    [core.NpcIdentifiers.GREATER_DEMON, 3264, 3256, 45], // size 3, sw d = 4 -> 25 + 5*4 = 45
+    [core.NpcIdentifiers.GREATER_DEMON, 3254, 3261, 55], // size 3, sw d = 6 -> 25 + 5*6 = 55
+    [core.NpcIdentifiers.HELLHOUND, 3273, 3257, 90],     // size 2, sw d = 13 -> 25 + 5*13 = 90
+  ];
+  for (const [id, x, y, expectedEnd] of cases) {
+    sent.length = 0;
+    const npc = spawnNpc(id, x, y);
+    Firing.shoot(cannon, p, npc);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].startCycleOffset, 0);
+    assert.equal(sent[0].endCycleOffset, expectedEnd, `npc ${id} at (${x},${y}) -> endtime ${expectedEnd}`);
+  }
 });

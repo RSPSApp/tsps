@@ -386,7 +386,6 @@ function wakeByPool(event) {
   Scoreboard.died(player, dream.phosani);
   player.moveTo(Common.toLocation(Common.data.lobby.respawn));
   dream.removePlayer(player);
-  require("./Retrieval.Nightmare").announce(player);
   event.handled = true;
 }
 

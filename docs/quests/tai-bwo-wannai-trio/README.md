@@ -109,6 +109,32 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   poisons spears (Karambwan paste); cooked-paste bones explode for 2 damage (Pasty jogre bones); a tinderbox's
   failed light retries (Burnt jogre bones), on Firemaking's lighting chance.
 
+## Hut doors and the tribal statue
+
+Bamboo Door (loc 779) at 2782,3057 (Tiadeche), 2792,3054 (Tinsay) and 2802,3058 (Tamayu) is a wall on the east
+edge of its tile; the hut is west of it. Once the quest is complete, Open walks the player through it, in or out
+(`Village.TaiBwoWannaiTrio.js`). Nothing is swapped for good.
+
+- **Recorded.** Synth sound 40 and one step across the doorway. In from the east: sound and step on the same tick,
+  one tick after the player is beside the door (03030 t1225-1227, t1465; 559 t14504-14505; 1779 t106-109; 75
+  t5095-5096). Out from a tile inside: the sound plays when the player reaches the door's tile, the step follows
+  two ticks later with busy (varbit 12393) on for the tick between (75 t5112-5115; 559 t17172-17175; 03030
+  t1419-1423); from the door's own tile, sound and step on the click's tick (03030 t1453). On the regular world
+  (03030, revision 231) the doorway holds an inviswall (38848) on the door's tile and the open leaf (loc 780,
+  rotation 3) on the outside tile, both for two ticks. The Leagues recordings (75, 559, 1779; revision 227) send
+  no loc change; the doorway there is silent, and the regular world's is what is built here. 790 and 792 (Grid
+  Master) click the door from far away and never reach it.
+- **Ours.** Each player sees their own open doorway (as the Hardwood Grove's doors, Cleanup), so two players
+  never hold each other's. A second click while crossing does nothing. The step is a force movement, as the
+  Cooks' Guild door's, run by a task of its own: a `cancelTasks(player)` from elsewhere cannot strand the hold,
+  the flag or the open doorway, which are all given back once the crossing ends however it ends. A teleport (or
+  any move) between the sound and the step cancels the step, or lands after it: the player ends where it put them.
+- **Statue.** After the quest and Tinsay's repair: the player kneels (human_pray), "You recharge your Prayer
+  points." (a filterable line) and sound 2674 play as the Prayer points are restored (03030 t2110-2115). Then it
+  follows the prayer altars: full Prayer only says "You already have full Prayer points.", the Prayer drain is
+  reset, a dying player gets nothing and the altar events go out (the Desert and Falador diaries and the Lumbridge
+  diary only credit their own altars by place; Leagues' prayer-restore counts it).
+
 ## Recorded differences (Wiki values kept)
 
 - Live words three lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,
@@ -128,8 +154,12 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
 - The way to Tinsay is not this quest's: the Rock slide is an Agility shortcut (`agility-shortcuts.json`, 1 XP,
   as t7386) and Cairn Isle's bridge is Shilo Village's ("You manage to keep your balance on the bridge.", 10
   XP, as t7397); neither was re-checked against this capture.
-- The tribal statue's and the bamboo doors' post-quest behaviour (75 t5089-5145: walk-through with sound 40)
-  are left as they were.
+- The huts' bamboo doors: the refusal before the quest is the Wiki's, with the recording of it (930028 t506-510,
+  stage 0). No recording has a door used at stages 1-5, so the refusal is kept until the quest is complete
+  (ours).
+- The statue's refusal ("You do not have permission to pray here.", 930036 t5801-5805) is recorded; that it needs
+  Tinsay's repair to be done is ours, since the recorded players had either finished the quest or not met the
+  brothers.
 
 ## Runs
 
@@ -137,3 +167,9 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
 
 - Capture alignment against local 1001562 and 75 (and JunglePotion for Timfraku), from a checkpoint per
   conversation: `server/tests/tai-bwo-wannai-trio-capture.test.cjs`.
+
+### 2026-12-21 · agent · claude-sonnet-5-5
+
+- Hut doors and the statue after the quest: `server/tests/tai-bwo-wannai-trio-doors.test.cjs` (real object clicks
+  at all three doors, before and after the quest, from outside, from the door's tile and from a tile inside, the
+  ticks, sound 40, a second click, a teleport mid-walk, the statue).

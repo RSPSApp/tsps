@@ -32,10 +32,10 @@ async function flambe(t, equipment, choices) {
   s.player.sendMessage = (text, ...rest) => { messages.push(text); return send(text, ...rest); };
   t.after(() => { s.player.sendMessage = send; });
   const run = await s.run(async (sdk) => {
-    const slot = sdk.read.getInventory().findIndex((item) => item?.id === TOKEN);
-    await sdk.write.useItem(slot, "Rub");
-    await sdk.actions.waitForTicks(9);
-    await sdk.actions.navigateDialog(choices, { timeoutTicks: 60 });
+    const slot = sdk.client.read.getInventory().findIndex((item) => item?.id === TOKEN);
+    await sdk.client.write.useItem(slot, "Rub");
+    await sdk.client.actions.waitForTicks(9);
+    await sdk.client.actions.navigateDialog(choices, { timeoutTicks: 60 });
   }, { maxTicks: 200 });
   assert.equal(run.reached, true, run.why);
   // The fire lands two ticks after the last line's continue; the swap five after that, home three after.

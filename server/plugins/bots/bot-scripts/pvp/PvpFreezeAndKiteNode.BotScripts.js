@@ -69,12 +69,12 @@ class PvpFreezeAndKiteNode {
       return finish(false, "running");
     }
     const S = server();
-    if (S.read.frozen(target) || FreezeMemory.freezeImmune(target)) {
+    if (S.client.read.frozen(target) || FreezeMemory.freezeImmune(target)) {
       return finish(false, "running");
     }
 
     const freezeSpell = PROFILE_FREEZE_SPELLS[profile?.id ?? ""] ?? null;
-    if (!freezeSpell) {
+    if (!freezeSpell || !S.client.queries.canCast(player, freezeSpell)) {
       return finish(false, "running");
     }
 
@@ -93,24 +93,24 @@ class PvpFreezeAndKiteNode {
 
   maybeMoveBetweenHits(player, state, target, profile, nowMs) {
     const S = server();
-    const playerLoc = player ? S.read.location(player) : null;
-    const targetLoc = target ? S.read.location(target) : null;
+    const playerLoc = player ? S.client.read.location(player) : null;
+    const targetLoc = target ? S.client.read.location(target) : null;
     if (!playerLoc || !targetLoc || playerLoc.z !== targetLoc.z) return false;
-    if (S.read.frozen(player)) {
+    if (S.client.read.frozen(player)) {
       state.pvp.backstep = null;
       if (state.pvp.lastCombatStep) state.pvp.lastCombatStep.holding = false;
       return false;
     }
-    if (S.read.target(player) !== target && S.read.attacker(player) !== target) return false;
+    if (S.client.read.target(player) !== target && S.client.read.attacker(player) !== target) return false;
 
     if (this.maybeBackstep(player, state, target, profile, nowMs)) return true;
 
-    const delay = S.queries.attackDelay(player);
+    const delay = S.client.queries.attackDelay(player);
     const distance = tileDistance(playerLoc, targetLoc);
-    const reach = S.queries.attackReach(player);
+    const reach = S.client.queries.attackReach(player);
     const melee = reach.style === "melee";
     const range = reach.distance;
-    const opponentReach = S.queries.attackReach(target);
+    const opponentReach = S.client.queries.attackReach(target);
     const opponentMelee = opponentReach.style === "melee";
     const opponentRange = opponentReach.distance;
     const freezeTicks = FreezeMemory.freezeTicksLeft(target);
@@ -154,11 +154,11 @@ class PvpFreezeAndKiteNode {
       return false;
     }
 
-    if (!steppingOut && S.queries.worldCycle() < (lastStep?.nextMoveCycle ?? 0)) return false;
+    if (!steppingOut && S.client.queries.worldCycle() < (lastStep?.nextMoveCycle ?? 0)) return false;
 
     // A two-tile run can cross an adjacent opponent and finish behind them.
     // Keep both the outward route and melee return within one movement tick.
-    const stride = S.read.runToggled(player) ? 2 : 1;
+    const stride = S.client.read.runToggled(player) ? 2 : 1;
     const radius = reason === "pvp_reposition" || reason === "pvp_kite" ? stride : 1;
     const offsets = [];
     for (let dx = -radius; dx <= radius; dx++) {
@@ -173,7 +173,7 @@ class PvpFreezeAndKiteNode {
       return { tile, distance: Math.max(tx, ty), diagonal: tx > 0 && ty > 0,
         returnSteps: Math.max(tx, ty) + (tx === ty ? 1 : 0) - 1 };
     }).filter((candidate) => {
-      if (S.read.tileBlocked(player, candidate.tile) || S.read.water(candidate.tile)) return false;
+      if (S.client.queries.tileBlocked(player, candidate.tile) || S.data.cache.water(candidate.tile)) return false;
       if (reason === "pvp_death_dot") return candidate.distance === 0;
       if (reason === "pvp_death_dot_step_out") {
         // Melee needs a shared edge; ranged/magic can step diagonally to avoid melee.
@@ -187,13 +187,13 @@ class PvpFreezeAndKiteNode {
         if (lastStep?.target === target && candidate.tile.x === lastStep.fromX &&
             candidate.tile.y === lastStep.fromY) return false;
       }
-      return melee || S.queries.projectileClear(player, candidate.tile, targetLoc) &&
-        S.queries.projectileClear(target, targetLoc, candidate.tile);
+      return melee || S.client.queries.projectileClear(player, candidate.tile, targetLoc) &&
+        S.client.queries.projectileClear(target, targetLoc, candidate.tile);
     });
     if (!candidates.length) return false;
     if (!steppingOut) {
       // One skill roll per attack opportunity, not repeated rolls until every bot moves.
-      const attackCycle = S.queries.worldCycle() + delay;
+      const attackCycle = S.client.queries.worldCycle() + delay;
       const review = state.pvp.movementReview;
       if (review?.target === target && review.attackCycle === attackCycle) return false;
       state.pvp.movementReview = { target, attackCycle };
@@ -208,7 +208,7 @@ class PvpFreezeAndKiteNode {
           target, targetX: targetLoc.x, targetY: targetLoc.y, reason,
           fromX: playerLoc.x, fromY: playerLoc.y,
           x: tile.x, y: tile.y, holding: delay > 1,
-          nextMoveCycle: S.queries.worldCycle() + 6 + Math.floor(Math.random() * 5),
+          nextMoveCycle: S.client.queries.worldCycle() + 6 + Math.floor(Math.random() * 5),
         };
         return true;
       }
@@ -219,10 +219,10 @@ class PvpFreezeAndKiteNode {
   maybeBackstep(player, state, target, profile, nowMs) {
     const pvp = state.pvp;
     const S = server();
-    const location = S.read.location(player);
-    const targetLocation = S.read.location(target);
-    const cycle = S.queries.worldCycle();
-    const delay = S.queries.attackDelay(player);
+    const location = S.client.read.location(player);
+    const targetLocation = S.client.read.location(target);
+    const cycle = S.client.queries.worldCycle();
+    const delay = S.client.queries.attackDelay(player);
     const distance = tileDistance(location, targetLocation);
     const plan = pvp.backstep;
     if (plan) {
@@ -241,7 +241,7 @@ class PvpFreezeAndKiteNode {
       return true;
     }
     if (pvp.retreat || delay < 3 || distance !== 1 ||
-        !S.read.runToggled(player) || S.read.specialActive(player) ||
+        !S.client.read.runToggled(player) || S.client.read.specialActive(player) ||
         cycle < (pvp.nextBackstepCycle ?? 0) ||
         cycle < (pvp.lastCombatStep?.nextMoveCycle ?? 0)) return false;
     const candidate = resolveInventorySpecWeapon(player, state);
@@ -259,7 +259,7 @@ class PvpFreezeAndKiteNode {
         // End three tiles away, allowing a two-step run back into melee range.
         if (tileDistance(tile, targetLocation) !== 3 ||
             (tile.x !== targetLocation.x && tile.y !== targetLocation.y) ||
-            S.read.tileBlocked(player, tile) || S.read.water(tile)) continue;
+            S.client.queries.tileBlocked(player, tile) || S.data.cache.water(tile)) continue;
         choices.push(tile);
       }
     }
@@ -293,12 +293,12 @@ class PvpFreezeAndKiteNode {
     }
     const S = server();
     const alreadyEngaged =
-      S.read.target(player) === target ||
-      S.read.attacker(player) === target;
+      S.client.read.target(player) === target ||
+      S.client.read.attacker(player) === target;
     if (alreadyEngaged) {
       return false;
     }
-    if (S.read.frozen(target) || FreezeMemory.freezeImmune(target)) {
+    if (S.client.read.frozen(target) || FreezeMemory.freezeImmune(target)) {
       return false;
     }
     return true;
@@ -309,34 +309,34 @@ class PvpFreezeAndKiteNode {
       return false;
     }
     const S = server();
-    if (S.read.spellbook(player) !== "normal") {
+    if (S.client.read.spellbook(player) !== "normal") {
       return false;
     }
 
-    const autocastSpell = S.read.autocastSpell(player);
+    const autocastSpell = S.client.read.autocastSpell(player);
     if (autocastSpell === "Ice Barrage") {
       return false;
     }
     if (autocastSpell) {
       return true;
     }
-    if (S.read.staffEquipped(player)) {
+    if (S.client.read.staffEquipped(player)) {
       return true;
     }
 
-    return S.read.inventory(player).some((item) =>
+    return S.client.read.inventory(player).some((item) =>
       Number(item?.id ?? -1) > 0 && STAFF_INTERFACES.has(data().item(item.id)?.weaponInterface));
   }
 
   isMeleeOpponent(target) {
     const S = server();
-    if (!target || !S.read.isPlayer(target)) {
+    if (!target || !S.client.read.isPlayer(target)) {
       return false;
     }
-    if (S.read.staffEquipped(target)) {
+    if (S.client.read.staffEquipped(target)) {
       return false;
     }
-    return !RANGED_WEAPON_INTERFACES.has(S.read.weaponInterface(target));
+    return !RANGED_WEAPON_INTERFACES.has(S.client.read.weaponInterface(target));
   }
 }
 

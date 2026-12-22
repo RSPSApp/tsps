@@ -1,8 +1,9 @@
 /**
  * Nex's loot, rolled on her table in data/definitions/npc-drops.json (the Wiki's) and shared out by
  * damage as the Wiki describes ("Nex", drop mechanics), on the ground under her as captured:
- * - Everyone present with a minimum share of the damage to Nex, her mages and the reavers is owed
- *   loot (the Wiki gives no figure: `loot.minShare` is ours). Those who died or left get nothing.
+ * - Everyone present as she dies with a minimum share of the damage to Nex, her mages and the reavers
+ *   is owed loot (the Wiki gives no figure: `loot.minShare` is ours), even if they have gone by the time
+ *   Wrath lands. Those who died or left before her death get nothing, and their share is not given out.
  * - "Two common drops are guaranteed after each kill": two rolls of her main table make the kill's
  *   lump, and each player gets their share of its quantities.
  * - Uniques: "1/43 ... divided by contribution", so every player rolls the unique entries with their
@@ -80,14 +81,17 @@ function lootOptions(player, itemId, area) {
   return request.options;
 }
 
-/** The kill's loot under her, for each player who is owed some. */
-function reward(fight, players, where) {
+/**
+ * The kill's loot, for each player who is owed some: under her by default; `placeOf(player)` gives { where, area }
+ * otherwise.
+ */
+function reward(fight, players, where, placeOf = () => ({ where, area: fight.arena.area })) {
   const { Item, ItemDefinition } = Common.core;
   const manager = Common.api.getItemOnGroundManager();
-  const area = fight.arena.area;
   const damagers = players.filter((player) => (fight.contribution.get(player) ?? 0) > 0);
   for (const entry of rollLoot(fight.contribution, players)) {
     const { player } = entry;
+    const { where: spot, area } = placeOf(player);
     // The kill is counted by the fight's own count(); this roll only logs the loot.
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false };
     Common.api.emitCustomEvent("npc-drops:roll", request);
@@ -96,21 +100,21 @@ function reward(fight, players, where) {
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
       const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
       if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
+        manager.registerLocation(player, new Item(itemId, drop.amount), spot, area, lootOptions(player, itemId, area));
       } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), where, area, lootOptions(player, itemId, area));
+        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), spot, area, lootOptions(player, itemId, area));
       }
     }
     if (entry.mvp) player.sendMessage(Common.data.kill.mvp);
   }
 }
 
-/** Nex already selects the present, eligible recipient before sending their personal roll. */
+/** Nex already selects the eligible recipient (present as she died) before sending their personal roll. */
 function ironmanKeeps(request) {
   const fight = request.npc?.__nexFight;
   if (request.npcId !== Common.data.npcs.nex || !fight || fight.stopped ||
       fight.boss !== request.npc || fight.stage !== "ended") return;
-  if (!shares(fight.contribution, fight.players()).owed.some(({ player }) => player === request.player)) return;
+  if (!shares(fight.contribution, fight.rewarded ?? fight.players()).owed.some(({ player }) => player === request.player)) return;
   request.keep.push(...request.drops.map((drop) => drop.itemId));
 }
 

@@ -8,6 +8,13 @@ From RuneLite (https://github.com/runelite/runelite, `runelite-client/src/main/r
 |---|---|
 | `config_icon.png` | `net/runelite/client/plugins/config/config_icon.png` |
 | `config_icon_lg.png` | `net/runelite/client/plugins/config/config_icon_lg.png` |
+| `profile_icon.png` | `net/runelite/client/plugins/config/profile_icon.png` |
+| `mdi_rename.png` | `net/runelite/client/plugins/config/mdi_rename.png` |
+| `mdi_content-duplicate.png` | `net/runelite/client/plugins/config/mdi_content-duplicate.png` |
+| `mdi_delete.png` | `net/runelite/client/plugins/config/mdi_delete.png` |
+| `mdi_export.png` | `net/runelite/client/plugins/config/mdi_export.png` |
+| `add_icon.png` | `net/runelite/client/plugins/screenmarkers/add_icon.png` |
+| `arrow_right.png` | `util/arrow_right.png` |
 | `plugin_hub_icon.png` | `net/runelite/client/plugins/config/plugin_hub_icon.png` |
 | `pluginhub_help.png` | `net/runelite/client/plugins/config/pluginhub_help.png` |
 | `pluginhub_configure.png` | `net/runelite/client/plugins/config/pluginhub_configure.png` |

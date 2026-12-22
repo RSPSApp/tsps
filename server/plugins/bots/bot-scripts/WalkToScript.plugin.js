@@ -13,7 +13,7 @@ const walkTo = {
   async run({ sdk, params, log }) {
     // The tile's plane too: walkTo's route planner takes the stairs and ladders to another floor (without it the walk stayed on the
     // floor it started on).
-    const result = await sdk.actions.walkTo(params.tile.x, params.tile.y, params.tolerance, { run: params.run, z: params.tile.z });
+    const result = await sdk.client.actions.walkTo(params.tile.x, params.tile.y, params.tolerance, { run: params.run, z: params.tile.z });
     log(result.message);
     if (!result.success) throw new Error(result.message);
     return result;

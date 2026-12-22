@@ -131,7 +131,7 @@ function eventApi() {
 }
 
 // Game events that are plugin hooks rather than custom events: sdk.admin.on's name for each.
-const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated" });
+const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated", "combat:hit-prepare": "onCombatHitPrepare", "player:death-item-drop": "onPlayerDeathItemDrop" });
 
 const plain = (value) => value && typeof value === "object" &&
   (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
@@ -249,6 +249,18 @@ let shopNamesByKeeper = null;
 // flagged `tertiary` with every row's wiki `notes` (many are conditional: "only if you have an elite clue"); repeated tertiary rows of
 // one item are alternatives too (highest chance, notes kept). Static wiki knowledge, as `shops`, not the server's loot rolls.
 let dropList = null;
+// The wiki's monster facts (monsters-complete.json, osrsreboxed-db), the few a player reads before going near one; read once.
+let monsterList = null;
+function monsterCatalogue() {
+  if (!monsterList) {
+    const dump = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "monsters-complete.json"), "utf8"));
+    monsterList = Object.values(dump).filter((m) => m && Number.isInteger(m.id) && m.name).map((m) => Object.freeze({
+      id: m.id, name: m.name, combatLevel: m.combat_level ?? null, aggressive: m.aggressive === true, poisonous: m.poisonous === true,
+      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true,
+    }));
+  }
+  return monsterList;
+}
 // Several drop lists of the same kind of thing (an NPC's alternative tables, same-name NPCs): each item at its highest chance, tertiary
 // only when every list that has it has it as tertiary, with the notes of all of them.
 function mergeDrops(lists) {
@@ -333,7 +345,7 @@ const NPC_CLUSTER_KINDS = {
     return tools.length ? tools : null;
   },
   generalStoreKeepers: (definition) => (generalStoreKeepers().has(definition?.getId?.()) ? "keeper" : null),
-  // Shopkeepers by the shop they open, lower case ("bob's brilliant axes."): where to find the keeper `read.shops` names.
+  // Shopkeepers by the shop they open, lower case ("bob's brilliant axes."): where to find the keeper `sdk.data.db.shops` names.
   shops: (definition) => shopCatalogue().byKeeper.get(definition?.getId?.()) ?? null,
   // Opponents to train on, keyed by combat level (ducks swim where a bot cannot fight them).
   attackableNames: (definition) => {
@@ -359,6 +371,14 @@ const NPC_CLUSTER_KINDS = {
   options: (definition) => {
     const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
     return options.length ? [...new Set(options)] : null;
+  },
+  // Any NPC by its lower-case name and one thing it offers, "name:option" ("guard:pickpocket"): the NPCs of a name that offer it. Several
+  // types share a name and not their options (Lumbridge Castle's Guards have no Pickpocket, Varrock's have; one of the Dig Site's three
+  // Students), so "names" alone sends a player to NPCs that cannot be clicked that way.
+  nameOptions: (definition) => {
+    const name = String(definition?.getName?.() ?? "").toLowerCase();
+    const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => `${name}:${String(option).toLowerCase()}`);
+    return name && name !== "null" && options.length ? [...new Set(options)] : null;
   },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
@@ -524,6 +544,8 @@ class ClientQueries {
   /**
    * Bot-only: the client SDK a server bot clicks through when its script has none bound (the
    * brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do.
+   * Legacy: only the PvP engine calls it. A new script never does; it uses the `sdk` it is given
+   * (tests/bot-scripts-legacy-side-doors.test.cjs).
    */
   client(handle) {
     const player = ClientQueries.playerOf(handle);
@@ -572,9 +594,13 @@ class ClientQueries {
     return player ? require("./ObjectReach.PlayerSdk").mapLayer(player) : null;
   }
 
-  /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
+  /**
+   * A token for the instance the player is in (null in the open world): equal tokens, same instance. The server's answer, for the plan's
+   * side (PLAN_READS), not the client's map layer (#region): Pest Control's area, on the real map, has none, and a copy of the map
+   * has none until its region rebuild is sent.
+   */
   instance(handle) {
-    return tokenOf(this.#region(handle));
+    return tokenOf(this.#srv(handle)?.getPrivateArea?.());
   }
 
   /** Where the player stands: `{ x, y, z }`. */
@@ -1026,6 +1052,8 @@ class ClientQueries {
       if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
     }
     if (this.maxLevel(handle, "prayer") < requirement) return false;
+    // deadman_remove_prayer_def_req (10949): no Defence level for Chivalry, Rigour and Augury.
+    if (view && varbit(10949) === 1 && [PrayerData.CHIVALRY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data)) return true;
     const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }
@@ -1476,7 +1504,7 @@ class ClientQueries {
    * `{ id, anchor: { x, y, z }, area: { minX, maxX, minY, maxY, z }, f2p }` each, in file order.
    */
   wildernessHotspots() {
-    return require("../areas/wilderness/Hotspots.Wilderness").wildernessHotspots();
+    return require("./DataServer.PlayerSdk").DataServer.wildernessHotspots();
   }
 
   /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
@@ -1565,12 +1593,15 @@ class ClientQueries {
    * Bot-only: calls `handler(payload)` on each of the game's events by that name: its custom events
    * ("combat:attack-started", "prayer:activated", "food:eaten", "player:dying") and "player:defeated"
    * ({ killer, victim }, once a player has died). Players and
-   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it.
+   * NPCs in the payload are handles; the payload is a copy, so the handler only reads it. With `{ live: true }` the handler gets the
+   * game's own payload instead (players and NPCs as the game's objects) and may set the answer an event asks for
+   * ("player-death:allow-loot" `allow`, "player:death-item-drop" `handled`): for the plan engine's rules, never a script's.
    */
-  on(event, handler) {
+  on(event, handler, options = {}) {
+    const wrap = options.live ? (payload) => handler(payload) : (payload) => handler(payloadOf(payload));
     const hook = CORE_EVENTS[event];
-    if (hook) eventApi()[hook]((payload) => handler(payloadOf(payload)));
-    else subscribe()(event, (payload) => handler(payloadOf(payload)));
+    if (hook) eventApi()[hook](wrap);
+    else subscribe()(event, wrap);
   }
 
   /** Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. */
@@ -1749,7 +1780,7 @@ class ClientQueries {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "nameOptions" (any NPC, by its lower-case name and one thing it offers: "guard:pickpocket", the Guards that can be pickpocketed) or "shops" (shopkeepers, by the lower-case name of the shop they open: `sdk.data.db.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
    * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it;
    * the fighting kinds ("attackableNames", "combatLevels", "slayerTask") count only the form a fresh account sees (not a quest boss).
    */
@@ -1800,16 +1831,7 @@ class ClientQueries {
    * Pyramid) or with an NPC or tile obstacle are left out.
    */
   agilityCourses() {
-    const { COURSES } = require("../skills/agility/courses/Courses.Agility");
-    return COURSES
-      .filter((course) => !course.anyOrder && course.obstacles.every((obstacle) => obstacle.object != null && obstacle.index != null))
-      .map((course) => ({
-        key: course.key,
-        name: course.name,
-        level: Math.max(...course.obstacles.map((obstacle) => Number(obstacle.level) || 1)),
-        obstacles: course.obstacles.map((obstacle) => ({ index: obstacle.index, objects: [obstacle.object].flat() })),
-      }))
-      .sort((a, b) => a.level - b.level);
+    return require("./DataServer.PlayerSdk").DataServer.agilityCourses();
   }
 
   /** Whether the player stands on a boat (its own screen shows the deck). */
@@ -1833,8 +1855,7 @@ class ClientQueries {
 
   /** Where a first boat is moored: The Pandemonium's landing, `{ x, y, z }` (the wiki's map). */
   sailingDock() {
-    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
-    return { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) };
+    return require("./DataServer.PlayerSdk").DataServer.sailingDock();
   }
 
   /**
@@ -1843,12 +1864,7 @@ class ClientQueries {
    * is a "Shipwreck" loc with an Inspect option).
    */
   salvageSites() {
-    const { content } = require("../skills/sailing/SailingContent.Sailing");
-    const { salvage } = content();
-    return salvage.sites.flatMap((site) => {
-      const type = salvage.wrecks[site.type];
-      return site.wrecks.map((spot) => ({ x: spot.x, y: spot.y, z: spot.z, name: type?.name ?? "Shipwreck", level: type?.level ?? 1 }));
-    });
+    return require("./DataServer.PlayerSdk").DataServer.salvageSites();
   }
 
 
@@ -1876,7 +1892,7 @@ class ClientQueries {
 
   /** Whether a fishing tool name is one the fishing skill knows. */
   fishingTool(tool) {
-    return !!require("../skills/Fishing.plugin").TOOLS?.[tool];
+    return require("./DataServer.PlayerSdk").DataServer.fishingTool(tool);
   }
 
   /** The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. */
@@ -1892,12 +1908,12 @@ class ClientQueries {
 
   /** The names of fire objects food can be cooked on. */
   fireNames() {
-    return require("../skills/Cooking.plugin").FIRE_OBJECT_NAMES ?? new Set();
+    return require("./DataServer.PlayerSdk").DataServer.fireNames();
   }
 
   /** The logs a fire can be lit with, by item id. */
   logIds() {
-    return (require("../skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId);
+    return require("./DataServer.PlayerSdk").DataServer.logIds();
   }
 
   /** Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). */
@@ -1926,10 +1942,12 @@ class ClientQueries {
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
    * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
    * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
-   * outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
+   * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
+   * A combat row's `needs` is the Slayer gear its monster asks for (protection, an item to harm it, the attacks that hurt it, a finishing
+   * item: scripts/player-sdk-skill-methods.cjs slayerNeeds), and a Slayer task row's `replacesTasks` whether its master replaces a task.
    */
   skillMethods(query = {}) {
-    return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
+    return require("./DataServer.PlayerSdk").DataServer.skillMethods(query);
   }
 
   /**
@@ -1982,17 +2000,26 @@ class ClientQueries {
     return out.sort(likeliest);
   }
 
+  /**
+   * A monster's wiki facts, as a player looks them up before going near it (static: monsters-complete.json). `query.npc` (an NPC id or
+   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members }]`; a name covers every level of it (each
+   * Giant rat), by id one entry. Empty for an unknown monster or no query. `aggressive` is the wiki's flag: whether it attacks a player
+   * on sight (within the game's level rule, which the caller applies).
+   */
+  monsters(query = {}) {
+    if (query.npc === undefined) return [];
+    const match = typeof query.npc === "number" ? (m) => m.id === query.npc : (m) => m.name.toLowerCase() === String(query.npc).toLowerCase();
+    return monsterCatalogue().filter(match).map((m) => ({ ...m }));
+  }
+
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */
   smeltingRecipe({ bar, barId } = {}) {
-    const recipes = require("../skills/Smithing.plugin").SMELTING_RECIPES ?? [];
-    if (barId) return recipes.find((recipe) => recipe.barId === barId) ?? null;
-    const wanted = String(bar ?? "").replace(/_/g, " ").toLowerCase();
-    return recipes.find((recipe) => String(recipe.name ?? "").toLowerCase() === wanted) ?? null;
+    return require("./DataServer.PlayerSdk").DataServer.smeltingRecipe({ bar, barId });
   }
 
   /** The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). */
   catalogObjectIds(spec) {
-    return require("./ObjectCatalog.PlayerSdk").resolveCatalogObjectIds(spec);
+    return require("./DataServer.PlayerSdk").DataServer.catalogObjectIds(spec);
   }
 
   /**
@@ -2028,7 +2055,7 @@ class ClientQueries {
 
   /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
   presetsLoadButton() {
-    return require("../modes/pvp/Presets.PvpMode").loadButtonUid();
+    return require("./DataServer.PlayerSdk").DataServer.presetsLoadButton();
   }
 
   /** The shop a general store keeper runs, by NPC, or null. */

@@ -617,7 +617,7 @@ function describeScrolls({ list }) {
 
 module.exports = {
   name: "SpellTeleports",
-  /** The standard teleports' quest locks, read by sdk.read.skillMethods to name each teleport's quest. */
+  /** The standard teleports' quest locks, read by sdk.data.server.skillMethods to name each teleport's quest. */
   QUEST_LOCKED_SPELLS,
   description: "Teleport tablets and spell teleports, including house tablets and redirected scrolls, from the teleport-tablets data file.",
   register(api) {

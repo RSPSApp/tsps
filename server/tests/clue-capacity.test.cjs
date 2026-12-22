@@ -311,7 +311,7 @@ test("case registration retains consumed bonuses through the actual player save/
 test("retrieval owners expose stored items without consuming or changing them, and boxes respect them", () => {
   require("../plugins/skills/farming/Core.Farming").init({core});
   const sources = [
-    [require("../plugins/bosses/zulrah/Shrine.Zulrah"), "zulrah:retrieval", {items: [[23182, 1]]}],
+    [require("../plugins/bosses/zulrah/Retrieval.Zulrah"), "zulrah:retrieval", {items: [[23182, 1]]}],
     [require("../plugins/bosses/nightmare/Retrieval.Nightmare"), "nightmare:held-items", {holder: "shura", items: [[23182, 1]]}],
     [require("../plugins/bosses/yama/Voice.Yama"), "yama:held-items", {items: [[23182, 1]]}],
     [require("../plugins/minigames/tob/Retrieval.TheatreOfBlood"), "tob:retrieval", {items: [{id: 23182, amount: 1}], paid: false}],

@@ -370,7 +370,9 @@ export class World {
         // see every player standing there.
         blockingNpcsOnly = false,
         /** A step's source: tiles its footprint already covers are skipped (World.coversTile). */
-        from: Location | null = null
+        from: Location | null = null,
+        /** A moving NPC only its owner sees: players who cannot see it do not stop it (World.seenTogether). */
+        mover: NPC | null = null
     ): boolean {
         if (!location) return false;
         for (let x = 0; x < Math.max(1, size); x++) {
@@ -379,7 +381,11 @@ export class World {
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
                 if (World.playerTileOccupants.get(key)?.some((player) => player && player !== ignoredPlayer &&
                     (privateArea === undefined || player.getPrivateArea() === privateArea) &&
-                    (!blockingNpcsOnly || player.isOccupyingTile?.() !== false))) {
+                    (!blockingNpcsOnly || player.isOccupyingTile?.() !== false) &&
+                    // A personal NPC walks past players who cannot see it, and through its owner (a quest dog leading the way)
+                    // unless it is fighting them: a chase ends beside its target (docs/entity-collision.md, "Personal NPCs").
+                    (!mover || (mover.canBeObservedBy(player) && !(mover.isOwnerOnly?.() && mover.getOwner() === player &&
+                        mover.getCombat().getTarget() !== player))))) {
                     return true;
                 }
             }
@@ -422,6 +428,8 @@ export class World {
         if (leaving && (!leaving.holdsNpcFlag() || !leaving.isVisible())) return;
         for (const npc of World.npcTileOccupants.get(key) ?? []) {
             if (npc === leaving || !npc.holdsNpcFlag() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
+            // An NPC no one sees together with this one never stood in its way, so it lowers nothing (World.seenTogether).
+            if (leaving && !World.seenTogether(leaving, npc)) continue;
             let cleared = World.clearedNpcFlags.get(npc);
             if (!cleared) World.clearedNpcFlags.set(npc, cleared = new Set());
             cleared.add(key);
@@ -436,7 +444,8 @@ export class World {
         if (!leaving.holdsNpcFlag() || !leaving.isVisible()) return;
         const privateArea = leaving.getPrivateArea() ?? null;
         for (const player of World.playerTileOccupants.get(key) ?? []) {
-            if ((player.getPrivateArea?.() ?? null) === privateArea) player.deferTileOccupancy?.();
+            // A player who cannot see the NPC (another player's personal spawn) keeps their hold.
+            if ((player.getPrivateArea?.() ?? null) === privateArea && leaving.canBeObservedBy(player)) player.deferTileOccupancy?.();
         }
     }
 
@@ -531,6 +540,19 @@ export class World {
     }
 
     /**
+     * Whether some player sees both NPCs, so they can stand in each other's way. A personal spawn
+     * (ownerOnly: a quest's own stray dog, guard or scene actor) is out of the world for everyone but
+     * its owner, so it neither stops nor is stopped by another player's personal spawns: forty
+     * players' own dogs on one street used to queue behind each other and none could walk (A Ruff
+     * Situation, 2026-12-22). A shared NPC and a personal one still collide: the owner sees both.
+     */
+    public static seenTogether(a: NPC, b: NPC): boolean {
+        if (a.isOwnerOnly?.() && !b.canBeObservedBy(a.getOwner())) return false;
+        if (b.isOwnerOnly?.() && !a.canBeObservedBy(b.getOwner())) return false;
+        return true;
+    }
+
+    /**
      * Pets stay spatially indexed for visibility and lifecycle, but never hold a tile. For movement
      * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
      * holds the full flag.
@@ -561,7 +583,8 @@ export class World {
                     // The full flag (barricades, pyramid blocks) is separate from the NPC flag and
                     // still blocks NPCs once the NPC flag is lowered (osrs-docs: Entity Collision).
                     !(byFlag && !npc.blocksPlayers() && World.clearedNpcFlags.get(npc)?.has(key)) &&
-                    (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
+                    (privateArea === undefined || npc.getPrivateArea() === privateArea) &&
+                    (!byFlag || !ignoredNpc || World.seenTogether(ignoredNpc, npc)))) {
                     return true;
                 }
             }
@@ -1274,9 +1297,18 @@ export class World {
             player.getSession().refuseLogout(refusal);
             return;
         }
+        // Content may hold the logout back ("logout:delay", Deadman's 7-second timer); it queues the request again when due.
+        const delay = { player, delayed: false };
+        PluginManager.emitCustomEvent("logout:delay", delay);
+        if (delay.delayed === true) return;
         player.setDisconnectSource("logout");
         World.removePlayerQueue.push(player);
         player.getSession().logout();
+    }
+
+    /** Whether a queued player leaves this tick. An update skips the combat hold, not a death still taking the player's items or paying them. */
+    public static canRemoveNow(player: Player): boolean {
+        return Server.isUpdating() ? player.heldToSettle?.() !== true : player.readyToLeaveWorld();
     }
 
     public static getRemovePlayerQueue(): Player[] {
@@ -1375,6 +1407,11 @@ export class World {
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {
                     existingPlayer.requestLogout();
+                    // A player keeps their place until their death, or a kill of theirs, is settled.
+                    if (existingPlayer.heldToSettle?.() === true) {
+                        player.getSession()?.logout();
+                        continue;
+                    }
                 }
                 // Bots must not be dropped by a host-imposed human player cap: they
                 // share the list but never take a human slot.
@@ -1401,7 +1438,8 @@ export class World {
         });
 
         // Deregister queued players. A player hit in combat stays in the world after
-        // their connection is gone until combat ends or the hold runs out.
+        // their connection is gone until combat ends or the hold runs out, and a dying one
+        // until the death is finished, or one with rewards due until they have them.
         timed("queue_remove_players", () => {
             let amount = 0;
             let activeRegionsChanged = false;
@@ -1414,7 +1452,7 @@ export class World {
                     World.removePlayerQueue.splice(index, 1);
                     continue;
                 }
-                if (Server.isUpdating() || player.readyToLeaveWorld()) {
+                if (World.canRemoveNow(player)) {
                     if (player.isPlayerBot?.() !== true) {
                         activeRegionsChanged = true;
                     }

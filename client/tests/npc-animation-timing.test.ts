@@ -202,3 +202,388 @@ test("a morph with no idle or walk animates from the parent the server spawned",
     assert.equal(webgl(host, ecs, 1).movementSeqId, 819, "Gertrude walks with the parent's sequence");
     assert.equal(webgpu(client, ecs, 1).movementSeqId, 819, "Gertrude walks with the parent's sequence");
 });
+
+test("Kalphite Guardian walk animation continues across idle gaps and loops via frameStep in WebGL and WebGPU", async () => {
+    const { _ecsUpdateNpcClient } = await import("../render/render/tick3");
+    const { stepNpcSequenceTrack } = await import("../render/render/anim/npc2");
+    const { resolveNpcMovementSequenceIds } = await import("../render/render/anim/npc");
+    const cache = { game: "oldschool", revision: 242 } as const;
+
+    const idleSeq = new SeqType(6219, cache as any);
+    idleSeq.frameIds = Array.from({ length: 16 }, (_, i) => 100 + i);
+    idleSeq.frameLengths = new Array(16).fill(4);
+    idleSeq.frameStep = 16;
+
+    const walkSeq = new SeqType(6222, cache as any);
+    walkSeq.frameIds = Array.from({ length: 16 }, (_, i) => 200 + i);
+    walkSeq.frameLengths = new Array(16).fill(3);
+    walkSeq.frameStep = 8;
+
+    const kalphite = new NpcType(959, cache as any);
+    kalphite.idleSeqId = 6219;
+    kalphite.walkSeqId = 6222;
+
+    const seqs = new Map<number, SeqType>([
+        [6219, idleSeq],
+        [6222, walkSeq],
+    ]);
+
+    const runTrace = (backend: "webgl" | "webgpu") => {
+        const ecs = new NpcEcs();
+        // Face east (1536) so clipped walk steps move at full speed 4 (32 cycles per tile).
+        const npc = ecs.createNpc(50, 50, 959, 1, 320, 320, 0, 1536, 2, 2, 32);
+        ecs.setServerMapping(npc, 1);
+
+        const client = {
+            npcEcs: ecs,
+            playerEcs: {},
+            npcTypeLoader: { load: () => kalphite },
+            seqTypeLoader: { load: (id: number) => seqs.get(id) },
+            clientPlugins: {},
+        } as any;
+
+        const webglMap = {
+            mapX: 50,
+            mapY: 50,
+            npcEntityIds: [] as number[],
+            npcIdleFrames: [],
+            npcWalkFrames: [],
+            npcIdleFrameLengths: [],
+            npcWalkFrameLengths: [],
+            getRenderBaseTileX: () => 3200,
+            getRenderBaseTileY: () => 3200,
+            getLocalTileSpan: () => 64,
+        };
+        const host = {
+            osrsClient: client,
+            mapManager: { visibleMapCount: 1, visibleMaps: [webglMap] },
+            getEffectiveNpcType: () => kalphite,
+            shouldRenderNpcOwnershipFromMap: () => true,
+            shouldRenderNpcFromMap: () => true,
+        } as any;
+        host.resolveNpcMovementSequenceIds = resolveNpcMovementSequenceIds.bind(undefined, host);
+        host.stepNpcSequenceTrack = stepNpcSequenceTrack.bind(undefined, host);
+
+        const webgpuMap = { mapX: 50, mapY: 50 } as any;
+        const trace: Array<{ seq: number; frame: number; tick: number; loops: number }> = [];
+        let nextX = 320;
+        for (let c = 0; c < 99; c++) {
+            if (c === 0 || c === 33 || c === 66) {
+                nextX += 128;
+                ecs.enqueueStep(npc, nextX, 320, 4);
+            }
+            ecs.updateClient(1);
+            if (backend === "webgl") {
+                _ecsUpdateNpcClient(host, webglMap as any, 1);
+            } else {
+                updateNpcClientAnimations(client, webgpuMap, 1);
+            }
+            trace.push({
+                seq: ecs.getMovementSeqId(npc),
+                frame: ecs.getMovementFrameIndex(npc),
+                tick: ecs.getMovementAnimTick(npc),
+                loops: ecs.getMovementLoopCount(npc),
+            });
+        }
+        return trace;
+    };
+
+    const webglTrace = runTrace("webgl");
+    const webgpuTrace = runTrace("webgpu");
+    assert.deepEqual(webglTrace, webgpuTrace, "WebGL and WebGPU must step movement frames identically");
+
+    const idleGapIndices = webglTrace
+        .map((entry, idx) => (entry.seq === 6219 ? idx : -1))
+        .filter((idx) => idx >= 0);
+    assert.ok(idleGapIndices.length >= 2, "must exercise idle gaps between steps");
+    for (const idx of idleGapIndices) {
+        assert.ok(webglTrace[idx].frame >= 8, `idle gap at cycle ${idx} must not reset frame to 0`);
+        if (idx + 1 < webglTrace.length) {
+            assert.ok(
+                webglTrace[idx + 1].frame >= 8,
+                `resuming walk after idle gap at cycle ${idx + 1} must not reset frame to 0`,
+            );
+        }
+    }
+
+    const walkFrames = new Set(webglTrace.filter((e) => e.seq === 6222).map((e) => e.frame));
+    for (let f = 11; f <= 15; f++) {
+        assert.ok(walkFrames.has(f), `walk animation must continue through frame ${f}`);
+    }
+
+    const firstLoopWrap = webglTrace.findIndex(
+        (entry, idx) => idx > 0 && webglTrace[idx - 1].frame === 15 && entry.frame === 8,
+    );
+    assert.ok(firstLoopWrap > 0, "walk animation must wrap from frame 15 to frame 8 via frameStep=8");
+    for (let i = firstLoopWrap; i < webglTrace.length; i++) {
+        assert.ok(
+            webglTrace[i].frame >= 8 && webglTrace[i].frame <= 15,
+            `after wrapping via frameStep=8, cycle ${i} must stay in loop range 8..15 (got ${webglTrace[i].frame})`,
+        );
+    }
+});
+
+test("switching from a longer movement sequence to a shorter one bounds-resets cleanly in WebGL and WebGPU", async () => {
+    const { _ecsUpdateNpcClient } = await import("../render/render/tick3");
+    const { stepNpcSequenceTrack } = await import("../render/render/anim/npc2");
+    const { resolveNpcMovementSequenceIds } = await import("../render/render/anim/npc");
+    const cache = { game: "oldschool", revision: 242 } as const;
+
+    const longSeq = new SeqType(100, cache as any);
+    longSeq.frameIds = Array.from({ length: 16 }, (_, i) => i + 1);
+    longSeq.frameLengths = new Array(16).fill(3);
+
+    const shortSeq = new SeqType(101, cache as any);
+    shortSeq.frameIds = [1, 2, 3, 4];
+    shortSeq.frameLengths = [3, 3, 3, 3];
+
+    const shortSkeletalSeq = new SeqType(102, cache as any);
+    shortSkeletalSeq.skeletalId = 55;
+    shortSkeletalSeq.skeletalStart = 0;
+    shortSkeletalSeq.skeletalEnd = 4;
+
+    const shortStepSeq = new SeqType(103, cache as any);
+    shortStepSeq.frameIds = [1, 2, 3, 4];
+    shortStepSeq.frameLengths = [3, 3, 3, 3];
+    shortStepSeq.frameStep = 10;
+    shortStepSeq.looping = true;
+    shortStepSeq.maxLoops = 99;
+
+    const seqs = new Map<number, SeqType>([
+        [100, longSeq],
+        [101, shortSeq],
+        [102, shortSkeletalSeq],
+        [103, shortStepSeq],
+    ]);
+
+    for (const backend of ["webgl", "webgpu"] as const) {
+        for (const targetSeqId of [101, 102, 103]) {
+            let currentIdle = 100;
+            const npcType = {
+                id: 959,
+                getMovementSeqSet: () => ({ idle: currentIdle, walk: currentIdle }),
+            } as any;
+            const ecs = new NpcEcs();
+            const npc = ecs.createNpc(50, 50, 959, 1, 320, 320, 0, 0, 2, 2, 32);
+            ecs.setServerMapping(npc, 1);
+            ecs.setMovementSeqId(npc, 100);
+            ecs.setMovementFrameIndex(npc, 12);
+            ecs.setMovementAnimTick(npc, 2);
+            ecs.setMovementLoopCount(npc, 3);
+
+            const client = {
+                npcEcs: ecs,
+                playerEcs: {},
+                npcTypeLoader: { load: () => npcType },
+                seqTypeLoader: { load: (id: number) => seqs.get(id) },
+                clientPlugins: {},
+            } as any;
+            const webglMap = {
+                mapX: 50,
+                mapY: 50,
+                npcEntityIds: [] as number[],
+                npcIdleFrames: [],
+                npcWalkFrames: [],
+                npcIdleFrameLengths: [],
+                npcWalkFrameLengths: [],
+                getRenderBaseTileX: () => 3200,
+                getRenderBaseTileY: () => 3200,
+                getLocalTileSpan: () => 64,
+            };
+            const host = {
+                osrsClient: client,
+                mapManager: { visibleMapCount: 1, visibleMaps: [webglMap] },
+                getEffectiveNpcType: () => npcType,
+                shouldRenderNpcOwnershipFromMap: () => true,
+                shouldRenderNpcFromMap: () => true,
+            } as any;
+            host.resolveNpcMovementSequenceIds = resolveNpcMovementSequenceIds.bind(undefined, host);
+            host.stepNpcSequenceTrack = stepNpcSequenceTrack.bind(undefined, host);
+
+            currentIdle = targetSeqId;
+            if (backend === "webgl") {
+                _ecsUpdateNpcClient(host, webglMap as any, 1);
+            } else {
+                updateNpcClientAnimations(client, { mapX: 50, mapY: 50 } as any, 1);
+            }
+
+            assert.equal(ecs.getMovementSeqId(npc), targetSeqId);
+            if (targetSeqId === 101) {
+                // Matches PlayerAnimController.stepMovementFrameSequence: OOB frame with frameStep <= 0
+                // resets frame, animTick, and loopCount to 0.
+                assert.equal(ecs.getMovementFrameIndex(npc), 0, `${backend}: OOB frame resets to 0`);
+                assert.equal(ecs.getMovementAnimTick(npc), 0, `${backend}: OOB frame resets animTick to 0`);
+                assert.equal(ecs.getMovementLoopCount(npc), 0, `${backend}: OOB frame resets loopCount to 0`);
+            } else if (targetSeqId === 102) {
+                // Matches PlayerAnimController.stepMovementCachedSequence: OOB skeletal resets to 0.
+                assert.equal(ecs.getMovementFrameIndex(npc), 0, `${backend}: OOB skeletal resets to 0`);
+                assert.equal(ecs.getMovementAnimTick(npc), 0, `${backend}: skeletal animTick is 0`);
+                assert.equal(ecs.getMovementLoopCount(npc), 0, `${backend}: skeletal stale loopCount resets`);
+            } else {
+                // Matches PlayerAnimController: OOB frame with frameStep=10 subtracts frameStep (12-10=2)
+                // and increments loopCount when looping is true.
+                assert.equal(ecs.getMovementFrameIndex(npc), 2, `${backend}: OOB frameStep wraps 12-10=2`);
+                assert.equal(ecs.getMovementAnimTick(npc), 3, `${backend}: animTick advances in place`);
+                assert.equal(ecs.getMovementLoopCount(npc), 4, `${backend}: looping loopCount increments`);
+            }
+        }
+    }
+});
+
+test("switching to a hidden/cleared movement sequence (-1) resets movement state in WebGL and WebGPU", async () => {
+    const { _ecsUpdateNpcClient } = await import("../render/render/tick3");
+    const { stepNpcSequenceTrack } = await import("../render/render/anim/npc2");
+    const { resolveNpcMovementSequenceIds } = await import("../render/render/anim/npc");
+    const cache = { game: "oldschool", revision: 242 } as const;
+
+    const idleSeq = new SeqType(808, cache as any);
+    idleSeq.frameIds = [1, 2, 3, 4, 5, 6];
+    idleSeq.frameLengths = [2, 2, 2, 2, 2, 2];
+
+    for (const backend of ["webgl", "webgpu"] as const) {
+        const visibleMorph = { id: 7967, getMovementSeqSet: () => ({ idle: 808, walk: 808 }) };
+        let visible: any = visibleMorph;
+        const baseMorph = {
+            id: 7980,
+            transforms: [7967],
+            transform: () => visible,
+            getMovementSeqSet: () => ({ idle: 808, walk: 808 }),
+        };
+
+        const ecs = new NpcEcs();
+        const npc = ecs.createNpc(50, 50, 7980, 1, 320, 320, 0, 0, 2, 2, 32);
+        ecs.setServerMapping(npc, 1);
+
+        const client = {
+            npcEcs: ecs,
+            playerEcs: {},
+            npcTypeLoader: { load: () => baseMorph },
+            seqTypeLoader: { load: (id: number) => (id === 808 ? idleSeq : undefined) },
+            varManager: {},
+            basTypeLoader: {},
+            clientPlugins: {},
+        } as any;
+        const webglMap = {
+            mapX: 50,
+            mapY: 50,
+            npcEntityIds: [] as number[],
+            npcIdleFrames: [],
+            npcWalkFrames: [],
+            npcIdleFrameLengths: [],
+            npcWalkFrameLengths: [],
+            getRenderBaseTileX: () => 3200,
+            getRenderBaseTileY: () => 3200,
+            getLocalTileSpan: () => 64,
+        };
+        const host = {
+            osrsClient: client,
+            mapManager: { visibleMapCount: 1, visibleMaps: [webglMap] },
+            getEffectiveNpcType: () => visible,
+            shouldRenderNpcOwnershipFromMap: () => true,
+            shouldRenderNpcFromMap: () => true,
+        } as any;
+        host.resolveNpcMovementSequenceIds = resolveNpcMovementSequenceIds.bind(undefined, host);
+        host.stepNpcSequenceTrack = stepNpcSequenceTrack.bind(undefined, host);
+
+        const stepOnce = () => {
+            if (backend === "webgl") {
+                _ecsUpdateNpcClient(host, webglMap as any, 1);
+            } else {
+                updateNpcClientAnimations(client, { mapX: 50, mapY: 50 } as any, 1);
+            }
+        };
+
+        // Advance into a non-zero frame, tick, and loop count while visible.
+        stepOnce();
+        stepOnce();
+        stepOnce();
+        ecs.setMovementLoopCount(npc, 2);
+        assert.equal(ecs.getMovementSeqId(npc), 808);
+        assert.ok(ecs.getMovementFrameIndex(npc) > 0);
+        assert.ok(ecs.getMovementAnimTick(npc) > 0);
+
+        // Hide the morph so movementSeqId becomes -1.
+        visible = undefined;
+        stepOnce();
+        assert.equal(ecs.getMovementSeqId(npc), -1, `${backend}: hidden morph clears movementSeqId`);
+        assert.equal(ecs.getMovementFrameIndex(npc), 0, `${backend}: hidden morph resets frameIndex`);
+        assert.equal(ecs.getMovementAnimTick(npc), 0, `${backend}: hidden morph resets animTick`);
+        assert.equal(ecs.getMovementLoopCount(npc), 0, `${backend}: hidden morph resets loopCount`);
+
+        // Subsequent cycles while hidden must stay 0 and never advance.
+        stepOnce();
+        assert.equal(ecs.getMovementFrameIndex(npc), 0, `${backend}: hidden morph stays at frame 0`);
+        assert.equal(ecs.getMovementAnimTick(npc), 0, `${backend}: hidden morph stays at tick 0`);
+        assert.equal(ecs.getMovementLoopCount(npc), 0, `${backend}: hidden morph stays at loop 0`);
+    }
+});
+
+test("WebGL uses full movementSeqType.frameLengths when map walk lengths hold a 1-frame placeholder", async () => {
+    const { _ecsUpdateNpcClient } = await import("../render/render/tick3");
+    const { stepNpcSequenceTrack } = await import("../render/render/anim/npc2");
+    const { resolveNpcMovementSequenceIds } = await import("../render/render/anim/npc");
+    const cache = { game: "oldschool", revision: 242 } as const;
+
+    const npcType = new NpcType(959, cache as any);
+    npcType.idleSeqId = 10;
+    npcType.walkSeqId = 20;
+
+    const walkSeq = new SeqType(20, cache as any);
+    walkSeq.frameIds = [1, 2, 3];
+    let lengthReads = 0;
+    walkSeq.frameLengths = new Proxy([2, 5, 1], {
+        get: (target, key, receiver) => {
+            if (typeof key === "string" && /^\d+$/.test(key)) lengthReads++;
+            return Reflect.get(target, key, receiver);
+        },
+        set: () => { throw new Error("shared frame timings must remain unchanged"); },
+    });
+
+    const ecs = new NpcEcs();
+    const npc = ecs.createNpc(50, 50, 959, 1, 320, 320, 0, 1536, 2, 2, 32);
+    ecs.setServerMapping(npc, 1);
+    ecs.enqueueStep(npc, 448, 320, 4);
+
+    // Map batch contains a 1-frame baseAnim placeholder and 1-element length array [2].
+    const map = {
+        mapX: 50,
+        mapY: 50,
+        npcEntityIds: [npc],
+        npcIdleFrames: [{ frames: [{}] }],
+        npcWalkFrames: [{ frames: [{}] }],
+        npcIdleFrameLengths: [[2]],
+        npcWalkFrameLengths: [[2]],
+        getRenderBaseTileX: () => 3200,
+        getRenderBaseTileY: () => 3200,
+        getLocalTileSpan: () => 64,
+    };
+    const host = {
+        osrsClient: {
+            npcEcs: ecs,
+            playerEcs: {},
+            npcTypeLoader: { load: () => npcType },
+            seqTypeLoader: { load: (id: number) => (id === 20 ? walkSeq : undefined) },
+            clientPlugins: {},
+        },
+        mapManager: { visibleMapCount: 1, visibleMaps: [map] },
+        getEffectiveNpcType: () => npcType,
+        shouldRenderNpcOwnershipFromMap: () => true,
+        shouldRenderNpcFromMap: () => true,
+    } as any;
+    host.resolveNpcMovementSequenceIds = resolveNpcMovementSequenceIds.bind(undefined, host);
+    host.stepNpcSequenceTrack = stepNpcSequenceTrack.bind(undefined, host);
+
+    const frames: number[] = [];
+    for (let c = 0; c < 9; c++) {
+        ecs.updateClient(1);
+        _ecsUpdateNpcClient(host, map as any, 1);
+        frames.push(ecs.getMovementFrameIndex(npc));
+    }
+    // Real lengths [2, 5, 1]: frame 0 (2 cycles), frame 1 (5 cycles), frame 2 (1 cycle), wrap to 0.
+    assert.deepEqual(
+        frames,
+        [0, 0, 1, 1, 1, 1, 1, 2, 0],
+        "must step with full [2, 5, 1] lengths instead of repeating placeholder [2]",
+    );
+    assert.equal(lengthReads, 9, "must share walkSeq.frameLengths without per-cycle array copies (1 read per cycle)");
+});

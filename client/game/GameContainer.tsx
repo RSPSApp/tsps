@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import { RenderStatsOverlay } from "../components/RenderStatsOverlay";
 import { OsrsLoadingBar } from "../components/OsrsLoadingBar";
 // Legacy CSS menu and React minimap/orbs removed in favor of widget-based rendering
-import { subscribeChatMessages, subscribeHandshake } from "../network/ServerConnection";
+import { subscribeHandshake } from "../network/ServerConnection";
 import { DownloadProgress } from "../rs/cache/CacheFiles";
 import { Canvas } from "../ui/Canvas";
 import { formatBytes } from "../common/utils/BytesUtil";
@@ -135,11 +135,6 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
 
     const [, forceStatsOverlayRefresh] = useState(0);
 
-    const [fishingStatus, setFishingStatus] = useState<{ label: string; detail: string } | null>(
-        null,
-    );
-
-    const fishingStatusTimer = useRef<number | undefined>(undefined);
 
     // Legacy CSS menu props removed
 
@@ -290,88 +285,6 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
         });
     }, [osrsClient]);
 
-    const updateFishingStatus = useCallback((detail?: string) => {
-        if (fishingStatusTimer.current) {
-            window.clearTimeout(fishingStatusTimer.current);
-
-            fishingStatusTimer.current = undefined;
-        }
-
-        if (!detail) {
-            setFishingStatus(null);
-
-            return;
-        }
-
-        setFishingStatus({ label: "Fishing", detail });
-
-        fishingStatusTimer.current = window.setTimeout(() => {
-            setFishingStatus(null);
-
-            fishingStatusTimer.current = undefined;
-        }, 4000);
-    }, []);
-
-    useEffect(() => {
-        const unsubscribe = subscribeChatMessages((msg) => {
-            if (!msg || msg.messageType !== "game" || typeof msg.text !== "string") {
-                return;
-            }
-
-            const normalized = msg.text.trim().toLowerCase();
-
-            const startTriggers = [
-                "attempt to catch",
-
-                "catch some",
-
-                "fail to catch anything",
-
-                "haul in",
-            ];
-
-            const stopTriggers = [
-                "stop fishing",
-
-                "run out of bait",
-
-                "run out of feathers",
-
-                "run out of karambwanji",
-
-                "too full to hold any more fish",
-
-                "you don't have any",
-            ];
-
-            if (startTriggers.some((phrase) => normalized.includes(phrase))) {
-                updateFishingStatus(msg.text);
-
-                return;
-            }
-
-            if (normalized.includes("minnow") && normalized.includes("catch")) {
-                updateFishingStatus(msg.text);
-
-                return;
-            }
-
-            if (stopTriggers.some((phrase) => normalized.includes(phrase))) {
-                updateFishingStatus(undefined);
-            }
-        });
-
-        return () => {
-            unsubscribe();
-
-            if (fishingStatusTimer.current) {
-                window.clearTimeout(fishingStatusTimer.current);
-
-                fishingStatusTimer.current = undefined;
-            }
-        };
-    }, [updateFishingStatus]);
-
     let loadingBarOverlay: JSX.Element | undefined = undefined;
 
     if (downloadProgress) {
@@ -430,13 +343,6 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                                         {osrsClient.debugText}
                                     </div>
 
-                                    {fishingStatus && (
-                                        <div className="skill-status content-text">
-                                            <div className="label">Fishing</div>
-
-                                            <div className="detail">{fishingStatus.detail}</div>
-                                        </div>
-                                    )}
                                 </>
                             )}
                         </div>

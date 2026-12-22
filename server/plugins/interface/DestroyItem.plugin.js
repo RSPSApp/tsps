@@ -13,7 +13,7 @@ const DEFAULT_QUESTION = "Are you sure you want to destroy this item?";
 const DEFAULT_WARNING = "This item will be destroyed permanently.";
 // Each item's own note (and question, where it differs), by obj gameval.
 const NOTES = require("./data/destroy-notes.json").items;
-/** Bank.INCINERATE_EVENT: a bank stack dropped on the bank's incinerator. */
+/** Bank.INCINERATE_EVENT: a bank stack confirmed on the incinerator's own button (bankmain:incinerator_confirm). */
 const BANK_INCINERATE_EVENT = "bank:incinerate";
 
 const pendingDestroys = new WeakMap();
@@ -39,33 +39,19 @@ function close(player) {
 }
 
 /**
- * The bank's incinerator prompt is a chatbox with this pending record as its owner: only the
- * prompt we opened may be closed or confirmed. A replacement 584 is left untouched, and the
- * bank modal behind our prompt stays open.
- */
-function closeBankPrompt(player, pending) {
-  const sender = player.getPacketSender();
-  const owned = sender.closeChatboxFor(pending);
-  pendingDestroys.delete(player);
-  return owned;
-}
-
-/**
  * "destroy-item:prompt" `{ player, item, question, warning }`: the plugin that owns an item can
  * word its confirmation (the looting bag's names its contents).
  */
-function present(player, item, pending, owner) {
+function present(player, item, pending) {
   const own = noteFor(item.getId());
   const prompt = { player, item, question: own?.question ?? DEFAULT_QUESTION, warning: own?.note ?? DEFAULT_WARNING };
   pluginApi?.emitCustomEvent?.("destroy-item:prompt", prompt);
   pendingDestroys.set(player, pending);
   player.setAttribute(PENDING_ATTRIBUTE, item.getId());
   const sender = player.getPacketSender();
-  const show = () => sender
+  sender
     .sendChatboxInterface(GROUP_ID)
     .sendClientScript(SETUP_SCRIPT, item.getId(), item.getAmount(), prompt.question, prompt.warning);
-  if (owner) sender.withChatboxOwner(owner, show);
-  else show();
 }
 
 /**
@@ -90,7 +76,6 @@ function open(player, item, slot) {
   present(player, item, { kind: "inventory", itemId: item.getId(), amount: item.getAmount(), slot });
 }
 
-/** A stack dropped on the bank's incinerator; the whole stack is destroyed when confirmed. */
 /**
  * "destroy-item:allowed" { player, item, itemId, source, allowed, message }: an item's owner may refuse its destruction
  * where the inventory's drop policy doesn't run (the bank incinerator): a bond, a coal bag still holding coal. The
@@ -104,18 +89,26 @@ function destroyAllowed(player, item, source) {
   return false;
 }
 
-function openBank({ player, item, tab, slot }) {
+/**
+ * The incinerator's confirm button was clicked: the client asked already (live sends no prompt,
+ * rsprox_transcripts/232/03219.txt ticks 12202-12218), so the whole stack burns now.
+ */
+function burnBankStack({ player, item, tab, slot }) {
   if (!item || item.getAmount() <= 0 || !Number.isInteger(tab) || !Number.isInteger(slot)) return;
+  if (pluginApi.core?.Bank?.isOpen?.(player) !== true) return;
+  const bank = player.getBank(tab);
+  if (bank?.getItems?.()[slot] !== item) return;
   if (!destroyAllowed(player, item, "bank")) return;
-  const pending = {
-    kind: "bank",
-    itemId: item.getId(),
-    amount: item.getAmount(),
-    tab,
-    slot,
-    item: item.clone(),
-  };
-  present(player, item, pending, pending);
+  const itemId = item.getId();
+  const amount = item.getAmount();
+  const discarded = item.clone();
+  bank.deleteAtSlot(slot, amount);
+  // Bank refresh may compact a same-ID neighbour into the deleted slot.
+  if (item.getId() === itemId && item.getAmount() >= amount) return;
+  player.getPacketSender().sendSound(INCINERATE_SOUND, 100, 0);
+  pluginApi.emitCustomEvent("item:discarded", { player, item: discarded });
+  pluginApi.emitCustomEvent("destroy-item:destroyed", { player, itemId, amount });
+  pluginApi.emitCustomEvent("persistence:save", { player, reason: "bank-incinerate" });
 }
 
 function pendingDestroy(player) {
@@ -146,8 +139,7 @@ function confirmDestroy({ player, action }) {
   const pending = pendingDestroy(player);
   if (!pending) return false;
   if (action === 0) {
-    if (pending.kind === "bank") closeBankPrompt(player, pending);
-    else close(player);
+    close(player);
     return;
   }
 
@@ -155,28 +147,6 @@ function confirmDestroy({ player, action }) {
     close(player);
     const item = player.getInventory().getItems()[pending.slot];
     if (item === pending.item && item.getId() === pending.itemId) pending.confirm(player, item);
-    return;
-  }
-
-  if (pending.kind === "bank") {
-    // Authorize only our own prompt. A replacement 584 (or a closed prompt) is left alone.
-    if (!closeBankPrompt(player, pending)) return;
-    if (pluginApi.core?.Bank?.isOpen?.(player) !== true) return;
-    const bank = player.getBank(pending.tab);
-    const item = bank?.getItems?.()[pending.slot];
-    // Reordering or a changed stack invalidates the prompt: never destroy whatever now occupies
-    // the old slot (the item id, amount and metadata must all still match).
-    if (!item || !item.equals(pending.item)) return;
-    // Asked again at the Yes: the coal bag may have been filled meanwhile.
-    if (!destroyAllowed(player, item, "bank")) return;
-    const discarded = item.clone();
-    bank.deleteAtSlot(pending.slot, pending.amount);
-    // Bank refresh may compact a same-ID neighbour into the deleted slot.
-    if (item.getId() === pending.itemId && item.getAmount() >= pending.amount) return;
-    player.getPacketSender().sendSound(INCINERATE_SOUND, 100, 0);
-    pluginApi.emitCustomEvent("item:discarded", { player, item: discarded });
-    pluginApi.emitCustomEvent("destroy-item:destroyed", { player, itemId: pending.itemId, amount: pending.amount });
-    pluginApi.emitCustomEvent("persistence:save", { player, reason: "bank-incinerate" });
     return;
   }
 
@@ -217,7 +187,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onItemDropPolicy(dropItem);
-    api.onCustomEvent(BANK_INCINERATE_EVENT, openBank);
+    api.onCustomEvent(BANK_INCINERATE_EVENT, burnBankStack);
     api.onCustomEvent("destroy-item:confirm", openConfirm);
     api.onInterfaceActionButton(CONFIRM_BUTTON, confirmDestroy);
   },

@@ -529,8 +529,8 @@ test('Glough actual phase-two ranged impact honors the bounded protected ceiling
     f.boss.getCombat().reset();
     const ranged = f.swings.slice(swings).filter(hit => hit.type === core.CombatType.RANGED);
     assert.ok(ranged.length > 0, 'actual phase-two provider rolled ranged');
-    assert.equal(ranged[0].damage, 44, 'the stamp rolls up to 44 (recorded: 43 unprotected, 22 protected)');
-    assert.equal(f.received.slice(from).find(hit => hit.source === f.boss && hit.lost > 0).lost, 22,
+    assert.equal(ranged[0].damage, 42, 'room two uses twice the protected ceiling');
+    assert.equal(f.received.slice(from).find(hit => hit.source === f.boss && hit.lost > 0).lost, 21,
       'matching protection halves it once, not full NPC immunity or double reduction');
     tick(8); f.p.setHitpoints(99);
     await prayer(f, 21, core.PrayerHandler.PROTECT_FROM_MAGIC);
@@ -540,7 +540,7 @@ test('Glough actual phase-two ranged impact honors the bounded protected ceiling
     f.boss.getCombat().attack(f.p); // NPC resumes its normal provider/World combat.
     until(() => f.received.slice(wrongFrom).some(hit => hit.source === f.boss && hit.lost > 0), 18,
       'wrong-prayer ranged impact reaches owner health');
-    assert.equal(f.received.slice(wrongFrom).find(hit => hit.source === f.boss && hit.lost > 0).lost, 44);
+    assert.equal(f.received.slice(wrongFrom).find(hit => hit.source === f.boss && hit.lost > 0).lost, 42);
     f.boss.getCombat().reset();
   } finally { Math.random = oldRandom; }
 });
@@ -691,6 +691,25 @@ test('Glough room-one melee lands a tick after his swing and knocks the player d
   f.boss.getCombat().reset();
 });
 
+test('Glough final-room melee can hit 66 and knock the player out of reach', async t => {
+  const f = actor(t); await beginFight(f); await reachFinal(f);
+  f.playerDamage = 0; f.bossDamage = undefined;
+  f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
+  standAtRange(f, 1); f.p.getCombat().reset(); f.p.setHitpoints(99);
+  const oldRandom = Math.random;
+  try {
+    await watchAnimations(f, async seen => {
+      // Pick melee, then roll maximum damage once the swing has started.
+      Math.random = () => seen.some(a => a.who === 'boss' && a.id === 4666) ? 0.999999 : 0;
+      const from = f.received.length;
+      f.boss.getCombat().attack(f.p);
+      until(() => bossHitAfter(f, from), 12, 'the melee hit lands');
+      assert.equal(bossHitAfter(f, from).lost, 66);
+      assert.equal(gap(f), 2, 'the hit knocks the player just out of reach');
+    });
+  } finally { Math.random = oldRandom; }
+});
+
 test('Glough final-room spell throws the player away after melee, pulls them in after ranged, and holds them until it lands', async t => {
   const f = actor(t); await beginFight(f); await reachFinal(f);
   f.playerDamage = 0; f.bossDamage = 10;
@@ -735,20 +754,46 @@ test('Glough final-room spell throws the player away after melee, pulls them in 
     assert.ok(f.bossReceived.length - castsFrom >= 7, 'seven ordinary Wind Strikes reach him');
     f.playerDamage = 0; Math.random = () => 0.999999;
     f.p.getCombat().reset(); f.boss.getCombat().reset(); tick(10);
-    f.bossDamage = 10; standAtRange(f, 3); f.p.getCombat().reset();
+    f.bossDamage = 10; standAtRange(f, 6); f.p.getCombat().reset();
     await watchAnimations(f, async seen => {
       const from = f.received.length;
       f.boss.getCombat().attack(f.p);
       until(() => bossHitAfter(f, from), 16, 'the pulling spell reaches the player');
       assert.ok(seen.some(a => a.who === 'boss' && a.id === 7176));
-      assert.equal(gap(f), 1, 'from 3 tiles away the pull brings the player beside him');
+      assert.equal(gap(f), 1, 'from 6 tiles away the pull brings the player beside him');
       assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
     });
+    f.bossDamage = 0;
+    f.boss.getCombat().reset(); tick(8); adjacent(f);
+    const zeroFrom = f.bossReceived.length, zeroSwings = f.swings.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => f.swings.length > zeroSwings, 16, 'adjacent attack after a pull without new boss damage');
+    assert.equal(f.swings[zeroSwings].type, core.CombatType.RANGED,
+      'zero-loss prior impacts cannot arm repeated adjacent magic');
+    assert.equal(f.bossReceived.slice(zeroFrom).some(hit => hit.lost > 0), false);
+    f.boss.getCombat().reset(); tick(8);
+    f.p.getInventory().adds(2550, 1);
+    await input(f, { type: 'inventory_action', widgetId: 3214, itemId: 2550,
+      slot: f.p.getInventory().getSlotForItemId(2550), option: 'Wear', optionIndex: 2 }, 4);
+    assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId(), 2550);
+    adjacent(f); f.p.getCombat().reset(); f.bossDamage = 10;
+    const recoilFrom = f.bossReceived.length;
+    f.boss.getCombat().attack(f.p);
+    until(() => f.bossReceived.slice(recoilFrom).some(hit => hit.reflected && hit.origin === 'recoil' && hit.lost > 0),
+      20, 'actual equipped recoil producer reaches boss health through direct HitDamage');
+    const recoil = f.bossReceived.slice(recoilFrom).find(hit => hit.origin === 'recoil' && hit.lost > 0);
+    assert.equal(recoil.lost, 2, 'ordinary ten damage produces actual ten-percent-plus-one recoil');
+    // Keep the player adjacent so distance alone cannot explain the next spell.
+    f.bossDamage = 0; f.p.getCombat().reset(); adjacent(f);
+    const armedSwings = f.swings.length;
+    assert.equal(CombatRange.overlapsEntities(f.p, f.boss), false);
+    until(() => f.swings.length > armedSwings, 16, 'real recoil HP loss arms the adjacent final magic choice');
+    assert.equal(f.swings[armedSwings].type, core.CombatType.MAGIC);
     f.boss.getCombat().reset();
   } finally { Math.random = oldRandom; }
 });
 
-test('Glough keeps his target through a spell that moves the player: his next attack comes 9 ticks after the cast', async t => {
+test('Glough keeps his target through a spell that moves the player: his next attack comes 6 ticks after the cast', async t => {
   const f = actor(t); await beginFight(f); await reachFinal(f);
   f.playerDamage = 0; f.bossDamage = 1;
   const oldRandom = Math.random;
@@ -770,7 +815,7 @@ test('Glough keeps his target through a spell that moves the player: his next at
         assert.ok(!f.p.getLocation().equals(start), `from ${range} tiles the spell moves the player`);
         const next = seen.find(a => a.who === 'boss' && a.cycle > cast + 5 && [4666, 7183, 7176].includes(a.id));
         assert.ok(next, `from ${range} tiles he attacks again after the spell`);
-        assert.equal(next.cycle - cast, 9, `from ${range} tiles his next attack is 9 ticks after the cast`);
+        assert.equal(next.cycle - cast, 6, `from ${range} tiles his next attack is 6 ticks after the cast`);
       });
     }
     f.boss.getCombat().reset();

@@ -25,7 +25,7 @@ import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { HdGroundBlend, hdGroundFaceRecipe } from "../../game/plugins/hd/HdGroundBlend";
 import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
-import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData } from "./ActorNormals";
+import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, decalRankAlpha, type ActorNormalData } from "./ActorNormals";
 import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
 import { hdFaceShadeCorrection, packHdActorFaceFlags, packHdModelColor } from "../../game/plugins/hd/HdModelShading";
 import { HD_VOID_LOC_FLAG, HD_VOID_TEXTURE, hdVoidDenseLoc, hdVoidNpcProfile, hdVoidUntexturedFace } from "../../game/plugins/hd/HdVoidMaterial";
@@ -970,11 +970,17 @@ export class SceneBuffer {
             throw new Error("Model has face textures but no texture coordinates");
         }
 
+        // Each priority the model uses keeps a band of its own (VertexBuffer.packedPriorities).
+        const packedPriorities = model.faceRenderPriorities
+            ? VertexBuffer.packedPriorities(model.faceRenderPriorities)
+            : undefined;
+
         for (const face of faces) {
             const index = face.index;
             const alpha = face.alpha;
+            const vertexAlpha = decalRankAlpha(alpha, model.faceDecalRanks?.[index]);
             const priority = face.priority;
-            const renderLayer = face.renderLayer;
+            const renderLayer = face.renderLayer ?? packedPriorities?.[priority & 0xff];
             const textureId = face.textureId;
             const textureIndex = this.textureIdIndexMap.get(textureId) ?? -1;
 
@@ -1087,7 +1093,7 @@ export class SceneBuffer {
                 vya,
                 vza,
                 hslA,
-                alpha,
+                vertexAlpha,
                 u0,
                 v0,
                 textureIndex,
@@ -1107,7 +1113,7 @@ export class SceneBuffer {
                 vyb,
                 vzb,
                 hslB,
-                alpha,
+                vertexAlpha,
                 u1,
                 v1,
                 textureIndex,
@@ -1127,7 +1133,7 @@ export class SceneBuffer {
                 vyc,
                 vzc,
                 hslC,
-                alpha,
+                vertexAlpha,
                 u2,
                 v2,
                 textureIndex,

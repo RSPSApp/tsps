@@ -326,6 +326,16 @@ function initialize(api) {
   ]);
 }
 
+/**
+ * What content multiplies a craft's runes by ("runecrafting:rune-multiplier" { player, runeId, altarId, multiplier },
+ * a Deadman charm). 1 with no listener; only a whole number of at least 1 counts.
+ */
+function craftMultiplier(player, runeId, altarId) {
+  const request = { player, runeId, altarId, multiplier: 1 };
+  pluginApi.emitCustomEvent("runecrafting:rune-multiplier", request);
+  return Number.isInteger(request.multiplier) && request.multiplier >= 1 ? request.multiplier : 1;
+}
+
 function runeMultiplier(level, runeData) {
   let amount = 1;
   for (const [requiredLevel, multiplier] of runeData.multiplier) {
@@ -420,7 +430,7 @@ function ouraniaWeights(level) {
 }
 
 function rollOuraniaRune(weights) {
-  let roll = Math.floor(Math.random() * OURANIA_DATA.rolls);
+  let roll = Math.floor(Math.random() * weights.reduce((sum, weight) => sum + weight, 0));
   for (let index = 0; index < weights.length; index++) {
     roll -= weights[index];
     if (roll < 0) return OURANIA_RUNES[index];
@@ -446,7 +456,10 @@ function craftOurania(player) {
     return;
   }
 
-  const weights = ouraniaWeights(player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING));
+  // Content may reweight the roll ("runecrafting:ourania-weights"; `runes` names each weight's rune).
+  const request = { player, runes: OURANIA_RUNES.map((rune) => rune.rune), weights: [...ouraniaWeights(player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING))] };
+  pluginApi.emitCustomEvent("runecrafting:ourania-weights", request);
+  const { weights } = request;
   const diary = ardougneMediumComplete(player);
   // Roll and simulate the whole batch before spending essence, including diary bonus runes.
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
@@ -455,25 +468,27 @@ function craftOurania(player) {
     while (preview.contains(essence.id)) {
       preview.deleted(essence.id, 1, false);
       const rune = rollOuraniaRune(weights);
-      const amount = diary && Math.random() * 100 < rune.extraChance ? 2 : 1;
+      const multiplier = craftMultiplier(player, rune.runeId, OURANIA_ALTAR);
+      const amount = (diary && Math.random() * 100 < rune.extraChance ? 2 : 1) * multiplier;
       const output = new Item(rune.runeId, amount);
       if (preview.getAddableAmount(output) < amount) {
         inventory.full();
         return;
       }
       preview.add(output, false);
-      plan.push({ essence, rune, amount });
+      plan.push({ essence, rune, amount, multiplier });
     }
   }
 
   /** The essence each rune was crafted from, for the rift guardian's rolls. */
   const crafted = new Map();
   let xp = 0;
-  for (const { essence, rune, amount } of plan) {
+  for (const { essence, rune, amount, multiplier } of plan) {
     inventory.deleteNumber(essence.id, 1);
     inventory.addItem(new Item(rune.runeId, amount));
     xp += rune.xp * essence.xpScale;
-    const entry = crafted.get(rune) ?? { essence: 0, runeAmount: 0, essenceIds: new Set() };
+    const entry = crafted.get(rune) ?? { essence: 0, base: 0, runeAmount: 0, essenceIds: new Set() };
+    entry.base += multiplier;
     entry.essence++;
     entry.runeAmount += amount;
     entry.essenceIds.add(essence.id);
@@ -481,7 +496,7 @@ function craftOurania(player) {
   }
   // The raiments' bonus runes, a share of each colour's base runes and no XP (Wiki: Ourania Altar).
   for (const [rune, entry] of crafted) {
-    const bonus = Raiments.bonusRunes(player, entry.essence);
+    const bonus = Raiments.bonusRunes(player, entry.base);
     if (bonus <= 0) continue;
     inventory.addItem(new Item(rune.runeId, bonus));
     entry.runeAmount += bonus;
@@ -601,7 +616,7 @@ function handleCraftRunes(event) {
     return true;
   }
 
-  const amountPerEssence = runeMultiplier(level, runeData);
+  const amountPerEssence = runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   let craftedXp = 0;
   const inventory = player.getInventory();
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
@@ -691,7 +706,7 @@ function bindCores(player, event, runeData, level) {
   const inventory = player.getInventory();
   const cores = core ? inventory.getAmount(core.itemId) : 0;
   if (cores <= 0) return false;
-  const runeAmount = cores * core.essence * runeMultiplier(level, runeData);
+  const runeAmount = cores * core.essence * runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
   preview.deleted(core.itemId, cores, false);
   if (preview.getAddableAmount(new Item(runeData.runeId, runeAmount)) < runeAmount) {
@@ -719,7 +734,7 @@ function answerAltarRune(request) {
   if (!runeData || !request.player) return;
   const level = request.player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING);
   request.rune = {
-    runeId: runeData.runeId, level: runeData.level, xp: runeData.xp, amount: runeMultiplier(level, runeData),
+    runeId: runeData.runeId, level: runeData.level, xp: runeData.xp, amount: runeMultiplier(level, runeData) * craftMultiplier(request.player, runeData.runeId, request.objectId),
     petBase: riftGuardianBase(request.objectId),
   };
 }
@@ -930,17 +945,19 @@ function teleportToEssenceMine(player, wizard) {
   // for the teleport's ticks and a `land` that replaces the move into the mine.
   const claim = { player, wizard, from: [at.getX(), at.getY(), at.getZ()], steps: {}, land: null };
   pluginApi.emitCustomEvent("runecrafting:essence-teleport", claim);
-  travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, () => {
-    if (wizardName === "Archmage Sedridor") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
-    } else if (wizardName === "Wizard Cromperty") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
-    } else if (wizardName === "Brimstail") {
-      pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
-    } else if (wizardName === "Aubury") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
-    }
-  }, typeof claim.land === "function" ? claim.land : undefined);
+  travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, undefined,
+    typeof claim.land === "function" ? claim.land : undefined);
+  // Live credits each wizard's diary task as he casts, four ticks before the landing: Sedridor (rsprox 95, ticks 4449 and
+  // 4453), Aubury (70, 855 and 859), Cromperty (911540, 26615 and 26619) and Brimstail (923339, 1832 and 1836).
+  if (wizardName === "Wizard Cromperty") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
+  } else if (wizardName === "Brimstail") {
+    pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
+  } else if (wizardName === "Archmage Sedridor") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
+  } else if (wizardName === "Aubury") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
+  }
   if (wizard) {
     wizard.forceChat?.(ESSENCE_TELEPORT_LINE);
     wizard.setPositionToFace?.(at);
@@ -990,7 +1007,6 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
       if (tick < ticks) return;
       releaseTravel(player, token);
       if (land) {
-        // Not in the mine, so the mine-teleport diary tasks (onLanded) don't count.
         land();
         this.stop();
         return;
@@ -1315,6 +1331,21 @@ module.exports = {
   name: "Runecrafting",
   /** Altar loc id -> { runeId, level, xp, essence }: the altars runes are crafted at. */
   altars: () => RUNES_BY_ALTAR_ID ?? new Map(),
+  /**
+   * Rune id -> how its altar behind Mysterious ruins is entered, as handleTalismanOnRuins and handleEnterRuins check it: `ruinsIds` (the
+   * ruins and their cache variants), `outside` (the tile beside the ruins its exit portal returns to), `talismans` (used on the ruins:
+   * its own, or the elemental or catalytic one, as matchesRuins takes them) and `tiaras` (worn, then Enter; likewise).
+   */
+  ruinsEntries: () => new Map((RUINS ?? []).map((ruins) => {
+    const talisman = TALISMANS.get(ruins.talismanId);
+    const shared = (tiara) => ruins.elemental ? (tiara ? ItemIdentifiers.ELEMENTAL_TIARA : ItemIdentifiers.ELEMENTAL_TALISMAN)
+      : (tiara ? ItemIdentifiers.CATALYTIC_TIARA : ItemIdentifiers.CATALYTIC_TALISMAN);
+    return [talisman?.runeId, { name: ruins.name, ruinsIds: [...RUINS_BY_ID].filter(([, r]) => r === ruins).map(([id]) => id),
+      outside: talisman ? { x: talisman.ruinX, y: talisman.ruinY, z: 0 } : null,
+      talismans: [ruins.talismanId, shared(false)], tiaras: [ruins.tiaraId, shared(true)] }];
+  }).filter(([runeId]) => Number.isInteger(runeId))),
+  /** The wizards whose Teleport option takes a player to the Rune Essence mine once Rune Mysteries is done (handleRuneEssenceTeleport). */
+  essenceTeleporters: () => [...RUNE_ESSENCE_TELEPORT_NPCS],
   description: "Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
   register(api) {
     require("../items/JewelleryPlaceholders")(api, [ABYSSAL_BRACELETS]);

@@ -5,6 +5,8 @@
 // returns a message object and throws a readable error when the click is impossible (no such
 // option, an empty slot), naming what is there instead.
 
+const Scene = require("./Scene.PlayerSdk");
+
 /** The inventory widget (149:0) and the widget op of each cache inventory option (Use is op 5). */
 const INVENTORY_GROUP_ID = 149;
 const INVENTORY_WIDGET_OPS = [2, 3, 4, 6, 7];
@@ -70,10 +72,11 @@ function itemIdByName(core, name) {
 
 /** The option's 1-based click type on an NPC, from its current definition for this player (`definition`: the form the client draws). */
 function npcOption(core, npc, option, definition = core.NpcDefinition.forId(npc.typeId ?? npc.id)) {
-  // The option list is the NPC type's (the cache), in the form the client draws for the type id it was shown.
-  const actions = definition?.getActions?.() ?? [];
-  const clickType = actions.findIndex((action) => lower(action) === lower(option)) + 1;
-  if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
+  // The option list is the NPC type's (the cache), in the form the client draws for the type id it was shown, less the options its
+  // enabled-ops byte hides (a downed Colosseum swarm shows no Attack).
+  const shown = (definition?.getActions?.() ?? []).map((action, slot) => (Scene.opShown(npc.enabledOps, slot) ? action : null));
+  const clickType = shown.findIndex((action) => action && lower(action) === lower(option)) + 1;
+  if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${shown.filter(Boolean).join(", ")}`);
   return { type: "npc_option", index: npc.index, clickType };
 }
 
@@ -273,9 +276,17 @@ function closeModal() {
 }
 
 /** The interface group the client shows in its chatbox (what it was sent to mount there), or 0. */
+// The chatbox's modal slot, where a dialogue is mounted (getDialog reads the same one). Other interfaces sit in the chatbox too
+// (Tutorial Island's hint box, 263, at 162:567), and a click on the dialogue must not go to them.
+const CHATBOX_MODAL_UID = (162 << 16) | 568;
+
 function chatboxGroup(p) {
-  for (const [groupId, mount] of clientView().track(p, world()).widgets.mounts) if (mount.targetUid >>> 16 === 162) return groupId;
-  return 0;
+  let any = 0;
+  for (const [groupId, mount] of clientView().track(p, world()).widgets.mounts) {
+    if (mount.targetUid === CHATBOX_MODAL_UID) return groupId;
+    if (!any && mount.targetUid >>> 16 === 162) any = groupId;
+  }
+  return any;
 }
 
 /** "Click here to continue" on the chatbox dialogue shown now. */

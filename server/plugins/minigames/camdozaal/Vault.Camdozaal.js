@@ -151,6 +151,11 @@ function beforeDeathItems({ player }) {
   // This existing event precedes PlayerDeathTask's kept/dropped item snapshot.
   if (runs.has(player)) clearTemporary(player, false);
 }
+/** Ours: a death in the Vault leaves the grave outside its door, where the player went in. */
+function graveOutside(request) {
+  const exit = runs.has(request.player) ? returnTile(request.player) : null;
+  if (exit) request.tile = { x: exit.getX(), y: exit.getY(), z: exit.getZ() };
+}
 function died({ player }) { closeRun(player, false); }
 function recover({ player }) {
   const exit = returnTile(player);
@@ -170,5 +175,6 @@ module.exports = function attach(api) {
   api.onPlayerLogin(recover);
   api.onCustomEvent("player:death-bones", beforeDeathItems);
   api.onCustomEvent("player:died", died);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
 };
 module.exports.inVault = player => runs.has(player);

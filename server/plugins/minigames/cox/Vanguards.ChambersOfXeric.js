@@ -11,7 +11,8 @@
  *   Protection prayers reduce, not stop, the damage.
  * - A difference of more than 40% of their health (33.3% in parties of five or more) makes them
  *   shuffle at once and heal to full. Otherwise they shuffle every 20-36 ticks.
- * - In their shells they can't be hurt; a fatal hit landing in the shell leaves 1 hitpoint.
+ * - In their shells they can't be attacked; damage dealt just before still counts, a fatal hit
+ *   landing in the shell leaving 1 hitpoint.
  *   Shuffling, they drop their targets. Retreating into their shells restores drained stats.
  *   Max hits: melee 3 x 18, ranged and magic 22 (27 and 33 in Challenge Mode).
  * - Strategies: those in the shells' path take 3-6 every few ticks.
@@ -33,6 +34,8 @@
  *   up in their new roles 9-13 ticks later, each a spot along from its own, all clockwise or
  *   all not, wherever the melee one had wandered to; out of balance, they heal to full 4 ticks
  *   in (7431, heal hitsplats).
+ * - A hit on its way as they fall in lands in full on the shell, up to 6 ticks later (843, 3285, 3389,
+ *   930011 and 930012); clicking a shell attacks nothing and pays no XP.
  * - Dying: 7432; gone 3 ticks later with "As the Vanguard is slain by <name>, supplies are
  *   dropped for all."; the others fight on whatever the gap to the dead one (3389).
  * Tiles: the three spots and the exit crystal 30017 are checked for the west version (3389) and
@@ -69,6 +72,15 @@ const STYLE = {
   },
 };
 const ANIM = { RISE: 7428, HEAL: 7431 };
+/**
+ * Wiki (Vanguard, revision 15402259): combat XP +7.5% for the melee form in Normal and +12.5% in
+ * Challenge Mode, +27.5% for the magic form in Normal. Each form is one id in both modes, whose
+ * formula gives 12.5%, 20% and 25% there; the other forms and modes are the formula's
+ * (docs/combat-xp-bonus.md). These are the Wiki's values for a solo raider with maxed combat stats and
+ * hold at every party size, while the forms left to the formula grow with the party (in a Normal raid
+ * scaled to five the melee form gives 7.5% here and 22.5% by the formula).
+ */
+const COMBAT_XP = { [FORM.MELEE]: { normal: 1.075, challenge: 1.125 }, [FORM.MAGIC]: { normal: 1.275 } };
 const SWIRL = { HIGH: 57, LOW: 56, FROM: 0.5 };
 const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP: [9, 13], TRAMPLE: 3 };
 const TOGETHER_TICKS = Math.floor(10 / 0.6);
@@ -147,6 +159,7 @@ class VanguardRoom extends Raid.Room {
       Shared.animate(npc, ANIM.RISE);
       npc.__coxForm = forms[index];
       Monsters.restat(npc, npc.__coxForm, this.raid.scaling);
+      npc.setCombatXpMultiplier(COMBAT_XP[npc.__coxForm]?.[this.raid.challenge ? "challenge" : "normal"] ?? null);
     });
     Shared.later(this.raid, TIMING.RISE, () => {
       for (const npc of this.living()) {
@@ -208,13 +221,9 @@ class VanguardRoom extends Raid.Room {
     });
   }
 
-  /** Shells crush whoever they walk over. */
-  modifyHit(npc, hit) {
-    if (!this.vanguards.includes(npc) || !npc.__coxShell) return;
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage();
-    const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage("The Vanguard is protected by its shell.");
+  /** In its shell; what was on its way when it fell in still counts. */
+  immune(npc) {
+    return this.vanguards.includes(npc) && npc.__coxShell === true;
   }
 
   /** A fatal hit in the shell leaves 1. */
@@ -345,8 +354,17 @@ function vanguardCombat(api) {
   };
 }
 
+/** Nobody attacks a vanguard in its shell. */
+function inItsShell(event) {
+  const target = event.target;
+  if (!target?.__coxShell || !(target.__coxRoom instanceof VanguardRoom) || !event.attacker?.isPlayer?.()) return;
+  event.allow = false;
+  event.attacker.getAsPlayer().sendMessage("The Vanguard is protected by its shell.");
+}
+
 module.exports = function registerCoxVanguards(api) {
   Shared.bind(api);
+  Raid.onRaidArea("canAttack", inItsShell);
   api.registerNpcCombatMethodProvider(Object.values(FORM), vanguardCombat(api));
 };
 

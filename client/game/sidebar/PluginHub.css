@@ -420,3 +420,48 @@ button.rl-plugin-item-name {
     padding: 0;
     border-color: #171717;
 }
+
+/* Configuration > Profiles */
+.rl-profiles section {
+    background: var(--rl-darker-gray);
+    border-left: 3px solid transparent;
+}
+.rl-profiles section[aria-current="true"] { border-color: var(--rl-orange); }
+.rl-profiles header, .rl-profiles footer, .rl-profiles form, .rl-profile-controls {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.rl-profiles button, .rl-profiles input {
+    min-width: 0;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--rl-text);
+    font: var(--rl-font-size) var(--rl-font);
+}
+.rl-profiles button { cursor: pointer; min-height: 30px; }
+.rl-profiles button:hover:enabled { background: var(--rl-hover); }
+.rl-profiles button:disabled { opacity: .4; cursor: default; }
+.rl-profiles :focus-visible { outline: 1px solid var(--rl-orange); outline-offset: -1px; }
+.rl-profiles .rl-profile-name {
+    flex: 1;
+    padding: 9px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.rl-profiles footer { justify-content: space-evenly; padding: 2px 3px 5px; }
+.rl-profiles img { width: 16px; height: 16px; vertical-align: middle; }
+.rl-profiles form input { flex: 1; background: var(--rl-dark-gray); }
+.rl-profile-controls { margin-top: 6px; gap: 6px; }
+.rl-profile-controls button { flex: 1; background: var(--rl-darker-gray); white-space: nowrap; }
+.rl-profile-controls img { width: 12px; height: 12px; margin-right: 4px; }
+.rl-profiles p { margin: 6px 0; color: var(--rl-light-gray); line-height: 1.2; }
+.rl-profiles [role="alert"], .rl-profiles [role="status"] { color: var(--rl-orange); }
+
+.rl-world-lock { display: inline-grid; place-items: center; width: 25px; color: var(--rl-orange); }
+.rl-profiles h3 { margin: 5px 0 0; font: 16px var(--rl-font-bold); color: var(--rl-light-gray); }
+.rl-profiles .rl-world-profile { padding: 9px 6px; border-color: var(--rl-orange); overflow-wrap: anywhere; }
+.rl-world-profile header { color: var(--rl-orange); }
+.rl-world-profile > div { padding: 5px 0 0 28px; }
+.rl-hub footer .rl-hub-action[data-required="true"] { background: transparent; color: var(--rl-orange); opacity: 1; cursor: default; }

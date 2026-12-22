@@ -326,7 +326,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     player.getInventory().getAmount(itemId) >= amount;
 
   const owned = (player, itemId) => held(player, itemId)
-    || (player.getBanks?.() ?? []).some((bank) => bank.getAmount(itemId) > 0);
+    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount(itemId) ?? 0) > 0);
 
   function skillLevel(player, skill) {
     return Number(player.getSkillManager().getCurrentLevel(skill)) || 0;

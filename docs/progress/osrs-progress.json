@@ -20860,7 +20860,7 @@
             "No plugin exists yet; item-delivery then dungeon/boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Olaf's Quest' page in npc-dialogues.json carries 20 variants ('talking-to-olaf-if-the-fremennik-trials-has-not-been-completed'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The start selector must branch on The Fremennik Trials completion ('...has-not-been-completed' vs '...has-been-completed').",
-            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Verified by server/tests/quest-items-no-room.test.cjs."
+            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Verified by server/tests/quest-items-no-room.test.cjs."
           ],
           "taskDetails": [
             {
@@ -33637,8 +33637,7 @@
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
             "Main 3b61a15a8 (6 November 2026): #2602 Answer the multilocs the map places in three quests. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4269 Fix Larry's boat routes to Weiss and the Iceberg. #3279 fix: quest rocks and rubble take any pickaxe Mining would use.",
-            "2026-11-24, main 74609edfe: With the fire out, Mother prays Protect from Magic (https://github.com/RSPSApp/tsps/pull/5802); saw steps accept Amy's and the crystal saw (https://github.com/RSPSApp/tsps/pull/5805); the post-quest basalt teleports work (stony basalt to Troll Stronghold, icy basalt to Weiss) (https://github.com/RSPSApp/tsps/pull/5389, https://github.com/RSPSApp/tsps/pull/5288) and the Weiss salt mine is minable without the gem table (https://github.com/RSPSApp/tsps/pull/5282, https://github.com/RSPSApp/tsps/pull/5789). Verified by server/tests/mfwma-mother-protect-from-magic.test.cjs, server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-22, fix/quest-items-no-room: the Apothecary's potion lands under the player when the inventory has no room. Verified by server/tests/quest-items-no-room.test.cjs."
+            "2026-11-24, main 74609edfe: With the fire out, Mother prays Protect from Magic (https://github.com/RSPSApp/tsps/pull/5802); saw steps accept Amy's and the crystal saw (https://github.com/RSPSApp/tsps/pull/5805); the post-quest basalt teleports work (stony basalt to Troll Stronghold, icy basalt to Weiss) (https://github.com/RSPSApp/tsps/pull/5389, https://github.com/RSPSApp/tsps/pull/5288) and the Weiss salt mine is minable without the gem table (https://github.com/RSPSApp/tsps/pull/5282, https://github.com/RSPSApp/tsps/pull/5789). Verified by server/tests/mfwma-mother-protect-from-magic.test.cjs, server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

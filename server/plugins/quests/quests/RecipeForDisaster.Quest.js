@@ -3049,6 +3049,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function holdDwarfTabs(event) {
     if (DWARF_HELD_TABS.has(event?.packet?.groupId) && event.packet.buttonNum !== EXAMINE_OP && DWARF_HELD.has(event.player)) event.handled = true;
   }
+  /** Ours: no teleport starts in his scenes, wherever it was clicked (the Grouping tab's, say). */
+  function keepAtDwarfTable(event) {
+    if (event?.player && DWARF_HELD.has(event.player)) event.allow = false;
+  }
 
   function dwarfIngredients() {
     return [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG, ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
@@ -5541,6 +5545,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("skill-level-up:hold", holdRescueLevelUps);
   api.onCustomEvent("interface:close", keepDwarfScene);
   api.onCustomEvent("player:widget-action", holdDwarfTabs);
+  api.onCustomEvent("teleport:can-start", keepAtDwarfTable);
   api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });

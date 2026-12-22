@@ -580,6 +580,12 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     };
     assert.deepEqual([[387, 1], [218, 1], [149, 7], [149, 10], [160, 1]].map(clickTab), [true, true, true, false, false],
       'worn items stay on (tick 1017), no spell and no Drop; Examine works');
+    const mayTeleport = () => {
+      const teleport = { player: p, allow: null };
+      custom(h, 'teleport:can-start').forEach(handler => handler(teleport));
+      return teleport.allow;
+    };
+    assert.equal(mayTeleport(), false, 'no teleport, from the Grouping tab or anywhere');
     for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
     assertLatestVarbit(p, 1890, 1, 'still standing behind the black screen');
     core.TaskManager.process();
@@ -589,6 +595,7 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
     assert.ok(p.messages.includes('Rohak the dwarf looks very drunk.'));
     assert.deepEqual(stall, ['hold', 9, 'release']);
+    assert.equal(mayTeleport(), null, 'free to go once the scene is over');
 
     // rsprox 3250 ticks 7266-7278: the reach (827, sound 1014) on the pickup tick, the cake taken a tick later. Bare
     // hands then juggle it for 11 ticks, held in place, and are burnt for 2 above 3 Hitpoints; it drops on the tile

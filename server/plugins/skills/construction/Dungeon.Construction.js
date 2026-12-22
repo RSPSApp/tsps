@@ -422,7 +422,7 @@ function takeTreasure(player, house, open) {
     if (coins <= 0) return player.getInventory().full(), true;
     treasure.coins -= coins;
     player.getInventory().adds(COINS, coins);
-    House.saveHouse(house);
+    House.saveHouse(house, player);
     player.sendMessage(`In the chest you find ${coins.toLocaleString("en-US")} coins!`);
   }
   player.performAnimation(new Animation(CHEST_SEQ));

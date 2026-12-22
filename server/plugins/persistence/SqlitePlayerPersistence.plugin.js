@@ -310,6 +310,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
 
   /** Every save is made before any is sent, and they go as one message: all of them are stored or none. */
   saveTogether(players, reason = "save") {
+    this.saveJoinedFirst(players);
     const saves = players
       .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
       .map((player) => {

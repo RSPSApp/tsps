@@ -398,8 +398,10 @@ function end(session, loser) {
     player.sendMessage(loser ? player === loser ? "You lost the duel!" : "You won the duel!" : "Duel declined.");
     menuState.delete(player);
     updateMenu({ player });
-    pluginApi.emitCustomEvent("persistence:save", { player, reason: "duel-settlement" });
   }
+  // Without a loser each has only their own stake back.
+  const saves = loser ? [{ players: session.players }] : session.players.map(player => ({ player }));
+  for (const save of saves) pluginApi.emitCustomEvent("persistence:save", { ...save, reason: "duel-settlement" });
 }
 /** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
 function savedStake({ player, items }) {

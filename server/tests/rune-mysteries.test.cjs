@@ -284,6 +284,34 @@ test('the post-quest menus match the captures, and each question sets its flag',
   assert.equal(f.said('My pleasure.'), 1);
 });
 
+test('Sedridor is asked about an odd gem only while an elemental gem is carried, and is shown the first of them', async (t) => {
+  const { ItemStatementDialogue } = require('../dist/game/model/dialogues/entries/impl/ItemStatementDialogue');
+  const shown = [];
+  const send = ItemStatementDialogue.prototype.send;
+  t.mock.method(ItemStatementDialogue.prototype, 'send', function (player) {
+    shown.push([this.itemId, this.text]);
+    return send.call(this, player);
+  });
+  const I = core.ItemIdentifiers;
+  const ODD_GEM = 'I found this rather odd gem in my travels.';
+  for (const [carried, first] of [
+    [[I.EARTH_EMERALD], I.EARTH_EMERALD],
+    [[I.EARTH_EMERALD, I.FIRE_RUBY, I.WATER_SAPPHIRE], I.WATER_SAPPHIRE],
+    [[I.FIRE_RUBY, I.AIR_DIAMOND], I.AIR_DIAMOND],
+  ]) {
+    const f = harness(t);
+    f.setStage(6);
+    await f.talk(SEDRIDOR);
+    assert.equal((await f.menu()).includes(ODD_GEM), false, 'no gem, no option');
+    for (const id of carried) f.player.getInventory().add(new core.Item(id, 1), true);
+    shown.length = 0;
+    await f.converse(SEDRIDOR, ODD_GEM);
+    assert.deepEqual(shown, [[first, 'You show Archmage Sedridor the gem.']]);
+    assert.equal(f.said('Maybe there are any other gems out there'), 1, 'and he goes on to the end');
+    for (const id of carried) assert.equal(f.has(id), 1, 'the gem stays with the player');
+  }
+});
+
 test('before the quest, a wizard refuses the teleport in live\'s words', async (t) => {
   const f = harness(t);
   // Wizard Cromperty's Teleport, as rsprox 105650 and 105652 click it.

@@ -7259,7 +7259,8 @@
             "Archmage Sedridor (5034) and Aubury (2886) legacy cache ids are handled alongside the generated enum ids.",
             "Unlocking Runecrafting is the post-quest reward; the Rune Essence mine teleport is wired through the quest plugin.",
             "Main 82657e165: #1550 Sedridor's follow-up menu stays open on completion.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3522 Grant Rune Mysteries completion Runecraft experience."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3522 Grant Rune Mysteries completion Runecraft experience.",
+            "2026-12-22, branch fix/sedridor-elemental-gem-option: after the quest Archmage Sedridor offers \"I found this rather odd gem in my travels.\" only while the player carries an air diamond, water sapphire, fire ruby or earth emerald (Transcript:Archmage Sedridor); since the full dialogue re-fetch (https://github.com/RSPSApp/tsps/pull/9013) everyone got it. Asking now shows the gem in an item box and plays his whole answer. Verified by server/tests/rune-mysteries.test.cjs. No recording shows the gem talk. Statuses unchanged."
           ],
           "taskDetails": [
             {

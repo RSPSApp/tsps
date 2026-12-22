@@ -34,6 +34,10 @@ and 105652 (the teleport refused before the quest). These are not on rsprox.net.
   for the scroll and opens the menu when the scroll is closed (105488 tick 825, 105577 tick 1119).
 - **fixed** After completion Sedridor offered "I have news on Persten." and "How are things at the
   Temple of the Eye?" to everyone.
+- **fixed** After completion Sedridor offered "I found this rather odd gem in my travels." to everyone. It
+  needs an air diamond, water sapphire, fire ruby or earth emerald in the inventory
+  (Transcript:Archmage Sedridor). Asking about one now shows it in an item box and plays the rest of his
+  answer, which stopped at "please give it to me." because the import has no box there.
 - **fixed** After the old Wizards' Tower story the menu offered the story again instead of live's
   teleport, who else knows it and "Thanks for the information." (105338 tick 3645).
 - **fixed** A wizard's dialogue teleport chanted twice and took two ticks longer than live, and the

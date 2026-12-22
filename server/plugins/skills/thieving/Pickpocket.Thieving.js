@@ -78,13 +78,20 @@ const POUCH_COINS = new Map(TARGETS.filter((t) => t.coinPouch).map((t) => [t.coi
 const caughtAt = new WeakMap();
 // The newest admitted attempt owns interaction cleanup and any requested repeat.
 const latestAttempt = new WeakMap();
-/** The attempt whose click marker speaks for each player, until its repeat is decided. */
+/** Each player's newest attempt, with its click marker or, once it asked for another go, the repeat waiting to start. */
 const marked = new WeakMap();
 
-/** A refused Pickpocket click on the same NPC (a double click) is no reason to end a chain: mark the attempt again. */
+/**
+ * A refused Pickpocket click on the same NPC (a double click) is no reason to end a chain, though the click cancelled
+ * the player's keyed tasks: mark the attempt again, or send its waiting repeat again. rsprox 1104 (Larcenist), ticks
+ * 13967 and 34163: a click on the tick an attempt succeeds, and the next attempt still comes a tick later.
+ */
 function remark(player, npc) {
   const attempt = marked.get(player);
-  if (attempt?.npc === npc && !attempt.unclicked.isRunning()) attempt.mark();
+  if (attempt?.npc !== npc) return;
+  if (attempt.repeat) {
+    if (!attempt.repeat.isRunning()) attempt.goAgain();
+  } else if (!attempt.unclicked.isRunning()) attempt.mark();
 }
 const CAUGHT_HOLD_TICKS = 3;
 /** The `catcher` NPCs walking towards a player, each to its approach task: one catch at a time. */
@@ -688,6 +695,12 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     core.TaskManager.submit(this.unclicked);
   }
 
+  /** The next attempt, a tick later; keyed to the player, so any click cancels it. */
+  goAgain() {
+    this.repeat = new core.CountdownTask(this.player.getIndex(), 1, () => pickpocketAgain(this.event));
+    core.TaskManager.submit(this.repeat);
+  }
+
   /** Ends the attempt with `show`'s refusal, and the player stops tracking the NPC. */
   refuse(show) {
     const { player, npc } = this;
@@ -740,7 +753,7 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     // while the player still tracks this NPC, since a click between the attempt and this outcome (a Walk) has
     // already cleared that, and this task, not keyed to the player, still resolves.
     if (done.again && this.unclicked.isRunning() && player.getInteractingMobile?.() === npc) {
-      core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+      this.goAgain();
       return;
     }
     // Not for a `catcher`: one still walking up never reports back, so its blocked strike ends the chain.
@@ -748,7 +761,7 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
       caught.afterStrike = (stunned) => {
         if (!this.unclicked.isRunning() || player.getInteractingMobile?.() !== npc) return;
         if (stunned) player.setMobileInteraction(null);
-        else core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+        else this.goAgain();
         this.unclicked.stop();
       };
       return;

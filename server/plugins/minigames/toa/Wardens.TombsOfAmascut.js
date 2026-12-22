@@ -1367,13 +1367,14 @@ class WardensRoom extends WardenRoomBase {
     });
   }
 
+  /** A hit in the wrong style, or on the kneeling Warden, does nothing from its roll. */
+  movingImmune(combatType) {
+    return this.down || combatType !== this.wantedStyle();
+  }
+
   /** Only the Warden's current form's style breaks its shield; the kneeling Warden takes no direct hits. */
   filterMovingHit(hit) {
-    if (this.down) {
-      zeroHit(hit);
-      return;
-    }
-    if (hit.getCombatType?.() !== this.wantedStyle()) {
+    if (this.down || hit.getBlockedDamage() !== undefined) {
       zeroHit(hit);
       return;
     }
@@ -2467,6 +2468,11 @@ function talkToWardensOsmumten({ player, npc }) {
   return true;
 }
 
+function wardenImmune(event) {
+  const room = wardensRoom(event.npc);
+  if (room && event.npc === room.moving && room.movingImmune(event.combatType)) event.immune = true;
+}
+
 function filterWardenDamage(event) {
   const npc = event.npc;
   const first = wardensRoom(npc);
@@ -2571,6 +2577,9 @@ module.exports = function registerWardens(api) {
   Raid.registerRoom("WARDENS_P1", WardensRoom);
   Raid.registerRoom("WARDENS_P3", WardensFinalRoom);
   api.onNpcInteraction("Osmumten", { Begin: beginWardens, "Talk-to": talkToWardensOsmumten });
+  const N = Shared.core().NpcIdentifiers;
+  api.onNpcImmune([N.ELIDINIS_WARDEN_3, N.ELIDINIS_WARDEN_4, N.ELIDINIS_WARDEN_5,
+    N.TUMEKENS_WARDEN_3, N.TUMEKENS_WARDEN_4, N.TUMEKENS_WARDEN_5], wardenImmune);
   api.onNpcHitModify(filterWardenDamage);
   api.onCombatHitRoll(wardenHitRolls);
   api.onNpcBeforeDeath(wardenDowned);

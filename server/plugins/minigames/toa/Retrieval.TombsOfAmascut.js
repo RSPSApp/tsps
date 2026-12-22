@@ -55,7 +55,7 @@ function storeLost(player) {
   Shared.api().emitCustomEvent("window-items:hold", { player });
   const beside = besideInventory(player);
   const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player),
-    PlayerDeathTask.protectsCosmetics(player, null), beside);
+    PlayerDeathTask.protectsCosmetics(player, null), beside, null);
   const lost = [];
   for (const container of [player.getInventory(), player.getEquipment()]) {
     const items = container.getItems();

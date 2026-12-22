@@ -76,7 +76,7 @@ function bite(player, crab) {
 
 test("a player's rolled hit on a crab is a 0: its colour changes, with no XP, points or hitpoints lost", (t) => {
   const { player, raid, room, crab } = crabRoom(t);
-  room.pointsCap = 1000; // as if the room still had combat points to give
+  room.pointsCap = 1000; // gives the room combat points
   const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
   const hitpoints = crab.getHitpoints();
   for (const [style, colour] of [["melee", 7577], ["ranged", 7578]]) {
@@ -106,5 +106,36 @@ test("recoil, Vengeance and other direct damage leave a crab's hitpoints alone",
     land(crab);
     assert.equal(crab.getHitpoints(), hitpoints, name);
     assert.equal(crab.getCombat().getHitQueue().getLastAppliedHit().getDamage(), 0, `${name}: lands as a 0`);
+  }
+});
+
+test("a thrall's attack colours the crab: zombified red, skeletal green, ghostly blue, and does no damage", (t) => {
+  const { player, crab } = crabRoom(t);
+  const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const hitpoints = crab.getHitpoints();
+  // Lesser, superior and greater of each kind.
+  for (const [first, distance, colour] of [[10884, 1, 7577], [10881, 6, 7578], [10878, 6, 7579]]) {
+    for (let id = first; id < first + 3; id++) {
+      ArceuusThralls.summon(player, id, 0, 3, distance);
+      const thrall = core.World.getAddNPCQueue().pop();
+      assert.equal(thrall.getId(), id);
+      thrall.setLocation(crab.getLocation().clone());
+      thrall.setRegistered(true);
+      // It joins in on what its owner is hitting: a style of another colour.
+      const owner = colour === 7577 ? "ranged" : "melee";
+      core.CombatFactory.addPendingHit(new core.PendingHit(player, crab, Shared.styleMethod(owner), { damage: 1, delay: 0, rollAccuracy: false }));
+      land(crab);
+      assert.equal(crab.getNpcTransformationId(), colour === 7577 ? 7578 : 7577, "the owner's colour");
+      for (let tick = 0; tick < 6; tick++) {
+        core.World.processCycle++;
+        TaskManager.process();
+      }
+      assert.equal(crab.getNpcTransformationId(), colour, `thrall ${id}`);
+      land(crab);
+      assert.equal(crab.getHitpoints(), hitpoints);
+      thrall.setRegistered(false);
+    }
   }
 });

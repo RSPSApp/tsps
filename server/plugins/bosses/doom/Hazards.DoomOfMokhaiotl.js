@@ -376,7 +376,7 @@ class HazardSet {
         return;
       }
       // Capture: a bonus hitsplat (17).
-      Shared.damage(boss, Shared.random(...LARVA.bossDamage), "RED", Shared.SPLAT.BONUS);
+      this.run.achievements.grubBlast(Shared.damage(boss, Shared.random(...LARVA.bossDamage), "RED", Shared.SPLAT.BONUS));
       this.run.acid.spray();
       return;
     }
@@ -560,7 +560,7 @@ class HazardSet {
     // Capture: a step every 2 ticks (delves 1-2) is a crawl, so it slides; every tick it walks.
     shield.setCrawling?.(this.run.delve.shieldWalk >= 2);
     shield.performAnimation(new Animation(EARTH.shieldSpawn));
-    this.shield = { npc: shield, destination, movedAt: this.run.ticks, spawnedAt: this.run.ticks };
+    this.shield = { npc: shield, destination, movedAt: this.run.ticks, spawnedAt: this.run.ticks, splatsCleared: 0 };
     const rest = [...this.earth];
     this.earth.clear();
     for (const other of rest) other.performAnimation(new Animation(EARTH.death));
@@ -574,7 +574,7 @@ class HazardSet {
     const centre = npc.getLocation().transform(1, 1);
     const { destination } = shield;
     // Wiki: its centre tile clears acid blood as it goes.
-    this.run.acid.clearAt(centre.getX(), centre.getY());
+    if (this.run.acid.clearAt(centre.getX(), centre.getY())) this.run.achievements.splatCleared(++shield.splatsCleared);
     if (centre.getX() === destination.x && centre.getY() === destination.y) {
       this.removeShield();
       return;

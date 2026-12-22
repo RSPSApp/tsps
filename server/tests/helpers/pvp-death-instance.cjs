@@ -54,9 +54,10 @@ function enter(t, at, profile = "main") {
   const { player } = connection;
   player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   PM.emitCustomEvent("gravestones:met-death", { player });
+  // Skipping Tutorial Island can move a new account to Lumbridge.
+  PM.emitCustomEvent("account:skip-onboarding", { player });
   player.moveTo(new core.Location(...at));
   player.needsPlacement = false;
-  PM.emitCustomEvent("account:skip-onboarding", { player });
   player.getPacketSender().sendInterfaceRemoval(); // the character creator, which holds a new player still
   player.getInventory().resetItems();
   player.getEquipment().resetItems();

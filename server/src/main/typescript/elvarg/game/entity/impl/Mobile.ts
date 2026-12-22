@@ -842,7 +842,7 @@ export abstract class Mobile extends Entity {
             hit.setDamage(0);
             return hit;
         }
-        if (this.isNpc() && this.getAsNpc().isTakingNoDamage?.()) {
+        if (this.isNpc() && this.getAsNpc().isTakingNoDamage?.() && !hit.isCounted?.()) {
             hit.setDamage(0);
             return hit;
         }

@@ -16,6 +16,13 @@ const COLOURS = [
   [6182, 3993, 2234, [2596, 3359], 283],
 ];
 const FEED = 279, PROD = 278, JACKET = 284, TROUSERS = 285, COINS = 995, POISON = 273;
+/** The chathead animations of 1003243 t184-t201, t204-t206, t241-t247 and t1298-t1300, in order. */
+const HEADS = {
+  start: [588, 610, 554, 578, 578, 611, 577, 590, 590, 588, 570, 590, 554, 590, 591, 588, 612],
+  again: [613, 610, 588],
+  suit: [589, 590, 590, 588, 588],
+  reward: [555, 588, 590],
+};
 const OPEN_GRASS = [2590, 3369]; // open for 6 tiles each way
 const HALGRIVE = 8765, ORBON = 3984, BRUMTY = 3985;
 let core;
@@ -147,6 +154,24 @@ test('Halgrive: only a player who has finished Biohazard doubts the plague (1002
   const doubt = said.indexOf("PLAYER: Are you sure it's the plague?");
   assert.ok(doubt > 0);
   assert.ok(said[doubt + 1].includes("Well the mourners seemed convinced and they're the experts."));
+});
+
+test('Every head in the start, suit and reward conversations plays its recorded animation', async (t) => {
+  const f = actor(t, { ...bare, items: [], suit: false });
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (component, animation, ...rest) => {
+    heads.push(animation?.getId?.() ?? animation);
+    return animate(component, animation, ...rest);
+  };
+  const talk = async (npcId, picks) => { heads.length = 0; await talkTo(f, npcId, picks); return [...heads]; };
+  assert.deepEqual(await talk(HALGRIVE, ["What's wrong?", 'Yes.']), HEADS.start);
+  assert.deepEqual(await talk(HALGRIVE), HEADS.again);
+  inventory(f).adds(COINS, 100);
+  assert.deepEqual(await talk(ORBON, ["Okay, I'll take it."]), HEADS.suit);
+  f.player.setAttribute(DISPOSAL, disposal(BURNT, BURNT, BURNT, BURNT));
+  assert.deepEqual(await talk(HALGRIVE), HEADS.reward);
 });
 
 test('Halgrive: lost feed is replaced, held feed is not', async (t) => {

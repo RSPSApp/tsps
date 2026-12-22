@@ -189,8 +189,8 @@ function carriedLog(inventory) {
   return null;
 }
 
-function rollPeacefulReward(random = Math.random) {
-  if (Math.floor(random() * PEACEFUL_SPIRIT_RARE_CHANCE) === 0) {
+function rollPeacefulReward(random = Math.random, rareMultiplier = 1) {
+  if (random() * PEACEFUL_SPIRIT_RARE_CHANCE < rareMultiplier) {
     return { id: 11335, amount: 1 }; // Dragon full helm, 1/256 pre-roll
   }
 
@@ -234,7 +234,12 @@ function burialBonus(request) {
 }
 
 function rewardPeacefulSpirit(player, location, random = Math.random) {
-  const reward = rollPeacefulReward(random);
+  // "drops:chance" { player, source, rules }: a league's boosted drops on the helm's pre-roll.
+  const rules = [];
+  api.emitCustomEvent("drops:chance", { player, source: "Chewed bones", rules });
+  const helm = itemName(11335);
+  const boost = rules.reduce((value, rule) => (rule.pattern.test(helm) ? value * rule.multiplier : value), 1);
+  const reward = rollPeacefulReward(random, boost);
   core.ItemOnGroundManager.registerNonGlobals(
     player,
     new core.Item(reward.id, reward.amount),

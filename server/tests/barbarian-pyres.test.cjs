@@ -368,3 +368,9 @@ test("later pyre stages do not animate a departed builder or replace a newer ani
     assert.equal(T.pyres.size, 0);
   }
 });
+
+test("a boost on the dragon full helm widens its pre-roll (drops:chance \"Chewed bones\")", () => {
+  const draws = (first) => { let n = 0; return () => (n++ === 0 ? first : 0); };
+  assert.notEqual(T.rollPeacefulReward(draws(2 / 256)).id, 11335);
+  assert.equal(T.rollPeacefulReward(draws(2 / 256), 5).id, 11335);
+});

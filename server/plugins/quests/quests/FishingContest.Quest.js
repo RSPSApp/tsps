@@ -32,6 +32,10 @@ module.exports = function registerFishingContestQuest(api) {
 
   const PAGE = "Fishing Contest";
   const VARP_FISHING_CONTEST = 11;
+  const COMPLETION_SCROLL = 153;
+  const COMPLETION_CHATBOX = 983;
+  const FINISH_CLOSE = (COMPLETION_CHATBOX << 16) | 14;
+  const finishingDialogues = new WeakMap();
 
   const STAGE_STARTED = 1;
   const STAGE_COMPETING = 2;
@@ -318,8 +322,28 @@ module.exports = function registerFishingContestQuest(api) {
   // Normal world 309, rev 243, 8fc558e67cb544009dd0cb5b1fbbb1ec t2761–2787.
   // Talk-to has a shorter coin box than Pay and charges only after "Marvelous!".
   const TALK_FEE = "fishing-contest:talk-fee";
+  const STRANGER_CHATHEAD = 6185;
+  const SPOT_CHANGE_TICKS = 9;
   const WILLOW_BOX = "fishing-contest:willow";
   const STASH_GARLIC = "fishing-contest:stash-garlic";
+  // Rev 243 680ffe9f t3280–3289 and t3293–3302. Garlic after payment
+  // joins at the Stranger's line (8fc558e6 t2812–2826). Keep the ordinary
+  // willow confirmation separate from the two pauses on the garlic route.
+  function timePipeAssignment(event) {
+    const { player, npcId, step } = event;
+    if (npcId !== BONZO_NPC_ID || !step?.spotChange || !garlicPlaced(player)) return;
+    const stage = quest.getStage(player);
+    if (stage !== STAGE_COMPETING && stage !== STAGE_GARLIC) return;
+    if (step.spotChange === "stranger") {
+      event.speakerId = STRANGER_CHATHEAD;
+      event.pauseTicks = SPOT_CHANGE_TICKS;
+    } else if (step.spotChange === "instructions") {
+      event.pauseTicks = SPOT_CHANGE_TICKS;
+    } else if (step.spotChange === "pipes" && stage === STAGE_COMPETING) {
+      quest.setStage(player, STAGE_GARLIC);
+    }
+  }
+
   function handleBonzoChoice(event) {
     if (event.npcId !== BONZO_NPC_ID || !/enter the competition/i.test(event.option ?? "")) return;
     const variants = loadTranscripts(api)[PAGE].variants;
@@ -370,7 +394,20 @@ module.exports = function registerFishingContestQuest(api) {
   function enterContestBranch(steps) {
     const choice = (steps ?? []).find((step) => step.type === "choice");
     const option = choice?.options?.find((option) => /enter the competition/i.test(option.text));
-    return option?.steps ?? steps;
+    // Mark only the instructions and the two lines in the garlic branch.
+    // Never mutate the shared transcript or depend on the wording of a line.
+    const branch = option?.steps ?? steps;
+    const move = branch.findIndex(step => step.steps?.some(child => child.id === MOVE_SPOT_ACTION_ID));
+    if (move < 0) return branch;
+    return branch.map((step, index) => {
+      if (index === move - 1 && step.speaker === "Bonzo") return { ...step, spotChange: "instructions" };
+      if (index !== move) return step;
+      return { ...step, steps: step.steps.map(line => {
+        if (line.speaker === "Sinister Stranger") return { ...line, spotChange: "stranger" };
+        if (line.speaker === "Bonzo") return { ...line, spotChange: "pipes" };
+        return line;
+      }) };
+    });
   }
 
   function paidEntrySteps(steps) {
@@ -475,8 +512,7 @@ module.exports = function registerFishingContestQuest(api) {
       // uses chathead 6185 for the Stranger, separate from the map NPCs.
       const entry = loadTranscripts(api)[PAGE].variants["the-contest-speaking-to-bonzo"];
       const move = enterContestBranch(entry).find(step => step.steps?.some(child => child.id === MOVE_SPOT_ACTION_ID));
-      event.steps = move?.steps.map(step => step.speaker === "Sinister Stranger"
-        ? { ...step, speaker_ids: [6185] } : step);
+      event.steps = move?.steps;
       return;
     }
     if (npcId === BONZO_NPC_ID && stepId === REGULAR_FISH_HANDOVER_ID) {
@@ -495,7 +531,6 @@ module.exports = function registerFishingContestQuest(api) {
         return;
       }
       event.steps = [{ ...event.step, type: "message" }];
-      if (quest.getStage(player) < STAGE_GARLIC) quest.setStage(player, STAGE_GARLIC);
       return;
     }
     // Normal rev 243, 4562c610668e49d4937365bd039b972d t920-937 and
@@ -558,9 +593,24 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     if (DwarfHandlerIds.has(npcId) && stepId === COMPLETE_ACTION_ID) {
-      if (quest.isComplete(player)) return;
-      if (has(player, FISHING_TROPHY_ITEM_ID)) player.getInventory().deleteNumber(FISHING_TROPHY_ITEM_ID, 1);
-      quest.complete(player);
+      event.handled = true;
+      if (!player.isRegistered() || player.getHitpoints() <= 0 ||
+          quest.getStage(player) !== STAGE_WON || !has(player, FISHING_TROPHY_ITEM_ID)) {
+        event.end = true;
+        return;
+      }
+      // The transcript runner installs an idle entry for wait(). Release it so
+      // QuestRuntime can open the scroll now instead of waiting for chat to end.
+      event.wait = (resume) => {
+        player.getDialogueManager().reset();
+        player.getInventory().deleteNumber(FISHING_TROPHY_ITEM_ID, 1);
+        quest.complete(player);
+        const sender = player.getPacketSender();
+        sender.sendChatboxInterface(COMPLETION_CHATBOX);
+        sender.sendString(PAGE, (COMPLETION_CHATBOX << 16) | 2);
+        sender.sendInterfaceFlagsRange(FINISH_CLOSE, -1, -1, 1 << 1);
+        finishingDialogues.set(player, resume);
+      };
     }
   }
 
@@ -1048,6 +1098,30 @@ module.exports = function registerFishingContestQuest(api) {
     startTranscript(api, player, event.npcId, PAGE, "starting-out-speaking-to-vestri-or-austri-to-start-the-quest");
   }
 
+  // Rev 243 4562c610 t1003–1005 and 3c2b27ed t5335–5367. Both close
+  // buttons dismiss the scroll, even when the client sends IF_CLOSE first.
+  function finishScrollClosed({ player, interfaceId }) {
+    if (interfaceId !== COMPLETION_SCROLL) return;
+    const resume = finishingDialogues.get(player);
+    if (!resume) return;
+    player.getPacketSender().afterInterfaceRemoval(() => {
+      if (finishingDialogues.get(player) !== resume) return;
+      finishingDialogues.delete(player);
+      if (player.isRegistered() && player.getHitpoints() > 0 && !player.isTeleportingReturn() &&
+          player.getInterfaceId() < 0 && quest.isComplete(player)) resume();
+    });
+  }
+
+  function closeFinishBox({ player }) {
+    if (finishingDialogues.has(player) && player.getInterfaceId() === COMPLETION_SCROLL) {
+      player.getPacketSender().sendInterfaceRemoval();
+    }
+  }
+
+  function interruptFinish({ player }) {
+    finishingDialogues.delete(player);
+  }
+
   function handleLogin({ player }) {
     refreshQuestList(player);
   }
@@ -1063,12 +1137,20 @@ module.exports = function registerFishingContestQuest(api) {
     // The trophy is handed to the dwarves, not kept: show it on the scroll (scrollItemId)
     // instead of letting complete() grant another one.
     scrollItemId: FISHING_TROPHY_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     otherRewards: ["Access to the White Wolf Mountain tunnel"],
+    rewardText: ["1 Quest Point", "2,437 Fishing XP", "Access to the White Wolf", "Mountain Tunnel"],
     buildJournal,
     onReward: grantReward,
   });
 
   api.onPlayerLogout(cancelCast);
+  api.onPlayerLogout(interruptFinish);
+  api.onCustomEvent("player:world-input", interruptFinish);
+  api.onCustomEvent("interface:closed", finishScrollClosed);
+  api.onInterfaceActionButton([FINISH_CLOSE], closeFinishBox);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.persistAttribute(GARLIC_ATTRIBUTE);
@@ -1077,6 +1159,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handlePassMessage);
   api.onCustomEvent("npc-dialogue:action", handleGrandpaPurchase);
+  api.onCustomEvent("npc-dialogue:line", timePipeAssignment);
   api.onCustomEvent("npc-dialogue:choice", handleBonzoChoice);
   api.onCustomEvent("npc-dialogue:choice", handleDwarfChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);

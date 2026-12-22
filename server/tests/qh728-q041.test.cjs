@@ -402,7 +402,7 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   // Vestri finishes the quest and consumes the trophy.
   h.npcInteraction('Vestri', N.VESTRI);
   assert.equal(h.transcripts.at(-1).variant, 'returning-to-vestri-or-austri');
-  h.action(N.VESTRI, 'VGuVO2', { kind: 'action', text: 'Congratulations! Quest complete!' });
+  h.action(N.VESTRI, 'VGuVO2', { kind: 'action', text: 'Congratulations! Quest complete!' }).wait(() => {});
   assert.equal(h.stage(), S.COMPLETE);
   assert.equal(h.quest.isComplete(h.player), true);
   assert.equal(h.items.get(I.FISHING_TROPHY), undefined);
@@ -716,11 +716,15 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   console.error = (...args) => { errors.push(args.map(String).join(' ')); return oldError.apply(console, args); };
   // Earlier route tests deliberately replace this; the native case needs the actual transcript runner.
   runtime.startTranscript = originalStartTranscript;
+  // Unit fixtures registered the singleton's widget handlers on a stub API.
+  // Boot a fresh runtime so the real scroll close button is wired too.
+  delete require.cache[require.resolve('../plugins/quests/QuestRuntime')];
+  const nativeRuntime = require('../plugins/quests/QuestRuntime');
   PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   const { World, Location, Item, NPC, Skill, ItemIdentifiers: I, NpcIdentifiers: N } = core;
   core.RegionManager.init(); core.RegionManager.loadMapFiles(2637, 3445);
   PluginManager.emitServerStartup({}); started = true;
-  const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === 'fishing_contest').at(-1);
+  const quest = nativeRuntime.getRegisteredQuests().filter((entry) => entry.key === 'fishing_contest').at(-1);
   assert.ok(quest, 'real plugin registers the quest');
   const channel = () => ({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
@@ -910,6 +914,27 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     await drive(p);
     assert.equal(inv.getAmount(I.COINS), 5);
   });
+  // 680ffe9f t3280–3289 and t3293–3302, 3c2b27ed t5095–5104 and t5109–5118.
+  function waitForSpotLine(p, npcId) {
+    assert.ok(p.getDialogueManager().handleResume(231 << 16, 0));
+    for (let tick = 0; tick < 9; tick++) {
+      assert.equal(p.getPacketSender().getChatboxGroupId(), -1, 'chat closed at +' + tick);
+      World.process();
+    }
+    assert.ok(p.getPacketSender().isChatboxInterface(231));
+    assert.equal(p.getDialogueManager().getCurrent().getNpcId(), npcId);
+  }
+  function assignPipeSpot(p) {
+    const manager = p.getDialogueManager();
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.match(manager.getCurrent().getText(), /willow tree/);
+    waitForSpotLine(p, 6185);
+    assert.match(manager.getCurrent().getText(), /GHASTLY/);
+    waitForSpotLine(p, N.BONZO);
+    bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.ok(manager.handleResume(231 << 16, 0));
+  }
   await t.test('garlic before Talk-to skips the willow confirmation and never charges twice', async () => {
     const p = actor('cntfirst', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
     inv.add(new Item(I.GARLIC), true);
@@ -921,7 +946,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.ok(manager.handleResume(231 << 16, 0));
     itemBox(p, I.COINS, 'You pay Bonzo 5 coins.');
     assert.ok(manager.handleResume(193 << 16, 0));
-    for (let i = 0; i < 4; i++) assert.ok(manager.handleResume(231 << 16, 0));
+    assignPipeSpot(p);
     assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
     assert.ok(manager.handleResume(229 << 16, 0));
     assert.equal(manager.isActive(), false);
@@ -963,7 +988,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.ok(p.getPacketSender().isChatboxInterface(231));
     assert.equal(manager.getCurrent().getNpcId(), 6185);
     assert.equal(manager.getCurrent().getText(), 'Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead...');
-    assert.ok(manager.handleResume(231 << 16, 0));
+    waitForSpotLine(p, N.BONZO);
     bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
     assert.ok(manager.handleResume(231 << 16, 0));
     assert.ok(p.getPacketSender().isChatboxInterface(229));
@@ -984,6 +1009,27 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(p.getInventory().getAmount(I.COINS), 5);
     assert.equal(quest.getStage(p), S.COMPETING);
   });
+  await t.test('walking during the first pause cancels the dialogue and Pay resumes without a second fee', async () => {
+    const p = actor('cntpausepay', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
+    inv.add(new Item(I.GARLIC), true);
+    inv.add(new Item(I.COINS, 10), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    click(p, bonzo, 'Pay');
+    assert.ok(manager.handleResume(193 << 16, 0));
+    assert.ok(manager.handleResume(231 << 16, 0));
+    assert.ok(manager.handleResume(231 << 16, 0));
+    await finishInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    for (let tick = 0; tick < 10; tick++) World.process();
+    assert.equal(manager.isActive(), false);
+    assert.equal(quest.getStage(p), S.COMPETING);
+    click(p, bonzo, 'Pay');
+    assert.ok(manager.handleResume(217 << 16, 0));
+    waitForSpotLine(p, 6185);
+    waitForSpotLine(p, N.BONZO);
+    assert.equal(quest.getStage(p), S.GARLIC);
+    assert.equal(inv.getAmount(I.COINS), 5);
+  });
   await t.test('garlic commits on Continue, then Pay leads from the coin box to Bonzo and the pipe spot', async () => {
     const p = actor('cntentry', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
     inv.add(new Item(I.GARLIC), true);
@@ -998,9 +1044,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(inv.getAmount(I.COINS), 5);
     assert.ok(manager.handleResume(193 << 16, 0));
     bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
-    for (let i = 0; i < 10 && p.getPacketSender().isChatboxInterface(231); i++) {
-      assert.ok(manager.handleResume(231 << 16, 0));
-    }
+    assignPipeSpot(p);
     assert.ok(p.getPacketSender().isChatboxInterface(229));
     assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is now beside the pipes.');
     await drive(p);
@@ -1710,6 +1754,114 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   assert.equal(quest.getStage(reloaded), S.WON, 'the restored third catch finishes the round');
   assert.equal(reloaded.getInventory().getAmount(I.FISHING_TROPHY), 1);
   await drive(reloaded);
+  });
+
+  async function finishInput(p, ...packets) {
+    const client = clients.get(p);
+    await client.dispatch(packets);
+    client.processTurnPackets();
+  }
+  async function returnTrophy(p, dwarf, lose = false) {
+    p.getInventory().add(new Item(I.FISHING_TROPHY), true);
+    await finishInput(p, { type: 'npc_option', index: dwarf.getIndex(), clickType: 1 });
+    World.process();
+    for (let i = 0; i < 8; i++) {
+      const group = p.getPacketSender().getChatboxGroupId();
+      const last = /shiny and gold/.test(p.getDialogueManager().getCurrent()?.getText?.());
+      assert.ok([217, 231].includes(group), String(group));
+      if (last && lose) p.getInventory().deleteNumber(I.FISHING_TROPHY, 1);
+      await finishInput(p, { type: 'dialogue_continue', widgetId: group << 16, childIndex: -1 });
+      if (last) return;
+    }
+    assert.fail('did not reach the trophy hand-in');
+  }
+  const finishVestri = makeNpc(N.VESTRI, 2636, 3446);
+  const finishAustri = makeNpc(N.AUSTRI, 2637, 3444);
+  // Normal rev 243: 4562c610 t1003–1005 and 3c2b27ed t5335–5367.
+  for (const [dwarf, groupId, childId, delay] of [[finishVestri, 153, 16, 2], [finishAustri, 983, 14, 31]]) {
+    await t.test('the dwarf waits for dismissal via ' + groupId, async () => {
+      const p = actor('cntend' + groupId, S.WON);
+      const sender = p.getPacketSender();
+      const jingle = t.mock.method(sender, 'sendJingle');
+      const model = t.mock.method(sender, 'sendItemOnInterfaces');
+      const position = t.mock.method(sender, 'sendInterfacePosition');
+      const labels = t.mock.method(sender, 'sendString');
+      await returnTrophy(p, dwarf);
+      assert.equal(quest.getStage(p), S.COMPLETE);
+      assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+      assert.equal(p.getInterfaceId(), 153, p.getDialogueManager().getCurrent()?.getText?.());
+      assert.ok(sender.isChatboxInterface(983));
+      assert.ok(jingle.mock.calls.some(c => c.arguments[0] === 152));
+      assert.ok(model.mock.calls.some(c => c.arguments[0] === ((153 << 16) | 5) && c.arguments[1] === 26 && c.arguments[2] === 400));
+      assert.ok(position.mock.calls.some(c => c.arguments[0] === ((153 << 16) | 5) && c.arguments[1] === 78 && c.arguments[2] === 128));
+      for (const [i, line] of ['1 Quest Point', '2,437 Fishing XP', 'Access to the White Wolf', 'Mountain Tunnel'].entries()) {
+        assert.ok(labels.mock.calls.some(c => c.arguments[1] === ((153 << 16) | (9 + i)) && c.arguments[0] === line), line);
+      }
+      for (let i = 0; i < delay; i++) World.process();
+      assert.equal(p.getInterfaceId(), 153);
+      assert.equal(sender.isChatboxInterface(231), false);
+      await finishInput(p, { type: 'interface_close' }, { type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
+      World.process();
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+      await finishInput(p, { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 });
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /In where/);
+      assert.equal(p.getAttribute('quest.points'), 1);
+    });
+  }
+  await t.test('a missing trophy at Continue cannot finish the quest', async () => {
+    const p = actor('cntlostend', S.WON);
+    await returnTrophy(p, finishVestri, true);
+    assert.equal(quest.getStage(p), S.WON);
+    assert.notEqual(p.getInterfaceId(), 153);
+    assert.ok(!p.getAttribute('quest.points'));
+  });
+
+  for (const [groupId, childId] of [[153, 16], [983, 14]]) {
+    await t.test('button alone dismisses the reward screen via ' + groupId, async () => {
+      const p = actor('cntbtn' + groupId, S.WON);
+      await returnTrophy(p, finishVestri);
+      await finishInput(p, { type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+      assert.equal(p.getInterfaceId(), -1);
+    });
+  }
+  await t.test('a delayed scroll button after IF_CLOSE cannot dismiss the resumed line', async () => {
+    const p = actor('cntsplit', S.WON);
+    await returnTrophy(p, finishVestri);
+    await finishInput(p, { type: 'interface_close' });
+    World.process();
+    assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+    await finishInput(p, { type: 'widget_action', groupId: 153, childId: 16, widgetId: (153 << 16) | 16, buttonNum: 1 });
+    assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+  });
+  await t.test('teleporting off the scroll does not reopen dialogue mid-spell', async () => {
+    const p = actor('cntendtele', S.WON);
+    await returnTrophy(p, finishVestri);
+    core.TeleportHandler.teleport(p, new Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+    assert.ok(p.isTeleportingReturn());
+    World.process();
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.equal(p.getInterfaceId(), -1);
+    assert.equal(p.getAttribute('quest.points'), 1);
+  });
+  await t.test('logout on the reward screen cannot replay the hand-in', async () => {
+    const p = actor('cntendquit', S.WON);
+    await returnTrophy(p, finishVestri);
+    World.getPlayers().removes(p);
+    World.process();
+    assert.equal(p.isRegistered(), false);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.equal(p.getAttribute('quest.points'), 1);
+    assert.equal(p.getInventory().getAmount(I.FISHING_TROPHY), 0);
+  });
+  await t.test('walking away closes the scroll without starting a remote conversation', async () => {
+    const p = actor('cntendwalk', S.WON);
+    await returnTrophy(p, finishVestri);
+    await finishInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    World.process();
+    assert.equal(p.getInterfaceId(), -1);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.equal(quest.getStage(p), S.COMPLETE);
   });
   assert.deepEqual(errors, [], 'real quest and tasks do not report hidden errors');
 });

@@ -892,9 +892,9 @@ function registerPotion(definition) {
     beverage: definition.beverage === true,
     // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
     leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
-    // null: nothing is left once the last dose is drunk.
     // Whether automatic vial smashing breaks what the last dose leaves.
     smashable: definition.smashable === true,
+    // null: nothing is left once the last dose is drunk.
     emptyItemId: definition.emptyItemId === null
       ? NO_EMPTY_ITEM
       : isItemId(definition.emptyItemId)

@@ -353,6 +353,7 @@ function newState() {
 }
 
 function clearItems(player) {
+  Common.api.emitCustomEvent("price-checker:close", { player });
   const inventory = player.getInventory();
   for (const id of gameItems()) {
     const amount = inventory.getAmount(id);

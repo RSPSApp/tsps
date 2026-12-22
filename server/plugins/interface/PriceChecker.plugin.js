@@ -218,6 +218,12 @@ function removeTemporaryItems({ player, discard }) {
   if (player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
 }
 
+// "price-checker:close" { player }: closed if it is open, its items back in the inventory. For an activity about to
+// take its own items back; a conversation or another window stays as it is.
+function closeIfOpen({ player }) {
+  if (player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
+}
+
 // Closing the price checker (or logging out) hands everything back, like OSRS.
 function returnItems({ player, interfaceId }) {
   const priceChecker = player?.__priceCheckerContainer;
@@ -344,6 +350,7 @@ module.exports = {
     pluginApi = api;
     api.onCustomEvent("interface:closed", returnItems);
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
+    api.onCustomEvent("price-checker:close", closeIfOpen);
     api.onInterfaceActionButton(
       [OPEN_PRICE_CHECKER_BUTTON, PRICE_CHECKER_DEPOSIT_ALL_BUTTON],
       ({ player, buttonId }) => handlePriceCheckerButton(player, buttonId)

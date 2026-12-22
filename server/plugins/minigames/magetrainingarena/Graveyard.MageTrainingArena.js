@@ -268,6 +268,7 @@ function settle(player) {
 
 /** The room's bones and fruit stay in the room. */
 function removeRoomItems(player) {
+  Common.api.emitCustomEvent("price-checker:close", { player });
   const { items } = Common.ids;
   let removed = 0;
   for (const id of [...BONES.map((key) => items[key]), items.banana, items.peach]) {

@@ -610,6 +610,7 @@ class Raid {
   }
 
   dropRaidItems(player, spot) {
+    Shared.api().emitCustomEvent("price-checker:close", { player });
     const { ItemOnGroundManager, Item } = Shared.core();
     const inventory = player.getInventory();
     const items = inventory.getItems?.() ?? [];

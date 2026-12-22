@@ -377,6 +377,7 @@ class Game {
 
 /** Every Soul Wars item goes when a game ends or is left (Wiki: bandages vanish; recorded: cleared slots). */
 function clearGameItems(player) {
+  Common.api.emitCustomEvent("price-checker:close", { player });
   player.setAttribute(IN_GAME_ATTRIBUTE, false);
   const { items, barricades } = Common.data;
   const ids = [items.fragment, items.bones, items.bandages, items.explosive, ...items.potions, items.capes.blue, items.capes.red,

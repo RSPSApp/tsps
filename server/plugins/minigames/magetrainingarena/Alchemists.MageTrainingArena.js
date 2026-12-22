@@ -339,6 +339,7 @@ function defineArea() {
       const player = mobile.getAsPlayer();
       Common.closeOverlay(player);
       if (logout) return;
+      Common.api.emitCustomEvent("price-checker:close", { player });
       depositCoins(player, Math.random, false);
       removeRoomItems(player);
       payReward(player);

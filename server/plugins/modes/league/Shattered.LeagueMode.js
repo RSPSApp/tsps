@@ -240,6 +240,8 @@ function acceptClass({ player }) {
   Common.api.emitCustomEvent("league:grant-fragment", { player, id: row.fragment });
   give(player, row.items, places);
   player.getPacketSender().sendInterfaceRemoval();
+  // This league's tutorial is the class choice, so choosing one completes its task.
+  Common.api.emitCustomEvent("league:complete-task", { player, id: "complete-the-leagues-tutorial" });
   return true;
 }
 

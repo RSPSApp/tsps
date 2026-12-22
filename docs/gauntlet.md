@@ -10,7 +10,7 @@ Status: done so far are the maze, the lobby, the run (entry, timer, exits, death
 | --- | --- |
 | `Shared.Gauntlet.js` | Ids, varbits, tiles and helpers such as fades (50 cycles; entering a run and finishing one move the player 3 ticks after the fade-out and fade back in the tick after the move, rsprox 3276 and 3285) and dialogues. |
 | `Map.Gauntlet.js` | The maze: its layout, the room templates and turns, and lighting rooms. |
-| `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending. |
+| `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending; a save made during a run holds the player's own things, standing in the lobby. |
 | `RunState.Gauntlet.js` | One player's run: the starting kit, the preparation timer, the boss phase, ending a run, and stats. |
 | `Lobby.*` | The Gauntlet Portal in Prifddinas, the lobby's teleport platform, Bryn and the entrance. |
 | `Run.*` | Nodes, the exit platform, the teleport crystal, the barrier, death, teleports and login recovery. |

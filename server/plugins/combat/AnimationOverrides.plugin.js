@@ -77,7 +77,8 @@ function pick(player, kind) {
 function sendUnlock(player, kind, entry) {
   const { varbit, varp } = KINDS[kind].entries[entry];
   if (varbit) player.getPacketSender().sendVarbit(varbit, 1);
-  else player.getPacketSender().sendConfig(varp, 1 << entry);
+  // Bit 0 of the unlock mask is the Default entry, which live has set on every account.
+  else player.getPacketSender().sendConfig(varp, 1 | (1 << entry));
 }
 
 function openPicker(player, kind) {
@@ -162,6 +163,7 @@ function sendState({ player }) {
     player.getPacketSender().sendConfig(varp, toggles(player, kind));
     for (const entry of Object.keys(entries).map(Number)) {
       if (unlocked(player, kind, entry)) sendUnlock(player, kind, entry);
+      else if (entries[entry].varp) player.getPacketSender().sendConfig(entries[entry].varp, 1);
     }
   }
 }
@@ -234,4 +236,4 @@ module.exports = {
   },
 };
 
-module.exports._test = { KINDS, readScroll, openPicker, spellAnimationOption, toggle, sendState, dying, respawn, vengeance, alchemy, contact, chooseDeath };
+module.exports._test = { sendState, KINDS, readScroll, openPicker, spellAnimationOption, toggle, sendState, dying, respawn, vengeance, alchemy, contact, chooseDeath };

@@ -148,7 +148,10 @@ test("the Raging Echoes scrolls: a death animation of its own and the Astral Con
     assert.equal(player.held.has(itemId), false);
   }
   assert.deepEqual(player.log.varbits, [[17583, 1]]);
-  assert.deepEqual(player.log.configs.filter(([varp]) => varp === 4565), [[4565, 2]], "Astral Contact unlocks by its varp");
+  assert.deepEqual(player.log.configs.filter(([varp]) => varp === 4565), [[4565, 3]], "Astral Contact unlocks by its varp, Default kept");
+  const fresh = fakePlayer();
+  Overrides._test.sendState({ player: fresh });
+  assert.deepEqual(fresh.log.configs.filter(([varp]) => varp === 4565), [[4565, 1]], "Default is unlocked at login");
   Overrides._test.openPicker(player, "death");
   toggle(player, 2);
   toggle(player, 0);

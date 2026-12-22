@@ -39,8 +39,10 @@
  * - the mastaba lever locs are placed without actions (50203/50204), so they are
  *   replaced with the pull-able lever (50205) at login; the pulled model and the
  *   per-player varbit transforms are not simulated, only the real varbits sent;
- * - the floor-tile puzzle and its disable lever (55784, no actions) are not
- *   simulated - the crossing is walked normally (levels 20-28 are compressed:
+ * - the floor-tile puzzle is not simulated - the crossing is walked normally. Its
+ *   disable lever is the map multiloc 55784 (varbit 11483 "coa_floor_puzzle_disabled":
+ *   0 shows Lever 50205 "Pull", 1 the pulled 50206); Pull sets 11483 and plays the
+ *   Wiki transcript line (levels 20-28 are compressed:
  *   the tunnel Cave 55779 is registered at the closed entrance 50583 and moves
  *   the player straight to the fort cellar, skipping the rubble maze);
  * - the base trapdoor is registered (50689 is placed with no actions) and the
@@ -76,6 +78,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const VARBIT_COA = 11479; // "coa"
   const VARBIT_LEVER_NORTH = 11481; // "coa_mastaba_lever_1"
   const VARBIT_LEVER_SOUTH = 11482; // "coa_mastaba_lever_2"
+  const VARBIT_FLOOR_PUZZLE_DISABLED = 11483; // "coa_floor_puzzle_disabled"
 
   const STAGE_NOT_STARTED = 0;
   const STAGE_STARTED = 2;
@@ -122,6 +125,10 @@ module.exports = function registerCurseOfArravQuest(api) {
   const PLACED_NORTH_LEVER_OBJECT_ID = 50203;
   const PLACED_SOUTH_LEVER_OBJECT_ID = 50204;
   const LEVER_OBJECT_ID = ObjectIdentifiers.LEVER_68; // 50205, "Lever" Pull
+  // The floor grid's lever is placed as the multiloc 55784 ("coa_mastaba_floor_puzzle_lever")
+  // at 3735,4719 and 3863,4719; varbit 11483 picks 50205 (Pull) or 50206 (pulled, no ops).
+  // It shares 50205 with the mastaba levers, so it is told apart by the parent id.
+  const FLOOR_PUZZLE_LEVER_OBJECT_ID = 55784;
   const TUNNEL_ENTRANCE_CLOSED_OBJECT_ID = 50583; // placed 4x4 "null", no actions
   const BASE_TRAPDOOR_CLOSED_OBJECT_ID = 50689; // placed "null", no actions
 
@@ -175,6 +182,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const BIT_TABLE_NOTES = 1 << 6;
   const BIT_LEVER_NORTH_PULLED = 1 << 7;
   const BIT_LEVER_SOUTH_PULLED = 1 << 8;
+  const BIT_FLOOR_PUZZLE_DISABLED = 1 << 9;
 
   const BASE_ELIAS_TILE = { x: 3341, y: 3516 };
   const OASIS_ELIAS_TILE = { x: 3505, y: 3037 };
@@ -415,6 +423,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) ? 2 : 0);
     sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) ? 2 : 0);
+    sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) ? 1 : 0);
   }
 
   // ==========================================================================
@@ -810,6 +819,20 @@ module.exports = function registerCurseOfArravQuest(api) {
     startPageTranscript(player, "tomb-raiding-pulling-the-lever");
   }
 
+  /**
+   * The floor grid's lever. Wiki (The Curse of Arrav): "Pull the lever on the other side of the
+   * coloured tiles to disable them"; Transcript: "You pull the lever and hear a rumbling coming
+   * from the floor grid." The pulled child 50206 has no ops, so it answers once.
+   */
+  function handleFloorPuzzleLever(event) {
+    const { player } = event;
+    event.handled = true;
+    if (hasBit(player, BIT_FLOOR_PUZZLE_DISABLED)) return;
+    setBit(player, BIT_FLOOR_PUZZLE_DISABLED);
+    player.getPacketSender().sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, 1);
+    startPageTranscript(player, "tomb-raiding-pulling-the-lever-after-the-floor-grid");
+  }
+
   function handleSkeleton(event) {
     const { player, objectId } = event;
     const variant = SKELETON_OBJECT_IDS.get(objectId);
@@ -1043,6 +1066,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player) return;
+    if (objectId === FLOOR_PUZZLE_LEVER_OBJECT_ID) return handleFloorPuzzleLever(event);
     if (objectId === LEVER_OBJECT_ID) return handleLever(event);
     if (SKELETON_OBJECT_IDS.has(objectId)) return handleSkeleton(event);
     if (objectId === IMPOSING_DOORS_OBJECT_ID) return handleImposingDoors(event);

@@ -7,9 +7,9 @@
  *   (Safezones.DeadmanMode.js) and false inside them, whatever the Wilderness says.
  * - "Minigame Teleports" are disabled (Other disabled content and restrictions): `minigame-teleport:allowed`.
  * - "Players can no longer pick up food or potions within 15 ticks" of combat (change of 1 October 2025, "in Deadman
- *   worlds"): an item with Eat or Drink stays on the floor that soon after a hit.
+ *   worlds"): an item with Eat or Drink stays on the floor that soon after the player hit, or was hit by, another player.
  * - "Naturally occurring (not player-grown) yew trees, magic trees and flax within safezones" are disabled (same
- *   list): refused inside the safezones. A grown tree is a farming patch, whose own loc has another name.
+ *   list): refused inside the safezones. A grown tree stands on a farming patch, which is looked up and left out.
  * - "Healing by monks and the Emir's Arena nurses" is disabled (same list): `npc-healing:allowed` (the Elidinis
  *   statuette's Hitpoints boost asks it too; Abbot Langley still heals, Wiki: Abbot Langley).
  * - "Players who have recently been in combat cannot trade" (same list), "within 20 ticks of combat" (the page's

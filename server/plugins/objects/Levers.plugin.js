@@ -221,7 +221,7 @@ function landed(player, destination) {
   api.emitCustomEvent("levers:landed", { player, objectId: destination.objectId, option: destination.option });
 }
 
-function pull(player, object, lever, destination, onLanding = () => landed(player, destination), options = {}) {
+function pull(player, object, lever, destination, onLanding = () => landed(player, destination), options = {}, confirmed = false) {
   // Someone else's pull has it down (a walk to it or a warning answered meanwhile): the down loc
   // has no options, so nothing happens.
   if (!core.MapObjects.exists(object)) return;
@@ -240,7 +240,7 @@ function pull(player, object, lever, destination, onLanding = () => landed(playe
     },
   }),
   };
-  api.emitCustomEvent("teleport:confirm", request);
+  if (!confirmed) api.emitCustomEvent("teleport:confirm", request);
   if (!request.handled) request.proceed();
 }
 
@@ -305,14 +305,15 @@ function initialize(pluginApi) {
  * A plugin's own lever (the King Black Dragon's): the captured pull and its lever's down loc, then the
  * teleport, with the lines its owner gives (the KBD entrance lever's, rsprox_transcripts/242/900155.txt).
  */
-function pullOwnLever({ player, destination, onArrival, object, down, message = null, landed = null }) {
+// `confirmed`: the emitter already asked `teleport:confirm` (it takes a fee for the pull).
+function pullOwnLever({ player, destination, onArrival, object, down, message = null, landed = null, confirmed = false }) {
   resolve();
   if (ObstacleRunner.isBusy(player)) return;
   const downName = down ?? WILDERNESS_LEVER_DOWN;
   const downId = core.CacheDefinitions.getLocId(downName);
   if (!Number.isInteger(downId)) throw new Error(`[Levers] unknown gameval ${downName}`);
   const to = [destination.getX(), destination.getY(), destination.getZ()];
-  pull(player, object, { downId }, { to, landed }, () => onArrival?.(), { message });
+  pull(player, object, { downId }, { to, landed }, () => onArrival?.(), { message }, confirmed);
 }
 
 function teleport(event) {

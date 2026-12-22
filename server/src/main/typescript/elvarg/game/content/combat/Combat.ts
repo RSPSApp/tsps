@@ -1417,7 +1417,7 @@ export class Combat {
         }
         this.lastAttackTarget = target;
         this.lastSwingCycle = cycle;
-        if (target.isPlayer()) this.lastPlayerSwingCycle = cycle;
+        if (target.isPlayer?.()) this.lastPlayerSwingCycle = cycle;
         if (target.isPlayer?.()) Combat.of(target)?.noteRecordedIn(this);
 
         // The swing's own animation is what may stall the character; specials override start() and

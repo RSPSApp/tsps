@@ -111,4 +111,4 @@ Newest first. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728
   during the Tough Guy's fight recovers. The findings above were fixed after it; the safe was looked at again on screen, the
   rest is covered by `tests/the-feud-play.test.cjs`.
 - **Not checked:** sounds and jingles by ear, starting below 30 Thieving, a full inventory at the keys and the safe (tests
-  only), Lure, thugs joining the fight, the Quest Helper overlay.
+  only), thugs joining the fight, the Quest Helper overlay. Lure was tried in game after the run (stage 10, and the villager follows).

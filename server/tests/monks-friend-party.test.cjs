@@ -71,12 +71,28 @@ function enter(t, options) {
   return f;
 }
 
+/** An Omad or monk who does not wander; `f.shouts` keeps what he says. */
+function guest(f, id, [x, y], who) {
+  const npc = h.spawn(f, id, [x, y, 0]);
+  npc.getMovementCoordinator().setRadius(0);
+  shouts(f, npc, who);
+  return npc;
+}
+
+function shouts(f, actor, who) {
+  const say = actor.forceChat.bind(actor);
+  actor.forceChat = (text) => { f.shouts.push([f.tick, who, text]); return say(text); };
+}
+
 /** Talks to Omad until the party's first tick. */
-async function party(t) {
-  const f = enter(t, { stage: STAGE_FIXED_CART, at: [2606, 3212, 0] });
+async function party(t, { at: tile = [2606, 3212], omad = [2606, 3211], monks = [] } = {}) {
+  const f = enter(t, { stage: STAGE_FIXED_CART, at: [...tile, 0] });
+  f.shouts = [];
+  shouts(f, f.player, "player");
   f.sent = [];
   f.connection.channel.send = (frame) => { f.sent.push(Buffer.from(frame)); return true; };
-  f.omad = h.spawn(f, h.core.NpcIdentifiers.BROTHER_OMAD, [2606, 3211, 0]);
+  f.omad = guest(f, h.core.NpcIdentifiers.BROTHER_OMAD, omad, "omad");
+  f.monks = monks.map((tile) => guest(f, h.core.NpcIdentifiers.MONK_13, tile, "monk"));
   await h.converse(f, async () => {
     await h.talk(f, f.omad);
     while (h.shown(f).text !== "OK, let's party!") await h.continueLine(f);
@@ -129,7 +145,7 @@ test("walks and balloon clicks during the party do nothing, and work again once 
 });
 
 test("Talk-to Omad during the party opens nothing, then or later", async (t) => {
-  const f = await party(t);
+  const f = await party(t, { monks: [[2609, 3208]] }); // with every line, 36 ticks
   ticks(f, 10);
   for (let i = 0; i < 6; i++) {
     await send(f, { type: "npc_option", index: f.omad.getIndex(), clickType: 1 });
@@ -297,4 +313,97 @@ test("the party does not hold another player", async (t) => {
   await walk(other, -2, 2);
   ticks(other);
   assert.notDeepEqual(at(other), [2606, 3214]);
+});
+
+/** Plays the party out: its lines and the quest's completion, in ticks from "Party!". */
+function playOut(f, each = () => {}) {
+  const start = f.shouts[0][0];
+  for (let i = 0; i < PARTY_TICKS + 5 && h.stage(f) !== STAGE_COMPLETE; i++) { each(f.tick - start); ticks(f); }
+  assert.equal(h.stage(f), STAGE_COMPLETE);
+  return { lines: f.shouts.map(([tick, who, text]) => `${tick - start} ${who}: ${text}`), length: f.tick - start };
+}
+
+test("35a6a565 t870-906: a monk seven tiles off, over the wall, says all his lines; 36 ticks", async (t) => {
+  const f = await party(t, { at: [2604, 3209], omad: [2603, 3209], monks: [[2608, 3216]] });
+  assert.deepEqual(playOut(f), {
+    lines: ["0 omad: Party!", "3 player: Woop!", "6 monk: Yeah!", "9 omad: Let's boogie!", "12 player: Oh baby!", "15 monk: GO!",
+      "18 omad: Get down!", "21 player: Feel the rhythm!", "24 monk: Dance!", "27 omad: Oh my!", "30 player: Watch me go!", "33 monk: You go!"],
+    length: 36,
+  });
+});
+
+test("0dba39ab t3702-3732: monks out of sight four and six tiles off say nothing; 30 ticks", async (t) => {
+  const f = await party(t, { at: [2605, 3211], omad: [2605, 3210], monks: [[2603, 3215], [2611, 3208]] });
+  assert.deepEqual(playOut(f), {
+    lines: ["0 omad: Party!", "3 player: Woop!", "6 omad: Let's boogie!", "9 player: Oh baby!", "12 omad: Get down!",
+      "15 player: Feel the rhythm!", "21 omad: Oh my!", "24 player: Watch me go!"],
+    length: 30,
+  });
+});
+
+test("2eb3dce4 t2237-2267: a monk in sight at nine tiles is silent, and speaks from seven; 30 ticks", async (t) => {
+  const f = await party(t, { at: [2602, 3210], omad: [2602, 3211], monks: [[2611, 3209]] });
+  assert.deepEqual(playOut(f, (tick) => { if (tick === 14) f.monks[0].moveTo(new h.core.Location(2609, 3208, 0)); }), {
+    lines: ["0 omad: Party!", "3 player: Woop!", "6 omad: Let's boogie!", "9 player: Oh baby!", "12 omad: Get down!",
+      "15 player: Feel the rhythm!", "18 monk: Dance!", "21 omad: Oh my!", "24 player: Watch me go!", "27 monk: You go!"],
+    length: 30,
+  });
+});
+
+test("64d3e30e t721-742: Omad behind a pillar says only the first line; 21 ticks", async (t) => {
+  const f = await party(t, { at: [2603, 3210], omad: [2602, 3210], monks: [[2604, 3217], [2612, 3210]] });
+  f.omad.moveTo(new h.core.Location(2602, 3211, 0));
+  assert.deepEqual(playOut(f), {
+    lines: ["0 omad: Party!", "3 player: Woop!", "6 player: Oh baby!", "9 player: Feel the rhythm!", "15 player: Watch me go!"],
+    length: 21,
+  });
+});
+
+test("Omad stands still from Woop! to his last line, the monk from Yeah! to You go!, facing the player", async (t) => {
+  const f = await party(t, { at: [2606, 3212], omad: [2606, 3211], monks: [[2609, 3208]] });
+  const { omad, monks: [monk] } = f;
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  omad.getMovementCoordinator().setRadius(2);
+  Math.random = () => 0; // every idle NPC picks a walk on every tick
+  const seen = [];
+  const tile = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
+  const watch = (tick) => {
+    if (tick === 6) monk.getMovementCoordinator().setRadius(2);
+    seen.push([tick, tile(omad), tile(monk)]);
+    if (tick >= 4 && tick <= 27) assert.ok(omad.getPositionToFace().equals(f.player.getLocation()));
+    if (tick >= 7 && tick <= 33) assert.ok(monk.getPositionToFace().equals(f.player.getLocation()));
+  };
+  playOut(f, watch);
+  watch(36);
+  const tiles = (column, from, to) => new Set(seen.filter(([tick]) => tick >= from && tick <= to).map((row) => row[column])).size;
+  assert.ok(seen[0][0] <= 4 && seen.some(([tick]) => tick === 6), "watched from the start");
+  assert.equal(tiles(1, 0, 27), 1, "Omad stands");
+  assert.ok(tiles(1, 27, 36) > 1, "and walks on after his last line");
+  assert.equal(tiles(2, 6, 33), 1, "the monk stands");
+  assert.ok(tiles(2, 33, 36) > 1, "and walks on after his");
+});
+
+test("keyboard movement does nothing during the party, and works again once the quest is complete", async (t) => {
+  const f = await party(t);
+  let seq = 0;
+  const keys = async (rounds) => {
+    for (let i = 0; i < rounds; i++) {
+      for (let n = 0; n < 5; n++) {
+        await send(f, { type: "movement_input", seq: ++seq, dx: 0, dy: 100, rotation: 1024, duration: 40, active: true, running: true });
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      ticks(f);
+    }
+  };
+  ticks(f, 6);
+  const start = at(f);
+  await keys(5);
+  assert.deepEqual(at(f), start);
+  assert.equal(h.stage(f), STAGE_FIXED_CART);
+  assert.equal(busy(f), 1, "still held");
+  while (h.stage(f) !== STAGE_COMPLETE && f.tick < 200) ticks(f);
+  assert.deepEqual(at(f), start);
+  await keys(5);
+  assert.notDeepEqual(at(f), start, "the same keys move the player now");
 });

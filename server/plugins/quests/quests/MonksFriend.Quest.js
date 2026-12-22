@@ -20,7 +20,7 @@
  * hand-overs and the ending: every hand-over is an item box (objbox 193 with
  * the item), never a game message; the "8 Law Runes" box is only a box, the
  * runes arrive with varp 30 = 80 at completion; and the party is not a cutscene
- * but twelve overheads three ticks apart with the dance (seq 818), Omad, the
+ * but up to twelve overheads three ticks apart with the dance (seq 818), Omad, the
  * player and a monk in turn, with party balloons over the monastery yard.
  */
 module.exports = function registerMonksFriendQuest(api) {
@@ -73,18 +73,27 @@ module.exports = function registerMonksFriendQuest(api) {
   /**
    * The party as live plays it (RSProx 105422 ticks 984-1020, 105691 2237-2267): the overheads of
    * the transcript's "brother-cedric-dancing-cutscene", each with the dance, three ticks apart from
-   * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. The
+   * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. Omad and the
+   * monk say theirs ("Party!" apart) only if the player sees them; a line left out takes no time, except those
+   * marked `true`.
+   * So it lasts 36 ticks with every line (29dea326, 35a6a565, 2ffabf3c), 30 without "Yeah!" and "GO!" (0dba39ab,
+   * 2eb3dce4), 21 with a pillar in front of Omad (64d3e30e t721-742): docs/quests/monks-friend/README.md. The
    * player is busy throughout (varbit 12393), until the scroll closes. Public rsprox.com recordings show live ignore
    * a balloon (29dea326 t1011), Read journal (29dea326 t989) and Talk-to Omad (35a6a565 t880-904, 64d3e30e t730-740),
    * while a side tab still answers (29dea326 t988). Nobody walks, uses an item or casts: those are inferred.
    */
   const PARTY_LINES = [
-    ["omad", "Party!"], ["player", "Woop!"], ["monk", "Yeah!"],
+    ["omad", "Party!", true], ["player", "Woop!"], ["monk", "Yeah!"],
     ["omad", "Let's boogie!"], ["player", "Oh baby!"], ["monk", "GO!"],
-    ["omad", "Get down!"], ["player", "Feel the rhythm!"], ["monk", "Dance!"],
-    ["omad", "Oh my!"], ["player", "Watch me go!"], ["monk", "You go!"],
+    ["omad", "Get down!"], ["player", "Feel the rhythm!"], ["monk", "Dance!", true],
+    ["omad", "Oh my!"], ["player", "Watch me go!"], ["monk", "You go!", true],
   ];
   const PARTY_LINE_TICKS = 3;
+  /** The furthest monk to speak is 7 tiles away (2eb3dce4 t2255); one in plain sight at 9 does not (t2249). 8 fits too. */
+  const PARTY_SIGHT_TILES = 7;
+  /** Omad stands still from the second line to his last, the monk of "Yeah!" from there to "You go!". */
+  const FIRST_MONK_LINE = 2;
+  const LAST_OMAD_LINE = 9;
   const DANCE_ANIM = 818;
   /** Party balloons (115-122 whole, +8 burst) over the monastery yard, RSProx 105422/105626/105691. */
   const FIRST_BALLOON = 115;
@@ -320,13 +329,36 @@ module.exports = function registerMonksFriendQuest(api) {
     return true;
   }
 
+  /** The nearest monk the player sees. */
   function nearbyMonk(player) {
     const list = player.getLocalNpcs?.();
     const npcs = Array.isArray(list) ? list : list ? [...list.values()] : [];
     const here = player.getLocation();
     return npcs
-      .filter((npc) => isRegistered(npc) && npc.getId?.() === ARDOUGNE_MONK_NPC_ID)
+      .filter((npc) => npc.getId?.() === ARDOUGNE_MONK_NPC_ID && partySees(player, npc))
       .sort((a, b) => here.getDistance(a.getLocation()) - here.getDistance(b.getLocation()))[0];
+  }
+
+  /** Whether the player sees this NPC. The line runs from the player: in 35a6a565 t876 it is blocked the other way. */
+  function partySees(player, npc) {
+    if (!isRegistered(npc)) return false;
+    const from = player.getLocation();
+    const to = npc.getLocation();
+    const distance = Math.max(Math.abs(from.getX() - to.getX()), Math.abs(from.getY() - to.getY()));
+    return from.getZ() === to.getZ() && distance <= PARTY_SIGHT_TILES
+      && api.core.RegionManager.canProjectileAttackReturn(from, to, 1, player.getPrivateArea());
+  }
+
+  /**
+   * Keeps a dancer in place until the next line, facing the player's tile and no longer the player, as live
+   * (0dba39ab t3703-3704). It ends by itself, so a party cut short leaves nobody stuck.
+   */
+  function standAtParty(player, npc) {
+    if (!isRegistered(npc)) return;
+    if (npc.getInteractingMobile() === player) npc.setMobileInteraction(null);
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().holdStepsFor(PARTY_LINE_TICKS + 1);
+    npc.setPositionToFace(player.getLocation().clone());
   }
 
   /** "OK, let's party!": the overheads, the balloons, and completion three ticks after the last line. */
@@ -335,33 +367,47 @@ module.exports = function registerMonksFriendQuest(api) {
     partying.add(player);
     holdAtParty(player);
     releaseBalloons();
-    PARTY_LINES.forEach(([who, text], index) => {
-      const say = () => {
-        if (!isRegistered(player)) return;
-        const actor = who === "player" ? player
-          : who === "omad" ? (isRegistered(omad) ? omad : null)
-            : nearbyMonk(player);
-        if (!actor) return;
+    playParty({ player, omad, monk: null }, 0);
+  }
+
+  /** Plays the party's next line from `index` on: see PARTY_LINES for the ones left out. */
+  function playParty(party, index) {
+    const { player, omad } = party;
+    while (index < PARTY_LINES.length) {
+      if (!isRegistered(player)) break;
+      const [who, text, pauses] = PARTY_LINES[index];
+      const actor = who === "player" ? player
+        : who === "monk" ? nearbyMonk(player)
+          : isRegistered(omad) && (index === 0 || partySees(player, omad)) ? omad : null;
+      if (actor) {
         actor.forceChat(text);
         actor.performAnimation?.(new Animation(DANCE_ANIM));
-      };
-      if (index === 0) say();
-      else later(player, index * PARTY_LINE_TICKS, say);
-    });
-    later(player, PARTY_LINES.length * PARTY_LINE_TICKS, () => {
-      partying.delete(player);
-      if (!isRegistered(player)) return;
-      const atParty = heldAtParty(player);
-      if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FIXED_CART) quest.complete(player);
-      if (!atParty) return;
-      if (player.getInterfaceId() !== COMPLETION_SCROLL) {
-        releaseFromParty(player);
+      }
+      if (index === FIRST_MONK_LINE) party.monk = actor;
+      if (index > 0 && index < LAST_OMAD_LINE) standAtParty(player, omad);
+      if (party.monk && index < PARTY_LINES.length - 1) standAtParty(player, party.monk);
+      index++;
+      if (actor || pauses) {
+        later(player, PARTY_LINE_TICKS, () => playParty(party, index));
         return;
       }
-      // Clicks work again; the busy varbit goes off as the scroll closes, as live (29dea326 t1023).
-      partyHolds.delete(player);
-      player.getPacketSender().setBusyModal(true);
-    });
+    }
+    endParty(player);
+  }
+
+  function endParty(player) {
+    partying.delete(player);
+    if (!isRegistered(player)) return;
+    const atParty = heldAtParty(player);
+    if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FIXED_CART) quest.complete(player);
+    if (!atParty) return;
+    if (player.getInterfaceId() !== COMPLETION_SCROLL) {
+      releaseFromParty(player);
+      return;
+    }
+    // Clicks work again; the busy varbit goes off as the scroll closes, as live (29dea326 t1023).
+    partyHolds.delete(player);
+    player.getPacketSender().setBusyModal(true);
   }
 
   function holdAtParty(player) {
@@ -390,6 +436,11 @@ module.exports = function registerMonksFriendQuest(api) {
 
   function holdPartyInput(input) {
     if (heldAtParty(input.player)) input.handled = true;
+  }
+
+  /** Keyboard movement is no world input. Plugins register in path order, so this runs before FreeMovement (plugins/world). */
+  function holdPartyKeyboard({ player, packet }) {
+    if (heldAtParty(player)) packet.active = false;
   }
 
   /** The quest list's Read journal is no world click. */
@@ -648,6 +699,7 @@ module.exports = function registerMonksFriendQuest(api) {
   });
 
   api.onCustomEvent("player:world-input", holdPartyInput);
+  api.onCustomEvent("player:movement-input", holdPartyKeyboard);
   api.onCustomEvent("player:widget-action", holdPartyJournal);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

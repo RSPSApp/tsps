@@ -387,6 +387,9 @@ function fakeNpc(id, name, x, y, overheads, sequence) {
       sequence?.push(['overhead', name, text]);
     },
     performAnimation(animation) { sequence?.push(['anim', name, animation.getId()]); },
+    getMovementQueue: () => ({ reset: noop, holdStepsFor: noop }),
+    getInteractingMobile: () => null,
+    setPositionToFace: noop,
   };
 }
 

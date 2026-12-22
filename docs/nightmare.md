@@ -147,8 +147,8 @@ The captures are Leagues V and VI worlds.
 
 ## Not captured, so ours
 
-- Perfect Nightmare's failure lines for melee off prayer, a corpse flower, her surge, an uncured parasite and her spores. The other tasks send no failure line.
-- Her melee is judged for Perfect Nightmare as it lands, whatever it hits for: no recording has it off prayer.
+- Perfect Nightmare's failure lines for a corpse flower, her surge, an uncured parasite and her spores. The other tasks send no failure line.
+- Perfect Nightmare's line for The Nightmare's melee off prayer, as it lands, is Phosani's (1156 28765-28767); no recording has hers. No recording has a Phosani's attack off prayer that hits for nothing; it loses Perfect Phosani's Nightmare, as The Nightmare's does (555 417).
 - A parasite's own shots don't lose Perfect Nightmare, as husks' don't.
 - Perfect Nightmare and A Long Trip stop being watched as her death begins.
 - Only what a parasite's heal really put back counts for Terrible Parent, not what went over her full shield.

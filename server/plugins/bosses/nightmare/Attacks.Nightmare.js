@@ -53,9 +53,9 @@ function prayerFactor(fight, player, style, prayer) {
 }
 
 /**
- * Perfect Nightmare goes by the prayer, not the damage: a shot is judged as it leaves her, after the player's clicks of
+ * The perfection tasks go by the prayer, not the damage: a shot is judged as it leaves her, after the player's clicks of
  * that tick (rsprox 552 tick 20640, Magic switched for Melee as her magic went out; 555 tick 417, a shot that then hit
- * for nothing), her claws as they land.
+ * for nothing; Phosani's 554 tick 15721), her claws as they land (Phosani's 1156 tick 28767).
  */
 function judgePrayer(fight, player, style) {
   if (stops(fight, player, style, Common.protectedStyle(player))) return;
@@ -160,6 +160,8 @@ function attack(fight, target) {
   fight.at(spec.hitTicks, () => {
     if (fight.stopped || !boss.isRegistered()) return;
     for (const player of fight.players()) {
+      // Prayers that ran out on the shot's tick went off after it was judged, and don't stop the hit either.
+      judgePrayer(fight, player, style);
       Common.strike(boss, player, style, maxHit(fight, style), 0, {
         prayed: (s, prayer) => prayerFactor(fight, player, s, prayer),
       });

@@ -417,6 +417,19 @@ for (const style of ["magic", "ranged", "melee"]) {
   });
 }
 
+/** One tick in which `action` is the player's click: the session hands it over in their own turn, after hers. */
+function clickOn(t, scene, client, action) {
+  const session = client.player.getSession();
+  const packets = session.processPackets.bind(session);
+  const turn = t.mock.method(session, "processPackets", () => {
+    packets();
+    action(client);
+  });
+  scene.run(1);
+  assert.equal(turn.mock.callCount(), 1);
+  turn.mock.restore();
+}
+
 /** Her animation for `style`, with the ticks up to the one before its shot run. */
 function beforeShot(t, scene, style, target) {
   const chosen = t.mock.method(Math, "random", () => ({ magic: 0.4, ranged: 0.9 }[style]));
@@ -433,21 +446,60 @@ for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTE
     pray(client, right);
     beforeShot(t, scene, style, client);
     scene.run(1);
-    stopPraying(client);
+    clickOn(t, scene, client, stopPraying);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "a prayer dropped the tick after it left her doesn't lose it");
+    beforeShot(t, scene, style, client);
+    clickOn(t, scene, client, () => pray(client, right));
     scene.run(1);
-    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "a prayer dropped once it has left her doesn't lose it");
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "nor does one put on as it left");
+    beforeShot(t, scene, style, client);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), []);
+    clickOn(t, scene, client, stopPraying);
+    assert.equal(failures(client, "Perfect Nightmare").length, 1, "dropped on the tick it leaves, it does");
+    clickOn(t, scene, client, () => pray(client, right));
+    assert.equal(failures(client, "Perfect Nightmare").length, 1, "once, though it lands off prayer too");
+    kill(scene);
+    assert.equal(has(client, "Perfect Nightmare"), false, "and praying again as it lands doesn't mend it");
+  });
+}
+
+for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTECT_FROM_MISSILES"]]) {
+  test(`Perfect Nightmare: prayers that run out on the tick her ${style} leaves her don't stop the hit, and lose it as it lands`, (t) => {
+    const scene = dreamOf(t);
+    const [client] = scene.clients;
+    scene.wake();
     pray(client, right);
     beforeShot(t, scene, style, client);
-    stopPraying(client);
-    assert.deepEqual(failures(client, "Perfect Nightmare"), []);
-    const { length } = client.lines;
+    setPrayer(client, 0);
+    assert.ok(client.player.getPrayerActive().some(Boolean), "still on as the shot's tick begins");
     scene.run(1);
-    assert.equal(failures(client, "Perfect Nightmare").length, 1, "dropped by the time it leaves, it does");
-    assert.equal(client.lines.slice(length).filter((line) => /Perfect Nightmare/.test(line)).length, 1);
-    pray(client, right);
+    assert.equal(client.player.getPrayerActive().some(Boolean), false, "and off as it ends");
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "on as it left her");
     scene.run(1);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [`${client.player.getDisplayName()} got hit by a ${style} attack off prayer.`]);
     kill(scene);
-    assert.equal(has(client, "Perfect Nightmare"), false, "and praying again before it lands doesn't mend it");
+    assert.equal(has(client, "Perfect Nightmare"), false);
+  });
+}
+
+for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTECT_FROM_MISSILES"], ["melee", "PROTECT_FROM_MELEE"]]) {
+  test(`Perfect Phosani's Nightmare: her ${style} off prayer loses it though it does no damage, and the right prayer keeps it (rsprox 554 tick 15721, 1156 tick 28767)`, (t) => {
+    const scene = dreamOf(t, { phosani: true });
+    const [client] = scene.clients;
+    scene.wake();
+    if (style === "melee") standBeside(scene, client);
+    attack(t, scene, style, client, 0);
+    assert.equal(client.player.getHitpoints(), 99);
+    kill(scene);
+    assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
+    again(scene);
+    if (style === "melee") standBeside(scene, client);
+    pray(client, right);
+    attack(t, scene, style, client);
+    assert.equal(client.player.getHitpoints(), 99);
+    stopPraying(client);
+    kill(scene);
+    assert.ok(has(client, "Perfect Phosani's Nightmare"), "the next fight, on prayer, is perfect");
   });
 }
 

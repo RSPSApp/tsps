@@ -7,10 +7,11 @@
  * - The speed tasks use the time the kill message prints, first form to death animation. "(Solo)" and "(5-Scale)" are
  *   the team she woke to, one and exactly five: a team of four killed her in 2:22 without a 5-Scale task (rsprox 1875
  *   tick 19669), one of five in 2:37 got all three (555 tick 686).
- * - Perfect Nightmare: her own attacks count off prayer, whatever they hit for (Attacks.judgePrayer); husks' don't
- *   (553 ticks 1776-1778 and 2382: two husks hit a player who had one protection on, and the kill was perfect). Neither
- *   do a parasite's own shots, which no recording shows. Her spores fail it when they infect, not at the first slowed
- *   attack: live says so of the same words in Perfect Phosani's Nightmare (554 tick 16507).
+ * - Perfect Nightmare, and Perfect Phosani's: her own attacks count off prayer, whatever they hit for
+ *   (Attacks.judgePrayer). Husks' don't (553 ticks 1776-1778 and 2382: two husks hit a player who had one protection on,
+ *   and the kill was perfect). Neither do a parasite's own shots in Perfect Nightmare, which no recording shows. Her
+ *   spores fail it when they infect, not at the first slowed attack: live says so of the same words in Perfect Phosani's
+ *   Nightmare (554 tick 16507).
  * - A Long Trip: from the tick she wakes, a point lost before that is free (553 ticks 81-85). A thrall's cost doesn't
  *   count (Wiki, A Long Trip).
  * - Terrible Parent: what the parasites put back on her shield, not what is thrown at a full one.
@@ -54,8 +55,10 @@ function teamOf(fight) {
   return teams.get(fight);
 }
 
-/** The Nightmare is awake and not yet dying: what happens in between is what her team's tasks judge. */
-const underway = (fight) => Boolean(fight) && !fight.phosani && fight.state === "fighting" && fight.stage !== "dead";
+/** She is awake and not yet dying. */
+const awake = (fight) => Boolean(fight) && fight.state === "fighting" && fight.stage !== "dead";
+/** The Nightmare is: what happens in between is what her team's tasks judge. */
+const underway = (fight) => awake(fight) && !fight.phosani;
 
 /** `player` loses `task` for the team: once a fight, told to everyone in the dream, `delay` ticks from now if given. */
 function failTeam(fight, task, player, what, delay = 0) {
@@ -79,8 +82,11 @@ function imperfect(fight, player, what) {
   if (underway(fight) && player.getHitpoints() > 0) failTeam(fight, PERFECT, player, what);
 }
 
-/** The Nightmare's own attack went at a player whose prayer does not stop its style. */
-const hitOffPrayer = (fight, player, style) => imperfect(fight, player, `got hit by a ${style} attack off prayer.`);
+/** Her own attack went at a player whose prayer does not stop its style; no line is sent in Phosani's dream. */
+function hitOffPrayer(fight, player, style) {
+  if (!fight.phosani) imperfect(fight, player, `got hit by a ${style} attack off prayer.`);
+  else if (awake(fight)) stateOf(fight, player).forbiddenDamage = true;
+}
 
 /** Her spores infected a player. */
 const infected = (fight, player) => imperfect(fight, player, "got infected.");

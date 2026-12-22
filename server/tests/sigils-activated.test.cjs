@@ -89,13 +89,15 @@ test("Porcupine reflects 4 to the attacker of a hit taken for 25 seconds", (t) =
   const queued = [];
   const attacker = { isPlayer: () => false, isNpc: () => true, getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => queued.push(...hits.map((h) => (assert.equal(h.getSource(), player), h.getDamage()))) }) }) };
   t.mock.method(core.CombatFactory, "canReceiveRecoil", () => true);
-  const hitMe = (n) => PluginManager.emitCombatHitDamage({ attacker, target: player, combatType: 0, hit: null, damage: new HitDamage(n, core.HitMask.RED), accurate: true });
+  const hitMe = (...n) => PluginManager.emitCombatHitResolved({ attacker, target: player, hit: { getHits: () => n.map((d) => new HitDamage(d, core.HitMask.RED)) } });
   hitMe(7);
   assert.deepEqual(queued, [], "not activated");
   use("Activate");
   hitMe(7);
   hitMe(0);
-  assert.deepEqual(queued, [4], "a landed hit only");
+  assert.deepEqual(queued, [4], "a landed hit only, nothing for a blocked one");
+  hitMe(3, 2);
+  assert.deepEqual(queued.splice(1), [4, 4], "each hitsplat of a special");
   at(t, 100 + 44);
   hitMe(7);
   assert.deepEqual(queued, [4], "ended");
@@ -123,4 +125,14 @@ test("a banked sigil does nothing, and a relog keeps the cooldown", (t) => {
   again.player.setUsername(first.player.getUsername());
   again.use("Activate");
   assert.match(again.messages.at(-1), /already active|cooldown/);
+});
+
+test("Finality forces the claws' first roll and is spent with the swing", (t) => {
+  at(t, 100);
+  const { player, use } = actor(t, "Finality");
+  use("Activate");
+  const claws = () => { const r = { attacker: player, target: {}, accuracyRolls: [{ forceAccurate: false }, { forceAccurate: false }] }; PluginManager.emitCustomEvent("combat:first-successful-accuracy", r); return r.accuracyRolls[0].forceAccurate; };
+  assert.equal(claws(), true);
+  PluginManager.emitCustomEvent("combat:attack-finished", { attacker: player, target: {}, method: null });
+  assert.equal(claws(), false);
 });

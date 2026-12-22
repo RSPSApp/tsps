@@ -86,16 +86,23 @@ module.exports = function attach(api) {
     roll.forceAccurate = true;
     swinging.add(player);
   });
+  // Claws and the like roll until one lands, past `onCombatHitRoll`: force the first of those rolls.
+  api.onCustomEvent("combat:first-successful-accuracy", ({ attacker, accuracyRolls }) => {
+    if (!attacker?.isPlayer?.() || !accuracyRolls?.[0] || !worn(attacker, "Sigil of Finality") || !active(attacker, "finality")) return;
+    accuracyRolls[0].forceAccurate = true;
+    swinging.add(attacker);
+  });
   api.onCustomEvent("combat:attack-finished", ({ attacker }) => {
     if (swinging.delete(attacker)) end(attacker, "finality");
   });
 
-  // Porcupine: 4 back at the attacker of each hit taken that lands.
-  api.onCombatHitDamage((event) => {
-    const target = event.target;
-    if (!target?.isPlayer?.() || !event.attacker || event.damage.getDamage() <= 0 || !worn(target, "Sigil of the Porcupine") || !active(target, "porcupine")) return;
-    if (!core.CombatFactory.canReceiveRecoil(event.attacker)) return;
-    event.attacker.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(RECOIL, core.HitMask.RED).markReflected().setOrigin("recoil").setSource(target)]);
+  // Porcupine: 4 back at the attacker for each hit taken, as it lands (after prayers; claws too).
+  api.onCombatHitResolved(({ attacker, target, hit }) => {
+    if (!target?.isPlayer?.() || !attacker || !worn(target, "Sigil of the Porcupine") || !active(target, "porcupine")) return;
+    const landed = (hit?.getHits?.() ?? []).filter((part) => part.getDamage() > 0).length;
+    if (!landed || !core.CombatFactory.canReceiveRecoil(attacker)) return;
+    attacker.getCombat().getHitQueue().addPendingDamage(Array.from({ length: landed }, () =>
+      new core.HitDamage(RECOIL, core.HitMask.RED).markReflected().setOrigin("recoil").setSource(target)));
   });
 };
 Object.assign(module.exports, { SIGILS, state });

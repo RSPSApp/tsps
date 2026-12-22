@@ -68,16 +68,13 @@ test("the throw-out: a tick after the mail is off, outside two ticks later, the 
   assert.deepEqual(where(f), [3740, 4328], "free to walk again");
 });
 
-test("each tribe's enclave throws out to its own guard's hall side", async (t) => {
+test("each tribe's enclave throws out to its own guard's hall side; the hall and the mail kept on do not", async (t) => {
   for (const [mail, tribe, inside, outside] of ENCLAVES) {
     const f = wearer(t, mail, inside);
     await undress(f);
     h.ticks(f, 5);
     assert.deepEqual([where(f), h.shown(f)?.text], [outside, thrownOut(tribe)], mail);
   }
-});
-
-test("no throw-out in the hall, at the guard's hall side, or with the mail kept on", async (t) => {
   for (const at of [HALL, ...ENCLAVES.map((enclave) => enclave[3])]) {
     const f = wearer(t, YELLOW[0], at);
     await undress(f);

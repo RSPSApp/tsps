@@ -2513,7 +2513,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcDeath(handleNpcDeath);
-  api.onCustomEvent("equipment:changed", checkEnclaveMail);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemAction(handleItemAction);
@@ -2522,6 +2521,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onZoneEnter(MINE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(CITY_ZONE, handleQuestZoneEnter);
+  api.onCustomEvent("equipment:changed", checkEnclaveMail);
   api.onZoneEnter(TEMPLE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(MAGE_ZONE, handleQuestZoneEnter);

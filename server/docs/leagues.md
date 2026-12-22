@@ -556,6 +556,11 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   a closed booth has none), a usable bank chest or an NPC with a Bank option (bankers of any name),
   or of the Sage. The Wiki gives no distances, and no message for elsewhere; both are this
   server's.
+- **Free fragments:** each newly opened slot brings the Wiki's (/Shattered_Relics_League, Tiers):
+  Smooth Criminal at the second, a random tier 1 / 2 / 3 combat fragment at the third / fifth /
+  seventh, a random skilling one at the fourth and sixth (data `slotRewards`), on the task award
+  that opens it, once; a character already past a slot gets it at login. Random ones come from
+  those not mastered, and one already owned gains the duplicate XP.
 - **Fragment XP:** each equipped fragment gains 1 XP for any XP gained in an unlocked skill, at
   most once every 4 ticks (Wiki), through the core `onExperienceGained` hook. Levels 2 and 3 come
   at 2,000 and 8,000 XP (script 5789), where a fragment stops. A set's tier counts the equipped

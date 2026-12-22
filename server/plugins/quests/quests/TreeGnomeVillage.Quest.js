@@ -225,7 +225,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
 
   /**
    * What each villager says from a stage on, latest first (the Wiki's quest transcript and their own pages; no
-   * recording talks to them during the quest). A villager with no row for a stage keeps their own page's default.
+   * public recording talks to them during the quest). A villager with no row for a stage keeps their own page's default.
    */
   const VILLAGER_VARIANTS = new Map([
     [NpcIdentifiers.REMSAI, [

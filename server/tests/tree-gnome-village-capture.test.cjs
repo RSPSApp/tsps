@@ -439,7 +439,6 @@ async function challenge(t, home) {
   return { f, player, fighter, world, attack, walk };
 }
 
-/*TODO*/
 /** Every roll of the player's spells hits, or splashes once `dice.splash` is set. */
 function loadDice(t) {
   const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");

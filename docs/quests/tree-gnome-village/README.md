@@ -68,7 +68,7 @@ finish. Ticks are 1001802's; the other two agree wherever they cover the same st
   ([885e3d5b t1867-2036](https://rsprox.com/recordings/885e3d5b022c47b7b33b0f2f78374532/?from=2020&to=2036#t2031)).
   Ours, as before: home again, he takes the fight up himself once his challenger is in range.
 - **Villagers.** Remsai, Kalron, Bolkoy and the local gnomes have their own words for each part of the quest and after
-  it (Wiki transcripts; no recording talks to them).
+  it (Wiki transcripts; no public recording talks to them).
 - **Ceremony.** On the chant box's continue the four chanters (Local Gnome 4979, who wander within one tile of their spawn: recordings 242/912220 and 237/03998) play 12049 and
   say "Su tana." (the northern pair) and "En tania." (the southern pair), twice each, every 2 ticks (t2263-2269).
   Two ticks after the last, Bolren plays spotanim 79 and seq 199 (both delay 20, t2271); 3 ticks later 598 goes to
@@ -87,7 +87,7 @@ handlers.
 - A wrong ballista coordinate's flight and sound (no capture misses): the spear lands 3 tiles east or west per
   step out, with the launch sound only.
 - "Bah, enough of you!": the Wiki's transcript has the warlord say it when he is not attacked for around 30 seconds. No
-  recording shows it, and he doesn't do it here.
+  public recording shows it, and he doesn't do it here.
 - The commander upstairs waits to be attacked here. The recordings disagree: he attacks an untouched player in four
   ([b9e15fc8 t1051](https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1048&to=1056#t1051), 885e3d5b
   t1540, ca4bb6bb t6258, 8fd9be94 t20669) and ignores one beside him in two

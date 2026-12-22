@@ -73,8 +73,10 @@ function partOf({ entry, amount: rolled }, share, bonus, echoes) {
 }
 
 /**
- * Everything one kill gives, per player: [{ player, share, mvp, drops }]. `random` decides each
- * share-scaled entry (an entry kept with chance `scale` is then rolled at its own rarity).
+ * Everything one kill gives, per player: [{ player, share, mvp, drops, parts, uniques, tertiary }], the last two
+ * holding the same objects as `drops`: "npc-drops:roll" edits a drop in place (a clue becomes a scroll box), so its
+ * item id is no way to know it afterwards. `random` decides each share-scaled entry (an entry kept with chance
+ * `scale` is then rolled at its own rarity).
  */
 function rollLoot(contribution, present, random = Math.random) {
   const { owed, mvp } = shares(contribution, present);
@@ -94,7 +96,7 @@ function rollLoot(contribution, present, random = Math.random) {
     if (over > 0) uniques.push(...roll(player, (entry) => isUnique(entry) && random() < over));
     const tertiary = roll(player, (entry) => isTertiary(entry) && random() < share);
     drops.push(...uniques, ...tertiary);
-    return { player, share, mvp: player === mvp, drops, parts, uniques: uniques.map((drop) => drop.itemId), tertiary: tertiary.map((drop) => drop.itemId) };
+    return { player, share, mvp: player === mvp, drops, parts, uniques, tertiary };
   });
 }
 
@@ -124,7 +126,7 @@ function receivedLine(player, drop, from = Common.data.kill.receivedFrom) {
 function tellOwner(player, drops, tertiary = []) {
   Common.api.emitCustomEvent("drops:notices", {
     player, drops,
-    unnoticed: (drop) => tertiary.includes(drop.itemId) || player.sendMessage(receivedLine(player, drop)),
+    unnoticed: (drop) => tertiary.includes(drop) || player.sendMessage(receivedLine(player, drop)),
   });
 }
 
@@ -135,7 +137,7 @@ function tellOwner(player, drops, tertiary = []) {
  */
 function announce(paid = []) {
   const here = (player) => !Common.away(player);
-  const later = ({ drops, uniques, tertiary }) => drops.filter((drop) => uniques.includes(drop.itemId) || tertiary.includes(drop.itemId));
+  const later = ({ drops, uniques, tertiary }) => drops.filter((drop) => uniques.includes(drop) || tertiary.includes(drop));
   for (const entry of paid) {
     const { player, drops } = entry;
     if (!here(player)) continue;
@@ -150,7 +152,7 @@ function announce(paid = []) {
     for (const entry of rare) {
       const { player, uniques, tertiary } = entry;
       const held = later(entry);
-      const won = held.filter((drop) => uniques.includes(drop.itemId));
+      const won = held.filter((drop) => uniques.includes(drop));
       if (here(player)) tellOwner(player, held, tertiary);
       for (const { player: other } of paid) {
         if (other !== player && here(other)) for (const drop of won) other.sendMessage(receivedLine(player, drop));
@@ -177,7 +179,7 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
     const { where: spot, area } = placeOf(player);
     // The kill is counted by the fight's own count(); this roll only logs the loot.
     // A unique's collection log line comes with its notification, a tick after the kill (234/00806 t1922).
-    for (const drop of entry.drops) if (entry.uniques.includes(drop.itemId)) drop.logAnnounceAfter = kill.uniqueDelay;
+    for (const drop of entry.uniques) drop.logAnnounceAfter = kill.uniqueDelay;
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false, ownNotices: true };
     Common.api.emitCustomEvent("npc-drops:roll", request);
     player.sendMessage(dropped);

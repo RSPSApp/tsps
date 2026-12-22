@@ -15,12 +15,14 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 
-const LOOT_ON = 5399, LOOT_VALUE = 5400;
+const LOOT_ON = 5399, LOOT_VALUE = 5400, LOOT_UNTRADEABLES = 5402;
 const BLOOD_RUNE = 565, SOUL_RUNE = 566, SHARD = 26231, TORVA_LEGS = 26380, ELITE_CLUE = 12073;
 const PAINT = "@mes_hl_pur@You've received some paint!";
 let core, next = 6900;
 /** What a boss's table gives for an entry filter, in place of its own rolls. */
 let table = null;
+/** Players whose clues come as scroll boxes, as a finished X Marks the Spot has it. */
+const scrollBoxes = new Set();
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -29,12 +31,14 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);
   PM.emitServerStartup({});
-  PM.createApi("RewardLinesProbe").onCustomEvent("npc-drops:roll-table", (request) => {
+  const probe = PM.createApi("RewardLinesProbe");
+  probe.onCustomEvent("treasure-trails:scroll-boxes", (request) => { if (scrollBoxes.has(request.player)) request.unlocked = true; });
+  probe.onCustomEvent("npc-drops:roll-table", (request) => {
     if (table) request.drops.splice(0, Infinity, ...table.filter(({ entry }) => request.entryFilter(entry)).map(({ entry, ...drop }) => ({ ...drop })));
   });
 });
 after(() => PM.emitServerShutdown({}));
-afterEach(() => { table = null; });
+afterEach(() => { table = null; scrollBoxes.clear(); });
 
 function actor(t) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -249,27 +253,32 @@ test("Nex: a player alone reads of both uniques a tick later, the MVP's extra ro
 const CLOG = /New item added to your collection log/;
 const logged = (core, { p }, itemId) => { const query = { player: p, itemId, count: 0 }; core.PluginManager.emitCustomEvent("collection-log:obtained", query); return query.count; };
 
-test("Nex: a clue's notification comes a tick after the kill, to its owner alone (234/00808 t412 and t413)", async (t) => {
-  t.mock.method(Math, "random", () => 0.4);
-  // A tertiary of value stands in for the clue box, whose line is "Untradeable drop" in the recording.
-  table = [{ entry: { section: "Tertiary" }, itemId: TORVA_LEGS, amount: 1 }];
-  commons(t, { item: SOUL_RUNE, amount: [100, 100] }, { item: SHARD, amount: [90, 90] });
-  const mvp = actor(t), other = actor(t);
-  notifications(mvp, true, 1_000_000);
-  notifications(other, true, 1_000_000);
-  nexKill([[mvp, 900], [other, 100]]);
-  await settle();
-  const valuable = (f) => f.told.filter((line) => /Valuable drop: Torva/.test(line));
-  assert.equal(valuable(mvp).length, 0, "not on the kill's tick");
-  core.TaskManager.process();
-  await settle();
-  assert.equal(valuable(mvp).length, 1);
-  assert.equal(mvp.told.filter((line) => /received a drop: Torva/.test(line)).length, 0, "no received line for it");
-  assert.equal(other.told.filter((line) => /Torva/.test(line)).length, 0, "nothing for the others");
-  core.TaskManager.process();
-  await settle();
-  assert.equal(valuable(mvp).length, 1, "once");
-});
+for (const [what, unlocked] of [["Clue scroll (elite)", false], ["Scroll box (elite)", true]]) {
+  test(`Nex: a ${what} is told a tick after the kill, to its owner alone, and not at all with loot notifications off (234/00808 t412 and t413)`, async (t) => {
+    t.mock.method(Math, "random", () => 0.4); // under the MVP's share, over the other's
+    table = [{ entry: { section: "Tertiary" }, itemId: ELITE_CLUE, amount: 1 }];
+    commons(t, { item: SOUL_RUNE, amount: [100, 100] }, { item: SHARD, amount: [90, 90] });
+    const clue = (f) => f.told.filter((line) => /elite/i.test(line) && !/combat task/.test(line));
+    for (const on of [true, false]) {
+      const mvp = actor(t), other = actor(t);
+      for (const f of [mvp, other]) {
+        notifications(f, on, 1_000_000);
+        f.p.getPacketSender().sendVarbit(LOOT_UNTRADEABLES, 1);
+        if (unlocked) scrollBoxes.add(f.p);
+      }
+      nexKill([[mvp, 900], [other, 100]]);
+      await settle();
+      assert.deepEqual(clue(mvp), [], "not on the kill's tick");
+      assert.equal(nexLines(mvp).filter((line) => /Soul rune/.test(line)).length, 2, "control: the common drops are told by then");
+      for (let i = 0; i < 2; i++) {
+        core.TaskManager.process();
+        await settle();
+        assert.deepEqual(clue(mvp), on ? [`<col=ef1020>Untradeable drop: ${what}</col>`] : [], "once, on the next tick");
+      }
+      assert.deepEqual(clue(other), [], "nothing for the other player");
+    }
+  });
+}
 
 test("Nex: a unique's collection log line follows its notification on the later tick, and the item is logged at once", async (t) => {
   t.mock.method(Math, "random", () => 0.05);

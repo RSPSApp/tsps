@@ -25,6 +25,7 @@ module.exports = {
     require("./deadman/Charms.DeadmanMode")(api);
     require("./deadman/Runecraft.DeadmanMode")(api);
     require("./deadman/Planks.DeadmanMode")(api);
+    require("./deadman/Clues.DeadmanMode")(api);
     require("./deadman/Shortcuts.DeadmanMode")(api);
     require("./deadman/Marks.DeadmanMode")(api);
     require("./deadman/Pickpocket.DeadmanMode")(api);

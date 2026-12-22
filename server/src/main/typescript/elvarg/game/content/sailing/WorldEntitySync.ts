@@ -144,6 +144,11 @@ export class WorldEntitySync {
         return !boat || WorldEntitySync.viewers.get(viewer)?.boats.get(boat.entityIndex) === boat;
     }
 
+    /** Whether any boat is in the player's view (an idle bot's sync is skipped only with none: BotPlayerSession). */
+    public static anyInView(player: Player): boolean {
+        return WorldEntitySync.boatsInView(player).length > 0;
+    }
+
     /** Boats near the player's root tile, nearest first, with the one they're on always shown. */
     private static boatsInView(player: Player): Boat[] {
         const root = BoatManager.rootLocation(player);

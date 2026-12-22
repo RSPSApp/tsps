@@ -525,6 +525,12 @@ the cache's; no recording shows one, so timing, the dialogue lines beyond the Wi
 respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
 Raging Echoes scrolls.
 
+### God Wars Dungeon kill count
+
+A league character's God Wars kill count never goes down: the boss doors (Nex's too) and the rope
+keep it (`godwars:keep-essence`; Wiki, "Revenant Cave Tweaks and Leagues II Fixes"). The first 40
+kills are still needed.
+
 ### Player-owned house kits
 
 The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus

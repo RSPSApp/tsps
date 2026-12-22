@@ -1,7 +1,7 @@
 /**
  * The Dagannoth Kings (cache task descriptions, their Wiki pages and rsprox recordings):
  *   - Rapid Succession, all three dead within 9 seconds of the first, and Toppling the Diarchy, Rex dying
- *     on the same tick as another King. The kills a player took part in are kept for the 9 seconds.
+ *     on the same tick as another King. The kills a player got are kept for the 9 seconds.
  *   - Death to the Archer, Warrior and Seer King, "whilst under attack by" the other two: both alive, after
  *     this player, and with an attack that landed on them lately. In recording 1863 (ticks 39 and 136) the
  *     other two had each attacked in the 4 ticks before the death; how old an attack may be isn't known,

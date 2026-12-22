@@ -10,7 +10,7 @@
  * Only NPCs with rules are tracked, and hits taken only while the player is in such a fight: every
  * other hit in the world would otherwise cost something, and the history grew for as long as a
  * player kept fighting anything. When the NPC dies, the rules registered for its name decide which
- * tasks each player who fought it has finished:
+ * tasks the player who got the kill has finished (its killer, who also has the kill count and the loot):
  *
  *   Fights.onKill("King Black Dragon", {
  *     "Claw Clipper": (fight) => fight.prayedAtKill("PROTECT_FROM_MELEE"),
@@ -324,7 +324,7 @@ function onFelled(name, tests) {
   onKill(name, tests, felledRules);
 }
 
-/** Every player who fought it, against these rules. */
+/** The fights in `byPlayer`, against these rules. */
 function judge(npc, byPlayer, list, event, loweredBy) {
   if (!byPlayer || !list?.length) return;
   const now = tick();
@@ -352,7 +352,10 @@ function felledNpc({ npc } = {}) {
   judge(npc, fights.get(npc), felledRules.get(npcName(npc).toLowerCase()), { npc }, defence.get(npc)?.by ?? null);
 }
 
-/** onNpcDeath: every player who fought it, against its rules; then the fight is forgotten. */
+/**
+ * onNpcDeath: the player who got the kill, against its rules; then the fight is forgotten. Wiki, Toppling the Diarchy:
+ * "Ensure you have kill credit on both". In the recordings such a task always comes with the player's own kill count.
+ */
 function onNpcDeath(event) {
   const { npc } = event ?? {};
   if (npc?.getAttribute?.("echo-boss:encounter")) { fights.delete(npc); defence.delete(npc); return; }
@@ -363,7 +366,9 @@ function onNpcDeath(event) {
   const loweredBy = npc ? defence.get(npc)?.by ?? null : null;
   if (npc) defence.delete(npc);
   if (npc?.getMaxHitpoints?.() === 1) return;
-  judge(npc, byPlayer, rules.get(npcName(npc).toLowerCase()), event, loweredBy);
+  const fought = byPlayer?.get(event.killer);
+  if (!fought) return;
+  judge(npc, new Map([[event.killer, fought]]), rules.get(npcName(npc).toLowerCase()), event, loweredBy);
 }
 
 module.exports = function attachFights(api) {

@@ -591,7 +591,7 @@
   },
   "queries_inWilderness": {
     "signature": "sdk.client.queries.inWilderness(handle)",
-    "description": "Whether the player is in the Wilderness.",
+    "description": "Whether the player is on Wilderness ground, where players can be attacked: not in the Ferox Enclave or another safe spot.",
     "section": "queries"
   },
   "queries_isDoorTemporarilyBlocked": {
@@ -716,7 +716,7 @@
   },
   "queries_wildernessTile": {
     "signature": "sdk.client.queries.wildernessTile(tile)",
-    "description": "Whether a tile is in the Wilderness.",
+    "description": "Whether a tile is Wilderness ground, where players can be attacked: not the Ferox Enclave or another safe spot.",
     "section": "queries"
   },
   "queries_worldCycle": {

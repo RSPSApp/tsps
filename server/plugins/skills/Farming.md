@@ -233,6 +233,8 @@ Source: [rsprox.com af6afa0d](https://rsprox.com/recordings/af6afa0d78294779aa9b
 
 By inference: Bologano, Logavano and the Water option follow the same timing, a harvest or deposit from beside the plant
 or sack swings at once, and a dead fertilised plant takes 100 ticks to clear. No public recording shows any of these.
+The Wiki (Tithe Farm/Strategies) says the Water option right after planting costs a tick more than using the can, since
+only the can skips the dibber animation. Ours takes the same time for both.
 
 ### Native Tithe status overlay
 

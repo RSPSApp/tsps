@@ -628,7 +628,7 @@ function dropOnDeath(event) {
   if (!isBag(event.item)) return;
   const { player, killer } = event;
   if (killer && killer !== player) {
-    pendingDeaths.set(player, { items: bagItems(event.item), location: event.location });
+    pendingDeaths.set(player, { items: bagItems(event.item), location: event.location, area: event.area });
   } else {
     if (!event.shouldDropItems) return; // a death that keeps everything keeps the bag as it is
     for (const { id, amount, meta } of bagItems(event.item)) {
@@ -650,11 +650,10 @@ function giveToKiller({ killer, victim }) {
   const pending = pendingDeaths.get(victim);
   pendingDeaths.delete(victim);
   if (!pending) return;
-  // An Ironman killer takes none of it: it drops for the victim (PlayerDeathTask.lootOwner).
-  const owner = PlayerDeathTask.lootOwner(victim, killer);
+  // An Ironman killer takes none of it: it drops for the victim (PlayerDeathTask.dropLoot).
   for (const item of pending.items) {
     if (isSupply(item.id) || !PlayerDeathTask.allowsLoot(victim, killer, item.id)) continue;
-    ItemOnGroundManager.registerLocation(owner, new Item(item.id, item.amount, item.meta), pending.location);
+    PlayerDeathTask.dropLoot({ player: victim, killer, location: pending.location, area: pending.area }, new Item(item.id, item.amount, item.meta));
   }
 }
 

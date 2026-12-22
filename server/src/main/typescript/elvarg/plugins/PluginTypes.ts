@@ -598,6 +598,8 @@ export interface PluginPlayerDeathItemDropEvent {
   /** Whether the item is one the death keeps (protected), rather than one it loses. */
   kept: boolean;
   location: any;
+  /** The area the death's drops lie in with `location` (PlayerDeathTask.dropArea); null is the open world. Set by core. */
+  area?: any;
   shouldDropItems: boolean;
   /** Whether core would create a normal floor item for this item. */
   dropEligible: boolean;

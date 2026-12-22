@@ -54,3 +54,11 @@ test("the ordinary world keeps the Wilderness-only looting bag and the minigame 
   assert.equal(ask("looting-bag:usable", { player: p, usable: true, message: "x" }).usable, true, "not forced off in a town");
   assert.equal(ask("minigame-teleport:allowed", { player: p, allowed: true }).allowed, true);
 });
+
+test("healing and trading are untouched in the ordinary world", (t) => {
+  const p = character(t);
+  const other = character(t);
+  assert.equal(ask("npc-healing:allowed", { player: p, allowed: true }).allowed, true);
+  other.getCombat().ticksSinceAttacked = () => 1;
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+});

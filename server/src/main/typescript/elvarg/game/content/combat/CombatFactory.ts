@@ -1367,6 +1367,7 @@ export class CombatFactory {
             CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
+        target.getCombat().noteAttackBy?.(attacker);
     }
 
     public static rewardExp(player: Player, hit: PendingHit) {

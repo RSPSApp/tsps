@@ -215,3 +215,37 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /ends|
     assert.equal(all(a, PARTNERS), 1);
   });
 }
+
+/** A new login from the player's save, read back from its file format. */
+function relogin(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  const save = codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec)));
+  const next = actor(t, OUTSIDE);
+  save.applyToPlayer(next.player);
+  h.PM.emitPlayerLogin({ player: next.player, username: next.player.getUsername() });
+  h.ticks(next, 3);
+  return next;
+}
+
+for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leaving|Soul Wars|Brewing/.test(name))) {
+  for (const full of ["the player's own", "the activity's items"]) {
+    test(`${name.split(",")[0]}, a logout with a pack full of ${full}: the offer comes back at the next login`, (t) => {
+      const { a, b, items } = enter.call(ACTIVITIES, t);
+      h.ticks(b, 1);
+      for (const f of [a, b]) f.player.getInventory().resetItems();
+      trade(a, b, [...items, OWN], 1);
+      for (const f of [a, b]) fill(f, (k) => (full === "the player's own" ? JUNK[k] : items[0]));
+      a.player.onLogout();
+      assert.equal(lying(a, OWN), 0, "nothing of theirs is left where they were");
+      assert.equal(all(b, PARTNERS), 1, "the partner's offer, where they stand");
+      const next = relogin(t, a);
+      assert.equal(all(next, OWN), 1);
+      for (const g of ground(next, OWN)) assert.ok(g.getPosition().getDistance(next.player.getLocation()) <= 8);
+      // The Graveyard's own stay in the room, where this login is; elsewhere it is outside.
+      if (!name.startsWith("Creature")) for (const id of items) assert.equal(all(next, id), 0, `${id} stays behind`);
+    });
+  }
+}

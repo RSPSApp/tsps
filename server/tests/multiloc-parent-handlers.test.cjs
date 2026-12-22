@@ -243,6 +243,8 @@ test("the original Rellekka coastal boat still travels to the iceberg", async (t
   const seen = spy(t, "emitObjectInteraction");
   const f = await fromASide(t, seen, {
     tile, quest: "making_friends_with_my_arm", stage: 0, varbits: [[6528, 0]],
+    // Since the Cold War rebuild (7240476753) the boat to the iceberg answers a player who has started Cold War, as the capture shows.
+    prepare: (a) => QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "cold_war").setStage(a.p, 5),
     packet: { type: "object_option", id: 21176, x: tile[0], y: tile[1], clickType: 1, action: "Travel" },
   });
   assert.equal(seen[0].handled, true);

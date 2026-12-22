@@ -370,6 +370,9 @@ import { resolveTextTemplates } from "../rs/font/textTemplates";
         const definition = core.CacheDefinitions.getSpellByName(name);
         const params = core.CacheDefinitions.getItem(definition.itemId).params;
         cacheVm.context.varManager.setServerVarbit(4070, book);
+        // Revision 243's spellbook script greys an Ancient spell until Desert Treasure I is done (varbit 358 = 15, with the book at 4070 = 1);
+        // a player in that book has finished it, and the server sends the varbit.
+        cacheVm.context.varManager.setServerVarbit(358, 15);
         cacheVm.runScriptEvent({ args: spellbook.onLoad, widget: spellbook });
         const spell = wm.getWidgetByUid(definition.widgetId);
         const checkAvailable = (available: boolean) => {

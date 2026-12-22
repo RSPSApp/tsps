@@ -15,6 +15,8 @@
  * plugins/npcs/data/npc-chatter.json leaves out NPCs other code drives (bosses, minigames,
  * cutscenes) and lines that answer another player's theft or announce news that was not yet live.
  *
+ * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see.
+ *
  * Only NPCs in an active region (one a real player is near) are scheduled: every DISCOVER_TICKS
  * the server's active NPCs are scanned for chatter NPCs, and each one found keeps its own next
  * tick. A new NPC's first line comes at a random point of one gap, so a field of sheep does not
@@ -125,6 +127,10 @@ function load(definitions) {
     const chatter = entryFor(entry);
     if (chatter) chatterById.set(id, chatter);
   }
+  for (const [world, shown] of Object.entries(SKIP.shownAs)) {
+    const chatter = chatterById.get(core.CacheDefinitions.getNpcId(shown));
+    if (chatter) chatterById.set(core.CacheDefinitions.getNpcId(world), chatter);
+  }
   if (missing > 0) console.warn(`[NpcChatter] ${missing} NPCs from ${DATA_FILE} are not in the cache`);
 }
 
@@ -211,9 +217,9 @@ function isNpc(mobile) {
   return mobile?.isNpc?.() === true;
 }
 
-/** Whether the NPC is talking to or fighting a player, or dying. */
+/** Whether the NPC is talking to or fighting a player, dying, or hidden. */
 function busy(npc) {
-  if (npc.isDyingFunction?.()) return true;
+  if (npc.isDyingFunction?.() || npc.isVisible?.() === false) return true;
   const combat = npc.getCombat();
   return isPlayer(npc.getInteractingMobile()) || isPlayer(combat.getTarget()) || isPlayer(combat.getAttacker());
 }

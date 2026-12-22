@@ -7,6 +7,7 @@ const { actionExperience } = require("../SkillActions");
 const ConstructionCore = require("./Core.Construction");
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
+const { refuseHandDrops } = require("../../items/HandDrops");
 const EstateAgent = require("./EstateAgent.Construction");
 const Servants = require("./Servants.Construction");
 const Estate = require("./Estate.Construction");
@@ -2170,6 +2171,20 @@ function refuseHouseVengeance(event) {
   event.disabled = true;
 }
 
+/**
+ * Why the player can't drop an item where they are in a house, or null.
+ * - Building mode: "You cannot drop items while in building mode.", the item stays and no sound plays (rsprox.net 254
+ *   ticks 17-18, 246 tick 949 and eleven more, rev 229). A pet too (Wiki: Pet).
+ * - On a chair or bench (Wiki: Ava's device) or a workbench's stool ("the player cannot drop items while sitting", Wiki:
+ *   Wooden workbench); a throne is taken to be the same. No capture shows it, so the line is ours, after building
+ *   mode's and its toggle's "... while sitting down." (rsprox.net 275 tick 11475).
+ */
+function dropRefusal(player) {
+  if (isBuildingMode(player)) return "You cannot drop items while in building mode.";
+  const onChair = isSeated(player) && seatedPlayers.get(player).sitting; // not while still turning round in front of it
+  return onChair || Workbench.isSeated(player) ? "You cannot drop items while sitting down." : null;
+}
+
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
 
 function attach(api) {
@@ -2261,6 +2276,7 @@ function attach(api) {
   api.onCustomEvent("construction:exit-house", exitHouseTo);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
+  refuseHandDrops(api, dropRefusal);
   api.onPlayerBeforeDeath(safeHouseDeath);
   api.onPlayerLogin(loginHouse);
   api.onPlayerMapSquareChange(recordRegionVisit);

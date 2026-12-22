@@ -37,7 +37,7 @@ function fight(t, size, { percent = 20, lands = true, prayer = null, ticks = 30 
   const add = player.addTickHit.bind(player);
   t.mock.method(player, "addTickHit", (damage) => { (damage.getSplatType(true) === BLEED_SPLAT ? seen.bleeds : seen.hits).push([tick, damage.getDamage()]); add(damage); });
   const graphic = player.performGraphic.bind(player);
-  t.mock.method(player, "performGraphic", (g) => { if (g?.getId?.() === SPORES[size]) { seen.spores++; seen.sporesAt = tick; } return graphic(g); });
+  t.mock.method(player, "performGraphic", (g) => { if (g?.getId?.() === SPORES[size]) { seen.spores++; seen.sporesAt = tick; seen.sporeDelay = g.getDelay(); } return graphic(g); });
 
   const npc = core.NPC.create(STALKERS[size], new core.Location(DEN[0] + 1, DEN[1], DEN[2]));
   core.World.getNpcs().add(npc);
@@ -64,6 +64,7 @@ for (const size of Object.keys(STALKERS)) {
   test(`at 20% health the ${size} stalker stomps once for 5, and the player bleeds for 9 in three hits`, (t) => {
     const seen = fight(t, size);
     assert.deepEqual([seen.stomps, seen.spores, seen.messages.length], [1, 1, 1]);
+    assert.equal(seen.sporeDelay, 60, "rsprox 242/912056: every spore spotanim has delay 60");
     assert.equal(seen.messages[0] - seen.sporesAt, 1, "the bleed starts a tick after the spores");
     assert.deepEqual(stompHits(seen), [STOMP_DAMAGE], "with the stomp's own hit");
     assert.deepEqual(seen.bleeds.map(([, damage]) => damage), [3, 3, 3]);

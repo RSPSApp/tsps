@@ -134,7 +134,9 @@ of 50 would you like? (0 - 13)"; a purchase takes the points, adds the items, pl
 reopens the shop. With no win Justine first explains that browsing is allowed, but buying
 tradeable rewards requires a win. This clarifies the recorded line, which misleadingly starts
 "Before I show you the rewards". Points are the existing
-`shop-currency:Last Man Standing Points`. Wiki: tradeable rewards need a win.
+`shop-currency:Last Man Standing Points`. Wiki: tradeable rewards need a win, or
+[Pete Kayer's final challenge](pete-kayers-challenges.md) completed; his vouchers used on Justine
+are worth a point each.
 
 ## Bots
 

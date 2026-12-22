@@ -411,6 +411,15 @@ test('a mined blue dragon 267 keeps its recorded death even with too few death t
   assert.equal(npcs[269], undefined);
 });
 
+test('maze lesser demon gains its recorded attack and death alongside its mined hit (#4745)', () => {
+  const lines = Array.from({ length: 12 }, (_, i) =>
+    tick(i, ['dragonslayer_demon_hit (3748)'], [HIT])).flat()
+    .map(line => line.replace('mourning_dark_beast (4005)', 'dragonslayer_demon (3982)'));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs[3982], { hit: [[3748, 0]], attack: [[3746, 0]], death: [[3747, 0]] });
+});
+
 test('mithril dragon 2919 gains its recorded death only when mined (#4745)', () => {
   const lines = Array.from({ length: 15 }, (_, i) =>
     tick(i, ['dragon_hit (410)'], [HIT])).flat()
@@ -419,4 +428,25 @@ test('mithril dragon 2919 gains its recorded death only when mined (#4745)', () 
   assert.equal(status, 0, stderr);
   assert.deepEqual(npcs[2919], { hit: [[410, 0]], death: [[409, 0]] });
   assert.equal(npcs[2918], undefined);
+});
+
+test('the maze key zombie needs each recorded sound on its own event even in a short fight (#4745)', () => {
+  const zombie = (at, sounds, info, id = 3980) => tick(at, sounds, info)
+    .map(line => line.replace('mourning_dark_beast (4005)', id === 3980 ? 'dragonslayer_zombie_1_key (3980)' : 'dragonslayer_zombie_2 (3981)'));
+  const lines = [
+    ...zombie(19293, ['dragonslayer_zombie_hit (3765)'], [HIT]),
+    ...zombie(19295, ['dragonslayer_zombie_attack (3763)', 'granite_shield_2 (2964), delay=20'], [SEQ('zombie_update_attack_weapon', 5571)]),
+    ...zombie(19302, ['dragonslayer_zombie_death (3764)'], [SEQ('zombie_update_death_weapon', 5575)]),
+  ];
+  const full = mine(lines);
+  assert.equal(full.status, 0, full.stderr);
+  assert.deepEqual(full.npcs[3980], { hit: [[3765, 0]], attack: [[3763, 0]], death: [[3764, 0]] });
+  const partial = mine([
+    ...fight(),
+    ...zombie(20000, ['3765', '3763'], [HIT]),
+    ...zombie(20001, ['3764'], [SEQ('zombie_update_death_weapon', 5575)], 3981),
+  ]);
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.deepEqual(partial.npcs[3980], { hit: [[3765, 0]] });
+  assert.equal(partial.npcs[3981], undefined);
 });

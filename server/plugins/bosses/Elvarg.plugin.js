@@ -7,6 +7,8 @@ const NMZ_HARD_ELVARG_ID = 6118; // "Elvarg (hard)", the Nightmare Zone dragon
 const ELVARG_IDS = [ELVARG_BASE_ID, 817, 8033, 6349, NMZ_HARD_ELVARG_ID];
 /** The quest dragons' cache max hit is 1, so their melee is capped here; the hard one's cache max hit (22) is higher. */
 const QUEST_MELEE_MAX_HIT = 8;
+const SUPER_ANTIFIRE_SHIELD_MESSAGE = "Your super antifire potion protects you from the dragon fire!";
+const PRAYER_SHIELD_MESSAGE = "Your prayers resist some of the dragon fire!";
 const ELVARG_KILLED_ATTRIBUTE = "dragon-slayer:elvarg-killed";
 const INSIDE_LAIR_ATTRIBUTE = "elvarg:inside-lair";
 // Quest encounter only, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4:
@@ -208,7 +210,7 @@ function restorePlayer({ player }) {
   player.moveTo(outsideWall());
 }
 
-function dragonfireDamage(player) {
+function dragonfireDamage(character, player) {
   const { CombatEquipment, PrayerHandler, Misc } = pluginApi.core;
   const shield = CombatEquipment.hasDragonProtectionGear(player);
   const prayer = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MAGIC);
@@ -219,7 +221,21 @@ function dragonfireDamage(player) {
   const message = shield ? "Your shield absorbs most of the dragon fire." :
     superPotion ? "You are completely protected from the dragon fire." :
       prayer || potion ? "You manage to resist some of the dragon fire." : "You're horribly burnt by the dragon fire!";
-  player.sendMessage(message);
+  const spam = (text) => player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, text);
+  // Quest Elvarg only: rev 243 ad3d17b3 at 20291–20303 sends the shield line as spam.
+  if (shield && encounters.get(player)?.npc === character) {
+    // Live 900232, 923265 and 923385 (shield worn, Protect from Magic on or off): a super antifire sends only
+    // its own line, as spam. 900232 t3493: with Protect from Magic and no potion, the prayer line follows the
+    // shield's, also spam.
+    if (superPotion) {
+      spam(SUPER_ANTIFIRE_SHIELD_MESSAGE);
+    } else {
+      spam(message);
+      if (prayer && !potion) spam(PRAYER_SHIELD_MESSAGE);
+    }
+  } else {
+    player.sendMessage(message);
+  }
   sendDragonfireMessages(player, emitDragonfireBreath(null, player, []));
   const skills = player.getSkillManager(), prayerLevel = skills.getCurrentLevel(pluginApi.core.Skill.PRAYER);
   if (prayerLevel >= 10) skills.setCurrentLevels(pluginApi.core.Skill.PRAYER, prayerLevel - Math.floor(prayerLevel / 10));
@@ -268,7 +284,7 @@ function installCombatMethod() {
     type() { return this.dragonfire ? CombatType.MAGIC : CombatType.MELEE; }
     hits(character, target) {
       const hit = new PendingHit(character, target, this, { delay: this.dragonfire ? this.breathTicks : 1, rollAccuracy: !this.dragonfire });
-      hit.setTotalDamage(this.dragonfire ? (target.isPlayer() ? dragonfireDamage(target.getAsPlayer()) : Misc.randomInclusive(0, 70)) : Math.min(Math.max(QUEST_MELEE_MAX_HIT, character.getDefinition().getMaxHit()), hit.getTotalDamage()));
+      hit.setTotalDamage(this.dragonfire ? (target.isPlayer() ? dragonfireDamage(character, target.getAsPlayer()) : Misc.randomInclusive(0, 70)) : Math.min(Math.max(QUEST_MELEE_MAX_HIT, character.getDefinition().getMaxHit()), hit.getTotalDamage()));
       // dragonfireDamage already applied Protect from Magic; leave the custom total alone.
       if (this.dragonfire) hit.markProtectionBypassed();
       return [hit];

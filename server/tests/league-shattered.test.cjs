@@ -275,6 +275,7 @@ test("the fragment slots open the league's passives: XP 8x / 12x / 16x, run ener
   }
   assert.equal(BoostedDrops.rule(player, "Sarachnis"), null, "a later league's row is not this league's");
   for (const item of ["Dragon axe", "Burnt page"]) assert.equal(BoostedDrops.rule(player, "Wintertodt").pattern.test(item), true, item);
+  assert.equal(BoostedDrops.rule(player, "Tempoross").pattern.test("Big harpoonfish"), true, "Big harpoonfish");
 });
 
 test("each newly opened slot brings its free fragment once (Wiki, Tiers)", (t) => {

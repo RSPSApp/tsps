@@ -147,6 +147,7 @@
     { "name": "Grotesque Guardians (Shattered Relics)", "npcs": ["Grotesque Guardians", "Dusk", "Dawn"], "items": ["Granite gloves", "Granite ring", "Granite hammer", "Black tourmaline core"], "leagues": [3] },
     { "name": "Cerberus (Shattered Relics)", "npcs": ["Cerberus"], "items": ["Primordial crystal", "Pegasian crystal", "Eternal crystal"], "leagues": [3] },
     { "name": "Wintertodt (Shattered Relics)", "npcs": ["Wintertodt"], "items": ["Warm gloves", "Bruma torch", "/^Pyromancer /", "/^Tome of fire/", "Dragon axe", "Burnt page"], "leagues": [3] },
+    { "name": "Tempoross (Shattered Relics)", "npcs": ["Tempoross"], "items": ["Big harpoonfish"], "leagues": [3] },
     { "name": "Warriors' Guild (Shattered Relics)", "npcs": ["Cyclops"], "items": ["Dragon defender"], "leagues": [3] },
     { "name": "God Wars bodyguards (Shattered Relics)", "npcs": ["Sergeant Strongstack", "Sergeant Steelwill", "Sergeant Grimspike", "Flight Kilisa", "Wingman Skree", "Flockleader Geerin", "Starlight", "Growler", "Bree", "Tstanon Karlak", "Zakl'n Gritch", "Balfrug Kreeyath"], "items": ["/^Godsword shard [123]$/"], "leagues": [3] }
   ],

@@ -356,6 +356,48 @@ test("Dragon Slayer's Guildmaster offers the captured follow-up menus after each
   ask(THALZAR, [MELZAR, LOZAR, SHIP, BREATH, OKAY]);
 });
 
+test('Duke Horacio uses the recorded shield dialogue and gives one shield before the warning', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  const lines = [
+    [231, 588, "Greetings. Welcome to my castle."],
+    [217, 567, "I seek a shield that will protect me from dragonbreath."],
+    [231, 555, "A knight going on a dragon quest, hmm? What dragon<br>do you intend to slay?"],
+    [217, 567, "Elvarg, the dragon of Crandor island!"],
+    [231, 596, "Elvarg? Are you sure?"],
+    [217, 567, "Yes!"],
+    [231, 588, "Well, you're braver than I!"],
+    [217, 554, "Why is everyone so scared of this dragon?"],
+    [231, 590, "Back in my father's day, Crandor was an important<br>city-state. Politically, it was as important as Falador or<br>Varrock and its ships traded with every port."],
+    [231, 590, "But, one day when I was little, all contact was lost. The<br>trading ships and the diplomatic envoys just stopped<br>coming."],
+    [231, 591, "I remember my father being very scared. He posted<br>lookouts on the roof to warn if the dragon was<br>approaching. All the city rulers were worried that<br>Elvarg would devastate the whole continent."],
+    [217, 554, "So, are you going to give me the shield or not?"],
+    [231, 589, "If you really think you're up to it then perhaps you<br>are the one who can kill this dragon."],
+    [231, 588, "Take care out there. If you kill it..."],
+    [231, 597, "If you kill it, for Saradomin's sake make sure it's really<br>dead!"],
+  ];
+  h.talk(p, N.DUKE_HORACIO);
+  for (const answer of [lines[1][2], lines[3][2], 'Yes', lines[11][2]]) {
+    continueToMenu(h, p);
+    h.choose(p, answer);
+  }
+  h.continueUntil(p, () => p.text.startsWith('If you really think'));
+  assert.ok(!p.items.get(I.ANTI_DRAGON_SHIELD));
+  p.manager.advance();
+  assert.equal(p.text, 'The Duke hands you a heavy orange shield.');
+  assert.equal(p.items.get(I.ANTI_DRAGON_SHIELD), 1);
+  p.manager.advance();
+  assert.equal(p.text, lines[13][2]);
+  p.manager.advance();
+  assert.equal(p.items.get(I.ANTI_DRAGON_SHIELD), 1);
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    lines.map(([group, seq]) => ['sendInterfaceAnimation', (group << 16) | 2, seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && (uid & 65535) === 6).map(row => row[2]),
+    lines.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => ((group === 217 ? 'Parity|' : 'Duke Horacio|') + text.replaceAll('<br>', ' ')).slice(0, 200)));
+});
+
 test('Dragon Slayer map pieces can be studied: their transcript line in an item box (rev242 ticks 2942-2948)', () => {
   const h = harness('DragonSlayer'), p = player();
   const study = h.itemActions.get('Map part')?.Study;

@@ -213,6 +213,24 @@ module.exports = function registerDragonSlayerQuest(api) {
     { item: ITEM.mapWormbrain, variant: "lozar-s-map-piece-studying-lozar-s-map-part", step: "2JFb8u" },
   ];
   const DUKE_SHIELD_VARIANT = "protection-from-a-dragon-s-breath-talking-to-duke-horacio";
+  // Rev 243, 9105ee12 ticks 3813–3889. Opening words, expression and recorded line starts.
+  const DUKE_SHIELD_LINES = [
+    ["Greetings. Welcome to my castle.", 588],
+    ["I seek a shield", 567],
+    ["A knight going on", 555, "do you intend"],
+    ["Elvarg, the dragon", 567],
+    ["Elvarg? Are you sure?", 596],
+    ["Yes!", 567],
+    ["Well, you're braver", 588],
+    ["Why is everyone so scared", 554],
+    ["Back in my father's day", 590, "city-state.", "Varrock and"],
+    ["But, one day when I was little", 590, "trading ships", "coming."],
+    ["I remember my father", 591, "lookouts on", "approaching.", "Elvarg would"],
+    ["So, are you going to give me", 554],
+    ["If you really think", 589, "are the one"],
+    ["Take care out there.", 588],
+    ["If you kill it, for Saradomin", 597, "dead!"],
+  ];
   const DUKE_SHIELD_STEPS = new Set(["KoKING", "LnbjYr", "if_uB3", "igRDii", "emj6I8"]);
   const CHEST_OPEN_ANIMATION = 536, CHEST_OPEN_SOUND = 52, CHEST_CLOSE_SOUND = 51;
   /**
@@ -615,6 +633,14 @@ module.exports = function registerDragonSlayerQuest(api) {
       pendingStart.delete(player); quest.setStage(player, STAGE_GUILDMASTER);
       player.sendMessage(questStartMessage(player, "Dragon Slayer I"));
     };
+    if (request.playing?.page === PAGE && request.playing.variant === DUKE_SHIELD_VARIANT) {
+      const line = DUKE_SHIELD_LINES.find(([prefix]) => text.startsWith(prefix));
+      if (line) {
+        const [, expression, ...breaks] = line;
+        request.expression = expression;
+        for (const start of breaks) request.text = request.text.replace(" " + start, "<br>" + start);
+      }
+    }
     if (npcId === OZIACH_NPC_ID && text === "Slay the dragon of Crandor!") request.before = () => {
       if (quest.getStage(player) !== STAGE_GUILDMASTER) return;
       player.setAttribute(INSTRUCTIONS_ATTRIBUTE, 31); quest.setStage(player, STAGE_OZIACH); syncState({player});

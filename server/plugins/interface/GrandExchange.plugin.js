@@ -1287,9 +1287,13 @@ function collectAll(player, action) {
   if (heard.has(SOUND_COLLECT_COINS)) playSound(player, SOUND_COLLECT_COINS, COLLECT_ALL_COINS_DELAY);
 }
 
-/** "grand-exchange:can-open": other content may keep a player out. */
+/**
+ * "grand-exchange:can-open" { player, allow, message }: other content may keep a player out of the
+ * exchange and its Collection Box (activities entered without one's own things). The default
+ * message's wording is ours: live has no exchange or bank to open there.
+ */
 function refusedEntry(player) {
-  const request = { player, allow: true, message: null };
+  const request = { player, allow: true, message: "You can't use the Grand Exchange here." };
   pluginApi.emitCustomEvent("grand-exchange:can-open", request);
   if (request.allow) return false;
   if (request.message) player.sendMessage(request.message);
@@ -1352,6 +1356,7 @@ function openGrandExchange({ player }) {
 }
 
 function openCollectionBox({ player }) {
+  if (refusedEntry(player)) return true;
   // A locked Bank PIN asks first, under the Grand Exchange's title; the right PIN opens the box at once.
   const pin = { player, feature: "grand-exchange", delay: 0, resume: () => openCollectionBox({ player }) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);

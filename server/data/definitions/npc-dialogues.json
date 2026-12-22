@@ -10570,7 +10570,7 @@
                 {
                   "type": "line",
                   "speaker": "Pixie",
-                  "text": "Hic*",
+                  "text": "*Hic*",
                   "presentation": "overhead"
                 }
               ]
@@ -25366,7 +25366,7 @@
                 {
                   "type": "line",
                   "speaker": "Killer",
-                  "text": "ouch*",
+                  "text": "*ouch*",
                   "presentation": "overhead",
                   "speaker_ids": [
                     7632,
@@ -86576,7 +86576,7 @@
         {
           "type": "line",
           "speaker": "Goose",
-          "text": "HONK*",
+          "text": "*HONK*",
           "presentation": "overhead",
           "speaker_ids": [
             12605
@@ -90709,7 +90709,7 @@
                 {
                   "type": "line",
                   "speaker": "Guss Mistletoad",
-                  "text": "Thwak*",
+                  "text": "*Thwak*",
                   "presentation": "overhead"
                 },
                 {
@@ -108582,7 +108582,7 @@
         {
           "type": "line",
           "speaker": "Goose",
-          "text": "HONK*",
+          "text": "*HONK*",
           "presentation": "overhead",
           "speaker_ids": [
             12605
@@ -119275,7 +119275,7 @@
                 {
                   "type": "line",
                   "speaker": "Upset easter egg hunter",
-                  "text": "hic*",
+                  "text": "*hic*",
                   "presentation": "overhead"
                 }
               ]
@@ -479597,7 +479597,7 @@
       ],
       "overhead-dialogue-upon-killing-the-player": [
         {
-          "npc": "huff*",
+          "npc": "*huff*",
           "presentation": "overhead"
         }
       ],
@@ -832143,7 +832143,7 @@
               "text": "Dialogue 3",
               "steps": [
                 {
-                  "npc": "purrrrr*",
+                  "npc": "*purrrrr*",
                   "presentation": "overhead"
                 },
                 {

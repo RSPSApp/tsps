@@ -20498,6 +20498,11 @@ test('RFD Awowogei big snakes drop a corpse on the ground once the monkeys have 
   }
   assert.equal(briefed.getInventory().getAmount(I.SNAKE_CORPSE), 0, 'the corpse is not handed over');
   assert.equal(briefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 128, 'hundred_ilm_snake is set');
+
+  // The NPC drop table lists an "Always" corpse too: only the quest's own may land (#8321).
+  const drops = [{ itemId: I.BONES, amount: 1 }, { itemId: I.SNAKE_CORPSE, amount: 1 }];
+  PluginManager.emitCustomEvent('npc-drops:roll', { player: briefed, npcId: core.NpcIdentifiers.BIG_SNAKE, drops });
+  assert.deepEqual(drops.map(drop => drop.itemId), [I.BONES]);
 });
 
 test('RFD Awowogei stuffing the snake takes the sliced red banana and the tchiki nut paste in one go', () => {

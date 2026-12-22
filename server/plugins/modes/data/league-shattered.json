@@ -122,7 +122,7 @@
       "npcParam": 1436,
       "entryChildren": 4,
       "selectChild": 0,
-      "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks, so their locks aren't enforced. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
+      "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks: their doors and boat ask `league:boss-locked`, as the Gauntlet's entrance and Zulrah's boat do. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
       "messageCooldownMs": 6000,
       "names": {
         "5888": ["Abyssal Sire"],
@@ -149,11 +149,11 @@
         "7416": ["Obor"],
         "8713": ["Sarachnis"],
         "7286": ["Skotizo"],
-        "10572": [],
+        "10572": ["Tempoross"],
         "8369": ["Verzik Vitur"],
         "499": ["Thermonuclear smoke devil"],
         "8061": ["Vorkath"],
-        "7371": [],
+        "7371": ["Wintertodt"],
         "9049": ["Zalcano"],
         "2042": ["Zulrah"]
       },
@@ -236,8 +236,8 @@
     "hitpointsPerDrop": 1500,
     "_combatTiers": "Wiki /Fragments combat tiers: the NPCs (by name) that drop tiers 2-4.",
     "combatTiers": {
-      "2": ["Ahrim the Blighted", "Dharok the Wretched", "Guthan the Infested", "Karil the Tainted", "Torag the Corrupted", "Verac the Defiled", "Dagannoth Prime", "Dagannoth Rex", "Dagannoth Supreme", "Hespori", "Sarachnis", "Skotizo"],
-      "3": ["Abyssal Sire", "Cerberus", "Crystalline Hunllef", "Corrupted Hunllef", "Kalphite Queen", "Kraken", "Vorkath", "Zulrah"],
+      "2": ["Ahrim the Blighted", "Dharok the Wretched", "Guthan the Infested", "Karil the Tainted", "Torag the Corrupted", "Verac the Defiled", "Dagannoth Prime", "Dagannoth Rex", "Dagannoth Supreme", "Hespori", "Sarachnis", "Skotizo", "Cockathrice", "Flaming pyrelord", "Giant rockslug", "Infernal pyrelord", "Monstrous basilisk"],
+      "3": ["Abyssal Sire", "Cerberus", "Crystalline Hunllef", "Corrupted Hunllef", "Kalphite Queen", "Kraken", "Vorkath", "Zulrah", "King Black Dragon", "Thermonuclear smoke devil", "Abhorrent spectre", "Basilisk Sentinel", "Cave abomination", "Choke devil", "Colossal Hydra", "Greater abyssal demon", "Guardian Drake", "Insatiable Bloodveld", "Insatiable mutated Bloodveld", "King kurask", "Marble gargoyle", "Nechryarch", "Night beast", "Nuclear smoke devil", "Repugnant spectre", "Shadow Wyrm", "Spiked Turoth", "Vitreous Jelly", "Vitreous warped Jelly"],
       "4": ["Alchemical Hydra", "Great Olm", "Corporeal Beast", "TzTok-Jad", "TzKal-Zuk", "General Graardor", "Commander Zilyana", "Kree'arra", "K'ril Tsutsaroth", "Nex", "The Nightmare", "Phosani's Nightmare", "Verzik Vitur"]
     }
   },

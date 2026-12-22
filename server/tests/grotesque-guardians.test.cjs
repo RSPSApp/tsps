@@ -756,7 +756,7 @@ test('the main pool is all integers, coins are 995, and every row including the 
   assert.equal(registrations[0].item.getAmount(), coinRoll[0].amount);
 });
 
-test('both are finished with a rock hammer at 9 or below, like the gargoyles', () => {
+test('both are finished at 9 or below, with the same hammers as the gargoyles', () => {
   const file = path.join(__dirname, '..', 'plugins', 'skills', 'data', 'slayer-finishers.json');
   const finishers = JSON.parse(fs.readFileSync(file, 'utf8'));
   const list = Array.isArray(finishers) ? finishers : finishers.finishers;

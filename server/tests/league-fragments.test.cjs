@@ -259,6 +259,8 @@ test("skilling XP may turn up its category's Unidentified fragment; combat kills
   const dropped = player.getInventory().getItems()[slotOf(player, ITEMS.combat)];
   assert.equal(dropped.getMetaValue(Drops.TIER_META), 4, "General Graardor drops tier 4, kept on the item");
   assert.equal(Drops.tierOf("Goblin"), 1, "any other NPC is tier 1");
+  // Wiki /Fragments, Combat Tiers: superiors, the King Black Dragon and the smoke devil boss.
+  assert.deepEqual(["Crushing hand", "King Black Dragon", "Thermonuclear smoke devil", "Greater abyssal demon"].map(Drops.tierOf), [1, 3, 3, 3]);
 });
 
 test("Break opens a fragment of the item's kind; a known one gains 500 XP instead", () => {

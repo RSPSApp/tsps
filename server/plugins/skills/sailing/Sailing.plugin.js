@@ -12,6 +12,7 @@ module.exports = {
     require("./DropWarning.Sailing").register(api);
     require("./Amenities.Sailing").register(api);
     require("./Anchor.Sailing").register(api);
+    require("./BankBoat.Sailing").register(api);
     require("./BarracudaTrials.Sailing").register(api);
     require("./BoatSelection.Sailing").register(api);
     require("./BoatTeleport.Sailing").register(api);

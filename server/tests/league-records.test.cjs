@@ -434,6 +434,7 @@ test("a row click selects it; Confirm buys it for its points", () => {
   PlayerSave.fromPlayer(main).applyToPlayer(again);
   hooks.onPlayerLogin({ player: again, username: "buyer", isNewAccount: false, profile: "main" });
   assert.deepEqual(again.getAttribute("league:reward-points-spent"), { 5: cost });
+  assert.ok(again.sent.messages.includes(`You currently have ${5000 - cost} League points avaliable to spend.`), "the captured login line");
   assert.equal(again.sent.varps.get(REWARD_POINTS), 5000 - cost);
 });
 

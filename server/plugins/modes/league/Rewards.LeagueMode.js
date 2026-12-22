@@ -213,6 +213,9 @@ function dialogueAction(event) {
 
 function login({ player }) {
   sendPoints(player);
+  // Captured at main-world logins (rsprox 1120, 1165, 4063; spelled so).
+  const points = isMainGame(player) ? available(player) : 0;
+  if (points > 0) player.sendMessage(`You currently have ${points} League points avaliable to spend.`);
 }
 
 /** The shop closed: its selection goes with it, as the client's does. */

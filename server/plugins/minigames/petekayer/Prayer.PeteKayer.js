@@ -2,7 +2,8 @@
  * Prayer Protection (pvptut_prayer). The client's page: "Your sparring partner will attack at a speed far faster than
  * normal", switching between common equipment sets, and "in PvP combat, prayers reduce damage by 40%". The partner is
  * seven NPCs, one a weapon; it changes into the next, then strikes. Wiki: the player's health never depletes, and seven
- * protected attacks complete it; the scoreboard (972) then changes from "Challenge: n / 7" to a score and a best.
+ * protected attacks ("they don't need to be consecutive") complete it, on every visit; the partner then speeds up and
+ * the scoreboard (972) changes from "Challenge: n / 7" to a score and a best. He attacks only a player beside him.
  */
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
@@ -27,11 +28,10 @@ const npcId = (attack) => Common.core.CacheDefinitions.getNpcId(attack.npc);
 
 function begin(session) {
   const { player } = session;
-  const endless = Common.saved(player, data.challenges[NAME].complete) === 1;
-  Object.assign(session, { count: 0, score: 0, endless, attack: null, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
+  Object.assign(session, { count: 0, score: 0, clock: 0, endless: false, attack: null, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
   Common.varbit(player, COUNT, 0);
   Common.varbit(player, SCORE, 0);
-  Common.varbit(player, ENDLESS, endless ? 1 : 0);
+  Common.varbit(player, ENDLESS, 0);
   session.attack = pick(null);
   session.partner = Session.spawn(session, npcId(session.attack), data.arena.opponent, SOUTH);
   Session.spawn(session, Common.core.CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
@@ -44,11 +44,12 @@ function pick(last) {
 }
 
 function process(session) {
-  const { player, partner, tick } = session;
+  const { player, partner } = session;
   if (!partner?.isRegistered()) return;
   refill(player);
   partner.setPositionToFace(player.getLocation());
-  const phase = tick % data.prayer.everyTicks;
+  if (!Session.beside(player, partner)) return;
+  const phase = session.clock++ % (session.endless ? data.prayer.fasterTicks : data.prayer.everyTicks);
   if (phase === 0) {
     session.attack = pick(session.attack);
     partner.setNpcTransformationId(npcId(session.attack));
@@ -86,6 +87,7 @@ function countProtected(session) {
   if (session.count < data.prayer.goal) return;
   Completion.complete(player, NAME);
   session.endless = true;
+  session.clock = 0;
   Common.varbit(player, ENDLESS, 1);
 }
 

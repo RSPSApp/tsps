@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/quiver-death-rules.test.cjs
 // PvP deaths and the items plugins pay the killer for (Dizana's quiver, breakable items, the looting bag, the ring of
 // wealth (i)): a death that keeps everything (an owner's or a developer's) keeps them as they are, with nothing for the
-// killer, and only a player's own quiver pays coins. Real engine: every plugin loaded, real players in the Wilderness,
+// killer, and only a player's own quiver pays coins. What each quiver breaks or mangles into, what the killer gets and
+// what Perdu repairs it to follow the Wiki (Dizana's quiver, Blessed Dizana's quiver, (broken), (mangled), (l)). Real engine: every plugin loaded, real players in the Wilderness,
 // the real PlayerDeathTask.dropItems and the defeated hooks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -93,6 +94,35 @@ test("a preset copy of the quiver pays no coins; the player's own stored ammo dr
       const locked = id === I.DIZANAS_QUIVER_L_ || id === I.BLESSED_DIZANAS_QUIVER_L_;
       assert.deepEqual([held.length, ammo], [0, null]);
       assert.deepEqual(loot, tile === DEEP && locked ? [] : [[I.DRAGON_ARROW, 500]]);
+    }
+  }
+});
+
+test("an unprotected quiver breaks, is mangled or is destroyed by its kind, and Perdu repairs it", (t) => {
+  const Common = require("../plugins/items/brokenitems/Common.BrokenItems");
+  const arrows = [I.DRAGON_ARROW, 500];
+  // [quiver, level 11: becomes, coins; level 30: becomes, coins; repaired]
+  for (const [id, broken, cost, deep, deepCoins, repaired] of [
+    [I.DIZANAS_QUIVER_UNCHARGED_, I.DIZANAS_QUIVER_BROKEN_, 270_000, null, 9_600, I.DIZANAS_QUIVER_UNCHARGED_],
+    [I.DIZANAS_QUIVER, I.DIZANAS_QUIVER_BROKEN_, 270_000, null, 9_600, I.DIZANAS_QUIVER_UNCHARGED_],
+    [I.BLESSED_DIZANAS_QUIVER, I.BLESSED_DIZANAS_QUIVER_BROKEN_, 400_000, null, 9_600, I.BLESSED_DIZANAS_QUIVER],
+    [I.DIZANAS_QUIVER_L_UNCHARGED_, I.DIZANAS_QUIVER_L_BROKEN_, 270_000, I.DIZANAS_QUIVER_L_MANGLED_, 500_000, I.DIZANAS_QUIVER_L_UNCHARGED_],
+    [I.DIZANAS_QUIVER_L_, I.DIZANAS_QUIVER_L_BROKEN_, 270_000, I.DIZANAS_QUIVER_L_MANGLED_, 500_000, I.DIZANAS_QUIVER_L_UNCHARGED_],
+    [I.BLESSED_DIZANAS_QUIVER_L_, I.BLESSED_DIZANAS_QUIVER_L_BROKEN_, 400_000, I.BLESSED_DIZANAS_QUIVER_L_MANGLED_, 500_000, I.BLESSED_DIZANAS_QUIVER_L_],
+  ]) {
+    const name = core.CacheDefinitions.getItem(id).name;
+    const shallow = die(t, SHALLOW, [new core.Item(id, 1)]);
+    assert.deepEqual([ids(shallow.held), shallow.ammo], [[broken], null], `${name}, level 11`);
+    assert.deepEqual(shallow.loot, [[I.COINS, cost], arrows], `${name}, level 11`);
+    assert.equal(Common.repairFee(broken), cost, "the killer gets what Perdu charges");
+    assert.equal(Common.lookup(broken).form.repairsTo, repaired);
+    const above = die(t, DEEP, [new core.Item(id, 1)]);
+    assert.deepEqual([ids(above.held), above.ammo], [deep ? [deep] : [], null], `${name}, level 30`);
+    // A locked quiver's ammo is lost above level 20, not dropped.
+    assert.deepEqual(above.loot, deep ? [[I.COINS, deepCoins]] : [[I.COINS, deepCoins], arrows], `${name}, level 30`);
+    if (deep) {
+      assert.equal(Common.repairFee(deep), 500_000);
+      assert.equal(Common.lookup(deep).form.repairsTo, repaired);
     }
   }
 });

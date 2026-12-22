@@ -31,7 +31,17 @@ Before this, every kept item with a broken form came back broken after **any** d
 | Locked, mangled | `Infernal cape (l) (mangled)` |
 
 - **Ancient sceptres:** they cost 200,000 plus the Grand Exchange price of an ancient staff to repair (Wiki).
-- **Rune pouches and Dizana's quivers** follow their own death rules, kept in their own plugins. A quiver the death protects does not break: the repair fee is due "if not a protected item in a PVP death" ([Wiki: Spindel/Strategies, revision 15433868](https://oldschool.runescape.wiki/w/Spindel/Strategies?oldid=15433868)). Inferred from that: it keeps its charges and ammo as well, and the same goes for a Wilderness death to anything but a player. The stored ammo is one stack per player, so it is still lost when an unprotected quiver is carried too. Before, it broke, or was destroyed above level 20, even while it took a kept slot. Perdu still locks them, and repairs the quivers. A repaired Dizana's quiver comes back uncharged, as before.
+- **Rune pouches and Dizana's quivers** follow their own death rules, kept in their own plugins.
+- **An unprotected Dizana's quiver** ([Dizana's quiver](https://oldschool.runescape.wiki/w/Dizana%27s_quiver), [Blessed Dizana's quiver](https://oldschool.runescape.wiki/w/Blessed_Dizana%27s_quiver), [(mangled)](https://oldschool.runescape.wiki/w/(mangled))):
+
+  | Wilderness death | Quiver | Killer gets | Repaired |
+  | --- | --- | --- | --- |
+  | Up to level 20 | `(broken)`, or `(l) (broken)` if locked | 270,000 (400,000 blessed) and the stored ammo | Uncharged; a blessed one stays blessed |
+  | Above level 20, unlocked | Destroyed | 9,600 and the stored ammo | - |
+  | Above level 20, locked | `(l) (mangled)`; its ammo is lost | 500,000 | Uncharged and locked; a blessed one stays blessed |
+
+  The Wiki gives no amount for an unlocked blessed quiver above level 20, only "a lesser amount"; 9,600 is ours there. A death to no player pays no coins, and above level 20 leaves a locked quiver locked and uncharged. No recording shows a broken or mangled quiver.
+- **A protected Dizana's quiver:** a quiver the death protects does not break: the repair fee is due "if not a protected item in a PVP death" ([Wiki: Spindel/Strategies, revision 15433868](https://oldschool.runescape.wiki/w/Spindel/Strategies?oldid=15433868)). Inferred from that: it keeps its charges and ammo as well, and the same goes for a Wilderness death to anything but a player. The stored ammo is one stack per player, so it is still lost when an unprotected quiver is carried too. Before, it broke, or was destroyed above level 20, even while it took a kept slot. Perdu still locks them, and repairs the quivers.
 
 ## Perdu (Wiki: Transcript:Perdu; rsprox captures, rev 224-232)
 

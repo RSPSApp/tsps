@@ -208,7 +208,11 @@ export class MagicOnItemPacketListener {
       const approachTile = new Location(x, y, player.getLocation().getZ());
       player.getMovementQueue().walkToTile(
         approachTile,
-        () => this.castGroundItem(player, groundItemId, x, y, spellId),
+        () => {
+          // A trade that opened, a teleport or a death on the way ends the cast.
+          if (player.busy()) return;
+          this.castGroundItem(player, groundItemId, x, y, spellId);
+        },
         (entity: any) => {
           const target = this.findVisibleGroundItem(entity, groundItemId, x, y);
           return !!target && this.withinTelegrabRange(entity, target.getPosition());

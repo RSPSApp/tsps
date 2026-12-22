@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "03a70196f6537d6425fb2ab95685436e97072126773814296584e3af43e09d81"
+      "sha256": "d3e4815e93a6e80ca06bda7659bd4f634aa55ad60ae5286a268cce10cad6d8c7"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -3245,14 +3245,14 @@
       [[3412,3540,1],[3417,3540,2],"Climb-up Staircase",2119],
       [[3417,3541,2],[3412,3540,1],"Climb-down Staircase",2120],
       [[3412,3541,1],[3417,3540,2],"Climb-up Staircase",2119],
-      [[3057,3484,0],[3057,3484,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3056,3483,0],[3056,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3057,3482,0],[3057,3482,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3058,3483,0],[3058,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3047,3483,0],[3047,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3046,3484,0],[3046,3484,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3045,3483,0],[3045,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
-      [[3046,3482,0],[3046,3482,1],"Climb-up Ladder",2641,"31 Prayer",null,null,null,null,2],
+      [[3057,3484,0],[3057,3484,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3056,3483,0],[3056,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3057,3482,0],[3057,3482,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3058,3483,0],[3058,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3047,3483,0],[3047,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3046,3484,0],[3046,3484,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3045,3483,0],[3045,3483,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
+      [[3046,3482,0],[3046,3482,1],"Climb-up Ladder",2641,"31 Prayer",null,null,"4907=1",null,2],
       [[3057,3484,1],[3057,3484,0],"Climb-down Ladder",16679,null,null,null,null,null,2],
       [[3056,3483,1],[3056,3483,0],"Climb-down Ladder",16679,null,null,null,null,null,2],
       [[3057,3482,1],[3057,3482,0],"Climb-down Ladder",16679,null,null,null,null,null,2],

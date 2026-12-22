@@ -667,6 +667,45 @@ test('Charged gloves keep their charges when the jacket takes them off', async (
   assert.deepEqual(back?.getMeta(), { charges: 55 });
 });
 
+test('Gloves come off only once the jacket is on: a later refusal, or only asking, leaves them', async (t) => {
+  const f = actor(t, { suit: false, prod: false, items: [JACKET] });
+  const gloves = core.ItemIdentifiers.BARROWS_GLOVES;
+  const worn = (slot) => f.player.getEquipment().get(core.Equipment[slot])?.getId?.() ?? -1;
+  const stab = () => f.player.getBonusManager().getAttackBonus()[0];
+  const wearJacket = () => h.dispatch(f, { type: 'inventory_action', itemId: JACKET, slot: inventory(f).getSlotForItemId(JACKET), widgetId: 149 << 16, option: 'Wear' });
+  core.BonusManager.update(f.player);
+  const bare = stab();
+  wear(f, 'HANDS_SLOT', gloves);
+  core.BonusManager.update(f.player);
+  assert.equal(stab(), bare + 12, 'control: the gloves count');
+
+  h.PM.emitCanEquip(f.player, core.Equipment.BODY_SLOT, new core.Item(JACKET, 1));
+  assert.deepEqual([worn('HANDS_SLOT'), count(f, gloves)], [gloves, 0], 'asking changes nothing');
+
+  // As the Duel Arena's No Body rule does, after the quest's own hook.
+  let asked = 0;
+  const refusal = { pluginName: 'test', handler: (event) => { asked++; event.allow = false; } };
+  h.PM.canEquipHooks.push(refusal);
+  try { await wearJacket(); } finally { h.PM.canEquipHooks.splice(h.PM.canEquipHooks.indexOf(refusal), 1); }
+  assert.equal(asked, 1, 'control: the later hook refused');
+  assert.deepEqual([worn('BODY_SLOT'), worn('HANDS_SLOT'), count(f, gloves), count(f, JACKET), stab()], [-1, gloves, 0, 1, bare + 12]);
+
+  const sent = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendItemContainer.bind(sender);
+  sender.sendItemContainer = (container, ...rest) => {
+    if (container === f.player.getEquipment()) sent.push(container.get(core.Equipment.HANDS_SLOT)?.getId?.() ?? -1);
+    return send(container, ...rest);
+  };
+  await wearJacket();
+  assert.deepEqual([worn('BODY_SLOT'), worn('HANDS_SLOT'), count(f, gloves), count(f, JACKET)], [JACKET, -1, 1, 0]);
+  const now = stab();
+  core.BonusManager.update(f.player);
+  assert.equal(now, stab(), 'the bonuses are already without the gloves');
+  assert.ok(now < bare + 12, `${now}`);
+  assert.equal(sent.at(-1), -1, 'the client is last told of empty hands');
+});
+
 test('The jacket takes worn gloves off and lets none on (Wiki, Plague jacket)', async (t) => {
   const f = actor(t, { suit: false, prod: false, items: [JACKET] });
   const gloves = core.ItemIdentifiers.LEATHER_GLOVES;

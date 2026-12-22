@@ -700,8 +700,11 @@ module.exports = function registerSheepHerderQuest(api) {
     speak(player, "herding-the-sheep-opening-the-gate-without-protect-clothing");
   }
 
-  /** The jacket has gloves of its own (Wiki, Plague jacket): it takes worn ones off and lets none on. */
-  function equipSuit(event) {
+  /**
+   * The jacket has gloves of its own (Wiki, Plague jacket): it takes worn ones off and lets none on. This
+   * only answers whether an item may go on; a later hook can still refuse the jacket.
+   */
+  function canEquipSuit(event) {
     const { player, slot, item } = event;
     if (event.allow === false) return;
     if (slot === Equipment.HANDS_SLOT && wornId(player, Equipment.BODY_SLOT) === JACKET_ITEM_ID) {
@@ -710,16 +713,23 @@ module.exports = function registerSheepHerderQuest(api) {
       return;
     }
     if (item?.getId?.() !== JACKET_ITEM_ID) return;
-    const gloves = player.getEquipment().get(Equipment.HANDS_SLOT);
-    if (!(gloves?.getId?.() > 0)) return;
-    if (player.getInventory().getFreeSlots() < 1) {
+    if (wornId(player, Equipment.HANDS_SLOT) > 0 && player.getInventory().getFreeSlots() < 1) {
       player.sendMessage("You should empty your hands first.");
       event.allow = false;
-      return;
     }
+  }
+
+  /** The jacket is on: the gloves go to the pack. */
+  function takeGlovesOff({ player, equipped, itemId }) {
+    if (!equipped || itemId !== JACKET_ITEM_ID) return;
+    const equipment = player.getEquipment();
+    const gloves = equipment.get(Equipment.HANDS_SLOT);
+    if (!(gloves?.getId?.() > 0) || player.getInventory().getFreeSlots() < 1) return;
     // The item itself, not its id: charged gloves keep their charges.
     player.getInventory().add(gloves.clone());
-    player.getEquipment().setItem(Equipment.HANDS_SLOT, new Item(-1, 0));
+    equipment.setItem(Equipment.HANDS_SLOT, new Item(-1, 0));
+    api.core.BonusManager.update(player);
+    equipment.refreshItems();
   }
 
   // ==========================================================================
@@ -781,7 +791,8 @@ module.exports = function registerSheepHerderQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onCustomEvent("door:toggle", guardPenGate);
-  api.onCanEquip(equipSuit);
+  api.onCanEquip(canEquipSuit);
+  api.onCustomEvent("equipment:changed", takeGlovesOff);
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

@@ -97,7 +97,7 @@ function packValue(ores) {
  * until the shop budget or the loot table's per-ore maximum no longer fits, so the shop value
  * never exceeds the Wiki's cap and no quantity exceeds its table.
  */
-function rollPack(random = Math.random) {
+function rollPack(random = Math.random, boost = 1) {
   const price = orePrices();
   const ores = new Map();
   let left = BUDGET;
@@ -108,7 +108,7 @@ function rollPack(random = Math.random) {
     ores.set(name, (ores.get(name) ?? 0) + 1);
     left -= price.get(name);
   }
-  return { ores, pickaxe: random() < 1 / PICKAXE_ONE_IN };
+  return { ores, pickaxe: random() < boost / PICKAXE_ONE_IN };
 }
 
 function notedId(name) {
@@ -120,7 +120,11 @@ function notedId(name) {
 function openOrePack({ player, itemId }) {
   if (itemId !== PACK_ID) return false;
   const inventory = player.getInventory();
-  const { ores, pickaxe } = rollPack();
+  // "drops:chance" { player, source, rules }: how many times likelier content makes the pickaxe.
+  const rules = [];
+  emit?.("drops:chance", { player, source: "Ore pack (Volcanic Mine)", rules });
+  const boost = rules.reduce((value, rule) => (rule.pattern.test("Dragon pickaxe") ? value * rule.multiplier : value), 1);
+  const { ores, pickaxe } = rollPack(Math.random, boost);
   const rewards = [...ores].map(([name, amount]) => [notedId(name), amount]);
   // "drops:rolled" { player, source, drops }: content may change the pickaxe before it is given (Raging Echoes' comes repaired).
   const drops = pickaxe ? [{ id: BROKEN_PICKAXE_ID, amount: 1 }] : [];

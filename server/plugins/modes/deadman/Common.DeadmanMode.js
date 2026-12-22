@@ -12,7 +12,16 @@ const LOOTING_BAG = "Looting bag";
 /** Charm item ids (cache: deadman_nimbleness_charm, _stockpiling_, _accumulation_, _vulnerability_). */
 const CHARM = { NIMBLENESS: 30676, STOCKPILING: 30679, ACCUMULATION: 30682, VULNERABILITY: 30685 };
 
+const ITERATIONS = require("./data/iterations.json");
+
 let api = null;
+
+/** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has them all. */
+function includes(unit, pluginApi = api) {
+  const rows = ITERATIONS.iterations;
+  const id = pluginApi.getPluginConfig("DeadmanMode:iteration", ITERATIONS.default);
+  return rows[Object.hasOwn(rows, id) ? id : ITERATIONS.default].units?.includes(unit) ?? true;
+}
 
 /** Whether the world opted in; remembers the api for the queries below. */
 function enabled(pluginApi) {
@@ -55,4 +64,4 @@ function holds(player, charm) {
   return false;
 }
 
-module.exports = { CHARM, enabled, participant, protectedPlayer, riskOf, holds };
+module.exports = { CHARM, ITERATIONS, includes, enabled, participant, protectedPlayer, riskOf, holds };

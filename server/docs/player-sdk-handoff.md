@@ -135,9 +135,8 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
   it when a site goes.
 * After any SDK method or doc-comment change run `cd server && node scripts/player-sdk-api.cjs` (regenerates
   `plugins/player-sdk/API.md` and `llm-tools.json`; `tests/player-sdk-api.test.cjs` fails otherwise). Every new method needs a
-  reason in `plugins/player-sdk/Reasons.PlayerSdk.js` (`<namespace>.<name>`). TypeScript changes need `npx tsc --build`.
-* Re-record the admin fixture with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`. Re-record PvP goldens
-  (`PVP_GOLDEN_RECORD=1 node --test tests/pvp-golden.test.cjs`) only if behaviour really changed, and say why in the commit.
+  reason in `plugins/player-sdk/runtime/Reasons.PlayerSdk.js` (`<namespace>.<name>`). TypeScript changes need `npx tsc --build`.
+* Re-record the admin fixture with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`. (The PvP golden traces are gone with the old engine; `tests/pvp-behaviour.test.cjs` checks properties, not traces.)
 * No model identifier in code beyond the configurable default, none in commits; credentials only from the environment. No
   `git stash`, no rewriting pushed history, push only after the owner's review. Commit author and trailers: match the branch's
   recent commits.
@@ -175,7 +174,7 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
 | Routes on the client's map | findPath, long routes and travel plan on the collision the client builds: inside its scene the map (or an instance's palette templates, turned) with the loc frames it was sent laid over it, the cache map beyond it (`ClientCollision.PlayerSdk.js`, `Scene.paletteClipAt`, `RegionManager.getMapClipping`). | `player-sdk-sync` ("routes are planned on the client's map", hidden, owned and instance tests), `player-sdk-nearest-by-walk` |
 | Server collision = client collision | The server walks every player on what their client was sent: a map object hidden for one player no longer blocks them, an object shown only to its owner blocks its owner (`RegionManager.playerObjectLayer`, through `Mobile.getWalkClipArea`), and a template loc anchored outside an instance that covers its tiles is kept and clipped, as the client places it (`TemplatedInstanceArea` spill index). Bugs for players too, found by the parity tests. | `player-sdk-sync` (server and client agree tile by tile; each fails with its fix reverted) |
 | 1:1 player parity | Removed every bot exception: unlimited run energy, overheal that never decayed, no NPC aggression, Wilderness teleport limit and level, free ammunition, suppressed "I can't reach that!", trade hooks and accept delay. | `bot-player-parity`, `content-bot-checks` |
-| Deaths (T6) | A bot dies by the player route (`DeathLoot.Bots.js` and dead hooks removed; KillStreaks and LootKeys treat a bot as a player). 12 cases match a player's death. | `bot-death-player-rules`, `pvp-golden` |
+| Deaths (T6) | A bot dies by the player route (`DeathLoot.Bots.js` and dead hooks removed; KillStreaks and LootKeys treat a bot as a player). 12 cases match a player's death. | `bot-death-player-rules`, `pvp-behaviour` |
 | A model for scripts (T5) | `sdk.llm.run/ask/choose` in saved scripts on granted bots; the model's tools are only that bot's four groups (`LlmTools.PlayerSdk.js`, generated `llm-tools.json`); limits, budgets, timeouts and statuses in `plan/Llm.PlayerSdk.js`; `sdk.plan.brain` grants; `llm_chat` script and `llm_chat_solo` plan. Hard limits no policy lifts: a never-list (the script's own reads but `self`, `write_send`, `write_logout`, `write_reportAbuse`), and no string in a write or action that the server would read as a `::` command once it strips tags (`<::item` included); replies lose leading spaces, colons and tags. `sdk.plan.brain` reaches only the model module (its source, import and facade are tested). | `player-sdk-llm`, `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-reasons`, `player-sdk-api-access` |
 | Script view everywhere | A tick script a bot runs at its turn gets the script view (and `sdk.llm` when granted), as a looping script does. | `player-sdk-llm-script` ("a tick script a bot runs at its turn ...") |
 | Plans | `bot_plan` run of a saved plan applies its `setup` to named players and refuses it for new bots; a row's `brain` grants its bots however they log in (run, keeper, trigger) and its players once their script started; a live update reconciles the grants; they end when the plan stops. | `bot-plan-run-setup`, `player-sdk-llm` (grants follow the deployment), `live-params` |
@@ -242,9 +241,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
   when the wall is not tall. Upstream's; not changed here.
 
 **The runtime and plans**
-* **The stall check is not wired.** `scriptAction` offers `madeProgress` (position, inventory, XP, hitpoints, then the script's
-  `progress`), but no host calls it: a routine that makes no progress runs until it throws (then 5/15/30/60 s back-off, failed after
-  6). Either call it from the bots host with a timeout, or drop it and the `progress` field from the docs.
+* **There is no stall check.** `madeProgress` and the scripts' `progress` field were removed: a routine that makes no progress runs until it throws, and then the plan's `retry` (`{ max, backoffSeconds }`, default 6 failures with 5/15/30/60 s waits) decides.
 * Stalled-action diagnostics: `walkTo` (across planes too) and `sailTo` time out with where they stopped; check that every waiting action
   does (a click the server ignores should end with what it waited for) and that `execution_status` shows it.
 * **Settle-waiting actions never return in a fight.** `actions.interactLoc` (and others that wait for the player to settle) wait for
@@ -338,7 +335,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ### Task 2: the tools boundary
 
-**Files:** create `plugins/player-sdk/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
+**Files:** create `plugins/player-sdk/llm/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
 
 **Consumes:** `Groups.groupsOf(sdk)`. **Produces:** `toolView(sdk) -> frozen { read, queries, write, actions }`, `DEFAULT_TOOLS(view) -> Set<name>`, `effectiveTools(view, policyTools?, scriptTools?) -> { names: Set, ignored: [] }`, `manifest(view, names) -> [{ name, description, input_schema }]`, `dispatch(view, names, name, input) -> Promise<{ status, result?, error? }>`.
 
@@ -348,7 +345,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ### Task 3: `sdk.llm` for saved scripts
 
-**Files:** create `plugins/player-sdk/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
+**Files:** create `plugins/player-sdk/llm/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
 
 **Consumes:** Task 1 `call`, `grantOf`; Task 2 everything. **Produces:** `llmFor(username, sdk) -> frozen { run, ask, choose }`.
 

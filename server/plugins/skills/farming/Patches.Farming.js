@@ -1769,6 +1769,8 @@ function attach(api) {
     api.onNpcDeath(Hespori.questHesporiDeath);
     api.onCombatHitRoll(Hespori.hesporiHitRoll);
     api.onCustomEvent("combat:npc-poison", Hespori.hesporiNpcPoison);
+    api.onNpcImmune([core.NpcIdentifiers.HESPORI, core.NpcIdentifiers.HESPORI_2], Hespori.hesporiImmune);
+    api.onCustomEvent("magic:thrall-attack", Hespori.hesporiThrallAttack);
     api.onCombatHitResolved(Hespori.hesporiHit);
     api.onPlayerDealtDamage(Hespori.hesporiDamage);
     api.onCustomEvent("combat:damage-apply", Hespori.echoDamageApply);

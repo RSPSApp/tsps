@@ -20,6 +20,7 @@
 const fs = require("fs");
 const path = require("path");
 const { actionExperience } = require("../SkillActions");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -51,12 +52,6 @@ const ROGUE_SET_TEXT = 22;
 const ROGUE_SLOTS = ["HEAD_SLOT", "BODY_SLOT", "LEG_SLOT", "HANDS_SLOT", "FEET_SLOT"];
 const ROGUE_CHANCE_PER_PIECE = 0.15;
 const FIRE_CAPES = new Set(["fire cape", "fire max cape", "infernal cape", "infernal max cape"]);
-function clueItems() { return {
-  easy: [core.ItemIdentifiers.CLUE_SCROLL_EASY_, core.ItemIdentifiers.SCROLL_BOX_EASY_],
-  medium: [core.ItemIdentifiers.CLUE_SCROLL_MEDIUM_, core.ItemIdentifiers.SCROLL_BOX_MEDIUM_],
-  hard: [core.ItemIdentifiers.CLUE_SCROLL_HARD_, core.ItemIdentifiers.SCROLL_BOX_HARD_],
-  elite: [core.ItemIdentifiers.CLUE_SCROLL_ELITE_, core.ItemIdentifiers.SCROLL_BOX_ELITE_],
-}; }
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "pickpocketing.json"), "utf8"));
 const TARGETS = DATA.targets;
@@ -235,27 +230,6 @@ function tableRate(player, target, entry) {
   return rateOf(entry.rate);
 }
 
-/** Content may lift the clue cap and box the drops (a Deadman charm, `treasure-trails:scroll-boxes` and `:clue-item`). */
-function uncappedClues(player) {
-  const request = { player, unlocked: false };
-  pluginApi?.emitCustomEvent?.("treasure-trails:scroll-boxes", request);
-  return request.capacity === Infinity;
-}
-
-function clueItem(player, itemId) {
-  const request = { player, itemId };
-  pluginApi?.emitCustomEvent?.("treasure-trails:clue-item", request);
-  return request.itemId;
-}
-
-/** Wiki (Clue scroll): one clue of each tier at a time, in any form, carried or banked. */
-function ownsClue(player, tier) {
-  const names = new Set(["clue scroll", "clue bottle", "clue nest", "scroll box"].map((kind) => `${kind} (${tier})`));
-  const holds = (container) => container?.getItems?.().some((item) => item?.getAmount?.() > 0 && item.getId() > 0 &&
-    names.has(String(core.ItemDefinition.forId(item.getId())?.getName?.() ?? "").toLowerCase()));
-  return holds(player.getInventory()) || Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(holds);
-}
-
 /** Any of these items carried, worn or banked: a target that hands out one at a time refuses. */
 function ownsAny(player, ids) {
   const wanted = new Set(ids);
@@ -284,10 +258,9 @@ function rollLoot(player, target, random = Math.random) {
     const multiplier = boost && entry.name ? boost(entry.name) : 1;
     if (random() >= rateOf(entry.rate) * multiplier) continue;
     if (entry.clue) {
-      // Wiki: rolling a clue while already holding one of that tier gives nothing.
-      if (!uncappedClues(player) && ownsClue(player, entry.clue)) return loot;
-      const [scroll, box] = clueItems()[entry.clue];
-      return [...loot, { id: clueItem(player, questComplete(player, "x_marks_the_spot") ? box : scroll), amount: 1, clue: true }];
+      // Wiki: rolling a clue the player can hold no more of gives nothing.
+      const id = awardClue(pluginApi, player, entry.clue, core.ItemIdentifiers[`CLUE_SCROLL_${entry.clue.toUpperCase()}_`]);
+      return id === null ? loot : [...loot, { id, amount: 1, clue: true }];
     }
     return [...loot, rolled(entry, roll(entry.amount, random))];
   }

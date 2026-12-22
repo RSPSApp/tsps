@@ -111,9 +111,10 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 - An attack every 4 ticks; every 6th is a special, the phase's first 4 ticks after its line (captured). Each phase alternates its two specials and the next phase carries on in the lane of the last one used: virus leads to darkness, siphon and the ice prison; the dash to the smash, the sacrifice and containment (captured).
 - Umbra's death ends the darkness; Cruor's kills the reavers, who heal her their hitpoints (Wiki).
 - A thrall's hit queues straight to her, past her hit hook, so the same rules apply as it lands (`combat:damage-apply`): nothing while she is immune, a heal during a siphon ("all damage she receives will instead heal her", Wiki), nothing below a phase's floor, and the damage counts as its owner's share (Wiki: Thrall). It gets no "immune" line or hit sound (ours: the Wiki gives none). Recoil and vengeance are labelled the same but never reach her: she is on the Wiki's recoil-immune list, which the rings and vengeance both respect.
+- A player's hit rolled at her in the siphon is a 0 that pays no damage XP and heals her as it lands by what it would have done, the heal its only hitsplat (807 ticks 652 and 1006, 808 tick 574, 3284 tick 446).
 - Zaros: seq 9179, spotanim 2016, 500 hitpoints back as a heal hitsplat (captured). Soul Split (11280) from her first attack, Deflect Melee (11281) four attacks later, none (11278) four after that, and round (captured as far as the fights went; the Wiki for the cycle).
 - Her Defence can be lowered by 10 at most (Wiki). The engine's regeneration is off for her and the mages (their attacks are the fight's).
-- Every hit on her: sound_area 5304 (captured).
+- Every hit on her: sound_area 5304 as it lands, or a tick later when it heals her in the siphon (captured: 807 heals at 654 and 1008, sounds at 655 and 1009; 808 heals at 576 and 578, sounds at 577 and 579).
 - She keeps her target for four attacks, then the nearest other player in range (Wiki). Out of range she walks; after 9 ticks unable to attack she flies (seq 9187, a 30-cycle glide) to beside her target, immune meanwhile (captured; the Wiki for the immunity).
 
 ### Her attacks (`Attacks.Nex.js`)

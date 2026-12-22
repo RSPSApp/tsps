@@ -124,8 +124,8 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^(?:(?:\\d{3}/)?[0-9]{1,8}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$",
-          "description": "Public rsprox.net numeric id, rev-prefixed id (e.g. '243/930108'), repo local timestamp id, or 'unnumbered-local:<slug>'."
+          "pattern": "^(?:(?:\\d{3}/)?[0-9]{1,8}|rsprox\\.com:[0-9a-f]{32}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$",
+          "description": "Public rsprox.net numeric id, rsprox.com UUID ('rsprox.com:<32-hex>'), rev-prefixed id (e.g. '243/930108'), repo local timestamp id, or 'unnumbered-local:<slug>'."
         },
         "visibility": {
           "type": "string",

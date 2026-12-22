@@ -8,8 +8,8 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
 const { render, renderTools, OUT, TOOLS_OUT } = require("../scripts/player-sdk-api.cjs");
 
 const RS_SDK_BOT = [
@@ -79,19 +79,19 @@ test("every public method is described in API.md", () => {
 
 test("every sdk method fits the framework: a read (with its source), a rule, a click or a routine", () => {
   const { classified } = require("../scripts/player-sdk-api.cjs");
-  const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
+  const { CLIENT_READS } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
   const { items, admin } = classified();
   assert.deepEqual(items.filter((item) => !["read", "rule", "click", "routine"].includes(item.kind)), [], "Unclassified methods");
   for (const item of items.filter((each) => each.kind === "read")) assert.ok(item.source, `${item.signature} is a read without a source`);
   const listedGrouped = new Set(items.map((item) => `${item.group}.${item.as}`));
-  const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
+  const Groups = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
   const flat = Groups.flatNames(PlayerSDK, PlayerActions);
   // A flat name is listed when its grouped name is (sendSay and say are both sdk.client.write.say).
   const listed = new Set([...flat].filter(([, grouped]) => listedGrouped.has(grouped)).map(([name]) => name));
   for (const item of items) listed.add(item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, ""));
   assert.deepEqual(CLIENT_READS.filter((name) => !listed.has(name)), [], "a client read is missing from the reference");
   assert.deepEqual(admin.filter((item) => CLIENT_READS.includes(item.signature.replace(/\(.*/, ""))), [], "a client read listed as admin");
-  const sdkMethods = Object.getOwnPropertyNames(PlayerSDK.prototype).filter((name) => name !== "constructor" && !name.startsWith("#"));
+  const sdkMethods = Object.getOwnPropertyNames(PlayerSDK.prototype).filter((name) => name !== "constructor" && !name.startsWith("#") && !name.startsWith("_"));
   const publicSdk = sdkMethods.filter((name) => typeof Object.getOwnPropertyDescriptor(PlayerSDK.prototype, name)?.value === "function");
   assert.deepEqual(publicSdk.filter((name) => !listed.has(name)), [], "a PlayerSDK method is not in the reference");
 });

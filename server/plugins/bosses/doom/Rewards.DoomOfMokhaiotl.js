@@ -234,6 +234,8 @@ module.exports = function registerDoomRewards(api) {
   api.onInterfaceActionButton(uid(COMPONENT.TAKE_ALL), whileOpen(clickTakeAll));
   api.onInterfaceActionButton(uid(COMPONENT.BANK_ALL), whileOpen(clickBankAll));
   onObject(api, Shared.OBJECT.REWARD_CHEST, lookInChest);
+  // The run's pile and the claimed one both count towards the clue cap.
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => items.push(...(Run.runOf(player)?.loot ?? []), ...unclaimed(player)));
 };
 
 Object.assign(module.exports, {

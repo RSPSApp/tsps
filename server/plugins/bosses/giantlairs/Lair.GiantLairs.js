@@ -13,6 +13,7 @@ const Common = require("./Common.GiantLairs");
 
 const { later, toLocation, UNLOCKED_ATTRIBUTE, CHESTS_ATTRIBUTE } = Common;
 const CombatAchievements = require("./CombatAchievements.GiantLairs");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const BUSY_VARBIT = 12393;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -288,7 +289,10 @@ function dropLoot(session, drops) {
   const { Item, ItemDefinition } = core;
   const manager = api.getItemOnGroundManager();
   const location = lootLocation(session.lair);
-  for (const drop of drops) {
+  for (const rolled of drops) {
+    // The chest's beginner clue: a scroll box once boxes are unlocked, nothing when no more can be held.
+    const clue = rolled.itemId === core.ItemIdentifiers.CLUE_SCROLL_BEGINNER_;
+    const drop = clue ? { ...rolled, itemId: awardClue(api, session.player, "beginner", rolled.itemId) } : rolled;
     if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
     const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
     const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
@@ -400,5 +404,5 @@ function attach(pluginApi) {
 module.exports = attach;
 Object.assign(module.exports, {
   sessionOf, sessionForNpc, gate, openGate, checkCount, exitLair, quickExit, openChest, onBossDeath, restore,
-  collectionLogCount, enter, leave,
+  collectionLogCount, enter, leave, dropLoot,
 });

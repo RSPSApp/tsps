@@ -35,6 +35,8 @@ feature-existence score no longer tells contributors or agents what still falls 
   main-game worlds. Under `server/docs/agents/sources.md`, a recording qualifies for main-game parity only
   when it matches the target game mode and no later update listed on the OSRS Wiki (`Changes` / `Update history`)
   changed that behaviour.
+- **Newer recordings are on [rsprox.com](https://rsprox.com/)** (revisions 241-243). Evidence may cite them as
+  `rsprox.com:<32-hex id>`. `generated-index.json` and the report's queues still search rsprox.net only.
 
 ## Architecture: one human-edited inventory + generated columns
 

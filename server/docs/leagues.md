@@ -515,15 +515,29 @@ The Wiki pools every league's points. This server knows one league per account, 
 character played. On this server's NPC spawns only `::leagueshop` reaches the shop: the one Leagues
 Tutor spawned (315, Lumbridge) has neither Trade nor Rewards.
 
-### Reloaded animation scrolls
+### League animation scrolls
 
 The Trailblazer Reloaded reward scrolls unlock their cosmetic override when read (Wiki "Animation
 overrides"): the home teleport (`combat/HomeTeleports.plugin.js`, picker entry 7, 21 ticks), and
 death, Vengeance and alchemy (`combat/AnimationOverrides.plugin.js`). The cache's picker (525)
 toggles them: the spell's "Animation" option, or "Can I change how I die?" at Death. Sequence ids are
 the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
-respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
-Raging Echoes scrolls.
+respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls work
+the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
+Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
+
+### God Wars Dungeon kill count
+
+A league character's God Wars kill count never goes down: the boss doors (Nex's too) and the rope
+keep it (`godwars:keep-essence`; Wiki, "Revenant Cave Tweaks and Leagues II Fixes"). The first 40
+kills are still needed.
+
+### Player-owned house kits
+
+The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
+and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
+the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
+the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 
@@ -533,6 +547,9 @@ Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMo
 March 2022, before the captures' rev 223), so every packet is from the cache's scripts and every
 rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (varbit 10032).
 
+- **Catherby:** a new character starts beside the Sage and every spellbook's home teleport goes
+  there (Wiki, Shattered Relics League; the tile is ours). Unlocking Obor, Bryophyta or Skotizo
+  gives 5 giant keys, mossy keys or dark totems (Wiki /Guide), into the inventory, else the bank.
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
   (`journal.sidePanelByLeague`). It draws points, tasks and Sage's Renown from varps. Its Info
   button opens the Info panel, Tasks emits `league:open-tasks` (the task list, `Interface.LeagueTasks`

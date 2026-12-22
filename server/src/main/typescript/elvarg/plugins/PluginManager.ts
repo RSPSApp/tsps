@@ -1661,10 +1661,11 @@ export class PluginManager {
     return null;
   }
 
-  public static emitShouldKeepItemOnDeath(player: any, item: any): boolean | null {
+  public static emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null {
     const event: PluginShouldKeepItemOnDeathEvent = {
       player,
       item,
+      killer,
       keep: null,
     };
     for (const hook of PluginManager.shouldKeepItemOnDeathHooks) {
@@ -4889,8 +4890,8 @@ export class PluginManager {
       emitCanDrink: (player, itemId) => PluginManager.emitCanDrink(player, itemId),
       emitCanBank: (player, source) => PluginManager.emitCanBank(player, source),
       emitCanBankItem: (player, item, options) => PluginManager.emitCanBankItem(player, item, options),
-      emitShouldKeepItemOnDeath: (player, item) =>
-        PluginManager.emitShouldKeepItemOnDeath(player, item),
+      emitShouldKeepItemOnDeath: (player, item, killer) =>
+        PluginManager.emitShouldKeepItemOnDeath(player, item, killer),
       emitFiremakingBlocked: (event) => PluginManager.emitFiremakingBlocked(event),
       emitObjectInteraction: (event) => PluginManager.emitObjectInteraction(event),
       emitNpcInteraction: (event) => PluginManager.emitNpcInteraction(event),

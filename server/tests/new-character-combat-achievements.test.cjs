@@ -75,7 +75,71 @@ test("an area's Combat Achievements stay silent but a tier they reach is still a
     points += task.points;
   }
   assert.deepEqual(messages.filter((text) => /Congratulations, you've completed .* combat task/.test(text)), []);
-  assert.equal(messages.filter((text) => /unlock Easy Tier rewards/.test(text)).length, 1);
+  tick();
+  assert.deepEqual(messages.filter((text) => /unlock Easy Tier rewards/.test(text)), ["You've completed enough Combat Achievement tasks to unlock Easy Tier rewards! You can now claim your rewards from either Ghommal or Leagues Tutor In Yama's League lair."]);
+});
+
+const tick = () => core.TaskManager.process();
+const TIER_LINE = /unlock \w+ Tier rewards/;
+
+/** Completes tasks the way an area hands them out until `target` points are reached; true when it crossed no threshold earlier. */
+function handOut(player, target) {
+  const tasks = [...require("../plugins/achievements/combatachievements/Data.CombatAchievements").tasks().values()].filter((task) => !CAProgress.isComplete(player, task.id));
+  for (const task of tasks) {
+    if (CAProgress.points(player) >= target) return;
+    PM.emitCustomEvent("combat-achievements:complete", { player, task: task.id, silent: true, unlockMessages: true });
+  }
+}
+
+test("the tier line comes the tick after the area's own message, not with the tasks", (t) => {
+  const { player, messages } = login(t, "league", 6);
+  handOut(player, 41);
+  assert.deepEqual(messages.filter((text) => TIER_LINE.test(text)), [], "nothing the tick the tasks are handed out");
+  messages.push("area message");
+  tick();
+  const at = messages.indexOf("area message");
+  assert.equal(messages.slice(at).filter((text) => TIER_LINE.test(text)).length, 1, "one tick on");
+  tick();
+  tick();
+  assert.equal(messages.filter((text) => TIER_LINE.test(text)).length, 1, "and only once");
+});
+
+test("a player who logs out before the tier line is owed gets no second one at login", (t) => {
+  const { player, messages } = login(t, "league", 6);
+  handOut(player, 41);
+  player.setRegistered(false);
+  tick();
+  assert.deepEqual(messages.filter((text) => TIER_LINE.test(text)), []);
+  player.setRegistered(true);
+  tick();
+  assert.deepEqual(messages.filter((text) => TIER_LINE.test(text)), [], "the task is spent, nothing comes later");
+});
+
+test("the tiers reached by back-to-back areas are each announced once, in order", (t) => {
+  const { player, messages } = login(t, "league", 6);
+  handOut(player, 41);
+  handOut(player, 1000);
+  tick();
+  const lines = messages.filter((text) => TIER_LINE.test(text)).map((text) => /unlock (\w+) Tier/.exec(text)[1]);
+  assert.deepEqual(lines.slice(0, 2), ["Easy", "Medium"]);
+  assert.equal(new Set(lines).size, lines.length, "no tier twice");
+  tick();
+  assert.equal(messages.filter((text) => TIER_LINE.test(text)).length, lines.length);
+});
+
+test("the tier line names who hands the rewards out in each world", (t) => {
+  const Data = require("../plugins/achievements/combatachievements/Data.CombatAchievements");
+  for (const [profile, type, who] of [["league", 5, "either Ghommal or the Sage in Lumbridge"], ["league", 6, "either Ghommal or Leagues Tutor In Yama's League lair"], ["main", null, "Ghommal"]]) {
+    const { player, messages } = login(t, profile, type);
+    // The main game announces on the kill itself, a league's area a tick on.
+    for (const task of Data.tasks().values()) {
+      if (CAProgress.points(player) >= 100 || CAProgress.isComplete(player, task.id)) continue;
+      PM.emitCustomEvent("combat-achievements:complete", { player, task: task.id, silent: type !== null, unlockMessages: type !== null });
+    }
+    tick();
+    const line = messages.find((each) => /unlock Easy Tier rewards/.test(each));
+    assert.ok(line?.endsWith(`claim your rewards from ${who}.`), `${profile} ${type}: ${line}`);
+  }
 });
 
 test("a kill's own Combat Achievement still announces itself", (t) => {

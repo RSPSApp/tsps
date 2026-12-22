@@ -149,8 +149,57 @@ function announce(player, task) {
   player.sendMessage(`CA_ID:${task.id}|Congratulations, you've completed ${article(tierName)} ${tierName} combat task: <col=${TASK_NAME_COLOUR}>${task.name}</col> (${pointsText(task)}).`);
 }
 
+/**
+ * Who hands the rewards out, as live words it: Raging Echoes (rev 227 "Leagues V") "either Ghommal or the Sage in
+ * Lumbridge", Demonic Pacts (237) "either Ghommal or Leagues Tutor In Yama's League lair", Grid Master (234) "Laidee
+ * Gnonock", the main game (231) "Ghommal".
+ */
+function rewardsFrom(player) {
+  const query = { player, league: null };
+  pluginApi?.emitCustomEvent("league:profile", query);
+  const league = Number(query.league);
+  if (query.league !== null && league === 5) return "either Ghommal or the Sage in Lumbridge";
+  if (query.league !== null && league === 6) return "either Ghommal or Leagues Tutor In Yama's League lair";
+  const grid = { player, playing: false };
+  pluginApi?.emitCustomEvent("gridmaster:is-playing", grid);
+  return grid.playing === true ? "Laidee Gnonock" : "Ghommal";
+}
+
 function announceUnlock(player, tier) {
-  player.sendMessage(`You've completed enough Combat Achievement tasks to unlock ${tier.name} Tier rewards! You can now claim your rewards from Ghommal.`);
+  player.sendMessage(`You've completed enough Combat Achievement tasks to unlock ${tier.name} Tier rewards! You can now claim your rewards from ${rewardsFrom(player)}.`);
+}
+
+/** The tier lines waiting for the next tick, by player (`announceLater`). */
+const pendingUnlocks = new Map();
+
+/**
+ * Announces tiers one tick on: live sends a task's tier line the tick after the unlock message an area hands its tasks
+ * with (237/01107: the tasks and the area line on tick 4958, the tier line on 4959). Tiers asked for in the same tick
+ * go out together, in order, once. A player who logs out first gets nothing: the tier's status varbit is already set
+ * and is sent again at login, so the line is not owed and is never repeated.
+ */
+function announceLater(player, tiers) {
+  if (!tiers.length) return;
+  const waiting = pendingUnlocks.get(player);
+  if (waiting) {
+    waiting.push(...tiers);
+    return;
+  }
+  pendingUnlocks.set(player, [...tiers]);
+  const { Task, TaskManager } = pluginApi.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, player, false);
+    }
+
+    execute() {
+      this.stop();
+      const list = pendingUnlocks.get(player) ?? [];
+      pendingUnlocks.delete(player);
+      if (player.isRegistered?.() === false) return;
+      for (const each of list) announceUnlock(player, each);
+    }
+  })());
 }
 
 /**
@@ -207,8 +256,9 @@ function complete(player, taskRef, { silent = false, unlockMessages = false } = 
     for (const each of unlocked) announceUnlock(player, each);
     popup(player, task);
   } else if (unlockMessages) {
-    // A task handed out with an area (Demonic Pacts): no task line or popup, but a tier it reaches is still announced.
-    for (const each of unlocked) announceUnlock(player, each);
+    // A task handed out with an area (Demonic Pacts): no task line or popup, but a tier it reaches is still announced,
+    // a tick after the area's own message.
+    announceLater(player, unlocked);
   }
   pluginApi?.emitCustomEvent("combat-achievements:completed", { player, silent, task: { id: task.id, name: task.name, tier: task.tier } });
   return true;

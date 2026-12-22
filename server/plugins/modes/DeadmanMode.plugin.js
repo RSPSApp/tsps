@@ -36,6 +36,8 @@ module.exports = {
     load("Planks");
     load("Clues");
     load("Shortcuts");
+    load("Marks");
+    load("Pickpocket");
     load("Gathering");
     load("CharmLoot");
     load("Chest");

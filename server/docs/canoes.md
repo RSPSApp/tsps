@@ -69,7 +69,8 @@ does not move the player away from their normal respawn or logout position.
   | rsprox.net 4045 | 156 | T+3 | T+30 |
   | rsprox.net 3996 | 3177 | T+3 | T+30 |
 
-  This server doesn't receive the client's report, so every ride here takes the minimum, T+3 and T+29.
+  This server doesn't receive the client's report, so every river ride here takes the minimum, T+3 and T+29;
+  the cave ride below starts at T+3 too and arrives at T+24.
 
   Chop and shape tiles, and the way the player then faces:
 

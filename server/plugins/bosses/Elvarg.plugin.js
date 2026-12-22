@@ -7,6 +7,8 @@ const NMZ_HARD_ELVARG_ID = 6118; // "Elvarg (hard)", the Nightmare Zone dragon
 const ELVARG_IDS = [ELVARG_BASE_ID, 817, 8033, 6349, NMZ_HARD_ELVARG_ID];
 /** The quest dragons' cache max hit is 1, so their melee is capped here; the hard one's cache max hit (22) is higher. */
 const QUEST_MELEE_MAX_HIT = 8;
+const SUPER_ANTIFIRE_SHIELD_MESSAGE = "Your super antifire potion protects you from the dragon fire!";
+const PRAYER_SHIELD_MESSAGE = "Your prayers resist some of the dragon fire!";
 const ELVARG_KILLED_ATTRIBUTE = "dragon-slayer:elvarg-killed";
 const INSIDE_LAIR_ATTRIBUTE = "elvarg:inside-lair";
 // Quest encounter only, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4:
@@ -219,9 +221,18 @@ function dragonfireDamage(character, player) {
   const message = shield ? "Your shield absorbs most of the dragon fire." :
     superPotion ? "You are completely protected from the dragon fire." :
       prayer || potion ? "You manage to resist some of the dragon fire." : "You're horribly burnt by the dragon fire!";
+  const spam = (text) => player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, text);
   // Quest Elvarg only: rev 243 ad3d17b3 at 20291–20303 sends the shield line as spam.
   if (shield && encounters.get(player)?.npc === character) {
-    player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, message);
+    // Live 900232, 923265 and 923385 (shield worn, Protect from Magic on or off): a super antifire sends only
+    // its own line, as spam. 900232 t3493: with Protect from Magic and no potion, the prayer line follows the
+    // shield's, also spam.
+    if (superPotion) {
+      spam(SUPER_ANTIFIRE_SHIELD_MESSAGE);
+    } else {
+      spam(message);
+      if (prayer && !potion) spam(PRAYER_SHIELD_MESSAGE);
+    }
   } else {
     player.sendMessage(message);
   }

@@ -35,7 +35,7 @@ after(() => PM.emitServerShutdown({}));
 const channel = () => ({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
 
 /** Phase 2 in a real chamber: the Sire at `sireAt`, the player at `playerAt`, its next attack in `attackIn` ticks. */
-function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100 }) {
+function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100, real = false }) {
   let cycle = 7000 + next * 100;
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   const lair = Lairs.lairs.find((entry) => entry.name === name);
@@ -56,7 +56,7 @@ function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100
   fight.startPhase2();
   fight.attackAt = attackIn;
   const attacks = [];
-  fight.phase2Attack = () => attacks.push(fight.tick);
+  if (!real) fight.phase2Attack = () => attacks.push(fight.tick);
   /** One tick, the player on `to` by its end; returns the Sire's tile. */
   const tick = (to = null) => {
     cycle++;
@@ -66,7 +66,15 @@ function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100
     if (to) player.setLocation(new core.Location(...to, 0));
     return [sire.getLocation().getX(), sire.getLocation().getY()];
   };
-  return { lair, fight, sire, player, attacks, tick };
+  /** A ranged hit of 1 by the player, through the Sire's hit queue and the plugin's hit hook. */
+  const shoot = () => {
+    const { CombatFactory, PendingHit } = core;
+    const hit = new PendingHit(player, sire, CombatFactory.RANGED_COMBAT, { delay: 0, rollAccuracy: false });
+    CombatFactory.applyStyleDamage(hit, 1);
+    sire.getCombat().getHitQueue().addPendingHit(hit, cycle);
+  };
+  const playerTile = () => [player.getLocation().getX(), player.getLocation().getY()];
+  return { lair, fight, sire, player, attacks, tick, shoot, playerTile };
 }
 
 test("a player more than 3 tiles from its body is followed a tile a tick, from the tick after (2126 t485-517)", (t) => {
@@ -147,4 +155,73 @@ test("a pull holds it where it stands, and phase 3 ends the walking", (t) => {
   f.fight.toPhase3();
   assert.equal(f.sire.getMovementQueue().isMovementBlocked(), true);
   assert.equal(Common.data.phase2.attackRange, 3);
+});
+
+/** Shoots until the pull has landed; the tick it started and the tile the player lands on. */
+function pulled(f) {
+  let started = null;
+  for (let i = 0; i < 20; i++) {
+    if (!f.fight.pulling) f.shoot();
+    f.tick();
+    if (f.fight.pulling && started === null) started = f.fight.tick;
+    if (started !== null && f.fight.tick === started + 3) return { started, at: f.playerTile() };
+  }
+  return { started, at: null };
+}
+
+/** Whether the player could walk from `from` to `to`, found by a flood of single steps over the map. */
+function walkable(from, to) {
+  const queue = [from];
+  const seen = new Set([String(from)]);
+  for (const [x, y] of queue) {
+    if (x === to[0] && y === to[1]) return true;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const next = [x + dx, y + dy];
+      if (seen.has(String(next)) || Math.max(Math.abs(next[0] - to[0]), Math.abs(next[1] - to[1])) > 40) continue;
+      if (!core.RegionManager.canMovestart(new core.Location(x, y, 0), new core.Location(...next, 0), 1, 1, null)) continue;
+      seen.add(String(next));
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
+for (const [where, sireAt, playerAt, pullsOn] of [
+  ["behind a wall", [2970, 4777], [2970, 4770], 3],
+  ["beside its alcove", [2967, 4781], [2959, 4780], 5],
+  ["out of its chase range", [2969, 4771], [2971, 4766], 3],
+]) {
+  test(`a player shooting it from ${where} is pulled in (Wiki: a safespotting player is teleported to it)`, (t) => {
+    const f = phase2(t, { sireAt, playerAt, attackIn: 3, real: true });
+    const { started, at } = pulled(f);
+    assert.equal(started, pullsOn, "its next attack is due on tick 3; beside the alcove it takes the steps it can first");
+    assert.equal(Common.distanceToFootprint(new core.Location(...at, 0), f.sire), 1, "beside its body");
+    assert.ok(walkable(at, playerAt), "on a tile they can walk back from");
+  });
+}
+
+test("frozen out of reach it pulls the player who shoots it; one who doesn't is left alone", (t) => {
+  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4775], attackIn: 2, real: true });
+  core.CombatFactory.freeze(f.sire, 50);
+  for (let i = 0; i < 6; i++) assert.deepEqual(f.tick(), [2967, 4781], "PRE: held by the freeze");
+  assert.equal(f.fight.pulling, false, "nothing hit it");
+  assert.notEqual(pulled(f).started, null);
+});
+
+test("with a step open it walks up before it pulls (1762 t1087-1089)", (t) => {
+  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4776], attackIn: 1, real: true });
+  f.shoot();
+  assert.deepEqual([f.tick(), f.fight.pulling], [[2968, 4780], false]);
+  f.shoot();
+  assert.deepEqual([f.tick(), f.fight.pulling], [[2969, 4779], true]);
+});
+
+test("a pull never lands the player where they can't walk off", (t) => {
+  for (const [sireAt, playerAt] of [[[2975, 4775], [2975, 4772]], [[2976, 4775], [2976, 4772]], [[2975, 4774], [2975, 4771]], [[2977, 4774], [2979, 4771]]]) {
+    const f = phase2(t, { sireAt, playerAt, attackIn: 1, real: true });
+    const { at } = pulled(f);
+    assert.ok(at, `pulled from ${playerAt}`);
+    assert.equal(Common.distanceToFootprint(new core.Location(...at, 0), f.sire), 1, "beside its body");
+    assert.ok(walkable(at, [2970, 4772]), `${at} leads back to the middle`);
+  }
 });

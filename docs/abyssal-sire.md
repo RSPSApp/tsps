@@ -131,7 +131,9 @@ Ticks below count from the action named. Captured gamevals are in brackets.
   - It takes the step any NPC takes towards its target (`PathFinder.naiveEntityDestination`): diagonal first, then east or west, then north or south.
   - Only walls stop it. It walks over the alcove's blocked floor and its tentacles, which the map and the NPC flag close to an ordinary NPC, but not into a row or column a wall runs through (2129 t1128-1130: three ticks stuck at (2970, 4777) with the player to its south). `Fight.canStep` checks that.
   - A pull holds it where it stands for its 3 ticks; the player lands beside that tile.
-  - With these rules every recorded tick comes out as recorded, apart from one fight (1000377 t24-32), where it never moved and swung at a player 11 tiles off. Something the recording doesn't show held it there.
+  - With these rules every recorded tick comes out as recorded (46 steps, 2763 ticks standing), counting only ticks where the recorder is the player it fights: in 1000300, 1000376 and 1000377 they are a spectator.
+  - **A player it can't come to** (behind a wall, let go, or with it frozen) who hits it from there is pulled in when its next attack is due (Wiki, Strategies: "if the player attempts to safespot the Sire, it will forcibly teleport them next to it"). With a step open it walks first (1762 t1087-1089). No recording has a player attacking from such a spot.
+  - **Where a pull lands:** the recorded tile, (2, -1) from its own (11 of 11). Ours: if that is blocked floor or cut off from where the player stood, the nearest tile beside its body they could have walked to.
 - **Below half its hitpoints (Wiki: 212):** it walks to its phase 3 tile, as it left its alcove.
 
 ## Phase 3

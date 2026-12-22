@@ -323,10 +323,7 @@ class Fight {
         else this.poolAttack(Common.data.anims.miasmaAwake);
         return;
       case PHASE.PHASE_2:
-        if (!this.follow()) return;
-        if (this.tick < this.attackAt) return;
-        this.attackAt = this.tick + Common.data.phase2.attackTicks;
-        this.phase2Attack();
+        this.followAndAttack();
         return;
       case PHASE.PANIC:
         this.panicAttack();
@@ -343,12 +340,13 @@ class Fight {
    * - further than 3 tiles from its body it walks a tile towards them, like any NPC in combat;
    * - over them it steps off like one too (Combat.stepOffDirection), without attacking;
    * - a player too far from its alcove is let go: it stands, facing nobody, until they are back.
-   * Returns whether it is in range to attack this tick, its step taken.
+   * Returns whether it is in range to attack this tick, its step taken ("inRange"), still "walking"
+   * (or stepping off, or held by a pull), or "stuck" too far off with no step to take.
    */
   follow() {
     const { attackRange, chaseRange } = Common.data.phase2;
     const { sire, player } = this;
-    if (this.tick < this.heldUntil) return false;
+    if (this.tick < this.heldUntil) return "walking";
     const playerAt = player.getLocation();
     const lost = Common.distanceToFootprint(playerAt, sire, this.lair.sireTile) > chaseRange;
     if (lost !== this.lostPlayer) {
@@ -357,14 +355,27 @@ class Fight {
     }
     const movement = sire.getMovementQueue();
     movement.reset();
-    if (lost) return false;
+    if (lost) return "stuck";
     const distance = Common.distanceToFootprint(playerAt, sire);
-    if (distance > 0 && distance <= attackRange) return true;
-    if (!movement.getMobility().canMove()) return false;
-    const step = distance === 0 ? this.stepOffPlayer() : this.stepTowardsPlayer();
-    if (!step) return false;
+    if (distance > 0 && distance <= attackRange) return "inRange";
+    const under = distance === 0;
+    if (!movement.getMobility().canMove()) return under ? "walking" : "stuck";
+    const step = under ? this.stepOffPlayer() : this.stepTowardsPlayer();
+    if (!step) return under ? "walking" : "stuck";
     movement.setPursuitCheckpoint(step);
-    return distance > 0 && Common.distanceToFootprint(playerAt, sire, step) <= attackRange;
+    return !under && Common.distanceToFootprint(playerAt, sire, step) <= attackRange ? "inRange" : "walking";
+  }
+
+  /**
+   * Phase 2's tick. It attacks once in range. A player who hits it from where it can't come (behind a
+   * wall, out of its chase range, or with it frozen) is pulled in from there: Wiki, Strategies, "if the
+   * player attempts to safespot the Sire, it will forcibly teleport them next to it".
+   */
+  followAndAttack() {
+    const reach = this.follow();
+    if (this.tick < this.attackAt || (reach !== "inRange" && !(reach === "stuck" && this.pullNext))) return;
+    this.attackAt = this.tick + Common.data.phase2.attackTicks;
+    this.phase2Attack();
   }
 
   stepOffPlayer() {
@@ -473,8 +484,8 @@ class Fight {
     this.player.getMovementQueue().reset();
     Common.busyFor(this.player, phase2.teleport.busyTicks);
     this.pulling = true;
+    // A step it takes on this very tick still goes through, as with its other attacks.
     this.heldUntil = this.tick + phase2.teleport.busyTicks;
-    this.sire.getMovementQueue().reset();
     this.at(phase2.teleport.busyTicks, () => {
       if (!this.playerHere() || this.phase !== PHASE.PHASE_2) {
         this.pulling = false;
@@ -491,9 +502,39 @@ class Fight {
     });
   }
 
-  /** The tile south of the middle of its body, where captures land a pulled player. */
+  /**
+   * Where a pull lands the player: the tile south of the middle of its body (captured, 11 of 11).
+   * Ours: where that is blocked floor or cut off from where the player stood, the nearest tile to it
+   * beside the body that they could have walked to, so they can always walk off again.
+   */
   besideSire() {
-    return this.sire.getLocation().transform(2, -1);
+    const recorded = this.sire.getLocation().transform(2, -1);
+    let best = null;
+    for (const tile of this.walkableFrom(this.player.getLocation())) {
+      if (tile.equals(recorded)) return recorded;
+      const fromBody = Common.distanceToFootprint(tile, this.sire);
+      if (fromBody === 0) continue;
+      const score = fromBody * 100 + tile.getDistance(recorded);
+      if (!best || score < best.score) best = { tile, score };
+    }
+    return best?.tile ?? this.player.getLocation().clone();
+  }
+
+  /** Every tile of the chamber the player can walk to from `start`, itself first. */
+  walkableFrom(start) {
+    const { RegionManager } = this.core;
+    const tiles = [start.clone()];
+    const seen = new Set([`${start.getX()},${start.getY()}`]);
+    for (let i = 0; i < tiles.length; i++) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const tile = tiles[i].transform(dx, dy);
+        const key = `${tile.getX()},${tile.getY()}`;
+        if (seen.has(key) || !this.lair.contains(tile) || !RegionManager.canMovestart(tiles[i], tile, 1, 1, null)) continue;
+        seen.add(key);
+        tiles.push(tile);
+      }
+    }
+    return tiles;
   }
 
   /** A spawn thrown from its mouth, landing near the player 6 ticks later (captured). */

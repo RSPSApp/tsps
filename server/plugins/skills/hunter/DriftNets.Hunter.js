@@ -332,8 +332,10 @@ function cleanup({ player }) {
   session.area.destroy();
 }
 
+/** The cavern's own water. Its map square corner also holds Ceto's side and the sea floor to the south-east. */
 function inCavern(location) {
-  return location.getZ() === 1 && location.getX() >= 3730 && location.getX() <= 3752 && location.getY() >= 10285 && location.getY() <= 10305;
+  const x = location.getX(), y = location.getY();
+  return location.getZ() === 1 && x >= 3737 && x <= (y === 10288 ? 3747 : 3749) && y >= 10288 && y <= 10301;
 }
 
 // ponytail: one passive shoal per minute; exact passive timing is unpublished.

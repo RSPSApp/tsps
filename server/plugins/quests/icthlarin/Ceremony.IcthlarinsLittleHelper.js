@@ -298,11 +298,15 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
     getQuest().complete(player);
   }
 
-  /** The quest's own items go with it (a save from before this cleanup loses them at its next login). */
+  /**
+   * The quest's own items go with it (a save from before this cleanup loses them at its next login). Buckets of sap, piles
+   * of salt and linen are ordinary, tradeable items (Wiki), and The Eyes of Glouphrie needs sap: those are the player's.
+   */
   function clearQuestItems(player) {
     for (const jar of JARS) if (jar) removeAll(player, jar.item);
-    for (const id of [common.ITEM.TOKEN, common.ITEM.HOLY_SYMBOL, common.ITEM.UNHOLY_SYMBOL, common.ITEM.BUCKET_OF_SAP,
-      common.ITEM.PILE_OF_SALT, common.ITEM.BUCKET_OF_SALTWATER, common.ITEM.LINEN]) removeAll(player, id);
+    for (const id of [common.ITEM.TOKEN, common.ITEM.HOLY_SYMBOL, common.ITEM.UNHOLY_SYMBOL, common.ITEM.BUCKET_OF_SALTWATER]) {
+      removeAll(player, id);
+    }
   }
 
   function removeAll(player, itemId) {

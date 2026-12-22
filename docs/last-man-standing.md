@@ -57,8 +57,13 @@ Everyone waits empty-handed: entering a waiting area stashes the player's things
 and leaving it through the barrier gives them back, as does the end of their game. Varbit
 `holding_inventory_location` is 2 while they are held and 0 once they are back. A teleport cast in a
 waiting area is refused with "Please use the door if you need to leave." (captured); anyone who
-leaves some other way (a staff teleport) gets them back on their next login. Bots wait the same way,
+leaves some other way (a staff teleport, a death) gets them back at once. Poison runs on past the barrier
+(Wiki, 17 November 2021). Whatever a player comes by while waiting is theirs: it is returned with the rest,
+or left on the floor by them when it doesn't fit. A game holds it with the rest (`extra` in the stash), and what
+a logout or a save has no room for waits in `last-man-standing:owed` for the next login. After a death it waits
+there until the respawn has moved the player, and until they are out of Death's Office, whose floor goes as they leave. A window open as the game starts is closed. Bots wait the same way,
 standing still with no brain until their game starts (the PvP brain would wander to the Wilderness and re-gear an empty bot).
+Shops (`::shops` and any other) stay shut while the things are held, as the Grand Exchange does.
 
 ## Load-outs
 

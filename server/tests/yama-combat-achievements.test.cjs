@@ -136,6 +136,8 @@ const SPECIALS = { 1: { fire: ["rockfall", 6], shadow: ["spike", 6] }, 2: { fire
 const BIG = 7;
 /** More than any fight here takes: the pilot starts with this many (boosted) hitpoints, so that a slip never kills it. */
 const PLENTY = 1500;
+/** A Ranged level at which a shot at a void flare hits. */
+const SURE = 100000;
 const NORTH = [1503, 10085];
 
 class Pilot {
@@ -470,6 +472,8 @@ class Pilot {
     const { fight, player } = this;
     let aim = null;
     this.wield("MAGIC_SHORTBOW");
+    // So good a shot that it doesn't miss: a run of misses would let the flare go off, which loses Contract Choreographer.
+    this.set("RANGED", SURE);
     this.until(() => {
       if (aim && aim.getHitpoints() <= 0) return true;
       aim = fight.flares.find(({ npc, exploded }) => !exploded && npc.getHitpoints() > 0)?.npc ?? null;
@@ -482,6 +486,7 @@ class Pilot {
       return false;
     });
     this.target = null;
+    this.set("RANGED", 99);
     return this;
   }
 

@@ -137,7 +137,8 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(PROTECTION_END_ATTRIBUTE, PROTECTION_MS);
   api.onPlayerLogin(login);
   api.onCustomEvent("deadman:protection", queryProtection);
-  api.onCanAttack(protectedCombat);
+  // `Attack` checks protection itself and says why in a guarded town; only cover the iterations without it.
+  if (!require("./Common.DeadmanMode").includes("Attack", pluginApi)) api.onCanAttack(protectedCombat);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:choice", choice);

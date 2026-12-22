@@ -4,7 +4,7 @@
  * Transcripts guard Deadman-only lines with the world type ("If the player is on a Deadman Mode world:",
  * Brugsen Bursen's respawn talk): answered on every world, from this world's setting.
  * "In Deadman: Annihilation:" (Brugsen Bursen's starter pack; Wiki: Transcript:Brugsen Bursen) is the 2026 seasonal
- * Deadman world, which we do not run, so it is never true here.
+ * Deadman world, true when `DeadmanMode:iteration` selects it.
  */
 let deadmanWorld = false;
 let annihilation = false;

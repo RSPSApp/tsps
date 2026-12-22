@@ -53,6 +53,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     Skill,
     Location,
     GameObject,
+    Graphic,
+    ChatType,
     ObjectManager,
     ItemIdentifiers,
     NpcIdentifiers,
@@ -151,6 +153,15 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   // sent what changed one tick after it opens and every 4 ticks from there; one due while a box is open waits for
   // the box to close (t219-t226), and the next comes 4 ticks after it.
   const STATUS_REFRESH_TICKS = 4;
+  // rsprox.com ea2716803db74e4eaff10031ee015b01 t61-t160 and 5da7a0577277491b8173df00b3aa4767 t60-t159: the lit
+  // altar burns for 99 ticks, then is broken (4092) until the walls are worked on again.
+  const ALTAR_FLAME_TICKS = 99;
+  const ALTAR_RESTORED_MESSAGE = "The holy fire altar appears sanctified. It can now be lit!";
+  const ALTAR_SMOKE_GRAPHIC = 188;
+  const ALTAR_SMOKE_DELAY = 30;
+  /** [sound, delay, radius]: a puff of smoke and a placed stone; the light. */
+  const ALTAR_RESTORED_SOUNDS = [[1930, 0, 3], [1703, 10, 3]];
+  const ALTAR_LIT_SOUND = [2594, 0, 2];
   const CURE_TICKS_FRESH_207 = 300;
   const CURE_TICKS_STALE_207 = 30; // "not too fresh": about one conversation
   const CURE_TICKS_208 = 1000;
@@ -381,6 +392,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   let altarObject = null;
   let altarRestored = false;
   let altarLit = false;
+  /** The flame now burning: a new light replaces it, so an older one's end is not this one's. */
+  let altarFlame = null;
   // The wall loc each temple wall currently shows (null until first swapped from the cache's).
   const wallObjects = TEMPLE_WALLS.map(() => null);
   let wallStep = 0;
@@ -506,9 +519,36 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return altarLit ? ObjectIdentifiers.FLAMING_FIRE_ALTAR : ObjectIdentifiers.FIRE_ALTAR;
   }
 
-  /** The altar comes back at full repair, goes out and crumbles again as repair falls. */
+  function altarSounds(sounds) {
+    const [x, y, z] = [FIRE_ALTAR_LOCATION.getX(), FIRE_ALTAR_LOCATION.getY(), FIRE_ALTAR_LOCATION.getZ()];
+    for (const player of world.getPlayers()) {
+      if (!player || !FIRE_ALTAR_LOCATION.isViewableFrom(player.getLocation())) continue;
+      for (const [sound, delay, radius] of sounds) player.getPacketSender().sendAreaSound(sound, x, y, z, 1, delay, radius);
+    }
+  }
+
+  /** A build on the fully repaired temple brings a broken altar back, and everyone at the temple is told. */
+  function restoreAltar() {
+    if (altarRestored || templeRepaired < 100) return;
+    altarRestored = true;
+    refreshAltar();
+    const smoke = Graphic.delayed(ALTAR_SMOKE_GRAPHIC, ALTAR_SMOKE_DELAY);
+    for (const player of world.getPlayers()) {
+      if (!player || !FIRE_ALTAR_LOCATION.isViewableFrom(player.getLocation())) continue;
+      if (inTempleArea(player)) player.getPacketSender().sendTypedMessage(ChatType.SPAM, ALTAR_RESTORED_MESSAGE);
+      player.getPacketSender().sendGraphic(smoke, FIRE_ALTAR_LOCATION);
+    }
+    altarSounds(ALTAR_RESTORED_SOUNDS);
+  }
+
+  function burnOut(flame) {
+    if (altarFlame !== flame || !altarLit) return;
+    altarRestored = false;
+    refreshAltar();
+  }
+
+  /** The altar goes out and crumbles as repair falls. */
   function refreshAltar() {
-    if (templeRepaired >= 100) altarRestored = true;
     if (templeRepaired < ALTAR_BREAKS_BELOW) altarRestored = false;
     if (!altarRestored || templeRepaired < ALTAR_GOES_OUT_BELOW) altarLit = false;
     if (!templeRegionLoaded) return;
@@ -1507,6 +1547,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       if (Math.random() >= chance) return true;
       setResources(player, resourcesOf(player) - 1);
       setTempleRepaired(templeRepaired + 1);
+      restoreAltar();
       player.getSkillManager().addExperiences(Skill.CRAFTING, BUILD_CRAFTING_XP);
       let gain = BUILD_SANCTITY_TENTHS;
       if (wearingBracelet(player)) {
@@ -1657,6 +1698,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     altarLit = true;
     refreshAltar();
+    altarSounds([ALTAR_LIT_SOUND]);
+    const flame = {};
+    altarFlame = flame;
+    later(ALTAR_FLAME_TICKS, () => burnOut(flame));
     player.sendMessage("You light the temple fire.");
   }
 

@@ -15,6 +15,7 @@
 const agilityWaived = require("../../skills/AgilityWaiver");
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
+const CombatAchievements = require("./CombatAchievements.GodWars");
 const Rules = require("./Rules.GodWars");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
@@ -67,6 +68,7 @@ function resetChamber(faction) {
     if (!npc || !ids.has(npc.getId()) || npc.getPrivateArea() || npc.getHitpoints() <= 0) return;
     if (!Common.inBox(faction.room, npc.getLocation().getX(), npc.getLocation().getY(), npc.getLocation().getZ())) return;
     npc.getCombat().reset();
+    CombatAchievements.forget(npc);
     npc.setHitpoints(npc.getMaxHitpoints());
     for (const skill of stats) npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
   });

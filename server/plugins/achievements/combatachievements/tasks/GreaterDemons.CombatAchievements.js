@@ -36,4 +36,4 @@ module.exports = function attachGreaterDemonTasks(pluginApi) {
   api.onNpcDeath(died);
 };
 
-Object.assign(module.exports, { dealt, died });
+Object.assign(module.exports, { dealt, died, DEMONBANE_WEAPONS_WITHOUT_DIRECT_BONUS });

@@ -437,6 +437,17 @@ class Pilot {
     return this;
   }
 
+  /** One spell on the Judge, from in front of it, so that it prays against magic and no longer against melee. */
+  turnPrayers() {
+    const { npc } = this.fight.judge;
+    this.plan = "wait";
+    this.step();
+    this.player.getCombat().castSpellOn(npc, core.CombatSpells.INFERIOR_DEMONBANE);
+    this.until(() => this.fight.judge.prayers === "rangedMagic", 10);
+    this.player.getCombat().reset();
+    return this;
+  }
+
   /** The Judge falls by `plan`, and the next phase begins. */
   back(plan = "kill") {
     const { fight } = this;
@@ -646,14 +657,8 @@ test("a scythe's swing on the Judge: the first hit turns its prayers, and the ot
     const client = login(t);
     const pilot = new Pilot(client).exile();
     const { npc } = pilot.fight.judge;
-    pilot.plan = "wait";
-    pilot.step();
     // It prays against melee until a spell has hit it.
-    if (spell) {
-      pilot.player.getCombat().castSpellOn(npc, core.CombatSpells.INFERIOR_DEMONBANE);
-      pilot.until(() => pilot.fight.judge.prayers === "rangedMagic");
-      pilot.player.getCombat().reset();
-    }
+    if (spell) pilot.turnPrayers();
     pilot.wield("SCYTHE_OF_VITUR_UNCHARGED_");
     const full = npc.getHitpoints();
     pilot.plan = "melee";
@@ -754,16 +759,18 @@ test("a Hitpoints level gained in the fight heals nobody", (t) => {
   const { player } = client;
   const { HITPOINTS } = core.Skill;
   const skills = player.getSkillManager();
-  const pilot = new Pilot(client, { hitpoints: 50 });
-  pilot.wield("MAGIC_SHORTBOW");
+  const pilot = new Pilot(client, { hitpoints: 50 }).exile();
   skills.setMaxLevel(HITPOINTS, 90);
   skills.setExperience(HITPOINTS, core.SkillManager.getExperienceForLevel(91) - 1);
-  pilot.until(() => pilot.fight.state === "fighting");
-  pilot.target = pilot.fight.yama;
-  pilot.until(() => { pilot.shoot(pilot.fight.yama); return skills.getMaxLevel(HITPOINTS) === 91; });
-  assert.equal(pilot.lost, -1, "a hitpoint with the level");
-  pilot.target = null;
-  pilot.kill();
+  // The experience of a spell on the Judge, which never misses.
+  const hitpoints = player.getHitpoints();
+  pilot.turnPrayers();
+  assert.equal(skills.getMaxLevel(HITPOINTS), 91);
+  assert.ok(player.getHitpoints() > hitpoints, "a hitpoint with the level");
+  // The level-up boxes, continued: they block the next spell.
+  while (player.hasBlockingInterface()) player.getDialogueManager().advance();
+  pilot.finish(pilot.fight.judge.npc);
+  pilot.back("wait").kill();
   assert.ok(done(player).includes(PIZZA));
 });
 
@@ -788,18 +795,13 @@ for (const [what, item] of [["a shark", "SHARK"], ["pizza with a topping", "ANCH
 test("a special attack that heals loses No toppings, no drinks, thanks", (t) => {
   const client = login(t);
   const { player } = client;
-  const pilot = new Pilot(client, { hitpoints: 60 });
-  pilot.until(() => pilot.fight.state === "fighting");
+  // On the Judge, which it never misses.
+  const pilot = new Pilot(client, { hitpoints: 60 }).exile().turnPrayers();
   pilot.wield("SARADOMIN_GODSWORD");
-  pilot.close = true;
-  pilot.until(() => {
-    if (pilot.lost <= -10) return true;
-    if (!player.isSpecialActivated()) pilot.armSpecial();
-    pilot.shoot(pilot.fight.yama);
-    return false;
-  });
+  pilot.armSpecial();
+  pilot.plan = "melee";
+  pilot.until(() => pilot.lost <= -10, 20);
   player.getCombat().reset();
-  pilot.close = false;
   pilot.kill();
   assert.deepEqual(done(player), without(PIZZA));
 });

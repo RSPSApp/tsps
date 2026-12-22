@@ -771,8 +771,9 @@
     "5": {
       "iconSprite": "league_5_relics",
       "sage": {
-        "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, and it 'provided items unlocked from relics'). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The lines are ours (no Raging Echoes recording).",
+        "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, it 'provided items unlocked from relics', and, Raging_Echoes_League, Player restrictions, a free Dramen staff). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The lines are ours (no Raging Echoes recording).",
         "npc": 14144,
+        "items": ["DRAMEN_STAFF"],
         "spawn": [3223, 3214, 0],
         "messages": {
           "ask": "Do I have any League items to collect?",

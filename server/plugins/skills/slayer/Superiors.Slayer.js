@@ -131,6 +131,8 @@ function hasOne(player) {
 function appeared(player, superior) {
   watch(superior);
   if (attacksFirst.has(npcName(superior).toLowerCase())) superior.getCombat().attack(player);
+  // The others start no fight, whatever their definition says (King kurask and Ancient custodian are aggressive there).
+  else superior.isAggressiveTo = () => false;
 }
 
 /** Spawns a task's superior beside the player (::superior). */
@@ -298,6 +300,11 @@ function answerIsSuperior(request) {
   if (request?.npc && isSuperior(request.npc)) request.superior = true;
 }
 
+/** "combat:not-owner": a player attacks another's superior (rsprox 01862 tick 11449, 910263). */
+function notTheirs(refusal) {
+  if (isSuperior(refusal.npc)) refusal.message = DATA.notYours;
+}
+
 function describeEncounters({ npcIds }) {
   for (const id of resolve().values()) npcIds.add(id);
 }
@@ -306,6 +313,7 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
   pluginApi.onCustomEvent("slayer:task-kill", taskKillEvent);
   pluginApi.onCustomEvent("slayer:is-superior", answerIsSuperior);
+  pluginApi.onCustomEvent("combat:not-owner", notTheirs);
   pluginApi.onCustomEvent("npc-drops:add", addUniques);
   pluginApi.onNpcDeath(npcKilled);
   pluginApi.onPlayerLogin(returned);

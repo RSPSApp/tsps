@@ -14,6 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const Data = require("../plugins/skills/slayer/Data.Slayer");
 const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
 const { isSuperior } = require("../plugins/skills/slayer/Superiors.Slayer");
@@ -27,6 +28,7 @@ let chance = 1;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  new NpcDefinitionLoader().load();
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   World = core.World;
@@ -145,6 +147,30 @@ test("a fight starts the 200 ticks again, and it fights back", (t) => {
   player.setHitpoints(99);
   while (superior.npc.isRegistered() && superior.age() < 400) { player.setHitpoints(99); ticks(1); }
   assert.equal(superior.age(), hit + 200);
+});
+
+for (const [name, task, superior] of [["Kurask", "Kurask", "King kurask"], ["Elder custodian stalker", "Custodian Stalkers", "Ancient Custodian"]]) {
+  test(`${superior}, aggressive in the NPC data, starts no fight either`, (t) => {
+    const player = login(t, "suppassive");
+    player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.LEAF_BLADED_BATTLEAXE, 1)); // all that hurts a kurask
+    const { npc } = superiorOf(t, player, { name, task, superior });
+    player.moveTo(new core.Location(npc.getLocation().getX() - 1, npc.getLocation().getY(), 0));
+    for (let i = 0; i < 30; i++) {
+      ticks(1);
+      assert.ok(npc.getCombat().getTarget() == null, `it waits, tick ${i}`);
+    }
+  });
+}
+
+test("another player's superior is refused with its own line", (t) => {
+  const { npc } = superiorOf(t, login(t, "supowner"));
+  const other = login(t, "supother");
+  const lines = [];
+  t.mock.method(other, "sendMessage", (line) => { lines.push(line); });
+  other.getCombat().attack(npc);
+  ticks(2);
+  assert.equal(lines[0], "That is not your superior creature.");
+  assert.equal(npc.getCombat().ticksSinceAttackedByPlayer(), Infinity);
 });
 
 test("the Basilisk Sentinel attacks first", (t) => {

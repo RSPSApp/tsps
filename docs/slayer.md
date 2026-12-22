@@ -196,7 +196,10 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 - **Waiting:** a superior stands where it appeared until its player attacks it, except the Basilisk Sentinel and the
   Dreadborn Araxyte, which attack first (Wiki, Superior slayer monster; `attacksFirst` in `slayer-superiors.json`).
   In the recordings a King kurask stood 22 ticks (rsprox 971176, tick 28282) and an Abhorrent spectre 87 (921943,
-  tick 1665) before their players swung. A goading potion still turns one on the player.
+  tick 1665) before their players swung. The King kurask and the Ancient custodian are aggressive in the NPC data, but
+  start no fight as superiors. A goading potion still turns one on the player.
+- **Someone else's:** attacking another player's superior is refused with "That is not your superior creature." (Wiki;
+  rsprox 227/01862, tick 11449, and 227/910263).
 - **Ignored:** it leaves after 200 ticks (2 minutes) without a hit from its player: seven that were never attacked
   left exactly 200 ticks after they appeared (rsprox 911856, 911884, 912038, 912123, 920480, 920866, 921402), and
   one 200 ticks after the last hit on it (921119, ticks 19429 and 19629).

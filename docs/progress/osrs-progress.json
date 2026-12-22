@@ -22171,7 +22171,8 @@
             "Ported in server/plugins/quests/quests/SeaSlug.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Sea Slug' page in npc-dialogues.json carries 30 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
             "The Fishing Platform area and the damp-sticks/glass torch chain are new world content; reuse the Picket/Pickable object patterns.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4163 Sea Slug: align the quest with the revision 242 capture (issue 4117)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4163 Sea Slug: align the quest with the revision 242 capture (issue 4117).",
+            "2026-12-22, branch fix/sea-slug-stages-rsprox-parity: the quest starts, with live's start message, once \"Ok, I'll go and see if they're ok.\" is continued, and Kennith's three talks move the quest once their last line is continued, not when they open, from rsprox.com recordings of the quest (revisions 241 to 243, normal worlds). Verified by server/tests/sea-slug-stages.test.cjs. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {

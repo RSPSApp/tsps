@@ -788,7 +788,8 @@ fiery pool clears the theme from every ornate pool and returns one scroll. Varbi
 `poh_decor_leagues_4_pool` follows the house. Removing a garden returns the scroll only when no
 ornate rejuvenation pool is left. The Raging Echoes spirit tree, scrying pool, portal nexus and
 marble portal scrolls stay one piece per scroll: use consumes it, Remove gives it back. After a
-view on a decorated scrying pool, the player returns to the house entrance portal.
+view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
+marble portal keeps its look across a logout. An undirected portal stores no `ornamentPlain`.
 
 The Raging Echoes rug and curtains are ordinary furniture (Wiki: Raging echoes rug (Construction),
 Raging echoes curtains (Construction); cache rows 5528 and 5538). The rug is 73 Construction, 82

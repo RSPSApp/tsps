@@ -131,8 +131,11 @@ function applySaved(house) {
     leagueLooks ??= new Set(PORTALS.map((x) => Ids.loc(`poh_portal_league_5_${x}`)));
     let plain = furniture.displayObjectId;
     if (furniture.buildableKey === "MARBLE_PORTAL_FRAME") {
+      // An undirected portal has no plain loc. Leaving `ornamentPlain` undefined
+      // makes the house save fail persistence (`JSON-compatible values`).
+      if (furniture.ornamentPlain == null) delete furniture.ornamentPlain;
       if (leagueLooks.has(plain)) continue;
-      furniture.ornamentPlain = plain;
+      if (plain != null) furniture.ornamentPlain = plain;
     }
     const look = kit.look(plain);
     if (look != null) furniture.displayObjectId = look;

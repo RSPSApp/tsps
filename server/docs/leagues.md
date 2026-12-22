@@ -540,7 +540,8 @@ the theme from every ornate pool and returns one scroll. A newly built or loaded
 takes the fiery look, and `poh_decor_leagues_4_pool` follows the house. The Raging Echoes spirit
 tree, scrying pool, portal nexus and marble portal scrolls decorate one piece each: use the
 scroll on it in building mode; Remove gives the scroll back and leaves the furniture. After a
-view on a decorated scrying pool, the player returns to the house entrance portal. The Raging
+view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
+marble portal keeps that look after a logout. The Raging
 Echoes rug and curtains are ordinary furniture: the build menu lists each only while that League
 item is carried, building fills that room, and Remove returns only the League item. A walled
 League curtain draws the League wall decoration. Not done: the Demonic Pacts throne scroll.

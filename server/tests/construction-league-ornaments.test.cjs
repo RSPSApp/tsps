@@ -11,6 +11,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 let core, House, Instance, Ornaments, Ids, Data, Goblin;
 
@@ -315,4 +316,45 @@ test("a directed marble portal takes its destination's look, and reverts to it",
   Ornaments.applySaved(house);
   assert.equal(furniture.displayObjectId, Ids.loc("poh_portal_league_5_lumbridge"));
   assert.equal(furniture.ornamentPlain, Ids.loc("poh_portal_marble_lumbridge"));
+});
+
+function persistedHouse(player) {
+  return PlayerSave.fromPlayer(player).attributes["construction:house"];
+}
+
+function relog(player) {
+  const saved = persistedHouse(player);
+  House.releaseHouse(player, true);
+  player.setAttribute("construction:house", saved);
+  player.moveTo(new core.Location(2954, 3224, 0));
+  player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(player, true), true);
+  return House.houseFor(player);
+}
+
+test("a Raging Echoes portal keeps its decorations after a logout", (t) => {
+  const plain = Ids.loc("poh_portal_marble_empty");
+  const look = Ids.loc("poh_portal_league_5_empty");
+  const directedLook = Ids.loc("poh_portal_league_5_varrock");
+  const scroll = Ids.obj(Ornaments.KITS.MARBLE_PORTAL_FRAME.scroll);
+  const { player, house } = ownerWith(t, "PORTAL_CHAMBER", { PORTAL_1: "MARBLE_PORTAL_FRAME" }, true);
+  player.getInventory().adds(scroll, 1);
+  PM.emitItemOnObject({ player, itemId: scroll, ...at(house, plain) });
+  settle();
+  at(house, look);
+  const saved = persistedHouse(player);
+  const portal = Object.values(saved.rooms[1][4][6].furnitureByLocation).find((entry) => entry.buildableKey === "MARBLE_PORTAL_FRAME");
+  assert.equal(portal.ornament, true);
+  assert.equal(portal.displayObjectId, look);
+  assert.equal("ornamentPlain" in portal, false);
+  let loaded = relog(player);
+  at(loaded, look);
+  const [{ furniture }] = loaded.furnitureEntries().filter((row) => row.furniture.buildableKey === "MARBLE_PORTAL_FRAME");
+  furniture.destinations = ["varrock teleport"];
+  furniture.displayObjectId = Ids.loc("poh_portal_marble_varrock");
+  Ornaments.applySaved(loaded);
+  loaded.redrawFurniture();
+  at(loaded, directedLook);
+  loaded = relog(player);
+  at(loaded, directedLook);
 });

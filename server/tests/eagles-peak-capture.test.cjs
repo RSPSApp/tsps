@@ -397,9 +397,11 @@ test("the eagle door: each feather's box, the last sets 20; Open steps the playe
   await H.finishChat(f);
   await H.useOnObject(f, ITEM.BRONZE, 19991, [2003, 4948]);
   assert.equal(varbit(f, VARBIT.DOOR), 2, "bronze is feather3 (t1194)");
-  assert.match(boxes(f).at(-1), /You insert the metallic feather/);
+  const inserted = "You insert the metallic feather into one of the feather-shaped indentations in the engraving.";
+  assert.equal(boxes(f).at(-1), inserted, "rsprox.com d9ad5cd6 t7467");
   await H.finishChat(f);
   await H.useOnObject(f, ITEM.GOLDEN, 19991, [2003, 4948]);
+  assert.equal(boxes(f).at(-1), inserted, "rsprox.com d9ad5cd6 t7472");
   assert.equal(varbit(f, VARBIT.DOOR), 3, "gold is feather1 (t1936)");
   await H.finishChat(f);
   assert.equal(QUEST().getStage(f.player), 15);

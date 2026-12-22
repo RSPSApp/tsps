@@ -301,6 +301,104 @@ test('Dragon Slayer map pieces can be studied: their transcript line in an item 
   }
 });
 
+function recruitNed() {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 7);
+  p.moveTo(new core.Location(3099, 3258, 0));
+  p.items.set(I.CRANDOR_MAP, 1);
+  h.talk(p, N.NED);
+  continueToMenu(h, p);
+  p.log.length = 0;
+  h.choose(p, "You're a sailor? Could you take me to Crandor?");
+  h.continueUntil(p, () => p.text === 'Here you go.');
+  return { h, p };
+}
+
+test('Draynor Ned and the player use the recorded expressions and map handover order', () => {
+  const { h, p } = recruitNed();
+  assert.equal(p.items.get(I.CRANDOR_MAP), 1);
+  assert.equal(h.quest.getStage(p), 7);
+  p.manager.advance();
+  assert.equal(p.text, 'You hand the map to Ned.');
+  assert.ok(p.log.some(([op, uid, id, zoom]) => op === 'sendItemOnInterfaces' &&
+    uid === ((193 << 16) | 1) && id === I.CRANDOR_MAP && zoom === 400));
+  assert.equal(p.items.get(I.CRANDOR_MAP), 0);
+  assert.equal(h.quest.getStage(p), 8);
+  assert.equal(p.configs.get(176), 7);
+  p.manager.advance();
+  // Normal rev 243 ad3d17b3, ticks 19749–19803.
+  const lines = [
+    [217, 555, "You're a sailor? Could you take me to the island of<br>Crandor?"],
+    [231, 563, "Well, I was a sailor. I've not been able to get work at<br>sea these days, though. They say I'm too old."],
+    [231, 554, "Sorry, where was it you said you wanted to go?"],
+    [217, 588, "To the island of Crandor."],
+    [231, 571, "Crandor?"],
+    [231, 593, "But... It would be a chance to sail a ship once more.<br>I'd sail anywhere if it was a chance to sail again."],
+    [231, 576, "Then again, no captain in his right mind would sail to<br>that island..."],
+    [231, 567, "Ah, you only live once! I'll do it!"],
+    [231, 554, "So, where's your ship?"],
+    [217, 588, "It's the Lady Lumbridge, in Port Sarim."],
+    [231, 572, "That old pile of junk? Last I heard, she wasn't<br>seaworthy."],
+    [217, 567, "I fixed her up!"],
+    [231, 567, "You did? Excellent!"],
+    [231, 588, "Just show me the map and we can get ready to go!"],
+    [217, 588, "Here you go."],
+    [231, 567, "Excellent! I'll meet you at the ship, then."],
+  ];
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    lines.map(([group, seq]) => ['sendInterfaceAnimation', (group << 16) | 2, seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && (uid & 65535) === 6).map(row => row[2]),
+    lines.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => (group === 217 ? 'Parity|' : 'Ned|') + text.replaceAll('<br>', ' ')));
+});
+
+test('Ned keeps his original expression for the Prince Ali wig line', () => {
+  const h = harness('DragonSlayer');
+  const event = {
+    player: player(), npcId: N.NED, expression: 589,
+    playing: { page: 'Dragon Slayer I', variant: 'an-old-crandorian-ship-finding-a-willing-captain-ned' },
+    text: "Here you go. How's that for a quick effort? Not bad I think!",
+  };
+  h.emit('npc-dialogue:line', event);
+  assert.equal(event.expression, 589);
+});
+
+test('Ned cannot acknowledge a missing map at handover', () => {
+  const { h, p } = recruitNed();
+  p.items.delete(I.CRANDOR_MAP);
+  p.manager.advance();
+  assert.equal(h.quest.getStage(p), 7);
+  assert.equal(p.manager.getCurrent(), undefined);
+  assert.ok(!p.messages.includes('You hand the map to Ned.'));
+});
+
+test('Ned checks the offered map form and never takes a second payment', () => {
+  const pieces = [I.MAP_PART, I.MAP_PART_2, I.MAP_PART_3];
+  for (const [step, offered] of [['PjZiNz', [I.CRANDOR_MAP]], ['fvCrJ7', pieces],
+    ['nJiC7S', [I.CRANDOR_MAP]], ['nJiC7S', pieces]]) {
+    const h = harness('DragonSlayer'), p = player();
+    h.quest.setStage(p, 7);
+    const give = () => h.action(p, N.NED, step);
+    if (step !== 'nJiC7S') {
+      const other = step === 'PjZiNz' ? pieces : [I.CRANDOR_MAP];
+      for (const id of other) p.items.set(id, 1);
+      assert.equal(give().end, true);
+      assert.equal(h.quest.getStage(p), 7);
+      for (const id of other) assert.equal(p.items.get(id), 1);
+    }
+    for (const id of offered) p.items.set(id, 1);
+    assert.deepEqual(give().box.items, [I.CRANDOR_MAP]);
+    assert.equal(h.quest.getStage(p), 8);
+    for (const id of offered) {
+      assert.equal(p.items.get(id), 0);
+      p.items.set(id, 1);
+    }
+    assert.equal(give().end, true);
+    for (const id of offered) assert.equal(p.items.get(id), 1);
+  }
+});
+
 test('Dragon Slayer map chests open first, then give the map in an item box as they shut (rev242 ticks 1421-1435, 2693-2709)', () => {
   const O = core.ObjectIdentifiers, h = harness('DragonSlayer'), p = player();
   h.quest.setStage(p, 2); p.attrs.set('dragon-slayer.oracle', 3);

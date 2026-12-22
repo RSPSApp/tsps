@@ -23,6 +23,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     NpcIdentifiers.ELVARG_3,
     NpcIdentifiers.ELVARG,
   ]);
+  const NED_HANDOVER = { map: "PjZiNz", pieces: "fvCrJ7", either: "nJiC7S" };
+  const RECRUIT_NED = "an-old-crandorian-ship-finding-a-willing-captain-ned";
   const NED_NPC_IDS = new Set([
     ...NED_LEGACY_NPC_IDS,
     NpcIdentifiers.CAPTAIN_NED,
@@ -536,6 +538,25 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
   }
+  // Rev 243 ad3d17b3, 19749–19803. The greeting varies, so start at the sailor option.
+  const RECRUIT_NED_LINES = [
+    ["You're a sailor?", 555, "Crandor?"],
+    ["Well, I was a sailor.", 563, "sea these days"],
+    ["Sorry, where was it", 554],
+    ["To the island of Crandor.", 588],
+    ["Crandor?", 571],
+    ["But... It would be", 593, "I'd sail"],
+    ["Then again, no captain", 576, "that island"],
+    ["Ah, you only live once!", 567],
+    ["So, where's your ship?", 554],
+    ["It's the Lady Lumbridge", 588],
+    ["That old pile of junk?", 572, "seaworthy."],
+    ["I fixed her up!", 567],
+    ["You did? Excellent!", 567],
+    ["Just show me the map", 588],
+    ["Excellent! I'll meet you at the ship", 567],
+  ];
+
   // Rev 243 ad3d17b3, ticks 20035–20099. Match the transcript by opening words,
   // so a skipped line cannot shift the next speaker's expression.
   const VOYAGE_LINES = [
@@ -555,8 +576,22 @@ module.exports = function registerDragonSlayerQuest(api) {
     ["We're going to crash!", 596],
   ];
 
+  function formatSpeech(request, text, lines) {
+    const line = lines.find(([prefix]) => text.startsWith(prefix));
+    if (line) {
+      const [, expression, secondLine] = line;
+      request.expression = expression;
+      if (secondLine) request.text = text.replace(" " + secondLine, "<br>" + secondLine);
+    }
+  }
+
   function handleLine(request) {
     const {player, npcId} = request, text = String(request.text);
+    if (request.playing?.page === PAGE && request.playing.variant === RECRUIT_NED) {
+      // Ned's unrelated wig dialogue starts with the same words.
+      if (text === "Here you go.") request.expression = 588;
+      else formatSpeech(request, text, RECRUIT_NED_LINES);
+    }
     if (npcId === GUILDMASTER_NPC_ID && text.startsWith("You'll have to speak to Oziach")) request.before = () => {
       if (!pendingStart.has(player) || quest.getStage(player) !== 0 || questPoints(player) < REQUIRED_QUEST_POINTS) return;
       pendingStart.delete(player); quest.setStage(player, STAGE_GUILDMASTER);
@@ -585,12 +620,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
     const scene = scenes.get(player);
     if (!(scene instanceof VoyageScene) || npcId !== NED_SCENE_ID) return;
-    const line = VOYAGE_LINES.find(([prefix]) => text.startsWith(prefix));
-    if (line) {
-      const [, expression, secondLine] = line;
-      request.expression = expression;
-      if (secondLine) request.text = text.replace(" " + secondLine, "<br>" + secondLine);
-    }
+    formatSpeech(request, text, VOYAGE_LINES);
     if (request.step?.speaker === "Cabin Boy Jenkins") request.speakerId = JENKINS_SCENE_ID;
     else if (request.step?.speaker === "Captain Ned") request.speakerId = NED_SCENE_ID;
     if (text.startsWith("Ah, it's good to feel")) request.before = () => {
@@ -716,7 +746,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       if (stage >= STAGE_OZIACH) {
         if (player.getAttribute(ATTR_NED_ASKED) !== true) {
-          return { page: PAGE, variant: "an-old-crandorian-ship-finding-a-willing-captain-ned" };
+          return { page: PAGE, variant: RECRUIT_NED };
         }
         return {
           page: PAGE,
@@ -903,20 +933,21 @@ module.exports = function registerDragonSlayerQuest(api) {
 
     if (
       NED_NPC_IDS.has(npcId) &&
-      (stepId === "PjZiNz" || stepId === "fvCrJ7" || stepId === "nJiC7S")
+      (stepId === NED_HANDOVER.map || stepId === NED_HANDOVER.pieces || stepId === NED_HANDOVER.either)
     ) {
-      if (stage >= STAGE_REPAIR_3 && stage < STAGE_NED_READY) {
-        if (hasCrandorMap(player)) {
-          player.getInventory().deleteNumber(ITEM.crandorMap, 1);
-        } else if (hasAllMapPieces(player)) {
-          for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
-        } else {
-          return;
-        }
-        player.setAttribute(NED_KNOWS_ATTRIBUTE, 1);
-        player.getPacketSender().sendVarbit(3752, 1);
-        quest.setStage(player, STAGE_NED_READY);
+      // Recheck the offered item on Continue. Only the repeat conversation accepts either form.
+      if (stage !== STAGE_REPAIR_3) { event.end = true; return; }
+      if (stepId !== NED_HANDOVER.pieces && hasCrandorMap(player)) {
+        player.getInventory().deleteNumber(ITEM.crandorMap, 1);
+      } else if (stepId !== NED_HANDOVER.map && hasAllMapPieces(player)) {
+        for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
+      } else {
+        event.end = true;
+        return;
       }
+      player.setAttribute(NED_KNOWS_ATTRIBUTE, 1);
+      player.getPacketSender().sendVarbit(3752, 1);
+      quest.setStage(player, STAGE_NED_READY);
       event.box = { items: [ITEM.crandorMap] };
       return;
     }

@@ -5,7 +5,8 @@
  * three errands that unlock his stock: runes (Aubury), blackjacks (the Pollnivneach seller) and clothes (Siamun), and
  * the first of them pays with cheaper magic carpets.
  *
- * Evidence: rsprox 3169 (rev 232) and 1756 (rev 227) for Ali's start, 3170 (rev 232) and 549 (rev 227) for the errands
+ * Evidence: 1003246 (rev 243, a local recording) for the whole of it, by the defensive route; rsprox 3169 (rev 232) and 1756
+ * (rev 227) for Ali's start, 3170 (rev 232, with the offensive route) and 549 (rev 227) for the errands
  * (found by the varbits 911-922 and NPC 3533). Varbits: 911 blackjacks, 912 clothes, 913 runes, 914 cheapflights,
  * 915 justchanged_garments, 916 justchanged_weapons, 917 justobt_runes, 919 bj_urchingloat, 920 bjtold_ali, 922 stallvar.
  * The generated npc-dialogues.json has Ali Morrisane's variant standard-dialogue-after-completing-rogue-trader (the blackjack,
@@ -13,7 +14,7 @@
  * unlocked; it has no page for the miniquest's own conversations (Ali's introduction, reminders, reports and thanks, Aubury's
  * proposal, Siamun, the blackjack seller, the street urchin) and must not be edited, so that wording is held in
  * plugins/npcs/data/rogue-trader.json: scenes copied from the captures, and "wikiScenes" from Transcript:Rogue Trader
- * for the branches no capture has. The player's progress is one saved attribute, resent as varbits at login.
+ * for the branches no capture has. The heads' recorded animations are in plugins/quests/data/chathead-animations.json. The player's progress is one saved attribute, resent as varbits at login.
  *
  * The start, as captured: the introduction, then the first errand (Siamun's if Icthlarin's Little Helper is done, which
  * sets 912), then a menu. "So what's in this for me?" gives the carpet discount (914) the first time, then goes on to
@@ -28,7 +29,7 @@
  * drains and XP; the messages that are not in a capture are marked "ours" where they are sent.
  *
  * The blackjack errand (3170): the seller (6135) takes the proposal (911 = 2), the street urchin (3539) charges 100 gold, the
- * seller is robbed (916 = 2, 919 = 1) and shows the defensive blackjacks (911 = 4); on Ali's request (920) the player lets
+ * seller is robbed (the timed scenes are plugins/npcs/rogue-trader/Scenes.RogueTrader.js) (916 = 2, 919 = 1) and shows the defensive blackjacks (911 = 4); on Ali's request (920) the player lets
  * the seller hit twice for the offensive ones (911 = 3). 922 follows the stock last viewed: 1 runes, 2 blackjacks, 5 the
  * Menaphite clothes, 3 the desert outfits.
  *
@@ -47,10 +48,18 @@ const QuestRuntime = require("../quests/QuestRuntime");
 const DATA = require("./data/rogue-trader.json");
 const Runedoku = require("./rogue-trader/Runedoku.RogueTrader");
 const Shops = require("./rogue-trader/Shops.RogueTrader");
+const Scenes = require("./rogue-trader/Scenes.RogueTrader");
+const HEADS = require("../quests/data/chathead-animations.json");
 
 const ALI = 3533;
 const SELLER = 6135, URCHIN = 3539, AUBURY = 2886, SIAMUN = 4205;
-const SPEAKERS = { ali: ALI, seller: SELLER, urchin: URCHIN, aubury: AUBURY, siamun: SIAMUN };
+/** ics_little_linen2_nospots: the head every recording sends for Siamun (3170, 549, 1003246). */
+const SIAMUN_HEAD = 11601;
+/** Whose head a line shows, and the name over it (chathead-animations.json has the recorded animations by that name). */
+const SPEAKERS = {
+  ali: [ALI, "Ali Morrisane"], seller: [SELLER, "Blackjack seller"], urchin: [URCHIN, "Street urchin"],
+  aubury: [AUBURY, "Aubury"], siamun: [SIAMUN_HEAD, "Siamun"],
+};
 const ALIS_DISCOUNT_WARES = 1008; // shops.json "Ali's Discount Wares."
 const STATE = "rogue-trader:state";
 /** state key -> varbit (names from the decode). */
@@ -64,8 +73,11 @@ const MAIN_MODAL = (161 << 16) | 16;
 const JUNK_ITEMS = [1265, 1925, 946, 2138, 590]; // bronze pickaxe, bucket, knife, raw chicken, tinderbox
 const LOCKPICK = 1523;
 const FEUD_URCHIN = "the-feud:urchin"; // TheFeud State: 1 once he has been paid
-const OPEN_SOUND = 1227, PICK_FAIL_SOUND = 1228, IMPOSSIBLE_SOUND = 2402;
-let shops, runedoku;
+const OPEN_SOUND = 1227, PICK_SOUND = 1228, LOCKED_SOUND = 2402;
+/** Picking a lock: human_openingchest_mid, and the result four ticks later (1003246 t838-842, 3170 t319-323). */
+const PICK_ANIMATION = 2094, PICK_TICKS = 4;
+const WILLOW_BLACKJACK = 4600, WILLOW_BLACKJACK_PRICE = 600;
+let shops, runedoku, scenes;
 const talkingTo = new WeakMap(); // the Ali the player is talking to, for the generated page's conversation
 
 let api;
@@ -92,12 +104,32 @@ function syncVarbits({ player }) {
     if (value) player.getPacketSender().sendVarbit(id, value);
   }
   showAlis(player);
+  showAsked(player);
 }
 
-/** Wiki (Ali the Smith): the four Alis appear once all three errands are done. desert_alkharid_alis_visible. */
+/**
+ * The four Alis appear on the first talk with Ali Morrisane after all three errands (desert_alkharid_alis_visible, with
+ * "Still selling." continued: 1003246 t2513). A save from before `alisSeen` was kept has them if Ali has heard both reports.
+ */
 const ALIS_VISIBLE = 1353;
 function showAlis(player) {
-  if (allDone(player)) player.getPacketSender().sendVarbit(ALIS_VISIBLE, 1);
+  if (get(player, "alisSeen") || (allDone(player) && get(player, "toldAli") && get(player, "garments"))) {
+    player.getPacketSender().sendVarbit(ALIS_VISIBLE, 1);
+  }
+}
+
+/**
+ * What the player has heard about Ali's men: ali_knowledge, and who made the threats (smith, farmer, tailor, guard: the four Alis).
+ * Ellis, threatened "with a hammer and a pair of scissors", sets the smith's and the tailor's (1003246 t4096); the others' follow
+ * their own lines the same way (ours).
+ */
+const ASKED_VARBIT = 1345;
+const SMITH = 1347, FARMER = 1348, TAILOR = 1349, GUARD = 1350;
+const THREATS = [SMITH, FARMER, TAILOR, GUARD];
+function showAsked(player) {
+  if (!get(player, "askedMerchant")) return;
+  player.getPacketSender().sendVarbit(ASKED_VARBIT, 1);
+  THREATS.forEach((id, bit) => { if (get(player, "threats") & (1 << bit)) player.getPacketSender().sendVarbit(id, 1); });
 }
 
 // --------------------------------------------------------------- dialogue
@@ -126,15 +158,29 @@ function messageBox(index, text) {
   return new (core().StatementDialogue)(index, text);
 }
 
+const nameOf = (player) => player.getDisplayName?.() ?? player.getUsername();
+const named = (player, text) => text.replace("[player name]", nameOf(player));
+
+/**
+ * A chat line with its recorded head animation. Unrecorded ones follow the recordings' rule: chatneu1 to chatneu4
+ * (588-591), by how many rows the line takes.
+ */
+const PLAIN_HEAD = 588, ROW_LENGTH = 55;
+function lineOf(player, index, who, text) {
+  const { NpcDialogue, PlayerDialogue } = core();
+  const said = named(player, text);
+  const [head, name] = SPEAKERS[who] ?? [];
+  const animation = HEADS[name ?? "player"]?.[text] ?? PLAIN_HEAD + Math.min(3, Math.floor((said.length - 1) / ROW_LENGTH));
+  return who === "player" ? new PlayerDialogue(index, said, animation) : new NpcDialogue(index, head, said, name, animation);
+}
+
 function say(player, lines, then) {
-  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = core();
+  const { DialogueChainBuilder, ActionDialogue } = core();
   const builder = new DialogueChainBuilder();
-  const name = player.getDisplayName?.() ?? player.getUsername();
   let index = 0;
   for (const [who, text] of lines) {
-    const line = text.replace("[player name]", name);
-    if (who === "box") builder.add(messageBox(index++, line));
-    else builder.add(who === "player" ? new PlayerDialogue(index++, line) : new NpcDialogue(index++, SPEAKERS[who] ?? ALI, line));
+    builder.add(who === "box" ? messageBox(index, named(player, text)) : lineOf(player, index, who, text));
+    index += 1;
   }
   if (then) builder.add(new ActionDialogue(index, { execute: () => then() }));
   player.getDialogueManager().startDialogues(builder);
@@ -228,12 +274,19 @@ function introduction(player) {
 
 // --------------------------------------------------------------- later visits
 
+/** "Who did you want me to talk to again?": the errands still open (1003246 t1281-1299, t2023-2030), Aubury's from the Wiki. */
+function reminders(player) {
+  return [
+    ...(!icthlarin(player) ? wiki("reminderWho") : get(player, "clothes") < 3 ? scene("reminderSiamun") : [["player", "Who did you want me to talk to again?"]]),
+    ...(get(player, "runes") < 2 ? wiki("reminderAubury") : []),
+    ...(get(player, "blackjacks") < 3 ? scene("reminderBlackjacks") : []),
+    ...scene("reminderEnd"),
+  ];
+}
+
 function reminderMenu(player) {
   choose(player,
-    ["Who did you want me to talk to again?", () => {
-      const who = icthlarin(player) ? wiki("reminderSiamun") : wiki("reminderWho");
-      say(player, [...who, ...wiki("reminders"), ...wiki("lookUp")], () => reminderMenu(player));
-    }],
+    ["Who did you want me to talk to again?", () => say(player, [...reminders(player), ...wiki("lookUp")], () => reminderMenu(player))],
     ["Ya, I'll get to it soon.", () => say(player, [...wiki("yaSoon"), ...scene("getGoing")], () => junk(player))]);
 }
 
@@ -271,15 +324,22 @@ function started(player) {
  * required (the Wiki) and its own conversation is left alone: a player in the middle of it is not touched here.
  */
 function auburyTalk(event) {
-  if (get(event.player, "runes") !== 1 || !done("Rune Mysteries", event.player)) return false;
+  const { player } = event;
+  if (!done("Rune Mysteries", player)) return false;
+  const asked = get(player, "runes") === 1;
+  const waiting = get(player, "obtRunes") === 1; // agreed, and Ali has not heard yet (1003246 t509-516)
+  if (!asked && !waiting) return false;
   const request = {
-    player: event.player, npc: event.npc, npcId: event.npcId,
+    player, npc: event.npc, npcId: event.npcId,
     select: (steps) => {
       const copy = JSON.parse(JSON.stringify(steps));
-      const choice = copy.find((step) => step.type === "choice" && step.options?.some((option) => option.text === "Yes please!"));
-      if (!choice) return copy;
+      const at = copy.findIndex((step) => step.type === "choice" && step.options?.some((option) => option.text === "Yes please!"));
+      if (at < 0) return copy;
+      if (waiting) return [...scene("auburyAgain").map(([who, text]) => ({ [who === "player" ? "player" : "npc"]: named(player, text) })), ...copy.slice(at)];
       const lines = scene("auburyProposal");
-      choice.options.push({
+      const { options } = copy[at];
+      const no = options.findIndex((option) => /no thank you/i.test(option.text)); // the refusal stays last (1003246 t448)
+      options.splice(no < 0 ? options.length : no, 0, {
         text: lines[0][1],
         steps: lines.map(([who, text]) => (who === "hook" ? { type: "action", hook: text } : { [who === "player" ? "player" : "npc"]: text })),
       });
@@ -297,12 +357,13 @@ function roll(player, skill, low, high) {
   const chance = Math.floor((low * (99 - level)) / 98 + (high * (level - 1)) / 98) + 1;
   return Math.random() * 256 < chance;
 }
-/** Wiki: a failed attempt drains 0-3 levels (a quarter each), the same from both skills. */
+/** Wiki: a failed attempt drains 0-3 levels (a quarter each), the same from both skills. Says whether it took any. */
 function drain(player, ...skills) {
   const amount = Math.floor(Math.random() * 4);
-  if (!amount) return;
+  if (!amount) return false;
   const manager = player.getSkillManager();
   for (const skill of skills) manager.setCurrentLevel(skill, Math.max(1, manager.getCurrentLevel(skill) - amount));
+  return true;
 }
 
 function advance(player, kind) {
@@ -336,57 +397,56 @@ function buyAll(player, items, price) {
   }
   inventory.deleteNumber(ItemIdentifiers.COINS, price);
   for (const [id, count] of items) inventory.addItem(new Item(id, count));
-  player.sendMessage("You buy all the runes."); // ours
+  say(player, scene("buyAll"));
 }
 
-function opened(player, kind) {
-  player.sendMessage(DATA.scenes.messages.click);
-  player.getPacketSender().sendSound(OPEN_SOUND, 1, 0);
-  advance(player, kind);
-}
-
+/**
+ * The "arms tire" and "fingers get numb" boxes come only with an attempt that drained a level: 3170 t302, t323 and t532 and
+ * 1003246 t842 and t1106 have both, 3170 t247 and 1003246 t1122 neither.
+ */
 function force(player, kind) {
   const { Skill } = core();
   const messages = DATA.scenes.messages;
-  if (kind === "large") {
-    drain(player, Skill.STRENGTH, Skill.AGILITY);
-    say(player, [["box", messages.armsTire], ...scene("largeForceFail")]);
-    return;
-  }
-  if (!roll(player, Skill.STRENGTH, 70, 170)) {
-    drain(player, Skill.STRENGTH, Skill.AGILITY);
-    say(player, [["box", messages.armsTire], ["box", messages.failChest]]);
-  } else if (!roll(player, Skill.AGILITY, 120, 255)) {
-    drain(player, Skill.STRENGTH, Skill.AGILITY);
-    say(player, [["box", messages.failChest]]);
-  } else {
+  if (kind === "small" && roll(player, Skill.STRENGTH, 70, 170) && roll(player, Skill.AGILITY, 120, 255)) {
     player.getPacketSender().sendSound(OPEN_SOUND, 1, 0);
     say(player, [["box", messages.forceOpen]], () => {
       player.getSkillManager().addExperiences(Skill.STRENGTH, 2.5);
       player.getSkillManager().addExperiences(Skill.AGILITY, 2.5);
       advance(player, "small");
     });
+    return;
   }
+  const tired = drain(player, Skill.STRENGTH, Skill.AGILITY) ? [["box", messages.armsTire]] : [];
+  say(player, [...tired, ...(kind === "large" ? scene("largeForceFail") : [["box", messages.failChest]])]);
 }
 
 function pick(player, kind) {
+  const { Animation } = core();
+  player.getPacketSender().sendInterfaceRemoval();
+  player.performAnimation(new Animation(PICK_ANIMATION));
+  player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
+  // Walking off in the meantime drops the attempt (ours).
+  const from = player.getLocation().clone();
+  later(PICK_TICKS, player, () => { if (player.getLocation().equals(from)) picked(player, kind); });
+}
+
+function picked(player, kind) {
   const { Skill } = core();
   const messages = DATA.scenes.messages;
   const lockpick = player.getInventory().contains(LOCKPICK);
-  player.getPacketSender().sendSound(PICK_FAIL_SOUND, 1, 0);
   if (kind === "small" && roll(player, Skill.THIEVING, 70, lockpick ? 240 : 170)) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 5);
+    player.getPacketSender().sendSound(OPEN_SOUND, 1, 0);
     say(player, [["box", "You pick the lock."]], () => advance(player, "small")); // ours: the success line is not captured
     return;
   }
-  drain(player, Skill.THIEVING);
+  const numb = drain(player, Skill.THIEVING) ? [["box", messages.pickFail]] : [];
   if (lockpick && Math.random() < 0.2) {
     player.getInventory().deleteNumber(LOCKPICK, 1);
     player.getSkillManager().addExperiences(Skill.THIEVING, 0.5);
     player.sendMessage("Your lockpick snaps."); // ours
   }
-  say(player, [["box", messages.pickFail], ...(kind === "large" ? scene("largePickFail") : [])]);
-  if (kind === "large") player.getPacketSender().sendSound(IMPOSSIBLE_SOUND, 1, 0);
+  play(player, [...numb, ["sound", LOCKED_SOUND], ...(kind === "large" ? scene("largePickFail") : [])]);
 }
 
 function methodMenu(player, kind) {
@@ -441,11 +501,16 @@ function aliVariantSteps(player, steps) {
     if (option.text.includes("selection of blackjacks")) return unlocked.blackjacks(player);
     if (option.text.includes("selection of clothes")) return unlocked.clothes(player);
     if (option.text.includes("selection of runes")) return unlocked.runes(player);
-    if (option.text.includes("expand your business")) return allDone(player);
+    // Only once a merchant has told the player about Ali's men: absent at 1003246 t2549, t3181 and t3607, there at t4132 after Ellis.
+    if (option.text.includes("expand your business")) return allDone(player) && get(player, "askedMerchant") === 1;
     return true;
   });
   for (const option of choice.options) {
     if (option.text.includes("selection of runes")) option.steps = [{ type: "action", action: ACTION, target: "runes" }];
+  }
+  const expand = choice.options.find((option) => option.text.includes("expand your business"));
+  for (const step of expand?.steps ?? []) {
+    if (step.npc === "That is regrettable, I'm afraid.") step.npc = "That is regrettable."; // 1003246 t4165
   }
   if (!allDone(player)) {
     choice.options.push({ text: "Who did you want me to talk to again?", steps: [{ type: "action", action: ACTION, target: "who" }] });
@@ -485,8 +550,7 @@ function aliAction(request) {
   if (action === ACTION && target === "runes") { request.handled = true; runesStock(player); return; }
   if (action === ACTION && target === "who") {
     request.handled = true;
-    const who = icthlarin(player) ? wiki("reminderSiamun") : wiki("reminderWho");
-    say(player, [...who, ...wiki("reminders"), ...wiki("lookUp")], () => aliMenu(player));
+    say(player, reminders(player), () => aliMenu(player));
     return;
   }
   // The page closes after an action it did not take; the shop opens once it has.
@@ -519,6 +583,12 @@ const MERCHANT_ASKS = new Set([
   "What do you think of Ali Morrisane?",
 ]);
 
+/** Whose men each merchant says came round: hammers, rakes, scissors and swords ("threatened to cut my head off"). */
+const THREATENED_BY = new Map([
+  [ELLIS, [SMITH, TAILOR]], [DOMMIK, [TAILOR]], [ZEKE, [SMITH]], [KARIM, [GUARD]],
+  [AL_KHARID_SHOP_ASSISTANT, THREATS], [AL_KHARID_SHOP_KEEPER, THREATS],
+]);
+
 /** Preserve Ali's Captain Dalbur guard; other conditions belong to their own providers. */
 function aliCondition(request) {
   if (request.text === ASKED_ANY) return get(request.player, "askedMerchant") === 1;
@@ -530,7 +600,9 @@ function aliCondition(request) {
   return null;
 }
 
-/** Asking a merchant about Ali is what unlocks the four Alis' extra lines. */
+/**
+ * Asking a merchant about Ali is what unlocks the four Alis' extra lines and Ali's "expand your business" option.
+ */
 function merchantAsked(event) {
   if (!MERCHANT_ASKS.has(event.option)) return;
   const merchants = new Set([DOMMIK, ELLIS, KARIM, ZEKE, AL_KHARID_SHOP_ASSISTANT, AL_KHARID_SHOP_KEEPER]);
@@ -539,6 +611,9 @@ function merchantAsked(event) {
   if (event.npcId === ELLIS || event.npcId === AL_KHARID_SHOP_ASSISTANT || event.npcId === AL_KHARID_SHOP_KEEPER) {
     set(event.player, "askedThreat", 1);
   }
+  const heard = THREATENED_BY.get(event.npcId) ?? [];
+  set(event.player, "threats", THREATS.reduce((bits, id, bit) => (heard.includes(id) ? bits | (1 << bit) : bits), get(event.player, "threats")));
+  showAsked(event.player);
 }
 
 function onHook(event) {
@@ -561,6 +636,7 @@ function reports(player) {
 function returnVisit(player) {
   const lines = [
     ...scene("hello"),
+    ...(allDone(player) && !get(player, "alisSeen") ? [["set", "alisSeen", 1]] : []),
     ...(get(player, "obtRunes") ? [...scene("goodJob"), ["set", "obtRunes", 0]] : []),
     ...catchUp(player),
     ...reports(player),
@@ -568,11 +644,19 @@ function returnVisit(player) {
   play(player, lines, () => aliMenu(player));
 }
 
-/** The Trade option once something is Ali's business: each unlocked stock, then the general one (3170 t496, t809). */
+/**
+ * The Trade option: each unlocked stock, then the general one (3170 t496, t809); with nothing unlocked, a piece of junk and
+ * straight to the general stock (1003246 t197-201).
+ */
 function trade(event) {
   const { player, npcId } = event;
-  if (npcId !== ALI || !done("The Feud", player) || get(player, "runes") < 2 && get(player, "blackjacks") < 3 && get(player, "clothes") < 3) return false;
+  if (npcId !== ALI || !done("The Feud", player)) return false;
   event.handled = true;
+  if (get(player, "runes") < 2 && get(player, "blackjacks") < 3 && get(player, "clothes") < 3) {
+    junkSale(player);
+    core().ShopManager.open(player, ALIS_DISCOUNT_WARES);
+    return true;
+  }
   talkingTo.set(player, event.npc);
   const options = [];
   if (get(player, "blackjacks") >= 3) options.push(["View blackjacks.", () => viewBlackjacks(player)]);
@@ -587,62 +671,116 @@ function trade(event) {
 
 /** Wiki success chart "Taking a hit": Defence 100 at level 1 to 255 at 99, out of 256. */
 const hitHolds = (player) => roll(player, core().Skill.DEFENCE, 100, 255);
-const KNOCKED_OUT_DAMAGE = 3;
-
-function knockedOut(player) {
-  player.setHitpoints(Math.max(1, player.getHitpoints() - KNOCKED_OUT_DAMAGE));
-  say(player, DATA.oursScenes.bjKnockedOut);
-}
-
 function chickenOut(player) {
   say(player, wiki("bjSkip"));
 }
 
-/** The seller hits twice (3170 t1197-1257); a hit that gets through knocks the player out. */
-function offensive(player) {
+const pickOne = (lines) => lines[Math.min(lines.length - 1, Math.floor(Math.random() * lines.length))];
+
+/**
+ * The seller hits twice (3170 t1197-1257, 1003246 t1712-1734); a hit that gets through knocks the player out and ends it there.
+ * Either blow can get either cry: 1003246's first had the one 3170's second had (even odds are ours).
+ */
+function offensive(player, seller) {
+  const cry = () => pickOne([scene("bjHit1"), scene("bjHit2")])[0][1];
+  const blow = (after) => scenes.blow(player, seller, { holds: hitHolds(player), line: cry(), after });
   play(player, scene("bjOffensiveAsk"), () => choose(player,
     ["Umm... on second thoughts I might give it a skip.", () => chickenOut(player)],
-    ["I'm sure. No pain no gain. Grrr!", () => {
-      play(player, [...scene("bjOffensiveSure"), ["sound", 2508]], () => {
-        if (!hitHolds(player)) return knockedOut(player);
-        play(player, [["sound", 2727], ...scene("bjHit1")], () => choose(player,
-          ["Go again.", () => {
-            play(player, [...scene("bjOffensiveAgain"), ["sound", 2508]], () => {
-              if (!hitHolds(player)) return knockedOut(player);
-              play(player, [["sound", 2727], ...scene("bjHit2"), ["set", "weapons", 1], ...scene("bjOffensiveEnd")]);
-            });
-          }],
-          ["Chicken out.", () => chickenOut(player)]));
-      });
-    }]));
+    ["I'm sure. No pain no gain. Grrr!", () => play(player, scene("bjOffensiveSure"), () => blow(() => choose(player,
+      ["Go again.", () => play(player, scene("bjOffensiveAgain"),
+        () => blow(() => play(player, [["set", "weapons", 1], ...scene("bjOffensiveEnd")])))],
+      ["Chicken out.", () => chickenOut(player)])))]));
 }
 
-function cunningMenu(player) {
+function cunningMenu(player, seller) {
   choose(player,
-    ["Hmm... I'll have to think of a cunning plan.", () => say(player, scene("bjCunning"))],
-    ["I bet you couldn't knock me out with your blackjack.", () => offensive(player)]);
+    ["Hmm... I'll have to think of a cunning plan.", () => play(player, scene("bjCunning"), () => urchinCalls(player))],
+    ["I bet you couldn't knock me out with your blackjack.", () => offensive(player, seller)]);
+}
+
+const urchinCalls = (player) => scenes.urchinCalls(player, named(player, scene("bjPsst")));
+
+/** The timed theft: 916 = 2 and 919 = 1 as the box about the swing comes up. */
+function theft(player, seller) {
+  const lines = scene("bjTheft").filter((line) => line[0] !== "set");
+  scenes.theft(player, seller, lines, () => {
+    set(player, "urchinPaid", 0);
+    play(player, [["set", "weapons", 2], ["set", "urchinGlove", 1], ["box", scene("bjTheftBox")]]);
+  });
+}
+
+function sellerNear(player) {
+  for (const npc of core().World.getNpcs()) {
+    if (npc?.getId?.() === SELLER && npc.getLocation().isWithinDistance(player.getLocation(), 15)) return npc;
+  }
+  return null;
+}
+
+/**
+ * The urchin's last line continued: the player steps up to the seller and the theft plays by itself. From beside him it starts
+ * at once (3170 t726), after a step three ticks from the line (1003246 t1838-1841, 549 t3611-3614). If they walk off instead, or he
+ * is nowhere near, talking to him starts it.
+ */
+const STALL_FRONT = [3352, 2971, 0];
+const SETTLE_TICKS = 2;
+function goToSeller(player) {
+  const seller = sellerNear(player);
+  if (!seller) return;
+  const front = new (core().Location)(...STALL_FRONT);
+  const there = () => player.getLocation().equals(front);
+  const ready = () => { if (there() && !scenes.isPlaying(player) && get(player, "urchinPaid")) theft(player, seller); };
+  if (there()) return ready();
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getMovementQueue().walkToTile(front, () => later(SETTLE_TICKS, player, ready));
+}
+
+/** Trade (1003246 t1569-1582, t3909): one plain willow blackjack at a time. The Wiki: once The Feud is done. */
+function sellerTrade(event) {
+  const { player } = event;
+  if (!done("The Feud", player)) return false;
+  event.handled = true;
+  if (scenes.isPlaying(player)) return true;
+  say(player, scene("bjStock"), () => choose(player,
+    ["I'll take it.", () => say(player, [["player", "I'll take it."]], () => buyBlackjack(player))],
+    ["No thanks.", () => say(player, [["player", "No thanks."]])]));
+  return true;
+}
+
+function buyBlackjack(player) {
+  const { ItemIdentifiers, Item } = core();
+  const inventory = player.getInventory();
+  const coins = inventory.getAmount(ItemIdentifiers.COINS);
+  if (coins < WILLOW_BLACKJACK_PRICE) {
+    player.sendMessage("You don't have enough coins to buy that."); // ours
+    return;
+  }
+  if (inventory.getFreeSlots() < 1 && coins !== WILLOW_BLACKJACK_PRICE) {
+    inventory.full();
+    return;
+  }
+  inventory.deleteNumber(ItemIdentifiers.COINS, WILLOW_BLACKJACK_PRICE);
+  inventory.addItem(new Item(WILLOW_BLACKJACK, 1));
 }
 
 function sellerTalk(event) {
   const { player } = event; // found by the "Blackjack seller" hook: a multi-NPC, its event id is the resolved form
   if (!done("The Feud", player) || !get(player, "blackjacks")) return false;
   event.handled = true;
+  if (scenes.isPlaying(player)) return true;
+  const seller = event.npc;
   const blackjacks = get(player, "blackjacks");
   if (blackjacks === 1) {
-    play(player, scene("bjProposal"), () => cunningMenu(player));
+    play(player, scene("bjProposal"), () => cunningMenu(player, seller));
   } else if (blackjacks === 2 && get(player, "weapons") === 2) {
     play(player, scene("bjFinishDefensive"));
   } else if (blackjacks === 2 && get(player, "urchinPaid")) {
-    set(player, "urchinPaid", 0);
-    const lines = scene("bjTheft");
-    const last = lines.findIndex((line) => line[0] === "set");
-    play(player, [...lines.slice(0, last - 1), ["sound", 2508], lines[last - 1], ...lines.slice(last), ["box", scene("bjTheftBox")]]);
+    theft(player, seller);
   } else if (blackjacks === 2) {
-    play(player, wiki("bjSellerHello"), () => cunningMenu(player));
+    play(player, scene("bjAskAgain"), () => cunningMenu(player, seller)); // 1003246 t1755-1766
   } else if (get(player, "toldAli")) {
     // Ali has asked for a different variety: 4 -> 3 is the captured knock-out; 3 -> 4 goes round the cunning plan again (ours).
     play(player, scene("bjAgain"), () => choose(player,
-      ["I bet you couldn't knock me out with your blackjack.", () => (blackjacks === 4 ? offensive(player) : say(player, scene("bjCunning"), () => set(player, "blackjacks", 2)))],
+      ["I bet you couldn't knock me out with your blackjack.", () => (blackjacks === 4 ? offensive(player, seller) : play(player, scene("bjCunning"), () => { set(player, "blackjacks", 2); urchinCalls(player); }))],
       ["Hmmm... I'll get back to you on this.", () => say(player, [["player", "Hmmm... I'll get back to you on this."]])]));
   } else {
     say(player, wiki("bjSellerAfter"));
@@ -659,12 +797,13 @@ function urchinPrice(player) {
 function urchinTalk(event) {
   const { player } = event;
   if (!done("The Feud", player) || get(player, "blackjacks") < 2) return false;
+  if (scenes.isPlaying(player)) { event.handled = true; return true; }
   const blackjacks = get(player, "blackjacks");
   if (blackjacks === 2 && get(player, "weapons") !== 2) {
     event.handled = true;
     const { ItemIdentifiers } = core();
     // Paid once: he only repeats the plan (the captured line after the payment, ours here).
-    if (get(player, "urchinPaid")) return say(player, scene("bjUrchinPaid").slice(1)), true;
+    if (get(player, "urchinPaid")) return say(player, scene("bjUrchinPaid").slice(1), () => goToSeller(player)), true;
     const price = urchinPrice(player);
     const quote = price === 100 ? scene("bjUrchin").at(-1) : wiki("bjUrchinOwes")[0];
     play(player, [...scene("bjUrchin").slice(0, -1), quote], () => {
@@ -674,7 +813,7 @@ function urchinTalk(event) {
         ["Fair enough, here you go.", () => {
           player.getInventory().deleteNumber(ItemIdentifiers.COINS, price);
           set(player, "urchinPaid", 1);
-          say(player, scene("bjUrchinPaid"));
+          say(player, scene("bjUrchinPaid"), () => goToSeller(player));
         }]);
     });
     return true;
@@ -720,10 +859,11 @@ function materials(player, kind) {
   return null;
 }
 
-/** Sends the player away from Siamun with no materials. */
-function noMaterials(player) {
-  play(player, wiki("siaNo"), () => choose(player,
-    ["Umm... What do you need again?", () => say(player, wiki("siaWhatAgain"))],
+/** Sends the player away from Siamun with no materials; `kind` is what he has asked for. */
+function noMaterials(player, kind) {
+  const again = kind === "pelts" ? scene("siaPeltsAgain") : wiki("siaWhatAgain"); // 1003246 t2741; the Wiki has only the dyes' answer
+  play(player, scene("siaNo"), () => choose(player,
+    ["Umm... What do you need again?", () => say(player, again)],
     ["Ok.", () => say(player, wiki("siaOkOnly"))]));
 }
 
@@ -734,10 +874,10 @@ function noMaterials(player) {
  * `kind` limits what he asks for.
  */
 function checkMaterials(player, kind, yup, thanks) {
-  if (!materials(player, kind)) return noMaterials(player);
+  if (!materials(player, kind)) return noMaterials(player, kind);
   play(player, yup, () => {
     const found = materials(player, kind);
-    if (!found) return noMaterials(player);
+    if (!found) return noMaterials(player, kind);
     for (const [slot, amount] of found.taken) player.getInventory().deleteAtSlot(slot, amount);
     const outfit = found.kind === "dye" ? 3 : 4;
     set(player, "clothes", outfit);
@@ -749,7 +889,7 @@ function checkMaterials(player, kind, yup, thanks) {
 /** The "What do you mean by animal pelt?" / "Ok, I'll get you the materials." menu. */
 function materialsMenu(player, kind, ok, yup, thanks) {
   choose(player,
-    ["What do you mean by animal pelt?", () => play(player, [wiki("siaWhatPelt")[0], wiki("siaWhatPelt")[1], ["set", "clothes", Math.max(2, get(player, "clothes"))], ...wiki("siaWhatPelt").slice(2)], () => checkMaterials(player, kind, yup, thanks))],
+    ["What do you mean by animal pelt?", () => play(player, [scene("siaWhatPelt")[0], scene("siaWhatPelt")[1], ["set", "clothes", Math.max(2, get(player, "clothes"))], ...scene("siaWhatPelt").slice(2)], () => checkMaterials(player, kind, yup, thanks))],
     ["Ok, I'll get you the materials.", () => play(player, [["set", "clothes", Math.max(2, get(player, "clothes"))], ...ok], () => checkMaterials(player, kind, yup, thanks))]);
 }
 
@@ -763,11 +903,12 @@ function siamunTalk(event) {
   } else if (clothes === 2) {
     play(player, wiki("siaTwo"), () => checkMaterials(player, "any", scene("siaYup"), scene("siaThanks")));
   } else if (!get(player, "garments")) {
-    say(player, wiki("siaAfter"));
+    say(player, scene("siaAfter"));
   } else if (clothes === 3) {
     play(player, scene("siaDesertAsk"), () => materialsMenu(player, "pelts", scene("siaDesertOk"), scene("siaYupDesert"), scene("siaThanksDesert")));
   } else {
-    play(player, wiki("siaDyeAsk"), () => materialsMenu(player, "dye", scene("siaDesertOk"), scene("siaYupDesert"), scene("siaThanksDesert")));
+    // Dyes need no explaining: straight on, with no menu (1003246 t3444-3452).
+    play(player, [...scene("siaDyeAsk"), ...scene("siaDesertOk")], () => checkMaterials(player, "dye", scene("siaYupDesert"), scene("siaThanksDesert")));
   }
   return true;
 }
@@ -791,10 +932,11 @@ module.exports = {
     api = pluginApi;
     api.persistAttribute(STATE, {});
     shops = Shops.attach(api);
-    runedoku = Runedoku.attach(api, { opened });
+    runedoku = Runedoku.attach(api, { clicked: (player) => player.sendMessage(DATA.scenes.messages.click), opened: advance });
+    scenes = Scenes.attach(api, { lineOf });
     api.onNpcInteraction("Ali Morrisane", { "Talk-to": talkTo, Trade: trade });
     api.onNpcInteraction("Aubury", { "Talk-to": auburyTalk });
-    api.onNpcInteraction("Blackjack seller", { "Talk-to": sellerTalk });
+    api.onNpcInteraction("Blackjack seller", { "Talk-to": sellerTalk, Trade: sellerTrade });
     api.onNpcInteraction("Street urchin", { "Talk-to": urchinTalk });
     api.onNpcInteraction("Siamun", { "Talk-to": siamunTalk });
     api.onCustomEvent("npc-dialogue:hook", onHook);

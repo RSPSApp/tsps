@@ -18,6 +18,23 @@ process.env.DISABLE_PLAYER_BOTS = '1';
 Server.installProductionPathResolver();
 const ALI = 3533, STALL = [3304, 3211];
 let core, Quests, next = 3350;
+const heldLines = new WeakMap();
+/** The open chat line: a normal one, or a timed scene's with no continue. */
+function openLine(f) {
+  const current = f.p.getDialogueManager().getCurrent();
+  return isHeld(f) ? heldLines.get(f.p).line : current ?? null;
+}
+const isHeld = (f) => { const current = f.p.getDialogueManager().getCurrent(); return Boolean(current) && heldLines.get(f.p)?.by === current; };
+function tick(f) { core.TaskManager.processWalkTo(f.p.getIndex()); f.p.getMovementQueue().process(); core.TaskManager.process(); }
+/** Runs game ticks until the held line gives way (true), or gives up: some stay until the player does something. */
+function waitHeld(f, limit = 12) {
+  const line = heldLines.get(f.p);
+  for (let i = 0; i < limit; i++) {
+    tick(f);
+    if (!isHeld(f) || heldLines.get(f.p) !== line) return true;
+  }
+  return false;
+}
 
 async function setup() {
   await CachePipeline.initialize(path.resolve(__dirname, '..', '..'));
@@ -27,6 +44,11 @@ async function setup() {
   core = PM.getCoreApi(); Quests = require('../../plugins/quests/QuestRuntime');
   core.RegionManager.init(); core.RegionManager.loadMapFiles(STALL[0], STALL[1]);
   PM.emitServerStartup({});
+  // A line with no "Click here to continue" (a timed scene's) has no Dialogue of its own: its text is kept here as it is sent.
+  for (const kind of [core.NpcDialogue, core.PlayerDialogue]) {
+    const send = kind.prototype.sendHeld;
+    kind.prototype.sendHeld = function sendHeld(player) { heldLines.set(player, { line: this, by: player.getDialogueManager().getCurrent() }); return send.call(this, player); };
+  }
   return core;
 }
 const teardown = () => PM.emitServerShutdown({});
@@ -100,6 +122,11 @@ async function read(f) {
   for (let i = 0; i < 150; i++) {
     const pending = MultiChatboxPrompt.getPending(f.p);
     if (pending) return { lines, pending };
+    if (isHeld(f)) {
+      lines.push(clean(openLine(f).getText()));
+      if (!waitHeld(f)) return { lines, pending: null };
+      continue;
+    }
     const current = f.p.getDialogueManager().getCurrent();
     if (!current) return { lines, pending: null };
     const text = current.getText?.();
@@ -124,7 +151,7 @@ async function replay(f, events, { start = () => talk(f), looseMenu = false } = 
     const where = `event ${i} (tick ${e.t})`;
     if (e.k === 'say') {
       assert.equal(f.varbits.length, varIndex, `${where}: no Rogue Trader varbit before this line that the capture does not have yet`);
-      const current = f.p.getDialogueManager().getCurrent();
+      const current = openLine(f);
       assert.ok(current, `${where}: a chat line is open for "${e.text.slice(0, 40)}"`);
       // The decoder cuts a long message_game text at about 190 characters (1756's "...a resul"): a cut line must still start the server's.
       const got = clean(current.getText()), want = text(e.text);
@@ -132,7 +159,7 @@ async function replay(f, events, { start = () => talk(f), looseMenu = false } = 
       else assert.equal(got, want, where);
       if (e.who === 'player') assert.ok(current instanceof core.PlayerDialogue, `${where}: the player speaks`);
       else assert.ok(current instanceof core.NpcDialogue, `${where}: ${e.who} speaks`);
-      await nextLine(f);
+      if (isHeld(f)) waitHeld(f); else await nextLine(f);
     } else if (e.k === 'varbit') {
       assert.deepEqual(f.varbits[varIndex], [e.id, e.value], `${where}: varbit ${e.id} -> ${e.value}`);
       varIndex++;
@@ -146,7 +173,10 @@ async function replay(f, events, { start = () => talk(f), looseMenu = false } = 
       if (looseMenu) assert.ok(pending.options.includes(e.options[e.options.length - 1]), where);
       else assert.deepEqual(norm(pending.options), norm(e.options), where);
     } else if (e.k === 'pick') {
-      await choose(f, e.n);
+      // On a menu with other wording or order, the same option.
+      const shown = MultiChatboxPrompt.getPending(f.p)?.options ?? [];
+      const label = looseMenu ? events[i - 1]?.options?.[e.n - 1] : null;
+      await choose(f, shown.includes(label) ? shown.indexOf(label) + 1 : e.n);
     } else if (e.k === 'msg') {
       assert.ok(f.messages.slice(msgIndex).includes(text(e.text)), `${where}: message "${e.text.slice(0, 50)}"`);
       msgIndex = f.messages.length;
@@ -162,4 +192,4 @@ async function replay(f, events, { start = () => talk(f), looseMenu = false } = 
   assert.equal(f.varbits.length, varIndex, 'no Rogue Trader varbit beyond the capture');
 }
 
-module.exports = { setup, teardown, actor, aubury, talkTo, click, setState, talk, nextLine, choose, read, replay, fixture, varbit, send, drain, clean, MultiChatboxPrompt, get core() { return core; }, Quests: () => Quests };
+module.exports = { openLine, isHeld, tick, waitHeld, setup, teardown, actor, aubury, talkTo, click, setState, talk, nextLine, choose, read, replay, fixture, varbit, send, drain, clean, MultiChatboxPrompt, get core() { return core; }, Quests: () => Quests };

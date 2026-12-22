@@ -41,8 +41,8 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
 
   // ------------------------------------------------------------------------------------------- The stake-out
 
-  /** The Wiki: Barrows gloves, ice gloves, vambraces and Slayer gloves don't count. */
-  const NOT_GLOVES = /vambraces|ice gloves|barrows gloves|slayer gloves|bracelet/i;
+  /** The Wiki: a Regen bracelet does; Barrows gloves, ice gloves, vambraces and Slayer gloves don't count. */
+  const NOT_GLOVES = /vambraces|ice gloves|barrows gloves|slayer gloves|(?<!regen )bracelet/i;
   function wearsGloves(player) {
     const id = worn(player, Equipment.HANDS_SLOT);
     return id > 0 && !NOT_GLOVES.test(core.ItemDefinition.forId(id)?.getName?.() ?? "");

@@ -146,17 +146,13 @@ function character(t, { stage = 0, at = TOWN, thieving = 55, set = {} } = {}) {
     PM.emitItemOnObject(event);
     return event.handled;
   };
-  return { player, log, varbits, sounds, turn, talkOn, talk, click, useOnNpc, operate, useOn, place, spawned, logout,
+  return { player, log, varbits, sounds, turn, next, talkOn, talk, click, useOnNpc, operate, useOn, place, spawned, logout,
     stage: () => quest.getStage(player), attr: (field) => Number(player.getAttribute(`the-feud:${field}`)) || 0,
     give: (id, amount = 1) => player.getInventory().adds(id, amount), carried: (id) => player.getInventory().getAmount(id),
     wear: (slot, id) => player.getEquipment().setItem(slot, new core.Item(id, 1)),
     press: (group, component) => PM.emitInterfaceActionClick({ player, buttonId: (group << 16) | component, action: 1, groupId: group, childId: component, handled: false }) };
 }
 
-const fights = { arm: (npc) => {
-  const ids = {};
-  require("../plugins/quests/thefeud/Fights.TheFeud")({ core }, { NPC: ids, ITEM: ids, SEQ: ids, SPOTANIM: ids, SOUND: ids }, {}, {}, {}).arm(npc);
-} };
 const varb = () => require("../plugins/quests/thefeud/State.TheFeud").VARBIT;
 const said = (lines, text) => assert.ok(lines.some((line) => String(line).includes(text)), `"${text}" in\n${lines.join("\n")}`);
 
@@ -504,13 +500,90 @@ test("a delay cut short: nothing is given for an act that was left", async (t) =
   assert.notEqual(next.log.at(-1), "msg I can't talk to them. They're unconscious.", "awake again");
 });
 
+test("the second receipt handed over and the talk left: the quest goes on", async (t) => {
+  for (const next of [6138, 1975, 11888, 11877]) {
+    const f = character(t, { stage: 4, set: { "comp-gangs": 2 } });
+    f.give(I.RECEIPT);
+    f.click(f.place(1975));
+    for (let n = 0; n < 9 && f.attr("comp-gangs") !== 3; n++) await f.next();
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.turn(2);
+    assert.deepEqual([f.stage(), f.attr("comp-gangs"), f.carried(I.RECEIPT)], [4, 3, 0], "left before the last line (t1454, t1457)");
+    f.click(f.place(next));
+    assert.equal(f.stage(), 5, `npc ${next}`);
+    assert.equal(f.carried(I.RECEIPT), 0);
+  }
+});
+
+test("the sauce once, a pocket only from beside the villager, a Regen bracelet behind the cactus", async (t) => {
+  const f = character(t, { stage: 18 });
+  const SAUCE = "Would you sell me that bottle of special kebab sauce?";
+  const ask = async () => { f.click(f.place(11875)); await f.talkOn([SAUCE, "No thanks, I'm good."]); };
+  await ask();
+  await ask();
+  assert.equal(f.carried(I.RED_HOT_SAUCE), 1);
+  f.player.getInventory().deleteNumber(I.RED_HOT_SAUCE, 1);
+  await ask();
+  assert.equal(f.carried(I.RED_HOT_SAUCE), 1, "a lost one again");
+
+  const thief = character(t, { stage: 6 });
+  thief.click(thief.place(6139), "Pickpocket");
+  thief.turn(1);
+  thief.player.setLocation(new core.Location(3222, 3218, 0));
+  thief.turn(5);
+  assert.deepEqual([thief.stage(), thief.carried(I.COINS)], [6, 0]);
+
+  const hider = character(t, { stage: 13, at: [3362, 2966, 0] });
+  hider.wear(core.Equipment.HANDS_SLOT, I.REGEN_BRACELET);
+  hider.wear(core.Equipment.HEAD_SLOT, I.DESERT_DISGUISE);
+  hider.operate(6277, 3363, 2967, 0, "Hide-behind");
+  hider.turn(5);
+  assert.equal(hider.stage(), 14);
+});
+
+test("the flute lights its buttons and plays a tick a page (t3833-4083)", async (t) => {
+  const f = character(t, { stage: 17 });
+  f.give(I.SNAKE_CHARM);
+  const act = (itemId, option) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+    PM.emitItemAction({ player: f.player, itemId, slot, option, clickType: 1 + CacheDefinitions.getItem(itemId).inventoryActions.indexOf(option), interfaceId: 3214, item: f.player.getInventory().getItems()[slot], handled: false });
+  };
+  await act(I.SNAKE_CHARM, "Play");
+  assert.equal(f.player.getInterfaceId(), 282);
+  const shown = () => [1420, 1411].map((id) => f.varbits.get(id));
+  f.press(282, 12);
+  assert.deepEqual(shown(), [0, 63]);
+  f.press(282, 11);
+  assert.deepEqual(shown(), [0, 127], "the octave of the note already there (t3916)");
+  f.press(282, 21);
+  assert.deepEqual([...shown(), f.varbits.get(1395)], [1, 0, 127], "a new page starts low (t3927)");
+  f.press(282, 13);
+  assert.equal(f.sounds.at(-1), 1837);
+  f.press(282, 21);
+  f.press(282, 21);
+  f.press(282, 11);
+  f.press(282, 19);
+  assert.deepEqual([f.log.at(-1), f.varbits.get(1411)], ["msg I just can't hit that high note.", 88]);
+  f.press(282, 21);
+  f.press(282, 12);
+  f.sounds.length = 0;
+  f.press(282, 20);
+  assert.equal(f.varbits.get(1421), 5);
+  const heard = [f.sounds.slice()];
+  for (let n = 0; n < 5; n++) { f.sounds.length = 0; f.turn(1); heard.push(f.sounds.slice()); }
+  assert.deepEqual(heard, [[1824], [1837], [], [], [1836], []], "blank pages and a high C are silent, and take their tick");
+});
+
 test("the town's gangs fight with the values of the form they show (a thug hit for 7 at t5496)", (t) => {
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   const f = character(t, { stage: 24 });
   for (const [id, form, attack] of [[6138, 3550, 395], [1975, 735, 390], [1976, 737, 395]]) {
     const shown = core.NpcDefinition.forId(form);
-    const npc = [...core.World.getNpcs()].find((other) => other?.getId?.() === id) ?? f.place(id);
-    fights.arm(npc);
+    const npc = f.place(id);
+    core.World.getNpcs().add(npc.clone());
+    const respawned = [...core.World.getNpcs()].filter((other) => other?.getId?.() === id).at(-1);
+    assert.equal(respawned.getCurrentDefinition().getMaxHit(), shown.getMaxHit(), "a respawn too");
+    t.after(() => core.World.getNpcs().remove(respawned));
     assert.deepEqual([npc.getCurrentDefinition().getMaxHit(), npc.getCurrentDefinition().getStats()], [shown.getMaxHit(), shown.getStats()]);
     assert.ok(npc.getCurrentDefinition().getMaxHit() >= 7);
     assert.equal(npc.getAttackAnim(), attack);

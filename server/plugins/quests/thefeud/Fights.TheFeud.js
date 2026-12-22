@@ -162,6 +162,8 @@ module.exports = function createFights(api, ids, state, script, scenes) {
   }
 
   function register() {
+    // A respawn is a new NPC, without the values given to the one that died.
+    api.onCustomEvent("npc:added", ({ npc }) => { if (GANG_FORMS[npc?.getId?.()]) arm(npc); });
     api.onServerStartup(armGangs);
     api.onNpcInteraction("Menaphite Leader", { "Talk-to": menaphiteLeader });
     api.onNpcInteraction("Bandit Leader", { "Talk-to": banditLeader });

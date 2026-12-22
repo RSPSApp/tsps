@@ -42,6 +42,8 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
   const animate = (actor, id, delay = 0) => actor.performAnimation(new core.Animation(id, delay));
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 1, delay);
+  /** Still at the villager when a delay ends: a teleport in between ends it. */
+  const near = (player, npc) => player.getHitpoints() > 0 && player.getLocation().isWithinDistance(npc.getLocation(), 3);
   const isUnconscious = (npc) => unconscious.has(npc);
 
   function nearestVillager(player, from, reach) {
@@ -75,7 +77,14 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
     player.setPositionToFace(npc.getLocation());
     pocketing.add(player);
-    if (works) scenes.later(player, PICK_TICKS, () => picked(player, npc, out));
+    if (works) {
+      player.getMovementQueue().reset();
+      player.getMovementQueue().setBlockMovement(true); // held from t1895 to t1897
+      scenes.later(player, PICK_TICKS, () => {
+        player.getMovementQueue().setBlockMovement(false);
+        if (near(player, npc)) picked(player, npc, out);
+      });
+    }
     else caught(player, npc);
     scenes.later(player, works ? PICK_TICKS : CAUGHT_HITS, () => pocketing.delete(player));
   }
@@ -101,7 +110,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     });
     scenes.later(player, CAUGHT_THREATENS, () => npc.forceChat("You won't get my purse."));
     scenes.later(player, CAUGHT_HITS, () => {
-      if (!alive(npc) || player.getHitpoints() <= 0) return;
+      if (!alive(npc) || !near(player, npc)) return;
       npc.setPositionToFace(player.getLocation());
       animate(npc, SEQ.VILLAGER_PUNCH);
       animate(player, SEQ.PLAYER_STUNNED);

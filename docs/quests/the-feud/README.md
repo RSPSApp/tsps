@@ -60,7 +60,8 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
   champion does too, as the Wiki only says it of the Tough Guy.
 - **The mayor and the reward:** recording t5331-5932. Wiki: 15,000 Thieving experience, one quest point, an oak
   blackjack, a desert disguise and 500 coins.
-- **The snake charm's Play:** recording t3816-4083: eight pages, a note each, the high octave's two missing notes.
+- **The snake charm's Play:** recording t3816-4083: eight pages, a note each, a tick a page when played, and
+  the high octave's two missing notes.
 - **The journal:** 21 pages the recording opened are reproduced line for line. It never opened it at stages 0, 6, 8, 11,
   22, 23, 27 and 28, or at 25 before a villager is told; those pages are ours, from the same blocks.
 
@@ -84,6 +85,11 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **open** Any villager can be picked after the urchin's distraction; the Wiki says the one under the arrow.
+- **open** Only the camel at 3342,2962 eats at the trough, and both stand still; in the recording they wander.
+- **fixed** Found by the review of [#9007](https://github.com/RSPSApp/tsps/pull/9007): leaving the talk after the second receipt
+  ended the quest at stage 4; gang members lost their combat values on respawn; a second red hot sauce; the flute's buttons
+  never lit and its pages lost their timing; a pocket paid out after a teleport; a Regen bracelet refused at the cactus.
 - **fixed** Found by the run of 2026-12-22 on 82a29d9955: the keys vanished with the reward; the urchin asked for his money
   again after the quest without taking it; the start talk skipped the junk sale and "Hello to you too."; the bandit leader's
   last line came twice; hand-over boxes showed an item where live has plain text; the open safe vanished from the screen.

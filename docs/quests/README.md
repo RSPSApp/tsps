@@ -167,7 +167,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Dig Site](the-dig-site/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-sonnet-5-5 | 1 |
 | [The Enchanted Key](the-enchanted-key/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | The Eyes of Glouphrie | untested |  |  |  |  |
-| [The Feud](the-feud/README.md) | 🔁 needs recheck | 2026-12-22 | agent | claude-opus-5-5 |  |
+| [The Feud](the-feud/README.md) | 🔁 needs recheck | 2026-12-22 | agent | claude-opus-5-5 | 2 |
 | [The Final Dawn](the-final-dawn/README.md) | untested |  |  |  |  |
 | [The Forsaken Tower](the-forsaken-tower/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-opus-5-5 |  |
 | The Fremennik Exiles | untested |  |  |  |  |

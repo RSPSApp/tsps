@@ -294,6 +294,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   }
 
   function camelMan(event) {
+    settleReceipts(event.player);
     const stage = stageOf(event.player);
     if (stage >= STAGE.MAYOR_TOLD) {
       const steps = variant("reporting-back-to-ali-morrisane-talking-to-ali-the-camel-man");
@@ -339,6 +340,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const talk = steps.filter((step) => step.type !== "condition" && step.type !== "choice" && !textOf(step).startsWith("Is there anything else"));
     return spoken(SAUCE, [...talk, pick((player) => {
       if (free(player) < 1) return [...branchOf(steps, "Y8ytAH"), elseLine, kebabAgain()];
+      if (owns(player, ITEM.RED_HOT_SAUCE)) return [elseLine, kebabAgain()]; // the Wiki: no second one; no source has his words
       give(player, ITEM.RED_HOT_SAUCE); // free, with his line (t924)
       return [...branchOf(steps, "tNA2KV").filter((step) => step.type !== "action"), elseLine, kebabAgain()];
     })]);
@@ -407,6 +409,10 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     return textOf(steps[index + 1]) === "mercy." ? [{ ...step, text: `${textOf(step)} mercy.` }] : [step];
   }));
 
+  /** Both receipts handed over and the talk left before its last line: the stage that line gives (t1454, t1457). */
+  function settleReceipts(player) {
+    if (state.get(player, "compGangs") === GANG.BOTH) state.advance(player, STAGE.RECEIPTS, STAGE.RECEIPTS_GIVEN);
+  }
   const CAMELS_FAILED = "The camel approach doesn't seem to be working.";
   function handReceipt(event, gang) {
     const steps = variant(gang === GANG.BANDITS ? "now-we-have-camels-talking-to-a-bandit" : "now-we-have-camels-talking-to-a-menaphite-thug");
@@ -428,6 +434,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
 
   function thug(event) {
     const { player } = event;
+    settleReceipts(player);
     const stage = stageOf(player);
     if (stage < STAGE.GANGS_KNOWN) return false;
     if (stage <= STAGE.CAMELS_WANTED) return askAboutFeud(event, GANG.MENAPHITES);
@@ -450,6 +457,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function bandit(event) {
     const { player } = event;
     if (!hooks.isPollnivneachBandit(event)) return false;
+    settleReceipts(player);
     const stage = stageOf(player);
     if (stage < STAGE.GANGS_KNOWN) return false;
     if (stage <= STAGE.CAMELS_WANTED) return askAboutFeud(event, GANG.BANDITS);
@@ -561,6 +569,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
 
   function operator(event) {
     const { player } = event;
+    settleReceipts(player);
     const stage = stageOf(player);
     if (stage < STAGE.RECEIPTS_GIVEN) {
       const page = variant("steps", "Ali the Operator");

@@ -57,3 +57,11 @@ test("Annihilation protects for 1 hour and guards its own zones, Tempoross, Wint
   PM.emitCustomEvent("deadman:protection", query);
   assert.ok(query.remainingMilliseconds > 59 * 60 * 1000 && query.remainingMilliseconds <= 60 * 60 * 1000, String(query.remainingMilliseconds));
 });
+
+test("towns both worlds have keep their own guard names and rooftop rule on Annihilation", () => {
+  const zones = require("../plugins/modes/deadman/data/guarded-zones-annihilation.json").zones;
+  const names = new Set(zones.map((zone) => zone.name));
+  for (const name of ["Void Knight's Outpost and Pest Control Island", "Prifddinas (Tower of Voices)", "Catherby Bank", "Seers' Village"]) assert.ok(names.has(name), name);
+  const { zoneAt } = require("../plugins/modes/deadman/Safezones.DeadmanMode");
+  assert.equal(zoneAt(new core.Location(2726, 3493, 3)), null);
+});

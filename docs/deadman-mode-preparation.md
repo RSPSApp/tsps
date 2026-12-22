@@ -222,3 +222,5 @@ Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations
 Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.
 
 **Annihilation's protection and safezones** (Wiki: Deadman: Annihilation, "one hour of PvP protection"; Module:DeadmanAnnihilationSafezones.json): `protectionHours` and `zones` in `data/iterations.json`. Protection: permanent 12 hours, Reborn 15 minutes, the others 1 hour. `data/guarded-zones-annihilation.json` holds the module's own polygons; guards in zones the permanent world lacks use Varrock's (ours). The hour on each new combat bracket is not built.
+
+Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.

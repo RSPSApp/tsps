@@ -109,6 +109,19 @@ Try to attune a sigil you already have attuned and you're offered to **cash it o
 | Porcupine | 5M | Attackers take 4 recoil damage | 15 seconds | 60 seconds |
 | Finality | 7.5M | Your next special attack is guaranteed to hit | 12 seconds | 30 seconds |
 
+## Built effects
+
+The numbers below are Deadman: Annihilation's (the Wiki's Annihilation row of each Sigil page); the tables above are the Armageddon values of SIGILS.md
+and differ (Aggression has no damage taken penalty here). `sigils/Effects.Sigils.js`; an attuned sigil held in the inventory or bank is active:
+
+- Damage: Consistency +1 on a landed hit; Aggression +10%; Rampage +7% damage and accuracy a count (alternate combat styles, up to 2, same style or 6 idle seconds resets; not with Aggression);
+  Restoration heals 10% of a landed hit rounded up (not specials); Resistance 25% and Titanium 60% less from monsters (the better one only);
+  Pious Protection 35% less with the matching protection prayer, 5% more with a wrong one.
+- Accuracy (the attack roll): Deft Strikes +30% and Meticulousness +75% against monsters; Adroit 1% per missing hitpoint, 2% at or below 20 hitpoints.
+- Speed: Swashbuckler, Gunslinger, Arcane Swiftness take 1 tick off a melee, ranged or magic attack speed above 4.
+- Not built: the starter sigils' procs, Rigorous Ranger/Meticulous Mage (ammo and rune saving, flat accuracy), Barrows, Fortification (needs the defence bonus, not the roll), Lightbearer
+  (special regeneration), Binding, the activated sigils. Restoration does not tell multi-target hits from single ones. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
+
 ## Coming later
 
 - **Onslaught** and **Augmented Thrall** exist as items but don't do anything yet, so they don't drop and aren't sold.

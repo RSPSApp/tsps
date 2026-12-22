@@ -208,11 +208,15 @@ test("Trailblazer Reloaded completes each area's diary tasks with it (Wiki, Area
   }
 });
 
-test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", () => {
+test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", (t) => {
   const old = character("olddiaries", "league", { login: false });
   old.setAttribute("league:area-content", [MISTHALIN, KARAMJA]);
   old.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
   const tasks = () => emitted.filter(([name, payload]) => name === "diary:task" && payload.player === old).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  // The diaries plugin's part: a task already sent is done.
+  const before = custom["diary:has-task"];
+  t.after(() => { custom["diary:has-task"] = before; });
+  custom["diary:has-task"] = (before ?? []).concat((query) => { query.done = tasks().includes(`${query.diary}:${query.task}`); });
   hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
   const first = tasks();
   assert.ok(first.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");

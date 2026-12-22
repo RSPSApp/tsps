@@ -12,7 +12,7 @@ function safe(player, context) {
   return player.isRegistered() && player.getHitpoints() > 0 &&
     player.getStatus() === core.PlayerStatus.NONE && !player.isNeedsPlacement() &&
     !player.isTeleportingReturn() && !player.getForceMovement() && !player.getCombat().getAttacker() &&
-    context.npc.isRegistered() && context.npc.getId() === core.NpcIdentifiers.PROBITA &&
+    context.npc.isRegistered() && (context.insurer || context.npc.getId() === core.NpcIdentifiers.PROBITA) &&
     player.getPrivateArea() === context.area && context.npc.getPrivateArea() === context.area &&
     player.getLocation().isWithinDistance(context.origin, 0) &&
     player.getLocation().isWithinDistance(context.npc.getLocation(), 3);
@@ -92,7 +92,7 @@ function openNow(player, context) {
   SESSIONS.set(player, context);
   player.getPacketSender().sendInterface(group());
   sync(player, context);
-  if (context.area === null) {
+  if (context.area === null && !context.insurer) {
     api.emitCustomEvent("diary:task", {
       player,
       diary: "ardougne",
@@ -103,7 +103,7 @@ function openNow(player, context) {
 function open(event) {
   const {player, npc} = event;
   if (!player || !npc) return;
-  const context = {npc, origin: player.getLocation().clone(), area: player.getPrivateArea(), selected: null};
+  const context = {npc, insurer: event.insurer === true, origin: player.getLocation().clone(), area: player.getPrivateArea(), selected: null};
   if (!safe(player, context)) return;
   PENDING.set(player, context);
   // The transcript's terminal action closes its chat after dispatch; open next tick.
@@ -177,6 +177,8 @@ function attach(pluginApi, helpers) {
   api = pluginApi; core = api.core; services = helpers;
   api.onInterfaceActionClick(click);
   api.onNpcInteraction("Probita", {Check: check});
+  // "pets:reclaim-open" { player, npc }: another insurer's counter (a league's tutor).
+  api.onCustomEvent("pets:reclaim-open", ({player, npc}) => open({player, npc, insurer: true}));
   api.onCustomEvent("interface:closed", closed);
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(logout);

@@ -111,7 +111,7 @@ test("a full inventory takes what fits and says so", (t) => {
 test("the other choice plays the Sage's own transcript", (t) => {
   const { p } = leaguer(t);
   talk(p);
-  assert.deepEqual(p.getDialogueManager().getCurrent().getOptions(), [ASK, "Talk."]);
+  assert.deepEqual(p.getDialogueManager().getCurrent().getOptions(), [ASK, "Talk.", "Can I reclaim a pet?"]);
   choose(p, 2);
   assert.match(String(p.getDialogueManager().getCurrent()?.getText?.() ?? ""), /Can you hear me up there/);
 });
@@ -231,4 +231,19 @@ test("the Raging Echoes Sage hands out a free Dramen staff, Spade, Impling jar a
   assert.equal(p.getDialogueManager().getCurrent().getText?.() ?? "You receive some items from the Sage.", "You receive some items from the Sage.");
   talk(p); choose(p, 1);
   assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1], "nothing twice");
+});
+
+test("the Sage's reclaim choice opens Pet Insurance away from Probita", (t) => {
+  const { p } = leaguer(t, 4);
+  const npc = new core.NPC(SAGE, new core.Location(3223, 3218, 0));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const shown = [];
+  const sender = p.getPacketSender(), sendInterface = sender.sendInterface.bind(sender);
+  sender.sendInterface = (id, ...rest) => { shown.push(id); return sendInterface(id, ...rest); };
+  PM.emitNpcInteraction({ player: p, npc, npcId: SAGE, action: "Talk-to", clickType: 1, handled: false });
+  assert.equal(p.getDialogueManager().getCurrent().getOptions()[2], "Can I reclaim a pet?");
+  choose(p, 3);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  assert.ok(shown.length > 0, "an interface opened");
 });

@@ -71,6 +71,8 @@ function handOver(player) {
   if (given.length < items.length) player.sendMessage(messages.full);
 }
 
+const RECLAIM = "Can I reclaim a pet?";
+
 /** Talk-to: the collect question, or the Sage's own transcript. */
 function talk({ player, npc, npcId }) {
   if (!eligible(player, npcId, npc)) return false;
@@ -82,8 +84,10 @@ function talk({ player, npc, npcId }) {
     chosen = true;
     if (option === 1) return handOver(player);
     player.getPacketSender().sendInterfaceRemoval();
+    // Pet insurance is free and the tutor hands lost pets back (the Sage transcripts, "Let's talk about pets").
+    if (option === 3) return Common.api.emitCustomEvent("pets:reclaim-open", { player, npc });
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: "standard-dialogue", handled: false });
-  } }, config(Common.leagueOf(player)).messages.ask, "Talk.");
+  } }, config(Common.leagueOf(player)).messages.ask, "Talk.", RECLAIM);
   manager.startDialogues(new DialogueChainBuilder().add(menu));
   return true;
 }

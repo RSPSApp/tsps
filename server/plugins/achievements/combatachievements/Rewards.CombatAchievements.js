@@ -21,12 +21,15 @@
 const Data = require("./Data.CombatAchievements");
 const Progress = require("./Progress.CombatAchievements");
 
-const REWARD_NPCS = new Set(["Ghommal", "Laidee Gnonock", "Leagues Tutor"]);
+const REWARD_NPCS = new Set(["Ghommal", "Laidee Gnonock", "Leagues Tutor", "The Sage"]);
 /** The NPCs whose Talk-to plays Ghommal's rewards variant. */
 const VARIANT_NPCS = new Set(["Ghommal", "Laidee Gnonock"]);
 const TUTOR_PAGE = "Leagues Tutor (Demonic Pacts League)";
 const TUTOR_NONE = "No claimable rewards:";
 const TUTOR_SOME = "Has unclaimed rewards:";
+const SAGE_PAGE = "The Sage (Trailblazer Reloaded League)";
+const SAGE_NONE = "If the player has not completed any Combat Achievements tiers:";
+const SAGE_SOME = "If the player has completed any Combat Achievements tiers:";
 const CLAIM_PAGE = "Ghommal";
 const CLAIM_OPTION = "I think I've completed a combat tier!";
 const rewardSessions = new WeakMap();
@@ -129,6 +132,12 @@ function dialogueCondition({ player, definition, text, playing }) {
     const some = Progress.claimableTiers(player).length > 0;
     if (text === TUTOR_SOME && some) tutorClaims.add(player);
     return text === TUTOR_SOME ? some : !some;
+  }
+  if (playing?.page === SAGE_PAGE && (text === SAGE_NONE || text === SAGE_SOME)) {
+    const next = Progress.claimableTiers(player)[0];
+    // Her "Yes please!" takes the lowest unclaimed tier; her words after it are the transcript's (medium).
+    if (next) pendingClaim.set(player, { tier: next, context: rewardSessions.get(player) });
+    return text === SAGE_SOME ? !!next : !next;
   }
   const tierMatch = TIER_CONDITION.exec(String(text).trim());
   if (tierMatch) {

@@ -60313,7 +60313,8 @@
             "2026-12-12 (pr/l4-wom-tasks): the Wise Old Man's item tasks (ask \"Is there anything I can do for you?\" on a members world, 3-15 of one of 51 items the player has the level (and, for rune essence, Rune Mysteries) for, partial deliveries, banknotes refused, Prayer xp / coins / runes / herbs / seeds / gems) and the Trailblazer Reloaded task Complete a task for the Wise Old Man; server/plugins/npcs/wiseoldman/Tasks.WiseOldMan.js, data plugins/npcs/data/wise-old-man-tasks.json, server/tests/wise-old-man.test.cjs. Sources: Wiki Wise Old Man tasks and Transcript:Wise Old Man; no rsprox recording. Limitations: letters to the priests, the thing under the bed are not done; gem, seed and rune weights beyond the Wiki are ours. Task statuses unchanged.",
             "2026-12-16 (pr/l4-trickster-arena): the Brimhaven Agility Arena's traps (darts, blades, spikes, pads) now ask agility:roll, so Trickster, Corner Cutter and Hotfoot holders always get past them (Wiki Trickster: 'always succeed in performing actions for ... Agility'). Below a trap's level it still always fails. Wiki only; no rsprox recording of the relic. Verified by server/tests/brimhaven-agility-arena.test.cjs (35 pass).",
             "2026-12-21 (pr/l4-reward-animations): reading the Trailblazer Reloaded home teleport, death, Vengeance and alchemy scrolls now unlocks their animation override, toggled in the cache's picker (spell 'Animation' option; Death for dying). Cache sequences, no recording. Remaining: the rejuvenation pool scroll and the Raging Echoes scrolls.",
-            "2026-12-22: the Raging Echoes death and Astral Contact scrolls unlock their animation overrides in the same picker."
+            "2026-12-22: the Raging Echoes death and Astral Contact scrolls unlock their animation overrides in the same picker.",
+            "The Sage hands out Combat Achievement rewards and reclaims pets (Wiki)."
           ],
           "taskDetails": [
             {

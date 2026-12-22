@@ -8,6 +8,7 @@
  * oomlie are one per use with no menu (rev 243 recordings, docs/cooking.md). None of these steps
  * plays an animation or sound.
  */
+const { scaledTicks } = require("../SkillActions");
 const Common = require("./Common.Cooking");
 const FreeToPlay = require("../../modes/FreeToPlay.plugin");
 
@@ -173,7 +174,7 @@ function start(player, recipe, amount, hooks = {}) {
       return false;
     }
     hooks.cycle?.(remaining);
-    wait = recipe.timing[Math.min(made, recipe.timing.length - 1)];
+    wait = scaledTicks(Common.api, "Cooking", recipe.timing[Math.min(made, recipe.timing.length - 1)]);
     return true;
   });
 }

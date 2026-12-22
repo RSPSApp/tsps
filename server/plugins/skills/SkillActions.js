@@ -42,17 +42,48 @@ function modalPause(session, player) {
   return "run";
 }
 
+function tickRateConfig(actions) {
+  return {
+    type: "number", label: "Action speed", default: 1, min: 0.1,
+    help: `Speed multiplier for ${actions}. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1).`,
+  };
+}
+
+// Use the skill's key even when another plugin (a minigame, for example) schedules the action.
+const rates = {
+  Mining: api => api.getPluginConfig?.("Mining:tickRateMultiplier", 1),
+  Woodcutting: api => api.getPluginConfig?.("Woodcutting:tickRateMultiplier", 1),
+  Fishing: api => api.getPluginConfig?.("Fishing:tickRateMultiplier", 1),
+  Hunter: api => api.getPluginConfig?.("Hunter:tickRateMultiplier", 1),
+  Farming: api => api.getPluginConfig?.("Farming:tickRateMultiplier", 1),
+  Sailing: api => api.getPluginConfig?.("Sailing:tickRateMultiplier", 1),
+  Cooking: api => api.getPluginConfig?.("Cooking:tickRateMultiplier", 1),
+  Crafting: api => api.getPluginConfig?.("Crafting:tickRateMultiplier", 1),
+  Firemaking: api => api.getPluginConfig?.("Firemaking:tickRateMultiplier", 1),
+  Fletching: api => api.getPluginConfig?.("Fletching:tickRateMultiplier", 1),
+  Herblore: api => api.getPluginConfig?.("Herblore:tickRateMultiplier", 1),
+  Prayer: api => api.getPluginConfig?.("Prayer:tickRateMultiplier", 1),
+  Smithing: api => api.getPluginConfig?.("Smithing:tickRateMultiplier", 1),
+  Thieving: api => api.getPluginConfig?.("Thieving:tickRateMultiplier", 1),
+};
+
+function scaledTicks(api, name, ticks) {
+  const value = api && rates[name]?.(api);
+  const rate = typeof value === "string" ? Number(value) : value;
+  return Math.max(1, Number.isFinite(rate) && rate >= 0.1 ? Math.round(ticks / rate) : ticks);
+}
+
 /**
  * Ticks to a skill's next repeated action (a roll, a made item, an offering, a cast):
  * `ticks` unless content lowers it ("skills:action-interval" { player, skill, kind, ticks },
  * a league relic's 2-tick pace). `emitter` is the plugin api (or anything with emitCustomEvent);
  * `kind` names the loop. `saving` is a tool's ticks off the pace (a fletching knife's one), taken
- * after content's answer so the two stack. Never under 1.
+ * after content's answer. Apply the world speed last, with a minimum of one tick.
  */
 function actionInterval(emitter, player, skill, kind, ticks, saving = 0) {
   const request = { player, skill, kind, ticks };
   emitter?.emitCustomEvent("skills:action-interval", request);
-  return Math.max(1, (request.ticks | 0) - saving);
+  return scaledTicks(emitter, skill?.getName?.(), (request.ticks | 0) - saving);
 }
 
 /**
@@ -84,4 +115,4 @@ function giveBonusItem(api, player, skill, itemId) {
   return true;
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, actionExperience, giveBonusItem };
+module.exports = { tickRateConfig, scaledTicks, pauseForLevelUp, modalPause, actionInterval, delaySkilling, actionExperience, giveBonusItem };

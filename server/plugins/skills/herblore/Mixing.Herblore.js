@@ -4,7 +4,7 @@
  * (plugins/skills/data/herblore.json); animation, sound and messages are from rsprox captures.
  */
 const Common = require("./Common.Herblore");
-const { actionExperience } = require("../SkillActions");
+const { actionExperience, scaledTicks } = require("../SkillActions");
 
 /** Mixing a secondary into a potion (rsprox captures; the vial and unfinished potion steps). */
 const COMBINE_LEVEL_MESSAGE = (level) => `You need a Herblore level of ${level} to combine those.`;
@@ -206,7 +206,7 @@ function start(player, recipe, amount) {
       if (!makeOne(player, recipe)) return false;
       if (--remaining <= 0) return false;
     }
-    wait = recipe.ticks;
+    wait = scaledTicks(Common.api, "Herblore", recipe.ticks);
     return remaining > 0;
   });
 }

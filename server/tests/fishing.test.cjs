@@ -660,7 +660,7 @@ test("ordinary big-net batches credit both natural mackerel and exclude extra-fi
     });
   }
 });
-async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
+async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND, getPluginConfig } = {}) {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { PluginManager } = require("../dist/plugins/PluginManager");
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -679,7 +679,7 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
     getWorld: () => ({ getNpcs: () => npcs }),
     onNpcInteraction: (name, actions) => handlers.set(name, actions),
     onCustomEvent: (name, handler) => listeners.set(name, [...(listeners.get(name) ?? []), handler]),
-    emitCustomEvent,
+    emitCustomEvent, getPluginConfig,
   }, { get: (target, name) => target[name] ?? (() => {}) });
   Fishing.register(api);
   const task = tasks.find((submitted) => submitted.constructor.name === "FishingTask");
@@ -881,6 +881,28 @@ test("fishing spots roll on the Wiki's tick lengths after the captured first rol
   }
   assert.equal(Fishing.pikeInterval(() => 0.1), 6, "pike: 6 ticks one time in 5");
   assert.equal(Fishing.pikeInterval(() => 0.5), 5);
+});
+
+test("Fishing speed scales the first and repeat rolls and preserves the wait on re-click", async () => {
+  const { core, fisher, amount, spot, start, ticks } = await fishingLoop({
+    getPluginConfig: (key, fallback) => key === "Fishing:tickRateMultiplier" ? 2 : fallback,
+  });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.02, async () => {
+    const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 100]] });
+    const caught = () => amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON);
+    const pool = spot(N.ROD_FISHING_SPOT_10, 30);
+    start(p, pool, "Lure");
+    ticks(1);
+    assert.equal(caught(), 0);
+    ticks(1);
+    assert.equal(caught(), 1, "four ticks become two");
+    start(p, pool, "Lure");
+    ticks(2);
+    assert.equal(caught(), 1);
+    ticks(1);
+    assert.equal(caught(), 2, "five ticks round to three");
+  });
 });
 
 test("the skilling timer carries over a re-click: the next catch keeps the rod's 5-tick beat (rsprox 105518)", async () => {

@@ -154,6 +154,7 @@ const REASONS = Object.freeze({
   "plan.expandSetup": "turns a row's setup into account setups: login-time orchestration, optional fields only",
   "plan.list": "every plan and its runs: orchestration state, a read-only listing",
   "plan.parameters": "every row's script parameters as a plan sets them: plan inspection, read-only",
+  "plan.prepareShipped": "reads the shipped plan files again without a restart: which plans there are is orchestration; runs keep the plan they started with",
   "plan.preview": "what a run would do, without starting it: plan inspection, same optional arguments as deploy",
   "plan.remove": "deletes a saved plan and stops its runs: plan lifecycle",
   "plan.run": "runs one script on new bots or on players: who plays what, where and when; every argument optional",

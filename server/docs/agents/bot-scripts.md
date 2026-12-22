@@ -613,7 +613,7 @@ Never put an axe, a level or a place in the script: those are the plan's `setup`
 
 You do not need to restart the server to develop a script.
 
-**Script files reload.** Scripts are plain `plugins/bots/bot-scripts/*.script.js` files (`module.exports = { script }`), not plugins. After you add, change or
+**Script and plan files reload.** Scripts are plain `plugins/bots/bot-scripts/*.script.js` files (`module.exports = { script }`), not plugins. After you add, change or
 delete one, or a helper file it requires, run `reload_scripts` (agent MCP), `::bot reload`, or *Reload* on the Running tab of `::bots`:
 
 - The whole folder is loaded afresh. A script counts as changed when any file it requires from the folder changed (a change in `pvp-fighter/` also changes the
@@ -621,7 +621,10 @@ delete one, or a helper file it requires, run `reload_scripts` (agent MCP), `::b
 - All or nothing: a file that does not load, an invalid script or an id used twice refuses the reload, and every bot plays on with the old scripts.
 - Every running copy of a plan uses the same file, so all copies restart. To compare two versions side by side, give one its own id (a draft).
 - A script whose file is gone is refused while bots run it. A file takes over a draft with the same id. A run on a real player keeps the version it started on.
-- Still a restart: the SDK, plugins, and a new or changed shipped plan file (save a plan live with `bot_plan op save`).
+- **Plan files too.** The same call reads `plugins/bots/plans/` again, so a new script and its plan load together. An invalid plan, or one that names a script there is
+  not, refuses the whole reload; so does deleting the file of a plan that runs. A running plan keeps what it started with (the result's `plans.running`): stop it
+  and run it again. A plan edited on this server (`source: "edited"`) keeps the edit over its file (`plans.edited`).
+- Still a restart: the SDK and plugins. `BOT_PLANS_RUN` is read at startup only, so a new plan does not start by itself.
 
 Everything before the file is over the MCP:
 

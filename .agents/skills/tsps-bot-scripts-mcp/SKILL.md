@@ -54,7 +54,7 @@ scripts/agents/mcp --list
 scripts/agents/mcp login '{"username":"t1","password":"pw123456"}'
 ```
 
-`yarn start` runs the server under nodemon: saving anything in `plugins/player-sdk` or another server file restarts it, but not a file in `plugins/bots/bot-scripts` (call `reload_scripts`) (bots and
+`yarn start` runs the server under nodemon: saving anything in `plugins/player-sdk` or another server file restarts it, but not a file in `plugins/bots/bot-scripts` or `plugins/bots/plans` (call `reload_scripts`) (bots and
 logged-in players drop; log them in again). A server run from `dist` (`yarn --cwd server start`) needs `yarn build` and a
 restart instead. Code you pass to `execute_code` needs neither. A password the person will type in the client must be at
 least 8 characters.
@@ -71,7 +71,7 @@ least 8 characters.
    `params`, `state`; `execute_code` also has `sdk.admin` and `sdk.plan`, which a saved script never has). Poll with `execution_status` and `observe` (a second `execute_code` replaces
    the running one), and take screenshots for what the code cannot read.
 4. When it works: move it into `plugins/bots/bot-scripts/<Name>.script.js` with its `<script>_solo` plan in
-   `plugins/bots/plans/solo/` (with a `category`), `reload_scripts` (no restart; a shipped plan file still needs one), `list_scripts`, `bot_plan { op: "run", players: [name], script, params }`.
+   `plugins/bots/plans/solo/` (with a `category`), `reload_scripts` (scripts and plan files, no restart), `list_scripts`, `bot_plan { op: "run", players: [name], script, params }`.
 5. `bot_plan { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
    Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
    Change a running run's parameters live with `bot_plan { op: "params", id: <run name>, params }` (rows or bots to narrow it), `bot_plan { op: "run", players, setup }`;

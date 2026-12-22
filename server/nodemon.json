@@ -3,6 +3,7 @@
   "ignore": [
     "plugins/tools/worldadmin/panel/**",
     "plugins/bots/bot-scripts/**",
+    "plugins/bots/plans/**",
     "plugins/imported/**",
     ".plugin-upload-*/**",
     "data/saves/**",

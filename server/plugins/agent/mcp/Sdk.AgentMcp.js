@@ -103,7 +103,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "reload_scripts",
-    "Load the bot script files (plugins/bots/bot-scripts, helper files too) again without a server restart, after adding, changing or deleting one. Bots on a changed script stay logged in and start it again with their parameters; other bots play on, and a run on a real player keeps the version it started on. Answers changed, added, removed (script ids), restarted (bots) and problems. When a file does not load or a script is not valid it fails with the reason and nothing changes. A file takes over a draft with the same id. SDK changes still need a restart.",
+    "Load the bot script files (plugins/bots/bot-scripts, helper files too) and the shipped plan files (plugins/bots/plans) again without a server restart, after adding, changing or deleting one. Bots on a changed script stay logged in and start it again with their parameters; other bots play on, and a run on a real player keeps the version it started on. Answers changed, added, removed (script ids), restarted (bots), problems and plans: { changed, added, removed, running (runs that keep the old plan until you stop and run them again), edited (an edit saved on this server still wins over the file) }. When a file does not load or a script or plan is not valid it fails with the reason and nothing changes. A file takes over a draft with the same id. SDK changes still need a restart.",
     {},
     async () => control("scripts-reload"),
   );

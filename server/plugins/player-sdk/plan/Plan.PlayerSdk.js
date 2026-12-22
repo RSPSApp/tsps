@@ -49,10 +49,52 @@ const hostApi = () => host?.api ?? null;
 function configure({ shipped, triggers = [] } = {}) {
   if (shipped) {
     Plans.useShipped(shipped);
-    // A shipped plan may define its own trigger in its JSON (`uses` a built-in one, with `args`).
-    for (const plan of Plans.DEFAULTS) if (plan.trigger?.uses === FillAreas.fillAreas.id) FillAreas.derive(plan.trigger);
+    for (const trigger of ownTriggers(Plans.DEFAULTS)) FillAreas.derive(trigger);
   }
   for (const trigger of triggers) Triggers.registerTrigger(trigger);
+}
+
+/** The triggers shipped plans define themselves in their JSON (`uses` a built-in one, with `args`). */
+const ownTriggers = (plans) => plans.map((plan) => plan.trigger).filter((trigger) => trigger?.uses === FillAreas.fillAreas.id);
+
+/**
+ * Reads the shipped plan files again, without a restart, and checks them all against `scripts` (the script ids there will be). Changes
+ * nothing yet: `commit()` puts them in place. Throws when a file is no valid plan, or a plan whose file is gone still runs. Runs keep the
+ * plan they started with (`running` names them), and a plan edited on this server keeps its edit over the file (`edited`).
+ */
+function prepareShipped({ scripts }) {
+  const before = new Map(Plans.DEFAULTS.map((plan) => [plan.id, plan]));
+  const next = Plans.readShipped();
+  const own = new Map(ownTriggers(next).map((trigger) => [trigger.id, trigger]));
+  const gone = ownTriggers(Plans.DEFAULTS).map((trigger) => trigger.id).filter((id) => !own.has(id));
+  const known = {
+    scripts: new Set(scripts),
+    triggers: new Set([...Triggers.list().map((trigger) => trigger.id).filter((id) => !gone.includes(id)), ...own.keys()]),
+    checkArgs: (id, args) => (own.has(id) ? FillAreas.check(args) : Triggers.triggerById(id)?.check?.(args)),
+  };
+  for (const plan of next) {
+    if (Plans.normalize(plan, known).id !== plan.id) fail(`Plan '${plan.id}': the id is lowercase, without spaces around it`);
+    if (own.has(plan.trigger?.id)) Triggers.defineTrigger({ ...plan.trigger, run: FillAreas.run });
+  }
+  const ids = new Set(next.map((plan) => plan.id));
+  const added = next.filter((plan) => !before.has(plan.id)).map((plan) => plan.id);
+  const changed = next.filter((plan) => before.has(plan.id) && JSON.stringify(before.get(plan.id)) !== JSON.stringify(plan)).map((plan) => plan.id);
+  const removed = [...before.keys()].filter((id) => !ids.has(id));
+  const sources = new Map(Plans.list().map((plan) => [plan.id, plan.source]));
+  const runsOf = (list) => list.flatMap((id) => Plans.instancesOf(id).map(([name]) => name));
+  const orphans = runsOf(removed.filter((id) => sources.get(id) !== "edited"));
+  if (orphans.length) fail(`${orphans.join(", ")} still run a plan whose file is gone: stop them first`);
+  const edited = changed.filter((id) => sources.get(id) === "edited");
+  return {
+    added, changed, removed, edited, running: runsOf(changed.filter((id) => !edited.includes(id))),
+    commit() {
+      Plans.replaceShipped(next);
+      for (const trigger of own.values()) FillAreas.derive(trigger);
+      // A run that waits for a trigger no plan defines any more keeps it; it goes with a later reload or restart.
+      const waiting = new Set(Plans.list().flatMap((plan) => plan.instances.map((run) => run.trigger?.id)));
+      for (const id of gone) if (!waiting.has(id)) Triggers.unregisterTrigger(id);
+    },
+  };
 }
 
 /** The scripts and triggers there are, for checking a plan before it is saved. */
@@ -597,7 +639,7 @@ function brainProvider() {
 
 module.exports = {
   brain: Object.freeze({ grant: brainGrant, revoke: brainRevoke, policy: brainPolicy, usage: brainUsage, useProvider: brainUseProvider, provider: brainProvider }),
-  useHost, configure, hostApi, _host: () => host,
+  useHost, configure, prepareShipped, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,

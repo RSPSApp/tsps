@@ -71,19 +71,29 @@ function planFiles(folder) {
     .flatMap((entry) => entry.isDirectory() ? planFiles(path.join(folder, entry.name)) : entry.name.endsWith(".json") ? [path.join(folder, entry.name)] : []);
 }
 
-function defaults() {
-  if (!shipped) {
-    const plans = [];
-    if (shippedFile) {
-      for (const file of planFiles(shippedFile)) {
-        const plan = JSON.parse(fs.readFileSync(file, "utf8"));
-        if (plans.some((other) => other.id === plan.id)) fail(`Shipped plan ${plan.id} is in two files (${path.basename(file)})`);
-        plans.push(plan);
-      }
+/** The shipped plans as their files are now. */
+function readShipped() {
+  const plans = [];
+  for (const file of shippedFile ? planFiles(shippedFile) : []) {
+    let plan;
+    try {
+      plan = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (error) {
+      fail(`${path.basename(file)}: ${error.message}`);
     }
-    shipped = deepFreeze(plans);
+    if (plans.some((other) => other.id === plan?.id)) fail(`Shipped plan ${plan.id} is in two files (${path.basename(file)})`);
+    plans.push(plan);
   }
-  return shipped;
+  return deepFreeze(plans);
+}
+
+function defaults() {
+  return (shipped ??= readShipped());
+}
+
+/** The shipped plans read again (readShipped), in the place of the ones there were. */
+function replaceShipped(plans) {
+  shipped = plans;
 }
 
 function deepFreeze(value) {
@@ -1441,7 +1451,7 @@ function reset() {
 }
 
 module.exports = {
-  useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, normalizeNoBotDrops, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,

@@ -276,29 +276,37 @@ function restartScripts(ids) {
 }
 
 /**
- * The script files loaded again, without a server restart. Refused as a whole, with the old scripts still running, when a file does not
- * load, a script is not valid, or a script whose file is gone still has bots. A run on a real player goes on with the version it started on.
+ * The script files and the shipped plan files loaded again, without a server restart. Refused as a whole, with the old scripts and plans
+ * still there, when a file does not load, a script or plan is not valid (a plan may name a script that is new too), or one whose file is
+ * gone still runs. A run on a real player goes on with the script it started on, and a running plan with the plan it started with.
  */
 function reloadScripts() {
   scripts(); // collected once before anything is replaced
-  const { changed, added, removed } = ScriptFiles.reload((next) => {
+  const { changed, added, removed, plans } = ScriptFiles.reload((next) => {
     const orphans = Host.entryList().filter((entry) => next.removed.includes(entry.script?.id)).map((entry) => `${entry.username} (${entry.script.id})`);
     if (orphans.length) throw new Error(`${orphans.join(", ")} still run a script whose file is gone: stop their plan first`);
+    const kept = scripts().filter((script) => !script.draft && !next.removed.includes(script.id)).map((script) => script.id);
+    const { commit, ...plans } = Plan.prepareShipped({ scripts: [...kept, ...next.added] });
     const event = { remove: [...next.changed, ...next.removed], scripts: next.scripts };
     api.emitCustomEvent("sdk:replace-scripts", event);
     if (event.error) throw new Error(event.error);
-    return next;
+    commit();
+    return { ...next, plans };
   });
   Host.refreshScripts();
   // An added script may take the place of a draft of the same id: that draft's bots go on as the file.
-  return { changed, added, removed, ...restartScripts([...changed, ...added]) };
+  return { changed, added, removed, ...restartScripts([...changed, ...added]), plans };
 }
 
 /** One line for a chat box or a status line. */
-function reloadSummary({ changed, added, removed, restarted, problems }) {
-  const parts = [["changed", changed], ["new", added], ["removed", removed]].filter(([, ids]) => ids.length).map(([word, ids]) => `${word}: ${ids.join(", ")}`);
-  if (!parts.length) return "Bot scripts reloaded: nothing changed";
-  return `Bot scripts reloaded (${parts.join("; ")}); ${restarted.length} bots restarted${problems.length ? `; ${problems.join("; ")}` : ""}`;
+function reloadSummary({ restarted, problems, plans, ...scriptIds }) {
+  const partsOf = (kind, { changed, added, removed }) => [["changed", changed], ["new", added], ["removed", removed]]
+    .filter(([, ids]) => ids.length).map(([word, ids]) => `${word} ${kind}: ${ids.join(", ")}`);
+  const parts = [...partsOf("scripts", scriptIds), ...partsOf("plans", plans)];
+  if (!parts.length) return "Bot scripts and plans reloaded: nothing changed";
+  if (plans.running.length) parts.push(`still on the old plan until run again: ${plans.running.join(", ")}`);
+  if (plans.edited.length) parts.push(`edited on this server, the edit stays: ${plans.edited.join(", ")}`);
+  return `Reloaded (${parts.join("; ")}); ${restarted.length} bots restarted${problems.length ? `; ${problems.join("; ")}` : ""}`;
 }
 
 function defineDraft({ id, name, description, params, code }) {

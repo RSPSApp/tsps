@@ -291,7 +291,7 @@ A rule of thumb: if you are about to write an `if` in the host that looks at the
 | `stop` / `stop_all` | stop a run (its name) or every copy of a plan (its id) / stop every run |
 | `triggers` | the triggers a plan can name |
 
-**Change a shipped plan**: edit its file in `bots/plans/`. `tests/bot-scripts-plans.test.cjs`
+**Change a shipped plan**: edit its file in `bots/plans/` and call `reload_scripts` (or `::bot reload`): no restart, but stop and run a running copy again to use it. `tests/bot-scripts-plans.test.cjs`
 checks every shipped plan is valid and names real scripts and triggers.
 
 **Add a trigger**: in the plan's JSON, `"trigger": { "id", "name", "uses": "fill-areas", "ask", "question", "args": { "areas": [...] } }`

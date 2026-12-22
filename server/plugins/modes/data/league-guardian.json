@@ -7,6 +7,8 @@
   "minHit": 5,
   "maxHit": 13,
   "attackRoll": 45000,
+  "_byLeague": "Trailblazer Reloaded's own numbers (Wiki, Trailblazer_Reloaded_League/Relics, Guardian).",
+  "byLeague": { "4": { "attackTicks": 5, "minHit": 6, "maxHit": 15 } },
   "resummonTicks": 2,
   "areaRadius": 1,
   "areaTargets": 9,

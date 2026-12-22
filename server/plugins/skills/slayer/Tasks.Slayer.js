@@ -40,6 +40,7 @@ const SlaughterBracelet = require("./SlaughterBracelet.Slayer");
 const ExpeditiousBracelet = require("./ExpeditiousBracelet.Slayer");
 const MorytaniaDiary = require("./MorytaniaDiary.Slayer");
 const { actionExperience } = require("../SkillActions");
+const { JEWELLERY } = require("../../items/Teleports.Jewellery");
 
 const COMPLETE = "<col=ef1020>You have completed your task! You killed</col> {amount} {name}<col=ef1020>. You gained</col> {xp} xp<col=ef1020>.";
 const FREE_TASK = "<col=ef1020>You've completed </col>{streak} {tasks}<col=ef1020> and will need </col>{more} more<col=ef1020> before you start receiving Slayer points; return to a Slayer master.</col>";
@@ -48,6 +49,9 @@ const MORTIMER_POINTS = "<col=ef1020>You've completed </col>{streak} Mortimer ta
 /** Ours: no capture shows a Mortimer task without a points modifier. */
 const MORTIMER_NO_POINTS = "<col=ef1020>You've completed </col>{streak} Mortimer tasks<col=ef1020>; return to a Slayer master.</col>";
 const NO_POINTS_MASTER = "<col=ef1020>You've completed </col>{streak} tasks<col=ef1020>. You'll be eligible to earn reward points if you complete tasks from a more advanced Slayer Master.";
+
+const COUNT_REMINDER = "You still need to kill {remaining} monsters to complete your current Slayer assignment.";
+const COUNT_REMINDER_STEP = 10;
 
 /** Masters whose tasks give no points and say so (Turael/Aya, Spria). */
 const NO_POINTS = 0;
@@ -789,8 +793,24 @@ function npcKilled({ killer, npc, npcId }) {
   // The kill counts for a Slayer partner's task too (Partner.Slayer.js), before this one can complete
   // and drop its partner mark. A slaughter bracelet keeps only its wearer's count where it was.
   api.emitCustomEvent("slayer:partner-kill", { player, npc, killed, task });
-  if (prevented || remaining > 0) return;
+  if (prevented) return;
+  if (remaining > 0) {
+    if (remaining % COUNT_REMINDER_STEP === 0 && wearsChargedCombatBracelet(player)) {
+      player.sendMessage(fill(COUNT_REMINDER, { remaining }));
+    }
+    return;
+  }
   complete(player, task);
+}
+
+/**
+ * Wiki (Combat bracelet): a charged one "informs its wearer of their current Slayer task count every 10 kills", as the
+ * count changes (https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2878#t2877). Unrecorded, so
+ * silent: a Slayer partner's kill, and extra credit that steps over a multiple of 10.
+ */
+function wearsChargedCombatBracelet(player) {
+  const worn = player.getEquipment().getItems()[core.Equipment.HANDS_SLOT]?.getId();
+  return JEWELLERY.find(({ key }) => key === "combat").charged.some(([id]) => id === worn);
 }
 
 /**

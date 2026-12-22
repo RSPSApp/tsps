@@ -402,7 +402,7 @@ function combatClass(pluginApi) {
         if (Misc.randomInclusive(0, denominator) === 0) {
           switch (this.currentBreath) {
             case Breath.ICE:
-              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS);
+              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS, "You're chilled to the bone by the dragon's icy breath!", null, "icy-breath");
               break;
             case Breath.POISON:
               CombatFactory.poisonEntity(player, POISON_SEVERITY);
@@ -464,7 +464,7 @@ module.exports = {
         const skills = player.getSkillManager();
         for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, skill === core.Skill.PRAYER ? 0 : 1);
       },
-      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks),
+      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks, null, null, "icy-breath"),
       envenom: (player) => CombatFactory.poisonEntity(player, 6, 2),
       dragonfire: (player, attacker) => {
         const shield = CombatEquipment.hasDragonProtectionGear(player);
@@ -479,7 +479,7 @@ module.exports = {
     pluginApi.onObjectFirstClick(KBD_ENTRANCE_LEVER_OBJECT_ID, pullEntranceLever);
     pluginApi.onObjectFirstClick(KBD_LAIR_LEVER_OBJECT_ID, pullLairLever);
     Instance.init(pluginApi, { hasOtherSession: hasEchoSession });
-    pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
+    pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
     pluginApi.onCustomEvent("echo-boss:start", startEcho);
     pluginApi.onNpcDeath(echoDeath);
     pluginApi.onPlayerLogout(echoLogout);

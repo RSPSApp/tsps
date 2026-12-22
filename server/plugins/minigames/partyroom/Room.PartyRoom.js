@@ -133,7 +133,7 @@ function forgetOnceSaved(player, confirmId) {
   const persistence = core.GameConstants.PLAYER_PERSISTENCE;
   try {
     persistence.requestSave(player, "party-chest");
-    persistence.flush().then(() => Store.forget(accountOf(player), confirmId)).catch(() => undefined);
+    persistence.flush(player).then(() => Store.forget(accountOf(player), confirmId)).catch(() => undefined);
   } catch {
     // The record stays: a later login finds the same answer.
   }
@@ -153,11 +153,10 @@ async function confirm(player, state, tools) {
     let saved = false;
     try {
       persistence.requestSave(player, "party-chest");
-      await persistence.flush();
+      await persistence.flush(player);
       saved = true;
     } catch (error) {
-      // flush() fails for any player's failed write, so this says nothing about the depositor.
-      console.error(`[party-room] Not taking ${player.getUsername()}'s offer: a player save failed`, error);
+      console.error(`[party-room] Not taking ${player.getUsername()}'s offer: their save failed`, error);
     }
     if (!saved) {
       player.sendMessage(NO_DONATIONS);

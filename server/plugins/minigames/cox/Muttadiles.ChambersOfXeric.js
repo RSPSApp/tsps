@@ -270,7 +270,7 @@ class MuttadileRoom extends Raid.Room {
       player.sendMessage("The tree has died.");
       return;
     }
-    player.sendMessage("You swing your axe...");
+    Shared.spam(player, "You swing your axe...");
     let ticks = 0;
     Shared.action(player, {
       first: 1,
@@ -295,7 +295,7 @@ class MuttadileRoom extends Raid.Room {
         }
         Shared.damage(this.tree, this.tree.getHitpoints() - left);
         Shared.sound(player, 2070);
-        player.sendMessage("You hack away some of the meat.");
+        Shared.spam(player, "You hack away some of the meat.");
         return true;
       },
       stop: () => Shared.animate(player, -1),

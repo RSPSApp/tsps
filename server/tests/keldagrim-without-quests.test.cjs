@@ -47,7 +47,7 @@ test("without the quests the entrance cave's tunnel and passages still take the 
   for (const [id, [x, y, z], to] of [
     [core.ObjectIdentifiers.TUNNEL_10, [2771, 10161, 0], [2730, 3713, 0]],
     [core.ObjectIdentifiers.CAVE_ENTRANCE_29, [2781, 10161, 0], [2838, 10124, 0]],
-    [core.ObjectIdentifiers.ENTRANCE_8, [2838, 10123, 0], [2780, 10161, 0]],
+    [core.ObjectIdentifiers.ENTRANCE_8, [2838, 10123, 0], [2778, 10161, 0]],
   ]) {
     const object = MapObjects.get(id, new core.Location(x, y, z), null);
     assert.ok(object, `loc ${id} at ${x},${y}`);

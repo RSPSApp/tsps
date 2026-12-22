@@ -173,4 +173,5 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   api.onPlayerDeath(pyramid.died);
   api.onPlayerLogin(login);
   api.onPlayerLogout(pyramid.logout);
+  api.onPlayerLocationChange(pyramid.moved);
 };

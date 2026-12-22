@@ -79,7 +79,16 @@ export class PlayerSave {
         [PlayerSave.WINDOW_ITEMS_ATTRIBUTE, "null"],
     ]);
 
-    public static persistAttribute(key: string, defaultValue?: unknown): void {
+    /** Attributes that hold only where the player stands (`boundToPlace`): the mark of being in a room or a scene. */
+    private static readonly placeBoundKeys = new Set<string>();
+    /** How far from where it was saved such a mark still holds: about the length of a room. */
+    private static readonly PLACE_RANGE = 32;
+    /** The plugin that registered each attribute, for the log. */
+    private static readonly attributeOwners = new Map<string, string>();
+    /** The attributes already logged as not wholly storable, per player: every save would repeat it. */
+    private static readonly reportedAttributes = new WeakMap<Player, Set<string>>();
+
+    public static persistAttribute(key: string, defaultValue?: unknown, options: { boundToPlace?: boolean } = {}, owner?: string): void {
         if (typeof key !== "string" || !key.trim() || key !== key.trim()) {
             throw new Error("Persistent attribute keys must be non-empty strings without surrounding whitespace");
         }
@@ -87,6 +96,44 @@ export class PlayerSave {
         if (defaultValue !== undefined) {
             PlayerSave.attributeDefaults.set(key, JSON.stringify(PlayerSave.cloneAttribute(key, defaultValue)));
         }
+        if (options.boundToPlace) PlayerSave.placeBoundKeys.add(key);
+        if (owner) PlayerSave.attributeOwners.set(key, owner);
+    }
+
+    /** Saved attributes nothing on this world registers, as the player's save held them: fromPlayer writes them back. */
+    private static readonly unusedAttributes = new WeakMap<Player, Record<string, unknown>>();
+    /** Where each of those was saved (`attributePlaces`), for the ones that hold only there. */
+    private static readonly unusedPlaces = new WeakMap<Player, Record<string, number[]>>();
+    /** Attributes bound to a place that the player's save had, but not for where the player is now. */
+    private static readonly displacedAttributes = new WeakMap<Player, Record<string, unknown>>();
+
+    /**
+     * What the save held for a `boundToPlace` attribute when the player loaded somewhere else than it was saved:
+     * the attribute itself starts at its default. Undefined otherwise.
+     */
+    public static displacedAttribute(player: Player, key: string): unknown {
+        return PlayerSave.displacedAttributes.get(player)?.[key];
+    }
+
+    /** Whether the saved attribute `key` still holds where this save stands; one saved without a place does. */
+    private holdsHere(key: string): boolean {
+        const place = PlayerSave.placeBoundKeys.has(key) ? this.attributePlaces?.[key] : undefined;
+        if (!Array.isArray(place) || !this.position) return true;
+        const [x, y, z] = place;
+        return this.position.getZ() === z
+            && Math.abs(this.position.getX() - x) <= PlayerSave.PLACE_RANGE
+            && Math.abs(this.position.getY() - y) <= PlayerSave.PLACE_RANGE;
+    }
+
+    /** The unused attributes to save again. One registered since the login is its plugin's once the player has been given it. */
+    private static unusedAttributesOf(player: Player): Record<string, unknown> {
+        return Object.fromEntries(
+            Object.entries(PlayerSave.unusedAttributes.get(player) ?? {})
+                .map(([key, value]): [string, unknown] => [PlayerSave.migrateAttributeKey(key), value])
+                .filter(([key]) => !PlayerSave.persistentAttributeKeys.has(key) || !player.hasAttribute(key))
+                .map(([key, value]): [string, unknown] => [key, PlayerSave.storableAttribute(player, key, value)])
+                .filter(([, value]) => value !== undefined)
+        );
     }
 
     /** Every persisted attribute the player doesn't have starts at its default; a new account has no save to load them. */
@@ -105,6 +152,8 @@ export class PlayerSave {
     }
 
     public attributes: Record<string, unknown> = {};
+    /** [x, y, z] the player stood at when each `boundToPlace` attribute in `attributes` was saved. */
+    public attributePlaces?: Record<string, number[]>;
     private static cloneAttribute(key: string, value: unknown): unknown {
         return JSON.parse(JSON.stringify(value, (_name, entry) => {
             if (entry === null || typeof entry === "string" || typeof entry === "boolean"
@@ -114,6 +163,49 @@ export class PlayerSave {
                     || Object.getPrototypeOf(entry) === null))) return entry;
             throw new Error(`Persistent attribute ${key} must contain only JSON-compatible values`);
         }));
+    }
+
+    /**
+     * A copy of an attribute for the save. A part JSON can't hold never stops the player's save: it is left out (null in
+     * a list, and for a number that isn't finite), the rest of the attribute is saved as it is now, and the log names it.
+     * An older copy of the attribute is not used instead: it could disagree with the inventory saved beside it. Undefined
+     * in an object is left out as JSON always does, unlogged. The result is undefined when nothing of the value can be saved.
+     */
+    private static storableAttribute(player: Player, key: string, value: unknown): unknown {
+        const unstorable: string[] = [];
+        const parents: unknown[] = [];
+        try {
+            const json = JSON.stringify(value, function (this: unknown, name, entry) {
+                while (parents.length > 0 && parents[parents.length - 1] !== this) parents.pop();
+                if (entry === null || typeof entry === "string" || typeof entry === "boolean"
+                    || (typeof entry === "number" && Number.isFinite(entry))) return entry;
+                if (entry === undefined && !Array.isArray(this)) return undefined;
+                if (typeof entry === "object" && !parents.includes(entry)
+                    && (Array.isArray(entry) || Object.getPrototypeOf(entry) === Object.prototype || Object.getPrototypeOf(entry) === null)) {
+                    parents.push(entry);
+                    return entry;
+                }
+                const kind = typeof entry === "number" ? String(entry)
+                    : typeof entry !== "object" ? typeof entry
+                    : parents.includes(entry) ? "a value inside itself" : entry.constructor?.name ?? "object";
+                unstorable.push(name === "" && parents.length === 0 ? kind : `${kind} at "${name}"`);
+                return typeof entry === "number" && parents.length > 0 ? null : undefined;
+            });
+            return json === undefined ? undefined : JSON.parse(json);
+        } catch (error) {
+            unstorable.push(error instanceof Error ? error.message : String(error));
+            return undefined;
+        } finally {
+            if (unstorable.length > 0) PlayerSave.reportUnstorable(player, key, unstorable);
+        }
+    }
+
+    private static reportUnstorable(player: Player, key: string, parts: string[]): void {
+        const reported = PlayerSave.reportedAttributes.get(player) ?? new Set<string>();
+        if (reported.has(key)) return;
+        PlayerSave.reportedAttributes.set(player, reported.add(key));
+        console.error(`[persistence] Attribute "${key}" (${PlayerSave.attributeOwners.get(key) ?? "core"}) of ${player.getUsername()} `
+            + `holds what a save can't: ${[...new Set(parts)].slice(0, 5).join(", ")}. The rest of the player is saved.`);
     }
 
     private static readonly MAX_FRIENDS = 200;
@@ -225,6 +317,7 @@ export class PlayerSave {
         this.unmade = true;
         const tokens = this.attributes?.[LOGIN_TOKENS_ATTRIBUTE];
         this.attributes = tokens === undefined ? {} : { [LOGIN_TOKENS_ATTRIBUTE]: tokens };
+        this.attributePlaces = undefined;
         this.inventory = (this.inventory ?? []).map(() => new Item(-1, 0));
         this.equipment = (this.equipment ?? []).map(() => new Item(-1, 0));
         this.banks = new Map();
@@ -718,11 +811,18 @@ export class PlayerSave {
                 player.setAttribute(key, PlayerSave.cloneAttribute(key, legacyFields[field]));
             }
         }
+        const displaced: Record<string, unknown> = {};
         for (const key of PlayerSave.persistentAttributeKeys) {
-            if (Object.prototype.hasOwnProperty.call(this.attributes ?? {}, key)) {
-                player.setAttribute(key, PlayerSave.cloneAttribute(key, this.attributes[key]));
-            }
+            if (!Object.prototype.hasOwnProperty.call(this.attributes ?? {}, key)) continue;
+            const value = PlayerSave.cloneAttribute(key, this.attributes[key]);
+            if (this.holdsHere(key)) player.setAttribute(key, value);
+            else displaced[key] = value;
         }
+        PlayerSave.displacedAttributes.set(player, displaced);
+        PlayerSave.unusedPlaces.set(player, { ...this.attributePlaces });
+        PlayerSave.unusedAttributes.set(player, Object.fromEntries(
+            Object.entries(this.attributes ?? {}).filter(([key]) => !PlayerSave.persistentAttributeKeys.has(key))
+        ));
         PlayerSave.applyAttributeDefaults(player);
 
         const friendList = player.getRelations().getFriendList();
@@ -851,12 +951,16 @@ export class PlayerSave {
         playerSave.quickPrayers = [...(player.getQuickPrayers().getPrayers() ?? [])];
         playerSave.flags = PlayerSave.normalizeFlags(player.getFlags());
         playerSave.sailing = normalizeSailingState(player.getSailing());
-        playerSave.attributes = Object.fromEntries(
-            [...PlayerSave.persistentAttributeKeys]
-                .filter((key) => player.getAttribute(key) !== undefined)
-                .map((key) => [key, PlayerSave.cloneAttribute(key, player.getAttribute(key))])
-                .filter(([key, value]) => JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key as string))
-        );
+        const unused = PlayerSave.unusedAttributesOf(player);
+        playerSave.attributes = {
+            ...unused,
+            ...Object.fromEntries(
+                [...PlayerSave.persistentAttributeKeys]
+                    .filter((key) => player.getAttribute(key) !== undefined)
+                    .map((key): [string, unknown] => [key, PlayerSave.storableAttribute(player, key, player.getAttribute(key))])
+                    .filter(([key, value]) => value !== undefined && JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key))
+            ),
+        };
 
         playerSave.friends = PlayerSave.normalizeRelationListToStrings(
             player.getRelations().getFriendList(),
@@ -901,9 +1005,22 @@ export class PlayerSave {
         PluginManager.emitCustomEvent("persistence:snapshot", { player, save: playerSave });
         if (unfitted.length > 0 && playerSave.inventory === carried) {
             const waiting = playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE];
-            playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE] = PlayerSave.cloneAttribute(
-                PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []), ...unfitted]);
+            playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE] = PlayerSave.storableAttribute(
+                player, PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []), ...unfitted]);
         }
+
+        // One bound to a place is saved with where the save leaves the player; an unused one keeps the place it had.
+        const places: Record<string, number[]> = {};
+        const unusedPlaces = PlayerSave.unusedPlaces.get(player) ?? {};
+        const { position } = playerSave;
+        for (const key of Object.keys(playerSave.attributes ?? {})) {
+            if (Object.prototype.hasOwnProperty.call(unused, key)) {
+                if (Array.isArray(unusedPlaces[key])) places[key] = [...unusedPlaces[key]];
+            } else if (PlayerSave.placeBoundKeys.has(key)) {
+                places[key] = [position.getX(), position.getY(), position.getZ()];
+            }
+        }
+        if (Object.keys(places).length > 0) playerSave.attributePlaces = places;
 
         return playerSave;
     }

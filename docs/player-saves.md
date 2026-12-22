@@ -17,7 +17,7 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `disconnect` | A closed connection, including x-logs, of a player still in the world; the logout saves the final state again after combat |
 | `shutdown` | A successful graceful stop or restart: Ctrl+C, online local-panel Stop/Restart, `::gameUpdate`, or POSIX SIGTERM/SIGHUP/SIGUSR2 (nodemon). Windows watch restarts are excluded; see below. |
 | `tick-error` | Everyone, after a game tick throws |
-| `trade` | Both players, after a completed trade |
+| `trade` | Both players in one write (`saveTogether`), after a completed trade. A trade is called off, with both offers returned, when either of them couldn't be saved (`PlayerPersistence.checkSave`) |
 | `grand-exchange` | A Grand Exchange offer changing |
 | `doom`, `colosseum`, `gauntlet` | Starting (and for the Gauntlet, ending) a run, so the fee and items are on disk |
 | `saveall`, `save` | `::saveall`, `::save` and other plugin saves |
@@ -80,7 +80,9 @@ connection or dies, a partner in an instance gets what doesn't fit once there is
 lends a character) replaces the window items with it. One that only takes items out edits the array it finds.
 
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
-queues the write through the same backend, and waits for completion. `update` is a synchronous
+queues the write through the same backend, and waits until that write is stored. Another character's
+failed save doesn't fail it. When the save is refused, nothing of the update is stored and it can be made again. When the
+writer or the disk is unavailable, the update stays queued and may still be written later: check the save before repeating it. `update` is a synchronous
 mutation callback. Online accounts are refused: stores must deliver to their live player instead.
 A login that has passed its password check but not yet entered the world isn't online yet: its
 save was read already, so entering reads it again when an offline write for that name landed in
@@ -102,9 +104,35 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 - A second signal or shutdown request is ignored.
 - If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
 
+`checkSave(player)` throws when a save of the player as they are now would be refused, and writes nothing.
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+
+## Plugin attributes
+
+A plugin's saved state is the player attributes it registers with `api.persistAttribute(key, default)`. A world loads
+the attributes its own plugins register. The others in the save (members content on a free world, a disabled plugin,
+another league or Deadman iteration) aren't on the player, and every save of that player writes them back as they were,
+for the next world that registers them.
+
+- A registered attribute is saved from the player: a value equal to its default, or removed, isn't in the save.
+- An attribute registered after the login is saved from the player once it has been set on them. Set and then
+  removed, it stays removed.
+- A value content sets for an attribute nothing registers isn't saved.
+- Values must be JSON-compatible. One value that isn't doesn't stop the player's save: that part is left out (null in a
+  list, and for a number that isn't finite), and the rest of the attribute and of the player is saved as it is now. When
+  the whole attribute is such a value, it isn't in the save and loads as its default. The log names the attribute, its
+  plugin and the part, once per player and session. Undefined in an object is left out without a word, as JSON does.
+- `PlayerSave.unmake` keeps only the login tokens, and each profile (main, league, Deadman, Hardcore) has its own save.
+- `{ boundToPlace: true }` as the third argument is for the mark of being in a room or a scene, which moves the player
+  out at login. The save has the tile it was saved at (`attributePlaces`), and a login more than 32 tiles from there, or
+  on another plane, starts at the default: the player stays where they are and the mark is cleared. A mark saved
+  without a tile holds everywhere. Content that lends items or owes something back settles that with
+  `api.displacedAttribute(player, key)`, the value left out at this login.
+- A login handler that puts belongings back takes only the content's own items; what else the player has by then is
+  theirs and stays, or comes back beside them.
+- An attribute whose plugin is gone for good stays in the save. To drop it, register it and set it to its default.
 
 ## Development restarts on Windows
 
@@ -138,6 +166,8 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **On the tick,** `save()` only builds the save as compact JSON (about 0.05 ms) and posts it to the writer.
 - **On the writer thread:** validation, the hash, gzip, the transaction with the history copy, and pruning. It has the only connection that writes. Rollbacks go through it too, so the game thread never waits for a lock.
 - **Saves not yet written** are kept on the game thread; `load()` and `exists()` read them first, so a quick re-login can't load an older save.
+- **`flush(player)`** waits for that player's newest save only, and fails only for theirs. `updateOffline`, `copyProfile` and `changePassword` wait the same way.
+- **`saveTogether(players, reason)`** saves players whose items just changed hands (a trade). SQLite writes them in one transaction: all of them are stored or none, also when one is refused or the process is killed. The JSON backend checks all of them before writing any, but writes one file after another: a kill or a disk error in between can leave only the first.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
 - **If the writer dies,** a new one is started and gets every unanswered save again. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
 - **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.
@@ -210,3 +240,5 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 ## Testing
 
 `tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, offline and online restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
+
+`tests/player-save-unused-attributes.test.cjs`: attributes a world doesn't register, across server processes that share one SQLite database.

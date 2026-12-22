@@ -73,6 +73,10 @@ export class Combat {
     private damageMap: Map<Player, HitDamageCache> | null = null;
     /** The player whose damage `addDamage` recorded last. */
     private lastDamager: Player | null = null;
+    /** When `addDamage` last recorded any. */
+    private readonly lastRecorded = new TickStopwatch();
+    /** Set by keepDamageCredit: the records age no further than the last damage. */
+    private creditKept = false;
     /** The other fights that recorded this player (its damage, or it as their last target), so that leaving
      * the world takes it out of them instead of it being kept in memory by every NPC it fought. */
     private recordedIn: Set<Combat> | null = null;
@@ -877,6 +881,7 @@ export class Combat {
         // and recording it again would keep it in memory.
         if (damagerCombat?.leftWorld && !player.isRegistered()) return;
         this.lastDamager = player;
+        this.lastRecorded.reset();
         damagerCombat?.noteRecordedIn(this);
         const cached = this.damageMap?.get(player);
         if (cached) cached.incrementDamage(amount);
@@ -934,6 +939,19 @@ export class Combat {
         this.leftWorld = true;
     }
 
+    /**
+     * Who gets the kill is who would have had it at the last damage, however long ago that was: for a monster
+     * finished by an item after waiting at 0 hitpoints, where no more damage can renew the records.
+     */
+    public keepDamageCredit(): void {
+        this.creditKept = true;
+    }
+
+    /** The age of a player's damage that DAMAGE_CACHE_TIMEOUT is held against, in milliseconds. */
+    private creditAge(cached: HitDamageCache): number {
+        return cached.getStopwatch() - (this.creditKept ? this.lastRecorded.elapsed() : 0);
+    }
+
     /** The player who damaged this character most recently, while that damage still counts. */
     public getLastDamager(): Player | null {
         const player = this.lastDamager;
@@ -944,19 +962,20 @@ export class Combat {
         let damage = 0;
         let killer: Player | null = null;
         for (const [player, cached] of this.damageMap ?? []) {
-            if (!player.isRegistered() || cached.getStopwatch() > CombatConstants.DAMAGE_CACHE_TIMEOUT) continue;
+            if (!player.isRegistered() || this.creditAge(cached) > CombatConstants.DAMAGE_CACHE_TIMEOUT) continue;
             if (cached.getDamage() > damage) {
                 damage = cached.getDamage();
                 killer = player;
             }
         }
-        if (clearMap) this.damageMap = null;
+        if (clearMap) this.clearDamageMap();
         return killer;
     }
 
     /** Forgets recorded player damage; a fight that disengaged must not win a later kill. */
     public clearDamageMap(): void {
         this.damageMap = null;
+        this.creditKept = false;
     }
 
     /** Forgets one player's damage, so the dead do not win a later kill. */
@@ -966,12 +985,12 @@ export class Combat {
 
     public damageMapContains(player: Player): boolean {
         const cached = this.damageMap?.get(player);
-        return cached != null && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT;
+        return cached != null && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT;
     }
 
     public getRecentDamagers(): Player[] {
         return [...(this.damageMap ?? [])].flatMap(([player, cached]) =>
-            player.isRegistered() && cached.getDamage() > 0 && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT
+            player.isRegistered() && cached.getDamage() > 0 && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT
                 ? [player] : []
         );
     }
@@ -995,7 +1014,7 @@ export class Combat {
 
     public getRecentDamagerEntries(): Array<{ player: Player; damage: number }> {
         return [...(this.damageMap ?? [])].flatMap(([player, cached]) =>
-            player.isRegistered() && cached.getDamage() > 0 && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT
+            player.isRegistered() && cached.getDamage() > 0 && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT
                 ? [{ player, damage: cached.getDamage() }] : []
         );
     }

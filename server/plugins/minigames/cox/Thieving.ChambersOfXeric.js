@@ -234,7 +234,9 @@ class ThievingRoom extends Raid.Room {
     }
     Shared.animate(player, 536);
     const lockpick = ITEM.LOCKPICKS.some((id) => Shared.has(player, id));
-    if (Math.random() >= openChance(Shared.level(player, "THIEVING"), lockpick)) return true;
+    const rolled = { player, success: Math.random() < openChance(Shared.level(player, "THIEVING"), lockpick) };
+    Shared.api().emitCustomEvent("thieving:roll", rolled);
+    if (!rolled.success) return true;
     Shared.later(player, 1, () => this.openChest(player, object, at));
     return false;
   }
@@ -267,7 +269,7 @@ class ThievingRoom extends Raid.Room {
       return;
     }
     const amount = Math.min(grubsFound(Shared.level(player, "THIEVING")), GRUB_CAP - held);
-    player.sendMessage("Some cavern grubs have hatched; you take them.");
+    Shared.spam(player, "Some cavern grubs have hatched; you take them.");
     Shared.give(player, ITEM.GRUBS, amount);
     Shared.addXp(player, "THIEVING", GRUB_XP[amount - 1] ?? GRUB_XP[0]);
     this.chests.set(at, { object: Shared.replaceObject(this.map, object, OBJECT.CHEST_GRUBS), relockAt: this.raid.ticks + Shared.random(...RELOCK_TICKS) });

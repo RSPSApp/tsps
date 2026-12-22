@@ -2616,6 +2616,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", handleQuestItemDrop);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => removeOwnedJack(player));
   api.registerArea(new TownEntryArea([TOWN_TRIGGER]));
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

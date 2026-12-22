@@ -96,7 +96,7 @@ yarn sync:loc-teleports --captures loc-teleports.json --write    # add them
 yarn sync:loc-teleports --captures loc-teleports.json --report report.json   # every loc's outcome
 ```
 
-**What tsps does now:** each captured loc is clicked in a headless world with every plugin loaded. The player stands on the tile the capture shows they clicked from, has 99 in every skill, and for a multiloc the varbit shows the variant with the option. The sync then compares where they end up with the capture.
+**What tsps does now:** each captured loc is clicked in a headless world with every plugin loaded. The player stands on the tile the capture shows they clicked from, has 99 in every skill, and for a multiloc the varbit shows the variant with the option (set before the loc is looked for, so one hidden at 0 is found). The sync then compares where they end up with the capture.
 
 **Taken** when all of these hold:
 - **The kind:** a ladder, staircase, steps, trapdoor, manhole, rope, cave, hole, tunnel or crevice, or a door, gate, doorway, passageway or entrance that moves the player, by the loc's name in the rev 241 cache. A door that only opens in place never moves anyone, so it isn't captured.
@@ -167,6 +167,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 | Mos Le'Harmless underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
 | The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |
 | Araxxor's lair web tunnel (3655, 9814) | 92 Slayer, Priest in Peril, an araxyte or spider task | Not captured: the lair's own lines ("You need a Slayer level of at least 92 to enter Araxxor's lair.") |
+| Shilo Village's gem mine ladder (2825, 2998) | The Medium Karamja Diary's reward claimed (varbit 3598; [Wiki](https://oldschool.runescape.wiki/w/Shilo_Village_mine)) | None: the client shows no ladder. The climb is rsprox 3030, ticks 833-837 |
 | Kalphite Lair tunnel (3515, 9520, 2) | Death to the Dorgeshuun ([Wiki](https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair))) | "It looks like the tunnel is blocked at the other end." (rsprox local 1001685, tick 8528) |
 | Ancient Pyramid south tunnel (3233, 2888) | Desert Treasure I ([Wiki](https://oldschool.runescape.wiki/w/Ancient_Pyramid): the outside entrance to Level 4 can only be used after the quest) | "This passage doesn't seem to lead anywhere..." (Transcript:Desert_Treasure_I, "Trying to use the passage") |
 
@@ -304,7 +305,7 @@ The sync had left these ladders and tunnels alone as another plugin's. With the 
 ## The Karamja volcano
 
 The Karamja and TzHaar plugins skipped the volcano dungeon: the rocks went straight to the TzHaar city, and the city's exit straight to the surface. Now it goes as in the game:
-- **The rocks** (2856, 3168): into the dungeon, below the side the player stands on (captured: from 2855 to (2855, 9568), from 2858 to (2858, 9568)).
+- **The rocks** (2856, 3168): into the dungeon, straight below the player's tile (captured: from 2855 to (2855, 9568), from 2858 to (2858, 9568), [from (2856, 3167) to (2856, 9567)](https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=499&to=503#t501)), with the spam line "You climb down through the pot hole."
 - **The dungeon's cave entrance** (2863, 9571): to the TzHaar city at (2480, 5175), the tile the city's exit is used from in the captures. The entrance itself has none.
 - **The city's exit** (2479, 5176): back into the dungeon at (2862, 9572), as captured.
 - **The climbing rope** (2856, 9569): up beside the rocks, on the side it's climbed from. It has no capture and mirrors the way down; it only goes up, so Ladders no longer asks which way.

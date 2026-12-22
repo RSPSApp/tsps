@@ -41,6 +41,7 @@ function fakeApiBase() {
       hooks.customHandlers[name] = [...(hooks.customHandlers[name] ?? []), handler];
     },
     persistAttribute() {},
+    displacedAttribute() {},
     onObjectInteraction: (handler) => {
       if (typeof handler === 'function') (hooks.objects ??= []).push(handler);
     },

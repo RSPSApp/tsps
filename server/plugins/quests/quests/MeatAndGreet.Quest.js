@@ -45,6 +45,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
 
   const PAGE = "Meat and Greet";
   const START_HOOK = "quest:meat-and-greet:start";
@@ -141,6 +142,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const ARENA_GATE = { id: 54689, x: 1823, y: 3091, z: 0, type: 10, face: 1 }; // mag_combat_leave
   const ARENA_TRACK_ID = 782; // "Are You Not Entertained?"
   const EAT_ANIMATION = 829;
+  const EAT_SOUND = 2393;
 
   // Captured minotaur attacks: melee 11584, the "Moo!" magic 11585 (gfx 2950, impact 2951 or
   // splash 85 two ticks later) every fourth swing, and the "Moooooo!" shouts (11586, sound 9707
@@ -524,6 +526,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       event.speakerId = SCENE_SPEAKERS[step.speaker];
       event.speakerName = step.speaker;
     }
+    const advert = scenes.get(player);
+    if (advert?.cutscene) event.before = () => { advert.line = step; };
     const current = stage(player);
     if (npcId === EMELIO_NPC_ID) {
       if (current === STAGE_STARTED) at(START_LINE, () => {
@@ -601,7 +605,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (CONNOISSEURS[npcId] && stepId === TASTE_STEP) {
       event.handled = true;
       if (heldCount(player, TEST_KEBAB_ITEM_ID) > 0) player.getInventory().deleteNumber(TEST_KEBAB_ITEM_ID, 1);
-      event.npc?.performAnimation?.(new Animation(EAT_ANIMATION));
+      eatKebab(player, event.npc);
       if (recipeCorrect(player)) {
         advance(player, STAGE_TESTED);
       } else {
@@ -616,7 +620,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         // player back to Emelio, whose restock dialogue covers the lost item.
         if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return;
         player.getInventory().deleteNumber(LELIA_KEBAB_ITEM_ID, 1);
-        event.npc?.performAnimation?.(new Animation(EAT_ANIMATION));
+        eatKebab(player, event.npc);
         advance(player, STAGE_LELIA_ATE);
       }
       if (stepId === ADVERT_STEP) {
@@ -628,7 +632,14 @@ module.exports = function registerMeatAndGreetQuest(api) {
       }
       if (stepId === ADVERT_EAT_STEP) {
         event.handled = true;
-        player.performAnimation(new Animation(EAT_ANIMATION));
+        eatKebab(player, player);
+        // An empty box for a tick, then the minotaur speaks (rsprox 1695, ticks 8596-8597).
+        const scene = scenes.get(player);
+        if (scene) event.wait = (resume) => {
+          scene.line = null;
+          StatementDialogue.send(player, "", false);
+          later(scene, 1, resume);
+        };
       }
     }
   }
@@ -753,11 +764,24 @@ module.exports = function registerMeatAndGreetQuest(api) {
     return loc;
   }
 
+  /** A bite of the kebab, by an NPC or the player: live sends the animation and the sound on the tick the next box opens. */
+  function eatKebab(player, eater) {
+    eater?.performAnimation?.(new Animation(EAT_ANIMATION));
+    player.getPacketSender().sendSound(EAT_SOUND, 1, 0);
+  }
+
   function openScene(player, name, bounds) {
     const scene = { name, owner: player, actors: [], locs: [], area: new MagScene(player, bounds) };
     scenes.set(player, scene);
     scene.area.enter(player);
     return scene;
+  }
+
+  /** The side tabs come back with the fight, as live reopens them, or with whatever else ends the advert. */
+  function showTabs(player, scene) {
+    if (!scene.tabsHidden) return;
+    scene.tabsHidden = false;
+    restoreSideTabs(player);
   }
 
   function endScene(player, logout) {
@@ -769,6 +793,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     for (const loc of scene.locs.splice(0)) player.getPacketSender().sendObjectRemoval(loc);
     const area = scene.area;
     scene.area = null;
+    if (!logout) showTabs(player, scene);
     if (area && player.getArea() === area) area.leave(player, logout);
     controls(player, false);
     hideOps(player, false);
@@ -843,18 +868,52 @@ module.exports = function registerMeatAndGreetQuest(api) {
       const scene = openScene(player, "arena", ARENA_BOUNDS);
       controls(player, true, true);
       hideOps(player, true);
+      scene.tabsHidden = true;
+      hideSideTabs(player);
       player.moveTo(new Location(...ADVERT_TILE, 0));
       face(player, [ADVERT_TILE[0], ADVERT_TILE[1] + 1]);
       scene.cutscene = actor(player, scene, CUTSCENE_MINOTAUR_NPC_ID, CUTSCENE_MINOTAUR_TILE, [1824, 3105]);
+      // The player walks in from behind the camera, a tile a tick from the tick it moves (rsprox 1695,
+      // ticks 8589-8595). The controls stay held, so a click cannot turn them round.
+      for (let step = 1; step <= FIGHT_TILE[1] - ADVERT_TILE[1]; step++) {
+        later(scene, step, () => {
+          if (player.getLocation().getY() < FIGHT_TILE[1]) player.getMovementQueue().stepWhileHeld(0, 1);
+        });
+      }
       later(scene, 1, () => player.getPacketSender().sendCameraMoveTo(1819, 3099, 600, CAMERA_RATES).sendCameraLookAt(1826, 3112, 300, CAMERA_RATES));
       later(scene, 2, () => fade(player, false));
       later(scene, 4, () => {
-        startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
-          const found = locate(steps, ADVERT_STEP);
-          return found ? found.list.slice(found.index + 1) : [];
-        });
+        playAdvert(player);
+        watchAdvert(player, scene);
       });
     });
+  }
+
+  /** The advert's lines, from the first or from the step `from`. */
+  function playAdvert(player, from = null) {
+    startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
+      const found = locate(steps, ADVERT_STEP);
+      if (!found) return [];
+      const lines = found.list.slice(found.index + 1);
+      return lines.slice(Math.max(0, lines.indexOf(from)));
+    });
+  }
+
+  /**
+   * The advert moves on only from the continue of its own lines, so a line lost to anything else
+   * (Escape, the run orb) opens again a tick or two later: the player would stay held in the arena.
+   * Ours: no recording tries it.
+   */
+  function watchAdvert(player, scene) {
+    if (stage(player) !== STAGE_ADVERT || player.getHitpoints() <= 0) return;
+    if (scene.line && !player.getDialogueManager().isActive()) playAdvert(player, scene.line);
+    later(scene, 1, () => watchAdvert(player, scene));
+  }
+
+  /** World clicks would close the line, and spam clicking would keep it closed. */
+  function ignoreAdvertClicks(event) {
+    const scene = scenes.get(event.player);
+    if (scene?.cutscene && !scene.minotaur) event.handled = true;
   }
 
   /** The minotaur turns: fade, the fighting minotaur and the way out; or straight back in. */
@@ -885,6 +944,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.gate = sceneLoc(scene, ARENA_GATE);
       player.getPacketSender().sendCameraReset().sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
       hideOps(player, false);
+      showTabs(player, scene);
       player.setUntargetable(false);
       api.emitCustomEvent("music:unlock-track", { player, trackId: ARENA_TRACK_ID });
       player.getPacketSender().sendSong(ARENA_TRACK_ID);
@@ -1249,6 +1309,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
+  api.onCustomEvent("player:world-input", ignoreAdvertClicks);
   api.onPlayerDeath(respawnInLobby);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

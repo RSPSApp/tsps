@@ -88,6 +88,8 @@ class Session {
         }
       }
     }
+    // Last, so nothing above can throw with the range already widened.
+    this.previousNpcViewDistance = Common.widenView(player);
   }
   tile([x, y, z = 0]) {
     const instance = Common.data.instance;
@@ -159,8 +161,15 @@ class Session {
     this.fight = new Fight(this, this.boss);
     this.boss.__dukeSucellusFight = this.fight;
     this.setExit(false);
-    Preparation.refresh(this);
+    // On arrival the room's mushrooms, vats, salt and tools reach the client two ticks after the rebuild, not one (6 of 6 captures).
+    this.roomDue = respawn ? null : Common.data.timing.roomPlaced;
     if (respawn) {
+      Preparation.refresh(this);
+      // A respawn restarts the room's clocks from his sleep animation: the eyes at +2, +4, +6, the icefall
+      // warnings at +9 and the first vents at +20 (101 of 101 respawns in 1751 and 1827).
+      const { respawnEyeClockStart, respawnHazardClockStart } = Common.data.timing;
+      this.eyeClockAt = this.tick + respawnEyeClockStart;
+      this.hazardClockAt = this.tick + respawnHazardClockStart;
       // 1751/91/3285: Duke falls back asleep (10182), the dead extremities return to their sleeping
       // locs and Eye See You replaces the kill's Prison Break.
       this.fight.placeEyes(0);
@@ -186,6 +195,10 @@ class Session {
     for (const [npc, due] of this.passiveExpiry)
       if (this.tick >= due)
         this.removePassive(npc);
+    if (this.roomDue != null && this.tick >= this.roomDue) {
+      this.roomDue = null;
+      Preparation.refresh(this);
+    }
     Preparation.process(this);
     this.fight?.process();
   }
@@ -193,6 +206,7 @@ class Session {
     if (this.ended)
       return;
     this.ended = true;
+    this.player.setNpcViewDistance(this.previousNpcViewDistance);
     this.action = null;
     this.fight?.stop();
     Common.sessions.delete(this.player);
@@ -333,6 +347,7 @@ function disconnect({ player }) {
 }
 function login({ player }) {
   player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, Common.count(player, Common.AWAKENED_KILLS));
+  if (Common.api.displacedAttribute(player, Common.INSIDE)) Common.clearSupplies(player);
   if (!player.getAttribute(Common.INSIDE) || Common.sessionOf(player))
     return;
   player.setAttribute(Common.INSIDE, false);
@@ -357,7 +372,7 @@ function best(request) {
     request.best = Common.count(request.player, Common.BEST);
 }
 function attach(api) {
-  api.persistAttribute(Common.INSIDE, false);
+  api.persistAttribute(Common.INSIDE, false, { boundToPlace: true });
   api.persistAttribute(Common.KILLS, 0);
   api.persistAttribute(Common.AWAKENED_KILLS, 0);
   api.persistAttribute(Common.BEST, 0);

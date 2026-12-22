@@ -8,7 +8,7 @@
  *   door lets the player out. An Ironman finds the shared chamber closed while someone fights
  *   there (captured message).
  * - The instance option: a private copy of the chamber for 150,000 coins on top of the essence.
- *   tsps has no Combat Achievements, so the Hard tier's price applies to everyone. As captured,
+ *   The Hard Combat Achievements tier's price applies to everyone. As captured,
  *   godwars_fader_init fades the overlay, the chamber is rebuilt a tick later around the same
  *   inside tile, and varbit godwars_instance is 1 while in it.
  * - Peek: how many adventurers are in the shared chamber.
@@ -19,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const Combat = require("./Combat.GodWars");
+const CombatAchievements = require("./CombatAchievements.GodWars");
 const Common = require("./Common.GodWars");
 const Dungeon = require("./Dungeon.GodWars");
 const Rules = require("./Rules.GodWars");
@@ -112,6 +113,7 @@ function instanceClass() {
 
     process(mobile) {
       if (!mobile.isPlayer() || mobile.getHitpoints() <= 0) return;
+      CombatAchievements.noteTarget(mobile.getAsPlayer());
       Combat.engage(mobile.getAsPlayer(), this.faction, this.entities.filter((entity) => entity.isNpc?.()));
     }
 
@@ -322,7 +324,7 @@ function graveOutside(request) {
 function attachChambers(api) {
   loadChamberSpawns();
   api.persistAttribute(Common.ALTAR_ATTRIBUTE);
-  api.persistAttribute(Common.CHAMBER_ATTRIBUTE);
+  api.persistAttribute(Common.CHAMBER_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   const doors = Common.factions.map((faction) => faction.door.id);

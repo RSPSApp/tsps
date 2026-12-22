@@ -1289,6 +1289,12 @@ module.exports = function registerDreamMentorQuest(api) {
     ensureJack(player);
   }
 
+  /** Jack and an unfinished dream fight's opponent are the player's own and leave with them. */
+  function handleLogout({ player }) {
+    removeOwnedJack(player);
+    despawnBosses(player);
+  }
+
   function handleBootstrap({ player }) {
     syncVarbits(player);
     ensureJack(player);
@@ -1425,6 +1431,7 @@ module.exports = function registerDreamMentorQuest(api) {
   silenceEscapes(api, inArena);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
 

@@ -302,7 +302,9 @@ function breakIn(event, skill) {
   }
   const level = player.getSkillManager().getCurrentLevel(skill);
   const odds = skill === Skill.THIEVING && player.getInventory().contains(LOCKPICK) ? found.door.lockpick : found.door.pick;
-  if (Math.random() >= chance(odds, level)) {
+  const rolled = { player, success: Math.random() < chance(odds, level) };
+  if (skill === Skill.THIEVING) PluginManager.emitCustomEvent("thieving:roll", rolled);
+  if (!rolled.success) {
     player.sendMessage(skill === Skill.THIEVING ? "You fail to pick the lock." : "You fail to force the door open.");
     return true;
   }

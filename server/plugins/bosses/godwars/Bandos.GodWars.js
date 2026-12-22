@@ -6,6 +6,7 @@
  */
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
+const { graardorAttacks } = require("./CombatAchievements.GodWars");
 
 const RANGED_REACH = 8;
 
@@ -42,7 +43,7 @@ function chooseGraardor() {
 
 function attachBandos(api) {
   const [strongstack, steelwill, grimspike] = Common.factionByKey("bandos").bodyguards;
-  api.registerNpcCombatMethodProvider(Common.factionByKey("bandos").general, Combat.createMethod({ choose: chooseGraardor }), { singleton: false });
+  api.registerNpcCombatMethodProvider(Common.factionByKey("bandos").general, Combat.createMethod({ choose: chooseGraardor, onAttack: (npc) => graardorAttacks(npc, Combat.chamberPlayers(npc)) }), { singleton: false });
   api.registerNpcCombatMethodProvider(strongstack, Combat.single(STRONGSTACK, 1), { singleton: false });
   api.registerNpcCombatMethodProvider(steelwill, Combat.single(STEELWILL, RANGED_REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(grimspike, Combat.single(GRIMSPIKE, RANGED_REACH), { singleton: false });

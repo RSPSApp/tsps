@@ -200,18 +200,28 @@ export class NpcDefinition {
     }
     
     public isAttackable(): boolean {
-        return this.attackable || (this.actions ?? []).some((action) => NpcDefinition.isCombatOption(action));
+        return this.attackable || (this.actions ?? []).some((action) => NpcDefinition.isCombatOption(action, this.id));
     }
 
-    /** Menu options that start a fight, as "Attack" does: ones plugins add, such as the Nightmare's totems' "Charge". */
-    private static combatOptions = new Set<string>(["attack"]);
+    /**
+     * Menu options that start a fight, as "Attack" does on every NPC: ones plugins add, each with the
+     * NPC ids it counts for, such as the Nightmare's totems' "Charge". Other NPCs can have an option of
+     * the same name that starts none (the Royal Titans' and the Great Olm's fires both have "Douse").
+     */
+    private static combatOptions = new Map<string, Set<number>>();
 
-    public static addCombatOption(option: string): void {
-        if (option) NpcDefinition.combatOptions.add(option.toLowerCase());
+    public static addCombatOption(option: string, npcIds: readonly number[]): void {
+        const name = option.toLowerCase();
+        const ids = NpcDefinition.combatOptions.get(name) ?? new Set<number>();
+        for (const id of npcIds) ids.add(id);
+        NpcDefinition.combatOptions.set(name, ids);
     }
 
-    public static isCombatOption(option: string | null | undefined): boolean {
-        return option != null && NpcDefinition.combatOptions.has(option.toLowerCase());
+    /** Whether `option` starts a fight on this NPC (its definition's id, as the player sees it). */
+    public static isCombatOption(option: string | null | undefined, npcId: number | undefined): boolean {
+        const name = option?.toLowerCase();
+        if (!name) return false;
+        return name === "attack" || (npcId !== undefined && NpcDefinition.combatOptions.get(name)?.has(npcId) === true);
     }
 
     public getActions(): string[] {

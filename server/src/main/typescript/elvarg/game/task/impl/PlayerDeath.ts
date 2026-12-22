@@ -58,6 +58,23 @@ export class PlayerDeathTask extends Task {
         };
         this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
+        if (this.killer?.hasLeftWorld?.()) PlayerDeathTask.absentKillers.set(player, this.killer);
+        else PlayerDeathTask.absentKillers.delete(player);
+        // `player:death-began` { player, killer }: the death exists as the killing blow lands, a tick or so before `player:dying`.
+        PluginManager.emitCustomEvent("player:death-began", { player, killer: this.killer ?? null });
+    }
+
+    /** Whether a bot killed a bot: what it leaves never goes public. */
+    public static botKillsBot(player: Player, killer: Player | null | undefined): boolean {
+        return !!killer && killer !== player && killer.isPlayerBot?.() === true && player.isPlayerBot?.() === true;
+    }
+
+    /** Who had already left the world when each player's death began. */
+    private static readonly absentKillers = new WeakMap<Player, Player>();
+
+    /** Whether `killer` had left the world before `player`'s death began: nothing is paid to them for it (a coffer, a ring's coins). */
+    public static killerLeftBefore(player: Player, killer: Player | null | undefined): boolean {
+        return !!killer && PlayerDeathTask.absentKillers.get(player) === killer;
     }
 
     /**
@@ -114,7 +131,8 @@ export class PlayerDeathTask extends Task {
                             this.killer ? this.killer : this.player,
                             new Item(ItemIdentifiers.BONES),
                             deathPosition,
-                            PlayerDeathTask.dropArea({ player: this.player })
+                            PlayerDeathTask.dropArea({ player: this.player }),
+                            PlayerDeathTask.botKillsBot(this.player, this.killer) ? { goesGlobal: false } : {}
                         );
                     }
                     // Moved drops lie in the open world, not in the area the player died in.
@@ -343,6 +361,7 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
+        const botsOnly = PlayerDeathTask.botKillsBot(player, killer);
         const floor = droppedItems.length > 0 ? PlayerDeathTask.floorSpot(player, killer, position, dropArea) : null;
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
@@ -351,8 +370,10 @@ export class PlayerDeathTask extends Task {
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
             // In the area the player died in, not in an instance the killer has gone into since.
             const area = PlayerDeathTask.dropArea({ player, area: floor.area });
+            // What a bot's kill of a bot leaves stays the killer's alone: it never goes public.
             const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, area, {
                 despawnDelay: options.despawnDelay,
+                ...(botsOnly ? { goesGlobal: false } : {}),
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
             dropped = true;
@@ -437,8 +458,10 @@ export class PlayerDeathTask extends Task {
     public static dropLoot(death: { player: Player; killer?: Player | null; location?: Location; area?: PrivateArea | null },
         item: Item, options: { goesGlobal?: boolean } = {}): void {
         const at = death.location ?? death.player.getLocation();
+        // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller says otherwise.
+        const settled = options.goesGlobal === undefined && PlayerDeathTask.botKillsBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
         ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at,
-            PlayerDeathTask.dropArea(death), options);
+            PlayerDeathTask.dropArea(death), settled);
     }
 
     /**
@@ -491,6 +514,41 @@ export class PlayerDeathTask extends Task {
     }
 
     /**
+     * `player-death:pvp-ground` { player, location, level }: ground outside the Wilderness where a player kill costs
+     * the victim's items what it does in the Wilderness (Bounty Hunter's arena). The content that owns the ground
+     * answers the Wilderness level its deaths count as; `level` stays null everywhere else.
+     */
+    private static claimedPvpLevel(player: Player, location: Location | null | undefined): number | null {
+        const query: { player: Player; location: Location | null | undefined; level: number | null } =
+            { player, location, level: null };
+        PluginManager.emitCustomEvent("player-death:pvp-ground", query);
+        return query.level;
+    }
+
+    /**
+     * Whether a death is a dangerous PvP one, which the items that break, split or lose their ether to a player killer
+     * ask (docs/items-kept-on-death.md, "Which deaths are PvP deaths"): killed by another player, on Wilderness or
+     * PvP-world ground (`Wilderness.isIn`) or on ground its content claims (`player-death:pvp-ground`). Only the victim's
+     * tile counts: a killer who leaves during the death animation does not undo the loss.
+     */
+    public static isPvpDeath(player: Player, killer: Player | null | undefined,
+        location: Location | null | undefined = player.getLocation()): boolean {
+        if (!killer || killer === player || killer.isPlayer?.() === false) return false;
+        return Wilderness.isInLocation(location) || PlayerDeathTask.claimedPvpLevel(player, location) != null;
+    }
+
+    /**
+     * The Wilderness level a death counts as, for the rules that change above level 20. On claimed ground a player
+     * kill has the level its content answered, and any other death none, whatever the Wilderness strips say there.
+     */
+    public static deathWildernessLevel(player: Player, byPlayer: boolean): number {
+        const location = player.getLocation();
+        const claimed = PlayerDeathTask.claimedPvpLevel(player, location);
+        if (claimed != null) return byPlayer ? claimed : 0;
+        return Number(Wilderness.levelAt(location.getX(), location.getY())) || 0;
+    }
+
+    /**
      * How many items a death keeps: the usual count (three, none skulled, one more with Protect Item), then
      * what a mode says (`player-death:kept-count` { player, killer, playerKill, skulled, count }: a mode plugin may
      * change `count`; nothing listens on an ordinary world). `killer` is the player who killed `player`, if any.
@@ -517,11 +575,6 @@ export class PlayerDeathTask extends Task {
         return (player.getSkullTimer() > 0 ? 0 : 3) + (protectItem ? 1 : 0);
     }
 
-    /**
-     * Killed by a player in the Wilderness, an unkept item with tradeable components (an upgraded
-     * Nightmare staff: the staff and its orb, `deathComponents` in item-gameplay.json) drops as
-     * those components for the killer, and the item itself is gone (Wiki).
-     */
     /** The item id in each inventory and equipment slot, -1 where empty. */
     private static slotLayout(player: Player): { inventory: number[]; equipment: number[] } {
         const ids = (items: Item[]) => items.map((item) => (item && item.getId() > 0 && item.getAmount() > 0 ? item.getId() : -1));
@@ -538,8 +591,13 @@ export class PlayerDeathTask extends Task {
             && player.getAttribute(MORTAL_DEVELOPER_ATTRIBUTE) !== true;
     }
 
+    /**
+     * On a PvP death (`isPvpDeath`), an unkept item with tradeable components (an upgraded
+     * Nightmare staff: the staff and its orb, `deathComponents` in item-gameplay.json) drops as
+     * those components for the killer, and the item itself is gone (Wiki).
+     */
     private static splitIntoComponents(player: Player, killer: Player | null | undefined, kept: Item[], items: Item[]): Item[] {
-        if (!killer || killer === player || !Wilderness.isIn(player)) return items;
+        if (!PlayerDeathTask.isPvpDeath(player, killer)) return items;
         if (PlayerDeathTask.keepsEverything(player)) return items;
         return items.flatMap((item) => {
             const components = item.getDefinition().getDeathComponents();

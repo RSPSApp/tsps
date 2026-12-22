@@ -99,6 +99,24 @@ test("a watched bot's scene is what the server holds: its own tile, the players 
   }
 });
 
+test("a dialogue click goes to the chatbox's modal, not to another interface in the chatbox (Tutorial Island's hint, 263)", () => {
+  const Messages = require("../plugins/player-sdk/Messages.PlayerSdk");
+  const me = player(-20, -20);
+  const view = ClientView.track(me, core.World);
+  tick();
+  // Tutorial Island keeps its hint box in the chatbox (162:567) under the dialogue (the modal, 162:568).
+  me.getPacketSender().sendSubInterface((162 << 16) | 567, 263, 1);
+  let picked = null;
+  core.MultiChatboxPrompt.showPrompt("PlayerSdkSyncTest", me, "Skip tutorial island?", ["Yes, skip", () => { picked = "yes"; }, "No, continue", () => { picked = "no"; }]);
+  tick();
+  assert.equal(view.widgets.mounts.get(263)?.targetUid, (162 << 16) | 567, "the hint is mounted first");
+  const choose = Messages.chooseDialogueOption(core, me, 0);
+  assert.deepEqual(choose, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }, "option 1 of the prompt");
+  assert.equal(Messages.continueDialogue(me).widgetId >>> 16, 219, "a continue goes to the dialogue too");
+  assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({ player: me, buttonId: choose.widgetId, groupId: choose.widgetId >>> 16, slot: choose.childIndex, action: 0 }), true);
+  assert.equal(picked, "yes");
+});
+
 test("a loc added near the client is in its scene's locs, and a removed one is noted removed", () => {
   const me = player(10);
   const view = ClientView.track(me, core.World);

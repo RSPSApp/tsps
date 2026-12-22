@@ -162,3 +162,11 @@ test('mithril dragon 2919 keeps its hit, leaves attacks to the plugin and sends 
   NpcCombatSounds.death(npc(2919), [p]);
   assert.deepEqual(p.sent, [[410, 0, 0], [409, 0, 0]]);
 });
+
+test('the maze key zombie sends one private sound per combat event (#4745)', () => {
+  const p = player(), zombie = npc(3980);
+  NpcCombatSounds.hit(zombie, p);
+  NpcCombatSounds.attack(zombie, p);
+  NpcCombatSounds.death(zombie, [p]);
+  assert.deepEqual(p.sent, [[3765, 0, 0], [3763, 0, 0], [3764, 0, 0]]);
+});

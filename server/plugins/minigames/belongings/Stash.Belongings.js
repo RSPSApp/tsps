@@ -18,6 +18,11 @@ const EQUIPMENT_SIZE = 14;
 const MAX_AMOUNT = 2147483647;
 const MAIN_TAB = 0;
 
+/** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
+function closeWindows(player) {
+  if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
+}
+
 /**
  * @param source what holds the plugin api's `core` once the minigame has it
  * @param attribute the saved attribute the belongings are kept in
@@ -45,6 +50,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   /** Saves everything the game replaces; a second call while one is held keeps the first. */
   function save(player) {
     if (stashed(player)) return;
+    closeWindows(player);
     // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
     // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
     source.core.Spell.endSpellbookSwap(player);
@@ -224,6 +230,9 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   function restore(player) {
     const stash = stashed(player);
     if (!stash) return false;
+    // Emptied first: what an open window still holds is the game's, and goes with the rest of its items.
+    clear(player);
+    closeWindows(player);
     const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = source.core;
     fill(player.getInventory(), stash.inventory);
     fill(player.getEquipment(), stash.equipment);
@@ -256,4 +265,4 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   return { save, restore, stashed, clear, snapshot };
 }
 
-module.exports = { createStash, COMBAT_SKILLS };
+module.exports = { createStash, closeWindows, COMBAT_SKILLS };

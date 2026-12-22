@@ -5,7 +5,7 @@
  * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
  */
 const Common = require("./Common.PeteKayer");
-const { createStash } = require("../belongings/Stash.Belongings");
+const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
 
 const { data } = Common;
 const STASH_KEY = "pete-kayer:stash";
@@ -189,6 +189,8 @@ function finish(player) {
   const { PrayerHandler } = Common.core;
   PrayerHandler.deactivatePrayers(player);
   clearCombat(player);
+  // Before counting what they gained: an open window (Guide prices) may be holding it.
+  closeWindows(player);
   const gained = gainedItems(player);
   stash.restore(player);
   gained.forEach((item) => player.getInventory().forceAdd(player, item));

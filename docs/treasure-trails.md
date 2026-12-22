@@ -57,7 +57,7 @@ Hard has 186 steps:
 | Anagram | NPC / loc | 17 / 1 | 13 question challenges, 5 puzzle boxes |
 | Cipher | NPC | 11 | 6 questions, 5 puzzle boxes |
 | Coordinate | Dig | 54 | 53 summon a wizard named by the row: Saradomin 2955 (32), Zamorak 2954 (21) |
-| Cryptic | NPC / loc / dig | 23 / 17 / 18 | 3 question challenges |
+| Cryptic | NPC / loc / dig | 23 / 17 / 18 | 3 question challenges, 13 puzzle boxes |
 | Emote | Tile, outfit, Uri | 17 | the row names a double agent: 1778 (14), 1777 (3) |
 | Fairy ring | Dig | 11 | read as "The cryptic reveals where to dig:" then the code, as on the Wiki |
 | Map | Dig / crate | 4 / 3 | |
@@ -176,7 +176,10 @@ assumption.
 - **Puzzle box** (hard; `Puzzle.TreasureTrails.js`, Wiki "Puzzle box" and the puzzle box guide):
   - **Hand-over:** the first talk adds the step's box alongside the held clue, on one of the
     tier's images (hard: castle, tree, troll).
-    - The box pairs with its clue by gameval name (`<clue gameval>_puzzlebox`).
+    - The box pairs with its clue by gameval name (`<clue gameval>_puzzlebox`). For the 13 cryptics that is
+      the only mark: the cryptic table has no challenge column.
+    - The box arrives with the NPC's last line, then an item box says "The guardian mummy has given you a
+      puzzle box!" (rsprox 227/00559 ticks 1209-1210). Master's box arrives with its item box.
     - The image is stored in the trail meta.
   - **The board:**
     - Opening the box shows interface `trail_slidepuzzle`. Its board is inventory `trail_puzzleinv`
@@ -191,7 +194,7 @@ assumption.
     - Solving it marks the trail; talking to the NPC with the solved box gives the next clue.
     - The NPC's words come from its transcript: the "having solved" / "without having solved"
       variants or the "holding the puzzle box" branches.
-    - "[player name]" is filled in.
+    - "[player name]" and "[mister/miss]" are filled in.
 - **Fights** (hard; Wiki coordinates guide, "Saradomin wizard", "Double agent"):
   - **Coordinate digs:** the first correct dig summons the step's wizard, owned by the player,
     seen only by them and attacking at once. Digging again does nothing while it lives. Its death

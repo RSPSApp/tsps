@@ -34,6 +34,8 @@ const DRINK = 2;
 const DIVINE = "potions:divine:state";
 const STYLES = "combat:style-by-category";
 const BARE_HANDS = 0;
+const GUIDE_PRICES = [387, 3];
+const ADD_ALL = [464, 10];
 const PRAYERS = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
 
 let core;
@@ -334,6 +336,25 @@ test("a save made in a challenge is the one made just before it, but for the til
   const { p } = reloaded(t, during);
   WeaponInterfaceManager.assign(p);
   assert.equal(p.getFightType() === style, true, "the login finds the whip's own style again");
+});
+
+test("Guide prices open in the arena keeps nothing back, and none of it comes out twice", async (t) => {
+  const { Item, ItemIdentifiers: Ids } = core;
+  const f = actor(t);
+  f.inv.setItem(0, new Item(Ids.SHARK, 1));
+  await startPrayer(t, f);
+  arrive(f);
+  f.inv.setItem(3, new Item(Ids.COAL, 1));
+  const press = ([group, child]) => send(f, { type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+  await press(GUIDE_PRICES);
+  await press(ADD_ALL);
+  assert.equal(f.p.getInterfaceId(), ADD_ALL[0]);
+  assert.equal(f.inv.getAmount(Ids.COAL), 0, "the window holds it");
+  Session.end(f.p);
+  assert.equal(f.p.getInterfaceId() > 0, false);
+  f.sender.sendInterfaceRemoval();
+  const held = f.inv.getValidItems().map((item) => [item.getId(), item.getAmount()]);
+  assert.deepEqual(held, [[Ids.SHARK, 1], [Ids.COAL, 1]]);
 });
 
 test("an item that reached the player in the arena is in the save as well, or in the bank when there's no room", async (t) => {

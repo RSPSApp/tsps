@@ -429,6 +429,10 @@ class Trek {
       Common.restoreTabs(player);
       player.getPacketSender().closeSubInterface((161 << 16) | 16);
       Common.fade(player, false);
+      // With the follower's thanks, before the token (rsprox 227/83 tick 16886, 237/1134 tick 16360).
+      if (this.follower.difficulty === "hard") {
+        Common.api.emitCustomEvent("diary:task", { player, diary: "morytania", task: "complete-a-temple-trek-with-a-hard-companion" });
+      }
       Common.chat(player, [["npc", this.follower.id, direction.thanks]], () => {
         this.reward();
         Common.later(3, () => removeNpc(npc));
@@ -455,9 +459,6 @@ class Trek {
     Common.itemStatement(player, token, text);
     this.finish();
     Common.api.emitCustomEvent("temple-trekking:completed", { player, route: this.route, direction: this.direction, difficulty: this.follower.difficulty, points });
-    if (this.follower.difficulty === "hard") {
-      Common.api.emitCustomEvent("diary:task", { player, diary: "morytania", task: "complete-a-temple-trek-with-a-hard-companion" });
-    }
   }
 
   /** Escape (or Escape-event): the follower is left behind and the player lands in the swamp. */

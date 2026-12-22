@@ -32,8 +32,14 @@ function login({ player }) {
   player.moveTo(new Common.core.Location(x, y, 0));
 }
 
+/** The Grand Exchange stays shut while the player's things are held: they play with lent ones. */
+function exchangeEntry(event) {
+  if (stashed(event.player)) event.allow = false;
+}
+
 function attachStash(api) {
   api.persistAttribute(Common.ATTRIBUTES.stash, null);
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
   api.onPlayerLogin(login);
 }
 

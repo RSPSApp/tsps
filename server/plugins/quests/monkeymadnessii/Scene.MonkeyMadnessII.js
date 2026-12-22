@@ -238,7 +238,7 @@ function attach(api, { stageOf }) {
     player.moveTo(new Location(...RETURN));
   }
 
-  api.persistAttribute(FIGHTING_ATTRIBUTE, false);
+  api.persistAttribute(FIGHTING_ATTRIBUTE, false, { boundToPlace: true });
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcHitModify(modifyBossHit);
   api.onCustomEvent("combat:damage-apply", finalDamage);

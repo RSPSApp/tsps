@@ -15,6 +15,11 @@ function isCopy(gameval) {
   return COPY_PREFIXES.some((prefix) => gameval.startsWith(prefix));
 }
 
+/** Whether an item is one of the game's own copies: all it lends, and all that is looted in it. */
+function isLent(id) {
+  return isCopy(Common.core.CacheDefinitions.getObjNames().get(id) ?? "");
+}
+
 /** What makes two items the same object: the cache's name, model, slot and category. */
 function signature(type) {
   return type ? `${type.name}|${type.model}|${type.wearPos ?? -1}|${type.category ?? -1}` : null;
@@ -76,4 +81,4 @@ function attachItems(api) {
   api.onServerStartup(registerCopies);
 }
 
-module.exports = { attachItems, registerAliases, registerPotions, potionChains, signature };
+module.exports = { attachItems, isLent, registerAliases, registerPotions, potionChains, signature };

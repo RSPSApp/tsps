@@ -164,7 +164,7 @@ test("the Travel menu lists the reachable destinations with the fare", () => {
   answers.quests.add("the_golem");
   const ringed = createPlayer({ ring: RING_OF_CHAROS_A });
   hooks.travel({ player: ringed, npc: merchantAt("shantay-pass") });
-  assert.equal(ringed.prompt.title, "Carpet rides cost 100 coins.");
+  assert.equal(ringed.prompt.title, "Your charm gets you a fee of 100 coins.");
   assert.deepEqual(ringed.prompt.options, ["Uzer", "Bedabin camp", "Pollnivneach", "Cancel"]);
 
   answers.hardDiary = true;

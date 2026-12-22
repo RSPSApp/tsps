@@ -24,7 +24,8 @@ function iteration(pluginApi = api) {
 }
 
 function includes(unit, pluginApi = api) {
-  return iteration(pluginApi).units?.includes(unit) ?? true;
+  const { units, without } = iteration(pluginApi);
+  return units?.includes(unit) ?? !without?.includes(unit);
 }
 
 /** Whether the world opted in; remembers the api for the queries below. */

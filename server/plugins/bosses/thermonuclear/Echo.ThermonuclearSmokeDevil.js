@@ -208,7 +208,7 @@ function graveOutside(request) {
 }
 
 function attach(api) {
-  api.persistAttribute(INSIDE_ATTRIBUTE);
+  api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onNpcHitModify(hitModify);
   api.onCustomEvent("echo-boss:start", start);
   api.onNpcDeath(death);

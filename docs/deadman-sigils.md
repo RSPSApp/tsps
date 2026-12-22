@@ -2,9 +2,9 @@
 
 The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
-Status: attuning, unlocking, unattuning, death handling and the drops are in the Sigils plugin; the skull and Skull Store are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the passive effects are under "Built effects". The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
+Status: attuning, unlocking, unattuning, the duplicate cash-out, death handling and the drops are in the Sigils plugin; the skull and Skull Store (Deadman: Annihilation only) are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the passive effects are under "Built effects". The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
 
-The Wiki has the skull, the store and Skull Points only in the seasonal Deadman: Annihilation; having them on the permanent world is **(ours)**, as the sigils there are. `DeadmanMode:iteration` loads them on `permanent` and `annihilation` only; on Reborn, Apocalypse and Armageddon duplicates can't be sold. A duplicate from this server's monster drops sells for its full store price, so drops are a further source of points (ours).
+The skull, the Skull Store and Skull Points belong to Deadman: Annihilation only (the only iteration the Wiki has them in): `DeadmanMode:iteration` `annihilation` loads them. The permanent world has none of them and keeps the duplicate cash-out below.
 
 ## How they work
 
@@ -43,7 +43,7 @@ Each kill makes two rolls (the whole drop design below is **ours**: the Wiki giv
 
 The server's drop rate boosts the chance too (ours: the `Sigils:dropRateMultiplier` setting). Every sigil drop is announced to the whole world (ours: the wording and the announcement are invented).
 
-### The Skull Store
+### The Skull Store (Annihilation)
 
 Sigils are bought with **Skull Points** at the Deadman's Skull Store, the cache's omnishop (`deadman_skull_shop`, interfaces 819/806),
 opened by **Shop** on the **Deadman's skull** (item 33065, untradeable; Wiki: Deadman's skull). The skull is given at login when the player
@@ -57,13 +57,17 @@ The store sells the unattuned item; Attune or Unlock it in a bank as above. Ques
 The balance is the saved `deadman:skull-points-earned` less `deadman:skull-points-spent`, sent as varps `deadman_skull_points` and
 `deadman_skull_points_used`. Points come from other plugins through `deadman:skull-points` `{ player, amount, source }`.
 
-### Skull Points
+### Skull Points (Annihilation)
 
 Earned through `deadman/Points.DeadmanMode.js` (Wiki: Deadman: Annihilation/Points; quest points give none): levelling (5 a level to 49, 10 from 50, 300 for 99; each level once), 10 for each new Collection Log slot,
 clue caskets (beginner 5, easy 8, medium 15, hard 20, elite 30, master 55; five times that for the first of a tier), diary tasks (easy 15, medium 25, hard 40, elite 60) and
 combat achievement tasks (easy 10 to grandmaster 75). Boss kills and Breach damage are not built yet.
 
-### Duplicates: sell them back
+### Duplicates
+
+**Permanent:** trying to attune a sigil you already have attuned offers to **cash it out for 125,000 coins** (`sigilCashOutCoins` in
+`data/iterations.json`). This is a custom value of ours: the Wiki has no coin cash-out. **Annihilation:** duplicates sell back on the skull, as below.
+Reborn, Apocalypse and Armageddon have neither.
 
 A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's
 skull or sold on the Skull Store's side panel (Wiki: "Duplicate sigils can be sold back to the skull shop by using them on the deadman's skull").

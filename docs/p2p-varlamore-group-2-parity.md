@@ -79,6 +79,15 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   and ground-item ops until the fight (`HideLocOps` has no packet here yet). A death in the fight
   is a dangerous Fortis Colosseum death (Wiki): the respawn and the grave are in the lobby, and
   Lelia lets the player back in.
+- **Bites and the walk-on (#8252):** four full runs agree (rsprox captures 1695, revision 226;
+  local 1001794, revision 242; local 1003053 and 1003197, revision 243). A connoisseur's and
+  Lelia's bite (829, sound 2393) lands on the same tick as the box that follows it, with no pause
+  before the verdict. In the advert the player arrives at 1824,3098, behind the camera, and walks a
+  tile a tick to 1824,3105 from the tick the camera moves (1695: ticks 8589-8595), the first line
+  opening on the way. Their own bite leaves an empty box for one tick before the minotaur speaks
+  (8596-8597). The side tabs close as the player arrives and come back with the fight. Ours: a line
+  lost to anything but its continue (Escape, the run orb) opens again, and world clicks are ignored,
+  since a lost line would leave the player held in the arena; no recording tries it.
 
 ## At First Light (ticks 5134-5763)
 
@@ -103,6 +112,7 @@ the capture.
 
 ## Verification
 
+`server/tests/meat-and-greet-advert.test.cjs` plays Meat and Greet's advert in the real engine.
 `server/tests/p2p-varlamore-group-2-parity.test.cjs` covers each route's stages,
 varbits, boxes, menus, scenes, cameras, combat, migration and recovery. Each quest was also
 played from a fresh account through the agent MCP on this branch's server with normal
@@ -112,8 +122,8 @@ advert and minotaur; AFL 1→12 including the bushes, poultice, pile, report, be
 
 ## Remaining gaps
 
-- The cutscenes do not hide the side tabs (the capture closes them) and use private areas at
-  source coordinates rather than dynamic instances.
+- Apart from Meat and Greet's advert, the cutscenes do not hide the side tabs (the capture closes
+  them), and all use private areas at source coordinates rather than dynamic instances.
 - Not recorded, so inferred or left as before: the Shame-o-meter's falls and menu order (random),
   a failed interrogation's transition, the pack call threshold (one call at two thirds), a wrong
   keypad code's reply, the failed taste test, re-entering the arena after leaving it (no

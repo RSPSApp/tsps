@@ -19,7 +19,7 @@ module.exports = {
     },
   },
   register(api) {
-    // Saved settings are registered on every Deadman world, or a save on another iteration drops them.
+    // Saved settings are registered on every Deadman world, whichever iteration it runs.
     if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
       for (const key of ["skills:combat-xp-locked", "deadman:hitpoints-xp-off", "deadman:planks"]) api.persistAttribute(key, false);
       api.persistAttribute("deadman:recent-kills", []);

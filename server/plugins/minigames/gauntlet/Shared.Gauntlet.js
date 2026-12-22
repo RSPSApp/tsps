@@ -6,6 +6,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/The_Gauntlet
  */
 
+const { besideInventory, setBesideInventory } = require("../../interface/WindowItems");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -21,6 +23,8 @@ function api() {
   return state.api;
 }
 
+/** Copied maps lie from here eastwards. */
+const FIRST_INSTANCE_X = 8192;
 // The lobby beneath Prifddinas, where runs start and end, and the way up to the city.
 const LOBBY = { x: 3032, y: 6127, z: 1 };
 // Where the Gauntlet Portal down from Prifddinas lands, two tiles south of where runs end (rsprox captures).
@@ -204,9 +208,32 @@ function clearItems(player) {
   player.getEquipment().resetItems().refreshItems();
 }
 
+/** Takes the run's kit out of what the player carries, wears and had waiting beside a full inventory; the rest is theirs. */
+function takeKit(player) {
+  const { Item, Flag, WeaponInterfaceManager, BonusManager } = core();
+  const kit = require("./Items.Gauntlet").allItemIds();
+  for (const container of [player.getInventory(), player.getEquipment()]) {
+    container.getItems().forEach((item, slot) => {
+      if (item && kit.has(item.getId())) container.setItem(slot, new Item(-1, 0));
+    });
+    container.refreshItems();
+  }
+  setBesideInventory(player, besideInventory(player).filter((item) => !kit.has(item.getId())));
+  WeaponInterfaceManager.assign(player);
+  BonusManager.update(player);
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
+}
+
+/** Whether a login finds the player where a run left them: on a copied map, or in the lobby. */
+function whereRunsAre(location) {
+  const { minX, maxX, minY, maxY, levels } = LOBBY_ZONE;
+  return location.getX() >= FIRST_INSTANCE_X || (location.getX() >= minX && location.getX() <= maxX
+    && location.getY() >= minY && location.getY() <= maxY && levels.includes(location.getZ()));
+}
+
 module.exports = {
   bind, core, api,
   LOBBY, LOBBY_ENTRY, LOBBY_ZONE, PRIFDDINAS, PLANE, PREP_TICKS, NPC, OBJECT, VARP, VARBIT, INTERFACE, SCRIPT,
   OVERLAY_HUD_UID,
-  loc, later, repeat, statement, npcSay, options, fade, fadeMove, portalMove, RUN_FADE, isEmptyHanded, clearItems,
+  loc, later, repeat, statement, npcSay, options, fade, fadeMove, portalMove, RUN_FADE, isEmptyHanded, clearItems, takeKit, whereRunsAre,
 };

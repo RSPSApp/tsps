@@ -231,6 +231,7 @@ function setup() {
     },
     getWorld: () => ({ getNpcs: () => [] }),
     getItemOnGroundManager: () => ({
+      ownedBy: () => [],
       registerLocation(_player, item, tile) { ground.push({ id: item.getId(), tile }); },
       getGroundItem() { return null; },
     }),

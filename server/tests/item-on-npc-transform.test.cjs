@@ -44,6 +44,7 @@ function playerWithCoins(amount) {
     dialogues,
     getMovementQueue: () => ({ walkToEntity: (_target, arrive) => arrive() }),
     setPositionToFace() {},
+    busy: () => false,
     sendMessage: (message) => messages.push(message),
     getDialogueManager: () => ({ getCurrent: () => null, startDialogues: (chain) => dialogues.push(chain) }),
     getPacketSender: () => sender,

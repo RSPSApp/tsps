@@ -80,8 +80,8 @@ function onTask(player, task) {
   require("../plugins/skills/slayer/Rewards.Slayer").setUnlockBit(player, unlockBit, true);
 }
 
-const strike = (player, npc, damage) => CombatFactory.addPendingHit(new core.PendingHit(player, npc, CombatFactory.getMethod(player),
-  { delay: 0, damage, rollAccuracy: false }));
+const strike = (player, npc, damage, delay = 0) => CombatFactory.addPendingHit(new core.PendingHit(player, npc, CombatFactory.getMethod(player),
+  { delay, damage, rollAccuracy: false }));
 
 const superiors = (player) => World.getNpcsOwnedBy(player).filter((npc) => isSuperior(npc) && npc.isRegistered() && !npc.isDyingFunction());
 
@@ -149,8 +149,9 @@ test("a fight starts the 200 ticks again, and it fights back", (t) => {
   assert.equal(superior.age(), hit + 200);
 });
 
-for (const [name, task, superior] of [["Kurask", "Kurask", "King kurask"], ["Elder custodian stalker", "Custodian Stalkers", "Ancient Custodian"]]) {
-  test(`${superior}, aggressive in the NPC data, starts no fight either`, (t) => {
+for (const [name, task, superior] of [["Kurask", "Kurask", "King kurask"], ["Elder custodian stalker", "Custodian Stalkers", "Ancient Custodian"],
+  ["Basilisk Knight", "Basilisks", "Basilisk Sentinel"]]) {
+  test(`${superior} starts no fight either`, (t) => {
     const player = login(t, "suppassive");
     player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.LEAF_BLADED_BATTLEAXE, 1)); // all that hurts a kurask
     const { npc } = superiorOf(t, player, { name, task, superior });
@@ -173,10 +174,32 @@ test("another player's superior is refused with its own line", (t) => {
   assert.equal(npc.getCombat().ticksSinceAttackedByPlayer(), Infinity);
 });
 
-test("the Basilisk Sentinel attacks first", (t) => {
-  const player = login(t, "supsentinel");
-  const { npc } = superiorOf(t, player, { name: "Basilisk Knight", task: "Basilisks", superior: "Basilisk Sentinel", wait: 0 });
+test("the Dreadborn Araxyte attacks first", (t) => {
+  const player = login(t, "suparaxyte");
+  const { npc } = superiorOf(t, player, { name: "Araxyte", task: "Araxytes", superior: "Dreadborn Araxyte", wait: 0 });
   assert.ok(npc.getCombat().getTarget() === player);
+});
+
+for (const [when, age, far] of [["it would leave ignored", 198, false], ["its player is found gone", 48, true]]) {
+  test(`a killing hit on its way when ${when} still kills it`, (t) => {
+    const player = login(t, "supinair");
+    const superior = superiorOf(t, player, { wait: age });
+    strike(player, superior.npc, superior.npc.getHitpoints(), 4);
+    if (far) player.moveTo(new core.Location(...FAR));
+    ticks(3);
+    assert.ok(superior.npc.isRegistered() && !superior.npc.isDyingFunction(), "the hit has not landed");
+    ticks(2);
+    assert.ok(superior.npc.isDyingFunction(), "killed");
+  });
+}
+
+test("a hit on its way that does not kill it buys no more time once its player is gone", (t) => {
+  const player = login(t, "supweak");
+  const superior = superiorOf(t, player, { wait: 48 });
+  strike(player, superior.npc, 1, 4);
+  player.moveTo(new core.Location(...FAR));
+  const gone = goneAt(superior);
+  assert.ok(gone > 50 && gone <= 54, `gone at ${gone}`);
 });
 
 test("its player logs out: gone at the next 30-second check, and another player's stays", (t) => {

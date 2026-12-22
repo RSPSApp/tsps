@@ -4,7 +4,7 @@
  * Superior Slayer monsters (data/slayer-superiors.json): with Bigger and Badder unlocked and
  * not toggled off (slayer_toggleoff_superiormobs), an on-task kill ("slayer:task-kill" from
  * Tasks.Slayer.js) spawns the monster's superior where it died, 1 time in 200. It waits to be
- * attacked, unless it is one of the data's `attacksFirst`. A superior gives ten times its hitpoints
+ * attacked, unless it is one of the data's `attacksFirst` (rsprox 01862: the Basilisk Sentinel is not). A superior gives ten times its hitpoints
  * in Slayer XP, on task or not (on task through the task's kill, so Mortimer's XP modifier counts
  * it), and rolls the superior unique tables (Mortimer's superior unique modifier raises their
  * chance). A slain superior brings another only when content gives it a chance
@@ -94,13 +94,16 @@ function playerNear(superior) {
 function watch(superior) {
   standing.set(superior, core.World.getProcessCycle());
   let ticks = 0;
+  let alone = false;
   core.TaskManager.submit(new (class SuperiorLeaves extends core.Task {
     constructor() { super(1, superior); }
     execute() {
       if (!superior.isRegistered() || superior.isDyingFunction()) { this.stop(); return; }
       ticks++;
       const unfought = Math.min(ticks, superior.getCombat().ticksSinceAttackedByPlayer());
-      if (unfought < IGNORED_TICKS && (ticks % CHECK_TICKS !== 0 || playerNear(superior))) return;
+      if (ticks % CHECK_TICKS === 0) alone = !playerNear(superior);
+      if (unfought < IGNORED_TICKS && !alone) return;
+      if (superior.getCombat().getHitQueue().hasPendingWork()) return; // a hit already on its way lands first
       this.stop();
       api.removeNpc(superior);
     }
@@ -131,7 +134,7 @@ function hasOne(player) {
 function appeared(player, superior) {
   watch(superior);
   if (attacksFirst.has(npcName(superior).toLowerCase())) superior.getCombat().attack(player);
-  // The others start no fight, whatever their definition says (King kurask and Ancient custodian are aggressive there).
+  // The others start no fight, whatever their definition says (King kurask, Ancient custodian).
   else superior.isAggressiveTo = () => false;
 }
 

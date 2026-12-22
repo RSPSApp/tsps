@@ -61,7 +61,10 @@ in osrsreboxed-db's `capture-sources.json`.
 - **Alice** greets and offers her shop menu before every quest line; "I'm here about a quest." is its fourth
   option until stage 80, after which she thanks the player and the menu has three (t1085-t1299, t1649).
 - **The crone.** The hair is a message box (t1418). A lost amulet is given again. From stage 80 she is thanked
-  with no menu when Ghosts Ahoy is not in play (t2120); her two-quest menu stays Ghosts Ahoy's.
+  with no menu when Ghosts Ahoy is not in play (t2120). After Ghosts Ahoy she asks first, "I'm here about
+  Necrovarus." or "I'm here about the farmers east of here.", at stages 70 and 73 (rsprox.com, revision 243, normal
+  worlds: 6a2e12566b9e46298af1fce846130f3c t1033 and t1081, c8aad1271f484ae8b7d09803c79f8a0d t5745 and t5798); at
+  stage 76 the same menu is inferred. From stage 80 her two-quest menu stays Ghosts Ahoy's.
 - **The chase** (t1674-t1842) plays in a private copy of the farm (source chunk 451,437, 6x7 chunks): the
   player on the copy of 3630,3533, camera 3632,3536 height 500 looking at 3631,3532 height 300, cutscene
   varbits, jingles 235 and 236. Malcolm 4414, the fowl 4419, the cow 4421, Cow31337Killer 4420 and Alice 4422

@@ -312,6 +312,59 @@ test("the crone: the hair is a message box, the amulet comes when the second tal
   assert.equal(h.stage(bare), 73);
 });
 
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c, ticks 1033-1102, and c8aad1271f484ae8b7d09803c79f8a0d, 5742-5819.
+test("after Ghosts Ahoy the crone asks which matter first, at every stage of this quest she has", async (t) => {
+  const MENU = "I'm here about Necrovarus.|I'm here about the farmers east of here.";
+  const FARMERS = "I'm here about the farmers east of here.";
+  const f = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, MENU);
+  await h.choose(f, FARMERS);
+  assert.equal(h.shown(f).text, FARMERS);
+  await until(f, "In addition, when I was attempting to thwart Necrovarus");
+  await until(f, "In a flash, the crone whisks away an unseen hair from your shoulder.");
+  assert.equal(f.player.getDialogueManager().getCurrent().constructor.name, "StatementDialogue");
+  await until(f, "The second amulet will be useful");
+  assert.equal(h.stage(f), 70);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 73);
+
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f).text, MENU);
+  await until(f, "Just being a good neighbour.", [FARMERS]);
+  await h.continueLine(f);
+  assert.equal(count(f, I.CRONE_MADE_AMULET), 1);
+  assert.equal(h.stage(f), 76);
+  assert.equal((await talk(f, [FARMERS])).at(-1), "Old crone: Disgraceful! Deliver that amulet; a young lady's happiness depends upon it.");
+
+  // The other option is her Ghosts Ahoy answer and leaves this quest alone.
+  const other = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  const said = await talk(other, ["I'm here about Necrovarus."]);
+  assert.match(said.at(-1), /^Old crone: So Necrovarus has let the ghosts go free/);
+  assert.equal(h.stage(other), 70);
+
+  // Walking off closes the menu with nothing changed, and two clicks in one tick open one menu.
+  await h.talk(other, other.npc);
+  const at = other.player.getLocation();
+  await other.connection.dispatch([{ type: "move", worldX: at.getX(), worldY: at.getY() - 1, modifierFlags: 0, run: false }]);
+  h.ticks(other, 2);
+  assert.equal(h.shown(other), null);
+  assert.equal(h.stage(other), 70);
+  await other.connection.dispatch([{ type: "npc_option", index: other.npc.getIndex(), clickType: 1 }, { type: "npc_option", index: other.npc.getIndex(), clickType: 1 }]);
+  h.tick(other);
+  assert.equal(h.shown(other).text, MENU);
+});
+
+// rsprox.com bddf481588aa420ea6249abd7f2f843b, ticks 7283 and 7353: no Ghosts Ahoy, no menu.
+test("without Ghosts Ahoy the crone has no menu at stages 70, 73 and 76", async (t) => {
+  for (const stage of [70, 73, 76]) {
+    const f = actor(t, "crone", stage);
+    await h.talk(f, f.npc);
+    assert.equal(h.shown(f).text, "I'm here about the farmers east of here.");
+    assert.equal(h.shown(f).who, "PLAYER");
+  }
+});
+
 test("from stage 80 the crone is thanked, with no menu for a player without Ghosts Ahoy (2120)", async (t) => {
   const f = actor(t, "crone", 100);
   const said = await talk(f);

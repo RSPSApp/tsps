@@ -1,0 +1,126 @@
+// Run after `yarn build`: node --test tests/shades-flame-capture.test.cjs
+// Mort'ton's sacred flame and sacred oil against rsprox.com ea2716803db74e4eaff10031ee015b01 (t171-t226),
+// 5da7a0577277491b8173df00b3aa4767 (t236-t243) and 9e40ac5d69c94d94b0438fc9987bea4f (t12), rev 243, normal worlds.
+// Real packets, real plugins, cache and map.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const ALTAR = [3506, 3316], INSIDE = [3505, 3316], WALL = [3504, 3316];
+const SANCTITY = "shades-of-mortton:sanctity-tenths";
+const OIL_LINE = "You carefully sanctify the oil in the sacred flame.";
+const SERUM_LINE = "You sanctify serum 207 in the sacred flame and rename it to serum 208.";
+const REFUSAL = "You need to increase your sanctity to at least 20% before you can use the sacred flame for this purpose. Using the sacred flame reduces your sanctity.";
+let core, I, O;
+
+before(async () => {
+  h.key = "shades_of_mortton";
+  await h.setup([ALTAR]);
+  core = h.core;
+  I = core.ItemIdentifiers;
+  O = core.ObjectIdentifiers;
+});
+after(() => h.teardown());
+
+const is = (id, [x, y]) => core.MapObjects.get(id, new core.Location(x, y, 0), null) != null;
+const lit = () => is(O.FLAMING_FIRE_ALTAR, ALTAR);
+async function click(f, id, [x, y]) {
+  await f.connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
+  h.tick(f);
+}
+
+/** A player beside the lit altar with `items` and `sanctity` tenths of a percent. */
+async function actor(t, items, sanctity) {
+  const f = h.actor(t, { stage: 85, done: ["priest_in_peril"], at: [...INSIDE, 0], items: [I.HAMMER, I.TINDERBOX] });
+  f.player.getSkillManager().setMaxLevels(core.Skill.CRAFTING, 99);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 99, false);
+  f.player.setAttribute("shades-of-mortton:temple-resources", 100);
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  if (!lit()) {
+    const random = t.mock.method(Math, "random", () => 0);
+    if (!is(O.FIRE_ALTAR, ALTAR)) await click(f, [...Array(11)].map((_, i) => O.BROKEN_WALL + i).find((id) => is(id, WALL)), WALL);
+    for (let i = 0; i < 450 && !is(O.FIRE_ALTAR, ALTAR); i++) h.tick(f);
+    random.mock.restore();
+    await click(f, O.FIRE_ALTAR, ALTAR);
+    h.ticks(f, 8);
+    assert.ok(lit());
+  }
+  for (const id of items) f.player.getInventory().add(new core.Item(id, 1), false);
+  f.player.setAttribute(SANCTITY, sanctity);
+  return f;
+}
+const count = (f, id) => f.player.getInventory().getAmount(id);
+const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+async function useOnFlame(f, id) {
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: slotOf(f, id), itemId: id, target: { kind: "loc", id: O.FLAMING_FIRE_ALTAR, x: ALTAR[0], y: ALTAR[1] } }]);
+  h.tick(f);
+  return f.tick;
+}
+const lines = (f, from) => f.messages.filter((m) => m.tick >= from && [OIL_LINE, SERUM_LINE, REFUSAL].includes(m.text)).map((m) => [m.tick - from, m.type, m.text]);
+const pours = (f, from) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.tick >= from).map((c) => [c.tick - from, c.args[0]]);
+const reaches = (f, from) => f.animations.filter((a) => a.tick >= from).map((a) => [a.tick - from, a.id]);
+const sanctity = (f) => f.player.getAttribute(SANCTITY);
+
+test("oil on the flame, then the serum 4 ticks later without another click (5da7a057 t236-t243)", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_, I.SERUM_207_3_], 340);
+  const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+  assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE]]);
+  assert.equal(sanctity(f), 304, "a 4-dose vial costs 3.6%");
+  h.ticks(f, 4);
+  assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE], [4, core.ChatType.MESBOX, SERUM_LINE.slice(0, 200)]]);
+  assert.deepEqual(pours(f, at), [[0, 1772], [4, 1772]]);
+  assert.deepEqual(reaches(f, at), [[0, 832], [4, 832]]);
+  assert.equal(sanctity(f), 154, "3 doses of serum cost 15%");
+  const box = f.calls.filter((c) => c.name === "sendItemOnInterfaces").at(-1);
+  assert.deepEqual(box.args, [(193 << 16) | 1, I.SERUM_207_3_, 400]);
+  assert.equal(count(f, I.SACRED_OIL_4_), 1);
+  assert.equal(count(f, I.SERUM_208_3_), 1);
+  h.ticks(f, 6);
+  assert.equal(pours(f, at).length, 2);
+});
+
+test("below 20% the serum is refused in a message box, with no reach or pour, and kept (ea271680 t173-t177)", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_, I.SERUM_207_2_], 200);
+  const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+  h.ticks(f, 8);
+  assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE], [4, core.ChatType.MESBOX, REFUSAL]]);
+  assert.deepEqual(pours(f, at), [[0, 1772]]);
+  assert.deepEqual(reaches(f, at), [[0, 832]]);
+  assert.equal(count(f, I.SERUM_207_2_), 1);
+  assert.equal(sanctity(f), 164);
+});
+
+test("walking off, a teleport or losing the vial before the 4 ticks are up ends it", async (t) => {
+  for (const leave of ["walk", "teleport", "drop"]) {
+    const f = await actor(t, [I.OLIVE_OIL_4_, I.SERUM_207_3_], 900);
+    await useOnFlame(f, I.OLIVE_OIL_4_);
+    if (leave === "walk") {
+      await f.connection.dispatch([{ type: "move", worldX: INSIDE[0], worldY: INSIDE[1] - 1, modifierFlags: 0, run: false }]);
+    } else if (leave === "teleport") f.player.moveTo(new core.Location(3222, 3218, 0));
+    else f.player.getInventory().delete(I.SERUM_207_3_, 1);
+    h.ticks(f, 8);
+    assert.equal(count(f, I.SERUM_208_3_), 0, leave);
+    assert.equal(sanctity(f), 864, leave);
+  }
+});
+
+test("the same click twice in one tick sanctifies one vial", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_, I.OLIVE_OIL_4_], 900);
+  const packet = { type: "inventory_use_on", slot: slotOf(f, I.OLIVE_OIL_4_), itemId: I.OLIVE_OIL_4_, target: { kind: "loc", id: O.FLAMING_FIRE_ALTAR, x: ALTAR[0], y: ALTAR[1] } };
+  await f.connection.dispatch([packet, packet]);
+  h.tick(f);
+  assert.equal(count(f, I.SACRED_OIL_4_), 1);
+  h.ticks(f, 4);
+  assert.equal(count(f, I.SACRED_OIL_4_), 2);
+});
+
+test("sacred oil on logs: a spam line and the pour, with no animation (ea271680 t226, 9e40ac5d t12)", async (t) => {
+  const f = await actor(t, [I.SACRED_OIL_4_, I.LOGS], 0);
+  const from = f.tick + 1;
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: slotOf(f, I.SACRED_OIL_4_), itemId: I.SACRED_OIL_4_, target: { kind: "inventory", slot: slotOf(f, I.LOGS), id: I.LOGS } }]);
+  h.tick(f);
+  assert.equal(count(f, I.PYRE_LOGS), 1);
+  assert.deepEqual(f.messages.filter((m) => m.tick >= from).map((m) => [m.type, m.text]), [[core.ChatType.SPAM, "You use the sacred oil on the logs and get pyre logs."]]);
+  assert.deepEqual(pours(f, from), [[0, 1772]]);
+  assert.deepEqual(reaches(f, from), []);
+});

@@ -141,7 +141,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const QUEST_MIN_SANCTITY_TENTHS = 200; // quest: 100% repair and 20 sanctity
   const ALTAR_BREAKS_BELOW = 50; // the restored altar crumbles again below this repair
   const ALTAR_GOES_OUT_BELOW = 90; // the flame goes out below this repair
-  const SANCTIFY_TICKS = 3;
+  // rsprox.com 5da7a0577277491b8173df00b3aa4767 t236-t240, ea2716803db74e4eaff10031ee015b01 t173-t177.
+  const SANCTIFY_TICKS = 4;
+  const SANCTIFY_ANIMATION = 832;
+  const OIL_POUR_SOUND = 1772;
+  const SERUM_SANCTIFIED_MESSAGE = "You sanctify serum 207 in the sacred flame and rename it to serum 208.";
+  const SERUM_SANCTITY_MESSAGE = "You need to increase your sanctity to at least 20% before you can use the sacred flame for this purpose. Using the sacred flame reduces your sanctity.";
   const CURE_TICKS_FRESH_207 = 300;
   const CURE_TICKS_STALE_207 = 30; // "not too fresh": about one conversation
   const CURE_TICKS_208 = 1000;
@@ -1055,7 +1060,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     inventory.deleteAtSlot(logSlot, 1, false);
     inventory.add(new api.core.Item(recipe.product, 1, log.getMeta()), true);
     player.getSkillManager().addExperiences(Skill.FIREMAKING, recipe.doses * PYRE_XP_PER_DOSE);
-    player.sendMessage("You use the sacred oil on the logs and get pyre logs.");
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You use the sacred oil on the logs and get pyre logs.");
+    player.getPacketSender().sendSound(OIL_POUR_SOUND, 1, 0);
     if (quest.getStage(player) < STAGE_CREATED_PYRE_LOGS) {
       quest.setStage(player, STAGE_CREATED_PYRE_LOGS);
     }
@@ -1503,6 +1509,16 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return true;
   }
 
+  /** Every vial put in the flame: the reach and the pour. */
+  function pour(player) {
+    player.performAnimation(new api.core.Animation(SANCTIFY_ANIMATION));
+    player.getPacketSender().sendSound(OIL_POUR_SOUND, 1, 0);
+  }
+
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(box));
+  }
+
   const doseCount = (itemId, chain) => 4 - chain.indexOf(itemId);
 
   /** Serum 207 placed in the sacred flame becomes serum 208: 20% needed, 5% a dose. */
@@ -1510,13 +1526,18 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     for (const [serumId, permanentId] of SERUM_207_TO_208) {
       if (player.getInventory().getAmount(serumId) <= 0) continue;
       const cost = doseCount(serumId, SERUM_207_ITEM_IDS) * SERUM_COST_TENTHS_PER_DOSE;
-      if (sanctityOf(player) < Math.max(SERUM_MIN_SANCTITY_TENTHS, cost)) return "sanctity";
+      if (sanctityOf(player) < Math.max(SERUM_MIN_SANCTITY_TENTHS, cost)) {
+        showBox(player, new api.core.StatementDialogue(0, SERUM_SANCTITY_MESSAGE));
+        return "refused";
+      }
       player.getInventory().deleteNumber(serumId, 1);
       player.getInventory().adds(permanentId, 1);
       setSanctity(player, sanctityOf(player) - cost);
       player.setAttribute(MADE_PERM_SERUM_ATTRIBUTE, true);
       setMulti(player);
-      player.sendMessage("You sanctify the serum in the sacred flame.");
+      pour(player);
+      // Live's box shows the 3-dose serum 207 whatever the vial's doses (two of them in ea271680 t219).
+      showBox(player, new api.core.ItemStatementDialogue(0, ItemIdentifiers.SERUM_207_3_, SERUM_SANCTIFIED_MESSAGE));
       return "done";
     }
     return "none";
@@ -1531,7 +1552,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.getInventory().deleteNumber(oilId, 1);
       player.getInventory().adds(sacredId, 1);
       setSanctity(player, sanctityOf(player) - cost);
-      player.sendMessage("You carefully sanctify the oil in the sacred flame.");
+      pour(player);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully sanctify the oil in the sacred flame.");
       if (quest.getStage(player) < STAGE_CREATED_SACRED_OIL) {
         quest.setStage(player, STAGE_CREATED_SACRED_OIL);
       }
@@ -1551,6 +1573,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
           made++;
           return true;
         }
+        if (result === "refused") return false;
         if (result === "sanctity") {
           player.sendMessage("You don't have enough sanctity to do that.");
           return false;
@@ -1565,8 +1588,9 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (sanctifyGate(player, "the serum")) sanctifyLoop(player, [sanctifySerumOnce]);
   }
 
+  /** Olive oil on the flame: all the oil, then on to the serum 207 (both recordings). */
   function sanctifyOil(player) {
-    if (sanctifyGate(player, "oil")) sanctifyLoop(player, [sanctifyOilOnce]);
+    if (sanctifyGate(player, "oil")) sanctifyLoop(player, [sanctifyOilOnce, sanctifySerumOnce]);
   }
 
   /** The lit altar's left-click Use: olive oil first, then serum 207. */

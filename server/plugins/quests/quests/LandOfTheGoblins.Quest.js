@@ -582,24 +582,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.setAttribute(CRYPT_ATTRIBUTE, cryptMask(player) | (1 << index));
   }
 
-  const spam = (player, text) => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
-
-  /**
-   * `finish` runs `ticks` later, unless the player has died, left the game, begun something else or gone more than
-   * `tiles` away by then. Ours: the recordings show no interrupted one.
-   */
-  function finishLater(player, kind, ticks, tiles, finish) {
-    const action = { kind };
-    const start = player.getLocation().clone();
-    pendingAction.set(player, action);
-    Scenes.later(player, ticks, () => {
-      if (pendingAction.get(player) !== action) return;
-      pendingAction.delete(player);
-      if (!player.isDyingReturn() && player.getLocation().isWithinDistance(start, tiles)) finish();
-    });
-  }
-  const isDoing = (player, kind) => pendingAction.get(player)?.kind === kind;
-
   /** Publish the helper's native Land of the Goblins sub-varbits (bit siblings survive). */
   function syncQuestVarbits(player) {
     const sender = player.getPacketSender();
@@ -935,6 +917,24 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     finishGuardPass(event.player);
     stopFishing(event.player);
   }
+
+  const spam = (player, text) => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
+
+  /**
+   * `finish` runs `ticks` later, unless the player has died, left the game, begun something else or gone more than
+   * `tiles` away by then. Ours: the recordings show no interrupted one.
+   */
+  function finishLater(player, kind, ticks, tiles, finish) {
+    const action = { kind };
+    const start = player.getLocation().clone();
+    pendingAction.set(player, action);
+    Scenes.later(player, ticks, () => {
+      if (pendingAction.get(player) !== action) return;
+      pendingAction.delete(player);
+      if (!player.isDyingReturn() && player.getLocation().isWithinDistance(start, tiles)) finish();
+    });
+  }
+  const isDoing = (player, kind) => pendingAction.get(player)?.kind === kind;
 
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {

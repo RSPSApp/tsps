@@ -45,19 +45,21 @@ A click is logged when the client sends it, so a standing climb starts on the fi
 
 ## The stone circle
 
-25 crossings in 23 public rsprox.com recordings on normal worlds (revisions 241-243): the six that play the quest and seventeen in which a player only walks past. In all of them the ladder (16680) and "A ladder mysteriously appears." come one tick after the player first ends a tick within two tiles of 2561,3222.
+27 crossings in 25 public recordings on normal worlds: 23 from rsprox.com (revisions 241-243; six play the quest, in seventeen a player only walks past) and rsprox.net 1694 and 1698 (revision 226, both walking past). In all of them the ladder (16680) and "A ladder mysteriously appears." come one tick after the player first ends a tick within two tiles of 2561,3222.
 
 | Edge | Still outside | Brings it up |
 |---|---|---|
 | East | 2564,3222: [9d2729d2](https://rsprox.com/recordings/9d2729d2b4e6440a9ecc7e8781d5c267/?from=1828&to=1840#t1836) stands there t1830-1834 | 2563,3222: [5cef1b92](https://rsprox.com/recordings/5cef1b92efc746609b15d4991b8d0d8d/?from=403&to=415#t407) t406, line t407 |
 | South | 2563,3219: [35a6a565](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=525&to=535#t529) t527 | 2563,3220: the same, t528, line t529 |
-| North | 2559,3225: [c526cb23](https://rsprox.com/recordings/c526cb2390354bd5854b3d1e4a3718ce/?from=5033&to=5040#t5037) t5035 | 2559,3223: the same, t5036, line t5037 |
+| North | 2559,3225: [c526cb23](https://rsprox.com/recordings/c526cb2390354bd5854b3d1e4a3718ce/?from=5033&to=5040#t5037) t5035 | 2560,3224: rsprox.net 1698 t1092, line t1093 |
 
-- Whether row 3224 is inside, and how far the area reaches west, is not recorded: that it is even on all sides is inferred.
+- How far the area reaches west is not recorded: that it is even on all sides is inferred.
 - It appears even if the player has run out again by then (9d2729d2 t1835-1836).
-- It stays after the player has gone: no recording shows it removed. All six quest runs come back up to it with no second line, 42 to 55 ticks after it appeared (longest [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=3283&to=3342#t3340) t3285-3340).
-- **Ours:** it goes once it has stood those 55 ticks and nobody is in the circle. How long live leaves it is not known: it is gone at the latest 2,327 ticks after it appeared, when [57aa210f](https://rsprox.com/recordings/57aa210fa3754a7b9313c8ea9d5cc77e/?from=4015&to=4025#t4021) brings it up again (t1694, t4021).
-- **Inferred:** a second player who walks in while it stands gets no line.
+- It stays after the player has gone. All six quest runs come back up to it 42 to 55 ticks after it appeared; it is sent again with the scene, with no second line. Three land on tick 55 exactly: [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=3338&to=3346#t3340) t3340, [2eb3dce4](https://rsprox.com/recordings/2eb3dce4281d41f5bdb5b7a54ad9d273/?from=1896&to=1904#t1898) t1898 and [2ffabf3c](https://rsprox.com/recordings/2ffabf3c62dd482587cd002761c781e9/?from=27686&to=27694#t27688) t27688.
+- How long it stands: in rsprox.net 1694 it appears at t6210. The player comes back within sight of it at t6353 (+143), is sent it again without a line, and gets no removal before leaving at t6380 (+170). At t6558 (+348) they are within sight of its tile again and are not sent it. No recording shows the removal itself.
+- **Ours:** it goes 200 ticks after it appeared, or when the last player leaves the circle if that is later. The number lies between those two. That the ladder at +143 is still the first one, not one another player brought up, is inferred.
+- **Inferred:** a player who walks in while it stands gets no line.
+- **Ours:** when two players step in on the same tick, the first gets the line; if they are gone a tick later, the other does. None of these recordings shows two at once.
 
 ## When the stage changes
 

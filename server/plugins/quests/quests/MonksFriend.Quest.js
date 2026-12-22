@@ -53,11 +53,11 @@ module.exports = function registerMonksFriendQuest(api) {
   const CAVE_LADDER_LOC_ID = ObjectIdentifiers.LADDER_216;
   const CAVE_LADDER_TILE = { x: 2561, y: 9622, z: 0 };
 
-  // Two tiles around the ladder. In 25 crossings (23 public rsprox.com recordings) it comes up from 2563,3222, 2562,3220
-  // and 2559,3223, and not from 2564,3222, 2563,3219 or 2559,3225 (docs/quests/monks-friend/README.md).
+  // Two tiles around the ladder. In 27 crossings (25 public recordings) it comes up from 2563,3222, 2563,3220 and
+  // 2560,3224, and not from 2564,3222, 2563,3219 or 2559,3225 (docs/quests/monks-friend/README.md).
   const STONE_CIRCLE_BOUNDS = new Boundary(2559, 2563, 3220, 3224, 0);
-  /** The longest a recording shows it standing (0dba39ab814c4739a04638b69b08c918 ticks 3285-3340); none shows it go. */
-  const HIDDEN_LADDER_TICKS = 55;
+  /** Ours: live's own number is not recorded. rsprox.net 1694 still shows it 169 ticks after it appeared, and not after 348. */
+  const HIDDEN_LADDER_TICKS = 200;
   // rsprox 226/01694.txt:118600: ladder_outside_to_underground (16680) added at (2561, 3222, 0), shape 10, rotation 1.
   const HIDDEN_LADDER_LOCATION = new Location(2561, 3222, 0);
   const HIDDEN_LADDER_TYPE = 10;
@@ -139,7 +139,9 @@ module.exports = function registerMonksFriendQuest(api) {
         hiddenLadderDue = true;
         later(CIRCLE_KEY, 1, () => {
           hiddenLadderDue = false;
-          if (!isRegistered(player)) return;
+          // Whoever stepped in may have logged out since; anybody else still in the ring brings it up instead.
+          const witness = isRegistered(player) ? player : this.getPlayers().find(isRegistered);
+          if (!witness) return;
           hiddenLadder = new GameObject(
             HIDDEN_LADDER_LOC_ID,
             HIDDEN_LADDER_LOCATION.clone(),
@@ -149,7 +151,7 @@ module.exports = function registerMonksFriendQuest(api) {
           );
           hiddenLadderSince = api.core.World.getProcessCycle();
           api.getObjectManager().register(hiddenLadder, true);
-          player.sendMessage(LADDER_APPEARS_MESSAGE);
+          witness.sendMessage(LADDER_APPEARS_MESSAGE);
           later(CIRCLE_KEY, HIDDEN_LADDER_TICKS, () => this.removeLadder());
         });
       }

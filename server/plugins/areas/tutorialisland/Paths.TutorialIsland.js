@@ -8,6 +8,7 @@
  */
 const T = require("./Common.TutorialIsland");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { openPollWindow } = require("../../objects/PollBooths.plugin");
 
 const { STEP } = T;
 /** Step a door or gate completes -> the step after it. The door is the one the step's arrow marks. */
@@ -154,11 +155,14 @@ function openBank(player, event) {
 }
 
 function pollBooth(player, event) {
-  event.handled = true; // never the mainland booths' poll window
+  event.handled = true; // the poll window comes after the boxes, not on the click
   if (T.progress(player) < STEP.POLL_BOOTH) return;
   const { pollBooth: lines, pollBoothItem } = T.data.messages;
   T.showBoxes(player, [{ text: lines[0] }, { text: lines[1] }, { item: pollBoothItem, text: lines[2] }],
-    () => T.advance(player, STEP.BANK_DOOR));
+    () => {
+      T.advance(player, STEP.BANK_DOOR);
+      openPollWindow(core, player);
+    });
 }
 
 function onObject(event) {

@@ -74,8 +74,11 @@ function openedWindow() {
     ["sendVarbit", POLL_ACCESS_LOCATION, 1],
     ["sendSubInterface", FLOATER, BALLOT, 1],
     ["sendClientScript", 8324],
-    ["sendClientScript", 8325, new Date().getUTCFullYear(), 0, [], [], [], []],
   ];
+}
+
+function builtHistory() {
+  return [["sendClientScript", 8325, new Date().getUTCFullYear(), 0, [], [], [], []]];
 }
 
 test("every colour of booth, in both its forms, opens the poll window on an empty history", (t) => {
@@ -85,7 +88,9 @@ test("every colour of booth, in both its forms, opens the poll window on an empt
       player.getPacketSender().sendVarbit(POLL_PLAYER_SHOULD_VOTE, shouldVote);
       sent.length = 0;
       assert.equal(use(player, { id, x: 3092, y: 3488, z: 0 }), true, `booth ${id}, varbit ${shouldVote}`);
-      assert.deepEqual(sent, openedWindow(), `booth ${id}, varbit ${shouldVote}`);
+      assert.deepEqual(sent.splice(0), openedWindow(), `booth ${id}, varbit ${shouldVote}`);
+      core.TaskManager.process();
+      assert.deepEqual(sent, builtHistory(), "the history a tick later");
     }
   }
 });
@@ -106,15 +111,36 @@ test("the window's Close button closes it, and the booth opens it again", async 
   assert.equal(isOpen(), true);
 });
 
-test("Tutorial Island's booth never opens the poll window, before its step or at it", (t) => {
-  const step = require("../plugins/areas/data/tutorial-island.json");
-  assert.equal(step.objects.pollBooth, TUTORIAL_BOOTH.id);
-  for (const progress of [1, 520]) {
-    const { player, sent } = createPlayer(t, 3119, 3120);
-    player.setAttribute("tutorial-island:progress", progress);
+test("a window closed before its history comes gets none", async (t) => {
+  const { player, sent } = createPlayer(t);
+  use(player, { id: 8720, x: 3092, y: 3488, z: 0 });
+  player.getPacketSender().closeSubInterface(FLOATER);
+  core.TaskManager.process();
+  assert.ok(!sent.some(([name, script]) => name === "sendClientScript" && script === 8325));
+});
+
+test("Tutorial Island's booth does nothing before its step, then opens the window after its three boxes, each time", (t) => {
+  const { objects } = require("../plugins/areas/data/tutorial-island.json");
+  assert.equal(objects.pollBooth, TUTORIAL_BOOTH.id);
+  const { player, sent } = createPlayer(t, 3119, 3120);
+  const opened = () => sent.filter(([name, id]) => (name === "sendSubInterface" && id === FLOATER)
+    || (name === "sendVarbit" && id === POLL_ACCESS_LOCATION) || (name === "sendClientScript" && [8324, 8325].includes(id)));
+  player.setAttribute("tutorial-island:progress", 1);
+  assert.equal(use(player, TUTORIAL_BOOTH), true, "the island answers");
+  assert.equal(player.getDialogueManager().isActive(), false);
+  assert.deepEqual(opened(), []);
+  player.setAttribute("tutorial-island:progress", 520);
+  for (const visit of ["first", "second"]) {
     sent.length = 0;
-    assert.equal(use(player, TUTORIAL_BOOTH), true, `the island answers at progress ${progress}`);
-    assert.ok(!sent.some(([name, , group]) => name === "sendSubInterface" && group === BALLOT), `progress ${progress}`);
-    assert.ok(!sent.some(([name, id]) => name === "sendVarbit" && id === POLL_ACCESS_LOCATION), `progress ${progress}`);
+    assert.equal(use(player, TUTORIAL_BOOTH), true);
+    for (let box = 0; box < 3; box++) {
+      assert.equal(player.getDialogueManager().isActive(), true, `${visit} visit, box ${box + 1}`);
+      assert.deepEqual(opened(), [], `${visit} visit: not before the last box is continued`);
+      player.getDialogueManager().advance();
+    }
+    assert.equal(player.getAttribute("tutorial-island:progress"), 525);
+    assert.deepEqual(opened(), openedWindow(), `${visit} visit`);
+    assert.equal(player.getPacketSender().isSubInterfaceOpen(BALLOT), true);
+    player.getPacketSender().closeSubInterface(FLOATER);
   }
 });

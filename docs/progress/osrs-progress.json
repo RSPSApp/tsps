@@ -20038,7 +20038,7 @@
               "loc:6911",
               "loc:6916"
             ],
-            "verifiedCommit": "79defcc94eaebabd6478ebe9072247ed272e38aa",
+            "verifiedCommit": "ab109ec6a9b54581dcd5ea8897d019bf93761a12",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22768,7 +22768,7 @@
               "loc:2258",
               "loc:2235"
             ],
-            "verifiedCommit": "79defcc94eaebabd6478ebe9072247ed272e38aa",
+            "verifiedCommit": "ab109ec6a9b54581dcd5ea8897d019bf93761a12",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(current HP / 10) (74 HP: 7 each; c01f812a at 64/73 HP: 6 each, at 59/73 HP: 5 each).",
@@ -24373,7 +24373,7 @@
               "npc:5784",
               "seq:2046"
             ],
-            "verifiedCommit": "889e6e7c88f1fc6b2f9626d859be3e423c558086",
+            "verifiedCommit": "ab109ec6a9b54581dcd5ea8897d019bf93761a12",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Weekly login reminders: Wiki Juna and Tears of Guthix Changes (23 June 2016) say players speak to Juna to enable reminders, but rev 243 normal-world recordings (609f0313 t0, 133b499a t18, d6035f9f t0, 303ae327 t21) show reminders enabled by default."
@@ -24558,8 +24558,8 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: using the lantern beyond 8 tiles walks until within 8 tiles (live runs until within 10 tiles in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, then refuses in place at 9-10 tiles in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848), and Juna never wakes or sleeps.",
-                  "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not.",
+                  "On main: using the lantern beyond 8 tiles walks until within 8 tiles (live runs until within 10 tiles in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, then refuses in place at 9-10 tiles in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848).",
+                  "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not. The 4 on main is our choice.",
                   "The northbound crossing, Attract after the quest, the refusals for missing tools, levels or space, and a logout mid-crossing have no public recording."
                 ]
               },
@@ -24608,7 +24608,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the weekly visit runs in a private copy of the cave instead of a shared cave, and weekly login reminders start switched off.",
                   "The quest journal's text was not opened in any public recording.",
                   "The weekly game itself is tracked under Minigames."
                 ]

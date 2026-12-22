@@ -179,16 +179,18 @@ function randomInt(random, min, max) {
   return min + Math.floor(random() * (max - min + 1));
 }
 
-/** The lowest tier of a full crystal set worn: 0 none (or not a full set), 1-3 basic-perfected. */
+/**
+ * The armour tier for damage: the sum of the tiers worn (basic 1, attuned 2, perfected 3) over three
+ * pieces. Wiki, The Gauntlet: two perfected pieces or one of each tier (6) equal a full attuned set; only the
+ * sums 0, 3, 6 and 9 are documented, the others round down.
+ */
 function armourTier(player, mode) {
   const items = Items.itemsFor(mode);
-  let tier = 3;
+  let sum = 0;
   for (const piece of ["helm", "body", "legs"]) {
-    const worn = items[piece].findIndex((id) => player.getEquipment().contains(id));
-    if (worn < 0) return 0;
-    tier = Math.min(tier, worn + 1);
+    sum += items[piece].findIndex((id) => player.getEquipment().contains(id)) + 1;
   }
-  return tier;
+  return Math.floor(sum / 3);
 }
 
 function protects(player, style) {

@@ -142,11 +142,15 @@ function lightOnObject(event) {
   applyLight(player, event.item, lights.get(core.ItemIdentifiers.UNLIT_TORCH));
 }
 
-/** "Extinguish" on the lit mining helmet (5013): the unlit one (5014), on the same instance. */
+/**
+ * "Extinguish" on the lit mining helmet (5013): the unlit one (5014), on the same instance, and a spam (filterable)
+ * line with no sound (rsprox 910365 ticks 17001, 17121, 17133 and 17144).
+ */
 function extinguishHelmet({ player, item }) {
   if (item?.getId() !== core.ItemIdentifiers.MINING_HELMET) return false;
   item.setId(core.ItemIdentifiers.MINING_HELMET_2);
   player.getInventory().refreshItems();
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the helmet.");
   return true;
 }
 

@@ -15,7 +15,8 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   /** Elvarg/Ned cache variants absent from NpcIdentifiers (xrsps ids). */
   const ELVARG_LEGACY_NPC_ID = 816;
-  const NED_LEGACY_NPC_IDS = [818, 5865];
+  const NED_ON_SHIP = 818;
+  const NED_LEGACY_NPC_IDS = [NED_ON_SHIP, 5865];
 
   const ELVARG_NPC_IDS = new Set([
     ELVARG_LEGACY_NPC_ID,
@@ -187,6 +188,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const PRINCE_STAGE_WIG = 20;
   const PRINCE_STAGE_SAVED = 100;
   const PRINCE_WIG_ITEMS = [ItemIdentifiers.WIG, ItemIdentifiers.WIG_2];
+  const DEPARTURE = "the-dragon-of-crandor-talking-to-ned-on-the-lady-lumbridge";
   const VOYAGE = "the-dragon-of-crandor-sailing-to-crandor";
   const NED_SCENE_ID = 824, JENKINS_SCENE_ID = 826;
   const FIRE_SMALL = 25156, FIRE_LARGE = 25155, FIREBALL = 1155, FIRE_IMPACT_GRAPHIC = 1154;
@@ -201,6 +203,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const GUILDMASTER_MAP_QUESTION = "Where can I find a map to Crandor?";
   const GUILDMASTER_RETELL = "What's so special about this dragon?";
   const MAP_PIECE_QUESTIONS = ["Where is Melzar's map piece?", "Where is Thalzar's map piece?", "Where is Lozar's map piece?"];
+  const MAP_ASSEMBLY = { variant: "an-old-crandorian-ship-joining-the-maps-together", step: "9JkLO-" };
   /** "Study" on each map piece (rev242 capture ticks 2942-2948): its transcript line, in an item box showing it. */
   const MAP_STUDY = [
     { item: ITEM.mapMelzar, variant: "melzar-s-map-piece-studying-melzar-s-map-part", step: "wjI3Hx" },
@@ -222,6 +225,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const ORACLE_LID_STEPS = new Set(["kMeD2O", "a4P9BG", "BHT54J", MAP_CHESTS.oracle.lidLast]);
   const CRASH_LANDING = { x: 2849, y: 3238 };
   const CLIMB_WALL_SOUND = 2453;
+  const SHIP_REPAIR_SOUND = 938;
   const HEAD_CUT_SOUND = 3744, HEAD_OFF_SOUND = 3745, SILENCE_TRACK = 147;
   const HEAD_CUT_WALK_TICKS = 3, HEAD_CUT_WALK_MAX_TILES = 10;
   /** The lair's west edge (east of the low wall) and Elvarg's footprint (cache size 4). */
@@ -495,9 +499,25 @@ module.exports = function registerDragonSlayerQuest(api) {
         quest.setStage(player, STAGE_CRANDOR); syncState({player});
         player.getMovementQueue().setBlockMovement(true); player.setUntargetable(true); player.performAnimation(new Animation(4191));
         camera(player, null, [2854, 3241, 300], [2849, 3238, 200]); fade(player, false);
-        StatementDialogue.send(player, "You are knocked unconscious and later awake on an ash-strewn<br>beach.", false);
-        const token = {}; actions.set(player, token);
-        later(token, 5, () => { if (actions.get(player) !== token) return; actions.delete(player); player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false); player.getPacketSender().sendCameraUnlock(false).sendCameraReset().sendInterfaceRemoval().closeSubInterface(SCENE_OVERLAY_UID).sendSong(170); });
+        // Rev 243, 31ae2e18 at 12806–12810: the beach box accepts Continue, unlike CRASH.
+        const manager = player.getDialogueManager();
+        const wake = new StatementDialogue(0, "You are knocked unconscious and later awake on an ash-strewn<br>beach.");
+        const token = {};
+        actions.set(player, token);
+        function release() {
+          if (actions.get(player) !== token) return;
+          actions.delete(player);
+          player.getMovementQueue().setBlockMovement(false);
+          player.setUntargetable(false);
+          const sender = player.getPacketSender();
+          sender.sendCameraUnlock(false).sendCameraReset();
+          if (manager.getCurrent() === wake || manager.getCurrent() === done) sender.sendInterfaceRemoval();
+          sender.closeSubInterface(SCENE_OVERLAY_UID).sendSong(170);
+        }
+        const done = new ActionDialogue(1, { execute: release });
+        manager.startDialogues(new DialogueChainBuilder().add(wake).add(done));
+        // Keep the existing safety release if the player never continues or the box is interrupted.
+        later(token, 5, release);
       });
     }
   }
@@ -518,6 +538,25 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
   }
+  // Rev 243 ad3d17b3, ticks 20035–20099. Match the transcript by opening words,
+  // so a skipped line cannot shift the next speaker's expression.
+  const VOYAGE_LINES = [
+    // Prefix, chathead sequence, optional start of the second line.
+    ["Ah, it's good to feel", 568, "again!"],
+    ["And this is a mighty", 589, "she handles"],
+    ["How much longer until", 554],
+    ["Not long now!", 568, "see Crandor"],
+    ["Looks like there's a storm", 611, "won't be able"],
+    ["Oh, well. The weather", 610],
+    ["Did you see that?", 571],
+    ["See what?", 554],
+    ["I thought I saw", 588],
+    ["It's the dragon!", 596],
+    ["We're going to sink!", 596],
+    ["Look! Land ahead!", 571],
+    ["We're going to crash!", 596],
+  ];
+
   function handleLine(request) {
     const {player, npcId} = request, text = String(request.text);
     if (npcId === GUILDMASTER_NPC_ID && text.startsWith("You'll have to speak to Oziach")) request.before = () => {
@@ -536,6 +575,17 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (npcId === ORACLE_NPC_ID && text.startsWith("The map's behind a door below")) request.before = () => {
       setOracleState(player, Math.max(2, oracleState(player))); player.getPacketSender().sendVarbit(1832, 1);
     };
+    // Rev 243 ad3d17b3, ticks 20004–20012. The docked ship uses Ned's base
+    // head even when the click resolves to his transform. The voyage uses 824.
+    if (request.playing?.page === PAGE && request.playing.variant === DEPARTURE) {
+      if (text.startsWith("Ah, it's good to be on board")) {
+        request.speakerId = NED_ON_SHIP;
+        request.expression = 569;
+        request.text = text.replace("matter how", "matter<br>how").replace("better. Are", "better.<br>Are");
+      } else if (text === "Yes, let's go!") {
+        request.expression = 567;
+      }
+    }
     if (NED_NPC_IDS.has(npcId) && text === "Crandor?") request.before = () => { player.setAttribute(ATTR_NED_ASKED, true); player.getPacketSender().sendVarbit(3751, 1); };
     if (NED_NPC_IDS.has(npcId) && text === "Just show me the map and we can get ready to go!") request.before = () => {
       player.setAttribute(NED_KNOWS_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(3752, 1);
@@ -548,6 +598,12 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
     const scene = scenes.get(player);
     if (!(scene instanceof VoyageScene) || npcId !== NED_SCENE_ID) return;
+    const line = VOYAGE_LINES.find(([prefix]) => text.startsWith(prefix));
+    if (line) {
+      const [, expression, secondLine] = line;
+      request.expression = expression;
+      if (secondLine) request.text = text.replace(" " + secondLine, "<br>" + secondLine);
+    }
     if (request.step?.speaker === "Cabin Boy Jenkins") request.speakerId = JENKINS_SCENE_ID;
     else if (request.step?.speaker === "Captain Ned") request.speakerId = NED_SCENE_ID;
     if (text.startsWith("Ah, it's good to feel")) request.before = () => {
@@ -668,7 +724,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       if (stage >= STAGE_NED_READY) {
         return onNedShip(player)
-          ? { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-on-the-lady-lumbridge" }
+          ? { page: PAGE, variant: DEPARTURE }
           : { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-after-giving-him-the-crandor-map" };
       }
       if (stage >= STAGE_OZIACH) {
@@ -816,18 +872,36 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
 
     if (npcId === WORMBRAIN_NPC_ID && stepId === "I8YYjs") {
-      if (hasItem(player, ITEM.coins, 10000) && !ownsMapPiece(player, ITEM.mapWormbrain)) {
-        const inventory = player.getInventory();
-        if (inventory.isFull() && inventory.getAmount(ITEM.coins) > 10000) {
-          player.sendMessage("You need a free inventory slot for the map piece."); event.handled = true; event.end = true; return;
-        }
-        inventory.deleteNumber(ITEM.coins, 10000);
-        if (!giveItem(player, ITEM.mapWormbrain)) { inventory.adds(ITEM.coins, 10000); event.handled = true; event.end = true; }
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19583: payment and map arrive
+      // with objectbox 193. Continue at t19586 leads to Wormbrain's thanks.
+      const inventory = player.getInventory();
+      const coins = inventory.getAmount(ITEM.coins);
+      if (coins < 10000 || ownsMapPiece(player, ITEM.mapWormbrain)) {
+        event.end = true;
+        return;
       }
-      return; // leave the transcript's own message to play
+      if (inventory.isFull() && coins > 10000) {
+        player.sendMessage("You need a free inventory slot for the map piece.");
+        event.end = true;
+        return;
+      }
+      inventory.deleteNumber(ITEM.coins, 10000);
+      if (!giveItem(player, ITEM.mapWormbrain)) {
+        inventory.adds(ITEM.coins, 10000);
+        event.end = true;
+        return;
+      }
+      event.box = { items: [ITEM.mapWormbrain] };
+      return;
     }
 
     if (handleMapChestStep(event)) return;
+    if (stepId === MAP_ASSEMBLY.step) {
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19594: the completed map in objectbox 193.
+      event.text = event.text.replace("map that shows", "map<br>that shows");
+      event.box = { items: [ITEM.crandorMap] };
+      return;
+    }
     const studied = MAP_STUDY.find(piece => piece.step === stepId);
     if (studied) { event.box = { items: [studied.item] }; return; }
 
@@ -890,9 +964,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (hasAllMapPieces(player)) {
       for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
       player.getInventory().adds(ITEM.crandorMap, 1);
-      player.sendMessage(
-        "You put the three pieces together and assemble a map that shows the route through the reefs to Crandor."
-      );
+      startTranscript(api, player, 0, PAGE, MAP_ASSEMBLY.variant);
     } else {
       player.sendMessage("You still need one more piece of map.");
     }
@@ -1238,6 +1310,15 @@ module.exports = function registerDragonSlayerQuest(api) {
     const { player, stepId } = event;
     if (ORACLE_LID_STEPS.has(stepId)) {
       event.box = { statement: true };
+      // Rev 243, 9105ee12 at 2915–2924. Box 229 has explicit breaks, history uses spaces.
+      if (stepId === "a4P9BG") {
+        event.text = event.text.replace("beg of you", "beg<br>of you").replace("piece, but", "piece,<br>but");
+      } else if (stepId === "BHT54J") {
+        event.text = event.text.replace("home, devoured", "home,<br>devoured")
+          .replace("But revenge", "But<br>revenge").replace("risk bringing", "risk<br>bringing");
+      } else if (stepId === MAP_CHESTS.oracle.lidLast) {
+        event.text = event.text.replace("this: if", "this:<br>if").replace("than my land", "than<br>my land");
+      }
       if (stepId === MAP_CHESTS.oracle.lidLast) event.after = () => {
         const object = chestInUse.get(player); chestInUse.delete(player);
         if (object) openChest(player, object, LOC.oracleChestOpen);
@@ -1689,7 +1770,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!hasItem(player, ITEM.hammer)) { player.sendMessage("You need a hammer to attach the plank with."); return; }
     if (actions.has(player)) return;
     const token = {}; actions.set(player, token);
+    // Rev 243 ad3d17b3, ticks 19697, 19702 and 19708. The message follows two ticks later.
     player.performAnimation(new Animation(3676));
+    player.getPacketSender().sendSoundEffect(SHIP_REPAIR_SOUND, 1, 0);
     player.getMovementQueue().reset().setBlockMovement(true);
     later(token, 2, () => {
       if (actions.get(player) !== token) return;
@@ -1700,8 +1783,8 @@ module.exports = function registerDragonSlayerQuest(api) {
       const next = stage === STAGE_BOUGHT_SHIP ? STAGE_REPAIR_1 : stage === STAGE_REPAIR_1 ? STAGE_REPAIR_2 : STAGE_REPAIR_3;
       quest.setStage(player, next); syncState({player});
       const text = next === STAGE_REPAIR_3
-        ? "You nail a final plank over the hole. You have successfully patched the hole in the ship."
-        : `You nail a plank over the hole, but you still need ${next === STAGE_REPAIR_1 ? "more planks" : "one more plank"} to close the hole completely.`;
+        ? "You nail a final plank over the hole. You have successfully patched<br>the hole in the ship."
+        : `You nail a plank over the hole, but you still need ${next === STAGE_REPAIR_1 ? "more planks" : "one more plank"} to<br>close the hole completely.`;
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
     });
   }

@@ -229,14 +229,18 @@ function blockTeleports(event) {
 /**
  * A player saved inside a maze (the server stopped mid-run) comes back to the lobby, empty-handed.
  * Only the run's own saved attribute counts: every copied instance (the Gauntlet's, the Mad
- * Angel's cathedral, ...) lives in the same tile range, so a position there says nothing.
+ * Angel's cathedral, ...) lives in the same tile range, so a position there says nothing. A player
+ * who has left that range and the lobby since stays where they are; the run's kit goes either way.
  */
 function recoverOnLogin({ player }) {
   Run.sendCompletionVarp(player);
-  if (require("./Equipment.Gauntlet").recover(player)) return;
+  const { recover } = require("./Equipment.Gauntlet");
+  const inside = Shared.whereRunsAre(player.getLocation());
+  if (recover(player, { login: true, move: inside })) return;
   if (!player.getAttribute(Run.ATTR_RUN) || Run.runOf(player)) return;
   player.setAttribute(Run.ATTR_RUN, null);
-  Shared.clearItems(player);
+  Shared.takeKit(player);
+  if (!inside) return;
   player.moveTo(Shared.loc(Shared.LOBBY));
   player.sendMessage("Your Gauntlet run is no longer available. You have been returned to the lobby.");
 }

@@ -516,11 +516,12 @@ function joinable() {
 
 /** A player saved mid-game (the server stopped) is back at the entrance, without the game's items. */
 function recoverOnLogin({ player }) {
-  if (!player.getAttribute(Common.data.attributes.return) || gameOf(player)) return;
+  const away = Common.api.displacedAttribute(player, Common.data.attributes.return);
+  if (!(away || player.getAttribute(Common.data.attributes.return)) || gameOf(player)) return;
   player.setAttribute(Common.data.attributes.return, null);
   player.setAttribute("volcanic-mine:vessel", true); // Not saved; everyone who went down was given one.
   removeGameItems(player);
-  player.moveTo(Common.toLocation(Common.data.tiles.out));
+  if (!away) player.moveTo(Common.toLocation(Common.data.tiles.out));
 }
 
 function attachGame(api) {

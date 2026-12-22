@@ -267,7 +267,7 @@ function onLeave(handler) {
 
 function attach(api) {
   Common.bind(api);
-  api.persistAttribute(INSIDE_ATTRIBUTE);
+  api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(login);
   api.onItemDropPolicy(dropItem);
   api.onCustomEvent("deaths-office:enter", enterRequest);

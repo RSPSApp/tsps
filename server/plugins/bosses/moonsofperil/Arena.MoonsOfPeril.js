@@ -258,7 +258,7 @@ function graveOutside(request) {
 
 function attachArena(api) {
   api.persistAttribute(Common.DEAD_ATTRIBUTE, 0);
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(Common.NO_WARNING_ATTRIBUTE, false);
   for (const moon of Common.MOONS) {
     const area = new (areaClass(moon))();

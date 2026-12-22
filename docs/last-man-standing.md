@@ -118,7 +118,8 @@ The player's own inventory, equipment, combat levels, spellbook, special and run
 in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (an autosave, a crash
 or a restart) holds the player's own character, standing in the lobby (`Snapshot.LastManStanding.js`), so it
 does not depend on the plugin being on at the next login. Older mid-game saves still hold the stash, which is
-restored at login.
+restored at login, together with whatever else the player carries that isn't one of the game's items. What doesn't fit
+lies at their feet, and only a player still in the lobby or on a copied island is put in the lobby.
 
 ## The game's items
 

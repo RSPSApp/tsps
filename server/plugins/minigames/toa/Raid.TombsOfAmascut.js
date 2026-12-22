@@ -143,7 +143,9 @@ function loggedIn(event) {
   Raid.tombsDeaths.delete(player);
   const noted = player.getAttribute(Raid.ATTR_LOGOUT);
   const raid = Raid.absentees.get(player.getUsername());
-  if (raid && raid.rejoin(player)) return;
+  // Somewhere else than they left the raid: they are no longer in it, and stay where they are.
+  const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
+  if (raid && !away && raid.rejoin(player)) return;
   if (raid) Raid.absentees.delete(player.getUsername());
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
@@ -423,7 +425,7 @@ function ghostsCantEquip(event) {
 module.exports = function registerTombsRaid(api) {
   module.exports.followParty = followParty;
   Shared.bind(api);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   api.onPlayerLogin(loggedIn);
   api.onCustomEvent("combat-special:cost", specialCost);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);

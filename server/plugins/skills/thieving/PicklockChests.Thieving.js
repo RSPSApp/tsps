@@ -345,7 +345,9 @@ function hasLockpick(player) {
 
 function outcomeFor(player, kind) {
   const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
-  if (random() < successChance(kind, level, hasLockpick(player))) return "unlock";
+  const picked = { player, success: random() < successChance(kind, level, hasLockpick(player)) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (picked.success) return "unlock";
   return random() < teleportChance(kind, level) ? "teleport" : "fail";
 }
 

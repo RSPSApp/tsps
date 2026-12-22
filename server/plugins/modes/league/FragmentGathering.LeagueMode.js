@@ -3,7 +3,8 @@
  * Personal Banker sets (data/league-shattered.json `gatheringEffects`; Wiki /Fragments). Each
  * fragment works with the number its equipped level gives in the cache (Fragments.equippedValue),
  * each set with its tier (Fragments.setTier). They hear the gathering skills' own events:
- * `storage:gather` and `storage:room` (Mining, Woodcutting, Fishing), `farming:pick` and
+ * `storage:gather` and `storage:room` (Mining, Woodcutting, Fishing), `league:minigame-gather`
+ * (Tempoross and aerial fishing), `farming:pick` and
  * `farming:plant-rules`, `mining:deplete-rock`, `woodcutting:nest-chance` / `nest-drop`,
  * `fishing:success`, `hunter:rewards` and `treasure-trails:vessel-chance`.
  */
@@ -244,6 +245,8 @@ function chinchompas(request) {
 
 module.exports = function attach(api) {
   api.onCustomEvent("storage:gather", gather);
+  // Minigame fishing (Tempoross, aerial), which no other storage listener hears.
+  api.onCustomEvent("league:minigame-gather", gather);
   api.onCustomEvent("storage:room", room);
   api.onCustomEvent("farming:pick", pick);
   api.onCustomEvent("farming:plant-rules", planting);

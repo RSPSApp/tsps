@@ -243,11 +243,18 @@ function landRaw(player, harpoon) {
   return ITEM.RAW;
 }
 
+/** The fish to the pack, unless a league fragment or set took it (`league:minigame-gather`). */
+function keep(player, itemId, xp) {
+  const request = { player, itemId, amount: 1, stored: 0, skill: Shared.core().Skill.FISHING, xp };
+  Shared.api().emitCustomEvent("league:minigame-gather", request);
+  if (request.stored < 1) player.getInventory().adds(itemId, 1);
+}
+
 function catchFish(player, fight, harpoon, special) {
   const inventory = player.getInventory();
   const crystallised = harpoon.tier === "crystal" && Math.random() < DATA.catch.crystallisedChance;
   const landed = crystallised ? ITEM.CRYSTALLISED : landRaw(player, harpoon);
-  inventory.adds(landed, 1);
+  keep(player, landed, Shared.xpBase(player) / 100);
   Shared.spam(player, "You catch a harpoonfish!");
   // tracking_fish_caught: +1 a harpoonfish, then +1 after the extra's line (241/1001563 l.3743-3745,
   // 242/1001799 l.5048-5050).
@@ -259,7 +266,7 @@ function catchFish(player, fight, harpoon, special) {
   useCharge(player, harpoon);
   const extra = special && inventory.getFreeSlots() > 0 && Math.random() < DATA.catch.bonusChance;
   if (extra) {
-    inventory.adds(landRaw(player, harpoon), 1);
+    keep(player, landRaw(player, harpoon), 0);
     Shared.spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
     Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
     fight.addPoints(player, DATA.points.fish);

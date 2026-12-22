@@ -453,3 +453,12 @@ test("Message In A Bottle: clue vessels x3 at level 1; Catch Of The Day rolls th
   const ferret = emit("hunter:rewards", { player: hunter.owner, kind: "box", npcId: core.NpcIdentifiers.FERRET, rewards: [[I.FERRET, 1]], xp: 115 });
   assert.equal(ferret.xp, 115, "not a chinchompa");
 });
+
+test("Greedy Gatherer answers minigame catches too (Tempoross, aerial fishing)", () => {
+  const player = shattered("minigamer");
+  equip(player, F.messageInABottle, F.justDruid);
+  Math.random = () => 0.99;
+  const request = emit("league:minigame-gather", { player, itemId: I.RAW_SHARK, amount: 1, stored: 0, skill: core.Skill.FISHING, xp: 10 });
+  assert.equal(request.stored, 1);
+  assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
+});

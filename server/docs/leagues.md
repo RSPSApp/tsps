@@ -639,7 +639,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   bonuses, as they skip every magic max hit modifier.
 - **Gathering effects** (`league/FragmentGathering.LeagueMode.js`, data `gatheringEffects`): the
   harvesting fragments, Message In A Bottle, Greedy Gatherer and Personal Banker, through the
-  skills' own events. Chef's Catch cooks a caught fish (`cooking:cooked`), Molten Miner smelts an
+  skills' own events (Tempoross and aerial fishing by `league:minigame-gather`). Chef's Catch cooks a caught fish (`cooking:cooked`), Molten Miner smelts an
   ore into the bar whose main ore it is (`smithing:bar-for-ore`; coal makes nothing) and Slash &
   Burn burns a log (`firemaking:log-xp`), each with that skill's XP whatever its level. Greedy
   Gatherer brings two or three of each Mining, Woodcutting, Fishing and Farming resource with the

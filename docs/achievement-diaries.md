@@ -117,6 +117,21 @@ Script 56 reads started and complete; script 2200 reads count, the total and rew
 - **Upgrading:** a lower tier's item the player owns is turned into the new tier's item in the inventory or worn slot, and only the lamp is added. A copy in the bank is removed and the new item goes in the inventory with the lamp. Recordings 102, 1843, 1844, 1850 and 1857 (rev 227) show the bank case; 787 (rev 234) shows the carried case.
 - **Reclaiming:** the transcript's "<NPC> gives you another …" line hands back the highest claimed tier's item only while the player owns none of it in the inventory, worn or bank. Otherwise the NPC says "You don't need another … right now."
 
+## Areas that ask for a diary
+
+- **Shilo Village's underground gem mine** (Medium Karamja): the ladder at 2825,2998 shows once the tier's reward is
+  claimed. The cache binds it to `atjun_med_reward` (varbit 3598), which live sets as the reward is handed over (rsprox
+  787 tick 1527, 1858 tick 21354), so finishing the tasks alone doesn't show it. The climb is rsprox 3030's, see
+  [loc-teleports.md](loc-teleports.md#gates). The ladder up asks for nothing.
+- **The Temple of Marimbo Dungeon's room with the monkey skull** (hard Western Provinces, completed; the reward need not
+  be claimed, [Wiki](https://oldschool.runescape.wiki/w/Temple_of_Marimbo_Dungeon)): the bamboo door at 2777,9195 lets
+  the player walk through and shuts two ticks later. Leaving asks for nothing. No recording has this door, and the Wiki
+  gives no line for a player without the diary, so these are ours: "You need to complete the hard tier of the Western
+  Provinces achievement diary to use this door." (worded like the Falador shortcut's recorded line), and the open leaf,
+  sound 38 and ticks of Marim's warehouse door (`server/plugins/areas/TempleOfMarimbo.plugin.js`).
+
+Tests: `server/tests/diary-area-entrances.test.cjs`.
+
 ## Fremennik noted drops
 
 From the Wiki ([Dagannoth bones](https://oldschool.runescape.wiki/w/Dagannoth_bones), [Aviansie](https://oldschool.runescape.wiki/w/Aviansie), [Thorodin](https://oldschool.runescape.wiki/w/Thorodin)); no capture covers them. `server/plugins/achievements/diaries/NotedDrops.FremennikDiary.js` marks the rolled drops on `npc-drops:roll`:

@@ -66,9 +66,7 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
   - Flour bin: live plays sound 2584 with each pot and sends both messages as spam lines (3181 ticks 3351, 3419).
     Live sends no loc for the bin (the client resolves it from varbit 5325); this server re-sends the resolved bin
     each time.
-  - Dairy cow: live fills the bucket two ticks after the op, with sound 372 (3179: arrival 11608, milk 11611; a
-    second bucket followed 8 ticks later without a click). This server waits 7 ticks for every bucket (6 with the
-    cowbell amulet) and plays no sound.
+  - Dairy cow: with more empty buckets, live fills another 8 ticks later without a click (90, 3179). Not built.
   - Not a difference: wheat depletion. On a normal world each pick removes the wheat (3181 tick 1627 and the
     next four picks), as `pickables.json` does. 1718 (one wheat picked twice) and rsprox 75 (one wheat picked
     eight times) never removed it; both are Leagues V worlds, so the test lists that as the recording's Leagues

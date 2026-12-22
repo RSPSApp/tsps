@@ -185,7 +185,7 @@ test("the Forester's Arms bartender's meat pie is a whole one for 16 coins", asy
   const PIE = "I'll try the meat pie.";
   const { inv, talk } = actor(t);
   const buy = async () => {
-    const { said } = await talk(BARTENDER, "What do you recommend?", PIE);
+    const { said } = await talk(BARTENDER, "What do you have?", PIE);
     return [said.includes(POOR), inv.getAmount(Items.COINS), inv.getAmount(Items.MEAT_PIE), inv.getAmount(Items.HALF_A_MEAT_PIE)];
   };
   inv.adds(Items.COINS, 15);

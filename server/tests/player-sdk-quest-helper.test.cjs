@@ -38,7 +38,7 @@ test("the client mirror keeps the Quest Helper's catalog, results and errors, an
 
 // The round trip: actions.questHelper's frames go into the real runtime (a stand-in bridge), and what the runtime sends goes
 // back through the real plugin-message codec into the client mirror the reads answer from.
-function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null } = {}) {
+function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, answer = null, varbits = {}, varps = {}, cache = null } = {}) {
   const state = fresh();
   let tick = 0;
   const quest = { key: "cooks_assistant", name: "Cook's Assistant", varpId: 29, getStage: () => 1, isStarted: () => true, isComplete: () => false, varpValue: (s) => s };
@@ -53,6 +53,8 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null } =
     evaluate: async (request) => {
       evaluated.push(request);
       if (bridgeError) throw new Error(bridgeError);
+      const custom = answer?.(request);
+      if (custom) return { protocol: 1, session: request.session, ...custom };
       return { protocol: 1, session: request.session, status: "active", activeStep: { id: "talk", text: [request.questKey === sheep.key ? "Talk to Fred the Farmer." : "Talk to the Cook in Lumbridge Castle."], targets: [{ kind: "npc", id: 4626 }], dialogueChoices: ["What's wrong?"] } };
     },
     close: async () => {},
@@ -65,7 +67,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null } =
     read: {
       tick: () => tick,
       getQuestHelper: () => ({ catalog: state.questHelper?.catalog ?? null, results: state.questHelper?.results ?? [], error: state.questHelper?.error ?? null }),
-      getQuestHelperSnapshot: () => ({ varps: {}, varbits: {}, inventory: [], equipment: [], localPlayer: { index: 1, name: "Bot", x: 3208, y: 3214, plane: 0 }, npcs: [], objects: [], groundItems: [], widgets: [], baseX: 3152, baseY: 3160, plane: 0, tick }),
+      getQuestHelperSnapshot: () => ({ varps: { ...varps }, varbits: { ...varbits }, inventory: [], equipment: [], localPlayer: { index: 1, name: "Bot", x: 3208, y: 3214, plane: 0 }, npcs: [], objects: [], groundItems: [], widgets: [], baseX: 3152, baseY: 3160, plane: 0, tick }),
     },
     // One plugin_message client message per frame, decoded by the server as a client's would be.
     write: { questHelper: (data) => { sent.push(data); void runtime.receive(player, data); } },
@@ -76,7 +78,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null } =
         throw new Error(`Condition not met within ${timeoutTicks} ticks`); // the real waitForCondition's timeout
       },
     },
-  } };
+  }, ...(cache ? { data: { cache } } : {}) };
   // Another run on the same player (a new SDK: each execute_code call, each script run) has a session of its own.
   return { actions: new PlayerActions(sdk), another: () => new PlayerActions(sdk), sent, evaluated, state, runtime, player, tick: () => tick, advance: (n) => { tick += n; } };
 }
@@ -169,4 +171,89 @@ test("a run's first ask watches for the player's panel before sending: a panel e
   assert.equal(r.reason, "panel_open", JSON.stringify(r));
   assert.equal(ctx.sent.length, 0, "nothing sent under the bot's session");
   assert.equal(panel.errors, 0, "the panel's session was left alone");
+});
+
+test("actions.questHelper answers the bridge's loc definition requests from the cache, as the client's panel does, and keeps them", async () => {
+  // Live 2026-12-22, A Ruff Situation: past the stray dog every bot got "Snapshot requires 165 known cache definitions" and stood
+  // still. A client holds its cache; the panel records what the bridge asks for and sends it with every later snapshot.
+  const box = { name: "null", actions: [], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: [...Array(25).fill(62490), 62491, 62490], transformVarbit: 15889, transformVarp: -1 };
+  const shown = { name: "Chewed box", actions: ["Inspect", null, null, null, null], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: null, transformVarbit: -1, transformVarp: -1 };
+  const cache = { locType: (id) => (id === 62489 ? box : id === 62491 ? shown : null), varbitType: () => null };
+  const answer = (request) => request.snapshot.objectDefinitions?.[62489] ? null
+    : { status: "unavailable", activeStep: null, requests: [{ kind: "objectDefinitions", id: 62489 }, { kind: "objectDefinitions", id: 777 }] };
+  const { actions, evaluated } = roundTrip({ answer, varbits: { 15889: 25 }, cache });
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.success, true, JSON.stringify(r));
+  assert.deepEqual(r.step.text, ["Talk to the Cook in Lumbridge Castle."]);
+  assert.equal(evaluated.length, 2, "asked, answered, asked again in one call");
+  const sentBox = evaluated[1].snapshot.objectDefinitions[62489];
+  assert.equal(sentBox.impostor.id, 62491, "the multi-loc this client shows, by its own varbit");
+  assert.equal(sentBox.impostor.name, "Chewed box");
+  assert.deepEqual(sentBox.impostorIds.length, 27);
+  assert.equal(evaluated[1].snapshot.objectDefinitions[777], undefined, "an id the cache does not have is not made up");
+  await actions.questHelper("cooks_assistant");
+  assert.equal(evaluated.length, 3, "the next ask carries them from the start");
+  assert.ok(evaluated[2].snapshot.objectDefinitions[62489]);
+});
+
+test("a multi-loc's variant is read from its varp when its varbit came at login, not as a single packet (review #9190)", async () => {
+  // The chewed box shows 62491 at varbit 15889 = 25. Sent before the script's first read, the value is only in the client's varps.
+  const box = { name: "null", actions: [], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: [...Array(25).fill(62490), 62491, 62490], transformVarbit: 15889, transformVarp: -1 };
+  const shown = { name: "Chewed box", actions: ["Inspect", null, null, null, null], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: null, transformVarbit: -1, transformVarp: -1 };
+  const cache = { locType: (id) => (id === 62489 ? box : id === 62491 ? shown : null), varbitType: (id) => (id === 15889 ? { varp: 5742, lsb: 3, msb: 8 } : null) };
+  const answer = (request) => request.snapshot.objectDefinitions?.[62489] ? null
+    : { status: "unavailable", activeStep: null, requests: [{ kind: "objectDefinitions", id: 62489 }] };
+  const { actions, evaluated } = roundTrip({ answer, varps: { 5742: 25 << 3 }, cache });
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.success, true, JSON.stringify(r));
+  assert.equal(evaluated[1].snapshot.objectDefinitions[62489].impostor.id, 62491, "the variant the client shows, from the varp's bits");
+});
+
+test("actions.questHelper without a cache to answer from returns the bridge's answer after one ask", async () => {
+  const answer = () => ({ status: "unavailable", activeStep: null, requests: [{ kind: "objectDefinitions", id: 1 }] });
+  const { actions, evaluated } = roundTrip({ answer });
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(evaluated.length, 1);
+  assert.equal(r.result.status, "unavailable");
+});
+
+test("actions.questHelper answers a varbit the bridge asks for from the client's own varp, as a client reads one", async () => {
+  // Live 2026-12-22, A Ruff Situation's den: "Snapshot requires varbit 15893", a varbit this client was never sent on its own.
+  const cache = { locType: () => null, varbitType: (id) => (id === 15893 ? { varp: 5742, lsb: 7, msb: 8 } : null) };
+  const answer = (request) => request.snapshot.varbits?.[15893] !== undefined ? null
+    : { status: "unavailable", activeStep: null, requests: [{ kind: "varbit", id: 15893 }] };
+  const { actions, evaluated } = roundTrip({ answer, varps: { 5742: (2 << 7) | 25 }, cache });
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.result.status, "active", JSON.stringify(r.result));
+  assert.equal(evaluated.length, 2);
+  assert.equal(evaluated[1].snapshot.varbits[15893], 2, "bits 7-8 of varp 5742");
+  assert.deepEqual(evaluated[1].snapshot.varbitDefinitions[15893], { varp: 5742, lsb: 7, msb: 8 });
+});
+
+test("actions.questHelper walks a chain of asks in one call: one varbit a round, then the definitions (A Ruff Situation's den: 15893, 15891, 15890, then 168 locs)", async () => {
+  const chain = [15893, 15891, 15890, 15892, 15894, 15895];
+  const cache = { locType: (id) => (id === 7 ? { name: "Bed", actions: [], transforms: null, transformVarbit: -1, transformVarp: -1 } : null), varbitType: (id) => (chain.includes(id) ? { varp: 5742, lsb: 0, msb: 0 } : null) };
+  const answer = (request) => {
+    const missing = chain.find((id) => request.snapshot.varbits?.[id] === undefined);
+    if (missing !== undefined) return { status: "unavailable", activeStep: null, requests: [{ kind: "varbit", id: missing }] };
+    return request.snapshot.objectDefinitions?.[7] ? null : { status: "unavailable", activeStep: null, requests: [{ kind: "objectDefinitions", id: 7 }] };
+  };
+  const { actions, evaluated } = roundTrip({ answer, cache });
+  const r = await actions.questHelper("cooks_assistant", { timeoutTicks: 200 });
+  assert.equal(r.result.status, "active", JSON.stringify(r.result));
+  assert.equal(evaluated.length, chain.length + 2);
+});
+
+test("a multi-loc's variant follows its varp when the whole varp was sent after the varbit, as the client reads it (review #9190)", async () => {
+  // The client folds a varbit packet into its varp, and a later varp packet overwrites both: the varp holds the newest value. Here the
+  // varbit was sent as 25, then varp 5742 as 3 << 3: the client reads varbit 15889 as 3, so the box shows its default variant.
+  const box = { name: "null", actions: [], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: [...Array(25).fill(62490), 62491, 62490], transformVarbit: 15889, transformVarp: -1 };
+  const plain = (name) => ({ name, actions: [], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: null, transformVarbit: -1, transformVarp: -1 });
+  const cache = { locType: (id) => (id === 62489 ? box : id === 62490 ? plain("null") : id === 62491 ? plain("Chewed box") : null), varbitType: (id) => (id === 15889 ? { varp: 5742, lsb: 3, msb: 8 } : null) };
+  const answer = (request) => request.snapshot.objectDefinitions?.[62489] ? null
+    : { status: "unavailable", activeStep: null, requests: [{ kind: "objectDefinitions", id: 62489 }] };
+  const { actions, evaluated } = roundTrip({ answer, varbits: { 15889: 25 }, varps: { 5742: 3 << 3 }, cache });
+  const r = await actions.questHelper("cooks_assistant");
+  assert.equal(r.success, true, JSON.stringify(r));
+  assert.equal(evaluated[1].snapshot.objectDefinitions[62489].impostor.id, 62490, "the varp's newer value, not the older varbit packet");
 });

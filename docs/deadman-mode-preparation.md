@@ -203,7 +203,7 @@ Iteration: permanent Deadman (world 345).
 
 ## Charms: clue scrolls (`deadman/Clues.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). Wiki: Accumulation charm (clue scroll drop rates tripled: kill tertiary rolls, impling jars, clue geodes, nests and bottles) and Stockpiling charm (clue drops become stackable scroll boxes past the clue cap).
+Iteration: permanent Deadman (world 345). Wiki: Accumulation charm (clue scroll drop rates tripled: kill tertiary rolls, impling jars, clue geodes, nests and bottles) and Stockpiling charm (clue drops become stackable scroll boxes past the clue cap; every source that rolls its own clue follows it, raids, minigame rewards and chests included, through `treasuretrails/Award.ClueCapacity.js` or the same shared events).
 
 Not built, so at the normal rate (the choice of sources is ours): pickpocketing, salvaging, the Agility dispenser, thieving chests (Rogues', picklocked, Dorgesh-Kaan, soul), Barrows, the Gauntlet, Doom of Mokhaiotl, raids and the Barbarian Assault gamble. Also not built (Wiki: Stockpiling charm, without the charm): picking a box stack back up reduced by one, and direct sources giving boxes past the cap.
 
@@ -214,3 +214,17 @@ Iteration: permanent Deadman (world 345). Wiki: Accumulation charm. The charm's 
 ## Accumulation: Runecraft (`deadman/Runecraft.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). With the charm held, each altar craft and Ourania's make five times the runes (Wiki: Accumulation charm), through `runecrafting:rune-multiplier`. The raiments' bonus follows the multiplied count; so are Guardians of the Rift's guardian essence, combination runes and chaos cores, for the same experience. Blood essence and extract bonus runes are not multiplied (our choice: the Wiki names neither).
+
+## Iterations (`DeadmanMode:iteration`)
+
+Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit; the others load only what their Wiki page supports (Annihilation: the disabled content, guards and looting bag; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
+
+Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.
+
+**Annihilation's protection and safezones** (Wiki: Deadman: Annihilation, "one hour of PvP protection"; Module:DeadmanAnnihilationSafezones.json): `protectionHours` and `zones` in `data/iterations.json`. Protection: permanent 12 hours, Reborn 15 minutes, the others 1 hour. `data/guarded-zones-annihilation.json` holds the module's own polygons; guards in zones the permanent world lacks use Varrock's (ours). The hour on each new combat bracket is not built.
+
+**Annihilation's closed content** (Wiki: Deadman: Annihilation#Disabled content and restrictions): Pest Control's gangplanks, Temple Trekking's followers, the Arceuus Library customers and pickpocketing inside safezones, keyed in `data/iterations.json` (`closed`, `pickpocketClosedInGuardedZones`). The refusal line for the first three is the minigame one (ours here).
+
+Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.
+
+Using food on a follower or the requested book on a library customer is refused too (`content:closed`), and a refused Hero pickpocket with 80 Thieving still completes the Ardougne diary task (Wiki, 11 February 2026).

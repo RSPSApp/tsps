@@ -99,7 +99,7 @@ When time runs out, you are taken into the boss room.
 - The start room's platform (36062 / 35965): Exit asks first, Quick-exit doesn't.
 - Escape at the barrier, death, or logging out.
 
-Every exit takes everything you carry and returns you to the lobby at (3032, 6127, 1). Dying drops nothing, counts a death and loses what every [item retrieval service](gravestones.md#which-deaths-make-a-grave) holds (Wiki: "a dangerous minigame", in which Ultimate Ironmen "will lose items in instanced banks"); leaving and logging out don't. Teleports are blocked inside. A player saved inside a maze (after a server stop) is returned to the lobby on login.
+Every exit takes everything you carry and returns you to the lobby at (3032, 6127, 1). Dying drops nothing, counts a death and loses what every [item retrieval service](gravestones.md#which-deaths-make-a-grave) holds (Wiki: "a dangerous minigame", in which Ultimate Ironmen "will lose items in instanced banks"); leaving and logging out don't. Teleports are blocked inside. A player saved inside a maze (after a server stop) is returned to the lobby on login. Only the run's own items (`allItemIds`) are taken there: other items the player carries stay theirs, beside the things given back, and what doesn't fit lies at their feet. A player who logs in somewhere else stays there.
 
 **Lobby:**
 - The Gauntlet Portal (36081) at (3229, 6114) in Prifddinas leads down, and the lobby's teleport platform (36082) channels back up to (3228, 6116). Neither fades the screen: the Prifddinas overlay (641) opens with `prif_overlay_portal` (2921), the player moves the next tick, `prif_remove_portal` (2922) runs the tick after that and the overlay closes the tick after it (rsprox 3276, 3285, 911325 down; 227/910289, 910497, 910661 up).

@@ -9,7 +9,10 @@
  */
 const Common = require("./Common.LastManStanding");
 const { createStash, closeWindows, itemsOf, COMBAT_SKILLS } = require("../belongings/Stash.Belongings");
+const { besideInventory } = require("../../interface/WindowItems");
 
+/** Copied maps lie from here eastwards. */
+const FIRST_INSTANCE_X = 8192;
 /** Captured: 0 -> 2 as a player steps into a waiting area, 2 -> 0 as their things come back. */
 const HOLDING = "holding_inventory_location";
 const HOLDING_LMS = 2;
@@ -83,15 +86,28 @@ function restore(player, options) {
   return true;
 }
 
+/** Whether a player stands where the game left them: on a copy of its island, or in the lobby. */
+function whereGamesAre(location) {
+  return location.getX() >= FIRST_INSTANCE_X || Common.inBox(location, Common.data.lobby.bounds);
+}
+
 /**
  * A save made mid-game (a crash, a restart): their belongings come back as they log in, and they
- * are put in the lobby rather than on an arena copy that no longer exists.
+ * are put in the lobby rather than on an arena copy that no longer exists. Whoever has left there since
+ * stays where they are. What they carry that isn't the game's is theirs too.
  */
 function login({ player }) {
   if (stashed(player)) {
-    const [x, y] = Common.pick(Common.data.lobby.afterGame);
-    player.moveTo(new Common.core.Location(x, y, 0));
-    giveBack(player);
+    const { isLent } = require("./Items.LastManStanding");
+    closeWindows(player);
+    const beside = besideInventory(player).map((item) => [item.getId(), item.getAmount(), item.getMeta()]);
+    const own = [...(stashed(player).extra ?? []), ...[...carried(player), ...beside].filter(([id]) => !isLent(id))];
+    held.restore(player); // Before the move, which gives back what is still held.
+    if (whereGamesAre(player.getLocation())) {
+      const [x, y] = Common.pick(Common.data.lobby.afterGame);
+      player.moveTo(new Common.core.Location(x, y, 0));
+    }
+    giveExtra(player, own);
   }
   handOver(player);
 }

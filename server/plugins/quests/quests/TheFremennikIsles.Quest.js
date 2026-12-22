@@ -62,23 +62,22 @@
  *    thresholds); its Check option prints the exact wiki line.
  *  - Thorkel's ore hand-in continues into the King's reward from "Please reward
  *    this [man/woman]": the same boxes take the ore and pay the coins.
- *  - The Ice Troll King (5822) has no spawn in npc-spawns.json: he is spawned
- *    owner-only south of the cave bridge once the player has killed 10 frenzied
- *    trolls, at (2392,10244,1) (the lair tiles across the bridge); the head is
- *    granted on his death rather than cut from a corpse object (21622 is not
- *    placed in this cache).
+ *  - The Ice Troll King (5822) has no spawn in npc-spawns.json: he, his lair's
+ *    copy, his corpse and his head are fremennikisles/King.FremennikIsles.js.
  *  - Bridges keep their broken appearance after Repair (the swap object has no
  *    placement here); clicking Walk-across on a repaired bridge moves the
  *    player over it. Rope spinning enforces Crafting 30 with a
- *    system message. The chest, curing, shield-making and head-taking
- *    steps use short system messages where the wiki transcript has no line.
+ *    system message. The chest, curing and shield-making steps use
+ *    short system messages where the wiki transcript has no line.
  *    The shield Woodcutting level refusal is silent until wording is sourced.
  *  - The weapon/shield "hands free" check follows Cold War: WEAPON_SLOT and
  *    SHIELD_SLOT empty.
  *
- * ponytail: the tax input step and the Troll King corpse are approximated as
- * above; upgrade paths are the real interface/object if those are ever added.
+ * ponytail: the tax input step is approximated as above; the upgrade path is
+ * the real interface if that is ever added.
  */
+const createKingEncounter = require("../fremennikisles/King.FremennikIsles");
+
 module.exports = function registerTheFremennikIslesQuest(api) {
   const {
     Equipment,
@@ -235,10 +234,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ObjectIdentifiers.ROPE_BRIDGE_10, // 21314
     ObjectIdentifiers.ROPE_BRIDGE_11, // 21315
   ]);
-  const CAVE_BRIDGE_IDS = new Set([
-    ObjectIdentifiers.ROPE_BRIDGE_14, // 21318
-    ObjectIdentifiers.ROPE_BRIDGE_15, // 21319
-  ]);
   const EAST_CAVE = ObjectIdentifiers.CAVE_30; // 21584
   const WEST_CAVE = ObjectIdentifiers.CAVE_31; // 21585
   const MIDDLE_CAVE = ObjectIdentifiers.CAVE_32; // 21586
@@ -319,10 +314,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const RELLEKKA_LANDING = new Location(2646, 3712, 0);
   const NEITIZNOT_LANDING = new Location(2314, 3784, 0);
   const CAVE_LANDING = new Location(2394, 10288, 1);
-  // The cave and its lair only exist on plane 1. 2394,10252 is the free tile
-  // under the rope bridge; 2397,10252 was inside the surrounding ice.
-  const LAIR_LANDING = new Location(2394, 10252, 1);
-  const KING_LAIR_TILE = new Location(2392, 10244, 1);
 
   const WRONG_QUIZ1 = new Set([
     "They are ready now.",
@@ -365,6 +356,20 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   ]);
 
   let quest;
+
+  const kingEncounter = createKingEncounter(api, {
+    headId: TROLL_HEAD,
+    isOver: (player) => quest.isComplete(player),
+    killsLeft: (player) => (stageOf(player) >= STAGE_TEN_TROLLS ? 0 : Math.max(1, 10 - trollKills(player))),
+    hasTakenHead: (player) => stageOf(player) >= STAGE_HEAD_TAKEN,
+    ownsHead: (player) => hasItem(player, TROLL_HEAD)
+      || (stageOf(player) >= STAGE_HEAD_TAKEN && headGiven(player))
+      || player.getBanks().some((bank) => (bank?.getAmount(TROLL_HEAD) ?? 0) > 0),
+    onHeadTaken: (player) => {
+      player.setAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
+      if (stageOf(player) < STAGE_HEAD_TAKEN) setStage(player, STAGE_HEAD_TAKEN);
+    },
+  });
 
   // ==========================================================================
   // Small state helpers
@@ -1704,47 +1709,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     });
   }
 
-  function spawnTrollKing(player, z) {
-    const world = api.getWorld?.();
-    if (world?.getNpcs) {
-      for (const npc of world.getNpcs()) {
-        if (npc?.getId?.() === ICE_TROLL_KING && npc.getOwner?.() === player) return npc;
-      }
-    }
-    return api.spawnNpc({
-      id: ICE_TROLL_KING,
-      x: KING_LAIR_TILE.x,
-      y: KING_LAIR_TILE.y,
-      z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-  }
-
-  function crossCaveBridge(event) {
-    const { player } = event;
-    event.handled = true;
-    const z = LAIR_LANDING.z;
-    const stage = stageOf(player);
-    if (stage >= STAGE_HEAD_TAKEN) {
-      player.moveTo(new Location(LAIR_LANDING.x, LAIR_LANDING.y, z));
-      return;
-    }
-    if (stage < STAGE_TEN_TROLLS) {
-      const remaining = Math.max(0, 10 - trollKills(player));
-      player.sendMessage(
-        remaining === 1
-          ? "You have one more troll to kill before you can kill the Troll King."
-          : `You have ${remaining} more trolls to kill before you can kill the Troll King.`
-      );
-      return;
-    }
-    spawnTrollKing(player, z);
-    play(player, ICE_TROLL_KING, "facing-the-trolls-facing-the-ice-troll-king");
-    player.moveTo(new Location(LAIR_LANDING.x, LAIR_LANDING.y, z));
-  }
-
   function spinYakHair(event) {
     const { player } = event;
     if (!hasItem(player, HAIR)) return;
@@ -1813,8 +1777,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       crossRuniteBridge(event);
       return;
     }
-    if (CAVE_BRIDGE_IDS.has(objectId)) {
-      crossCaveBridge(event);
+    if (kingEncounter.useBridge(event) || kingEncounter.decapitate(event)) {
+      event.handled = true;
       return;
     }
     if (objectId === EAST_CAVE) {
@@ -1904,13 +1868,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       }
       return;
     }
-    if (npcId === ICE_TROLL_KING) {
-      if (stageOf(killer) < STAGE_TEN_TROLLS || quest.isComplete(killer)) return;
-      setStage(killer, STAGE_HEAD_TAKEN);
-      killer.setAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
-      killer.getInventory().forceAdd(killer, new Item(TROLL_HEAD, 1));
-      killer.sendMessage("You take the Troll King's head as proof of your victory.");
-    }
+    if (npcId === ICE_TROLL_KING) kingEncounter.defeated(killer, event.npc);
   }
 
   // ==========================================================================
@@ -2097,6 +2055,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onObjectRoute(kingEncounter.route);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("woodcutting:stump-shield", makeNeitiznotShield);
   api.onItemOnNpc(handleItemOnNpc);

@@ -308,6 +308,24 @@ function creationMenuPick(index, amount) {
   };
 }
 
+// The house's furniture menu (poh_furniture_creation): its list is child 2, and a row's click (script 1405) resumes it
+// with the row's one-based place in the list (House.Construction selectFurnitureFromInterface).
+const FURNITURE_MENU_LIST_COMPONENT = 2;
+
+/** Pick row `slot` (1-based) of the open furniture menu, interface `groupId`. */
+function furnitureMenuPick(groupId, slot) {
+  return { type: "dialogue_continue", widgetId: (groupId << 16) | FURNITURE_MENU_LIST_COMPONENT, childIndex: slot };
+}
+
+// The house's room list (poh_add_room): its list is child 4, and a room's click resumes it with the room's type id (the cache's
+// poh_room room_type; House.Construction selectRoomFromInterface).
+const ROOM_MENU_LIST_COMPONENT = 4;
+
+/** Pick room type `roomId` from the open room list, interface `groupId`. */
+function roomMenuPick(groupId, roomId) {
+  return { type: "dialogue_continue", widgetId: (groupId << 16) | ROOM_MENU_LIST_COMPONENT, childIndex: roomId };
+}
+
 /** Pick option `index` (0-based) of the open options dialogue, the way its widget expects. */
 function chooseDialogueOption(core, p, index) {
   const { MultiChatboxPrompt, OptionDialogue } = core;
@@ -467,6 +485,6 @@ module.exports = {
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
   inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
-  chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear,
+  chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
 };

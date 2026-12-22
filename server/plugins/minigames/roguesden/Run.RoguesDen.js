@@ -228,12 +228,13 @@ function left(player, logout) {
 /** A saved mid-run player comes back in the lobby; a fresh login is not in the maze. */
 function recoverOnLogin({ player }) {
   if (runOf(player)) return;
-  if (player.getAttribute(RETURN_ATTRIBUTE)) {
+  const away = Common.api().displacedAttribute(player, RETURN_ATTRIBUTE);
+  if (away || player.getAttribute(RETURN_ATTRIBUTE)) {
     player.setAttribute(RETURN_ATTRIBUTE, false);
     player.setAttribute(IN_MAZE_ATTRIBUTE, false);
     restore(player);
     removeMazeItems(player);
-    teleportLobby(player);
+    if (!away) teleportLobby(player);
   }
 }
 
@@ -247,7 +248,7 @@ function endOnLogout({ player }) {
 
 function attach(api) {
   api.persistAttribute(IN_MAZE_ATTRIBUTE, false);
-  api.persistAttribute(RETURN_ATTRIBUTE, false);
+  api.persistAttribute(RETURN_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(ACCESS_ATTRIBUTE, false);
   api.persistAttribute(LAST_XP_ATTRIBUTE, null);
   api.onPlayerLogin(recoverOnLogin);

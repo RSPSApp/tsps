@@ -178,3 +178,177 @@ test("the Gauntlet: a save during a run holds the player's own things, rested, i
   await settle(f);
   ownThings(f.player);
 });
+
+const STARTED = [3222, 3218, 0];
+const LEFT_OVER = 25;
+
+/** What came along on worlds without the minigame since: coins, a rune scimitar in the hand and `cakes` cakes. */
+function comeBy(save, { cakes = 0 } = {}) {
+  const { Item, ItemIdentifiers, Equipment, Location } = h.core;
+  const free = save.getInventory().map((item, slot) => (item.getId() <= 0 ? slot : -1)).filter((slot) => slot >= 0);
+  save.getInventory()[free.shift()] = new Item(ItemIdentifiers.COINS, 5000);
+  for (let i = 0; i < cakes; i++) save.getInventory()[free.shift()] = new Item(ItemIdentifiers.CAKE, 1);
+  save.getEquipment()[Equipment.WEAPON_SLOT] = new Item(ItemIdentifiers.RUNE_SCIMITAR, 1);
+  save.setPosition(new Location(...STARTED));
+  return save;
+}
+
+const count = (player, id) => amount(player, id) + player.getEquipment().getAmount(id);
+const onFloor = (player, id) => h.core.World.getItems().filter((item) => item.getOwner() === player.getUsername() && item.getItem().getId() === id)
+  .reduce((sum, item) => sum + item.getItem().getAmount(), 0);
+
+function bothOnce(player, isKit) {
+  const { LOBSTER, ABYSSAL_WHIP, COINS, RUNE_SCIMITAR } = h.core.ItemIdentifiers;
+  for (const [id, expected] of [[LOBSTER, 1], [ABYSSAL_WHIP, 1], [COINS, 5000], [RUNE_SCIMITAR, 1]]) assert.equal(count(player, id), expected, `item ${id}`);
+  assert.equal(player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT].getId(), ABYSSAL_WHIP, "worn as before the game");
+  for (const item of [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()]) assert.equal(isKit(item.getId()), false, `${item.getId()} is the game's`);
+}
+
+async function lentGame(t) {
+  const fs = await lmsGame(t);
+  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
+  game.start();
+  h.ticks(fs[0], 3);
+  t.after(() => fs.forEach(({ player }) => { if (lms("Match").gameOf(player) === game) game.forfeit(player); }));
+  return fs[0];
+}
+
+/** An older save, with the player's things put aside under `key` and the game's in their hands. */
+function olderSave(player, ...keys) {
+  const save = saved(player);
+  save.setInventory(player.getInventory().getCopiedItems());
+  save.setEquipment(player.getEquipment().getCopiedItems());
+  for (const key of keys) save.attributes[key] = JSON.parse(JSON.stringify(player.getAttribute(key)));
+  save.setPosition(player.getLocation().clone());
+  return save;
+}
+
+test("Last Man Standing: all that is lent and looted is the game's own", async (t) => {
+  const { isLent } = lms("Items");
+  const { data, objId } = lms("Common");
+  const f = await lentGame(t);
+  const lent = [...f.player.getInventory().getValidItems(), ...f.player.getEquipment().getValidItems()].map((item) => item.getId());
+  assert.ok(lent.length > 20);
+  const loot = Object.values(data.loot).flatMap((table) => Object.values(table).flat()).flat(Infinity).filter((name) => typeof name === "string");
+  for (const id of [...lent, ...loot.map(objId), ...Object.values(data.keys).filter((key) => typeof key === "string").map(objId)]) assert.ok(isLent(id), `item ${id}`);
+  for (const id of [h.core.ItemIdentifiers.COINS, h.core.ItemIdentifiers.RUNE_SCIMITAR, h.core.ItemIdentifiers.LOBSTER]) assert.equal(isLent(id), false);
+});
+
+test("Last Man Standing: a login elsewhere gives back what was put aside beside what they came by since", async (t) => {
+  const f = await lentGame(t);
+  const { isLent } = lms("Items");
+  const older = comeBy(olderSave(f.player, lms("Common").ATTRIBUTES.stash));
+  const back = load(t, older);
+  login(back);
+  h.ticks(back, 3);
+  bothOnce(back.player, isLent);
+  assert.deepEqual(at(back.player), STARTED, "not taken to the lobby");
+  const again = load(t, saved(back.player));
+  login(again);
+  h.ticks(again, 3);
+  bothOnce(again.player, isLent);
+
+  const inside = load(t, olderSave(f.player, lms("Common").ATTRIBUTES.stash));
+  login(inside);
+  ownThings(inside.player);
+  assert.ok(inLmsLobby(inside.player));
+});
+
+test("Last Man Standing: what has no room at that login lies at the player's feet", async (t) => {
+  const f = await lentGame(t);
+  const { CAKE, LOBSTER } = h.core.ItemIdentifiers;
+  const older = olderSave(f.player, lms("Common").ATTRIBUTES.stash);
+  const stash = older.attributes[lms("Common").ATTRIBUTES.stash];
+  stash.inventory = stash.inventory.map(() => [LOBSTER, 1, null]);
+  older.getInventory().fill(new h.core.Item(-1, 0));
+  const back = load(t, comeBy(older, { cakes: LEFT_OVER }));
+  login(back);
+  h.ticks(back, 3);
+  assert.equal(amount(back.player, LOBSTER), 28);
+  assert.equal(amount(back.player, CAKE) + onFloor(back.player, CAKE), LEFT_OVER);
+  assert.equal(onFloor(back.player, h.core.ItemIdentifiers.COINS), 5000);
+});
+
+async function gauntletRun(t) {
+  const f = actor(t, [3036, 6123, 1]);
+  gauntlet("RunState").startRun(f.player);
+  await settle(f);
+  assert.equal(gauntlet("RunState").runOf(f.player)?.stage, "prep");
+  t.after(() => gauntlet("RunState").runOf(f.player)?.end("exit", { fade: false }));
+  return f;
+}
+const isGauntletKit = (id) => gauntlet("Items").allItemIds().has(id);
+
+test("the Gauntlet: a login elsewhere gives back what was put aside beside what they came by since", async (t) => {
+  const { ESCROW_ATTRIBUTE, has } = gauntlet("Equipment");
+  const { ATTR_RUN } = gauntlet("RunState");
+  const f = await gauntletRun(t);
+  const back = load(t, comeBy(olderSave(f.player, ESCROW_ATTRIBUTE, ATTR_RUN)));
+  login(back);
+  bothOnce(load(t, saved(back.player)).player, isGauntletKit); // while the recovery is being written
+  await settle(back);
+  bothOnce(back.player, isGauntletKit);
+  assert.deepEqual(at(back.player), STARTED, "not taken to the lobby");
+  assert.equal(has(back.player), false);
+  const again = load(t, saved(back.player));
+  login(again);
+  await settle(again);
+  bothOnce(again.player, isGauntletKit);
+});
+
+test("the Gauntlet: what has no room at that login lies at the player's feet, once", async (t) => {
+  const { ESCROW_ATTRIBUTE } = gauntlet("Equipment");
+  const { CAKE, LOBSTER, COINS } = h.core.ItemIdentifiers;
+  const f = await gauntletRun(t);
+  const older = olderSave(f.player, ESCROW_ATTRIBUTE);
+  const escrow = older.attributes[ESCROW_ATTRIBUTE];
+  escrow.inventory = escrow.inventory.map(() => ({ id: LOBSTER, amount: 1, meta: null }));
+  older.getInventory().fill(new h.core.Item(-1, 0));
+  const back = load(t, comeBy(older, { cakes: LEFT_OVER }));
+  login(back);
+  await settle(back);
+  assert.equal(amount(back.player, LOBSTER), 28);
+  assert.equal(amount(back.player, CAKE) + onFloor(back.player, CAKE), LEFT_OVER);
+  assert.equal(onFloor(back.player, COINS), 5000);
+  assert.ok(!back.player.getAttribute("inventory:window-items"));
+});
+
+test("the Gauntlet: a recovery that could not be saved is not given a second time", async (t) => {
+  const { ESCROW_ATTRIBUTE, has } = gauntlet("Equipment");
+  const f = await gauntletRun(t);
+  const older = comeBy(olderSave(f.player, ESCROW_ATTRIBUTE));
+  const persistence = h.core.GameConstants.PLAYER_PERSISTENCE;
+  t.mock.method(console, "warn", () => {});
+  const failing = t.mock.method(persistence, "flush", () => Promise.reject(new Error("disk full")));
+  const back = load(t, older);
+  login(back);
+  await settle(back);
+  failing.mock.restore();
+  assert.equal(has(back.player), true);
+  bothOnce(back.player, isGauntletKit);
+  const again = load(t, saved(back.player));
+  login(again);
+  await settle(again);
+  bothOnce(again.player, isGauntletKit);
+  assert.equal(has(again.player), false);
+});
+
+test("the Gauntlet: a run saved without what was put aside takes back its kit and nothing else", async (t) => {
+  const { ATTR_RUN } = gauntlet("RunState");
+  const { COINS, RUNE_SCIMITAR } = h.core.ItemIdentifiers;
+  const f = await gauntletRun(t);
+  for (const [away, where] of [[true, STARTED], [false, GAUNTLET_LOBBY]]) {
+    const older = olderSave(f.player, ATTR_RUN);
+    const inside = older.getPosition().clone();
+    comeBy(older);
+    if (!away) older.setPosition(inside);
+    const back = load(t, older);
+    login(back);
+    h.ticks(back, 3);
+    assert.equal(amount(back.player, COINS), 5000);
+    assert.equal(back.player.getEquipment().getAmount(RUNE_SCIMITAR), 1);
+    assert.deepEqual([...back.player.getInventory().getValidItems(), ...back.player.getEquipment().getValidItems()].filter((item) => isGauntletKit(item.getId())), []);
+    assert.deepEqual(at(back.player), where);
+    assert.ok(!back.player.getAttribute(ATTR_RUN));
+  }
+});

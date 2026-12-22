@@ -618,7 +618,7 @@ test('Wilderness death below 20 breaks the quiver, drops 270,000 coins and its a
   }
 });
 
-test('Wilderness death above 20 destroys an unlocked quiver, but keeps a locked one and its ammo loss', () => {
+test('Wilderness death above 20 destroys an unlocked quiver, but mangles a locked one, whose ammo is lost', () => {
   const levelAt = core.Wilderness.levelAt;
   const registerLocation = core.ItemOnGroundManager.registerLocation;
   const drops = [];
@@ -644,9 +644,9 @@ test('Wilderness death above 20 destroys an unlocked quiver, but keeps a locked 
     const kept = { player: locked, killer: { isPlayer: () => true }, item: lockedItem, location: { getX: () => 0, getY: () => 0 }, handled: false };
     deathDropHandlers[0](kept);
     assert.equal(kept.handled, false);
-    assert.equal(lockedItem.getId(), I.DIZANAS_QUIVER_L_UNCHARGED_);
+    assert.equal(lockedItem.getId(), I.DIZANAS_QUIVER_L_MANGLED_);
     assert.equal(Quiver.stored(locked), null);
-    assert.equal(drops.length, 0, 'locked quivers keep nothing to drop');
+    assert.deepEqual(drops.map((drop) => [drop.getId(), drop.getAmount()]), [[995, 500000]], 'its ammo does not drop');
   } finally {
     core.Wilderness.levelAt = levelAt;
     core.ItemOnGroundManager.registerLocation = registerLocation;

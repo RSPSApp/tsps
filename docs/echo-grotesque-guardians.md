@@ -12,8 +12,8 @@ Sources: the Wiki ([Grotesque Guardians (Echo)](https://oldschool.runescape.wiki
 [Definitely Not Dusk](https://oldschool.runescape.wiki/w/Definitely_Not_Dusk)) for damage and
 behaviour; private captures 2001338, 2001339 and 2001341 (rev 237, Leagues VI; 19 Echo kills
 between them) for ids, tiles and ticks. Public rsprox.net 1754 (rev 227) records Leagues V's Echo,
-with the same fire loc and projectiles under `leagues_5_` names but a different cone; it is not
-used. The Leagues VI cache has a `leagues_6_` copy of each Guardians spotanim (the
+with the same fire loc and projectiles under `leagues_5_` names but a different cone; it is used
+only for the Combat Achievements an Echo kill completes ([echo-bosses.md](echo-bosses.md)). The Leagues VI cache has a `leagues_6_` copy of each Guardians spotanim (the
 `leagues_5_` ones are Leagues V's); the Echo sends the Leagues VI ones, as recorded, and the shared
 assets that have no Leagues VI copy (the rocks and their shadows, `windwave_impact`,
 `gargoyle_stoning_impact`, `echo_gargboss_fire`) as they are.

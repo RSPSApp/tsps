@@ -137,3 +137,35 @@ test("the home teleport scroll unlocks picker entry 7", () => {
   HomeTeleports._test.toggleAnimation({ player, groupId: 525, childId: 8, slot: 7, opId: 1 });
   assert.equal(player.getAttribute("home-teleport:animation-toggles"), 1 | (1 << 7));
 });
+
+test("the Raging Echoes scrolls: a death animation of its own and the Astral Contact override", () => {
+  const player = fakePlayer();
+  const { RAGING_ECHOES_DEATH_SCROLL: death, RAGING_ECHOES_ASTRAL_CONTACT_SCROLL: astral } = core.ItemIdentifiers;
+  for (const itemId of [death, astral]) {
+    player.held.add(itemId);
+    Overrides._test.readScroll({ player, itemId });
+    player.log.dialogues.at(-1)[1].action.executeOption(1);
+    assert.equal(player.held.has(itemId), false);
+  }
+  assert.deepEqual(player.log.varbits, [[17583, 1]]);
+  assert.deepEqual(player.log.configs.filter(([varp]) => varp === 4565), [[4565, 3]], "Astral Contact unlocks by its varp, Default kept");
+  const fresh = fakePlayer();
+  Overrides._test.sendState({ player: fresh });
+  assert.deepEqual(fresh.log.configs.filter(([varp]) => varp === 4565), [[4565, 1]], "Default is unlocked at login");
+  Overrides._test.openPicker(player, "death");
+  toggle(player, 2);
+  toggle(player, 0);
+  assert.equal(player.getAttribute("animation-override:death-toggles"), 4);
+  Overrides._test.openPicker(player, "contact");
+  toggle(player, 1);
+  toggle(player, 0);
+  player.log.animations.length = 0;
+  player.log.graphics.length = 0;
+  emit("player:dying", { player });
+  emit("magic:npc-contact-cast", { player });
+  assert.deepEqual(player.log.animations, [11902, 11904]);
+  assert.deepEqual(player.log.graphics, [3053, 3055]);
+  const locked = fakePlayer();
+  emit("magic:npc-contact-cast", { player: locked });
+  assert.deepEqual(locked.log.animations, []);
+});

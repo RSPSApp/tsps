@@ -51,10 +51,11 @@ broken piece costs 1,500,000 coins at an NPC.
 
 ## Death, drop and trade
 
-- **Death** (Wiki: Items Kept on Death, degradeable items): an unkept new or used piece goes to a
-  player killer in the Wilderness as its broken form, in their loot key when they use one. After
-  a PvM death nothing breaks and an unkept used piece goes to the grave; a player kill outside
-  the Wilderness breaks nothing. A kept piece stays as it is, and a death that keeps everything
+- **Death** (Wiki: Items Kept on Death, degradeable items): an unkept new or used piece goes to the
+  killer on a [PvP death](items-kept-on-death.md#which-deaths-are-pvp-deaths) (the Wilderness, a
+  PvP world, Bounty Hunter's arena) as its broken form, in their loot key when they use one. After
+  a PvM death nothing breaks and an unkept used piece goes to the grave; a player kill anywhere
+  else breaks nothing. A kept piece stays as it is, and a death that keeps everything
   (an owner's or a developer's) breaks nothing. The Items Kept on Death preview follows this:
   in the Wilderness it shows an unkept used piece as lost.
 - **Trade:** new and broken pieces are tradeable, used ones are not (cache).

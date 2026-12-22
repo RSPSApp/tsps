@@ -541,7 +541,7 @@ test("Ranged I lifts low rolls to 30%; Ranged II stacks 5% a shot to 20%; Ranged
   assert.equal(roll(trailblazer, 1), 1);
 });
 
-test("Magic I and IV act on rolls above 90% of the max hit; Magic II grows the max hit with idle ticks; Magic VI scales with the target's hitpoints and executes", () => {
+test("Magic I and IV act on rolls above 90% of the max hit; Magic II grows the max hit with the ticks since the last cast; Magic VI scales with the target's hitpoints and executes", () => {
   const { HitDamage, HitMask, CombatType, CombatSpells } = core;
   const rollMagic = (attacker, base, hit = null) => {
     const damage = hitRolled(attacker, target, CombatType.MAGIC, base, max);
@@ -578,9 +578,15 @@ test("Magic I and IV act on rolls above 90% of the max hit; Magic II grows the m
   cast(100);
   assert.equal(magicMaxHit(player, lowHp, 100), 140, "the first cast since login takes the cap");
   cast(105);
-  assert.equal(magicMaxHit(player, lowHp, 100), 120, "four idle ticks: +20%");
+  assert.equal(magicMaxHit(player, lowHp, 100), 125, "five ticks since the last cast: +25%");
   cast(106);
-  assert.equal(magicMaxHit(player, lowHp, 100), 100, "a cast the next tick: nothing");
+  assert.equal(magicMaxHit(player, lowHp, 100), 105, "a cast the next tick: +5% (3347, 3386, 3389)");
+  cast(108);
+  assert.equal(magicMaxHit(player, lowHp, 100), 110, "two ticks: +10%");
+  cast(111);
+  assert.equal(magicMaxHit(player, lowHp, 100), 115, "three ticks: +15% (3386 at 625)");
+  cast(115);
+  assert.equal(magicMaxHit(player, lowHp, 100), 120, "four ticks: +20% (3389 at 654)");
   cast(130);
   assert.equal(magicMaxHit(player, lowHp, 100), 140, "capped at +40%");
   cast(130);

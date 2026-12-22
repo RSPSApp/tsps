@@ -36,6 +36,7 @@ const PAY_DIRT_CHANCE = { low: 60, high: 105 };
 const ANIMATION_TICKS = 3;
 const PAY_DIRT_SOUND = 3600;
 const DEPLETE_SOUND = 2661;
+const INVENTORY_FULL_SOUND = 2277; // pillory_wrong
 const INVENTORY_FULL = "Your inventory is too full to hold any more pay-dirt.";
 
 /** Each pickaxe's wall-mining animation (RuneLite's MINING_MOTHERLODE_*; dragon as captured). */
@@ -168,9 +169,10 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
 }
 
-/** A full inventory is a message box in those recordings; no recording shows how the other refusals are sent. */
+/** A full inventory is a message box with a sound in those recordings; none shows how the other refusals are sent. */
 function refuse(player, text) {
   if (text !== INVENTORY_FULL) return player.sendMessage(text);
+  player.getPacketSender().sendSound(INVENTORY_FULL_SOUND, 0, 0);
   const { DialogueChainBuilder, StatementDialogue } = api.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
@@ -237,12 +239,18 @@ function awardPayDirt(player, vein, now) {
   const room = inventory.getAddableAmount?.(payDirt) ?? (inventory.isFull() ? 0 : 1);
   if (room > 0) inventory.add(payDirt, true);
   else api.getItemOnGroundManager().registers(player, payDirt);
+  spam(player, "You manage to mine some pay-dirt.");
+  player.getPacketSender().sendSound(PAY_DIRT_SOUND, 0, 0);
+  // The pay-dirt that fills the inventory opens the box and ends the mining on its own tick (d6cfc3ea t3867). The XP
+  // comes after the box, as recorded, so a level-up waits for the box to close instead of replacing it.
+  if (inventory.isFull()) {
+    refuse(player, INVENTORY_FULL);
+    stopMining(player);
+  }
   // The prospector outfit raises it ("mining:xp-multiplier"; the Wiki's Motherlode Mine shop table lists its Exp boost).
   const xp = { player, multiplier: 1 };
   api?.emitCustomEvent?.("mining:xp-multiplier", xp);
   player.getSkillManager().addExperiences(Skill.MINING, PAY_DIRT_XP * xp.multiplier);
-  spam(player, "You manage to mine some pay-dirt.");
-  player.getPacketSender().sendSound(PAY_DIRT_SOUND, 0, 0);
   if (vein.tile) {
     if (vein.depletesAt < 0 && !(vein.respawnsAt >= 0)) {
       vein.depletesAt = now + random(vein.upper ? LIFESPAN.upper : LIFESPAN.lower);
@@ -274,11 +282,6 @@ function tickMiner(player, mining, now) {
   if (gem.gem) return;
   if (Math.random() < Mine.successChance(PAY_DIRT_CHANCE.low, PAY_DIRT_CHANCE.high, Mine.miningLevel(player))) {
     awardPayDirt(player, vein, now);
-    // The pay-dirt that fills the inventory opens the box and ends the mining on its own tick (d6cfc3ea t3867).
-    if (player.getInventory().isFull()) {
-      refuse(player, INVENTORY_FULL);
-      stopMining(player);
-    }
   }
 }
 

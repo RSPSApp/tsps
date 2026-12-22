@@ -123,7 +123,7 @@ function inventory(capacity = 28) {
 function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
   const attributes = new Map();
   const p = {
-    messages: [], spam: [], xp: [], animations: [], varbits: new Map(), dialogues: [], hits: [], graphics: [], scripts: [],
+    messages: [], spam: [], sounds: [], xp: [], animations: [], varbits: new Map(), dialogues: [], hits: [], graphics: [], scripts: [],
     location: new Location(x, y, 0),
     inventory: inventory(),
     getUsername: () => "miner",
@@ -149,6 +149,7 @@ function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
         if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
         if (name === "sendGraphic") p.graphics.push(args);
         if (name === "sendClientScript") p.scripts.push(args);
+        if (name === "sendSound") p.sounds.push(args[0]);
         if (name === "sendTypedMessage" && args[0] === ChatType.SPAM) p.spam.push(args[1]);
         return sender;
       } });
@@ -450,6 +451,7 @@ test("the pay-dirt that fills the inventory opens the message box and stops the 
   withRandom(0, () => ticks(1)); // d6cfc3ea t3867: the pay-dirt, the box and the animation's end together
   assert.equal(p.inventory.getAmount(Mine.PAY_DIRT), 1);
   assert.deepEqual(boxes(p), [FULL]);
+  assert.deepEqual(p.sounds, [3600, 2277], "the pay-dirt's sound, then the box's");
   assert.equal(p.animations.at(-1), 65535);
   assert.equal(Veins.miners.has(p), false);
   ticks(3);
@@ -898,6 +900,33 @@ test("the batch that fills the sack says the sack is now full (rsprox)", () => {
   depositAt(p);
   ticks(12);
   assert.equal(p.messages.at(-1), "Some ore is ready to be collected from the sack. The sack is now full.");
+});
+
+test("searching the sack with a full inventory opens the message box and takes nothing (rsprox)", () => {
+  const p = player(3748, 5660);
+  Mine.stateOf(p).sack = { coal: 5 };
+  p.inventory = inventory(1);
+  payDirt(p, 1);
+  interact("Sack", "Search", { player: p, objectId: Machine.SACK, location: { x: 3748, y: 5659, z: 0 } });
+  const box = p.dialogues.at(-1).getDialogues().get(0);
+  assert.equal(box.constructor.name, "StatementDialogue");
+  assert.equal(box.text, "You don't have space to collect any ore.");
+  assert.deepEqual([p.messages, p.sounds], [[], []]);
+  assert.deepEqual(Mine.stateOf(p).sack, { coal: 5 });
+});
+
+test("Percy asks for his 100 nuggets at the upper level's ladder until he is paid (rsprox)", () => {
+  const p = player(3755, 5672);
+  const climb = () => interact("Ladder", "Climb", { player: p, objectId: 19044 });
+  climb();
+  assert.equal(boxText(p), "Ye wants to go up there, eh? Gimme 100 golden<br>nuggets first. Then ye can go up as many times as ye<br>pleases - I won't charge ye again.");
+  const line = p.dialogues[0].getDialogues().get(0);
+  assert.deepEqual([line.getNpcId(), line.expression], [6562, 556]);
+  assert.deepEqual([p.messages, p.animations], [[], []]);
+  Mine.stateOf(p).upperLevel = true;
+  climb();
+  assert.equal(p.dialogues.length, 1);
+  assert.equal(p.animations.length, 1, "paid: the climb");
 });
 
 test("collecting the last ore from the sack says it is now empty (rsprox)", () => {

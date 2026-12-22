@@ -792,10 +792,14 @@ function furnitureLevel(player, buildable) {
   return level + Math.max(0, Number(request.boost) || 0);
 }
 
-/** Saves the owner's house after furniture changed in place (no rebuild). */
-function saveHouse(house) {
+/**
+ * Saves the owner's house after furniture changed in place (no rebuild). `visitor`: who put coins in it or took them,
+ * stored in the same write.
+ */
+function saveHouse(house, visitor = house.owner) {
   house.owner.setAttribute(HOUSE_ATTRIBUTE, house.save);
-  api.emitCustomEvent("persistence:save", { player: house.owner, reason: "construction" });
+  const who = visitor === house.owner ? { player: house.owner } : { players: [house.owner, visitor] };
+  api.emitCustomEvent("persistence:save", { ...who, reason: "construction" });
 }
 function rebuildHouse(player, house) {
   player.setAttribute(HOUSE_ATTRIBUTE, house.save);

@@ -307,6 +307,18 @@ test("a Guardian takes nothing without a pickaxe", (t) => {
   assert.equal(f.player.getHitpoints(), 55, "a quarter of the 20 rolled");
 });
 
+test("a spell or a missile does nothing to a Guardian while a pickaxe is worn, and its own swing does", (t) => {
+  const f = startRaid(t);
+  const [guardian] = f.room("GUARDIANS").guardians;
+  beside(f.player, guardian);
+  const weapon = core.ItemIdentifiers.DRAGON_PICKAXE;
+  const cast = realAttack(t, core, f.player, guardian, { weapon, spell: core.CombatSpells.FIRE_SURGE.getSpell() });
+  assert.deepEqual({ final: cast.final, xp: cast.xp, lost: cast.lost }, { final: [0], xp: 0, lost: 0 }, "Fire Surge");
+  for (const style of ["ranged", "magic"]) nothing(f, guardian, style, "in the air as the pickaxe is worn");
+  const swung = realAttack(t, core, f.player, guardian, { weapon, roll: 0.9 });
+  assert.ok(swung.lost > 0 && swung.xp > 0, "the pickaxe's own attack");
+});
+
 test("weapons that write their damage after the roll do nothing to the submerged Muttadile or a crab", (t) => {
   const f = startRaid(t);
   const { large } = f.room("MUTTADILES");

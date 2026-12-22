@@ -323,7 +323,8 @@ function shape({ player, object }) {
   if (state(player, station) !== STATE_FELLED || !requireAxe(player)) return;
   startJob(player);
   walkToSpot(player, station, "shape", () => {
-    if (!axeToContinue(player, station, CHOP_LEVEL, STATE_FELLED)) return;
+    // Any level: the menu itself shows what the player can shape.
+    if (!axeToContinue(player, station, 0, STATE_FELLED)) return;
     finishJob(player, jobs.get(player));
     openMenu(player, station, SHAPE_INTERFACE, [...TYPES.map((t) => t.button), 9], SHAPE_MODAL_ARGS);
     // On the click's tick when already on the shape tile, a tick after the last step otherwise (rsprox.com 2548e99e ticks 8712-8731).

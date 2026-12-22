@@ -150,6 +150,12 @@ function dropKegs({ player }) {
   if (state) clearKegs(player, state);
 }
 
+/** Saved with kegs on the head (the server stopped): nobody is balancing them any more. */
+function clearSavedKegs({ player }) {
+  const worn = player.getEquipment().getItems()[Guild.core.Equipment.HEAD_SLOT]?.getId() ?? -1;
+  if (worn >= Guild.ITEMS.ONE_BARREL && worn < Guild.ITEMS.ONE_BARREL + MAX_KEGS && !balancing.has(player)) setHead(player, -1);
+}
+
 // --- Jimmy writes the keg tokens into the ledger.
 
 function jimmyCondition({ player, npcId, text }) {
@@ -171,6 +177,7 @@ module.exports = function attachKegs(api) {
   api.onPlayerProcess(balance);
   api.onCanUnequip(keepBarrelsOn);
   api.onCanEquip(equipWhileBalancing);
+  api.onPlayerLogin(clearSavedKegs);
   api.onPlayerLogout(dropKegs);
   api.onPlayerDeath(dropKegs);
   api.onNpcDialogueCondition(jimmyCondition);

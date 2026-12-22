@@ -204,6 +204,9 @@ test("a crushed player who died or teleported in between is left alone", (t) => 
 
 test("a sand pit (rec 3016 16-67): a swarm a tick later two or three steps off, quiet until 50 ticks after it", (t) => {
   const f = actor(t, [2119, 4359, 2]);
+  const cracks = [];
+  const sendGraphic = f.p.getPacketSender().sendGlobalGraphic.bind(f.p.getPacketSender());
+  t.mock.method(f.p.getPacketSender(), "sendGlobalGraphic", (graphic, tile) => { cracks.push([graphic.id, tile.getX(), tile.getY()]); return sendGraphic(graphic, tile); });
   walk(f, 2119, 4358);
   arrive(f, 2119, 4358);
   assert.equal(count(f, DISTURBED), 0);
@@ -216,6 +219,7 @@ test("a sand pit (rec 3016 16-67): a swarm a tick later two or three steps off, 
   const steps = Math.max(Math.abs(l.getX() - 2119), Math.abs(l.getY() - 4358));
   assert.ok(steps <= 3 && !blocked(l.getX(), l.getY()), `${l}`);
   assert.ok(f.sounds.includes(1478));
+  assert.deepEqual(cracks, [[356, l.getX(), l.getY()]], "the ground cracks under it (rec 3016 tick 17)");
   core.World.getNpcs().remove(swarm); // killed
   const step = (arrival) => {
     walk(f, 2119, 4359);
@@ -280,10 +284,13 @@ test("a scarab trap (rec 3015 5871-5883): line, pitfall, fade, the cavern below 
   const log = fallLog(t, f);
   walk(f, 2148, 4384);
   arrive(f, 2148, 4384);
+  const foe = core.NPC.create(794, new core.Location(2148, 4386, 2));
+  f.p.getCombat().setTarget?.(foe);
   const start = core.World.getProcessCycle();
   assert.equal(count(f, TRIGGERED), 0);
   tick(f);
   assert.equal(count(f, TRIGGERED), 1);
+  assert.equal(f.p.getCombat().getTarget(), null, "out of the fight");
   walk(f, 2148, 4386);
   ticks(f, 8);
   assert.deepEqual(at(f), [2148, 4384, 2], "held");

@@ -128,11 +128,12 @@ start to completion through the agent MCP.
   - **Wall crushers** (`deserttreasure_wall_crusher` 6629; `server/plugins/quests/QuestWallCrushers.js`, shared with
     Klenter's Pyramid). The tick after the step: "You run into a wall crusher!", an exact move (10 to 30 cycles) back to the
     tile the crusher faces, looking at it, sequence 9439 (delay 10) and synth 1181; 8 damage a tick later; a click works
-    again from the second tick (rec 3015, rev 231, ticks 3360, 4138, 4347, 4353, 4663-4675, 6009 and 6013; rec 3016, rev
+    again from the tick after the hit (rec 3015, rev 231, ticks 3360, 4138, 4347, 4353, 4663-4675, 6009 and 6013; rec 3016, rev
     231, tick 1360; the pyramid: local 1002681, rev 242, ticks 1003 and 2249, and local 1003078, rev 243, tick 288). Rec
     1788's hits of 7 are from a Leagues world. Its run over 2138,4379 (tick 6904) set nothing off, as the Wiki's note says.
   - **Sand pits** (`contact_floor_trap` 20335, four). The tick after the step: "You've disturbed a swarm of scarabs!",
-    synth 1478 and a Scarab Swarm (4192) two or three tiles off with sequence 1949, which first moves or bites four ticks
+    synth 1478 and a Scarab Swarm (4192) two or three tiles off with sequence 1949 and the ground cracking under it (spotanim
+    356), which first moves or bites four ticks
     later (rec 3016 ticks 17-21; local 1002026, rev 242, ticks 2288-2292). Stepping on it again 22 to 47 ticks after the
     swarm did nothing, at 50 ticks it did (rec 3016 ticks 39-68). The swarm goes a tick after it gives up on a player who is
     away (local 1002026 tick 2298). It is aggressive only to that player (Wiki, Scarab Swarm).
@@ -142,7 +143,7 @@ start to completion through the agent MCP.
     (256 east, 128 south, plane 0); 12 the fade in, the light source out (synth 2412) and 5 damage. The Wiki does not
     mention the damage.
   - Ours: the swarm's tile among those the pit reaches in two or three steps, and one swarm a player at a time; the player
-    held for the whole fall; the minimap back on with the fade in, as this dungeon has no darkness here; how far away a
+    held, and out of any fight, for the whole fall; the minimap back on with the fade in, as this dungeon has no darkness here; how far away a
     player must be for the swarm to give up (15 tiles, or once it is five from where it came up and not beside them).
   - Not covered: the darkness itself (`darkness_level`), the scarab mages' "Your lights have been magically
     extinguished." (rec 3015 tick 5862), and two swarms in rec 101 (Leagues V, ticks 7855 and 7952) that came up with no

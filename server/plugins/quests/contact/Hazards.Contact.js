@@ -8,9 +8,10 @@
  *
  * Sand pit, recorded (rsprox rec 3016, rev 231, ticks 16-80; local 1002026, rev 242, ticks 2287-2298):
  * - The tick after the step: "You've disturbed a swarm of scarabs!", synth 1478 (delay 10) and a Scarab Swarm (4192)
- *   two or three tiles away, playing scarab_spiral (1949). The player walks on freely.
+ *   two or three tiles away, playing scarab_spiral (1949) over the cracking ground (spotanim 356 on its tile). The player
+ *   walks on freely.
  * - The swarm faces the player from the next tick and first moves or bites four ticks after it came up.
- * - The pit stays quiet for a while: rec 3016 stepped on it ten more times 22 to 47 ticks after the swarm came up with
+ * - The pit stays quiet for a while: rec 3016 stepped on it nine more times 22 to 47 ticks after the swarm came up with
  *   nothing, and at 50 ticks another came.
  * - The swarm gives up and is gone a tick later once the player is away (1002026: five tiles from where it came up).
  *   Wiki (Scarab Swarm): aggressive only to the player who disturbed it.
@@ -22,7 +23,7 @@
  *   2412) and 5 damage.
  *
  * Ours (not recorded): the swarm's tile is any the pit reaches in two or three steps; one swarm a player at a time; the
- * player is held from the trap's line to the fade in; synth 2412 only when a light went out; the minimap back on with
+ * player is held, and out of any fight they were in, from the trap's line to the fade in; synth 2412 only when a light went out; the minimap back on with
  * the fade in, as this server has no darkness here (live's darkness_level then drives it). The lights a trap puts out
  * are LightSources' extinguishable ones, so the Wiki's bruma torch, Kandarin headgear, Firemaking cape and abyssal
  * lantern stay lit.
@@ -37,7 +38,7 @@ const MAZE = { minX: 2112, maxX: 2175, minY: 4352, maxY: 4415 };
 
 const PIT = {
   gameval: "contact_floor_trap", npc: "ics_scarab_swarm", message: "You've disturbed a swarm of scarabs!",
-  sound: 1478, soundDelay: 10, spiral: 1949, idleTicks: 4, quietTicks: 50, near: 2, far: 3, leash: 5,
+  sound: 1478, soundDelay: 10, spiral: 1949, cracks: 356, idleTicks: 4, quietTicks: 50, near: 2, far: 3, leash: 5,
 };
 const FALL = {
   gameval: "quest_contact_scarab", message: "You accidentally trigger a trap...", sequence: 2311,
@@ -122,6 +123,7 @@ function disturb(player, pit) {
   player.sendMessage(PIT.message);
   player.getPacketSender().sendSound(PIT.sound, 255, PIT.soundDelay);
   npc.performAnimation(new core.Animation(PIT.spiral));
+  player.getPacketSender().sendGlobalGraphic(core.Graphic.atHeight(PIT.cracks, 0), npc.getLocation());
   npc.getMovementQueue().setBlockMovement(true);
   npc.getCombat().setAttackDelay(PIT.idleTicks);
   watchSwarm(player, npc, npc.getLocation().clone());
@@ -189,6 +191,7 @@ function stepByScarab(player, location) {
       return end();
     }
     if (tick === 1) {
+      player.getCombat().reset();
       movement.reset();
       movement.setBlockMovement(true);
       hold = movement.getBlockMovementGeneration();

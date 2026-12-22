@@ -11,7 +11,8 @@
  *   move (10 to 30 cycles) facing the crusher, ics_stumble_back 9439 (delay 10), synth 1181. The walk ends there.
  * - A tick later: 8 damage (15 of 15 main-game hits, revs 231, 242 and 243, in both places, as the Wiki says; the 7s of
  *   rec 1788 are from a Leagues world).
- * - A click on the hit's tick or the one after is lost; from the second tick the player walks again (rec 3015 6010, 4665).
+ * - The player walks again from the tick after the hit (rec 3015 4663-4665, local 1002681 2249-2252); a click before that
+ *   is lost (rec 3015 6010).
  */
 const GAMEVAL = "deserttreasure_wall_crusher";
 const MESSAGE = "You run into a wall crusher!";

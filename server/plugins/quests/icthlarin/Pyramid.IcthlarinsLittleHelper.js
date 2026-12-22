@@ -45,6 +45,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   /** Ours: the box round the four recorded swarm spawns (3296-3300, 9176-9178). */
   const SCARAB_ZONE = { minX: 3295, maxX: 3301, minY: 9175, maxY: 9179 };
   const SCARAB_SWARM = 4192; // ics_scarab_swarm
+  const GROUND_CRACKS = 356; // deserttreasure_cracks_floor_spotanim, on the swarm's tile (local 1002681 t1037, 1003078 t295)
   const JAR_ROOM = { minX: 3276, maxX: 3288, minY: 9191, maxY: 9199 };
   const EAST_ROOM = { minX: 3299, maxX: 3312, minY: 9191, maxY: 9199 };
   /** The doors' walls sit on the north edge of their tile (rotation 1): the room is south. */
@@ -762,6 +763,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     if (swarm) {
       v.swarm = swarm;
       common.animate(swarm, "scarab_spiral");
+      player.getPacketSender().sendGraphic(api.core.Graphic.atHeight(GROUND_CRACKS, 0), swarm.getLocation());
     }
     common.sfx(player, "scarabs_appear", 10);
   }

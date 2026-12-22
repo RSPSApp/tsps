@@ -964,9 +964,11 @@ test('the swarm past the first mummies (once a copy), a sarcophagus searched, th
   f.give(4679);
   await enterPyramid(f, 13);
   assert.equal([...core.World.getNpcs()].filter((npc) => npc?.__questSceneOwner === f.p && npc.getId() >= 949 && npc.getId() <= 953).length, 5, 'five mummies');
+  const sendGraphic = t.mock.method(f.p.getPacketSender(), 'sendGraphic');
   place(f, 3298, 9177);
   f.step(2);
   assert.ok(f.log.some((e) => e[1] === 'sendMessage' && e[2] === "You've disturbed a swarm of scarabs!"));
+  assert.equal(sendGraphic.mock.calls.filter((c) => c.arguments[0].id === 356).length, 1, 'the ground cracks (local 1002681 t1037)');
   assert.equal([...core.World.getNpcs()].filter((npc) => npc?.__questSceneOwner === f.p && npc.getId() === 4192).length, 1);
   place(f, 3297, 9176); f.step(2);
   assert.equal(f.log.filter((e) => e[1] === 'sendMessage' && e[2] === "You've disturbed a swarm of scarabs!").length, 1, 'once a copy');

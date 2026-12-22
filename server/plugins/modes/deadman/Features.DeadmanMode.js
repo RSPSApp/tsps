@@ -14,7 +14,14 @@ const Common = {
 };
 
 const REFUSAL = "That isn't available on this world.";
-const CLOSED = new Set(["Scrying pool", "Pool of Refreshment"]);
+const { isInsideEnclave } = require("../../areas/ferox/Bounds.FeroxEnclave");
+
+/** Only scrying closes (Remove and Direct-portal stay), and only the enclave's pool, not Bounty Hunter's. */
+function closed(event) {
+  const name = event.definition?.getName?.();
+  if (name === "Scrying pool") return event.option === "Scry";
+  return name === "Pool of Refreshment" && isInsideEnclave(event.location);
+}
 
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
@@ -22,7 +29,7 @@ module.exports = function attach(api) {
     if (Common.participant(request.player)) request.disabled = true;
   });
   api.onBeforeObjectInteraction((event) => {
-    if (!Common.participant(event.player) || !CLOSED.has(event.definition?.getName?.())) return;
+    if (!Common.participant(event.player) || !closed(event)) return;
     event.player.sendMessage(REFUSAL);
     event.handled = true;
   });

@@ -315,12 +315,16 @@ function setFloorValue(player) {
   player.getPacketSender().sendEnterAmountPrompt("Set Loot Key floor-value threshold (0 to disable)");
 }
 
+const KEYS_OFF = "That isn't available on this world.";
+
 function openSkullyPrompt(api, player) {
+  if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF); // never sell what the mode turned off
   const enabled = LootKeys.hasEnabledLootKeys(player);
   const settings = LootKeys.getSettings(player);
   api.sendMultiChatboxPrompt(
     player, "Skully's Loot Keys",
     enabled ? "Disable Loot Keys" : LootKeys.hasUnlockedLootKeys(player) ? "Enable Loot Keys" : "Unlock Loot Keys (1,000,000 coins)", () => {
+      if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF);
       if (LootKeys.hasEnabledLootKeys(player)) {
         LootKeys.setLootKeysEnabled(player, false);
         player.sendMessage("You will now receive normal PvP loot piles.");

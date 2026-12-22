@@ -342,6 +342,7 @@ test("the infernal axe burns a third of its logs for half Firemaking XP and spen
     core: { ...core, ItemIdentifiers },
     emitCustomEvent: (_name, request) => { request.xp = 100; },
     onItemAction: (name, handlers) => actions.set(name, handlers),
+    onItemOnItem() {},
     persistAttribute() {},
   });
   const axe = {

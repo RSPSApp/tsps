@@ -16,6 +16,9 @@ import { PluginManager } from "../../../plugins/PluginManager";
 import { ItemIdentifiers } from "../../../util/ItemIdentifiers";
 import { Barrows } from "../../content/combat/Barrows";
 import { CombatSpecial } from "../../content/combat/CombatSpecial";
+import { WeaponInterfaceManager } from "../../content/combat/WeaponInterfaceManager";
+import { BonusManager } from "../../model/equipment/BonusManager";
+import { Flag } from "../../model/Flag";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { ArceuusThralls } from "../../content/combat/magic/ArceuusThralls";
 
@@ -246,8 +249,9 @@ export class PlayerDeathTask extends Task {
             PluginManager.emitCustomEvent("player-death:treat-as-pvm", query);
             if (query.pvm) killer = null;
         }
+        const keepKiller = killer && killer !== player ? killer : null;
         const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player, killer),
-            PlayerDeathTask.protectsCosmetics(player, killer));
+            PlayerDeathTask.protectsCosmetics(player, killer), beside, keepKiller);
         const itemsToKeep: Item[] = Array.isArray(kept) ? kept : [];
         const playerItems = PlayerDeathTask.splitIntoComponents(player, killer, itemsToKeep,
             player.getInventory().getValidItems().concat(player.getEquipment().getValidItems(), beside));
@@ -310,7 +314,7 @@ export class PlayerDeathTask extends Task {
             // says they are never kept (Ultimate Ironman). The keep hook already excluded
             // them from the kept slots; honour that answer here too instead of returning them.
             if (!item.isPlayerTradeable() && !Barrows.isBarrowsItem(item.getId())) {
-                if (PluginManager.emitShouldKeepItemOnDeath(player, item) === false) {
+                if (PluginManager.emitShouldKeepItemOnDeath(player, item, keepKiller) === false) {
                     droppedItems.push(item);
                 } else {
                     lostUntradeables.push(item);
@@ -363,14 +367,27 @@ export class PlayerDeathTask extends Task {
         // Reset items
         player.getInventory().resetItems().refreshItems();
         if (beside.length > 0) player.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, null);
-        if (PlayerDeathTask.keepsEverything(player)) PlayerDeathTask.leaveWornOn(player, itemsToKeep);
+        const staying = PlayerDeathTask.keepsEverything(player)
+            ? itemsToKeep
+            : itemsToKeep.filter((item) => PlayerDeathTask.staysWorn(player, keepKiller, item));
+        if (staying.length > 0) PlayerDeathTask.leaveWornOn(player, staying);
         else player.getEquipment().resetItems().refreshItems();
         return itemsToKeep;
     }
 
     /**
-     * A death that keeps everything leaves the kept worn items worn: moved to the inventory they
-     * don't all fit. Whatever a hook took, or a preset item, still goes.
+     * Whether a kept worn item is still worn after the death (`player-death:stays-worn` { player, killer, item, stays };
+     * BrokenItems answers for a locked one in a death to no player), instead of coming back in the inventory.
+     */
+    private static staysWorn(player: Player, killer: Player | null, item: Item): boolean {
+        const query = { player, killer, item, stays: false };
+        PluginManager.emitCustomEvent("player-death:stays-worn", query);
+        return query.stays === true;
+    }
+
+    /**
+     * Empties the equipment but for the `kept` items: all a death that keeps everything kept (moved to the inventory
+     * they don't all fit), else those that stay worn. Whatever a hook took, or a preset item, still goes.
      */
     private static leaveWornOn(player: Player, kept: Item[]): void {
         const equipment = player.getEquipment();
@@ -466,6 +483,10 @@ export class PlayerDeathTask extends Task {
     public static loseItemsAsDeath(player: Player, position: Location): void {
         PluginManager.emitCustomEvent("window-items:hold", { player });
         PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, null, position));
+        // A death's resetAttributes does this for the others.
+        WeaponInterfaceManager.assign(player);
+        BonusManager.update(player);
+        player.getUpdateFlag().flag(Flag.APPEARANCE);
         GameConstants.PLAYER_PERSISTENCE.requestSave(player, "death");
     }
 
@@ -599,11 +620,12 @@ export class PlayerDeathTask extends Task {
 
     /**
      * The items a death lets the player keep: the three most valuable (four with Protect Item, none
-     * skulled). The Items Kept on Death interface passes the count its own toggles give.
+     * skulled). The Items Kept on Death interface passes the count its own toggles give. `killer` goes to the keep hooks:
+     * null for a death to no player, undefined when the caller doesn't say.
      */
     public static getItemsToKeep(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
-        beside: Item[] = PlayerDeathTask.besideInventory(player)): Item[] {
-        const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics, beside);
+        beside: Item[] = PlayerDeathTask.besideInventory(player), killer?: Player | null): Item[] {
+        const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics, beside, killer);
         return [...ranked, ...always, ...cosmetic];
     }
 
@@ -615,7 +637,7 @@ export class PlayerDeathTask extends Task {
      * was in an open window and has no room in the inventory), which count the same.
      */
     public static getKeptItems(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
-        beside: Item[] = PlayerDeathTask.besideInventory(player)):
+        beside: Item[] = PlayerDeathTask.besideInventory(player), killer?: Player | null):
         { ranked: Item[]; always: Item[]; cosmetic: Item[] } {
         const items: Item[] = [];
         const alwaysKept: Item[] = [];
@@ -630,7 +652,7 @@ export class PlayerDeathTask extends Task {
             ) {
                 continue;
             }
-            const keep = PluginManager.emitShouldKeepItemOnDeath(player, item);
+            const keep = PluginManager.emitShouldKeepItemOnDeath(player, item, killer);
             if (keep === false) {
                 continue;
             }

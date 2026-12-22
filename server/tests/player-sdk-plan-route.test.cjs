@@ -40,7 +40,7 @@ test("planTravel's maxExpansions: a bounded search that cannot tell says so (sea
 });
 
 test("the synchronous plan (the MCP's travel_to reads it) answers null, not { limited }, when the search reaches its bound", async (t) => {
-  const Travel = require("../plugins/player-sdk/Travel.PlayerSdk");
+  const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
   const s = await scenario(t, { at: ROOF });
   const [x, y, z] = NOWHERE;
   for (const ignoreRequirements of [false, true]) {

@@ -125,7 +125,10 @@ function castHomeTeleport(event) {
     player.sendMessage("You need to be on a members' world to use this spell.");
     return;
   }
-  const destination = destinationFor(home);
+  // `magic:home-teleport-destination` { player, destination }: a game mode may send its players elsewhere.
+  const request = { player, destination: destinationFor(home) };
+  core.PluginManager?.emitCustomEvent?.("magic:home-teleport-destination", request);
+  const { destination } = request;
   if (!core.TeleportHandler.checkReqs(player, destination)) return;
   if (core.CombatFactory.inCombat(player)) {
     player.sendMessage("You can't use this spell during combat.");

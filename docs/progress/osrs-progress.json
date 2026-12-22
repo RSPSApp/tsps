@@ -37776,7 +37776,7 @@
                     "worldActivity": "-",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Ferox Enclave portal into the lobby, warning to arrival, t862-877; blighted supplies stay allowed in the lobby, t877-1194."
+                      "Ferox Enclave portal into the lobby, warning to arrival, t862-877, with no busy varbit at any point. Varbit 11028 (blighted items allowed) is on from login at Ferox and stays on in the lobby, t877-1194."
                     ],
                     "excerptRef": "https://rsprox.net/database"
                   },
@@ -37788,7 +37788,7 @@
                     "worldActivity": "-",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Blighted supplies become allowed on arriving in the lobby at t6085 and not allowed on teleporting out at t6090."
+                      "Varbit 11028 (blighted items allowed) turns on when arriving in the lobby at t6085 and off when teleporting out at t6090. No blighted item is used there."
                     ],
                     "excerptRef": "https://rsprox.net/database"
                   },
@@ -37818,7 +37818,8 @@
                   }
                 ],
                 "uncovered": [
-                  "Differs on main, fixed on branch fix/castle-wars-rsprox-parity: the Ferox portal text, timing, sound and landing tile, and blighted supplies in the lobby.",
+                  "Differs on main, fixed on branch fix/castle-wars-rsprox-parity: the Ferox portal text, timing, sound and landing tile. The landing square is an inference from 22 arrivals on 18 of its 49 tiles.",
+                  "Not changed: we refuse blighted supplies in the lobby. The recordings show only varbit 11028, and they disagree on when it turns off: 3238 clears it on teleporting out, while rsprox.net 4005 (revision 237) turns it on at t40 and never clears it, on foot out of the lobby or on later teleports.",
                   "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
                   "The lobby double doors stand open in every recorded visit; whether they can be closed is not shown."
                 ]

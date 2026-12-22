@@ -7198,6 +7198,8 @@ test('a wrong style on the shield or a siphon is the block splat, and melee on a
   room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
   room.down = false;
   npc.__toaRoom = room;
+  assert.equal(room.movingImmune(CombatType.RANGED), true);
+  hit.getBlockedDamage = () => 17;
   hitModify({ npc, hit });
   assert.equal(hit.getTotalDamage(), 0, 'a wrong style still does nothing');
   assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],

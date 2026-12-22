@@ -799,7 +799,8 @@ function combatMethod(special) {
         return;
       }
       // The pipe that fired it, not the one worn when it lands; an unknown one gives no venom.
-      if (firedKind(hit)?.venom === true && core.Misc.getRandom(3) === 0) {
+      // A 0 gives none, whatever the special heals from its roll.
+      if (hit.getTotalDamage?.() > 0 && firedKind(hit)?.venom === true && core.Misc.getRandom(3) === 0) {
         core.CombatFactory.poisonEntity(target, VENOM_START_DAMAGE, 2);
       }
       if (!this.special) {

@@ -709,7 +709,12 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   second Teleport-back returns to where the first was used. Home teleports, fairy rings, spirit
   trees and Wilderness obelisks move the player themselves and send the same event. The waystone's Teleport lists the league's twelve
   waystones in pages, not past Wilderness level 20, Canifis needing Priest in Peril and Prifddinas
-  Song of the Elves; the tiles are this server's (the Wiki names only the towns).
+  Song of the Elves.
+- **Waystones** (`league/Waystones.LeagueMode.js`): the twelve stand at the Wiki's pins (Waystone
+  (Shattered Relics League)) as the cache's multilocs 43068-43079 (varbits 13509-13520). Activate
+  turns one on for the character; its Teleport offers the other activated ones. The portable
+  waystone reaches all twelve. Arriving beside a stone (south where it is free), the two messages and
+  requiring activation at both ends are this server's.
 
 - **Slot passives:** this league has no relic tiers; its tiers are the fragment slots (Wiki
   /Shattered_Relics_League, Tiers), so `Fragments.LeagueMode` answers `league:highest-tier` with
@@ -782,9 +787,16 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
   ours).
 
+<<<<<<< HEAD
 Not yet: the ranged weapons' own charges, which
 no hook reports; the league's waystone objects themselves (only the portable one's teleports
 are here). Fishing has no clue bottles of
+=======
+Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at
+the end of the maze, whose roll here is a slip chance it gives no base for); Plank
+Stretcher outside a house build, as Mahogany Homes; the ranged weapons' own charges, which
+no hook reports. Fishing has no clue bottles of
+>>>>>>> upstream/main
 its own, so Message In A Bottle reaches only Hunter's aerial fishing and drift nets for bottles.
 A listed fragment can also be dragged onto a slot (no recording; the cache's drag scripts):
 each fragment's icon gets DEPTH1, a slot's fragment (735:36) and its frame (735:35) DRAGTARGET,

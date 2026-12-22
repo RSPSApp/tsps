@@ -53,6 +53,10 @@ function dropLoot({ killer, npc, npcId }) {
     ownsLootingBag: ownsLootingBag(player),
     boost: Revenants.dropBoost(player, npc.getDefinition().getName?.() ?? "Revenant"),
   });
+  // `revenants:rolled` { player, rolled, skulled }: Deadman replaces the ancient artefacts before they are logged.
+  if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+    Revenants.api.emitCustomEvent("revenants:rolled", { player, rolled, skulled: player.isSkulled() });
+  }
   const avarice = player.getEquipment().getItems()[AMULET_SLOT]?.getId?.() === ITEMS.AMULET_OF_AVARICE;
   const drops = [];
   for (const drop of rolled) {

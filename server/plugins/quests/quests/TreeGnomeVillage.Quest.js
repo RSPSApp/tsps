@@ -20,9 +20,10 @@
  * among his remains.
  */
 module.exports = function registerTreeGnomeVillageQuest(api) {
-  const { Skill, ItemIdentifiers, NpcIdentifiers, Location, Task, TaskManager, Animation, Graphic } = api.core;
+  const { Skill, ItemIdentifiers, NpcIdentifiers, Location, NpcDefinition, Task, TaskManager, Animation, Graphic } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { afterArrival } = require("../../objects/ArriveDelay");
 
   const PAGE = "Tree Gnome Village";
   const VARP_TREE_GNOME_VILLAGE = 111;
@@ -83,8 +84,11 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   const VARBIT_CURRENT_HINT_ARROW = 14192;
   const HINT_ARROW_NPC = 7;
   const WARLORD_COMBAT_ID = NpcIdentifiers.KHAZARD_WARLORD_3;
-  /** He fights in melee: his aggression range is his follow distance plus one. */
-  const WARLORD_ATTACK_DISTANCE = 1;
+  /**
+   * How far he follows from his home: chased to 10 tiles from his spawn, no further (rsprox.com
+   * b9e15fc81e874479a697afdb35598566 t1370-1385; 885e3d5b022c47b7b33b0f2f78374532 t1854-1860).
+   */
+  const WARLORD_MAX_RANGE = 10;
   /** The tiles tried for his home beside the talking warlord: west, east, south, north, then the corners. */
   const WARLORD_HOME_STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
   const ELKOY_OUTSIDE_MAZE_ID = 6265;
@@ -136,6 +140,10 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   /** The Khazard commander's shout as the player climbs into the stronghold (tick 1526) and his "Oi!" at the chest. */
   const COMMANDER_WALL_SHOUT = "Don't even think of taking the orb!";
   const COMMANDER_CHEST_SHOUT = "Oi! You! Get out of there.";
+  /** ... and as the orb's box is continued (rsprox.com b9e15fc81e874479a697afdb35598566 t1063, 885e3d5b022c47b7b33b0f2f78374532 t1552). */
+  const COMMANDER_ORB_SHOUT = "Oi! You! Hands off the property of General Khazard.";
+  /** A Search with the orb already taken (rsprox.com d115d0cf7b14429588b04990ab586599 t8043, 2ac658b79cca4c9da1e29898d79450c2 t10981). */
+  const CHEST_NOTHING = "You search the chest, but find nothing.";
   const CRUMBLED_WALL_OBJECT_ID = 2185;
   /**
    * Live: the commander's attack the tick after the climb, his shout the tick after that (ticks 1524-1526). Ours: the
@@ -213,6 +221,39 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
         returned: "bringing-bolren-the-orb-tracker-gnome-3",
       },
     ],
+  ]);
+
+  /**
+   * What each villager says from a stage on, latest first (the Wiki's quest transcript and their own pages; no
+   * recording talks to them during the quest). A villager with no row for a stage keeps their own page's default.
+   */
+  const VILLAGER_VARIANTS = new Map([
+    [NpcIdentifiers.REMSAI, [
+      [STAGE_COMPLETE, { page: "Remsai", variant: "after-tree-gnome-village" }],
+      [STAGE_DEFEATED_WARLORD, { page: PAGE, variant: "the-khazard-warlord-talking-to-remsai-after-getting-the-orbs" }],
+      [STAGE_RETURNED_FIRST_ORB, { page: PAGE, variant: "bringing-bolren-the-orb-talking-to-remsai" }],
+      [STAGE_RETRIEVED_ORB, { page: PAGE, variant: "into-the-stronghold-remsai-after-getting-the-orb" }],
+      [STAGE_STARTED, { page: PAGE, variant: "tree-gnome-king-talking-to-remsai" }],
+    ]],
+    [NpcIdentifiers.KALRON, [
+      [STAGE_COMPLETE, { page: "Kalron", variant: "after-the-completion-of-tree-gnome-village" }],
+      [STAGE_DEFEATED_WARLORD, { page: PAGE, variant: "the-khazard-warlord-talking-to-kalron-after-getting-the-orbs" }],
+      [STAGE_RETURNED_FIRST_ORB, { page: PAGE, variant: "bringing-bolren-the-orb-talking-to-kalron" }],
+      [STAGE_STARTED, { page: PAGE, variant: "tree-gnome-king-talking-to-kalron" }],
+    ]],
+    [NpcIdentifiers.BOLKOY, [
+      [STAGE_COMPLETE, { page: "Bolkoy", variant: "after-tree-gnome-village" }],
+      [STAGE_DEFEATED_WARLORD, { page: PAGE, variant: "the-khazard-warlord-talking-to-bolkoy-after-getting-the-orbs" }],
+      [STAGE_RETURNED_FIRST_ORB, { page: PAGE, variant: "bringing-bolren-the-orb-talking-to-bolkoy" }],
+      [STAGE_RETRIEVED_ORB, { page: PAGE, variant: "into-the-stronghold-bolkoy-after-getting-the-orb" }],
+    ]],
+    ...[NpcIdentifiers.LOCAL_GNOME, NpcIdentifiers.LOCAL_GNOME_2].map((id) => [id, [
+      [STAGE_COMPLETE, { page: "Local Gnome", variant: "standard-dialogue" }],
+      [STAGE_DEFEATED_WARLORD, { page: PAGE, variant: "the-khazard-warlord-talking-to-the-local-gnomes-after-getting-the-orbs" }],
+      [STAGE_RETURNED_FIRST_ORB, { page: PAGE, variant: "bringing-bolren-the-orb-talking-to-the-local-gnomes" }],
+      [STAGE_RETRIEVED_ORB, { page: PAGE, variant: "into-the-stronghold-local-gnomes-after-getting-the-orb" }],
+      [0, { page: "Local Gnome", variant: "before-tree-gnome-village" }],
+    ]]),
   ]);
 
   const LOGS_ITEM_ID = ItemIdentifiers.LOGS;
@@ -417,7 +458,16 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     return "tree-gnome-king";
   }
 
+  function villagerChoice(player, npcId, stage) {
+    // Remsai is the one villager asked for the orb while the player does not have it.
+    if (npcId === NpcIdentifiers.REMSAI && stage === STAGE_RETRIEVED_ORB && !has(player, ORB_OF_PROTECTION_ITEM_ID)) {
+      return page("into-the-stronghold-talking-to-remsai-without-the-orb-after-finding-it");
+    }
+    return VILLAGER_VARIANTS.get(npcId)?.find(([from]) => stage >= from)?.[1] ?? null;
+  }
+
   function montaiVariant(stage) {
+    if (stage >= STAGE_RETURNED_FIRST_ORB) return "bringing-bolren-the-orb-talking-to-commander-montai";
     if (stage >= STAGE_RETRIEVED_ORB) return "into-the-stronghold-commander-montai-after-getting-the-orb";
     if (stage >= STAGE_BALLISTA_FIRED) return "using-the-ballista-commander-montai-after-shooting-the-ballista";
     if (stage >= STAGE_FINDING_TRACKERS) return "battlefield-commander-montai-while-getting-the-coordinates";
@@ -435,7 +485,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     return variants.battlefield;
   }
 
-  function elkoyVariant(stage, inside) {
+  function elkoyVariant(player, stage, inside) {
     if (stage >= STAGE_DEFEATED_WARLORD) {
       return inside
         ? "the-khazard-warlord-elkoy-after-defeating-the-warlord-inside-the-maze"
@@ -445,6 +495,11 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
       return inside
         ? "bringing-bolren-the-orb-talking-to-elkoy-after-giving-bolren-the-orb-of-protection-inside-the-maze"
         : "bringing-bolren-the-orb-talking-to-elkoy-after-giving-bolren-the-orb-of-protection-outside-the-maze";
+    }
+    if (stage >= STAGE_RETRIEVED_ORB && !has(player, ORB_OF_PROTECTION_ITEM_ID)) {
+      return inside
+        ? "into-the-stronghold-talking-to-elkoy-without-the-orb-after-finding-it-inside-the-maze"
+        : "into-the-stronghold-talking-to-elkoy-without-the-orb-after-finding-it-outside-the-maze";
     }
     if (stage >= STAGE_RETRIEVED_ORB) {
       return inside
@@ -485,9 +540,10 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
             : "before-starting-tree-gnome-village-while-outside-the-maze",
         };
       }
-      const variant = elkoyVariant(stage, inside);
+      const variant = elkoyVariant(player, stage, inside);
       return variant ? page(variant) : null;
     }
+    if (VILLAGER_VARIANTS.has(npcId)) return villagerChoice(player, npcId, stage);
     if (stage >= STAGE_COMPLETE) {
       if (npcId === COMMANDER_MONTAI_NPC_ID) {
         return { page: "Commander Montai", variant: "after-returning-the-orb-of-protection-to-king-bolren" };
@@ -516,6 +572,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
         return page("the-khazard-warlord-talking-to-the-khazard-warlord-again-after-defeating-him");
       }
       if (stage >= STAGE_RETURNED_FIRST_ORB) return page("the-khazard-warlord");
+      if (stage >= STAGE_RETRIEVED_ORB) return page("bringing-bolren-the-orb-khazard-warlord");
       return page("battlefield-talking-to-the-khazard-warlord");
     }
     const trackers = TRACKER_VARIANTS.get(npcId);
@@ -523,9 +580,6 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     if (stage < STAGE_STARTED) return null;
     if (npcId === NpcIdentifiers.KHAZARD_COMMANDER
       && stage >= STAGE_BALLISTA_FIRED && stage <= STAGE_RETRIEVED_ORB) return page("into-the-stronghold");
-    if (npcId === NpcIdentifiers.BOLKOY) return page("into-the-stronghold-bolkoy-after-getting-the-orb");
-    if (npcId === NpcIdentifiers.REMSAI) return page("tree-gnome-king-talking-to-remsai");
-    if (npcId === NpcIdentifiers.KALRON) return page("tree-gnome-king-talking-to-kalron");
     return null;
   }
 
@@ -759,6 +813,8 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
       if (stage < STAGE_BALLISTA_FIRED || stage >= STAGE_RETURNED_FIRST_ORB) return;
       giveItem(player, ORB_OF_PROTECTION_ITEM_ID);
       if (stage === STAGE_BALLISTA_FIRED) quest.setStage(player, STAGE_RETRIEVED_ORB);
+      event.box = { statement: true };
+      event.after = () => commanderShouts(player, COMMANDER_ORB_SHOUT);
       return;
     }
     if (npcId !== KING_BOLREN_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
@@ -816,14 +872,19 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     startTranscript(api, player, COMMANDER_MONTAI_NPC_ID, PAGE, "using-the-ballista");
   }
 
-  function openChest(player) {
+  /** Whether a Search would give this player the orb. */
+  function chestHoldsOrb(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_BALLISTA_FIRED) {
+    return stage >= STAGE_BALLISTA_FIRED && stage < STAGE_RETURNED_FIRST_ORB && !has(player, ORB_OF_PROTECTION_ITEM_ID);
+  }
+
+  function openChest(player) {
+    if (quest.getStage(player) < STAGE_BALLISTA_FIRED) {
       player.sendMessage("The door is locked from the inside.");
       return;
     }
-    if (stage >= STAGE_RETURNED_FIRST_ORB || has(player, ORB_OF_PROTECTION_ITEM_ID)) {
-      player.sendMessage("The chest is empty.");
+    if (!chestHoldsOrb(player)) {
+      player.sendMessage(CHEST_NOTHING);
       return;
     }
     startTranscript(api, player, NpcIdentifiers.KHAZARD_COMMANDER, PAGE, "into-the-stronghold-upon-opening-the-chest-containing-the-orb-of-protection");
@@ -851,7 +912,10 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     }
     // The shared Chests plugin opens the loc first; only Search awards the orb.
     if (objectId === CLOSED_CHEST_OBJECT_ID && option === "open"
-      && quest.getStage(player) >= STAGE_BALLISTA_FIRED) return;
+      && quest.getStage(player) >= STAGE_BALLISTA_FIRED) {
+      shoutAtOpening(player, event.object);
+      return;
+    }
     if ((objectId === CLOSED_CHEST_OBJECT_ID && option === "open")
       || (objectId === OPEN_CHEST_OBJECT_ID && option === "search")) {
       openChest(player);
@@ -921,14 +985,29 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     });
   }
 
-  /** The chest's "Oi! You!" comes from a commander in view; with none left (the capture's, killed first) nobody says it. */
-  function bindChestShout(request) {
-    const { player, step } = request;
-    if (request.npcId !== NpcIdentifiers.KHAZARD_COMMANDER || step?.presentation !== "overhead"
-      || String(request.text ?? "") !== COMMANDER_CHEST_SHOUT) return;
-    const near = commandersNear(player);
-    if (near.length) request.actors = [near[0]];
-    else request.skip = true;
+  /** The nearest commander in view shouts; with none left (killed first) nobody does. */
+  function commanderShouts(player, text) {
+    if (player.isRegistered?.() !== false) commandersNear(player)[0]?.forceChat(text);
+  }
+
+  /**
+   * "Oi! You!" as the chest swings open, the tick after the player's animation (rsprox.com
+   * b9e15fc81e874479a697afdb35598566 t1055-1056, 885e3d5b022c47b7b33b0f2f78374532 t1543-1544). The shared Chests
+   * plugin opens it after the same arrive delay. Ours: only if the chest still gives this player the orb by then,
+   * and still stands closed (another player may have opened it).
+   */
+  function shoutAtOpening(player, chest) {
+    afterArrival(api.core, player, () => {
+      if (!chestHoldsOrb(player)
+        || !api.core.MapObjects.get(CLOSED_CHEST_OBJECT_ID, chest.getLocation(), chest.getPrivateArea())) return;
+      Scenes.later(player, 1, () => commanderShouts(player, COMMANDER_CHEST_SHOUT));
+    });
+  }
+
+  /** The transcript puts "Oi! You!" at the search; live has already said it at the opening. */
+  function skipSearchShout(request) {
+    if (request.npcId === NpcIdentifiers.KHAZARD_COMMANDER && request.step?.presentation === "overhead"
+      && String(request.text ?? "") === COMMANDER_CHEST_SHOUT) request.skip = true;
   }
 
   /**
@@ -950,6 +1029,11 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     Scenes.later(player, COMMANDER_SHOUT_TICKS, () => {
       if (commander.isRegistered?.() !== false && commander.getHitpoints?.() > 0) commander.forceChat(COMMANDER_WALL_SHOUT);
     });
+  }
+
+  /** On server startup: the definitions load after the plugins register. */
+  function configureWarlord() {
+    Object.assign(NpcDefinition.forId(WARLORD_COMBAT_ID), { combatFollowDistance: WARLORD_MAX_RANGE });
   }
 
   function clearWarlord(player) {
@@ -988,7 +1072,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
       warlordsByPlayer.set(player, fighter);
       syncWarlord(player);
       player.getPacketSender().sendVarbit(VARBIT_CURRENT_HINT_ARROW, HINT_ARROW_NPC).sendEntityHint(fighter);
-      TaskManager.submit(new WarlordFightTask(player, fighter, home));
+      TaskManager.submit(new WarlordFightTask(player, fighter));
       fighter.getCombat().attack(player);
     };
   }
@@ -1013,51 +1097,31 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   }
 
   /**
-   * The chase, as the Wiki's safespot describes it: past his follow distance from home, or with his
-   * challenger out of his aggression range (follow distance plus his melee reach), he gives up and walks
-   * home; back home, he takes the fight up again while his challenger is in range. Core combat does
-   * not leash an owner-only NPC everywhere, so the quest keeps it.
+   * What the core leaves to the quest. The core's retreat rules (docs/npc-retreat.md) decide when he backs away
+   * from his challenger, when a hit turns him on them and when he walks home. Here, whatever else made him drop
+   * his target, he walks home too; only there does he take the fight up again unprovoked, with his challenger in
+   * range. On the way he does not, so a challenger can hit him and run (rsprox.com
+   * 885e3d5b022c47b7b33b0f2f78374532 t1867-2031).
    */
   class WarlordFightTask extends Task {
-    constructor(player, fighter, home) {
+    constructor(player, fighter) {
       super(1, fighter, false);
       this.player = player;
       this.fighter = fighter;
-      this.home = home;
-      this.returning = false;
-    }
-
-    walkHome() {
-      const { fighter, home } = this;
-      if (fighter.getMovementQueue().size() === 0) api.core.PathFinder.calculateWalkRoute(fighter, home.getX(), home.getY());
     }
 
     execute() {
-      const { player, fighter, home } = this;
+      const { player, fighter } = this;
       if (warlordsByPlayer.get(player) !== fighter || !fighter.isRegistered()) {
         this.stop();
         return;
       }
-      if (fighter.getHitpoints() <= 0) return;
-      const followDistance = fighter.getCurrentDefinition().getCombatFollowDistance();
-      const at = player.getLocation();
-      const inRange = at.getZ() === home.getZ() && at.getDistance(home) <= followDistance + WARLORD_ATTACK_DISTANCE;
-      const isHome = fighter.getLocation().equals(home);
-      if (fighter.getCombat().getTarget()) {
-        if (this.returning || fighter.getLocation().getDistance(home) > followDistance || !inRange) {
-          fighter.getCombat().reset();
-          this.returning = true;
-          this.walkHome();
-        }
-        return;
-      }
-      if (!isHome) {
-        this.returning = true;
-        this.walkHome();
-        return;
-      }
-      this.returning = false;
-      if (inRange) fighter.getCombat().attack(player);
+      const combat = fighter.getCombat();
+      const movement = fighter.getMovementCoordinator();
+      if (fighter.getHitpoints() <= 0 || combat.getTarget() || movement.isPlayerRetreat()) return;
+      if (!fighter.getLocation().equals(fighter.getSpawnPosition())) movement.endRetreat();
+      else if (player.getLocation().getZ() === fighter.getLocation().getZ()
+        && !combat.isOutsideAggressionRange(player) && !combat.getHitQueue().hasPendingWork()) combat.attack(player);
     }
   }
 
@@ -1141,6 +1205,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     onReward: grantReward,
   });
 
+  api.onServerStartup(configureWarlord);
   api.persistAttribute(TRACKER_STATE_ATTRIBUTE, 0);
   api.persistAttribute(ORBS_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(BALLISTA_COORDINATE_ATTRIBUTE, -1);
@@ -1158,7 +1223,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   api.onCustomEvent("npc-dialogue:line", bindCeremonyChorus);
   api.onCustomEvent("npc-dialogue:line", guideOnElkoyLine);
   api.onCustomEvent("npc-dialogue:line", handleStageLines);
-  api.onCustomEvent("npc-dialogue:line", bindChestShout);
+  api.onCustomEvent("npc-dialogue:line", skipSearchShout);
   api.onCustomEvent("agility:obstacle-start", commanderMeetsClimb);
   api.onCustomEvent("agility:obstacle", commanderAttacksLanded);
   api.onCustomEvent("player:bootstrap-complete", handleWarlordBootstrap);

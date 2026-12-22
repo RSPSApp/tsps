@@ -958,3 +958,13 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
     delete custom["slayer:grant-points"];
   }
 });
+
+test("no league has Sailing: boarding is refused for a league character, not for a main one", () => {
+  const board = (name, profile) => {
+    const request = { player: character(name, profile, 0, 6), dock: null, allow: true, reason: null };
+    for (const handler of custom["sailing:can-board"]) handler(request);
+    return request.allow;
+  };
+  assert.equal(board("nosailing", "league"), false);
+  assert.equal(board("sailor", "main"), true);
+});

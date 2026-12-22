@@ -86,6 +86,13 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
+/** `sailing:can-board` { player, allow, reason }: no league has Sailing (leagues.json `_sailingBlocked`). */
+function sailingBlocked(request) {
+  if (!request?.player || Common.leagueOf(request.player) === null) return;
+  request.allow = false;
+  request.reason = "Sailing is disabled in this League.";
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
@@ -264,6 +271,7 @@ module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
+  api.onCustomEvent("sailing:can-board", sailingBlocked);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);

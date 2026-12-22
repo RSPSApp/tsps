@@ -46,6 +46,12 @@ const Raid = require("./RaidState.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
 const CRAB = { WHITE: 7576, RED: 7577, GREEN: 7578, BLUE: 7579 };
+/** Lesser, superior and greater thralls: ghostly, skeletal, zombified. */
+const THRALL_COLOUR = new Map([
+  [10878, CRAB.BLUE], [10879, CRAB.BLUE], [10880, CRAB.BLUE],
+  [10881, CRAB.GREEN], [10882, CRAB.GREEN], [10883, CRAB.GREEN],
+  [10884, CRAB.RED], [10885, CRAB.RED], [10886, CRAB.RED],
+]);
 const FOCUS = { WHITE: 7580, RED: 7581, GREEN: 7582, BLUE: 7583 };
 const OBJECT = { DARK: 29753, LIT: 29762 };
 const HAMMER = 2347;
@@ -361,6 +367,15 @@ function playerSwingQueued({ player, target, hit }) {
   if (changed && combat.getTarget() === target) combat.clearInteraction(false);
 }
 
+/**
+ * "magic:thrall-attack": Wiki, 16 September 2026: thralls change a crab's colour as player attacks do, zombified to
+ * red, skeletal to green and ghostly to blue. No recording has one since.
+ */
+function thrallAttack({ thrall, target }) {
+  const colour = THRALL_COLOUR.get(thrall.getId());
+  if (colour) activeCrabRoom(target)?.colour(target, colour);
+}
+
 /** The 2023 Chambers update lets a player swing again on the next tick after attacking a crab. */
 function attackFinished({ attacker, target, method }) {
   if (!attacker?.isPlayer?.() || !activeCrabRoom(target)) return;
@@ -403,6 +418,7 @@ module.exports = function registerCoxCrabs(api) {
   }
   api.registerNpcCombatMethodProvider(Object.values(CRAB), crabCombat(api));
   api.onCustomEvent("combat:hit-queued", playerSwingQueued);
+  api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.onCustomEvent("combat:attack-finished", attackFinished);
 };
 

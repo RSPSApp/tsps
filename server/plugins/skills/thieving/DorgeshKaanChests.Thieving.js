@@ -197,7 +197,9 @@ function rollLoot(player, kind, location) {
     if (ownsEasyClue(player)) [name, amount] = CLUE_COINS;
     else {
       const { CLUE_SCROLL_EASY_, SCROLL_BOX_EASY_ } = core.ItemIdentifiers;
-      return new core.Item(questComplete(player, "x_marks_the_spot") ? SCROLL_BOX_EASY_ : CLUE_SCROLL_EASY_, 1);
+      const clue = { player, itemId: questComplete(player, "x_marks_the_spot") ? SCROLL_BOX_EASY_ : CLUE_SCROLL_EASY_ };
+      api.emitCustomEvent("treasure-trails:clue-item", clue);
+      return new core.Item(clue.itemId, 1);
     }
   }
   const count = name === WIRE && eliteDone(player) ? ELITE_WIRE : amountOf(amount);

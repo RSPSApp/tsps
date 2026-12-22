@@ -29,7 +29,7 @@
  *   every 4 ticks.
  * - The small one dies (7426) and goes 3 ticks later; that tick the large one emerges (7423),
  *   crawling out a tile a tick for 5 ticks (west on the map in the west and north versions,
- *   south in the east one), turns to 7563 on the 5th and attacks 2 later:
+ *   south in the east one), turns to 7563 on the 5th, when it can be attacked, and attacks 2 later:
  *   the same spit (to 56 + 5 a tile, progress 250, from height 185), its magic 7422 with
  *   projectile 393 (sound 162, range 10), a slam 7424 up close (sound 163, range 6, 30 cycles'
  *   delay) and bites.
@@ -216,10 +216,9 @@ class MuttadileRoom extends Raid.Room {
     });
   }
 
-  modifyHit(npc, hit) {
-    if (npc !== this.large || this.largeState === "out") return;
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage();
+  /** The large one until it is out of the water: it can be fought as soon as it has turned to 7563 (captures). */
+  immune(npc) {
+    return npc === this.large && npc.getNpcTransformationId() !== NPC.LARGE;
   }
 
   /** The death hook fires as the NPC goes, 3 ticks after its death animation. */

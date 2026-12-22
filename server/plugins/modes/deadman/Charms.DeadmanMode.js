@@ -7,8 +7,8 @@
  * max hits x5, and 10% of the damage dealt healed (to monsters, as the page's PvM description).
  * Nimbleness: unlimited run energy and no natural Prayer drain.
  * Accumulation and Stockpiling's gathering effects are in Gathering.DeadmanMode.js.
- * Not built yet: Nimbleness' marks of grace and auto-pickpocketing, the clue, chinchompa,
- * Farming, Runecraft and minigame effects of Accumulation and Stockpiling.
+ * Not built yet: the
+ * minigame effects of Accumulation and Stockpiling.
  */
 const Common = require("./Common.DeadmanMode");
 

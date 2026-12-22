@@ -264,8 +264,8 @@ function pickSpawnTile(npc, target) {
 function startSpawn(npc, target) {
   npc.setAttribute(Shared.ATTR_PHASE, Shared.PHASE_SPAWN);
   // Immune while the spawn is up (Wiki) to what skips her hit hook too: thralls, recoil and vengeance queue their
-  // damage straight to her, so her hitpoints hold (as the Grotesque Guardians' do).
-  npc.setHitpointsLocked?.(true);
+  // damage straight to her. A shot already in flight still lands (Combat.Vorkath.js, spawnImmune).
+  npc.setTakesNoDamage?.(true);
   npc.performAnimation(new core.Animation(BREATH_ANIMATION));
   const fight = getFight(npc);
   fight.fighter = target;
@@ -424,7 +424,7 @@ function endSpawn(npc, fight, attackIn = null) {
   if ((npc.getAttribute?.(Shared.ATTR_PHASE) ?? null) === Shared.PHASE_SPAWN) {
     npc.setAttribute(Shared.ATTR_PHASE, Shared.PHASE_ACTIVE);
   }
-  npc.setHitpointsLocked?.(false);
+  npc.setTakesNoDamage?.(false);
   if (attackIn != null && alive(npc)) npc.getCombat?.().setAttackDelay?.(attackIn);
 }
 
@@ -461,7 +461,7 @@ function spawnCombatClass() {
 }
 
 function endFight(npc) {
-  npc.setHitpointsLocked?.(false);
+  npc.setTakesNoDamage?.(false);
   const fight = fights.get(npc);
   if (!fight) return;
   for (const object of fight.pools.values()) {

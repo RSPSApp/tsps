@@ -43,7 +43,7 @@ const HEAL_HEIGHT = 92;
 const SPLASH_HEIGHT = 124;
 const PROJECTILE = { START: 51, BASE: 46, PER_TILE: 10, START_HEIGHT: 23, END_HEIGHT: 15, ANGLE: 16, PROGRESS: 64 };
 
-const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, ticksFor } = require("./PoweredStaff");
+const { definePoweredStaff, restricted, plainAmount, takePlain, PRESET_TEXT, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 let core = null;
 let api = null;
@@ -117,7 +117,7 @@ function defineStaff() {
     attackSpeed: ATTACK_SPEED,
     range: ATTACK_RANGE,
     spell: look,
-    hitDelay: (attacker, target) => ticksFor(projectileEnd(attacker, target)),
+    hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact,
     onHitCalc: applyLifeLeech,
     noChargesMessage: "Your Sanguinesti staff has no charges! You need to charge it with blood runes.",

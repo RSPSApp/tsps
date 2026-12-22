@@ -1430,3 +1430,20 @@ test("two simultaneous private lairs are isolated from each other", (t) => {
   assert.equal(roomB.isDestroyed(), false);
   assert.equal(roomB.boss.isRegistered(), true);
 });
+
+// Last: the listener stays registered.
+test("a held teleport (Deadman's timer) takes the private fee only when the pull goes ahead", (t) => {
+  let held = null;
+  PluginManager.createApi("KbdConfirmTest").onCustomEvent("teleport:confirm", (request) => {
+    const proceed = request.proceed;
+    request.proceed = () => { held = proceed; };
+  });
+  const { player } = makeActor(t, ENTRANCE_TILE);
+  const COINS = core.ItemIdentifiers.COINS;
+  player.getInventory().adds(COINS, 60000);
+  clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+  assert.equal(chooseOption(player, 1), true);
+  assert.equal(player.getInventory().getAmount(COINS), 60000);
+  held();
+  assert.equal(player.getInventory().getAmount(COINS), 10000);
+});

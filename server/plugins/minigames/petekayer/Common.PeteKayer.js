@@ -1,0 +1,71 @@
+/** Pete Kayer's Challenges: what the units share - the plugin api, data/pete-kayers-challenges.json and the client's vars. */
+const data = require("../data/pete-kayers-challenges.json");
+
+let api = null;
+
+function init(pluginApi) {
+  api = pluginApi;
+}
+
+const cache = () => api.core.CacheDefinitions;
+
+/** Saved per challenge and score, by the varbit's own name: varbits aren't saved, so login sends these again. */
+const savedKey = (name) => `pete-kayer:${name}`;
+
+function varbit(player, name, value) {
+  player.getPacketSender().sendVarbit(cache().getVarbitId(name), value);
+}
+
+function readVarbit(player, name) {
+  return player.getPacketSender().getVarbit(cache().getVarbitId(name));
+}
+
+/** A varbit kept across logins. */
+function saveVarbit(player, name, value) {
+  player.setAttribute(savedKey(name), value);
+  varbit(player, name, value);
+}
+
+function saved(player, name) {
+  return Number(player.getAttribute(savedKey(name))) || 0;
+}
+
+/** A challenge's pvp_tutorial row, with the columns the server needs. */
+function row(name) {
+  const id = cache().getDbRowId(name);
+  const found = id == null ? null : cache().getDbRow(id);
+  if (!found) return null;
+  const table = cache().getDbTableId(data.table);
+  const column = (title) => found.column(cache().getDbColumn(table, title)) ?? [];
+  const stats = column("modified_stats");
+  return {
+    id,
+    name,
+    type: column("type")[0],
+    title: column("title")[0],
+    stats: Array.from({ length: stats.length / 3 }, (_, i) => stats.slice(i * 3, i * 3 + 3)),
+  };
+}
+
+/** The challenge rows in the menu's order: a Start button's sub is the index. */
+function menuRows() {
+  return [...cache().getEnumValues(data.menuEnum)].sort(([a], [b]) => a - b).map(([, id]) => cache().getDbRowName(Number(id)));
+}
+
+module.exports = {
+  init,
+  data,
+  get api() {
+    return api;
+  },
+  get core() {
+    return api.core;
+  },
+  savedKey,
+  varbit,
+  readVarbit,
+  saveVarbit,
+  saved,
+  row,
+  menuRows,
+};

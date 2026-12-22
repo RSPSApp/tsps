@@ -96,6 +96,10 @@ export class PendingHit {
     private failedAccuracyChecks = 0;
     private handleAfterHitEffects: boolean;
     private experience = true;
+    /** PendingHitConfig.statusDamage. */
+    private statusDamage = false;
+    /** getBlockedDamage. */
+    private blockedDamage: number | undefined;
     /** Whether the hit sets off the target's Vengeance (an attack the Wiki says doesn't: the Echo Thermonuclear smoke devil's shots). */
     private vengeance = true;
     /** The skills the usual combat XP is split across, when not the attacker's fight style. */
@@ -219,8 +223,12 @@ export class PendingHit {
             // Defensive reactions are resolved when the hit lands, not when it is rolled:
             // a PendingHit only records the raw damage (already capped to the target's HP).
             if (typeof delayOrConfig === "object" && delayOrConfig?.statusDamage === true) {
-                const amount = Math.max(0, Math.min(target.getHitpoints(), Math.floor(delayOrConfig.damage ?? 0)));
-                this.hits = [new HitDamage(amount, HitMask.RED)];
+                this.statusDamage = true;
+                const dealt = Math.max(0, Math.floor(delayOrConfig.damage ?? 0));
+                const unhurt = this.targetTakesNothing();
+                if (unhurt) this.blockedDamage = dealt;
+                const amount = unhurt ? 0 : Math.min(target.getHitpoints(), dealt);
+                this.hits = [unhurt ? new HitDamage(dealt, HitMask.RED).block() : new HitDamage(amount, HitMask.RED).markCounted()];
                 this.accurate = true;
                 this.totalDamage = amount;
                 this.experience = false;
@@ -423,6 +431,28 @@ export class PendingHit {
         return this.hitDelays;
     }
 
+    /** An NPC nothing hurts just now (NPC.setTakesNoDamage): every hit on it rolls a 0. */
+    private static takesNoDamage(target: Mobile): boolean {
+        return target?.isNpc?.() === true && target.getAsNpc?.()?.isTakingNoDamage?.() === true;
+    }
+
+    /** Whether the target is immune to this hit as it is rolled: its content says so (onNpcImmune), or nothing hurts it. */
+    private targetTakesNothing(): boolean {
+        return (this.target?.isNpc?.() === true
+            && PluginManager.isNpcImmune(this.target.getAsNpc?.(), this, this.combatType, this.attacker))
+            || PendingHit.takesNoDamage(this.target);
+    }
+
+    /** A burn or another fixed hit that isn't an attack of its own (PendingHitConfig.statusDamage). */
+    public isStatusDamage(): boolean {
+        return this.statusDamage;
+    }
+
+    /** What the target's immunity kept off it, before the hitpoints cap; undefined when it was not immune as this was rolled. */
+    public getBlockedDamage(): number | undefined {
+        return this.blockedDamage;
+    }
+
     private prepareHits(hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false): HitDamage[] {
         // Check the hit amounts.
         if (hitAmount > 4) {
@@ -480,12 +510,21 @@ export class PendingHit {
         // reactions are deliberately not applied here: they are read later, and scale
         // the roll this cap cut rather than the capped amount (HitDamage.capTo).
         let remaining = Math.max(0, this.target.getHitpoints());
+        const unhurt = this.targetTakesNothing();
+        if (unhurt) this.blockedDamage = 0;
         const capToRemaining = (damage: HitDamage): HitDamage => {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
                 attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
+            if (unhurt) {
+                this.blockedDamage = (this.blockedDamage ?? 0) + damage.getDamage();
+                // The roll itself is kept: a Blood spell still heals from it (CombatSpell.wouldHaveDealt).
+                damage.block();
+            } else {
+                damage.markCounted();
+            }
             damage.capTo(remaining);
             remaining -= damage.getDamage();
             return damage;

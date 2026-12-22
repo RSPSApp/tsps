@@ -357,7 +357,11 @@ function searchSack({ player, objectId }) {
   Mine.save(player, state);
   Mine.syncVarbits(player);
   if (!collected) {
-    player.sendMessage("Your inventory is too full to hold any more ore.");
+    // A message box with no sound (rsprox 236d4c27 t5990, a8eb6d76 t8236, rev 243).
+    const { StatementDialogue } = pluginApi.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new StatementDialogue(0, "You don't have space to collect any ore."),
+    ));
     return;
   }
   payDirtBox(player, Mine.sackTotal(state) === 0 ? LINES.COLLECTED_EMPTY : LINES.COLLECTED);

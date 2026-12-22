@@ -94,6 +94,8 @@ export class Player extends Mobile {
     public static readonly BANK_QUANTITY_MODE_ATTRIBUTE = "bank:quantity-mode";
     public static readonly BANK_CUSTOM_QUANTITY_ATTRIBUTE = "bank:custom-quantity";
     public static readonly BANK_PLACEHOLDERS_ATTRIBUTE = "bank:placeholders";
+    /** Items of a closed window that the inventory had no room for, given back at the next login: [{ id, amount, meta }], or null. */
+    public static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
 
     getSize(): number {
         return 1;
@@ -950,6 +952,45 @@ export class Player extends Mobile {
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */
     public isLoggingOut(): boolean {
         return this.loggingOut;
+    }
+
+    /**
+     * Whether this player is on the way out: `onLogout` is running, or the removal queue takes them as they are now. A lost
+     * connection closes their trade, and the disconnect hooks their windows, before `onLogout`. One whom a fight, a death or
+     * a kill's rewards still hold in the world is not leaving yet.
+     */
+    public isLeavingWorld(): boolean {
+        return this.loggingOut || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+    }
+
+    /** Whether this player's connection is gone, or they asked to leave: they are out of the world now or once nothing holds them. */
+    public isQueuedToLeave(): boolean {
+        return this.loggingOut || World.getRemovePlayerQueue().includes(this);
+    }
+
+    /** Whether their connection is gone and a fight, a death or a kill's rewards still hold them in an instance (or on a boat). */
+    public isHeldInInstance(): boolean {
+        return this.isQueuedToLeave() && this.getPrivateArea() != null && !this.isLeavingWorld();
+    }
+
+    /**
+     * Whether what a closing window has no room for waits for the next login (`keepForNextLogin`) and not on the floor: as
+     * they leave the world, and already while they are held in an instance, whose floor may be gone by then. A dying
+     * player's waits for the death, which counts it with the rest of what they own.
+     */
+    public keepsOverflow(): boolean {
+        return this.isLeavingWorld() || this.isHeldInInstance() || this.isFinishingDeath();
+    }
+
+    /**
+     * Items of a closing window that the inventory has no room for, as the player leaves: they wait beside it and come back
+     * at the next login (OpenWindowItems), which may be somewhere else. An activity being left can still take its own.
+     */
+    public keepForNextLogin(items: Item[]): void {
+        if (items.length === 0) return;
+        const waiting = this.getAttribute(Player.WINDOW_ITEMS_ATTRIBUTE);
+        this.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []),
+            ...items.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }))]);
     }
 
     /** Whether this player is out of the world, with their last save made: they are not saved again. */

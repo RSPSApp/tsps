@@ -249,6 +249,18 @@ let shopNamesByKeeper = null;
 // flagged `tertiary` with every row's wiki `notes` (many are conditional: "only if you have an elite clue"); repeated tertiary rows of
 // one item are alternatives too (highest chance, notes kept). Static wiki knowledge, as `shops`, not the server's loot rolls.
 let dropList = null;
+// The wiki's monster facts (monsters-complete.json, osrsreboxed-db), the few a player reads before going near one; read once.
+let monsterList = null;
+function monsterCatalogue() {
+  if (!monsterList) {
+    const dump = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "monsters-complete.json"), "utf8"));
+    monsterList = Object.values(dump).filter((m) => m && Number.isInteger(m.id) && m.name).map((m) => Object.freeze({
+      id: m.id, name: m.name, combatLevel: m.combat_level ?? null, aggressive: m.aggressive === true, poisonous: m.poisonous === true,
+      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true,
+    }));
+  }
+  return monsterList;
+}
 // Several drop lists of the same kind of thing (an NPC's alternative tables, same-name NPCs): each item at its highest chance, tertiary
 // only when every list that has it has it as tertiary, with the notes of all of them.
 function mergeDrops(lists) {
@@ -1040,6 +1052,8 @@ class ClientQueries {
       if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
     }
     if (this.maxLevel(handle, "prayer") < requirement) return false;
+    // deadman_remove_prayer_def_req (10949): no Defence level for Chivalry, Rigour and Augury.
+    if (view && varbit(10949) === 1 && [PrayerData.CHIVALRY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data)) return true;
     const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }
@@ -1984,6 +1998,18 @@ class ClientQueries {
       if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity, ...(item.tertiary ? { tertiary: true, ...(item.notes ? { notes: [...item.notes] } : {}) } : {}) });
     }
     return out.sort(likeliest);
+  }
+
+  /**
+   * A monster's wiki facts, as a player looks them up before going near it (static: monsters-complete.json). `query.npc` (an NPC id or
+   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members }]`; a name covers every level of it (each
+   * Giant rat), by id one entry. Empty for an unknown monster or no query. `aggressive` is the wiki's flag: whether it attacks a player
+   * on sight (within the game's level rule, which the caller applies).
+   */
+  monsters(query = {}) {
+    if (query.npc === undefined) return [];
+    const match = typeof query.npc === "number" ? (m) => m.id === query.npc : (m) => m.name.toLowerCase() === String(query.npc).toLowerCase();
+    return monsterCatalogue().filter(match).map((m) => ({ ...m }));
   }
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */

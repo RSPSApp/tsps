@@ -295,6 +295,47 @@ test("Legacy Duel: an offered stake is still carried, a fought-over one is saved
   assert.deepEqual(rows(saved(b.player).getInventory()), []);
 });
 
+test("Legacy Duel: both fighters lose their connection with full packs, and the winner has both stakes at the next login", (t) => {
+  const { accept, sessions, legacyChallenge } = require("../plugins/minigames/DuelArena.plugin")._test;
+  const fs = [actor(t, DUEL, [[SWORD, 1]]), actor(t, [3367, 3270, 0], [[COINS, 700]])];
+  const [a, b] = fs;
+  legacyChallenge(a.player, b.player);
+  legacyChallenge(b.player, a.player);
+  const session = sessions.get(a.player);
+  for (const [f, itemId] of [[a, SWORD], [b, COINS]]) h.PM.emitInterfaceActionClick({
+    player: f.player, groupId: 85, childId: 0, buttonId: 85 << 16, action: 4, opId: 4, slot: f.player.getInventory().getSlotForItemId(itemId), itemId, handled: false,
+  });
+  for (let round = 0; round < 2; round++) for (const f of fs) accept(f.player, session);
+  assert.equal(session.stage, "fight");
+  for (const f of fs) while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().add(new h.core.Item(LOGS, 1), false);
+  for (const f of fs) f.connection.cleanup("socket_close");
+  h.core.World.process();
+  assert.ok(fs.every((f) => f.player.hasLeftWorld()));
+  const stakes = (f) => (f.player.getAttribute(WAITING) ?? []).map(({ id, amount }) => `${id}x${amount}`).sort();
+  assert.deepEqual([stakes(a), stakes(b)].sort((x, y) => y.length - x.length), [[`${SWORD}x1`, `${COINS}x700`].sort(), []]);
+  for (const f of fs) assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length, 0);
+});
+
+test("a house: what is in the price checker comes back at the next login after a lost connection with a full pack", async (t) => {
+  const House = require("../plugins/skills/construction/House.Construction");
+  const f = actor(t, HOME, [[SWORD, 1]]);
+  const save = require("../plugins/skills/construction/Instance.Construction").createDefaultHouseSave();
+  save.location = 6;
+  f.player.setAttribute("construction:house", save);
+  t.after(() => House.releaseHouse(f.player, true));
+  assert.equal(House.enterHouse(f.player, false), true);
+  h.ticks(f, 8);
+  assert.ok(f.player.getPrivateArea());
+  await priceChecker(f);
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(LOGS, 1), false);
+  f.connection.cleanup("socket_close");
+  h.core.World.process();
+  assert.ok(f.player.hasLeftWorld());
+  assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length, 0);
+  assert.deepEqual(f.player.getAttribute(WAITING), [{ id: SWORD, amount: 1, meta: null }]);
+});
+
 test("Castle Wars: its supplies don't come back from the price checker after a login inside", async (t) => {
   const { BARRICADE } = h.core.ItemIdentifiers;
   const f = actor(t, HOME, [[BARRICADE, 2], [SWORD, 1]]);

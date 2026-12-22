@@ -14,7 +14,8 @@
  * - `spell(core)`: the spell's look - `castAnimation`, `startGraphic`, `castSound` (sound id),
  *   `impactSound` (sound id, an area sound at the target when the hit lands) and
  *   `castProjectile(cast, castOn)`.
- * - `hitDelay(attacker, target)`: ticks until the hit lands (default: the usual magic delay).
+ * - `hitDelay(attacker, target)`: the delay to give the hit (default: the usual magic delay). For a hit live
+ *   shows N ticks after the cast, `hitDelayFor(core, target, N)`.
  * - `impact(attacker, target, accurate, hit)`: when set, the impact (or splash) is sent with the cast,
  *   delayed to the projectile's arrival, as live does; return { graphic, areaSound }. Otherwise
  *   `endGraphic` is shown when the hit lands, and a miss splashes, as for spellbook spells.
@@ -286,9 +287,18 @@ function distance(from, to, CombatPosition) {
   return Math.max(dx, dy);
 }
 
-/** Ticks until a hit lands with a projectile ending `endCycle` (30 cycles a tick). */
+/** The tick live shows a hit on, after the cast, when its projectile ends at `endCycle` (30 cycles a tick). */
 function ticksFor(endCycle) {
   return Math.max(1, Math.ceil(endCycle / 30));
+}
+
+/**
+ * The delay to give a hit that live shows `ticks` after the cast. The engine shows a hit
+ * `CombatFactory.hitProcessingDelay` after its delay: a tick against an NPC, none against a player
+ * (PID decides there), so that much comes off.
+ */
+function hitDelayFor(core, target, ticks) {
+  return Math.max(0, ticks - core.CombatFactory.hitProcessingDelay({ getTarget: () => target }));
 }
 
 /** True for a built-in powered staff spell (from this helper). */
@@ -369,4 +379,4 @@ function dismantleForEther(api, player, item, text, confirm) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };
+module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };

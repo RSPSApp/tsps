@@ -12,7 +12,7 @@ Untradeable combat items (fire capes, defenders, Void, Fighter torso and others)
   - Items Perdu can lock (infernal capes, Void, Fighter torso, ancient sceptres, Dizana's max cape) are lost unless locked. The killer still gets the repair cost.
   - Locked `(l)` items become `(l) (mangled)`, and the killer gets 500,000 coins.
   - Items Perdu can't lock break, as they do below level 20.
-- **Dizana's max cape's stored ammo** follows the quiver's rule (Wiki: Dizana's quiver, locking applies to "its max cape variant"). On a Wilderness death up to level 20, or above it unlocked, the ammo drops where the player died; a locked cape above 20 loses it. `Death.BrokenItems.js` emits `broken-items:pvp-death` { player, killer, item, location } before an item breaks, so `DizanasQuiver.plugin.js` sees the cape before it changes; a Wilderness death to an NPC reaches the quiver's own death hook.
+- **Dizana's max cape's stored ammo** follows the quiver's rule (Wiki: Dizana's quiver, locking applies to "its max cape variant"). On a Wilderness death up to level 20, or above it unlocked, the ammo drops where the player died; a locked cape above 20 loses it. A cape the death protects keeps its ammo, unless an unprotected quiver is lost with it (they share one stack). `Death.BrokenItems.js` emits `broken-items:pvp-death` { player, killer, item, location } before an item breaks, so `DizanasQuiver.plugin.js` sees the cape before it changes; a Wilderness death to an NPC reaches the quiver's own death hook.
 - **Locks from before the Trouver rework:** a fire cape (l) and other `(l)` items Perdu no longer locks break into the plain `(broken)` form.
 
 Before this, every kept item with a broken form came back broken after **any** death, PvM included, and the killer got nothing.
@@ -30,7 +30,7 @@ Before this, every kept item with a broken form came back broken after **any** d
 | Locked, mangled | `Infernal cape (l) (mangled)` |
 
 - **Ancient sceptres:** they cost 200,000 plus the Grand Exchange price of an ancient staff to repair (Wiki).
-- **Rune pouches and Dizana's quivers** follow their own death rules, kept in their own plugins. Perdu still locks them, and repairs the quivers. A repaired Dizana's quiver comes back uncharged, as before.
+- **Rune pouches and Dizana's quivers** follow their own death rules, kept in their own plugins. A quiver the death protects does not break: the repair fee is due "if not a protected item in a PVP death" ([Wiki: Spindel/Strategies, revision 15433868](https://oldschool.runescape.wiki/w/Spindel/Strategies?oldid=15433868)). Inferred from that: it keeps its charges and ammo as well, and the same goes for a Wilderness death to anything but a player. The stored ammo is one stack per player, so it is still lost when an unprotected quiver is carried too. Before, it broke, or was destroyed above level 20, even while it took a kept slot. Perdu still locks them, and repairs the quivers. A repaired Dizana's quiver comes back uncharged, as before.
 
 ## Perdu (Wiki: Transcript:Perdu; rsprox captures, rev 224-232)
 

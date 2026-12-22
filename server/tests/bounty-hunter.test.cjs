@@ -357,14 +357,16 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     assert.deepEqual(at(p), [3210, 3210, 0]);
     assert.equal(fallback, false);
   });
-  await t.test('the BH loot-key policy excludes the lobby and mixed/outside-area kills', (t) => {
+  await t.test('the BH loot-key policy goes by where the victim died: the arena, not the lobby or outside', (t) => {
     const a = fighter(t), b = fighter(t);
     keys.setLootKeysEnabled(a, true);
     assert.equal(keys.isEligibleKill(a, b), true);
     b.moveTo(new core.Location(state.CRATER.lobbyArrival.x, state.CRATER.lobbyArrival.y));
     assert.equal(keys.isEligibleKill(a, b), false);
     b.moveTo(new core.Location(3090, 3600));
-    assert.equal(keys.isEligibleKill(a, b), false);
+    assert.equal(keys.isEligibleKill(a, b), true, 'an ordinary Wilderness death, wherever the killer is by then');
+    keys.setLootKeysEnabled(b, true);
+    assert.equal(keys.isEligibleKill(b, a), true, 'an arena death, wherever the killer is by then');
     a.moveTo(new core.Location(3091, 3600));
     assert.equal(keys.isEligibleKill(a, b), true, 'ordinary Wilderness keys keep working');
     a.moveTo(new core.Location(3200, 3200)); b.moveTo(new core.Location(3201, 3200));

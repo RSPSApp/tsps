@@ -524,7 +524,7 @@ toggles them: the spell's "Animation" option, or "Can I change how I die?" at De
 the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
 respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls work
 the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
-Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
+The rejuvenation pool scroll and the Raging Echoes house scrolls are the house kits below.
 
 ### God Wars Dungeon kill count
 
@@ -534,10 +534,17 @@ kills are still needed.
 
 ### Player-owned house kits
 
-The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
-and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
-the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
-the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
+The Leagues IV rejuvenation pool scroll restyles every ornate rejuvenation pool in the house
+(`skills/construction/Ornaments.Construction.js`): use it on one in building mode; Revert clears
+the theme from every ornate pool and returns one scroll. A newly built or loaded ornate pool
+takes the fiery look, and `poh_decor_leagues_4_pool` follows the house. The Raging Echoes spirit
+tree, scrying pool, portal nexus and marble portal scrolls decorate one piece each: use the
+scroll on it in building mode; Remove gives the scroll back and leaves the furniture. After a
+view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
+marble portal keeps that look after a logout. The Raging
+Echoes rug and curtains are ordinary furniture: the build menu lists each greyed when that League
+item is missing, building fills that room, Remove returns only the League item, and deleting the
+room gives that item back. A walled League curtain draws the League wall decoration. Not done: the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 

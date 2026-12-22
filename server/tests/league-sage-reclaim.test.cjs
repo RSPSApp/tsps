@@ -113,7 +113,7 @@ test("the other choice plays the Sage's own transcript", (t) => {
   talk(p);
   assert.deepEqual(p.getDialogueManager().getCurrent().getOptions(), [ASK, "Talk."]);
   choose(p, 2);
-  assert.match(String(p.getDialogueManager().getCurrent()?.getText?.() ?? ""), /Can you hear me up there/);
+  assert.match(String(p.getDialogueManager().getCurrent()?.getText?.() ?? ""), /Hello mortal. What do you seek\?/);
 });
 
 test("off leagues 4 and 5 the Sage is not touched: no menu, no hand-out", (t) => {
@@ -231,6 +231,49 @@ test("the Raging Echoes Sage hands out a free Dramen staff, Spade, Impling jar a
   assert.equal(p.getDialogueManager().getCurrent().getText?.() ?? "You receive some items from the Sage.", "You receive some items from the Sage.");
   talk(p); choose(p, 1);
   assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1], "nothing twice");
+});
+
+// Trailblazer Reloaded's Sage plays its own transcript (Wiki), whose directions open the league screens.
+// The transcript's menus are picked through the client's own continue packets.
+async function converse(p, ...options) {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const connection = new ClientConnection(p.getSession().getChannel());
+  connection.player = p;
+  const manager = p.getDialogueManager(), sender = p.getPacketSender();
+  const send = async (packet) => {
+    await connection.dispatch([packet]);
+    for (let i = 0; i < 2; i++) { core.TaskManager.process(); connection.processTurnPackets(); }
+  };
+  talk(p); choose(p, 2);
+  for (let step = 0; step < 80; step++) {
+    const menu = core.MultiChatboxPrompt.getPending(p)?.options;
+    if (menu) {
+      if (!options.length) return;
+      const option = options.shift();
+      assert.ok(menu.includes(option), `${option} in ${JSON.stringify(menu)}`);
+      await send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: menu.indexOf(option) + 1 });
+      continue;
+    }
+    if (!manager.isActive()) break;
+    const group = sender.getChatboxGroupId();
+    await send({ type: "dialogue_continue", widgetId: (group << 16) | (group === 229 ? 4 : 5), childIndex: -1 });
+  }
+  assert.deepEqual(options, [], "every option picked");
+}
+
+test("the Reloaded Sage opens the task list, and toggles vial smashing", async (t) => {
+  const { p } = leaguer(t, 4);
+  const opened = [];
+  PM.createApi("SageSpy").onCustomEvent("league:open-tasks", ({ player }) => opened.push(player));
+  await converse(p, "How do tasks work?", "Yes, please.");
+  assert.deepEqual(opened, [p]);
+
+  const smashing = () => { const request = { player: p, enabled: null }; PM.emitCustomEvent("vials:auto-smash", request); return request.enabled; };
+  assert.equal(smashing(), false);
+  await converse(p, "More options...", "More options...", "More options...", "Can you help me smash vials?");
+  assert.equal(smashing(), true);
+  await converse(p, "More options...", "More options...", "More options...", "Can you help me smash vials?");
+  assert.equal(smashing(), false);
 });
 
 test("unlocking the Fremennik Province banks ice gloves, and the tutor gives lost ones back (Wiki)", (t) => {

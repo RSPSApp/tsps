@@ -673,6 +673,12 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_AUTO_SMASH, on === true ? 1 : 0);
   }
 
+  /** `vials:auto-smash` { player, on?, enabled }: content reads the toggle, or sets it with `on` (Trailblazer Reloaded's Sage). */
+  function autoSmashRequest(request) {
+    if (request.on !== undefined) setAutoSmash(request.player, request.on);
+    request.enabled = request.player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true;
+  }
+
   /**
    * The row's lock text is the cache's own (the setting's locked message). The cache unlocks the row while the crawl
    * is done or Scorpion Catcher is ([proc,settings_custom_dependency], setting 380), so a crawl started over keeps it
@@ -1176,6 +1182,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.onPlayerLogin(syncVars);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("settings:setting-clicked", autoSmashSettingClicked);
+  api.onCustomEvent("vials:auto-smash", autoSmashRequest);
   api.onCustomEvent("player:widget-action", dropButton);
   api.onCustomEvent("player:inventory-move", dropButton);
   api.onCustomEvent("player:varp-transmit", dropSetting);

@@ -94,6 +94,11 @@ function complete(player, id, type = Common.leagueOf(player)) {
   player.sendMessage(Common.message("completed", {
     article: /^[aeiou]/.test(tier) ? "an" : "a", tier, colour: Common.colourOf(type), name: task.name,
   }));
+  if (Common.data.messages.pointsEarned.leagues.includes(type)) {
+    const total = { player, points: 0 };
+    Common.api.emitCustomEvent("league:points", total);
+    player.sendMessage(Common.message("pointsEarned", { colour: Common.colourOf(type), points: task.points, total: total.points }));
+  }
   // After the captured line: what a task's completion gives beyond its points (Demonic Pacts' pact point).
   Common.api.emitCustomEvent("league:task-completed", { player, league: type, id: task.id, pactTask: task.pactTask === true });
   return true;

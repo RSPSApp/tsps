@@ -1,21 +1,21 @@
 ---
 quest: Sheep Herder
 key: sheep_herder
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: passed
+tested: 2026-12-22
+tester: agent
+model: claude-opus-5-6
+commit: 6983d1834939
+cache: osrs-243_2026-12-09
+start: fresh
+travel: walk_to
 ---
 
 # Sheep Herder
 
 Built from rsprox captures: local recording 1003243 (revision 243, the whole quest, "t" is a tick of
-it) and the herding in 1001597, 1001677, 1002073, 1003051, 1003173, 1003174 and 1003185. No native
-playthrough recorded yet.
+it) and the herding in 1001597, 1001677, 1002073, 1003051, 1003173, 1003174 and 1003185. A fresh
+account finished it on 2026-12-22; the differences that run found are fixed, bar one to check by eye.
 
 ## Findings
 
@@ -52,5 +52,17 @@ Ours, because nothing records it:
 
 ## Runs
 
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q103); first port
-[#1165](https://github.com/RSPSApp/tsps/pull/1165).
+### 2026-12-22 · agent · claude-opus-5-6
+
+- **Start:** fresh account at varp 60 = 0 beside Councillor Halgrive, with 1,000 coins and energy potions.
+- **Route:** suit from Doctor Orbon, cattleprod from (2604,3357), red, green, yellow and blue herded from
+  their own spawns with ordinary prods, fed, burnt, back to Halgrive.
+- **Result:** varp 60 0, 1, 2, 3; 4 quest points, 1,000 Hunter XP and 3,100 coins, once. Repeat talks,
+  relog and the offline save hold. Logouts during the jump, the feeding and the burn lose nothing.
+- **Found and fixed:** no "BAAAAA!" on the prod that makes a sheep jump, the sheep vanishing for a tick at
+  each teleport of the jump, Doctor Orbon's second suit accepted twice, and Halgrive's 3,000 coins line
+  missing from the chat.
+- **Not checked:** sounds and the jingle, the lines that need other quests or the mourner outfit, poison
+  on a penned sheep, banked bones, and the jacket with gloves. Tests cover these.
+
+First port: [#1165](https://github.com/RSPSApp/tsps/pull/1165), issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q103).

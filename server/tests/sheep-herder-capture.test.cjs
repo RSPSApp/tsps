@@ -16,12 +16,12 @@ const COLOURS = [
   [6182, 3993, 2234, [2596, 3359], 283],
 ];
 const FEED = 279, PROD = 278, JACKET = 284, TROUSERS = 285, COINS = 995, POISON = 273;
-/** The chathead animations of 1003243 t184-t201, t204-t206, t241-t247 and t1298-t1300, in order. */
+/** The chathead animations of 1003243 t184-t201, t204-t206, t241-t247 and t1298-t1301, in order. */
 const HEADS = {
   start: [588, 610, 554, 578, 578, 611, 577, 590, 590, 588, 570, 590, 554, 590, 591, 588, 612],
   again: [613, 610, 588],
   suit: [589, 590, 590, 588, 588],
-  reward: [555, 588, 590],
+  reward: [555, 588, 590, 590],
 };
 const OPEN_GRASS = [2590, 3369]; // open for 6 tiles each way
 const HALGRIVE = 8765, ORBON = 3984, BRUMTY = 3985;
@@ -182,6 +182,15 @@ test('Halgrive: lost feed is replaced, held feed is not', async (t) => {
   assert.equal(count(f, FEED), 1);
 });
 
+test('Halgrive: with a full pack the replacement feed lands on the floor', async (t) => {
+  const f = actor(t, { ...bare, stage: 2 });
+  inventory(f).adds(1925, 28);
+  await talkTo(f, HALGRIVE);
+  const floor = ground(f, FEED);
+  t.after(() => floor.forEach((item) => core.ItemOnGroundManager.deregister(item)));
+  assert.deepEqual([floor.length, count(f, FEED)], [1, 0]);
+});
+
 test('Orbon: 100 coins and two free slots buy the suit, and the disposal stage with it (t246)', async (t) => {
   const f = actor(t, { ...bare, stage: 1 });
   assert.ok((await talkTo(f, ORBON, ["Sorry doc, that's too much."])).at(-1).includes('I cannot possibly sell it for less.'));
@@ -204,7 +213,10 @@ test('Orbon: offers another suit only to a player without theirs, worn or carrie
   f.player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(-1, 0));
   assert.ok((await talkTo(f, ORBON, ["No, I don't need any more."])).at(-1).includes('go and retrieve your protective suit'));
   inventory(f).adds(COINS, 100);
+  f.messages.length = 0;
   await talkTo(f, ORBON, ["Okay, I'll take it."]);
+  // The chat history, since h.converse merges a line said twice in a row.
+  assert.equal(texts(f).filter((m) => m.endsWith("|Okay, I'll take it.")).length, 1, 't289');
   assert.deepEqual([count(f, COINS), count(f, JACKET), count(f, TROUSERS), h.stage(f)], [0, 1, 1, 2]);
 });
 
@@ -390,9 +402,13 @@ test('Beside the gate a prod makes the sheep jump in, whatever the direction (t7
     await prod(f, npc);
     const start = f.tick;
     assert.ok(at(npc)[0] === 2595 && [3361, 3362].includes(at(npc)[1]), `lands inside the gate, at ${at(npc)}`);
+    assert.ok(npc.isTeleportingWithoutJump(), 'in view, so clients get the cry with the teleport');
+    assert.equal(npc.said.length, 1);
+    npc.resetUpdating();
     assert.ok(f.player.getMovementQueue().isMovementBlocked());
     turn(f, 2);
     assert.deepEqual(at(npc), pen);
+    assert.ok(npc.isTeleportingWithoutJump());
     turn(f, 1);
     assert.equal(varbit(f, bit), LOOSE);
     turn(f, 1);
@@ -570,6 +586,7 @@ test('Completion: everything lands on continuing the 100 coins line, once (t1301
   const experience = f.player.getSkillManager().getExperience(core.Skill.HUNTER);
   const said = await talkTo(f, HALGRIVE);
   assert.ok(said.at(-1).includes('reimburse you the 100 gold'), said.join('\n'));
+  assert.ok(texts(f).some((m) => m.includes('please accept this further 3000 coins as a reward.')), 'kept in the chat history');
   assert.deepEqual([h.stage(f), count(f, COINS), count(f, FEED), f.player.getAttribute('quest.points')], [3, 3100, 0, 4]);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.HUNTER) - experience, 1000);
   assert.deepEqual(jingles, [154]);
@@ -601,6 +618,7 @@ test('Song of the Elves keeps its own Halgrive and Orbon', async (t) => {
   assert.ok((await talkTo(f, ORBON)).join().length > 0);
   assert.ok(!(await talkTo(f, ORBON)).some((s) => s.includes('managed to dispose of those sheep')));
   assert.ok(!(await talkTo(f, HALGRIVE)).some((s) => s === 'PLAYER: Hello again sir.'));
+  assert.ok((await talkTo(f, BRUMTY)).some((s) => s.includes("That's okay, you are not to blame. I'm j")));
 });
 
 test('Logging in sends each sheep where it was left', async (t) => {

@@ -26,6 +26,7 @@ module.exports = function registerSheepHerderQuest(api) {
     Item,
     ItemIdentifiers,
     Location,
+    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
@@ -122,6 +123,7 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const START_FEED_LINE = "Please also take this poisoned sheep feed";
   const REWARD_LINE = "And in recognition of your service";
+  const REWARD_HEAD = 590; // chatneu3
   /** Asked only by the two accounts that had finished Plague City and Biohazard (1002073, 1003173). */
   const PLAGUE_DOUBT_LINES = ["Are you sure it's the plague?", "Well the mourners seemed convinced"];
   /** Player heads to Halgrive that differ from the same words elsewhere (chathead-animations.json keys on the words). */
@@ -351,12 +353,14 @@ module.exports = function registerSheepHerderQuest(api) {
 
   /**
    * Continuing his 100 coins line pays everything at once (t1301): the stage, the 3,100 coins, the
-   * experience and the scroll, which opens over the 3,000 coins line before it can be read.
+   * experience and the scroll. His 3,000 coins line is sent on that tick too, so it stays in the chat
+   * history, but the scroll covers it before it can be read.
    */
-  function finishQuest(player) {
+  function finishQuest(player, npcId, line) {
     if (!isDisposing(player) || !allSheepBurnt(player)) return;
     const feed = player.getInventory().getAmount(FEED_ITEM_ID);
     if (feed > 0) player.getInventory().deleteNumber(FEED_ITEM_ID, feed);
+    new NpcDialogue(0, npcId, line, "Councillor Halgrive", REWARD_HEAD).send(player);
     player.getPacketSender().sendInterfaceRemoval();
     quest.complete(player);
   }
@@ -366,7 +370,7 @@ module.exports = function registerSheepHerderQuest(api) {
     const { player, text } = request;
     if (typeof request.step?.player === "string" && PLAYER_HEADS.has(text)) request.expression = PLAYER_HEADS.get(text);
     if (text.startsWith(START_FEED_LINE)) request.before = () => startQuest(player);
-    else if (text.startsWith(REWARD_LINE)) request.before = () => finishQuest(player);
+    else if (text.startsWith(REWARD_LINE)) request.before = () => finishQuest(player, request.npcId, text);
     else if (PLAGUE_DOUBT_LINES.some((line) => text.startsWith(line)) && quest.getStage(player) < STAGE_STARTED) {
       request.skip = !otherQuest(player, "biohazard", "complete");
     }
@@ -498,8 +502,9 @@ module.exports = function registerSheepHerderQuest(api) {
     npc.setScriptedMovement(true);
     const level = npc.getLocation().getZ();
     const state = hold(player, () => setProgress(player, index, PENNED));
-    npc.moveTo(new Location(...LANDING_TILES[Math.floor(Math.random() * LANDING_TILES.length)], level));
-    TaskManager.submit(new CountdownTask(npc, LANDING_TICKS, () => npc.moveTo(new Location(...SHEEP[index].pen, level))));
+    // In view both times, as live teleports it: a plain moveTo drops it for a tick, and its cry with it.
+    npc.teleportInView(new Location(...LANDING_TILES[Math.floor(Math.random() * LANDING_TILES.length)], level));
+    TaskManager.submit(new CountdownTask(npc, LANDING_TICKS, () => npc.teleportInView(new Location(...SHEEP[index].pen, level))));
     TaskManager.submit(new CountdownTask(npc, JUMP_TICKS, () => {
       npc.setVisible(false);
       npc.moveTo(npc.getSpawnPosition());

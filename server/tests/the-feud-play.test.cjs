@@ -153,6 +153,10 @@ function character(t, { stage = 0, at = TOWN, thieving = 55, set = {} } = {}) {
     press: (group, component) => PM.emitInterfaceActionClick({ player, buttonId: (group << 16) | component, action: 1, groupId: group, childId: component, handled: false }) };
 }
 
+const fights = { arm: (npc) => {
+  const ids = {};
+  require("../plugins/quests/thefeud/Fights.TheFeud")({ core }, { NPC: ids, ITEM: ids, SEQ: ids, SPOTANIM: ids, SOUND: ids }, {}, {}, {}).arm(npc);
+} };
 const varb = () => require("../plugins/quests/thefeud/State.TheFeud").VARBIT;
 const said = (lines, text) => assert.ok(lines.some((line) => String(line).includes(text)), `"${text}" in\n${lines.join("\n")}`);
 
@@ -498,6 +502,19 @@ test("a delay cut short: nothing is given for an act that was left", async (t) =
   assert.equal(next.log.includes("msg I can't talk to them. They're unconscious."), false);
   next.click(victim);
   assert.notEqual(next.log.at(-1), "msg I can't talk to them. They're unconscious.", "awake again");
+});
+
+test("the town's gangs fight with the values of the form they show (a thug hit for 7 at t5496)", (t) => {
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  const f = character(t, { stage: 24 });
+  for (const [id, form, attack] of [[6138, 3550, 395], [1975, 735, 390], [1976, 737, 395]]) {
+    const shown = core.NpcDefinition.forId(form);
+    const npc = [...core.World.getNpcs()].find((other) => other?.getId?.() === id) ?? f.place(id);
+    fights.arm(npc);
+    assert.deepEqual([npc.getCurrentDefinition().getMaxHit(), npc.getCurrentDefinition().getStats()], [shown.getMaxHit(), shown.getStats()]);
+    assert.ok(npc.getCurrentDefinition().getMaxHit() >= 7);
+    assert.equal(npc.getAttackAnim(), attack);
+  }
 });
 
 test("a fighter left behind is sent again by his leader, and the reward is paid once", async (t) => {

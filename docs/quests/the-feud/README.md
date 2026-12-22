@@ -1,11 +1,11 @@
 ---
 quest: The Feud
 key: the_feud
-status: in-progress
+status: passed-with-issues
 tested: 2026-12-22
 tester: agent
 model: claude-opus-5-5
-commit: 0000000000
+commit: 82a29d9955
 cache: osrs-243_2026-12-09
 start: fresh
 travel: travel_to (walks skipped)
@@ -48,7 +48,7 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 - **Ali Morrisane, the town, the two gangs, the camels:** recording. Wiki: 30 Thieving, not boostable. Ours: the
   refusal's words, and the words for too few coins at the kebab stall.
 - **Pickpockets, the urchin, the knock-out:** recording t1877-2333. Wiki: the knock-out's chance (80 to 240 of 256 by
-  level) and Lure. Ours: the urchin finds a villager within 10 tiles; a lured one follows for 25 ticks; a villager,
+  level), Lure, and that a pocket always fails before the operator asks for it. Ours: the urchin finds a villager within 10 tiles; a lured one follows for 25 ticks; a villager,
   thug or bandit within 15 tiles that can see you stops a knock-out.
 - **The mayor's villa:** recording t2635-3224, with the safe's sequence, its jam on the seventh turn and its reset.
   Wiki: the "Fibonacci" note in the bed. Ours: what an empty bed says; that turns closer than three ticks are ignored
@@ -56,7 +56,8 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 - **The traitor, the hag, the snake, the dung, the beer:** recording t3290-4541. Wiki: the charm's chance (100 to 230 of
   256 by Agility). The dung appears 26 ticks after the sauce is poured (t4313 to t4339).
 - **The leaders and their champions:** recording t4547-5104. Each fighter is the player's own, and leaves with them; the
-  leader sends him again. Ours: he waits 500 ticks.
+  leader sends him again. Wiki: he waits five minutes. Ours: that the
+  champion does too, as the Wiki only says it of the Tough Guy.
 - **The mayor and the reward:** recording t5331-5932. Wiki: 15,000 Thieving experience, one quest point, an oak
   blackjack, a desert disguise and 500 coins.
 - **The snake charm's Play:** recording t3816-4083: eight pages, a note each, the high octave's two missing notes.
@@ -68,6 +69,10 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 - Ugthanki dung: the pouring, the camel, the pile's delay and the scoop as recorded.
 - The villa's front door is a pass-through gate that locks again behind the player.
 - The two staircases in town land where live's do.
+- The town's thugs and bandits fight as the form they show (a thug hit for 7 at t5496); as bare multis they hit 1 at most
+  and punched.
+- Drunken Ali drinks: from each beer handed to him (t1046), and on his own.
+- Client: a widget model wider than 1,024 pixels is no longer cut to its own small widget, which hid the open safe.
 - Ratcatchers' snake charm leaves Play to the flute until its own part starts.
 
 ## Not built
@@ -79,8 +84,22 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** Found by the run of 2026-12-22 on 82a29d9955: the keys vanished with the reward; the urchin asked for his money
+  again after the quest without taking it; the start talk skipped the junk sale and "Hello to you too."; the bandit leader's
+  last line came twice; hand-over boxes showed an item where live has plain text; the open safe vanished from the screen.
 - **fixed** The stage was sent as feud_var unchanged, one step behind Quest Helper from 8 on, so after hiding behind the cactus the helper still said to hide. Stages then sent Quest Helper's step numbers; the saved stage is now live's own value. The cactus also plays its "feel a little silly" line outside the stake-out instead of doing nothing. [#1711](https://github.com/RSPSApp/tsps/issues/1711)
 
 ## Runs
 
 Newest first. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q039); earlier PR: [#1177](https://github.com/RSPSApp/tsps/pull/1177).
+
+### 2026-12-22 · agent · claude-opus-5-5
+
+- **Start:** fresh account with 30 Thieving, placed by Ali Morrisane.
+- **Route:** the whole quest in the order above, with the doors, stairs, safe, snake and both fights played as a client does.
+- **Result:** `feud_var` 0 to 28 without a blocker; one quest point, 15,000 Thieving experience and 500 coins, once; relog and
+  an offline save kept; lost blackjack, keys, receipts, jewels, flute, basket and poison given again; leaving and logging in
+  during the Tough Guy's fight recovers. The findings above were fixed after it; the safe was looked at again on screen, the
+  rest is covered by `tests/the-feud-play.test.cjs`.
+- **Not checked:** sounds and jingles by ear, starting below 30 Thieving, a full inventory at the keys and the safe (tests
+  only), Lure, thugs joining the fight, the Quest Helper overlay.

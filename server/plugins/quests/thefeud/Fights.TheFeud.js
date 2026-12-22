@@ -9,6 +9,8 @@ const { END, npcSays, run, pick, playerSays, before, from } = S;
 
 const TOUGH_GUY_SPAWN = Object.freeze({ x: 3334, y: 2956, z: 0 });
 const CHAMPION_SPAWN = Object.freeze({ x: 3353, y: 3000, z: 0 });
+/** The gangs' multis and the form whose values they fight with (each multi's forms have the same ones). */
+const GANG_FORMS = Object.freeze({ 6138: 3550, 1975: 735, 1976: 737 });
 const NORTH = 1, SOUTH = -1;
 const STAYS_TICKS = 500; // the Wiki's Tough Guy page: five minutes
 const TELEPORTS_TICKS = 4; // from his last words at t4658
@@ -147,7 +149,20 @@ module.exports = function createFights(api, ids, state, script, scenes) {
     context.handledItemIds.add(carried ? ITEM.WILLOW_BLACKJACK : ITEM.ADAMANT_SCIMITAR);
   }
 
+  /** The town's thugs and bandits are multis with no combat values of their own: they fight as the form they show. */
+  function armGangs() {
+    for (const npc of api.getWorld().getNpcs()) {
+      const form = GANG_FORMS[npc?.getId?.()];
+      if (form) arm(npc, form);
+    }
+  }
+  function arm(npc, form = GANG_FORMS[npc.getId()]) {
+    const shown = core.NpcDefinition.forId(form);
+    npc.setCombatOverride({ stats: shown.getStats(), maxHit: shown.getMaxHit(), attackSpeed: shown.getAttackSpeed() });
+  }
+
   function register() {
+    api.onServerStartup(armGangs);
     api.onNpcInteraction("Menaphite Leader", { "Talk-to": menaphiteLeader });
     api.onNpcInteraction("Bandit Leader", { "Talk-to": banditLeader });
     api.onNpcDeath(died);
@@ -155,5 +170,5 @@ module.exports = function createFights(api, ids, state, script, scenes) {
     api.onPlayerLogout(({ player }) => dismiss(player));
   }
 
-  return { register, menaphiteLeader, banditLeader, died, drops, dismiss, fighters };
+  return { register, menaphiteLeader, banditLeader, died, drops, dismiss, fighters, arm };
 };

@@ -53,9 +53,11 @@ assert.ok(Math.abs(cut.offsetX - cut.canvas.width / 2) <= 4, `centred (offset ${
 
 // One drawn far outside its own small widget (The Feud's safe, 330:1, 32 by 32) keeps the cap's size: cut to the
 // widget, all but a small square of the open safe vanished.
-const safe = renderer.renderModelExtents(factory.getModelLoader().getModel(6039)!, {
-    xan2d: 41, yan2d: 2036, zan2d: 0, zoom2d: 207, offsetX2d: 0, offsetY2d: 0, sequenceId: 1883, sequenceFrame: 9,
-}, 6039, canvas(), { width: 32, height: 32 });
+const lastFrame = factory.getSeqTypeLoader().load(1883).frameIds.length - 1;
+const openSafe = renderer.applySequence(
+    factory.getModelLoader().getModel(6039)!.light(factory.getTextureLoader(), 64, 768, -50, -10, -50), 1883, lastFrame);
+const safe = renderer.renderModelExtents(openSafe, { xan2d: 41, yan2d: 2036, zan2d: 0, zoom2d: 207, offsetX2d: 0, offsetY2d: 0 },
+    6039, canvas(), { width: 32, height: 32 });
 assert.ok(safe.canvas.width > 500 && safe.canvas.height > 300, `the open safe (${safe.canvas.width}x${safe.canvas.height})`);
 
 // A model within the cap is untouched by its widget.

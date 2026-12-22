@@ -42,7 +42,7 @@ const stageOf = (session) => combo.stages[session.stage - 1];
 
 function begin(session) {
   const { player } = session;
-  Object.assign(session, { round: null, handsOut: handsOut(), process, talkTo: explainAgain });
+  Object.assign(session, { round: null, rest: 0, handsOut: handsOut(), process, talkTo: explainAgain });
   setStage(session, 1);
   session.partner = Session.spawn(session, npcId(combo.partner), data.arena.opponent, SOUTH);
   session.pete = Session.spawn(session, npcId(data.arenaPete), data.arena.pete, SOUTH);
@@ -80,6 +80,8 @@ function supply(player) {
 function process(session) {
   if (session.fallen) return startOver(session);
   if (!session.round) {
+    // A click on food closes the chat box, so what Pete says between stages isn't all that holds the next one back.
+    if (session.rest > 0) return void session.rest--;
     if (Talk.listening(session)) return;
     if (Session.beside(session.player, session.partner)) startRound(session);
     else Talk.invite(session, session.partner);
@@ -105,6 +107,7 @@ function scripted(session, stage) {
   recover(session);
   if (session.stage === combo.stages.length) return complete(session);
   setStage(session, session.stage + 1);
+  session.rest = combo.restTicks;
   Talk.converse(session, stageOf(session).talk);
 }
 

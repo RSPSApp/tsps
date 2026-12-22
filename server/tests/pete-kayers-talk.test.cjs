@@ -30,6 +30,8 @@ const BESIDE_PARTNER = [2660, 5929];
 const TALK_TO = 1;
 const RECLAIM = 4;
 const INFORMATION = 5;
+const CHALLENGES = 3;
+const GUIDE_PRICES = 464;
 const NPC_BOX = 231;
 const PLAYER_BOX = 217;
 const OPTIONS = 219;
@@ -165,7 +167,7 @@ test("Pete says who he is once, and after that goes straight to his options, als
 });
 
 test("nobody else's conversation is touched", (t) => {
-  const { selectVariant, onMenu } = Conversation._test;
+  const { selectVariant, onMenu, answerCondition, onAction } = Conversation._test;
   const f = actor(t);
   const tutor = D().getNpcId(outside.npc);
   const other = D().getNpcId(data.arenaPete);
@@ -175,6 +177,14 @@ test("nobody else's conversation is touched", (t) => {
   assert.equal(met(f), 0);
   onMenu(asked(tutor));
   assert.equal(met(f), 1);
+  const text = "Without items held:";
+  assert.deepEqual([answerCondition({ player: f.p, npcId: other, text }), answerCondition({ player: f.p, npcId: tutor, text })], [null, true]);
+  const opened = (npcId) => {
+    const event = { player: f.p, npcId, action: "open_interface", target: "PvP Challenges", handled: false };
+    onAction(event);
+    return event.handled;
+  };
+  assert.deepEqual([opened(other), opened(tutor)], [false, true]);
 });
 
 test("Information before he has been talked to doesn't cost the player his introduction", async (t) => {
@@ -249,13 +259,18 @@ test("he proves his skills on Bowman67, who falls and is gone, and the player as
   assert.equal(bowman().length, 1);
   const [victim] = bowman();
   assert.equal(core.RegionManager.blocked(victim.getLocation(), null), false, "on open ground");
+  assert.deepEqual([victim.ownerOnly, victim.owner === f.p], [true, true], "for this player's eyes only");
   for (let i = 0; i < outside.show.ticks && box(f) < 0; i++) worldTick(f, npc);
   assert.deepEqual(strikes, outside.show.strikes.map(({ anim }) => anim));
   assert.equal(victim.getHitpoints(), 0);
   assert.deepEqual((await listen(f))[0], ["player", "What did I just witness?"]);
   assert.deepEqual(options(f).includes("Do you have any more challenges available?") || options(f).includes("Can you teach me?"), true, `then his options again: ${options(f)}`);
-  for (let i = 0; i < 12; i++) worldTick(f, npc);
-  assert.equal(bowman().length, 0);
+  let seen = 0;
+  for (let i = 0; i < 200; i++) {
+    worldTick(f, npc);
+    if (i > 2) seen += bowman().length;
+  }
+  assert.equal(seen, 0, "gone for good");
 });
 
 test("a player who walks off while he shows it is not followed by the rest", async (t) => {
@@ -269,6 +284,34 @@ test("a player who walks off while he shows it is not followed by the rest", asy
   for (let i = 0; i < outside.show.ticks + 12; i++) worldTick(f, npc);
   assert.equal(box(f), -1);
   assert.equal(bowman().length, 0);
+});
+
+test("he doesn't go on over anything else the player has turned to while he shows it", async (t) => {
+  const npc = pete(t);
+  const turns = {
+    "a step away": (f) => f.p.setLocation(new core.Location(BESIDE[0] + 1, BESIDE[1], 0)),
+    "his Information": async (f) => {
+      await ask(f, npc, INFORMATION);
+      await listen(f);
+    },
+    "his menu": (f) => ask(f, npc, CHALLENGES),
+    "a window": (f) => f.p.setInterfaceId(GUIDE_PRICES),
+  };
+  for (const [name, turn] of Object.entries(turns)) {
+    const f = actor(t);
+    Common.saveVarbit(f.p, Conversation.MET, 1);
+    await ask(f, npc, TALK_TO);
+    await pick(f, "Can you prove your skills?");
+    await listen(f);
+    await turn(f);
+    const before = [box(f), menuOpen(f)];
+    const said = [];
+    for (let i = 0; i < outside.show.ticks + 3; i++) {
+      worldTick(f, npc);
+      if (box(f) === PLAYER_BOX) said.push(i);
+    }
+    assert.deepEqual([said, box(f), menuOpen(f)], [[], ...before], name);
+  }
 });
 
 const noted = (name) => core.ItemDefinition.forId(D().getObjId(name)).getNoteId();
@@ -341,6 +384,8 @@ test("he calls out to passers-by in the transcript's words", (t) => {
   const npc = pete(t);
   const said = new Set();
   npc.forceChat = (text) => said.add(text);
+  for (let i = 0; i < outside.callEvery; i++) core.TaskManager.process();
+  assert.equal(said.size, 1, "by himself, now and then");
   for (let i = 0; i < 200; i++) Conversation._test.callOut();
   const all = variants["overhead-dialogue"][0].options.map((option) => option.steps[0].npc);
   assert.deepEqual([...said].sort(), all.sort());
@@ -441,6 +486,7 @@ function playRound(f, session, alive = true) {
   };
   try {
     const { stage } = session;
+    tick(f, session.rest);
     do {
       tick(f);
       if (alive) {
@@ -453,8 +499,8 @@ function playRound(f, session, alive = true) {
     core.NPC.prototype.forceChat = forced;
   }
   const id = (name) => D().getNpcId(name);
-  const who = new Map([[id(data.arenaPete), "Pete"], [id("pvptut_combo_eating_npc_wizard"), "Walter"], [id("pvptut_combo_eating_npc_ranged_dbow_spec_1"), "O"],
-    [id("pvptut_combo_eating_npc_ranged_dbow_spec_2"), "0"], [id("pvptut_combo_eating_npc_harm_orb_spec"), "Katara"]]);
+  const who = new Map([[id(data.arenaPete), "Pete"], [id("pvptut_combo_eating_npc_wizard"), "Walter"], [id("pvptut_combo_eating_npc_ranged_dbow_spec_2"), "O"],
+    [id("pvptut_combo_eating_npc_ranged_dbow_spec_1"), "0"], [id("pvptut_combo_eating_npc_harm_orb_spec"), "Katara"]]);
   return calls.map(([npc, text]) => `${who.get(npc) ?? npc}: ${text}`);
 }
 
@@ -479,8 +525,10 @@ test("Combo Eating: he explains each stage before it, and the calls in it are th
   }
   assert.deepEqual(await listen(f), fromPete(combo.won));
   step(f, session);
-  tick(f, 10);
-  assert.equal(session.round === null, true, "nothing more begins by itself");
+  for (let i = 0; i < 10; i++) {
+    tick(f);
+    assert.equal(session.round === null, true, "nothing more begins by itself");
+  }
   assert.equal(session.stage, CALLS.length);
 });
 
@@ -545,9 +593,11 @@ test("Combo Eating: the extended challenge begins when Pete is asked, and asked 
     assert.equal(calls[0], WALTER);
     assert.deepEqual(calls.slice(-2), ["Pete: Eat three food in one go, or you will fall behind!", "Katara: F"]);
     assert.equal(f.p.getTimers().has(core.TimerKey.FREEZE), false);
-    assert.equal(ids().includes(katara), true, "she stays long enough to be heard");
     step(f, session);
-    tick(f, combo.extended.staysTicks + 1);
+    for (let i = 0; i <= combo.extended.staysTicks; i++) {
+      assert.equal(ids().includes(katara), true, "she stays long enough to be heard");
+      tick(f);
+    }
     assert.equal(ids().includes(katara), false);
     tick(f, 10);
     assert.equal(session.round === null, true, "and nothing begins until he is asked");
@@ -560,8 +610,12 @@ test("Combo Eating: a fall in the go before doesn't end the one just asked for",
   await askInside(f, session);
   await pick(f, combo.ask.extended);
   await askInside(f, session);
-  while (!session.fallen) tick(f);
+  for (let i = 0; i < 100 && !session.fallen; i++) tick(f);
+  assert.equal(session.fallen, true);
+  const queue = f.p.getCombat().getHitQueue();
+  queue.addPendingDamage([new core.HitDamage(50, core.HitMask.RED)]);
   await pick(f, combo.ask.extended);
+  assert.equal(queue.hasPendingWork(), false, "no hit of the last one is left to land");
   tick(f);
   assert.equal(session.round !== null, true);
   assert.equal(session.round.tick, 1, "the new go is under way");
@@ -577,6 +631,8 @@ test("Combo Eating: he praises a long run, and can be asked in the middle of one
   const { firstAt, everyTicks, cheerEvery, cheers } = combo.extended;
   const survive = (ticks) => { for (let i = 0; i < ticks; i++) { tick(f); f.p.getCombat().getHitQueue().clear(); f.p.setHitpoints(FULL); } };
   survive(firstAt + everyTicks * (cheerEvery - 1) + 1); // an attack is survived the tick after it
+  const tiles = [f.p, ...session.npcs].map((mobile) => String(mobile.getLocation()));
+  assert.equal(new Set(tiles).size, tiles.length, "nobody stands on Pete or the player");
   assert.equal(session.score, cheerEvery);
   assert.equal(said.length, 1);
   assert.equal(cheers.includes(said[0]), true);

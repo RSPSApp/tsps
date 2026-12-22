@@ -140,10 +140,11 @@ at 1; Justine and the crate read the same varbit on the server.
   places, a seed every 4 ticks to a random side, and that they can't be beaten. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
   Talk-to repeats what a stage asks for.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
-  stand, the full hitpoints and kit between stages, the extended challenge's hits, which tick each call falls on,
+  stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, which tick each call falls on,
   and Pete's praise every 5 attacks survived.
 - How often Pete and the partners call out, and what Talk-to does in the middle of a stage.
 - Bowman67's place, and the ticks and hits he falls to.
+- What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That the supplies are noted, the line when there is no room for them, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
 - The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
@@ -155,4 +156,6 @@ at 1; Justine and the crate read the same varbit on the server.
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
+- Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
+- Kinetic Katara's Stop option in the extended challenge: no source says what it does.
 - The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

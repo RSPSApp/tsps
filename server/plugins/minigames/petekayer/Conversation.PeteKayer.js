@@ -7,7 +7,6 @@ const TRANSCRIPTS = require("../../../data/definitions/npc-dialogues.json");
 const Common = require("./Common.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
 const Menu = require("./Menu.PeteKayer");
-const Session = require("./Session.PeteKayer");
 
 const { data } = Common;
 const { outside } = data;
@@ -66,21 +65,27 @@ function onAction(event) {
   }
 }
 
+/** Whether Pete can go on: the player still stands where they did, and has opened nothing else meanwhile. */
+function stillListening(player, at) {
+  return player.isRegistered() && player.getLocation().equals(at) && !player.busy() && !player.getPacketSender().hasModalInterface();
+}
+
 /** A conversation closes every window as it ends, so the menu follows a tick later. */
 function openMenuNext(player) {
   const { CountdownTask, TaskManager } = Common.core;
+  const at = player.getLocation().clone();
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (player.isRegistered() && Session.besidePete(player)) Menu.open(player);
+    if (stillListening(player, at)) Menu.open(player);
   }));
 }
 
-/** Bowman67 appears beside him, for this player alone, and falls to the strikes in the data file. */
+/** Bowman67 appears near him, for this player alone, and falls to the strikes in the data file. */
 function showOff(player, pete, resume) {
   const { Animation, CacheDefinitions, Graphic, HitDamage, HitMask, Task, TaskManager } = Common.core;
   const [x, y] = outside.show.victim;
+  const at = player.getLocation().clone();
   const victim = Common.api.spawnNpc({ id: CacheDefinitions.getNpcId(outside.show.npc), x, y, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
   if (!victim) return resume();
-  victim.__skipDefaultRespawn = true;
   victim.setFlag("combat:no-retaliate", true);
   let tick = 0;
   TaskManager.submit(new (class extends Task {
@@ -99,8 +104,7 @@ function showOff(player, pete, resume) {
       }
       if (tick < outside.show.ticks) return;
       this.stop();
-      if (victim.isRegistered()) Common.core.World.getRemoveNPCQueue().push(victim);
-      if (player.isRegistered() && Session.besidePete(player)) resume();
+      if (stillListening(player, at)) resume();
     }
   })());
 }
@@ -149,4 +153,4 @@ function attachConversation(api) {
   api.onServerStartup(startCalling);
 }
 
-module.exports = { attachConversation, MET, _test: { callOut, selectVariant, onMenu } };
+module.exports = { attachConversation, MET, _test: { callOut, selectVariant, onMenu, answerCondition, onAction } };

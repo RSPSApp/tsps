@@ -143,12 +143,12 @@ async function tick(f, foods = []) {
   f.p.getTimers().process();
 }
 
-/** Beside Blink with nothing left to read, to the tick the round begins. */
+/** Beside Blink with nothing left to read, and past the pause that follows a stage, to the tick the round begins. */
 async function stepUp(f, session) {
   f.row = 0;
   clickAway(f);
   step(f, session);
-  await tick(f);
+  for (let i = 0; i <= combo.restTicks && !session.round; i++) await tick(f);
 }
 
 /** Plays the round that is about to begin, eating as `eats` says ({ [the tick after which it is seen]: foods }). */
@@ -245,13 +245,29 @@ test("each stage is won by the foods the Wiki names, with 5 hitpoints to spare",
   assert.equal(varbit(f, "pvptut_combo_eating_complete"), 1);
 });
 
+test("a click on food as a stage ends closes what Pete says, and still leaves a pause before the next", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  await play(f, session, WINNING[1]);
+  assert.equal(session.stage, 2);
+  assert.equal(f.sender.getChatboxGroupId() >= 0, true);
+  for (let i = 0; i < combo.restTicks; i++) {
+    await click(f, SHARK, "Eat");
+    assert.equal(f.sender.getChatboxGroupId(), -1);
+    await tick(f);
+    assert.equal(session.round === null, true, `tick ${i + 1}`);
+  }
+  await tick(f);
+  assert.equal(session.round !== null, true);
+});
+
 test("the next stage waits until Pete has been heard, for a player who stays beside Blink", async (t) => {
   const f = actor(t);
   const session = begin(f);
   await play(f, session, WINNING[1]);
   assert.equal(session.stage, 2);
   assert.equal(Session.beside(f.p, session.partner), true);
-  for (let i = 0; i < 10; i++) await tick(f);
+  for (let i = 0; i < combo.restTicks * 2; i++) await tick(f);
   assert.equal(session.round === null, true);
   clickAway(f);
   await tick(f);

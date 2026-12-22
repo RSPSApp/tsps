@@ -84,6 +84,7 @@
       "emptyVial": "br_vial_empty"
     },
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
+    "restTicks": 8,
     "back": [
       ["pvptut_tutor_instance", "Back again are we? Well, stand in front of your opponent and eat a shark and karambwan once you get hurt!"]
     ],
@@ -150,8 +151,8 @@
         { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "says": "No more movement for you.", "anim": 1979, "impact": 369, "holds": 30 },
         { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1" },
         { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2" },
-        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
         { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
         { "at": 4, "impact": 1100, "hits": [42, 42], "pete": "Eat now and keep eating!" },
         { "at": 5, "impact": 1100, "hits": [32, 32] },
         { "at": 12, "npc": "pvptut_combo_eating_npc_dclaws_spec" },
@@ -159,8 +160,8 @@
         { "at": 15, "npc": "pvptut_combo_eating_npc_dclaws_spec", "anim": 7514, "spot": 1171, "hits": [16, 32] },
         { "at": 16, "hits": [8, 7] },
         { "at": 16, "npc": "pvptut_combo_eating_npc_dharoks_spec", "anim": 2067, "hits": [79] },
-        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
         { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "says": "Pineapple!", "anim": 426, "projectile": 1099 },
         { "at": 26, "impact": 1100, "hits": [42, 42], "pete": "Eat now!" },
         { "at": 27, "impact": 1100, "hits": [32, 32], "pete": "Shark-Brew-Karam, there's no time to waste!" }
       ] }
@@ -257,7 +258,8 @@
     "combo.stages 1 to 3: the Wiki gives the attackers, their order and what has to be eaten; the hits are sized so exactly that food survives (5 hitpoints left, as the Wiki's own stage 4 leaves), and the ticks are ours",
     "combo.cast: where the opponents stand; the hand-to-hand ones take a free tile beside the player",
     "combo.extended: the Wiki gives the attackers and that anything short of three foods at a time falls behind; the hits, their speed and how often Combo Cameron joins are ours (three foods every 3 ticks last for good, two don't)",
-    "a stage of combo ends with full hitpoints and a full kit",
+    "a stage of combo ends with full hitpoints and a full kit, and the next waits at least combo.restTicks",
+    "'eligible for rewards' in Transcript:Pete Kayer is read as the Wiki's total level of 750 and supplies not yet claimed",
     "which tick each of Pete's calls in combo.stages falls on, combo.extended.cheerEvery and staysTicks (how long the opponents stay once they have won), and invite.everyTicks",
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge"
   ]

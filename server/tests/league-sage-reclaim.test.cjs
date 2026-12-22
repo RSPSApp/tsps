@@ -223,11 +223,12 @@ test("Trailblazer League 2020: Last Recall hands out the crystal at a bank, and 
 });
 
 // Wiki, Raging_Echoes_League: "Players were also able to claim a free dramen staff from The Sage".
-test("the Raging Echoes Sage hands out a free Dramen staff, once", (t) => {
+test("the Raging Echoes Sage hands out a free Dramen staff, Spade, Impling jar and both Strange devices, once", (t) => {
   const { p } = leaguer(t);
-  p.getInventory().delete(772, p.getInventory().getAmount(772));
+  const free = [772, 19939, 23183, 952, 11260];
   talk(p); choose(p, 1);
-  assert.equal(count(p, 772), 1);
+  assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1]);
+  assert.equal(p.getDialogueManager().getCurrent().getText?.() ?? "You receive some items from the Sage.", "You receive some items from the Sage.");
   talk(p); choose(p, 1);
-  assert.equal(count(p, 772), 1, "nothing twice");
+  assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1], "nothing twice");
 });

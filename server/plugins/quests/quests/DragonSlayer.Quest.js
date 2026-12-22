@@ -221,6 +221,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   };
   const ORACLE_LID_STEPS = new Set(["kMeD2O", "a4P9BG", "BHT54J", MAP_CHESTS.oracle.lidLast]);
   const CRASH_LANDING = { x: 2849, y: 3238 };
+  const CLIMB_WALL_SOUND = 2453;
   const HEAD_CUT_SOUND = 3744, HEAD_OFF_SOUND = 3745, SILENCE_TRACK = 147;
   const HEAD_CUT_WALK_TICKS = 3, HEAD_CUT_WALK_MAX_TILES = 10;
   /** The lair's west edge (east of the low wall) and Elvarg's footprint (cache size 4). */
@@ -1376,6 +1377,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.moveTo(start); player.getMovementQueue().reset().setBlockMovement(true);
     const movement = new ForceMovement(start, new Location(end.getX() - start.getX(), 0), 30, 94, entering ? 1 : 3, 839);
     player.setForceMovement(movement); player.performAnimation(new Animation(839, 30));
+    // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
+    player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
     if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});

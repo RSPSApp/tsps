@@ -245,3 +245,56 @@ test("Elvarg's shield line is filterable once per breath in the quest lair", t =
     ordinary: count(encodeChatMessage("game", line)),
   }, { spam: 1, ordinary: 0 });
 });
+
+// Live 900232 t3489–3600, 923265 t5538–5626, 923385 t764–843 (quest lair, anti-dragon shield worn).
+async function protectedBreath(t, { superAntifire = false, prayer = false }) {
+  const { encodeChatMessage } = require("../dist/net/protocol/ClientProtocol");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const f = fixture(t, [2847, 9635]);
+  f.p.getEquipment().set(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.ANTI_DRAGON_SHIELD));
+  const native = async (packet) => { await f.c.dispatch([packet]); f.c.processTurnPackets(); };
+  if (superAntifire) {
+    const itemId = core.ItemIdentifiers.EXTENDED_SUPER_ANTIFIRE_4_;
+    f.p.getInventory().set(0, new core.Item(itemId));
+    const op = [2, 3, 4, 5, 6, 7].find((n) => ItemActionPacketListener.resolveInventoryWidgetAction(itemId, n)?.option === "Drink");
+    await native({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: op, slot: 0, itemId });
+  }
+  if (prayer) {
+    f.p.getSkillManager().setMaxLevels(core.Skill.PRAYER, 70, false);
+    const childId = core.PrayerHandler.childForPrayer(core.PrayerHandler.PROTECT_FROM_MAGIC, f.p);
+    await native({ type: "widget_action", widgetId: (541 << 16) | childId, groupId: 541, childId, buttonNum: 1 });
+    assert.equal(core.PrayerHandler.isActivated(f.p, core.PrayerHandler.PROTECT_FROM_MAGIC), true, "Protect from Magic is on");
+  }
+  const wire = t.mock.method(f.p.getSession(), "sendClientPacket");
+  for (let i = 0; i < 8 && !attacks(f.seen); i++) f.tick();
+  assert.deepEqual(f.seen.filter((id) => id === BREATH || id === MELEE), [BREATH]);
+  const lines = [
+    "Your shield absorbs most of the dragon fire.",
+    "Your prayers resist some of the dragon fire!",
+    "Your super antifire potion protects you from the dragon fire!",
+    "You are completely protected from the dragon fire.",
+  ];
+  const sent = [];
+  for (const call of wire.mock.calls) {
+    for (const line of lines) {
+      if (encodeChatMessage("game", line, "", "", -1, 105).equals(call.arguments[0])) sent.push(`spam: ${line}`);
+      if (encodeChatMessage("game", line).equals(call.arguments[0])) sent.push(`game: ${line}`);
+    }
+  }
+  return sent;
+}
+
+test("Elvarg: with the shield and a super antifire, only the potion's line, filterable", async (t) => {
+  assert.deepEqual(await protectedBreath(t, { superAntifire: true }),
+    ["spam: Your super antifire potion protects you from the dragon fire!"]);
+});
+
+test("Elvarg: with the shield, a super antifire and Protect from Magic, still only the potion's line", async (t) => {
+  assert.deepEqual(await protectedBreath(t, { superAntifire: true, prayer: true }),
+    ["spam: Your super antifire potion protects you from the dragon fire!"]);
+});
+
+test("Elvarg: with the shield and Protect from Magic, the shield's line then the prayer's, both filterable", async (t) => {
+  assert.deepEqual(await protectedBreath(t, { prayer: true }),
+    ["spam: Your shield absorbs most of the dragon fire.", "spam: Your prayers resist some of the dragon fire!"]);
+});

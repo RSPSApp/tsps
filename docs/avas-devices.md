@@ -74,7 +74,9 @@ all of them (`server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js`); i
   player drops by hand can turn public (242/900232 t1767). An instance with its own floor lifetime
   keeps that one, which is ours.
 - **Sound.** A device's find that goes into the inventory or onto the ground plays `anma_magnet`
-  (3282) on its tick, as all 76 do. The one recorded going into the ammunition slot has none.
+  (3282) on its tick, as all 76 do. The one recorded going into the ammunition slot has none. A max
+  cape's finds play it too: at all four ticks above in recording 3139, and at both in 3329. The
+  Ranging cape follows it.
 - **Burp** (Wiki, Ava's device, "Burping undead fowl"). With only the ground left, the chicken
   swallows the item in the places the Wiki lists as not allowing drops: "Ava's contraption makes an
   odd burping sound." They are a house in building mode or on a seat, the sea floor off Fossil

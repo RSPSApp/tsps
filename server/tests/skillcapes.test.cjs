@@ -107,7 +107,7 @@ function player({ ninetyNines = [], cape = -1, inventory = [], bank = [], coins 
       getCurrentLevel: (skill) => current.get(skill) ?? levelOf(skill),
       setCurrentLevel: (skill, level) => current.set(skill, level),
     }),
-    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value), getVarbit: (id) => varbits.get(id) ?? 0 }),
+    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value), getVarbit: (id) => varbits.get(id) ?? 0, sendSoundEffect() {} }),
   };
 }
 

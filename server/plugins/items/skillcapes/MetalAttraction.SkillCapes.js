@@ -21,7 +21,10 @@ const Capes = require("./Common.SkillCapes");
 /** The table each Ava's device draws from (Wiki: each device's page). */
 const DEVICE_TABLES = { attractor: "iron", accumulator: "steel", assembler: "mithril" };
 const BURP = "Ava's contraption makes an odd burping sound.";
-/** `anma_magnet`: a device's find going into the inventory or onto the ground (rsprox 243/923070 and eight more). */
+/**
+ * `anma_magnet`: a find going into the inventory or onto the ground (a device's in rsprox 243/923070
+ * and eight more, a max cape's in 3139 and 3329).
+ */
 const MAGNET_SOUND = 3282;
 /** How long a find lies on the ground, where only its finder ever sees it (243/923070 t11275, 243/970676 t3680). */
 const GROUND_TICKS = 200;
@@ -65,7 +68,14 @@ function movedEnough(from, location) {
 function gatherer(player) {
   if (Capes.hasPerk(player, "RANGED")) {
     const inventory = player.getInventory();
-    return { table: tableFor(player), blocked: inventory.getFreeSlots() === 0, take: (id) => inventory.adds(id, 1) };
+    return {
+      table: tableFor(player),
+      blocked: inventory.getFreeSlots() === 0,
+      take: (id) => {
+        inventory.adds(id, 1);
+        playMagnet(player);
+      },
+    };
   }
   const worn = { player, device: null, blocked: false };
   Capes.api.emitCustomEvent("avas-device:worn", worn);
@@ -128,6 +138,10 @@ function carryOrDrop(player, item) {
     }
     leaveOnGround(player, item);
   }
+  playMagnet(player);
+}
+
+function playMagnet(player) {
   player.getPacketSender().sendSoundEffect(MAGNET_SOUND, 1, 0, 255);
 }
 

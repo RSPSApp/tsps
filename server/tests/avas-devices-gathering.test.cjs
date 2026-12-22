@@ -569,6 +569,7 @@ test("the Ranging and Max capes keep the recorded turns: rsprox 3139, ticks 1034
         turn++;
       }
       assert.equal(f.inv.getAmount(obj("mithril_arrow")), found, `${cape}: tick ${tick}`);
+      assert.equal(magnets(f), found, `${cape}: the magnet's sound with each find, tick ${tick}`);
     }
     assert.equal(found, 4);
     assert.equal(slot(f, "AMMUNITION_SLOT").getId(), -1, "into the pack, never worn");
@@ -582,6 +583,7 @@ test("a cape's turn with a full pack passes, and nothing is dropped", (t) => {
   ticks(f, 1);
   find(f);
   assert.equal(onFloor(f, obj("steel_arrow")), 0);
+  assert.equal(magnets(f), 0);
   f.inv.setItem(0, new core.Item(-1, 0));
   ticks(f, TURN - 1);
   assert.equal(f.inv.getAmount(obj("steel_arrow")), 0, "room made after the turn waits for the next one");

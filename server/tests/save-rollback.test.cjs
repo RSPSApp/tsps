@@ -155,10 +155,18 @@ const waiting = (client) => (client.player.getAttribute("inventory:window-items"
 /** Everything of theirs on the floor, wherever it is. */
 const floor = (client) => core.ItemOnGroundManager.ownedBy(client.name).map((item) => item.getItem().getId());
 
-test("a staked duel is called off: each has their own stake, whoever is ahead", async () => {
+/** A plugin that hears of a removal before any other does. */
+function onRemoval(t, handler) {
+  PM.createApi("Test").onCustomEvent("player:removing-now", handler);
+  const hooks = PM.customEventHooks.get("player:removing-now");
+  hooks.unshift(hooks.pop());
+  t.after(() => hooks.splice(hooks.findIndex((hook) => hook.handler === handler), 1));
+}
+
+/** Both in the arena: `client` staked their whip, `opponent` 700 coins. */
+async function duelling() {
   const { accept, sessions, legacyChallenge } = require("../plugins/minigames/DuelArena.plugin")._test;
-  const admin = await owner();
-  const [client, opponent] = [await withCopy([3366, 3270]), await enter([3367, 3270])];
+  const [client, opponent] = [await withCopy([3366, 3270]), await withCopy([3367, 3270])];
   client.player.getInventory().deleteNumber(LOGS, 1);
   opponent.player.getInventory().resetItems();
   opponent.player.getInventory().adds(COINS, 700);
@@ -172,6 +180,12 @@ test("a staked duel is called off: each has their own stake, whoever is ahead", 
   for (let round = 0; round < 2; round++) for (const { player } of [client, opponent]) accept(player, session);
   assert.equal(session.stage, "fight");
   assert.deepEqual([held(client, WHIP), held(opponent, COINS)], [0, 0]);
+  return { sessions, client, opponent };
+}
+
+test("a staked duel is called off: each has their own stake, whoever is ahead", async () => {
+  const admin = await owner();
+  const { sessions, client, opponent } = await duelling();
   fight(client, opponent);
   fill(client);
   await turn([admin, rollback(client)]);
@@ -183,6 +197,31 @@ test("a staked duel is called off: each has their own stake, whoever is ahead", 
   ticks(2);
   assert.equal(online(opponent), true);
   assert.equal(held(opponent, COINS), 700);
+});
+
+test("both duellists rolled back in one tick: each is out with their copy and their own stake is in the history", async () => {
+  const admins = [await owner(), await owner()];
+  const { sessions, client, opponent } = await duelling();
+  await turn([admins[0], rollback(client)], [admins[1], rollback(opponent)]);
+  for (const each of [client, opponent]) await restored(each);
+  assert.deepEqual([held(client, WHIP), held(client, COINS)], [1, 100]);
+  assert.deepEqual([held(opponent, WHIP), held(opponent, COINS)], [0, 700]);
+  assert.deepEqual([floor(client), floor(opponent)], [[], []]);
+  assert.equal(sessions.size, 0);
+});
+
+test("a duel is called off whatever another plugin does with the removal", async (t) => {
+  const admin = await owner();
+  const { sessions, client, opponent } = await duelling();
+  const errors = t.mock.method(console, "error", () => {});
+  let threw = 0;
+  onRemoval(t, ({ player }) => { if (player === client.player) { threw++; throw new Error("a plugin's own"); } });
+  await turn([admin, rollback(client)]);
+  await restored(client);
+  assert.equal(threw, 1);
+  assert.ok(errors.mock.callCount() > 0, "logged");
+  assert.deepEqual([held(client, WHIP), held(opponent, COINS)], [1, 700]);
+  assert.equal(sessions.size, 0);
 });
 
 test("a rat pit match is called off: each has their own bet back", async (t) => {
@@ -218,22 +257,42 @@ test("a rat pit match is called off: each has their own bet back", async (t) => 
   assert.equal(Match.sessionOf(opponent.player), null);
 });
 
-test("what the price checker has no room for isn't left on the floor", async () => {
-  const admin = await owner(WILDERNESS);
-  const [client, killer] = [await withCopy(WILDERNESS), await enter(WILDERNESS)];
-  const { player } = client;
-  await client.connection.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 3, groupId: 387, childId: 3, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
-  client.connection.processTurnPackets();
+/** The price checker open with the client's whip in it. */
+async function checking({ connection, player }) {
+  await connection.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 3, groupId: 387, childId: 3, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
+  connection.processTurnPackets();
   assert.equal(player.getInterfaceId(), 464);
   const checker = player.__priceCheckerContainer;
   player.getInventory().switchItem(checker, new core.Item(WHIP, 1), false, player.getInventory().getSlotForItemId(WHIP), true);
   assert.equal(checker.getAmount(WHIP), 1);
+}
+
+test("what the price checker has no room for isn't left on the floor", async () => {
+  const admin = await owner(WILDERNESS);
+  const [client, killer] = [await withCopy(WILDERNESS), await enter(WILDERNESS)];
+  await checking(client);
   fill(client);
   fight(client, killer);
   await turn([admin, rollback(client)]);
   await restored(client);
   assert.deepEqual([floor(client), waiting(client)], [[], [[WHIP, 1]]]);
 });
+
+for (const [name, open] of [["the price checker", (client) => checking(client)], ["a trade", async (client) => trading(client, await enter([3206, 3225]))]]) {
+  test(`what ${name} has no room for isn't left on the floor when an activity hands it back first`, async (t) => {
+    const admin = await owner();
+    const client = await withCopy();
+    await open(client);
+    fill(client);
+    // As a raid or a minigame gives its player their window items as they leave it.
+    onRemoval(t, ({ player }) => {
+      if (player === client.player) PM.emitCustomEvent("price-checker:close", { player, overflowAt: new core.Location(3205, 3230, 0) });
+    });
+    await turn([admin, rollback(client)]);
+    await restored(client);
+    assert.deepEqual([floor(client), waiting(client), held(client, WHIP)], [[], [[WHIP, 1]], 0]);
+  });
+}
 
 test("a trade about to be accepted is off, and the items stay with their owners", async () => {
   const admin = await owner();

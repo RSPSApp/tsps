@@ -132,7 +132,8 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. A spade on a spirit
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. The way in is the
+  spirit trees' "Your house" and the fairy ring code DIQ ([fairy-rings.md](fairy-rings.md)). A spade on a spirit
   tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
   ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
   and plays the dig dialogue (rsprox.net [2884](https://rsprox.net/download/2884), rev 230). The

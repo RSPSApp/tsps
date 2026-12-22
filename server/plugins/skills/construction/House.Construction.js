@@ -1233,11 +1233,15 @@ function houseTablet(request) {
 /** The house's own spirit trees: the Spirit tree and the Spiritual fairy tree (superior garden). */
 const SPIRIT_TREE_KEYS = new Set(["SPIRIT_TREE", "SPIRIT_TREE_AND_FAIRY_RING"]);
 
-const isSpiritTree = (furniture) => SPIRIT_TREE_KEYS.has(furniture?.buildableKey ?? furniture);
+/** The house's own fairy rings: the Fairy ring and the Spiritual fairy tree (superior garden). */
+const FAIRY_RING_KEYS = new Set(["FAIRY_RING", "SPIRIT_TREE_AND_FAIRY_RING"]);
 
-function hasSpiritTree(save) {
-  return save.rooms.flat(2).some((room) => room && (Object.values(room.furniture ?? {}).some(isSpiritTree)
-    || Object.values(room.furnitureByLocation ?? {}).some(isSpiritTree)));
+const isOneOf = (keys) => (furniture) => keys.has(furniture?.buildableKey ?? furniture);
+
+/** Whether a saved house has any of the furniture `keys` built. */
+function hasBuilt(save, keys) {
+  return save.rooms.flat(2).some((room) => room && (Object.values(room.furniture ?? {}).some(isOneOf(keys))
+    || Object.values(room.furnitureByLocation ?? {}).some(isOneOf(keys))));
 }
 
 /**
@@ -1251,17 +1255,22 @@ function spiritTreeHouse(request) {
   request.owns = save.owned !== false;
   if (!request.owns) return;
   request.location = Estate.houseLocation(save).name;
-  request.built = hasSpiritTree(save);
+  request.built = hasBuilt(save, SPIRIT_TREE_KEYS);
 }
 
-/** The tile beside the house's spirit tree: east of its footprint, on its south row. A spade turn does not move the footprint. */
-function spiritTreeLanding(house) {
-  const entry = house.furnitureEntries().find(({ furniture, room }) => isSpiritTree(furniture) && house.furnitureObjectId(room, furniture) >= 0);
+/** The tile beside one of the house's `keys`: east of its footprint, `row` tiles up from its south row. A spade turn does not move the footprint. */
+function landingBeside(house, keys, row = 0) {
+  const entry = house.furnitureEntries().find(({ furniture, room }) => isOneOf(keys)(furniture) && house.furnitureObjectId(room, furniture) >= 0);
   if (!entry) return null;
   const definition = api.core.CacheDefinitions.getObject(house.furnitureObjectId(entry.room, entry.furniture));
   const width = (entry.face & 1) ? definition?.sizeY ?? 1 : definition?.sizeX ?? 1;
-  return new api.core.Location(entry.location.getX() + width, entry.location.getY(), entry.location.getZ());
+  return new api.core.Location(entry.location.getX() + width, entry.location.getY() + row, entry.location.getZ());
 }
+
+const spiritTreeLanding = (house) => landingBeside(house, SPIRIT_TREE_KEYS);
+
+/** Beside the fairy ring, on its north row (rsprox 230/02879 tick 6487: 1965,5700 by the ring at 1963,5699). */
+const fairyRingLanding = (house) => landingBeside(house, FAIRY_RING_KEYS, 1);
 
 /**
  * "construction:spirit-tree-travel" { player }: a spirit tree's trip into the house.
@@ -1271,8 +1280,33 @@ function spiritTreeTravel(request) {
   const { player } = request ?? {};
   if (!player) return;
   const saved = houseStateFor(player);
-  if (saved.owned === false || !hasSpiritTree(saved)) return;
+  if (saved.owned === false || !hasBuilt(saved, SPIRIT_TREE_KEYS)) return;
   teleportIntoHouse(player, saved.defaultBuildingMode, spiritTreeLanding);
+}
+
+/**
+ * "construction:fairy-ring" { player, owns, location, region, built, exit, landing }: the house for the fairy
+ * rings' code DIQ. `location` and `region` name its portal's town, `built` is whether a fairy ring stands in it,
+ * `exit` its portal, and `landing` the tile beside its ring while the player is in that house.
+ */
+function fairyRingHouse(request) {
+  if (!request?.player) return;
+  const save = houseStateFor(request.player);
+  request.owns = save.owned !== false;
+  if (!request.owns) return;
+  const { name, region } = Estate.houseLocation(save);
+  Object.assign(request, { location: name, region, built: hasBuilt(save, FAIRY_RING_KEYS), exit: Estate.houseExit(save) });
+  const house = houseFor(request.player);
+  if (house?.owner === request.player) request.landing = fairyRingLanding(house);
+}
+
+/** "construction:fairy-ring-travel" { player }: code DIQ's trip into the house, as a house teleport's, to beside its ring. */
+function fairyRingTravel(request) {
+  const { player } = request ?? {};
+  if (!player) return;
+  const saved = houseStateFor(player);
+  if (saved.owned === false || !hasBuilt(saved, FAIRY_RING_KEYS)) return;
+  teleportIntoHouse(player, saved.defaultBuildingMode, fairyRingLanding);
 }
 
 /**
@@ -2277,6 +2311,8 @@ function attach(api) {
   api.onCustomEvent("construction:grant-house", grantHouse);
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
+  api.onCustomEvent("construction:fairy-ring", fairyRingHouse);
+  api.onCustomEvent("construction:fairy-ring-travel", fairyRingTravel);
   api.onCustomEvent("construction:exit-house", exitHouseTo);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);

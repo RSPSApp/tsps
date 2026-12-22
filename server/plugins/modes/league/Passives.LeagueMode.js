@@ -91,7 +91,7 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing). */
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter). */
 function minigameClosed(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
   if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
@@ -102,6 +102,17 @@ function sailingBlocked(request) {
   if (!request?.player || Common.leagueOf(request.player) === null) return;
   request.allow = false;
   request.reason = "Sailing is disabled in this League.";
+}
+
+/**
+ * The quests that need Sailing. The Wiki's pages say Pandemonium, Prying Times, Current Affairs, Troubled Tortugans and
+ * The Red Reef can't be done in Demonic Pacts; Crab Quest and Fallen From Grace came later and start across the sea.
+ */
+const SAILING_QUESTS = new Set(["pandemonium", "prying_times", "current_affairs", "troubled_tortugans", "the_red_reef", "crab_quest", "fallen_from_grace"]);
+
+/** `quest:closed` { player, key, closed }: no league has Sailing, so its quests can't be started. */
+function sailingQuestClosed(request) {
+  if (request?.player && SAILING_QUESTS.has(request.key) && Common.leagueOf(request.player) !== null) request.closed = true;
 }
 
 /** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
@@ -180,6 +191,21 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
+/** `revenant-caves:fee`: waived in the Wilderness of Trailblazer Reloaded, Raging Echoes and Demonic Pacts. */
+function revenantFee(request) {
+  if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
+}
+
+/** `agility:mark-overlevel`: marks of grace are not cut for out-levelling a course. */
+function markOverlevel(request) {
+  if (passive(request.player, "noMarkOverlevelPenalty")) request.applies = false;
+}
+
+/** The shops a league disables (`disabledShops.shops`): Blast Furnace's Ore seller. */
+function disabledShop(event) {
+  if (passive(event.player, "disabledShops")?.shops.includes(event.shopId)) event.allow = false;
+}
+
 /** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
 function pvpKeepsItems(event) {
   const { player, killer } = event;
@@ -251,6 +277,11 @@ function respawnRock(request) {
 
 function respawnTree(event) {
   if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
+}
+
+/** "ground-item:respawn" { item, ticks }: a taken ground item comes back in a third of its wait. */
+function respawnItem(request) {
+  request.ticks = faster(request.ticks);
 }
 
 /** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
@@ -325,6 +356,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("minigame:closed", minigameClosed);
   api.onCustomEvent("sailing:can-board", sailingBlocked);
+  api.onCustomEvent("quest:closed", sailingQuestClosed);
   api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
   api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
@@ -337,9 +369,13 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("agility:mark-overlevel", markOverlevel);
+  api.onCanShop(disabledShop);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("ground-item:respawn", respawnItem);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);

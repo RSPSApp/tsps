@@ -10,6 +10,7 @@
  *   Fairy Queen's Hideout and up to 10 favourites.
  * - Confirm, "Last-destination" and "Zanaris" play the fairy teleport. AJQ (Dorgesh-Kaan
  *   cave) first warns a player without a light source (interface 578).
+ * - DIQ goes to the fairy ring in the player's own house (Construction's "construction:fairy-ring").
  * - Zanaris' two one-way exit rings ("Use") play the same teleport with no staff or quest
  *   check (Wiki: Fairy ring (Zanaris)): the one by the shed's arrival tile to the Lumbridge
  *   Swamp shed, the market's to behind Al Kharid bank.
@@ -51,6 +52,9 @@ const LAST_LOCATION_OP_VISIBLE = 64;
 const DARK_WARNING = 15;
 const DARK_WARNING_CODE = "AJQ";
 
+/** The code of the ring in the player's own house: a placeholder destination in the cache. */
+const HOUSE_CODE = "DIQ";
+const NO_HOUSE_RING = "No suitable ring could be found at the destination.";
 const HIDEOUT_COMPONENT = 140;
 const HIDEOUT_CODES = ["AIR", "DLR", "DJQ", "AJS"];
 const FAVOURITE_TEXT = 141;
@@ -202,9 +206,38 @@ const CODE_LOCKS = new Map([
     message: "You can't use the fairy ring to go there until you have visited the Fisher King's realm." }],
 ]);
 
-/** The refusal for a code the player hasn't unlocked, or null. */
-function codeLockRefusal(player, code) {
-  const lock = CODE_LOCKS.get(code);
+/** The player's own house, as Construction describes it. */
+function ownHouse(player) {
+  const request = { player, owns: false, location: null, region: null, built: false, exit: null, landing: null };
+  pluginApi.emitCustomEvent("construction:fairy-ring", request);
+  return request;
+}
+
+/**
+ * DIQ, the ring in the player's own house. Outside it, `destination` is the house's portal (what the teleport
+ * checks are asked about) and `house` has the trip load the house; in it, the ring is one like any other. A player
+ * with no house, or no ring in it, gets `noRing`: the line, back on the ring they stand at.
+ */
+function houseRing(player, ring) {
+  const house = ownHouse(player);
+  if (!house.built) return { ...ring, destination: house.exit ?? locationSnapshot(player), noRing: true };
+  return house.landing ? { ...ring, destination: house.landing, exit: house.exit, own: true } : { ...ring, destination: house.exit, house: true };
+}
+
+/** A code's line in the travel log; DIQ's names the town of the player's house (docs/fairy-rings.md). */
+function logTextOf(player, ring) {
+  if (ring.code !== HOUSE_CODE) return ring.logText;
+  const { owns, region, location } = ownHouse(player);
+  return owns ? `<br>${region}: ${location} house portal` : "<br>Unknown POH portal";
+}
+
+/** Where the teleport checks are asked about: the house's portal for DIQ, also from inside the house. */
+const checkedTile = (ring) => ring.exit ?? ring.destination;
+
+/** The refusal for a code the player hasn't unlocked (or DIQ without a ring in their house), or null. */
+function codeLockRefusal(player, ring) {
+  if (ring.noRing) return NO_HOUSE_RING;
+  const lock = CODE_LOCKS.get(ring.code);
   if (!lock) return null;
   if (lock.complete) {
     const query = { player, key: lock.complete, complete: false };
@@ -223,6 +256,7 @@ function codeLockRefusal(player, code) {
 /** Content can resolve a code differently without changing the cache's ordinary destination. */
 function resolveRing(player, ring, origin) {
   if (!ring) return null;
+  if (ring.code === HOUSE_CODE) return houseRing(player, ring);
   const request = { player, code: ring.code, destination: ring.destination, origin };
   pluginApi.emitCustomEvent("fairy-rings:destination", request);
   return request.destination ? { ...ring, destination: request.destination } : null;
@@ -288,7 +322,7 @@ function sendFavourites(player, slots) {
   const sender = player.getPacketSender();
   slots.forEach((code, slot) => {
     const ring = rings.get(code);
-    sender.sendString(ring?.logText ?? "", (LOG_INTERFACE << 16) | (FAVOURITE_TEXT + slot));
+    sender.sendString(ring ? logTextOf(player, ring) : "", (LOG_INTERFACE << 16) | (FAVOURITE_TEXT + slot));
     sender.sendString(ring ? spacedCode(ring.code) : "", (LOG_INTERFACE << 16) | (FAVOURITE_CODE_TEXT + slot));
   });
 }
@@ -308,7 +342,7 @@ function sendTravelLog(player) {
   for (const ring of rings.values()) {
     if (ring.logComponent <= 0) continue;
     const shown = used.has(ring.code) && !slots.includes(ring.code);
-    sender.sendString(shown ? ring.logText : "", (LOG_INTERFACE << 16) | ring.logComponent);
+    sender.sendString(shown ? logTextOf(player, ring) : "", (LOG_INTERFACE << 16) | ring.logComponent);
   }
   const nextCode = hideoutCode(player);
   const sequence = HIDEOUT_CODES.map(code => code === nextCode ? `<col=ffffff>${code}</col>` : code).join(" ");
@@ -492,7 +526,7 @@ function fairyTeleport(player, ring, from, fromClick) {
   if (!onRing) stepOntoRing(player, from);
   const expectedTile = locationSnapshot(player);
   const delay = onRing && !fromClick ? 0 : 1;
-  const sameRing = ring.destination.getDistance(from ?? player.getLocation()) <= 1;
+  const sameRing = ring.own && from ? true : ring.destination.getDistance(from ?? player.getLocation()) <= 1;
   const vanish = () => {
     sender.sendVarbit(BUSY_VARBIT, 1);
     player.performGraphic(new core.Graphic(FLOWERS_GRAPHIC));
@@ -542,11 +576,18 @@ function fairyTeleport(player, ring, from, fromClick) {
         return;
       }
       if (tick === delay) vanish();
+      if (tick === delay + 3 && ring.house) {
+        // The house's loading holds the player still and sets busy from here on.
+        cancelPendingTeleport(player, pending);
+        enterOwnHouse(player, ring, { from: origin, privateArea });
+        this.stop();
+        return;
+      }
       if (tick === delay + 3) {
         if (sameRing) {
           if (!sameTile(locationSnapshot(player), ring.destination)) player.moveTo(ring.destination);
           pending.landed = true;
-          if (!ring.invalid && !ring.refusal) rememberUse(player, ring);
+          if (!ring.invalid && (!ring.refusal || ring.noRing)) rememberUse(player, ring);
         } else {
           const teleportFrom = locationSnapshot(player);
           const fromInstance = privateArea != null;
@@ -594,6 +635,27 @@ function fairyTeleport(player, ring, from, fromClick) {
   })());
 }
 
+/**
+ * DIQ's arrival (rsprox 230/02879 ticks 6485-6487): the house loads as a house teleport's does, with no appear
+ * animation, and the player stands beside its ring.
+ */
+function enterOwnHouse(player, ring, { from, privateArea }) {
+  player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+  pluginApi.emitCustomEvent("construction:fairy-ring-travel", { player });
+  const area = player.getPrivateArea?.() ?? null;
+  if (!area || area === privateArea) {
+    // Construction kept them out and said why (guests in a house that opens in building mode).
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    return;
+  }
+  const to = locationSnapshot(player);
+  core.PluginManager?.emitCustomEvent?.("teleport:landed", {
+    player, from, fromInstance: privateArea != null, to, source: "fairy-ring", code: ring.code,
+  });
+  rememberUse(player, ring);
+  pluginApi.emitCustomEvent("fairy-rings:travelled", { player, code: ring.code, destination: to });
+}
+
 /** The refusal's mesbox, logged as a mesbox chat line too (as recorded). */
 function refusalBox(player, text) {
   const { DialogueChainBuilder, StatementDialogue } = core;
@@ -608,7 +670,8 @@ function ringAt(from) {
 /**
  * A locked code (rsprox_transcripts/226/01695.txt:8805-8865, AJP before the first visit to Varlamore): the code
  * becomes the last destination, the fairy teleport plays back onto the player's own ring and, on arrival, a mesbox
- * says why. Nothing goes in the travel log. A ring with no arrival tile of its own in the cache (the withered Fisher
+ * says why. Nothing goes in the travel log. DIQ without a ring in the player's house does the same (237/01098 ticks
+ * 16204-16210), but stays in the log (234/03275 shows it there for a player with no house). A ring with no arrival tile of its own in the cache (the withered Fisher
  * Realm's) lands on the ring's tile. Returns false when the teleport checks stop it.
  */
 function refuseLockedCode(player, ring, from, fromClick, message) {
@@ -616,6 +679,7 @@ function refuseLockedCode(player, ring, from, fromClick, message) {
   if (!core.TeleportHandler.checkReqs(player, back ?? locationSnapshot(player), 20)) return false;
   sendLastDestination(player, ring);
   player.setAttribute(LAST_CODE_ATTRIBUTE, ring.code);
+  if (ring.noRing) pluginApi.emitCustomEvent("fairy-rings:invalid", { player, code: ring.code });
   if (!back) {
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     refusalBox(player, message);
@@ -653,14 +717,14 @@ function heldRelic(granted) {
 /** The checks on a trip once the dials (or AJQ's warning) are closed; a refusal answers the player and clears busy. */
 function tripAllowed(player, ring, from, relic) {
   const sender = player.getPacketSender();
-  const locked = codeLockRefusal(player, ring.code);
+  const locked = codeLockRefusal(player, ring);
   if (locked) {
     if (!refuseLockedCode(player, ring, from, true, locked)) sender.sendVarbit(BUSY_VARBIT, 0);
     return false;
   }
-  const refused = relic?.refuse?.(ring.destination) ?? null;
+  const refused = relic?.refuse?.(checkedTile(ring)) ?? null;
   if (refused) player.sendMessage(refused);
-  if (refused || !core.TeleportHandler.checkReqs(player, ring.destination, relic?.wildernessLevel ?? 20)) {
+  if (refused || !core.TeleportHandler.checkReqs(player, checkedTile(ring), relic?.wildernessLevel ?? 20)) {
     sender.sendVarbit(BUSY_VARBIT, 0);
     return false;
   }
@@ -711,7 +775,7 @@ function confirmDial(player) {
   closeDials(player, true);
   if (!tripAllowed(player, ring, from, relic)) return;
   const sender = player.getPacketSender();
-  relic?.chosen?.(ring);
+  relic?.chosen?.({ ...ring, destination: checkedTile(ring) });
   sendLastDestination(player, ring);
   player.setAttribute(LAST_CODE_ATTRIBUTE, ring.code);
   if (ring.code === DARK_WARNING_CODE && !hasLightSource(player)) {
@@ -819,12 +883,12 @@ function lastDestination({ player, location }) {
     player.sendMessage("You haven't used the fairy ring teleportation system yet.");
     return;
   }
-  const locked = codeLockRefusal(player, ring.code);
+  const locked = codeLockRefusal(player, ring);
   if (locked) {
     refuseLockedCode(player, ring, ringTile(location), false, locked);
     return;
   }
-  if (!core.TeleportHandler.checkReqs(player, ring.destination, 20)) return;
+  if (!core.TeleportHandler.checkReqs(player, checkedTile(ring), 20)) return;
   fairyTeleport(player, ring, ringTile(location), false);
 }
 
@@ -858,12 +922,12 @@ function favouritesOption({ player, location, subOpId }) {
   }
   const ring = resolveRing(player, rings.get(code), ringTile(location));
   if (!ring?.destination) return;
-  const locked = codeLockRefusal(player, ring.code);
+  const locked = codeLockRefusal(player, ring);
   if (locked) {
     refuseLockedCode(player, ring, ringTile(location), false, locked);
     return;
   }
-  if (!core.TeleportHandler.checkReqs(player, ring.destination, 20)) return;
+  if (!core.TeleportHandler.checkReqs(player, checkedTile(ring), 20)) return;
   fairyTeleport(player, ring, ringTile(location), false);
 }
 

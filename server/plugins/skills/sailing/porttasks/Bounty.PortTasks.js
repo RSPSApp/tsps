@@ -246,7 +246,7 @@ function claim(event, random = Math.random) {
     player.getPacketSender().sendVarbit(COUNTER_VARBITS[index], 0);
     player.getSkillManager().addExperiences(Skill.SAILING, bounty.xp);
     if (bounty.xp > 0) payCoins(player, bounty.xp);
-    if (random() < ledger.SHARK_PAINT_CHANCE) ledger.give(player, ledger.SHARK_PAINT);
+    ledger.rollSharkPaint(player, random);
     ledger.countCompletion(player);
     board.replaceOnBoard(player, task);
     player.sendMessage(`You have finished the ${common.blue(task.name)} port task.`);

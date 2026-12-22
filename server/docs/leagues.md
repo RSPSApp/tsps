@@ -158,6 +158,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `cooking:cooked`, `smithing:bar-for-ore`, `crafting:cut-gem`, `fletching:shafts` | Cooking, Smelting, Gems, Fletching | lookups: what a raw item, ore, uncut gem or log turns into and the XP |
 | `hunter:catch-chance`, `hunter:rewards`, `hunter:lure-interval`, `hunter:jar-kept` | Hunter | `{ player, npcId, chance }` in the shared roll; `{ player, kind, npcId, rewards, xp }` for a trap's catch; `{ player, kind, ticks }` between an idle trap's looks; `{ player, kept }` for an impling jar |
 | `thieving:loot`, `thieving:done`, `thieving:deplete-stall`, `thieving:stall-watch`; `pouchLimit` and `alwaysSucceeds` on `thieving:pickpocket-target` | Thieving | `{ player, npc, target, loot }` before the loot is handed over; `{ player, kind, npc \| object, succeeded, again }` after a pickpocket or theft (again repeats the click a tick later, while neither the player nor the NPC has moved); `{ player, object, handled }` before a stall empties; `thieving:stall-watch` `{ player, object, unseen }` before a theft's guard and owner check (`unseen` skips it) |
+| `revenant-caves:fee`, `agility:mark-overlevel` | Revenant Caves, Agility | `{ player, fee }` before the entry fee is read; `{ player, applies }` when a lap's mark chance would be cut for out-levelling |
 | `thieving:roll` | Thieving locks, doors, chests, safes, the blackjack, Pyramid Plunder | `{ player, success }` after the roll; content may force it |
 | `agility:roll`, `agility:lap-reward`, `agility:mark`, `agility:mark-chance`, `agility:mark-taken` | Agility | `{ player, objectId, success }` after the obstacle roll; `{ player, course, count, xp }` before a lap is recorded; `{ player, location, items }` as a mark spawns; `{ player, course, chance }` before a lap's mark roll (after the overlevel cut); `{ player, course, completesLap, items }` as a course's own mark is picked up (with room for it): `completesLap` finishes a lap of that course, `items` go to the inventory (the floor when full) |
 | `agility:course-item` | Agility, as an obstacle's own find is handed over (Prifddinas's portal shard) | `{ player, course, itemId, amount }`: `amount` may change; what the inventory can't take goes to the floor |
@@ -961,7 +962,8 @@ this cache has renamed (data/custom-items.json).
 over the Crystal of Echoes): every tier 3 relic grants it (the catalog's tier 2 padding slot too, so that pick is not
 a dead one), and Reloaded's Sage (NPC 14144, Lumbridge courtyard, Wiki; `Sage.LeagueRelics.js` now serves both leagues'
 data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Raging Echoes' Sage hands out the free Dramen staff too
-(Wiki, Raging_Echoes_League, Player restrictions). Teleport-back goes to where the character last teleported from
+(Wiki, Raging_Echoes_League, Player restrictions), and her transcript sells a max cape and hood for 2,277,000 coins at a total
+level of 2,277 without Sailing. Teleport-back goes to where the character last teleported from
 (`teleport:landed`, not from an instance nor a Shattered Relics `noRecall` place: Entrana, the essence mine, Pyramid Plunder...; inferred), with a cooldown of 6 minutes less 1 per 300 total levels (Wiki). No
 recording of Trailblazer Reloaded exists; the options and lines are ours.
 
@@ -1546,16 +1548,31 @@ Tier 1 counts once the character chose its first relic.
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
+- **Closed minigames** (Leagues II, IV, V and VI, always): Nightmare Zone, Last Man Standing and Bounty Hunter answer
+  `minigame:closed` { player, minigame, closed } (`leagues.json` `minigamesOff`). Each league's Guide/Magic page on the Wiki names the
+  last two, and so does Raging Echoes League/Areas/Wilderness. For Bounty Hunter the Ferox Enclave portal, the arena
+  gates and Teleport to Target refuse; the crater's exits still work.
+- **Sailing quests** (every league, always): no league has Sailing, so `quest:closed` { player, key, closed } keeps Pandemonium,
+  Prying Times, Current Affairs, Troubled Tortugans, The Red Reef, Crab Quest and Fallen From Grace from being started. The
+  Wiki's quest pages say so for the first five in Demonic Pacts; the other two start across the sea. Will and Anne give their
+  own "not currently in a place where we can take on any more staff" lines, their ship can't be boarded, and the quest list's
+  overview says the quest can't be started. A quest already under way goes on, except that
+  Pandemonium's ship stays shut before the voyage; whoever is aboard can still get off at Port Sarim.
 - **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
   recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
   1102 and 4046; teak and mahogany 75, maple 1098, yew 70 and 1098, magic 559 and 1098): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
   the time, as recorded), oak, willow, teak and mahogany 2, maple 14, yew and magic 19 (maple is recorded in Leagues VI only,
   mahogany in Leagues V only; both leagues use the one time). Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
   "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
-  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  Respawning ground items take a third too, as recorded in both leagues: a 100-tick item is back in 22 to 28 ticks in Leagues V
+  (rsprox 227/00069, 227/01718 and 227/01788) and 23 to 29 in Leagues VI (237/01098, 237/01102 and 237/01108), a 30-tick one in
+  6 to 7 (227/00086, 227/01710) and 7 to 8 (237/01104, 237/01108). Live also shortens every wait by the players on the world
+  ([Wiki](https://oldschool.runescape.wiki/w/Item_spawn)), which no world here does.
+  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`), `npc:respawn-ticks` and
+  `ground-item:respawn` (`item`, `ticks`).
   A tree on a farming patch keeps the main game's wait (`patchTicks` of `woodcutting:deplete-tree`): in Leagues V a magic
   patch's stump stood at least 96 ticks (rsprox 910435 ticks 4324-4420) and a yew's 43 until it was dug up (910375 ticks 831-874).
-  Ground items are not covered. In the Mining Guild's members' area the guild's halving runs first: a
+  In the Mining Guild's members' area the guild's halving runs first: a
   recorded rock time replaces it (coal stays 11), while an unrecorded rock takes half and then a third
   (ours: no recording of a league character in the guild).
 - **Minigame experience** (Raging Echoes, always): Soul Wars and Pest Control sell none
@@ -1630,9 +1647,10 @@ Tier 1 counts once the character chose its first relic.
   (`Vale offerings`; 1/100 times the uniques' boosts averaged by their weights, so each keeps its
   share), each high-tier seed pack roll's Hespori seed (`Seed pack`; its own chance that many
   times, the other seeds sharing the rest), a silver chest's runescroll roll (`Shades of
-  Mort'ton`) and a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`).
-  Sources in the data that nothing asks for yet: the Shrine, chewed bones (no dragon full helm
-  from them here) and the Volcanic Mine ore pack.
+  Mort'ton`), a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`), the Volcanic Mine
+  ore pack's 1/100 dragon pickaxe (`Ore pack (Volcanic Mine)`) and the 1/256 dragon full helm from
+  chewed bones on a funeral pyre (`Chewed bones`).
+  The one source in the data that nothing asks for yet is the Shrine.
 - **Minigame points** (Trailblazer Reloaded 3x/5x/8x from tiers 2/5/7; Raging Echoes and Demonic
   Pacts 4x/8x from tiers 1/4): a minigame asks `minigame:points { player, minigame, points }` as it awards and
   the league multiplies `points` (floored) when the passive's `minigames` (leagues.json) lists it. Other

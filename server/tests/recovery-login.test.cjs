@@ -427,6 +427,21 @@ for (const [name, backend, recovery, paths, used] of BACKENDS) {
   });
 }
 
+test("a character that was never stored keeps the password in the file on their other profiles too", async () => {
+  const held = await account();
+  const save = JSON.parse(saves().savedText(held, "main"));
+  await saves().delete(held);
+  writeRecoveryFile(RECOVERY, {
+    backend: "sqlite", key: saves().saveKey(held, "league"), refusal: "test", omitted: [], base: null, skillCount: core.SkillManager.AMOUNT_OF_SKILLS, save,
+  });
+  saves().opened();
+  assert.equal((await login(held, "other")).response.code, 3);
+  assert.equal(saves().exists(held), false);
+  await enter(held);
+  await leave();
+  assert.equal((await login(held, "other")).response.code, 3, "theirs from now on");
+});
+
 test("with the Characters plugin off, a held character is refused at once, whatever else the account has", async () => {
   const main = await account(`Alt${next++}`);
   fileFor(main);

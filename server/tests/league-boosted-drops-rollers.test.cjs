@@ -136,6 +136,27 @@ test("a Frozen Cache's ancient icon is an ancient sceptre for a Demonic Pacts ch
   assert.deepEqual(open(league), [I.ANCIENT_SCEPTRE], "Demonic Pacts, no relic yet: the sceptre");
 });
 
+test("Chewed bones' dragon full helm and the Volcanic Mine ore pack's pickaxe take the Trailblazer Reloaded rate", (t) => {
+  const pyres = require("../plugins/skills/firemaking/BarbarianPyres.plugin")._test;
+  const OrePack = require("../plugins/minigames/volcanicmine/OrePack.VolcanicMine");
+  const league = () => {
+    const player = character(t, 8);
+    player.setAttribute("league:type", 4);
+    return player;
+  };
+  const helm = (player) => { randoms([1.5 / 256]); return pyres.rewardPeacefulSpirit(player, player.getLocation().clone()).id === 11335; };
+  assert.equal(helm(character(t)), false, "unboosted: past 1/256");
+  assert.equal(helm(league()), true);
+  const pickaxe = (player) => {
+    randoms([], 0.015);
+    player.getInventory().adds(OrePack.PACK_ID, 1);
+    OrePack.openOrePack({ player, itemId: OrePack.PACK_ID });
+    return player.getInventory().contains(27695);
+  };
+  assert.equal(pickaxe(character(t)), false, "unboosted: past 1/100");
+  assert.equal(pickaxe(league()), true);
+});
+
 test("an ordinary hydra's tail is a bonecrusher necklace for a Demonic Pacts character only (29 April 2026)", (t) => {
   const { finishDrops } = require("../plugins/modes/league/ComboDrops.LeagueMode");
   const roll = (player, npcId = core.NpcIdentifiers.HYDRA) => {

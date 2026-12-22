@@ -56,7 +56,16 @@ function hitAs(attacker, target, base, combatType, extra = {}) {
   PluginManager.emitCombatHitDamage({ attacker, target, combatType, hit: null, damage, accurate: base > 0, ...extra });
   return damage.getDamage();
 }
-const prepare = (attacker, combatType) => PluginManager.emitCombatHitPrepare({ attacker, target: monster, combatType });
+let tick = 100;
+/** One attack, a game tick after the last. */
+const prepare = (attacker, combatType) => { tick++; PluginManager.emitCombatHitPrepare({ attacker, target: monster, combatType }); };
+/** The damage a hit of `base` lands as. */
+function land(attacker, target, base, type) {
+  const damage = new HitDamage(base, core.HitMask.RED);
+  EquipmentEffects.applyIncomingDamageModifiers(target, damage, { attacker, type });
+  return damage.getDamage();
+}
+const clock = (t) => t.mock.method(core.World, "getProcessCycle", () => tick);
 
 test("Aggression: +10% dealt (Annihilation has no damage taken penalty)", (t) => {
   const p = actor(t, "Aggression");
@@ -65,13 +74,14 @@ test("Aggression: +10% dealt (Annihilation has no damage taken penalty)", (t) =>
 });
 
 test("Resistance and Titanium cut a monster's hit, only the better one counts, and a player's hit is untouched", (t) => {
-  assert.equal(hit(monster, actor(t, "Resistance"), 20), 15);
-  assert.equal(hit(monster, actor(t, "Titanium"), 20), 8);
-  assert.equal(hit(monster, actor(t, "Resistance", "Titanium"), 20), 8, "no stacking");
-  assert.equal(hit(actor(t), actor(t, "Titanium"), 20), 20, "only monsters");
+  assert.equal(land(monster, actor(t, "Resistance"), 20), 15);
+  assert.equal(land(monster, actor(t, "Titanium"), 20), 8);
+  assert.equal(land(monster, actor(t, "Resistance", "Titanium"), 20), 8, "no stacking");
+  assert.equal(land(actor(t), actor(t, "Titanium"), 20), 20, "only monsters");
 });
 
 test("Rampage: +7% damage a count, up to 2, alternate styles to climb, same style or 6 idle seconds reset", (t) => {
+  clock(t);
   const p = actor(t, "Rampage");
   prepare(p, MELEE);
   assert.equal(hitAs(p, monster, 100, MELEE), 100, "first attack is count 0");
@@ -90,45 +100,68 @@ test("Rampage: +7% damage a count, up to 2, alternate styles to climb, same styl
 });
 
 test("Rampage resets after 6 idle seconds counted in game ticks, not wall-clock time", (t) => {
+  clock(t);
   const p = actor(t, "Rampage");
-  let cycle = 1000;
-  t.mock.method(core.World, "getProcessCycle", () => cycle);
   prepare(p, MELEE);
-  assert.equal(hitAs(p, monster, 100, MELEE), 100);
-  cycle += 10;
+  tick += 9;
   prepare(p, RANGED);
   assert.equal(hitAs(p, monster, 100, RANGED), 107, "10 ticks later is still within 6 seconds");
-  cycle += 11;
+  tick += 10;
   prepare(p, MELEE);
   assert.equal(hitAs(p, monster, 100, MELEE), 100, "11 idle ticks reset the count");
 });
 
-test("Rampage does not stack with Aggression", (t) => {
-  const p = actor(t, "Rampage", "Aggression");
+test("an area attack counts once for Rampage", (t) => {
+  clock(t);
+  const p = actor(t, "Rampage");
   prepare(p, MELEE);
-  assert.equal(hit(p, monster, 100), 100);
+  prepare(p, MAGIC);
+  PluginManager.emitCombatHitPrepare({ attacker: p, target: { ...monster }, combatType: MAGIC });
+  assert.equal(hitAs(p, monster, 100, MAGIC), 107);
 });
 
-test("Restoration heals 10% of a landed hit rounded up, not on a special or a miss", (t) => {
+test("with Rampage, Aggression still applies while it is the larger bonus", (t) => {
+  clock(t);
+  const p = actor(t, "Rampage", "Aggression");
+  prepare(p, MELEE);
+  assert.equal(hit(p, monster, 100), 110);
+  prepare(p, RANGED);
+  assert.equal(hit(p, monster, 100), 110);
+  prepare(p, MAGIC);
+  assert.equal(hit(p, monster, 100), 114);
+});
+
+test("Restoration heals 10% of what a single-target hit takes, as it lands", (t) => {
+  clock(t);
   const p = actor(t, "Restoration");
   p.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 99);
   p.setHitpoints(50);
-  hit(p, monster, 15);
+  const swing = (targets, base = 15) => targets.map((target) => {
+    const damage = new HitDamage(base, core.HitMask.RED);
+    PluginManager.emitCombatHitDamage({ attacker: p, target, combatType: MELEE, hit: null, damage, accurate: true });
+    return damage;
+  });
+  tick++;
+  const [one] = swing([monster]);
+  assert.equal(p.getHitpoints(), 50, "nothing until it lands");
+  one.notifyApplied(11);
   assert.equal(p.getHitpoints(), 52);
-  hit(p, monster, 0);
-  assert.equal(p.getHitpoints(), 52);
+  tick++;
+  for (const damage of swing([monster, { ...monster }])) damage.notifyApplied(15);
+  assert.equal(p.getHitpoints(), 52, "multi-target");
+  tick++;
   p.isSpecialActivated = () => true;
-  hit(p, monster, 30);
+  swing([monster])[0].notifyApplied(30);
   assert.equal(p.getHitpoints(), 52);
 });
 
 test("Pious Protection: 35% less with the right prayer, 5% more with a wrong one, nothing with none", (t) => {
   const p = actor(t, "Pious Protection");
-  assert.equal(hitAs(monster, p, 20, MELEE), 20);
+  assert.equal(land(monster, p, 20, MELEE), 20);
   p.getPrayerActive()[core.PrayerHandler.PROTECT_FROM_MELEE] = true;
-  assert.equal(hitAs(monster, p, 20, MELEE), 13);
-  assert.equal(hitAs(monster, p, 20, RANGED), 21);
-  assert.equal(hitAs(monster, actor(t), 20, MELEE), 20, "no sigil");
+  assert.equal(land(monster, p, 20, MELEE), 13);
+  assert.equal(land(monster, p, 20, RANGED), 21);
+  assert.equal(land(monster, actor(t), 20, MELEE), 20, "no sigil");
 });
 
 test("accuracy: Deft Strikes and Meticulousness against a monster, Adroit by missing hitpoints", (t) => {
@@ -153,7 +186,15 @@ test("Swashbuckler, Gunslinger and Arcane Swiftness take a tick off a speed abov
 });
 
 test("Resistance and Titanium together do not stack: the 60% cut alone", (t) => {
-  assert.equal(hit(monster, actor(t, "Resistance", "Titanium"), 20), 8);
+  assert.equal(land(monster, actor(t, "Resistance", "Titanium"), 20), 8);
+});
+
+test("Gunslinger goes by the base speed, and not for the excluded bows", (t) => {
+  const p = actor(t, "the Gunslinger");
+  p.setFightType(core.FightType.SHORTBOW_RAPID);
+  assert.equal(PluginManager.emitAttackSpeed(p, monster, RANGED, 4), 3, "5-tick on accurate");
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIds.CRYSTAL_BOW));
+  assert.equal(PluginManager.emitAttackSpeed(p, monster, RANGED, 4), 4);
 });
 
 test("an unattuned sigil does nothing", (t) => {

@@ -182,7 +182,16 @@ function say(player, lines, then) {
     builder.add(who === "box" ? messageBox(index, named(player, text)) : lineOf(player, index, who, text));
     index += 1;
   }
-  if (then) builder.add(new ActionDialogue(index, { execute: () => then() }));
+  if (then) {
+    const end = new ActionDialogue(index, { execute: () => {
+      const main = player.getPacketSender().getSubInterfaceAt(MAIN_MODAL);
+      then();
+      // Nothing followed (no line, menu, shop): the continued line closes (1003246 t845, t1582).
+      const over = player.getDialogueManager().getCurrent() === end && !core().MultiChatboxPrompt.getPending(player);
+      if (over && player.getPacketSender().getSubInterfaceAt(MAIN_MODAL) === main) player.getPacketSender().sendInterfaceRemoval();
+    } });
+    builder.add(end);
+  }
   player.getDialogueManager().startDialogues(builder);
 }
 
@@ -762,6 +771,9 @@ function buyBlackjack(player) {
   inventory.addItem(new Item(WILLOW_BLACKJACK, 1));
 }
 
+/** The defensive route is under way: the first time round (911 = 2), or again after the offensive one. */
+const defensiveOpen = (player) => get(player, "blackjacks") === 2 || get(player, "redo") === 1;
+
 function sellerTalk(event) {
   const { player } = event; // found by the "Blackjack seller" hook: a multi-NPC, its event id is the resolved form
   if (!done("The Feud", player) || !get(player, "blackjacks")) return false;
@@ -771,16 +783,21 @@ function sellerTalk(event) {
   const blackjacks = get(player, "blackjacks");
   if (blackjacks === 1) {
     play(player, scene("bjProposal"), () => cunningMenu(player, seller));
-  } else if (blackjacks === 2 && get(player, "weapons") === 2) {
-    play(player, scene("bjFinishDefensive"));
-  } else if (blackjacks === 2 && get(player, "urchinPaid")) {
+  } else if (defensiveOpen(player) && get(player, "weapons") === 2) {
+    // The report to Ali is due again, as it is after the offensive route (3170 t1257).
+    play(player, [["set", "redo", 0], ["set", "toldAli", 0], ...scene("bjFinishDefensive")]);
+  } else if (defensiveOpen(player) && get(player, "urchinPaid")) {
     theft(player, seller);
+  } else if (get(player, "redo")) {
+    play(player, [...scene("bjAskAgain"), ...scene("bjCunning")], () => urchinCalls(player));
   } else if (blackjacks === 2) {
     play(player, scene("bjAskAgain"), () => cunningMenu(player, seller)); // 1003246 t1755-1766
   } else if (get(player, "toldAli")) {
-    // Ali has asked for a different variety: 4 -> 3 is the captured knock-out; 3 -> 4 goes round the cunning plan again (ours).
+    // Ali has asked for a different variety: 4 -> 3 is the captured knock-out; 3 -> 4 goes round the cunning plan again, and Ali keeps
+    // the offensive stock until it is done, as he keeps the defensive one (ours).
     play(player, scene("bjAgain"), () => choose(player,
-      ["I bet you couldn't knock me out with your blackjack.", () => (blackjacks === 4 ? offensive(player, seller) : play(player, scene("bjCunning"), () => { set(player, "blackjacks", 2); urchinCalls(player); }))],
+      blackjacks === 4 ? ["I bet you couldn't knock me out with your blackjack.", () => offensive(player, seller)]
+        : ["Hmm... I'll have to think of a cunning plan.", () => play(player, scene("bjCunning"), () => { set(player, "redo", 1); urchinCalls(player); })],
       ["Hmmm... I'll get back to you on this.", () => say(player, [["player", "Hmmm... I'll get back to you on this."]])]));
   } else {
     say(player, wiki("bjSellerAfter"));
@@ -798,8 +815,7 @@ function urchinTalk(event) {
   const { player } = event;
   if (!done("The Feud", player) || get(player, "blackjacks") < 2) return false;
   if (scenes.isPlaying(player)) { event.handled = true; return true; }
-  const blackjacks = get(player, "blackjacks");
-  if (blackjacks === 2 && get(player, "weapons") !== 2) {
+  if (defensiveOpen(player) && get(player, "weapons") !== 2) {
     event.handled = true;
     const { ItemIdentifiers } = core();
     // Paid once: he only repeats the plan (the captured line after the payment, ours here).

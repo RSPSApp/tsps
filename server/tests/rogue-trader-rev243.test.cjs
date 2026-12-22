@@ -169,6 +169,38 @@ test('t448, t509-516: the proposal stands before the refusal; back again before 
   assert.ok(again.pending.options.includes('Yes please!'));
 });
 
+test('from offensive back to defensive (ours): the stock stays with Ali until the new one is agreed, then he is told again', async (t) => {
+  const f = H.actor(t); const seller = spawn(t, SELLER, 3351, 2971); const urchin = spawn(t, URCHIN, 3353, 2969); stand(f, 3352, 2971);
+  H.setState(f, { clothes: 1, blackjacks: 3, runes: 5, stallvar: 2, toldAli: 1 }); f.p.setAttribute('the-feud:urchin', 1); coins(f, 500);
+  await H.talkTo(f, seller);
+  assert.deepEqual((await H.read(f)).pending.options, ["Hmm... I'll have to think of a cunning plan.", "Hmmm... I'll get back to you on this."]);
+  await H.choose(f, 1);
+  assert.equal(text(f), "Hmm... I'll have to think of a cunning plan.", 'the line picked is the line said');
+  for (let i = 0; i < 3; i++) await H.nextLine(f);
+  assert.match(text(f), /^Psst/);
+  assert.equal(state(f).blackjacks, 3); assert.notEqual(H.varbit(f, 911), 2, 'the client keeps it too');
+  await H.talkTo(f, seller); await H.waitHeld?.(f);
+  assert.equal(state(f).blackjacks, 3, 'asked again before the urchin is paid');
+  f.p.getPacketSender().sendInterfaceRemoval();
+  await H.talkTo(f, urchin); await H.read(f); await H.choose(f, 2); await H.read(f);
+  assert.equal(state(f).weapons, 2); assert.equal(state(f).blackjacks, 3);
+  await H.talkTo(f, seller); await H.read(f);
+  assert.deepEqual([state(f).blackjacks, state(f).weapons, state(f).toldAli, state(f).redo], [4, 0, 0, 0]);
+});
+
+test('a conversation that ends in an action closes its last line (t845, t1582)', async (t) => {
+  const f = H.actor(t); const seller = spawn(t, SELLER, 3351, 2971); stand(f, 3352, 2971);
+  for (const money of [0, 1000]) {
+    coins(f, money);
+    await H.talkTo(f, seller, 'Trade'); await H.read(f); await H.choose(f, 1);
+    assert.equal(text(f), "I'll take it.");
+    const closed = []; sent(t, f, 'sendInterfaceRemoval', closed);
+    f.c.dispatch([{ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 }]); f.c.processTurnPackets();
+    assert.ok(closed.length > 0, `with ${money} coins`);
+    assert.equal(f.p.getDialogueManager().getCurrent() ?? null, null);
+  }
+});
+
 // ---- the runedoku
 
 test('the recorded boards are turns of one base each, and each has an answer', () => {

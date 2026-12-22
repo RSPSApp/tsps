@@ -14424,7 +14424,7 @@
   {"level":0,"name":"Monkey","x":3350,"y":3000,"id":23,"wanderRadius":4},
   {"level":0,"name":"Rug Merchant","x":3350,"y":3001,"id":20,"wanderRadius":0},
   {"level":0,"name":"Menaphite Thug","x":3351,"y":2961,"id":6138,"wanderRadius":9},
-  {"level":0,"name":"Blackjack seller","x":3351,"y":2971,"id":6135},
+  {"level":0,"name":"Blackjack seller","x":3351,"y":2971,"id":6135,"wanderRadius":1},
   {"level":0,"name":"Menaphite Thug","x":3352,"y":2951,"id":6138,"wanderRadius":9},
   {"level":0,"name":"Street urchin","x":3352,"y":2958,"id":3539,"wanderRadius":4},
   {"level":0,"name":"Ali the Kebab seller","x":3352,"y":2974,"id":11875,"wanderRadius":0},

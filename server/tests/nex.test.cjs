@@ -176,13 +176,13 @@ test("loot: a pair shares one lump by damage, and in a mass everyone gets at lea
   });
 });
 
-test("loot: the uniques keep the Wiki's 1/43 a kill, by share, with the MVP's 10%", () => {
+test("loot: the uniques keep the Wiki's 1/43 a kill, by share, with the MVP's 10%, alone too", () => {
   const kills = 200000;
-  for (const [shares, rate] of [[[0.5, 0.5], 1.05], [[0.4, 0.2, 0.2, 0.2], 1.04]]) {
+  for (const [shares, rate] of [[[1], 1.1], [[0.95, 0.05], 1.095], [[0.5, 0.5], 1.05], [[0.4, 0.2, 0.2, 0.2], 1.04]]) {
     let uniques = 0;
     simulate(kills, shares, (players) => { for (const drops of players) uniques += drops.filter((drop) => UNIQUES.has(drop.itemId)).length; });
     const expected = kills * rate / 43;
-    assert.ok(Math.abs(uniques - expected) < 4 * Math.sqrt(expected), `${shares}: ${uniques} for ${expected}`);
+    assert.ok(Math.abs(uniques - expected) < 3.5 * Math.sqrt(expected), `${shares}: ${uniques} for ${expected}`);
   }
 });
 

@@ -10,7 +10,7 @@
  *   and no more than its cap (10,000 air, fire or water runes).
  * - Uniques: "1/43 ... divided by contribution", so every player rolls the unique entries with their
  *   chance scaled by their share; tertiaries likewise.
- * - The MVP (most damage) gets +10% quantities, +10% unique chance and the big bones (her table's
+ * - The MVP (most damage) gets +10% quantities, +10% unique chance (alone too: 1.1/43) and the big bones (her table's
  *   always-drop), and is told "You were the MVP for this fight!" (captured).
  */
 const Common = require("./Common.Nex");
@@ -77,6 +77,9 @@ function rollLoot(contribution, present, random = Math.random) {
       const scale = isUnique(entry) ? share * bonus : share;
       return random() < scale;
     }));
+    // Over 91% of the damage, the MVP's 10% takes the chance past the table's own: the rest is a second roll.
+    const over = share * bonus - 1;
+    if (over > 0) drops.push(...roll(player, (entry) => isUnique(entry) && random() < over));
     return { player, share, mvp: player === mvp, drops };
   });
 }

@@ -183,6 +183,7 @@ Uniques, tertiaries and bones are rolled on her table in `data/definitions/npc-d
   - Ours: the weights of the entries without a published rate, in proportion to the recorded kills, and the amounts' exact ends.
 - Uniques "1/43 ... divided by contribution": each player rolls the unique entries with their chance scaled by their share; tertiaries (elite clue, Nexling) likewise.
 - The MVP gets +10% quantities and unique chance, and the big bones (her table's always-drop).
+  - The unique chance is the player's share times 1.1 (Jagex, 13 January 2022: "an MVP with 60% of the contribution" had 1/79 at 1/53), with no exception for a player alone, who is the MVP (rsprox 234/00806): 1.1/43, about 1 in 39. No source gives a solo figure of its own.
 - Each player's drops go through `npc-drops:roll` (collection log, Ironman rules) and onto the floor for them.
 - Sharks come with prayer potions and Saradomin brews with super restores (Wiki): one entry each with a `with` item.
 

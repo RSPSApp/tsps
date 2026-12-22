@@ -396,7 +396,7 @@
     "3964": {"name": "San Tojalon", "anims": {"attack": 5485, "block": 5489, "death": -1}, "sounds": {"hit": 779}, "deathTicks": 1, "respawn": 26},
     "3965": {"name": "Irvig Senay", "anims": {"attack": 5487, "block": 5489, "death": -1}, "sounds": {"hit": 779}, "deathTicks": 1, "respawn": 51},
     "3966": {"name": "Ranalph Devere", "anims": {"attack": 5485, "block": 5489, "death": -1}, "sounds": {"hit": 779}, "deathTicks": 1, "respawn": 51},
-    "3969": {"name": "Zombie rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 512}},
+    "3969": {"name": "Zombie rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 711, "hit": 713}},
     "3970": {"name": "Zombie rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 512}},
     "3971": {"name": "Zombie rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 512}},
     "4000": {"name": "Mouse", "anims": {"attack": 240, "block": 241, "death": 243}, "sounds": {"death": 512}},

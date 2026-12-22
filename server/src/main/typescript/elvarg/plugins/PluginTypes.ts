@@ -353,6 +353,20 @@ export interface PluginNpcHitModifyEvent {
   hit: any;
 }
 
+/**
+ * A hit being rolled at an NPC, before any of its hitsplats, burns and other status damage included
+ * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
+ * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
+ * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ */
+export interface PluginNpcImmuneEvent {
+  npc: any;
+  hit: any;
+  combatType: any;
+  attacker: any;
+  immune: boolean;
+}
+
 /** A hit about to land on a player; handlers may change `hit` (e.g. setTotalDamage) as for NPCs. */
 export interface PluginPlayerHitModifyEvent {
   player: any;
@@ -1243,6 +1257,8 @@ export interface PluginApi {
    * as flat armour) run before all others, so content that reads or spends the damage sees it.
    */
   onNpcHitModify(handler: (event: PluginNpcHitModifyEvent) => void, options?: { stage?: "base" }): void;
+  /** Asked as a hit is rolled at an NPC whose present id (its form's, when transformed) is one of `npcIds`. */
+  onNpcImmune(npcIds: number | readonly number[], handler: (event: PluginNpcImmuneEvent) => void): void;
   onPlayerHitModify(handler: (event: PluginPlayerHitModifyEvent) => void): void;
   onCanAttack(handler: (event: PluginCanAttackEvent) => void): void;
   onCanTeleport(handler: (event: PluginCanTeleportEvent) => void): void;

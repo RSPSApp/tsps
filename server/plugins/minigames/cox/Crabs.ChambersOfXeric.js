@@ -27,8 +27,8 @@
  *   last, with sound 2425, range 10). With four lit: the crabs go 4 ticks later and the dark
  *   crystal shatters at 5 (gfx 1326 on three tiles, 5 cycles apart; sounds 1021 and, 5 cycles
  *   later, 3821, range 10).
- * - Every hitsplat on a crab is a 0, and none pays combat XP (also 236/911325, 239/930011 and 239/930012:
- *   140 hitsplats from melee, bows and powered staves). None of them shows a rebound on a crab.
+ * - Every hitsplat on a crab is a 0, and none pays damage XP (also 236/911325, 239/930011 and 239/930012:
+ *   148 hitsplats from melee, bows and powered staves). None of them shows a rebound on a crab.
  * - Struck, a crab blocks (1313) and keeps its colour 11-13 ticks. Smashing: the player 1755; on
  *   the crab gfx 245 (30 cycles' delay, height 100), sounds 556 and 2727 (range 5); it stays put
  *   for the Wiki's stun but is red only 7-9 ticks. Crabs bite with 2368 every 4 ticks (9 at most).

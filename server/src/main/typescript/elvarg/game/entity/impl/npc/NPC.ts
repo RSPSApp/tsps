@@ -201,7 +201,7 @@ export class NPC extends Mobile {
     private heldByDialogue: Player | null = null;
     /** Hits show their damage but never lower this NPC's hitpoints (a boss whose HP is a timer). */
     private hitpointsLocked: boolean = false;
-    /** Nothing hurts this NPC: every hitsplat on it is a 0 (a Jewelled Crab). */
+    /** Nothing hurts this NPC: what is rolled now is a 0 (a Jewelled Crab, Vasa Nistirio at a crystal). */
     private takesNoDamage: boolean = false;
     /** The headbar (healthbar config id and its width) shown over this NPC, when not the default. */
     private healthBarOverride: { id: number; width: number } | null = null;
@@ -1410,9 +1410,9 @@ export class NPC extends Mobile {
     }
 
     /**
-     * For an NPC that nothing ever hurts. Its attackers' hits are 0s from the roll, so they pay no XP for damage,
-     * and direct damage (recoil, vengeance, a thrall, poison) lands as a 0. setHitpointsLocked shows the damage
-     * instead; an NPC that can't be hurt for part of a fight decides it as each hit lands (onNpcHitModify).
+     * For an NPC that nothing hurts, for good or for part of a fight. Its attackers' hits are 0s from the roll, so
+     * they pay no XP for damage, and direct damage (recoil, vengeance, a thrall, poison) lands as a 0. A hit rolled
+     * before it was set still lands in full (HitDamage.markCounted). setHitpointsLocked shows the damage instead.
      */
     public setTakesNoDamage(takesNoDamage: boolean): void {
         this.takesNoDamage = takesNoDamage;

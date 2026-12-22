@@ -12,14 +12,14 @@ const { TIERS, DIARIES, tierOfTask } = require("./Data.AchievementDiaries");
 
 const TIER_COMPLETE_DELAY = 3;
 /**
- * Karamja's easy to hard tiers, the first diary, finish their own way (rsprox 227/73 tick 2908, 237/1102 tick 16680,
- * 227/1858 ticks 21024 and 21239): the last task prints the tier's line in place of "Well done!", and the
- * congratulations box follows within a tick.
+ * Karamja's easy to hard tiers, the first diary, finish their own way (rsprox 237/1102 ticks 16679-16680 and 227/73 ticks
+ * 2907-2908): the last task prints nothing on its own tick; the next one brings the tier's line in place of "Well done!",
+ * the complete varbit and the congratulations box together. The elite tier, added later, finishes as every other diary's.
  */
 const LEGACY_DIARY = "karamja";
 const LEGACY_TIER_COMPLETE_DELAY = 1;
 const tierCompleteText = (diary, tier) =>
-  `You have completed all of the ${tier} tasks in the ${diary.name} area. Speak to ${diary.tierNpcAt ?? diary.npcAt} to claim your reward.`;
+  `You have completed all of the ${tier} tasks in the ${diary.name} area. Speak to ${diary.tiers[tier].tierNpcAt ?? diary.tierNpcAt ?? diary.npcAt} to claim your reward.`;
 /**
  * wilderness_diary_any_complete: a bit per completed tier, easy first (live logins send 1, 3, 7
  * and 15). The settings scripts read it to unlock the Deep Wilderness lever row.
@@ -139,9 +139,10 @@ function restore({ player }) {
   for (const diary of DIARIES) sendDiary(player, diary, { onlySet: true });
 }
 
-function announceTierComplete(player, diary, tier, generation) {
+function announceTierComplete(player, diary, tier, generation, legacyFinish = false) {
   if (!player.isRegistered() || tierGeneration(player, diary, tier) !== generation || !isTierComplete(player, diary, tier)) return;
   const data = diary.tiers[tier];
+  if (legacyFinish) player.sendMessage(tierCompleteText(diary, tier));
   player.getPacketSender().sendVarbit(data.completeVarbit, data.completeValue ?? 1);
   sendAnyComplete(player, diary);
   api.emitCustomEvent("diary:tier-complete", { player, diary: diary.name, tier });
@@ -193,8 +194,7 @@ function completeTask(player, diary, taskKey, { silent = false } = {}) {
   store(player, TASKS_ATTRIBUTE, diary, [...done]);
   const sender = player.getPacketSender();
   const legacyFinish = !silent && diary.key === LEGACY_DIARY && tier !== "elite" && isTierComplete(player, diary, tier);
-  if (legacyFinish) player.sendMessage(tierCompleteText(diary, tier));
-  else if (!silent) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
+  if (!silent && !legacyFinish) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
   sender.sendVarbit(diary.tiers[tier].countVarbit, tierCount(player, diary, tier));
   if (!wasStarted) sender.sendVarbit(diary.startedVarbit, 1);
   if (!silent && isTierComplete(player, diary, tier)) {
@@ -202,7 +202,7 @@ function completeTask(player, diary, taskKey, { silent = false } = {}) {
     const generation = advanceTierGeneration(player, diary, tier);
     api.getTaskManager().submit(new (class extends core.Task {
       constructor() { super(legacyFinish ? LEGACY_TIER_COMPLETE_DELAY : TIER_COMPLETE_DELAY); }
-      execute() { this.stop(); announceTierComplete(player, diary, tier, generation); }
+      execute() { this.stop(); announceTierComplete(player, diary, tier, generation, legacyFinish); }
     })());
   }
   api.emitCustomEvent("diary:task-completed", { player, diary: diary.key, task: taskKey, tier });
@@ -247,5 +247,5 @@ module.exports = function attachProgress(pluginApi) {
 
 Object.assign(module.exports, {
   TASKS_ATTRIBUTE, REWARDS_ATTRIBUTE, doneTasks, claimedTiers, tierCount, isTierComplete, isStarted,
-  notifyTaskProgress, notifyTaskUpdated, completeTask, completeAll, claimTier, resetTiers, restore, sendDiary, tierGeneration,
+  notifyTaskProgress, notifyTaskUpdated, completeTask, completeAll, claimTier, resetTiers, restore, sendDiary, tierGeneration, tierCompleteText,
 });

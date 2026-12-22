@@ -15,6 +15,7 @@ const EliteTaskProgress = require("../plugins/achievements/diaries/ArdougneElite
 let core;
 let emit;
 const zones = [];
+const submitted = [];
 const diary = DiaryData.BY_KEY.get("karamja");
 const T = KaramjaDiary._test;
 
@@ -26,7 +27,7 @@ before(async () => {
   const api = new Proxy({
     core,
     persistAttribute() {},
-    getTaskManager: () => ({ submit() {} }),
+    getTaskManager: () => ({ submit: (task) => submitted.push(task) }),
     onCustomEvent(name, handler) {
       const entries = listeners.get(name) ?? [];
       entries.push(handler);
@@ -320,19 +321,34 @@ test("Cairn Isle counts past its bridge, not at the rock slide before it", () =>
   assert.ok(done(player).has(TASK));
 });
 
-test("the last task of an easy, medium or hard Karamja tier prints the tier's line instead of Well done", () => {
-  // rsprox 227/73 tick 2908, 237/1102 tick 16680, 227/1858 ticks 21024 and 21239.
-  for (const tier of ["easy", "medium", "hard"]) {
+test("an easy, medium or hard Karamja tier finishes a tick after its last task: line, varbit and box together", () => {
+  // rsprox 237/1102 ticks 16679-16680 and 227/73 ticks 2907-2908.
+  const finish = (tier) => {
     const player = playerAt(2413, 5117);
-    const tasks = diary.tiers[tier].tasks;
+    const log = [];
+    const sender = { sendVarbit(id, value) { log.push(`varbit ${id}=${value}`); return sender; } };
+    player.getPacketSender = () => sender;
+    player.sendMessage = (text) => log.push(text);
+    player.getDialogueManager = () => ({ isActive: () => false, startDialogues: () => log.push("box") });
+    const { tasks, countVarbit, completeVarbit, completeValue = 1 } = diary.tiers[tier];
     for (const task of tasks.slice(0, -1)) Progress.completeTask(player, diary, task.key);
-    player.messages.length = 0;
+    log.length = 0;
+    submitted.length = 0;
     Progress.completeTask(player, diary, tasks.at(-1).key);
-    assert.deepEqual(player.messages, [`You have completed all of the ${tier} tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward.`]);
+    const onTheTask = log.splice(0);
+    for (const task of submitted.splice(0)) task.execute();
+    return { onTheTask, after: log, count: `varbit ${countVarbit}=${tasks.length}`, complete: `varbit ${completeVarbit}=${completeValue}` };
+  };
+  for (const tier of ["easy", "medium", "hard"]) {
+    const { onTheTask, after, count, complete } = finish(tier);
+    assert.deepEqual(onTheTask, [count], `${tier}: no chat line on the task's own tick`);
+    assert.deepEqual(after, [`You have completed all of the ${tier} tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward.`,
+      complete, "box"]);
   }
-  const elite = playerAt(2413, 5117);
-  for (const task of diary.tiers.elite.tasks) Progress.completeTask(elite, diary, task.key);
-  assert.match(elite.messages.at(-1), /Well done! You have completed an elite task/, "no recording shows the elite tier's");
+  const elite = finish("elite");
+  assert.match(elite.onTheTask[0], /Well done! You have completed an elite task/);
+  assert.deepEqual(elite.after, [elite.complete, "box"]);
+  assert.match(Progress.tierCompleteText(diary, "elite"), /Speak to Jackie the Fruit to claim your reward\.$/, "rsprox 227/910377");
 });
 
 test("shortcuts, ferries, glider, charter, Fight Pits and Tai Bwo Wannai favour", () => {

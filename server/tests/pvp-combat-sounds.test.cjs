@@ -120,7 +120,7 @@ test("an npc's 0 sounds the same for the struck player, and for nobody else", (t
 });
 
 for (const [name, npc, id] of [["an aberrant spectre's goo", 2, 273], ["a thrower troll's rock", 4136, 860], ["an ice troll female's rock", 5830, 860],
-  ["a frenzied ice troll female's rock", 5825, 860]]) {
+  ["a frenzied ice troll female's rock", 5825, 860], ["a deviant spectre's goo", 7279, 273], ["a giant snail's acid", 5628, 1184]]) {
   test(`${name} lands with its own sound, and no block sound or hurt voice`, (t) => {
     const f = fight(t, { npcAttacker: npc });
     f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
@@ -138,6 +138,28 @@ test("a frenzied ice troll female's melee, if it lands one, has the ordinary sou
   f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
   f.land([0]);
   assert.deepEqual(f.target.sounds(), [synth(2746, 20)]);
+});
+
+test("two rocks landing together: one makes the impact sound, the other the ordinary one (rsprox 243/970784 tick 7415)", (t) => {
+  const f = fight(t, { npcAttacker: 5825 });
+  f.wear("SHIELD_SLOT", 10826); // Neitiznot shield, as recorded
+  const method = core.CombatFactory.getMethod(f.source);
+  const queue = f.target.p.getCombat().getHitQueue();
+  const landTogether = (...damages) => {
+    f.target.clear();
+    for (const damage of damages) {
+      queue.addPendingHit(new core.PendingHit(f.source, f.target.p, method, {
+        damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false }), core.World.processCycle + 1);
+    }
+    core.World.processCycle++;
+    queue.process(core.World.processCycle);
+    return f.target.sounds();
+  };
+  assert.deepEqual(landTogether(0, 0), [synth(860), synth(1980, 20)]);
+  const [rock, hurt, ...more] = landTogether(3, 3);
+  assert.deepEqual([rock, more], [synth(860), []]);
+  assert.notDeepEqual(hurt, synth(860), "the second is the hurt voice");
+  assert.deepEqual(landTogether(0), [synth(860)], "the next tick's rock has its sound again");
 });
 
 test("the Whisperer's ranged and magic attacks: her impact sound alone", (t) => {

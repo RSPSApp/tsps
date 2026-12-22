@@ -16,17 +16,20 @@ A 0 on a player makes a sound, and live picks it by what the struck player wears
 
 ## Attacks with an impact sound of their own
 
-Some npc attacks land with their own sound, and then the struck player hears neither a block sound nor a hurt voice:
+Some npc attacks land with their own sound, and then the struck player hears neither a block sound nor a hurt voice for that hit.
+Live plays **one a tick**: when two land together, one makes its sound and the other the usual block sound or hurt voice
+(two rocks: 243/970784 tick 7415; two spines: 227/00551 tick 4803; two snails' acid: 227/910356 tick 748).
 
 | Attack | Sound | Recorded | Ours |
 | --- | --- | --- | --- |
-| Aberrant and abhorrent spectres | 273 `goo_hit` | 242/920226 ticks 2457 and 2461 | `impact-sounds.json` |
-| Rocks of thrower trolls, ice troll females and the Ice Troll King | 860 `stone_impact` | 243/923509 tick 5429, 227/01858 tick 9295, 243/970784 tick 7627 | `impact-sounds.json` |
-| The Tok-Xil's spines | 1184 | 227/00551 ticks 269 and 882 | its own plugin plays it and marks the hit `silentImpact` |
-| The Whisperer's ranged and magic attacks | 7316, 7343 | 229/911000 ticks 76 and 271, 226/01703 tick 15883 | the same |
+| Aberrant, abhorrent and deviant spectres | 273 `goo_hit` | 242/920226 ticks 2457 and 2461, 231/03023 tick 6837 | `impact-sounds.json` |
+| Rocks of thrower trolls, ice troll females, the Ice Troll King and the thrower of the troll drink crate | 860 `stone_impact` | 243/923509 tick 5429, 227/01858 tick 9295, 243/970784 tick 7627, 235/00948 tick 9256 | `impact-sounds.json` |
+| Temple Trekking's giant snails | 1184 `acid_burn` | 227/01875 tick 11549, 227/910356 tick 735 | `impact-sounds.json` |
+| The Tok-Xil's spines | 1184 `acid_burn` | 227/00551 ticks 269 and 882 | its own plugin puts it on the hit as `impactSound` |
+| The Whisperer's ranged and magic attacks | 7316, 7343 | 229/911000 ticks 76 and 271, 226/01703 tick 15883 | its own plugin plays it and marks the hit `silentImpact` |
 
 They explain nearly every recorded 0 without a block sound: of 11,455 single 0s with known worn items and none, 11,392 have one of
-these sounds or the Whisperer's tentacles' 7301 in the same tick. Deviant and repugnant spectres have no recording, so they aren't in the file.
+these sounds or the Whisperer's tentacles' 7301 in the same tick. The repugnant spectre has no recording, so it isn't in the file.
 
 ## Which sound
 

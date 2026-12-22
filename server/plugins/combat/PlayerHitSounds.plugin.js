@@ -23,6 +23,8 @@ const HIT_SOUNDS_ATTRIBUTE = "hit-sounds:type";
 const TYPE_A = 0;
 const TYPE_B = 1;
 let core;
+/** Player to the tick of the last impact sound they heard. */
+const lastImpact = new WeakMap();
 
 /** The player's hit sounds type: their choice, else their body type's. */
 function hitSoundsType(player) {
@@ -66,10 +68,25 @@ function playBlockSound(attacker, target) {
     playOneOf(listener, ids, listener === target ? BLOCK_DELAY.target : BLOCK_DELAY.attacker));
 }
 
-/** The sound an npc's attack brings in place of the struck player's own (a spectre's goo, a troll's rock), if it has one. */
+/**
+ * The sound an npc's attack brings in place of the struck player's own (a spectre's goo, a troll's rock), if it has one:
+ * data/impact-sounds.json's, or the `impactSound` the attack's own plugin put on the hit.
+ */
 function impactSoundOf(attacker, hit) {
+  if (hit.impactSound !== undefined) return hit.impactSound;
   const row = attacker.isNpc() ? IMPACT_SOUNDS.get(attacker.getAsNpc().getId()) : undefined;
   return row && (!row.style || hit.getCombatType() === core.CombatType[row.style]) ? row.sound : undefined;
+}
+
+/**
+ * Live plays one impact sound a tick: of two rocks landing together, one makes 860 and the other the usual block sound or
+ * hurt voice (rsprox 243/970784 tick 7415; docs/block-sounds.md). True for the tick's first.
+ */
+function claimImpact(player) {
+  const tick = core.World.getProcessCycle();
+  if (lastImpact.get(player) === tick) return false;
+  lastImpact.set(player, tick);
+  return true;
 }
 
 /** Who hears a hit on a player, each once: them, and the player who dealt it. Nobody else does on live. */
@@ -111,30 +128,28 @@ function playResolvedHitSound({ attacker, target, hit }) {
   if (!target.isPlayer()) return;
   // A hit a plugin marks `silentImpact` makes no hit sound: live plays one only together with a splat, and the Maggot King's
   // blows that miss their tile have none (48 block sounds in one tick at a carrion impact here, none on live). The same
-  // for an attack whose plugin plays its impact sound itself (the Tok-Xil's spines, the Whisperer's missiles).
+  // for an attack whose plugin plays its impact sound itself (the Whisperer's missiles).
   if (hit.silentImpact === true) return;
   const player = target.getAsPlayer();
   const impact = impactSoundOf(attacker, hit);
-  if (impact !== undefined) {
-    hit.getHits()[0]?.onApplied(() => {
-      if (player.isRegistered()) core.Sounds.sendSound(player, new core.Sound(impact, 1, 0, 1));
-    });
-    return;
-  }
   const capturedBody = (attacker.isNpc() || attacker.isPlayer())
     && player.getNpcTransformationId() < 0;
-  if (!capturedBody) {
+  if (!capturedBody && impact === undefined) {
     // Preserve the fallback for unsupported attacker sources and NPC-morphed players.
     core.Sounds.sendSound(player, hit.isAccurate() && hit.getTotalDamage() > 0
       ? core.Sound.PLAYER_GETTING_HIT : core.Sound.DEFENCE_BLOCK);
     return;
   }
-  for (const part of hit.getHits()) {
+  for (const [index, part] of hit.getHits().entries()) {
     const mask = part.getHitmask();
     if (part.isReflected() || (mask !== core.HitMask.RED && mask !== core.HitMask.BLUE)) continue;
     // Live plays one block sound for each 0 shown, also beside damage in the same hit, and none without a splat.
     const zero = part.getDamage() <= 0;
     part.onApplied(taken => {
+      if (impact !== undefined && index === 0 && claimImpact(player)) {
+        if (player.isRegistered()) core.Sounds.sendSound(player, new core.Sound(impact, 1, 0, 1));
+        return;
+      }
       if (player.getNpcTransformationId() >= 0) return;
       if (zero) return playBlockSound(attacker, player);
       if (!(taken > 0)) return;

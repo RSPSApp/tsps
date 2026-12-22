@@ -58,6 +58,7 @@ export abstract class PlayerPersistence {
      * External stores must use this path instead of editing a live account's saved row. Both
      * profiles share the name, so an online account blocks offline edits to either save, unless
      * `evenIfOnline` says the profile edited is not the one online (the account's other character).
+     * `update` runs a second time, on the state in their recovery file, for a character kept out by one (heldFromLogin).
      */
     public async updateOffline(
         username: string,
@@ -73,12 +74,34 @@ export abstract class PlayerPersistence {
         }
         const save = this.load(username, profile);
         if (!save) return false;
+        const held = this.heldFromLogin(username, profile);
+        const before = held ? this.savedText(username, profile) : null;
         update(save);
         this.saveOffline(username, save, reason, profile);
         this.noteOfflineWrite(username);
-        await this.writeDone(username, profile);
+        const stored = this.writeDone(username, profile);
+        const followed = held && this.followHeld(username, profile, update, { before, after: this.savedText(username, profile), stored });
+        await stored;
+        await followed;
         return true;
     }
+
+    /**
+     * Whether the character can't log in until a recovery file of theirs is restored or dismissed. Cheap enough for each
+     * login. `log`: a login is refused for it, which the log names now and then.
+     */
+    public heldFromLogin(_username: string, _profile: PlayerProfile = MAIN_PROFILE, _options: { log?: boolean } = {}): boolean {
+        return false;
+    }
+
+    /** The save's text as it is now, the newest first; null when there is none. For followHeld. */
+    protected savedText(_username: string, _profile: PlayerProfile): string | null {
+        return null;
+    }
+
+    /** Makes an offline update of a held character to their recovery files too, once it is `stored`: `update` runs again, on that state. Never rejects. */
+    protected async followHeld(_username: string, _profile: PlayerProfile, _update: (save: PlayerSave) => void,
+        _change: { before: string | null; after: string | null; stored: Promise<void> }): Promise<void> {}
 
     /**
      * A login reads its save before the player is in the world (World.getPlayerByName finds them only once they've
@@ -112,6 +135,9 @@ export abstract class PlayerPersistence {
         const { World } = require("../../../../World") as typeof import("../../../../World");
         if (World.getPlayerByName(username)) {
             throw new Error("Cannot copy an online account's save");
+        }
+        if (this.heldFromLogin(username, from) || this.heldFromLogin(username, to)) {
+            throw new Error("Cannot copy the save of a character with a recovery file to be restored or dismissed");
         }
         if (from === to || this.exists(username, to)) return false;
         const save = this.load(username, from);

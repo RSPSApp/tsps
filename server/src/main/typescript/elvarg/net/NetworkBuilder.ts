@@ -103,6 +103,7 @@ import { MAIN_PROFILE, otherProfiles, type PlayerProfile } from "../game/entity/
 import { Accounts } from "../game/entity/impl/player/Accounts";
 import type { PluginLoginExtension, PluginLoginPending } from "../plugins/PluginTypes";
 import {
+  LOGIN_FLAG_CHARACTER_SELECT,
   LOGIN_FLAG_RECONNECT,
   LOGIN_FLAG_REMEMBER,
   LOGIN_FLAG_SESSION,
@@ -389,6 +390,9 @@ const SHUTDOWN_PACKETS = new Set(["hello", "ping", "login", "handshake", "logout
 /** OSRS login response 14, "The server is being updated.": the browser and the gateway both show it. */
 const SERVER_UPDATING = 14;
 const SERVER_UPDATING_MESSAGE = "The server is being updated. Please wait 1 minute and try again.";
+/** The response for an error loading the profile: a character with an unused recovery file (docs/player-saves.md). */
+const BEING_RESTORED = 24;
+const BEING_RESTORED_MESSAGE = "Your character is being restored. Please contact staff.";
 
 /** Packets the client sends on its own, which don't count as the player's input. */
 const NON_INPUT_PACKETS = new Set([
@@ -1855,6 +1859,8 @@ export class ClientConnection {
           this.failLogin(3, "Invalid username or password.");
           return;
         }
+        // Before the token is replaced: a refused login wouldn't get the new one.
+        if (this.refusedByRecovery(typedName, accountNames, flags, profile)) return;
         ({ token: loginToken, entries: loginTokens } = issueLoginToken(entries, now, check.index));
         await this.saveLoginTokens(primaryName, profile, save, loginTokens);
         passwordHash = String(save.getPasswordHashWithSalt?.() ?? "");
@@ -1890,6 +1896,7 @@ export class ClientConnection {
       } else {
         passwordHash = await GameConstants.PLAYER_PERSISTENCE.encryptPassword(password);
       }
+      if (this.refusedByRecovery(typedName, accountNames, flags, profile)) return;
       // Any other accepted login takes the account over from an older dropped session.
       if (!(tokenLogin && sessionLogin)) SessionTokens.end(accountKey);
       if (!tokenLogin && (flags & LOGIN_FLAG_REMEMBER) !== 0) {
@@ -1996,6 +2003,11 @@ export class ClientConnection {
     if (primaryBanned) {
       this.releasePendingName();
       this.failLogin(4, "Your account has been disabled.");
+      return;
+    }
+    if (GameConstants.PLAYER_PERSISTENCE.heldFromLogin?.(pending.username, pending.profile, { log: true })) {
+      this.releasePendingName();
+      this.failLogin(BEING_RESTORED, BEING_RESTORED_MESSAGE);
       return;
     }
     if (pending.save && GameConstants.PLAYER_PERSISTENCE.writtenOfflineSince?.(pending.username, this.offlineWriteMark) === true) {
@@ -2334,6 +2346,21 @@ export class ClientConnection {
     this.pending = undefined;
     this.releasePendingName();
     this.failLogin(SERVER_UPDATING, SERVER_UPDATING_MESSAGE);
+    return true;
+  }
+
+  /**
+   * After the password: refuses a login that could only enter a character with an unused recovery file
+   * (PlayerPersistence.heldFromLogin). With the picker any character of the account may be chosen; without it, the typed one.
+   */
+  private refusedByRecovery(typedName: string, accountNames: string[], flags: number, profile: PlayerProfile): boolean {
+    const persistence = GameConstants.PLAYER_PERSISTENCE;
+    const names = this.loginExtension && (flags & LOGIN_FLAG_CHARACTER_SELECT) !== 0 ? accountNames : [typedName];
+    if (!names.every((name) => persistence.heldFromLogin?.(name, profile))) return false;
+    persistence.heldFromLogin(typedName, profile, { log: true });
+    this.endSession(false);
+    this.releasePendingName();
+    this.failLogin(BEING_RESTORED, BEING_RESTORED_MESSAGE);
     return true;
   }
 

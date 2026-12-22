@@ -1205,7 +1205,9 @@ function handleAbyssObstacle(event) {
     return true;
   }
 
-  if (Math.random() * 100 < abyssObstacleChance(player, obstacle)) {
+  const rolled = { player, success: Math.random() * 100 < abyssObstacleChance(player, obstacle) };
+  if (obstacle.skill === Skill.THIEVING) pluginApi.emitCustomEvent("thieving:roll", rolled);
+  if (rolled.success) {
     if (obstacle.skill != null) {
       player.getSkillManager().addExperiences(obstacle.skill, ABYSS_OBSTACLE_XP);
     }

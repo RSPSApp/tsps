@@ -238,3 +238,27 @@ test("planTravel in one go bounds the coarse search's new areas: a goal with no 
   const built = travel.coarse().size();
   assert.ok(built <= Travel.SYNC_NEW_AREAS + 20, `built ${built} areas`);
 });
+
+// A bot the client was sent an instance map for plans no long route: its coordinates mean nothing on the main world's travel areas. The
+// guard reads the decoded scene's region (clientScene has none), so it needs a real bot whose client was sent a palette scene.
+test("a bot inside an instance plans no long route; out again it does", async (t) => {
+  const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
+  const s = await scenario(t, { at: [3222, 3218, 0] });
+  const { TemplatedInstanceArea } = s.core;
+  const far = { x: 2952, y: 3451, z: 0 };
+  const travel = Travel.createTravel(s.core);
+  const run = (generator) => { let step; while (!(step = generator.next()).done); return step.value; };
+  const hops = () => run(travel.hopsFor(s.player, far));
+  const area = new TemplatedInstanceArea(2, 2);
+  for (const x of [0, 1]) for (const y of [0, 1]) area.setChunk(0, x, y, { sourceChunkX: 402 + x, sourceChunkY: 402 + y, sourcePlane: 0, rotation: 0 });
+  assert.ok(hops(), "the open world: the goal is far, so it is planned over the areas");
+  area.enter(s.player);
+  s.player.moveTo(area.tile(8, 8, 0));
+  await s.ticks(3);
+  assert.ok(require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk").track(s.player, s.core.World).scene.region?.instance, "the client was sent a palette scene");
+  assert.equal(hops(), null, "in the instance: no long route");
+  area.leave(s.player, false);
+  s.player.moveTo(new s.core.Location(3222, 3218, 0));
+  await s.ticks(3);
+  assert.ok(hops(), "and out again it plans");
+});

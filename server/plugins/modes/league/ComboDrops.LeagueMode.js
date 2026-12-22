@@ -9,6 +9,9 @@
  * chests, a Frozen Cache) before it is kept, and a league character's parts are replaced there in
  * place. A drop is { itemId | id, amount, noted? }; a finished item is one, unnoted, whatever the
  * part's stack.
+ *
+ * The collection log takes the part, by its own name, as the finished item drops: "collection-log:resolve"
+ * (rsprox 227/910506 t2008 a Bonecrusher necklace logs "Hydra tail", 237/1150 t15013 echo boots log "Echo crystal").
  */
 const Common = require("./Common.LeagueMode");
 const DATA = require("../data/league-combo-drops.json");
@@ -71,10 +74,25 @@ function finishDrops(event) {
   }
 }
 
+/**
+ * "collection-log:resolve": a finished item of this league fills its part's slot. The raids' voucher stands for
+ * three weapons, so each raid names its own as its loot is claimed.
+ */
+function logPart(request) {
+  const league = Common.leagueOf(request.player);
+  if (league === null || request.loggedId != null) return;
+  const parts = DATA.items.filter(({ finished, leagues }) => leagues.includes(league)
+    && core.CacheDefinitions.getObjId(finished) === request.itemId);
+  if (new Set(parts.map(({ part }) => part)).size !== 1) return;
+  request.loggedId = core.CacheDefinitions.getObjId(parts[0].part);
+  if (parts[0].logName === "finished") request.shownId = request.itemId;
+}
+
 module.exports = function attach(api) {
   core = api.core;
   api.onCustomEvent("npc-drops:roll", finishDrops);
   api.onCustomEvent("drops:rolled", finishDrops);
+  api.onCustomEvent("collection-log:resolve", logPart);
 };
 
 module.exports.finishDrops = finishDrops;

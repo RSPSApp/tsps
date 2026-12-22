@@ -27,6 +27,8 @@ export class SecondGroundItemOptionPacketListener {
     }
 
     player.getMovementQueue().walkToGroundItem(position, () => {
+      // As for a Take: a trade, a teleport or a death on the way ends the option.
+      if (player.busy()) return;
       if (!ItemOnGroundManager.canOperate(player, groundItem, clickType)
           || groundItem.getItem().getId() !== itemId || !Location.isSameTile(groundItem.getPosition(), position)) {
         return;

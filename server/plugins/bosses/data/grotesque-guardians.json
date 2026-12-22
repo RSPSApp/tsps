@@ -10,6 +10,7 @@
       "duskPhase3": "gargboss_dusk_phase3_defensive",
       "dawnPhase3": "gargboss_dawn_phase3",
       "dawnDeath": "gargboss_dawn_death",
+      "duskToPhase4": "gargboss_dusk_phase3_transition",
       "duskPhase4Spawn": "gargboss_dusk_phase4_spawn",
       "duskPhase4": "gargboss_dusk_phase4",
       "duskDeath": "gargboss_dusk_death"
@@ -18,7 +19,8 @@
       "entrance": "slayer_roof_entrance",
       "exit": "slayer_roof_exit",
       "chest": "gargboss_gravestone_retrieval",
-      "bell": ["slayer_roof_bell", "slayer_roof_bell_noquickstart", "slayer_roof_bell_quickstart"]
+      "bell": ["slayer_roof_bell", "slayer_roof_bell_noquickstart", "slayer_roof_bell_quickstart"],
+      "flame": "invisible_type8_blocking"
     },
     "items": {
       "key": "slayer_roof_key"
@@ -42,10 +44,11 @@
       "duskSlashDefensive": "gg_dusk_attack_slash_defensive",
       "duskSpecial": "gg_dusk_attack_special",
       "duskEnrage": "gg_dusk_enrage",
+      "duskEnrageSpawn": "gg_dusk_enrage_spawn",
       "enragedSlash": "gg_dusk_enrage_attack_slash",
       "enragedRanged": "gg_dusk_enrage_attack_ranged",
       "enragedSpecial": "gg_dusk_enrage_attack_special",
-      "forcefield": "gg_dusk_attack_forcefield"
+      "flyback": "human_troll_flyback"
     },
     "spotanims": {
       "dawnRanged": "gargboss_standard_ranged_projectile",
@@ -165,10 +168,19 @@
     "_calibrated": "how often he tramples someone who stays under him",
     "every": 4
   },
-  "_prison": "rsprox 2215, 2216 and 2217: ticks from one prison to the next. The second came 67, 81 and 80 ticks after the first (no kill inside 74 saw one: 1143, 1144, 1754, 1863), later ones 173 to 299 after the last. A gap is rolled here, and his first attack from then on is the prison.",
+  "_prison": "rsprox 2215, 2216 and 2217: ticks from one prison to the next. The second came 67, 81 and 80 ticks after the first (no kill inside 74 saw one: 1143, 1144, 1754, 1863), later ones 173 to 299 after the last. A gap is rolled here, and his first attack from then on is the prison. Where: all 105 prisons of 13 recordings (227/01754 and 01863; 228/02189, 02214-02217, 02224 and 02228; 237/01143, 01144, 01150 and 01156) throw the player to the middle of the cell, whose 5x5 is wholly on the roof (its middle 1691-1701, 4569-4579) and clear of Dusk; the flames are up 2 ticks after the throw with one opening, never a corner, and go out 4 ticks later; until then each stands on a loc that blocks walking (invisible_type8_blocking). Dusk plays nothing and doesn't move from the throw until they are out.",
+  "_enrage": "All 97 times in the same recordings, by ticks from Dawn's death animation: he takes his transition form at once, the enrage animation at 2, grows at 6, throws the player at 10 and takes his last form at 21; his first attack is at 26, nothing hurts him before he stands, and he doesn't move.",
+  "enrage": { "starts": 2, "grows": 6, "prison": 10, "stands": 21, "attacks": 26 },
+  "_duskGrows": "Dusk is 4x4 until his last phase and 6x6 in it. rsprox 228/02214-02217, 227/01863 and 237/01144: as he takes in Dawn's essence he moves a tile south-west, about his middle, and further where he would not fit the roof's north or east edge. 228/02214 has him a tile past the south-west corner; here he stays on the roof.",
   "prison": {
     "max": 65,
-    "escapeTicks": 5,
+    "throwTicks": 2,
+    "throwCycles": 59,
+    "throwSay": "Arghhh!",
+    "throwSound": 3201,
+    "escapeTicks": 4,
+    "flameShape": 10,
+    "centres": [1691, 1701, 4569, 4579],
     "second": [67, 81],
     "later": [173, 299]
   },

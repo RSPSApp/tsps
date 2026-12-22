@@ -1,0 +1,164 @@
+"use strict";
+
+// The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
+// Topic: Quest Helper
+
+const { fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+
+// A Quest Helper reply to another session this recent means that player's own panel is open (it evaluates about once a tick).
+const PANEL_RECENT_TICKS = 10;
+// How long a run's first ask watches for the panel before it sends: the mirror records only from the run's first read on.
+const PANEL_WATCH_TICKS = 3;
+
+/**
+ * How many times one actions.questHelper call asks again with what the bridge asked for. The bridge asks one varbit a round (A Ruff
+ * Situation's den: three varbits, then its locs); the server's own headless path allows the same (Runtime MAX_REQUEST_ROUNDS), and
+ * a round only repeats while it answers something new.
+ */
+const QUEST_HELPER_ROUNDS = 64;
+
+/**
+ * A varbit's value as a client reads it: its bits of the varp the client holds, from the cache type `varbitType(id)`. The client's
+ * varps hold the newest value either way: a varbit packet is folded into its varp, and a later varp packet overwrites both (review
+ * #9190; a varbit sent at login, or before the script's first read, is only there). The value sent on its own when the varp is not
+ * known, else 0.
+ */
+function clientVarbit(snapshot, varbitType, id) {
+  const type = typeof varbitType === "function" ? varbitType(id) : null;
+  if (type && snapshot.varps?.[type.varp] !== undefined) return (Number(snapshot.varps[type.varp]) >>> type.lsb) & (2 ** (type.msb - type.lsb + 1) - 1);
+  return Number(snapshot.varbits?.[id] ?? 0);
+}
+
+/**
+ * A loc's definition as the client's Quest Helper hands it over (RuneLite's ObjectComposition field names), from the cache type
+ * `locType(id)`; a multi-loc's `impostor` is the variant this client shows, picked by its own varbit or varp (LocType.transform),
+ * the varbit read as the client reads it (clientVarbit, with the cache's `varbitType`).
+ */
+function questHelperLoc(locType, id, snapshot, nested = false, varbitType = null) {
+  const loc = locType(id);
+  if (!loc) return null;
+  const transforms = Array.isArray(loc.transforms) && loc.transforms.length ? [...loc.transforms] : null;
+  let impostor = null;
+  if (transforms && !nested) {
+    const index = loc.transformVarbit !== -1 ? clientVarbit(snapshot, varbitType, loc.transformVarbit)
+      : loc.transformVarp !== -1 ? Number(snapshot.varps?.[loc.transformVarp] ?? 0) : -1;
+    const target = index >= 0 && index < transforms.length - 1 && transforms[index] !== -1 ? transforms[index] : transforms[transforms.length - 1];
+    impostor = target === -1 ? null : questHelperLoc(locType, target, snapshot, true, varbitType);
+  }
+  return {
+    id, name: loc.name ?? "null", actions: Array.from({ length: 5 }, (_, i) => loc.actions?.[i] ?? null),
+    sizeX: loc.sizeX ?? 1, sizeY: loc.sizeY ?? 1, mapSceneId: loc.mapSceneId ?? -1, mapIconId: loc.mapFunctionId ?? -1,
+    impostorIds: transforms, impostor,
+  };
+}
+
+/** The snapshot with the loc and varbit definitions this run has been asked for, from the cache, and those varbits' values from their varps. */
+function withCacheDefinitions(snapshot, qh, cache) {
+  if (!cache) return snapshot;
+  const out = { ...snapshot };
+  if (qh.locs.size && typeof cache.locType === "function") {
+    const locs = { ...(snapshot.objectDefinitions ?? {}) };
+    for (const id of qh.locs) { const loc = questHelperLoc(cache.locType, id, snapshot, false, cache.varbitType?.bind(cache)); if (loc) locs[id] = loc; }
+    out.objectDefinitions = locs;
+  }
+  if (qh.varbitTypes.size && typeof cache.varbitType === "function") {
+    const definitions = { ...(snapshot.varbitDefinitions ?? {}) };
+    const values = { ...(snapshot.varbits ?? {}) };
+    for (const id of qh.varbitTypes) {
+      const type = cache.varbitType(id);
+      if (!type) continue;
+      definitions[id] = type;
+      // A varbit is bits of its varp, which a client holds (0 until the server sends it): read as the client reads one.
+      if (values[id] === undefined) values[id] = clientVarbit(snapshot, () => type, id);
+    }
+    out.varbitDefinitions = definitions;
+    out.varbits = values;
+  }
+  return out;
+}
+
+/** Records the requests the cache can answer that this run has not yet; true when there was one (so asking again can help). */
+function learnRequests(requests, qh, cache) {
+  if (!cache || !Array.isArray(requests)) return false;
+  let learned = false;
+  for (const request of requests.slice(0, 1024)) {
+    const kind = String(request?.kind ?? "").split(".")[0];
+    const id = Number(request?.id);
+    if (!Number.isSafeInteger(id) || id < 0) continue;
+    if (kind === "objectDefinitions" && typeof cache.locType === "function" && !qh.locs.has(id) && cache.locType(id)) { qh.locs.add(id); learned = true; }
+    else if ((kind === "varbitDefinition" || kind === "varbit") && typeof cache.varbitType === "function" && !qh.varbitTypes.has(id) && cache.varbitType(id)) { qh.varbitTypes.add(id); learned = true; }
+  }
+  return learned;
+}
+
+// Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
+class ActionsActionsQuestHelper {
+  /**
+   * Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it
+   * changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the
+   * client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the
+   * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the
+   * whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
+   * Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the
+   * server keeps one session a player, so each would close the other's).
+   */
+  async questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {}) {
+    if (typeof questKey !== "string" || !questKey) return fail("no_quest", "Name a quest by its Quest Helper key");
+    const { encodeChunkedPluginMessage } = require("../../../quests/questhelper/Chunks.QuestHelper");
+    const qh = (this.questHelperSession ??= { session: "sdk-" + require("node:crypto").randomUUID(), questKey: null, variant: undefined, sequence: 0 });
+    const session = qh.session;
+    const send = (data) => { for (const frame of encodeChunkedPluginMessage(data)) this.sdk.client.write.questHelper(frame); };
+    const read = () => this.sdk.client.read.getQuestHelper();
+    // Only an error that came after this request was sent answers it: the mirror's error is a new object for each one sent, so the
+    // error there before the send (an earlier call's, even this tick) is never read as this call's.
+    const errorAfter = (before) => { const error = read().error; return error && error !== before && (!error.session || error.session === session) ? error : null; };
+    // No reply in time is false; a stopped script's stop goes on up (#waitUntil), it is never read as "no reply".
+    const wait = (done, before) => this._waitUntil(() => errorAfter(before) ?? done(), timeoutTicks);
+    // The player's own panel (a browser's session; an SDK run's begin "sdk-") answered lately: asking now would close its session.
+    const panelSeen = () => {
+      const now = this.sdk.client.read.tick();
+      const { catalog: shown, results: lately, error } = read();
+      return [shown, ...lately, error].find((m) => m?.session && m.session !== session && !String(m.session).startsWith("sdk-") && now - (m.tick ?? -Infinity) <= PANEL_RECENT_TICKS) ?? null;
+    };
+    // The first ask of this run: the client mirror records from the run's first read on, so it has seen none of an open panel's
+    // replies yet. It watches a few ticks first (the panel evaluates about once a tick), as a player glances at the panel.
+    if (!qh.watched) { await this._waitUntil(panelSeen, PANEL_WATCH_TICKS); qh.watched = true; }
+    const panel = panelSeen();
+    if (panel) return fail("panel_open", "The player's own Quest Helper panel is open (its session would be closed); ask when it is shut");
+    // The quest list is asked under this session, so the server has switched to it before a quest is selected: a catalog another
+    // run asked for (an earlier SDK, a relogin's) does not count, and what this run selected before is selected again.
+    if (read().catalog?.session !== session) {
+      qh.questKey = null;
+      const before = read().error;
+      send({ type: "catalog", protocol: 1, session });
+      const got = await wait(() => read().catalog?.session === session && read().catalog, before);
+      if (!got || got.code) return fail("unavailable", "Quest Helper did not answer: " + (got?.message ?? got?.code ?? "no reply"), { error: got ?? null });
+    }
+    if (qh.questKey !== questKey || qh.variant !== variant) {
+      send({ type: "select", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }) });
+      // The sequence goes on across quests: the last quest's reply, still among the results under this session, would otherwise
+      // answer the new quest's first evaluate (same session, same sequence).
+      Object.assign(qh, { questKey, variant });
+    }
+    // The bridge asks for cache definitions the snapshot lacks (`requests`, with MISSING_STATE). The client's panel records them and
+    // sends them with every later snapshot, from the cache a client holds; so does this, asking again at once (bounded) and keeping
+    // them for this run's later asks.
+    const cache = this.sdk.data?.cache;
+    qh.locs ??= new Set();
+    qh.varbitTypes ??= new Set();
+    let reply = null;
+    for (let round = 0; round < QUEST_HELPER_ROUNDS; round++) {
+      const sequence = (qh.sequence += 1);
+      const before = read().error;
+      const snapshot = withCacheDefinitions(this.sdk.client.read.getQuestHelperSnapshot({ radius }), qh, cache);
+      send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence, snapshot, events });
+      reply = await wait(() => read().results.find((r) => r.session === session && r.sequence === sequence), before);
+      if (!reply || reply.code || !learnRequests(reply.requests, qh, cache)) break;
+    }
+    if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
+    if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
+    return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step: reply.activeStep ?? null, result: reply });
+  }
+}
+
+module.exports = { Actions: ActionsActionsQuestHelper };

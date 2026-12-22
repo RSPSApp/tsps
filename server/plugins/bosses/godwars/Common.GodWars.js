@@ -79,6 +79,13 @@ function syncEssence(player) {
   for (const faction of essenceGods) player.getPacketSender().sendVarbit(faction.essenceVarbit, getEssence(player, faction));
 }
 
+/** `godwars:keep-essence` { player, keep }: a game mode may keep the kill count (Deadman, leagues). */
+function keepsEssence(player) {
+  const query = { player, keep: false };
+  api?.emitCustomEvent("godwars:keep-essence", query);
+  return query.keep === true;
+}
+
 function resetEssence(player) {
   for (const faction of essenceGods) setEssence(player, faction, 0);
 }
@@ -319,6 +326,7 @@ module.exports = {
   setEssence,
   syncEssence,
   resetEssence,
+  keepsEssence,
   isGodItem,
   godItemCount,
   addGeneralKill,

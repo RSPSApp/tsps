@@ -120,6 +120,8 @@ const CONDITIONS = [
 function sellerCondition(event) {
   const master = masterFor(event);
   if (!master || typeof event.text !== "string") return null;
+  // Tafani also heals: whether healing is closed (Deadman) is the Emir's Arena hospital's question to answer.
+  if (/deadman world/i.test(event.text) && event.definition?.getName?.() === "Surgeon General Tafani") return null;
   for (const [pattern, answer] of CONDITIONS) {
     if (pattern.test(event.text)) return answer({ player: event.player, cape: master.cape });
   }

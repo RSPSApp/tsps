@@ -100,7 +100,7 @@ make, nex_teammate, quest, sailing, skilling, slayer, thieving.
   rule stays enforced for what remains.
 - `sailing.test.cjs` (5,713 lines) tests the Sailing *content* and only touches the script in a few lines; it stays.
 - `shops-data.test.cjs` requires the slayer script file for one thing; check before removing.
-- Goldens (`pvp-golden`) and `player-sdk-surface` fixture (`{}` for scripts) do not mention any removal candidate.
+- The `player-sdk-surface` fixture (`{}` for scripts) do not mention any removal candidate.
 
 **Docs and skills (searched, not read in full).** `docs/agents/bot-scripts.md` (705 lines), `docs/player-sdk.md` (790) and
 `bot-deployment.md` (279) name candidates in examples: gather and quest are the worked examples, `make`, `skilling`, `hunter`,

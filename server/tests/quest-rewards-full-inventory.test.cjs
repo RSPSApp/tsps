@@ -126,3 +126,14 @@ for (const boots of [0, 1]) {
     });
   }
 }
+
+test("Roving Elves' crystal bow and shield land under a player with a full inventory, 500 charges each", (t) => {
+  for (const [choice, id, key] of [[1, I.CRYSTAL_BOW, "crystal-bow"], [2, I.CRYSTAL_SHIELD, "crystal-shield"]]) {
+    const f = packed(t);
+    f.p.setAttribute("quest.roving_elves.reward-choice", choice);
+    const strength = f.p.getSkillManager().getExperience(core.Skill.STRENGTH);
+    assert.equal(QuestRuntime.questNamed("Roving Elves").complete(f.p), true);
+    assert.equal(droppedAmount(f, id), 1, "the bow or shield is not lost");
+    assert.equal(f.p.getSkillManager().getExperience(core.Skill.STRENGTH) - strength, 10000);
+  }
+});

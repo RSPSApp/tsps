@@ -152,7 +152,7 @@ test("Pest Control: the bots its trigger logged in stay when the lander leaves, 
 /** A player's `instance` as the plan's side reads it, with real moves into and out of an area. */
 async function instanceScene(t) {
   const { scenario } = require("./helpers/scenario.cjs");
-  const { worldServer } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  const { worldServer } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const s = await scenario(t, { at: [3222, 3218, 0] });
   const S = worldServer();
   const instance = () => S.instance(S.playerNamed(s.username));

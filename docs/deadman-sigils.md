@@ -2,7 +2,7 @@
 
 The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
-Status: attuning, unlocking, unattuning, cash-out, death handling and the monster drops are in the Sigils plugin; the shop and the effects are separate slices and are listed here as the design.
+Status: attuning, unlocking, unattuning, cash-out, death handling and the monster drops are in the Sigils plugin; the shop is a separate slice and is listed here as the design; the passive effects are under "Built effects".
 
 ## How they work
 
@@ -18,7 +18,7 @@ Status: attuning, unlocking, unattuning, cash-out, death handling and the monste
 
 Only Swashbuckler, Gunslinger and Arcane Swiftness (pick one; Wiki: "Cannot be used in conjunction").
 
-Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be attuned together: the Wiki only says their effect "does not stack" and that there is no limit on permanent sigils. The effect code (a later slice) applies the stronger of each pair, not both.
+Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be attuned together: the Wiki only says their effect "does not stack" and that there is no limit on permanent sigils. The effect code applies the stronger of each pair, not both.
 
 ## How to get them
 
@@ -108,6 +108,20 @@ Try to attune a sigil you already have attuned and you're offered to **cash it o
 | Specialised Strikes | 5M | Special attacks cost 10% less | 12 seconds | 20 seconds |
 | Porcupine | 5M | Attackers take 4 recoil damage | 15 seconds | 60 seconds |
 | Finality | 7.5M | Your next special attack is guaranteed to hit | 12 seconds | 30 seconds |
+
+## Built effects
+
+The numbers below are Deadman: Annihilation's (the Wiki's Annihilation row of each Sigil page); the tables above are the Armageddon values of SIGILS.md
+and differ (Aggression has no damage taken penalty here). `sigils/Effects.Sigils.js`; an attuned sigil held in the inventory or bank is active:
+
+- Damage: Consistency +1 on a landed hit; Aggression +10%; Rampage +7% damage and accuracy a count (alternate combat styles, up to 2, same style or 6 idle seconds resets; not with Aggression);
+  Restoration heals 10% of the damage a single-target hit takes, rounded up (not specials); Resistance 25% and Titanium 60% less from monsters (the better one only);
+  Pious Protection 35% less with the matching protection prayer, 5% more with a wrong one.
+- Accuracy (the attack roll): Deft Strikes +30% and Meticulousness +75% against monsters; Adroit 1% per missing hitpoint, 2% at or below 20 hitpoints.
+- Speed: Swashbuckler, Gunslinger, Arcane Swiftness take 1 tick off a melee, ranged or magic base attack speed above 4 (rapid counts on top; Gunslinger not for the crystal bow, Bow of faerdhinen or Morrigan's throwing axe).
+- Activated (`sigils/Activated.Sigils.js`; Activate and Check on the attuned item): Specialised Strikes (12 s, next special 10 energy cheaper, then 10 s cooldown), Porcupine (25 s, 4 damage back to the attacker of each landed hit taken, 1 minute cooldown; the 81+ worlds' figure, 2 on lower ones), Finality (12 s, next special attack accurate, 10 s cooldown). Timed by game ticks; the cooldown starts when the effect is used up or ends.
+- Not built: the starter sigils' procs, Rigorous Ranger/Meticulous Mage (ammo and rune saving, flat accuracy), Barrows, Fortification (needs the defence bonus, not the roll), Lightbearer
+  (special regeneration), Binding. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
 
 ## Coming later
 

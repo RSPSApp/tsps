@@ -1,15 +1,16 @@
 /**
  * The Guardians' deaths (Wiki): Dawn finished with a hammer starts the last phase (Fight); Dusk
- * finished is the kill - "Your Grotesque Guardians kill count is: N." (Combat Achievements counts
- * it, as it times the fight for its speed tasks), the fight's duration from the bell with the
- * personal best (rsprox), and 1,350 Slayer experience on task; the roof's
- * statues go back on their plinths, ready for the bell. Dawn gives nothing of her own. Dusk's
- * kill rolls the drop table in data/grotesque-guardians.json (Wiki, Drops), including Noon, in place of
- * NpcDrops' death roll for her (npc-drops:generated). An Echo roof's Dusk (Echo) gives the fight's
- * duration as he falls and, once his death has played, the same loot and EchoBosses' completion;
- * no ordinary kill count.
+ * finished is the kill. The tick after the blow the fight's duration is told, with the personal
+ * best; his death played, "Your Grotesque Guardians kill count is: N." and the tasks the
+ * fight earned (CombatAchievements.GrotesqueGuardians.js), all as rsprox shows them, and 1,350
+ * Slayer experience on task; the roof's statues go back on their plinths, ready for the bell. Dawn
+ * gives nothing of her own. Dusk's kill rolls the drop table in data/grotesque-guardians.json (Wiki,
+ * Drops), including Noon, in place of NpcDrops' death roll for her (npc-drops:generated). An Echo
+ * roof's Dusk (Echo) gives the fight's duration as he falls and, once his death has played, the same
+ * loot and EchoBosses' completion; no ordinary kill count.
  */
 const Common = require("./Common.GrotesqueGuardians");
+const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const BOSS_NAME = "Grotesque Guardians";
 
@@ -49,10 +50,10 @@ function duskGenerated(event) {
 }
 
 /**
- * An Echo fight's duration line, from arriving to Dusk's death, held against the Guardians'
- * personal best (live keeps one record for both): "(new personal best)" when beaten.
+ * A fight's duration line, normal or Echo, held against the Guardians' personal best (live keeps
+ * one record for both): "(new personal best)" when beaten.
  */
-function echoDurationLine(player, ticks) {
+function durationLine(player, ticks) {
   const previous = Number(player.getAttribute(Common.BEST_ATTRIBUTE)) || 0;
   const best = previous > 0 ? Math.min(previous, ticks) : ticks;
   player.setAttribute(Common.BEST_ATTRIBUTE, best);
@@ -66,7 +67,27 @@ function echoDurationLine(player, ticks) {
 function echoDuskDown(roof) {
   const player = roof.player;
   if (!player?.isRegistered?.() || roof.startedAt < 0) return;
-  player.sendMessage(echoDurationLine(player, Common.core.World.getProcessCycle() - roof.startedAt));
+  player.sendMessage(durationLine(player, Common.core.World.getProcessCycle() - roof.startedAt));
+}
+
+/**
+ * Dusk at 0 hitpoints on a normal roof. If that finishes him (Finishers.Slayer.js otherwise keeps him waiting for
+ * the hammer) the clock stops and the duration is told the tick after the blow, even while a step he had just taken
+ * holds his death animation back (rsprox 1863: the time at +1, the animation at +3).
+ */
+function duskBeforeDeath({ npc }) {
+  const roof = npc?.__ggRoof;
+  const fight = npc?.__ggFight;
+  if (!fight || !Common.isDusk(npc) || !roof || roof.echo) return;
+  Common.later(1, () => {
+    if (roof.finished === fight || !npc.isDyingFunction()) return;
+    // No time for a kill that will be nobody's: none of the damage was a player's.
+    const player = npc.getCombat().getKiller(false);
+    if (!player) return;
+    roof.finished = fight;
+    fight.duration = Common.core.World.getProcessCycle() - roof.startedAt;
+    player.sendMessage(durationLine(player, fight.duration));
+  });
 }
 
 /**
@@ -95,7 +116,6 @@ function guardianDeath({ npc, killer }) {
   }
   if (!Common.isDusk(npc)) return;
   const roof = npc.__ggRoof;
-  const startedAt = roof && fight && roof.fight === fight ? roof.startedAt : -1;
   fight?.stop();
   // Unless the bell has started another fight since.
   if (roof) Common.later(2, () => { if (roof.fight === fight) roof.clearGuardians(); });
@@ -103,20 +123,12 @@ function guardianDeath({ npc, killer }) {
   if (!player?.isRegistered?.()) return;
   const own = (Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(Common.KILLS_ATTRIBUTE, own);
-  const killLine = Common.message("killCount", { kills: Math.max(own, countedKills(player) ?? 0) });
-  const lines = [];
-  if (startedAt >= 0) {
-    const ticks = Common.core.World.getProcessCycle() - startedAt;
-    const previous = Number(player.getAttribute(Common.BEST_ATTRIBUTE)) || 0;
-    const best = previous > 0 ? Math.min(previous, ticks) : ticks;
-    player.setAttribute(Common.BEST_ATTRIBUTE, best);
-    if (!previous || ticks < previous) Common.api.emitCustomEvent("boss:personal-best", { player, boss: BOSS_NAME, ticks });
-    lines.push(Common.message("duration", { time: Common.formatTicks(ticks), best: Common.formatTicks(best) }));
-  }
-  Common.later(1, () => {
-    sendBossKillCount(player, killLine);
-    lines.forEach((line) => player.sendMessage(line));
-  });
+  sendBossKillCount(player, Common.message("killCount", { kills: Math.max(own, countedKills(player) ?? 0) }));
+  // Not `fight`: a player who left while he was dying has stopped it, and the kill is still theirs.
+  const finished = roof?.finished;
+  if (!finished) return;
+  roof.finished = null;
+  CombatAchievements.killed(roof, finished, player);
 }
 
 /** "slayer:task-kill": Dusk's Slayer experience is the pair's (Wiki). */
@@ -142,10 +154,11 @@ function attach(api) {
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);
   api.onNpcDeath(guardianDeath);
   api.onNpcBeforeDeath(echoBeforeDeath);
+  api.onNpcBeforeDeath(duskBeforeDeath);
   api.onCustomEvent("npc-drops:generated", duskGenerated);
   api.onCustomEvent("npc-drops:claim", claimEchoDrops);
   api.onCustomEvent("slayer:task-kill", slayerXp);
   api.onCustomEvent("slayer:target-eligible", dawnKillEligible);
 }
 
-module.exports = { attach, guardianDeath, slayerXp, dawnKillEligible, countedKills, rollDrops, duskGenerated, echoDuskDown, claimEchoDrops, echoBeforeDeath };
+module.exports = { attach, guardianDeath, slayerXp, dawnKillEligible, countedKills, rollDrops, duskGenerated, echoDuskDown, claimEchoDrops, echoBeforeDeath, duskBeforeDeath };

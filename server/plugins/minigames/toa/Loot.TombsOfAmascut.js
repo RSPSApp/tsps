@@ -9,6 +9,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const ATTR_LOOT = "toa:loot";
 const LOOT_SLOTS = 6;
@@ -357,7 +358,10 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
     add(Shared.randomOf(missing.length > 0 ? missing : all)[0]);
   }
   // Wiki: 1/100 per 2,000 points, up to 25/100.
-  if (Math.random() * 100 < Math.min(25, points / 2000)) add(I.CLUE_SCROLL_ELITE_);
+  if (Math.random() * 100 < Math.min(25, points / 2000)) {
+    const clue = awardClue(Shared.api(), player, "elite", I.CLUE_SCROLL_ELITE_);
+    if (clue !== null) add(clue);
+  }
   return loot;
 }
 

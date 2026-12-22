@@ -11,8 +11,11 @@
  *   herblore     data/herblore.json                prayer      data/bones.json (burying), data/bone-altars.json
  *                                                              (offering), the Ectofuntus (grinder, slime, worship)
  *   thieving     data/pickpocketing.json, Stalls   agility     the courses (Courses.Agility)
- *   fletching    data/fletching.json               crafting    data/crafting.json (glassblowing, spinning, pottery)
- *   runecrafting Runecrafting.plugin altars()      hunter      hunter/Data.Hunter creatures
+ *   fletching    data/fletching.json               crafting    data/crafting.json (glassblowing, spinning, weaving, pottery,
+ *                                                              gems, amethyst, leather, battlestaves, gold and silver jewellery),
+ *                                                              molten glass (Data.Smithing off-menu)
+ *   runecrafting Runecrafting.plugin altars(),     hunter      hunter/Data.Hunter creatures
+ *                combination runes, elemental amulets
  *   farming      farming/Data.Farming CROPS        magic       the combat spells (Data.PlayerSdk)
  *   construction the cache's furniture table       slayer      data/slayer-masters.json
  *   sailing      the salvage wrecks                combat      attack, strength, defence, ranged, magic, hitpoints: the
@@ -25,8 +28,8 @@
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
  * course), "offer" (an input used on a loc and used up there for the XP, no outputs: bones on an altar; `spareChance`, when there is
  * one, the chance an offering keeps the input; `at.tile`, the altar's own tile where another loc shares its name). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
- * action (`any`: any one of these names). `outputs`: item names. `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
- * sdk.data.server.npcClusters), or null when it is done from the inventory; `at.locIds`, on a stall, the loc ids that give that row (a name the
+ * action (`any`: any one of these names). `outputs`: item names (`makes`: how many one action makes, when more than one: amethyst tips, silver bolts; a farming row's `harvestXp`, and `checkXp` for a tree, fruit tree or bush's health check). `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
+ * sdk.data.server.npcClusters), or null when it is done from the inventory (`at.use`: the item used on the loc instead of an option; `at.jewellery`: "gold" or "silver", the furnace's jewellery interface, sdk.client.actions.craftJewelry); `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
  * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
  * `at.menu`, on a pottery row, the label its make menu shows (the wheel's "Set of cups" makes an Unfired cup; else the recipe's name).
@@ -35,6 +38,10 @@
  * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards).
  * `at.entry`, on a rune behind Mysterious ruins, how its altar is entered: `{ locs, locIds, tile, use, wear }`, the ruins, the tile
  * beside them, a talisman used on them or a tiara worn (any one of each).
+ * `at.house`, on a furniture row: built in your own house in building mode; `at.spaces`, `[{ name, rooms, slot }]`, the hotspot locs it is
+ * built on (Build), the rooms that have them, and its one-based row in that space's furniture menu (sdk.client.actions.buildFurniture).
+ * Kind "room": a room for the house, its coins the input, `at.room` `{ id, key }` (sdk.client.actions.buildRoom), `at.outdoors`, `at.basement`.
+ * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the log picked from its make menu.
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
@@ -67,7 +74,10 @@ let cached = null;
 
 function build(core) {
   const itemName = (id) => (Number.isInteger(id) && id > 0 ? core.ItemDefinition.forId(id)?.getName?.() ?? null : null);
-  const named = (gameval) => itemName(core.CacheDefinitions.getObjId?.(String(gameval).toLowerCase()) ?? core.ItemIdentifiers?.[String(gameval).toUpperCase()]);
+  const idOf = (gameval) => core.CacheDefinitions.getObjId?.(String(gameval).toLowerCase()) ?? core.ItemIdentifiers?.[String(gameval).toUpperCase()];
+  const named = (gameval) => itemName(idOf(gameval));
+  /** Whether an item is members' (the cache's own flag), for rows whose data says nothing: a free world cannot make or use it. */
+  const membersItem = (id) => Number.isInteger(id) && id > 0 && core.CacheDefinitions.getItem?.(id)?.isMembers === true;
   const methods = [];
   const add = (method) => methods.push({ tools: [], inputs: [], outputs: [], at: null, members: false, ...method });
 
@@ -142,6 +152,14 @@ function build(core) {
   const furnaces = require("../plugins/skills/data/furnaces.json").names ?? ["Furnace"];
   // A smithing quest key by the name Smelting and Anvil say it with (Data.Smithing.questName: "The Knight's Sword").
   const smithQuest = (key) => (key ? [Smithing.questName?.(key) ?? key] : []);
+  // Cannonballs (Cannonballs.Smithing): a bar used on a furnace with an ammo mould (or the double one) carried, 4 balls a bar, after
+  // Dwarf Cannon; members only. `at.use` with `at.menu`: the bar on the furnace opens a menu of its cannonball.
+  for (const ball of Smithing.cannonballs?.() ?? []) {
+    add({ skill: "smithing", kind: "make", name: itemName(ball.ballId), level: ball.level ?? null, xp: ball.xpPerBar ?? null,
+      tools: [[named("ammo_mould"), named("double_ammo_mould")].filter(Boolean)], inputs: [{ name: itemName(ball.barId), count: 1 }],
+      outputs: [itemName(ball.ballId)].filter(Boolean), makes: 4, quests: questNamesOf(["dwarf_cannon"]), members: true,
+      at: { locs: furnaces, npcs: [], use: itemName(ball.barId), menu: itemName(ball.ballId) } });
+  }
   for (const recipe of Smithing.SMELTING_RECIPES) {
     if (recipe.notInMenu) continue;
     // smithing.json `quest` (Smelting refuses Blurite before The Knight's Sword) and a quest's own gate (SMELT_QUESTS).
@@ -325,6 +343,67 @@ function build(core) {
       inputs: [{ name: named(pot.unfired), count: 1 }], outputs: [named(pot.fired)].filter(Boolean), at: { locs: ["Pottery Oven"], npcs: [], use: named(pot.unfired), menu: label }, ...gate });
   }
 
+  // Gem cutting (Gems.Crafting): a chisel on an uncut gem; amethyst (one makes `amount` tips) from the chisel's make menu.
+  const chisel = [named("chisel")].filter(Boolean);
+  for (const gem of crafting.gems?.recipes ?? []) {
+    add({ skill: "crafting", kind: "make", name: named(gem.cut), level: gem.level ?? null, xp: gem.xp ?? null, tools: [chisel],
+      inputs: [{ name: named(gem.uncut), count: 1 }], outputs: [named(gem.cut)].filter(Boolean), at: null, members: gem.members === true });
+  }
+  for (const tip of crafting.amethyst?.recipes ?? []) {
+    add({ skill: "crafting", kind: "make", name: named(tip.item), level: tip.level ?? null, xp: tip.xp ?? null, tools: [chisel],
+      inputs: [{ name: named("amethyst"), count: 1 }], outputs: [named(tip.item)].filter(Boolean), makes: tip.amount ?? 1, at: null, members: tip.members === true });
+  }
+  // Leather (Leather.Crafting): a needle (or a costume needle) on the material; thread is spent one reel a five items, so a row asks one.
+  const needles = [named("needle"), named("costume_needle")].filter(Boolean);
+  for (const [material, items] of Object.entries(crafting.leather ?? {})) {
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      const extra = (item.materials ?? []).map(([n, count]) => ({ name: named(n), count })).filter((i) => i.name);
+      // The make menu names some products in full (`label`: "Green dragonhide body" for Green d'hide body): `at.menu` is that name.
+      add({ skill: "crafting", kind: "make", name: named(item.item), level: item.level ?? null, xp: item.xp ?? null, tools: [needles],
+        inputs: [{ name: named(material), count: item.leather ?? 1 }, ...extra, { name: named("thread"), count: 1 }], outputs: [named(item.item)].filter(Boolean),
+        at: item.label ? { locs: [], npcs: [], menu: item.label } : null, members: item.members === true });
+    }
+  }
+  // Battlestaves (Battlestaves.Crafting): an orb on a battlestaff.
+  for (const staff of crafting.battlestaves?.recipes ?? []) {
+    add({ skill: "crafting", kind: "make", name: named(staff.item), level: staff.level ?? null, xp: staff.xp ?? null,
+      inputs: [{ name: named(staff.orb), count: 1 }, { name: named("battlestaff"), count: 1 }], outputs: [named(staff.item)].filter(Boolean), at: null, members: true });
+  }
+  // Weaving (Spinning.Crafting): the loom's Weave option, `amount` of the material an item.
+  for (const recipe of crafting.weaving?.recipes ?? []) {
+    const materials = (recipe.materials ?? []).map(named).filter(Boolean);
+    add({ skill: "crafting", kind: "make", name: named(recipe.item), level: recipe.level ?? null, xp: recipe.xp ?? null,
+      inputs: [{ name: materials[0], count: recipe.amount ?? 1, any: materials }], outputs: [named(recipe.item)].filter(Boolean),
+      at: { locs: ["Loom"], npcs: [], option: "Weave" }, members: recipe.members === true });
+  }
+  // Molten glass (Smelting.Smithing, an off-menu recipe): sand or soda ash used on a furnace opens its own menu, Crafting XP.
+  const furnaceNames = require("../plugins/skills/data/furnaces.json").names ?? ["Furnace"];
+  for (const recipe of Smithing.SMELTING_RECIPES.filter((r) => r.notInMenu && r.skill != null && r.skill === core.Skill?.CRAFTING)) {
+    const inputs = recipe.ingredients.map(([id, count]) => ({ name: itemName(id), count }));
+    add({ skill: "crafting", kind: "make", name: itemName(recipe.barId), level: recipe.level ?? null, xp: recipe.xp ?? null, inputs,
+      outputs: [itemName(recipe.barId)].filter(Boolean), at: { locs: furnaceNames, npcs: [], use: inputs[0].name, menu: itemName(recipe.barId) }, members: recipe.members === true });
+  }
+  // Jewellery (Jewellery.Crafting): a gold or silver bar used on a furnace with the mould carried opens crafting_gold (446) or
+  // silver_crafting (6), not a make menu: `at.jewellery` names which and `at.component` the product's button, which
+  // sdk.client.actions.craftJewelry clicks. Gold pieces are members' by the item (bracelets, dragonstone, onyx, zenyte).
+  const gold = crafting.gold ?? {};
+  for (const type of gold.types ?? []) {
+    (type.products ?? []).forEach(([item, level, xp], i) => {
+      const gem = gold.gems?.[i] ? named(gold.gems[i]) : null;
+      add({ skill: "crafting", kind: "make", name: named(item), level, xp, tools: [[named(type.mould)].filter(Boolean)],
+        inputs: [{ name: named("gold_bar"), count: 1 }, ...(gem ? [{ name: gem, count: 1 }] : [])], outputs: [named(item)].filter(Boolean),
+        at: { locs: furnaceNames, npcs: [], use: named("gold_bar"), jewellery: "gold", component: type.components[i] }, members: membersItem(idOf(item)) });
+    });
+  }
+  for (const product of crafting.silver?.products ?? []) {
+    const extra = (product.extra ?? []).map((n) => ({ name: named(n), count: 1 })).filter((i) => i.name);
+    add({ skill: "crafting", kind: "make", name: named(product.item), level: product.level ?? null, xp: product.xp ?? null, tools: [[named(product.mould)].filter(Boolean)],
+      inputs: [{ name: named("silver_bar"), count: 1 }, ...extra], outputs: [named(product.item)].filter(Boolean), ...(product.amount ? { makes: product.amount } : {}),
+      at: { locs: furnaceNames, npcs: [], use: named("silver_bar"), jewellery: "silver", component: product.component },
+      members: product.members === true || membersItem(idOf(product.item)) });
+  }
+
   // An altar behind Mysterious ruins (Runecrafting.plugin ruinsEntries) says how it is entered, `at.entry`: the ruins (`locs`, `locIds`), the
   // tile beside them (`tile`), a talisman used on them (`use`, any one) or a tiara worn (`wear`, any one). Kourend's Blood and Soul Altars,
   // which bind dark essence fragments and stand in the open, and the Astral altar have none.
@@ -334,39 +413,125 @@ function build(core) {
   // The Death Altar crafts only after Mourning's End Part II (Runecrafting.plugin canUseDeathAltar).
   const deathRune = core.ItemIdentifiers?.DEATH_RUNE;
   const F2P_RUNES = new Set(["Air rune", "Mind rune", "Water rune", "Earth rune", "Fire rune", "Body rune"]);
+  const entryOf = (ruins) => ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
+    wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
+  const altarName = (altarId) => core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar";
   for (const [altarId, altar] of Runecrafting.altars()) {
     const quests = altar.runeId === deathRune ? questNamesOf(["mournings_end_part_ii"]) : [];
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
-    const ruins = (altar.essence?.ids ?? []).includes(darkEssence) ? null : entries.get(altar.runeId);
-    const entry = ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
-      wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
+    const entry = entryOf((altar.essence?.ids ?? []).includes(darkEssence) ? null : entries.get(altar.runeId));
     // Wiki, Runecrafting: only the air, mind, water, earth, fire and body altars are free-to-play.
     add({ skill: "runecrafting", kind: "make", name: itemName(altar.runeId), level: altar.level ?? null, xp: altar.xp ?? null,
       members: !F2P_RUNES.has(itemName(altar.runeId)),
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
       ...(quests.length ? { quests } : {}),
-      at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });
+      at: { locs: [altarName(altarId)], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });
+  }
+  // Combination runes (Combination.Runecrafting): an elemental rune used on another element's altar (`at.use`, no Craft-rune), one pure
+  // essence and one of those runes a rune made; the used rune's talisman is spent once a use (`tools`, any Magic Imbue aside). The altar is
+  // entered by its own ruins (`at.entry`), as for its plain rune. Members only (combine refuses a free world). XP is a rune that binds (50%).
+  const altarRunes = Runecrafting.altars();
+  const pure = itemName(core.ItemIdentifiers?.PURE_ESSENCE);
+  for (const recipe of require("../plugins/skills/runecrafting/Combination.Runecrafting").recipes?.() ?? []) {
+    const entry = entryOf(entries.get(altarRunes.get(recipe.altarId)?.runeId));
+    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp, tools: [[itemName(recipe.talisman)].filter(Boolean)],
+      inputs: [{ name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) }, { name: itemName(recipe.used), count: 1 }],
+      outputs: [itemName(recipe.made)].filter(Boolean), members: true,
+      at: { locs: [altarName(recipe.altarId)], npcs: [], use: itemName(recipe.used), locId: recipe.altarId, ...(entry ? { entry } : {}) } });
+  }
+  // Elemental amulets (ElementalAmulets.Runecrafting): the element's gem used on its own altar with an amulet of magic and 100 of its runes.
+  // The elemental amulet (all four, 500 of each rune) is left out: any amulet on any altar, a once-only make, not a training method.
+  const Amulets = require("../plugins/skills/runecrafting/ElementalAmulets.Runecrafting");
+  for (const recipe of Amulets.RECIPES ?? []) {
+    const altarId = core.ObjectIdentifiers?.[recipe.altar], I = core.ItemIdentifiers ?? {};
+    const entry = entryOf(entries.get(I[recipe.rune]));
+    add({ skill: "runecrafting", kind: "make", name: itemName(I[recipe.amulet]), level: recipe.level, xp: recipe.xp, members: true,
+      inputs: [{ name: itemName(I[recipe.gem]), count: 1 }, { name: itemName(I.AMULET_OF_MAGIC), count: 1 }, { name: itemName(I[recipe.rune]), count: 100 }],
+      outputs: [itemName(I[recipe.amulet])].filter(Boolean),
+      at: { locs: [altarName(altarId)], npcs: [], use: itemName(I[recipe.gem]), locId: altarId, ...(entry ? { entry } : {}) } });
   }
 
   const hunter = require("../plugins/skills/hunter/Data.Hunter").build(core);
   const npcName = (id) => core.NpcDefinition?.forId?.(id)?.getName?.() ?? null;
+  // A trap set on a loc the map places (Traps.Hunter build, Hunter.plugin's Set-trap/Trap): which loc (`at.locs`, `at.locIds`), its option,
+  // what the setting takes (Traps.Hunter materials: logs and a knife for a deadfall or a pit, a net trap on a young tree, a banana under
+  // the monkey's boulder) and, for a pit, the teasing stick or spear that drives the creature in (Pitfalls.Hunter, `at.tease`).
+  const O = core.ObjectIdentifiers ?? {}, I = core.ItemIdentifiers ?? {};
+  const logs = ["LOGS", "OAK_LOGS", "WILLOW_LOGS", "TEAK_LOGS", "MAPLE_LOGS", "MAHOGANY_LOGS", "YEW_LOGS", "MAGIC_LOGS"].map((k) => itemName(I[k])).filter(Boolean);
+  const objName = (id) => { const d = core.CacheDefinitions?.getObject?.(id); if (d?.name && d.name !== "null") return d.name;
+    for (const t of d?.transforms ?? []) { const n = t > 0 ? core.CacheDefinitions.getObject(t)?.name : null; if (n && n !== "null") return n; } return null; };
+  const optionOn = (ids, wanted) => {
+    for (const id of ids) {
+      const d = core.CacheDefinitions?.getObject?.(id);
+      const ops = [d, ...(d?.transforms ?? []).filter((t) => t > 0).map((t) => core.CacheDefinitions.getObject(t))].flatMap((x) => x?.actions ?? []).filter(Boolean).map(String);
+      const hit = wanted.find((w) => ops.some((o) => o.toLowerCase() === w.toLowerCase()));
+      if (hit) return hit;
+    }
+    return wanted[0];
+  };
+  // The pits a player can set (Pitfalls.Hunter build: a multiloc whose first look is PIT_4), from the cache.
+  const pitIds = (() => { const n = core.CacheDefinitions?.getCounts?.()?.objects ?? 0, out = [];
+    for (let id = 0; id < n; id++) { try { if (core.CacheDefinitions.getObject(id)?.transforms?.[0] === O.PIT_4) out.push(id); } catch { /* no such loc */ } }
+    return out; })();
+  const site = (trap) => {
+    const def = hunter.traps?.[trap] ?? {};
+    const knife = [[itemName(I.KNIFE)].filter(Boolean)];
+    const logInput = { name: logs[0], count: 1, any: logs };
+    if (trap === "deadfall") { const ids = [O.BOULDER_14, O.BOULDER_15].filter(Number.isInteger); return { tools: knife, inputs: [logInput], ids, option: optionOn(ids, ["Set-trap", "Trap"]) }; }
+    if (def.tree) return { tools: [], inputs: [{ name: itemName(I.NET_TRAP), count: 1 }], ids: [def.tree], option: optionOn([def.tree], ["Set-trap", "Trap"]),
+      ...(def.bait ? { bait: itemName(def.bait) } : {}) };
+    if (trap === "monkey") { const ids = [O.LARGE_BOULDER].filter(Number.isInteger); return { tools: [], inputs: (def.inputs ?? []).map(([id, count]) => ({ name: itemName(id), count })), ids, option: optionOn(ids, ["Set-trap", "Trap"]) }; }
+    if (trap === "pit") return { tools: [...knife, [itemName(I.TEASING_STICK), itemName(I.HUNTERS_SPEAR)].filter(Boolean)], inputs: [logInput], ids: pitIds, option: "Trap", tease: true };
+    return null;
+  };
   for (const { npc, trap, level, xp, loot } of hunter.creatures ?? []) {
-    add({ skill: "hunter", kind: "gather", name: npcName(npc), level, xp, tools: [[itemName(hunter.traps?.[trap]?.item)].filter(Boolean)],
-      outputs: (loot ?? []).map(([id]) => itemName(id)).filter(Boolean), at: { locs: [], npcs: [npcName(npc)].filter(Boolean), trap } });
+    const laid = itemName(hunter.traps?.[trap]?.item);
+    const at = site(trap);
+    const where = at ? { locs: [...new Set(at.ids.map(objName).filter(Boolean))], ...(at.ids.length ? { locIds: at.ids } : {}), option: at.option,
+      ...(at.bait ? { bait: at.bait } : {}), ...(at.tease ? { tease: true } : {}) } : { locs: [] };
+    add({ skill: "hunter", kind: "gather", name: npcName(npc), level, xp, tools: laid ? [[laid]] : at?.tools ?? [], inputs: at?.inputs ?? [],
+      outputs: (loot ?? []).map(([id]) => itemName(id)).filter(Boolean), at: { ...where, npcs: [npcName(npc)].filter(Boolean), trap } });
   }
+  // The net trap a young tree takes: a rope used with a small fishing net (Traps.Hunter combineNet), no XP.
+  if (itemName(I.NET_TRAP)) add({ skill: "hunter", kind: "make", name: itemName(I.NET_TRAP), level: require("../plugins/skills/hunter/Traps.Hunter").NET_TRAP_LEVEL, xp: 0,
+    inputs: [{ name: itemName(I.ROPE), count: 1 }, { name: itemName(I.SMALL_FISHING_NET), count: 1 }], outputs: [itemName(I.NET_TRAP)], at: null });
 
   const Farming = require("../plugins/skills/farming/Data.Farming");
+  // Where a crop grows, as the map shows it: the patch objects of its type (farming-data.json, from the cache) and their names
+  // ("Allotment", "Herb patch"), so a script finds a patch with objectSites as a player finds one on the map.
+  const patchIds = new Map();
+  for (const p of Farming.CACHE?.patches ?? []) patchIds.set(p.type, [...new Set([...(patchIds.get(p.type) ?? []), p.id])]);
+  const patchAt = (type) => {
+    const locIds = [...(patchIds.get(type) ?? [])].sort((x, y) => x - y);
+    // A patch is a multiloc with no name of its own: its first look (weeds, the empty patch) names it, as objectSites lists it.
+    const nameOf = (id) => {
+      const def = core.CacheDefinitions?.getObject?.(id);
+      const own = def?.name && def.name !== "null" ? def.name : null;
+      if (own) return own;
+      for (const t of def?.transforms ?? []) { const n = t > 0 ? core.CacheDefinitions.getObject(t)?.name : null; if (n && n !== "null") return n; }
+      return null;
+    };
+    const locs = [...new Set(locIds.map(nameOf).filter(Boolean))].sort();
+    return locIds.length ? { locs, locIds } : {};
+  };
+  // How a sapling is raised (Services.Farming farmingItemPair, Patches.Farming fillPlantPot): an empty plant pot used on an empty, weeded
+  // patch with a gardening trowel is a filled plant pot; the tree's seed used on it (the trowel again) is a seedling; a watering can on
+  // the seedling waters it, and it grows into the sapling a while later, in the bag or the bank (growSeedlings). `raise` names each item.
+  const cans = [...Array(8)].map((_, i) => itemName(core.CacheDefinitions?.getObjId?.("watering_can_" + (8 - i)) ?? I["WATERING_CAN_" + (8 - i) + "_"])).filter(Boolean);
+  const raiseOf = (crop) => crop.sapling && crop.seedling && itemName(crop.seed) && itemName(crop.seedling) ? { seed: itemName(crop.seed), seedling: itemName(crop.seedling),
+    watered: itemName(crop.wateredSeedling), pot: named("plantpot_empty") ?? "Plant pot", filled: "Filled plant pot", tools: [["Gardening trowel"], cans.length ? cans : ["Watering can(8)"]] } : null;
   for (const crop of Farming.CROPS?.values?.() ?? []) {
-    add({ skill: "farming", kind: "make", name: itemName(crop.produce) ?? crop.key, level: crop.level ?? null, xp: crop.plant ?? null,
-      harvestXp: crop.harvest ?? null, inputs: [{ name: itemName(crop.sapling ?? crop.seed), count: crop.seedCount ?? 1 }],
-      outputs: [itemName(crop.produce)].filter(Boolean), at: { patch: crop.type } });
+    const raise = raiseOf(crop);
+    add({ skill: "farming", kind: "make", name: itemName(crop.produce) ?? crop.key, level: crop.level ?? null, xp: crop.plant ?? null, ...(raise ? { raise } : {}),
+      harvestXp: crop.harvest ?? null, ...(crop.check > 0 ? { checkXp: crop.check } : {}), inputs: [{ name: itemName(crop.sapling ?? crop.seed), count: crop.seedCount ?? 1 }],
+      outputs: [itemName(crop.produce)].filter(Boolean), at: { patch: crop.type, ...patchAt(crop.type) } });
   }
 
   // A spell's runes as its spellbook entry lists them (what one cast takes; a staff may stand in for an elemental rune, as in game).
   const runesOf = (items) => (items ?? []).filter(Boolean)
     .map((item) => ({ name: itemName(item.getId?.() ?? item.id), count: Number(item.getAmount?.() ?? item.amount ?? 1) }))
     .filter((rune) => rune.name);
-  const Data = require("../plugins/player-sdk/Data.PlayerSdk");
+  const Data = require("../plugins/player-sdk/data/Data.PlayerSdk");
   // The quests a cast needs, as the game checks them: a locked book's (SpellbookLocks: Desert Treasure I for the Ancients), a standard
   // teleport's (the SpellTeleports plugin's QUEST_LOCKED_SPELLS), Watchtower's own (Watchtower.Quest mayCastWatchtower) and Ape Atoll's
   // (King Awowogei's rescue in Recipe for Disaster, the plugin's mayCastApeAtoll; started is enough, so the quest is named).
@@ -402,18 +567,58 @@ function build(core) {
       at: { spell: name, spellbook: Data.spellbookName(core, teleport.spellbook), teleport: to && !house ? { x: to.getX(), y: to.getY(), z: to.getZ() } : null } });
   }
 
-  // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it.
+  // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it. Nails are any nails, cheapest
+  // first (House.Construction NAIL_IDS). `at.spaces`: the hotspots it is built on (Build on the loc named `name`), in which rooms, and
+  // its row in that hotspot's furniture menu (`slot`, one-based, the rows an empty space lists: House.Construction hotspotChoices).
   // A build that needs water takes a watering can, garden plants and the like in place of the saw and hammer (GardenPlants.Construction).
   const GardenPlants = require("../plugins/skills/construction/GardenPlants.Construction");
-  const cans = [1, 2, 3, 4, 5, 6, 7, 8].map((charges) => named(`watering_can_${charges}`)).filter(Boolean);
-  for (const furniture of require("../plugins/skills/construction/Data.Construction").CONSTRUCTION_BUILDABLES ?? []) {
+  const gardenCans = [1, 2, 3, 4, 5, 6, 7, 8].map((charges) => named(`watering_can_${charges}`)).filter(Boolean);
+  const ConstructionData = require("../plugins/skills/construction/Data.Construction");
+  const ConstructionHouse = require("../plugins/skills/construction/House.Construction");
+  const nails = ["bronze_nails", "iron_nails", "steel_nails", "black_nails", "mithril_nails", "adamantite_nails", "rune_nails", "dragon_nails"].map(named).filter(Boolean);
+  const spacesOf = new Map();
+  for (const hotspot of ConstructionData.CONSTRUCTION_HOTSPOTS ?? []) {
+    const name = locName(hotspot.objectIds?.find((id) => id >= 0));
+    if (!name) continue;
+    const rooms = (ConstructionData.CONSTRUCTION_ROOMS ?? []).filter((room) => room.hotspots?.includes(hotspot.key)).map((room) => room.name);
+    ConstructionHouse.hotspotChoices(hotspot.key).filter((choice) => !choice.hidden).forEach((choice, index) => {
+      const spaces = spacesOf.get(choice.key) ?? [];
+      const same = spaces.find((space) => space.name === name && space.slot === index + 1);
+      if (same) same.rooms = [...new Set([...same.rooms, ...rooms])];
+      else spaces.push({ name, rooms, slot: index + 1 });
+      spacesOf.set(choice.key, spaces);
+    });
+  }
+  for (const furniture of ConstructionData.CONSTRUCTION_BUILDABLES ?? []) {
     const inputs = (furniture.materials ?? []).filter((m) => Number.isInteger(m.itemId)).map((m) => ({ name: itemName(m.itemId), count: m.amount }));
     if (furniture.hidden || furniture.invalidLevels || !inputs.length || inputs.some((i) => !i.name)) continue;
+    const nailCount = ConstructionHouse.nailsOf(furniture);
+    if (nailCount > 0 && nails.length) inputs.push({ name: nails[0], count: nailCount, any: nails });
     add({ skill: "construction", kind: "make", name: furniture.name, level: furniture.level ?? null, xp: furniture.experience ?? null,
       tools: [
         ...(GardenPlants.needsOnlyWater(furniture) ? [] : [[named("hammer")].filter(Boolean), [named("saw")].filter(Boolean)]),
-        ...(GardenPlants.needsWater(furniture) ? [cans] : []),
-      ], inputs, at: { house: true, furniture: furniture.key } });
+        ...(GardenPlants.needsWater(furniture) ? [gardenCans] : []),
+      ], inputs,
+      at: { house: true, furniture: furniture.key, spaces: spacesOf.get(furniture.key) ?? [] } });
+  }
+  // Rooms (kind "room"): built through a doorway in building mode for coins, no XP (sdk.client.actions.buildRoom takes `at.room.id`,
+  // the cache's poh_room room_type). A hall's lower and upper halves are one room to build: the upper half is left out.
+  for (const room of ConstructionData.CONSTRUCTION_ROOMS ?? []) {
+    if (!Number.isInteger(room.id) || /_DOWN$/.test(room.key) || !Number.isInteger(room.cost) || room.cost <= 0) continue;
+    add({ skill: "construction", kind: "room", name: room.name, level: room.level ?? null, xp: 0, tools: [], outputs: [], members: true,
+      inputs: [{ name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: room.cost }],
+      at: { house: true, room: { id: room.id, key: room.key }, outdoors: room.outdoors === true, basement: room.basement === true } });
+  }
+  // The sawmill (npcs/Sawmill.plugin, data/sawmill.json): an operator's Buy-plank opens a make menu of logs (`at.menu`, the log to
+  // pick); each plank costs its log and its fee in coins. No XP: it supplies the furniture rows.
+  const sawmill = require("../plugins/npcs/data/sawmill.json");
+  for (const plank of sawmill.planks ?? []) {
+    const log = itemName(plank.log), made = itemName(plank.plank);
+    if (!log || !made) continue;
+    // Every plank but the plain one is members' (the item's flag).
+    add({ skill: "construction", kind: "make", name: made, level: null, xp: 0, tools: [], outputs: [made], members: membersItem(plank.plank),
+      inputs: [{ name: log, count: 1 }, { name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: plank.cost }],
+      at: { npcs: sawmill.operators ?? ["Sawmill operator"], option: "Buy-plank", menu: log } });
   }
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};
@@ -464,7 +669,7 @@ function slayerNeeds(core) {
   };
   const names = (ids) => [...new Set((ids ?? []).map(itemName))];
   const gear = require("../plugins/skills/data/slayer-gear.json"), finishers = require("../plugins/skills/data/slayer-finishers.json").finishers ?? [];
-  const { combatSpellNameOf } = require("../plugins/player-sdk/Data.PlayerSdk");
+  const { combatSpellNameOf } = require("../plugins/player-sdk/data/Data.PlayerSdk");
   const spellName = (key) => combatSpellNameOf(core.CombatSpells?.[key]) ?? key.toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   // Equipment.Slayer: a helmet protects against a monster that also takes Reinforced goggles only once A Porcine of Interest is done.
   const GOGGLES = "Reinforced goggles", HELMET = "Slayer helmet";

@@ -347,7 +347,7 @@ test("a PvP death in an instance drops where the player died, as before", (t) =>
   PlayerDeathTask.dropItems(player, killer, died);
   const [, , at, where] = register.mock.calls.map((call) => call.arguments).find(([, item]) => item.getId() === WHIP);
   assert.ok(at.equals(died));
-  assert.equal(where, undefined, "in the area they fought in");
+  assert.ok(where === area, "in the area they fought in");
   assert.equal(asked.mock.callCount(), 0);
 });
 

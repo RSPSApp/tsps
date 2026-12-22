@@ -597,6 +597,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   The Soul Wars ids (zeal) aren't built.
 - **Finishing items:** the gargoyle's "The gargoyle cracks apart." and the zygomite's "The Zygomite
   is covered in fungicide. It bubbles away to nothing!"
+- **Who a finished kill is credited to** (ours; no source found): whoever had the kill at the last damage, however
+  long the monster then waits for its item. Kill credit otherwise forgets damage after a minute.
 - **Finishing thresholds** (Wiki pages Rockslug and Desert Lizard): a bag of salt finishes a
   rockslug at 4 or fewer hitpoints, an ice cooler a desert lizard below 5. Used above that, the bag
   or cooler is consumed with no effect.

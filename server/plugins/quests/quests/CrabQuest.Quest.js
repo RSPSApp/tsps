@@ -234,6 +234,9 @@ module.exports = function registerCrabQuestQuest(api) {
   const INSTRUMENT_ITEM_ID = 34587; // Instrument
   const SHELL_COLLECTION_ITEM_ID = 34589; // Shell collection
   const COMPLETION_SCROLL_GROUP = 153; // questscroll
+  const COMPLETION_JINGLE = 152; // quest complete 1 (rsprox local 1003242, tick 4894)
+  /** The player's first line in the dream. */
+  const FIRST_WORDS = "I feel like I've just been kicked off Entrana.";
   const BIG_FISHING_NET_ITEM_ID = ItemIdentifiers.BIG_FISHING_NET; // 305
   const LYRE_ITEM_ID = ItemIdentifiers.LYRE; // 3689
   const ENCHANTED_LYRE_ITEM_IDS = new Set([
@@ -920,11 +923,9 @@ module.exports = function registerCrabQuestQuest(api) {
   /** The shells and the big net as the dream is built. */
   function layGroundItems(player) {
     ALL_SHELL_ITEM_IDS.forEach((itemId, index) => { if (shellIsOut(player, index)) Dream.groundItem(player, itemId, SHELL_TILES[index]); });
-    const holdsNet = hasItem(player, BIG_FISHING_NET_ITEM_ID);
-    const picked = hasFlag(player, NET_PICKED_ATTRIBUTE, 1);
-    if (!picked) player.setAttribute(OWN_NET_ATTRIBUTE, holdsNet);
-    if (picked && holdsNet) return;
-    // The net picked up last time is gone: it lies there again.
+    // Ours (never recorded): a net carried in is the player's own, also one carried out of an earlier
+    // dream. They may have swapped it since, and the ending must not take a net that is theirs.
+    player.setAttribute(OWN_NET_ATTRIBUTE, hasItem(player, BIG_FISHING_NET_ITEM_ID));
     player.setAttribute(NET_PICKED_ATTRIBUTE, 0);
     Dream.groundItem(player, BIG_FISHING_NET_ITEM_ID, NET_TILE);
   }
@@ -1054,6 +1055,7 @@ module.exports = function registerCrabQuestQuest(api) {
               // Back in the dream the crab carries on where he was at once (tick 1230).
               const more = stepId === DREAM_BLACKOUT_STEP && quest.getStage(player) < STAGE_INSTRUMENT ? shellTalkSteps(player) : [];
               playSteps(player, MAIN_CRAB_NPC_ID, [...rest, ...more]);
+              if (more.length > 0) walkUpToCrab(player);
             });
           });
         });
@@ -1065,11 +1067,20 @@ module.exports = function registerCrabQuestQuest(api) {
   // The dance lesson (Dance.CrabQuest.js) and the ceremony (Ceremony.CrabQuest.js)
   // ==========================================================================
 
+  /** The steps from a line on, also one inside a condition: the rest of that condition, then what follows it. */
+  function stepsFromLine(steps, line) {
+    for (const [index, step] of steps.entries()) {
+      if ((step.player ?? step.text) === line) return steps.slice(index);
+      const nested = Array.isArray(step.steps) ? stepsFromLine(step.steps, line) : null;
+      if (nested) return [...nested, ...steps.slice(index + 1)];
+    }
+    return null;
+  }
+
   /** Plays a variant from its start, or again from its last line for a chatbox that was lost. */
   function restartVariant(player, variant, fromLine) {
     const steps = variantSteps(variant);
-    const from = fromLine === null ? 0 : steps.findIndex((step) => (step.player ?? step.text) === fromLine);
-    playSteps(player, MAIN_CRAB_END_NPC_ID, steps.slice(Math.max(0, from)));
+    playSteps(player, MAIN_CRAB_END_NPC_ID, (fromLine === null ? null : stepsFromLine(steps, fromLine)) ?? steps);
   }
 
   /** The lesson is over: the crab asks for help with the ceremony (tick 4547). */
@@ -1479,6 +1490,10 @@ module.exports = function registerCrabQuestQuest(api) {
       if (!next) return stop();
       Scenes.later(player, FLOATSAM_CATCH_DELAYS[caught], () => {
         if (!stillNetting()) return stop();
+        if (player.getInventory().getFreeSlots() === 0) {
+          stop();
+          return void mesbox(player, NO_SPACE_TEXT);
+        }
         if (!hasItem(player, next.itemId)) player.getInventory().adds(next.itemId, 1);
         player.setAttribute(FLOATSAM_CAUGHT_ATTRIBUTE, caught + 1);
         spamLine(next.text);
@@ -1694,6 +1709,7 @@ module.exports = function registerCrabQuestQuest(api) {
     const byPlayer = typeof step?.player === "string";
     const animation = CHATHEADS[byPlayer ? "player" : "npc"][text];
     if (animation !== undefined) event.expression ??= animation;
+    if (text === FIRST_WORDS) event.after = () => walkUpToCrab(player);
     if (byPlayer) return;
     const penguin = (step?.crabSpeaker ?? step?.speaker) === PENGUIN_NAME;
     event.speakerId = CHATHEADS.heads[text] ?? (penguin ? PENGUIN_CRAB_NPC_ID : crabHead(player, npcId));
@@ -2086,6 +2102,14 @@ module.exports = function registerCrabQuestQuest(api) {
     player.setPositionToFace(at);
   }
 
+  /** The player goes over to the main crab as the talk starts (ticks 660-661 and 1230). */
+  function walkUpToCrab(player) {
+    const crab = Dream.npcFor(player, "main-crab");
+    if (!crab?.isRegistered?.()) return;
+    api.core.PathFinder.calculateEntityRoute(player, crab, 1);
+    player.setPositionToFace(crab.getLocation());
+  }
+
   /** The penguin flies 20 tiles north into the sea (both recordings, here and in the dance). */
   function flyPenguin(player, from) {
     const sender = player.getPacketSender();
@@ -2115,7 +2139,10 @@ module.exports = function registerCrabQuestQuest(api) {
         sender.sendSound(PENGUIN_SPLASH_SOUND, 1, PENGUIN_SPLASH_SOUND_DELAY);
       });
     });
-    Scenes.later(player, PENGUIN_CRAB_DELAY, resume);
+    Scenes.later(player, PENGUIN_CRAB_DELAY, () => {
+      // Another place investigated meanwhile: the crab waits here until this one is investigated again.
+      if (talkingSpot.get(player) === PENGUIN_SPOT) resume();
+    });
   }
 
 
@@ -2287,8 +2314,10 @@ module.exports = function registerCrabQuestQuest(api) {
     });
   }
 
-  function grantReward(player) {
-    asleep.add(player);
+  function grantReward(player, _quest, options = {}) {
+    // Without a scroll to wake up from (::quest, a league's completed quests) the collection comes at once.
+    if (options.scroll === false) takeCollection(player);
+    else asleep.add(player);
     player.getSkillManager().addExperiences(Skill.SAILING, 10000);
     player.getSkillManager().addExperiences(Skill.FISHING, 3000);
   }
@@ -2340,6 +2369,7 @@ module.exports = function registerCrabQuestQuest(api) {
       "might have just dreamt all of",
       "this",
     ],
+    completionJingleId: COMPLETION_JINGLE,
     scrollItemId: INSTRUMENT_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

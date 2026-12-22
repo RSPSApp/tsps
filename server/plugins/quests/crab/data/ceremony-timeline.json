@@ -1150,7 +1150,7 @@
    {"tick": 44, "walk": {"to": [3045, 2646], "run": false}},
    {"tick": 45, "move": {"key": 62219, "to": [3039, 2638], "run": false}},
    {"tick": 47, "actorSay": {"key": 62220, "text": "Er... Hi?"}},
-   {"tick": 48, "actorAnimation": {"key": 62219, "id": 14501}},
+   {"tick": 48, "transform": {"key": 62219, "id": 16472}}, {"tick": 48, "actorAnimation": {"key": 62219, "id": 14501}},
    {"tick": 48, "actorSay": {"key": 62219, "text": "Aaaaaah!"}},
    {"tick": 49, "actorAnimation": {"key": 62219, "id": -1}},
    {"tick": 52, "actorSay": {"key": 62220, "text": "Oh!"}},

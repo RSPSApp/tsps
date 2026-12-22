@@ -38,6 +38,8 @@ function setup() {
   const projectiles = [];
   const core = {
     ...PluginManager.getCoreApi(),
+    // The real route and steps are crab-quest-scenes.test.cjs's.
+    PathFinder: { calculateEntityRoute() {} },
     WeaponInterfaceManager: { sendCategoryText() {} },
     Sounds: { ...PluginManager.getCoreApi().Sounds, playAreaSound({ soundId, x, y, radius, delay }) { areaSounds.push([soundId, x, y, radius, delay]); } },
     ObjectManager: {
@@ -84,6 +86,7 @@ function setup() {
         isRegistered: () => npc.registered,
         isOwnerOnly: () => definition.ownerOnly,
         getOwner: () => definition.owner,
+        getSize: () => 1,
         setPositionToFace() {},
         performAnimation(animation) { const id = animation.getId?.() ?? animation.id; npc.animations.push(id); npc.animationTicks.push(clock); },
         animations: [],
@@ -93,6 +96,7 @@ function setup() {
         forceChat(text) { npc.said = text; },
         performGraphic() {},
         setMovementSteps() {},
+        setNpcTransformationId(id) { npc.transformation = id; },
         getMovementQueue: () => ({ reset() { return this; }, addFirstStep() { return true; } }),
       };
       spawned.push(npc);
@@ -149,6 +153,8 @@ function setup() {
       reset() { return this; },
       setBlockMovement(value) { player.held = value; return this; },
       addFirstStep() { return true; },
+      stepWhileHeld() { return true; },
+      setScriptedRun() { return this; },
       canWalk(dx, dy) { const at = player.getLocation(); return !blocked.has(`${at.getX() + dx},${at.getY() + dy}`); },
       walkStep(dx, dy) { const at = player.getLocation(); location = { x: at.getX() + dx, y: at.getY() + dy, z: at.getZ() }; },
     }),

@@ -66,10 +66,18 @@ function boardingAllowed(api, player, dock) {
   return false;
 }
 
+/**
+ * No dock is moored here, such as a copy of a pier in an instance. `sailing:can-board` still goes out, with a null
+ * `dock`, so its owner can answer the click (Crab Quest's dream); otherwise nothing happens.
+ */
+function boardNowhere(api, player) {
+  return !boardingAllowed(api, player, null);
+}
+
 /** With more than one boat, Board asks which (the boat selection interface, as in OSRS). */
 function boardBoat({ player, location }) {
   const dock = dockAtGangplank(location);
-  if (!dock) return false;
+  if (!dock) return boardNowhere(this, player);
   if (!boardingAllowed(this, player, dock)) return true;
   if (player.getSailing().boats.length > 1) {
     openBoatSelection(player, MODE.BOARD, dock, (slot) => boardSlot(this, player, dock, slot),
@@ -85,7 +93,7 @@ function boardPrevious(event) {
   const last = Sailing.activeBoat(player);
   if (!last) return boardBoat.call(this, event);
   const dock = dockAtGangplank(location);
-  if (!dock) return false;
+  if (!dock) return boardNowhere(this, player);
   if (!boardingAllowed(this, player, dock)) return true;
   const refusal = Sailing.previousBoatRefusal(player, dock.id);
   if (refusal) boardingRefused(player, refusal);
@@ -156,7 +164,7 @@ function portGangplankIds() {
 /** Board-friend: boards somebody else's boat, moored at this dock with them aboard. */
 function boardFriendsBoat({ player, location }) {
   const dock = dockAtGangplank(location);
-  if (!dock) return false;
+  if (!dock) return boardNowhere(this, player);
   if (!boardingAllowed(this, player, dock)) return true;
   askWhoseBoat(this, player, dock);
 }

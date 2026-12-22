@@ -19,6 +19,9 @@ const EXIT_TICKS = 2;
 /** The player's captured chathead animation on both of their lines (ticks 4651, 4657). */
 const LINE_EXPRESSION = 614;
 
+/** "Scape Sail", which the band plays. */
+const BAND_TRACK = 848;
+
 module.exports = function createCrabCeremony(api) {
   const {
     ActionDialogue, Animation, CountdownTask, DialogueChainBuilder, GameObject, Graphic, Location, PlayerDialogue,
@@ -80,7 +83,7 @@ module.exports = function createCrabCeremony(api) {
     if (ceremonies.has(player)) return;
     const ceremony = {
       player, area: null, actors: new Map(), locs: new Map(), enter, exitTile, done,
-      clock: 0, starts: [0], paused: new Set(), resumed: new Map(), stopped: false, prompt: null, continued: false,
+      clock: 0, starts: [0], paused: new Set(), resumed: new Map(), stopped: false, prompt: null, continued: false, running: false,
     };
     ceremonies.set(player, ceremony);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -98,9 +101,36 @@ module.exports = function createCrabCeremony(api) {
     })());
   }
 
+  /**
+   * The scene's own step for the player, who is otherwise held still (a held player refuses ordinary
+   * steps). Their one run of two tiles (tick 4653) needs the hold off for its tick; the next tick puts it back.
+   */
+  function walkPlayer(ceremony, to) {
+    const queue = ceremony.player.getMovementQueue();
+    const at = ceremony.player.getLocation();
+    const dx = to.getX() - at.getX();
+    const dy = to.getY() - at.getY();
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) {
+      queue.stepWhileHeld(dx, dy);
+      return;
+    }
+    ceremony.running = true;
+    queue.setBlockMovement(false);
+    queue.setScriptedRun(true);
+    queue.addFirstStep(to);
+  }
+
+  function holdPlayer(ceremony) {
+    if (!ceremony.running) return;
+    ceremony.running = false;
+    ceremony.player.getMovementQueue().reset().setScriptedRun(false);
+    ceremony.player.getMovementQueue().setBlockMovement(true);
+  }
+
   /** One tick: a Continue starts the next segment, then every started segment and track moves on. */
   function runTick(ceremony) {
     const { player, clock, starts } = ceremony;
+    holdPlayer(ceremony);
     if (ceremony.continued) {
       ceremony.continued = false;
       ceremony.prompt = null;
@@ -196,11 +226,13 @@ module.exports = function createCrabCeremony(api) {
     if (event.cameraReset) sender.sendCameraReset();
     if (event.song) {
       const [id, fadeOutDelay, fadeOutSpeed, fadeInDelay, fadeInSpeed] = event.song;
+      // The band's own track is unlocked as it starts (rsprox local 1003242, tick 4583).
+      if (id === BAND_TRACK) api.emitCustomEvent("music:unlock-track", { player, trackId: BAND_TRACK });
       sender.sendSong(id, { fadeOutDelay, fadeOutSpeed, fadeInDelay, fadeInSpeed });
     }
     if (!inside) return;
     if (event.position) player.moveTo(tile(ceremony, event.position));
-    if (event.walk) player.getMovementQueue().addFirstStep(tile(ceremony, event.walk.to));
+    if (event.walk) walkPlayer(ceremony, tile(ceremony, event.walk.to));
     if (event.animation !== undefined) player.performAnimation(new Animation(event.animation));
     if (event.say) player.forceChat(event.say);
     if (event.graphic) player.performGraphic(Graphic.atHeight(event.graphic.id, event.graphic.height));
@@ -238,6 +270,7 @@ module.exports = function createCrabCeremony(api) {
       }
     }
     if (event.place) ceremony.actors.get(event.place.key)?.moveTo(tile(ceremony, event.place.to));
+    if (event.transform) ceremony.actors.get(event.transform.key)?.setNpcTransformationId(event.transform.id);
     if (event.actorAnimation) ceremony.actors.get(event.actorAnimation.key)?.performAnimation(new Animation(event.actorAnimation.id));
     if (event.actorSay) ceremony.actors.get(event.actorSay.key)?.forceChat(event.actorSay.text);
     if (event.actorGraphic) {
@@ -301,6 +334,7 @@ module.exports = function createCrabCeremony(api) {
   function finish(player, ceremony, logout) {
     if (ceremonies.get(player) !== ceremony) return;
     ceremonies.delete(player);
+    holdPlayer(ceremony);
     TaskManager.cancelTasks(ceremony);
     const played = ceremony.starts.length > LAST_SEGMENT;
     for (const key of [...ceremony.actors.keys()]) removeActor(ceremony, key);

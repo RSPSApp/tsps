@@ -116,3 +116,9 @@ test('a shell on the dream\'s sand plays its note there', () => {
   assert.equal(event.handled, true);
   assert.deepEqual(h.areaSounds.at(-1).slice(0, 3), [12142, x, y]);
 });
+
+test("destroying the collection or a shell of it says where to get it back (ticks 4972-4998)", () => {
+  const notes = require('../plugins/interface/data/destroy-notes.json').items;
+  assert.equal(notes.crab_shell_container, 'You can get another from the bottle on Dognose Island.');
+  for (let shell = 1; shell <= 7; shell++) assert.equal(notes[`crab_shell_reward_${shell}`], 'You can get more from the bottle on Dognose Island.');
+});

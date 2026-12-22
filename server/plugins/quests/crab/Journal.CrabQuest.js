@@ -80,7 +80,16 @@ module.exports = function buildCrabQuestJournal(state) {
   }
   lines.push(...MATERIALS_DONE);
   if (stage < 40) return [...lines, `I need to ${hl("combine the materials")} to make the ${hl("instrument")}.`, ...wake()];
-  if (stage < 47) return [...lines, `I need to give the ${hl("instrument")} to the ${hl("crab")}.`, ...wake()]; // Ours
+  if (stage < 45) return [...lines, `I need to give the ${hl("instrument")} to the ${hl("crab")}.`, ...wake()]; // Ours
+  if (stage < 47) {
+    // Ours: he has the instrument, but it still needs a name.
+    return [
+      ...lines,
+      ...done("I then combined the materials to create the instrument and", "gave it to the crab."),
+      `I should talk to the ${hl("crab")} about the ${hl("instrument")}.`,
+      ...wake(),
+    ];
+  }
   lines.push(...instrumentDone);
   if (stage === 47 && !state.leadersReady) {
     if (state.enoughLeaders) lines.push(...LEADERS_DONE);
@@ -97,6 +106,10 @@ module.exports = function buildCrabQuestJournal(state) {
     else if (state.commotion) lines.push(`I should investigate a ${hl("commotion")} near the ${hl("northernmost tree")}`, "of the island.");
     if (state.crush) lines.push(...CRUSH_DONE);
     else if (state.girls) lines.push(`The crab would like more ${hl("girl leaders")}. I should look for`, "the crab he has in mind.");
+    // Ours: enough leaders, and he has not yet asked for what is left.
+    if (state.enoughLeaders && (state.penguin || !state.commotion) && (state.crush || !state.girls)) {
+      lines.push(`I should see how the ${hl("practice")} is going.`);
+    }
     return [...lines, ...wake()];
   }
   lines.push(...LEADERS_DONE, ...PENGUIN_DONE, ...CRUSH_DONE);

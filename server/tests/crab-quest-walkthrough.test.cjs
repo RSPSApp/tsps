@@ -638,6 +638,8 @@ test('the journal reads as live\'s at the captured stages', () => {
   assert.equal(plain({}).at(-4), 'I now need to find other ceremonial leaders by investigating');
   const all = plain({ enoughLeaders: true, leadersReady: true, penguin: true, crush: true });
   assert.equal(all.length, 21);
+  assert.equal(plain({ stage: 40 }).at(-1), 'I need to give the instrument to the crab.');
+  assert.equal(plain({ stage: 45, instrument: null }).at(-1), 'I should talk to the crab about the instrument.', 'he has it by then');
   assert.equal(all.at(-1), 'I should report back to the crab playing the Banjo.');
   for (const stage of [0, 5, 10, 15, 20, 25, 30, 35, 37, 40, 45, 47, 50, 55, 60, 63]) assert.ok(plain({ stage }).every((line) => typeof line === 'string'));
 });
@@ -681,4 +683,159 @@ test('every fact the quest keeps on the player is saved', () => {
   const used = new Set(source.match(/\b[A-Z_]+_ATTRIBUTE\b/g));
   const saved = new Set([...source.matchAll(/persistAttribute\(([A-Z_]+)/g)].map(([, name]) => name));
   assert.deepEqual([...used].filter((name) => !saved.has(name)), []);
+});
+
+test('netting with no room catches nothing, and an inventory filled between catches loses nothing', () => {
+  const { h } = dreaming(35, (h) => { h.inventory.set(NET, 1); h.inventory.set(995, 25); });
+  const flotsam = alive(h, 16820)[0];
+  h.talk(flotsam, 16820, 'Net');
+  assert.equal(h.showing().kind, 'box');
+  h.next();
+  h.inventory.set(995, 24);
+  h.talk(flotsam, 16820, 'Net');
+  h.tick(3);
+  assert.equal(h.inventory.get(34586), 1);
+  h.inventory.set(995, 26); // a weapon taken off
+  h.tick(6);
+  assert.equal(h.varValues.get(15852), 1, 'the barrel is still in the water');
+  h.next();
+  h.inventory.set(995, 20);
+  h.talk(flotsam, 16820, 'Net');
+  h.tick(16);
+  assert.deepEqual([34584, 34585, 34586].map((id) => h.inventory.get(id)), [1, 1, 1]);
+});
+
+for (const [option, name] of [['A disaster.', 1], ['A bass.', 2]]) {
+  test(`naming the instrument "${option}" and showing how to play it`, () => {
+    for (const lesson of ['Let me show you!', 'I can try and explain.']) {
+      const { h, quest } = dreaming(40, (h) => { h.attrs.set('crab-quest:floatsam-caught', 3); h.attrs.set('quest.crab_quest.instrument-made', true); h.inventory.set(34587, 1); });
+      h.talk(mainCrab(h));
+      const shown = texts(h.until(null, { [option]: 1, [lesson]: 1 }));
+      assert.ok(shown.some((text) => (name === 1 ? /^It's a disaster!/ : /^It's a bass!/).test(text)), shown.join(' | '));
+      assert.equal(h.varValues.get(15843), name);
+      assert.equal(quest.getStage(h.player), 47, lesson);
+    }
+  });
+}
+
+test('the quiz takes any answer but 142 (Wiki); 101 recruits', () => {
+  const d = dreaming(47);
+  const quiz = RECRUITS.find(({ bit }) => bit === 2);
+  recruit(d, { ...quiz, picks: { ...quiz.picks, '210.': 0, '101.': 1 } });
+  assert.equal(d.h.attrs.get('quest.crab_quest.recruited'), 1 << 2);
+});
+
+test('the hand-over broken off by a logout keeps the instrument or the stage, never neither', () => {
+  for (const ticks of [0, 1, 2, 3]) {
+    const { h, quest } = dreaming(40, (h) => { h.attrs.set('crab-quest:floatsam-caught', 3); h.attrs.set('quest.crab_quest.instrument-made', true); h.inventory.set(34587, 1); });
+    h.talk(mainCrab(h));
+    h.until("Yes! It's right here. Let me give it to you.");
+    h.next();
+    h.tick(ticks);
+    h.player.online = false;
+    for (const fn of h.hooks.logout) fn({ player: h.player });
+    h.tick(6);
+    assert.equal(h.inventory.get(34587), quest.getStage(h.player) >= 45 ? 0 : 1, `after ${ticks} ticks`);
+  }
+});
+
+test('the band\'s track is unlocked as it starts (tick 4583)', () => {
+  const { h } = dreaming(60);
+  const unlocked = [];
+  h.hooks.custom.set('music:unlock-track', [({ trackId }) => unlocked.push(trackId)]);
+  h.talk(mainCrab(h));
+  h.until('Of course!');
+  h.next();
+  h.tick(3);
+  playCeremony(h, 1);
+  assert.deepEqual(unlocked, [848]);
+});
+
+test('the player says each quiz answer they pick (ticks 2640-3190)', () => {
+  const quiz = RECRUITS.find(({ bit }) => bit === 2);
+  const right = Object.keys(quiz.picks);
+  const wrong = [['1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11...', '1, 2, 3, 4, 5, 6, 7, 8, 9, A, B...', 'I can count on you to join!'],
+    ['Every 16 years.', 'Every other year.', "I was told, but I wasn't listening."],
+    ['In the sea.', 'In the trees.', "I was told, but I wasn't listening."],
+    ['142.', "You can't possibly expect me to know that!"]];
+  const { h, at } = dreaming(47);
+  h.setLocation(...at(...quiz.sit));
+  h.investigate(quiz.loc, ...at(...quiz.tile));
+  h.next();
+  h.sit(...at(...quiz.sit));
+  h.until('A crab appears!');
+  wrong.forEach((answers, question) => answers.forEach((answer) => {
+    const picks = Object.fromEntries([...right.slice(0, question), answer].map((option) => [option, 1]));
+    if (h.showing().kind === null) h.talk(alive(h, 16483).at(-1));
+    const shown = h.until(null, picks);
+    assert.ok(shown.some((entry) => entry.kind === 'player' && entry.text === answer), `question ${question + 1}: "${answer}"`);
+    // Giving up on the paces is a right answer too (tick 3164); everything else sends the player away.
+    assert.equal(h.attrs.get('quest.crab_quest.recruited') ?? 0, answer.startsWith("You can't possibly") ? 4 : 0, answer);
+  }));
+});
+
+test('another place investigated while the penguin flies off keeps the two crabs apart', () => {
+  const { h, at } = dreaming(47);
+  h.setLocation(...at(3048, 2657));
+  h.investigate(62470, ...at(3048, 2658));
+  h.until('Likewise!');
+  h.next();
+  h.setLocation(...at(3047, 2655));
+  h.investigate(62475, ...at(3046, 2656));
+  assert.equal(h.showing().text, 'No crab is coming out of the tree. Maybe they are too scared?');
+  h.next();
+  h.tick(15);
+  assert.equal(h.showing().kind, null, 'the penguin\'s conversation does not carry on at another tree');
+  assert.equal(alive(h, 16483).length, 0, 'and no crab comes out there');
+  assert.equal(h.attrs.get('quest.crab_quest.recruited') ?? 0, 0);
+  // The kicked penguin stays gone: its tree goes on with the crab.
+  h.setLocation(...at(3048, 2657));
+  h.investigate(62470, ...at(3048, 2658));
+  h.until(null);
+  assert.equal(h.attrs.get('quest.crab_quest.recruited'), 64);
+  assert.equal(alive(h, 16483).length, 1, 'only at practice');
+});
+
+test('a net carried into another dream is the player\'s own', () => {
+  const { h, quest } = dreaming(60, (h) => {
+    h.inventory.set(NET, 1);
+    h.attrs.set('quest.crab_quest.net-picked', 1);
+    h.attrs.set('crab-quest:own-net', false);
+  });
+  h.talk(mainCrab(h));
+  h.until('Of course!');
+  h.next();
+  h.tick(3);
+  playCeremony(h, 1);
+  h.tick(4);
+  assert.equal(quest.isComplete(h.player), true);
+  assert.equal(h.inventory.get(NET), 1);
+});
+
+test('the dance picks up inside the lines for owners of the Crab dance emote', () => {
+  const { h, quest } = dreaming(50, (h) => {
+    h.attrs.set('emotes:unlocked', ['emote_crab']);
+    h.attrs.set('quest.crab_quest.recruited', 2047);
+    h.attrs.set('crab-quest:shy-progress', 3);
+  });
+  h.talk(mainCrab(h));
+  h.until("Let's go over there where it's a bit less crowded.");
+  h.next();
+  h.tick(7);
+  const line = "Look, honestly, I don't think it's working out. Got any other moves?";
+  h.until(line);
+  h.manager.reset();
+  h.tick(3);
+  assert.equal(h.showing().text, line);
+  h.until("You can change direction once you've done a full rotation.");
+  assert.equal(quest.getStage(h.player), 55);
+});
+
+test('completed without a scroll, the collection comes at once', () => {
+  const h = setup();
+  const quest = h.loadQuest();
+  quest.complete(h.player, { scroll: false, announce: false, prompts: false });
+  assert.equal(h.inventory.get(34589), 1);
+  h.emit('interface:closed', { player: h.player, interfaceId: 153 });
+  assert.equal(h.inventory.get(34589), 1, 'once');
 });

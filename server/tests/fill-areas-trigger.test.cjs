@@ -137,12 +137,14 @@ test("Pest Control: the bots its trigger logged in stay when the lander leaves, 
   const match = s.player.getPrivateArea();
   assert.ok(match, `the lander leaves once it is full (${bots().length} bots came)`);
   const fought = new Set();
-  for (let tick = 0; tick < 60; tick++) {
+  // At least 60 ticks, then until half of them have fought. Bots decide by the clock (every 1.2 s), not by the tick, so the faster a machine
+  // steps the world, the more ticks their first fight takes. 180 is short of the end of a match nobody plays (193 at the earliest in 15 runs), when they rightly leave.
+  for (let tick = 1; tick <= 180 && (tick <= 60 || fought.size < 12); tick++) {
     await s.ticks(1);
+    assert.equal(bots().length, 24, `every bot is still logged in, ${tick} ticks after the lander left`);
+    assert.equal(bots().filter(({ player }) => player.getPrivateArea() === match).length, 24, `and in the same game, ${tick} ticks after the lander left`);
     for (const { username, player } of bots()) if (player.getCombat().getTarget()) fought.add(username);
   }
-  assert.equal(bots().length, 24, "every bot is still logged in");
-  assert.equal(bots().filter(({ player }) => player.getPrivateArea() === match).length, 24, "and in the same game");
   assert.ok(bots().every(({ player }) => player.getAttribute("bots:params").briefing.instance != null), "their briefing says so");
   assert.ok(fought.size >= 12, `they play it: ${fought.size} of 24 fought a pest or a portal`);
 });

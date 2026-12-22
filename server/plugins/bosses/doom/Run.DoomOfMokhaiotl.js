@@ -13,8 +13,8 @@
  * - The Doom doesn't appear until the player exits the prompt, moves or prays.
  * - Beaten, it burrows down and leaves a burrow hole: Investigate shows the rewards so far
  *   (claim and leave), Descend follows it to the next delve.
- * - Claiming, dying or teleporting out resets the delve level to 1; dying after the first
- *   delve loses the run's rewards. Death returns the player to the lobby.
+ * - Claiming, dying or teleporting out resets the delve level to 1; any death in the run
+ *   (at a burrow hole too) loses the run's rewards. Death returns the player to the lobby.
  * Guesses, to check against a deeper capture: the Doom's death animation and graphic
  *   (dom_despawn), the burrow hole's place (where the Doom was) and how long it takes to
  *   appear, where descending puts the player (back at the arrival tile), the completion message.
@@ -459,12 +459,13 @@ class DoomRun {
   }
 
   /**
-   * Wiki: dying after descending loses the run's loot; leaving any other way without claiming
-   * leaves it in the lobby's chest. `stage` is where the run was when it ended.
+   * Wiki (Doom of Mokhaiotl, death): "The delve level is reset to 1, and all drops from that run are lost." Any death
+   * in a run loses its loot, at a burrow hole too; leaving any other way without claiming leaves it in the lobby's
+   * chest.
    */
-  settleLoot(reason, stage) {
+  settleLoot(reason) {
     if (this.loot.length === 0) return;
-    if (reason === "death" && stage !== "hole") {
+    if (reason === "death") {
       this.loot = [];
       this.player.sendMessage("The loot you had earned is lost.");
       return;
@@ -505,14 +506,13 @@ class DoomRun {
    */
   end(reason, { fromArea = false } = {}) {
     if (this.stage === "ended") return;
-    const stage = this.stage;
     this.stage = "ended";
     this.task?.stop?.();
     runs.delete(this.player);
     const player = this.player;
     player.setAttribute(ATTR.RUN, null);
     player.setNpcViewDistance?.(null);
-    this.settleLoot(reason, stage);
+    this.settleLoot(reason);
     if (reason === "claimed" || reason === "exit" || reason === "death") this.restoreView();
     this.attacks.stop();
     this.shield.stop();

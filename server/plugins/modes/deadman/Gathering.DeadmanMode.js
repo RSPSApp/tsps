@@ -3,8 +3,9 @@
 /**
  * Accumulation (3x what Mining, Woodcutting and Fishing gather, with the extra resources' XP) and
  * Stockpiling (what they gather is noted into the inventory, the 5 August 2026 change) from the
- * skills' `storage:gather`, as the leagues' Endless Harvest hears it. Farming, Runecraft, clues and
- * the minigames are not built yet.
+ * skills' `storage:gather`, as the leagues' Endless Harvest hears it. Farming's harvests (`farming:pick`: x3 with
+ * the XP, noted) and chinchompa catches (`hunter:rewards`: x3 with the XP) follow the same charms (Wiki: Accumulation
+ * charm, Stockpiling charm). Runecraft, clues, planks and the minigames are not built yet: no hook exists for them.
  */
 const Common = require("./Common.DeadmanMode");
 
@@ -52,9 +53,35 @@ function room(request) {
   if (noted !== itemId && player.getInventory().contains(noted)) request.room = true;
 }
 
+/** `farming:pick`: Accumulation triples the harvest and its XP (when the three fit); Stockpiling notes it. */
+function pick(request) {
+  const { player } = request;
+  if (!Common.participant(player)) return;
+  const multiply = Common.holds(player, ACCUMULATION);
+  const note = Common.holds(player, STOCKPILING);
+  if (!multiply && !note) return;
+  if (note) request.itemId = noteOf(request.itemId);
+  if (!multiply) return;
+  const amount = request.amount * MULTIPLIER;
+  if (player.getInventory().getAddableAmount(new core.Item(request.itemId, amount)) < amount) return;
+  request.amount = amount;
+  request.experience *= MULTIPLIER;
+}
+
+/** `hunter:rewards`: Accumulation triples a chinchompa catch and its XP. */
+function chinchompa(request) {
+  const { player } = request;
+  if (!Common.participant(player) || !Common.holds(player, ACCUMULATION)) return;
+  if (!(core.NpcDefinition.forId(Number(request.npcId))?.getName?.() ?? "").toLowerCase().includes("chinchompa")) return;
+  request.xp *= MULTIPLIER;
+  request.rewards = request.rewards.map(([id, count]) => [id, count * MULTIPLIER]);
+}
+
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
   core = api.core;
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);
+  api.onCustomEvent("farming:pick", pick);
+  api.onCustomEvent("hunter:rewards", chinchompa);
 };

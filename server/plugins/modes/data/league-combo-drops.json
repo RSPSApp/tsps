@@ -28,7 +28,7 @@
     { "source": "Alchemical Hydra", "part": "hydra_claw", "finished": "dragonhunter_lance", "leagues": [5, 6] },
     { "source": "Alchemical Hydra", "part": "hydra_leather", "finished": "ferocious_gloves", "leagues": [5, 6] },
     { "source": "Alchemical Hydra", "part": "hydra_tail", "finished": "bonecrusher_necklace", "leagues": [5, 6], "npcs": ["Alchemical Hydra"] },
-    { "source": "Hydra", "part": "hydra_tail", "finished": "bonecrusher_necklace", "leagues": [6], "npcs": ["Hydra"] },
+    { "source": "Hydra", "part": "hydra_tail", "finished": "bonecrusher_necklace", "leagues": [6], "npcs": ["Hydra", "Colossal Hydra"] },
     { "source": "Cerberus", "part": "eternal_crystal", "finished": "eternal_boots", "leagues": [5, 6] },
     { "source": "Phantom Muspah", "part": "ancient_icon", "finished": "ancient_sceptre", "leagues": [5, 6] },
     { "source": "Zulrah", "part": "magic_fang", "finished": "toxic_tots_uncharged", "leagues": [5, 6] },

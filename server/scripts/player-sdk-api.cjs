@@ -208,6 +208,8 @@ const CACHE_NAMES = ["varbit", "varp", "component", "interface", "loc", "npc", "
 function dataItems(moved) {
   const out = moved.map((item) => ({ ...item, flat: false }));
   for (const name of CACHE_NAMES) out.push({ bucket: "cache", name, signature: `${name}(name)`, description: `The cache's id for a ${name} name, or null (Data.PlayerSdk.js).`, flat: true });
+  out.push({ bucket: "cache", name: "locType", signature: "locType(id)", description: "A loc's cache type, or null: `{ id, name, actions, sizeX, sizeY, mapSceneId, mapFunctionId, transforms, transformVarbit, transformVarp }` (Data.PlayerSdk.js).", flat: true });
+  out.push({ bucket: "cache", name: "varbitType", signature: "varbitType(id)", description: "A varbit's bits in its varp, `{ varp, lsb, msb }`, or null (Data.PlayerSdk.js).", flat: true });
   for (const [bucket, names] of Object.entries(FLAT_ENTRIES)) {
     for (const name of names) out.push({ bucket, name, signature: name, description: `The entry \`sdk.data.${name}\` (Data.PlayerSdk.js): also \`sdk.data.${bucket}.${name}\`.`, flat: true });
   }

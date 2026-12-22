@@ -23,6 +23,7 @@ module.exports = {
     require("./deadman/Logout.DeadmanMode")(api);
     require("./deadman/Features.DeadmanMode")(api);
     require("./deadman/Charms.DeadmanMode")(api);
+    require("./deadman/Runecraft.DeadmanMode")(api);
     require("./deadman/Shortcuts.DeadmanMode")(api);
     require("./deadman/Marks.DeadmanMode")(api);
     require("./deadman/Pickpocket.DeadmanMode")(api);

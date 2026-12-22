@@ -78,6 +78,14 @@ const POUCH_COINS = new Map(TARGETS.filter((t) => t.coinPouch).map((t) => [t.coi
 const caughtAt = new WeakMap();
 // The newest admitted attempt owns interaction cleanup and any requested repeat.
 const latestAttempt = new WeakMap();
+/** The attempt whose click marker speaks for each player, until its repeat is decided. */
+const marked = new WeakMap();
+
+/** A refused Pickpocket click on the same NPC (a double click) is no reason to end a chain: mark the attempt again. */
+function remark(player, npc) {
+  const attempt = marked.get(player);
+  if (attempt?.npc === npc && !attempt.unclicked.isRunning()) attempt.mark();
+}
 const CAUGHT_HOLD_TICKS = 3;
 /** The `catcher` NPCs walking towards a player, each to its approach task: one catch at a time. */
 const approaching = new WeakMap();
@@ -658,7 +666,12 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     this.name = name;
     this.event = event;
     // Every click cancels the player's keyed tasks, a Talk-to on the same NPC too: while this one runs, no click came.
-    this.unclicked = Object.assign(new core.CountdownTask(player.getIndex(), 100, () => {}), { clickMarker: true });
+    this.mark();
+    marked.set(player, this);
+  }
+
+  mark() {
+    this.unclicked = Object.assign(new core.CountdownTask(this.player.getIndex(), 100, () => {}), { clickMarker: true });
     core.TaskManager.submit(this.unclicked);
   }
 
@@ -723,9 +736,11 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
         if (!this.unclicked.isRunning() || player.getInteractingMobile?.() !== npc) return;
         if (stunned) player.setMobileInteraction(null);
         else core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+        this.unclicked.stop();
       };
       return;
     }
+    this.unclicked.stop();
     // Capture (a hero): with the outcome the player stops tracking the NPC and keeps facing the
     // tile it stood on, so a walking NPC isn't followed round.
     if (player.getInteractingMobile?.() === npc) player.setMobileInteraction(null);
@@ -762,7 +777,7 @@ function pickpocket(event) {
   if (!target) return false;
   event.handled = true;
 
-  if (!event.repeat && !player.getClickDelay().elapsedTime(PICKPOCKET_COOLDOWN_MS)) return;
+  if (!event.repeat && !player.getClickDelay().elapsedTime(PICKPOCKET_COOLDOWN_MS)) return remark(player, npc);
   const name = messageName(target, npcName, event.npcId);
   if (target.owned && !refusesLater(target) && ownsAny(player, target.owned.ids)) {
     player.sendMessage(target.owned.line);
@@ -778,7 +793,7 @@ function pickpocket(event) {
     return;
   }
   // The stun's last tick still holds the player in place but no longer stops a pickpocket.
-  if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return;
+  if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
   if (core.CombatFactory.inCombat(player)) {
     player.sendMessage("You must wait a few seconds after being in combat to do this.");
     return;

@@ -91,3 +91,14 @@ test("another click on the same NPC between an attempt and its result ends the c
   assert.ok(failing(t, [NIMBLENESS], () => {}) > 2);
   assert.equal(failing(t, [NIMBLENESS], () => {}, (p) => p.getMovementQueue().walkToReset()), 1);
 });
+
+test("a second Pickpocket click on the same NPC leaves the chain going", (t) => {
+  Math.random = () => 0;
+  const attempts = failing(t, [NIMBLENESS], () => {}, (p) => {
+    const man = p.getInteractingMobile();
+    p.getMovementQueue().walkToReset();
+    p.setMobileInteraction(man);
+    PM.emitNpcInteraction({ player: p, npc: man, npcId: 3106, definition: core.NpcDefinition.forId(3106), clickType: 3, handled: false });
+  });
+  assert.ok(attempts > 2, `attempts: ${attempts}`);
+});

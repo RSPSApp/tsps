@@ -29,6 +29,11 @@ const MEDIUM_INDEX = 6;
 const EXPERT_INDEX = 7;
 const NO_CHALLENGE = -1;
 const SPECIAL_VARP = 300;
+const INVENTORY = 149;
+const DRINK = 2;
+const DIVINE = "potions:divine:state";
+const STYLES = "combat:style-by-category";
+const BARE_HANDS = 0;
 const PRAYERS = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
 
 let core;
@@ -287,6 +292,48 @@ test("a save made in a challenge holds the player's own character, and needs no 
   assert.equal(Dragonfire.getDragonfireProtectionTier(p), Dragonfire.DragonfireProtectionTier.ANTIFIRE);
   assert.equal(save.attributes[Dragonfire.ATTR_DRAGONFIRE_TIER]?.tier, Dragonfire.DragonfireProtectionTier.ANTIFIRE, "the tier a login rebuilds it from");
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], data.exit);
+});
+
+/** A save as plain data, without the tile, or the bare hands' attack style that taking off a weapon always sets. */
+function plain(p) {
+  const { position, fightType, ...save } = JSON.parse(written(p).text);
+  delete save.attributes[STYLES][BARE_HANDS];
+  return save;
+}
+
+test("a save made in a challenge is the one made just before it, but for the tile", async (t) => {
+  const f = actor(t);
+  const { Item, ItemIdentifiers: Ids, Skill, WeaponInterfaceManager } = core;
+  const skills = f.p.getSkillManager();
+  for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS]) {
+    skills.setMaxLevels(skill, 60, false);
+    skills.setCurrentLevel(skill, 60, false);
+  }
+  f.inv.setItem(0, new Item(Ids.DIVINE_SUPER_ATTACK_POTION_4_, 1));
+  await send(f, { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: DRINK, slot: 0, itemId: Ids.DIVINE_SUPER_ATTACK_POTION_4_ });
+  assert.ok(f.p.getAttribute(DIVINE)?.targets.length > 0, "the potion's effect is running");
+  assert.ok(skills.getCurrentLevel(Skill.ATTACK) > 60);
+  Dragonfire.setDragonfireProtection(f.p, { tier: Dragonfire.DragonfireProtectionTier.ANTIFIRE, seconds: 300, label: "antifire potion" });
+  f.p.setPoisonDamage(6);
+  f.p.setHasVengeance(true);
+  f.p.getVengeanceTimer().start(30);
+  f.p.setSpecialPercentage(40);
+  f.p.setRunEnergy(33);
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new Item(Ids.ABYSSAL_WHIP, 1));
+  WeaponInterfaceManager.assign(f.p);
+  f.p.setAttribute(STYLES, { [f.p.getWeapon().getCategory()]: 1 });
+  WeaponInterfaceManager.assign(f.p);
+  const style = f.p.getFightType();
+  f.p.getCombat().getPoisonClock().tickPulse(false);
+  const outside = plain(f.p);
+  await startPrayer(t, f);
+  arrive(f);
+  ticks(data.prayer.everyTicks);
+  const during = written(f.p).save;
+  assert.deepEqual(plain(f.p), outside);
+  const { p } = reloaded(t, during);
+  WeaponInterfaceManager.assign(p);
+  assert.equal(p.getFightType() === style, true, "the login finds the whip's own style again");
 });
 
 test("an item that reached the player in the arena is in the save as well, or in the bank when there's no room", async (t) => {

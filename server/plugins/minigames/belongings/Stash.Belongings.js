@@ -75,13 +75,15 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
    */
   function timersOf(player) {
     const combat = player.getCombat();
+    // A poisoned player's clock runs with no protection on it: it says when the next hit is due.
+    const clocked = !combat.getPoisonClock().finished() || (keepEffects && player.isPoisoned());
     return {
       vengeance: player.getVengeanceTimer().secondsRemaining(),
       divine: player.getAttribute(DIVINE_STATE_ATTRIBUTE) ?? null,
       teleblock: combat.getTeleblockTimer().secondsRemaining(),
       fire: combat.getFireImmunityTimer().secondsRemaining(),
       dragonfire: dragonfireOf(player),
-      poison: combat.getPoisonClock().finished() ? null : combat.getPoisonClock().snapshot(),
+      poison: clocked ? combat.getPoisonClock().snapshot() : null,
     };
   }
 
@@ -207,12 +209,15 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     save.setPoisonDamage(affliction?.poison ?? 0);
     save.setVenomed(affliction?.venomed === true);
     save.lastVenomDamage = affliction?.venomed ? affliction.lastVenom : undefined;
+    // Its fire timer and tier are what a login rebuilds the antifire from.
     const own = timers?.dragonfire;
-    save.attributes = {
+    const attributes = {
       ...(save.attributes ?? {}),
-      [Dragonfire.ATTR_DRAGONFIRE_STATE]: own ? { tier: own.tier, label: own.label, endsAt: Date.now() + own.seconds * 1000, warned: false } : null,
-      [Dragonfire.ATTR_DRAGONFIRE_TIER]: own ? { tier: own.tier, label: own.label } : null,
+      [Dragonfire.ATTR_DRAGONFIRE_TIER]: own && { tier: own.tier, label: own.label },
+      [DIVINE_STATE_ATTRIBUTE]: timers?.divine,
     };
+    for (const key of [Dragonfire.ATTR_DRAGONFIRE_TIER, DIVINE_STATE_ATTRIBUTE]) if (!attributes[key]) delete attributes[key];
+    save.attributes = attributes;
   }
 
   /** Everything back as it was before the game; nothing to do when nothing is held. */

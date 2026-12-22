@@ -204,6 +204,8 @@
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
+        "_soulWarsSpendCap": "Wiki Trailblazer_Reloaded_League (6 December 2023): at most 1,000 Soul Wars points can be used at one time.",
+        "soulWarsSpendCap": { "fromTier": 0, "max": 1000 },
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },

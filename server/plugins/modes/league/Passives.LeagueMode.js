@@ -142,6 +142,12 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
+/** `soul-wars:spend-cap`: Trailblazer Reloaded spends at most 1,000 Zeal Tokens at once. */
+function soulWarsSpend(request) {
+  const cap = passive(request.player, "soulWarsSpendCap");
+  if (cap) request.max = Math.min(request.max, cap.max);
+}
+
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
 const pvpAsPvm = new WeakMap();
 
@@ -273,6 +279,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("soul-wars:spend-cap", soulWarsSpend);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);

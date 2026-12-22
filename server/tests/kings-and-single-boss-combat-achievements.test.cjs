@@ -337,6 +337,45 @@ test("From One King to Another: Prime killed by a rune thrownaxe's special attac
   assert.equal(done(player, "From One King to Another"), true);
 });
 
+/** The axe's special hurts a poisoned Prime off Rex; his poison takes his last hitpoint some ticks later. */
+function bounceThenPoison(player, rex, prime, meanwhile = () => {}) {
+  prime.setHitpoints(prime.getMaxHitpoints());
+  player.getCombat().attack(rex);
+  until(() => {
+    if (prime.getHitpoints() < prime.getMaxHitpoints()) return true;
+    rex.setHitpoints(rex.getMaxHitpoints());
+    special(player);
+    return false;
+  }, "the bounce", 200, player);
+  player.getCombat().reset();
+  player.setSpecialActivated(false); // or the next axe would be another special
+  prime.setHitpoints(1);
+  assert.equal(core.CombatFactory.poisonEntity(prime, 30), true, "poisoned");
+  meanwhile();
+  until(() => prime.getHitpoints() <= 0, "his poison", 40, player);
+  assert.equal(prime.getCombat().getHitQueue().getLastAppliedHit().getHitmask(), core.HitMask.GREEN, "killed by poison");
+}
+
+test("From One King to Another: poison may take what the bounce leaves, if nothing is thrown after it", (t) => {
+  const { player, rex, prime } = chainhit(t);
+  bounceThenPoison(player, rex, prime);
+  gone(prime, player);
+  assert.equal(done(player, "From One King to Another"), true);
+  World.getPlayers().remove(player);
+
+  const again = chainhit(t);
+  bounceThenPoison(again.player, again.rex, again.prime, () => {
+    const attacks = again.player.struckAt = [];
+    again.rex.setHitpoints(again.rex.getMaxHitpoints());
+    again.player.getCombat().attack(again.rex);
+    until(() => attacks.length > 0, "another axe", 20, again.player);
+    again.player.getCombat().reset();
+    assert.deepEqual([...new Set(attacks)], [again.rex], "at Rex alone, with no special");
+  });
+  gone(again.prime, again.player);
+  assert.equal(done(again.player, "From One King to Another"), false, "another axe thrown before the poison");
+});
+
 test("From One King to Another: not straight at Prime, nor with another attack before he is gone", (t) => {
   const direct = chainhit(t);
   kill(direct.player, direct.prime, { each: () => special(direct.player) });

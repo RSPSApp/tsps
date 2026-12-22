@@ -10,7 +10,9 @@
  *   - From One King to Another, Prime killed by a rune thrownaxe's special attack bouncing to him off Rex.
  *     Wiki: "the special attack must be the last attack made when Prime's death animation finishes".
  *     Recording 1863 has both ways: another axe thrown at tick 285, as Prime died, gave nothing at 287; the
- *     same kill with no attack after it gave the task at 439.
+ *     same kill with no attack after it gave the task at 439. Poison may take what the bounce leaves: in
+ *     recording 910597 the axe hurt him at tick 22802, a poison splat emptied his bar at 22803 and the task
+ *     came at 22806.
  */
 const KillingHit = require("../KillingHit.CombatAchievements");
 
@@ -27,7 +29,7 @@ const UNDER_ATTACK_TICKS = 8;
 const deaths = new WeakMap();
 /** player -> Map(king name -> { king, tick }): each King's latest attack to land on them. */
 const attacks = new WeakMap();
-/** player -> { tick, chainhit, struck, killed }: their latest attack; the King its axe struck last, and the Prime it killed off Rex. */
+/** player -> { tick, chainhit, struck, hurt, killed }: their latest attack; the King its axe struck last, the Prime it hurt off Rex, and whether that killed him. */
 const latestAttack = new WeakMap();
 
 let core;
@@ -65,17 +67,24 @@ function playerAttacked({ player, target, hit }) {
   const chainhit = KillingHit.isSpecial(hit, "rune_thrownaxe");
   let attack = latestAttack.get(player);
   if (!chainhit || !attack?.chainhit || attack.tick !== now) {
-    attack = { tick: now, chainhit, struck: null, killed: null };
+    attack = { tick: now, chainhit, struck: null, hurt: null, killed: false };
     latestAttack.set(player, attack);
   }
   if (!chainhit) return;
   const name = target.isNpc() ? nameOf(target) : null;
   if (name === PRIME && attack.struck === REX) {
     for (const damage of hit.getHits()) damage.onApplied((taken) => {
-      if (taken > 0 && target.getHitpoints() <= 0) attack.killed = target;
+      if (taken > 0) Object.assign(attack, { hurt: target, killed: target.getHitpoints() <= 0 });
     });
   }
   attack.struck = name;
+}
+
+/** Their latest attack bounced to this Prime off Rex, and it or poison (venom too, the same green) took his last hitpoints. */
+function bouncedToDeath({ player, npc }) {
+  const attack = latestAttack.get(player);
+  if (attack?.hurt !== npc) return false;
+  return attack.killed || npc.getCombat().getHitQueue().getLastAppliedHit()?.getHitmask() === core.HitMask.GREEN;
 }
 
 module.exports = function attachDagannothKingsTasks(api, Fights) {
@@ -96,5 +105,5 @@ module.exports = function attachDagannothKingsTasks(api, Fights) {
     });
   }
   Fights.onKill(REX, { "A Frozen King": (fight) => KillingHit.whileHeld(fight.npc) });
-  Fights.onKill(PRIME, { "From One King to Another": (fight) => latestAttack.get(fight.player)?.killed === fight.npc });
+  Fights.onKill(PRIME, { "From One King to Another": bouncedToDeath });
 };

@@ -369,7 +369,7 @@
     }
   },
 
-  "_sageEffects": "The three sets that give an item (Wiki /Fragments and each set's page), used by plugins/modes/league/FragmentSage.LeagueMode.js. The item is the set struct's param 1471 (the Arcane grimoire, the Crystal of memories, which this cache names Crystal of Echoes, and the Portable waystone). The Wiki says the Sage gives it; here it is handed over when the set becomes active and the character holds none (in the inventory, worn, banked, in its grave, at Death's Office or with an item-retrieval NPC), into the inventory, else the bank, else the floor (ours). Like the Arcane grimoire (Leagues polish), holding the item is the token: it keeps working when the set comes off (the Wiki doesn't say). The Crystal of memories' Teleport-back returns to where the character's last teleport began, unless that was in an instance or `noRecall` (the Wiki's exclusions this server has: Fossil Island's underwater area, Entrana, the rune essence mine, Pyramid Plunder, the Agility Pyramid's upper floors, Mogre Camp and Crash Island's dungeon; the boxes are ours). Every teleport counts, the crystal's own too (so a second Teleport-back returns to where the first was used), and home teleports, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves, send the same `teleport:landed`, up to Wilderness level 20 (ours). The Portable waystone teleports to any of the league's twelve waystones (Wiki: Waystone (Shattered Relics League)), not past Wilderness level 20 (Wiki), with the quest a place needs; the Wiki names only the towns, so every tile is this server's (city teleport landings where one exists).",
+  "_sageEffects": "The three sets that give an item (Wiki /Fragments and each set's page), used by plugins/modes/league/FragmentSage.LeagueMode.js. The item is the set struct's param 1471 (the Arcane grimoire, the Crystal of memories, which this cache names Crystal of Echoes, and the Portable waystone). The Wiki says the Sage gives it; here it is handed over when the set becomes active and the character holds none (in the inventory, worn, banked, in its grave, at Death's Office or with an item-retrieval NPC), into the inventory, else the bank, else the floor (ours). Like the Arcane grimoire (Leagues polish), holding the item is the token: it keeps working when the set comes off (the Wiki doesn't say). The Crystal of memories' Teleport-back returns to where the character's last teleport began, unless that was in an instance or `noRecall` (the Wiki's exclusions this server has: Fossil Island's underwater area, Entrana, the rune essence mine, Pyramid Plunder, the Agility Pyramid's upper floors, Mogre Camp and Crash Island's dungeon; the boxes are ours). Every teleport counts, the crystal's own too (so a second Teleport-back returns to where the first was used), and home teleports, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves, send the same `teleport:landed`, up to Wilderness level 20 (ours). The Portable waystone teleports to any of the league's twelve waystones (Wiki: Waystone (Shattered Relics League)), not past Wilderness level 20 (Wiki), with the quest a place needs; the arrival tiles are beside the Wiki's waystone pins (`waystone.places`).",
   "sageEffects": {
     "sets": [7, 11, 13],
     "crystal": { "wildernessLevel": 20 },
@@ -384,20 +384,21 @@
       { "name": "Crash Island Dungeon", "minX": 3019, "maxX": 3028, "minY": 5484, "maxY": 5492, "z": 0 }
     ],
     "waystone": {
+      "_places": "In the order of the live menu (Wiki /Guide, 'Getting around'). `stone` is the Wiki's pin (Waystone (Shattered Relics League)); `loc` the cache's multiloc, which shows Activate or Teleport by its own varbit. Arriving beside the stone (south where it is free) is ours.",
       "wildernessLevel": 20,
       "places": [
-        { "name": "Al Kharid", "tile": [3293, 3163, 0] },
-        { "name": "Ardougne", "tile": [2661, 3301, 0] },
-        { "name": "Brimhaven", "tile": [2758, 3178, 0] },
-        { "name": "Canifis", "tile": [3494, 3485, 0], "quest": "priest_in_peril", "questName": "Priest in Peril" },
-        { "name": "Catherby", "tile": [2809, 3436, 0] },
-        { "name": "Falador", "tile": [2964, 3378, 0] },
-        { "name": "Ferox Enclave", "tile": [3151, 3636, 0] },
-        { "name": "Rellekka", "tile": [2670, 3632, 0] },
-        { "name": "Kourend", "tile": [1643, 3672, 0] },
-        { "name": "Lumbridge", "tile": [3222, 3218, 0] },
-        { "name": "Prifddinas", "tile": [3239, 6076, 0], "quest": "song_of_the_elves", "questName": "Song of the Elves" },
-        { "name": "Varrock", "tile": [3213, 3424, 0] }
+        { "name": "Lumbridge", "loc": 43068, "stone": [3233, 3216, 0], "tile": [3233, 3215, 0] },
+        { "name": "Falador", "loc": 43069, "stone": [2968, 3385, 0], "tile": [2968, 3384, 0] },
+        { "name": "Varrock", "loc": 43070, "stone": [3221, 3427, 0], "tile": [3220, 3427, 0] },
+        { "name": "Al Kharid", "loc": 43071, "stone": [3296, 3183, 0], "tile": [3296, 3182, 0] },
+        { "name": "Catherby", "loc": 43072, "stone": [2778, 3434, 0], "tile": [2777, 3434, 0] },
+        { "name": "Ardougne", "loc": 43073, "stone": [2679, 3302, 0], "tile": [2678, 3302, 0] },
+        { "name": "Brimhaven", "loc": 43074, "stone": [2805, 3186, 0], "tile": [2805, 3185, 0] },
+        { "name": "Rellekka", "loc": 43075, "stone": [2659, 3641, 0], "tile": [2659, 3640, 0] },
+        { "name": "Ferox Enclave", "loc": 43076, "stone": [3147, 3638, 0], "tile": [3147, 3637, 0] },
+        { "name": "Canifis", "loc": 43077, "stone": [3498, 3488, 0], "tile": [3498, 3487, 0], "quest": "priest_in_peril", "questName": "Priest in Peril" },
+        { "name": "Prifddinas", "loc": 43078, "stone": [3267, 6068, 0], "tile": [3267, 6067, 0], "quest": "song_of_the_elves", "questName": "Song of the Elves" },
+        { "name": "Kourend", "loc": 43079, "stone": [1663, 3677, 0], "tile": [1663, 3676, 0] }
       ]
     }
   },
@@ -439,6 +440,9 @@
     "sageItemFloor": "The Sage's power reaches you: {item} falls to the floor.",
     "waystoneChoose": "Choose a waystone",
     "waystoneMore": "More...",
+    "_waystoneActivate": "No message is recorded for activating a waystone; these two are this server's.",
+    "waystoneActivated": "You activate the {name} waystone.",
+    "waystoneNone": "You haven't activated any other waystones yet.",
     "waystoneQuest": "You need to complete {quest} to use that waystone."
   }
 }

@@ -26,7 +26,7 @@ function item(id, amount = 1) {
 function setup(pluginPath) {
   const hooks = {
     custom: new Map(), variants: [], conditions: [], namedNpcs: [], npcs: [], objects: [],
-    itemActions: [], namedItems: [], itemOnItem: [], itemOnNpc: [], itemOnObject: [], npcDeaths: [], npcHits: [], login: [], logout: [], npcRoutes: [],
+    itemActions: [], namedItems: [], itemOnItem: [], itemOnNpc: [], itemOnObject: [], npcDeaths: [], npcHits: [], npcImmune: [], login: [], logout: [], npcRoutes: [],
   };
   const ground = new Map();
   const groundManager = {
@@ -82,6 +82,7 @@ function setup(pluginPath) {
     onItemOnNpc(fn) { hooks.itemOnNpc.push(fn); },
     onItemOnObject(fn) { hooks.itemOnObject.push(fn); },
     onNpcDeath(fn) { hooks.npcDeaths.push(fn); },
+    onNpcImmune(ids, fn) { hooks.npcImmune.push({ ids, fn }); },
     onNpcHitModify(fn) { hooks.npcHits.push(fn); },
     onNpcRoute(fn) { hooks.npcRoutes.push(fn); },
     onPlayerLogin(fn) { hooks.login.push(fn); },
@@ -341,17 +342,27 @@ test('Spirits of the Elid rejects wrong attack styles and premature statuette us
     return { damages, hit: { getCombatType: () => h.core.CombatType.MELEE, getAttacker: () => h.player,
       getHits: () => damages, getTotalDamage: total } };
   };
+  // Rolled and landed as the engine does it.
+  const strike = (id, { damages, hit }) => {
+    const npc = { getId: () => id };
+    const event = { npc, hit, combatType: hit.getCombatType(), attacker: h.player, immune: false };
+    for (const { ids, fn } of h.hooks.npcImmune) if (ids.includes(id)) fn(event);
+    const rolled = hit.getTotalDamage();
+    hit.getBlockedDamage = () => (event.immune ? rolled : undefined);
+    if (event.immune) damages.forEach((damage) => damage.setDamage(0));
+    for (const fn of h.hooks.npcHits) fn({ npc, hit });
+  };
   for (const [npc, wrong, right] of [
     [N.WHITE_GOLEM, 1, 0],
     [N.GREY_GOLEM, 2, 1],
     [N.BLACK_GOLEM, 0, 2],
   ]) {
     let probe = hitFor(wrong);
-    for (const fn of h.hooks.npcHits) fn({ npc: { getId: () => npc }, hit: probe.hit });
+    strike(npc, probe);
     assert.equal(probe.damages[0].damage, 0, `${npc} rejects the wrong style`);
     assert.ok(h.messages.some((message) => message.includes('only damage this golem with the')), `${npc} explains the required style`);
     probe = hitFor(right);
-    for (const fn of h.hooks.npcHits) fn({ npc: { getId: () => npc }, hit: probe.hit });
+    strike(npc, probe);
     assert.equal(probe.damages[0].damage, 12, `${npc} accepts its required style`);
   }
 

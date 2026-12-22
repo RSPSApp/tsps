@@ -35869,7 +35869,8 @@
             "2026-12-12, Refs #6614 item 9: a landed teleport removes the zoo monkey 4033 from the inventory (Wiki Monkey page); it can be fetched again from the zoo. Verified by server/tests/monkey-madness-minder-cage.test.cjs through the real teleport task. Task statuses unchanged.",
             "2026-12-09, Refs #6614 partially: the authored MM1 item-deposit hook refuses new bank/deposit-box deposits of zoo monkey 4033 (Wiki Monkey revision 15381016), while ordinary deposits and legacy bank withdrawals remain available. No generated data or saved bank history is changed. Verified by real Bank/deposit-box regressions in server/tests/monkey-madness-minder-cage.test.cjs; see docs/quests/monkey-madness-i/README.md. Teleport-loses-monkey remains unresolved, as do the other reported chapter/patrol/scene/map gaps; existing task statuses are unchanged.",
             "2026-12-17, Refs #4101 and #6614: aligned with a whole-quest rsprox capture (local 1003132, revision 243) and played from a fresh account to the end by an agent using client actions only. Recorded wording (osrsreboxed-db capture source), the start message, cutscenes and gliders, jail guard patrols, posted archers that shoot from their posts, the bamboo ladders' climb messages, Zooknock taking each item as it is handed over, the Monkey minder's menu, the shipyard gate, the lost seal. Verified by server/tests/monkey-madness-i-capture.test.cjs and monkey-madness-greegrees-native.test.cjs. Remaining: the dungeon plank, Tutab's talismans and the banana clue (Wiki; not recorded); task statuses unchanged.",
-            "2026-12-22, branch data/import-full-dialogue-refetch: the Monkey minder no longer plays the removed during-quest section; the re-fetched Wiki keeps only his cage lines, which match the recordings that have him. Verified by server/tests/dialogue-refetch-import.test.cjs."
+            "2026-12-22, branch data/import-full-dialogue-refetch: the Monkey minder no longer plays the removed during-quest section; the re-fetched Wiki keeps only his cage lines, which match the recordings that have him. Verified by server/tests/dialogue-refetch-import.test.cjs.",
+            "2026-12-22, checked against a second whole-quest rsprox recording (rsprox.com c083e0bca0444119b7e065a14d8b64d3, revision 243): Zooknock's four-tick pause and light before both spells (he holds the player for it, and no way out of the talk loses his items), a greegree entering the pack when his talk is over and not with its box, the player's own hurt voice in the tunnel, the mould crate's sound, all five banana trees in Marim emptying, the Jungle Demon's waves flying longer from eight tiles than from seven, and the completion scroll. Verified by server/tests/monkey-madness-i-capture.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -36046,7 +36047,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: Zooknock gives the items at once, with sound 190, without live's 4-tick pause and spotanim 160 before them.",
+                  "Ours, with no public recording: a walk or a teleport during Zooknock's 4-tick pause is dropped, as recorded clicks on him are; a player who leaves between a greegree's box and the end of the talk, or whose pack is full then, is owed it and gets it at the end of a later talk.",
                   "Zooknock's praise varies in live and is fixed in the Wiki's transcript.",
                   "Conversations after t2204 were compared only where listed; post-quest, refusal and lost-item talks: no public recording read."
                 ]
@@ -36084,7 +36085,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: tunnel hits always play sound 521 instead of the player's own hurt voice (monkey-form hits have no public recording); the mould crate omits sound 2582; three Marim garden banana trees (2742,2797; 2741,2795; 2744,2792) never empty; and the demon's magic uses constant end 186 / 6 ticks (only 7 tiles 186 and 8 tiles 206, both 6 ticks, are recorded).",
+                  "Ours: the demon's magic at distances other than 7 and 8 tiles uses end 186 / 6 ticks; tunnel hits in monkey form play sound 521; the Marim banana trees at 2741,2795 and 2744,2792 empty after five picks as the Wiki says and the recorded trees do.",
                   "The demon and the squad arrive on other tiles in the two recordings; ours are fixed. The curtain rises 6 ticks after the landing in one and 10 in the other.",
                   "Roof shakes 14 ticks apart (c083e0bc t2884 and t2898); ours come 20 to 30 apart. An emptied tree fills after 499 ticks there, 500 here.",
                   "The demon's spells at distances other than 7 and 8 tiles, tunnel hits in monkey form, the spare controls' crate, and an empty tree's message: no public recording.",
@@ -36124,7 +36125,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the completion scroll's item, zoom/position, and reward lines differ from live (item 4033, zoom 400, position 78,128, five lines).",
                   "The quest journal's text is paraphrased. One page is recorded, on reaching Ape Atoll (c083e0bc t1948): it is laid out by chapter, chapter 1 struck through in live's words; ours has no chapters.",
                   "Daero's training and a full inventory at the reward: no public recording read."
                 ]

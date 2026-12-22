@@ -9,7 +9,7 @@
   "attackRoll": 45000,
   "_byLeague": "Trailblazer Reloaded's own numbers (Wiki, Trailblazer_Reloaded_League/Relics, Guardian).",
   "byLeague": { "4": { "attackTicks": 5, "minHit": 6, "maxHit": 15 } },
-  "_styleAgainst": "The stance taken against these whatever their defences (Wiki, Trailblazer Reloaded League, 29 November 2023: at Kree'arra the Guardian attacks with Magic rather than Ranged).",
+  "_styleAgainst": "The stance taken against these whatever their defences (Wiki, Trailblazer Reloaded League, 29 November 2023: at Kree'arra the Guardian attacks with Magic rather than Ranged; Grid Master the same, rsprox 234/801).",
   "styleAgainst": { "Kree'arra": "magic" },
   "resummonTicks": 2,
   "areaRadius": 1,

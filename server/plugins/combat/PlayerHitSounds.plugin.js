@@ -23,8 +23,8 @@ const HIT_SOUNDS_ATTRIBUTE = "hit-sounds:type";
 const TYPE_A = 0;
 const TYPE_B = 1;
 let core;
-/** Player to the tick of the last impact sound they heard. */
-const lastImpact = new WeakMap();
+/** Player to the impact sound due on a tick: { tick, sound, played }. */
+const impacts = new WeakMap();
 
 /** The player's hit sounds type: their choice, else their body type's. */
 function hitSoundsType(player) {
@@ -57,15 +57,16 @@ function playHurtSound(listener, hurtIds) {
   playOneOf(listener, hurtIds, HURT_DELAY);
 }
 
-function playHurtSoundForListeners(attacker, target, hurtIds) {
-  forEachListener(attacker, target, (listener) => playHurtSound(listener, hurtIds));
+function playHurtSoundForListeners(attacker, target, hurtIds, except) {
+  forEachListener(attacker, target, (listener) => { if (listener !== except) playHurtSound(listener, hurtIds); });
 }
 
 /** One 0 landing on a player: a block sound for them, and one for the player who dealt it. */
-function playBlockSound(attacker, target) {
+function playBlockSound(attacker, target, except) {
   const ids = blockSoundIdsFor(core, target);
-  forEachListener(attacker, target, (listener) =>
-    playOneOf(listener, ids, listener === target ? BLOCK_DELAY.target : BLOCK_DELAY.attacker));
+  forEachListener(attacker, target, (listener) => {
+    if (listener !== except) playOneOf(listener, ids, listener === target ? BLOCK_DELAY.target : BLOCK_DELAY.attacker);
+  });
 }
 
 /**
@@ -79,13 +80,22 @@ function impactSoundOf(attacker, hit) {
 }
 
 /**
- * Live plays one impact sound a tick: of two rocks landing together, one makes 860 and the other the usual block sound or
- * hurt voice (rsprox 243/970784 tick 7415; docs/block-sounds.md). True for the tick's first.
+ * Live plays one impact sound a tick, in place of the sound of the first splat that lands, whoever dealt that one; the
+ * tick's other splats keep theirs. A mage's 0 landing before a spine's 11 is silent, and the 11 has its hurt voice
+ * (rsprox 227/00083 tick 5940; docs/block-sounds.md). A tick's hits all resolve before their splats land, so an impact
+ * noted here is known by the first of them.
  */
-function claimImpact(player) {
+function noteImpact(player, sound) {
   const tick = core.World.getProcessCycle();
-  if (lastImpact.get(player) === tick) return false;
-  lastImpact.set(player, tick);
+  if (impacts.get(player)?.tick !== tick) impacts.set(player, { tick, sound, played: false });
+}
+
+/** Plays this tick's impact sound if one is due. True when it took the place of the landing splat's own sound. */
+function playImpact(player) {
+  const impact = impacts.get(player);
+  if (!impact || impact.played || impact.tick !== core.World.getProcessCycle()) return false;
+  impact.played = true;
+  if (player.isRegistered()) core.Sounds.sendSound(player, new core.Sound(impact.sound, 1, 0, 1));
   return true;
 }
 
@@ -145,16 +155,16 @@ function playResolvedHitSound({ attacker, target, hit }) {
     if (part.isReflected() || (mask !== core.HitMask.RED && mask !== core.HitMask.BLUE)) continue;
     // Live plays one block sound for each 0 shown, also beside damage in the same hit, and none without a splat.
     const zero = part.getDamage() <= 0;
+    if (impact !== undefined && index === 0) noteImpact(player, impact);
     part.onApplied(taken => {
-      if (impact !== undefined && index === 0 && claimImpact(player)) {
-        if (player.isRegistered()) core.Sounds.sendSound(player, new core.Sound(impact, 1, 0, 1));
-        return;
-      }
+      if (impact !== undefined && index === 0) noteImpact(player, impact); // a hit held past the tick it resolved on
+      // The player who dealt this splat still hears it; only the struck player has the impact instead.
+      const except = playImpact(player) ? player : undefined;
       if (player.getNpcTransformationId() >= 0) return;
-      if (zero) return playBlockSound(attacker, player);
+      if (zero) return playBlockSound(attacker, player, except);
       if (!(taken > 0)) return;
       const hurtIds = hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1;
-      playHurtSoundForListeners(attacker, player, hurtIds);
+      playHurtSoundForListeners(attacker, player, hurtIds, except);
     });
   }
 }

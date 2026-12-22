@@ -162,6 +162,30 @@ test("two rocks landing together: one makes the impact sound, the other the ordi
   assert.deepEqual(landTogether(0), [synth(860)], "the next tick's rock has its sound again");
 });
 
+test("an ordinary hit landing first beside a rock: the impact replaces the first splat's sound, whoever dealt it (rsprox 227/00083 tick 5940)", (t) => {
+  const f = fight(t, { npcAttacker: 5825 });
+  f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
+  const rock = core.CombatFactory.getMethod(f.source);
+  const melee = { type: () => core.CombatType.MELEE, accuracyDefenceType: () => undefined };
+  const queue = f.target.p.getCombat().getHitQueue();
+  const landTogether = (...hits) => {
+    [f.attacker, f.target].forEach((a) => a.clear());
+    for (const [source, method, damage] of hits) {
+      queue.addPendingHit(new core.PendingHit(source, f.target.p, method, {
+        damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false }), core.World.processCycle + 1);
+    }
+    core.World.processCycle++;
+    queue.process(core.World.processCycle);
+    return f.target.sounds();
+  };
+  const block = synth(2746, 20), hurt = synth(518, 20);
+  assert.deepEqual(landTogether([f.source, melee, 0], [f.source, rock, 3]), [synth(860), hurt]);
+  assert.deepEqual(landTogether([f.source, melee, 3], [f.source, rock, 0]), [synth(860), block]);
+  assert.deepEqual(landTogether([f.source, rock, 3], [f.source, melee, 0]), [synth(860), block]);
+  assert.deepEqual(landTogether([f.attacker.p, melee, 0], [f.source, rock, 3]), [synth(860), hurt]);
+  assert.deepEqual(f.attacker.sounds(), [synth(2746)], "a player who dealt the first splat still hears it");
+});
+
 test("the Whisperer's ranged and magic attacks: her impact sound alone", (t) => {
   const Common = require("../plugins/bosses/whisperer/Common.Whisperer");
   const { Fight } = require("../plugins/bosses/whisperer/Fight.Whisperer");

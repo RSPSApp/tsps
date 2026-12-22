@@ -17,8 +17,9 @@ A 0 on a player makes a sound, and live picks it by what the struck player wears
 ## Attacks with an impact sound of their own
 
 Some npc attacks land with their own sound, and then the struck player hears neither a block sound nor a hurt voice for that hit.
-Live plays **one a tick**: when two land together, one makes its sound and the other the usual block sound or hurt voice
-(two rocks: 243/970784 tick 7415; two spines: 227/00551 tick 4803; two snails' acid: 227/910356 tick 748).
+Live plays **one a tick**, in place of the sound of the first hit that lands, whoever dealt it; the tick's other hits keep their
+usual block sound or hurt voice (two rocks: 243/970784 tick 7415; two spines: 227/00551 tick 4803; two snails' acid: 227/910356
+tick 748). So a mage's 0 landing just before a spine's 11 makes no block sound, and the 11 has its hurt voice (227/00083 tick 5940).
 
 | Attack | Sound | Recorded | Ours |
 | --- | --- | --- | --- |

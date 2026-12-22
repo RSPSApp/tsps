@@ -4,9 +4,11 @@
  *   KillingHit.finishers(api, accepts)  a WeakMap of npc -> the player whose attack killed it, for the
  *                                       attacks `accepts({ player, target, hit })` takes when they are made
  *   KillingHit.whileHeld(npc)           whether it was held in place when it died ("whilst he is immobilised")
+ *   KillingHit.isSpecial(hit, id)       whether the hit is that special attack's. Read off the hit, not the
+ *                                       player: a cannonball can land while they have the special ready
  */
 
-/** npc -> { tick, source, godsword }: the last freeze or bind that took hold on it. */
+/** npc -> { tick, source, godsword }: the last freeze or bind that took hold on it, and a WeakRef to whoever cast it. */
 const holds = new WeakMap();
 /** NPCs that were held in place when their killing hit landed. */
 const heldAtDeath = new WeakSet();
@@ -15,20 +17,25 @@ let core;
 
 const tick = () => core.World.getProcessCycle();
 
+function isSpecial(hit, id) {
+  const special = core.CombatSpecial.getById(id);
+  return Boolean(special) && hit?.getCombatMethod?.() === special.getCombatMethod();
+}
+
 /** Anything that freezes or binds: ice spells, Bind and its like, grasps, a weapon's effect. */
 function frozen({ target, source }) {
-  if (target?.isNpc?.()) holds.set(target, { tick: tick(), source, godsword: false });
+  if (target?.isNpc?.()) holds.set(target, { tick: tick(), source: source ? new WeakRef(source) : null, godsword: false });
 }
 
 /**
  * Wiki, Sleeping Giant: "The Zamorak godsword's special attack cannot be used to complete this task." Ours:
- * the same for Rex, whose page lists curse, grasp and ice spells and no godsword.
+ * the same for Rex, whose page lists curse, grasp and ice spells and no godsword. Any other freeze counts
+ * for both, the abyssal tentacle's special too: the task only says "immobilised".
  */
 function godswordFroze({ attacker, target, hit }) {
   const hold = holds.get(target);
-  if (!hold || hold.source !== attacker || hold.tick !== tick()) return;
-  const godsword = core.CombatSpecial.getById("zamorak_godsword");
-  if (godsword && hit?.getCombatMethod?.() === godsword.getCombatMethod()) hold.godsword = true;
+  if (!hold || hold.source?.deref() !== attacker || hold.tick !== tick()) return;
+  if (isSpecial(hit, "zamorak_godsword")) hold.godsword = true;
 }
 
 function damageApplied({ target }) {
@@ -56,4 +63,4 @@ module.exports = function attachKillingHit(api) {
   api.onCustomEvent("combat:damage-applied", damageApplied);
 };
 
-Object.assign(module.exports, { finishers, whileHeld: (npc) => heldAtDeath.has(npc) });
+Object.assign(module.exports, { finishers, isSpecial, whileHeld: (npc) => heldAtDeath.has(npc) });

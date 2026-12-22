@@ -9,10 +9,9 @@ const KillingHit = require("../KillingHit.CombatAchievements");
 const Spoiled = require("../Spoiled.CombatAchievements");
 
 const BEAST = "Corporeal Beast";
-const isHalberdSpecial = ({ player }) => player.isSpecialActivated() && player.getCombatSpecial()?.getId() === "dragon_halberd";
 
 module.exports = function attachCorporealBeastTasks(api, Fights) {
-  const halberdKills = KillingHit.finishers(api, isHalberdSpecial);
+  const halberdKills = KillingHit.finishers(api, ({ hit }) => KillingHit.isSpecial(hit, "dragon_halberd"));
   api.onCustomEvent("corporeal-beast:core-fed-or-killed", ({ npc }) => Spoiled.spoil(npc));
   Fights.onKill(BEAST, {
     "Hot on Your Feet": (fight) => !Spoiled.isSpoiled(fight.npc),

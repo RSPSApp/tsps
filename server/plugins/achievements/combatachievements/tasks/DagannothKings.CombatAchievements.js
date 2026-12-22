@@ -62,7 +62,7 @@ function underAttackBy(player, name) {
 /** A player's attack. A chain's hits are queued in the order the axe strikes, all on the tick it is thrown. */
 function playerAttacked({ player, target, hit }) {
   const now = tick();
-  const chainhit = player.isSpecialActivated() && player.getCombatSpecial()?.getId() === "rune_thrownaxe";
+  const chainhit = KillingHit.isSpecial(hit, "rune_thrownaxe");
   let attack = latestAttack.get(player);
   if (!chainhit || !attack?.chainhit || attack.tick !== now) {
     attack = { tick: now, chainhit, struck: null, killed: null };

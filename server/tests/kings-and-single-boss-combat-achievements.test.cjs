@@ -246,12 +246,13 @@ function freeze(player, npc, name = "ICE_BARRAGE") {
   player.getCombat().reset();
 }
 
-/** Zamorak godsword specials until one holds it, the monster kept unhurt. */
+/** Zamorak godsword specials until one holds it, the monster kept unhurt and its Defence at 0. */
 function iceCleave(player, npc) {
   wield(player, Items.ZAMORAK_GODSWORD);
   until(() => {
     if (held(npc)) return true;
     npc.setHitpoints(npc.getMaxHitpoints());
+    npc.setDefenceLevel(0);
     special(player);
     if (player.getCombat().getTarget() !== npc) player.getCombat().attack(npc);
     return false;
@@ -582,6 +583,44 @@ test("Shayzien Protector: a temple shaman whose spawns hurt the player, but not 
     assert.equal(done(player, "Shayzien Protector"), false, name);
     World.getPlayers().remove(player);
   }
+});
+
+test("Shayzien Protector: acid still in the air as the shaman's killing hit lands doesn't count", (t) => {
+  const roll = core.Misc.randomInclusive;
+  t.mock.method(core.Misc, "randomInclusive", (low, high) => (low === 0 && (high === 6 || high === 7) ? SHAMAN_ATTACK.ACID : roll.call(core.Misc, low, high)));
+  const player = login(t, [1290, 10094, 0]);
+  let npc;
+  until(() => { npc = npcAt(TEMPLE_SHAMAN, 1292, 10096); return npc; }, "a shaman", 120, player);
+  for (const other of World.getNpcs()) if (other?.getId?.() === TEMPLE_SHAMAN) pause(other);
+  stepBeside(player, npc);
+  wield(player, Items.ABYSSAL_WHIP);
+  tick(1, player);
+  until(() => {
+    npc.setDefenceLevel(0);
+    npc.setHitpoints(npc.getMaxHitpoints());
+    if (player.getCombat().getTarget() !== npc) player.getCombat().attack(npc);
+    npc.getCombat().attack(player);
+    npc.getCombat().setAttackDelay(0);
+    until(() => npc.getCombat().getAttackDelay() > 0, "acid", 20, player);
+    pause(npc);
+    // It is in the air for three ticks: the whip's next blow, or else it is kept off the player for another try.
+    npc.setHitpoints(1);
+    player.getCombat().setAttackDelay(0);
+    tick(1, player);
+    if (npc.getHitpoints() <= 0) return true;
+    player.getCombat().reset();
+    npc.setHitpoints(npc.getMaxHitpoints());
+    const beside = player.getLocation().clone();
+    player.moveTo(new core.Location(1290, 10106, 0));
+    tick(6, player);
+    assert.equal(player.hurtBy.length, 0, "the acid missed");
+    player.moveTo(beside);
+    return false;
+  }, "a killing hit before the acid lands", 20, player);
+  assert.equal(player.hurtBy.length, 0);
+  gone(npc, player);
+  assert.ok(player.hurtBy.includes(npc), "burnt while it was dying");
+  assert.equal(done(player, "Shayzien Protector"), true);
 });
 
 test("Shayzien Protector: not from a shaman outside the temple", (t) => {

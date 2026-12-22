@@ -317,7 +317,8 @@ as live does. It is a client rendering fix of its own.
 captured firing in 89).
 - "Toppling the Diarchy" (Elite): Rex + one other same tick (already implemented).
 - "Death to the Seer/Archer/Warrior King" (Elite): kill while under attack by the
-other two (follow-ups, not implemented here).
+other two; "A Frozen King" (Medium) and "From One King to Another" (Elite). All of the
+fight tasks are in `combatachievements/tasks/DagannothKings.CombatAchievements.js`.
 
 ## Not built
 

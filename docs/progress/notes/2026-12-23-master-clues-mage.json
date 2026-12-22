@@ -1,0 +1,8 @@
+{
+  "item": "Clues, achievements & collections/Master clues",
+  "note": "2026-12-23, branch fix/master-clues-mage-rsprox-parity: The Brassican Mage of master digs follows normal-world recordings (rsprox 1034 ticks 3662-3744 and 3764-3816, 3929 ticks 1111-1142 and 1153-1182, 3931): it calls out one of three recorded lines, comes with no smoke puff and no hint arrow, and throws cabbages every 3 ticks with the recorded projectile, sound, block and hit timing, the first one the tick after it appears (live throws on that tick in five of seven summons, by no known rule). It appears up to 5 tiles away, leaves the tick after the player is 15 tiles from the dig (recorded: there at 14, gone after 16; 15, measured from the dug tile, is our choice) and is summoned again by the next dig. Protection prayers do not work on it (Wiki \"Brassican Mage\"; no public recording shows one used). Verified by server/tests/master-clue-mage.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Mage.TreasureTrails.js",
+    "server/tests/master-clue-mage.test.cjs"
+  ]
+}

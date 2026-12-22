@@ -306,6 +306,25 @@ assumption.
 - **Three Ancient Wizards** (master digs, Wiki "Ancient Wizard": "a three-on-one fight"): the fight
   code summons every NPC the cache's encounter lists. The dig gives the clue only once all of them
   are dead, and leaving dismisses all three.
+- **The Brassican Mage** (master digs, `Mage.TreasureTrails.js`; rsprox 1034 ticks 3662-3744 and
+  3764-3816, 3929 ticks 1111-1142 and 1153-1182, 3931): it calls out "Vegetate!", "Grow up or leave."
+  or "Rest in cabbage!" as it appears, with no smoke puff and no hint arrow. It throws a cabbage every
+  3 ticks from up to 10 tiles; the hitsplat shows 1 to 3 ticks later, with the cabbage's landing.
+  - **Where:** a random free tile up to 5 away in the player's sight (recorded: 5, 5, 2, 1, 2, 1 and 3
+    tiles). That each tile is as likely is ours.
+  - **First throw:** the tick after it appears (1034 tick 3765, 3929 tick 1154). In the five other recorded
+    summons live throws on the tick it appears; no rule for that is known, so ours does not.
+  - **Protection prayers** do not work on it (rests on Wiki "Brassican Mage": "They attack with Typeless
+    Magic and as such it cannot be nullified by protection prayers.", and `monsters-complete.json`; no
+    public recording shows one used).
+  - **Leaving:** it goes the tick after the player is 15 tiles from where they dug, or on another floor.
+    Recorded: still there at 14 (1034 tick 3742, 3929 tick 1140), gone after 16 (1034 tick 3744, 3929
+    tick 1142). The exact live rule is unknown (no public recording shows distance 15 from the dug tile,
+    dug tile vs clue target, or a floor change); 15 tiles from the dug tile and leaving on another floor
+    are our choices. It still makes a throw due on that tick (1034 tick 3744). A cabbage in the air still
+    lands on a player who walked off, not on one who teleported (that part is ours).
+  - **Digging again** summons another once it has left (1034 tick 3764, 3929 tick 1153), or once a living
+    mage has lost its target (ours).
 - **Falo the Bard** (master, `Falo.TreasureTrails.js`, Wiki and Transcript:Falo the Bard):
   - **The song:** "Falo the bard wants to see you." sends the player to him. He sings one of his
     songs (`cluehelper_clue_falobard`), kept with the clue, so he sings the same one until it is

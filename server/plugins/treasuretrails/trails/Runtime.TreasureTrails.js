@@ -6,6 +6,7 @@ const Dialogue = require("./Dialogue.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
+const Mage = require("./Mage.TreasureTrails");
 const Tiers = require("./Tiers.TreasureTrails");
 const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
@@ -774,7 +775,7 @@ function dig(event) {
   playDig(core, player);
   // Wiki coordinates guide: the dig summons the step's wizard, who must be beaten before digging again.
   if (trail.step.encounter && trail.state.defeated !== true) {
-    if (!liveEncounter(player, trail)) summon(player, trail);
+    if (!encounterOn(player, trail)) summon(player, trail);
     return;
   }
   advance(player, trail, Math.random, { clue: trail.tier.digClueMessage });
@@ -785,6 +786,12 @@ const alive = npc => (typeof npc.isRegistered !== "function" || npc.isRegistered
 function liveEncounter(player, trail) {
   const active = encounters.get(player);
   return active && active.token === trail.state.token && active.npcs.some(alive) ? active : null;
+}
+
+/** A fight a new dig leaves alone: alive, and for a Brassican Mage still after the player (ours). */
+function encounterOn(player, trail) {
+  const active = liveEncounter(player, trail);
+  return active && (!active.mage || active.npcs.some(npc => alive(npc) && Mage.fights(npc, player))) ? active : null;
 }
 
 function freeTiles(player) {
@@ -804,27 +811,35 @@ function freeTile(player) {
  */
 function summon(player, trail) {
   dismissEncounter(player);
-  const spots = freeTiles(player);
+  // A Brassican Mage appears further off, without the wizards' puff and arrow, and leaves by itself (Mage.TreasureTrails.js).
+  const mage = trail.step.encounter.npcIds.every(Mage.isMage);
+  const away = mage ? Mage.spawnTile(player, api.getRegionManager()) : null;
+  const spots = away ? [away] : freeTiles(player);
   if (!spots.length) return null;
   const npcs = trail.step.encounter.npcIds.map((id, index) => {
     const spot = spots[index % spots.length];
     const npc = api.spawnNpc({ id, x: spot.getX(), y: spot.getY(), z: spot.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
     // Wiki and recordings: each calls out its line as it appears.
     if (npc) {
-      Wizards.shout(npc, id);
-      Wizards.closeIn(npc, id);
-      appear(player, spot, trail.step.family !== "emote");
+      if (mage) Mage.shout(npc);
+      else {
+        Wizards.shout(npc, id);
+        Wizards.closeIn(npc, id);
+        appear(player, spot, trail.step.family !== "emote");
+      }
     }
     return npc;
   }).filter(Boolean);
   if (!npcs.length) return null;
-  const hinted = trail.step.family !== "emote";
+  const hinted = trail.step.family !== "emote" && !mage;
   sendClueHelperNpc(player, npcs[0]);
   if (hinted) {
     sendVarbit(player, HINT_ARROW_VARBIT, HINT_ARROW_NPC);
     player.getPacketSender().clearHintArrow().sendEntityHint(npcs[0]);
   }
-  encounters.set(player, { npcs, token: trail.state.token, hinted });
+  const active = { npcs, token: trail.state.token, hinted, mage };
+  encounters.set(player, active);
+  if (mage) Mage.follow(npcs[0], player, () => encounters.get(player) === active && npcs.some(alive), () => dismissEncounter(player));
   for (const npc of npcs) {
     encounterOwners.set(npc, player);
     npc.getCombat?.().attack(player);
@@ -851,6 +866,8 @@ function sendVarbit(player, name, value) {
 
 /** The fight is over: the arrow varbit and the clue-helper NPC varp go back as on the death tick. */
 function resetEncounterVars(player, active, clearNpc = true) {
+  // A dead or departed Brassican Mage stays in the varp until the next trail NPC (rsprox 1034 ticks 3744-3764, 3931 ticks 3947-4092).
+  if (active.mage) return;
   if (active.hinted) sendVarbit(player, HINT_ARROW_VARBIT, 0);
   if (clearNpc) sendVarp(player, CLUEHELPER_NPC_VARP, -1);
 }
@@ -1041,5 +1058,5 @@ module.exports = function attachTreasureTrails(pluginApi) {
 };
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
-  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
+  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
   songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

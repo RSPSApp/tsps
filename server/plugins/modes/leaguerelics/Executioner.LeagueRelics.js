@@ -57,11 +57,17 @@ function reach(event) {
   if (Number.isInteger(tiles)) event.distance = Math.min(MAX_REACH, event.distance + tiles - effect.attackDistance);
 }
 
+/** Wiki: "This perk will also work inside The Gauntlet." */
+function gauntletKit({ player, carried }) {
+  if (active(player)) Common.keepInGauntlet(player, carried, (item) => axeIds().has(item.id));
+}
+
 module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.executioner;
   api.registerWeaponProfile({ itemIds: [...axeIds()], attackDistance: effect.attackDistance, longRangeFightType: core.FightType[effect.longRangeFightType] });
   api.registerRangedAmmoHandler(ammo);
   api.onCombatHitDamage(execute);
+  api.onCustomEvent("gauntlet:starting-kit", gauntletKit);
   api.onCombatAttackDistance(reach);
 };

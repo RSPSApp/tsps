@@ -292,7 +292,10 @@ function donateBond(event) {
     player.sendMessage(`${target.getDisplayName()} does not have enough inventory space.`);
     return;
   }
-  player.getInventory().deleteNumber(TRADEABLE_BOND, 1).refreshItems();
+  const inventory = player.getInventory();
+  const held = inventory.getAmount(TRADEABLE_BOND);
+  inventory.deleteNumber(TRADEABLE_BOND, 1).refreshItems();
+  if (inventory.getAmount(TRADEABLE_BOND) !== held - 1) return;
   target.getInventory().adds(UNTRADEABLE_BOND, 1);
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "bond-transfer" });
   pluginApi.emitCustomEvent("persistence:save", { player: target, reason: "bond-transfer" });

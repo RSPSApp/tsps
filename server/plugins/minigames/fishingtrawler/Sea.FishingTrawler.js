@@ -211,6 +211,11 @@ function recoverOnLogin({ player }) {
   }
 }
 
+/** "avas-device:drop": an Ava's device can't leave its find in the wreck (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (Shared.inBounds(Shared.DATA.wreck.bounds, request.player.getLocation())) request.refused = true;
+}
+
 function attachSea(api) {
   Shared.bind(api);
   sea.boatArea = createBoatArea();
@@ -219,6 +224,7 @@ function attachSea(api) {
   api.registerArea(sea.wreckArea);
   api.persistAttribute(Shared.AT_SEA_ATTRIBUTE, false);
   api.onObjectInteraction("Barrel", { "Climb-on": climbBarrel });
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(recoverOnLogin);
 }
 

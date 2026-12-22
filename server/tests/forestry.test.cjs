@@ -1006,3 +1006,14 @@ test('bark is asked as minigame:points: unanswered it is the amount rolled, an a
   assert.deepEqual(asked, [{ player: p, minigame: 'forestry', points: 4 }, { player: p, minigame: 'forestry', points: 4 }]);
   assert.match(p.messages.at(-1), /\b12 Anima-infused bark/);
 });
+
+test('content may make events likelier: a third of the chopping brings one (a league\'s 3x)', (t) => {
+  const emit = Common.api.emitCustomEvent;
+  t.mock.method(Common.api, 'emitCustomEvent', (name, payload) => { if (name === 'forestry:event-odds') payload.multiplier *= 3; else emit(name, payload); });
+  const p = fakePlayer();
+  chop(p, tree(), 30);
+  Spawns.quiet.length = 0;
+  Spawns.choppers.get(p).needed = 90;
+  log(p);
+  assert.equal(Spawns.active.size, 1);
+});

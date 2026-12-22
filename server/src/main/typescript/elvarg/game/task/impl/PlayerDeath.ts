@@ -46,9 +46,32 @@ export class PlayerDeathTask extends Task {
         this.message = message;
         const entries = this.player.getCombat().getRecentDamagerEntries();
         (this.player as any).__recentDeathDamagerEntries = entries;
+        // For loot keys (LootKeys.plugin.js), as the killing blow lands: whose attack landed last, and how many ticks
+        // ago each damager's last attack landed.
+        const combat = this.player.getCombat();
+        (this.player as any).__recentDeathFight = {
+            finisher: combat.getLastAttacker?.() ?? null,
+            sinceAttack: new Map(entries.map((entry) => [entry.player, combat.ticksSinceAttackBy?.(entry.player)])),
+        };
         this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
     }
+
+    /**
+     * Items the player owns that a full inventory has no room for: what was in an open window as the death began
+     * (`window-items:hold`, kept by Player.keepForNextLogin). The same rows are always the same items.
+     */
+    private static besideInventory(player: Player): Item[] {
+        const rows = player.getAttribute?.(Player.WINDOW_ITEMS_ATTRIBUTE);
+        if (!Array.isArray(rows)) return [];
+        return rows.map((row) => {
+            let item = PlayerDeathTask.besideItems.get(row);
+            if (!item) PlayerDeathTask.besideItems.set(row, item = new Item(row.id, row.amount, row.meta ?? null));
+            return item;
+        });
+    }
+
+    private static readonly besideItems = new WeakMap<object, Item>();
 
     /** The killer and everyone else who fought them: loot, kill rewards and counts come as the death ends. */
     public owes(player: Player): boolean {
@@ -87,7 +110,8 @@ export class PlayerDeathTask extends Task {
                         ItemOnGroundManager.registerLocation(
                             this.killer ? this.killer : this.player,
                             new Item(ItemIdentifiers.BONES),
-                            deathPosition
+                            deathPosition,
+                            PlayerDeathTask.dropArea({ player: this.player })
                         );
                     }
                     // Moved drops lie in the open world, not in the area the player died in.
@@ -122,6 +146,7 @@ export class PlayerDeathTask extends Task {
                     // post-death cleanup even when no killer is present.
                     PluginManager.emitPlayerDefeated(this.killer ?? null, this.player);
                     (this.player as any).__recentDeathDamagerEntries = null;
+                    (this.player as any).__recentDeathFight = null;
 
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "death");
                     const handledDeath = PluginManager.emitPlayerDeath({
@@ -149,6 +174,8 @@ export class PlayerDeathTask extends Task {
                         }
                     }
                     this.respawnDone = true;
+                    // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
+                    PluginManager.emitCustomEvent("window-items:return", { player: this.player });
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
 
                     // Stop the event..
@@ -170,6 +197,9 @@ export class PlayerDeathTask extends Task {
 
                     // Mark us as untargetable..
                     this.player.setUntargetable(true);
+
+                    // What is in an open window or on offer in a trade is the player's as the rest is.
+                    PluginManager.emitCustomEvent("window-items:hold", { player: this.player });
 
                     // Close all open interfaces..
                     this.player.getPacketSender().sendInterfaceRemoval();
@@ -196,6 +226,7 @@ export class PlayerDeathTask extends Task {
                 console.error(error);
             }
             if (!failed.handled && !this.respawnDone) this.player.moveTo(GameConstants.DEFAULT_LOCATION);
+            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
         }
     }
 
@@ -206,6 +237,7 @@ export class PlayerDeathTask extends Task {
      */
     public static dropItems(player: Player, killer: Player | null | undefined, position: Location,
         dropArea?: PrivateArea | null): Item[] {
+        const beside = PlayerDeathTask.besideInventory(player);
         // `player-death:treat-as-pvm` { player, killer, pvm }: a world mode may have a player's death count as a PvM one
         // (a league's Wilderness), so every item rule below (kept items, components, Ironman loot, broken items, the
         // grave) takes the PvM branch.
@@ -218,7 +250,7 @@ export class PlayerDeathTask extends Task {
             PlayerDeathTask.protectsCosmetics(player, killer));
         const itemsToKeep: Item[] = Array.isArray(kept) ? kept : [];
         const playerItems = PlayerDeathTask.splitIntoComponents(player, killer, itemsToKeep,
-            player.getInventory().getValidItems().concat(player.getEquipment().getValidItems()));
+            player.getInventory().getValidItems().concat(player.getEquipment().getValidItems(), beside));
         const droppedItems: Item[] = [];
         const lostUntradeables: Item[] = [];
         const extras: Item[] = [];
@@ -237,6 +269,7 @@ export class PlayerDeathTask extends Task {
                 item,
                 kept: itemsToKeep.includes(item),
                 location: position,
+                area: PlayerDeathTask.dropArea({ player, area: dropArea }),
                 shouldDropItems: !PlayerDeathTask.keepsEverything(player),
                 dropEligible,
                 suppressDefaultDrop: false,
@@ -312,7 +345,9 @@ export class PlayerDeathTask extends Task {
             // deathpile); the options are generic so the mode plugin owns the policy.
             const options: { despawnDelay?: number } = {};
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
-            const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, floor.area, {
+            // In the area the player died in, not in an instance the killer has gone into since.
+            const area = PlayerDeathTask.dropArea({ player, area: floor.area });
+            const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, area, {
                 despawnDelay: options.despawnDelay,
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
@@ -327,6 +362,7 @@ export class PlayerDeathTask extends Task {
 
         // Reset items
         player.getInventory().resetItems().refreshItems();
+        if (beside.length > 0) player.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, null);
         if (PlayerDeathTask.keepsEverything(player)) PlayerDeathTask.leaveWornOn(player, itemsToKeep);
         else player.getEquipment().resetItems().refreshItems();
         return itemsToKeep;
@@ -370,6 +406,25 @@ export class PlayerDeathTask extends Task {
     }
 
     /**
+     * The area a death's drops lie in: the one the victim died in (null: the open world), never one the killer has gone
+     * into since. `area` when the death says so itself: drops it moved lie in the open world. Ask before the respawn.
+     */
+    public static dropArea(death: { player: Player; area?: PrivateArea | null }): PrivateArea | null {
+        return death.area !== undefined ? death.area : death.player.getPrivateArea?.() ?? null;
+    }
+
+    /**
+     * Drops an item of a player's death where they died, for whoever its loot goes to (`lootOwner`). `death` is a death
+     * hook's event, or just { player, killer }: a plugin with death loot of its own (repair coins, ether, fees) drops it here.
+     */
+    public static dropLoot(death: { player: Player; killer?: Player | null; location?: Location; area?: PrivateArea | null },
+        item: Item, options: { goesGlobal?: boolean } = {}): void {
+        const at = death.location ?? death.player.getLocation();
+        ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at,
+            PlayerDeathTask.dropArea(death), options);
+    }
+
+    /**
      * Where a death at `position` leaves what it drops on the floor. `player-death:floor-location`
      * { player, location, tile }: a plugin may put a PvM death's on another tile of the open world (outside an
      * instance that goes with the player). Drops already moved (`area` given) stay put.
@@ -409,6 +464,7 @@ export class PlayerDeathTask extends Task {
      * its dead until the whole party falls takes their items then (The Fractured Archive).
      */
     public static loseItemsAsDeath(player: Player, position: Location): void {
+        PluginManager.emitCustomEvent("window-items:hold", { player });
         PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, null, position));
         GameConstants.PLAYER_PERSISTENCE.requestSave(player, "death");
     }
@@ -510,8 +566,9 @@ export class PlayerDeathTask extends Task {
      * The items a death lets the player keep: the three most valuable (four with Protect Item, none
      * skulled). The Items Kept on Death interface passes the count its own toggles give.
      */
-    public static getItemsToKeep(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false): Item[] {
-        const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics);
+    public static getItemsToKeep(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
+        beside: Item[] = PlayerDeathTask.besideInventory(player)): Item[] {
+        const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics, beside);
         return [...ranked, ...always, ...cosmetic];
     }
 
@@ -519,13 +576,15 @@ export class PlayerDeathTask extends Task {
      * The kept items by why they are kept: `ranked` the most valuable up to the count, `always`
      * those a plugin keeps beyond it, and `cosmetic` the ornamented items `cosmetics` protects that
      * were not valuable enough for a ranked slot. An ornamented item valuable enough takes its slot
-     * as any other does (Wiki: Items Kept on Death).
+     * as any other does (Wiki: Items Kept on Death). `beside`: more of the player's items than they carry and wear (what
+     * was in an open window and has no room in the inventory), which count the same.
      */
-    public static getKeptItems(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false):
+    public static getKeptItems(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
+        beside: Item[] = PlayerDeathTask.besideInventory(player)):
         { ranked: Item[]; always: Item[]; cosmetic: Item[] } {
         const items: Item[] = [];
         const alwaysKept: Item[] = [];
-        for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems()]) {
+        for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...beside]) {
             // Untradeable items compete for the kept slots too, by value (Wiki: Items Kept on
             // Death). Preset items are always lost, so they never take one.
             if (

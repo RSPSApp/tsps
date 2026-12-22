@@ -70,6 +70,7 @@ function dropLoot({ killer, npc, npcId }) {
   // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.
   if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
     Revenants.api.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
+    Revenants.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops }); // the global table and emblem
     Revenants.api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
   }
   if (drops.length > 0) {

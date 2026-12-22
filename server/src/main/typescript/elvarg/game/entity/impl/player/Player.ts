@@ -963,6 +963,25 @@ export class Player extends Mobile {
         return this.loggingOut || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
     }
 
+    /** Whether this player's connection is gone, or they asked to leave: they are out of the world now or once nothing holds them. */
+    public isQueuedToLeave(): boolean {
+        return this.loggingOut || World.getRemovePlayerQueue().includes(this);
+    }
+
+    /** Whether their connection is gone and a fight, a death or a kill's rewards still hold them in an instance (or on a boat). */
+    public isHeldInInstance(): boolean {
+        return this.isQueuedToLeave() && this.getPrivateArea() != null && !this.isLeavingWorld();
+    }
+
+    /**
+     * Whether what a closing window has no room for waits for the next login (`keepForNextLogin`) and not on the floor: as
+     * they leave the world, and already while they are held in an instance, whose floor may be gone by then. A dying
+     * player's waits for the death, which counts it with the rest of what they own.
+     */
+    public keepsOverflow(): boolean {
+        return this.isLeavingWorld() || this.isHeldInInstance() || this.isFinishingDeath();
+    }
+
     /**
      * Items of a closing window that the inventory has no room for, as the player leaves: they wait beside it and come back
      * at the next login (OpenWindowItems), which may be somewhere else. An activity being left can still take its own.

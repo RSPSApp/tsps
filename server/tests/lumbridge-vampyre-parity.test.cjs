@@ -100,15 +100,16 @@ test('Cook remembers partial deliveries and does not ask for or consume duplicat
   const h = harness('CooksAssistant'), p = player();
   start(h, p, N.COOK_7, 'quest:cook-s-assistant:start');
   p.items.set(I.EGG, 2);
-  h.line(p, N.COOK_7, "Here's a fresh egg.").after();
+  // Each ingredient leaves the inventory as its line opens (rsprox 227/910181 ticks 2495-2497), so the line's before hook takes it.
+  h.line(p, N.COOK_7, "Here's a fresh egg.").before();
   assert.equal(p.items.get(I.EGG), 1);
   assert.equal(h.line(p, N.COOK_7, "Here's a fresh egg.").skip, true);
   assert.match(h.action(p, N.COOK_7, 'UxCH5X').text, /milk.*flour/);
   assert.ok(!h.action(p, N.COOK_7, 'UxCH5X').text.includes('egg'));
   assert.ok(h.quest.buildJournal(p, h.quest).includes('<str>an egg</str>'));
   p.items.set(I.BUCKET_OF_MILK, 1); p.items.set(I.POT_OF_FLOUR, 1);
-  h.line(p, N.COOK_7, "Here's a bucket of milk.").after();
-  h.line(p, N.COOK_7, "Here's a pot of flour.").after();
+  h.line(p, N.COOK_7, "Here's a bucket of milk.").before();
+  h.line(p, N.COOK_7, "Here's a pot of flour.").before();
   assert.equal(h.hooks.onNpcDialogueCondition[0]({ npcId: N.COOK_7, player: p, text: 'If the player has the ingredients:' }), true,
     'reopening an interrupted final conversation can still finish');
   h.line(p, N.COOK_7, "Maybe, but I won't be holding my breath.").after();

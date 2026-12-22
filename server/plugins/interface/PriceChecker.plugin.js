@@ -4,7 +4,7 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
-const { takeOut, giveBack } = require("./WindowItems");
+const { takeOut, giveBack, holdContents } = require("./WindowItems");
 
 // OpenRune cache names: interface.ge_pricechecker and interface.ge_pricechecker_side.
 const PRICE_CHECKER_INTERFACE_ID = 464;
@@ -250,11 +250,12 @@ function returnItems({ player, interfaceId }) {
   }
   // "price-checker:logout" { player }: an activity they are in takes its own items back first, as at its other exits.
   if (player.isLeavingWorld?.() && priceChecker.getValidItems().length > 0) pluginApi.emitCustomEvent("price-checker:logout", { player });
-  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance or on their boat:
-  // the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
+  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance or on their boat,
+  // nor before it while they are held there without a connection: the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
   // inventory (as a save with the window open keeps it) and comes back at that login, wherever it puts the player.
   const inventory = player.getInventory();
-  const keep = player.isLeavingWorld?.() && (!!player.getPrivateArea?.() || sailing(player));
+  // A dying player's waits for the death to count it.
+  const keep = player.keepsOverflow?.() && (player.isFinishingDeath?.() || !!player.getPrivateArea?.() || sailing(player));
   const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {
@@ -271,6 +272,14 @@ function returnItems({ player, interfaceId }) {
   }
   inventory.refreshItems();
   if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
+}
+
+/**
+ * "window-items:hold" { player }: a raid that failed takes what its raiders own, so the checker's items join the player's
+ * own (WindowItems.hold) and none fall. The window is left for the caller to close.
+ */
+function holdItems({ player }) {
+  if (player.__priceCheckerContainer) holdContents(player, player.__priceCheckerContainer);
 }
 
 /** "persistence:window-items": a save has the checker's items with the player's own. */
@@ -387,6 +396,7 @@ module.exports = {
     api.onCustomEvent("persistence:window-items", savedItems);
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
     api.onCustomEvent("price-checker:close", closeIfOpen);
+    api.onCustomEvent("window-items:hold", holdItems);
     api.onInterfaceActionButton(
       [OPEN_PRICE_CHECKER_BUTTON, PRICE_CHECKER_DEPOSIT_ALL_BUTTON],
       ({ player, buttonId }) => handlePriceCheckerButton(player, buttonId)

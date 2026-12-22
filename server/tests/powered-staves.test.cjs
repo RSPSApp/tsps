@@ -416,10 +416,11 @@ test("custom shops do not sell the revenant weapons that dismantle into ether", 
   }
 });
 
-test("a Wilderness PvP death drops a sceptre's deposit and charges to the killer, protected or not", () => {
+test("a Wilderness PvP death drops a sceptre's deposit and charges to the killer, protected or not", (t) => {
   const { CHARGES_KEY, DEPOSIT_META } = Accursed._test;
   const dropped = [];
-  const stubbed = register(Accursed, { ...core, ItemOnGroundManager: { registerLocation: (owner, item) => dropped.push(item) } });
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => dropped.push(item));
+  const stubbed = register(Accursed, { ...core });
   try {
     for (const kept of [true, false]) {
       dropped.length = 0;

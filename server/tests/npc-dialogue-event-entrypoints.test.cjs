@@ -4330,6 +4330,30 @@ test('Lost Tribe: a save from before the witness was stored gets one at login, a
   }
 });
 
+test('Lost Tribe: the journal names the player\'s own witness, and Bob on a save from before one was stored', t => {
+  const { openJournal } = require('../plugins/quests/QuestRuntime');
+  const journal = (witness) => {
+    const f = lostTribeFixture(t, 2); // told by the witness, the Duke not yet
+    if (witness) f.player.setAttribute(LT_WITNESS, witness);
+    else {
+      assert.equal(Number(f.player.getAttribute(LT_WITNESS)) || 0, 0, 'none stored');
+      PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    }
+    const sent = [];
+    const sender = f.player.getPacketSender(), send = sender.sendString.bind(sender);
+    t.mock.method(sender, 'sendString', (text, id) => { sent.push(String(text)); return send(text, id); });
+    openJournal(f.player, f.quest);
+    return sent.map((text) => text.replace(/<[^>]*>/g, '')).filter((text) => / saw /.test(text) || / saw\.$/.test(text));
+  };
+  // How the Duke's and Sigmund's recorded lines call each of them.
+  for (const [witness, subject, mid] of [[1, 'The cook', 'the cook'], [2, 'Hans', 'Hans'], [3, 'Bob', 'Bob'], [4, 'Father Aereck', 'Father Aereck'], [undefined, 'Bob', 'Bob']]) {
+    assert.deepEqual(journal(witness), [
+      `${subject} saw a goblin-like creature in the cellar`,
+      `I should tell Duke Horacio what ${mid} saw.`,
+    ], `witness ${witness}`);
+  }
+});
+
 test('Lost Tribe witness: Hans tells what he saw as live did, the others answer as themselves (ticks 62-121)', async t => {
   const f = lostTribeFixture(t, 1, [3207, 3232, 0]);
   f.player.setAttribute(LT_WITNESS, LT_HANS);

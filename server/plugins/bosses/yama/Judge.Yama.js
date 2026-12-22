@@ -299,6 +299,21 @@ function judgeHitRoll(roll) {
   roll.forceMaxHit = true;
 }
 
+/** Two protection prayers at once: Missiles always, with Melee or Magic (Wiki). */
+function praysAgainst(fight, type) {
+  const { CombatType } = Common.core;
+  const { prayers } = fight.judge;
+  return type === CombatType.RANGED
+    || (type === CombatType.MELEE && prayers === "meleeRanged")
+    || (type === CombatType.MAGIC && prayers === "rangedMagic");
+}
+
+/** onNpcImmune: a player's hit of a style it prays against is a 0 as it is rolled. */
+function judgeImmune(event) {
+  const fight = event.npc?.__yamaJudge;
+  if (fight?.judge && event.attacker?.isPlayer?.() && praysAgainst(fight, event.combatType)) event.immune = true;
+}
+
 function judgeHitModify({ npc, hit }) {
   const fight = npc?.__yamaJudge;
   if (!fight?.judge) return;
@@ -306,10 +321,7 @@ function judgeHitModify({ npc, hit }) {
   const type = hit?.getCombatType?.();
   if (!hit?.getAttacker?.()?.isPlayer?.()) return;
   const prayers = fight.judge.prayers;
-  const blocked = type === CombatType.RANGED
-    || (type === CombatType.MELEE && prayers === "meleeRanged")
-    || (type === CombatType.MAGIC && prayers === "rangedMagic");
-  if (blocked) {
+  if (praysAgainst(fight, type)) {
     for (const part of hit.getHits()) part.setDamage(0);
     hit.updateTotalDamage?.();
   }
@@ -485,6 +497,7 @@ function attachJudge(api) {
   api.onObjectInteraction("Stone", { Jump: jump });
   api.onObjectRoute(stayToJump);
   api.onCombatHitRoll(judgeHitRoll);
+  api.onNpcImmune(Common.data.judge.npc, judgeImmune);
   api.onNpcHitModify(judgeHitModify);
   api.onCanAttack(surgeCanAttack);
   api.onCombatHitRoll(surgeHitRoll);

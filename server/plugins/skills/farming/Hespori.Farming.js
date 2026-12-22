@@ -47,6 +47,7 @@ const POISON_CHANCE = 1 / 8;
 const EXIT = new core.Location(1230, 3730, 0);
 const ENTRY = new core.Location(1242, 10082, 0);
 const ECHO_LOOT_ATTRIBUTE = "farming:echo-hespori-loot";
+const QUEST_IMMUNE_MESSAGE = "The hespori is currently immune to your attacks.";
 const ECHO_INSIDE_ATTRIBUTE = "farming:echo-hespori-inside";
 const ECHO_FIGHTS = new Map();
 let api = null;
@@ -362,7 +363,27 @@ function hesporiCanAttack(event) {
     const fight = NPC_FIGHTS.get(event.target);
     if (!fight) return;
     if (fight.echo) { echoCanAttack(fight, event); return; }
-    if (fight.player !== event.attacker || VINE_TASKS.get(event.attacker)?.held || (event.target === fight.boss && fight.flowers.some(n => n.getHitpoints() > 0))) event.allow = false;
+    if (fight.player !== event.attacker || VINE_TASKS.get(event.attacker)?.held) event.allow = false;
+}
+/** The flowers keep it from being hurt while any of them lives (the echo has its own rules). */
+function shieldedByFlowers(npc) {
+    const fight = NPC_FIGHTS.get(npc);
+    return !!fight && !fight.echo && npc === fight.boss && fight.flowers.some(n => n.getHitpoints() > 0);
+}
+/**
+ * onNpcImmune: the attack is made, does nothing and pays no damage XP, and the player is told so each time
+ * (rsprox 3282, 910496, 910501 and 910522; 1695 and 101 for the quest's line). A shot already on its way as the
+ * flowers wake lands in full (3282 ticks 233 -> 235 and 246 -> 248).
+ */
+function hesporiImmune(event) {
+    if (!shieldedByFlowers(event.npc)) return;
+    event.immune = true;
+    if (!event.attacker?.isPlayer?.() || event.hit.isStatusDamage?.()) return;
+    event.attacker.getAsPlayer().sendMessage(NPC_FIGHTS.get(event.npc).quest ? QUEST_IMMUNE_MESSAGE : EchoHespori.data.flowers.immuneMessage);
+}
+/** "magic:thrall-attack": the flowers "keep it invulnerable" (Wiki), and a thrall's hit skips the roll. */
+function hesporiThrallAttack(event) {
+    if (event.target?.isNpc?.() && shieldedByFlowers(event.target)) event.cancelled = true;
 }
 /** Only the player can fight it, and only awake flowers can be attacked. */
 function echoCanAttack(fight, event) {
@@ -831,4 +852,4 @@ function attachEcho(pluginApi) {
 
 Object.assign(module.exports, { attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
-Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });
+Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

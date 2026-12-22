@@ -2473,6 +2473,18 @@ function wardenImmune(event) {
   if (room && event.npc === room.moving && room.movingImmune(event.combatType)) event.immune = true;
 }
 
+/**
+ * onNpcImmune in the last fight: the Warden prays against all three styles while the skulls are out, and a siphon
+ * "is immune to ranged and magic damage" (Wiki). A shot in flight as they go out lands a 0 too (rsprox 14 swing
+ * 4105, 0 at 4109), which filterWardenHit settles.
+ */
+function finalImmune(event) {
+  const room = finalRoom(event.npc);
+  if (!room) return;
+  if (event.npc === room.warden) event.immune ||= room.skullAttack;
+  else if (event.npc.__toaSiphon) event.immune ||= event.combatType !== Shared.core().CombatType.MELEE;
+}
+
 function filterWardenDamage(event) {
   const npc = event.npc;
   const first = wardensRoom(npc);
@@ -2580,6 +2592,8 @@ module.exports = function registerWardens(api) {
   const N = Shared.core().NpcIdentifiers;
   api.onNpcImmune([N.ELIDINIS_WARDEN_3, N.ELIDINIS_WARDEN_4, N.ELIDINIS_WARDEN_5,
     N.TUMEKENS_WARDEN_3, N.TUMEKENS_WARDEN_4, N.TUMEKENS_WARDEN_5], wardenImmune);
+  api.onNpcImmune([N.ELIDINIS_WARDEN_7, N.ELIDINIS_WARDEN_8, N.TUMEKENS_WARDEN_7, N.TUMEKENS_WARDEN_8,
+    N.COL_00FFFF_ENERGY_SIPHON_COL], finalImmune);
   api.onNpcHitModify(filterWardenDamage);
   api.onCombatHitRoll(wardenHitRolls);
   api.onNpcBeforeDeath(wardenDowned);

@@ -1620,7 +1620,8 @@ The ironman restriction is under "The league character" above: every league char
 Ironman.
 
 The Echo home teleport scroll (Raging Echoes reward) unlocks its home teleport animation, picker
-entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured).
+entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured). The
+Demonic Pacts Impish ritual scroll does the same for entry 10 (varbit 13332).
 
 ## Combat masteries (Raging Echoes)
 

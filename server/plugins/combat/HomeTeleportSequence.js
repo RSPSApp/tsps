@@ -112,6 +112,14 @@ const COSMETIC_CASTS = new Map([
     lockTick: 18,
     landTick: 20,
   }],
+  // Demonic Pacts: leagues_6_home_teleport_player_01..08 with spotanim_01..08, chained; lands at the
+  // Wiki's 23 ticks.
+  [10, {
+    steps: [[1, 13764, 3755], [4, 13766, 3756], [7, 13768, 3757], [10, 13770, 3758], [13, 13772, 3759],
+      [16, 13774, 3760], [19, 13776, 3761], [22, 13817, 3762]],
+    lockTick: 22,
+    landTick: 23,
+  }],
 ]);
 
 /** A random one of the player's enabled animations (the standard cast for the default and for Twisted). */

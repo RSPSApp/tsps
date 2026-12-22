@@ -510,8 +510,9 @@ export class PlayerDeathTask extends Task {
      * The items a death lets the player keep: the three most valuable (four with Protect Item, none
      * skulled). The Items Kept on Death interface passes the count its own toggles give.
      */
-    public static getItemsToKeep(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false): Item[] {
-        const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics);
+    public static getItemsToKeep(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
+        beside: Item[] = []): Item[] {
+        const { ranked, always, cosmetic } = PlayerDeathTask.getKeptItems(player, amountToKeep, cosmetics, beside);
         return [...ranked, ...always, ...cosmetic];
     }
 
@@ -519,13 +520,15 @@ export class PlayerDeathTask extends Task {
      * The kept items by why they are kept: `ranked` the most valuable up to the count, `always`
      * those a plugin keeps beyond it, and `cosmetic` the ornamented items `cosmetics` protects that
      * were not valuable enough for a ranked slot. An ornamented item valuable enough takes its slot
-     * as any other does (Wiki: Items Kept on Death).
+     * as any other does (Wiki: Items Kept on Death). `beside`: more of the player's items than they carry and wear (what
+     * was in an open window and has no room in the inventory), which count the same.
      */
-    public static getKeptItems(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false):
+    public static getKeptItems(player: Player, amountToKeep = PlayerDeathTask.getAmountToKeep(player), cosmetics = false,
+        beside: Item[] = []):
         { ranked: Item[]; always: Item[]; cosmetic: Item[] } {
         const items: Item[] = [];
         const alwaysKept: Item[] = [];
-        for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems()]) {
+        for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...beside]) {
             // Untradeable items compete for the kept slots too, by value (Wiki: Items Kept on
             // Death). Preset items are always lost, so they never take one.
             if (

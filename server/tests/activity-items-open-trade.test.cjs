@@ -179,6 +179,10 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => !name.
     for (const f of everyone ? [a, b] : [a]) fill(f, (k) => JUNK[k]);
     end();
     settled(a, b, items);
+    if (name.includes("failed raid")) { // In the retrieval chest or kept, with the rest.
+      assert.equal(lying(a, OWN) + lying(b, PARTNERS), 0, "not on the ground");
+      return;
+    }
     for (const id of items) assert.equal(name.startsWith("Chambers") ? 0 : lying(a, id), 0, `${id} is not left lying anywhere`);
     for (const [f, id] of everyone ? [[a, OWN], [b, PARTNERS]] : [[a, OWN]]) {
       const [left] = ground(f, id);

@@ -4,7 +4,7 @@ const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
-const { takeOut, giveBack } = require("./WindowItems");
+const { takeOut, giveBack, holdContents } = require("./WindowItems");
 
 // OpenRune cache names: interface.ge_pricechecker and interface.ge_pricechecker_side.
 const PRICE_CHECKER_INTERFACE_ID = 464;
@@ -273,6 +273,14 @@ function returnItems({ player, interfaceId }) {
   if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
 }
 
+/**
+ * "window-items:hold" { player }: a raid that failed takes what its raiders own, so the checker's items join the player's
+ * own (WindowItems.hold) and none fall. The window is left for the caller to close.
+ */
+function holdItems({ player }) {
+  if (player.__priceCheckerContainer) holdContents(player, player.__priceCheckerContainer);
+}
+
 /** "persistence:window-items": a save has the checker's items with the player's own. */
 function savedItems({ player, items }) {
   items.push(...(player.__priceCheckerContainer?.getValidItems() ?? []));
@@ -387,6 +395,7 @@ module.exports = {
     api.onCustomEvent("persistence:window-items", savedItems);
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
     api.onCustomEvent("price-checker:close", closeIfOpen);
+    api.onCustomEvent("window-items:hold", holdItems);
     api.onInterfaceActionButton(
       [OPEN_PRICE_CHECKER_BUTTON, PRICE_CHECKER_DEPOSIT_ALL_BUTTON],
       ({ player, buttonId }) => handlePriceCheckerButton(player, buttonId)

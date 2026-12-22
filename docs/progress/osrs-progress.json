@@ -22851,7 +22851,7 @@
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(current HP / 10) (74 HP: 7 each; c01f812a at 64/73 HP: 6 each, at 59/73 HP: 5 each).",
-              "Bone beads and Beads of the Dead: the Wiki says 3 and 4 Crafting XP; recordings show whole-point drops of both 4 then 3 and 3 then 4, so 3.5 each. Bone key: the Wiki says 3; every recorded drop is 4, and 3.5 is an inference."
+              "Bone beads and Beads of the Dead: the Wiki says 3 and 4 Crafting XP; recordings show whole-point drops of both 4 then 3 and 3 then 4, so 3.5 each. Bone key: the Wiki says 3; all four recorded drops are 4 (be4024c7 t1987, 59a6ff70 t5265, 491323d8 t4407, 961aabd8 t525), which rules 3 out, and the Wiki's rounded 3 rules 4 out; 3.5 is an inference."
             ],
             "captureRequest": {
               "needed": true,
@@ -22997,7 +22997,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: bridge damage and fall XP, plaque anim 827 / box / 5 XP / Crafting 9 and post-quest checks (Wiki Strange looking stone), crafting and Agility XP, and Nazastarool's fixed spawn tiles differ from live; logout mid-climbDown leaves stage 6 inside Ah Za Rhoon, and delayed bridge/Nazastarool callbacks do not check that the player stayed in the area.",
+                  "On main: Nazastarool's fixed spawn tiles differ from live; logout mid-climbDown leaves stage 6 inside Ah Za Rhoon and one mid-fall skips the bridge's hits, each without its XP, and delayed bridge/Nazastarool callbacks do not check that the player stayed in the area.",
                   "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no public recording.",
                   "Live keeps a dead form standing until its box; ours removes it at the death.",
                   "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."

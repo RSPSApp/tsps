@@ -344,6 +344,75 @@ test("a single fish at the wrong depth can round away: no Fishing XP and the lin
   }
 });
 
+test("a catch can bring a rare fish, paint, pets and clue bottles, in the live order", () => {
+  const events = [];
+  const api = PluginManager.createApi("TrawlingTest");
+  for (const name of ["sailing:success", "fishing:success", "fishing:clue-bottles"]) {
+    api.onCustomEvent(name, ({ petChance, petBase, base }) => events.push([name, petChance ?? petBase ?? base]));
+  }
+  api.onCustomEvent("collection-log:obtain", ({ player, itemId, amount }) => player.chat.push(`log ${itemId} x${amount}`));
+  const at = sloopAt("Sunset Bay", { phase: 1110 });
+  const { captain, owned, hotspots: [starboard] } = at;
+  try {
+    owned.hotspotData = [6]; // trawler's trust
+    at.click(captain, starboard, "Operate");
+    clickPanel(captain, starboard, 1);
+    captain.chat.length = 0;
+    captain.xp.length = 0;
+    events.length = 0;
+    // Success, rare, the keg's extra one, the paint.
+    withRandom([0, 0.4 / 2000, 0.049, 0.9 / 18000, 0.999], () => at.tick(1));
+    assert.deepEqual(plain(captain.chat), ["Trawler's trust: You catch an additional fish.", "log 31408 x1", "log 32096 x1",
+      "You've received some paint!", "You catch two giant blue krill!"]);
+    assert.ok(captain.chat.includes("<col=6800bf>You've received some paint!</col>"));
+    assert.deepEqual(captain.spam, ["Trawler's trust: You catch an additional fish.", "You catch two giant blue krill!"]);
+    assert.equal(captain.getInventory().getAmount(32096), 1);
+    assert.equal(storage.storeOf(captain).get(31408), 2);
+    assert.deepEqual(captain.xp, [["Sailing", 15], ["Fishing", 40]], "a rare fish's own XP (video EMqawMDrDiY)");
+    assert.deepEqual(events, [["sailing:success", 360000], ["fishing:clue-bottles", 257770], ["fishing:success", 257770]]);
+
+    // A miss rolls Soup alone.
+    events.length = 0;
+    withRandom(MISS, () => at.tick(3));
+    assert.deepEqual(events, [["sailing:success", 360000]]);
+    // Just past the paint's chance.
+    withRandom([0, 0.9, 0, 0.999, 1.01 / 18000, 0.999], () => at.tick(3));
+    assert.equal(captain.getInventory().getAmount(32096), 1);
+  } finally {
+    at.leave();
+  }
+});
+
+test("a mixed shoal has its own level, chance and table, and paint a little more often", () => {
+  const captain = sailor({ levels: { Fishing: 76 } });
+  // Yellowfin (79) at the Crown Jewel, leaving its third stop at tick 281 of the lap.
+  const at = sloopAt("The Crown Jewel", { captain, phase: 276 });
+  const { shoal, hotspots: [starboard] } = at;
+  try {
+    at.click(captain, starboard, "Operate");
+    clickPanel(captain, starboard, 1);
+    clickPanel(captain, starboard, 1);
+    captain.chat.length = 0;
+    withRandom([0], () => at.runTo(281));
+    assert.equal(shoal.mixed, "glistening");
+    assert.match(captain.chat[0], /^You need a Fishing level of 79/);
+    // That tick's own catch.
+    storage.discard(captain);
+    captain.getInventory().resetItems();
+    captain.chat.length = 0;
+    // Success, not rare, the last of the table's four species, one fish, no paint.
+    withRandom([0, 0.9, 0.96, 0, 1.01 / 16200, 0.999], () => at.tick(3));
+    assert.equal(captain.chat.at(-1), "You catch a marlin!");
+    assert.deepEqual(captain.xp.at(-1), ["Fishing", 265.5]);
+    // Rare, and the second of the table: a huge halibut. Then paint, at a chance a plain shoal's would miss.
+    withRandom([0, 0.4 / 2000, 0.5, 0.99 / 16200, 0.999], () => at.tick(3));
+    assert.equal(storage.storeOf(captain).get(31420), 1);
+    assert.equal(captain.getInventory().getAmount(32096), 1);
+  } finally {
+    at.leave();
+  }
+});
+
 test("the nets hold 250 fish a player; past that a catch is lost, and the hold takes what fits", () => {
   const at = sloopAt("Sunset Bay", { phase: 1110 });
   const { captain, boat, owned, hotspots: [starboard] } = at;
@@ -358,6 +427,15 @@ test("the nets hold 250 fish a player; past that a catch is lost, and the hold t
     withRandom([0, 0.7, 0.999, 0.999], () => at.tick(3));
     assert.equal(captain.chat.at(-1), "Your net has no more space for any raw giant krill.");
     assert.deepEqual(captain.xp, [["Sailing", 15]], "the net still rolls");
+    // A rare fish is lost, and not in the Collection Log (Wiki, Deep sea trawling 15435465).
+    const events = [];
+    const api = PluginManager.createApi("TrawlingTest");
+    for (const name of ["collection-log:obtain", "fishing:success", "fishing:clue-bottles"]) {
+      api.onCustomEvent(name, ({ player }) => { if (player === captain) events.push(name); });
+    }
+    withRandom([0, 0, 0.999], () => at.tick(3));
+    assert.equal(captain.chat.at(-1), "Your net has no more space for any giant blue krill.");
+    assert.deepEqual(events, []);
 
     // A sloop's rosewood hold has 240 slots.
     at.click(captain, starboard, "Collect-from");
@@ -394,7 +472,7 @@ test("two players at one net share its depth, and each has a store and rolls of 
     assert.equal(captain.varbits.get(19206), 1, "the captain's panel follows");
     assert.equal(guest.varbits.get(19206), 1);
     // The captain's roll catches four, the guest's one.
-    withRandom([0, 0.7, 0.7, 0, 0.7, 0, 0.999], () => at.tick(1));
+    withRandom([0, 0.7, 0.7, 0.999, 0, 0.7, 0, 0.999], () => at.tick(1));
     assert.deepEqual([storage.count(captain), storage.count(guest)], [4, 1]);
     at.click(guest, starboard, "Collect-from");
     prompts.at(-1).choose("Send to the cargo hold.");

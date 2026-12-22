@@ -9,6 +9,8 @@ const { DEPTH } = common;
 const GREEN = "229628";
 const RED = "ff3045";
 const BLUE = "3366ff";
+/** Read off video x0dNC52h7k8 (8 s): the nearest of the purples the game writes in. */
+const PURPLE = "6800bf";
 const NUMBERS = ["no", "a", "two", "three", "four", "five", "six", "seven"];
 
 const coloured = (colour, text) => `<col=${colour}>${text}</col>`;
@@ -69,6 +71,7 @@ module.exports = {
   spam, fishName, netDepth, netMoved, shoalMoved, caught,
   OPERATE: "You begin operating the trawling net...",
   NEEDS_LOWERING: "The net will need lowering to begin catching fish from any nearby shoals.",
+  PAINT: coloured(PURPLE, "You've received some paint!"),
   EXTRA_FISH: "Trawler's trust: You catch an additional fish.",
   noSpace: (itemId) => `Your net has no more space for any ${common.core().CacheDefinitions.getItem(itemId).name.toLowerCase()}.`,
 };

@@ -5,6 +5,9 @@ const { species, mixed } = require("../data/shoals.json");
 /** A net's and a shoal's depths, as the side panel's varbits number them: 0 is a raised net. */
 const DEPTH = Object.freeze({ raised: 0, shallow: 1, moderate: 2, deep: 3 });
 
+/** The Sailing pet, on every roll of the player's own, caught or not (Wiki, Soup 15436533). */
+const SOUP_ONE_IN = 360000;
+
 let api;
 
 function init(pluginApi) {
@@ -42,6 +45,6 @@ function eachSession(name, sessions, work, end) {
 }
 
 module.exports = {
-  DEPTH, species, mixed, init, core, clock, eachSession,
+  DEPTH, SOUP_ONE_IN, species, mixed, init, core, clock, eachSession,
   api: () => api,
 };

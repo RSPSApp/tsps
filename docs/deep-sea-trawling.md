@@ -126,6 +126,26 @@ Rope, linen, hemp and cotton, on the skiff's one net hotspot and the sloop's two
   ticks a roll. What the player starts on a tick, such as eating or cutting a fish, shows in its place. Fishing
   enhancers such as Rada's blessing do nothing at the nets (Wiki, Fishing enhancers 15335618).
 
+### Rare rolls
+
+What a player's own roll can bring besides the fish (crewmates' are below their work):
+
+| Roll | When | Chance |
+| --- | --- | --- |
+| Rare fish | a catch | giant krill and haddock 1/2,000, yellowfin and halibut 1/4,000, bluefin and marlin 1/6,000; shimmering 1/1,000, glistening 1/2,000 and vibrant 1/3,000, then its species by the shoal's table |
+| Angler's paint | a catch | 1/18,000, or 1/16,200 at a mixed shoal |
+| Heron | a catch | 1 in the fish's base less 25 a Fishing level |
+| Clue bottles | a catch | by the same base (`ClueBottles.Fishing.js`, asked over `fishing:clue-bottles`) |
+| Soup | every roll | 1/360,000 |
+
+- A rare fish comes in place of the others, alone, whatever the net or its depth. The keg can double it. It
+  goes into the nets, and into the Collection Log at once, for one even when there are two.
+- Its Fishing XP is its own, read off the videos: giant blue krill 40 (`EMqawMDrDiY` 464), golden haddock 45,
+  orangefin 50, purplefin 60 and swift marlin 65 (`AF-0a3ZmlOE` 754, 910, 1138 and 1059). Nobody filmed a huge
+  halibut's; 55 follows from the others.
+- Paint goes to the inventory. The lines come in the order of `EMqawMDrDiY` 466 and `x0dNC52h7k8` 8: the keg's, the
+  Collection Log's, the paint's and then the catch.
+
 ### Lines
 
 Word for word from the videos. Green is `229628`, red `ff3045` and blue `3366ff`, the colours of
@@ -140,6 +160,7 @@ Game is set to Filtered.
 
 Ours, where no source has it:
 
+- Paint caught with a full inventory lands on the deck, as other rare finds without room do here.
 - The order after a success: the wrong depth halves the catch first, then bait, then the keg. Bait before the keg gives
   the Wiki's table of a baited catch, and halving first leaves what the two add a whole fish.
 - Numbers in the collecting dialog are words up to ten, since six is one and 17 is not.

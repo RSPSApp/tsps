@@ -20,6 +20,10 @@ const { DEPTH, species } = common;
 
 const ROLL_TICKS = 3;
 const CLICKED_ROLL_TICKS = 2;
+const ANGLERS_PAINT = 32096;
+/** One in this many catches, a mixed shoal's more often (Wiki, Angler's paint 15370630). */
+const PAINT_ONE_IN = 18000;
+const PAINT_ONE_IN_MIXED = 16200;
 /** The buttons of a net's row on the side panel (db rows 8143 to 8145), after its picture. */
 const PANEL_LOWER = 1;
 const PANEL_RAISE = 2;
@@ -186,7 +190,21 @@ function tellDepth(player, session, depth, shoal) {
   lines.netDepth(player, undefined, depth, shoal);
 }
 
-/** The catch goes into the nets, with its XP; nothing of it when there is no room or it was rounded away. */
+/** Paint goes to the player at once (Wiki, Angler's paint 15370630). Ours: with a full inventory, onto the deck. */
+function rollPaint(player, { mixed }) {
+  if (Math.random() * (mixed ? PAINT_ONE_IN_MIXED : PAINT_ONE_IN) >= 1) return;
+  const { Item, PluginManager } = common.core();
+  player.getInventory().forceAdd(player, new Item(ANGLERS_PAINT, 1));
+  PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: ANGLERS_PAINT, amount: 1 });
+  player.sendMessage(lines.PAINT);
+}
+
+/**
+ * The catch goes into the nets, with its XP and what else a catch can bring; nothing of it when there
+ * is no room (ours, but for the line and the lost rare fish) or it was rounded away, which the game tells with the
+ * same line (video x0dNC52h7k8 12 s, 30 November 2025). The lines come in this order on videos EMqawMDrDiY 466 s and
+ * x0dNC52h7k8 8 s: the keg's, the Collection Log's, the paint's and the catch.
+ */
 function land(player, { boat }, shoal, haul) {
   const { PluginManager, Skill } = common.core();
   const { key, itemId, rare, amount, extra } = haul;
@@ -196,14 +214,19 @@ function land(player, { boat }, shoal, haul) {
   }
   if (extra) lines.spam(player, lines.EXTRA_FISH);
   const fitted = storage.add(player, boat, itemId, amount);
+  // In the log from the catch on, collected or not, and once: not the keg's extra one (Wiki, the rare fish's pages).
+  if (rare) PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId, amount: 1 });
+  rollPaint(player, shoal);
   lines.caught(player, undefined, itemId, fitted);
   PluginManager.emitCustomEvent("fishing:count-fish", { player, amount: fitted });
   player.getSkillManager().addExperiences(Skill.FISHING,
     actionExperience(common.api(), player, "FISHING", itemId, rare ? species[key].rareXp : species[key].xp));
+  PluginManager.emitCustomEvent("fishing:clue-bottles", { player, base: species[key].petBase });
+  PluginManager.emitCustomEvent("fishing:success", { player, skill: Skill.FISHING, itemId, amount: fitted, petBase: species[key].petBase });
 }
 
 function roll(player, session, shoal) {
-  const { Skill } = common.core();
+  const { PluginManager, Skill } = common.core();
   const { boat, owned, net } = session;
   const depth = nets.depthOf(boat, net.hotspot);
   const skills = player.getSkillManager();
@@ -217,6 +240,7 @@ function roll(player, session, shoal) {
   const wrongDepth = depth !== shoal.depth;
   tellDepth(player, session, depth, shoal);
   skills.addExperiences(Skill.SAILING, actionExperience(common.api(), player, "SAILING", null, net.kind.xp / (wrongDepth ? 2 : 1)));
+  PluginManager.emitCustomEvent("sailing:success", { player, skill: Skill.SAILING, petChance: common.SOUP_ONE_IN });
   if (Math.random() >= catches.chanceOf(shoal.kind, skills.getCurrentLevel(Skill.FISHING))) return;
   land(player, session, shoal, catches.haul(shoal, {
     most: net.kind.most, wrongDepth, baited: shoal.baited.has(player), keg: hasKeg(owned, "trawlers_trust"),

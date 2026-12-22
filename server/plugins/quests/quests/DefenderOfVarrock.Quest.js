@@ -41,7 +41,8 @@
  * - Curse of Arrav replaces the trapdoor multiloc 50689 with a permanently open 50141 and
  *   owns its clicks, so a Defender of Varrock descent can be its teleport: handleBaseEnter
  *   (a base-zone hook) then runs the stage transition;
- * - the post-quest Elias lives in Curse of Arrav, so varbit 9658 is 5 after completion;
+ * - the post-quest Elias lives in Curse of Arrav: varbit 9658 is 5 (the oasis) after completion,
+ *   6 (the heist) and 7 (gone) as that quest goes on (eliasAfterQuest);
  * - the Dimintheis branches that depend on Family Pest read that quest's own state;
  * - prerequisites are enforced: 55 Smithing, 52 Hunter, Shield of Arrav (either gang),
  *   Temple of Ikov, Below Ice Mountain, Family Crest, Garden of Tranquillity, What Lies
@@ -129,6 +130,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   ];
   const SHIELD_OF_ARRAV_KEY = "shield_of_arrav";
   const FAMILY_PEST_KEY = "family_pest";
+  const CURSE_OF_ARRAV_KEY = "curse_of_arrav";
+  const CURSE_ELIAS_DEPARTS = 42; // its "Elias departs."
 
   const BIT_ENTERED_BASE = 1 << 0;
   const BIT_TRAPDOOR_UNLOCKED = 1 << 7;
@@ -165,7 +168,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const VIS_BASE = 2;
   const VIS_PALACE = 3;
   const VIS_UPSTAIRS = 4;
-  const VIS_GONE = 5;
+  const VIS_OASIS = 5; // coa_elias_white_oasis (14123), The Curse of Arrav's
+  const VIS_HEIST = 6; // coa_elias_white_base (14124), the same
   const VIS_DEPARTED = 7;
   const VARP_FOLLOWER = 447; // follower_npc = id << 16 | index, -1 for none
   const FOLLOWER_LEASH = 12;
@@ -280,7 +284,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const LADDER_EXIT = ObjectIdentifiers.LADDER_445; // 50143 at 3559,4552
   const CENSUS_OBJECT = ObjectIdentifiers.VARROCK_CENSUS; // 50116, also in the invaded library
   const SCROLLS_OBJECT = ObjectIdentifiers.SCROLLS_5; // 50118, the invaded library (3920,4968)
-  const LOCKED_DOOR = 50152; // the base's north-east door (3576,4604)
+  const LOCKED_DOOR = 50152; // the base's north-east door (3576,4604), answered on door:toggle
   const SACRED_FORGE_MULTI = 41411; // bim_ruins_wallkit_sacred_forge_multi
   const SACRED_FORGE_OBJECT = ObjectIdentifiers.SACRED_FORGE; // 41412 Fuel/Check/Empty
   const RED_MIST_OBJECT = 50690; // spawned where an armoured zombie dies (capture 1636)
@@ -297,7 +301,6 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     ...BALCONY_2_IDS,
     CENSUS_OBJECT,
     SCROLLS_OBJECT,
-    LOCKED_DOOR,
     ...RED_MIST_OBJECT_IDS,
   ]);
 
@@ -697,7 +700,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   /** Which of Elias's multi-NPCs the player sees (varbit 9658), as the recording sets it. */
   function eliasVis(player) {
-    if (quest.isComplete(player)) return VIS_GONE;
+    if (quest.isComplete(player)) return eliasAfterQuest(player);
     const stage = stageOf(player);
     if (stage < STAGE_FOLLOWING) return VIS_INN;
     if (stage < STAGE_ENTERED_BASE) return following(player) ? VIS_FOLLOWING : VIS_INN;
@@ -706,7 +709,20 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (stage < STAGE_PALACE) return VIS_DEPARTED;
     if (stage < STAGE_UPSTAIRS) return VIS_PALACE;
     if (stage < STAGE_ELIAS_DEPARTS) return VIS_UPSTAIRS;
-    return VIS_GONE;
+    return VIS_OASIS;
+  }
+
+  /**
+   * Where The Curse of Arrav has him: the Uzer Oasis until "Elias departs." (its stage 42), then the
+   * heist, and nowhere once it is complete ("I intend to go to ground for this one."). In the rsprox
+   * recordings all 88 accounts that had finished it have 7, and 120 of 122 that had not started it have 5.
+   */
+  function eliasAfterQuest(player) {
+    const curse = { player, key: CURSE_OF_ARRAV_KEY, stage: 0, complete: false };
+    api.emitCustomEvent("quest:is-complete", curse);
+    if (curse.complete) return VIS_DEPARTED;
+    api.emitCustomEvent("quest:get-stage", curse);
+    return curse.stage >= CURSE_ELIAS_DEPARTS ? VIS_HEIST : VIS_OASIS;
   }
 
   function syncElias(player) {
@@ -875,6 +891,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   }
 
   function handleStageChanged(event) {
+    if (event.key === CURSE_OF_ARRAV_KEY && event.player && quest.isComplete(event.player)) return syncElias(event.player);
     if (event.key !== "defender_of_varrock" || !event.player) return;
     if (!questActive(event.player)) syncCensusPage(event.player);
     syncElias(event.player);
@@ -1699,6 +1716,10 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (request.handled) return;
     const { objectId } = request;
     if (objectId === LOCKED_DOOR) {
+      // The Curse of Arrav's Base key opens it, never during this quest.
+      const inner = { player: request.player, opens: false };
+      if (request.player && !questActive(request.player)) api.emitCustomEvent("curse-of-arrav:inner-door", inner);
+      if (inner.opens) return;
       request.handled = true;
       if (request.player) play(request.player, ELIAS_CHATHEAD, V_DOOR);
       return;
@@ -1840,11 +1861,6 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     if (BALCONY_1_IDS.has(objectId) || BALCONY_2_IDS.has(objectId)) return handleBalcony(event);
     if (objectId === CENSUS_OBJECT) return handleCensus(event);
     if (objectId === SCROLLS_OBJECT) return handleScrolls(event);
-    if (objectId === LOCKED_DOOR) {
-      event.handled = true;
-      play(player, ELIAS_CHATHEAD, V_DOOR);
-      return;
-    }
     if (RED_MIST_OBJECT_IDS.has(objectId)) {
       event.handled = true;
       fillBottleFromMist(player, event.object ?? null);

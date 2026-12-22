@@ -2087,6 +2087,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // who may pass (door:toggle).
     [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
     [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    // The way into the base's inner section: the door (dov_base_door_closed 50152 at 3576,4604) and the gates
+    // past it (mah3_base_gate_closed2 50537: the kitchen 3605,4603, the storage room 3609,4572 and the
+    // corridor 3602,4592). rsprox 3227 (rev 232), both ways: the door at ticks 7-9, the kitchen gate at
+    // 707-711 from the west and 785-790 from the east. CurseOfArrav.Quest decides who may open the door
+    // (door:toggle); the gates have no lock.
+    [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
+    [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

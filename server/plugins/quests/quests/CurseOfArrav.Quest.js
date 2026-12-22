@@ -22,7 +22,8 @@
  *   32 spoke to Arrav         34 searched the flame tapestry
  *   38 gave the plans to Elias (heist briefing)  42 Elias departs for the base
  *   44 met Elias outside the base (chose "Ready when you are.")
- *   46 opened the code chest  48 opened the vault's metal doors
+ *   46 opened the base's inner door with the Base key
+ *   48 opened the vault's metal doors
  *   50 grappled over the fire traps
  *   52 took Arrav's heart (cutscene)  58 complete
  *
@@ -47,7 +48,10 @@
  *   the player straight to the fort cellar, skipping the rubble maze);
  * - the base trapdoor is registered (50689 is placed with no actions) and the
  *   sewer maze is compressed: the kitchen Pipe 50523 crosses straight to the
- *   storage area, so the vault doors, grapple pipes and pedestal are reachable;
+ *   storage area, so the vault doors, grapple pipes and pedestal are reachable, and
+ *   the corridor's Pipe 50526 crosses straight back;
+ * - the oasis Elias is the cache's multi-NPC 14123 on varbit 9658; the base's is still
+ *   the player's own 12610, not the multi-NPC 14124;
  * - the Arrav fight and the vault-code interface are not fought/solved: the
  *   pedestal plays the full taking-the-heart + escape transcript in one go;
  * - the junk-skeleton variants and the east/west mural ids are placed by the
@@ -97,13 +101,15 @@ module.exports = function registerCurseOfArravQuest(api) {
   const STAGE_PLANS_GIVEN = 38;
   const STAGE_ELIAS_DEPARTS = 42;
   const STAGE_MET_AT_BASE = 44;
-  const STAGE_CODE_KEY_TAKEN = 46;
+  const STAGE_INNER_DOOR_OPEN = 46;
   const STAGE_METAL_DOORS_OPEN = 48;
   const STAGE_GRAPPLED = 50;
   const STAGE_HEART_TAKEN = 52;
   const STAGE_COMPLETE = 58;
 
   const ELIAS_NPC_ID = NpcIdentifiers.ELIAS_WHITE; // 12610, indexed to the COA page
+  // coa_elias_white_oasis: 12610 while varbit 9658 is 5, which DefenderOfVarrock.Quest keeps (eliasAfterQuest).
+  const OASIS_ELIAS_NPC_ID = 14123;
   const ARRAV_NPC_ID = NpcIdentifiers.ARRAV_3; // 14129 "Arrav", Talk-to
   const GOLEM_GUARD_NPC_ID = NpcIdentifiers.GOLEM_GUARD; // 14125, combat 141
   const ZEMOUREGAL_NPC_ID = NpcIdentifiers.ZEMOUREGAL; // 12614, chathead for the cutscene
@@ -152,9 +158,9 @@ module.exports = function registerCurseOfArravQuest(api) {
   const FORT_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_264; // 50508 Climb-up (cellar -> fort)
   const FORT_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_702; // 50514 Open, into the tapestry room
   const TAPESTRY_OBJECT_ID = ObjectIdentifiers.TAPESTRY_3; // 50516 Search
-  const BASE_GATE_OBJECT_ID = ObjectIdentifiers.GATE_293; // 50537 Open, needs the base key
-  const BASE_INNER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_704; // 50529 Open, securely locked
+  const BASE_WEST_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_704; // 50529 Open, securely locked
   const KITCHEN_PIPE_OBJECT_ID = ObjectIdentifiers.PIPE_27; // 50523 Squeeze-through
+  const CORRIDOR_PIPE_OBJECT_ID = ObjectIdentifiers.PIPE_30; // 50526, the sewer's other end (3606,4579)
   const STORAGE_TABLE_IDS = new Set([
     ObjectIdentifiers.TABLE_405, // 50532
     ObjectIdentifiers.TABLE_406, // 50533, decoder strips
@@ -186,12 +192,14 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   const BASE_ELIAS_TILE = { x: 3341, y: 3516 };
   const OASIS_ELIAS_TILE = { x: 3505, y: 3037 };
+  const OASIS_LANDING = { x: 3505, y: 3036 }; // beside him, where "Elias then teleports the player and himself"
   const FORT_ARRAV_TILE = { x: 2856, y: 3871 };
   const GOLEM_TILE = { x: 3865, y: 4595 };
   const BASE_INTERIOR_LANDING = { x: 3560, y: 4552 };
   const TUNNEL_CELLAR_LANDING = { x: 2811, y: 10266 };
   const FORT_LANDING = { x: 2850, y: 3871 };
   const STORAGE_LANDING = { x: 3613, y: 4568 };
+  const KITCHEN_LANDING = { x: 3609, y: 4599 };
   const GRAPPLE_LANDING = { x: 3627, y: 4582 };
 
   const LOWER_TOMB_ZONE = { minX: 3719, maxX: 3900, minY: 4674, maxY: 4732, levels: [0] };
@@ -261,6 +269,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const ACTION_NOTES_FOUND = "4cfDVS"; // notes on the east table
   const ACTION_STRIPS_FOUND = "O5mqcZ"; // "You search the table and find some strange pieces of paper with holes in."
   const ACTION_CODE_KEY_FOUND = "g3M02d"; // "You unlock the chest and find a code key inside."
+  const ACTION_ELIAS_RESCUE = "On2cZY"; // "Elias then teleports the player and himself."
   const ACTION_QUEST_COMPLETE = "zKzGTb"; // "Congratulations! Quest complete!"
 
   const ACTION_IDS = new Set([
@@ -277,6 +286,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     ACTION_NOTES_FOUND,
     ACTION_STRIPS_FOUND,
     ACTION_CODE_KEY_FOUND,
+    ACTION_ELIAS_RESCUE,
     ACTION_QUEST_COMPLETE,
   ]);
   const PAGE_NPC_IDS = new Set([ELIAS_NPC_ID, ARRAV_NPC_ID, GOLEM_GUARD_NPC_ID, ZEMOUREGAL_NPC_ID]);
@@ -311,6 +321,11 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   function questActive(player) {
     return quest.getStage(player) >= STAGE_STARTED && !quest.isComplete(player);
+  }
+
+  /** Started or finished: what the quest opens stays open (Wiki's reward "Access to Zemouregal's Fort"). */
+  function questBegun(player) {
+    return quest.getStage(player) >= STAGE_STARTED;
   }
 
   /** Never rewinds a quest; milestones can be reached out of order. */
@@ -402,7 +417,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     replacePlacedObject(PLACED_SOUTH_LEVER_OBJECT_ID, 3894, 4553, LEVER_OBJECT_ID, 4, 2);
     replacePlacedObject(TUNNEL_ENTRANCE_CLOSED_OBJECT_ID, 2808, 3860, TUNNEL_CAVE_OBJECT_ID, 10, 1);
     replacePlacedObject(BASE_TRAPDOOR_CLOSED_OBJECT_ID, 3343, 3515, BASE_TRAPDOOR_OPEN_REPLACEMENT_ID, 10, 1);
-    spawnIfMissing(ELIAS_NPC_ID, OASIS_ELIAS_TILE);
+    spawnIfMissing(OASIS_ELIAS_NPC_ID, OASIS_ELIAS_TILE);
     spawnIfMissing(ARRAV_NPC_ID, FORT_ARRAV_TILE);
     spawnIfMissing(GOLEM_GUARD_NPC_ID, GOLEM_TILE);
   }
@@ -554,19 +569,12 @@ module.exports = function registerCurseOfArravQuest(api) {
   // Dialogue: variant, conditions, choices
   // ==========================================================================
 
-  function atBase(player) {
-    const location = player.getLocation();
-    return Math.abs(location.getX() - BASE_ELIAS_TILE.x) <= 10 && Math.abs(location.getY() - BASE_ELIAS_TILE.y) <= 10;
-  }
-
   /** Which Elias conversation this stage plays (npc 12610 is indexed to the page). */
   function selectVariant(event) {
     const { npcId, player } = event;
     if (npcId !== ELIAS_NPC_ID || !player) return null;
     const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return atBase(player) ? "heart-heist-talking-to-elias-again" : "fort-invasion-talking-to-elias-again";
-    }
+    if (stage >= STAGE_COMPLETE) return null; // he has gone to ground
     if (stage === STAGE_NOT_STARTED) return "starting-the-quest";
     if (stage < STAGE_JAR_SHOWN) {
       if (stage >= STAGE_JAR_FILLED && held(player, CANOPIC_JAR_FULL_ITEM_ID)) {
@@ -576,12 +584,10 @@ module.exports = function registerCurseOfArravQuest(api) {
     }
     if (stage < STAGE_TAPESTRY_SEARCHED) return "fort-invasion-talking-to-elias-again";
     if (stage < STAGE_ELIAS_DEPARTS) return "heart-heist-talking-to-elias";
-    if (atBase(player)) {
-      return stage >= STAGE_MET_AT_BASE
-        ? "heart-heist-talking-to-elias-again"
-        : "heart-heist-meeting-elias-at-the-base";
-    }
-    return "fort-invasion-talking-to-elias-again";
+    // From "Elias departs." on he is only outside the base.
+    return stage >= STAGE_MET_AT_BASE
+      ? "heart-heist-talking-to-elias-again"
+      : "heart-heist-meeting-elias-at-the-base";
   }
 
   function leverOf(event) {
@@ -782,7 +788,7 @@ module.exports = function registerCurseOfArravQuest(api) {
         ensureStage(player, STAGE_ELIAS_DEPARTS);
         return;
       case ACTION_TAPESTRY_FOUND:
-        if (!hasBit(player, BIT_BASE_KEY_USED) && !held(player, BASE_KEY_ITEM_ID)) {
+        if (!baseKeySpent(player) && !held(player, BASE_KEY_ITEM_ID)) {
           player.getInventory().adds(BASE_KEY_ITEM_ID, 1);
         }
         if (!held(player, BASE_PLANS_ITEM_ID)) player.getInventory().adds(BASE_PLANS_ITEM_ID, 1);
@@ -803,7 +809,14 @@ module.exports = function registerCurseOfArravQuest(api) {
       case ACTION_CODE_KEY_FOUND:
         if (held(player, CODE_KEY_ITEM_ID)) return;
         player.getInventory().adds(CODE_KEY_ITEM_ID, 1);
-        ensureStage(player, STAGE_CODE_KEY_TAKEN);
+        ensureStage(player, STAGE_INNER_DOOR_OPEN);
+        return;
+      case ACTION_ELIAS_RESCUE:
+        // Wiki (rev 15429622): "Elias will teleport you and himself back to the Uzer Oasis." The vault has no
+        // other way out once the quest is over: the grapple pipes only answer during it.
+        if (quest.getStage(player) >= STAGE_HEART_TAKEN && !quest.isComplete(player)) {
+          player.moveTo(new Location(OASIS_LANDING.x, OASIS_LANDING.y, 0));
+        }
         return;
       case ACTION_QUEST_COMPLETE:
         event.handled = true;
@@ -863,14 +876,15 @@ module.exports = function registerCurseOfArravQuest(api) {
     const variant = SKELETON_OBJECT_IDS.get(objectId);
     if (!variant) return;
     event.handled = true;
-    if (!questActive(player)) return;
+    // Wiki, Uzer Mastaba (rev 15356216): the skeletons "can be searched during and after the quest".
+    if (!questBegun(player)) return;
     const key = objectId === ObjectIdentifiers.SKELETON_136
       ? { itemId: MASTABA_KEY_ITEM_ID, lever: "north" }
       : objectId === ObjectIdentifiers.SKELETON_139 ? { itemId: MASTABA_KEY_2_ITEM_ID, lever: "south" } : null;
     if (key) {
       // Rsprox 3168 t6402-t6448: live goes by what is held, so a dropped one is found again.
       // A key that has turned its lever is spent.
-      if (held(player, key.itemId) || leverKeyed(player, key.lever)) {
+      if (held(player, key.itemId) || leverKeyed(player, key.lever) || quest.isComplete(player)) {
         player.sendMessage("You search the skeleton, but find nothing of interest.");
         return;
       }
@@ -896,7 +910,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     const { player } = event;
     event.handled = true;
     const tile = objectTile(event);
-    if (!questActive(player)) return;
+    if (!questBegun(player)) return;
     if (pulledLevers(player) >= 2 || quest.isComplete(player)) {
       if (tile) stepAcross(player, tile);
       return;
@@ -932,8 +946,14 @@ module.exports = function registerCurseOfArravQuest(api) {
     const { player } = event;
     event.handled = true;
     if (!questActive(player)) return;
-    if (quest.getStage(player) < STAGE_ARRAV_MET) return;
-    if (quest.getStage(player) >= STAGE_TAPESTRY_SEARCHED) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_ARRAV_MET) return;
+    // What was lost is found again until it has been used. The items' destroy texts (Wiki, Base key rev
+    // 15192844 and Base plans rev 14798557): "You might be able to find another in Zemouregal's Fort.",
+    // "You might be able to find some more in Zemouregal's Fort."
+    const keyLost = !baseKeySpent(player) && !held(player, BASE_KEY_ITEM_ID);
+    const plansLost = stage < STAGE_PLANS_GIVEN && !held(player, BASE_PLANS_ITEM_ID);
+    if (stage >= STAGE_TAPESTRY_SEARCHED && !keyLost && !plansLost) return;
     startPageTranscript(player, "fort-invasion-searching-the-tapestry");
   }
 
@@ -947,10 +967,10 @@ module.exports = function registerCurseOfArravQuest(api) {
   /** Doors.plugin.js opens 50514 by name before our object hook runs; mirror us through. */
   function handleDoorToggle(request) {
     if (request.handled || !request.player) return;
-    // The base's inner door is a "Door" too, so its answer has to come here, before Doors opens it.
+    // The base's west door is a "Door" too, so its answer has to come here, before Doors opens it.
     // The Wiki's transcript for the base's south and west doors is only "The door is securely
     // locked."; nothing says the base key opens it, so it neither takes the key nor lets anyone by.
-    if (request.objectId === BASE_INNER_DOOR_OBJECT_ID) {
+    if (request.objectId === BASE_WEST_DOOR_OBJECT_ID) {
       request.handled = true;
       startPageTranscript(request.player, "fort-invasion-attempting-to-open-the-south-or-west-doors-in-the-base");
       return;
@@ -961,27 +981,37 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (tile) stepThrough(request.player, tile);
   }
 
-  function handleBaseGate(event) {
-    const { player } = event;
-    event.handled = true;
-    if (!questActive(player)) return;
-    if (!held(player, BASE_KEY_ITEM_ID)) {
-      startPageTranscript(player, "fort-invasion-attempting-to-open-the-south-or-west-doors-in-the-base");
-      return;
-    }
-    if (!hasBit(player, BIT_BASE_KEY_USED)) {
-      setBit(player, BIT_BASE_KEY_USED);
-      player.getInventory().deleteNumber(BASE_KEY_ITEM_ID, 1);
-    }
-    const tile = objectTile(event);
-    if (tile) stepAcross(player, tile);
+  /** The base's inner door has been opened, or the key was used up by the kitchen gate in an older save. */
+  function baseKeySpent(player) {
+    return hasBit(player, BIT_BASE_KEY_USED) || quest.getStage(player) >= STAGE_INNER_DOOR_OPEN;
   }
 
-  function handleKitchenPipe(event) {
-    const { player } = event;
+  /**
+   * The door into the base's inner section (50152 at 3576,4604); DefenderOfVarrock.Quest owns its
+   * door:toggle and asks here. Wiki, Base key (rev 15192844): "used to enter the inner section of
+   * Zemouregal's Base". Quest Helper: "44 -> 46 when opening door, consuming the base key". It stays
+   * open to the player afterwards: rsprox 3227 passes it both ways with the quest done and no key.
+   */
+  function handleInnerDoor(request) {
+    const { player } = request;
+    if (!baseKeySpent(player)) {
+      if (quest.getStage(player) < STAGE_MET_AT_BASE || !held(player, BASE_KEY_ITEM_ID)) return;
+      player.getInventory().deleteNumber(BASE_KEY_ITEM_ID, 1);
+      setBit(player, BIT_BASE_KEY_USED);
+    }
+    if (quest.getStage(player) >= STAGE_MET_AT_BASE) ensureStage(player, STAGE_INNER_DOOR_OPEN);
+    request.opens = true;
+  }
+
+  /** The two ends of the sewer: the kitchen's pipe, and the corridor's back to the kitchen. */
+  function handleSewerPipe(event) {
+    const { player, objectId } = event;
     event.handled = true;
-    if (!questActive(player)) return;
-    player.moveTo(new Location(STORAGE_LANDING.x, STORAGE_LANDING.y, 0));
+    // rsprox 3227 ticks 720-785: a finished account still goes through the kitchen's pipe, and
+    // comes out of the sewer on 3609,4599.
+    if (!questBegun(player)) return;
+    const landing = objectId === KITCHEN_PIPE_OBJECT_ID ? STORAGE_LANDING : KITCHEN_LANDING;
+    player.moveTo(new Location(landing.x, landing.y, 0));
   }
 
   function handleStorageTable(event) {
@@ -1057,7 +1087,6 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleTunnelCave(event) {
     const { player } = event;
     event.handled = true;
-    if (!questActive(player)) return;
     if (quest.getStage(player) < STAGE_JAR_SHOWN) return;
     ensureStage(player, STAGE_IN_TUNNELS);
     player.moveTo(new Location(TUNNEL_CELLAR_LANDING.x, TUNNEL_CELLAR_LANDING.y, 0));
@@ -1099,8 +1128,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (MURAL_OBJECT_IDS.has(objectId)) return handleMural(event);
     if (objectId === FORT_DOOR_OBJECT_ID) return handleFortDoor(event);
     if (objectId === TAPESTRY_OBJECT_ID) return handleTapestry(event);
-    if (objectId === BASE_GATE_OBJECT_ID) return handleBaseGate(event);
-    if (objectId === KITCHEN_PIPE_OBJECT_ID) return handleKitchenPipe(event);
+    if (objectId === KITCHEN_PIPE_OBJECT_ID || objectId === CORRIDOR_PIPE_OBJECT_ID) return handleSewerPipe(event);
     if (STORAGE_TABLE_IDS.has(objectId)) return handleStorageTable(event);
     if (objectId === STORAGE_CHEST_OBJECT_ID) return handleStorageChest(event);
     if (METAL_DOORS_OBJECT_IDS.has(objectId)) return handleMetalDoors(event);
@@ -1196,7 +1224,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleClimbRequest(request) {
     if (request.objectId !== FORT_STAIRS_OBJECT_ID) return;
     request.handled = true;
-    if (!questActive(request.player)) return;
+    if (!questBegun(request.player)) return;
     api.emitCustomEvent("ladders:climbUp", {
       player: request.player,
       destination: new Location(FORT_LANDING.x, FORT_LANDING.y, 0),
@@ -1253,6 +1281,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onCustomEvent("curse-of-arrav:inner-door", handleInnerDoor);
   api.onCustomEvent("ladders:climb", handleClimbRequest);
   api.onNpcInteraction("Arrav", { "Talk-to": talkToArrav });
   api.onNpcDeath(handleNpcDeath);

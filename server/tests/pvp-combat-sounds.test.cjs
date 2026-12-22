@@ -22,6 +22,7 @@ const RED_DHIDE_BODY = 2501, RUNE_KITESHIELD = 1201, RUNE_DEFENDER = 8850;
 let core;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load(); // attack styles
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   PM.emitServerStartup({});
@@ -67,7 +68,7 @@ function fight(t, { bot = false, weapon, npcAttacker = false } = {}) {
   }
   let source = attacker.p;
   if (npcAttacker) {
-    source = core.NPC.create(core.NpcIdentifiers.MAN, new core.Location(3200, 3200));
+    source = core.NPC.create(npcAttacker === true ? core.NpcIdentifiers.MAN : npcAttacker, new core.Location(3200, 3200));
     source.setIndex(nextIndex++); source.setRegistered(true); source.setNeedsPlacement(false);
     t.after(() => source.setRegistered(false));
   }
@@ -91,7 +92,7 @@ function fight(t, { bot = false, weapon, npcAttacker = false } = {}) {
     clear();
     attacker.p.getCombatSpecial().getCombatMethod().start(attacker.p, victim);
   };
-  return { attacker, target, bystander, wear, land, special };
+  return { attacker, target, bystander, source, wear, land, special };
 }
 
 const heard = ({ attacker, target, bystander }) => ({ attacker: attacker.sounds(), target: target.sounds(), bystander: bystander.sounds() });
@@ -116,6 +117,38 @@ test("an npc's 0 sounds the same for the struck player, and for nobody else", (t
   f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
   f.land([0]);
   assert.deepEqual(heard(f), { attacker: [], target: [synth(2746, 20)], bystander: [] });
+});
+
+for (const [name, npc, id] of [["an aberrant spectre's goo", 2, 273], ["a thrower troll's rock", 4136, 860], ["an ice troll female's rock", 5830, 860]]) {
+  test(`${name} lands with its own sound, and no block sound or hurt voice`, (t) => {
+    const f = fight(t, { npcAttacker: npc });
+    f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
+    // The npc's own attack, as the game picks it.
+    const method = core.CombatFactory.getMethod(f.source);
+    for (const damage of [0, 3]) {
+      f.land([damage], method);
+      assert.deepEqual(heard(f), { attacker: [], target: [synth(id)], bystander: [] }, `damage ${damage}`);
+    }
+  });
+}
+
+test("the Tok-Xil's spines and the Ice Troll King's rock: the impact sound alone, once", (t) => {
+  for (const [npc, id] of [[core.NpcIdentifiers.TOK_XIL_4, 1184], [core.NpcIdentifiers.ICE_TROLL_KING, 860]]) {
+    const f = fight(t, { npcAttacker: npc });
+    f.source.setLocation(new core.Location(3193, 3200)); // out of melee reach
+    const method = core.CombatFactory.getMethod(f.source);
+    method.start(f.source, f.target.p);
+    for (const damage of [0, 3]) {
+      const [hit] = method.hits(f.source, f.target.p);
+      hit.getHits().forEach((part) => part.setDamage(damage));
+      hit.updateTotalDamage();
+      [f.attacker, f.target, f.bystander].forEach((a) => a.clear());
+      f.target.p.getCombat().getHitQueue().addPendingHit(hit, core.World.processCycle + 1);
+      core.World.processCycle++;
+      f.target.p.getCombat().getHitQueue().process(core.World.processCycle);
+      assert.deepEqual(heard(f), { attacker: [], target: [synth(id)], bystander: [] }, `npc ${npc}, damage ${damage}`);
+    }
+  }
 });
 
 test("a bot's hits are heard by the player it strikes: a hurt voice for damage, a block for a 0, once each", (t) => {
@@ -218,4 +251,9 @@ test("block sounds: recorded items, their families, and 511 for armour no record
   assert.equal(first("Broodoo shield (10)", "Bandos chestplate"), 511, "an unrecorded shield");
   assert.equal(first(null, "Steel platebody"), 511, "an unrecorded body");
   assert.equal(first(null, "Mystic robe top"), 511);
+  assert.equal(first("Elemental shield", "Rune platebody"), 2751);
+  assert.equal(first("Bandos kiteshield", null), 2746, "a god kiteshield is a rune one");
+  assert.equal(first("Neitiznot shield", null), 1980);
+  assert.equal(first("Arcane grimoire", "Shayzien body (5)"), 2816);
+  assert.equal(first(null, "Varrock armour 4"), 2772);
 });

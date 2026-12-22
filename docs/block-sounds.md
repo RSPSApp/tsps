@@ -14,8 +14,19 @@ A 0 on a player makes a sound, and live picks it by what the struck player wears
 - The same for a 0 from an npc, which nobody but the struck player hears.
 - Nothing without a hitsplat (a splash), and nothing for a poison or venom splat.
 
-Of the recorded ticks with a single 0 and no other hit, about 1,327,600 have exactly one block sound and 17,600 have none. Two thirds
-of the silent ones are in recordings where most 0s are silent; why isn't known, so ours always plays one.
+## Attacks with an impact sound of their own
+
+Some npc attacks land with their own sound, and then the struck player hears neither a block sound nor a hurt voice:
+
+| Attack | Sound | Recorded | Ours |
+| --- | --- | --- | --- |
+| Aberrant and abhorrent spectres | 273 `goo_hit` | 242/920226 ticks 2457 and 2461 | `impact-sounds.json` |
+| Rocks of thrower trolls, ice troll females and the Ice Troll King | 860 `stone_impact` | 243/923509 tick 5429, 227/01858 tick 9295, 243/970784 tick 7627 | `impact-sounds.json` |
+| The Tok-Xil's spines | 1184 | 227/00551 ticks 269 and 882 | its own plugin plays it and marks the hit `silentImpact` |
+| The Whisperer's ranged and magic attacks | 7316, 7343 | 229/911000 ticks 76 and 271, 226/01703 tick 15883 | the same |
+
+They explain nearly every recorded 0 without a block sound: of 11,455 single 0s with known worn items and none, 11,392 have one of
+these sounds or the Whisperer's tentacles' 7301 in the same tick. Deviant and repugnant spectres have no recording, so they aren't in the file.
 
 ## Which sound
 
@@ -26,20 +37,25 @@ of the silent ones are in recordings where most 0s are silent; why isn't known, 
 2. **Then the body armour**, and with none, 511.
 3. Within each: the item's recorded row, then the first rule whose name pattern matches, then 511.
 
-Head, legs, hands, feet and weapon make no difference. This explains all 1,148,740 recorded single 0s whose worn items are known.
+Head, legs, hands, feet and weapon make no difference. This explains all 988,212 recorded single 0s with a
+block sound whose worn items are known (557 recordings in an older format weren't read).
 
 | Sounds | Cache name | Recorded on |
 | --- | --- | --- |
 | 511 | `human_block` | nothing worn, robes, blessed d'hide |
-| 2811-2815 | `leather_hit` | leather, studded, d'hide, Verac's, Moons armour, Xerician |
+| 2811-2815 | `leather_hit` | leather, studded, d'hide, Verac's, Moons armour, Xerician, Lunar torso |
 | 2841-2845 | `blade2` | Bandos, Armadyl, Torva, Masori |
 | 2766-2770 | `sword_hit2` | crystal body, void, black platebody |
 | 2831-2835 | `swordclash3` | rune platebody, obsidian, fighter torso |
 | 2826-2830 / 2796-2800 | `swordclash3_mail` / `dragon_mail` | rune / dragon chainbody |
+| 2816-2820 | `steel2_mail` | mithril chainbody, Shayzien body (5) |
+| 2772, 2777-2780 | `steel` | mithril platebody, Proselyte, Varrock armour 4 |
+| 2751-2755 | `blade4` | elemental shield, Runefest shield |
 | 2756-2760 | `wood_armour3` | wooden, snakeskin and d'hide shields, splitbark body |
-| 2746-2750 | `swordclash6` | rune kiteshield, mirror shield, V's shield |
+| 2746-2750 | `swordclash6` | rune kiteshield, Armadyl and Bandos kiteshields, rune heraldic shields, mirror shield, V's shield |
 | 2958-2962 | `dragon_shield` | anti-dragon, dragonfire and dragon square shields |
 | 2963-2967 | `granite_shield` | granite shield, Malediction ward, Elidinis' ward, Toktz-ket-xil |
+| 1980 | `wood_armour3` (one sound) | Neitiznot shield |
 
 The data file has the rest, each with its number of hits and recordings, and up to two of those recordings with a tick.
 
@@ -47,7 +63,7 @@ The data file has the rest, each with its number of hits and recordings, and up 
 
 No item param, enum or DB row ties an item to its sounds. The cache's `synth` DB table does sort the shield sounds by material
 (`synth_shields`: bronze, iron, steel, black, mithril, adamantite, rune, dragon, stone, wood), and every material recorded
-on a shield agrees with it. So a metal's square shields and kiteshields use its folder. **Steel** is the only one of them without
+on a shield agrees with it. So a metal's square shields, kiteshields and heraldic shields use its folder, and the god kiteshields use rune's. **Steel** is the only one of them without
 a recording.
 
 The same table's body armour folders do **not** match the recordings (a recorded adamant platebody plays the mithril folder's

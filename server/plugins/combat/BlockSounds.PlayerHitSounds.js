@@ -1,7 +1,7 @@
 /**
  * The sound a 0 makes on a player, by what they wear (data/block-sounds.json, docs/block-sounds.md).
  * The shield decides; a defender, a book or an empty hand leaves it to the body armour. The data was
- * checked against every recorded zero hit whose worn items are known: 1,148,740 of 1,148,740 agree.
+ * checked against every recorded zero hit whose worn items are known (docs/block-sounds.md has the count).
  */
 const DATA = require("./data/block-sounds.json");
 

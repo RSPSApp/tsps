@@ -1,4 +1,5 @@
 const { blockSoundIdsFor } = require("./BlockSounds.PlayerHitSounds");
+const IMPACT_SOUNDS = new Map(require("./data/impact-sounds.json").impacts.flatMap((row) => row.npcs.map((id) => [id, row])));
 
 // Body0: Raw4014/4025/4028/4029/4031; body1: Raw2530 and Soul Wars Raw3277.
 // Paired Duel Arena captures 1591/1592 show both participants hear a separate variant.
@@ -65,6 +66,12 @@ function playBlockSound(attacker, target) {
     playOneOf(listener, ids, listener === target ? BLOCK_DELAY.target : BLOCK_DELAY.attacker));
 }
 
+/** The sound an npc's attack brings in place of the struck player's own (a spectre's goo, a troll's rock), if it has one. */
+function impactSoundOf(attacker, hit) {
+  const row = attacker.isNpc() ? IMPACT_SOUNDS.get(attacker.getAsNpc().getId()) : undefined;
+  return row && (!row.style || hit.getCombatType() === core.CombatType[row.style]) ? row.sound : undefined;
+}
+
 /** Who hears a hit on a player, each once: them, and the player who dealt it. Nobody else does on live. */
 function forEachListener(attacker, target, play) {
   if (attacker.isNpc()) {
@@ -103,9 +110,17 @@ function initialize(coreApi) {
 function playResolvedHitSound({ attacker, target, hit }) {
   if (!target.isPlayer()) return;
   // A hit a plugin marks `silentImpact` makes no hit sound: live plays one only together with a splat, and the Maggot King's
-  // blows that miss their tile have none (48 block sounds in one tick at a carrion impact here, none on live).
+  // blows that miss their tile have none (48 block sounds in one tick at a carrion impact here, none on live). The same
+  // for an attack whose plugin plays its impact sound itself (the Tok-Xil's spines, the Whisperer's missiles).
   if (hit.silentImpact === true) return;
   const player = target.getAsPlayer();
+  const impact = impactSoundOf(attacker, hit);
+  if (impact !== undefined) {
+    hit.getHits()[0]?.onApplied(() => {
+      if (player.isRegistered()) core.Sounds.sendSound(player, new core.Sound(impact, 1, 0, 1));
+    });
+    return;
+  }
   const capturedBody = (attacker.isNpc() || attacker.isPlayer())
     && player.getNpcTransformationId() < 0;
   if (!capturedBody) {

@@ -251,6 +251,12 @@ function rollRaidLoot(raid) {
       uniqueId = unique.id;
     }
   }
+  if (uniqueWinner) {
+    // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's megarare voucher).
+    const drops = [{ id: uniqueId, amount: 1 }];
+    Shared.api()?.emitCustomEvent?.("drops:rolled", { player: uniqueWinner, source: CHANCE_SOURCE, drops });
+    uniqueId = drops[0]?.id ?? uniqueId;
+  }
   const petChance = petChancePercent(present, raidLevel);
   const petWinner = forced?.pet ? forced.player
     : Math.random() * 100 < petChance ? weightedPick(players, (player) => Math.max(0, pointsOf(player))) : null;

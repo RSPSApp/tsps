@@ -55,8 +55,10 @@ module.exports = function createReinitialisationPuzzle(api, { onSolved, isActive
   }
 
   function click({ player, slot }) {
+    // Puzzle boxes (Treasure Trails) listen on the same pieces, and any answer but false ends the click here.
+    if (!open.has(player)) return false;
     const board = boards.get(player);
-    if (!board || !open.has(player) || !Number.isInteger(slot)) return;
+    if (!board || !Number.isInteger(slot)) return;
     // Reinitialised another way (Glough's fee) while the puzzle stayed open: nothing left to solve.
     if (!isActive(player)) return leave({ player });
     const moved = slide(board, slot);

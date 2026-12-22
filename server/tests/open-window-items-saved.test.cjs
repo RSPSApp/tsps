@@ -20,7 +20,7 @@ const HOME = [3222, 3218, 0];
 const DUEL = [3366, 3270, 0];
 
 before(async () => {
-  await h.setup([[3222, 3218], [3366, 3270], [3340, 3248], [3141, 3635], [3036, 6123]]);
+  await h.setup([[3222, 3218], [3366, 3270], [3340, 3248], [3141, 3635], [3036, 6123], [2475, 4940], [3678, 3219]]);
   const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
   new InterfaceLayoutDefinitionLoader().load(); // The duel's confirm screen.
 });
@@ -306,6 +306,82 @@ test("Castle Wars: its supplies don't come back from the price checker after a l
   save.setPosition(new h.core.Location(2426, 3076, 0)); // Saradomin's castle, during a game.
   const back = login(t, save);
   assert.deepEqual(carried(back.player), [`${SWORD}x1`]);
+  assert.deepEqual(back.ground, []);
+});
+
+/** Inside each activity, for real: { f, items }, the player there and the activity's items to put in Guide prices. */
+const ACTIVITIES = {
+  "Chambers of Xeric": (t) => {
+    const { Raid } = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+    const { Party } = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
+    const f = actor(t, [1246, 3558, 0]);
+    const party = Object.assign(new Party(f.player, { key: "x", name: "x", ranks: null, members: [f.player] }), {
+      isLeader: () => true, members: () => [f.player], channel: () => null,
+    });
+    party.raid = new Raid(party);
+    party.raid.enter(f.player);
+    h.ticks(f, 10);
+    return { f, items: [20996, 20984] };
+  },
+  "Theatre of Blood": (t) => {
+    const Raid = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+    const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+    const { ITEM } = require("../plugins/minigames/tob/Shared.TheatreOfBlood");
+    const f = actor(t, [3678, 3219, 0]);
+    Parties.create(f.player);
+    const raid = Raid.begin(f.player);
+    raid.enter(f.player);
+    t.after(() => raid.dispose());
+    h.ticks(f, 10);
+    return { f, items: [ITEM.DAWNBRINGER] };
+  },
+  "Soul Wars": (t) => {
+    const { barricades, lobby } = require("../plugins/minigames/soulwars/Common.SoulWars").data;
+    const { Game } = require("../plugins/minigames/soulwars/Match.SoulWars");
+    const [f, other] = [actor(t, lobby.afterGame), actor(t, lobby.afterGame)];
+    const game = new Game([f.player, other.player]);
+    game.start();
+    t.after(() => game.finish(null));
+    h.ticks(f, 2);
+    return { f, items: [barricades.items.blue] };
+  },
+};
+for (const [activity, enter] of Object.entries(ACTIVITIES)) {
+  test(`${activity}: its items don't come back from the price checker after a login outside it`, async (t) => {
+    const { f, items } = enter(t);
+    assert.ok(f.player.getPrivateArea(), "inside");
+    const inventory = f.player.getInventory();
+    inventory.resetItems();
+    for (const id of [...items, SWORD]) inventory.add(new h.core.Item(id, 1), false);
+    const checker = await priceChecker(f);
+    assert.equal(checker.getValidItems().length, items.length + 1);
+    while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(LOGS, 1), false);
+    const save = saved(f.player);
+    assert.equal(save.attributes[WAITING].length, items.length + 1);
+    const back = login(t, save, { ticks: 4 });
+    assert.equal(back.player.getPrivateArea() === null, true, "outside");
+    for (const id of items) assert.equal(back.player.getInventory().getAmount(id), 0, `${id} stays behind`);
+    assert.deepEqual(rows(back.ground), [`${SWORD}x1`], "only their own comes back");
+  });
+}
+
+test("Recruitment Drive: the room's items don't come back from the price checker after a login on the grounds", async (t) => {
+  const { STEEL_WARHAMMER, STEEL_CLAWS } = h.core.ItemIdentifiers;
+  const { course, quest } = require("../plugins/quests/quests/RecruitmentDrive.Quest").instance;
+  const f = actor(t, [2997, 3373, 0]);
+  quest.setStage(f.player, 1);
+  course.travel(f.player);
+  h.ticks(f, 16);
+  assert.ok(course.inGrounds(f.player.getLocation()));
+  const inventory = f.player.getInventory();
+  for (const id of [STEEL_WARHAMMER, STEEL_CLAWS]) inventory.add(new h.core.Item(id, 1), false);
+  await priceChecker(f);
+  while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(STEEL_CLAWS, 1), false);
+  const save = saved(f.player);
+  assert.equal(save.attributes[WAITING].length, 2);
+  const back = login(t, save, { ticks: 4 });
+  assert.equal(course.inGrounds(back.player.getLocation()), false);
+  assert.deepEqual(carried(back.player), []);
   assert.deepEqual(back.ground, []);
 });
 

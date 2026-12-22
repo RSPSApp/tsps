@@ -10,7 +10,7 @@ const PRICE_CHECKER = 464;
 const SWORD = 1319; // Rune 2h sword, the player's own
 const OUTSIDE = [3165, 3487, 0];
 
-before(() => h.setup([[3165, 3487], [3362, 9640], [2997, 3373], [2475, 4940], [3036, 6123]]));
+before(() => h.setup([[3165, 3487], [3362, 9640], [2997, 3373], [2475, 4940], [3036, 6123], [3678, 3219]]));
 after(() => h.teardown());
 
 const amount = (f, id) => f.player.getInventory().getAmount(id);
@@ -273,6 +273,24 @@ test("Real raid, full inventory, a death: the player's own things are at the rai
   const ground = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => [LOBSTER_ID, COINS_ID].includes(g.getItem().getId()));
   assert.equal(ground.reduce((n, g) => n + g.getItem().getAmount(), 0), 503);
   for (const g of ground) assert.ok(h.core.ItemOnGroundManager.canInteract(f.player, g), "within reach");
+});
+
+test("Real Theatre of Blood, leaving the raid: the Dawnbringer in Guide prices stays behind", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const Raid = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+  const DAWNBRINGER = 22516;
+  const f = h.actor(t, { at: [3678, 3219, 0], done: [] });
+  Parties.create(f.player);
+  const raid = Raid.begin(f.player);
+  raid.enter(f.player);
+  t.after(() => raid.dispose());
+  h.ticks(f, 10);
+  f.player.getInventory().resetItems();
+  await guidePrices(f, [...OWN_FULL, [DAWNBRINGER, 1]]);
+  raid.remove(f.player);
+  assert.equal(f.player.__priceCheckerContainer.getValidItems().length, 0);
+  assert.equal(amount(f, DAWNBRINGER), 0);
+  for (const [id, count] of OWN_FULL) assert.equal(amount(f, id), count, `${id} is the player's own`);
 });
 
 for (const way of ["finish", "remove", "logout"]) {

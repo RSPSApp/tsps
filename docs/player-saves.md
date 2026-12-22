@@ -56,6 +56,8 @@ would; the live window is unchanged. Content that takes items out of the invento
 adds them on `persistence:window-items` `{ player, items }`. Items the saved inventory has no room for (it can fill
 up behind the price checker) are saved beside it in the `inventory:window-items` attribute, and
 `OpenWindowItems.plugin.js` gives them back a tick after the login, on the ground if there is still no room.
+An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`
+`{ player, discard(id, item) }`, which removes them there and from the price checker.
 A logout closes the windows before saving, and completed trades clear their offers first, so no item is counted twice.
 
 `persistence:snapshot` `{ player, save }` runs last. A handler that sets another inventory (the PvP Arena, which

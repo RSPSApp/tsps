@@ -247,9 +247,6 @@ function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
     }
   }
   api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => ids.has(id) });
-  // The same items as a save kept them, waiting for room in the inventory (OpenWindowItems).
-  const waiting = player.getAttribute("inventory:window-items");
-  if (Array.isArray(waiting)) player.setAttribute("inventory:window-items", waiting.filter(({ id }) => !ids.has(id)));
   refreshPlayerAppearance(player, weaponChanged);
 }
 

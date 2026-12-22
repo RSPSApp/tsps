@@ -20,6 +20,17 @@ function giveBack(api, player) {
   if (dropped) player.sendMessage("Your inventory is full, so some of your items have been placed on the ground.");
 }
 
+/**
+ * "price-checker:remove-temporary-items" { player, discard(id, item) }: an activity taking its own items back takes them
+ * from here too, so a login that finds the player still inside it doesn't give them back outside.
+ */
+function removeTemporaryItems(api, { player, discard }) {
+  const rows = player.getAttribute(WINDOW_ITEMS_ATTRIBUTE);
+  if (!Array.isArray(rows)) return;
+  const kept = rows.filter(({ id, amount, meta }) => !discard(id, new api.core.Item(id, amount, meta ?? null)));
+  player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, kept.length > 0 ? kept : null);
+}
+
 module.exports = {
   name: "OpenWindowItems",
   description: "Gives back items a player had in an open window when they were saved with a full inventory.",
@@ -35,6 +46,7 @@ module.exports = {
         giveBack(api, this.player);
       }
     }
+    api.onCustomEvent("price-checker:remove-temporary-items", (event) => removeTemporaryItems(api, event));
     // A tick later, once every login hook has put the player and their inventory right. Until then a save keeps the rows.
     api.onPlayerLogin(({ player }) => {
       if (Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE))) TaskManager.submit(new GiveBackTask(player));

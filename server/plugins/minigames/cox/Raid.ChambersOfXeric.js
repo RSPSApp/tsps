@@ -239,6 +239,7 @@ function removeRaidItems(player) {
     });
     if (removed) container.refreshItems();
   }
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: Shared.isRaidItem });
 }
 
 /** Back into the raid if it is still on and they were in it from the start; else outside. */

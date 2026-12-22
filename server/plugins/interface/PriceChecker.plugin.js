@@ -212,7 +212,8 @@ class PriceCheckerContainer extends ItemContainer {
 // the floor if the inventory filled while Guide prices was open.
 // "price-checker:remove-temporary-items" { player, discard(id, item), keepOpen? }: what `discard` accepts is taken out of
 // the window (it may read the item first); the window then closes, unless `keepOpen` (the caller closes it itself, with
-// "price-checker:close", once its own clean-up has made room).
+// "price-checker:close", once its own clean-up has made room). The same items as a save kept them beside a full inventory
+// go too (OpenWindowItems), so an activity's clean-up at login needs only this event.
 function removeTemporaryItems({ player, discard, keepOpen }) {
   const checker = player.__priceCheckerContainer;
   if (!checker) return;

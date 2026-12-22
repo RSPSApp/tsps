@@ -551,6 +551,12 @@ function removeDawnbringer(player) {
   const inventory = player.getInventory();
   const carried = inventory.getAmount(id);
   if (carried > 0) inventory.delete(id, carried);
+  // One in Guide prices goes too; the window then closes, and stays open for anyone without one.
+  let priced = false;
+  api().emitCustomEvent("price-checker:remove-temporary-items", {
+    player, keepOpen: true, discard: (itemId) => itemId === id && (priced = true),
+  });
+  if (priced) api().emitCustomEvent("price-checker:close", { player });
   const equipment = player.getEquipment();
   if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId() !== id) return false;
   equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));

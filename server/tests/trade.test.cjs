@@ -75,6 +75,7 @@ function createPlayer(name, index) {
     getIndex: () => index,
     getSession: () => ({ sendClientPacket: (packet) => packets.push(packet) > 0 }),
     getPacketSender: () => sender,
+    isLoggingOut: () => false,
     sendMessage: (message) => messages.push(message),
     getRunEnergyUnits: () => 10000,
     isRunningReturn: () => false,

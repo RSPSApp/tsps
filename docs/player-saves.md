@@ -59,6 +59,12 @@ up behind the price checker) are saved beside it in the `inventory:window-items`
 An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`
 `{ player, discard(id, item) }`, which removes them there and from the price checker.
 A logout closes the windows before saving, and completed trades clear their offers first, so no item is counted twice.
+Inside an instance, what the inventory has no room for at a logout waits in the same attribute.
+
+A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
+`{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
+into `inventory:window-items`; the Tombs' `storeLost` and the Theatre's `storeAfterWipe` then send both to their chest.
+`window-items:return` `{ player }` gives back what the raid let them keep and the inventory still has no room for.
 
 `persistence:snapshot` `{ player, save }` runs last. A handler that sets another inventory (the PvP Arena, which
 lends a character) replaces the window items with it. One that only takes items out edits the array it finds.

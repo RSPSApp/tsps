@@ -239,11 +239,15 @@ export class Trading {
     private abort(message: string) {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
+        const beside: Item[] = [];
         let dropped = false;
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
+            } else if (this.player.isLoggingOut() && this.player.getPrivateArea()) {
+                // Kept beside the inventory, as Guide prices' items are: the floor goes with the instance.
+                beside.push(item.clone());
             } else {
                 // resetAttributes clears the container below.
                 ItemOnGroundManager.registers(this.player, item.clone());
@@ -251,6 +255,12 @@ export class Trading {
             }
         });
         inventory.refreshItems();
+        if (beside.length > 0) {
+            const { PlayerSave } = require("../entity/impl/player/persistence/PlayerSave") as typeof import("../entity/impl/player/persistence/PlayerSave");
+            const rows = this.player.getAttribute(PlayerSave.WINDOW_ITEMS_ATTRIBUTE);
+            this.player.setAttribute(PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(rows) ? rows : []),
+                ...beside.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }))]);
+        }
         this.resetAttributes();
         this.player.sendMessage(message);
         if (dropped) {

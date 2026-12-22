@@ -12,6 +12,7 @@
 const Shared = require("./Shared.TheatreOfBlood");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { createItemRetrieval } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
+const { besideInventory, setBesideInventory } = require("../../interface/WindowItems");
 
 const ATTR_STORED = "tob:retrieval";
 const EMPTY_LINE = "The chest seems to be empty. If it did have any of your items, but you died before collecting them, they'll now be lost.";
@@ -20,16 +21,20 @@ const EMPTY_LINE = "The chest seems to be empty. If it did have any of your item
 const retrieval = createItemRetrieval({ attribute: ATTR_STORED, fee: 100000, states: { unpaid: 11, paid: 12 } });
 
 /**
- * Everything moves into the chest, replacing anything already there. Entry Mode's lot is free, and joins an earlier one:
+ * Everything moves into the chest, replacing anything already there: carried, worn, in Guide prices, on offer in a trade or
+ * kept beside a full inventory after a logout. Entry Mode's lot is free, and joins an earlier one:
  * its deaths, a logout in a fight among them, are safe for deathbanks (Wiki, Theatre of Blood/Entry Mode). A fee the
  * earlier lot still owes then covers both (ours).
  */
 function storeAfterWipe(player, { free = false } = {}) {
   const { Item, Flag } = Shared.core();
+  Shared.api().emitCustomEvent("window-items:hold", { player });
   // The Theatre's own items stay behind, as with anyone else leaving.
   Shared.removeDawnbringer(player, { overflowAt: Shared.loc(Shared.OUTSIDE) });
   Shared.removeBandages(player);
-  const lost = [];
+  Shared.api().emitCustomEvent("price-checker:close", { player });
+  const lost = besideInventory(player);
+  setBesideInventory(player, []);
   for (const container of [player.getInventory(), player.getEquipment()]) {
     const items = container.getItems();
     for (let slot = 0; slot < items.length; slot++) {

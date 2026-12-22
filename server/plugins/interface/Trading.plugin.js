@@ -1,4 +1,4 @@
-const { takeOut, giveBack } = require("./WindowItems");
+const { takeOut, giveBack, holdContents } = require("./WindowItems");
 
 const OFFER_INTERFACE = 335;
 const CONFIRM_INTERFACE = 334;
@@ -39,6 +39,11 @@ function closeIfOpen(api, { player, overflowAt, everyone }) {
   for (const owner of dropped) owner.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
 }
 
+/** "window-items:hold" { player }: the player's own offer joins the rest of what they own; the caller declines the trade. */
+function holdOffer(api, { player }) {
+  if (isOpen(api, player)) holdContents(player, player.getTrading().getContainer());
+}
+
 module.exports = {
   name: "Trading",
   description: "Closes a player-to-player trade when its offer, confirmation or inventory interface is closed, or an activity takes its items back.",
@@ -46,5 +51,6 @@ module.exports = {
     api.onCustomEvent("interface:closed", interfaceClosed.bind(null, api));
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems.bind(null, api));
     api.onCustomEvent("price-checker:close", closeIfOpen.bind(null, api));
+    api.onCustomEvent("window-items:hold", holdOffer.bind(null, api));
   },
 };

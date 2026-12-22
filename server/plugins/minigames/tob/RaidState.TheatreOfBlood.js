@@ -889,6 +889,10 @@ class Raid {
     if (this.over || this.failed) return;
     this.failed = true;
     const Retrieval = require("./Retrieval.TheatreOfBlood");
+    // What each of the dead has in an open window joins their own items first, so no offer falls as its trade closes.
+    for (const player of this.players) {
+      if (player.getArea?.() === this.area && this.member(player).jailed) Shared.api().emitCustomEvent("window-items:hold", { player });
+    }
     for (const player of [...this.players]) {
       if (player.getArea?.() !== this.area) {
         this.letGo(player);

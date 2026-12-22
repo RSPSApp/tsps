@@ -93,6 +93,12 @@ function sailingBlocked(request) {
   request.reason = "Sailing is disabled in this League.";
 }
 
+/** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
+function hereFirst({ player }) {
+  if (!player || Common.leagueOf(player) !== 6) return;
+  Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!", silent: true, unlockMessages: true }));
+}
+
 /** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */
 function coxUniqueWeights(request) {
   const type = request?.player && request.challenge ? Common.leagueOf(request.player) : null;
@@ -288,6 +294,7 @@ module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
   api.onCustomEvent("league:login", refundBiggerAndBadderLater);
+  api.onCustomEvent("league:login", hereFirst);
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);

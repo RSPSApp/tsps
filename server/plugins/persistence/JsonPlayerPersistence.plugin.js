@@ -3,10 +3,12 @@ const fsp = fs.promises;
 const path = require("path");
 const { promisify } = require("util");
 const { isBrowserHost } = require("./IndexedDbPersistenceHandoff");
+const { describeSave, hashOf, refusedSaves, warnUnused, writeRefused } = require("./RecoveryFile");
+const { markInUse } = require("./SavesInUse");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
 const { PlayerPersistence } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerPersistence");
-const { MAIN_PROFILE } = PlayerPersistence;
+const { MAIN_PROFILE, profileStorageKey } = PlayerPersistence;
 const { PlayerSave } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -124,11 +126,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
   }
 
   save(player, reason = "save") {
-    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
-      return;
-    }
-
-    this.saveOffline(player.getUsername(), PlayerSave.fromPlayer(player), undefined, player.getProfile?.() ?? MAIN_PROFILE);
+    this.saveTogether([player], reason);
   }
 
   /**
@@ -138,11 +136,65 @@ class JsonPlayerPersistence extends PlayerPersistence {
   saveTogether(players, reason = "save") {
     const saves = players
       .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
-      .map((player) => ({ player, serialized: this.serialize(PlayerSave.fromPlayer(player), player.getUsername()) }));
+      .map((player) => {
+        try {
+          return { player, serialized: this.serialize(PlayerSave.fromPlayer(player), player.getUsername()) };
+        } catch (error) {
+          this.noteRefused(player, error);
+          throw error;
+        }
+      });
     for (const { player, serialized } of saves) {
       const username = player.getUsername();
       this.enqueueSerializedWrite(this.resolveFilePath(username, player.getProfile?.() ?? MAIN_PROFILE), serialized, username);
     }
+  }
+
+  /** The refused state is kept for a shutdown (RecoveryFile), until a later save of the player is written. */
+  noteRefused(player, error) {
+    const [username, profile] = [player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE];
+    let unsaved;
+    try {
+      unsaved = {
+        key: profileStorageKey(this.normalizeUsername(username), profile),
+        ...describeSave(PlayerSave.fromPlayer(player), this.replacer.bind(this)),
+      };
+    } catch {
+      // Nothing to write to a file: a shutdown is cancelled instead.
+    }
+    this.failedWrites.set(this.resolveFilePath(username, profile),
+      Object.assign(new Error(error?.message ?? String(error)), { seq: ++this.nextWriteSequence, unsaved }));
+  }
+
+  async refusedAtShutdown() {
+    this.settleRequests();
+    try {
+      await this.flush();
+    } catch (error) {
+      if (!error?.unsaved) throw error;
+    }
+    return refusedSaves(this.failedWrites);
+  }
+
+  writeRecoveryFiles(refused) {
+    return writeRefused(JsonPlayerPersistence.recoveryDirectory(), refused, {
+      backend: "json", skillCount: SkillManager.AMOUNT_OF_SKILLS,
+      storedText: (key) => this.storedText(path.join(JsonPlayerPersistence.SAVE_DIRECTORY, `${key.replace(":", path.sep)}.json`)),
+    });
+  }
+
+  opened() {
+    fs.mkdirSync(JsonPlayerPersistence.SAVE_DIRECTORY, { recursive: true });
+    markInUse(JsonPlayerPersistence.SAVE_DIRECTORY);
+    warnUnused(JsonPlayerPersistence.recoveryDirectory(), "json");
+  }
+
+  static recoveryDirectory() {
+    return path.join(path.dirname(JsonPlayerPersistence.SAVE_DIRECTORY), "recovery");
+  }
+
+  storedText(filePath) {
+    return this.pendingSerializedSaves.get(filePath)?.serialized ?? (fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : null);
   }
 
   checkSave(player) {
@@ -158,7 +210,10 @@ class JsonPlayerPersistence extends PlayerPersistence {
   saveOffline(username, save, _reason, profile = MAIN_PROFILE) {
     const serialized = this.serialize(save, username);
     const filePath = this.resolveFilePath(username, profile);
-    this.enqueueSerializedWrite(filePath, serialized, username);
+    // The unsaved state follows on from the save as it is before this update.
+    const unsaved = this.failedWrites.get(filePath)?.unsaved;
+    if (unsaved && unsaved.base === undefined) unsaved.base = hashOf(this.storedText(filePath) ?? "");
+    this.enqueueSerializedWrite(filePath, serialized, username, true);
   }
 
   exists(username, profile = MAIN_PROFILE) {
@@ -178,6 +233,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
   async writeDone(username, profile = MAIN_PROFILE) {
     const filePath = this.resolveFilePath(username, profile);
     let waiting = this.pendingSerializedSaves.get(filePath);
+    if (!waiting && this.failedWrites.has(filePath)) throw this.failedWrites.get(filePath);
     // One replaced by a newer save while queued isn't written itself: the newer one counts.
     while (waiting && !waiting.error) {
       await waiting.written;
@@ -212,8 +268,13 @@ class JsonPlayerPersistence extends PlayerPersistence {
     return safe.length > 0 ? safe.toLowerCase() : "player";
   }
 
-  enqueueSerializedWrite(filePath, serialized, username) {
+  enqueueSerializedWrite(filePath, serialized, username, offline = false) {
     const sequence = ++this.nextWriteSequence;
+    // Neither an older write nor an offline update settles what the player has unsaved.
+    const settles = () => {
+      const failed = this.failedWrites.get(filePath);
+      return !(failed?.seq > sequence || (offline && failed?.unsaved));
+    };
     const waiting = { sequence, serialized };
     this.pendingSerializedSaves.set(filePath, waiting);
     this.pendingWriteChain = waiting.written = this.pendingWriteChain
@@ -228,10 +289,10 @@ class JsonPlayerPersistence extends PlayerPersistence {
           if (pendingWrite && pendingWrite.sequence === sequence) {
             this.pendingSerializedSaves.delete(filePath);
           }
-          this.failedWrites.delete(filePath);
+          if (settles()) this.failedWrites.delete(filePath);
         } catch (error) {
           waiting.error = error;
-          this.failedWrites.set(filePath, error);
+          if (settles()) this.failedWrites.set(filePath, Object.assign(error, { seq: sequence }));
           console.error(`[persistence] async save failed for ${username}`, error);
         }
       });

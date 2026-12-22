@@ -208,6 +208,40 @@ function jadWithOneHealer(t, jadHitpoints) {
   return { f, jad, healer };
 }
 
+// Recorded (three live runs, rev 243): a Yt-MejKot's heal takes the place of a melee attack. All 60 heals and 187
+// attacks came with the player beside it on its turn (their tile at the end of the tick before), and on 395 ticks with
+// a monster to heal and the player out of its reach it healed on none, some stretches 7 to 15 ticks long.
+test("a Yt-MejKot heals only with the player in its reach, in place of an attack", (t) => {
+  const f = resume(t, 15); // Wiki: wave 15 is one Yt-MejKot
+  const { NpcIdentifiers: N } = core;
+  waitForWave(f, N.YT_MEJKOT);
+  const [mejKot] = alive(f, N.YT_MEJKOT);
+  mejKot.setFlag("combat:no-regen");
+  put(mejKot, 2390, 5080); // 2390-2393 x 5080-5083
+  put(f.p, 2400, 5080); // 7 tiles from its edge
+  mejKot.getCombat().attack(f.p);
+  mejKot.setHitpoints(30); // under half of its 80
+  const turns = [];
+  const perform = mejKot.performAnimation.bind(mejKot);
+  mejKot.performAnimation = (animation) => {
+    const id = animation?.getId?.();
+    if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
+    return perform(animation);
+  };
+  for (let i = 0; i < 12; i++) {
+    put(mejKot, 2390, 5080); // held out of reach
+    tick(f, 1);
+  }
+  assert.ok(mejKot.getLocation().getX() <= 2391, "control: held out of reach (a step in at most, 6 tiles off)");
+  assert.equal(mejKot.getHitpoints(), 30, "out of the player's reach, it does not heal");
+  assert.ok(!turns.includes("heal"), `no heal animation either: ${turns}`);
+  assert.equal(mejKot.getCombat().getTarget(), f.p, "control: still after the player");
+  put(f.p, mejKot.getLocation().getX() + 4, 5080); // beside its east edge
+  for (let i = 0; i < 6 && mejKot.getHitpoints() === 30; i++) tick(f, 1);
+  assert.equal(mejKot.getHitpoints(), 40, "in reach of the player, it heals itself by 10");
+  assert.deepEqual(turns, ["heal"], "its first turn in reach is the heal, no attack before it");
+});
+
 // Recorded (rev 243, two live runs): a healer left beside Jad still heals him — 5 hitpoints on its every-4-tick
 // turn, but silently: the heal animation and graphic 444 on him are sent, the hitsplat and the sound are not, and
 // his health bar runs 5 above his hitsplats per attempt (30 above by tick 108 in the ninth run, 40 in the first).
@@ -363,10 +397,9 @@ test("a healer fighting the player in Jad's reach heals him only under half heal
   assert.ok(!turns.includes("heal"), "and never plays the heal animation");
 });
 
-// The user's live test round (2026-12-14): a healer they had just hit, still out of melee reach and walking in,
-// healed Jad at once. The visible heal replaces an actual attack on the player, so it cannot happen while the
-// healer has none to replace — only once it is in reach. (A healer out of reach still heals itself or a healer
-// beside it under half health: recorded, the first live run tick 3143 and captures 83 and 3276 — the test below.)
+// Seen in game on ours: a healer the player had just hit, still out of melee reach and walking in, healed Jad at
+// once. The visible heal replaces an actual attack on the player, so it cannot happen while the
+// healer has none to replace — only once it is in reach.
 test("a healer fighting the player but out of their reach does not heal Jad", (t) => {
   const { f, jad, healer } = jadWithOneHealer(t, 60); // under his half, within his 6 tiles
   const at = jad.getLocation();
@@ -418,8 +451,8 @@ test("the healers still alive are removed with the win, on the tick the run is p
   assert.equal(healer.isRegistered(), false, "and the healer is gone with it");
 });
 
-// Recorded (first live run, tick 3143): a healer the player had just hit healed the healer beside it, under half, by 5
-// in place of an attack, though Jad was as near and the player out of its reach.
+// Recorded (first live run, tick 3143): a healer the player had just hit stepped beside them and healed the healer
+// beside it, under half, by 5 in place of an attack, though Jad was as near.
 test("a healer fighting the player heals a healer beside it under half health, not Jad", (t) => {
   const f = resume(t, 63);
   f.p.setAutoRetaliate(false);
@@ -442,7 +475,7 @@ test("a healer fighting the player heals a healer beside it under half health, n
   const at = jad.getLocation();
   put(healer, at.getX() - 1, at.getY());
   put(patient, at.getX() - 1, at.getY() + 1);
-  put(f.p, at.getX() - 4, at.getY());
+  put(f.p, at.getX() - 2, at.getY()); // beside the healer: its attack turn
   // Both fighting the player: the healer under half health beside it takes its heal turn, Jad as near.
   for (const npc of [healer, patient]) {
     npc.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
@@ -461,6 +494,38 @@ test("a healer fighting the player heals a healer beside it under half health, n
   assert.ok(anims.includes(2639), "with the heal animation");
   assert.equal(jad.getHitpoints(), jadBefore, "and Jad was not healed");
   assert.equal(healer.getCombat().getTarget(), f.p, "still after the player");
+});
+
+// Every visible heal of a healer fighting the player came with the player beside it on its turn (their tile at the end
+// of the tick before): 83 in the ninth live run, the first run's two (ticks 3133 and 3143), captures 83 (t8787) and
+// 3276 (t18883). The heal is an attack's, so out of reach it heals no one, itself included.
+test("a healer fighting the player out of their reach does not heal itself either", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t, 60);
+  const at = jad.getLocation();
+  put(f.p, at.getX() - 9, at.getY()); // 8 tiles from the healer: out of its melee reach, within its 10
+  healer.setFlag("combat:no-regen");
+  healer.getCombat().attack(f.p);
+  healer.setHitpoints(3);
+  const turns = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => {
+    const id = animation?.getId?.();
+    if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
+    return perform(animation);
+  };
+  const held = healer.getLocation();
+  for (let i = 0; i < 12; i++) {
+    healer.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
+    put(healer, held.getX(), held.getY()); // held out of reach
+    tick(f, 1);
+  }
+  assert.ok(healer.calculateDistance(f.p) > 1, "control: held out of reach");
+  assert.equal(healer.getHitpoints(), 3, "out of the player's reach, it does not heal itself");
+  assert.ok(!turns.includes("heal"), `no heal animation either: ${turns}`);
+  put(f.p, healer.getLocation().getX() - 1, healer.getLocation().getY());
+  for (let i = 0; i < 6 && healer.getHitpoints() === 3; i++) tick(f, 1);
+  assert.equal(healer.getHitpoints(), 8, "in reach of the player, it heals itself by 5");
+  assert.ok(turns.includes("heal"), `with the heal animation: ${turns}`);
 });
 
 // #7517 review (Wiki: "heal themselves or adjacent Yt-HurKot"; recordings 83 t8787, 3276 t18883 and a public run where

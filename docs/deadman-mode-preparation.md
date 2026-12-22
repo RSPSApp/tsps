@@ -44,6 +44,10 @@ Not built: the Yanille/POH portal and minecart variants, and the unskulled "You 
 
 Iteration: permanent Deadman (world 345). Brugsen Bursen's transcript offers, only on a Deadman world, to move the respawn point to the Grand Exchange and back to Lumbridge; `plugins/world/RespawnPoints.plugin.js` holds the point (3163, 3478, the Wiki's Spawning page).
 
+## Single-way spells (`deadman/Spells.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). Teleother, Tele Group (the caster, and each passenger standing in one), Energy Transfer and Vengeance Other are refused to a Deadman character outside multicombat, as in the single-way Wilderness (Wiki: Deadman Mode). The spell code asks `magic:single-way-restricted`, which only this unit answers. Not built: Energy Transfer's refusal on a player recently in combat (no source gives the length).
+
 ## Fixture source and verification limits
 
 The five `deadman-preparation-{main,league,hardcore,deadman,conflict}.test.cjs` entries and shared `tests/fixtures/deadman-preparation-body.cjs` are preparation fixtures, not a causal feature-absence baseline or full-mode result. Each fixed profile and invalid conflict case runs in a separate native process because selection is process-wide. The af74 fixture selected for preparation 003 failed its main setup; the later bounded results remain recorded below. Disposable CWD/config precedes the first Server/core import, and its `dist` link resolves to the canonical compiled code. CacheDefinitions path/module identity, disposable WorldDefinition config/spawn/zones/members and static GameConstants spawn/rate assertions are retained. The original 9b4 setup imported Server from shipped CWD first; that source failure remains distinct from runtime results. Preparation 032 called the existing resolver with canonical source/dist/plugin roots and loaded canonical plugins. Mixed003 instead copies plugins, links installed dependencies, installs the same resolver under disposable CWD and imports helpers/persistence from that copied plugin tree. It checks actual ItemDefinitionLoader registration without adding a resolver, import-cache reset or core bootstrap API.

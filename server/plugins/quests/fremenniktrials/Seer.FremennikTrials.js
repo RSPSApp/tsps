@@ -15,6 +15,8 @@
  * - The exit door (viking_seers_door2) with the key: the key and the other house items go, the
  *   trial passes and Peer says so.
  */
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
   const { Location, GameObject, ObjectManager, ObjectIdentifiers: O, NpcIdentifiers, Animation, Bank, CacheDefinitions } = api.core;
   const { T, FLAG, NPC, I, held, give, take, swapInSlot, trialState, setTrialState, flag, setFlag } = ctx;
@@ -1067,6 +1069,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   api.onItemAction("Sealed vase", { "Remove-lid": removeLid });
   api.onInterfaceActionClick(clickSeerLock);
   api.onZoneExit(HOUSE, leftHouse);
+  shutRemoteSupplies(api, inHouse); // the house is entered with nothing
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

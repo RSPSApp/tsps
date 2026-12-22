@@ -105,9 +105,19 @@ function open({ player }) {
   sender.sendInterface(INTERFACE);
 }
 
+/** The Slayer masters' rewards and shop row. Captured (823, 1142, 1150, 1698, 4056): a contacted master's menu lacks it. */
+const REWARDS_ROW = "Have you any rewards for me, or anything to trade?";
+
+/** A master's Talk-to steps as the spell plays them: every menu without the rewards and shop row. */
+function withoutRewards(value) {
+  if (Array.isArray(value)) return value.filter((entry) => entry?.text !== REWARDS_ROW).map(withoutRewards);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withoutRewards(entry)]));
+}
+
 function talk(player, contact) {
   if (contact.npcId === null) return false;
-  const request = { player, npc: null, npcId: contact.npcId, handled: false };
+  const request = { player, npc: null, npcId: contact.npcId, select: withoutRewards, handled: false };
   if (contact.variant) {
     request.variant = contact.variant;
     request.exact = true;

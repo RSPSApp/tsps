@@ -29,6 +29,8 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **fixed** The kebbit's jump left the player two tiles back. Live puts them on 1971,4880, beside it, with the stumble's exactmove drawing only the first two tiles (t1257), and their next run starts from there (t1301); the kebbit appears with the camera's reset four ticks on (t1261). #6943
 - **fixed** The desert boulder was a squeeze past it, either way. From the cave side it is now live's push: the player slides five tiles north with eaglepeak_desert_boulder_push and the boulder rolls a tile a tick (t3186-3193); from the eagles' side it is "Pushing the boulder from this side will just make it harder to get out." (t2942). The eyries' big openings give the player's "big drop" line (t2855, t2934, t2977), and the caves their "You enter/exit the cave." with no fade. #6943
 - **fixed** A feather put in the eagle door said "engravings", the Wiki's word. Live says "...feather-shaped indentations in the engraving." (t1194, t1936; rsprox.com d9ad5cd6 t7467, t7472; c0a13f5c t18382, t18389; 2a5cc979 t2299, t2309; 6df563b3 t755, t763).
+- **fixed** The kebbit stood still until taunted, and fled and dropped the feather a tick late. It now wanders until the stare's box, turns to the player with it and flees with its line (recordings under Capture facts).
+- **fixed** A kebbit killed as it fled dropped two feathers, its own and the escape's. Now only its death drops one.
 - **open** The feathered journal's ground spawn in ground-items.json is on plane 0. Live has it on the eyrie's plane 3 (2004,4983,3). It is a legacy importer row with no export row behind it.
 
 ## Capture facts
@@ -48,6 +50,18 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **Silver room (t1211-1326):** in a copy. The pedestal sets 3099 to 1, the first rock (19458) to 2, the second (19461) to 3. The opening at 3 sets 4 and plays the kebbit's jump: camera, shake, its projanim 965 and spotanim 966, and the player stumbles back saying "Er...".
   - Threaten: "Hey, give me that!" said and in the chatbox, the stare's box, then Taunt / Try something else.
   - Taunt: the two lines, then it walks a tile a tick into the tunnel and drops the feather (owner only) with 3099 = 5.
+  - Six public recordings of normal worlds agree on how it moves (rsprox.com):
+
+    | Recording | Out | Seen walking | Stare's box | "Scurries away", first step | Last step | Feather, gone |
+    |---|---|---|---|---|---|---|
+    | d9ad5cd6 (rev 243) | t6773 | t6779-6797 | t6798 | t6815 | t6821 | t6822 |
+    | c0a13f5c (rev 243) | t17742 | t17746-17747 | t17750 | t17764 | t17769 | t17770 |
+    | 2a5cc979 (rev 242) | t1654 | no (5 ticks) | t1662 | t1672 | t1675 | t1676 |
+    | 6df563b3 (rev 242) | t81 | no (3 ticks) | t91 | t109 | t112 | t113 |
+    | ca4bb6bb (rev 242) | t10904 | t10907-10926 | t10930 | t10944 | t10948 | t10949 |
+    | 19639f2a (rev 242) | t9533 | t9542-9553 | t9556 | t9564 | t9568 | t9569 |
+
+    On "Hey, give me that!" only the player turns; the kebbit turns to the player with the stare's box (d9ad5cd6 t6794 and t6798, c0a13f5c t17747 and t17750) and stands still from then until it flees. It was seen up to three tiles from 1971,4881.
 - **Gold room (t1376-1903):** in a copy. 3089 holds gates 1-4 (1, 2, 4, 8) and mechbirds 1-5 (16-256).
   - Levers: lever1 turns wings A and C over, lever2 C, lever3 B and D, lever4 E. At 0, C and D are open.
   - A seed in a feeder calls the bird whose rail ends there: projanim 961 out or 964 back, a landing spotanim, the camera over it, and the bird moved after its flight.
@@ -73,6 +87,7 @@ levers and the silver room's footprints itself. Ticks below are that recording's
   - Bird2's turn-back tile.
   - The cameras of the feeders the capture did not use.
   - The kebbit coming out again on a revisit while 3099 is 4.
+  - The kebbit's wander radius of 3 (inferred from the furthest recorded tile), its starting a new walk while "Hey, give me that!" is open (inferred: only the end of one is recorded), and its wandering again when the stare ends without a taunt.
   - The journal at 10, 30, 35 and 40.
 
 ## Runs

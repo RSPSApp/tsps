@@ -319,6 +319,206 @@ test("the kebbit's jump leaves the player beside it on 1971,4880; the exactmove 
   assert.deepEqual(H.xy(f.player.getLocation()), [...at(1971, 4880), 2]);
 });
 
+/** The kebbit out, its whole NPC process running (it wanders), with Math.random seeded so each run is the same. */
+async function kebbitOut(t, seed = 7) {
+  const f = eagles(t, { stage: 15, varbits: { [VARBIT.TRACKING]: 3 }, at: [1987, 4972, 3] });
+  const at = await intoRoom(f, 19903, [1986, 4972], [1947, 4868]);
+  const find = () => [...H.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1494 && npc.getOwner?.() === f.player);
+  await H.objectOption(f, 19456, at(1971, 4886));
+  for (let i = 0; i < 40 && !find(); i++) H.tick(f);
+  const kebbit = find();
+  assert.ok(kebbit);
+  f.wanderers = new Set([kebbit]);
+  let state = seed;
+  t.mock.method(Math, "random", () => (state = (state * 16807) % 2147483647) / 2147483647);
+  return { f, at, kebbit };
+}
+const threaten = async (f, kebbit) => {
+  await f.connection.dispatch([{ type: "npc_option", index: kebbit.getIndex(), clickType: 3 }]);
+  for (let i = 0; i < 30 && !H.shown(f); i++) H.tick(f);
+};
+/** A tick with the player's whole process: it follows and hits what it attacks, which H.tick leaves out. */
+function wholeTick(f) {
+  f.tick++;
+  H.core.World.processCycle++;
+  H.core.TaskManager.process();
+  for (const npc of f.wanderers) {
+    if (!npc.isRegistered()) continue;
+    npc.process();
+    npc.resetUpdating();
+  }
+  f.connection.processTurnPackets();
+  f.player.process();
+  f.player.getSession().flushClient(H.core.World.processCycle);
+  f.player.resetUpdating();
+}
+/** The tiles it stood on over `count` ticks. */
+function track(f, npc, count) {
+  const tiles = new Set();
+  for (let i = 0; i < count; i++) {
+    H.tick(f);
+    tiles.add(H.xy(npc.getLocation()).join());
+  }
+  return [...tiles].map((tile) => tile.split(",").map(Number));
+}
+
+test("the kebbit wanders up to three tiles from where it landed (rsprox.com d9ad5cd6 t6779-6797, c0a13f5c t17746-17747)", async (t) => {
+  const { f, at, kebbit } = await kebbitOut(t);
+  const [x, y] = at(1971, 4881);
+  const tiles = track(f, kebbit, 400);
+  assert.ok(tiles.length > 3, `it walks about: ${JSON.stringify(tiles)}`);
+  const furthest = Math.max(...tiles.map((tile) => Math.max(Math.abs(tile[0] - x), Math.abs(tile[1] - y))));
+  assert.equal(furthest, 3);
+});
+
+test("\"Hey, give me that!\" neither turns nor stops the kebbit; the stare's box does (d9ad5cd6 t6794-6798, c0a13f5c t17747-17750)", async (t) => {
+  const { f, kebbit } = await kebbitOut(t);
+  const faced = [];
+  const face = kebbit.setPositionToFace.bind(kebbit);
+  kebbit.setPositionToFace = (tile) => { faced.push(f.tick); return face(tile); };
+  await threaten(f, kebbit);
+  assert.equal(H.shown(f).text, "Hey, give me that!");
+  assert.equal(kebbit.getInteractingMobile() == null, true, "not turned to the player");
+  assert.ok(track(f, kebbit, 100).length > 2, "it walks on, new walks included");
+  assert.equal(H.shown(f).text, "Hey, give me that!");
+  assert.deepEqual(faced, []);
+  await H.continueLine(f);
+  assert.equal(H.shown(f).text, "The kebbit stares at you.");
+  assert.equal(faced.length, 1);
+  assert.deepEqual(H.xy(kebbit.getPositionToFace()), H.xy(f.player.getLocation()));
+  assert.equal(track(f, kebbit, 100).length, 1, "it stands");
+});
+
+test("the stare stops the kebbit, facing the player, until it flees with its line, a tile a tick, the feather the tick after (d9ad5cd6 t6798-6822)", async (t) => {
+  const { f, at, kebbit } = await kebbitOut(t);
+  track(f, kebbit, 40);
+  await threaten(f, kebbit);
+  await H.until(f, "The kebbit stares at you.");
+  const stood = H.xy(kebbit.getLocation());
+  const face = kebbit.getPositionToFace();
+  assert.deepEqual(H.xy(face), H.xy(f.player.getLocation()), "it faces the player's tile");
+  assert.deepEqual(track(f, kebbit, 80), [stood], "it stands through the box");
+  await H.until(f, "Taunt the kebbit.");
+  assert.deepEqual(track(f, kebbit, 80), [stood], "and through the menu");
+  await H.choose(f, "Taunt the kebbit.");
+  await H.until(f, "Your mother was a hamster, and your father smelt of elderberries!");
+  const hops = [];
+  const inView = kebbit.teleportInView.bind(kebbit);
+  kebbit.teleportInView = (to) => { hops.push({ tick: f.tick, tile: H.xy(to) }); return inView(to); };
+  await H.continueLine(f);
+  H.ticks(f, 12);
+  const said = (text) => f.messages.find((entry) => entry.text === text)?.tick;
+  const start = said("The kebbit scurries away...");
+  const mouth = at(1971, 4885);
+  const distance = Math.max(Math.abs(stood[0] - mouth[0]), Math.abs(stood[1] - mouth[1]));
+  assert.ok(distance > 0);
+  assert.deepEqual(hops.map((hop) => hop.tick), Array.from({ length: distance }, (_, i) => start + i), "the first step comes with the line");
+  assert.deepEqual(hops.at(-1).tile.slice(0, 2), mouth);
+  assert.equal(said("A feather drops from the kebbit's mouth as it escapes."), start + distance, "the tick after the last step");
+  assert.equal(kebbit.isRegistered(), false);
+  assert.equal(varbit(f, VARBIT.TRACKING), 5);
+});
+
+for (const [how, stop] of [
+  ["Try something else", async (f) => { await H.until(f, "Taunt the kebbit."); await H.choose(f, "Try something else."); }],
+  ["Escape", async (f) => { await f.connection.dispatch([{ type: "interface_close" }]); H.tick(f); }],
+  ["walking away", async (f, at) => { const [x, y] = at(1971, 4877); await f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]); H.ticks(f, 6); }],
+]) {
+  test(`the stare ended by ${how}: the kebbit is let go, wanders again and can be threatened again`, async (t) => {
+    const { f, at, kebbit } = await kebbitOut(t);
+    await threaten(f, kebbit);
+    await H.until(f, "The kebbit stares at you.");
+    assert.equal(kebbit.isScriptedMovement(), true);
+    await stop(f, at);
+    H.ticks(f, 2);
+    assert.equal(H.shown(f), null, "the talk is over");
+    assert.equal(kebbit.isScriptedMovement(), false);
+    assert.ok(track(f, kebbit, 200).length > 1, "it walks about again");
+    assert.equal(varbit(f, VARBIT.TRACKING), 4);
+    await threaten(f, kebbit);
+    await H.until(f, "The kebbit stares at you.");
+  });
+}
+
+test("the stare ended by an attack: the kebbit is let go and fights", async (t) => {
+  const { f, kebbit } = await kebbitOut(t);
+  await threaten(f, kebbit);
+  await H.until(f, "The kebbit stares at you.");
+  await f.connection.dispatch([{ type: "npc_option", index: kebbit.getIndex(), clickType: 2 }]);
+  H.ticks(f, 4);
+  assert.equal(kebbit.isScriptedMovement(), false, "a held NPC would not fight back");
+  assert.equal(f.player.getCombat().getTarget(), kebbit);
+});
+
+test("the kebbit killed as it flees: no error, one feather, from its own death", async (t) => {
+  const { f, at, kebbit } = await kebbitOut(t);
+  const errors = t.mock.method(console, "error", () => {});
+  const feathers = [];
+  const ground = H.core.ItemOnGroundManager;
+  const register = ground.register;
+  t.mock.method(ground, "register", function (item, ...rest) {
+    if (item.getItem().getId() === ITEM.SILVER) feathers.push(f.tick);
+    return register.call(this, item, ...rest);
+  });
+  for (const skill of [H.core.Skill.ATTACK, H.core.Skill.STRENGTH]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  // Threatened from the far side of its walk, so that it has a long way to run.
+  for (let i = 0; i < 400 && kebbit.getLocation().getY() > at(1971, 4879)[1]; i++) H.tick(f);
+  await threaten(f, kebbit);
+  await H.until(f, "Taunt the kebbit.");
+  await H.choose(f, "Taunt the kebbit.");
+  await H.until(f, "Your mother was a hamster, and your father smelt of elderberries!");
+  kebbit.setHitpoints(1);
+  await H.continueLine(f);
+  await f.connection.dispatch([{ type: "npc_option", index: kebbit.getIndex(), clickType: 2 }]);
+  for (let i = 0; i < 10 && !kebbit.isDyingFunction(); i++) wholeTick(f);
+  assert.equal(kebbit.isDyingFunction(), true, "a real hit kills it");
+  assert.equal(kebbit.isRegistered(), true);
+  assert.notDeepEqual(H.xy(kebbit.getLocation()).slice(0, 2), at(1971, 4885), "short of the tunnel");
+  assert.equal(messages(f).includes("A feather drops from the kebbit's mouth as it escapes."), false, "mid-flight");
+  for (let i = 0; i < 30; i++) wholeTick(f);
+  assert.deepEqual(errors.mock.calls.map((call) => call.arguments.map(String).join(" ")), []);
+  assert.equal(feathers.length, 1, JSON.stringify(feathers));
+  assert.equal(varbit(f, VARBIT.TRACKING), 5);
+});
+
+test("the opening searched as the kebbit dies does not bring out another", async (t) => {
+  const { f, at, kebbit } = await kebbitOut(t);
+  place(f, [...at(1971, 4885), 2]);
+  H.ticks(f, 2);
+  const cameras = H.callsNamed(f, "sendCameraMoveTo").length;
+  kebbit.getCombat().addDamage(f.player, 1);
+  kebbit.setHitpoints(0);
+  await H.objectOption(f, 19456, at(1971, 4886));
+  assert.equal(kebbit.isDyingFunction(), true);
+  assert.equal(varbit(f, VARBIT.TRACKING), 4, "still dying");
+  H.ticks(f, 20);
+  assert.equal(H.callsNamed(f, "sendCameraMoveTo").length, cameras);
+  assert.equal(varbit(f, VARBIT.TRACKING), 5);
+});
+
+for (const [how, leave] of [
+  ["a logout", (f) => { f.player.getArea().leave(f.player, true); }],
+  ["a teleport", (f) => { f.player.moveTo(new H.core.Location(2607, 3265, 0)); }],
+]) {
+  test(`${how} while the kebbit flees: it goes with the room, no feather and no error`, async (t) => {
+    const { f, kebbit } = await kebbitOut(t);
+    await threaten(f, kebbit);
+    await H.until(f, "Taunt the kebbit.");
+    await H.choose(f, "Taunt the kebbit.");
+    await H.until(f, "Your mother was a hamster, and your father smelt of elderberries!");
+    await H.continueLine(f);
+    H.tick(f);
+    assert.ok(messages(f).includes("The kebbit scurries away..."));
+    leave(f);
+    H.ticks(f, 10);
+    assert.equal(kebbit.isRegistered(), false);
+    assert.equal(messages(f).includes("A feather drops from the kebbit's mouth as it escapes."), false);
+  });
+}
+
 test("the gold room: the capture's levers and feeds bring the birds round and the golden feather off its pedestal (t1376-1903)", async (t) => {
   const f = eagles(t, { stage: 15, at: [2022, 4982, 3] });
   const at = await intoRoom(f, 19897, [2023, 4982], [1956, 4907]);

@@ -124,6 +124,33 @@ test('Dragon Slayer dialogue selection is read-only; challenge and purchase adva
   h.action(p,N.OZIACH,'0KEI_n');assert.equal(h.quest.getStage(p),3,'completion cannot bypass killing Elvarg');
 });
 
+test('Oracle recites two four-line verses and unlocks the riddle on the first reply', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 0);
+  const question = 'I seek a piece of the map to the island of Crandor.';
+  const first = "The map's behind a door below,<br>but entering is rather tough.<br>This is what you need to know:<br>You must use the following stuff.";
+  const second = "First, a drink used by a mage.<br>Next, some worm string, changed to sheet.<br>Then, a small crustacean cage.<br>Last, a bowl that's not seen heat.";
+  h.talk(p, N.ORACLE);
+  continueToMenu(h, p);
+  h.choose(p, question);
+  assert.equal(p.text, question);
+  assert.notEqual(p.varbits.get(1832), 1);
+  p.manager.advance();
+  assert.equal(p.attrs.get('dragon-slayer.oracle'), 2);
+  assert.equal(p.varbits.get(1832), 1);
+  const pageOne = p.text;
+  p.manager.advance();
+  assert.deepEqual([pageOne, p.text], [first, second]);
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'), [
+    ['sendInterfaceAnimation', (217 << 16) | 2, 588],
+    ['sendInterfaceAnimation', (231 << 16) | 2, 591],
+    ['sendInterfaceAnimation', (231 << 16) | 2, 591],
+  ]);
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    ['Parity|' + question, 'Oracle|' + first.replaceAll('<br>', ' '), 'Oracle|' + second.replaceAll('<br>', ' ')]);
+});
+
 test('Dragon Slayer deposits Oracle offerings individually and repairs ship only with a hammer and two-tick delay', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,3);p.attrs.set('dragon-slayer.oracle',2);
   const object={getLocation:()=>new core.Location(3050,9839,0)};

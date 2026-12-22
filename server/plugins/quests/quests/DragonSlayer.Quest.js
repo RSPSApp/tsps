@@ -288,6 +288,7 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   const PAGE = "Dragon Slayer I";
   const OZIACH_PAGE = "Oziach";
+  const ORACLE_RIDDLE = "thalzar-s-map-piece-talking-to-the-oracle";
   const ORACLE_PAGE = "Oracle";
   const KLARENSE_SALE = "an-old-crandorian-ship-talking-to-klarense";
   // Rev 243, 654dcbf7 ticks 11242–11299. Match the opening words so optional replies don't shift later lines.
@@ -635,6 +636,18 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       player.getInventory().deleteNumber(ITEM.coins, 2000); quest.setStage(player, STAGE_BOUGHT_SHIP);
     };
+    // Rev 243, 9105ee12 ticks 2784–2792. The two verses break only in the dialogue box.
+    if (request.playing?.page === PAGE && request.playing.variant === ORACLE_RIDDLE) {
+      if (text === "I seek a piece of the map to the island of Crandor.") {
+        request.expression = 588;
+      } else if (text.startsWith("The map's behind a door below")) {
+        request.expression = 591;
+        request.text = text.replace(" but entering", "<br>but entering").replace(" This is", "<br>This is").replace(" You must", "<br>You must");
+      } else if (text.startsWith("First, a drink used by a mage.")) {
+        request.expression = 591;
+        request.text = text.replace(/ (Next,|Then,|Last,)/g, "<br>$1");
+      }
+    }
     if (npcId === ORACLE_NPC_ID && text.startsWith("The map's behind a door below")) request.before = () => {
       setOracleState(player, Math.max(2, oracleState(player))); player.getPacketSender().sendVarbit(1832, 1);
     };
@@ -744,7 +757,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (npcId === ORACLE_NPC_ID) {
       if (stage < STAGE_OZIACH || !askedAbout(player, INSTRUCTION.oracle)) return null;
       if (!ownsMapPiece(player, ITEM.mapOracle)) {
-        return { page: PAGE, variant: "thalzar-s-map-piece-talking-to-the-oracle" };
+        return { page: PAGE, variant: ORACLE_RIDDLE };
       }
       return { page: ORACLE_PAGE, variant: "standard-dialogue" };
     }

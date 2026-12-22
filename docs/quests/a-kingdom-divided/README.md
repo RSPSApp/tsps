@@ -62,9 +62,18 @@ does (saved beside the portal).
   (12318-12322), the receipt/confirmation/map/order/lie clue bits (12298-12302) and the
   funeral flag (12310). The Quest Helper's conditional steps read these, and the stage sweep
   found no disagreement at an even stage.
-- **unchecked** The exact wire value at each stage transition, the quest's start/completion chat
-  text, its reward scroll wording, and the shared-NPC transforms over time have not been compared
-  with the two recordings yet.
+- **differs** Varbit 12296 live, by twos: 2 at the start (fight A's recording, tick 1804), 4 (1857), 6 (2030),
+  8 (2043), 10 (2176), 12 (2442), 14 (2460), 16 (2633), 18 (2818); then in B's 20 (4179), 22 (4181), 24 (4298),
+  26 (4488), 28 (4620), 30 (4743), 32 (4879), 34 (4888), 36 (5012), 38 (5045), 40 (5060), 42 (5078), 44 (5268),
+  46 (5346), 48 (5392), 50 (5395), 52 (5399), 54 (5446), 56 (6150), 58 (6205), 60 (6249), 62 (6266), 64 (6294),
+  66 (6301), 68 (6333), 70 (6477), 72 (6516), 74 (6597), 76 (6742), 78 (6759), 80 (6845), 82 (7012), 84 (7185),
+  86 and 88 (7401), 90 (7511), 92 (7640), 94 (7673), 96 (7682), 98 (7733), 100 (7920), 102 (8232), 104 (8272),
+  106 (8302), 108 (8523), 110 (8656), 112 to 120 as each House joins (8816, 8984, 9124, 9330, 9544). 122 to 146 were
+  not read; 148 (15981), 150 (16080). Ours holds only some of these.
+- **differs** At completion (16080) live gives the Book of the Dead and the lamps itself; ours has the player ask
+  Fullore. The scroll reads "2 Quest Points", "The Book of the Dead", "2 Antique Lamps", "Kourend Castle Respawn
+  Point", "Additional Arceuus Spells", with item model 25821 at zoom 400 and 78,128. Jingle 153.
+- **unchecked** The dialogue has not been compared with the two recordings line by line.
 
 ## Capture-search note (rsprox.net)
 

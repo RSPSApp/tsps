@@ -937,7 +937,7 @@ test('Children captured cell cutaways are personal and restore base scenery on e
     assert.equal(MapObjects.getType(wall, 0, null), original);
     assert.equal(RegionManager.getClipping(wall.getX(), wall.getY(), wall.getZ(), null), clipping);
     assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1] === original), 'base wall is explicitly restored to its owner');
-    assert.deepEqual(World.getRemovedObjects(), removedBefore, 'cleanup leaves no map-removal marker');
+    assert.deepEqual([...World.getRemovedObjects()], removedBefore, 'cleanup leaves no map-removal marker');
     const replayStart = p.log.length;
     ObjectManager.onRegionChange(p, 3200, 3456);
     const replay = p.log.slice(replayStart);

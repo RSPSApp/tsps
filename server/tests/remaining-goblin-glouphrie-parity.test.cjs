@@ -407,7 +407,7 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   const drink = { player: p, itemId: I.GOBLIN_POTION_4_, option: 'Drink' };
   h.hooks.onItemAction[0](drink);
   assert.equal(h.quest.getStage(p), 16);
-  assert.match(p.messages.at(-1), /remove your equipment/);
+  assert.match(p.manager.getCurrent().getText(), /^You must unequip all of your items/);
 
   p.equipment.length = 0;
   h.hooks.onItemAction[0]({ player: p, itemId: I.GOBLIN_POTION_4_, option: 'Drink' });
@@ -475,7 +475,7 @@ test('LOTG potion ignores empty equipment placeholders but refuses a real worn i
   worn.equipment.push(new core.Item(I.GOBLIN_MAIL, 1));
   worn.items.set(I.GOBLIN_POTION_4_, 1);
   h.hooks.onItemAction[0]({ player: worn, itemId: I.GOBLIN_POTION_4_, option: 'Drink' });
-  assert.match(worn.messages.at(-1), /remove your equipment/);
+  assert.match(worn.manager.getCurrent().getText(), /^You must unequip all of your items/);
   assert.equal(h.quest.getStage(worn), 16, 'a real equipped item still refuses the potion');
 });
 

@@ -1,5 +1,7 @@
 const { maxCharactersPerAccount, characterDisplayName, characterListFor, defaultCharacterIndex } = require("./Picker.Characters");
 
+const BEING_RESTORED = "Your character is being restored. Please contact staff.";
+
 /** A character's save to enter with; an unmade one (PlayerSave.unmake: a Hardcore World Reset) enters as new. */
 function playedSave(save) {
   return save && save.isUnmade?.() !== true ? save : null;
@@ -13,6 +15,9 @@ class LoginSession {
   }
 
   isBanned(name) { return this.api.getPlayerPunishment().banned(name); }
+  /** Kept out until their recovery file is restored or dismissed (docs/player-saves.md). */
+  isHeld(name, profile, options) { return this.api.core.GameConstants.PLAYER_PERSISTENCE.heldFromLogin?.(name, profile, options) === true; }
+  cannotEnter(name, profile) { return this.isBanned(name) || this.isHeld(name, profile); }
   isPrimaryBanned(account) {
     const primary = this.api.core.Accounts.primaryOf(account);
     return !!primary && this.isBanned(primary);
@@ -45,7 +50,7 @@ class LoginSession {
         : [{ name: primaryName, createdAt: Date.now(), lastPlayedAt: 0 }];
       // Clients without a picker must enter the name they typed.
       const enterTyped = !wantsCharacterList;
-      defaultIndex = defaultCharacterIndex(this.api, characters, key, { enterTyped, banned: (name) => this.isBanned(name) });
+      defaultIndex = defaultCharacterIndex(this.api, characters, key, { enterTyped, banned: (name) => this.cannotEnter(name, profile) });
       let chosen = characters[defaultIndex]?.name ?? primaryName;
       let isPrimary = Accounts.key(chosen) === Accounts.key(primaryName);
       characterSave = isPrimary ? save : null;
@@ -72,7 +77,10 @@ class LoginSession {
       this.context.reject(8, "The login server is busy.");
     }
 
-    if (defaultIndex < 0) this.context.reject(4, "Your account has been disabled.");
+    if (defaultIndex < 0) {
+      if (characters.some((character) => this.isHeld(character.name, profile))) this.context.reject(24, BEING_RESTORED);
+      this.context.reject(4, "Your account has been disabled.");
+    }
     Object.assign(pending, { account, characters, username, save: characterSave });
     this.list = characterList;
     this.defaultIndex = defaultIndex;
@@ -115,6 +123,10 @@ class LoginSession {
       this.send(encodeCharacterResult(false, 10, "That character has been disabled."));
       return;
     }
+    if (this.isHeld(character.name, pending.profile, { log: true })) {
+      this.send(encodeCharacterResult(false, 12, BEING_RESTORED));
+      return;
+    }
     // A ban on the primary landing while the account is on the picker covers every character.
     let primaryBanned;
     try {
@@ -150,7 +162,7 @@ class LoginSession {
   sendCharacterList(pending) {
     const { Accounts, encodeCharacterList } = this.api.core;
     const index = pending.characters.findIndex((c) => Accounts.key(c.name) === Accounts.key(pending.username));
-    const defaultIndex = index >= 0 ? index : Math.max(0, defaultCharacterIndex(this.api, pending.characters, pending.username, { banned: (name) => this.isBanned(name) }));
+    const defaultIndex = index >= 0 ? index : Math.max(0, defaultCharacterIndex(this.api, pending.characters, pending.username, { banned: (name) => this.cannotEnter(name, pending.profile) }));
     this.send(encodeCharacterList(maxCharactersPerAccount(this.api), defaultIndex, characterListFor(this.api, pending.characters, pending.profile)));
   }
 
@@ -260,7 +272,7 @@ class LoginSession {
       // Everything that can fail before the account changes: the fallback's save, then the deletes.
       if (removesPending) {
         const remaining = pending.characters.filter((c) => Accounts.key(c.name) !== Accounts.key(character.name));
-        const next = remaining[Math.max(0, defaultCharacterIndex(this.api, remaining, pending.account, { banned: (name) => this.isBanned(name) }))];
+        const next = remaining[Math.max(0, defaultCharacterIndex(this.api, remaining, pending.account, { banned: (name) => this.cannotEnter(name, pending.profile) }))];
         fallback = { name: next.name, save: persistence.load(next.name, pending.profile) ?? null };
       }
       for (const profile of PLAYER_PROFILES) {

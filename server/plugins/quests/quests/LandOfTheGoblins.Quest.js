@@ -101,6 +101,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Varbit 13612 lotg_player_is_a_goblin (varp 3355 bit 31).
   const VARBIT_GOBLIN_FORM = 13612;
   const VARBIT_GOBLIN_TYPE = 13615; // lotg_goblin_type (varp 3356 bits 11-13)
+  const VARBIT_AUTO_SMASH_VIALS = 5668; // auto_smash_vials
   const VARBIT_KNOWS_WHITEFISH = 13602; // lotg_know_about_fish (varp 3355 bit 11)
   const VARBIT_MACHINE_1 = 13603; // lotg_connectors_1 (varp 3355 bits 12-15)
   const VARBIT_MACHINE_2 = 13604; // lotg_connectors_2
@@ -310,13 +311,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD; // 307
   const RAW_SLIMY_EEL_ITEM_ID = ItemIdentifiers.RAW_SLIMY_EEL; // 3379
 
-  const DYE_TO_MAIL = new Map([
-    [ItemIdentifiers.YELLOW_DYE, ItemIdentifiers.YELLOW_GOBLIN_MAIL], // 1765 -> 9056
-    [ItemIdentifiers.BLUE_DYE, ItemIdentifiers.BLUE_GOBLIN_MAIL], // 1767 -> 287
-    [ItemIdentifiers.ORANGE_DYE, ItemIdentifiers.ORANGE_GOBLIN_MAIL], // 1769 -> 286
-    [ItemIdentifiers.PURPLE_DYE, ItemIdentifiers.PURPLE_GOBLIN_MAIL], // 1773 -> 9058
-    [ItemIdentifiers.BLACK_DYE, ItemIdentifiers.BLACK_GOBLIN_MAIL], // 4622 -> 9055
-  ]);
   const DYED_MAIL_ITEM_IDS = new Set([
     ItemIdentifiers.YELLOW_GOBLIN_MAIL,
     ItemIdentifiers.BLUE_GOBLIN_MAIL,
@@ -448,7 +442,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const TEMPLE_STAIRS_TILE = { x: 2581, y: 9851 };
   /** Where the staircase lands in the temple (rsprox 1694, ticks 988 and 1672). */
   const TEMPLE_ARRIVAL_TILE = { x: 3744, y: 4305 };
-  const HIGH_PRIEST_TILE = { x: 3744, y: 4326 };
+  const CRATE_SEARCH_ANIMATION = 9293; // lotg_goblin_searches_crates
+  const CRATE_SEARCH_SOUND = 2581;
+  const HIGH_PRIEST_TILE = { x: 3744, y: 4328 }; // rsprox 1694 ticks 995 and 1074
   const PREACHER_TILE = { x: 3748, y: 4317 };
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
   // interaction points, which are where the player stands). Order matches the tribes.
@@ -1575,10 +1571,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.getInventory().deleteNumber(WHITEFISH_ITEM_ID, 1);
       player.getInventory().deleteNumber(COINS_ITEM_ID, 5);
       player.getInventory().adds(WHITE_GOBLIN_MAIL_ITEM_ID, 1);
-      player.sendMessage(
+      // rsprox 1694 tick 1572.
+      showBox(player, new api.core.ItemStatementDialogue(0, WHITE_GOBLIN_MAIL_ITEM_ID,
         "You hand the goblin mail, whitefish, and payment to Aggie. She uses the whitefish to " +
-          "remove the dye from the goblin mail and then hands it back to you."
-      );
+          "remove the dye from the goblin mail and then hands it back to you."));
     }
   }
 
@@ -1825,6 +1821,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.getInventory().adds(PHARMAKOS_BERRIES_ITEM_ID, 1);
   }
 
+  /** One dialogue box, continued to close. */
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(box));
+  }
+
   function searchSphereCrate(player) {
     if (quest.getStage(player) < STAGE_TEMPLE || quest.isComplete(player)) return;
     if (hasBit(player, BIT_FOUND_SPHERE)) {
@@ -1838,6 +1839,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     setBit(player, BIT_FOUND_SPHERE);
     if (quest.getStage(player) < STAGE_SPHERE) setStage(player, STAGE_SPHERE);
     player.getInventory().adds(DORGESH_KAAN_SPHERE_ITEM_ID, 1);
+    // rsprox 1694 tick 1029.
+    player.performAnimation(new api.core.Animation(CRATE_SEARCH_ANIMATION));
+    player.getPacketSender().sendSound(CRATE_SEARCH_SOUND, 1, 0);
+    showBox(player, new api.core.ItemStatementDialogue(0, DORGESH_KAAN_SPHERE_ITEM_ID,
+      "You find one of Oldak's moving-over-distance spheres in the crate."));
   }
 
   function searchArmourCrate(player) {
@@ -2062,22 +2068,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       grindDye(player, { mushroomSlot });
       return;
     }
-    const mail = first === GOBLIN_MAIL_ITEM_ID ? second : second === GOBLIN_MAIL_ITEM_ID ? first : null;
-    if (mail !== null && DYE_TO_MAIL.has(mail)) {
-      event.handled = true;
-      // The clicked copies are the ones consumed; a preset dye or mail never makes a fresh, tradeable coloured mail.
-      const mailFirst = event.usedItem?.getId?.() === GOBLIN_MAIL_ITEM_ID;
-      const mailSlot = mailFirst ? event.usedItemSlot : event.usedWithItemSlot;
-      const dyeSlot = mailFirst ? event.usedWithItemSlot : event.usedItemSlot;
-      const inventory = player.getInventory();
-      if (restricted(inventory.get(mailSlot)) || restricted(inventory.get(dyeSlot))) {
-        player.sendMessage(PRESET_TEXT);
-        return;
-      }
-      inventory.deleteAtSlot(mailSlot, 1);
-      inventory.deleteAtSlot(dyeSlot, 1);
-      player.getInventory().adds(DYE_TO_MAIL.get(mail), 1);
-    }
   }
 
   function catchWhitefish(player) {
@@ -2146,7 +2136,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function openGoblinSelection(player, itemId) {
     if (player.getEquipment().getItems().some((item) => (item?.getId?.() ?? -1) > 0)) {
-      player.sendMessage("You should remove your equipment before drinking the potion.");
+      // rsprox 1694 tick 932, 1702 ticks 4502 and 4515.
+      showBox(player, new api.core.StatementDialogue(0,
+        "You must unequip all of your items before transforming into a goblin so that they don't get damaged."));
       return;
     }
     if (!held(player, itemId)) return;
@@ -2166,10 +2158,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const index = GOBLIN_POTION_DOSE_ITEMS.indexOf(itemId);
     player.getInventory().deleteNumber(itemId, 1);
     const next = GOBLIN_POTION_DOSE_ITEMS[index + 1];
-    player.getInventory().adds(next ?? VIAL_ITEM_ID, 1);
-    player.sendMessage("You drink some of your goblin transmogrification potion.");
-    if (next !== undefined) {
-      player.sendMessage(`You have ${4 - (index + 1)} doses of potion left.`);
+    // The last dose leaves no vial while automatic smashing is on, as in Potions.plugin.js (1702 tick 4529).
+    const smashVial = !next && player.getPacketSender().getVarbit(VARBIT_AUTO_SMASH_VIALS) === 1;
+    if (!smashVial) player.getInventory().adds(next ?? VIAL_ITEM_ID, 1);
+    // rsprox 1694 ticks 951 and 1661, 1702 ticks 4529 and 4726: spam messages.
+    const left = GOBLIN_POTION_DOSE_ITEMS.length - 1 - index;
+    const doses = left > 0 ? `You have ${left} ${left === 1 ? "dose" : "doses"} of potion left.` : "You have finished your potion.";
+    const lines = ["You drink some of your goblin transmogrification potion.", doses];
+    if (smashVial) lines.push("You quickly smash the empty vial using the trick a Barbarian taught you.");
+    for (const line of lines) {
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
     }
     player.setAttribute(GOBLIN_TYPE_ATTRIBUTE, goblinType(player));
     player.setAttribute("quest.land_of_the_goblins.goblin-name", Math.floor(Math.random() * GOBLIN_NAMES.length));

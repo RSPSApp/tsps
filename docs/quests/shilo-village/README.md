@@ -91,6 +91,13 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - **Bervirius' tomb.** The crawl's teleport comes on the third box, with 827 on the second (t3513-3519, t5224-5227);
   the dolmen gives each item as its object box shows (t3600-3604); Bervirius' notes open interface 222
   (t3679); the locating crystal asks first and drains a prayer point (t3660-3666).
+- **The tomb exit's key.** The tick after the player arrives, the first line and sound 2410; BUSY (12393) a tick later;
+  the other lines two and four ticks after the first; outside, BUSY cleared, six ticks after it. The same in all four
+  normal-world recordings on rsprox.com, from the arrival:
+  [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t2497-2504,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5729-5736,
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t1025-1032 (all revision 243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4971-4978 (242).
 - **Rashiliyia's tomb.** The bone key: line one, then a tick later the stage, varbit 8180 and sound 2410. The
   ancient gate opens for two ticks with sound 69. The rocks are two moves each way with their lines (down
   t4086-4093, up t4891-4897). Each bone is sequence 832 with an object box and a per-player door leaf (2248-2250);

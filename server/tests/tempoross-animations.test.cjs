@@ -179,6 +179,7 @@ function actionPlayer() {
   const tasks = [];
   Shared.bind({ core: {
     Animation: class {},
+    ChatType: { SPAM: 105 },
     Task: class { stop() {} },
     TaskManager: { submit: (task) => tasks.push(task) },
   } });
@@ -187,7 +188,7 @@ function actionPlayer() {
   cove.crew = 0;
   cove.area = { enter() {} };
   cove.tile = (tile) => tile;
-  const sender = { sendVarbit() {}, sendSound() { return sender; } };
+  const sender = { sendVarbit() {}, sendSound() { return sender; }, sendTypedMessage() { return sender; } };
   const location = { equals: () => true };
   let used = 0;
   let route = null;
@@ -261,9 +262,11 @@ test("the water pump fills one bucket a tick until none are empty", () => {
   const counts = { [Shared.ITEM.BUCKET]: 3, [Shared.ITEM.BUCKET_OF_WATER]: 0 };
   const messages = [];
   let sounds = 0;
-  const sender = { sendSound() { sounds++; return sender; }, sendVarbit() {} };
+  const sender = {
+    sendSound() { sounds++; return sender; }, sendVarbit() {},
+    sendTypedMessage(type, text) { messages.push([type, text]); return sender; },
+  };
   player.getPacketSender = () => sender;
-  player.sendMessage = (text) => messages.push(text);
   player.getInventory = () => ({
     getAmount: (id) => counts[id] ?? 0,
     delete: (id, n) => { counts[id] -= n; },
@@ -282,7 +285,7 @@ test("the water pump fills one bucket a tick until none are empty", () => {
     assert.equal(messages.length, tick);
     assert.equal(sounds, tick);
   }
-  assert.deepEqual(messages, Array(3).fill("You fill the bucket with water."));
+  assert.deepEqual(messages, Array(3).fill([Shared.core().ChatType.SPAM, "You fill the bucket with water."]));
   task.execute();
   assert.equal(Shared.actionOf(player), null, "the action ends once no bucket is left");
 });

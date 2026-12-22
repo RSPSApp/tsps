@@ -249,7 +249,7 @@ function fill(event) {
     return true;
   }
   player.setPositionToFace(npc.getLocation());
-  player.sendMessage("You start loading harpoonfish into the cannon.");
+  Shared.spam(player, "You start loading harpoonfish into the cannon.");
   Shared.startAction(player, "load", (ticks) => {
     if (fight.result || fight.cannons.disabled(crate)) return false;
     if (ticks % DATA.ticks.load !== 1) return true;

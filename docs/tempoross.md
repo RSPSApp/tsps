@@ -175,7 +175,8 @@ here; this is an approximation, not the exact OSRS formula.
 - **Win:** essence 0: "The skies clear as Tempoross retreats to the depths." (pink), "The
   Spirit Anglers will ferry you back to the Ruins of Unkah in 20 seconds.", "Subdued in
   <time>. Personal best: <time>.", "Points: <n>. Personal best: <n>.", "Reward permits: <n>.
-  Total permits: <n>.", "Your Tempoross kill count is: <n>.", jingle 288; the hosts say
+  Total permits: <n>.", "Your Tempoross kill count is: <n>.", jingle 288 (a win short of 2,000 points has its own
+  permit line and no kill, see "Message types"); the hosts say
   "Tempoross has retreated to the depths!". Tempoross plays `fsb_death` (8904) and the hosts turn into their
   victory variants (10586, 10588, 10595, 10597, with "Leave"). A tick later the hosts and the
   cannoneers cheer (862); then the hosts dance every 5 ticks (`emote_dance` 866 or
@@ -210,6 +211,33 @@ here; this is an approximation, not the exact OSRS formula.
 | Ferry (Nathwood) | +3 teleport to (3272, 3143), "You ride the little boat north to Al Kharid." |
 | Lobby ladder Quick-climb | +3 teleport to (3134, 2840) |
 | Lobby HUD (687) | "Players Ready<br><col=ffffff>None</col>" / "<n>", "Next Departure<br><col=ffffff>Awaiting players</col>" / "<n> seconds" |
+
+## Message types
+
+On `rsprox.com` every hit read for these lines (up to 400 a line) is one type, on normal worlds in rev 241-243:
+
+- **Spam (the player can filter them):** "You fill the bucket with water." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=23&to=25#t24) t24), "You start loading
+  harpoonfish into the cannon." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=250&to=252#t251) t251), "You extinguish the fire." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=1778&to=1780#t1779) t1779), "You securely tether
+  yourself to the ..." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=198&to=200#t199) t199), "You untether yourself from the ..." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=203&to=205#t204) t204), "You repair the ..."
+  ([`f3b3009c`](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=9707&to=9709#t9708) t9708), "The Spirit Anglers weigh anchor and sail you out to face Tempoross." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=68&to=70#t69) t69), "You ride
+  the little boat south to the Ruins of Unkah." ([`66aab5f0`](https://rsprox.com/recordings/66aab5f08d794d8da3f4b57b4e02ca7e/?from=15975&to=15977#t15976) t15976), the fishing
+  spot lines, the spirit pool's "The glowing fish scatter, shedding their magical scales." ([`6667abd0`](https://rsprox.com/recordings/6667abd0d5054cbab79cf729616d2525/?from=418&to=420#t419) t419)
+  and the reward pool's ordinary loot, "You found some loot: ..." (soaked pages and uniques are game messages).
+- **Game messages:** the warnings, the wave's two results, the cannon's shock, the losses, the refusals, "You take
+  a Rope from the crate.", the permit lines and the rest of the end-of-fight lines.
+
+"You successfully cook a harpoonfish.", "You ride the little boat north to Al Kharid." and the forfeit's "You sail
+back to the Ruins of Unkah." have no hit there, so ours stay game messages.
+
+A win that earns a permit says "Reward permits: <col=ef1020>1</col>. Total permits: <col=ef1020>1</col>."; one short
+of 2,000 points says "You didn't gain enough points to earn a reward permit. Total permits: 0." instead, with no
+colour ([`0e9d7f0c`](https://rsprox.com/recordings/0e9d7f0cbea341f4b39a64ff2903516f/?from=718&to=720#t719) t719, 1,935 points).
+Such a win is no kill either: 0 of 41 of them (1,460-1,990 points, 19 recordings) sent "Your Tempoross kill count is:"
+or raised `total_tempoross_kills` (varp 2934), against 183 of 183 wins from 2,000 points. The personal bests and the
+jingle still come. The kill-count Combat Achievements follow the count: [`f3b3009c`](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=4741&to=4743#t4742)
+logs in with 2 kills, wins three times without a permit, and gets Tempoross Novice at kill 5 (t4742) and Tempoross
+Champion at kill 10 (t8624). Ours: such a win also gives none of the other tasks decided at the win (Dress Like You
+Mean It, Why Cook?, The Lone Angler) and no league credit, which no recording shows either way.
 
 ## Tick rates
 

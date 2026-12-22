@@ -616,6 +616,8 @@ module.exports = function registerTrollRomanceQuest(api) {
     ],
     rewardText: ["2 Quest Points", "8,000 Agility XP", "4,000 Strength XP", "7 Uncut Gems"],
     scrollItemId: TROLLWEISS_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     completionJingleId: QUEST_COMPLETE_JINGLE_ID,
     buildJournal,
     onReward: grantReward,

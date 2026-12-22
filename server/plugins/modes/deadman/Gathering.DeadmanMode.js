@@ -48,12 +48,12 @@ function gather(request) {
 /** `storage:room`: noted resources stack onto what the inventory already holds, so a full inventory keeps gathering. */
 function room(request) {
   const { player, itemId, skill } = request;
-  if (request.room || !gathered(skill) || !Common.holds(player, STOCKPILING)) return;
+  if (request.room || !(gathered(skill) || skill === core.Skill.FARMING) || !Common.holds(player, STOCKPILING)) return;
   const noted = noteOf(itemId);
   if (noted !== itemId && player.getInventory().contains(noted)) request.room = true;
 }
 
-/** `farming:pick`: Accumulation triples the harvest and its XP (when the three fit); Stockpiling notes it. */
+/** `farming:pick`: Accumulation triples the harvest and its XP (as much of it as fits); Stockpiling notes it. */
 function pick(request) {
   const { player } = request;
   if (!Common.participant(player)) return;
@@ -62,10 +62,10 @@ function pick(request) {
   if (!multiply && !note) return;
   if (note) request.itemId = noteOf(request.itemId);
   if (!multiply) return;
-  const amount = request.amount * MULTIPLIER;
-  if (player.getInventory().getAddableAmount(new core.Item(request.itemId, amount)) < amount) return;
+  const amount = Math.min(request.amount * MULTIPLIER, player.getInventory().getAddableAmount(new core.Item(request.itemId, request.amount * MULTIPLIER)));
+  if (amount <= request.amount) return;
+  request.experience *= amount / request.amount;
   request.amount = amount;
-  request.experience *= MULTIPLIER;
 }
 
 /** `hunter:rewards`: Accumulation triples a chinchompa catch and its XP. */

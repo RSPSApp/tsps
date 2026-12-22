@@ -192,3 +192,29 @@ disturb in the Shadow Realm (no recording; it exits at once), headbar fills with
 questions above.
 
 With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.
+
+## The kill in the Shadow Realm, 22 December 2026
+
+She pulls every player into the Shadow Realm for her last 140 HP, so nearly every kill ends there. Her loot used to be
+laid on her tile in that realm, one tick before the player was moved back to the cathedral, where it could not be seen
+or taken; the kill count, the drop message and the collection log still said it was theirs.
+
+The 16 post-quest kills in 3281 (8), 3285 (6) and 3299 (2, one of them awakened) all run the same way, counted from the
+death animation 10260:
+
+| Tick | Post-quest and awakened | Desert Treasure II (1703, one kill, animation 10261) |
+| --- | --- | --- |
+| +4 | script 1833 fades out, sound 3963 | |
+| +5 | the player is in the cathedral as it fades in; she stays behind, out of view | |
+| +6 | kill count, duration and the loot, in the cathedral | kill count, drop message and the fade out |
+| +7 | | the player is in the cathedral as it fades in, and the loot is there |
+
+- Loot goes to the same tile of the cathedral (`npc-drops:location`), whichever realm she dies in.
+- 12204's `deathTicks` is hand-set to 6. The captured 5 (`npc-captured-death-ticks.json`) is the tick the player changes
+  realm and loses sight of her, not her removal.
+- After the quest's kill the private cathedral ends a tick after the count while the player stays standing there. What
+  they own on its floor now stays, with its owner and its remaining time, instead of being removed with the instance.
+- Not changed: live lays the loot up to 3 tiles from her south-west tile, in a direction that varies between kills
+  (3281 2761 at +1,+3; 3851 at +3,+1; 4563 at -1,+3). Ours lies on her south-west tile. The rule is not known.
+
+`server/tests/whisperer-loot.test.cjs` plays each of these kills and picks the loot up.

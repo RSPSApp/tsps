@@ -323,14 +323,24 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   no adventurers in the area.", "You see 2 adventurers in the area.") and brings them back to the
   pool (capture 2854). The live game hides the scrying player; tsps has no hidden players.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
-  plants, flowers, hedges, the topiary bush and the Zen theme) waters in, as rsprox captures
-  show (rev 230-234, recordings 2856, 3267, 3275). The pick plays `farming_watering` with
+  plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
+  3267, 3275). The pick plays `farming_watering` with
   spotanim 410 at height 92, takes one charge from a watering can or Gricoller's can (through
   Farming's `farming:use-water`), plays synth 2446 and gives Farming experience equal to the
   Construction experience (Wiki: Bagged plants). With no water: "You need a watering can with
   water in order to plant garden plants." The menagerie's habitats water in too but give no
   Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
-  can (Wiki: Formal garden, Hedging); other furniture still asks for both.
+  can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
+  plant with neither); other furniture still asks for both.
+- **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
+  the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
+  from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:
+  `human_poh_build` (3676) and synth 938. Recorded in rsprox 2884 (rev 230): the Zen theme (tick 7435,
+  474 experience in Construction and in Farming), the Otherworldly theme (tick 8336, 316 Construction
+  only) and the topiary bush (tick 9928, 141 in each); in 2879 (rev 230): the fairy ring (tick 4736,
+  535 Construction only) and the spirit tree (tick 8194, 350 in each). Those players carried a saw and
+  hammer; 1851 (rev 227, a Leagues world) builds the tree and ring at tick 18562 with no saw. The
+  Volcanic theme isn't recorded; it follows the other two.
 - **Topiary bush:** Clip, on the plain bush or any shape, needs secateurs or magic secateurs
   (carried; magic secateurs also wielded): without them "You'll need some secateurs to clip the
   topiary bush." (rsprox.net recs 2581 tick 295, 2884 tick 10243). With them it opens menu 187

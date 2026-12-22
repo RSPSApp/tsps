@@ -28,8 +28,8 @@ Checked again on 2026-12-22 against ten rsprox.com recordings, by test and not i
 - **fixed** The client was always told that Hans saw the goblin (varbit 537 stayed 0), so Quest Helper sent
   every player to him.
 - **fixed** After Dragon Slayer I, Sigmund vouched for the player twice, by Elvarg and by the talisman.
-- **open** Sigmund's "... prove the cook's story" is ours, and Bob's wording is the Wiki's older revision. The Duke's
-  "The cook says ..." and "Father Aereck says ..." are recorded.
+- **open** Sigmund's "... prove the cook's story" is ours. The witness's lines are recorded from all four residents, and
+  so are the Duke's "The cook says ..." and "Father Aereck says ...".
 - **open** How the dismissed Sigmund leaves. With the Duke's west door open he walked out of it and up the hall in
   two recordings and stayed inside the room in a third; the time until he is gone was 12, 13, 15 and 29 ticks.
 - **fixed** The cellar hole moved the player 3 tiles from the wall's x with no animation, so from the tunnel side it

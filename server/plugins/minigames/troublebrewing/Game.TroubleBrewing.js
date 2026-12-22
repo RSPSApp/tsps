@@ -353,13 +353,17 @@ function newState() {
 }
 
 function clearItems(player) {
-  Common.api.emitCustomEvent("price-checker:close", { player });
+  // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
+  // fit lands in the lobby they are sent to.
+  const ids = gameItems();
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.has(id), keepOpen: true });
   const inventory = player.getInventory();
-  for (const id of gameItems()) {
+  for (const id of ids) {
     const amount = inventory.getAmount(id);
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
   inventory.refreshItems?.();
+  Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: Common.toLocation(Common.LOBBY_RETURN) });
 }
 
 /** Every game item, for the station units. */

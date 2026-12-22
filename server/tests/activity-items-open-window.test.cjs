@@ -125,3 +125,87 @@ test("The Gauntlet: the player's own things come back as they were", async (t) =
   left(f, [LOBSTER], [SWORD]);
   assert.equal(f.player.getInventory().getValidItems().length, 1);
 });
+
+// ---- A full inventory as the window closes: the player's own things are not left inside.
+const LOBSTER_ID = 379, COINS_ID = 995;
+const OWN_FULL = [[SWORD, 1], [LOBSTER_ID, 3], [COINS_ID, 500]];
+const JUNK = [1265, 1267, 1269, 1271, 1273, 1275, 1205, 1277, 1279, 1281, 1283, 1285, 1287, 1289, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1305, 1307, 1309, 1311, 1313, 1315, 1317];
+
+function fillInventory(f) {
+  const inventory = f.player.getInventory();
+  let k = 0;
+  while (inventory.getFreeSlots() > 0) inventory.adds(JUNK[k++], 1);
+}
+
+/** Everything of this id the player has: inventory plus what lies on the ground for them, with where it lies. */
+function whole(f, id) {
+  const ground = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === id);
+  const onGround = ground.reduce((n, g) => n + g.getItem().getAmount(), 0);
+  return { inventory: amount(f, id), onGround, places: ground.map((g) => g.getPosition()) };
+}
+
+/** Own things all kept, none in the window, those that did not fit lying at `at` and nowhere else; the activity's items nowhere. */
+function keptFull(f, at, activity) {
+  assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(f.player.__priceCheckerContainer.getValidItems().length, 0, "nothing stays in the window");
+  for (const [id, count] of OWN_FULL) {
+    const w = whole(f, id);
+    assert.equal(w.inventory + w.onGround, count, `${id}: all of the player's own is kept`);
+    for (const place of w.places) assert.ok(place.getX() === at.getX() && place.getY() === at.getY(), `${id} lies where the player can reach it after leaving`);
+  }
+  for (const id of activity) {
+    const w = whole(f, id);
+    assert.equal(w.inventory, 0, `${id} is gone from the inventory`);
+    assert.equal(w.onGround, 0, `${id} is not left lying anywhere`);
+  }
+}
+
+test("Full inventory, Chambers of Xeric: the raid's items drop inside, the player's own come back outside", async (t) => {
+  const f = await actor(t, OUTSIDE, [...OWN_FULL, [20996, 1], [20984, 1]]);
+  fillInventory(f);
+  const { Raid } = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+  const raid = Object.assign(Object.create(Raid.prototype), {
+    players: new Set([f.player]), roomOfPlayer: new Map(), raiderState: new Map(), hideRaidHud() {}, afterSomeoneLeft() {},
+  });
+  const outside = new h.core.Location(1246, 3558, 0);
+  raid.leave(f.player);
+  h.ticks(f, 3);
+  for (const id of [20996, 20984]) assert.equal(whole(f, id).onGround, 1, `${id} dropped inside, once`);
+  keptFull(f, outside, []);
+});
+
+test("Full inventory, Soul Wars: the game's items go, the player's own come back in the lobby", async (t) => {
+  const { barricades, lobby } = require("../plugins/minigames/soulwars/Common.SoulWars").data;
+  const f = await actor(t, OUTSIDE, [...OWN_FULL, [barricades.items.blue, 2]]);
+  fillInventory(f);
+  require("../plugins/minigames/soulwars/Match.SoulWars").clearGameItems(f.player);
+  keptFull(f, new h.core.Location(...lobby.afterGame), [barricades.items.blue]);
+});
+
+test("Full inventory, Trouble Brewing: the game's items go, the player's own come back in the lobby", async (t) => {
+  const f = await actor(t, OUTSIDE, [...OWN_FULL, [8938, 1], [8972, 1]]);
+  fillInventory(f);
+  require("../plugins/minigames/troublebrewing/Game.TroubleBrewing").clearItems(f.player);
+  keptFull(f, new h.core.Location(3812, 3027, 0), [8938, 8972]);
+});
+
+test("Full inventory, Creature Graveyard: the fruit goes, the player's own come back where they stand", async (t) => {
+  const BANANA = 1963;
+  const f = await actor(t, [3363, 9638, 1], [...OWN_FULL, [BANANA, 5]]);
+  fillInventory(f);
+  f.player.moveTo(new h.core.Location(...OUTSIDE));
+  h.ticks(f, 3);
+  keptFull(f, f.player.getLocation(), [BANANA]);
+});
+
+test("Full inventory, Alchemists' Playground: the coins in the window are paid in, the player's own come back", async (t) => {
+  const COINS = 8890;
+  const f = await actor(t, [3363, 9638, 2], [...OWN_FULL, [COINS, 500]]);
+  fillInventory(f);
+  const points = require("../plugins/minigames/magetrainingarena/Common.MageTrainingArena").points;
+  const before = points(f.player, "alchemist");
+  f.player.moveTo(new h.core.Location(...OUTSIDE));
+  h.ticks(f, 3);
+  keptFull(f, f.player.getLocation(), [COINS]);
+  assert.ok(points(f.player, "alchemist") > before, "the coins that were in the window are counted");
+});

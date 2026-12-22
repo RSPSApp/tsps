@@ -141,7 +141,8 @@ function equipWhileBalancing(event) {
   const state = balancing.get(event.player);
   const { Equipment } = Guild.core;
   if (state && [Equipment.HEAD_SLOT, Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT, Equipment.HANDS_SLOT].includes(event.slot)) {
-    loseBalance(event.player, state);
+    if (event.unprompted) event.allow = false;
+    else loseBalance(event.player, state);
   }
 }
 

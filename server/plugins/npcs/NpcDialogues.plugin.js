@@ -47,6 +47,7 @@ const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
 const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
+const { commonCondition } = require("./npcdialogues/CommonConditions.NpcDialogues");
 const { PlayerDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue");
 const { ActionDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { ItemStatementDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
@@ -819,7 +820,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     PluginManager.emitNpcDialogueCondition({
       player, npc: event.npc, npcId, definition, pages: context.pages, playing: context.playing,
       text: step.text, stepId: step.id,
-    }) ?? combatLevelCondition(player, step.text) ?? skillLevelCondition(player, step.text);
+    }) ?? combatLevelCondition(player, step.text) ?? skillLevelCondition(player, step.text)
+      ?? commonCondition(api, player, context.playing?.page, step.id, step.text);
 
   // "shows other/previous/initial options" ({{tact|other}} etc.) replays a menu
   // that has already been shown. "previous2/3" walk further back, "initial" is

@@ -77,6 +77,13 @@ const PUBS = new Map([
   ["Bast", { price: 4, drinks: { beer: "BEER" }, room: { has: "qKrnvL", full: "NDmAIr", item: "BEER" } }],
   ["Eira", { price: 2, drinks: { "a beer": "BEER", "a glass of cider": "CIDER", "a bowl of stew": ["STEW", 20], "a glass of elven dawn": ["ELVEN_DAWN", 6] } }],
   ["Despoina Callidra", { price: 2, drinks: { "blood pint": "BLOOD_PINT" } }],
+  // Yanille: the pint messages are the sale. The "cheap beer" is an ordinary beer (rsprox 242/930038: coins 20,000 to
+  // 19,998 and beer 1917 in the box's item). Greenman's ale is Bartenders.plugin.js's.
+  ["Bartender (Dragon Inn)", { price: 2, drinks: {}, messages: { "you buy a pint of dragon bitter.": "DRAGON_BITTER", "you buy a pint of cheap beer.": "BEER" } }],
+  // Her first talk (a "first-time-talking" variant) offers the same beer.
+  ["Raqueel", { price: 5, drinks: { beer: "BEER" }, anyVariant: true }],
+  // The waterskin is paid for on its "You buy a full waterskin" line, before and after Spirits of the Elid.
+  ["Ali the Carter", { price: 1000, drinks: {}, messages: { "you buy a full waterskin for 1000 coins!": "WATERSKIN_4_" } }],
 ]);
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3 };
@@ -110,7 +117,13 @@ function coinTest(text) {
 const HEALS = new Map([
   ["Monk", { stepId: "prJy2t", flat: 2, percent: 20, closable: true }],
   ["Abbot Langley", { stepId: "SEVAB_", flat: 4, percent: 12 }],
+  // Varlamore: 2 + a fifth of Hitpoints, no cooldown (Wiki: Nelta of Ralos, Cuali).
+  ["Nelta of Ralos", { stepId: "MLxbKY", flat: 2, percent: 20 }],
+  ["Cuali, Teoki of Ralos", { stepId: "tPkytL", flat: 2, percent: 20 }],
 ]);
+
+/** NPCs whose page is not their cache name, for `offer`. */
+const OFFER_PAGES = new Map([[7769, "Shop keeper (Fossil Island)"], [2583, "Dark Mage (Abyss)"]]);
 
 const MUSEUM = "Information clerk";
 const MUSEUM_HAS_REWARDS = "bU8ZZL";
@@ -129,6 +142,10 @@ const GNOME_WORM_MESSAGE = "cWfr94";
 const HUNTER_KIT_ATTRIBUTE = "dialogue-handouts:hunter-kit-received";
 const FRITZ_EXPLAINED_ATTRIBUTE = "dialogue-handouts:fritz-explained";
 const FRITZ = "Fritz the Glassblower";
+/** Sir Gerry's notes are given once; after that his own variant says he is in no condition to talk. */
+const KNIGHT_NOTES_ATTRIBUTE = "dialogue-handouts:knights-notes-given";
+const SIR_GERRY_NPC = 5929;
+const SIR_GERRY_AFTER = "standard-dialogue-trying-to-talk-to-the-knight-after-receiving-his-notes";
 
 const has = (key) => (player) => player.getInventory().contains(ids()[key]);
 const coinsAtLeast = (n) => (player) => coins(player) >= n;
@@ -141,6 +158,15 @@ function owns(player, ...keys) {
 }
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
+
+const wounded = (p) => p.getSkillManager().getCurrentLevel(core().Skill.HITPOINTS) < p.getSkillManager().getMaxLevel(core().Skill.HITPOINTS);
+const fullBag = (p) => p.getInventory().getFreeSlots() === 0;
+const count = (key) => (p) => p.getInventory().getAmount(ids()[key]);
+/** No room for the item once paying its price has freed what it can. */
+const noRoomFor = (key, price) => (p) => !hasRoom(p, ids()[key], price);
+const roomFor = (key, price) => (p) => hasRoom(p, ids()[key], price);
+/** Coins at least the price and room for the item. */
+const canBuy = (key, price) => (p) => coins(p) >= price && hasRoom(p, ids()[key], price);
 
 const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 
@@ -263,6 +289,98 @@ const SCRIPTED = new Map([
     conditions: {},
     steps: { gzPl7a: { give: [["CRUMBLING_TOME", 1]], box: ["CRUMBLING_TOME"], says: "The Strange Old Man gives you a book." } },
   }],
+  // Sales and hand-ins whose transcripts say what changes hands. The sale happens on the step that names it.
+  // Yanille's Warrens: 2 coins (his own line), the beer on the "You buy a pint of beer!" message.
+  ["Bartender (The Warrens)", {
+    conditions: { H_88Ey: coinsBelow(2), t6ONg4: noRoomFor("BEER", 2) },
+    steps: { vNZM2R: { pay: 2, give: [["BEER", 1]] } },
+  }],
+  // Rusty Anchor Inn: the transcript marks the sale "unavailable" right before its beer receive step, so the beer is
+  // sold on that marker (its id) and the branch carries on to the receive step, which nothing handles. The barcrawl's
+  // "8 coins" conditions stay unanswered.
+  ["Bartender (Rusty Anchor Inn)", {
+    conditions: { fpjt2q: coinsBelow(2), "6DwCep": coinsAtLeast(2) },
+    steps: { "9MxdGC": { pay: 2, give: [["BEER", 1]] } },
+  }],
+  // Blue Moon Inn cook: a cabbage for 1 coin.
+  ["Cook (Blue Moon Inn)", {
+    conditions: { YySqxF: coinsBelow(1), "1Q53KI": noRoomFor("CABBAGE", 1) },
+    steps: { a5ku52: { pay: 1, give: [["CABBAGE", 1]] } },
+  }],
+  // Blurberry Bar: lemon, orange or cocktail shaker, 20 coins each; a full bag is refused before the price is checked.
+  ["Barman (Blurberry Bar)", {
+    conditions: {
+      u48UVD: noRoomFor("LEMON", 20), Uz0Sc0: roomFor("LEMON", 20), rp2AQr: coinsBelow(20), "fv--AN": coinsAtLeast(20),
+      xX9GTZ: noRoomFor("ORANGE", 20), XK_ZV1: roomFor("ORANGE", 20), f0xnJ3: coinsBelow(20), gFtoNQ: coinsAtLeast(20),
+      cvtETf: noRoomFor("COCKTAIL_SHAKER", 20), fdGodU: roomFor("COCKTAIL_SHAKER", 20), zXYkP3: coinsBelow(20), "-2xb77": coinsAtLeast(20),
+    },
+    steps: {
+      "1PXK4k": { pay: 20, give: [["LEMON", 1]] },
+      IPon6d: { pay: 20, give: [["ORANGE", 1]] },
+      dv2sus: { pay: 20, give: [["COCKTAIL_SHAKER", 1]] },
+    },
+  }],
+  // Canifis: Moonlight mead for 5 coins.
+  ["Roavar", {
+    conditions: { iriTQ3: coinsBelow(5), TuPrCF: coinsAtLeast(5) },
+    steps: { NOxZw7: { pay: 5, give: [["MOONLIGHT_MEAD", 1]] } },
+  }],
+  // Coated frogs' legs for 10 coins; each refusal has its own branch.
+  ["Tindar", {
+    conditions: {
+      LLUjwD: coinsBelow(10), M_x9yg: (p) => coins(p) >= 10 && !hasRoom(p, ids().COATED_FROGS_LEGS, 10), "9onJZf": canBuy("COATED_FROGS_LEGS", 10),
+    },
+    steps: { aP3D4k: { pay: 10, give: [["COATED_FROGS_LEGS", 1]] } },
+  }],
+  // Dyes: the materials and 25 coins. Each recipe's refusals come in the transcript's order: materials, then coins.
+  ["Ali the dyer", {
+    conditions: {
+      SOGXrI: (p) => count("REDBERRIES")(p) < 3, rEAMPj: coinsBelow(25), "oK8JI-": (p) => count("REDBERRIES")(p) >= 3 && coins(p) >= 25,
+      tvSh4d: (p) => count("ONION")(p) < 2, rZVXqr: coinsBelow(25), "xQOz-g": (p) => count("ONION")(p) >= 2 && coins(p) >= 25,
+      QnWIa2: (p) => count("WOAD_LEAF")(p) < 2, fMLc3X: coinsBelow(25), "7tZTqp": (p) => count("WOAD_LEAF")(p) >= 2 && coins(p) >= 25,
+    },
+    steps: {
+      "4Lev7y": { take: [["REDBERRIES", 3]], pay: 25, give: [["RED_DYE", 1]] },
+      v4VRtn: { take: [["ONION", 2]], pay: 25, give: [["YELLOW_DYE", 1]] },
+      suEMyS: { take: [["WOAD_LEAF", 2]], pay: 25, give: [["BLUE_DYE", 1]] },
+    },
+  }],
+  // The yin yang amulet for 100 coins; coins and amulet change as its item box opens (rsprox 240/911357 tick 128).
+  ["Makeover Mage", {
+    conditions: { "6lki0i": coinsBelow(100), ezWCks: noRoomFor("YIN_YANG_AMULET", 100), CfWavq: canBuy("YIN_YANG_AMULET", 100) },
+    steps: { XHjd3R: { pay: 100, give: [["YIN_YANG_AMULET", 1]], box: ["YIN_YANG_AMULET"] } },
+  }],
+  // Abyss: another Abyssal book, free; the pouch lines are not built.
+  // The Wiki gives a replacement "if it is lost", so the option is offered only to someone with no book (carried, worn or banked).
+  ["Dark Mage (Abyss)", {
+    offer: { "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK") },
+    conditions: { jN6foC: fullBag, "1YGw3u": (p) => !fullBag(p) },
+    steps: { lEu8nw: { give: [["ABYSSAL_BOOK", 1]] } },
+  }],
+  // Great Kourend salt mine: a free spare spade to anyone without one.
+  ["Konoo", {
+    conditions: { BEn7WS: (p) => !has("SPADE")(p), y6p_N_: fullBag, WuzD98: (p) => !fullBag(p), tGXDeR: has("SPADE") },
+    steps: { "3rNw0S": { give: [["SPADE", 1]] } },
+  }],
+  // Fossil Island: the lost note book, offered only to someone with none (carried, worn or banked).
+  ["Shop keeper (Fossil Island)", {
+    offer: { "I've lost my notebook.": (p) => !owns(p, "FOSSIL_ISLAND_NOTE_BOOK") },
+    conditions: { HSK_HJ: fullBag, "-8goby": (p) => !fullBag(p) },
+    steps: { s1ZaI4: { give: [["FOSSIL_ISLAND_NOTE_BOOK", 1]] } },
+  }],
+  // The knight in the snow hands over his notes once (rsprox 234/03279: Knight's notes 11842 as the box opens); a
+  // second talk plays his "almost comatose" variant. The Wiki has no way to get lost notes back (Sir Gerry, Knight's
+  // notes), and Sir Tiffy's delivery gives no reward, so nobody is held up by it.
+  ["Knight (Sir Gerry)", {
+    conditions: { P5ToAz: (p) => !hasQuest(p, "Recruitment Drive"), Uzyr_O: (p) => hasQuest(p, "Recruitment Drive") },
+    steps: {
+      LcyhqX: { give: [["KNIGHTS_NOTES", 1]], box: ["KNIGHTS_NOTES"], set: KNIGHT_NOTES_ATTRIBUTE, once: true },
+      fPeKct: { give: [["KNIGHTS_NOTES", 1]], box: ["KNIGHTS_NOTES"], set: KNIGHT_NOTES_ATTRIBUTE, once: true },
+    },
+  }],
+  // Varlamore healers: the heal itself is in HEALS; these answer whether the player needs one.
+  ["Nelta of Ralos", { conditions: { lniHXm: (p) => !wounded(p), RmoVG_: wounded }, steps: {} }],
+  ["Cuali, Teoki of Ralos", { conditions: { MnuUX_: (p) => !wounded(p), MyLYoV: wounded }, steps: {} }],
   // His stew is a Trailblazer Reloaded League option.
   ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],
 ]);
@@ -316,7 +434,7 @@ function answerCondition(event) {
   const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
   if (scripted) return scripted(player);
   const pub = PUBS.get(page);
-  if (!pub || !isDefaultVariant(event)) return null;
+  if (!pub || !(pub.anyVariant || isDefaultVariant(event))) return null;
   if (pub.afterSale?.includes(event.stepId) && event.playing && justSold.has(event.playing)) {
     justSold.delete(event.playing);
     return false;
@@ -429,7 +547,7 @@ function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }
 /** Leaves out the menu entries this player isn't offered (`offer`). */
 function onMenu(notice) {
   const { player, definition } = notice;
-  const offer = SCRIPTED.get(definition?.getName?.())?.offer;
+  const offer = (SCRIPTED.get(definition?.getName?.()) ?? SCRIPTED.get(OFFER_PAGES.get(notice.npcId)))?.offer;
   if (!player || !offer || !Array.isArray(notice.options)) return;
   notice.options = notice.options.filter(({ text }) => !Object.hasOwn(offer, text) || offer[text](player));
 }
@@ -452,7 +570,7 @@ function onAction(event) {
       return;
     }
     const done = runScripted(player, scripted);
-    if (step.type === "action") event.handled = true;
+    if (step.type === "action" || step.type === "unavailable") event.handled = true;
     // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
     // message step also skips its "gives you" line (handled), as the refusal message was sent.
     if (!done && !scripted.continueIfRefused) event.handled = event.end = true;
@@ -480,11 +598,14 @@ function onAction(event) {
 module.exports = {
   name: "DialogueHandouts",
   description: "NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it.",
+  coinTest,
   _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onAction, setApi: (api) => { pluginApi = api; } },
   register(api) {
     pluginApi = api;
     api.persistAttribute(HUNTER_KIT_ATTRIBUTE, false);
     api.persistAttribute(FRITZ_EXPLAINED_ATTRIBUTE, false);
+    api.persistAttribute(KNIGHT_NOTES_ATTRIBUTE, false);
+    api.onNpcDialogueVariant((event) => (event.npcId === SIR_GERRY_NPC && event.player?.getAttribute(KNIGHT_NOTES_ATTRIBUTE) === true ? SIR_GERRY_AFTER : null));
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", onAction);
     api.onCustomEvent("npc-dialogue:menu", onMenu);

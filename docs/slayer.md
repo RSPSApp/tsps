@@ -70,6 +70,9 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 ## Client state
 
+- **Combat bracelet:** a charged one tells its wearer the count every 10 kills ([Wiki](https://oldschool.runescape.wiki/w/Combat_bracelet)),
+  as the count changes to a multiple of 10 ([recorded](https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2879#t2877)).
+  Unrecorded, so silent: a partner's kill, and extra credit that steps over a multiple of 10.
 - **Task:** varps `slayer_count`, `slayer_target`, `slayer_count_original` and `slayer_area`;
   varbits `slayer_master` and `slayer_target_bossid`.
 - **Progress:** varbits `slayer_points`, `slayer_tasks_completed` and
@@ -187,6 +190,29 @@ matches one of a table's items multiplies that table's chance (a league's booste
 [server/docs/leagues.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/leagues.md)). Whether a task kill brings a superior at all
 is asked first on `slayer:superior-spawn` { player, npc, unlocked, chance }: Bigger and Badder's
 bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always holds.
+
+### Superiors waiting and leaving
+
+- **Waiting:** a superior stands where it appeared until its player attacks it, except the Dreadborn Araxyte, which
+  attacks first (Wiki, Superior slayer monster; `attacksFirst` in `slayer-superiors.json`). The Wiki calls the
+  Basilisk Sentinel aggressive too, but the four recorded waited 14 to 17 ticks for their player's own attack (rsprox
+  227/01862, ticks 10626, 12402, 13538 and 13696).
+  In the recordings a King kurask stood 22 ticks (rsprox 971176, tick 28282) and an Abhorrent spectre 87 (921943,
+  tick 1665) before their players swung. The King kurask and the Ancient custodian are aggressive in the NPC data, but
+  start no fight as superiors. A goading potion still turns one on the player.
+- **Someone else's:** attacking another player's superior is refused with "That is not your superior creature." (Wiki;
+  rsprox 227/01862, tick 11449, and 227/910263).
+- **Ignored:** it leaves after 200 ticks (2 minutes) without a hit from its player: seven that were never attacked
+  left exactly 200 ticks after they appeared (rsprox 911856, 911884, 912038, 912123, 920480, 920866, 921402), and
+  one 200 ticks after the last hit on it (921119, ticks 19429 and 19629). A hit already on its way lands first, so
+  a killing one still counts (ours, also when its player is gone).
+- **Left behind:** every 50 ticks (30 seconds) it looks for its player, and leaves if they have logged out, died or
+  gone (Wiki, Mod Ash). A player back before that finds it still there and still theirs, also after logging in again
+  (Wiki, update of 1 November 2017).
+- **One at a time:** while a player's superior stands, their kills bring no other, though two may appear on the same
+  tick (Wiki).
+- **Ours:** the 50 ticks count from when it appeared, and a player more than 15 tiles away, or on another plane, has
+  left it.
 
 ### Kills
 

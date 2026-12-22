@@ -11,7 +11,8 @@ const Portals = require("./Portals.Construction");
 // moves the player's view there: the player is placed at the destination with the poh_scrying_pool
 // overlay and "You view <place>..." ("You view the Yanille portal..." for the entrance) until they
 // continue, when "You see N adventurers in the area." ("You see no adventurers in the area.") and
-// they come back to the pool. The portal nexus's Scry Mode views the same way (Nexus).
+// they come back to the pool. A Raging Echoes scrying pool returns them to the house entrance
+// portal instead (Wiki: Scrying pool). The portal nexus's Scry Mode views the same way (Nexus).
 // Direct-portal is the portal chamber's (Portals). The live game hides the scrying player; this
 // server has no hidden players, so they stand at the destination while they look.
 const OVERLAY = Ids.iface("poh_scrying_pool");
@@ -31,7 +32,12 @@ const scrying = new WeakMap();
 function poolAt(event) {
   const house = House.houseFor(event.player);
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
-  return furniture?.buildableKey === "SCRYING_POOL" ? house : null;
+  return furniture?.buildableKey === "SCRYING_POOL" ? { house, furniture } : null;
+}
+
+/** Wiki: a Raging Echoes scrying pool returns the player to the house entrance portal. */
+function decoratedPool(furniture) {
+  return !!furniture?.ornament || furniture?.displayObjectId === Ids.loc("poh_league05_scrying_pool");
 }
 
 function title(name) {
@@ -65,8 +71,9 @@ function entranceName(house) {
 }
 
 function scry(event) {
-  const house = poolAt(event);
-  if (!house) return false;
+  const found = poolAt(event);
+  if (!found) return false;
+  const { house, furniture } = found;
   const player = event.player;
   if (house.buildingMode) return player.sendMessage("You cannot use the scrying pool while in building mode."), true;
   const position = house.getRoomPositionAt(event.location);
@@ -76,19 +83,20 @@ function scry(event) {
   const choices = portals.map(portal => known.find(data => data.name === portal.destinations[0]))
     .filter(Boolean).slice(0, 4).map(data => [title(data.name), viewName(title(data.name)), data.destination]);
   choices.push(["Entrance portal", entranceName(house), Estate.houseExit(house.save)]);
+  const entrance = decoratedPool(furniture);
   api.sendMultiChatboxPrompt(player, "Observe which location?", ...choices.flatMap(([label, name, destination]) =>
-    [label, () => look(player, house, name, viewTile(name, destination))]));
+    [label, () => look(player, house, name, viewTile(name, destination), entrance)]));
   return true;
 }
 
 /** Views `destination` as `name` ("You view <name>..."), then brings the player back. */
-function look(player, house, name, destination) {
+function look(player, house, name, destination, entrance = false) {
   if (House.houseFor(player) !== house || house.buildingMode) return;
   const at = player.getLocation();
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
   const tile = destination.clone ? destination.clone() : new Location(destination.getX(), destination.getY(), destination.getZ());
-  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile };
+  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
   player.getMovementQueue().setBlockMovement(true).reset();
@@ -117,7 +125,9 @@ function comeBack(player, continued = false) {
   const house = House.houseFor(player);
   if (!house) return player.moveTo(back.exit);
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (House.houseFor(player) !== house || !house.getRoom(back.position)) return;
+    if (House.houseFor(player) !== house) return;
+    if (back.entrance) return player.moveTo(house.getEntryLocation());
+    if (!house.getRoom(back.position)) return;
     const corner = house.roomCorner(back.position);
     player.moveTo(new Location(corner.getX() + back.dx, corner.getY() + back.dy, corner.getZ()));
   }));

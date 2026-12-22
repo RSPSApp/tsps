@@ -55,6 +55,7 @@ function useOnTable({ area, items }) {
   const messages = [];
   const player = {
     getUsername: () => "table-native",
+    busy: () => false,
     getLocation: () => new Location(3222, 3219, 0),
     getPrivateArea: () => area,
     setPositionToFace: () => {},

@@ -6,9 +6,10 @@
  * interception for the scenes whose variants are not indexed to their speaker
  * (King Gjuki Sorvott IV, Mawnis Burowgar's spawn, Kjedelig/Trogen), the prose
  * condition answers (item/outfit/inventory checks and the tax quiz), the
- * ferry/teleport actions, the jester chest, the bridge repairs, the tax
- * collection rounds, the yakhide/shield crafting, the troll cave and Troll King
- * fight, and the completion reward.
+ * ferry/teleport actions, the jester chest, the tax collection rounds, the
+ * yakhide/shield crafting, the troll cave and Troll King fight, and the
+ * completion reward. The bridge repairs are in
+ * fremennikisles/Bridges.FremennikIsles.js.
  *
  * Stage varbit: 3311 "fris_quest" (varp 970, bits 0-9). Evidence: cache
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
@@ -16,7 +17,8 @@
  * script 4024 (the quest list's quest-id -> progress map) case 56 reads varbit
  * 3311. Sibling bits of varp 970 (3312 fris_task, 3313-3317 fris_m_b3..b5/king/
  * missiontype, 3319 fris_jatiszo_mine_visited, 3320-3326 tax bits) are left
- * alone; stage writes use sendVarbit so they survive.
+ * alone, but for the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
+ * stage writes use sendVarbit so they survive.
  *
  * Stages (values 1..20, complete 340):
  *   1  started (Mord accepted)
@@ -64,12 +66,10 @@
  *    this [man/woman]": the same boxes take the ore and pay the coins.
  *  - The Ice Troll King (5822) has no spawn in npc-spawns.json: he, his lair's
  *    copy, his corpse and his head are fremennikisles/King.FremennikIsles.js.
- *  - Bridges keep their broken appearance after Repair (the swap object has no
- *    placement here); clicking Walk-across on a repaired bridge moves the
- *    player over it. Rope spinning enforces Crafting 30 with a
- *    system message. The chest, curing and shield-making steps use
- *    short system messages where the wiki transcript has no line.
- *    The shield Woodcutting level refusal is silent until wording is sourced.
+ *  - Rope spinning enforces Crafting 30 with a system message. The chest,
+ *    curing and shield-making steps use short system messages where the wiki
+ *    transcript has no line. The shield Woodcutting level refusal is silent
+ *    until wording is sourced.
  *  - The weapon/shield "hands free" check follows Cold War: WEAPON_SLOT and
  *    SHIELD_SLOT empty.
  *
@@ -91,6 +91,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
+  const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
 
   const PAGE = "The Fremennik Isles";
 
@@ -101,7 +102,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const MAWNIS_BUROWGAR = NpcIdentifiers.MAWNIS_BUROWGAR; // 1878
   const MAWNIS_BUROWGAR_2 = NpcIdentifiers.MAWNIS_BUROWGAR_2; // 1879
   const MAWNIS_BUROWGAR_3 = NpcIdentifiers.MAWNIS_BUROWGAR_3; // 2980
-  // Nameless spawn parent (transforms to 1878/1879 with the fris_m_b3-b5 bits).
+  // Nameless spawn parent (transforms to 1878/1879 with the fris_king varbit, 3316).
   const MAWNIS_BUROWGAR_SPAWN = 2979;
   const MAWNIS_IDS = new Set([
     MAWNIS_BUROWGAR,
@@ -182,7 +183,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const COAL = ItemIdentifiers.COAL; // 453
   const MITHRIL_ORE = ItemIdentifiers.MITHRIL_ORE; // 447
   const ROPE = ItemIdentifiers.ROPE; // 954
-  const KNIFE = ItemIdentifiers.KNIFE; // 946
   const SPLIT_LOG = ItemIdentifiers.SPLIT_LOG; // 10812
   const ARCTIC_PINE_LOGS = ItemIdentifiers.ARCTIC_PINE_LOGS; // 10810
   const HAIR = ItemIdentifiers.HAIR; // 10814, yak hair
@@ -222,14 +222,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   const JESTER_CHEST = ObjectIdentifiers.CHEST_70; // 21299
   const SPINNING_WHEEL = ObjectIdentifiers.SPINNING_WHEEL_5; // 21304
-  const WEST_BRIDGE_IDS = new Set([
-    ObjectIdentifiers.ROPE_BRIDGE_6, // 21310
-    ObjectIdentifiers.ROPE_BRIDGE_7, // 21311
-  ]);
-  const MIDDLE_BRIDGE_IDS = new Set([
-    ObjectIdentifiers.ROPE_BRIDGE_8, // 21312
-    ObjectIdentifiers.ROPE_BRIDGE_9, // 21313
-  ]);
   const RUNITE_BRIDGE_IDS = new Set([
     ObjectIdentifiers.ROPE_BRIDGE_10, // 21314
     ObjectIdentifiers.ROPE_BRIDGE_11, // 21315
@@ -292,9 +284,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     TAX_FLAG_FLOSI | TAX_FLAG_KEEPA | TAX_FLAG_VANLIGGA | TAX_FLAG_SKULI | TAX_FLAG_RAUM;
   const BEARD_TAX_MASK =
     TAX_FLAG_FLOSI | TAX_FLAG_KEEPA | TAX_FLAG_SKULI | TAX_FLAG_RAUM | TAX_FLAG_HRING;
-
-  const BRIDGE_WEST = 1;
-  const BRIDGE_MIDDLE = 2;
 
   const BORK_FOOD = 1;
   const BORK_STRENGTH = 2;
@@ -456,7 +445,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     player.setAttribute(attribute, (Number(player.getAttribute(attribute)) || 0) | bit);
   }
 
+  /** The bridges' bits; both once Mawnis has heard of the repairs, however the player got to that stage. */
   function bridgesRepaired(player) {
+    if (stageOf(player) >= STAGE_BRIDGES_REPAIRED) return BRIDGE_WEST | BRIDGE_MIDDLE;
     return (Number(player.getAttribute(BRIDGES_ATTRIBUTE)) || 0) & (BRIDGE_WEST | BRIDGE_MIDDLE);
   }
 
@@ -1405,7 +1396,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         setStage(player, STAGE_ROPES_DELIVERED);
         return;
       case "ainyGK":
-        player.getInventory().deleteNumber(SPLIT_LOG, 8);
+        // The logs stay with the player, for the repairs (https://www.youtube.com/watch?v=lN7lmxbMYfQ, 9:25-9:30).
         addCoins(player, 1500);
         setStage(player, STAGE_LOGS_DELIVERED);
         return;
@@ -1644,53 +1635,44 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     player.sendMessage("You take the silly jester costume from the chest.");
   }
 
-  function repairBridge(event, bit) {
-    const { player } = event;
+  const bridges = createBridges(api, {
+    repaired: bridgesRepaired,
+    // A quest started over while a repair plays keeps its broken bridges.
+    setRepaired: (player, bit) => { if (stageOf(player) >= STAGE_STARTED) setFlag(player, BRIDGES_ATTRIBUTE, bit); },
+  });
+
+  /** The two bridges Thakkrad wants repaired. A repaired one is crossed as the Agility shortcut it is. */
+  function handleBridge(event, bridge) {
+    const { player, objectId } = event;
+    const option = objectOption(event);
+    const repaired = (bridgesRepaired(player) & bridge.bit) !== 0;
+    if (option !== "Repair" && (option !== "Walk-across" || repaired)) return;
     event.handled = true;
-    if (bridgesRepaired(player) & bit) {
+    if (repaired) {
       play(player, BORK_SIGMUNDSON, "bridge-building-repairing-the-bridges-trying-to-repair-a-fixed-bridge");
       return;
     }
-    if (!hasItem(player, KNIFE)) {
-      player.sendMessage("You will need a knife to repair the bridge.");
-      return;
-    }
-    if (player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) < 20) {
-      player.sendMessage("You need a Construction level of 20 to repair the bridge.");
-      return;
-    }
-    if (!hasItem(player, SPLIT_LOG, 4)) {
-      player.sendMessage("You need four split logs to repair the bridge.");
-      return;
-    }
-    if (!hasItem(player, ROPE, 4)) {
-      player.sendMessage("You need four lengths of rope to repair the bridge.");
-      return;
-    }
-    player.getInventory().deleteNumber(SPLIT_LOG, 4);
-    player.getInventory().deleteNumber(ROPE, 4);
-    setFlag(player, BRIDGES_ATTRIBUTE, bit);
-    player.sendMessage("You repair the bridge.");
-  }
-
-  function crossBrokenBridge(event, bit) {
-    const { player, location } = event;
-    event.handled = true;
-    if (!(bridgesRepaired(player) & bit)) {
+    if (option !== "Repair" || stageOf(player) < STAGE_LOGS_DELIVERED) {
       play(player, BORK_SIGMUNDSON, "rope-gathering-trying-to-repair-or-cross-the-bridges-early");
       return;
     }
-    player.moveTo(new Location(location.x, location.y + 8, location.z ?? 0));
+    const refusal = bridges.refusal(player);
+    if (refusal) player.sendMessage(refusal);
+    else bridges.repair(player, bridge, objectId);
   }
 
+  /** A started-over quest's bridges are broken again; any other jump of the stage shows what it implies. */
+  function handleStageChanged({ player, key, stage }) {
+    if (key !== quest?.key) return;
+    if (stage < STAGE_STARTED) player.setAttribute(BRIDGES_ATTRIBUTE, 0);
+    bridges.sync(player);
+  }
+
+  /** Once the quest is done the bridge is crossed as its Agility shortcut. */
   function crossRuniteBridge(event) {
-    const { player, location } = event;
+    if (quest.isComplete(event.player)) return;
     event.handled = true;
-    if (!quest.isComplete(player)) {
-      play(player, BORK_SIGMUNDSON, "bridge-building-repairing-the-bridges-trying-to-cross-bridge-to-runite-rock");
-      return;
-    }
-    player.moveTo(new Location(location.x, location.y + 8, location.z ?? 0));
+    play(event.player, BORK_SIGMUNDSON, "bridge-building-repairing-the-bridges-trying-to-cross-bridge-to-runite-rock");
   }
 
   function enterCave(event, east) {
@@ -1761,16 +1743,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       if (objectOption(event) === "Open") openJesterChest(event);
       return;
     }
-    if (WEST_BRIDGE_IDS.has(objectId)) {
-      const option = objectOption(event);
-      if (option === "Repair") repairBridge(event, BRIDGE_WEST);
-      else if (option === "Walk-across") crossBrokenBridge(event, BRIDGE_WEST);
-      return;
-    }
-    if (MIDDLE_BRIDGE_IDS.has(objectId)) {
-      const option = objectOption(event);
-      if (option === "Repair") repairBridge(event, BRIDGE_MIDDLE);
-      else if (option === "Walk-across") crossBrokenBridge(event, BRIDGE_MIDDLE);
+    const bridge = bridges.at(objectId);
+    if (bridge) {
+      handleBridge(event, bridge);
       return;
     }
     if (RUNITE_BRIDGE_IDS.has(objectId)) {
@@ -2043,6 +2018,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     onReward: grantRewards,
   });
 
+  bridges.register();
+  api.onPlayerLogin(({ player }) => bridges.sync(player));
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("King Gjuki Sorvott IV", { "Talk-to": talkToKing });

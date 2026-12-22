@@ -296,7 +296,11 @@ function storedGems(player, id, amount) {
  */
 function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false) {
   // `single` loot is never doubled.
-  const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
+  const rogueDoubled = !target.single && random() < rogueDoubleChance(player);
+  const times = target.single ? 1 : (rogueDoubled ? 2 : 1) * Math.max(1, multiplier | 0);
+  // After the success line, before the loot (https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031).
+  // Ours: nothing is said when there is only a clue, which is never doubled.
+  if (rogueDoubled && loot.some(({ clue }) => !clue)) say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {

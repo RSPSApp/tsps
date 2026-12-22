@@ -2481,8 +2481,20 @@ function wardenImmune(event) {
 function finalImmune(event) {
   const room = finalRoom(event.npc);
   if (!room) return;
-  if (event.npc === room.warden) event.immune ||= room.skullAttack;
+  if (event.npc === room.warden) event.immune ||= room.skullAttack && !penetratesSkulls(event);
   else if (event.npc.__toaSiphon) event.immune ||= !siphonTakes(event.hit) || (event.hit.isStatusDamage?.() === true && event.npc.__toaSiphon.spent);
+}
+
+/**
+ * "combat:npc-prayer-penetration": a league's prayer penetration lets its share of an attack made during the skulls
+ * through. Leagues V: 101 at 13151, 13152 and 15958, 1753 at 2194, 1852 at 20565, 20567, 25295 and 25297 land 13 to 36, with
+ * XP for what lands. The share is the Wiki's 60%, which the Judge of Yama's prayers show to the hitpoint.
+ */
+function penetratesSkulls({ npc, hit, combatType, attacker }) {
+  if (!attacker?.isPlayer?.() || hit.isStatusDamage?.()) return false;
+  const request = { attacker, target: npc, hit, combatType, share: 0 };
+  Shared.api().emitCustomEvent("combat:npc-prayer-penetration", request);
+  return request.share > 0;
 }
 
 /**

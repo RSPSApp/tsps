@@ -121,6 +121,39 @@ test("a trade request accepted during the Death's Domain portal is refused as bu
   assert.equal(alice.player.getDialogueManager().isActive(), true, "Death greeted Alice normally");
 });
 
+test("a player killed during the Death's Domain portal is not moved into the office", (t) => {
+  const alice = actor(t, 3126, 3630, { hitpoints: 10 });
+  ticks(1);
+  alice.player.needsPlacement = false;
+  const npc = core.NPC.create(core.NpcIdentifiers.GOBLIN, new core.Location(3127, 3630, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => { if (npc.isRegistered()) core.World.getNpcs().removes(npc); });
+  // The hit lands on the second tick of the portal hold, before the two-tick teleport runs.
+  core.CombatFactory.addPendingHit(new core.PendingHit(npc, alice.player, core.CombatFactory.MELEE_COMBAT, {
+    delay: 2, damage: 20, rollAccuracy: false,
+  }));
+
+  const door = core.CacheDefinitions.getLocId("wildhub_death_entrance");
+  send(alice, { type: "object_option", id: door, x: 3125, y: 3630, clickType: 1, action: "Enter" });
+  ticks(1);
+  assert.equal(alice.player.getHitpoints(), 10, "the player is alive for the first tick of the portal hold");
+  assert.equal(alice.player.isTeleportingReturn(), true, "the portal hold is in progress");
+
+  ticks(1);
+  assert.equal(alice.player.getHitpoints(), 0, "the hit killed the player during the portal hold");
+
+  // The portal's two-tick callback runs while the player is dying.
+  ticks(1);
+  assert.equal(alice.player.isTeleportingReturn(), false, "the portal hold ended");
+  assert.notEqual(alice.player.getAttribute("deaths-office:inside"), true, "the dying player did not enter Death's Office");
+  assert.notEqual(alice.player.getPrivateArea()?.getName?.(), "Death's Office", "no Death's Office area was entered");
+  assert.equal(alice.player.getLocation().getX(), 3126, "the dying player stayed where the hit landed");
+
+  ticks(5);
+  assert.equal(alice.player.getHitpoints(), 99, "the death finished and the player respawned");
+  assert.notEqual(alice.player.getAttribute("deaths-office:inside"), true, "the player is not in Death's Office after respawn");
+});
+
 test("the Fight Cave exit clicked before a lethal hit lands leaves the death inside the cave", (t) => {
   const f = actor(t, 2437, 5167, { hitpoints: 10 });
   ticks(1);

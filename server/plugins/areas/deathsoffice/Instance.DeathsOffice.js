@@ -154,8 +154,11 @@ function throughPortal(player, move) {
   player.getMovementQueue().setBlockMovement(true).reset();
   player.setTeleporting(true);
   Common.later(player, PORTAL_TELEPORT_TICKS, () => {
-    move();
-    player.getMovementQueue().setBlockMovement(false).reset();
+    // A death during the hold ends where it happened; leave the movement block to the death.
+    if (player.getHitpoints() > 0 && !player.isDyingReturn()) {
+      move();
+      player.getMovementQueue().setBlockMovement(false).reset();
+    }
     player.setTeleporting(false);
     player.getPacketSender().sendInterfaceScript(SCRIPT.overlayPortalRemove, [COMPONENT.portalBackground, COMPONENT.portalForeground, -1, -1]);
     Common.later(player, 1, () => player.getPacketSender().closeInterface(Common.ID.portalInterface));

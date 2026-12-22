@@ -19947,6 +19947,7 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4421 Lost Tribe: the goblin symbol book reopens on its saved page (varbit 541). #4392 Lost Tribe: the goblin symbol book opens its own cache interface. #4155 Stage the Lost Tribe treaty cutscene. 5 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: The whole quest is aligned with a revision 242 capture (https://github.com/RSPSApp/tsps/pull/4714); Dorgeshuun guide journeys play correctly (https://github.com/RSPSApp/tsps/pull/4563); silverware lost during the hand-in ends the talk before the signing (https://github.com/RSPSApp/tsps/pull/4863). Verified by server/tests/lost-tribe-symbol-book.test.cjs, docs/quests/the-lost-tribe/README.md, server/tests/dorgeshuun-guides.test.cjs. Existing task statuses are unchanged.",
             "2026-12-21, branch fix/mistag-ore-sale: Mistag's \"Can I sell you some ore?\" now buys ore (server/plugins/npcs/MistagOre.plugin.js): the transcript's two conditions answer from the unnoted iron and silver ore carried, \"[X]\" is the offer, and Okay sells it all at 80% of value rounded down per ore (iron 13, silver 60; the Wiki says 13.6 for iron, but recording 232/03182 offers and pays 13 for one iron ore; larger loads are unrecorded), with coins that do not fit dropped under the player; noted ore is not bought. Verified by server/tests/mistag-ore-sale-native.test.cjs. Existing task statuses unchanged.",
+            "2026-12-22, branch fix/lost-tribe-journal-witness: the journal names the player's own witness, not always Bob. Verified by server/tests/npc-dialogue-event-entrypoints.test.cjs; not run in game. Task statuses unchanged.",
             "2026-12-22, branch fix/the-lost-tribe-rsprox-parity: checked against ten rsprox.com recordings (revisions 242 and 243). The client is told which resident saw the goblin (varbit 537; a save with none stored gets one at login), Sigmund vouches for the player once, the quest starts and the Duke's permission counts on the recorded lines, the treaty comes after the signing box, and the completion scroll has live's words. Verified by server/tests/npc-dialogue-event-entrypoints.test.cjs. Existing task statuses unchanged."
           ],
           "taskDetails": [
@@ -21151,7 +21152,8 @@
             "No plugin exists yet; item-delivery then dungeon/boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Olaf's Quest' page in npc-dialogues.json carries 20 variants ('talking-to-olaf-if-the-fremennik-trials-has-not-been-completed'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The start selector must branch on The Fremennik Trials completion ('...has-not-been-completed' vs '...has-been-completed').",
-            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Planks of theirs still on the ground are not replaced. Verified by server/tests/quest-items-no-room.test.cjs."
+            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Planks of theirs still on the ground are not replaced. Verified by server/tests/quest-items-no-room.test.cjs.",
+            "2026-12-22, branch fix/recorded-olafs-quest: the windswept tree, the carvings, both presents, the fire, the food and map, the dig, the picture wall, the walkway and its fall, the rusty gate, the chest scene with Ulfric and the reward follow three rev 243 recordings (rsprox 5c233a3a07df4e2fa5e7d38ec2bddf4c, 262fc23ac5d74db8bb3016c683aefb16, 9834b296c050474f88565f5f718f2e42). Verified by server/tests/olafs-quest-capture.test.cjs. Limits: the odds of a fall, the cave exit tile, wrong locks and pictures, and the messages for missing tools are ours; official RuneLite was not run. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -64527,7 +64529,8 @@
             "Brawler's Resolve blocks disease, icy breath and bleeds; Undying Retribution cleanses disease (Wiki relic pages).",
             "The Sage plays its Reloaded transcript; its Info/Tasks/Areas openings work and it toggles automatic vial smashing (Wiki transcript).",
             "Fremennik unlock banks ice gloves (II, IV; reclaimable); Desert unlock gives the Flex emote (Wiki).",
-            "2026-12-22 (pr/l4-trickster): Trickster forces Thieving rolls (locks, doors and their traps, chests, safes, searches, blackjack, Pyramid Plunder; not the Rogues' Den maze safes or quest rolls) through thieving:roll (Wiki Trickster)."
+            "2026-12-22 (pr/l4-trickster): Trickster forces Thieving rolls (locks, doors and their traps, chests, safes, searches, blackjack, Pyramid Plunder; not the Rogues' Den maze safes or quest rolls) through thieving:roll (Wiki Trickster).",
+            "No Revenant Caves fee, no mark of grace over-level cut, Ore seller disabled; Thessalia's Other-services works for league characters (Wiki)."
           ],
           "taskDetails": [
             {

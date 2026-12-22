@@ -213,6 +213,10 @@
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
+        "_areaRules": "Wiki Trailblazer_Reloaded_League: no marks of grace over-level penalty (29 November 2023); Areas/Wilderness: the Revenant Caves fee is waived; Areas/Fremennik Province: the Blast Furnace Ore seller (shop 1260) is disabled.",
+        "revenantFeeWaived": { "fromTier": 0 },
+        "noMarkOverlevelPenalty": { "fromTier": 0 },
+        "disabledShops": { "fromTier": 0, "shops": [1260] },
         "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone, Last Man Standing and Bounty Hunter are disabled (Bounty Hunter: each league's Guide/Magic page, and Raging Echoes League/Areas/Wilderness).", "minigames": ["nightmare-zone", "last-man-standing", "bounty-hunter"] },
         "_pvpKeepsItems": "Wiki Update:Leagues IV FAQs & Teasers: 'You shouldn't lose any items on PvP death in Trailblazer Reloaded, including untradeables.'",
         "pvpKeepsItems": { "fromTier": 0 },

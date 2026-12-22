@@ -191,6 +191,21 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
+/** `revenant-caves:fee`: waived (Trailblazer Reloaded's Wilderness). */
+function revenantFee(request) {
+  if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
+}
+
+/** `agility:mark-overlevel`: marks of grace are not cut for out-levelling a course. */
+function markOverlevel(request) {
+  if (passive(request.player, "noMarkOverlevelPenalty")) request.applies = false;
+}
+
+/** The shops a league disables (`disabledShops.shops`): Blast Furnace's Ore seller. */
+function disabledShop(event) {
+  if (passive(event.player, "disabledShops")?.shops.includes(event.shopId)) event.allow = false;
+}
+
 /** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
 function pvpKeepsItems(event) {
   const { player, killer } = event;
@@ -336,6 +351,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("agility:mark-overlevel", markOverlevel);
+  api.onCanShop(disabledShop);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);

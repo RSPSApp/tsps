@@ -23,7 +23,8 @@ answer of the "Where do I find..." menu has a capture (105335); the other answer
 - **fixed** One click on the dairy cow filled one bucket. It now goes on by itself until no empty bucket is left: the first
   2 ticks after the op, each one after it 8 ticks later (rsprox 3179, rev 232, world 367: ticks 11611 and 11619; 90, a
   Leagues V world: ticks 8593 and 8601). From the Wiki alone: a bucket used on the cow takes a tick more for the first
-  bucket, and a worn cowbell amulet makes the later ones 6 ticks.
+  bucket, and a worn cowbell amulet makes the later ones 6 ticks. The Wiki compares the amulet's 6 with 7, the bottomless
+  milk bucket's rate, so using it for empty buckets too is our reading.
 - **fixed** A return visit carrying all three ingredients opened on the Cook's "How are you getting on with
   finding the ingredients?". Live skips it and opens on the first "Here's a ..." line (rsprox 100656
   tick 2495, 105335 tick 2452, 105381 tick 1506). The Wiki transcript puts the question before both

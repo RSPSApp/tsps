@@ -34,7 +34,10 @@ const MILK_SOUND = 372;
 const FIRST_MILK_TICKS = 2;
 const FIRST_MILK_WITH_BUCKET_TICKS = 3;
 const NEXT_MILK_TICKS = 8;
-/** Wiki (Cowbell amulet): "Whilst worn, players can milk dairy cows in 6 ticks (3.6s)". No recording shows it on empty buckets. */
+/**
+ * Wiki (Cowbell amulet): "Whilst worn, players can milk dairy cows in 6 ticks (3.6s) instead of 7 ticks (4.2s)".
+ * Seven is the bottomless bucket's rate; that the six also holds for empty buckets is our reading. No recording shows it.
+ */
 const COWBELL_MILK_TICKS = 6;
 
 const STEAL_LEVEL = 15;

@@ -170,7 +170,8 @@ test("picking wheat, milling flour and milking the cow play as recording 1718 sh
 // The cow itself. Live fills the bucket two ticks after the op (above; also rsprox 3179, rev 232, world 367) and goes on to
 // the next one 8 ticks later without a click (3179 ticks 11611 and 11619; 90, a Leagues V world, ticks 8593 and 8601).
 // Wiki (Bucket of milk): "Left-clicking a dairy cow [...] is 3 ticks, using a bucket is 4 ticks. Auto-milking after either of
-// those two methods is 8 ticks." Wiki (Cowbell amulet): "Whilst worn, players can milk dairy cows in 6 ticks".
+// those two methods is 8 ticks." Wiki (Cowbell amulet): "Whilst worn, players can milk dairy cows in 6 ticks
+// (3.6s) instead of 7 ticks (4.2s)"; no recording shows the amulet with empty buckets.
 const COW = capture.windows[1].actions.findLast((a) => a.type === "loc");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 // Where the recording's player clicked the cow from.
@@ -222,6 +223,7 @@ test("a bucket used on the cow takes a tick more for the first", async (t) => {
 
 test("walking away, an inventory action, or a logout ends the milking with the buckets left as they are", async (t) => {
   const stops = {
+    nothing: () => {}, // left alone, the second bucket fills
     walk: (f) => f.connection.dispatch([{ type: "move", worldX: f.player.getLocation().getX() + 2, worldY: f.player.getLocation().getY(), modifierFlags: 0 }]),
     "inventory action": (f) => h.PM.emitCustomEvent("player:interaction-cleared", { player: f.player }),
     logout: (f) => f.player.setRegistered(false),
@@ -233,7 +235,7 @@ test("walking away, an inventory action, or a logout ends the milking with the b
     h.ticks(f, 3);
     await stop(f);
     h.ticks(f, 20);
-    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], [1, 1], name);
+    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], name === "nothing" ? [0, 2] : [1, 1], name);
     f.player.setRegistered(true);
   }
 });

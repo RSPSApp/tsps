@@ -356,8 +356,8 @@ class Game {
   }
 
   /**
-   * The more players as the volcano awakens, the less water each vessel holds for the game. Recorded (227/1858, 910571,
-   * 910574, 910587: 29 games of 1 to 20 players): 36 alone, 34 with 5, 30 with 13; the upgraded 72 is 70 with 3, 51 with 20.
+   * The more players as the volcano awakens (varbit 5937), the less water each vessel holds for the game. Recorded (227/1858,
+   * 910571, 910574, 910587: 29 games of 1 to 20 players, all exact): 36 alone, 34 with 5, 30 with 13; upgraded, 70 with 3, 51 with 20.
    */
   shareWater(player) {
     const { water } = Common.data;

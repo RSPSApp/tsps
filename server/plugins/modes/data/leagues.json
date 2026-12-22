@@ -181,6 +181,14 @@
       "_xp": "Wiki Shattered_Relics_League: 5x; 8x / 12x / 16x at the third / fifth / seventh fragment slot.",
       "xpMultiplier": { "base": 5, "fromTier": { "3": 8, "5": 12, "7": 16 } },
       "startingLevels": {},
+      "_starterKit": "Launch post (19 January 2022): the normal items from Tutorial Island in the backpack and bank (Wiki Tutorial Island's completion items and its 25 bank coins). By obj gameval name.",
+      "starterKit": [
+        ["bronze_axe", 1], ["bronze_pickaxe", 1], ["tinderbox", 1], ["net", 1], ["shrimp", 1],
+        ["bronze_dagger", 1], ["bronze_sword", 1], ["wooden_shield", 1], ["shortbow", 1], ["bronze_arrow", 25],
+        ["airrune", 25], ["mindrune", 15], ["bucket_empty", 1], ["pot_empty", 1], ["bread", 1],
+        ["waterrune", 6], ["earthrune", 4], ["bodyrune", 2]
+      ],
+      "starterBank": [["coins", 25]],
       "_passives": "This league's tiers are its fragment slots (Wiki Shattered_Relics_League, Tiers).",
       "passives": { "dropRate": { "fromTier": { "4": 2, "6": 3 } }, "runEnergy": { "fromTier": 2 }, "scrollBoxes": { "fromTier": 2 } }
     },

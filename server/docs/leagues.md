@@ -548,7 +548,7 @@ Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMo
 March 2022, before the captures' rev 223), so every packet is from the cache's scripts and every
 rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (varbit 10032).
 
-- **Catherby:** a new character starts beside the Sage and every spellbook's home teleport goes
+- **Catherby:** a new character starts with Tutorial Island's items (leagues.json `starterKit`, `starterBank`) beside the Sage, a death that would go to Lumbridge lands there too (a chosen respawn point stays: ours), and every spellbook's home teleport goes
   there (Wiki, Shattered Relics League; the tile is ours). Unlocking Obor, Bryophyta or Skotizo
   gives 5 giant keys, mossy keys or dark totems (Wiki /Guide), into the inventory, else the bank.
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
@@ -1134,11 +1134,12 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
   trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
   the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
-  sack, the Abyss eyes, player-owned house dungeon door picks, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
   safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
   ask `agility:roll` too (`objectId` is -1 for pressure pads, which have no loc; below the trap's level it still always fails; the broken planks are not rolls);
-  the Hallowed Sepulchre and the Chambers of Xeric tightrope (a level check) are not rolls here.
+  the Hallowed Sepulchre's Agility obstacles and the Chambers of Xeric tightrope (a level check) are not rolls here.
 
 ### Raging Echoes' gathering relics
 
@@ -2123,7 +2124,7 @@ Recipe for Disaster's rescues through that quest, its "Another Cook's Quest" lef
 Desert elite Kalphite Queen head and the Wilderness easy earth warrior have no task there) over
 `diary:task`, before the unlock's own line as recorded, and its Combat Achievements
 (`combatAchievements`, by name) over `combat-achievements:complete`. Trailblazer Reloaded's and Trailblazer League (2020)'s areas carry
-`diaryTasks` too. Reloaded's were matched by hand from its area pages ("Pickpocket Movario" was replaced by the pylon task in 2024; the Fremennik elite "Kill the generals" is the plugin's `kill-the-generals-of-armadyl-bandos-saradomin-an`); 2020's were matched against the diaries plugin's task keys by the tasks' text ("Pickpocket Movario" has no diaries task and has no row; the Fremennik elite "God Wars Dungeon Generals" is the same plugin task). Both are given with the area's quests. A character whose area content was already given gets them too, once: they have their own marker (`league:area-diaries`). A character born in
+`diaryTasks` too. A league's `tasks` (area id to task ids) are completed with the area over `league:complete-task` (`gift`, so a task filed under a locked area still counts), after the area's line, and again at each login: Demonic Pacts' Thurgo pie (Asgarnia), rum (Morytania) and aether runes (Kourend), Wiki 23 April 2026; Raging Echoes' Conrad King (Kourend) and Garden of Death (Desert), 10 December 2024. Reloaded's were matched by hand from its area pages ("Pickpocket Movario" was replaced by the pylon task in 2024; the Fremennik elite "Kill the generals" is the plugin's `kill-the-generals-of-armadyl-bandos-saradomin-an`); 2020's were matched against the diaries plugin's task keys by the tasks' text ("Pickpocket Movario" has no diaries task and has no row; the Fremennik elite "God Wars Dungeon Generals" is the same plugin task). Both are given with the area's quests. A character who already had the area gets the ones not yet done at login. A character born in
 Varlamore is treated as having visited it: `varlamore_visited` (the varbit the fairy rings'
 AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation, saved in
 `league:varlamore-visited` (varbits are not saved) and sent again at every login, so a character

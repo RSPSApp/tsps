@@ -2076,7 +2076,7 @@
       }
     },
     "Quests/The Lost Tribe": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Lost_Tribe",
         "revid": 15409910,
@@ -2084,12 +2084,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:The Lost Tribe",
-        "totalHits": 22,
-        "qualifyingHits": 16,
-        "newestQualifyingId": "3199",
-        "newestQualifyingDate": "2025-08-28",
-        "newestQualifyingRevision": 232,
+        "query": "varp:465 OR varbit:532 OR varbit:534 OR varbit:537 OR varbit:540 OR varbit:541 OR npc:6288 OR npc:6289 OR npc:5324 OR loc:6898 OR loc:6910 OR loc:6911 OR loc:6916",
+        "totalHits": 29,
+        "qualifyingHits": 22,
+        "newestQualifyingId": "4263",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },

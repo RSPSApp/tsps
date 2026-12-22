@@ -19958,62 +19958,274 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:The Lost Tribe"
+              "varp:465",
+              "varbit:532",
+              "varbit:534",
+              "varbit:537",
+              "varbit:540",
+              "varbit:541",
+              "npc:6288",
+              "npc:6289",
+              "npc:5324",
+              "loc:6898",
+              "loc:6910",
+              "loc:6911",
+              "loc:6916"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e3c0117911177c099c60a093a3f083f33b98c5eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Lost Tribe core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Sigmund and the Duke between every step of the quest, and to the witness twice.",
+                "Open the quest journal at each stage.",
+                "Do the Goblin Salute beside Mistag before the Goblin Bow, and use the brooch on him before and after the treaty.",
+                "Take wrong turns in the tunnel, with an open flame and with a covered light.",
+                "Drop the peace treaty and ask the Duke for another; log out and in part-way.",
+                "Hand in the silverware and stay in the Duke's room for a minute, once with the west door open and once shut."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:30e858e738e7480295c2732a4b990e60",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start on Sigmund's reply (t2645); varbit 532 through 2 (t2839), 3 (t2920), 4 (t2983), 5 (t3112), 6 (t3200), 7 (t3430), 8 (t3685), 9 (t3763), 10 (t4005) and 11 (t4189); witness varbit 537 is 3, Father Aereck (t2645)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2638&to=4197"
+                  },
+                  {
+                    "id": "rsprox.com:d00b695809e34388a3728ff832b51a68",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps (t174 to t1680); witness varbit 537 is 0, Hans."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=166&to=1690"
+                  },
+                  {
+                    "id": "rsprox.com:26131edafbbf4b55be53ce0c6855a324",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start (t5100); witness varbit 537 is 1, Bob, who tells it (t5290-t5344)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/26131edafbbf4b55be53ce0c6855a324/?from=5095&to=5350"
+                  },
+                  {
+                    "id": "rsprox.com:d205f0c7ca0b4d5e8720c879c796ca60",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 408",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start (t236); witness varbit 537 is 2, the Cook, who tells it (t291-t306)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d205f0c7ca0b4d5e8720c879c796ca60/?from=230&to=372"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Varbit 537 stays 0 (Hans) for every witness on main, and the quest starts and the Duke's permission counts a line early, until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "Refused starts (skills or quests missing) and logging out part-way: no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/the-lost-tribe/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:30e858e738e7480295c2732a4b990e60",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Sigmund, the four residents, the Duke, the generals, Mistag, Kazgar and the treaty scene on the shortest route, line by line; Sigmund vouches by the talisman (t2912)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2620&to=4184"
+                  },
+                  {
+                    "id": "rsprox.com:d00b695809e34388a3728ff832b51a68",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same route with Hans as the witness; Sigmund vouches by Elvarg alone (t376)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=166&to=1675"
+                  },
+                  {
+                    "id": "rsprox.com:26131edafbbf4b55be53ce0c6855a324",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"What happened in the cellar?\" to the Duke (t5110-t5122); Reldo and the brooch (t5833-t5877)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/26131edafbbf4b55be53ce0c6855a324/?from=5109&to=5877"
+                  },
+                  {
+                    "id": "rsprox.com:c06fbef6f53a4c218bbaeb1ac9ca8688",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 466",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Mistag's two panic lines (t744-t749); his way out (t855-t875)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c06fbef6f53a4c218bbaeb1ac9ca8688/?from=744&to=875"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "After Dragon Slayer I Sigmund vouches twice on main until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "Greetings and menu orders of Hans, the Cook, Father Aereck and Bob differ from live (generated dialogue data).",
+                  "Talks to Sigmund and the Duke between steps, the witness's repeat line, the Goblin Salute at Mistag, the brooch on Mistag, and the replacement treaty: no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/the-lost-tribe/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:30e858e738e7480295c2732a4b990e60",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Dig (t2976-t2983), hole both ways (t2990-t3021), brooch (t3005), bookcase and book (t3182-t3207), greetings shown (t3430-t3439), Goblin Bow (t3656), pickpocket (t3770-t3774), chest (t3795-t3801), crate (t3927), hand-in (t4005-t4012), treaty scene (t4130-t4192)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2976&to=4192"
+                  },
+                  {
+                    "id": "rsprox.com:d00b695809e34388a3728ff832b51a68",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same interactions (t455-t1683); the book's last line on landing from a teleport (t722)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=455&to=1683"
+                  },
+                  {
+                    "id": "rsprox.com:c06fbef6f53a4c218bbaeb1ac9ca8688",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 466",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Dark warning at the hole without a light (t507-t516); the dismissed Sigmund stays in the room with the west door open and is gone after 29 ticks (t1255-t1284)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c06fbef6f53a4c218bbaeb1ac9ca8688/?from=507&to=1550"
+                  },
+                  {
+                    "id": "rsprox.com:4ab05896547b40aca0a9ff73aaaf89f6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hole and Kazgar's way with a weaker light: darkness overlay 97 and a fade to 200 where the others have 98 and 150 (t1023-t1054); treaty scene (t1084-t1140)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4ab05896547b40aca0a9ff73aaaf89f6/?from=1014&to=1140"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The treaty comes with the signing box instead of after it, and a teleport over the open book loses its last line, on main until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "The tunnel's darkness overlay is not drawn, and the fades do not follow the light carried.",
+                  "How the dismissed Sigmund leaves varies between recordings; ours always stops at the door.",
+                  "Wrong turns in the tunnel, a full inventory at the chest or crate, the brooch for a mining helmet: no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/the-lost-tribe/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:30e858e738e7480295c2732a4b990e60",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 426",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ring of life and 3,000 Mining XP as the scene fades (t4189); the scroll with the brooch and its four lines (t4197)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=4189&to=4197"
+                  },
+                  {
+                    "id": "rsprox.com:d00b695809e34388a3728ff832b51a68",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same rewards (t1680) and scroll (t1690)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=1680&to=1690"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The scroll shows the ring and other words on main until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "The journal's text is paraphrased; it was not opened in any recording read here."
+                ],
+                "audit": {
+                  "ref": "docs/quests/the-lost-tribe/README.md",
+                  "date": "2026-12-22"
+                }
               }
             ]
           }

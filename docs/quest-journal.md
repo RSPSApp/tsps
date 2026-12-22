@@ -104,7 +104,7 @@ quest journals write plain text with `<col=800000>...</col>` highlights.
 ## What a row click closes
 
 The journal takes the place of an open chat, scroll, book or bank, and a row does nothing while a scene
-holds its chat box: [dialogue-click-close.md](../server/docs/dialogue-click-close.md#quest-list-rows).
+holds its chat box: [dialogue-click-close.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/dialogue-click-close.md#quest-list-rows).
 
 ## A journal that asks which part to read
 

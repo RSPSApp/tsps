@@ -303,7 +303,7 @@ function tileInArea(area, type) {
     areaTilesByLeague.set(type, areaTiles);
     for (let x = 1000; x < 4000; x += 16) {
       for (let y = 2500; y < 4200; y += 16) {
-        const query = { x, y, league: type, area: null };
+        const query = { x, y, league: type, orBase: true, area: null };
         PM.emitCustomEvent("league:area-at", query);
         if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
       }
@@ -518,6 +518,7 @@ const NEEDS_FALLBACK = new Set([
   "3/equip-a-crystal-bow:Crystal bow",
   "3/equip-a-crystal-shield:Crystal shield",
   "3/equip-a-dragon-archer-chompy-hat:2993",
+  "3/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
   "3/equip-a-dragon-scimitar:Dragon scimitar",
   "3/equip-a-dragon-weapon:Dragon battleaxe",
   "3/equip-a-dragon-weapon:Dragon halberd",

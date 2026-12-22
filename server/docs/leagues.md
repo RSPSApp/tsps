@@ -117,7 +117,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
 | `welcome-screen:shown` | `{ player }` when the welcome screen is up | Tutorial, Welcome listen |
 | `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
-| `league:area-at` | `{ x, y, player \| league } -> { area: id \| null, name }` | Area unlocks |
+| `league:area-at` | `{ x, y, player \| league, orBase? } -> { area: id \| null, name }` (`orBase`: the cache's areas for a league without its own) | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
 | `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
@@ -531,13 +531,15 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   after `generate-league-tasks.ts`, which does not know league 3). The client's list has five tiers, so the Wiki's
   Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
   Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
-  requirement: Skill, a quest: Quest, else Other). **1,067 tasks have a trigger**: the same task id's trigger from another league's
-  catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description --skip-field area` only
-  where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here) and carries no `area` (Shattered
-  Relics has no league areas, so an area trigger could never be met). 58 of them were mapped by hand in the overlay block "3" (Wintertodt, Tempoross, Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex,
-  Nightmare and Theatre of Blood counts, Drake and Hydra with the `karuulm-slayer-dungeon` place, the Shades of Mort'ton chests, equips and ornament kits).
-  The other 193 have none yet: a region the catalog has no place for (Fremennik Province, Tirannwn...), a count the server does not emit
-  (Combat Achievement tiers, fragments, CoX times) or a deed no other league has; they are separate batches. Whether the client draws the list for this league
+  requirement: Skill, a quest: Quest, else Other). **1,166 tasks have a trigger**: the same task id's trigger from another league's
+  catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description` only
+  where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here), and hand-mapped ones in the overlay
+  block "3" (diaries, Stealing Artefacts, Lizardman shaman and Chambers of Xeric counts, cacti, Wintertodt, Tempoross,
+  Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex, Nightmare and Theatre of Blood counts, Shades of Mort'ton chests,
+  equips and ornament kits). A task that names a region ("in the Fremennik Province") carries the area id: the league has
+  no areas of its own, so the tasks ask `league:area-at` with `orBase: true` and get the cache's geographic areas.
+  The other 94 have none yet: mostly Combat Achievement counts, Chambers of Xeric times and uniques, Hosidius-house
+  favour, farming contracts, library books, grubby chests and fragments; they are separate batches. Whether the client draws the list for this league
   (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
   Shattered Relics recording.
 - **Sage's Renown:** `league:renown`, sent as varp 3276. A task award pays its tier's renown, read

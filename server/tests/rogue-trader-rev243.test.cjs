@@ -201,6 +201,86 @@ test('a conversation that ends in an action closes its last line (t845, t1582)',
   }
 });
 
+test('the second defensive round survives a chat closed on any line, and is reported again', async (t) => {
+  const f = H.actor(t); const seller = spawn(t, SELLER, 3351, 2971); stand(f, 3352, 2971);
+  H.setState(f, { clothes: 1, blackjacks: 3, runes: 5, stallvar: 2, toldAli: 1, redo: 1, weapons: 2 });
+  for (let lines = 0; state(f).blackjacks !== 4; lines++) {
+    assert.ok(lines < 20);
+    await H.talkTo(f, seller);
+    for (let i = 0; i < lines && H.openLine(f); i++) await H.nextLine(f);
+    f.p.getPacketSender().sendInterfaceRemoval();
+    if (state(f).blackjacks === 3) assert.deepEqual([state(f).toldAli, state(f).redo], [1, 1], `after ${lines} lines`);
+  }
+  assert.deepEqual([state(f).toldAli, state(f).redo], [0, 0]);
+});
+
+test("t1837: the urchin's coins go as the player's line is continued", async (t) => {
+  const f = H.actor(t); const urchin = spawn(t, URCHIN, 3353, 2969); stand(f, 3352, 2970);
+  H.setState(f, { clothes: 1, blackjacks: 2 }); f.p.setAttribute('the-feud:urchin', 1); coins(f, 100);
+  await H.talkTo(f, urchin); await H.read(f); await H.choose(f, 2);
+  assert.equal(text(f), 'Fair enough, here you go.'); assert.equal(count(f, COINS()), 100);
+  await H.nextLine(f);
+  assert.equal(count(f, COINS()), 0); assert.equal(state(f).urchinPaid, 1);
+});
+
+test('two players at the theft: the first to finish does not free the seller and the urchin', async (t) => {
+  const seller = spawn(t, SELLER, 3351, 2971), urchin = spawn(t, URCHIN, 3353, 2969);
+  const [a, b] = [H.actor(t), H.actor(t)];
+  for (const f of [a, b]) { stand(f, 3352, 2971); H.setState(f, { clothes: 1, blackjacks: 2, urchinPaid: 1 }); }
+  const kept = () => [seller, urchin].map((npc) => npc.getMovementQueue().isMovementBlocked());
+  await H.talkTo(a, seller); for (let i = 0; i < 6; i++) H.tick(a);
+  await H.talkTo(b, seller); for (let i = 0; i < 40 && state(a).weapons !== 2; i++) H.tick(a);
+  assert.notEqual(state(b).weapons, 2); assert.deepEqual(kept(), [true, true]);
+  for (let i = 0; i < 40 && state(b).weapons !== 2; i++) H.tick(b);
+  assert.deepEqual(kept(), [false, false]);
+});
+
+test('the knock-out leaves a hitpoint, also when other damage lands with it (ours)', (t) => {
+  const f = H.actor(t); const seller = spawn(t, SELLER, 3351, 2971); stand(f, 3352, 2971);
+  f.p.setHitpoints(4);
+  const Scenes = require('../plugins/npcs/rogue-trader/Scenes.RogueTrader');
+  let landing; const splats = [];
+  const scenes = Scenes.attach({ core, onCustomEvent: (name, listener) => { landing = listener; } }, { lineOf: null });
+  t.mock.method(f.p.getCombat().getHitQueue(), 'addPendingDamage', (hits) => splats.push(...hits));
+  scenes.blow(f.p, seller, { holds: false });
+  for (let i = 0; i < 7; i++) H.tick(f);
+  assert.equal(splats.length, 1); assert.equal(splats[0].getDamage(), 3);
+  f.p.setHitpoints(2); // the other hit
+  landing({ target: f.p, hit: splats[0] });
+  assert.equal(splats[0].getDamage(), 1);
+});
+
+/** Opens the small casket's solved board and clicks Open, without the ticks that follow. */
+async function giveLock(t, f) {
+  H.setState(f, { clothes: 1, blackjacks: 1, runes: 2, stallvar: 1 });
+  await H.talk(f); await H.read(f); await H.choose(f, 1); await H.read(f); await H.choose(f, 1); await H.read(f);
+  const random = t.mock.method(Math, 'random', () => 0); await H.choose(f, 3); random.mock.restore();
+  for (const [cell, rune] of [...'4231132424133142'].map((r, i) => [i, Number(r)])) { await H.click(f, 292, 9, rune); await H.click(f, 292, 14, cell); }
+  f.c.dispatch([{ type: 'widget_action', widgetId: (292 << 16) | 10, groupId: 292, childId: 10, slot: -1, buttonNum: 1, opId: 1 }]); f.c.processTurnPackets();
+}
+
+test('the opened lock is kept at once, and the offer does not follow a player who has left or died', async (t) => {
+  for (const leave of [(f) => f.p.moveTo(new core.Location(3213, 3424, 0)), (f) => f.p.setHitpoints(0)]) {
+    const f = H.actor(t); await giveLock(t, f);
+    assert.equal(state(f).runes, 3, 'a logout now loses nothing');
+    leave(f);
+    for (let i = 0; i < 5; i++) H.tick(f);
+    assert.equal(H.MultiChatboxPrompt.getPending(f.p) ?? null, null);
+    assert.equal(H.varbit(f, 913), 3);
+  }
+});
+
+test('talking to Ali again while a lock is being picked drops the attempt', async (t) => {
+  const f = H.actor(t); H.setState(f, { clothes: 1, blackjacks: 1, runes: 3, stallvar: 1 });
+  await H.talk(f); await H.read(f); await H.choose(f, 1); await H.read(f); await H.choose(f, 1); await H.read(f);
+  f.c.dispatch([{ type: 'dialogue_continue', widgetId: H.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 2 }]); f.c.processTurnPackets();
+  t.mock.method(Math, 'random', () => 0.99); // a failure that drains: the box would replace the greeting
+  H.tick(f);
+  await H.talk(f); // some ticks pass in here too
+  for (let i = 0; i < 6; i++) H.tick(f);
+  assert.ok(text(f)); assert.doesNotMatch(text(f), /fail to pick/);
+});
+
 // ---- the runedoku
 
 test('the recorded boards are turns of one base each, and each has an answer', () => {
@@ -239,7 +319,7 @@ test('t866-1087: the small casket is a 4x4 board, its placements come back in th
   assert.ok(f.messages.includes('You hear the locking mechanism click open!'));
   assert.deepEqual([sounds.map((s) => s[1]), jingles.map((j) => j[1])], [[1227], [25]]);
   for (let i = 0; i < 2; i++) { H.tick(f); assert.equal(f.p.getInterfaceId(), 292); }
-  assert.equal(state(f).runes, 2);
+  assert.notEqual(H.varbit(f, 913), 3, '913 follows as the puzzle closes');
   H.tick(f);
   assert.notEqual(f.p.getInterfaceId(), 292); assert.equal(state(f).runes, 3);
   assert.match(H.MultiChatboxPrompt.getPending(f.p).options[0], /^Buy all the runes for \d+$/);

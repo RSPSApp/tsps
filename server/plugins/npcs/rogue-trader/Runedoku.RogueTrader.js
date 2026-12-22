@@ -118,7 +118,8 @@ function attach(api, hooks) {
   function unlock(player, kind) {
     const { Task, TaskManager } = core();
     SESSION.delete(player);
-    hooks.clicked(player);
+    const from = player.getLocation().clone();
+    hooks.clicked(player, kind);
     player.getPacketSender().sendSound(OPEN_SOUND, 1, 0);
     player.getPacketSender().sendJingle(SOLVED_JINGLE);
     TaskManager.submit(new (class extends Task {
@@ -128,7 +129,7 @@ function attach(api, hooks) {
         if (player.isRegistered?.() !== true) return;
         const id = core().CacheDefinitions.getInterfaceId(INTERFACE);
         if (player.getInterfaceId() === id) player.getPacketSender().sendInterfaceRemoval();
-        hooks.opened(player, kind);
+        hooks.opened(player, kind, from);
       }
     })());
   }

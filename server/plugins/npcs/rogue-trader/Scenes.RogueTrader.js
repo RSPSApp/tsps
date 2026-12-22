@@ -7,7 +7,7 @@
  *
  * - The urchin's call (1003246 t1780-1785, 3170 t687, 549 t3577-3582): after "Hmm... I'll have to think of a cunning
  *   plan." the nearest urchin says "Psst... <name> Come here." overhead, the camera looks at the tile they stand on
- *   (height 100, rates 100) and is reset five ticks later. The chat line stays up until the player does something.
+ *   (height 100, rates 100) and is reset five ticks later (ten in 3170). The chat line stays up until the player does something.
  * - The theft (1003246 t1838-1863, 3170 t726-748, 549 t3611-3636; the same clock in all three): the player steps up to
  *   the seller, says "Hi, I'm back."; +6 "What is it now?", +11 "Yoink!", +16 the seller swings, +17 "Hey come back you
  *   thief!", +22 the varbits and the box. The urchin is put on 3353,2972 at +5.
@@ -34,6 +34,23 @@ const WIND_UP = 2;
 function attach(api, { lineOf }) {
   const core = () => api.core;
   const playing = new WeakMap();
+  /** Actors kept still, by how many players' scenes need them: one scene's end does not free them in another's middle. */
+  const keeping = new Map();
+  const keepStill = (npc) => {
+    keeping.set(npc, (keeping.get(npc) ?? 0) + 1);
+    return npc.getMovementQueue().reset().setBlockMovement(true);
+  };
+  const release = (npc) => {
+    const left = keeping.get(npc) - 1;
+    if (left > 0) { keeping.set(npc, left); return; }
+    keeping.delete(npc);
+    npc.getMovementQueue().setBlockMovement(false);
+  };
+  /** Knock-outs on their way to the player. Never the killing blow (ours): cut as it lands, when other damage has had its turn. */
+  const knockOuts = new WeakSet();
+  api.onCustomEvent("combat:damage-apply", ({ target, hit }) => {
+    if (knockOuts.has(hit)) hit.setDamage(Math.min(hit.getDamage(), Math.max(0, target.getHitpoints() - 1)));
+  });
 
   const isPlaying = (player) => playing.has(player);
 
@@ -116,14 +133,14 @@ function attach(api, { lineOf }) {
     const line = (index) => () => held(player, ...lines[index]);
     const spot = new Location(...URCHIN_SPOT);
     let brought = false;
-    seller.getMovementQueue().setBlockMovement(true);
+    keepStill(seller);
     run(player, seller, [
       [0, line(0)],
       [5, () => {
         seller.setPositionToFace(player.getLocation());
         if (!urchin) return;
         brought = true;
-        urchin.getMovementQueue().reset().setBlockMovement(true);
+        keepStill(urchin);
         urchin.moveTo(spot);
         urchin.setPositionToFace(seller.getLocation());
       }],
@@ -133,8 +150,8 @@ function attach(api, { lineOf }) {
       [17, line(3)],
       [22, stolen],
     ], () => {
-      seller.getMovementQueue().setBlockMovement(false);
-      if (brought) urchin.getMovementQueue().setBlockMovement(false);
+      release(seller);
+      if (brought) release(urchin);
     });
   }
 
@@ -142,8 +159,11 @@ function attach(api, { lineOf }) {
   function blow(player, seller, { holds, line, after }) {
     const { Animation, Graphic, HitDamage, HitMask } = core();
     const sender = player.getPacketSender();
-    const hit = (damage) => player.getCombat().getHitQueue()
-      .addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    const hit = (damage) => {
+      const splat = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE);
+      if (damage > 0) knockOuts.add(splat);
+      player.getCombat().getHitQueue().addPendingDamage([splat]);
+    };
     const stunned = () => {
       player.performGraphic(new Graphic(STUN_GRAPHIC, 0, STUN_HEIGHT));
       sender.sendSound(STUN_SOUND, 1, 0);
@@ -167,8 +187,7 @@ function attach(api, { lineOf }) {
         player.performAnimation(new Animation(FALL, 10));
       }],
       [WIND_UP + 4, () => {
-        // Never the killing blow (ours): a player on 3 hitpoints or fewer keeps one.
-        hit(Math.min(KNOCK_OUT_DAMAGE, Math.max(0, player.getHitpoints() - 1)));
+        hit(KNOCK_OUT_DAMAGE);
         player.performAnimation(new Animation(GET_UP));
         sender.sendSound(HURT_SOUND, 1, 20);
       }],

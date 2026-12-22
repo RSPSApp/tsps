@@ -70,5 +70,8 @@ from a lock or a scene; the refusals for too few coins or a full pack.
 
 ## Not done
 
-The title "What would you like to say?" on Ellis's menu (1003246 t4062) belongs to his own page. The Captain Dalbur options of "I hear you're planning to expand your business Aubury's ordinary menu (order, "Rune Essence Mine", "No thank you."; 1003246 t448, t516) is the generated dialogue's and is fixed in its dumper, not here.
-here..." are hidden. The per-player shops start over at logout.
+- The title "What would you like to say?" on Ellis's menu (1003246 t4062) belongs to his own page.
+- The Captain Dalbur options of "I hear you're planning to expand your business here..." are hidden.
+- Aubury's ordinary menu (order, "Rune Essence Mine", "No thank you."; 1003246 t448, t516) is the generated dialogue's and is fixed in its dumper, not here.
+- Looking at the runes first costs part of the casket's discount (Wiki); here both offers use the same prices.
+- The per-player shops start over at logout.

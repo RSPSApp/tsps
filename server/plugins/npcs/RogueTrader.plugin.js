@@ -376,8 +376,7 @@ function drain(player, ...skills) {
 }
 
 function advance(player, kind) {
-  const target = kind === "small" ? 3 : 5;
-  if (get(player, "runes") < target) set(player, "runes", target);
+  if (get(player, "runes") < TARGET[kind]) set(player, "runes", TARGET[kind]);
   const items = shops.contents(kind);
   const rate = shops.discount();
   const price = shops.offer(items, rate);
@@ -429,14 +428,32 @@ function force(player, kind) {
   say(player, [...tired, ...(kind === "large" ? scene("largeForceFail") : [["box", messages.failChest]])]);
 }
 
+/** Alive, and with no conversation or menu open. */
+const free = (player) => player.getHitpoints() > 0 && !player.getDialogueManager().getCurrent() && !core().MultiChatboxPrompt.getPending(player);
+
+/** The runedoku's lock gives: the box is open from here on, though 913 only shows it as the puzzle closes (1003246 t1084-1087). */
+const TARGET = { small: 3, large: 5 };
+function lockGives(player, kind) {
+  player.sendMessage(DATA.scenes.messages.click);
+  if (get(player, "runes") < TARGET[kind]) player.setAttribute(STATE, { ...state(player), runes: TARGET[kind] });
+}
+
+/** The puzzle closed: the offer, unless the player has gone, died or opened something else (ours). */
+const OFFER_RANGE = 5;
+function solvedPuzzle(player, kind, from) {
+  player.getPacketSender().sendVarbit(VARBITS.runes, get(player, "runes"));
+  const here = player.getLocation().isWithinDistance(from, OFFER_RANGE) && !player.getPacketSender().getSubInterfaceAt(MAIN_MODAL);
+  if (here && free(player)) advance(player, kind);
+}
+
 function pick(player, kind) {
   const { Animation } = core();
   player.getPacketSender().sendInterfaceRemoval();
   player.performAnimation(new Animation(PICK_ANIMATION));
   player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
-  // Walking off in the meantime drops the attempt (ours).
+  // Walking off, dying or starting another conversation in the meantime drops the attempt (ours).
   const from = player.getLocation().clone();
-  later(PICK_TICKS, player, () => { if (player.getLocation().equals(from)) picked(player, kind); });
+  later(PICK_TICKS, player, () => { if (player.getLocation().equals(from) && free(player)) picked(player, kind); });
 }
 
 function picked(player, kind) {
@@ -785,7 +802,8 @@ function sellerTalk(event) {
     play(player, scene("bjProposal"), () => cunningMenu(player, seller));
   } else if (defensiveOpen(player) && get(player, "weapons") === 2) {
     // The report to Ali is due again, as it is after the offensive route (3170 t1257).
-    play(player, [["set", "redo", 0], ["set", "toldAli", 0], ...scene("bjFinishDefensive")]);
+    // Settled with 911 itself, so closing the chat on an earlier line loses nothing.
+    play(player, scene("bjFinishDefensive").flatMap((item) => (item[1] === "blackjacks" ? [["set", "redo", 0], ["set", "toldAli", 0], item] : [item])));
   } else if (defensiveOpen(player) && get(player, "urchinPaid")) {
     theft(player, seller);
   } else if (get(player, "redo")) {
@@ -826,11 +844,13 @@ function urchinTalk(event) {
       if (player.getInventory().getAmount(ItemIdentifiers.COINS) < price) return say(player, wiki("bjUrchinBroke"));
       choose(player,
         ["Woah! That's far too much.", () => say(player, [["player", "Woah! That's far too much."]])],
-        ["Fair enough, here you go.", () => {
+        // The coins go as the player's line is continued (1003246 t1837, 3170 t725).
+        ["Fair enough, here you go.", () => say(player, scene("bjUrchinPaid").slice(0, 1), () => {
+          if (player.getInventory().getAmount(ItemIdentifiers.COINS) < price) return say(player, wiki("bjUrchinBroke"));
           player.getInventory().deleteNumber(ItemIdentifiers.COINS, price);
           set(player, "urchinPaid", 1);
-          say(player, scene("bjUrchinPaid"), () => goToSeller(player));
-        }]);
+          say(player, scene("bjUrchinPaid").slice(1), () => goToSeller(player));
+        })]);
     });
     return true;
   }
@@ -948,7 +968,7 @@ module.exports = {
     api = pluginApi;
     api.persistAttribute(STATE, {});
     shops = Shops.attach(api);
-    runedoku = Runedoku.attach(api, { clicked: (player) => player.sendMessage(DATA.scenes.messages.click), opened: advance });
+    runedoku = Runedoku.attach(api, { clicked: lockGives, opened: solvedPuzzle });
     scenes = Scenes.attach(api, { lineOf });
     api.onNpcInteraction("Ali Morrisane", { "Talk-to": talkTo, Trade: trade });
     api.onNpcInteraction("Aubury", { "Talk-to": auburyTalk });

@@ -299,9 +299,15 @@ function refreshMenu(player) {
 }
 /** Whether option 1 reads Challenge (and 4 Load-outs) for this player now; in an arena it's Fight. */
 function offersChallenge(player) {
-  return menuState.get(player) === "offer" && !UnrankedDuel.inFight(player) && inZone(player);
+  return menuState.get(player) === "offer" && !UnrankedDuel.inFight(player) && inZone(player) && !arenaClosed(player);
 }
 /** Challenge (option 1 while the menu offers it): walk up, then UnrankedDuel asks which duel. */
+/** "minigame:closed" { player, minigame, closed }: content may shut the PvP Arena to the player (a league). */
+function arenaClosed(player) {
+  const request = { player, minigame: "pvp-arena", closed: false };
+  pluginApi.emitCustomEvent("minigame:closed", request);
+  return request.closed;
+}
 function routeChallenge(route) {
   if (route.option !== DUEL_OPTION || !offersChallenge(route.player)) return;
   route.handled = true;

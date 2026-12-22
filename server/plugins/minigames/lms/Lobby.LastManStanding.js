@@ -169,7 +169,16 @@ function talkToLisa({ player }) {
   return true;
 }
 
+/** "minigame:closed" { player, minigame, closed }: content may shut the game to the player (a league). */
+function closed(player) {
+  const request = { player, minigame: "last-man-standing", closed: false };
+  Common.api.emitCustomEvent("minigame:closed", request);
+  if (request.closed) player.sendMessage("Last Man Standing is not available on a League world.");
+  return request.closed;
+}
+
 function joinLisa({ player }) {
+  if (closed(player)) return true;
   if (!Profile.tutorialDone(player)) return talkToLisa({ player });
   chooseMode(player);
   return true;
@@ -253,7 +262,7 @@ function barrier({ player, object }) {
       "No.", () => {});
     return true;
   }
-  enterWaiting(player, mode, x);
+  if (!closed(player)) enterWaiting(player, mode, x);
   return true;
 }
 

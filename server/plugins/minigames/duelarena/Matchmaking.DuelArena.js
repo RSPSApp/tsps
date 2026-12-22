@@ -503,6 +503,9 @@ function openPvpArena(event) {
   // Ranked play is members-only; a free world has no ranked panel (what live shows there isn't recorded).
   if (!rankedWorld()) return;
   event.handled = true;
+  const shut = { player: event.player, minigame: "pvp-arena", closed: false };
+  pluginApi.emitCustomEvent("minigame:closed", shut);
+  if (shut.closed) return event.player.sendMessage("The PvP Arena is not available on a League world.");
   pluginApi.emitCustomEvent("side-channels:replace-grouping", {
     player: event.player, group: Common.interfaceId(SIDEPANEL), onMount: () => mountPanel(event.player),
   });

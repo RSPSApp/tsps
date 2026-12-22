@@ -60314,7 +60314,8 @@
             "2026-12-16 (pr/l4-trickster-arena): the Brimhaven Agility Arena's traps (darts, blades, spikes, pads) now ask agility:roll, so Trickster, Corner Cutter and Hotfoot holders always get past them (Wiki Trickster: 'always succeed in performing actions for ... Agility'). Below a trap's level it still always fails. Wiki only; no rsprox recording of the relic. Verified by server/tests/brimhaven-agility-arena.test.cjs (35 pass).",
             "2026-12-21 (pr/l4-reward-animations): reading the Trailblazer Reloaded home teleport, death, Vengeance and alchemy scrolls now unlocks their animation override, toggled in the cache's picker (spell 'Animation' option; Death for dying). Cache sequences, no recording. Remaining: the rejuvenation pool scroll and the Raging Echoes scrolls.",
             "2026-12-22: the Raging Echoes death and Astral Contact scrolls unlock their animation overrides in the same picker.",
-            "Wilderness PvP death: Trailblazer Reloaded loses nothing; Trailblazer League (II) treats it as PvM, grave at the respawn point (Wiki Areas/Wilderness, Leagues IV FAQs)."
+            "Wilderness PvP death: Trailblazer Reloaded loses nothing; Trailblazer League (II) treats it as PvM, grave at the respawn point (Wiki Areas/Wilderness, Leagues IV FAQs).",
+            "Last Man Standing, Bounty Hunter and the PvP Arena are shut on Trailblazer Reloaded; LMS, Bounty Hunter and Mahogany Homes on Trailblazer (Wiki)."
           ],
           "taskDetails": [
             {

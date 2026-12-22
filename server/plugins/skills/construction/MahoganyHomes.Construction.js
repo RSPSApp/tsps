@@ -60,6 +60,9 @@ const CITY_AREAS = { varrock: 1, falador: 3, ardy: 4, hosidius: 20 };
 
 /** A league character's contracts stay in unlocked areas (Wiki, Trailblazer_Reloaded_League); anyone else draws from all. */
 function openHomes(player) {
+  const shut = { player, minigame: "mahogany-homes", closed: false };
+  api.emitCustomEvent("minigame:closed", shut);
+  if (shut.closed) return [];
   const request = { player };
   api.emitCustomEvent("league:areas", request);
   if (request.league == null) return HOMES;

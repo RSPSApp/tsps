@@ -149,6 +149,20 @@ function pvpKeepsItems(event) {
   event.shouldDrop = false;
 }
 
+const closedFor = (player, minigame) => passive(player, "closedContent")?.minigames.includes(minigame) === true;
+
+/** `minigame:closed`: what the league does not offer at all (`closedContent.minigames`). */
+function minigameClosed(request) {
+  if (closedFor(request.player, request.minigame)) request.closed = true;
+}
+
+/** `bounty-hunter:can-enter`: the arena, its portal and Teleport to Target. */
+function bountyHunterClosed(request) {
+  if (!closedFor(request.player, "bounty-hunter")) return;
+  request.allowed = false;
+  request.reason = "Bounty Hunter is not available on a League world.";
+}
+
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
 const pvpAsPvm = new WeakMap();
 
@@ -281,6 +295,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("minigame:closed", minigameClosed);
+  api.onCustomEvent("bounty-hunter:can-enter", bountyHunterClosed);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);

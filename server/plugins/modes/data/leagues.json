@@ -169,7 +169,7 @@
         }
       },
       "_lootKeysOff": "Wiki Trailblazer_League_(2020)/Areas/Wilderness: PvP deaths are treated as PvM deaths, and the gravestone moves to the respawn point.",
-      "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 } }
+      "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 }, "_closedContent": "Wiki: Trailblazer League/Areas/Wilderness/Summary, Last Man Standing and Bounty Hunter are not accessible; Update:Leagues II - Trailblazer Areas, Mahogany Homes is inaccessible.", "closedContent": { "fromTier": 0, "minigames": ["last-man-standing", "bounty-hunter", "mahogany-homes"] } }
     },
     "3": {
       "key": "shattered-relics",
@@ -205,6 +205,8 @@
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
+        "_closedContent": "Wiki: Trailblazer Reloaded, Last Man Standing and Bounty Hunter are disabled; Update:Leagues IV FAQs & Teasers, the PvP Arena is disabled.",
+        "closedContent": { "fromTier": 0, "minigames": ["last-man-standing", "bounty-hunter", "pvp-arena"] },
         "_pvpKeepsItems": "Wiki Update:Leagues IV FAQs & Teasers: 'You shouldn't lose any items on PvP death in Trailblazer Reloaded, including untradeables.'",
         "pvpKeepsItems": { "fromTier": 0 },
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },

@@ -92,6 +92,26 @@ function minigameClosed(request) {
   if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
 }
 
+/** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
+function hereFirst({ player }) {
+  if (!player || Common.leagueOf(player) !== 6) return;
+  Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!", silent: true, unlockMessages: true }));
+}
+
+/** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */
+function coxUniqueWeights(request) {
+  const type = request?.player && request.challenge ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).coxChallengeWeights;
+  if (rule) Object.assign(request.weights, rule.weights);
+}
+
+/** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
+function forestryEventOdds(request) {
+  const type = request?.player ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).forestry;
+  if (rule) request.multiplier *= rule.multiplier;
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
@@ -146,6 +166,13 @@ function refundBiggerAndBadderLater({ player }) {
 /** `loot-keys:disabled` { player, disabled }: loot keys are off on Raging Echoes and Demonic Pacts worlds. */
 function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
+}
+
+/** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
+function pvpKeepsItems(event) {
+  const { player, killer } = event;
+  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !Common.core.Wilderness.isIn(player)) return;
+  event.shouldDrop = false;
 }
 
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
@@ -266,11 +293,14 @@ module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
   api.onCustomEvent("league:login", refundBiggerAndBadderLater);
+  api.onCustomEvent("league:login", hereFirst);
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("minigame:closed", minigameClosed);
+  api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
+  api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
@@ -279,6 +309,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
+  api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);

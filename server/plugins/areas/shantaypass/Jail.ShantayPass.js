@@ -213,7 +213,9 @@ function attemptPick(player, failures, from, attempt) {
   const at = player.getLocation();
   if (at.getX() !== from.getX() || at.getY() !== from.getY()) return;
   player.sendMessage("You attempt to pick the lock on the door.");
-  if (Math.random() < pickChance(player, failures)) {
+  const picked = { player, success: Math.random() < pickChance(player, failures) };
+  Common.getApi().emitCustomEvent("thieving:roll", picked);
+  if (picked.success) {
     pickedOpen(player);
     return;
   }

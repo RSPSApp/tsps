@@ -867,6 +867,8 @@ function handleItemOnGroundItem(event, activeSessions) {
 
   const position = new Location(location.x, location.y, location.z);
   player.getMovementQueue().walkToGroundItem(position, () => {
+    // A trade that opened, a teleport or a death on the way ends the use, as for a log's own Light.
+    if (player.busy()) return;
     const groundItem = ItemOnGroundManager.getGroundItem(
       player.getUsername(),
       groundItemId,

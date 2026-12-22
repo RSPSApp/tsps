@@ -225,11 +225,11 @@ function undoTransfer(player, clan, delta) {
 
 /**
  * A load can return a save still waiting for the writer, so an entry it covers isn't safe to forget
- * yet: a crash now would leave the older row with nothing to reconcile it. flush() resolves once the
- * writer has committed everything sent so far, which includes that save.
+ * yet: a crash now would leave the older row with nothing to reconcile it. flush(player) resolves once
+ * the writer has committed their newest save, which has what that one held.
  */
-function forgetOnceDurable(clan, character, saved) {
-  core.GameConstants.PLAYER_PERSISTENCE.flush()
+function forgetOnceDurable(player, clan, character, saved) {
+  core.GameConstants.PLAYER_PERSISTENCE.flush(player)
     .then(() => {
       if (Store.byName(clan.name) !== clan) return;
       clan.cofferJournal = (clan.cofferJournal ?? []).filter((entry) => !isCharacter(entry, character) || entry.sequence > saved);
@@ -253,7 +253,7 @@ function recoverCoffer(player) {
       sendCofferToAll(clan);
       player.sendMessage("The server restarted before your coffer transfer was saved, so it was undone.");
     }
-    if (mine.length > lost.length) forgetOnceDurable(clan, character, saved);
+    if (mine.length > lost.length) forgetOnceDurable(player, clan, character, saved);
   }
 }
 

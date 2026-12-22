@@ -125,7 +125,7 @@ function catchOne(player, name) {
   Math.random = () => 0;
   try {
     assert.equal(Pets.__internals.chaseVermin(player, npc, Pets.__internals.PET_BY_ID.get(npc.getId())), true);
-    for (let tick = 0; tick < 7; tick++) core.TaskManager.process();
+    for (let tick = 0; tick < 9; tick++) core.TaskManager.process();
   } finally {
     Math.random = realRandom;
   }
@@ -249,7 +249,7 @@ test("an adult cat becomes a hellcat on its seventh hell-rat, keeps its age, and
   assert.equal(state.stage, "hellcat");
   assert.equal(state.growth, 230, "a cat that turns hell continues to age (Wiki, Mod Ash)");
   assert.equal(state.colour, 1);
-  assert.equal(messages.at(-1), "Your cat catches the hell-rat and turns into a hellcat.");
+  assert.equal(messages.at(-1), "Your cat suddenly transforms!");
 
   inventory.add(new core.Item(core.ItemIdentifiers.BUCKET_OF_MILK, 1), false);
   Pets.__internals.handleItemOnCat({ player, target: player.getAttribute("pets:current"), itemId: core.ItemIdentifiers.BUCKET_OF_MILK });

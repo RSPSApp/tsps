@@ -104,6 +104,11 @@ function isUnderwater(location) {
   return location.getZ() === DATA.underwater.plane && x >= minX && x <= maxX && y >= minY && y <= maxY;
 }
 
+/** "avas-device:drop": an Ava's device can't leave its find on the sea floor (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (isUnderwater(request.player.getLocation())) request.refused = true;
+}
+
 function breathingGear(player) {
   const { ItemIdentifiers: Items } = core;
   const equipment = player.getEquipment();
@@ -301,6 +306,7 @@ module.exports = {
     api.persistAttribute(SEA_FOUND_ATTRIBUTE, false);
     api.onObjectInteraction("Rowboat", { Travel: boatMenu, Dive: boatDive });
     api.onCustomEvent("ladders:climb", climbRope);
+    api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
     api.onPlayerLogin(login);
     api.onPlayerMapSquareChange(mapSquareChanged);
     api.onPlayerLogout(logout);

@@ -137,7 +137,7 @@ class Fight {
     const { awaken, countdown } = Common.data;
     this.state = "fighting";
     if (reawaken) this.boss.moveTo(this.dream.tile(Common.data.arena.centre));
-    this.teamSize = Math.max(1, this.players().length);
+    this.teamSize = Math.max(1, this.dream.team().length);
     this.phase = 0;
     this.hitpoints = this.maxHitpoints();
     if (this.phosani) this.sets = Specials.phosaniSets();

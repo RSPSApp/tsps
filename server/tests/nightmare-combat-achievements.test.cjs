@@ -104,15 +104,22 @@ function dreamOf(t, { phosani = false, team = 1 } = {}) {
     dream.end();
     for (const { player } of clients) if (World.getPlayerByName(player.getUsername()) === player) World.getPlayers().remove(player);
   });
+  return sceneOf(dream, clients);
+}
+
+function sceneOf(dream, clients) {
+  const { fight } = dream;
   const run = (ticks = 1) => {
     for (let i = 0; i < ticks; i++) {
       fight.nextAttackTick = Infinity;
       World.process();
     }
   };
-  const until = (reached, limit = 200) => {
+  /** Ticks until `reached`, doing `each` before every one. */
+  const until = (reached, each = null, limit = 200) => {
     for (let i = 0; i < limit; i++) {
       if (reached()) return;
+      each?.();
       run();
     }
     assert.fail(`not reached in ${limit} ticks: ${reached}`);
@@ -134,18 +141,12 @@ function strike(client, targets, damage) {
 
 /** Beats her: each phase's shield, totems and sleepwalkers, Phosani's last stand, then her death scene to the reward. */
 function kill(scene, { ticks = null, by = scene.clients[0] } = {}) {
-  const { fight, until, run, clients } = scene;
+  const { fight, until, clients } = scene;
   while (true) {
     until(() => fight.stage === "shield");
-    while (fight.stage === "shield") {
-      strike(by, fight.boss, 500);
-      run();
-    }
+    until(() => fight.stage !== "shield", () => strike(by, fight.boss, 500));
     until(() => fight.stage === "totems");
-    while (fight.totems.some((totem) => !totem.charged) && fight.stage === "totems") {
-      for (const totem of fight.totems) if (!totem.charged) strike(by, totem.npc, 300);
-      run();
-    }
+    until(() => fight.stage !== "totems", () => strike(by, fight.totems.filter((totem) => !totem.charged).map((totem) => totem.npc), 300));
     until(() => fight.stage === "sleepwalkers" || fight.stage === "dead");
     if (fight.stage === "dead") break;
     until(() => fight.walkers.length > 0);
@@ -153,10 +154,7 @@ function kill(scene, { ticks = null, by = scene.clients[0] } = {}) {
     until(() => fight.stage !== "sleepwalkers");
     clients.filter(({ player }) => player.getHitpoints() > 0).forEach(heal);
     if (fight.stage !== "desperate") continue;
-    while (fight.stage === "desperate") {
-      strike(by, fight.boss, 200);
-      run();
-    }
+    until(() => fight.stage !== "desperate", () => strike(by, fight.boss, 200));
     break;
   }
   until(() => fight.deathTick != null);
@@ -183,7 +181,8 @@ test("Sleep Tight and the solo speed tasks come with a fast kill alone, in live'
   const at = (part) => client.lines.findIndex((line) => line.includes(part));
   assert.ok(at("Your Nightmare kill count is") >= 0 && at("Your Nightmare kill count is") < at("Fight duration"));
   assert.ok(at("Fight duration") < at("Sleep Tight"));
-  assert.ok(at("Sleep Tight") < at(SOLO[0]) && at(SOLO[0]) < at(SOLO[1]) && at(SOLO[1]) < at(SOLO[2]));
+  assert.ok(at("Sleep Tight") < at("Nightmare Adept"), "ahead of the kill count's own task");
+  assert.ok(at("Nightmare Adept") < at(SOLO[0]) && at(SOLO[0]) < at(SOLO[1]) && at(SOLO[1]) < at(SOLO[2]));
 });
 
 for (const [ticks, earned] of [[1599, 3], [1600, 2], [1899, 2], [1900, 1], [2299, 1], [2300, 0]]) {
@@ -232,6 +231,45 @@ test("the team is counted as she wakes: a partner who leaves mid-fight doesn't m
   kill(scene);
   assert.ok(has(scene.clients[0], "Sleep Tight"), "the next fight, begun alone, is");
 });
+
+/** Disturb on her sleeping body, its warning long dismissed: on the way into the dream from this tick. */
+function disturb({ player }, body) {
+  player.setAttribute(Common.SHURA_INTRO_ATTRIBUTE, true);
+  player.setAttribute(Common.SKIP_WARNING_ATTRIBUTE, true);
+  const clickType = body.getCurrentDefinition().getActions().indexOf("Disturb") + 1;
+  assert.ok(PM.emitNpcInteraction({ player, npc: body, npcId: body.getId(), clickType, handled: false }));
+}
+
+for (const [waiting, late, before] of [[1, 1, 1], [1, 1, 3], [1, 4, 2], [4, 1, 2]]) {
+  test(`${late} who set out ${before} tick${before > 1 ? "s" : ""} before she wakes ${late > 1 ? "are" : "is"} in the team of ${waiting + late}`, (t) => {
+    const clients = Array.from({ length: waiting + late }, login);
+    const body = Common.api.spawnNpc({ id: 9460, x: 3806, y: 9757, z: 1, wanderRadius: 0 });
+    t.after(() => {
+      Common.api.removeNpc(body);
+      for (const { player } of clients) units.Dream.dreamOf(player)?.end();
+      for (const { player } of clients) World.getPlayers().remove(player);
+    });
+    disturb(clients[0], body);
+    for (let i = 0; i < 5; i++) World.process();
+    const dream = units.Dream.dreamOf(clients[0].player);
+    const scene = sceneOf(dream, clients);
+    const { fight } = dream;
+    assert.equal(fight.state, "waiting");
+    for (const client of clients.slice(1, waiting)) disturb(client, body);
+    const wakes = Math.max(...fight.events.map((event) => event.tick));
+    scene.until(() => fight.tick === wakes - before);
+    assert.equal(fight.state, "waiting");
+    for (const client of clients.slice(waiting)) disturb(client, body);
+    scene.until(() => fight.stage === "shield");
+    assert.equal(fight.players().length, waiting + late, "all of them are in it");
+    assert.equal(fight.teamSize, waiting + late);
+    kill(scene, { ticks: 300 });
+    for (const client of clients) {
+      for (const task of ["Sleep Tight", "Terrible Parent", ...SOLO]) assert.equal(has(client, task), false, task);
+      for (const task of FIVE) assert.equal(has(client, task), waiting + late === 5, task);
+    }
+  });
+}
 
 test("five who start it get the 5-Scale tasks though one dies on the way, and the one who died gets none", (t) => {
   const scene = dreamOf(t, { team: 5 });
@@ -607,6 +645,31 @@ test("A Long Trip: points lost before she wakes are free (rsprox 553 ticks 76-85
   assert.ok(has(client, "A Long Trip"));
 });
 
+test("A Long Trip: a point lost after she wakes and before her first form loses it", (t) => {
+  const scene = dreamOf(t);
+  const [client] = scene.clients;
+  scene.fight.playerArrived(client.player);
+  scene.until(() => scene.fight.state === "fighting");
+  assert.notEqual(scene.fight.stage, "shield");
+  pray(client, "PROTECT_FROM_MELEE");
+  scene.until(() => prayer(client) < 99);
+  assert.notEqual(scene.fight.stage, "shield", "she hasn't taken her first form");
+  assert.equal(failures(client, "A Long Trip").length, 1);
+});
+
+test("A Long Trip: a death that takes boosted points with it doesn't lose it for the ones left", (t) => {
+  const scene = dreamOf(t, { team: 2 });
+  scene.wake();
+  const [client, dead] = scene.clients;
+  setPrayer(dead, 103);
+  dead.player.setHitpoints(0);
+  scene.until(() => !units.Dream.dreamOf(dead.player));
+  assert.equal(prayer(dead), 99);
+  assert.deepEqual(failures(client, "A Long Trip"), []);
+  kill(scene);
+  assert.ok(has(client, "A Long Trip"));
+});
+
 test("A Long Trip: a thrall's prayer cost doesn't lose it (Wiki, A Long Trip), but a drain on another tick does", (t) => {
   const scene = dreamOf(t);
   const [client] = scene.clients;
@@ -625,6 +688,18 @@ test("A Long Trip: a thrall's prayer cost doesn't lose it (Wiki, A Long Trip), b
   scene.run(1);
   pray(client, "PROTECT_FROM_MELEE");
   scene.until(() => prayer(client) < 93);
+  assert.equal(failures(client, "A Long Trip").length, 1);
+});
+
+test("A Long Trip: a point drained on the thrall's own tick is not part of its cost", (t) => {
+  const scene = dreamOf(t);
+  const [client] = scene.clients;
+  scene.wake();
+  t.mock.method(World, "getProcessCycle", () => 5_000_000); // both on one tick
+  Common.api.emitCustomEvent("magic:thrall-summoned", { player: client.player, npcId: -1 });
+  setPrayer(client, 93);
+  assert.deepEqual(failures(client, "A Long Trip"), []);
+  setPrayer(client, 92);
   assert.equal(failures(client, "A Long Trip").length, 1);
 });
 
@@ -684,6 +759,21 @@ test("Terrible Parent: only what her shield took back counts, not what went over
   assert.ok(has(scene.clients[0], "Terrible Parent"), "70 in all, of 100 thrown");
 });
 
+test("Terrible Parent: what her corpse flowers give back isn't the parasites'", (t) => {
+  const scene = dreamOf(t);
+  const [client] = scene.clients;
+  scene.wake();
+  strike(client, scene.fight.boss, 1000);
+  scene.run(2);
+  const before = scene.fight.shield;
+  FORBIDDEN["her corpse flowers"].act(t, scene, client);
+  scene.until(() => !scene.fight.flowers, () => heal(client));
+  assert.ok(scene.fight.shield - before > 100, "they healed her for more than a hundred");
+  heal(client);
+  kill(scene);
+  assert.ok(has(client, "Terrible Parent"));
+});
+
 // ------------------------------------------------------------------ Explosion!
 
 /** Her husks hold the first player; the pair. */
@@ -724,6 +814,22 @@ test("Explosion!: husks killed a tick apart, or one each by two players, don't g
   strike(scene.clients[0], husks(scene).pair, 99);
   scene.run(1);
   assert.ok(has(scene.clients[0], "Explosion!"), "the next pair together does");
+});
+
+test("Explosion!: the one whose hits kill both gets it, though a teammate hurt one of them more, or hits it after", (t) => {
+  const scene = dreamOf(t, { team: 2 });
+  scene.wake();
+  const [killer, other] = scene.clients;
+  const { pair } = husks(scene);
+  strike(other, pair[0], pair[0].getHitpoints() - 2);
+  scene.run(1);
+  assert.equal(pair[0].getHitpoints(), 2);
+  strike(killer, pair, 99);
+  strike(other, pair[0], 1);
+  scene.run(1);
+  assert.ok(pair.every((npc) => npc.getHitpoints() <= 0));
+  assert.ok(has(killer, "Explosion!"));
+  assert.equal(has(other, "Explosion!"), false);
 });
 
 test("Explosion!: Phosani's husks don't count (Wiki, Explosion!)", (t) => {

@@ -93,9 +93,12 @@ function thrallSummoned({ player }) {
   thralls.set(player, Common.core.World.getProcessCycle());
 }
 
-/** "skills:current-level-changed": any prayer point lost while The Nightmare is fought, but for a thrall's. */
+/**
+ * "skills:current-level-changed": any prayer point lost while The Nightmare is fought, but for a thrall's, and for the
+ * boosted ones a death takes with it as it ends.
+ */
 function prayerLost({ player, skill, previous, current }) {
-  if (skill !== Common.core.Skill.PRAYER || current >= previous) return;
+  if (skill !== Common.core.Skill.PRAYER || current >= previous || player.isDyingReturn()) return;
   const fight = require("./Dream.Nightmare").dreamOf(player)?.fight;
   if (!underway(fight)) return;
   if (thralls.get(player) === Common.core.World.getProcessCycle()) {
@@ -105,12 +108,12 @@ function prayerLost({ player, skill, previous, current }) {
   failTeam(fight, LONG_TRIP, player, "was the first to lose a prayer point.");
 }
 
-/** Explosion!: a player's second husk dies on the tick of their first. */
-function huskDying({ npc }) {
-  const fight = npc?.__nightmareHusk ? npc.__nightmareFight : null;
-  if (!underway(fight)) return;
-  const player = npc.getCombat().getLastDamager();
-  if (!player) return;
+/** "combat:damage-applied", for Explosion!: a player's second husk dies on the tick of their first. */
+function huskHurt({ target, hit }) {
+  if (!target.__nightmareHusk || target.getHitpoints() > 0) return;
+  const fight = target.__nightmareFight;
+  const player = hit.getSource() ?? target.getCombat().getLastDamager();
+  if (!underway(fight) || !player?.isPlayer()) return;
   const { huskKills } = teamOf(fight);
   const now = Common.core.World.getProcessCycle();
   if (huskKills.get(player) === now) complete(player, "Explosion!");
@@ -215,7 +218,7 @@ function registerNightmareCombatAchievements(api) {
   api.onCustomEvent("combat-achievements:personal-best", answerPersonalBest);
   api.onCustomEvent("magic:thrall-summoned", thrallSummoned);
   api.onCustomEvent("skills:current-level-changed", prayerLost);
-  api.onNpcBeforeDeath(huskDying);
+  api.onCustomEvent("combat:damage-applied", huskHurt);
 }
 
 module.exports = registerNightmareCombatAchievements;

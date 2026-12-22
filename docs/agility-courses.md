@@ -652,7 +652,8 @@ row stays 0 (ours).
   (`por_agility_progress`, `por_agility_laptime_best`, `por_agility_chest_opened`,
   `por_agility_fast_routes_completed`). What is built: The Graveyard's mooring point, so the island
   can be reached ([sailing.md](sailing.md)), and the Fremennik graceful ornament kit on a plain
-  graceful piece (`server/plugins/items/data/ornament-kits.json`). Not built with it: the reward
-  chest and sunken treasure, Volf Olafson's exchange (post-quest NPC 16983), the secret chest and
-  ghostly sail fabric, the sail fabrics' patterns, and the Fremennik warriors' boat between
-  Rellekka and the island.
+  graceful piece (`server/plugins/items/data/ornament-kits.json`), and the patterns both sail
+  fabrics make at a shipyard ([sailing-osrs-reference.md](sailing-osrs-reference.md), Sail
+  patterns). Not built with it: the reward chest and sunken treasure, Volf Olafson's exchange
+  (post-quest NPC 16983) and the secret chest, so nothing gives either fabric yet, and the
+  Fremennik warriors' boat between Rellekka and the island.

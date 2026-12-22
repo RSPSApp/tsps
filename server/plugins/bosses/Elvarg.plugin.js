@@ -9,6 +9,11 @@ const ELVARG_IDS = [ELVARG_BASE_ID, 817, 8033, 6349, NMZ_HARD_ELVARG_ID];
 const QUEST_MELEE_MAX_HIT = 8;
 const ELVARG_KILLED_ATTRIBUTE = "dragon-slayer:elvarg-killed";
 const INSIDE_LAIR_ATTRIBUTE = "elvarg:inside-lair";
+// Quest encounter only, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4:
+// private melee at t20347, then two area sounds on the death animation at t20350.
+const MELEE_SOUND = 408;
+const DEATH_SOUND = 409;
+const STOMP_SOUND = 3752;
 const MELEE_ANIMATION = 80;
 const BREATH_ANIMATION = 81;
 const BREATH_PROJECTILE = 130;
@@ -158,9 +163,22 @@ function leaveLair({ player }) {
   player.getCombat().reset();
 }
 
+function questEncounter(npc) {
+  const area = npc?.getArea?.();
+  return area && area.npc === npc && encounters.get(area.owner) === area ? area : null;
+}
+
+function playDeathSounds({ npc }) {
+  const area = questEncounter(npc);
+  if (!area || !area.owner.isRegistered()) return;
+  const at = npc.getLocation(), sender = area.owner.getPacketSender();
+  sender.sendAreaSound(DEATH_SOUND, at.getX(), at.getY(), at.getZ(), 1, 7, 10);
+  sender.sendAreaSound(STOMP_SOUND, at.getX(), at.getY(), at.getZ(), 1, 70, 10);
+}
+
 function elvargDied({ npc }) {
-  const area = npc?.getArea();
-  if (!area || area.npc !== npc || encounters.get(area.owner) !== area) return;
+  const area = questEncounter(npc);
+  if (!area) return;
   area.killed = true;
   area.active = false;
   npc.__skipDefaultRespawn = true;
@@ -238,7 +256,12 @@ function installCombatMethod() {
       if (this.dragonfire) {
         this.breathTicks = Math.max(BREATH_MIN_HIT_TICKS, Math.floor(breathArrival(character, target) / CYCLES_PER_TICK));
         breathe(character, target);
-      } else character.performAnimation(new Animation(MELEE_ANIMATION));
+      } else {
+        character.performAnimation(new Animation(MELEE_ANIMATION));
+        if (questEncounter(character)?.owner === target && target.isRegistered()) {
+          target.getPacketSender().sendSoundEffect(MELEE_SOUND, 1, 0);
+        }
+      }
     }
     attackSpeed() { return 4; }
     attackDistance() { return 8; }
@@ -271,6 +294,7 @@ module.exports = {
     api.onServerStartup(installCombatMethod);
     api.onCustomEvent("elvarg:enter", enterLair);
     api.onCustomEvent("elvarg:leave", leaveLair);
+    api.onNpcDeathAnimation(playDeathSounds);
     api.onNpcDeath(elvargDied);
     api.onPlayerLogin(restorePlayer);
     api.onCustomEvent("gravestones:grave-location", graveOutside);

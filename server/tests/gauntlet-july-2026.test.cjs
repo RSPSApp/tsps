@@ -83,6 +83,8 @@ for (const corrupted of [false, true]) {
       const beastId = Monsters.MONSTERS.dark_beast.ids[run.mode];
       const beast = [...World.getNpcs()].find((npc) => npc?.__gauntletRun === run && npc.getId() === beastId);
       assert.ok(beast, "the dark beast is in its room");
+      // It stands where it is: this measures its reach, not its walking about (gauntlet-monster-behaviour).
+      beast.getMovementCoordinator().setRadius(0);
       const at = beast.getLocation(), size = beast.getSize();
       const { RegionManager } = core;
       // A free tile 7 tiles from the beast's nearest edge, in its room, with a clear shot.

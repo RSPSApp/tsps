@@ -133,6 +133,12 @@ const DISABLED_MESSAGE = "<col=ef1020>Your prayers have been disabled!</col>";
 // From the boss room's corner: the arena floor, where the Hunllef stands, and where the floor sounds from.
 const ARENA = { min: 2, size: 12 };
 const SPAWN = { x: 6, y: 7 };
+/**
+ * Before the fight it walks about its whole room (rsprox 3276 ticks 10071-10635: 212 steps over every tile of the
+ * arena its 5x5 body can stand on; 3285: 253 steps Crystalline, 309 Corrupted). The south-western tile ranges over
+ * the arena less its width, so the arena's floor is the bound and the radius only the room's.
+ */
+const WANDER_RADIUS = 8;
 const FLOOR_SOUND_TILE = { x: 8, y: 8 };
 const SIZE = 5;
 // Near-Reality's: it closes in until the player is within 5 tiles of it, then holds.
@@ -260,7 +266,16 @@ class HunllefFight {
     npc.setFlag("combat:no-retaliate");
     npc.setFlag("interaction:keep");
     npc.setHeadIcon(HEAD_ICON[this.protecting]);
-    npc.getMovementQueue().setBlockMovement(true);
+    // The Echo's fight has no preparation: it stands. The others walk about the arena until the fight begins.
+    if (this.run.echo) {
+      npc.getMovementQueue().setBlockMovement(true);
+    } else {
+      const coordinator = npc.getMovementCoordinator?.();
+      const min = this.arenaTile(0, 0);
+      const max = this.arenaTile(ARENA.size - SIZE, ARENA.size - SIZE);
+      coordinator?.setWanderBounds({ minX: min.getX(), minY: min.getY(), maxX: max.getX(), maxY: max.getY() });
+      coordinator?.setRadius(WANDER_RADIUS);
+    }
     this.run.map.add(npc);
     return npc;
   }
@@ -270,6 +285,11 @@ class HunllefFight {
     if (this.task || !this.npc) return;
     this.nextAttack = this.ticks + FIRST_ATTACK_TICKS;
     this.nextPattern = this.ticks + FIRST_PATTERN_TICKS;
+    // It stops walking about (spawn), wherever it stands: the fight is from there.
+    const coordinator = this.npc.getMovementCoordinator?.();
+    coordinator?.setRadius(0);
+    coordinator?.setWanderBounds(null);
+    this.npc.getMovementQueue().reset();
     this.npc.getMovementQueue().setBlockMovement(false);
     this.npc.setMobileInteraction?.(this.run.player);
     this.task = Shared.repeat(this, 1, () => this.tick());

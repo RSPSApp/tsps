@@ -55,6 +55,7 @@ const CEILINGS = {
   "Queries.PlayerSdk.js": {
     entities: [3, ELSEWHERE], boats: [3, ELSEWHERE], ownTile: [4, ELSEWHERE], liveMovement: [9, ELSEWHERE], liveSkills: [7, ELSEWHERE],
     handles: [11, HANDLES],
+    instance: [1, "which instance a player is in (PLAN_READS, the plan's trigger and briefing; never on a script's sdk): Pest Control's area is on the real map, so its client is not told of one"],
     planReads: [3, "the plan's rosters (realPlayers, realPlayersInWilderness, allPlayers): PLAN_READS, never on a script's sdk"],
     botFlag: [6, "isBot, online and a bot's owner (PLAN_READS, the plan's), the plan's rosters, and the saved script-attribute store (script notes)"],
     events: [2, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],

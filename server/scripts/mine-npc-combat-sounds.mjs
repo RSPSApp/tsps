@@ -122,6 +122,9 @@ const SOUNDS_LIKE = new Map([
  * the kind is missing, and the server does not already play the sound for that NPC.
  */
 const RECORDED_SOUNDS = new Map([
+    // Mithril dragon 2919: sequence 92 and synth 409 together on normal worlds (rev 243).
+    // rsprox.com a916d5c954c6446296b251aa6bdfc54e@6185, 9d2729d2b4e6440a9ecc7e8781d5c267@6761.
+    [2919, { death: [[409, 0]] }],
     // Blue dragon 267: normal rev-243 sequence 92 and synth 409 on the same tick
     // (rsprox.com db1de8c79abf40dcbc4a6e81251646b3@2208, 7540d1398ade4e04aee69237b00be6fd@3720).
     [267, { death: [[409, 0]] }],
@@ -255,6 +258,8 @@ const known = knownSounds();
  * a plugin that starts playing one of the table's sounds cannot quietly make the table unreproducible.
  */
 const SCOPED_SOUNDS = new Map([
+    // The quest Elvarg plays her own area sounds. Other dragons keep their private death sound.
+    [409, [816, 8033]],
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it
     // Vorkath's ranged shot landing (bosses/vorkath), then the Inferno's four, whose plugin sends the
     // rock, magic and arrow sounds itself, the arrow 50 cycles late (plugins/minigames/inferno).

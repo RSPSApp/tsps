@@ -2760,7 +2760,7 @@
       }
     },
     "Quests/Zogre Flesh Eaters": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Zogre_Flesh_Eaters",
         "revid": 15395522,
@@ -2768,8 +2768,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Zogre Flesh Eaters",
-        "totalHits": 0,
+        "query": "varbit:487 OR text:Something screams into life right in front of you. OR npc:882 OR obj:4818",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2796,7 +2796,7 @@
       }
     },
     "Quests/Cabin Fever": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Cabin_Fever",
         "revid": 15365342,
@@ -2804,8 +2804,8 @@
         "latestChangeDate": "2025-11-05"
       },
       "publicArchive": {
-        "query": "text:Cabin Fever",
-        "totalHits": 1,
+        "query": "varp:655 OR text:You light the fuse... OR npc:4014 OR obj:7144",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3300,7 +3300,7 @@
       }
     },
     "Quests/Rum Deal": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Rum_Deal",
         "revid": 15375150,
@@ -3308,13 +3308,13 @@
         "latestChangeDate": "2021-07-21"
       },
       "publicArchive": {
-        "query": "text:Rum Deal",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:You carefully fill the bucket with the foul-smelling swill. OR varp:600 OR npc:603 OR obj:6714",
+        "totalHits": 6,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3034",
+        "newestQualifyingDate": "2025-06-20",
+        "newestQualifyingRevision": 231,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Shadows of Custodia": {
@@ -3498,7 +3498,7 @@
       }
     },
     "Quests/The Fremennik Exiles": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Fremennik_Exiles",
         "revid": 15415518,
@@ -3506,8 +3506,8 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "text:The Fremennik Exiles",
-        "totalHits": 1,
+        "query": "varbit:9459 OR text:You board the boat and travel to the Island of Stone. OR npc:9289 OR obj:24266",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

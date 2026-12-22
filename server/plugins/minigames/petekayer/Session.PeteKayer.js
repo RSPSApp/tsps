@@ -17,6 +17,10 @@ const NO_CHALLENGE = -1;
 const PETE_REACH = 5;
 /** The client's own maximum for the health orb in a challenge (orbs_update_health). */
 const HITPOINTS = 99;
+/** The cache's worn inventory, in a row's kit; the other is the carried one. */
+const WORN = 94;
+/** A kit's runes are the cache's own copies ("fake_deathrune"), which only a challenge's spells take. */
+const RUNES = ["fire", "water", "air", "earth", "mind", "body", "death", "nature", "chaos", "law", "cosmic", "blood", "soul", "astral", "wrath"];
 /** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
 const RAISE = 0;
 const LOWER = 1;
@@ -112,6 +116,23 @@ function giveStats(player, row) {
   CombatSpecial.updateBar(player);
   player.setRunEnergy(100);
   BonusManager.update(player);
+}
+
+/** The row's own kit, worn and carried, back in its slots. Anything there that isn't the challenge's stays put. */
+function giveKit(session) {
+  const { player, row } = session;
+  const { BonusManager, Flag, Item, WeaponInterfaceManager } = Common.core;
+  session.handsOut ??= new Set(row.items.map(([, , id]) => id));
+  for (const [inventory, slot, id, amount] of row.items) {
+    const container = inventory === WORN ? player.getEquipment() : player.getInventory();
+    const held = container.getItems()[slot]?.getId() ?? -1;
+    if (held <= 0 || session.handsOut.has(held)) container.setItem(slot, new Item(id, amount));
+  }
+  player.getEquipment().refreshItems();
+  player.getInventory().refreshItems();
+  WeaponInterfaceManager.assign(player);
+  BonusManager.update(player);
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
 }
 
 /** Starts a challenge; `begin(session)` puts its opponents in. */
@@ -271,6 +292,15 @@ function noShops(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
 
+/** A spell cast in a challenge takes the kit's copies of its runes, where the kit has them. */
+function kitRunes(cost) {
+  const handsOut = sessionOf(cost.player)?.handsOut;
+  if (!handsOut) return;
+  const { CacheDefinitions, Item } = Common.core;
+  const copies = new Map(RUNES.map((rune) => [CacheDefinitions.getObjId(`${rune}rune`), CacheDefinitions.getObjId(`fake_${rune}rune`)]));
+  cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
+}
+
 /** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
 function noAlchemy(policy) {
   if (sessionOf(policy.player)) policy.allowed = false;
@@ -288,8 +318,10 @@ function attachSession(api) {
   api.onPlayerBeforeDeath(neverDie);
   api.onCanShop(noShops);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
+  api.onCustomEvent("magic:spell-cost", kitRunes);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, despawn, beside, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, despawn,
+  giveKit, beside, sessionOf, stashed: stash.stashed };

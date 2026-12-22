@@ -14,6 +14,11 @@
       "claimed": "pvptut_prayer_rewards_claimed",
       "rewards": [["blighted_4dose2restore", 20]]
     },
+    "pvptut_freeze": {
+      "complete": "pvptut_freeze_complete",
+      "claimed": "pvptut_freeze_rewards_claimed",
+      "rewards": [["blighted_sack_icebarrage", 100], ["blighted_sack_entangle", 100]]
+    },
     "pvptut_combo_eating": {
       "complete": "pvptut_combo_eating_complete",
       "claimed": "pvptut_combo_eating_rewards_claimed",
@@ -108,6 +113,16 @@
         { "npc": "pvptut_whip_maul_combo_spec", "anim": 1667, "spot": 340, "spotHeight": 96, "hits": [15] }
       ]
     }
+  },
+  "freeze": {
+    "partner": "pvptut_freeze_npc",
+    "tree": { "loc": "tree", "at": [2785, 5918] },
+    "flower": "FLOWERS_12",
+    "hideTicks": 3,
+    "restTicks": 6,
+    "attack": { "everyTicks": 4, "maxHit": 25, "anim": 7552, "projectile": 27 },
+    "seedEveryTicks": 4,
+    "stages": [{ "partners": [[2783, 5920]] }, { "partners": [[2783, 5921]], "seeds": true }, { "partners": [[2781, 5921], [2785, 5922]] }]
   },
   "ours": [
     "arena: the basic challenges use the middle platform of the template region that holds the cache's exit portals (62532); its canal cuts the portals off, so Pete's Quick-exit is the way out",

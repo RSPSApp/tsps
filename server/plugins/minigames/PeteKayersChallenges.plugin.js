@@ -11,6 +11,7 @@
 const Combo = require("./petekayer/Combo.PeteKayer");
 const Common = require("./petekayer/Common.PeteKayer");
 const Completion = require("./petekayer/Completion.PeteKayer");
+const Freeze = require("./petekayer/Freeze.PeteKayer");
 const Menu = require("./petekayer/Menu.PeteKayer");
 const Prayer = require("./petekayer/Prayer.PeteKayer");
 const Session = require("./petekayer/Session.PeteKayer");
@@ -52,6 +53,7 @@ module.exports = {
     Completion.attachCompletion(api);
     Menu.starters.set(Prayer.NAME, Prayer.begin);
     Menu.starters.set(Combo.NAME, Combo.begin);
+    Menu.starters.set(Freeze.NAME, Freeze.begin);
     Combo.attachCombo(api);
     Menu.attachMenu(api);
     api.onObjectInteraction("Pete's crate", { Loot: lootCrate });

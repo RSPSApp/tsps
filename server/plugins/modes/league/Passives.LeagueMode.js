@@ -214,6 +214,18 @@ function zulrahDamageCap(request) {
 }
 
 /**
+ * `raid:difficulty` { player, raid, hardMode, raidLevel, buffs }: Demonic Pacts' Chambers of Xeric Challenge
+ * Mode, Theatre of Blood Hard Mode and 500+ Tombs of Amascut hit harder and have tougher monsters.
+ */
+function raidDifficulty(request) {
+  const rules = passive(request.player, "raidDifficulty");
+  if (!rules) return;
+  if (request.raid === "toa" ? request.raidLevel >= rules.toaRaidLevel : request.hardMode) {
+    request.buffs = { hitpoints: rules.hitpoints, defence: rules.defence, damage: rules.damage };
+  }
+}
+
+/**
  * `raid:team-uniques` { player, raid, hardMode, raidLevel, team }: in Raging Echoes and Demonic Pacts a unique
  * in the Theatre of Blood's Hard Mode, or in a Tombs of Amascut raid at 500+, gives every raider one.
  */
@@ -269,6 +281,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("raid:difficulty", raidDifficulty);
   api.onCustomEvent("raid:team-uniques", teamUniques);
   api.onCustomEvent("scythe:blood-cost", scytheBloodCost);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);

@@ -178,7 +178,9 @@ Crystal and corrupted paddlefish heal 16 and combo-eat like karambwan (Wiki).
 3. Grind 10 shards into 10 dust with the pestle and mortar.
 4. Add the 10 dust to make an Egniol potion (3), for 10 Herblore XP.
 
-It restores prayer like a prayer potion, gives 40% run energy, and works as a stamina potion. The Wiki doesn't say whether a vial is left after the last dose. Guides have players make a vial per potion, so the last dose leaves nothing.
+It restores prayer like a prayer potion, gives 40% run energy, and works as a stamina potion. The last dose leaves the run's empty vial, which automatic vial smashing breaks (Wiki, changes of 2 July 2020).
+
+A spare spike, orb or bowstring can be ground with the pestle and mortar into 80 shards, after a confirmation (Wiki). Live's wording, animation and sound for it aren't recorded.
 
 **Floor items.** Whatever lies on the maze's floor, a kill's drops and what the player drops alike, lasts 18,000 ticks, so it outlasts the run: live sends each with 18,000 ticks left (rsprox 3276, 3285). The usual 200 or 300 ticks apply everywhere else.
 
@@ -240,7 +242,7 @@ The Hunllef waits in the boss room from the start of a run, walking about its ar
 | Tornadoes | Crystalline 1 / 2 / 3, Corrupted 2 / 3 / 4, above 66% / 33–66% / below 33% HP. They chase you for 20 ticks; damage by armour tier is in the table below. The summon is never a style's last attack. |
 | Floor | Three pattern sets by those thirds. Tiles turn blue (crimson) then orange, faster each phase; orange tiles deal 10–20 a tick. Floor loc 36149 (36046), +1 blue, +2 orange. |
 
-**Max hits** by the lowest tier of a full crystal set (none / basic / attuned / perfected):
+**Max hits** by armour tier, the sum of the tiers worn over three, rounded down (none / basic / attuned / perfected):
 
 | | Correct prayer | No prayer | Tornado |
 | --- | --- | --- | --- |

@@ -97,6 +97,10 @@ function tickLobby() {
 // ------------------------------------------------------------------ boarding
 
 function canBoard(player) {
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player: player, name: "Tempoross", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return false;
   if (Shared.baseLevel(player, "FISHING") >= DATA.fishingLevel) return true;
   const { DialogueChainBuilder, NpcDialogue, StatementDialogue, EndDialogue } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(

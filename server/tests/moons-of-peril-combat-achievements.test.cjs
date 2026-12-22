@@ -60,6 +60,7 @@ function channel() {
     isOpen: () => true, send: () => true, onData() {}, onError() {}, onClose() {}, close() {}, disconnect() {} };
 }
 
+const REFAILURE_SETTING_VARBIT = 12457; // ca_refailure_notifications_enabled
 const NEYPOTZLI = [1351, 9582, 0]; // the Ancient Prison's camp
 
 /** Into the world on the saved character (a maxed new one in Neypotzli the first time). */
@@ -542,6 +543,8 @@ test("High Hitter: down before a second special starts, one already running on a
 test("The Clone Zone: only the clones attacked", (t) => {
   const client = login(t);
   wield(client, Items.DRAGON_SCIMITAR);
+  kill(client, "blood");
+  assert.equal(done(client, "The Clone Zone"), false, "the Eclipse Moon's alone");
   enter(client, "eclipse");
   phase("eclipse", 1);
   tick(client);
@@ -630,6 +633,9 @@ test("Fat of the Land: thirty Moons in one stay, through a logout but not past t
   const at = finish(client, "blood");
   land(client);
   assert.deepEqual(completedAt(client, "Fat of the Land"), [at + 5]);
+  // "Combat Achievement Tasks - Repeat failure" on, or a task already done never sends its failure line.
+  client.player.getPacketSender().sendVarbit(REFAILURE_SETTING_VARBIT, 1);
+  assert.equal(client.player.getPacketSender().getVarbit(REFAILURE_SETTING_VARBIT), 1);
   client.player.moveTo(new core.Location(3222, 3218, 0));
   tick(client, 2);
   assert.equal(failures(client, "Fat of the Land").length, 0, "leaving after thirty is no failure");

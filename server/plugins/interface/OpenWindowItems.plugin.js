@@ -3,6 +3,8 @@
  * saved inventory. Those it had no room for are saved beside it (PlayerSave.WINDOW_ITEMS_ATTRIBUTE) and come
  * back here after the login, as closing the window gives them back: what doesn't fit goes on the ground.
  */
+const { besideInventory, setBesideInventory, hold } = require("./WindowItems");
+
 const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items"; // PlayerSave.WINDOW_ITEMS_ATTRIBUTE
 
 function giveBack(api, player) {
@@ -31,27 +33,54 @@ function removeTemporaryItems(api, { player, discard }) {
   player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, kept.length > 0 ? kept : null);
 }
 
+/**
+ * What waits comes back, once there is room or a floor that stays: what falls inside an instance goes with it, so there it
+ * waits for room in the inventory or for the player to leave. A death under way settles the items itself. One whose
+ * connection is gone gets them at the next login. True once done.
+ */
+function comeBack(api, player) {
+  if (!Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE)) || player.isQueuedToLeave()) return true;
+  const area = player.getPrivateArea();
+  if (!area || area.countsAsMainWorld?.()) {
+    giveBack(api, player);
+    return true;
+  }
+  const items = besideInventory(player);
+  if (items.some((item) => player.getInventory().getAddableAmount(item) > 0)) {
+    setBesideInventory(player, []);
+    hold(player, items);
+  }
+  return !Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE));
+}
+
 module.exports = {
   name: "OpenWindowItems",
   description: "Gives back items a player had in an open window when they were saved with a full inventory.",
   register(api) {
     const { Task, TaskManager } = api.core;
-    class GiveBackTask extends Task {
+    api.onCustomEvent("price-checker:remove-temporary-items", (event) => removeTemporaryItems(api, event));
+    const returning = new WeakSet();
+    class ReturnTask extends Task {
       constructor(player) {
         super(1, player);
         this.player = player;
       }
       execute() {
+        if (this.player.isFinishingDeath() || !comeBack(api, this.player)) return;
+        returning.delete(this.player);
         this.stop();
-        giveBack(api, this.player);
       }
     }
-    api.onCustomEvent("price-checker:remove-temporary-items", (event) => removeTemporaryItems(api, event));
-    // "window-items:return" { player }: what a failed raid let the player keep, now that they are out of it.
-    api.onCustomEvent("window-items:return", ({ player }) => giveBack(api, player));
-    // A tick later, once every login hook has put the player and their inventory right. Until then a save keeps the rows.
-    api.onPlayerLogin(({ player }) => {
-      if (Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE))) TaskManager.submit(new GiveBackTask(player));
+    const returnSoon = (player) => {
+      if (!Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE)) || returning.has(player)) return;
+      returning.add(player);
+      TaskManager.submit(new ReturnTask(player));
+    };
+    // "window-items:return" { player }: what a failed raid or a death let the player keep, now that it is over.
+    api.onCustomEvent("window-items:return", ({ player }) => {
+      if (!comeBack(api, player)) returnSoon(player);
     });
+    // A tick later, once every login hook has put the player and their inventory right. Until then a save keeps the rows.
+    api.onPlayerLogin(({ player }) => returnSoon(player));
   },
 };

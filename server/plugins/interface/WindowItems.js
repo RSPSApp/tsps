@@ -11,22 +11,22 @@ function besideInventory(player) {
 }
 
 function setBesideInventory(player, items) {
-  player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, items.length === 0 ? null
-    : items.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null })));
+  player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, null);
+  if (items.length > 0) player.keepForNextLogin(items);
 }
 
 /** Into the inventory as far as they fit; the rest is kept beside it. */
 function hold(player, items) {
   if (items.length === 0) return;
   const inventory = player.getInventory();
-  const beside = besideInventory(player);
+  const beside = [];
   for (const item of items) {
     const fits = Math.max(0, Math.min(item.getAmount(), inventory.getAddableAmount(item)));
     if (fits > 0) inventory.add(item.clone().setAmount(fits), false);
     if (fits < item.getAmount()) beside.push(item.clone().setAmount(item.getAmount() - fits));
   }
   inventory.refreshItems();
-  setBesideInventory(player, beside);
+  if (beside.length > 0) player.keepForNextLogin(beside);
 }
 
 /** Empties `container` into the player's own items (`hold`): nothing goes on the ground. */
@@ -43,8 +43,15 @@ function takeOut(container, discard) {
   }
 }
 
-/** Back into the inventory; what it cannot take goes on the ground at `overflowAt`. Returns whether anything did. */
+/**
+ * Back into the inventory; what it cannot take goes on the ground at `overflowAt`, or waits for the next login of a player
+ * who is held in an instance without a connection, or for the death of one who is dying. Returns whether anything went on the ground.
+ */
 function giveBack(player, container, overflowAt) {
+  if (player.isHeldInInstance?.() || player.isFinishingDeath?.()) {
+    holdContents(player, container);
+    return false;
+  }
   const inventory = player.getInventory();
   // Often called before the player has left an instance: outside it, the items must not belong to it.
   const instance = player.getPrivateArea();

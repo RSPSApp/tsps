@@ -1,5 +1,7 @@
 "use strict";
 
+const { shutRemoteSupplies } = require("../interface/RemoteSupplies");
+const { withinEntrana } = require("../areas/entrana/Bounds.Entrana");
 const POLICY = require("./data/entrana-items.json");
 const ALLOWED = new Set(POLICY.allowedNames.map(name => name.toLowerCase()));
 const FORBIDDEN_IDS = new Set(POLICY.forbiddenIds);
@@ -137,6 +139,8 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:action", dialogueAction.bind(null, api));
     // Take-boat sails through the ferries plugin; its trip counts as this login's first search too.
     api.onCustomEvent("entrana:boarded", markBoarded);
+    // The monks' search holds for the whole stay.
+    shutRemoteSupplies(api, withinEntrana);
     api.onPlayerLogin(resetSession);
     api.onPlayerLogout(resetSession);
   },

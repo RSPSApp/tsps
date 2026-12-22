@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/dialogue-conditions-answered.test.cjs
 // Every condition ("If the player has 20 coins:") on a dialogue page an NPC plays is put to the real condition hooks
-// for a handful of players. One that nothing answers must be on data/dialogue-conditions-unanswered.json, with its
-// reason; one on that list that is answered, or is not on a page that plays, must come off it.
+// for a handful of players. One that nothing answers must be on tests/data/dialogue-conditions-unanswered.json, with
+// its reason; one on that list that is answered, or is not on a page that plays, must come off it. With
+// UPDATE_DIALOGUE_CONDITIONS=1 the test writes that file instead (see updatedList).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -201,9 +202,69 @@ function tally(entries) {
   return pages;
 }
 
+const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The list for what is unanswered now, in a fixed order. A listed condition keeps its reason. A new one takes the page's
+ * where every condition on the page is under one of the two about who plays it (`own`, `scene`), or the only reason that
+ * same wording has on other pages; else it is `unsorted`.
+ */
+function updatedList({ reasons, pages }, found) {
+  const elsewhere = new Map();
+  for (const byReason of Object.values(pages)) {
+    for (const [reason, conditions] of Object.entries(byReason)) {
+      if (["own", "scene", "refused", "unsorted"].includes(reason)) continue;
+      for (const text of Object.keys(conditions)) elsewhere.set(text, (elsewhere.get(text) ?? new Set()).add(reason));
+    }
+  }
+  const made = [...found].map(([page, conditions]) => {
+    const old = pages[page] ?? {}, now = Object.fromEntries(Object.keys(reasons).map((reason) => [reason, []]));
+    const [whole, ...others] = Object.keys(old);
+    for (const [text, steps] of conditions) {
+      const listed = Object.keys(old).filter((reason) => old[reason][text]);
+      let left = steps;
+      for (const reason of listed.slice(1).reverse()) {
+        const kept = Math.min(old[reason][text], left - 1);
+        if (kept > 0) now[reason].push([text, kept]);
+        left -= Math.max(kept, 0);
+      }
+      const same = elsewhere.get(text);
+      const reason = listed[0] ?? (!others.length && ["own", "scene"].includes(whole) ? whole : same?.size === 1 ? [...same][0] : "unsorted");
+      now[reason].push([text, left]);
+    }
+    return [page, Object.fromEntries(Object.entries(now).filter(([, entries]) => entries.length)
+      .map(([reason, entries]) => [reason, Object.fromEntries(entries.sort(byKey))]))];
+  });
+  return { reasons, pages: Object.fromEntries(made.sort(byKey)) };
+}
+
+test("the update keeps reasons, drops what is answered and files the rest", () => {
+  const list = {
+    reasons: { own: "", items: "", quest: "", unsorted: "" },
+    pages: { B: { items: { coins: 2, gone: 1 }, quest: { coins: 1 } }, A: { own: { talk: 1 } }, C: { quest: { done: 1 } } },
+  };
+  const found = new Map([
+    ["D", new Map([["new", 1], ["done", 2], ["coins", 1]])],
+    ["B", new Map([["coins", 4]])],
+    ["A", new Map([["talk", 1], ["done", 1]])],
+  ]);
+  const updated = updatedList(list, found);
+  assert.equal(JSON.stringify(updated.pages), JSON.stringify({
+    A: { own: { done: 1, talk: 1 } },
+    B: { items: { coins: 3 }, quest: { coins: 1 } },
+    D: { quest: { done: 2 }, unsorted: { coins: 1, new: 1 } },
+  }));
+  assert.equal(JSON.stringify(updatedList(updated, found)), JSON.stringify(updated));
+});
+
 test("a dialogue condition that plays is answered, or is on the list with its reason", { timeout: 180000 }, () => {
-  const { reasons, pages } = JSON.parse(fs.readFileSync(LIST, "utf8"));
+  const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
   const unanswered = askEveryCondition().filter((entry) => !entry.answered);
+  if (process.env.UPDATE_DIALOGUE_CONDITIONS === "1") {
+    fs.writeFileSync(LIST, `${JSON.stringify(updatedList(list, tally(unanswered)), null, 1)}\n`);
+    return;
+  }
+  const { reasons, pages } = list;
   const found = tally(unanswered), listed = new Map(), problems = [];
   for (const [page, byReason] of Object.entries(pages)) {
     listed.set(page, new Map());

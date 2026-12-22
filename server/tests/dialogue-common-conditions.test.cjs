@@ -181,6 +181,23 @@ test("the Forester's Arms bartender sells to whoever has the price, exactly enou
   assert.deepEqual([inv.getAmount(Items.COINS), inv.getAmount(Items.BEER)], [100, 0]);
 });
 
+test("the Forester's Arms bartender's meat pie is a whole one for 16 coins", async (t) => {
+  const PIE = "I'll try the meat pie.";
+  const { inv, talk } = actor(t);
+  const buy = async () => {
+    const { said } = await talk(BARTENDER, "What do you recommend?", PIE);
+    return [said.includes(POOR), inv.getAmount(Items.COINS), inv.getAmount(Items.MEAT_PIE), inv.getAmount(Items.HALF_A_MEAT_PIE)];
+  };
+  inv.adds(Items.COINS, 15);
+  assert.deepEqual(await buy(), [true, 15, 0, 0]);
+  inv.adds(Items.COINS, 17);
+  assert.deepEqual(await buy(), [false, 16, 1, 0]);
+  assert.deepEqual(await buy(), [false, 0, 2, 0]);
+  assert.deepEqual(await buy(), [true, 0, 2, 0]);
+  inv.resetItems(); inv.adds(Items.COINS, 100); inv.adds(Items.LOGS, 27);
+  assert.deepEqual(await buy(), [false, 100, 0, 0]);
+});
+
 test("Kuradal talks about Duradel after While Guthix Sleeps, and gives his notes once", async (t) => {
   const ABOUT = "About Duradel...", MORE = "More...";
   const early = actor(t);

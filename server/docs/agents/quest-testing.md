@@ -751,6 +751,13 @@ reason, with how many steps of the page ask it. Take an entry off the list once 
 no longer has it; the test fails until you do. It checks that there is an answer, not that the answer is
 right, and it leaves out event and activity pages (`"activation": "explicit"`).
 
+The reasons are `refused` (the talk always takes the other branch), `own` (Talk-to is a plugin's own conversation),
+`scene` (a part of the page a plugin starts), and for what the condition is about `quest` (quest, diary or activity
+progress), `items`, `skill`, `chat` (what was said before), `account` (world or account) and `state` (anything else in
+the world). After a dialogue re-fetch, `UPDATE_DIALOGUE_CONDITIONS=1 node --test tests/dialogue-conditions-answered.test.cjs`
+rewrites the list: entries keep their reason, answered ones go, and a new one is filed as its page or the same wording
+elsewhere is, or under `unsorted` for you to file.
+
 ## Report template
 
 ```md

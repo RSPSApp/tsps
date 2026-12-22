@@ -8,7 +8,8 @@
   "skill": "About levels, hitpoints or quest points in a wording nothing reads. Nothing answers it: the first such branch plays, and an option it guards is always there.",
   "chat": "About what was said or picked before. Nothing answers it: the first such branch plays, and an option it guards is always there.",
   "account": "About the kind of world, account or past event. Nothing answers it: the first such branch plays, and an option it guards is always there.",
-  "state": "About something else in the world (a patch, a boat, a follower, an NPC). Nothing answers it: the first such branch plays, and an option it guards is always there."
+  "state": "About something else in the world (a patch, a boat, a follower, an NPC). Nothing answers it: the first such branch plays, and an option it guards is always there.",
+  "unsorted": "Added by the update and not looked into yet: file it under one of the others."
  },
  "pages": {
   "A Kingdom Divided": {
@@ -249,7 +250,7 @@
    }
   },
   "Ambassador Alvijar": {
-   "items": {
+   "quest": {
     "If the player doesn't have the requirements to start the quest:": 1
    }
   },
@@ -277,12 +278,14 @@
    }
   },
   "Andros Mai": {
+   "quest": {
+    "With at least one Vet'ion kill:": 1,
+    "With no Vet'ion kills:": 1
+   },
    "items": {
     "If the player does not have enough coins:": 1,
     "If the player has enough coins:": 1,
-    "With at least one Vet'ion kill:": 1,
     "With both in the inventory:": 1,
-    "With no Vet'ion kills:": 1,
     "With only Viggora's chainmace in the inventory:": 1,
     "With only the Claws of Callisto in the inventory:": 1
    },
@@ -717,7 +720,9 @@
   },
   "Belona": {
    "quest": {
-    "If the player has not been granted access to the diary amethyst mine:": 1
+    "If the player has completed the Elite Falador Diary:": 1,
+    "If the player has not been granted access to the diary amethyst mine:": 1,
+    "If the player has not completed the Elite Falador Diary:": 1
    }
   },
   "Below Ice Mountain": {
@@ -835,7 +840,7 @@
    }
   },
   "Bran": {
-   "skill": {
+   "state": {
     "If this dialogue is chosen while located in the north-western corner of the upper level of the Brimhaven Dungeon, specifically near the floor vine decorations far north of the Fire Giants:": 1
    }
   },
@@ -897,7 +902,7 @@
    }
   },
   "C0lect0r890": {
-   "items": {
+   "state": {
     "If the player does not have a Dark squirrel following them:": 1,
     "If the player has a Dark squirrel following them:": 1
    }
@@ -1098,7 +1103,7 @@
    }
   },
   "Captain Rachelle": {
-   "items": {
+   "quest": {
     "If the player has at least 5% Shayzien favour:": 1,
     "If the player has less than 5% Shayzien favour:": 1
    }
@@ -1256,10 +1261,12 @@
    }
   },
   "Corrupted Warrior (Bounty Hunter)": {
-   "items": {
-    "If the player picks a hat they are eligible to receive with a full inventory:": 1,
+   "quest": {
     "With at least 1 target kill:": 1,
     "Without at least 1 target kill:": 1
+   },
+   "items": {
+    "If the player picks a hat they are eligible to receive with a full inventory:": 1
    },
    "state": {
     "If the player picks Rogue's revenge or Hunter's honour while already having one:": 1,
@@ -1342,11 +1349,9 @@
   },
   "Dark Mage": {
    "items": {
+    "If the Iban staff has full 120 charges left:": 1,
     "If the player has at least 200,000 coins in inventory:": 1,
     "If the player has less than 100,000 coins:": 1
-   },
-   "state": {
-    "If the Iban staff has full 120 charges left:": 1
    }
   },
   "Dark Mage (Abyss)": {
@@ -1441,12 +1446,14 @@
    }
   },
   "Derse Venator": {
+   "quest": {
+    "With at least one Callisto kill:": 1,
+    "With no Callisto kills:": 1
+   },
    "items": {
     "If the player does not have enough coins:": 1,
     "If the player has enough coins:": 1,
-    "With at least one Callisto kill:": 1,
     "With both in the inventory:": 1,
-    "With no Callisto kills:": 1,
     "With only Craw's bow in the inventory:": 1,
     "With only the Fangs of Venenatis in the inventory:": 1
    },
@@ -1672,7 +1679,7 @@
    }
   },
   "Dusty Aliv": {
-   "state": {
+   "quest": {
     "If the player does not have dust devils as a slayer task:": 1,
     "If the player has dust devils as a slayer task:": 1
    }
@@ -1859,7 +1866,7 @@
    }
   },
   "Eve": {
-   "state": {
+   "quest": {
     "If the player does not have blue dragons as a slayer task:": 1,
     "If the player has blue dragons as a slayer task:": 1
    }
@@ -2132,14 +2139,12 @@
    },
    "quest": {
     "(If the player sided with Lucien:)": 1,
+    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
+    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
     "If the player sided with the cultists in Hazeel Cult:": 2
-   },
-   "items": {
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1
    },
    "skill": {
     "If the player has 80 or more quest points:": 1,
@@ -2212,7 +2217,7 @@
    }
   },
   "Geoff": {
-   "state": {
+   "quest": {
     "If the player has never trapped goats before:": 1,
     "If the player has trapped goats before first speaking to Geoff:": 1
    }
@@ -2369,7 +2374,7 @@
    }
   },
   "Goblin (Goblin Village)": {
-   "items": {
+   "state": {
     "If the goblin is wearing green:": 1,
     "If the goblin is wearing red:": 1
    }
@@ -2632,7 +2637,7 @@
    }
   },
   "Hieve": {
-   "state": {
+   "quest": {
     "If the player does not have bronze, iron or steel dragons as a slayer task:": 1,
     "If the player has bronze, iron or steel dragons as a slayer task:": 1
    }
@@ -2689,6 +2694,12 @@
    },
    "quest": {
     "After While Guthix Sleeps:": 1
+   }
+  },
+  "Hunting expert (Red chinchompa hunting ground)": {
+   "quest": {
+    "If the player has completed the hard tier of the Western Provinces achievement diary:": 1,
+    "If the player has not completed the hard tier of the Western Provinces achievement diary:": 1
    }
   },
   "Huntmaster Gilman (Novice)": {
@@ -2770,22 +2781,22 @@
   },
   "Information clerk": {
    "quest": {
+    "If the player has between 101-150 Kudos:": 1,
+    "If the player has between 51-100 Kudos:": 1,
     "If the player has completed The Dig Site quest, and has completed the exhibit:": 1,
     "If the player has completed The Dig Site quest, and has partially completed the exhibit:": 1,
     "If the player has completed The Dig Site quest, but has not helped with the exhibit:": 1,
     "If the player has completed at least one display case:": 1,
     "If the player has completed timeline exhibit:": 1,
-    "If the player has not completed The Dig Site quest:": 1
+    "If the player has not completed The Dig Site quest:": 1,
+    "If the player has over 150 Kudos, and has claimed the previous rewards:": 1,
+    "If the player has over 150 Kudos, but has not claimed any of the previous rewards:": 1
    },
    "state": {
-    "If the player has between 101-150 Kudos:": 1,
-    "If the player has between 51-100 Kudos:": 1,
     "If the player has contributed to the timeline exhibit:": 1,
     "If the player has corrected all of the display cases:": 1,
     "If the player has not contributed to the timeline exhibit:": 1,
-    "If the player has not corrected any of the display cases:": 1,
-    "If the player has over 150 Kudos, and has claimed the previous rewards:": 1,
-    "If the player has over 150 Kudos, but has not claimed any of the previous rewards:": 1
+    "If the player has not corrected any of the display cases:": 1
    }
   },
   "Into the Tombs": {
@@ -3155,12 +3166,12 @@
   },
   "Latlink Fastbell": {
    "items": {
-    "If the player does not have a spirit tree:": 1,
     "If the player does not have enough coins:": 6,
-    "If the player has a full grown spirit tree:": 1,
     "If the player has enough coins:": 7
    },
    "state": {
+    "If the player does not have a spirit tree:": 1,
+    "If the player has a full grown spirit tree:": 1,
     "If the player has planted a spirit sapling:": 1
    }
   },
@@ -3212,11 +3223,13 @@
     "If the player lost the Radimus notes:": 1,
     "If there are still experience rewards to claim:": 1
    },
-   "state": {
-    "If interacting with a guard:": 1,
-    "If interacting with the gate:": 1,
+   "quest": {
     "If the player has met all the requirements to start:": 1,
     "If the player has not met all the requirements to start:": 1
+   },
+   "state": {
+    "If interacting with a guard:": 1,
+    "If interacting with the gate:": 1
    }
   },
   "Lennissa": {
@@ -3586,7 +3599,7 @@
    }
   },
   "Miss Schism": {
-   "items": {
+   "quest": {
     "If the player has watched the bank robbery cutscene:": 1,
     "If the player hasn't watched the bank robbery cutscene:": 1
    }
@@ -3652,11 +3665,9 @@
     "When answered correctly:": 1,
     "When answered incorrectly:": 1
    },
-   "account": {
-    "If the player logs out or hops worlds after starting the event:": 1
-   },
    "state": {
-    "If the player accepts the event from the Dunce:": 1
+    "If the player accepts the event from the Dunce:": 1,
+    "If the player logs out or hops worlds after starting the event:": 1
    }
   },
   "Mudfoot's Big Adventure": {
@@ -3745,7 +3756,7 @@
     "If the player has completed The Blood Moon Rises:": 1,
     "If the player has not completed The Blood Moon Rises:": 1
    },
-   "items": {
+   "state": {
     "If the player doesn't have a dog with them:": 1,
     "If the player has a dog with them:": 1
    }
@@ -3962,7 +3973,7 @@
    }
   },
   "Pandur Hosidius": {
-   "items": {
+   "quest": {
     "If the player doesn't have enough Hosidius favour:": 1,
     "If the player has enough Hosidius favour:": 1
    }
@@ -4040,12 +4051,14 @@
    }
   },
   "Phabelle Bile": {
+   "quest": {
+    "With at least one Venenatis kill:": 1,
+    "With no Venenatis kills:": 1
+   },
    "items": {
     "If the player does not have enough coins:": 1,
     "If the player has enough coins:": 1,
-    "With at least one Venenatis kill:": 1,
     "With both in the inventory:": 1,
-    "With no Venenatis kills:": 1,
     "With only Thammaron's sceptre in the inventory:": 1,
     "With only the Skull of Vet'ion in the inventory:": 1
    },
@@ -4089,13 +4102,9 @@
   },
   "Port master": {
    "quest": {
-    "If the player has no completed port tasks:": 1
-   },
-   "items": {
-    "If the player has a completed port task:": 1
-   },
-   "state": {
+    "If the player has a completed port task:": 1,
     "If the player has no active tasks:": 1,
+    "If the player has no completed port tasks:": 1,
     "If the player has one or more active tasks:": 1
    }
   },
@@ -5043,7 +5052,7 @@
    }
   },
   "Sister Aseret": {
-   "state": {
+   "quest": {
     "If the player has not yet defeated The Nightmare:": 1,
     "If the player has previously defeated The Nightmare, there is a chance the following branch will be displayed:": 1
    }
@@ -5079,7 +5088,7 @@
    }
   },
   "Slieve": {
-   "state": {
+   "quest": {
     "If the player does not have black dragons as a slayer task:": 1,
     "If the player has black dragons as a slayer task:": 1
    }
@@ -5381,12 +5390,10 @@
     "Before asking any other questions:": 1
    },
    "items": {
+    "If the player has at least 99 coins:": 1,
+    "If the player has less than 99 coins:": 1,
     "If the player is carrying their Hallowed flail:": 1,
     "If the player is not carrying their Hallowed flail:": 1
-   },
-   "skill": {
-    "If the player has at least 99 coins:": 1,
-    "If the player has less than 99 coins:": 1
    },
    "state": {
     "If the player reclaims multiple medallions:": 1,
@@ -5559,7 +5566,7 @@
    }
   },
   "The Writing's on the Wall": {
-   "items": {
+   "quest": {
     "If the player doesn't have the requirements to start the quest:": 1,
     "If the player has the requirements to start the quest:": 1
    }
@@ -5577,7 +5584,7 @@
    }
   },
   "Thirus": {
-   "items": {
+   "quest": {
     "If the player does not have the required amount of Lovakengj favour:": 1,
     "If the player has the required amount of Lovakengj favour:": 1
    }
@@ -5599,7 +5606,7 @@
    }
   },
   "Thyria": {
-   "items": {
+   "quest": {
     "If the player does not have 20% Arceuus favour:": 1
    }
   },
@@ -5705,7 +5712,7 @@
    }
   },
   "Trobert": {
-   "account": {
+   "quest": {
     "As a member of the Phoenix Gang and after Heroes' Quest:": 1
    }
   },
@@ -5754,7 +5761,7 @@
    }
   },
   "Ur-tag": {
-   "items": {
+   "quest": {
     "If the player doesn't have the requirements to start the quest:": 1
    }
   },
@@ -5831,7 +5838,7 @@
    }
   },
   "Vineyard foreman": {
-   "state": {
+   "quest": {
     "If the player has worked at Luthas' banana plantation in Karamja before:": 1
    }
   },
@@ -5935,14 +5942,12 @@
    },
    "quest": {
     "(If the player sided with Lucien:)": 1,
+    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
+    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
     "If the player sided with the cultists in Hazeel Cult:": 2
-   },
-   "items": {
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1
    },
    "skill": {
     "If the player has 80 or more quest points:": 1,
@@ -5996,13 +6001,15 @@
    }
   },
   "Worker (The Windbreaker)": {
+   "quest": {
+    "If the player has previously fought the Hueycoatl:": 1
+   },
    "chat": {
     "If the player has talked to him once before:": 1,
     "If the player is talking to him for the first time:": 1
    },
    "state": {
-    "If the player has never subdued the Hueycoatl:": 1,
-    "If the player has previously fought the Hueycoatl:": 1
+    "If the player has never subdued the Hueycoatl:": 1
    }
   },
   "Wounded soldier": {

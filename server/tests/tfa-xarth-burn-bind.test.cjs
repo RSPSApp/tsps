@@ -107,3 +107,30 @@ test("bind: his AoE holds every player in place until its fireballs leave", asyn
   ticks([f], 3);
   assert.equal(`${player.getLocation().getX()},${player.getLocation().getY()}`, "4186,5528", "free once the fireballs leave");
 });
+
+test("the blast deals 45 and 3 stacks in the open, 25 and 2 behind the falling heap; an AoE fireball deals 20", (t) => {
+  const { player, room } = xarthRoom(t);
+  for (const name of ["projectile", "graphicAt", "areaSound", "sound"]) t.mock.method(Shared, name, () => {});
+  t.mock.method(Shared, "random", (min, max) => max);
+  // The room's delayed steps run at once, so the wave rolls out of the blast itself.
+  room.later.mock.mockImplementation((ticks, action) => action());
+  const taken = (tile, attack) => {
+    player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+    room.burns.clear();
+    if (tile) player.setLocation(Shared.loc({ ...tile, z: 0 }));
+    attack();
+    return [99 - player.getHitpoints(), room.burnStacks(player)];
+  };
+  const south = room.heaps.find((heap) => heap.tile === Xarth.LAYOUT.rubble[0]);
+  const { x, y } = south.tile;
+  const behind = { x: x + 1, y: y - 2 };
+  room.order = [south, ...room.heaps.filter((heap) => heap !== south)];
+  assert.equal(Xarth.shelter(behind, south.tile), "full", "control: the heap hides this tile");
+  const open = { x: x - 3, y: y - 2 };
+  assert.equal(Xarth.shelter(open, south.tile), "none", "control: and not this one");
+  assert.ok(Xarth.inWedge(open, south.tile), "which the wave reaches");
+
+  assert.deepEqual(taken(behind, () => room.blast(0)), [25, 2]);
+  assert.deepEqual(taken(open, () => room.blast(0)), [45, 3]);
+  assert.deepEqual(taken(null, () => room.aoe()), [20, 0]);
+});

@@ -78,8 +78,11 @@ const TIME = {
   HEAP_GONE: 3,
   DEATH: 6,
 };
-/** Max hits 36 magic, 34 ranged (Wiki infobox); behind a heap the blast still does ~7 (Wiki). */
-const DAMAGE = { MAGIC: 36, AOE: 35, WAVE: 45, SHELTERED: 7, RANGED: 34, MELEE: 34, FIRE: 6 };
+/**
+ * Max hits 36 magic, 34 ranged (Wiki infobox). The Fractured Archive/Strategies 15437710: an AoE fireball deals "up to
+ * 20", the blast 45, and "around 25" behind a heap (its 7 is behind a player standing in for one, which isn't done).
+ */
+const DAMAGE = { MAGIC: 36, AOE: 20, WAVE: 45, SHELTERED: 25, RANGED: 34, MELEE: 34, FIRE: 6 };
 /** How far from his footprint the arena fires land (captured: 107 fires). */
 const FIRE_DISTANCES = [[1, 4], [2, 15], [3, 31], [4, 28], [5, 21], [6, 6], [7, 2]];
 /** The heaps, by index into LAYOUT.rubble: south and north first (one at random), east second. */

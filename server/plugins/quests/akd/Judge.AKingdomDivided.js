@@ -148,14 +148,14 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
   function turn(fight) {
     const { player, judge, scene } = fight;
     if (scenes.get(player) !== scene) return;
+    // A teleport, a respawn or any other move out earlier in this tick: the scene ends on the player's own turn.
+    if (!scene.area.contains(player.getLocation())) return;
     const tick = World.getProcessCycle() - fight.began;
     burn(fight);
     moveFires(fight);
     const before = fight.hitpoints;
     fight.hitpoints = judge.getHitpoints();
     if (player.getHitpoints() <= 0 || judge.getHitpoints() <= 0) return;
-    // A teleport, a respawn or any other move out earlier in this tick: the scene ends on the player's own turn.
-    if (!scene.area.contains(player.getLocation())) return;
     if (tick === fight.thrownAt) return landThrow(fight);
     if (tick < fight.nextTurn) return;
     if (!fight.barShown) showBar(fight);
@@ -218,7 +218,7 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
   }
 
   function burn(fight) {
-    const { player } = fight;
+    const { player, judge } = fight;
     const hits = [];
     if (fight.burn > 0) {
       fight.burn--;
@@ -231,7 +231,11 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     }
     if (fight.burn > 0) sound(player, SOUND.burn, BURN_SOUND_DELAY);
     // Recorded: a dying player still hears them (fight A, ticks 3156-3161), and takes nothing.
-    if (hits.length && player.getHitpoints() > 0) player.getCombat().getHitQueue().addPendingDamage(hits);
+    if (!hits.length || player.getHitpoints() <= 0) return;
+    const combat = player.getCombat();
+    // His fire and its burn count as combat, as his swings do.
+    for (const hit of hits) hit.onApplied(() => combat.markHeldHit(judge));
+    combat.getHitQueue().addPendingDamage(hits);
   }
 
   function moveFires(fight) {

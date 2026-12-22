@@ -750,6 +750,63 @@ test("back from a death on the tick of his turn, the player is left alone", asyn
   }
 });
 
+test("back from a death, no fire or burn that was due then hurts the player", async (t) => {
+  steady(t);
+  // On the row of a fire that comes by every 6 ticks, dead a tick later each time.
+  const heard = new Set();
+  for (let dies = 3; dies <= 14; dies++) {
+    const f = actor(t);
+    await enter(t, f);
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    stand(f, 1670, 5919);
+    process_(f, dies);
+    f.player.setHitpoints(0);
+    until(f, () => !area(f), 12, "back from the death");
+    const back = f.tick;
+    assert.equal(hp(f), 99, `dead on ${dies}: whole on the tick they are back`);
+    process_(f, 8);
+    assert.equal(hp(f), 99, `dead on ${dies}: and after it`);
+    assert.ok([5020, 4827].every((id) => sounds(f, id).every((tick) => tick < back)), `dead on ${dies}: and hears no fire`);
+    for (const tick of sounds(f, 5020)) heard.add(back - tick);
+    gone(f, "dead");
+  }
+  assert.ok(heard.has(1) && heard.has(5), `fires met just before the return, and burns due on it: ${[...heard]}`);
+});
+
+test("a fire and its burn count as combat for a logout, as his melee does", async (t) => {
+  steady(t);
+  const f = actor(t);
+  await enter(t, f);
+  stand(f, 1670, 5919);
+  process_(f, 9);
+  assert.equal(f.player.inLogoutCombat(), false, "not hurt yet");
+  process_(f);
+  assert.equal(hp(f), 81, "the fire");
+  assert.equal(f.player.inLogoutCombat(), true);
+  stand(f, 1689, 5920); // the row left out
+  until(f, () => sounds(f, 4827).length === 5, 8, "the burn's last");
+  process_(f);
+  const last = hp(f), burnt = f.tick;
+  assert.equal(last, 99 - 18 - 5 * 2);
+  process_(f, 15);
+  assert.equal(hp(f), last);
+  assert.ok(area(f), "still in the fight");
+  assert.equal(f.player.inLogoutCombat(), true, "15 ticks after the last burn");
+  process_(f);
+  assert.equal(f.player.inLogoutCombat(), false, `16 ticks after the last burn, on ${burnt}`);
+  assert.equal(f.player.getCombat().getAttacker(), null, "no one to hit back");
+
+  const lost = actor(t);
+  await enter(t, lost);
+  stand(lost, 1670, 5919);
+  process_(lost, 10);
+  assert.equal(hp(lost), 81);
+  lost.player.requestLogout(); // the connection drops
+  process_(lost, 3);
+  assert.ok(h.core.World.getPlayers().contains?.(lost.player) ?? lost.player.isRegistered(), "still in the world");
+  assert.ok(area(lost) && hp(lost) < 81, "in the fight, and burning");
+});
+
 test("a logout is saved by the portal, and a login there starts nothing by itself", async (t) => {
   steady(t);
   const f = actor(t);

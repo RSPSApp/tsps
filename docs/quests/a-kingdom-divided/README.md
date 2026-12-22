@@ -49,6 +49,9 @@ Ours, for the throws: a hit that passes two quarters is one throw; the row is an
 beside him on that turn is thrown too; fires already on the pier go on (none was on it at a recorded throw); and there is no throw if
 the player or he is dead by the tick it would land.
 
+Ours, for the fires: a fire and its burn count as combat for a logout, as his melee does. A player who has left the pier earlier
+in the tick (a teleport, a respawn) is hurt by nothing more.
+
 Ours, not recorded: that no prayer but the recorded Protect from Melee softens a fire, that a run
 through the wall is judged on the row of its first step (three passes recorded), what a logout
 does (saved beside the portal), and that he counts as killed when the player dies with him, or dies or teleports away

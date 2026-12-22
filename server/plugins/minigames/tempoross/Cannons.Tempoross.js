@@ -49,6 +49,7 @@ class Cannons {
         nextShot: 0,
         look: 0,
         stunTask: null,
+        getupTask: null,
       };
       crate.cannoneer = this.cove.spawnNpc(data.cannoneer[0], [data.cannoneer[1], data.cannoneer[2]]);
       this.crates.push(crate);
@@ -59,6 +60,8 @@ class Cannons {
     for (const crate of this.crates) {
       crate.stunTask?.stop();
       crate.stunTask = null;
+      crate.getupTask?.stop();
+      crate.getupTask = null;
     }
     for (const player of this.fight.players) clearStun(player);
   }
@@ -129,6 +132,14 @@ class Cannons {
     if (impactAt) this.cove.areaSound?.(SOUND.TORRENT_IMPACT, impactAt, TORRENT_IMPACT_SOUND_RANGE);
     // The cannoneer is knocked down on the impact tick (human_knockdown_loop 7211; rsprox 241/911514 and others).
     if (crate.cannoneer) Shared.animate(crate.cannoneer, ANIM.KNOCKDOWN);
+    // human_knockdown_loop loops: live stands him up (human_getup 534) 27 ticks later, and a second torrent restarts that.
+    crate.getupTask?.stop();
+    crate.getupTask = Shared.later(this.fight, F.torrentGetupTicks, () => {
+      crate.getupTask = null;
+      const cannoneer = crate.cannoneer;
+      if (this.fight.stopped || this.cove.ended || !cannoneer || cannoneer.isRegistered?.() === false) return;
+      Shared.animate(cannoneer, ANIM.GETUP);
+    });
     crate.stunTask?.stop();
     let offset = 0;
     crate.stunTask = Shared.repeat(this.fight, 1, () => {

@@ -95,6 +95,18 @@ test("a chopped oak and normal tree return in their recorded ticks on league 5 a
   assert.deepEqual(waits, [14, 17, 19, 19], "normal tree 14 to 19, the upper half of the main roll all 19");
 });
 
+test("teak, mahogany, maple, yew and magic trees return in their recorded ticks on league 5 and 6 worlds only", (t) => {
+  const waits = () => ["teak", "mahogany", "maple", "yew", "magic"].map((name) => stumpWait(t, name, { x: 3222, y: 3218 }));
+  for (const type of [5, 6]) {
+    worldLeague(t, type);
+    assert.deepEqual(waits(), [2, 2, 14, 19, 19], `league ${type}`);
+  }
+  for (const type of [4, 0]) {
+    worldLeague(t, type);
+    assert.deepEqual(waits(), [15, 14, 59, 99, 199], `type ${type}: the main game's`);
+  }
+});
+
 test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {
   const { TREES } = require("../plugins/skills/Woodcutting.plugin")._test;
   const normal = TREES.find((tree) => tree.name === "normal tree");

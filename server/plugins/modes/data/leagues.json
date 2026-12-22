@@ -233,7 +233,7 @@
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "lootKeysOff": { "fromTier": 0 },
-        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2 } },
+        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2, "teak": 2, "mahogany": 2, "maple": 14, "yew": 19, "magic": 19 } },
         "minigameXpOff": { "fromTier": 0, "minigames": ["soul-wars", "pest-control"], "message": "Buying XP from Soul wars & Pest Control has been disabled this league." },
         "synapseInstant": { "fromTier": 0 },
         "zulrahUncapped": { "fromTier": 0 },
@@ -292,7 +292,7 @@
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 },
         "lootKeysOff": { "fromTier": 0 },
-        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2 } },
+        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2, "teak": 2, "mahogany": 2, "maple": 14, "yew": 19, "magic": 19 } },
         "zulrahUncapped": { "fromTier": 0 },
         "teamUniques": { "fromTier": 0, "toaRaidLevel": 500 },
         "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },

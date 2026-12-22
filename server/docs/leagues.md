@@ -3111,7 +3111,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   plain battlestaff is not an elemental one). "Equip any piece of Crystal Armour" and the full set are
   the helm, body and legs, including a degraded piece. "Equip a piece of Beekeeper's Outfit" is the
   outfit page's pieces. "Equip a full set of tier 5 Shayzien armour", of Graceful and of the prospector
-  kit are those pages' pieces (a graceful recolour shares the cache's name, so it is the same set).
+  kit are those pages' pieces (a graceful recolour shares the cache's name, so it is the same set). Trailblazer Reloaded's prospector outfit also takes golden pieces, mixed (6 December 2023 changes).
   "Equip a completed God Book" is the six books; "Equip a Damaged God
   book" is the cache's "Damaged book". "Equip any Team cape in the Wilderness" is the cache's team
   capes, worn there. "Equip any Godsword"/"any spear (kp)" and the recoloured Graceful, the guild

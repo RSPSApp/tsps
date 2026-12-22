@@ -1912,7 +1912,8 @@
     "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
     "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
     "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
-    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4},
+    "equip-a-full-prospector-outfit": {"kind": "equip-all", "items": [["Prospector helmet", "Golden prospector helmet"], ["Prospector jacket", "Golden prospector jacket"], ["Prospector legs", "Golden prospector legs"], ["Prospector boots", "Golden prospector boots"]]}
   },
   "5": {
     "thieve-a-diamond-from-a-gem-stall-in-tirannwn": {"kind": "steal", "stalls": ["Gem stall"], "count": 1, "items": ["Diamond", "Uncut diamond"], "area": 7},

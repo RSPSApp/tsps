@@ -107,6 +107,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const VARBIT_MACHINE_1 = 13603; // lotg_connectors_1 (varp 3355 bits 12-15)
   const VARBIT_MACHINE_2 = 13604; // lotg_connectors_2
   const VARBIT_MACHINE_3 = 13605; // lotg_connectors_3
+  const VARBIT_IN_CRYPT = 13608; // lotg_in_crypt (varp 3355 bit 26)
   const VARBIT_FAIRY_RING_ANIMATING = 13611; // lotg_fairy_ring_animating (varp 3355 bits 29-30)
   const VARBIT_MACHINE_EXPLAINED = 13618; // lotg_machine_explained (varp 3356 bit 20)
   const MACHINE_INTERFACE = 738;
@@ -465,6 +466,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** Where Oldak's free trip lands (rsprox 1694, revision 226, tick 569). */
   const OLDAK_TRIP_TILE = { x: 2610, y: 9807 };
   const TEMPLE_INSIDE_TILE = { x: 3744, y: 4306 };
+  /** The middle of the crypt door, and where it leads (rsprox 1694 ticks 1870 and 1909, 1702 ticks 4755 and 4779). */
+  const CRYPT_DOOR_TILE = { x: 3744, y: 4331 };
+  const CRYPT_ARRIVAL_TILE = { x: 3742, y: 4382 };
+  const UNLOCK_ANIMATION = 9321; // lotg_unlocking_the_crypt_door
+  const UNLOCK_SOUND = 2419;
+  const UNLOCK_SOUND_DELAYS = [50, 89, 118, 150, 189, 218];
+  const CRYPT_DOOR_ANIMATION = 9330; // lotg_door_opening
+  const CRYPT_DOOR_SOUNDS = [[5327, 25], [5326, 100], [5325, 200]]; // [sound, delay]
+  const SNEAK_ANIMATION = 9315; // lotg_sneak_under_crypt_door
+  const SNEAK_CYCLES = [25, 137]; // the forced move's start and end
   /** The staircase walk stops on this tile, facing the stairs to the north (rsprox 1694, ticks 985 and 1669). */
   const TEMPLE_STAIRS_TILE = { x: 2581, y: 9851 };
   /** Where the staircase lands in the temple (rsprox 1694, ticks 988 and 1672). */
@@ -519,6 +530,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const TEMPLE_ZONE = { minX: 3690, maxX: 3800, minY: 4260, maxY: 4420, levels: [0] };
   const RING_ZONE = { minX: 2710, maxX: 2765, minY: 5200, maxY: 5245, levels: [0] };
   const MAGE_ZONE = { minX: 2900, maxX: 2940, minY: 3305, maxY: 3345, levels: [0] };
+  /** The room behind the crypt door. */
+  const CRYPT_ZONE = { minX: 3739, maxX: 3745, minY: 4382, maxY: 4392, levels: [0] };
   const YUBIUSK_ZONE = { minX: 3500, maxX: 3900, minY: 4340, maxY: 4420, levels: [0] };
 
   const GOBLIN_NAMES = ["Dung", "Grub", "Spit", "Wart", "Bone", "Zog"];
@@ -538,6 +551,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const nextBerryPick = new WeakMap();
   /** Potion showed the makeover interface but has not been confirmed. */
   const pendingGoblinPotion = new WeakMap();
+  /** Player -> their use of the crypt door while it lasts: a second click does not start it again. */
+  const cryptDoorUse = new WeakMap();
   /** The 9-4-1 relay values while the player is using interface 738. */
   const machinePower = new WeakMap();
   /** High priests beaten and about to become their ghosts. */
@@ -1973,6 +1988,112 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     setStage(player, STAGE_SNOTHEAD);
   }
 
+  /**
+   * The crypt door in the temple's north wall. rsprox 1694 ticks 1868-1910: the player faces it, steps to its middle
+   * and turns north; the six keys take ten ticks, and "Yes." opens it. 1702 ticks 4753-4780, after the quest: it opens
+   * with no question.
+   */
+  function useCryptDoor(player, door) {
+    if (cryptDoorUse.has(player)) return;
+    const unlocked = hasBit(player, BIT_CRYPT_UNLOCKED) || quest.getStage(player) >= STAGE_CRYPT;
+    if (!unlocked && !canUnlockCrypt(player)) {
+      player.sendMessage("The door is locked. It needs the keys of all six tribal priests.");
+      return;
+    }
+    cryptDoorUse.set(player, {});
+    const faceDoor = () => player.setPositionToFace(new Location(CRYPT_DOOR_TILE.x, CRYPT_DOOR_TILE.y + 1, 0));
+    faceDoor();
+    player.getMovementQueue().reset().addSteps(new Location(CRYPT_DOOR_TILE.x, CRYPT_DOOR_TILE.y, 0));
+    Scenes.later(player, 2, faceDoor);
+    atCryptDoorLater(player, 3, () => (unlocked ? enterCrypt(player, door) : unlockCrypt(player, door)));
+  }
+
+  const canUnlockCrypt = (player) =>
+    questActive(player) && quest.getStage(player) >= STAGE_KEYS && TRIBE_KEY_IDS.every((keyId) => held(player, keyId));
+
+  const atCryptDoor = (player) => {
+    const here = player.getLocation();
+    return here.getX() === CRYPT_DOOR_TILE.x && here.getY() === CRYPT_DOOR_TILE.y && here.getZ() === 0 && !player.isDyingReturn();
+  };
+
+  function leaveCryptDoor(player) {
+    cryptDoorUse.delete(player);
+    player.setForceMovement(null);
+    player.getMovementQueue().setBlockMovement(false);
+  }
+
+  /** The door's next step, for a player still at it. Ours: one who has died or gone elsewhere is let go and not moved. */
+  function atCryptDoorLater(player, ticks, step) {
+    const use = cryptDoorUse.get(player);
+    Scenes.later(player, ticks, () => {
+      if (cryptDoorUse.get(player) !== use) return;
+      if (atCryptDoor(player)) {
+        step();
+        return;
+      }
+      leaveCryptDoor(player);
+      Scenes.closeFade(player);
+    });
+  }
+
+  function unlockCrypt(player, door) {
+    const { Animation, DialogueChainBuilder, OptionDialogue, StatementDialogue } = api.core;
+    const text = "You unlock the door using the six keys.";
+    const manager = player.getDialogueManager();
+    manager.reset();
+    player.getMovementQueue().reset().setBlockMovement(true);
+    StatementDialogue.send(player, text, false);
+    player.performAnimation(new Animation(UNLOCK_ANIMATION));
+    for (const delay of UNLOCK_SOUND_DELAYS) player.getPacketSender().sendSound(UNLOCK_SOUND, 1, delay);
+    atCryptDoorLater(player, 10, () => {
+      leaveCryptDoor(player);
+      if (!canUnlockCrypt(player)) {
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
+      for (const keyId of TRIBE_KEY_IDS) player.getInventory().deleteNumber(keyId, 1);
+      setKeysMask(player, 0);
+      setBit(player, BIT_CRYPT_UNLOCKED);
+      setStage(player, STAGE_CRYPT);
+      const question = new OptionDialogue(1, {
+        executeOption: (option) => {
+          if (manager.getCurrent() !== question) return;
+          manager.reset();
+          player.getPacketSender().sendInterfaceRemoval();
+          if (option === 1 && atCryptDoor(player) && !cryptDoorUse.has(player)) enterCrypt(player, door);
+        },
+      }, "Yes.", "No.").setTitle("Enter the Crypt?");
+      manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)).add(question));
+    });
+  }
+
+  /** From the answer at 1694 tick 1888 (1702 tick 4758): under the door at 1902, dark at 1905, in the crypt at 1909. */
+  function enterCrypt(player, door) {
+    const { Animation, ForceMovement } = api.core;
+    const sender = player.getPacketSender();
+    cryptDoorUse.set(player, {});
+    player.getMovementQueue().reset().setBlockMovement(true);
+    sender.sendObjectAnimation(door, new Animation(CRYPT_DOOR_ANIMATION));
+    for (const [sound, delay] of CRYPT_DOOR_SOUNDS) sender.sendSound(sound, 1, delay);
+    atCryptDoorLater(player, 14, () => {
+      // The crawl waits for the slide: a forced move sends its own animation with no delay.
+      player.performAnimation(new Animation(SNEAK_ANIMATION, SNEAK_CYCLES[0]));
+      // Not a ForceMovementTask: that one would bring back a player who teleports away under the door.
+      player.setForceMovement(new ForceMovement(
+        player.getLocation().clone(), new Location(0, 2), ...SNEAK_CYCLES, 0, SNEAK_ANIMATION));
+    });
+    atCryptDoorLater(player, 17, () => Scenes.fade(player, true));
+    atCryptDoorLater(player, 21, () => {
+      leaveCryptDoor(player);
+      teleport(player, CRYPT_ARRIVAL_TILE);
+      if (questActive(player) && quest.getStage(player) < STAGE_SNOTHEAD) setStage(player, STAGE_SNOTHEAD);
+      Scenes.later(player, 1, () => {
+        player.setPositionToFace(new Location(CRYPT_ARRIVAL_TILE.x, CRYPT_ARRIVAL_TILE.y + 1, 0));
+        Scenes.fade(player, false);
+      });
+    });
+  }
+
   function machineValues(player) {
     let values = machinePower.get(player);
     if (!values) {
@@ -2095,10 +2216,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (objectId === TEMPLE_HUGE_DOOR_OBJECT_ID) {
-      // The crypt corridor north of the door is only reachable through the unmapped
-      // east passage, so the door moves the player across the wall directly.
-      const y = player.getLocation().getY();
-      teleport(player, y <= 4331 ? { x: 3742, y: 4370 } : { x: 3743, y: 4330 });
+      useCryptDoor(player, event.object);
       return;
     }
     if (objectId === CRYPT_GATE_OBJECT_ID) {
@@ -2610,6 +2728,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(MAGE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(YUBIUSK_ZONE, handleQuestZoneEnter);
+  // 1 on arriving (rsprox 1694 tick 1909, 1702 tick 4779), 0 on leaving (ticks 2246 and 5645).
+  api.onZoneEnter(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 1));
+  api.onZoneExit(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 0));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onWalkRoute(cancelGuardPass);

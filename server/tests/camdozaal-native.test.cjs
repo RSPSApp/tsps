@@ -1085,3 +1085,41 @@ test('a pickaxe barrel hands out a bronze pickaxe only to a player carrying none
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 0, 'a full inventory takes nothing');
 });
+
+test('Camdozaal rewards fill their collection log slots: crushed deposits, the mace and the repaired hammer', async t => {
+  const Progress = require('../plugins/achievements/collectionlog/Progress.CollectionLog');
+  const f = actor(t), deposit = obj('camdozaal_barronite_deposit'), logged = name => Progress.obtained(f.player, obj(name));
+  skill(f.player, 'SMITHING', 99);
+  f.player.getInventory().adds(core.ItemIdentifiers.HAMMER, 1);
+  const emit = PM.emitCustomEvent;
+  let reward = null;
+  PM.emitCustomEvent = function(name, event) {
+    // The roll is chosen; the crusher, the inventory and the log are the real ones.
+    if (name === 'camdozaal:deposit-reward' && event.player === f.player) event.reward = { itemId: reward, amount: 1 };
+    return emit.call(this, name, event);
+  };
+  try {
+    for (const name of ['camdozaal_relic_1', 'camdozaal_relic_1', 'barronite_mace_1', 'imcando_hammer_broken']) {
+      reward = obj(name);
+      f.player.getInventory().adds(deposit, 1);
+      await useItem(f, deposit, locate(/camdozaal_anvil/));
+      ticks(4);
+      assert.equal(f.player.getInventory().getAmount(deposit), 0, `${name}: crushed`);
+    }
+  } finally { PM.emitCustomEvent = emit; }
+  assert.equal(logged('camdozaal_relic_1'), 2);
+  assert.equal(logged('barronite_mace_1'), 1);
+  assert.equal(logged('imcando_hammer'), 0, 'the broken hammer is not the slot');
+
+  const npc = await ramarnoActor(f, t);
+  f.player.setAttribute('camdozaal:stored-shards', 3000);
+  f.player.getInventory().adds(obj('barronite_mace_2'), 1);
+  f.player.getInventory().adds(obj('barronite_mace_3'), 1);
+  await useOnRamarno(f, npc, obj('barronite_mace_2'));
+  await converse(f, ['Construct the weapon.']);
+  assert.equal(logged('barronite_mace'), 1);
+  await useOnRamarno(f, npc, obj('imcando_hammer_broken'));
+  await converse(f, ['Repair the Imcando hammer.']);
+  assert.equal(f.player.getInventory().getAmount(obj('imcando_hammer')), 1);
+  assert.equal(logged('imcando_hammer'), 1);
+});

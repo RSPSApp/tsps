@@ -199,6 +199,7 @@ function singSignet(player) {
   skills.addExperiences(Skill.SMITHING, SIGNET_XP);
   skills.addExperiences(Skill.CRAFTING, SIGNET_XP);
   player.sendMessage("You sing the crystal into a celestial signet.");
+  Common.api.emitCustomEvent("items:made", { player, itemId: ring.getId(), amount: 1 });
 }
 
 function useOnSingingBowl({ player }) {

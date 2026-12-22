@@ -61967,7 +61967,8 @@
             "server/plugins/minigames/tob/InfoBoard.TheatreOfBlood.js",
             "server/plugins/minigames/tob/Spectate.TheatreOfBlood.js",
             "server/plugins/minigames/tob/Stats.TheatreOfBlood.js",
-            "server/plugins/minigames/tob/Residents.TheatreOfBlood.js"
+            "server/plugins/minigames/tob/Residents.TheatreOfBlood.js",
+            "server/tests/raid-party-left-behind.test.cjs"
           ],
           "devNotes": [
             "Main 4b1eac7f6: #1286 the vault's strategy table (wave times, MVP, challenge/overall time, deaths). Entry/Hard modes keep tasks partial.",
@@ -61988,7 +61989,8 @@
             "2026-12-21, branch fix/tob-raid-never-closes: a raid ends once nobody is inside it, so members who logged out no longer hold it open and are put outside when they return, their items handled as for any failed raid. Members who never went in leave the raid when it ends or by the board, the next member inside starts a room while the leader is logged out, and an escape crystal works at a logout for a living member. A raid fails once, and everyone's items are stored once. Verified by server/tests/tob-raid-closes.test.cjs.",
             "2026-12-21, branch fix/tob-unique-message-timing: the party hears of a unique when its finder opens their own chest, two ticks after the Open, no longer as the vault is built; claimed at the Rewards Chest in Ver Sinhaza instead, only the finder sees it. Captured: 227/01779, 227/01837. Verified by server/tests/tob-unique-message.test.cjs. Task statuses are unchanged.",
             "2026-12-21, branch fix/tob-kit-announce-log-timing: a Sanguine or Holy ornament kit and Sanguine dust in a chest are told to the party like a unique, after the unique's line, kits before the dust (Leagues V recordings 227/910318, 227/910403, and 227/910344 with no unique; the Wiki is silent; Lil' Zik is not told). Verified by server/tests/tob-unique-message.test.cjs. Task statuses are unchanged.",
-            "2026-12-22: after a wipe the retrieval chest also has what was in Guide prices or on offer in a trade, a full inventory included. Verified by server/tests/failed-raid-window-items.test.cjs."
+            "2026-12-22: after a wipe the retrieval chest also has what was in Guide prices or on offer in a trade, a full inventory included. Verified by server/tests/failed-raid-window-items.test.cjs.",
+            "2026-12-22, fix/raid-rooms-party-stuck: Verzik's treasure room door stays until the raid ends, so the second player of a party can follow the first into the vault; it used to vanish with the first through it, and teleports are blocked there. A player who logs out in the vault and comes back still has their own chest (its unclaimed loot is lost, as before: Wiki). Verified by server/tests/raid-party-left-behind.test.cjs and a party of two in the running game, over the agent MCP."
           ],
           "taskDetails": [
             {
@@ -62224,7 +62226,8 @@
             "server/plugins/minigames/toa/EscapeCrystal.TombsOfAmascut.js",
             "server/plugins/minigames/toa/Retrieval.TombsOfAmascut.js",
             "server/plugins/minigames/toa/Summary.TombsOfAmascut.js",
-            "server/plugins/minigames/toa/Groups.TombsOfAmascut.js"
+            "server/plugins/minigames/toa/Groups.TombsOfAmascut.js",
+            "server/tests/raid-party-left-behind.test.cjs"
           ],
           "devNotes": [
             "Main fdf193b28: #1318 the burial chamber's raid summary. Rejoin and failed-raid retrieval keep task 4 partial.",
@@ -62254,7 +62257,8 @@
             "2026-12-21, fix/older-retrieval-services: the item retrieval service moved to the shared one (server/plugins/bosses/itemretrieval/Service.ItemRetrieval.js; docs/gravestones.md, Item retrieval services): paying asks first unless All Settings row 192 is off, the fee comes from Death's Coffer, carried coins, coins held, then the bank as recorded, the count and value no longer cover Discard-All, and Discard-All works. It uses live's states (39 unpaid, 38 paid). Items held in older saves stay, paid or not. Verified by server/tests/hydra-guardians-retrieval.test.cjs.",
             "2026-12-21, fix/raid-death-items: deaths and the team wipe (server/plugins/minigames/toa/RaidState.TombsOfAmascut.js; docs/tombs-of-amascut.md, Simplifications). A member who has died in the encounter is still in it: their logout is that death, not a second, an escape crystal does nothing for them, and they rejoin as a ghost while the party is in the raid or lose their items to a death invocation's wipe at login (Wiki, Death mechanics: a logout during an active encounter that can't rejoin). A member whose death is still under way counts as standing, so a failed run stores every member's items in the lobby chest, the last to die included, and a failure waits for any death under way. A death begun in the tombs, or under way as the raid lets its member go or its fade moves them out, is the raid's wherever it finishes, so it never takes what the chest holds; one that stops on an error leaves a member down as after any death. A living member's escape crystal and logout are unchanged. Verified by server/tests/raid-death-items.test.cjs (real logins, logouts, saves, ticks and deaths) and tombs-of-amascut.test.cjs. Task statuses unchanged.",
             "2026-12-22: the tombs' items in an open trade or Guide prices stay behind when a raider leaves or the raid fails; the players' own come back to them. Verified by server/tests/activity-items-open-trade.test.cjs. Task statuses unchanged.",
-            "2026-12-22: a raid that fails for good counts what is in Guide prices or on offer in a trade with the rest of the player's items, a full inventory included. Verified by server/tests/failed-raid-window-items.test.cjs."
+            "2026-12-22: a raid that fails for good counts what is in Guide prices or on offer in a trade with the rest of the player's items, a full inventory included. Verified by server/tests/failed-raid-window-items.test.cjs.",
+            "2026-12-22, fix/raid-rooms-party-stuck: a party that doesn't move as one (docs/tombs-of-amascut.md, Simplifications). Osmumten stays in a beaten boss's room, and the Teleport crystal in the Wardens', until the whole party is through, whoever goes first; both used to serve one player only. A member who died and logged out stands up on their return if the party has won or lost the challenge meanwhile, instead of staying a ghost. A member who never went in leaves the raid and its party where they are, by leaving the lobby, by logging out there or when the party moves on without them (ours, as in the Theatre of Blood). Verified by server/tests/raid-party-left-behind.test.cjs and a party of two in the running game, over the agent MCP."
           ],
           "taskDetails": [
             {

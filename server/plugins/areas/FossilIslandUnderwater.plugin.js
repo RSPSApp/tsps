@@ -121,11 +121,21 @@ function row(player, destination) {
   travel(player, to);
 }
 
+// `fossil-island:dive` { player, refused }: a game mode may keep the player out (Deadman: the skulled).
+function diveRefused(player) {
+  const request = { player, refused: false };
+  pluginApi.emitCustomEvent("fossil-island:dive", request);
+  return request.refused;
+}
+
+/** Asked again here: the warning box can be answered after the click's check no longer holds. */
 function descend(player) {
+  if (diveRefused(player)) return;
   travel(player, DATA.arrival);
 }
 
 function stopWarning(player) {
+  if (diveRefused(player)) return;
   player.setAttribute(NO_DIVE_WARNING_ATTRIBUTE, true);
   player.sendMessage(NO_WARNING_MESSAGE);
   descend(player);
@@ -143,10 +153,7 @@ function warnBeforeDiving(player) {
 }
 
 function dive({ player }) {
-  // `fossil-island:dive` { player, refused }: a game mode may keep the player out (Deadman: the skulled).
-  const request = { player, refused: false };
-  pluginApi.emitCustomEvent("fossil-island:dive", request);
-  if (request.refused) return true;
+  if (diveRefused(player)) return true;
   if (breathingGear(player) || player.getAttribute(NO_DIVE_WARNING_ATTRIBUTE)) descend(player);
   else warnBeforeDiving(player);
   return true;

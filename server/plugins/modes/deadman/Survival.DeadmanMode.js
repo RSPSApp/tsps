@@ -15,7 +15,7 @@ const SKULLED = "You can't do that while you're skulled.";
 
 const skulled = (player) => player?.getProfile?.() === PROFILE && player.isSkulled();
 
-/** `fossil-island:dive` and `hueycoatl:private` { player, refused }. */
+/** `fossil-island:dive`, `hueycoatl:private` and `colosseum:enter` { player, refused }. */
 function refuseSkulled(request) {
   if (!skulled(request.player)) return;
   request.refused = true;
@@ -32,6 +32,7 @@ module.exports = function attach(api) {
   });
   api.onCustomEvent("fossil-island:dive", refuseSkulled);
   api.onCustomEvent("hueycoatl:private", refuseSkulled);
+  api.onCustomEvent("colosseum:enter", refuseSkulled);
   api.onBeforeObjectInteraction((event) => {
     if (event.objectId !== COLOSSEUM_TUNNEL || !skulled(event.player)) return;
     event.player.sendMessage(SKULLED);

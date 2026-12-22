@@ -22,6 +22,7 @@ module.exports = {
     require("./deadman/Closed.DeadmanMode")(api);
     require("./deadman/Logout.DeadmanMode")(api);
     require("./deadman/Rules.DeadmanMode")(api);
+    require("./deadman/Consume.DeadmanMode")(api);
     require("./deadman/Perks.DeadmanMode")(api);
     require("./deadman/Fees.DeadmanMode")(api);
     require("./deadman/Death.DeadmanMode")(api);

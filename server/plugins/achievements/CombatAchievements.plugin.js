@@ -5,7 +5,7 @@
  *
  * Plain kill-count tasks finish from kill counts (Kills.CombatAchievements). Every other task is finished by the
  * content it belongs to, through events (the units in ./tasks/ for content this server has):
- *   api.emitCustomEvent("combat-achievements:complete", { player, task: "Perfect Zulrah" })  name or id
+ *   api.emitCustomEvent("combat-achievements:complete", { player, task: "Perfect Zulrah" })  name or id; optional `silent: true` (no task line or popup) and `unlockMessages: true` (still announce a tier it reaches), as a league area hands out its tasks
  *   api.emitCustomEvent("combat-achievements:kill", { player, monster: "Barrows", count? })
  *                                       comes back with `total`, the kill count it now holds;
  *                                       announce(total), if given, runs before tasks finish
@@ -23,7 +23,7 @@
  *   api.emitCustomEvent("combat-achievements:open", { player, collectionLogCategory? })
  *                                       the account summary's row; a collection log boss's button
  *   answer "combat-achievements:summary" { player }  -> completed (tasks done), speed (speed tasks
- *                                       done), points (Combat Achievement points), monsters (all finished categories),
+ *                                       done), points (Combat Achievement points), tiers (tasks done per tier name), monsters (all finished categories),
  *                                       bosses (finished categories from the native boss list)
  *   api.emitCustomEvent("combat-achievements:failed", { player, task: "Perfect Zebak", reason })
  *                                       "You have failed <task>: <reason>", as the player's
@@ -63,7 +63,7 @@ function onFailed(request) {
 }
 
 function onComplete(request) {
-  if (request?.player && request.task !== undefined) request.completed = Progress.complete(request.player, request.task);
+  if (request?.player && request.task !== undefined) request.completed = Progress.complete(request.player, request.task, { silent: request.silent === true, unlockMessages: request.unlockMessages === true });
 }
 
 /**
@@ -93,6 +93,7 @@ function onSummary(request) {
   request.completed = done.length;
   request.speed = done.filter((task) => task.type === Data.TYPE.SPEED).length;
   request.points = Progress.points(player);
+  request.tiers = Object.fromEntries(Data.tiers().map((tier) => [tier.name, done.filter((task) => task.tier === tier.tier).length]));
   const finished = [...Data.monsters().values()].filter((monster) =>
     monster.tasks.length > 0 && Progress.monsterCount(player, monster) === monster.tasks.length);
   request.monsters = finished.map((monster) => monster.name);

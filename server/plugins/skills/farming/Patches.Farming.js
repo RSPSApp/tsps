@@ -493,6 +493,8 @@ function hasLevel(player, required, kind, refusal = `You need level ${required} 
     else player.sendMessage(refusal);
     return false;
 }
+/** Said as either of Otto's Farming tasks is done. */
+const BARBARIAN_LEARNED = "You feel you have learned more of barbarian ways. Otto might wish to talk to you more.";
 /** Where the seeds come from: the inventory, or a seed box used on the patch. */
 const inventorySeeds = (player, id) => ({
     amount: () => player.getInventory().getAmount(id),
@@ -554,14 +556,20 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
         if (!keepSeed && crop.sapling) {
             if (!player.getInventory().contains(id)) return;
             player.getInventory().deleteNumber(id, seedCount);
-            if (barbarian?.smashing && barbarian.autoSmash) {
+            if (barbarian?.smashing === 1 && crop.type !== "SPIRIT_TREE") {
+                // Otto's task, as it is planted (rsprox 243/970002 tick 3286): from now on pots are smashed (9614).
+                barbarian.smashing = 2;
+                barbarian.autoSmash = true;
+                player.getPacketSender().sendVarbit(9610, 2).sendVarbit(9614, 1);
+                player.sendMessage(BARBARIAN_LEARNED);
+            } else if (barbarian?.smashing && barbarian.autoSmash) {
                 player.sendMessage("You smash the empty plant pot to dust.");
-                if (barbarian.smashing === 1 && crop.type !== "SPIRIT_TREE") barbarian.smashing = 2;
             } else player.getInventory().addItem(new core.Item(Data.itemId("Empty plant pot"))); // rsprox local 1001562 (rev 241): plantpot_empty
         }
         if (bareHanded && barbarian.planting === 1) {
             barbarian.planting = 2;
-            player.sendMessage("You feel you have learned more of barbarian ways. Otto might wish to talk to you more.");
+            player.getPacketSender().sendVarbit(9609, 2); // as it takes root: rsprox 243/970002 tick 2458
+            player.sendMessage(BARBARIAN_LEARNED);
         }
         const plantedAt = Date.now(), offset = farmFor(player).offset;
         Object.assign(state, { crop: crop.key, stage: 0, status: "growing", checked: false, protected: false, watered: false,

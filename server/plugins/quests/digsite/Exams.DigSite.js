@@ -274,8 +274,11 @@ function curatorCondition(player, value) {
     giveLetter(player, I.SEALED_LETTER);
     return true;
   }
-  if (value.includes("shield of arrav hasn't been completed")) return !isQuestComplete(player, "shield_of_arrav");
-  if (value.includes("shield of arrav has been completed")) return isQuestComplete(player, "shield_of_arrav");
+  const arrav = isQuestComplete(player, "shield_of_arrav");
+  const romeo = isQuestComplete(player, "romeo_and_juliet");
+  if (value.includes("neither shield of arrav")) return !arrav && !romeo;
+  if (value.includes("shield of arrav hasn't been completed")) return !arrav && romeo;
+  if (value.includes("shield of arrav has been completed")) return arrav;
   return null;
 }
 

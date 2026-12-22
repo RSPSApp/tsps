@@ -710,7 +710,7 @@ function farmingNpc(event) {
             const training = Patches.farmFor(player).barbarian ??= { planting: 0, smashing: 0, autoSmash: false };
             // BarbarianTraining counts both Farming sections in brut_miniquest (9613).
             const miniquest = () => core.PluginManager.emitCustomEvent("barbarian-training:farming-stage", { player });
-            if (!training.planting) { training.planting = 1; miniquest(); player.sendMessage("Plant a seed bare-handed, without carrying a seed dibber, then return to Otto."); }
+            if (!training.planting) { training.planting = 1; player.getPacketSender().sendVarbit(9609, 1); miniquest(); player.sendMessage("Plant a seed bare-handed, without carrying a seed dibber, then return to Otto."); }
             else if (training.planting === 1) player.sendMessage("First successfully plant a seed bare-handed. Grapes do not count.");
             else {
                 training.planting = 3;
@@ -718,7 +718,7 @@ function farmingNpc(event) {
                 miniquest();
                 if (player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 15) { player.sendMessage("You need level 15 Farming to learn pot-smashing."); return; }
                 if (!training.smashing) {
-                    training.smashing = 1; training.autoSmash = true;
+                    training.smashing = 1; // smashing pots by itself starts with the first one (Patches.Farming)
                     player.sendMessage("Plant a sapling and smash its empty pot, then return. Spirit trees do not count for training.");
                 } else if (training.smashing === 1) player.sendMessage("Plant a sapling and smash its empty pot before returning.");
                 else { training.smashing = 3; player.sendMessage("You have completed your barbarian Farming training."); }
@@ -1033,12 +1033,16 @@ function settingClicked(request) {
     setAutoSmashPots(player, training, !training.autoSmash);
 }
 /**
- * Login: the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
+ * Login: Otto's Farming sections, the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
  * protection confirmation setting once.
  */
 function settingsLogin({ player }) {
     const farm = Patches.farmFor(player);
     if (farm.barbarian?.autoSmash) player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, 1);
+    // Otto's two Farming sections (brut_farming_planting 9609, brut_farming_smashing 9610) are saved
+    // state, sent again at login like the other sections BarbarianTraining restores.
+    if (farm.barbarian?.planting) player.getPacketSender().sendVarbit(9609, farm.barbarian.planting);
+    if (farm.barbarian?.smashing) player.getPacketSender().sendVarbit(9610, farm.barbarian.smashing);
     if (farm.gardenerNoAsk !== undefined) {
         if (farm.gardenerNoAsk) setSkipProtectionConfirmation(player);
         delete farm.gardenerNoAsk;

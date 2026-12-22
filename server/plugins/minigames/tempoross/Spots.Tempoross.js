@@ -220,11 +220,6 @@ function canHarpoon(player) {
   return harpoon;
 }
 
-/** Spot lines go on the spam channel (rsprox captures 552, 1858, 3275). */
-function spam(player, text) {
-  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, text);
-}
-
 /** rsprox capture 552: a full inventory is a message box, a reset animation and a sound. */
 function inventoryFull(player) {
   Shared.animate(player, -1);
@@ -253,7 +248,7 @@ function catchFish(player, fight, harpoon, special) {
   const crystallised = harpoon.tier === "crystal" && Math.random() < DATA.catch.crystallisedChance;
   const landed = crystallised ? ITEM.CRYSTALLISED : landRaw(player, harpoon);
   inventory.adds(landed, 1);
-  spam(player, "You catch a harpoonfish!");
+  Shared.spam(player, "You catch a harpoonfish!");
   // tracking_fish_caught: +1 a harpoonfish, then +1 after the extra's line (241/1001563 l.3743-3745,
   // 242/1001799 l.5048-5050).
   Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
@@ -265,7 +260,7 @@ function catchFish(player, fight, harpoon, special) {
   const extra = special && inventory.getFreeSlots() > 0 && Math.random() < DATA.catch.bonusChance;
   if (extra) {
     inventory.adds(landRaw(player, harpoon), 1);
-    spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
+    Shared.spam(player, "You manage to catch an extra harpoonfish as it jumps out of the water.");
     Shared.api().emitCustomEvent("fishing:count-fish", { player, amount: 1 });
     fight.addPoints(player, DATA.points.fish);
   }
@@ -290,7 +285,7 @@ function harpoonSpot(event) {
   const tile = npc.getLocation();
   const level = Math.min(99, player.getSkillManager().getCurrentLevel(Shared.core().Skill.FISHING));
   player.setPositionToFace(tile);
-  spam(player, "You start harpooning fish.");
+  Shared.spam(player, "You start harpooning fish.");
   Shared.animate(player, harpoonAnim(harpoon, true));
   // Content may pace the catches ("skills:action-interval", a league relic's 2 ticks).
   const harpoonTicks = SkillActions.actionInterval(Shared.api(), player, Shared.core().Skill.FISHING, "tempoross", DATA.ticks.harpoon);
@@ -326,7 +321,7 @@ function harpoonPool(event) {
   const fight = cove.fight;
   const poolTicks = SkillActions.actionInterval(Shared.api(), player, Shared.core().Skill.FISHING, "tempoross", DATA.ticks.pool);
   player.setPositionToFace(npc.getLocation());
-  spam(player, "You start harpooning fish.");
+  Shared.spam(player, "You start harpooning fish.");
   Shared.animate(player, harpoonAnim(harpoon, true));
   Shared.startAction(player, "pool", (ticks) => {
     if (fight.phase !== "submerged" || npc.getContentId() !== NPC.POOL) return false;
@@ -343,7 +338,7 @@ function scatter(player, fight, npc) {
   const damage = Shared.randomInt(DATA.damage.poolMin / 10, DATA.damage.poolMax / 10);
   const success = damage > 0 && fight.phase === "submerged";
   if (success) {
-    spam(player, "The glowing fish scatter, shedding their magical scales.");
+    Shared.spam(player, "The glowing fish scatter, shedding their magical scales.");
     const here = npc.getLocation();
     player.getPacketSender().sendAreaSound(SOUND.POOL, here.getX(), here.getY(), here.getZ(), 1, 0, 11);
     Shared.addXp(player, "FISHING", (Shared.xpBase(player) * 11) / 100);

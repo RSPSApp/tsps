@@ -12,6 +12,9 @@ const Ids = require("./Ids.Construction");
  * together. With no water: gamemessage "You need a watering can with water in order to plant
  * garden plants."
  *
+ * Wiki (Formal garden, Hedging): bagged plants are placed with a filled watering can alone; the
+ * saw and hammer are for the other decorations.
+ *
  * Wiki (Bagged plants): the plants give "the same amount of experience to both Construction and
  * Farming", the Zen theme included (474 each). The menagerie's habitats also take a bagged plant
  * and need a watering can (Wiki: Pet house), but give no Farming experience.
@@ -34,6 +37,11 @@ const BAGGED_PLANTS = new Set([...CacheDefinitions.getObjNames()]
 /** A piece planted from a bagged plant, which waters it in. */
 function isGardenPlant(buildable) {
   return buildable.materials.some(material => BAGGED_PLANTS.has(material.itemId));
+}
+
+/** A bagged plant proper (one that also gives Farming experience): built with only the watering can. */
+function needsOnlyWater(buildable) {
+  return isGardenPlant(buildable) && !NO_FARMING_EXPERIENCE.has(buildable.key);
 }
 
 /** Farming's watering ("farming:use-water"): `check` only asks whether a carried can has water. */
@@ -66,4 +74,4 @@ function complete(player, buildable) {
   if (!NO_FARMING_EXPERIENCE.has(buildable.key)) player.getSkillManager().addExperiences(Skill.FARMING, buildable.experience);
 }
 
-module.exports = { isGardenPlant, refusal, animate, complete, NO_WATER };
+module.exports = { isGardenPlant, needsOnlyWater, refusal, animate, complete, NO_WATER };

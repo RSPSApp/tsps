@@ -44,6 +44,14 @@ export abstract class PlayerPersistence {
     public checkSave(_player: Player): void {}
 
     /**
+     * Saves players whose items just changed hands with each other. A backend that can writes all of them or none
+     * (SQLite: one transaction); this default saves them one after another.
+     */
+    public saveTogether(players: Player[], reason?: string): void {
+        for (const player of players) this.save(player, reason);
+    }
+
+    /**
      * External stores must use this path instead of editing a live account's saved row. Both
      * profiles share the name, so an online account blocks offline edits to either save, unless
      * `evenIfOnline` says the profile edited is not the one online (the account's other character).
@@ -65,7 +73,7 @@ export abstract class PlayerPersistence {
         update(save);
         this.saveOffline(username, save, reason, profile);
         this.noteOfflineWrite(username);
-        await this.flush();
+        await this.writeDone(username, profile);
         return true;
     }
 
@@ -107,13 +115,18 @@ export abstract class PlayerPersistence {
         if (!save) return false;
         this.saveOffline(username, save, reason, to);
         this.noteOfflineWrite(username);
-        await this.flush();
+        await this.writeDone(username, to);
         return true;
     }
 
     /** Removes a profile's save; a backend that keeps a history re-keys it so a new character of that name starts clean. */
     public async delete(_username: string, _profile: PlayerProfile = MAIN_PROFILE): Promise<void> {
         throw new Error("This persistence backend does not support deleting saves");
+    }
+
+    /** Waits for the newest write of this one save; another character's failed write doesn't fail it. A backend that can't tell them apart waits for all. */
+    protected async writeDone(_username: string, _profile: PlayerProfile = MAIN_PROFILE): Promise<void> {
+        await this.flush();
     }
 
     protected saveOffline(_username: string, _save: PlayerSave, _reason: string, _profile: PlayerProfile = MAIN_PROFILE): void {
@@ -157,6 +170,14 @@ export abstract class PlayerPersistence {
                     console.error(`[persistence] could not write the new password to ${name} (${profile})`, error);
                     failure ??= error;
                 }
+            }
+        }
+        // The live character's save counts too: the change is only done once it is stored.
+        if (!offline) {
+            try {
+                await this.flush(player);
+            } catch (error) {
+                failure ??= error;
             }
         }
         if (failure) throw failure;
@@ -230,9 +251,18 @@ export abstract class PlayerPersistence {
         }
     }
 
-    /** Waits for the saves made so far. Fails while a held one is missing: nobody may count on it as written. */
-    public async flush(): Promise<void> {
+    /**
+     * Waits for the saves made so far. Fails while a held one is missing: nobody may count on it as written.
+     * With `player`, only that player's saves count: another's failed save is not theirs.
+     */
+    public async flush(player?: Player): Promise<void> {
         this.saveRequested();
+        if (player) {
+            if (this.heldSaves?.has(player)) throw new Error("The save is held: the server is shutting down");
+            const error = this.requestErrors.get(player);
+            if (error) throw error;
+            return;
+        }
         if (this.heldSaves?.size) throw new Error("Saves are held: the server is shutting down");
         if (this.requestErrors.size > 0) throw this.requestErrors.values().next().value;
     }

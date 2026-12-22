@@ -377,6 +377,27 @@ test("completing a trade saves both players with the items already exchanged", (
   assert.deepEqual(saves.sort(), [["alice", 0, 200], ["bob", 3, 300]]);
 });
 
+test("a completed trade is one save for both players", () => {
+  const { alice, bob } = startTrade();
+  const saves = [];
+  const previous = GameConstants.PLAYER_PERSISTENCE;
+  GameConstants.PLAYER_PERSISTENCE = {
+    save: () => assert.fail("not one at a time"),
+    saveTogether: (players, reason) => saves.push([reason, ...players.map((player) => [player.getUsername(), count(player, LOBSTER), count(player, COINS)])]),
+  };
+  try {
+    alice.getTrading().acceptTrade();
+    bob.getTrading().acceptTrade();
+    alice.getTrading().getButtonDelay().stop();
+    bob.getTrading().getButtonDelay().stop();
+    alice.getTrading().acceptTrade();
+    bob.getTrading().acceptTrade();
+  } finally {
+    GameConstants.PLAYER_PERSISTENCE = previous;
+  }
+  assert.deepEqual(saves, [["trade", ["bob", 3, 300], ["alice", 0, 200]]]);
+});
+
 for (const unsaved of ["alice", "bob"]) {
   test(`a trade with a player who can't be saved (${unsaved}) is called off and both keep their items`, (t) => {
     t.mock.method(console, "error", () => {});

@@ -310,6 +310,8 @@ function player(overrides = {}) {
       addExperiences: (skill, amount) => xp.push([skill.getIndex?.() ?? skill, amount]),
     }),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity',
+    isDyingReturn: () => false,
+    getInterfaceId: () => log.findLast(([name]) => name === 'sendInterface')?.[1] ?? -1,
     isPlayer: () => true,
     isNpc: () => false,
     isRegistered: () => true,
@@ -690,6 +692,7 @@ test('LOTG Bighead unlocks keys and the six keys open the crypt', () => {
   ];
   for (const [priest, key, tribe] of priestKeys) {
     npcInteraction(h, p, priest, 2, actions(['Talk-to', 'Pickpocket', null, null]));
+    h.tick(1);
     assert.equal(p.items.get(key), 1, `${tribe} priest ${priest} gives its own key`);
   }
   npcInteraction(h, p, N.PRIEST_12, 2, actions(['Talk-to', 'Pickpocket', null, null]));
@@ -1560,6 +1563,7 @@ test('LOTG lost or full-bag priest keys can be re-earned without a permanent key
   h.quest.setStage(p, 34);
   p.attrs.set('quest.land_of_the_goblins.keys', 1 << 0); // key previously stolen, item lost
   npcInteractionWith(h, p, priest(N.PRIEST_12), 2, actions(['Talk-to', 'Pickpocket']));
+  h.tick(1);
   assert.equal(p.items.get(I.SARAGORGAK_KEY), 1, 'lost key is pickpocketed again');
 
   const full = player();

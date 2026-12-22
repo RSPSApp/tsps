@@ -385,6 +385,82 @@ module.exports = function registerDragonSlayerQuest(api) {
     );
   }
 
+  // Rev 242 3e1b1cf9 (4394-5053) and a7db6d57 (12354-12923), rev 243 9105ee12 (2289-3273).
+  // Opening words, chathead sequence, then the start of each further line.
+  const GUILDMASTER_LINES = [
+    ["Greetings!", 588],
+    ["About my quest", 554],
+    ["If you're serious", 590, "need", "way"],
+    ["So I just", 554],
+    ["If only that", 577, "dangerous", "guide"],
+    ["And then of", 577, "you", "against"],
+    ["Where can I", 554],
+    ["After what happened,", 591, "dragon.", "have", "Thalzar"],
+    ["However, the three", 589, "pieces,"],
+    ["Where is Melzar's", 554],
+    ["Melzar built a", 590, "refugee", "in"],
+    ["The inside of", 591, "by", "way", "map."],
+    ["Adventurers sometimes go", 589, "so I"],
+    ["Can I have", 554],
+    ["Aha!", 567],
+    ["Yes! A mighty", 569, "powerful", "the right"],
+    ["So, what is", 554],
+    ["You'll have to", 590, "armour.", "complete"],
+    ["Oziach lives in", 589, "Edgeville."],
+    ["I talked to", 588],
+    ["Oh? What did", 554],
+    ["Defeat the dragon", 588],
+    ["The dragon of", 596],
+    ["Um, yes...", 588],
+    ["Goodness, he hasn't", 596],
+    ["What's so special", 554],
+    ["Thirty years ago,", 570, "with", "Crandorians", "Champions'"],
+    ["One of their", 612, "descended", "and"],
+    ["but the dragon", 597, "waste"],
+    ["Some refugees managed", 599, "They", "set", "the camp"],
+    ["Out of all", 590, "survivors:", "Their"],
+    ["Where is Thalzar's", 554],
+    ["Thalzar was the", 590, "hid", "his grave."],
+    ["I don't think", 590, "ordinary", "Ice"],
+    ["Where is Lozar's", 554],
+    ["A few weeks", 611, "herself,"],
+    ["Unfortunately, goblin raiders", 612, "everything.", "probably"],
+    ["What kind of", 554],
+    ["Quite a specific", 590, "few", "island."],
+    ["If there's still", 591, "Sarim.", "not", "Crandor!"],
+    ["How can I", 554],
+    ["That part shouldn't", 590, "the", "armoury"],
+    ["He must have", 569, "because", "her"],
+    ["Could I not", 555, "experience"],
+    ["I suppose you", 590, "be", "worry"],
+    ["Ask me about", 589, "enough"],
+    ["Okay, I'll get", 567],
+  ];
+  // The offer: rev 242 3e1b1cf9 (4478-4566), rev 243 9105ee12 (2361-2419) and 31ae2e18 (11253-11308).
+  // After the kill: rev 243 ad3d17b3 (20416-20432), 31ae2e18 (13104-13121) and 654dcbf7 (11979-11994).
+  const OZIACH_LINES = [
+    ["Aye, 'tis a", 592],
+    ["Can you sell", 554],
+    ["So, how does", 571],
+    ["The Guildmaster of", 588],
+    ["Yes, I suppose", 612, "sending", "Telling"],
+    ["Well, I'm not", 615, "platemail."],
+    ["I thought you", 571],
+    ["*Sigh*", 610],
+    ["All right, I'll", 615, "platemail"],
+    ["Slay the dragon", 605],
+    ["A dragon, that", 567],
+    ["Hah, yes, you", 589, "you?"],
+    ["But how can", 554],
+    ["Go talk to", 590, "help", "going"],
+    ["Have ye slayed", 554],
+    ["Yes, I have!", 567],
+    ["I have its", 567],
+    ["You actually did", 571],
+    ["I underestimated ye,", 588],
+    ["Yer a true", 589, "platebodies."],
+  ];
+
   function freeze(player) {
     player.getMovementQueue().reset().setBlockMovement(true); player.setUntargetable(true);
     player.getDialogueManager().reset();
@@ -596,14 +672,16 @@ module.exports = function registerDragonSlayerQuest(api) {
   function formatSpeech(request, text, lines) {
     const line = lines.find(([prefix]) => text.startsWith(prefix));
     if (line) {
-      const [, expression, secondLine] = line;
+      const [, expression, ...breaks] = line;
       request.expression = expression;
-      if (secondLine) request.text = text.replace(" " + secondLine, "<br>" + secondLine);
+      for (const start of breaks) request.text = request.text.replace(" " + start, "<br>" + start);
     }
   }
 
   function handleLine(request) {
     const {player, npcId} = request, text = String(request.text);
+    if (request.playing?.page === PAGE && npcId === GUILDMASTER_NPC_ID) formatSpeech(request, text, GUILDMASTER_LINES);
+    if (request.playing?.page === PAGE && npcId === OZIACH_NPC_ID) formatSpeech(request, text, OZIACH_LINES);
     if (request.playing?.page === PAGE && request.playing.variant === RECRUIT_NED) {
       // Ned's unrelated wig dialogue starts with the same words.
       if (text === "Here you go.") request.expression = 588;
@@ -614,7 +692,8 @@ module.exports = function registerDragonSlayerQuest(api) {
       pendingStart.delete(player); quest.setStage(player, STAGE_GUILDMASTER);
       player.sendMessage(questStartMessage(player, "Dragon Slayer I"));
     };
-    if (npcId === OZIACH_NPC_ID && text === "Slay the dragon of Crandor!") request.before = () => {
+    // Rev 243 9105ee12 t2419: varps 176 and 177 change with his last line, so declining leaves the stage alone.
+    if (npcId === OZIACH_NPC_ID && text.startsWith("Go talk to the Guildmaster")) request.before = () => {
       if (quest.getStage(player) !== STAGE_GUILDMASTER) return;
       player.setAttribute(INSTRUCTIONS_ATTRIBUTE, 31); quest.setStage(player, STAGE_OZIACH); syncState({player});
     };
@@ -654,10 +733,11 @@ module.exports = function registerDragonSlayerQuest(api) {
       player.setAttribute(NED_KNOWS_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(3752, 1);
     };
     if (npcId === GUILDMASTER_NPC_ID) {
-      const clues = ["Melzar built a castle", "Thalzar was the most paranoid", "A few weeks ago", "Quite a specific one", "That part shouldn't be too difficult"];
+      // Rev 242 3e1b1cf9: Melzar's bit clears with the key offer (t4937), the others with their first line.
+      const clues = ["Adventurers sometimes go in there", "Thalzar was the most paranoid", "A few weeks ago", "Quite a specific one", "That part shouldn't be too difficult"];
       const bit = clues.findIndex(prefix => text.startsWith(prefix));
       if (bit >= 0) request.before = () => { player.setAttribute(INSTRUCTIONS_ATTRIBUTE, saved(player, INSTRUCTIONS_ATTRIBUTE) & ~(1 << bit)); player.getPacketSender().sendVarbit(3742 + bit, 0); };
-      if (text.startsWith("Thirty years ago")) request.before = () => { player.setAttribute(EXPLAINED_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(18306, 1); };
+      if (text.startsWith("If you're serious about")) request.before = () => { player.setAttribute(EXPLAINED_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(18306, 1); };
     }
     const scene = scenes.get(player);
     if (!(scene instanceof VoyageScene) || npcId !== NED_SCENE_ID) return;
@@ -710,7 +790,8 @@ module.exports = function registerDragonSlayerQuest(api) {
           variant: "a-quest-for-the-rune-platebody-talking-to-the-guildmaster-talking-to-the-guildmaster-again-before-talking-to-oziach",
         };
       }
-      if (stage === STAGE_OZIACH) {
+      // Rev 243 9105ee12 t3216: once he has explained Elvarg he offers the short version, ship or no ship.
+      if (stage === STAGE_OZIACH && !saved(player, EXPLAINED_ATTRIBUTE)) {
         return { page: PAGE, variant: "a-quest-for-the-rune-platebody-talking-to-the-guildmaster-after-talking-to-oziach" };
       }
       return { page: PAGE, variant: "a-quest-for-the-rune-platebody-talking-to-the-guildmaster-again" };

@@ -69,6 +69,9 @@ let sessionTick = 0;
 // Runtime fires and campfires owned by this plugin, keyed by GameObject instance.
 const activeFires = new Map();
 
+/** Synth played when the mining helmet is lit, the same as a lantern's. */
+const HELMET_LIGHT_SOUND = 3226;
+
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
 }
@@ -778,7 +781,8 @@ function handleItemOnItem(event, activeSessions) {
   if (helmetId === ItemIds.MINING_HELMET_2) {
     event.handled = true;
     if (getFiremakingLevel(player) < 65) {
-      player.sendMessage("You need a Firemaking level of at least 65 to light a mining helmet.");
+      // rsprox 910228 tick 17195.
+      player.sendMessage("You need a Firemaking level of 65 to light a mining helmet.");
       return;
     }
     // The helmet that was clicked: its marks (a preset copy) stay with it.
@@ -786,7 +790,9 @@ function handleItemOnItem(event, activeSessions) {
     if (!helmet) return;
     helmet.setId(ItemIds.MINING_HELMET);
     player.getInventory().refreshItems();
-    player.sendMessage("You light your mining helmet.");
+    // A spam (filterable) line and the lanterns' synth, with no sequence (rsprox 1843 tick 5193; 910365 ticks 16998-17141).
+    spam(player, "You light the helmet's lamp.");
+    player.getPacketSender().sendSound(HELMET_LIGHT_SOUND, 100, 0);
     pluginApi.emitCustomEvent("firemaking:success", {
       player,
       skill: Skill.FIREMAKING,

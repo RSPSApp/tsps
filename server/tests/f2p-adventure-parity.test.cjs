@@ -173,6 +173,51 @@ test('Lady Lumbridge repairs play one wood sound per plank and show the recorded
     lines.map(line => line.replace('<br>', ' ')));
 });
 
+test('Lady Lumbridge departure uses the recorded Captain Ned prompt and affirmative reply', () => {
+  // Normal rev 243 ad3d17b3, ticks 20004–20012. NPC 818 transforms to 5864 on the ship.
+  const greeting = "Ah, it's good to be on board a ship again! No matter<br>" +
+    "how long I live on land, a ship will always seem better.<br>Are you ready to depart?";
+  for (const npcId of [818, N.CAPTAIN_NED_2]) {
+    const h = harness('DragonSlayer'), p = player();
+    h.quest.setStage(p, 8);
+    p.moveTo(new core.Location(3048, 3209, 1));
+    h.talk(p, npcId);
+    const prompt = p.text;
+    continueToMenu(h, p);
+    h.choose(p, "Yes, let's go!");
+    assert.deepEqual({
+      prompt, reply: p.text,
+      heads: p.log.filter(([op]) => op === 'sendNpcHeadOnInterface'),
+      expressions: p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+      history: p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    }, {
+      prompt: greeting, reply: "Yes, let's go!",
+      heads: [['sendNpcHeadOnInterface', 818, (231 << 16) | 2]],
+      expressions: [['sendInterfaceAnimation', (231 << 16) | 2, 569], ['sendInterfaceAnimation', (217 << 16) | 2, 567]],
+      history: ['Captain Ned|' + greeting.replaceAll('<br>', ' '), "Parity|Yes, let's go!"],
+    });
+    assert.equal(p.getArea(), null);
+    p.manager.advance();
+    h.tick(20);
+    assert.ok(p.getArea() instanceof core.TemplatedInstanceArea);
+  }
+});
+
+test('Declining Captain Ned’s departure offer keeps the player aboard without starting the voyage', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 8);
+  p.moveTo(new core.Location(3048, 3209, 1));
+  h.talk(p, 818);
+  continueToMenu(h, p);
+  h.choose(p, "No, I'm not quite ready yet.");
+  assert.equal(p.text, "No, I'm not quite ready yet.");
+  p.manager.advance();
+  assert.match(p.text, /I'll wait here/);
+  h.tick(20);
+  assert.equal(p.getArea(), null);
+  assert.equal(h.quest.getStage(p), 8);
+});
+
 test('Dragon Slayer sails through the private fire and crash sequence, then collects the head before returning to Oziach', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,8);p.moveTo(new core.Location(3048,3207,1));
   const faces=[];p.setPositionToFace=at=>faces.push([at.getX(),at.getY()]);
@@ -192,6 +237,30 @@ test('Dragon Slayer sails through the private fire and crash sequence, then coll
   p.manager.advance();assert.ok(p.log.some(entry=>entry[0]==='sendSubInterface'&&entry[2]===545));h.tick(1);assert.equal(p.text,'Did you see that?');
   p.manager.advance();p.manager.advance();p.manager.advance();h.tick(4);assert.equal(p.text,"It's the dragon!");
   p.manager.advance();assert.ok(p.log.some(entry=>entry[0]==='sendSubInterface'&&entry[2]===546));h.tick(9);assert.equal(p.text,"We're going to sink!");p.manager.advance();p.manager.advance();p.manager.advance();h.tick(4);assert.equal(h.quest.getStage(p),9);assert.equal(p.configs.get(176),8);h.tick(5);assert.equal(p.blocked,false);
+  // Normal rev 243 ad3d17b3, ticks 20035–20099. One head animation and history line per speech.
+  const ned = 'Captain Ned', jenkins = 'Cabin Boy Jenkins', playerName = p.getDisplayName();
+  const speeches = [
+    [ned, 568, "Ah, it's good to feel the salt spray on my face once<br>again!"],
+    [ned, 589, "And this is a mighty fine ship. She don't look much, but<br>she handles like a dream."],
+    [playerName, 554, "How much longer until we reach Crandor?"],
+    [ned, 568, "Not long now! According to the chart, we'd be able to<br>see Crandor if it wasn't for those clouds on the horizon."],
+    [jenkins, 611, "Looks like there's a storm coming up, cap'n. Soon we<br>won't be able to see anything!"],
+    [ned, 610, "Oh, well. The weather had been so good up until now."],
+    [playerName, 571, "Did you see that?"],
+    [ned, 554, "See what?"],
+    [playerName, 588, "I thought I saw something up above us."],
+    [ned, 596, "It's the dragon!"],
+    [ned, 596, "We're going to sink!"],
+    [playerName, 571, "Look! Land ahead!"],
+    [ned, 596, "We're going to crash!"],
+  ];
+  const head = name => ((name === playerName ? 217 : 231) << 16) | 2;
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    speeches.map(([name, seq]) => ['sendInterfaceAnimation', head(name), seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && [217, 231].includes(uid >>> 16) && (uid & 65535) === 6)
+    .map(row => row[2]), speeches.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE)
+    .map(row => row[2]), speeches.map(([name, , text]) => name + '|' + text.replace('<br>', ' ')));
   assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[2849,3238],'the captured beach landing (rev242 tick 3339)');assert.equal(p.getArea(),null);
   p.moveTo(new core.Location(2849,9638,0));const npc={getLocation:()=>new core.Location(2853,9637,0)};h.hooks.onNpcDeath[0]({killer:p,npcId:8033,npc});
   h.tick(1);assert.equal(p.configs.get(176),9);assert.equal(p.items.get(I.ELVARGS_HEAD),undefined);assert.equal(h.quest.isComplete(p),false);
@@ -288,7 +357,29 @@ test('Dragon Slayer map chests open first, then give the map in an item box as t
   h.clicks.get(O.CHEST_14)({ player: p, objectId: O.CHEST_14, object: chest(O.CHEST_14, 3057, 9841) });
   assert.equal(p.text, 'As you open the chest, you notice an inscription on the lid:');
   assert.deepEqual(ids(), []);
-  h.continueUntil(p, () => p.text.startsWith('I cannot stop you')); p.manager.advance();
+  // Normal rev 243, recording 9105ee12 at 2915, 2919 and 2924.
+  const pages = [
+    'Here I rest the map to my beloved home. To whoever finds it, I beg<br>' +
+      'of you, let it be. I was honour-bound not to destroy the map piece,<br>' +
+      'but I have used all my magical skill to keep it from being recovered.',
+    'This map leads to the lair of the beast that destroyed my home,<br>' +
+      'devoured my family, and burned to a cinder all that I love. But<br>' +
+      'revenge would not benefit me now, and to disturb this beast is to risk<br>' +
+      'bringing its wrath down upon another land.',
+    'I cannot stop you from taking this map piece now, but think on this:<br>' +
+      'if you can slay the Dragon of Crandor, you are a greater hero than<br>' +
+      'my land ever produced. There is no shame in backing out now.',
+  ];
+  for (const page of pages) {
+    p.manager.advance();
+    assert.equal(p.text, page);
+    assert.deepEqual(ids(), [], 'the lid stays shut while reading');
+  }
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage').map(row => row[2]), [
+    'As you open the chest, you notice an inscription on the lid:',
+    ...pages.map(page => page.replaceAll('<br>', ' ').slice(0, 200)),
+  ]);
+  p.manager.advance();
   assert.deepEqual(ids(), [O.CHEST_15]); assert.ok(p.animations.includes(536)); assert.deepEqual(sounds(), [52]);
   assert.equal(p.items.get(I.MAP_PART_3), undefined, 'opening gives nothing');
   h.clicks.get(O.CHEST_15)({ player: p, objectId: O.CHEST_15, object: h.objects[0] });
@@ -515,6 +606,33 @@ test('Dragon Slayer replays captured camera commands in order, with dialogue-tri
   h.tick(1); assert.equal(p.log.filter(row => row[0] === 'sendCameraReset').length, 1);
   h.tick(1); assert.deepEqual(p.log.filter(row => /sendCamera(MoveTo|LookAt)/.test(row[0])), [shot('sendCameraMoveTo', 2854, 3241, 300, 232), shot('sendCameraLookAt', 2849, 3238, 200, 232)]);
   h.tick(5); assert.deepEqual(p.log.filter(row => row[0] === 'sendCameraUnlock'), [['sendCameraUnlock', false]]);
+});
+
+test('Crandor wake-up accepts Continue and the old timeout cannot close a later dialogue', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 8);
+  p.moveTo(new core.Location(3048, 3207, 1));
+  h.action(p, N.CAPTAIN_NED, '1nn6tK');
+  h.tick(20);
+  h.action(p, N.CAPTAIN_NED, '9r5-VW');
+  h.tick(4);
+  assert.match(p.text, /ash-strewn<br>beach/);
+  assert.deepEqual(p.log.filter(row => row[0] === 'text' && row[1] === ((229 << 16) | 4)).at(-1),
+    ['text', (229 << 16) | 4, 'Click here to continue']);
+  h.tick(3);
+  assert.equal(p.blocked, true);
+  p.manager.advance();
+  assert.equal(p.blocked, false);
+  assert.equal(p.untargetable, false);
+  assert.equal(p.manager.getCurrent(), undefined);
+  assert.equal(h.quest.getStage(p), 9);
+  const songs = () => p.log.filter(row => row[0] === 'sendSong' && row[1] === 170);
+  assert.equal(songs().length, 1);
+  const next = new core.StatementDialogue(0, 'Another conversation');
+  p.manager.startDialogues(new core.DialogueChainBuilder().add(next));
+  h.tick(5);
+  assert.equal(p.manager.getCurrent(), next);
+  assert.equal(songs().length, 1);
 });
 
 test('Elvarg introduction uses both recorded shots and releases the camera only at tick twenty', () => {

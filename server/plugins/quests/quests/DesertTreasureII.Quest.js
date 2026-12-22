@@ -7074,6 +7074,18 @@ module.exports = function registerDesertTreasureII(api) {
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
   }
   /**
+   * "item-retrieval:items" { player, items }: the things the Ghorrock guard or the Figure took are still the player's,
+   * and the chest there gives them back, so nothing that replaces a lost item gives another meanwhile.
+   */
+  function takenGear({ player, items }) {
+    const taken = [inChapter(player, "sucellus") && player.getAttribute(SUCELLUS_PRISON_GEAR),
+      inLastMedallionTrial(player) && player.getAttribute(FINAL_CELL_GEAR)];
+    for (const gear of taken) {
+      if (!gear?.inventory || !gear?.equipment) continue;
+      for (const [itemId, amount] of [...gear.inventory, ...gear.equipment]) if (itemId >= 0 && amount > 0) items.push({ itemId, amount });
+    }
+  }
+  /**
    * In Ghorrock Prison or the last cell until the chest there gives the player's things back: the Grand
    * Exchange and the like stay shut. Outside (a death, a teleport) they open as anywhere else.
    */
@@ -7523,6 +7535,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDialogueCondition(resolveOtherQuestCondition);
   api.onCustomEvent("food:area", allowScarFood);
   shutRemoteSupplies(api, heldInCells);
+  api.onCustomEvent("item-retrieval:items", takenGear);
   api.onCustomEvent("dt2:sucellus-prison-return-stash", returnSucellusPrisonStash);
   api.onCustomEvent("dt2:sucellus-prison-complete", completeSucellusPrison);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);

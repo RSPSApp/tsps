@@ -3,7 +3,7 @@
 /**
  * Whether a quest item is still the player's to have, so a place that hands out a lost one never hands out a second:
  * carried, worn or banked (`Bank.owns`), in their grave or at Death's Office (`gravestones:state`), kept by an item
- * retrieval service (`item-retrieval:items`), or on the ground as their own.
+ * retrieval service or taken by Desert Treasure II's jailers (`item-retrieval:items`), or on the ground as their own.
  */
 function ownsAnywhere(api, player, itemId) {
   if (api.core.Bank.owns(player, itemId)) return true;

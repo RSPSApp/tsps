@@ -910,6 +910,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
   }
 
+  /** A blackjack or purse destroyed in the house: the purse lies upstairs again at once, not at the next visit. */
+  function replaceDestroyedPurse({ player, itemId }) {
+    if (![MAKESHIFT_BLACKJACK_ITEM, COIN_PURSE_ITEM, EMPTY_COIN_PURSE_ITEM, SANDY_COIN_PURSE_ITEM].includes(itemId)) return;
+    if (inSafehouseZone(player)) ensureSafehouseLoot(player);
+  }
+
   /** Owner-only temple patrol from capture 3128; stops at the Enforcer fight. */
   function startTemplePatrol(player, npc) {
     if (patrolStates.has(player)) return;
@@ -1559,9 +1565,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (stage >= STAGE_TRAP && stage < STAGE_JANUS) {
       // The trap scene holds the player until Janus is caught, so it waits until they have what it takes.
-      if (held(player, MAKESHIFT_BLACKJACK_ITEM) && (hasBit(player, BIT_SACK_GIVEN) || held(player, EMPTY_SACK_ITEM))) {
-        openSafehouseScene(player);
+      const blackjack = held(player, MAKESHIFT_BLACKJACK_ITEM);
+      const newSack = !hasBit(player, BIT_SACK_GIVEN) && held(player, EMPTY_SACK_ITEM);
+      if (!blackjack && !newSack && !held(player, BRANCH_ITEM)) {
+        // Nothing to show: Vibia's request to keep searching instead of "Reckon we can use this?".
+        play(player, npcId, "home-invasion-in-janus-safehouse-talking-to-vibia-again");
+        return true;
       }
+      if (blackjack && (hasBit(player, BIT_SACK_GIVEN) || newSack)) openSafehouseScene(player);
       play(player, npcId, "home-invasion-talking-to-captain-vibia-2", selectTrapSteps(player, npcId),
         tracked(player, "vibia-house"));
       return true;
@@ -1726,7 +1737,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
       event.handled = true;
-      // A lost branch can be cut again (Wiki, Dead branch: "You can obtain another from Janus' house") until the
+      // A lost branch can be cut again (Wiki, Branch (The Final Dawn): "You can obtain another from Janus' house") until the
       // blackjack is made. Wiki: the cut, the refusal and the second try are all item boxes with the branch.
       const stage = quest.getStage(player);
       if (stage < STAGE_PURSE_SAND || stage > STAGE_TRAP) return;
@@ -3415,5 +3426,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);
   api.onCustomEvent("ladders:climb", advanceSafehouseStairs);
+  api.onCustomEvent("destroy-item:destroyed", replaceDestroyedPurse);
   api.onCustomEvent("ladders:climb", claimTempleStairs);
 };

@@ -52,6 +52,8 @@ async function destroy(f, itemId) {
   h.tick(f);
   assert.equal(count(f, itemId), 0, "destroyed");
 }
+/** What the Ghorrock guard takes: an { inventory, equipment } of [id, amount, meta] rows, as the quest saves it. */
+const guardTook = (id) => ({ inventory: [[-1, 0, null], [id, 1, null]], equipment: [[-1, 0, null]] });
 /** The places a medallion or branch can still be the player's; each puts it there and returns how to take it away. */
 const ELSEWHERE = {
   "in the grave": (f, id) => {
@@ -183,6 +185,36 @@ test("the Ghorrock door puts a player out of the cell back where they were, not 
   at(f, north.getX(), north.getY(), 2);
   h.ticks(f, 20);
   assert.equal(count(f, 4151), 1, "the guard's ambush does not come twice");
+});
+
+test("the Ghorrock guard's haul still counts as the player's until its chest gives it back", async (t) => {
+  h.key = DT2;
+  const f = h.actor(t, { stage: CHAPTERS, at: [2927, 10353, 0], done: [], items: [I.VARDORVIS_MEDALLION, 4151], attributes: attributes({
+    "sucellus-captain-accepted": true, "vardorvis-progress": 22, "medallions-found": BIT.vardorvis }) });
+  await enterPrison(f);
+  const north = areaOf(f, "sucellus-area").tile(2912 - 2872, 6348 - 6336, 2);
+  at(f, north.getX(), north.getY(), 2);
+  h.ticks(f, 25);
+  assert.equal(count(f, I.VARDORVIS_MEDALLION), 0, "the guard has it");
+  areaOf(f, "sucellus-area").leave(f.player, false);
+  at(f, 1196, 3409);
+  await click(f, 49496, [1196, 3411]);
+  assert.equal(count(f, I.VARDORVIS_MEDALLION), 0, "Kasonde's chest gives no second one");
+  const asked = () => { const q = { player: f.player, items: [] }; h.PM.emitCustomEvent("item-retrieval:items", q); return q.items; };
+  assert.deepEqual(asked().map((item) => [item.itemId, item.amount]), [[I.VARDORVIS_MEDALLION, 1], [4151, 1]]);
+  const back = { player: f.player };
+  h.PM.emitCustomEvent("dt2:sucellus-prison-return-stash", back);
+  assert.equal(back.restored, true);
+  assert.equal(count(f, I.VARDORVIS_MEDALLION), 1, "given back");
+  assert.deepEqual(asked(), [], "and counted once, in the inventory");
+
+  // The Figure's cell keeps things the same way.
+  const last = h.actor(t, { stage: CHAPTERS, at: [3222, 3218, 0], done: [], attributes: attributes({
+    "medallions-placed": BIT.vardorvis | BIT.sucellus | BIT.leviathan, "medallions-found": BIT.whisperer, "final-cell-active": true,
+    "final-cell-gear": guardTook(4151) }) });
+  const kept = { player: last.player, items: [] };
+  h.PM.emitCustomEvent("item-retrieval:items", kept);
+  assert.deepEqual(kept.items, [{ itemId: 4151, amount: 1 }]);
 });
 
 test("Perseriya's debris: a lost medallion is had again, and only one", async (t) => {
@@ -334,6 +366,31 @@ test("The Final Dawn: Vibia does not hold a player who has no blackjack for the 
   await toPlant(f);
   await useOnPlant(f);
   assert.equal(count(f, I.BRANCH_4), 1, "the plant is still there");
+});
+
+test("The Final Dawn: a blackjack destroyed in the house puts the purse back upstairs at once", async (t) => {
+  h.key = DAWN;
+  const f = h.actor(t, { stage: 22, at: [1640, 3088, 0], done: [], items: [I.MAKESHIFT_BLACKJACK] });
+  at(f, 1650, 3095);
+  const purses = () => h.PM.createApi("NoRoomPurse").getItemOnGroundManager().ownedBy(f.player.getUsername())
+    .filter((g) => g.getItem().getId() === I.COIN_PURSE).length;
+  assert.equal(purses(), 0, "none while the blackjack is there");
+  await destroy(f, I.MAKESHIFT_BLACKJACK);
+  assert.equal(purses(), 1);
+});
+
+test("The Final Dawn: with nothing to show, Vibia asks the player to keep searching", async (t) => {
+  h.key = DAWN;
+  for (const bits of [0, 1 << 1]) { // 1 << 1: the sack was given
+    const f = h.actor(t, { stage: 22, at: [1640, 3088, 0], done: [], attributes: { "quest.the_final_dawn.bits": bits } });
+    at(f, 1650, 3095);
+    const vibia = [...h.core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === 14303);
+    const said = await h.converse(f, () => h.talk(f, vibia), ["I'll get searching."]);
+    assert.match(said[0], /We need to prepare for the return of this Forebearer Janus/);
+    assert.ok(said.at(-1).endsWith("I'll get searching."), said.join(" / "));
+    assert.equal(h.stage(f), 22);
+    assert.equal(f.player.getMovementQueue().getMobility().canMove(), true);
+  }
 });
 
 test("The Enforcer's scroll is announced once, and only when it is picked up", async (t) => {

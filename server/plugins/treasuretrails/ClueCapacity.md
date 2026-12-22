@@ -11,7 +11,8 @@ Box opening checks active clues in inventory, every bank tab, graves, Death's
 Office and the implemented item retrieval services. The generic
 `item-retrieval:items` query returns `{itemId, amount}` records from each storage
 owner without changing that storage. Current owners: Zulrah, Nightmare, Yama,
-Theatre of Blood and Hespori.
+Theatre of Blood and Hespori, and what Desert Treasure II's jailers took until
+their chest gives it back.
 
 An opened box swaps one box for the tier's clue scroll and shows that clue in an
 item box (objectbox) reading "You open the clue box and find a clue scroll

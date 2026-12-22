@@ -531,6 +531,11 @@ for (const [how, leave] of [
     f.player.requestLogout();
     for (let i = 0; i < 30 && f.player.isRegistered(); i++) core.World.process();
     assert.equal(f.player.isRegistered(), false, "out of the world");
+    // A login builds a new Player, and the world no longer runs one that has left it (hasLeftWorld); the test keeps this
+    // one, with its state, so it is made a player of the world again.
+    f.player.leftWorld = false;
+    f.player.loggingOut = false;
+    f.player.getCombat().leftWorld = false;
     logIn(f.player);
   }],
   ["dying", (f) => {

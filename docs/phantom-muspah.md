@@ -303,8 +303,9 @@ world. The rules are the Wiki's, but for Can't Escape's.
 
 - **Can't Escape** fails when the player takes any step with Run on. In 227/1762 turning Run on fails
   nothing by itself and the first run step does, 12 times of 12 (on at tick 12986, stood until 12987,
-  ran at 12988, the line at 12990). The Wiki (revision 15118524) has turning it on during the fight
-  fail it too. The recording is of a Leagues V world, whose league doesn't change this rule.
+  ran at 12988, the line at 12990; here the line comes a tick after the step, not two). The Wiki
+  (revision 15118524) has turning it on during the fight fail it too. The recording is of a Leagues V
+  world, whose league doesn't change this rule.
 - **Walk Straight Pray True** fails when a cloud, a spike, the shockwave, the melee hit, the magic
   orb or an unprayed ranged hit does damage, or when Protect from Magic wasn't on as the orb was
   launched.

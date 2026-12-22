@@ -1116,6 +1116,89 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     assert.equal(p.getInterfaceId(), -1, 'the dials stay closed');
     assert.equal(p.getAttribute(T.FAVOURITES_ATTRIBUTE), undefined);
   });
+  /** Clicks the ring's option in the world as the client sends it, from the tile north of it. */
+  async function clickRing(p, option) {
+    core.RegionManager.loadMapFiles(RING.x, RING.y);
+    p.setLocation(new Location(RING.x, RING.y + 1));
+    await client(p)({ type: 'object_option', id: COMMON_RING, x: RING.x, y: RING.y,
+      clickType: core.ObjectDefinition.forId(COMMON_RING).getActions().indexOf(option) + 1 });
+    for (let n = 0; n < 3; n++) {
+      core.TaskManager.processWalkTo(p.getIndex());
+      worldTicks(p, 1);
+    }
+  }
+  const NO_PERMISSION = "You don't have permission to use that fairy ring.";
+  const NO_STAFF = 'The fairy ring only works for those who wield fairy magic.';
+  const RING_OPTIONS = ['Zanaris', 'Configure', 'Last-destination', 'Favourites'];
+  const takeStaff = p => p.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(-1));
+  // rsprox.com 328523c1 at 23269-23280 and 8c1771c6 at 6654-6663 (rev 243): neither permission nor a staff.
+  await t.test('clicking a ring with neither permission nor a staff gives the permission line', async t => {
+    const { p, messages } = actor(t, { permission: false });
+    takeStaff(p);
+    for (const option of RING_OPTIONS) {
+      messages.length = 0;
+      await clickRing(p, option);
+      assert.deepEqual(messages, [NO_PERMISSION], option);
+      assert.equal(p.getInterfaceId(), -1, option);
+    }
+  });
+  await t.test('clicking a ring with permission but no staff gives the staff line', async t => {
+    const { p, messages } = actor(t);
+    takeStaff(p);
+    for (const option of RING_OPTIONS) {
+      messages.length = 0;
+      await clickRing(p, option);
+      assert.deepEqual(messages, [NO_STAFF], option);
+      assert.equal(p.getInterfaceId(), -1, option);
+    }
+  });
+  await t.test('Confirm with neither permission nor a staff gives the permission line', async t => {
+    const { p, messages } = actor(t);
+    await clickRing(p, 'Configure');
+    assert.equal(p.getInterfaceId(), DIALS);
+    T.setDials(p, 'AJR');
+    quest.setStage(p, 30);
+    takeStaff(p);
+    messages.length = 0;
+    await client(p)(CONFIRM);
+    assert.deepEqual(messages, [NO_PERMISSION]);
+    worldTicks(p, 6);
+    assert.deepEqual(at(p), [RING.x, RING.y + 1, 0]);
+  });
+  /** Somewhere else: another plane, another place, and two tiles from the ring. */
+  const MOVED = [[3222, 3218, 2], [3222, 3218, 0], [RING.x, RING.y + 1, 1], [RING.x, RING.y + 2, 0]];
+  await t.test('moved while the dials are open: Confirm closes them and goes nowhere', async t => {
+    for (const away of MOVED) {
+      const { p } = actor(t);
+      const send = client(p);
+      configure(p, 'AJR', new Location(RING.x, RING.y + 1));
+      worldTicks(p, 1);
+      assert.equal(p.getPacketSender().getVarbit(BUSY_VARBIT), 1);
+      p.moveTo(new Location(...away));
+      worldTicks(p, 1);
+      assert.equal(p.getInterfaceId(), DIALS, 'moving a player leaves the dials open');
+      await send(CONFIRM);
+      assert.equal(p.getInterfaceId(), -1);
+      assert.equal(p.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+      assert.deepEqual(at(p), away, 'no step towards the ring');
+      await send(CONFIRM);
+      worldTicks(p, 6);
+      assert.deepEqual(at(p), away, 'no teleport');
+      assert.equal(p.getAttribute(T.LAST_CODE_ATTRIBUTE), undefined);
+    }
+  });
+  await t.test('Confirm still goes for a player moved to another tile beside the ring, or beside a 2x2 house ring', async t => {
+    const ajr = T.rings().get('AJR').destination;
+    for (const [from, to] of [[[0, 1], [1, 0]], [[0, 1], [0, 0]], [[2, 1], null], [[1, 2], null]]) {
+      const { p } = actor(t);
+      configure(p, 'AJR', new Location(RING.x + from[0], RING.y + from[1]));
+      if (to) p.moveTo(new Location(RING.x + to[0], RING.y + to[1]));
+      worldTicks(p, 1);
+      await client(p)(CONFIRM);
+      worldTicks(p, 6);
+      assert.deepEqual(at(p), [ajr.getX(), ajr.getY(), ajr.getZ()], `from ${from}, moved ${to}`);
+    }
+  });
   await t.test("the dark cave's warning opens after the dials close: Yes still steps onto the ring and goes", async t => {
     WarningScreens(PluginManager.createApi('FairyRingsWarningTest'));
     const { p } = actor(t);
@@ -1132,6 +1215,48 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     worldTicks(p, 6);
     const ajq = T.rings().get('AJQ').destination;
     assert.deepEqual(at(p), [ajq.getX(), ajq.getY(), ajq.getZ()]);
+  });
+  /** A player at AJQ's warning, opened from beside the ring. */
+  async function atDarkWarning(t) {
+    const { p, messages } = actor(t);
+    PluginManager.createApi('FairyRingsWarningAgainTest').onCustomEvent('quest:is-complete', query => {
+      if (query.player === p) query.complete = true;
+    });
+    const send = client(p);
+    configure(p, 'AJQ', new Location(RING.x, RING.y + 1));
+    await send(CONFIRM);
+    assert.equal(p.getInterfaceId(), DARK_WARNING);
+    assert.equal(p.getPacketSender().getVarbit(BUSY_VARBIT), 1);
+    messages.length = 0;
+    return { p, messages, yes: () => send(widget(DARK_WARNING, WARNING_YES)) };
+  }
+  await t.test("moved while the dark cave's warning is open: Yes, in the same tick or the next, goes nowhere", async t => {
+    for (const away of MOVED) for (const wait of [0, 1]) {
+      const { p, messages, yes } = await atDarkWarning(t);
+      p.moveTo(new Location(...away));
+      worldTicks(p, wait);
+      await yes();
+      assert.equal(p.getInterfaceId(), -1);
+      assert.equal(p.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+      assert.deepEqual(at(p), away, 'no step towards the ring');
+      worldTicks(p, 6);
+      assert.deepEqual(at(p), away, 'no teleport');
+      assert.deepEqual(messages, []);
+    }
+  });
+  await t.test("the dark cave's Yes checks the staff and the teleport again", async t => {
+    for (const [stop, line] of [
+      [takeStaff, [NO_STAFF]],
+      [p => p.getMovementQueue().setBlockMovement(true), []],
+    ]) {
+      const { p, messages, yes } = await atDarkWarning(t);
+      stop(p);
+      await yes();
+      assert.deepEqual(messages, line);
+      assert.equal(p.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+      worldTicks(p, 6);
+      assert.deepEqual(at(p), [RING.x, RING.y + 1, 0]);
+    }
   });
   await t.test('sequence state belongs to each player and logout clears an incomplete route', t => {
     const a = actor(t).p, b = actor(t).p;

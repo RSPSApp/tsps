@@ -96,7 +96,10 @@ let core = null;
 let pluginApi;
 /** Players whose dials or warning close because they are going: busy stays set (as captured). */
 const going = new WeakSet();
-/** The ring each player configured, which Confirm steps onto; kept only while the dials are open. */
+/**
+ * The ring each player configured, as { tile, at, privateArea }: its tile, which Confirm steps onto, and where the
+ * player stood. Kept only while the dials are open.
+ */
 const configuredRing = new WeakMap();
 /** code -> { code, destination, destinationId, index, logText, logComponent, starComponent } */
 let rings = new Map();
@@ -225,13 +228,14 @@ function resolveRing(player, ring, origin) {
   return request.destination ? { ...ring, destination: request.destination } : null;
 }
 
+/** Permission comes before the staff: rsprox.com 328523c1 at 23280 and 8c1771c6 at 6663 (rev 243), players with neither. */
 function canUse(player) {
-  if (!wieldsFairyMagic(player)) {
-    player.sendMessage("The fairy ring only works for those who wield fairy magic.");
-    return false;
-  }
   if (!questAllows(player)) {
     player.sendMessage("You don't have permission to use that fairy ring.");
+    return false;
+  }
+  if (!wieldsFairyMagic(player)) {
+    player.sendMessage("The fairy ring only works for those who wield fairy magic.");
     return false;
   }
   return true;
@@ -351,6 +355,18 @@ function sameTile(left, right) {
 }
 
 /**
+ * Whether the player is still at the ring they configured: moving them (moveTo) doesn't close the dials or AJQ's
+ * warning. A house's ring covers 2x2 tiles, so the tile they opened the dials from counts as well as those beside
+ * `tile`. The relic's dials have no ring.
+ */
+function stillAtRing(player, configured) {
+  if (!configured?.tile) return true;
+  if ((player.getPrivateArea?.() ?? null) !== configured.privateArea) return false;
+  const here = locationSnapshot(player);
+  return sameTile(here, configured.at) || configured.tile.getDistance(here) <= 1;
+}
+
+/**
  * The fairy teleport holds the player on the ring: walk clicks do nothing until the busy varbit clears. The hold is
  * taken only when nothing else holds the player, and given back only while it is still the fairy teleport's own.
  */
@@ -399,7 +415,9 @@ function openDial({ player, location, relic = null }) {
   if (!player || (!relic && !canUse(player))) return;
   if (relic) relicDials.set(player, relic);
   else relicDials.delete(player);
-  configuredRing.set(player, ringTile(location));
+  configuredRing.set(player, {
+    tile: ringTile(location), at: locationSnapshot(player), privateArea: player.getPrivateArea?.() ?? null,
+  });
   setDials(player, "");
   sendTravelLog(player);
   openDialInterfaces(player);
@@ -627,13 +645,50 @@ function hasLightSource(player) {
   return cape.result === true || [...player.getInventory().getItems(), ...player.getEquipment().getItems()].some(lit);
 }
 
+/** A relic given up since (relics reset, a re-pick) grants nothing: the ring's own rules apply. */
+function heldRelic(granted) {
+  return granted && granted.active?.() !== false ? granted : null;
+}
+
+/** The checks on a trip once the dials (or AJQ's warning) are closed; a refusal answers the player and clears busy. */
+function tripAllowed(player, ring, from, relic) {
+  const sender = player.getPacketSender();
+  const locked = codeLockRefusal(player, ring.code);
+  if (locked) {
+    if (!refuseLockedCode(player, ring, from, true, locked)) sender.sendVarbit(BUSY_VARBIT, 0);
+    return false;
+  }
+  const refused = relic?.refuse?.(ring.destination) ?? null;
+  if (refused) player.sendMessage(refused);
+  if (refused || !core.TeleportHandler.checkReqs(player, ring.destination, relic?.wildernessLevel ?? 20)) {
+    sender.sendVarbit(BUSY_VARBIT, 0);
+    return false;
+  }
+  return true;
+}
+
+/** AJQ's warning answered Yes: the player may have moved, or stopped qualifying, while it was open. */
+function proceedIntoDark(player, ring, configured, granted) {
+  const relic = heldRelic(granted);
+  if (!stillAtRing(player, configured) || (!relic && !canUse(player))) {
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    return;
+  }
+  const from = configured?.tile;
+  if (tripAllowed(player, ring, from, relic)) fairyTeleport(player, ring, from, true);
+}
+
 function confirmDial(player) {
   // Closing the dials, below, forgets the ring.
-  const from = configuredRing.get(player);
+  const configured = configuredRing.get(player);
+  if (!stillAtRing(player, configured)) {
+    closeDials(player);
+    return;
+  }
+  const from = configured?.tile;
   const granted = relicDials.get(player) ?? null;
   relicDials.delete(player);
-  // A relic given up since (relics reset, a re-pick) grants nothing: the ring's own rules apply.
-  const relic = granted && granted.active?.() !== false ? granted : null;
+  const relic = heldRelic(granted);
   if (!relic && !canUse(player)) return;
   const ring = resolveRing(player, rings.get(codeFromDials(player)), from);
   if (!ring?.destination) {
@@ -654,22 +709,8 @@ function confirmDial(player) {
   }
   // The open dials count as busy for the teleport checks, so they close first.
   closeDials(player, true);
+  if (!tripAllowed(player, ring, from, relic)) return;
   const sender = player.getPacketSender();
-  const locked = codeLockRefusal(player, ring.code);
-  if (locked) {
-    if (!refuseLockedCode(player, ring, from, true, locked)) sender.sendVarbit(BUSY_VARBIT, 0);
-    return;
-  }
-  const refused = relic?.refuse?.(ring.destination) ?? null;
-  if (refused) {
-    player.sendMessage(refused);
-    sender.sendVarbit(BUSY_VARBIT, 0);
-    return;
-  }
-  if (!core.TeleportHandler.checkReqs(player, ring.destination, relic?.wildernessLevel ?? 20)) {
-    sender.sendVarbit(BUSY_VARBIT, 0);
-    return;
-  }
   relic?.chosen?.(ring);
   sendLastDestination(player, ring);
   player.setAttribute(LAST_CODE_ATTRIBUTE, ring.code);
@@ -678,7 +719,7 @@ function confirmDial(player) {
     const warning = {
       player,
       warning: DARK_WARNING,
-      proceed: () => fairyTeleport(player, ring, from, true),
+      proceed: () => proceedIntoDark(player, ring, configured, granted),
       stayOut: () => sender.sendVarbit(BUSY_VARBIT, 0),
     };
     pluginApi.emitCustomEvent("warning-screen:show", warning);

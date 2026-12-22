@@ -70,10 +70,11 @@ function arenaClass() {
 
     /** Every way out gives the player's things back: `end` moves them itself, and anything else lands here. */
     postLeave(mobile, logout) {
+      const left = mobile === this.player ? onTheGround(this.player, this) : [];
       super.postLeave(mobile, logout);
       if (mobile !== this.player) return;
       if (logout) this.player.setLocation(exitTile());
-      finish(this.player);
+      finish(this.player, left);
     }
   };
   return ArenaClass;
@@ -196,15 +197,22 @@ function clearCombat(player) {
   player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
 }
 
+/** What the player has lying in this copy of the arena, whose ground goes with it as they leave. */
+function onTheGround(player, area) {
+  return Common.core.ItemOnGroundManager.ownedBy(player.getUsername())
+    .filter((ground) => ground.getPrivateArea() === area)
+    .map((ground) => ground.getItem());
+}
+
 /**
- * What came into the emptied inventory from outside is the player's own, so it leaves with them. What the challenge
- * itself hands out (`session.handsOut`, item ids) does not.
+ * What came into the emptied inventory from outside is the player's own, so it leaves with them, also from the arena's
+ * ground (`left`). What the challenge itself hands out (`session.handsOut`, item ids) does not.
  */
-function gainedItems(player, handsOut) {
+function gainedItems(player, handsOut, left) {
   // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
   const inWindows = [];
   Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
-  return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...besideInventory(player)]
+  return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...besideInventory(player), ...left]
     .filter((item) => item?.getId() > 0 && item.getAmount() > 0 && !handsOut?.has(item.getId()))
     .map((item) => item.clone());
 }
@@ -223,8 +231,8 @@ function takeBack(player, handsOut) {
   Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard });
 }
 
-/** Undoes everything a challenge changed, once, wherever the player now is. */
-function finish(player) {
+/** Undoes everything a challenge changed, once, wherever the player now is. `left`: what they had on the arena's ground. */
+function finish(player, left) {
   const session = sessions.get(player);
   if (!session || session.over) return;
   session.over = true;
@@ -234,7 +242,7 @@ function finish(player) {
   clearCombat(player);
   takeBack(player, session.handsOut);
   closeWindows(player);
-  const gained = gainedItems(player);
+  const gained = gainedItems(player, session.handsOut, left);
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
@@ -263,10 +271,15 @@ function noShops(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
 
+/** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
+function noAlchemy(policy) {
+  if (sessionOf(policy.player)) policy.allowed = false;
+}
+
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
   const session = sessionOf(player);
-  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut) });
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area)) });
 }
 
 function attachSession(api) {
@@ -274,6 +287,7 @@ function attachSession(api) {
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
   api.onCanShop(noShops);
+  api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
 }

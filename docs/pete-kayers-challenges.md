@@ -27,8 +27,9 @@ prayer levels and shows the scoreboard (972) from it.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
-arena leaves with them; what a challenge hands out does not, not even from an open Guide prices window. The Grand
-Exchange, shops, presets and `::rares` stay shut in a challenge (live has none of them inside).
+arena leaves with them, also from its ground; what a challenge hands out does not, not even from an open Guide
+prices window. The Grand Exchange, shops, presets and `::rares` stay shut in a challenge (live has none of them
+inside), and nothing in one can be alched.
 
 A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
 the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the

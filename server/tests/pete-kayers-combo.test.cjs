@@ -355,6 +355,53 @@ for (const [way, leave] of [["Quick-exit", (f) => Session.end(f.p)], ["a logout"
   });
 }
 
+test("the player's own item that falls on the arena's ground is saved and leaves with them", async (t) => {
+  const { ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+  const f = await kitInWindow(t);
+  const lying = () => ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((ground) => ground.getItem().getId() === Ids.COAL).length;
+  f.sender.sendInterfaceRemoval();
+  assert.equal(lying(), 1, "closing the window with a full inventory");
+  const g = actor(t);
+  PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+  assert.deepEqual(held(g), [Ids.COAL]);
+  assert.equal(lying(), 1, "the save left it there");
+  Session.end(f.p);
+  assert.deepEqual(held(f), [Ids.COAL]);
+  assert.equal(ItemOnGroundManager.ownedBy(f.p.getUsername()).length, 0);
+});
+
+test("what the player dropped outside stays there, once", (t) => {
+  const { Item, ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+  const f = actor(t);
+  const ground = ItemOnGroundManager.registerLocation(f.p, new Item(Ids.COAL, 1), f.p.getLocation().clone());
+  t.after(() => ItemOnGroundManager.deregister(ground));
+  const lying = () => ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((item) => item.getItem().getId() === Ids.COAL).length;
+  assert.equal(lying(), 1);
+  begin(f);
+  const g = actor(t);
+  PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+  assert.equal(count(g, Ids.COAL), 0, "not in a save");
+  Session.end(f.p);
+  assert.equal(count(f, Ids.COAL), 0, "nor in the inventory");
+  assert.equal(lying(), 1);
+});
+
+test("the kit can't be turned into coins", async (t) => {
+  const { Item, ItemIdentifiers: Ids } = core;
+  const f = actor(t);
+  begin(f);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, true);
+  f.inv.setItem(CRATE_SLOT, new Item(Ids.NATURE_RUNE, 5));
+  f.inv.setItem(CRATE_SLOT - 1, new Item(Ids.FIRE_RUNE, 25));
+  const spell = D().getSpellByName("High Level Alchemy");
+  const brew = itemAt(f, BREW);
+  await f.c.dispatch([{ type: "widget_target", sourceWidgetId: spell.widgetId, sourceItemId: spell.itemId, sourceSlot: -1, targetItemId: brew, targetSlot: BREW, targetWidgetId: INVENTORY << 16 }]);
+  f.c.processTurnPackets();
+  assert.equal(itemAt(f, BREW), brew);
+  assert.equal(count(f, Ids.COINS), 0);
+  assert.equal(f.inv.getAmount(Ids.NATURE_RUNE), 5);
+});
+
 test("brews poured together are still the kit's: the crate takes their place and none leaves", async (t) => {
   const f = actor(t);
   begin(f);

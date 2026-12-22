@@ -36,13 +36,10 @@ function toLocation(rawLocation, fallbackLocation) {
   return fallbackLocation ?? null;
 }
 
-let ItemOnGroundManager;
-
 module.exports = {
   name: "Emblems",
   description: "Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept.",
   register(api) {
-    ItemOnGroundManager = api.getItemOnGroundManager();
     api.onShouldKeepItemOnDeath((event) => {
       const itemId = event.item?.getId?.();
       if (!isEmblemItemId(itemId)) {
@@ -77,11 +74,7 @@ module.exports = {
         return;
       }
 
-      ItemOnGroundManager.registerNonGlobals(
-        PlayerDeathTask.lootOwner(event.player, event.killer),
-        new Item(downgradedEmblemId),
-        dropLocation
-      );
+      PlayerDeathTask.dropLoot({ ...event, location: dropLocation }, new Item(downgradedEmblemId), { goesGlobal: false });
 
       const droppedName =
         ItemDefinition.forId(downgradedEmblemId)?.getName?.() ?? "Mysterious emblem";

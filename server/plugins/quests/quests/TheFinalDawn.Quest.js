@@ -1718,6 +1718,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
       event.handled = true;
       if (quest.getStage(player) !== STAGE_PURSE_SAND || held(player, BRANCH_ITEM)) return;
+      if (player.getInventory().getFreeSlots() < 1) {
+        player.sendMessage("You go to cut a dead branch from the plant, but realise you don't have room to hold it.");
+        return;
+      }
       player.getInventory().adds(BRANCH_ITEM, 1);
       setStage(player, STAGE_TRAP);
       player.sendMessage("You cut a dead branch from the plant.");

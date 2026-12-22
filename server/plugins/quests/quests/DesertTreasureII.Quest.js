@@ -5529,6 +5529,10 @@ module.exports = function registerDesertTreasureII(api) {
         if (visibleId === SUCELLUS_MEDALLION_CHEST && sucellusTile.x === 3021 && sucellusTile.y === 6420) {
           if (!p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED) || has(p, I.SUCELLUS_MEDALLION) || chapterFound(p, "sucellus")) return false;
           event.handled = true;
+          if (p.getInventory().getFreeSlots() < 1) {
+            p.sendMessage("You need an empty inventory slot to take the medallion.");
+            return true;
+          }
           ghorrock.sound(p, 52, 10);
           p.getInventory().adds(I.SUCELLUS_MEDALLION, 1);
           markMedallionFound(p, "sucellus");
@@ -6821,7 +6825,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     owned[key] = null;
     if (!inChapter(killer, key)) return;
-    if (!has(killer, chapterMedallion(key))) killer.getInventory().adds(chapterMedallion(key), 1);
+    if (!has(killer, chapterMedallion(key))) killer.getInventory().forceAdd(killer, new Item(chapterMedallion(key), 1));
     markMedallionFound(killer, key);
     killer.sendMessage("The medallion has fallen. Take it back to the Ancient Vault and place it on its statue.");
   }

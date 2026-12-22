@@ -3948,7 +3948,7 @@
       }
     },
     "Minigames/Castle Wars": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Castle_Wars",
         "revid": 15423477,
@@ -3956,13 +3956,13 @@
         "latestChangeDate": "2026-03-25"
       },
       "publicArchive": {
-        "query": "text:Castle Wars",
-        "totalHits": 344,
-        "qualifyingHits": 114,
-        "newestQualifyingId": "4288",
-        "newestQualifyingDate": "2026-06-30",
-        "newestQualifyingRevision": 239,
-        "newestQualifyingWorldActivity": "-"
+        "query": "interface:131 OR interface:58 OR interface:59 OR varp:380 OR varbit:143 OR varbit:153 OR obj:4049 OR npc:15582",
+        "totalHits": 0,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Minigames/Clan Wars": {

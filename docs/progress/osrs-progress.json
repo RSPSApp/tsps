@@ -37725,28 +37725,102 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Castle Wars"
+              "interface:131",
+              "interface:58",
+              "interface:59",
+              "varp:380",
+              "varbit:143",
+              "varbit:153",
+              "obj:4049",
+              "npc:15582"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "fb405bc61cb8e64aba39cee6d9b50b6eb1297e18",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Castle Wars core flows, refusal/failure states, and logout/recovery edge cases."
+                "In the lobby, talk to Lanthus, open the ticket shop and read both scoreboards.",
+                "Join by each team portal and by the Guthix portal, once with no match running and once while one is running; stay in the waiting room until the match starts, and leave once by the exit portal.",
+                "Play a match through to its end: take a standard, get killed carrying it, return your own standard, score, and stay for the closing message, the jingle and the tickets.",
+                "During a match use every supply table, a bandage on yourself and on a team mate, a barricade (set up, burn, put out, blow up), the catapult, the rope, the large and side doors, and mine a tunnel rockfall.",
+                "Leave one match early, and log out and back in during another, once while carrying a standard."
               ]
             },
             "aspects": [
               {
                 "id": "complete-lobby-entry-and-team-assignment",
                 "name": "Complete lobby, entry and team assignment",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "3233",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-06",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Entry refusals through the Grand Exchange recruiter: capes at t80 and t124, non-combat items at t104, each with the message box. Same as ours."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "428",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-07",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ferox Enclave portal into the lobby, warning to arrival, t862-877; blighted supplies stay allowed in the lobby, t877-1194."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "3238",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-06",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Blighted supplies become allowed on arriving in the lobby at t6085 and not allowed on teleporting out at t6090."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "rsprox.com:a762684d7a464ccd9520bd511f0e2927",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ferox Enclave portal: warning, question, arrival on a varying lobby tile with sound 200, t294-301 and t3399-3405."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a762684d7a464ccd9520bd511f0e2927/?from=294&to=302"
+                  },
+                  {
+                    "id": "rsprox.com:1c2f1fe142bd49ffa18ac4313701507b",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-15",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ferox Enclave portal twice, landing on two different lobby tiles, t3179-3184 and t4119-4125."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1c2f1fe142bd49ffa18ac4313701507b/?from=3179&to=3185"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Differs on main, fixed on branch fix/castle-wars-rsprox-parity: the Ferox portal text, timing, sound and landing tile, and blighted supplies in the lobby.",
+                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
+                  "The lobby double doors stand open in every recorded visit; whether they can be closed is not shown."
                 ]
               },
               {
@@ -37757,7 +37831,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Match start, both status overlays, death and respawn, the end, tickets, early leave and logout recovery."
                 ]
               },
               {
@@ -37768,7 +37842,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Taking, dropping, returning and scoring a standard, and what each team sees and hears."
                 ]
               },
               {
@@ -37779,7 +37853,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Barricades, catapult, doors, rockfalls, ropes, supply tables, bandages and explosive potions. Door damage, lock odds, catapult mapping, burn time and several messages come from another server, not from live."
                 ]
               }
             ]

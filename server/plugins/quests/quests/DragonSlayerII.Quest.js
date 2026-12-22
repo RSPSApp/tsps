@@ -609,11 +609,21 @@ module.exports = function registerDragonSlayerII(api) {
     if (npcId !== N.ALEC_KINCADE || !["5wzysS", "7iH3Yl"].includes(stepId)) return null;
     return startRequirements(player).met === (stepId === "7iH3Yl");
   }
+  const ALEC_OFFER = "starting-out-talking-to-alec-kincade";
+  /** "Yes." to Alec's challenge starts the quest. The requirements are asked again: they can lapse while he talks. */
+  function acceptQuest(event) {
+    const { player: p, npcId, option, playing } = event;
+    if (npcId !== N.ALEC_KINCADE || option !== "Yes." || playing?.page !== PAGE || playing.variant !== ALEC_OFFER || stage(p) !== 0) return;
+    const check = startRequirements(p);
+    if (check.met) return advance(p, S.START);
+    p.sendMessage(check.message);
+    event.end = true;
+  }
   function talkAlec({ player: p, npcId }) {
     if (stage(p) === 0) {
       const check = startRequirements(p);
       if (!check.met) return p.sendMessage(check.message);
-      talk(p, npcId, "starting-out-talking-to-alec-kincade"); advance(p, S.START);
+      talk(p, npcId, ALEC_OFFER);
     }
     else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up");
     else if (stage(p) < S.COMPLETE) talk(p, npcId, "starting-out-talking-to-alec-kincade-talking-to-alec-again");
@@ -2912,6 +2922,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcDialogueCondition(answerDreamDialogueCondition);
   api.onCustomEvent("npc-dialogue:line", handleDreamDialogueLine);
   api.onNpcDialogueCondition(answerAlecStartRequirements);
+  api.onCustomEvent("npc-dialogue:choice", acceptQuest);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
   onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept

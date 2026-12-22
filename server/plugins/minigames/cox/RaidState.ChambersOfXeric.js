@@ -151,11 +151,19 @@ class Room {
    * A resistance (a fraction of the damage, or a weakness above 1) one of the room's NPCs has to a
    * hit, applied to each rolled hitsplat before it is capped at the NPC's hitpoints, as OSRS does.
    * Applied at the impact instead, a third of a hit capped at 2 hitpoints is 0 and the NPC can't
-   * die. Return 1 where nothing applies; immunities (0) stay with modifyHit, decided as the hit lands.
+   * die. Return 1 where nothing applies; an immunity is `immune`'s.
    * A hit it changed has `rolledResistance` set, so modifyHit leaves its damage alone.
    */
   resistance() {
     return 1;
+  }
+
+  /**
+   * Whether a hit now being rolled at one of the room's bosses does nothing (onNpcImmune): it pays no
+   * damage XP and no points, and modifyHit finds what it would have done in `hit.getBlockedDamage()`.
+   */
+  immune() {
+    return false;
   }
 
   /** The room's raiders: players standing in it. */

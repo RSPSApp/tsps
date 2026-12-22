@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 const deps = () => ({
   setup: (a) => log.push(["setup", a.username, JSON.stringify(a.setup)]), removeBot: () => {}, unplay: () => {},
-  restore: (name) => log.push(["restore", name]), restoreWait: (name, waiting) => log.push(["wait", name, waiting]),
+  restore: (name) => log.push(["restore", name]),
 });
 /** A world for the keeper: handles are the players themselves; `quiet` is what the killer's combat says. */
 function world(players) {
@@ -51,7 +51,7 @@ test("a kill restores the bot after 50 quiet ticks, once; an attack on it restar
   const { S, handlers } = world();
   Plans.startKeeper(S, deps());
   handlers["player:defeated"]({ killer: bot, victim });
-  assert.deepEqual(log, [["wait", "Bot1", true]]);
+  assert.deepEqual(log, []);
   cycle = 1049; Plans.runKills(S, deps());
   assert.deepEqual(log.filter((e) => e[0] === "restore"), []);
   handlers["combat:hit-prepare"]({ target: bot });
@@ -60,12 +60,11 @@ test("a kill restores the bot after 50 quiet ticks, once; an attack on it restar
   assert.deepEqual(log.filter((e) => e[0] === "restore"), [], "the attack at tick 49 moved the restore to tick 99");
   cycle = 1099; Plans.runKills(S, deps());
   assert.deepEqual(log.filter((e) => e[0] === "restore"), [["restore", "Bot1"]]);
-  assert.deepEqual(log.at(-1), ["wait", "Bot1", false]);
   cycle = 1200; Plans.runKills(S, deps());
   assert.equal(log.filter((e) => e[0] === "restore").length, 1, "once per kill");
 });
 
-test("a restock that throws still releases the wait, once, and the kill is not retried", () => {
+test("a restock that throws is not retried", () => {
   start({ onKill: [{ restock: { items: [["Shark", 5]] } }], rows: [{ script: "fighter", count: 1 }] });
   const bot = player("Bot1"), victim = player("Victim");
   const { S, handlers } = world();
@@ -74,9 +73,9 @@ test("a restock that throws still releases the wait, once, and the kill is not r
   handlers["player:defeated"]({ killer: bot, victim });
   log.length = 0;
   cycle = 1050; Plans.runKills(S, failing);
-  assert.deepEqual(log, [["wait", "Bot1", false]], "released although the restock threw");
+  assert.deepEqual(log, []);
   cycle = 1200; Plans.runKills(S, failing);
-  assert.equal(log.length, 1, "the kill is gone: no second attempt, no second release");
+  assert.equal(log.length, 0, "the kill is gone: no second attempt");
 });
 
 test("it waits while the bot fights, is dying or has been hit lately", () => {
@@ -132,9 +131,9 @@ test("onKill is checked: restore and restock only", () => {
   assert.equal(Plans.normalizeOnKill(undefined, "x"), undefined);
 });
 
-test("the shipped PvP default plan carries the refill: every pvp_fighter is restored after a kill; a death changes nothing", () => {
+test("the shipped PvP default plan carries the refill: every pvp_fighter is restored after a kill; a death restores and returns it", () => {
   const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8"));
   assert.deepEqual(shipped.onKill, ["restore"]);
-  assert.equal(shipped.onDeath, undefined, "a death left a fighter as it was: no regear unless a plan asks (the PvP goldens)");
+  assert.deepEqual(shipped.onDeath, ["restore", "return"], "the plan re-gears a fighter after a death");
   assert.deepEqual(Plans.normalizeOnKill(shipped.onKill, "default"), ["restore"]);
 });

@@ -10,8 +10,12 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
  * - Above level 20, a lockable item is lost unless locked; a locked one becomes mangled.
  *   Items Perdu can't lock break as below level 20.
  * - The killer gets the repair cost in coins, or 500,000 for a mangled item.
+ * - A death to no player keeps a locked item beyond the kept count, at any Wilderness level ((l): "will stay with the
+ *   player, in unbroken and unmangled form"; recorded: a locked infernal max cape outside the three kept items is marked kept
+ *   in 234/00780 and 237/04030, where unlocked breakables are marked for the grave). A worn one stays worn (236/911325 tick 4332: the locked
+ *   infernal cape's slot is the one the death does not clear).
  *
- * Protected items never break. Before one breaks, `broken-items:pvp-death` { player, killer, item, location, shouldDropItems }
+ * Protected items never break, nor does anything in a death that keeps everything (an owner's or a developer's). Before one breaks, `broken-items:pvp-death` { player, killer, item, location, area, shouldDropItems }
  * is emitted with the item still in its original form.
  */
 const Common = require("./Common.BrokenItems");
@@ -29,10 +33,9 @@ function wildernessLevel(player) {
 
 function dropCoins(event, amount) {
   if (amount <= 0 || !event.location) return;
-  const { Item, ItemIdentifiers, ItemOnGroundManager } = Common.getCore();
+  const { Item, ItemIdentifiers } = Common.getCore();
   if (!PlayerDeathTask.allowsLoot(event.player, event.killer, ItemIdentifiers.COINS)) return;
-  const owner = PlayerDeathTask.lootOwner(event.player, event.killer);
-  ItemOnGroundManager.registerLocation(owner, new Item(ItemIdentifiers.COINS, amount), event.location);
+  PlayerDeathTask.dropLoot(event, new Item(ItemIdentifiers.COINS, amount));
 }
 
 /** { entry, form } for an item a PvP death breaks (or loses, or mangles), or null. */
@@ -48,12 +51,12 @@ function breakable(item) {
 
 function breakOnPvpDeath(event) {
   const { player, killer, item } = event;
-  if (event.kept || !isPvpDeath(player, killer)) return;
+  if (event.kept || event.shouldDropItems === false || !isPvpDeath(player, killer)) return;
   const found = breakable(item);
   if (!found) return;
   const { entry, form } = found;
   // Before the item changes: content that keeps state with it (Dizana's max cape's stored ammo) sees what it was.
-  Common.getApi().emitCustomEvent("broken-items:pvp-death", { player, killer, item, location: event.location, shouldDropItems: event.shouldDropItems });
+  Common.getApi().emitCustomEvent("broken-items:pvp-death", { player, killer, item, location: event.location, area: event.area, shouldDropItems: event.shouldDropItems });
   const deep = entry.lockable && wildernessLevel(player) > DEEP_WILDERNESS_LEVEL;
   if (deep && form.kind === "locked" && form.mangledId != null) {
     item.setId(form.mangledId);
@@ -96,7 +99,24 @@ function answerRepairCost(query) {
   query.cost = Common.repairCost(found.entry);
 }
 
+const isLocked = (item) => Common.lookup(item.getId())?.form.kind === "locked";
+
+/** `player-death:stays-worn`: a worn locked item such a death keeps is still worn after it. */
+function stayWorn(query) {
+  if (query.killer === null && isLocked(query.item)) query.stays = true;
+}
+
+/** A locked item stays with its owner in a death to no player. An Ultimate Ironman keeps nothing. */
+function keepLocked(event) {
+  if (event.killer !== null || !isLocked(event.item)) return;
+  const query = { player: event.player, mode: null };
+  Common.getApi().emitCustomEvent("ironman:mode", query);
+  if (query.mode !== "ultimate") event.keep = true;
+}
+
 function attach(api) {
+  api.onShouldKeepItemOnDeath(keepLocked);
+  api.onCustomEvent("player-death:stays-worn", stayWorn);
   api.onPlayerDeathItemDrop(breakOnPvpDeath);
   api.onCustomEvent("broken-items:death-cost", answerDeathCost);
   api.onCustomEvent("broken-items:repair-cost", answerRepairCost);

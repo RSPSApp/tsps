@@ -126,6 +126,15 @@ function trackDamage(event) {
   room.recordDamage(player, dealt);
 }
 
+/** A room can refuse an attack on one of its NPCs, with a line for the attacker (Verzik while immune). */
+function roomRefusesAttack(event) {
+  if (!event.attacker?.isPlayer?.()) return;
+  const message = event.target?.__tobRoom?.refusesAttack?.(event.target);
+  if (!message) return;
+  event.allow = false;
+  event.message = message;
+}
+
 /** A room can change hits on its NPCs as they land (Bloat halves them while it walks). */
 function roomModifiesHit(event) {
   event.npc?.__tobRoom?.modifyHit?.(event.npc, event.hit);
@@ -220,6 +229,7 @@ module.exports = function registerTheatreRaid(api) {
   api.onPlayerDeath(dieInTheatre);
   api.onPlayerLogin(returnAfterLogout);
   api.onPlayerDealtDamage(trackDamage);
+  api.onCanAttack(roomRefusesAttack);
   api.onNpcHitModify(roomModifiesHit);
   api.onCombatHitDamage(roomResistsRolledHit);
   api.onNpcBeforeDeath(roomHoldsOn);

@@ -874,6 +874,8 @@ export class LunarSpells {
         if (NPC_CONTACT_PENDING.has(player) || !spell.castable(player)) return true;
         NPC_CONTACT_PENDING.add(player);
         spell.playCast(player);
+        // `magic:npc-contact-cast` { player }: a cosmetic override may replace the cast's look.
+        PluginManager.emitCustomEvent("magic:npc-contact-cast", { player });
         // Closing the modal held since the click is fine; any modal opened after it (another one, the same one
         // mounted again, or one opened and closed between ticks) owns the screen instead.
         const opens = player.getInterfaceOpens();

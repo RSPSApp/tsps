@@ -569,7 +569,23 @@ class VerzikRoom extends Raid.Room {
     if (inArena(to) && Shared.floorFree(this.area, to)) player.moveTo(Shared.loc(to));
   }
 
-  /** Phase 1's caps; hits while she's immune; heals during the Matomenos' call. */
+  /**
+   * On her way to the middle for the webs and while she charges the green blast she can't be attacked: the attack is
+   * refused with this line (rsprox 553, 1764, 1779, 1833, 1837 and 3299), and nothing else hurts her
+   * (NPC.setTakesNoDamage). A shot already on its way lands in full (3299 ticks 2262 -> 2264, 6400 -> 6403 and
+   * 10356 -> 10358).
+   */
+  setImmune(immune) {
+    this.immune = immune;
+    this.verzik?.setTakesNoDamage?.(immune);
+  }
+
+  /** The line that answers an attack on one of the room's NPCs that can't be attacked now, or null. */
+  refusesAttack(target) {
+    return this.phase === 3 && this.immune && target === this.verzik ? "Verzik Vitur is currently immune!" : null;
+  }
+
+  /** Phase 1's caps; heals during the Matomenos' call. */
   modifyHit(npc, hit) {
     if (npc === this.verzik) {
       this.modifyVerzikHit(hit);
@@ -601,10 +617,6 @@ class VerzikRoom extends Raid.Room {
     } else if (this.phase === 3) {
       if (attacker?.isPlayer?.() && styleOf(hit) === "melee") {
         this.raid.failTask("Harder Mode III", `${Shared.displayName(attacker)} attacked Verzik Vitur with a melee weapon.`);
-      }
-      if (this.immune) {
-        for (const part of parts) part.setDamage(0);
-        attacker?.sendMessage?.("Verzik Vitur is currently immune!");
       }
     }
     hit.updateTotalDamage?.();
@@ -1099,7 +1111,7 @@ class VerzikRoom extends Raid.Room {
         this.nextAttack = P3.firstAttack;
         this.busyUntil = 0;
         this.awayFor = 0;
-        this.immune = false;
+        this.setImmune(false);
         this.enraged = false;
         this.lastStood = false;
         this.webWalk = null;
@@ -1215,7 +1227,7 @@ class VerzikRoom extends Raid.Room {
 
   /** To the middle, immune on the way; then players beside her thrown back, and webs spun at the team. */
   special_webs() {
-    this.immune = true;
+    this.setImmune(true);
     this.webWalk = { started: this.ticks };
     Shared.walkStraight(this.verzik, WEB_CENTRE);
   }
@@ -1226,7 +1238,7 @@ class VerzikRoom extends Raid.Room {
     if (!there && this.ticks - this.webWalk.started < WEBS.walkAtMost) return;
     if (!there) npc.moveTo(Shared.loc(WEB_CENTRE));
     this.webWalk = null;
-    this.immune = false;
+    this.setImmune(false);
     this.spinWebs();
   }
 
@@ -1345,7 +1357,7 @@ class VerzikRoom extends Raid.Room {
     const strikes = DOTS.strikes[mode];
     this.busyUntil = this.ticks + DOTS.next[mode];
     this.nextAttack = this.busyUntil;
-    this.immune = true;
+    this.setImmune(true);
     npc.getMovementQueue().reset();
     this.animate(ANIMATION.P3_DOTS);
     const fighters = this.fighters();
@@ -1367,7 +1379,7 @@ class VerzikRoom extends Raid.Room {
         if (this.phase !== 3 || this.transition) return;
         this.strikeSpots(spots, window);
         if (strike !== lastStrike) return;
-        this.immune = false;
+        this.setImmune(false);
         this.dotsWindow = null;
         if (window.enraged && !window.hurt && this.fighters().length >= 2) this.raid.completeTask("Team Work Makes the Dream Work");
       });
@@ -1500,7 +1512,7 @@ class VerzikRoom extends Raid.Room {
   die() {
     const npc = this.verzik;
     this.transition = true;
-    this.immune = false;
+    this.setImmune(false);
     this.webWalk = null;
     npc.getMovementQueue().reset();
     npc.getMovementQueue().setBlockMovement(true);

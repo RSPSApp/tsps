@@ -53,7 +53,7 @@ test("Varrock to Lumbridge with no runes: Lumbridge Home Teleport, cast and land
 test("every imported teleport is a spell the SDK can click: its name resolves in the cache (no spell options, no name on two books)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { CacheDefinitions } = bot.core;
-  const names = [...new Set(require("../plugins/player-sdk/Travel.PlayerSdk").teleports().map((teleport) => teleport.name))];
+  const names = [...new Set(require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk").teleports().map((teleport) => teleport.name))];
   assert.ok(names.length > 40);
   assert.deepEqual(names.filter((name) => !(CacheDefinitions.getSpellByName(name) ?? CacheDefinitions.getSpellByLooseName(name))), []);
 });
@@ -71,10 +71,12 @@ test("a teleport whose spell cannot be clicked is avoided and the route replanne
   assert.ok(result.legs.some((leg) => leg.teleport === "Varrock Teleport" && leg.landed), "then the real spell");
 });
 
-test("a no-route with teleports is this player's alone: one without runes does not hide Trollheim Teleport from one with them", async (t) => {
+test("an answer with teleports is this player's alone: one without runes, with no way it can take, does not hide Trollheim Teleport from one with them", async (t) => {
+  // Without runes the answer is no-route or, when the search gets far enough to see the way on foot past requirements (a canoe, Agility,
+  // climbing boots), needs-requirements (review #9192). Either way it is remembered for this player only.
   const a = await scenario(t, { at: [3222, 3218, 0] });
   const first = await a.run(async (sdk) => sdk.client.queries.planTravel(2891, 3679, 0, { teleports: true }), { maxTicks: 10 });
-  assert.equal(first.result.result, "no-route");
+  assert.ok(["no-route", "needs-requirements"].includes(first.result.result), JSON.stringify(first.result).slice(0, 200));
   const b = await scenario(t, { at: [3222, 3218, 0], skills: { magic: 61 }, inventory: [["Fire rune", 2], ["Law rune", 2]], quests: { "Eadgar's Ruse": "complete" } });
   const second = await b.run(async (sdk) => sdk.client.queries.planTravel(2891, 3679, 0, { teleports: true }), { maxTicks: 10 });
   assert.equal(second.result.result, "planned");

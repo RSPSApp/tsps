@@ -206480,7 +206480,7 @@
                 "npc": "Eventually I got myself to the shore. The sun was rising, and I found Suro there. On the shore, where the water had dumped his... body."
               },
               {
-                "npc": "sob*",
+                "npc": "*sob*",
                 "styled": "<col=0000ff>*sob*</col>"
               },
               {
@@ -329246,7 +329246,7 @@
     "variants": {
       "standard-dialogue": [
         {
-          "npc": "cough* whatcha want? hack*",
+          "npc": "*cough* whatcha want? *hack*",
           "styled": "<col=0000ff>*cough*</col> whatcha want? <col=0000ff>*hack*</col>"
         },
         {
@@ -329259,7 +329259,7 @@
                   "player": "What is this place?"
                 },
                 {
-                  "npc": "Smoke dungeon. wheeze* Got smoke devils in it. For killing. splutter*",
+                  "npc": "Smoke dungeon. *wheeze* Got smoke devils in it. For killing. *splutter*",
                   "styled": "Smoke dungeon. <col=0000ff>*wheeze*</col> Got smoke devils in it. For killing. <col=0000ff>*splutter*</col>"
                 },
                 {
@@ -329267,7 +329267,7 @@
                   "text": "If the player has not completed Monkey Madness II:",
                   "steps": [
                     {
-                      "npc": "My niece Nieve hack hack* is one of those Slayer Masters. You know, they tell people what to go kill. cough* I look after this cave for people on assignments like that.",
+                      "npc": "My niece Nieve *hack hack* is one of those Slayer Masters. You know, they tell people what to go kill. *cough* I look after this cave for people on assignments like that.",
                       "styled": "My niece Nieve <col=0000ff>*hack hack*</col> is one of those Slayer Masters. You know, they tell people what to go kill. <col=0000ff>*cough*</col> I look after this cave for people on assignments like that."
                     },
                     {
@@ -329283,7 +329283,7 @@
                   "text": "If the player has completed Monkey Madness II:",
                   "steps": [
                     {
-                      "npc": "My nephew Steve hack hack* is one of those Slayer Masters. You know, they tell people what to go kill. cough* I look after this cave for people on assignments like that.",
+                      "npc": "My nephew Steve *hack hack* is one of those Slayer Masters. You know, they tell people what to go kill. *cough* I look after this cave for people on assignments like that.",
                       "styled": "My nephew Steve <col=0000ff>*hack hack*</col> is one of those Slayer Masters. You know, they tell people what to go kill. <col=0000ff>*cough*</col> I look after this cave for people on assignments like that."
                     },
                     {
@@ -329303,11 +329303,11 @@
                   "player": "Are you alright?"
                 },
                 {
-                  "npc": "Of course I'm wheeze* alright. I'm fed up with you young folk asking cough cough* if I'm alright just because I like a bit of smoke splutter* in my tubes.",
+                  "npc": "Of course I'm *wheeze* alright. I'm fed up with you young folk asking *cough cough* if I'm alright just because I like a bit of smoke *splutter* in my tubes.",
                   "styled": "Of course I'm <col=0000ff>*wheeze*</col> alright. I'm fed up with you young folk asking <col=0000ff>*cough cough*</col> if I'm alright just because I like a bit of smoke <col=0000ff>*splutter*</col> in my tubes."
                 },
                 {
-                  "npc": "Don't you come lecturing me on cough* air quality, young man - I've breathed smoke all my life, man and boy and euuurgh* and there's no ghhuk* scientific evidence that it's harmful.",
+                  "npc": "Don't you come lecturing me on *cough* air quality, young man - I've breathed smoke all my life, man and boy and *euuurgh* and there's no *ghhuk* scientific evidence that it's harmful.",
                   "styled": "Don't you come lecturing me on <col=0000ff>*cough*</col> air quality, young man - I've breathed smoke all my life, man and boy and <col=0000ff>*euuurgh*</col> and there's no <col=0000ff>*ghhuk*</col> scientific evidence that it's harmful."
                 },
                 {
@@ -329322,7 +329322,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-8b988d1f8bfba91f"
+                              "branch": "jump-29bbbf74f4fb9a29"
                             }
                           ]
                         }
@@ -329337,7 +329337,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-6468cd16e6947539"
+                              "branch": "jump-49e50a9e9ed8d50e"
                             }
                           ]
                         }
@@ -329354,7 +329354,7 @@
                   "player": "I think I'll leave you alone."
                 },
                 {
-                  "npc": "cough cough cough ghhuk*",
+                  "npc": "*cough cough cough ghhuk*",
                   "styled": "<col=0000ff>*cough cough cough ghhuk*</col>"
                 }
               ]
@@ -329364,7 +329364,7 @@
       ],
       "when-attempting-to-enter-the-smoky-cave-without-protection": [
         {
-          "npc": "Hey, you don't cough* wanna go in there without cough* some kind of protection from the smoke. Your lungs aren't as tough as wheeze* mine.",
+          "npc": "Hey, you don't *cough* wanna go in there without *cough* some kind of protection from the smoke. Your lungs aren't as tough as *wheeze* mine.",
           "styled": "Hey, you don't <col=0000ff>*cough*</col> wanna go in there without <col=0000ff>*cough*</col> some kind of protection from the smoke. Your lungs aren't as tough as <col=0000ff>*wheeze*</col> mine."
         },
         {
@@ -329383,22 +329383,22 @@
       ],
       "when-attempting-to-kill-monsters-that-aren-t-part-of-a-player-s-slayer-task": [
         {
-          "npc": "cough* that isn't your assignment wheeze*",
+          "npc": "*cough* that isn't your assignment *wheeze*",
           "styled": "<col=0000ff>*cough*</col> that isn't your assignment <col=0000ff>*wheeze*</col>"
         }
       ]
     },
     "branches": {
-      "jump-8b988d1f8bfba91f": [
+      "jump-29bbbf74f4fb9a29": [
         {
           "player": "Are you alright?"
         },
         {
-          "npc": "Of course I'm wheeze* alright. I'm fed up with you young folk asking cough cough* if I'm alright just because I like a bit of smoke splutter* in my tubes.",
+          "npc": "Of course I'm *wheeze* alright. I'm fed up with you young folk asking *cough cough* if I'm alright just because I like a bit of smoke *splutter* in my tubes.",
           "styled": "Of course I'm <col=0000ff>*wheeze*</col> alright. I'm fed up with you young folk asking <col=0000ff>*cough cough*</col> if I'm alright just because I like a bit of smoke <col=0000ff>*splutter*</col> in my tubes."
         },
         {
-          "npc": "Don't you come lecturing me on cough* air quality, young man - I've breathed smoke all my life, man and boy and euuurgh* and there's no ghhuk* scientific evidence that it's harmful.",
+          "npc": "Don't you come lecturing me on *cough* air quality, young man - I've breathed smoke all my life, man and boy and *euuurgh* and there's no *ghhuk* scientific evidence that it's harmful.",
           "styled": "Don't you come lecturing me on <col=0000ff>*cough*</col> air quality, young man - I've breathed smoke all my life, man and boy and <col=0000ff>*euuurgh*</col> and there's no <col=0000ff>*ghhuk*</col> scientific evidence that it's harmful."
         },
         {
@@ -329413,7 +329413,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-8b988d1f8bfba91f"
+                      "branch": "jump-29bbbf74f4fb9a29"
                     }
                   ]
                 }
@@ -329428,7 +329428,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-6468cd16e6947539"
+                      "branch": "jump-49e50a9e9ed8d50e"
                     }
                   ]
                 }
@@ -329437,12 +329437,12 @@
           ]
         }
       ],
-      "jump-6468cd16e6947539": [
+      "jump-49e50a9e9ed8d50e": [
         {
           "player": "I think I'll leave you alone."
         },
         {
-          "npc": "cough cough cough ghhuk*",
+          "npc": "*cough cough cough ghhuk*",
           "styled": "<col=0000ff>*cough cough cough ghhuk*</col>"
         },
         {
@@ -578337,7 +578337,7 @@
         {
           "type": "line",
           "speaker": "Lazim",
-          "text": "sigh* I might as well stay to study this temple. It has some interesting magical properties.",
+          "text": "*sigh* I might as well stay to study this temple. It has some interesting magical properties.",
           "speaker_ids": [
             3580
           ]
@@ -662975,7 +662975,7 @@
           "npc": "Why did it have to get itself killed? Why?"
         },
         {
-          "player": "Aside* I think I should leave him alone. He seems a little upset right now.",
+          "player": "*Aside* I think I should leave him alone. He seems a little upset right now.",
           "styled": "<col=0000ff>*Aside* I think I should leave him alone. He seems a little upset right now.</col>"
         }
       ],
@@ -882063,7 +882063,7 @@
           "npc": "'Sorry' won't bring those Mahjarrat back."
         },
         {
-          "npc": "sigh* I might as well stay to study this temple. It has some interesting magical properties.",
+          "npc": "*sigh* I might as well stay to study this temple. It has some interesting magical properties.",
           "styled": "<col=000080>*sigh*</col> I might as well stay to study this temple. It has some interesting magical properties."
         },
         {
@@ -959098,7 +959098,7 @@
                 {
                   "type": "line",
                   "speaker": "My Arm",
-                  "text": "cough *",
+                  "text": "* cough *",
                   "styled": "<col=0000ff>* cough *</col>",
                   "speaker_ids": [
                     741,
@@ -995921,7 +995921,7 @@
                 "player": "Sure, gimme your best advice."
               },
               {
-                "npc": "sigh*",
+                "npc": "*sigh*",
                 "styled": "<col=000080>*sigh*</col>"
               },
               {
@@ -1124938,7 +1124938,7 @@
                   "player": "What is in the cavern?"
                 },
                 {
-                  "npc": "Oh no, now I'm thinking about it again! screams*",
+                  "npc": "Oh no, now I'm thinking about it again! *screams*",
                   "styled": "Oh no, now I'm thinking about it again! <col=0000ff>*screams*</col>"
                 },
                 {
@@ -1172325,7 +1172325,7 @@
                 },
                 {
                   "type": "choice",
-                  "prompt": "Hat Menu 1 ***",
+                  "prompt": "*** Hat Menu 1 ***",
                   "options": [
                     {
                       "text": "Ogre Bowman Hat.",
@@ -1172333,12 +1172333,12 @@
                         {
                           "type": "message",
                           "text": "Ogre Bowman hat. 1 Feather white. Kills : 30",
-                          "id": "C5AuRd"
+                          "id": "xSeD4m"
                         },
                         {
                           "type": "jump",
                           "reference": "previous",
-                          "id": "M5bv1a"
+                          "id": "OMMGky"
                         }
                       ]
                     },
@@ -1172348,12 +1172348,12 @@
                         {
                           "type": "message",
                           "text": "Bowman hat. 1 Feather green. Kills : 40",
-                          "id": "5ksH2-"
+                          "id": "c3BnRG"
                         },
                         {
                           "type": "jump",
                           "reference": "previous",
-                          "id": "T8tCLu"
+                          "id": "Lo7rgr"
                         }
                       ]
                     },
@@ -1172363,12 +1172363,12 @@
                         {
                           "type": "message",
                           "text": "Ogre Yeoman hat. 1 Feather red. Kills : 50",
-                          "id": "e7I0DN"
+                          "id": "ydvdyB"
                         },
                         {
                           "type": "jump",
                           "reference": "previous",
-                          "id": "Ykk_8I"
+                          "id": "66wZCZ"
                         }
                       ]
                     },
@@ -1172378,12 +1172378,12 @@
                         {
                           "type": "message",
                           "text": "Yeoman hat. 1 Feather black. Kills : 70",
-                          "id": "JnjiBg"
+                          "id": "aBZDQD"
                         },
                         {
                           "type": "jump",
                           "reference": "previous",
-                          "id": "_cWl4w"
+                          "id": "-p5L9J"
                         }
                       ]
                     },
@@ -1172392,7 +1172392,7 @@
                       "steps": [
                         {
                           "type": "choice",
-                          "prompt": "Hat Menu 2 ***",
+                          "prompt": "*** Hat Menu 2 ***",
                           "options": [
                             {
                               "text": "Ogre Marksman Hat.",
@@ -1172400,12 +1172400,12 @@
                                 {
                                   "type": "message",
                                   "text": "Ogre Marksman hat. 1 Feather blue. Kills : 95",
-                                  "id": "xg_C-N"
+                                  "id": "XfmnXm"
                                 },
                                 {
                                   "type": "jump",
                                   "reference": "previous",
-                                  "id": "aHfWv-"
+                                  "id": "XRVCaQ"
                                 }
                               ]
                             },
@@ -1172415,12 +1172415,12 @@
                                 {
                                   "type": "message",
                                   "text": "Marksman hat. 1 Feather yellow. Kills : 125",
-                                  "id": "_VPf5L"
+                                  "id": "CqtiAB"
                                 },
                                 {
                                   "type": "jump",
                                   "reference": "previous",
-                                  "id": "dksu_b"
+                                  "id": "bXqcwA"
                                 }
                               ]
                             },
@@ -1172430,12 +1172430,12 @@
                                 {
                                   "type": "message",
                                   "text": "Ogre Woodsman hat. 3 Feather white. Kills : 170",
-                                  "id": "FS5lw1"
+                                  "id": "yHCXlg"
                                 },
                                 {
                                   "type": "jump",
                                   "reference": "previous",
-                                  "id": "ULC2Sn"
+                                  "id": "J-EJ2r"
                                 }
                               ]
                             },
@@ -1172445,12 +1172445,12 @@
                                 {
                                   "type": "message",
                                   "text": "Woodsman hat. 3 Feather green. Kills : 225",
-                                  "id": "DPCEcz"
+                                  "id": "-h1dks"
                                 },
                                 {
                                   "type": "jump",
                                   "reference": "previous",
-                                  "id": "PJHrR_"
+                                  "id": "3jEi8R"
                                 }
                               ]
                             },
@@ -1172459,7 +1172459,7 @@
                               "steps": [
                                 {
                                   "type": "choice",
-                                  "prompt": "Hat Menu 3 ***",
+                                  "prompt": "*** Hat Menu 3 ***",
                                   "options": [
                                     {
                                       "text": "Ogre Forester Hat.",
@@ -1172467,12 +1172467,12 @@
                                         {
                                           "type": "message",
                                           "text": "Ogre Forester hat. 3 Feather red. Kills : 300",
-                                          "id": "Suz40Y"
+                                          "id": "nSIdia"
                                         },
                                         {
                                           "type": "jump",
                                           "reference": "previous",
-                                          "id": "mglyYC"
+                                          "id": "h4p66z"
                                         }
                                       ]
                                     },
@@ -1172482,12 +1172482,12 @@
                                         {
                                           "type": "message",
                                           "text": "Forester hat. 3 Feather black. Kills : 400",
-                                          "id": "yV_fA2"
+                                          "id": "sVPecH"
                                         },
                                         {
                                           "type": "jump",
                                           "reference": "previous",
-                                          "id": "XzNi6h"
+                                          "id": "sCKdIA"
                                         }
                                       ]
                                     },
@@ -1172497,12 +1172497,12 @@
                                         {
                                           "type": "message",
                                           "text": "Ogre Bowmaster hat. 3 Feather blue. Kills : 550",
-                                          "id": "laIgay"
+                                          "id": "gaYXWU"
                                         },
                                         {
                                           "type": "jump",
                                           "reference": "previous",
-                                          "id": "gx6ATg"
+                                          "id": "LCwJzv"
                                         }
                                       ]
                                     },
@@ -1172512,12 +1172512,12 @@
                                         {
                                           "type": "message",
                                           "text": "Bowmaster hat. 3 Feather yellow. Kills : 700",
-                                          "id": "9fkh-v"
+                                          "id": "oUtuah"
                                         },
                                         {
                                           "type": "jump",
                                           "reference": "previous",
-                                          "id": "wrW3LP"
+                                          "id": "ELy3sW"
                                         }
                                       ]
                                     },
@@ -1172526,7 +1172526,7 @@
                                       "steps": [
                                         {
                                           "type": "choice",
-                                          "prompt": "Hat Menu 4 ***",
+                                          "prompt": "*** Hat Menu 4 ***",
                                           "options": [
                                             {
                                               "text": "Ogre Expert Hat.",
@@ -1172534,12 +1172534,12 @@
                                                 {
                                                   "type": "message",
                                                   "text": "Ogre Expert hat. 5 Feather white. Kills : 1000",
-                                                  "id": "IZEXif"
+                                                  "id": "7INfvT"
                                                 },
                                                 {
                                                   "type": "jump",
                                                   "reference": "previous",
-                                                  "id": "vatm6q"
+                                                  "id": "3BAn5G"
                                                 }
                                               ]
                                             },
@@ -1172549,12 +1172549,12 @@
                                                 {
                                                   "type": "message",
                                                   "text": "Expert hat. 5 Feather green. Kills : 1300",
-                                                  "id": "7Lyk0-"
+                                                  "id": "JZNtqU"
                                                 },
                                                 {
                                                   "type": "jump",
                                                   "reference": "previous",
-                                                  "id": "90ttUm"
+                                                  "id": "C-Cnqe"
                                                 }
                                               ]
                                             },
@@ -1172564,12 +1172564,12 @@
                                                 {
                                                   "type": "message",
                                                   "text": "Ogre Dragon Archer hat. 5 Feather red. Kills : 1700",
-                                                  "id": "co9YDP"
+                                                  "id": "gl-rUB"
                                                 },
                                                 {
                                                   "type": "jump",
                                                   "reference": "previous",
-                                                  "id": "716efJ"
+                                                  "id": "jjGHXl"
                                                 }
                                               ]
                                             },
@@ -1172578,7 +1172578,7 @@
                                               "steps": [
                                                 {
                                                   "type": "choice",
-                                                  "prompt": "Hat Menu 5 ***",
+                                                  "prompt": "*** Hat Menu 5 ***",
                                                   "options": [
                                                     {
                                                       "text": "Dragon Archer Hat.",
@@ -1172586,12 +1172586,12 @@
                                                         {
                                                           "type": "message",
                                                           "text": "Dragon Archer hat. 5 Feather black. Kills : 2250",
-                                                          "id": "PJPOZW"
+                                                          "id": "60P30I"
                                                         },
                                                         {
                                                           "type": "jump",
                                                           "reference": "previous",
-                                                          "id": "utHgKf"
+                                                          "id": "kqvD4Z"
                                                         }
                                                       ]
                                                     },
@@ -1172601,12 +1172601,12 @@
                                                         {
                                                           "type": "message",
                                                           "text": "Expert Ogre Dragon Archer hat. 5 Feather blue. Kills : 3000",
-                                                          "id": "s0tAX9"
+                                                          "id": "kKYVUf"
                                                         },
                                                         {
                                                           "type": "jump",
                                                           "reference": "previous",
-                                                          "id": "5RqbHo"
+                                                          "id": "8fgnU5"
                                                         }
                                                       ]
                                                     },
@@ -1172616,12 +1172616,12 @@
                                                         {
                                                           "type": "message",
                                                           "text": "Expert Dragon Archer hat. 5 Feather yellow. Kills : 4000",
-                                                          "id": "Oaj23B"
+                                                          "id": "tE5-Ym"
                                                         },
                                                         {
                                                           "type": "jump",
                                                           "reference": "previous",
-                                                          "id": "tbt1ns"
+                                                          "id": "aPPev7"
                                                         }
                                                       ]
                                                     },
@@ -1172631,7 +1172631,7 @@
                                                         {
                                                           "type": "jump",
                                                           "reference": "above",
-                                                          "id": "oBV4oO"
+                                                          "id": "EE-zp4"
                                                         }
                                                       ]
                                                     },
@@ -1172641,7 +1172641,7 @@
                                                         {
                                                           "type": "jump",
                                                           "reference": "initial",
-                                                          "id": "1xTFFZ"
+                                                          "id": "2-qc4E"
                                                         }
                                                       ]
                                                     }
@@ -1173196,9 +1173196,9 @@
       "expert-dragon-archer": [
         {
           "type": "message",
-          "text": "Congratulations! 4000 Chompies! ***~ You're an Expert Dragon Archer! ~This is the highest honour that can be bestowed on any chompy bird hunter.",
+          "text": "*** Congratulations! 4000 Chompies! ***~ You're an Expert Dragon Archer! ~This is the highest honour that can be bestowed on any chompy bird hunter.",
           "styled": "<col=0000ff>*** Congratulations! 4000 Chompies! ***</col><col=800000>~ You're an Expert Dragon Archer! ~</col>This is the highest honour that can be bestowed on any chompy bird hunter.",
-          "id": "6W7MKP"
+          "id": "OcGQRD"
         },
         {
           "type": "message",
@@ -1507519,7 +1507519,7 @@
                 {
                   "type": "line",
                   "speaker": "Cabin Boy Colin",
-                  "text": "kiss*",
+                  "text": "*kiss*",
                   "styled": "<col=0000ff>*kiss*</col>",
                   "speaker_ids": [
                     7965,
@@ -1521708,11 +1521708,11 @@
           "player": "Hello."
         },
         {
-          "npc": "Oh it's you again. She glances at you with barely disguised disdain.*",
+          "npc": "Oh it's you again. *She glances at you with barely disguised disdain.*",
           "styled": "Oh it's you again. <col=0000ff>*She glances at you with barely disguised disdain.*</col>"
         },
         {
-          "player": "Aside* I wonder what her problem is?",
+          "player": "*Aside* I wonder what her problem is?",
           "styled": "<col=0000ff>*Aside* I wonder what her problem is?</col>"
         },
         {
@@ -1521739,7 +1521739,7 @@
           "npc": "I don't know, I really shouldn't."
         },
         {
-          "player": "Aside* I'll get the story out of her, a little sweet talking should do the trick.",
+          "player": "*Aside* I'll get the story out of her, a little sweet talking should do the trick.",
           "styled": "<col=0000ff>*Aside* I'll get the story out of her, a little sweet talking should do the trick.</col>"
         },
         {
@@ -1521749,25 +1521749,25 @@
           "npc": "Yes..?"
         },
         {
-          "npc": "The face's face perks up at the mention of the word pretty.*",
+          "npc": "*The face's face perks up at the mention of the word pretty.*",
           "styled": "<col=0000ff>*The face's face perks up at the mention of the word pretty.*</col>"
         },
         {
           "player": "...voice."
         },
         {
-          "npc": "Oh. And just as quickly turns sour again.*",
+          "npc": "Oh. *And just as quickly turns sour again.*",
           "styled": "Oh. <col=0000ff>*And just as quickly turns sour again.*</col>"
         },
         {
-          "player": "Aside* Dang!",
+          "player": "*Aside* Dang!",
           "styled": "<col=0000ff>*Aside* Dang!</col>"
         },
         {
           "player": "... which compliments your radiant aura!"
         },
         {
-          "player": "Aside* That should do the trick.",
+          "player": "*Aside* That should do the trick.",
           "styled": "<col=0000ff>*Aside* That should do the trick.</col>"
         },
         {
@@ -1521809,7 +1521809,7 @@
           "id": "GPJge9"
         },
         {
-          "player": "Aside*Perhaps I should pay this snake charmer a visit.",
+          "player": "*Aside*Perhaps I should pay this snake charmer a visit.",
           "styled": "<col=0000ff>*Aside*Perhaps I should pay this snake charmer a visit.</col>"
         }
       ],
@@ -1521818,11 +1521818,11 @@
           "player": "Hello."
         },
         {
-          "npc": "Oh it's you again. She glances at you with barely disguised disdain.*",
+          "npc": "Oh it's you again. *She glances at you with barely disguised disdain.*",
           "styled": "Oh it's you again. <col=0000ff>*She glances at you with barely disguised disdain.*</col>"
         },
         {
-          "player": "Aside* I wonder what her problem is?",
+          "player": "*Aside* I wonder what her problem is?",
           "styled": "<col=0000ff>*Aside* I wonder what her problem is?</col>"
         },
         {
@@ -1521843,11 +1521843,11 @@
           "player": "Hello."
         },
         {
-          "npc": "Oh it's you again. She glances at you with barely disguised disdain.*",
+          "npc": "Oh it's you again. *She glances at you with barely disguised disdain.*",
           "styled": "Oh it's you again. <col=0000ff>*She glances at you with barely disguised disdain.*</col>"
         },
         {
-          "player": "Aside* I wonder what her problem is?",
+          "player": "*Aside* I wonder what her problem is?",
           "styled": "<col=0000ff>*Aside* I wonder what her problem is?</col>"
         },
         {

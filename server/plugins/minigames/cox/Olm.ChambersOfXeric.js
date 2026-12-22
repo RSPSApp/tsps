@@ -321,7 +321,7 @@ class OlmRoom extends Raid.Room {
       return;
     }
     const pass = () => {
-      if (!this.raid.completed) player.sendMessage("As you pass through the barrier, a sense of dread washes over you.");
+      if (!this.raid.completed) Shared.spam(player, "As you pass through the barrier, a sense of dread washes over you.");
       const { Location } = Shared.core();
       const at = player.getLocation();
       Shared.balanceWalk(player, new Location(at.getX(), at.getY() + (inside ? -2 : 2), at.getZ()), -1, null);
@@ -446,6 +446,7 @@ class OlmRoom extends Raid.Room {
     if (!left?.isRegistered()) return;
     if (left.__coxClench > 0 && --left.__coxClench === 0) {
       left.__coxClenched = false;
+      left.setTakesNoDamage(false);
       this.animate(this.objects.leftClaw, this.isLastPhase() ? ANIM.LEFT_CLAW_DEFAULT : ANIM.LEFT_CLAW_UNCLENCH);
       if (!this.isLastPhase()) Shared.later(this.raid, TIMING.UNCLENCHED, () => this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT));
     }
@@ -971,7 +972,7 @@ class OlmRoom extends Raid.Room {
   extinguish(player, fire) {
     if (!fire.__coxFireWall) return;
     fire.__coxFireWall = false;
-    player.sendMessage("You douse the flame.");
+    Shared.spam(player, "You douse the flame.");
     Shared.later(this.raid, 1, () => fire.__coxFireLoc?.());
     Shared.later(this.raid, 2, () => this.removeNpc(fire));
   }
@@ -1245,6 +1246,11 @@ class OlmRoom extends Raid.Room {
 
   // ---------------------------------------------------------------- damage and the claws
 
+  /** A fallen claw, and the left one clenched or under its infinity sign. */
+  immune(npc) {
+    return npc.__coxOlm === true && (npc.__coxDown === true || (npc === this.leftClaw && npc.__coxClenched === true));
+  }
+
   modifyHit(npc, hit) {
     if (!npc.__coxOlm) return;
     if (npc.__coxDown) {
@@ -1254,20 +1260,12 @@ class OlmRoom extends Raid.Room {
     }
     const attacker = hit.getAttacker?.()?.isPlayer?.() ? hit.getAttacker().getAsPlayer() : null;
     // A third against some styles: already taken off the rolled hitsplats (Room.resistance).
-    let factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
-    if (npc === this.leftClaw) {
-      if (npc.__coxClenched) {
-        if (this.isLastPhase()) {
-          // The infinity sign: the damage heals it.
-          const healed = hit.getTotalDamage();
-          for (const part of hit.getHits()) part.setDamage(0);
-          hit.updateTotalDamage();
-          npc.heal(healed);
-          return;
-        }
-        factor = 0;
-        attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
-      }
+    const factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
+    if (npc === this.leftClaw && hit.getBlockedDamage() !== undefined) {
+      // The infinity sign: the damage heals it.
+      if (this.isLastPhase()) npc.heal(hit.getBlockedDamage());
+      else attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
+      return;
     }
     if (factor !== 1) {
       for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
@@ -1298,6 +1296,7 @@ class OlmRoom extends Raid.Room {
     if (damage < threshold) return;
     claw.__coxClenched = true;
     claw.__coxClench = TIMING.CLENCH;
+    claw.setTakesNoDamage(true);
     for (const player of this.raiders()) player.sendMessage("The Great Olm's left claw clenches to protect itself temporarily.");
     this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_CLENCH);
     Shared.later(this.raid, TIMING.TWITCH, () => {

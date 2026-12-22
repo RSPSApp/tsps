@@ -263,11 +263,8 @@ function awardBloodMoney(player, victim, amount) {
   )) {
     player.getInventory().adds(ItemIdentifiers.BLOOD_MONEY, amount);
   } else {
-    ItemOnGroundManager.registerNonGlobals(
-      player,
-      new Item(ItemIdentifiers.BLOOD_MONEY, amount),
-      victim?.getLocation?.()?.clone?.() ?? victim?.getLocation?.()
-    );
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.BLOOD_MONEY, amount),
+      victim.getLocation().clone(), PlayerDeathTask.dropArea({ player: victim }), { goesGlobal: false });
   }
 }
 

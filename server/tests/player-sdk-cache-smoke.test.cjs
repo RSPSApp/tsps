@@ -13,8 +13,8 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 require("./helpers/sdk-core.cjs");
-const View = require("../plugins/player-sdk/ClientView.PlayerSdk.js");
-const Quests = require("../plugins/player-sdk/ClientQuests.PlayerSdk.js");
+const View = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk.js");
+const Quests = require("../plugins/player-sdk/client/mirror/ClientQuests.PlayerSdk.js");
 
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, "..")); });
 

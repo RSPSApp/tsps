@@ -36,7 +36,7 @@ Trouble); no all-32 claim.
 | 8 -> 10 | Zanik's or Oldak's "I'm ready.": Oldak's spheres take the pair to the Goblin Cave, stage 10 on arrival | action `8mebE2`, the sphere break captured in rsprox 1694 |
 | 10 -> 12 | Enter the real Goblin Cave (loc 2) and have the cave guards turn the human away | cave entrance, cave guards, Zanik-enters action `gge_be` |
 | 12 -> 14 -> 16 | Makeover Mage and pharmakos berry recipe | mage line events |
-| 16 -> 18 | Select and confirm goblin potion (all equipment removed) | native interface 739, type varbit 13615, player appearance transform + varbit 13612 |
+| 16 -> 18 | Mix pharmakos berries into an unfinished toadflax potion (3 doses, rsprox 1694 ticks 736-738), then select and confirm the goblin (all equipment removed) | native interface 739, type varbit 13615, player appearance transform + varbit 13612, one graphic for each type |
 | 18 -> 20 | Guard accepts the goblin name | `Yes, me ...` choice |
 | 20 -> 22 | Enter the Goblin Temple | guard acceptance or staircase loc 43261 (2581,9852): walk to 2581,9851, fade, arrive at 3744,4305 (rsprox 1694 ticks 983-988, 1663-1672); humans get the guard's "Go away, human!" (tick 1654); stage 22 on entering the temple zone |
 | 22 -> 24 -> 26 | Search sphere crate, talk to Zanik, free her | crate object, cell transcript, `Z18uaI`/`EPc9qL` |

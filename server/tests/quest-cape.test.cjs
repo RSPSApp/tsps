@@ -6,13 +6,13 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const QuestRuntime = require('../plugins/quests/QuestRuntime');
 const attachQuestCape = require('../plugins/quests/QuestCape.QuestCape');
 
-const answers = { quests: true, diaries: true, equipmentRequirements: true };
+const answers = { quests: true, unfinished: null, diaries: true, equipmentRequirements: true };
 const eventHandlers = new Map();
 const api = new Proxy({
   core: PluginManager.getCoreApi(),
   getPluginConfig: (key, fallback) => key === "quests:equipment-requirements" ? answers.equipmentRequirements : fallback,
   emitCustomEvent(name, request) {
-    if (name === 'quest:is-complete') request.complete = answers.quests;
+    if (name === 'quest:is-complete') request.complete = answers.quests && request.key !== answers.unfinished;
     else if (name === 'diary:all-complete') request.complete = answers.diaries;
     else for (const handler of eventHandlers.get(name) ?? []) handler(request);
   },
@@ -41,7 +41,7 @@ const registered = [
 QuestRuntime.getRegisteredQuests = () => registered;
 attachQuestCape(api);
 const {
-  allQuestsComplete, allDiariesComplete, answerCapeRequirement, buyCape, sellCape, ownsCape,
+  allQuestsComplete, allDiariesComplete, onQuestCompleted, answerCapeRequirement, buyCape, sellCape, ownsCape,
   filterCapeMenu, answerCapeCondition, handleCapeAction, trimCape, untrimCape, removeInvalidCape,
 } = attachQuestCape._test;
 
@@ -63,21 +63,64 @@ function playerWithInventory(coins = 99000, freeSlots = 1) {
   };
 }
 
-test('cape eligibility fails closed for a missing quest and asks whether every diary is complete for trim', () => {
+test('cape eligibility needs every main quest the server has', (t) => {
+  t.after(() => { answers.unfinished = null; });
   assert.equal(allQuestsComplete({}), true);
+  for (const { key } of registered) {
+    answers.unfinished = key;
+    assert.equal(allQuestsComplete({}), false, key);
+  }
+});
+
+test('a miniquest does not count towards the cape', (t) => {
+  t.after(() => { answers.unfinished = null; registered.pop(); });
+  registered.push({ key: 'bear_your_soul', name: 'Bear Your Soul' });
+  answers.unfinished = 'bear_your_soul';
+  assert.equal(allQuestsComplete({}), true);
+});
+
+test('a cache quest counts only once the server has it', (t) => {
   const removed = registered.pop();
-  assert.equal(allQuestsComplete({}), false);
+  t.after(() => { answers.unfinished = null; });
+  assert.equal(allQuestsComplete({}), true);
   registered.push(removed);
+  answers.unfinished = removed.key;
+  assert.equal(allQuestsComplete({}), false);
+});
+
+test('cape eligibility fails closed for a duplicate quest and without any quest', () => {
   registered.push({ key: 'duplicate', name: 'The Ascent of Arceuus' });
   assert.equal(allQuestsComplete({}), false);
   registered.pop();
+  const removed = registered.splice(0);
+  assert.equal(allQuestsComplete({}), false);
+  registered.push(...removed);
+  assert.equal(allQuestsComplete({}), true);
+});
+
+test('trim asks whether every diary is complete', () => {
   assert.equal(allDiariesComplete({}), true);
   answers.diaries = false;
   assert.equal(allDiariesComplete({}), false);
   answers.diaries = true;
 });
 
-test('cape purchase requires the complete cache catalogue and accepts the freed coin slot', () => {
+test('only the last main quest announces the cape', (t) => {
+  t.after(() => { answers.unfinished = null; });
+  const messages = [];
+  const player = { sendMessage: (message) => messages.push(message) };
+  answers.unfinished = 'recipe_for_disaster';
+  onQuestCompleted({ player, quest: registered[0] });
+  assert.deepEqual(messages, []);
+  answers.unfinished = null;
+  onQuestCompleted({ player, quest: registered[2] });
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /completed every quest/);
+  onQuestCompleted({ player, quest: { key: 'bear_your_soul', name: 'Bear Your Soul' } });
+  assert.equal(messages.length, 1, 'a miniquest finished later says nothing');
+});
+
+test('cape purchase requires every quest and accepts the freed coin slot', () => {
   const player = playerWithInventory();
   buyCape(player);
   assert.deepEqual(player.items, [[api.core.ItemIdentifiers.QUEST_POINT_CAPE, 1], [api.core.ItemIdentifiers.QUEST_POINT_HOOD, 1]]);
@@ -86,14 +129,14 @@ test('cape purchase requires the complete cache catalogue and accepts the freed 
 });
 
 
-test('cape purchase refuses an incomplete catalogue without taking coins', () => {
-  const removed = registered.pop();
+test('cape purchase refuses an unfinished quest without taking coins', (t) => {
+  t.after(() => { answers.unfinished = null; });
+  answers.unfinished = 'recipe_for_disaster';
   const player = playerWithInventory();
   buyCape(player);
   assert.deepEqual(player.items, []);
   assert.equal(player.inventory.getAmount(), 99000);
   assert.match(player.messages[0], /complete every quest/);
-  registered.push(removed);
 });
 
 function menuPlayer({ cape = false, purchased = false } = {}) {
@@ -338,11 +381,11 @@ test('cape use query is the shared fail-closed eligibility gate', () => {
   const request = { player: {} };
   answerCapeRequirement(request);
   assert.equal(request.canUse, true);
-  const removed = registered.pop();
-  const missingQuest = { player: {} };
-  answerCapeRequirement(missingQuest);
-  assert.equal(missingQuest.canUse, false);
-  registered.push(removed);
+  answers.unfinished = 'recipe_for_disaster';
+  const unfinished = { player: {} };
+  answerCapeRequirement(unfinished);
+  assert.equal(unfinished.canUse, false);
+  answers.unfinished = null;
 });
 
 

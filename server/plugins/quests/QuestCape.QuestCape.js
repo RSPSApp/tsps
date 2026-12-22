@@ -52,25 +52,34 @@ function getRequiredQuestNames() {
   return requiredQuestNames;
 }
 
+/**
+ * Every main quest this server has is complete. Two kinds of quest don't count: a registered quest that
+ * isn't a main quest in the cache (the miniquests), and a cache quest with no definition here, which
+ * nobody can do. The latter counts from the day it is defined, as a new quest does on live.
+ */
 function allQuestsComplete(player) {
   const required = getRequiredQuestNames();
   if (!required) return false;
-  const registered = QuestRuntime.getRegisteredQuests();
   const byCanonicalName = new Map();
-  for (const quest of registered) {
+  for (const quest of QuestRuntime.getRegisteredQuests()) {
     const name = canonicalQuestName(quest.name);
     if (!name || byCanonicalName.has(name)) return false;
     byCanonicalName.set(name, quest);
   }
-  if (byCanonicalName.size !== required.length) return false;
-  for (const name of required) {
-    const quest = byCanonicalName.get(canonicalQuestName(name));
-    if (!quest) return false;
+  const quests = required.map((name) => byCanonicalName.get(canonicalQuestName(name))).filter(Boolean);
+  if (!quests.length) return false;
+  for (const quest of quests) {
     const request = { player, key: quest.key, complete: false };
     pluginApi.emitCustomEvent("quest:is-complete", request);
     if (request.complete !== true) return false;
   }
   return true;
+}
+
+/** A main quest in the cache, so one the cape needs; a miniquest isn't. */
+function countsTowardsCape(quest) {
+  const name = canonicalQuestName(quest?.name);
+  return (getRequiredQuestNames() ?? []).some((required) => canonicalQuestName(required) === name);
 }
 
 function answerCapeRequirement(request) {
@@ -289,8 +298,9 @@ function removeInvalidCape({ player }) {
   player.getUpdateFlag().flag(pluginApi.core.Flag.APPEARANCE);
 }
 
-function onQuestCompleted({ player }) {
-  if (player && allQuestsComplete(player)) {
+function onQuestCompleted({ player, quest }) {
+  // A miniquest finished after the last quest doesn't earn the cape again.
+  if (player && countsTowardsCape(quest) && allQuestsComplete(player)) {
     player.sendMessage("You have completed every quest. Speak to the Wise Old Man to claim your Quest point cape.");
   }
 }
@@ -316,7 +326,7 @@ module.exports = function attachQuestCape(api) {
 };
 
 module.exports._test = {
-  allQuestsComplete, allDiariesComplete, answerCapeRequirement, canEquip, buyCape, sellCape, ownsCape,
+  allQuestsComplete, allDiariesComplete, countsTowardsCape, onQuestCompleted, answerCapeRequirement, canEquip, buyCape, sellCape, ownsCape,
   filterCapeMenu, answerCapeCondition, handleCapeAction, trimCape, untrimCape, teleport, removeInvalidCape,
   canonicalQuestName, PURCHASED_ATTRIBUTE,
 };

@@ -75,15 +75,20 @@ function failing(t, charms, setup, click) {
 test("a failure that brings no stun (a dodgy necklace) keeps the automatic pickpocketing going", (t) => {
   Math.random = () => 0.999;
   const stunned = failing(t, [NIMBLENESS], () => {});
-  Math.random = () => 0.999;
-  let roll = 0;
-  const saved = failing(t, [NIMBLENESS], (p) => {
+  let saves = 0;
+  const attempts = failing(t, [NIMBLENESS], (p) => {
     p.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(21143));
-    // Fail the pick (high roll), then the necklace's 25% saves (low roll).
-    Math.random = () => (roll++ % 2 === 0 ? 0.999 : 0);
+    // Every pick fails (high rolls), and the necklace's own 25% roll saves every time. Chosen by who rolls, not by
+    // order: the rest of the world rolls on the same ticks.
+    Math.random = () => {
+      if (!new Error().stack.includes("dodgyNecklaceProtects")) return 0.999;
+      saves++;
+      return 0;
+    };
   });
   assert.equal(stunned, 1);
-  assert.ok(saved > 1, `attempts: ${saved}`);
+  assert.ok(attempts > 1, `attempts: ${attempts}`);
+  assert.ok(saves >= attempts - 1, `every earlier attempt failed and was saved by the necklace: ${saves} of ${attempts}`);
 });
 
 test("another click on the same NPC between an attempt and its result ends the chain", (t) => {

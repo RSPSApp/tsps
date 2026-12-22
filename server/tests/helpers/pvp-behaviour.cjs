@@ -55,7 +55,9 @@ const SCENARIOS = {
   outmatched: {
     seed: 5, ticks: 400,
     bots: [{ at: [3100, 3800], params: { profile: "novice", kit: "granite_fifty_def", hotspot: "roaming" } }],
-    humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
+    // A bot whose quests are done swaps its gear (2ccc9528c5) and its specials kill HUMAN_STRONG in 40 ticks, before it needs a second
+    // meal; a human in the best armour and with the Fire cape outlasts it, as the scenario's name says.
+    humans: [{ at: [3102, 3802], setup: { skills: HUMAN_STRONG.skills, equipment: ["Abyssal whip", "Dragon defender", "Bandos chestplate", "Bandos tassets", "Helm of neitiznot", "Amulet of torture", "Barrows gloves", "Dragon boots", "Fire cape"] }, fights: true }],
   },
   rusher_specs: {
     seed: 41, ticks: 200,

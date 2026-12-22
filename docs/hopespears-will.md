@@ -70,9 +70,6 @@ Snailfeet 2,500, Mosschin 5,000, Redeyes 10,000, Strongbones 20,000.
 
 ## Not covered
 
-- Land of the Goblins' priests give up with seq 9312 and become their ghost (1694); ours play
-  the 6182 death before the ghost appears. Its grave also still says "You say the name of the
-  ancient high priest." where 1694 has the rising line and the step back.
 - "It was everything you hope for." replays the other answer's lines before the favour: the
   dialogue export loses that "above" jump. Fixed in RSPSApp/osrsreboxed-db#163, not yet
   imported.

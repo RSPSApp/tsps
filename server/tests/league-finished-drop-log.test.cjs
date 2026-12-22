@@ -14,7 +14,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const DATA = require("../plugins/modes/data/league-combo-drops.json");
 
 const LINE = "New item added to your collection log: ";
-/** Finished items that don't reach the log here: each raid's voucher logs on the claim, the ore pack logs nothing in any world. */
+/** Finished items that don't reach the log here: each raid's voucher logs on the claim, the ore pack logs its own (collection-log-packs.test.cjs). */
 const ELSEWHERE = new Set(["leagues_megarare_voucher", "dragon_pickaxe"]);
 const realRandom = Math.random;
 let core;

@@ -158,6 +158,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `cooking:cooked`, `smithing:bar-for-ore`, `crafting:cut-gem`, `fletching:shafts` | Cooking, Smelting, Gems, Fletching | lookups: what a raw item, ore, uncut gem or log turns into and the XP |
 | `hunter:catch-chance`, `hunter:rewards`, `hunter:lure-interval`, `hunter:jar-kept` | Hunter | `{ player, npcId, chance }` in the shared roll; `{ player, kind, npcId, rewards, xp }` for a trap's catch; `{ player, kind, ticks }` between an idle trap's looks; `{ player, kept }` for an impling jar |
 | `thieving:loot`, `thieving:done`, `thieving:deplete-stall`, `thieving:stall-watch`; `pouchLimit` and `alwaysSucceeds` on `thieving:pickpocket-target` | Thieving | `{ player, npc, target, loot }` before the loot is handed over; `{ player, kind, npc \| object, succeeded, again }` after a pickpocket or theft (again repeats the click a tick later, while neither the player nor the NPC has moved); `{ player, object, handled }` before a stall empties; `thieving:stall-watch` `{ player, object, unseen }` before a theft's guard and owner check (`unseen` skips it) |
+| `revenant-caves:fee`, `agility:mark-overlevel` | Revenant Caves, Agility | `{ player, fee }` before the entry fee is read; `{ player, applies }` when a lap's mark chance would be cut for out-levelling |
 | `thieving:roll` | Thieving locks, doors, chests, safes, the blackjack, Pyramid Plunder | `{ player, success }` after the roll; content may force it |
 | `agility:roll`, `agility:lap-reward`, `agility:mark`, `agility:mark-chance`, `agility:mark-taken` | Agility | `{ player, objectId, success }` after the obstacle roll; `{ player, course, count, xp }` before a lap is recorded; `{ player, location, items }` as a mark spawns; `{ player, course, chance }` before a lap's mark roll (after the overlevel cut); `{ player, course, completesLap, items }` as a course's own mark is picked up (with room for it): `completesLap` finishes a lap of that course, `items` go to the inventory (the floor when full) |
 | `agility:course-item` | Agility, as an obstacle's own find is handed over (Prifddinas's portal shard) | `{ player, course, itemId, amount }`: `amount` may change; what the inventory can't take goes to the floor |
@@ -961,7 +962,8 @@ this cache has renamed (data/custom-items.json).
 over the Crystal of Echoes): every tier 3 relic grants it (the catalog's tier 2 padding slot too, so that pick is not
 a dead one), and Reloaded's Sage (NPC 14144, Lumbridge courtyard, Wiki; `Sage.LeagueRelics.js` now serves both leagues'
 data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Raging Echoes' Sage hands out the free Dramen staff too
-(Wiki, Raging_Echoes_League, Player restrictions). Teleport-back goes to where the character last teleported from
+(Wiki, Raging_Echoes_League, Player restrictions), and her transcript sells a max cape and hood for 2,277,000 coins at a total
+level of 2,277 without Sailing. Teleport-back goes to where the character last teleported from
 (`teleport:landed`, not from an instance nor a Shattered Relics `noRecall` place: Entrana, the essence mine, Pyramid Plunder...; inferred), with a cooldown of 6 minutes less 1 per 300 total levels (Wiki). No
 recording of Trailblazer Reloaded exists; the options and lines are ours.
 
@@ -1546,6 +1548,16 @@ Tier 1 counts once the character chose its first relic.
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
+- **Closed minigames** (Leagues II, IV, V and VI, always): Nightmare Zone, Last Man Standing and Bounty Hunter answer
+  `minigame:closed` { player, minigame, closed } (`leagues.json` `minigamesOff`). Each league's Guide/Magic page on the Wiki names the
+  last two, and so does Raging Echoes League/Areas/Wilderness. For Bounty Hunter the Ferox Enclave portal, the arena
+  gates and Teleport to Target refuse; the crater's exits still work.
+- **Sailing quests** (every league, always): no league has Sailing, so `quest:closed` { player, key, closed } keeps Pandemonium,
+  Prying Times, Current Affairs, Troubled Tortugans, The Red Reef, Crab Quest and Fallen From Grace from being started. The
+  Wiki's quest pages say so for the first five in Demonic Pacts; the other two start across the sea. Will and Anne give their
+  own "not currently in a place where we can take on any more staff" lines, their ship can't be boarded, and the quest list's
+  overview says the quest can't be started. A quest already under way goes on, except that
+  Pandemonium's ship stays shut before the voyage; whoever is aboard can still get off at Port Sarim.
 - **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
   recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
   1102 and 4046; teak and mahogany 75, maple 1098, yew 70 and 1098, magic 559 and 1098): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
@@ -3445,6 +3457,8 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
 
+Raging Echoes reaches the Ancient Guthixian Temple and its tormented demons without While Guthix Sleeps: a sapphire
+lantern on the Chasm's light creature, or the Guthixian temple teleport (Wiki, Raging Echoes League).
 Echo boss kills count towards the Combat Achievements kill-count tasks (Wiki, Raging Echoes, 10 December
 2024): the tasks compare the normal kill count plus the saved Echo count (`echo-boss:progress`), checked after
 each Echo kill's lines and at login; the normal count and its varp stay as they are. Sol Heredit and the Corrupted Hunllef are

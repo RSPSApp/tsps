@@ -70,7 +70,7 @@ Vampyrium's own Castle Drakan (its roof sky area, x2495-2514, y7823-7853) lies i
 
 **Left out of the supplies.** The tartare does not turn into the rotten one when the player leaves Vampyrium with it in the pack (only when eaten; the Wiki says leaving turns it); the Wiki's "poisons for 1 damage" is not modelled: none of 6 live eats shows a hit or the poison varp. The medal's effects do not survive a logout. The bank chest in Sangvesti is as before.
 
-**Combat Achievement failures.** Three conditional tasks fail with live's own wording: "Trying to fit in" at the start of the fight when the equipped weapon is outside the Wiki's Vampyrium list (the Wiki's 18 weapons; off-hand items, thralls and spells cast without a weapon are allowed, staves are not), "Cordoned Off" when the player is anywhere but the back row (y8033, the arrival row) at a tick start, which includes a respawned boss while the player stands further forward (live: all 15 messages, each with the player on y8034 or 8035 at that tick), and "Digging in" when more than 40 tiles have been walked in the fight. The server emits `combat-achievements:failed` with the task and the live reason; the achievements plugin owns the message.
+**Combat Achievement failures.** Three conditional tasks fail with live's own wording: "Trying to fit in" at the start of the fight when the equipped weapon is outside the Wiki's Vampyrium list (the Wiki's 18 weapons; off-hand items, thralls and spells cast without a weapon are allowed, staves are not), "Cordoned Off" when the player is anywhere but the back row (y8033, the arrival row) at a tick start, which includes a respawned boss while the player stands further forward (live: all 15 messages, each with the player on y8034 or 8035 at that tick), and "Digging in" when more than 40 tiles have been walked in the fight. The server emits `combat-achievements:failed` with the task and the live reason; the achievements plugin owns the message. A kill whose fight failed none of them earns them ([the fight's tasks](#the-fights-combat-achievements)).
 
 **Sounds and graphics.** A blow that misses its tile (carrion, fleck, slam) shows no splat and plays no block sound (`silentImpact`; live plays a hit sound only with a splat). The screech graphics (3793 slot 10, 3794 slot 15) and the death graphic (3795 slot 7) go in the boss's own update with its animation, not as a viewer packet that reaches the client a tick later.
 
@@ -143,11 +143,25 @@ The fresh run's actual build and all69 case verdicts passed; source8779/compiled
 
 The [composed result report](https://github.com/autismoyah-hub/tsps/blob/517edac562b33486635e9d30598499495fad981f/docs/evidence/maggot-king-camping-composed-v006-result.json), [complete fresh69 log](https://github.com/autismoyah-hub/tsps/blob/517edac562b33486635e9d30598499495fad981f/docs/evidence/maggot-king-camping-after-v006.log), [reused native63 log](https://github.com/autismoyah-hub/tsps/blob/517edac562b33486635e9d30598499495fad981f/docs/evidence/maggot-king-camping-after-v002.log) and [unknown-outcome baseline log](https://github.com/autismoyah-hub/tsps/blob/517edac562b33486635e9d30598499495fad981f/docs/evidence/maggot-king-camping-before-v003.log) preserve exact sources, manifests, commands, per-case verdicts, failure history and limits. Fresh raw:714729bytes/SHA256 `b0fce4b40a1e68a5cab9f4b47e2b0b6ef04dc4555f597f90b72607167da7b307`; reused native raw:763841bytes/SHA256 `7d63f62e8c1a042be654c43a175c5fc377b6fdd451663471b9693a9f02b572dc`. Quest, materials, equipment, survival and checkpoints are supplied. These controls do not establish twelve natural acquisition/survival kills, socket logout, measured disk relog or the full reward chain. The earlier127/127 result above belongs to its original separate poisonous-bile source.
 
-The other conditional achievements and sticky-bracelet lifecycle
-remain separate work. In particular, Speed Chaser needs combat-time accounting rather than
-an entry-to-fifth-kill wall timer; movement tasks need actual accepted-step evidence and
-Perfect Maggot King must observe avoidable contacts/healing, including some zero-damage
-contacts. No loot probabilities, generated data or unsupported bracelet accounting change.
+The sticky-bracelet lifecycle remains separate work. No loot probabilities, generated data or
+unsupported bracelet accounting change.
+
+## The fight's Combat Achievements
+
+`CombatAchievements.MaggotKing.js` keeps what each fight rules out and awards the rest on the owner's kill. Task wording
+is the cache's; the rules are the Wiki's page for each task.
+
+| Task | Rule |
+| --- | --- |
+| [King-sized clobbering](https://oldschool.runescape.wiki/w/King-sized_clobbering?oldid=15282003) | every slam punished on its impact tick. A punish that rolls a 0 is made, a slam whose impact hasn't come when he dies isn't missed, and a kill with no punish in it doesn't count |
+| [Perfect Maggot King](https://oldschool.runescape.wiki/w/Perfect_Maggot_King?oldid=15402993) | no damage from his attacks, screech, carrion, larvae or poison; no sticky bile touched and no bile falling on the player (each fails "even if no damage is registered"); no healing. Poisonous bile already on the ground is allowed through a charged serpentine helm with an anti-venom+ dose |
+| [Cordoned Off](https://oldschool.runescape.wiki/w/Cordoned_Off?oldid=15282005), [Digging in](https://oldschool.runescape.wiki/w/Digging_in?oldid=15282006) | never off the back row; at most 40 tiles moved |
+| [Trying to fit in](https://oldschool.runescape.wiki/w/Trying_to_fit_in?oldid=15367935) | the weapon held as the fight starts and every one attacked with is on the Vampyrium list, or no weapon |
+| [Maggot King Speed Chaser](https://oldschool.runescape.wiki/w/Maggot_King_Speed_Chaser?oldid=15309064) | the first five kills of a visit within 9:00 of combat: the five printed fight durations added up |
+
+Not settled by the Wiki or any public recording: whether a punish that hits 0 counts as made (it does here), and whether his
+poison ticking after a protected spit is avoidable damage (it is here). A fight that fails a task without a recorded
+failure line says nothing. `server/tests/maggot-king-combat-achievements.test.cjs` plays each task's pass and its failures in the lair.
 
 
 ## The Maggot King scoreboard

@@ -681,20 +681,12 @@ function modifyHit({ npc, hit }) {
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);
 }
 
-/**
- * The perfection tasks' hits: The Nightmare's own that the player's prayer did not stop (Attacks.land marks them), and
- * in Phosani's dream any but a husk's or a weakened parasite's.
- */
+/** Phosani's perfection task allows damage from husks and weakened parasites. */
 function hitResolved({ attacker, target, hit }) {
   const fight = fightOf(attacker);
-  if (!fight || !target?.isPlayer?.()) return;
-  const damage = hit?.getTotalDamage?.() ?? 0;
-  if (!fight.phosani) {
-    if (hit?.__nightmareOffPrayer) CombatAchievements.hitOffPrayer(fight, target.getAsPlayer(), hit.__nightmareOffPrayer, damage);
-    return;
-  }
+  if (!fight?.phosani || !target?.isPlayer?.()) return;
   const allowed = Boolean(attacker.__nightmareHusk || attacker.__nightmareParasite?.weak === true);
-  if (!allowed) CombatAchievements.damageTaken(fight, target.getAsPlayer(), damage);
+  if (!allowed) CombatAchievements.damageTaken(fight, target.getAsPlayer(), hit?.getTotalDamage?.() ?? 0);
 }
 
 /** Totems are charged only while they're ready; the blast form can't be touched. */

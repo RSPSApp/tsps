@@ -381,7 +381,7 @@ test("Perfect Nightmare: her attacks through the right prayer don't lose it, and
 });
 
 for (const [style, wrong] of [["magic", "PROTECT_FROM_MISSILES"], ["ranged", "PROTECT_FROM_MAGIC"], ["melee", "PROTECT_FROM_MAGIC"], ["magic", null]]) {
-  test(`Perfect Nightmare: her ${style} landing on ${wrong ? "the wrong" : "no"} prayer loses it for everyone, said once (rsprox 552, 555)`, (t) => {
+  test(`Perfect Nightmare: her ${style} at ${wrong ? "the wrong" : "no"} prayer loses it for everyone, said once (rsprox 552, 555)`, (t) => {
     const scene = dreamOf(t, { team: 2 });
     scene.wake();
     const [target, other] = scene.clients;
@@ -403,15 +403,67 @@ for (const [style, wrong] of [["magic", "PROTECT_FROM_MISSILES"], ["ranged", "PR
   });
 }
 
-test("Perfect Nightmare: a hit off prayer that does no damage doesn't lose it", (t) => {
-  const scene = dreamOf(t);
-  const [client] = scene.clients;
+for (const style of ["magic", "ranged", "melee"]) {
+  test(`Perfect Nightmare: her ${style} off prayer loses it though it does no damage (rsprox 555 tick 417)`, (t) => {
+    const scene = dreamOf(t);
+    const [client] = scene.clients;
+    scene.wake();
+    if (style === "melee") standBeside(scene, client);
+    attack(t, scene, style, client, 0);
+    assert.equal(client.player.getHitpoints(), 99);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [`${client.player.getDisplayName()} got hit by a ${style} attack off prayer.`]);
+    kill(scene);
+    assert.equal(has(client, "Perfect Nightmare"), false);
+  });
+}
+
+/** Her animation for `style`, with the ticks up to the one before its shot run. */
+function beforeShot(t, scene, style, target) {
+  const chosen = t.mock.method(Math, "random", () => ({ magic: 0.4, ranged: 0.9 }[style]));
+  units.Attacks.attack(scene.fight, target.player);
+  chosen.mock.restore();
+  scene.run(Common.data.attacks[style].projectileTicks - 1);
+}
+
+for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTECT_FROM_MISSILES"]]) {
+  test(`Perfect Nightmare: her ${style} is judged on the tick it leaves her, the tick before it lands (rsprox 552 tick 20640, 553 tick 670)`, (t) => {
+    const scene = dreamOf(t);
+    const [client] = scene.clients;
+    scene.wake();
+    pray(client, right);
+    beforeShot(t, scene, style, client);
+    scene.run(1);
+    stopPraying(client);
+    scene.run(1);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "a prayer dropped once it has left her doesn't lose it");
+    pray(client, right);
+    beforeShot(t, scene, style, client);
+    stopPraying(client);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), []);
+    const { length } = client.lines;
+    scene.run(1);
+    assert.equal(failures(client, "Perfect Nightmare").length, 1, "dropped by the time it leaves, it does");
+    assert.equal(client.lines.slice(length).filter((line) => /Perfect Nightmare/.test(line)).length, 1);
+    pray(client, right);
+    scene.run(1);
+    kill(scene);
+    assert.equal(has(client, "Perfect Nightmare"), false, "and praying again before it lands doesn't mend it");
+  });
+}
+
+test("Perfect Nightmare: a volley at two off prayer names the one it is sent to first, once", (t) => {
+  const scene = dreamOf(t, { team: 2 });
   scene.wake();
-  for (const style of ["magic", "ranged"]) attack(t, scene, style, client, 0);
-  assert.equal(client.player.getHitpoints(), 99);
-  kill(scene);
-  assert.deepEqual(failures(client, "Perfect Nightmare"), []);
-  assert.ok(has(client, "Perfect Nightmare"));
+  const sent = [];
+  const original = Common.projectile;
+  t.mock.method(Common, "projectile", (area, from, to, ...rest) => {
+    sent.push(scene.clients.find(({ player }) => to.equals?.(player.getLocation())));
+    return original(area, from, to, ...rest);
+  });
+  beforeShot(t, scene, "magic", scene.clients[1]);
+  scene.run(1);
+  assert.equal(sent.length, 2);
+  for (const client of scene.clients) assert.deepEqual(failures(client, "Perfect Nightmare"), [`${sent[0].player.getDisplayName()} got hit by a magic attack off prayer.`]);
 });
 
 test("Perfect Nightmare: the hit off prayer that kills a player loses it for the ones left", (t) => {
@@ -613,12 +665,15 @@ test("A Long Trip: one point drained by one player's prayer loses it for all, an
   scene.until(() => prayer(praying) < 99);
   stopPraying(praying);
   const line = [`${praying.player.getDisplayName()} was the first to lose a prayer point.`];
-  assert.deepEqual(failures(praying, "A Long Trip"), line);
+  assert.deepEqual(failures(praying, "A Long Trip"), [], "nothing is said on the tick the point goes");
+  scene.run(1);
+  assert.deepEqual(failures(praying, "A Long Trip"), line, "but on the next (rsprox 552 ticks 20530-20531)");
   assert.deepEqual(failures(other, "A Long Trip"), line);
   setPrayer(praying, 99);
   pray(other, "PROTECT_FROM_MELEE");
   scene.until(() => prayer(other) < 99);
   stopPraying(other);
+  scene.run(2);
   assert.deepEqual(failures(other, "A Long Trip"), line, "only the first is named");
   kill(scene);
   for (const client of scene.clients) assert.equal(has(client, "A Long Trip"), false);
@@ -635,7 +690,6 @@ test("A Long Trip: points lost before she wakes are free (rsprox 553 ticks 76-85
   stopPraying(client);
   scene.until(() => scene.fight.stage === "shield");
   assert.deepEqual(failures(client, "A Long Trip"), []);
-  scene.until(() => scene.fight.stage === "shield");
   scene.fight.dying();
   pray(client, "PROTECT_FROM_MELEE");
   const points = prayer(client);
@@ -654,6 +708,7 @@ test("A Long Trip: a point lost after she wakes and before her first form loses 
   pray(client, "PROTECT_FROM_MELEE");
   scene.until(() => prayer(client) < 99);
   assert.notEqual(scene.fight.stage, "shield", "she hasn't taken her first form");
+  scene.run(1);
   assert.equal(failures(client, "A Long Trip").length, 1);
 });
 
@@ -684,10 +739,11 @@ test("A Long Trip: a thrall's prayer cost doesn't lose it (Wiki, A Long Trip), b
   assert.ok(ArceuusSpells.handleSpell(player, "resurrect greater ghost"));
   scene.until(() => prayer(client) < 99);
   assert.equal(prayer(client), 93, "a greater thrall takes six points");
+  scene.run(2);
   assert.deepEqual(failures(client, "A Long Trip"), []);
-  scene.run(1);
   pray(client, "PROTECT_FROM_MELEE");
   scene.until(() => prayer(client) < 93);
+  scene.run(1);
   assert.equal(failures(client, "A Long Trip").length, 1);
 });
 
@@ -695,11 +751,12 @@ test("A Long Trip: a point drained on the thrall's own tick is not part of its c
   const scene = dreamOf(t);
   const [client] = scene.clients;
   scene.wake();
-  t.mock.method(World, "getProcessCycle", () => 5_000_000); // both on one tick
+  const cycle = t.mock.method(World, "getProcessCycle", () => 5_000_000); // both on one tick
   Common.api.emitCustomEvent("magic:thrall-summoned", { player: client.player, npcId: -1 });
   setPrayer(client, 93);
-  assert.deepEqual(failures(client, "A Long Trip"), []);
   setPrayer(client, 92);
+  cycle.mock.restore();
+  scene.run(1);
   assert.equal(failures(client, "A Long Trip").length, 1);
 });
 

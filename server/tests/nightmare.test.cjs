@@ -721,7 +721,6 @@ test("her magic and ranged hits are struck on the tick they land, not when the s
   t.mock.method(Common, "projectile", (area, from, to, spec) => { shots.push({ tick: fight.tick, from, to, spec }); });
   t.mock.method(Common, "strike", (npc, target, style, maxHit, delay, options) => {
     strikes.push({ tick: fight.tick, style, maxHit, delay, prayed: options.prayed });
-    return {};
   });
   Attacks.attack(fight, player);
   until(3);

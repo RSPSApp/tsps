@@ -124,12 +124,12 @@ function acid(npc, player) {
   });
 }
 
-/** Lands a square of the shaman's own size around where the player stands; false if it is obstructed. */
+/** Lands a square of the shaman's own size with the player's tile as its north-east (Wiki); false if it is obstructed. */
 function jump(npc, player) {
   const { Location, RegionManager, Animation } = core;
   const at = player.getLocation().clone();
   const size = npc.getSize();
-  const landing = new Location(at.getX() - 1, at.getY() - 1, at.getZ());
+  const landing = new Location(at.getX() - size + 1, at.getY() - size + 1, at.getZ());
   for (let dx = 0; dx < size; dx++) {
     for (let dy = 0; dy < size; dy++) {
       const tile = new Location(landing.getX() + dx, landing.getY() + dy, landing.getZ());

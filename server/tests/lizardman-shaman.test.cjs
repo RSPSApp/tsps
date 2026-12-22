@@ -26,14 +26,14 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 afterEach(() => { Math.random = realRandom; });
 
-function scene(t) {
+function scene(t, id = 8565) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setUsername("shaman" + Math.floor(Math.random() * 1e6));
   player.setRegistered(true);
   player.setAttribute("bot-skip-persistence", true);
   player.needsPlacement = false;
-  const npc = PM.spawnNpc({ id: 8565, x: 1310, y: 10095, z: 0, wanderRadius: 0 });
+  const npc = PM.spawnNpc({ id, x: 1310, y: 10095, z: 0, wanderRadius: 0 });
   core.World.getAddNPCQueue().length && core.World.getAddNPCQueue().splice(0).forEach((n) => core.World.getNpcs().add(n));
   player.setLocation(new core.Location(1315, 10097, 0));
   const hits = [];
@@ -64,6 +64,15 @@ test("the jump lands 6 ticks on around the old tile and crushes only those still
   player.setLocation(new core.Location(1320, 10097, 0));
   ticks(6);
   assert.equal(hits.length, 1, "moved out of the landing");
+});
+
+test("a size 3 shaman's landing has the player's tile as its north-east (Wiki)", (t) => {
+  const { player, npc } = scene(t, 6766);
+  assert.equal(npc.getSize(), 3);
+  const at = player.getLocation().clone();
+  assert.equal(Shaman._test.jump(npc, player), true);
+  ticks(6);
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [at.getX() - 2, at.getY() - 2]);
 });
 
 test("three spawns appear 2 ticks after the cast and burst 3 ticks after they swell, hurting only those near", (t) => {

@@ -415,3 +415,35 @@ for (const minigame of ["Last Man Standing", "The Gauntlet"]) {
     }
   });
 }
+
+// ---- Logging out inside the Theatre with Guide prices open and a full inventory: the window closes before the raid hears
+// of the logout, so what the inventory can't take must not fall in the instance.
+const DAWNBRINGER = 22516;
+const FILLER = [1265, 1267, 1269, 1271, 1273, 1275, 1205, 1277, 1279, 1281, 1283, 1285, 1287, 1289, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1305, 1307, 1309, 1311, 1313, 1315, 1317];
+for (const [who, raiders] of [["alone", 1], ["with a second raider inside", 2]]) {
+  test(`Real Theatre of Blood, logout with the window open and a full inventory, ${who}: the player's own things come back at the exit, the Dawnbringer does not`, async (t) => {
+    const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+    const Raid = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+    const members = Array.from({ length: raiders }, () => actor(t, [3678, 3219, 0]));
+    const party = Parties.create(members[0].player);
+    for (const other of members.slice(1)) party.members.push(other.player);
+    const raid = Raid.begin(members[0].player);
+    for (const f of members) raid.enter(f.player);
+    t.after(() => raid.dispose());
+    h.ticks(members[0], 10);
+    const f = members[0];
+    const inventory = f.player.getInventory();
+    inventory.resetItems();
+    for (const [id, count] of [[SWORD, 1], [LOBSTER, 3], [COINS, 500], [DAWNBRINGER, 1]]) inventory.add(new h.core.Item(id, count), false);
+    await priceChecker(f);
+    for (let k = 0; inventory.getFreeSlots() > 0; k++) inventory.add(new h.core.Item(FILLER[k], 1), false);
+    assert.equal(f.player.__priceCheckerContainer.getValidItems().length, 6);
+    f.player.onLogout();
+    const inInstance = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername());
+    assert.deepEqual(inInstance.map((g) => g.getItem().getId()), [], "nothing is left lying in the instance");
+    const back = login(t, saved(f.player), { ticks: 4 });
+    const own = (id) => back.player.getInventory().getAmount(id) + back.ground.filter((i) => i.getId() === id).reduce((n, i) => n + i.getAmount(), 0);
+    assert.deepEqual([SWORD, LOBSTER, COINS].map(own), [1, 3, 500], "all of the player's own things are back, once");
+    assert.equal(own(DAWNBRINGER), 0, "the Dawnbringer stays in the Theatre");
+  });
+}

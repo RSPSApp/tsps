@@ -253,6 +253,8 @@ function closeIfOpen({ player, overflowAt }) {
   if (open) player.getPacketSender().sendInterfaceRemoval();
 }
 
+const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items"; // PlayerSave.WINDOW_ITEMS_ATTRIBUTE (given back by OpenWindowItems)
+
 // Closing the price checker (or logging out) hands everything back, like OSRS.
 function returnItems({ player, interfaceId }) {
   const priceChecker = player?.__priceCheckerContainer;
@@ -261,14 +263,25 @@ function returnItems({ player, interfaceId }) {
   }
   // "price-checker:logout" { player }: an activity they are in takes its own items back first, as at its other exits.
   if (player.isLoggingOut?.() && priceChecker.getValidItems().length > 0) pluginApi.emitCustomEvent("price-checker:logout", { player });
-  // Closing can't be refused, so what doesn't fit goes on the floor.
+  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance: the floor there is
+  // gone with the instance, so it is kept beside the inventory (as a save with the window open keeps it) and comes back
+  // at the next login, wherever that puts the player.
   const inventory = player.getInventory();
+  const keep = player.isLoggingOut?.() && !!player.getPrivateArea?.();
+  const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {
     const returned = item.clone();
+    const fits = keep ? Math.max(0, Math.min(returned.getAmount(), inventory.getAddableAmount(returned))) : returned.getAmount();
     dropped ||= inventory.getAddableAmount(returned) < returned.getAmount();
     priceChecker.deleteAtSlot(priceChecker.getItems().indexOf(item), returned.getAmount(), false);
-    inventory.forceAdd(player, returned);
+    if (fits > 0) inventory.forceAdd(player, returned.clone().setAmount(fits));
+    if (fits < returned.getAmount()) waiting.push({ id: returned.getId(), amount: returned.getAmount() - fits, meta: returned.getMeta() ?? null });
+  }
+  if (waiting.length > 0) {
+    const rows = player.getAttribute(WINDOW_ITEMS_ATTRIBUTE);
+    player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(rows) ? rows : []), ...waiting]);
+    dropped = false;
   }
   inventory.refreshItems();
   if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");

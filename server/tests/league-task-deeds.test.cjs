@@ -6550,6 +6550,14 @@ test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and th
   assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });
 
+test("Shattered Relics: a fragment's cooked fish count for the Cooking tasks (league:food-cooked)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  PM.emitCustomEvent("league:food-cooked", { player: f.player, itemId: item("Shrimps"), amount: 5, skill: core.Skill.COOKING, kind: "hotfoot" });
+  assert.ok(done(f, "cook-a-shrimp"));
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"));
+});
+
 test("Shattered Relics: fully active set effects complete the Activate tasks", (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 3);

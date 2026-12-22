@@ -407,7 +407,18 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const SATCHEL_CRATE_ID = ObjectIdentifiers.CRATE_237; // 28652
   const EXPLOSIVE_BARREL_ID = ObjectIdentifiers.BARREL_136; // 28653
   const KRUK_BATTLE_ENTRANCE_ID = ObjectIdentifiers.CAVERN_ENTRANCE; // 28684, Enter
-  const KRUK_BATTLE_ENTRANCE_TILES = new Set(["2531,9227,1", "2548,9225,1"]);
+  // The cache pairs each entrance with a Cavern exit inside the arena. The
+  // third pair leads west to the room with the rope out (Wiki, Killing Kruk).
+  const KRUK_LANDINGS = new Map([
+    ["2531,9227,1", new Location(2531, 9224, 1)],
+    ["2548,9225,1", new Location(2543, 9221, 1)],
+    ["2516,9210,1", new Location(2518, 9210, 1)],
+  ]);
+  const KRUK_EXIT_LANDINGS = new Map([
+    ["2531,9225,1", new Location(2531, 9228, 1)],
+    ["2543,9222,1", new Location(2548, 9226, 1)],
+    ["2517,9210,1", new Location(2515, 9210, 1)],
+  ]);
   const LAB_HOLDING_AREA_ID = ObjectIdentifiers.HOLDING_AREA; // 25369, Use
   const SABOTAGE_TARGET_IDS = [
     ObjectIdentifiers.COMPROMISED_SUPPORT, // 28621
@@ -669,6 +680,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const state = playerState(player);
     if (alive(state.kruk)) return;
     state.kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+  }
+
+  /** The fight is the player's own instance (Wiki), so leaving ends it. */
+  function removeKruk(player) {
+    const state = playerState(player);
+    if (alive(state.kruk)) api.removeNpc(state.kruk);
+    state.kruk = null;
   }
 
   const krukRemains = new WeakMap();
@@ -1293,6 +1311,15 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleDialogueLine(event) {
     const { npcId, text, player } = event;
     if (!DIALOGUE_NPC_IDS.has(npcId)) return;
+    if (npcId === NpcIdentifiers.KRUK_2 && event.playing?.variant === "chapter-ii-confronting-kruk"
+      && text === "However, I'm afraid that this is the end of the line for you.") {
+      const kruk = playerState(player).kruk;
+      event.after = () => {
+        if (stageOf(player) === STAGE_ARCHER_ASKED && alive(kruk) && ownerOf(kruk) === player) {
+          kruk.getCombat().attack(player);
+        }
+      };
+    }
     if (NARNODE_IDS.has(npcId)) {
       if (text.startsWith("Glough is a threat to us all... I must hereby re-assign you")) {
         advance(player, STAGE_CH1_DONE);
@@ -1532,12 +1559,19 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     const location = event.location;
     const locationKey = location && `${location.x},${location.y},${location.z}`;
-    if (objectId === KRUK_BATTLE_ENTRANCE_ID && option === "Enter" && stageOf(player) === STAGE_ARCHER_ASKED
-      && KRUK_BATTLE_ENTRANCE_TILES.has(locationKey)) {
+    if (objectId === KRUK_BATTLE_ENTRANCE_ID && option === "Enter" && stageOf(player) >= STAGE_ARCHER_ASKED
+      && KRUK_LANDINGS.has(locationKey)) {
       event.handled = true;
-      player.moveTo(LAIR_LANDING);
+      player.moveTo(KRUK_LANDINGS.get(locationKey));
+      if (stageOf(player) !== STAGE_ARCHER_ASKED) return;
       spawnKruk(player);
       play(player, NpcIdentifiers.KRUK_2, "chapter-ii-confronting-kruk");
+      return;
+    }
+    if (objectId === ObjectIdentifiers.CAVERN_EXIT && option === "Exit" && KRUK_EXIT_LANDINGS.has(locationKey)) {
+      event.handled = true;
+      player.moveTo(KRUK_EXIT_LANDINGS.get(locationKey));
+      removeKruk(player);
       return;
     }
     if (objectId === LAB_HOLDING_AREA_ID && option === "Use") {
@@ -1583,7 +1617,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   function handleJungleGrass(player) {
     const stage = stageOf(player);
-    if (stage === STAGE_ARCHER_ASKED || stage === STAGE_GARKOR_LAB) {
+    const lostPaw = stage === STAGE_KRUK_KILLED && !hasItem(player, KRUKS_PAW_ITEM) && !bankHasItem(player, KRUKS_PAW_ITEM);
+    if (stage === STAGE_ARCHER_ASKED || lostPaw || stage === STAGE_GARKOR_LAB) {
       if (stage === STAGE_GARKOR_LAB && !equippedKrukGreegree(player)) {
         player.sendMessage("You need to wear the Kruk monkey greegree to enter the dungeon.");
         return;
@@ -2364,4 +2399,5 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => removeKruk(player));
 };

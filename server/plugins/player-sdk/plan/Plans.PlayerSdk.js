@@ -1283,8 +1283,9 @@ function startKeeper(S, deps) {
     }
   });
   // noBotDrops: the death's currency is not paid or dropped to a bot that kills a bot (the game's own two hooks, answered from the plan).
-  // It is settled as the death starts: the run ending while the death plays out does not change it.
-  S.on("player:dying", ({ player, killer }) => {
+  // It is settled as the death begins, on the killing blow (the death task's `player:death-began`): the run ending
+  // before or while the death plays out does not change it.
+  S.on("player:death-began", ({ player, killer }) => {
     if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player) && noBotDrops(S.name(killer))) {
       keeper.withheld.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS });
     }

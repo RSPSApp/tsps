@@ -52,9 +52,11 @@ function actor(t, bot) {
 
 
 const RING = 12785; // a ring of wealth (i)
+const LOOTING_BAG = 22586;
+const LootingBag = require("../plugins/items/LootingBag.plugin")._test;
 
 /** A skulled victim in the arena dies to `killer`; `during(tick)` runs before each of the death's ticks. */
-function kill(t, { killerIsBot, victimIsBot, run = true, ring = false, gone = false, during = () => {} }) {
+function kill(t, { killerIsBot, victimIsBot, run = true, ring = false, gone = false, bag = false, afterBlow = () => {}, during = () => {} }) {
   const [killer, victim] = [actor(t, killerIsBot), actor(t, victimIsBot)];
   const bots = [killer, victim].filter((p) => p.isPlayerBot()).map((p) => p.getUsername());
   const name = `bkd_run_${killer.getIndex()}`;
@@ -64,6 +66,11 @@ function kill(t, { killerIsBot, victimIsBot, run = true, ring = false, gone = fa
   }
   [[I.FIGHTER_TORSO, 1], [I.ABYSSAL_WHIP, 1], [I.COINS, CARRIED]].forEach(([id, amount], slot) => victim.getInventory().setItem(slot, new core.Item(id, amount)));
   if (ring) victim.getInventory().setItem(3, new core.Item(RING, 1));
+  if (bag) {
+    const looting = new core.Item(LOOTING_BAG, 1);
+    victim.getInventory().setItem(4, looting);
+    assert.equal(LootingBag.store(looting, new core.Item(I.DRAGON_SCIMITAR, 1)), 1, "the bag holds a scimitar");
+  }
   victim.setAttribute(COFFER, COFFER_COINS);
   core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
   const floor = new Set();
@@ -76,6 +83,7 @@ function kill(t, { killerIsBot, victimIsBot, run = true, ring = false, gone = fa
   victim.getCombat().addDamage(killer, 99);
   if (gone) killer.leftWorld = true;
   victim.setHitpoints(0);
+  afterBlow({ killer, victim, name });
   for (let tick = 0; tick < 6; tick++) { during(tick, { killer, victim, name }); core.TaskManager.process(); }
   mock.mock.restore();
   const dropped = [...floor];
@@ -125,4 +133,36 @@ test("a killer who had left the world before the death is paid no coffer cost an
 test("a killer who is still here is paid the coffer cost and the ring's coins as before", (t) => {
   const { floorCoins, paid, coffer } = kill(t, { killerIsBot: false, victimIsBot: false, run: false, ring: true });
   assert.deepEqual([floorCoins, paid, coffer], [REPAIR + CARRIED, 10_000 + 50_000, COFFER_COINS - 10_000]);
+});
+
+test("a bot's kill of a bot leaves a looting bag's gear and a plugin's own loot to the killer alone", (t) => {
+  const { floor, killer } = kill(t, { killerIsBot: true, victimIsBot: true, bag: true });
+  const scimitars = floor.filter((g) => g.getItem().getId() === I.DRAGON_SCIMITAR);
+  assert.equal(scimitars.length, 1, "the bag's scimitar lies there once");
+  assert.ok(floor.every((g) => g.getOwner() === killer.getUsername() && g.getgoesGlobal() === false), "nothing is public");
+  const [a, b] = [actor(t, true), actor(t, true)];
+  const placed = core.ItemOnGroundManager.registerLocation;
+  const seen = [];
+  const mock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (...args) => { const g = placed.call(core.ItemOnGroundManager, ...args); seen.push(g); return g; });
+  core.PlayerDeathTask.dropLoot({ player: b, killer: a }, new core.Item(I.REVENANT_ETHER, 100));
+  core.PlayerDeathTask.dropLoot({ player: b, killer: a }, new core.Item(I.COINS, 5), { goesGlobal: true });
+  mock.mock.restore();
+  t.after(() => seen.forEach((g) => core.ItemOnGroundManager.deregister(g)));
+  assert.deepEqual(seen.map((g) => g.getgoesGlobal()), [false, true], "the default follows the bot rule, a caller's own choice stands");
+});
+
+test("a player's kill of a bot, and a bot's of a player, leave a looting bag's gear public as before", (t) => {
+  for (const sides of [{ killerIsBot: false, victimIsBot: true }, { killerIsBot: true, victimIsBot: false }, { killerIsBot: false, victimIsBot: false }]) {
+    const { floor } = kill(t, { ...sides, bag: true });
+    const scimitar = floor.find((g) => g.getItem().getId() === I.DRAGON_SCIMITAR);
+    assert.ok(scimitar && scimitar.getgoesGlobal() === true, JSON.stringify(sides));
+  }
+});
+
+test("the run ending on the tick of the killing blow still withholds a bot-on-bot kill's currency", (t) => {
+  const { floorCoins, paid, coffer } = kill(t, {
+    killerIsBot: true, victimIsBot: true,
+    afterBlow: ({ name }) => Plans._state.deployed.delete(name),
+  });
+  assert.deepEqual([floorCoins, paid, coffer], [0, 0, COFFER_COINS]);
 });

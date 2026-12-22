@@ -86,7 +86,7 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** `forestry:event-odds` { player, multiplier }: Demonic Pacts' events are three times as likely. */
+/** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
 function forestryEventOdds(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
   const rule = type === null ? null : Common.passives(type).forestry;

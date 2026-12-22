@@ -271,4 +271,4 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   return { save, restore, stashed, clear, snapshot };
 }
 
-module.exports = { createStash, closeWindows, itemsOf, COMBAT_SKILLS, WINDOW_ITEMS_ATTRIBUTE };
+module.exports = { createStash, closeWindows, itemsOf, COMBAT_SKILLS };

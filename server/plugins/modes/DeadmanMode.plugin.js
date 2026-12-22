@@ -22,6 +22,8 @@ module.exports = {
     require("./deadman/Closed.DeadmanMode")(api);
     require("./deadman/Logout.DeadmanMode")(api);
     require("./deadman/Features.DeadmanMode")(api);
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) require("./deadman/Skull.DeadmanMode")(api);
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) require("./deadman/Points.DeadmanMode")(api);
     require("./deadman/Charms.DeadmanMode")(api);
     require("./deadman/Runecraft.DeadmanMode")(api);
     require("./deadman/Shortcuts.DeadmanMode")(api);

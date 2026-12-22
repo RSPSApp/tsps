@@ -2,7 +2,7 @@
 
 The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
-Status: attuning, unlocking, unattuning, cash-out, death handling and the monster drops are in the Sigils plugin; the shop is a separate slice and is listed here as the design; the passive effects are under "Built effects".
+Status: attuning, unlocking, unattuning, death handling and the drops are in the Sigils plugin; the skull and Skull Store are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the effects are a separate slice and are listed here as the design. The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
 
 ## How they work
 
@@ -41,13 +41,31 @@ Each kill makes two rolls (the whole drop design below is **ours**: the Wiki giv
 
 The server's drop rate boosts the chance too (ours: the `Sigils:dropRateMultiplier` setting). Every sigil drop is announced to the whole world (ours: the wording and the announcement are invented).
 
-### The Sigil Shop
+### The Skull Store
 
-The prices below are the sigils' values for the drop weights. There is no sigil shop in these slices: it will be replaced by the Deadman skull store, and no shop entry exists on ordinary worlds.
+Sigils are bought with **Skull Points** at the Deadman's Skull Store, the cache's omnishop (`deadman_skull_shop`, interfaces 819/806),
+opened by **Shop** on the **Deadman's skull** (item 33065, untradeable; Wiki: Deadman's skull). The skull is given at login when the player
+holds none. The cache's own price per sigil applies (Wiki: Deadman: Annihilation/Skull shop): 100 Resistance, Deft Strikes, Alchemaniac,
+Remote Storage, Enhanced Harvest and Specialised Strikes; 150 Consistency, Onslaught, Deception, Infernal Chef; 250 Lightbearer, Litheness, Faith,
+Hoarding, Automation; 350 Rigorous Ranger, Meticulous Mage; 500 the starter three, Barrows, Porcupine, Fortification, Finality and most utility;
+1,000 to 3,000 the Master and Titanium tier; 5,000 Swashbuckler, Gunslinger, Arcane Swiftness, Adroit, Conclusion; 10,000 Aggression, Rampage.
+The store sells the unattuned item; Attune or Unlock it in a bank as above. Quest lamps and the Ruinous Powers tome are listed but refused
+("That is not available yet."): their rubbing and the prayer-book swap are separate content.
 
-### Duplicates: cash them out
+The balance is the saved `deadman:skull-points-earned` less `deadman:skull-points-spent`, sent as varps `deadman_skull_points` and
+`deadman_skull_points_used`. Points come from other plugins through `deadman:skull-points` `{ player, amount, source }`.
 
-Try to attune a sigil you already have attuned and you're offered to **cash it out for 125,000 coins**. This is a custom value of ours, removed in the later skull-store branch (duplicates are sold back for points there): the Wiki has no coin cash-out (Annihilation sells duplicates back for points; Armageddon sells them on the Grand Exchange).
+### Skull Points
+
+Earned through `deadman/Points.DeadmanMode.js` (Wiki: Deadman: Annihilation/Points; quest points give none): levelling (5 a level to 49, 10 from 50, 300 for 99; each level once), 10 for each new Collection Log slot,
+clue caskets (beginner 5, easy 8, medium 15, hard 20, elite 30, master 55; five times that for the first of a tier), diary tasks (easy 15, medium 25, hard 40, elite 60) and
+combat achievement tasks (easy 10 to grandmaster 75). Boss kills and Breach damage are not built yet.
+
+### Duplicates: sell them back
+
+A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's
+skull or sold on the Skull Store's side panel (Wiki: "Duplicate sigils can be sold back to the skull shop by using them on the deadman's skull").
+The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. The coin Sigil Shop and the coin cash-out of earlier drafts are removed.
 
 ## The sigils
 

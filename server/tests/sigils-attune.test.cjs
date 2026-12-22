@@ -180,51 +180,26 @@ test("Attune and Unattune need a bank", (t) => {
   assert.match(messages.at(-1), /only unattune a sigil while in a bank/);
 });
 
-test("a duplicate offers 125,000 coins and cashing out removes it", (t) => {
-  const { player } = actor(t);
+test("a duplicate attune is refused with the way to sell it back, and nothing changes", (t) => {
+  const { player, messages } = actor(t);
   const resilience = sigil("Resilience");
   player.getBank(0).add(new core.Item(resilience.attuned, 1), false);
   const slot = give(player, resilience);
   assert.equal(click(player, slot, "Attune"), true);
-  assert.match(core.MultiChatboxPrompt.getPending(player).title, /125,000 coins/);
-  assert.equal(idAt(player, slot), resilience.unattuned, "nothing happens before the answer");
-  assert.equal(answer(player, 1), true);
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 125000);
-  assert.equal(player.getInventory().getAmount(resilience.unattuned), 0, "the duplicate is gone");
+  assert.match(messages.at(-1), /Use it on your Deadman's skull to sell it back/);
+  assert.equal(core.MultiChatboxPrompt.getPending(player), null, "no coin offer");
+  assert.equal(idAt(player, slot), resilience.unattuned);
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
 });
 
-test("keeping the duplicate changes nothing, and a duplicate unlock is offered too", (t) => {
-  const { player } = actor(t);
+test("a duplicate unlock is refused the same way", (t) => {
+  const { player, messages } = actor(t);
   const deft = sigil("Deft Strikes");
   give(player, deft, true);
   const slot = give(player, deft);
   click(player, slot, "Unlock");
-  answer(player, 2);
+  assert.match(messages.at(-1), /sell it back/);
   assert.equal(idAt(player, slot), deft.unattuned);
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
-});
-
-test("a cash-out whose sigil moved is refused", (t) => {
-  const { player } = actor(t);
-  const resilience = sigil("Resilience");
-  give(player, resilience, true);
-  const slot = give(player, resilience);
-  click(player, slot, "Attune");
-  player.getInventory().deleteAtSlot(slot, 1);
-  answer(player, 1);
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
-});
-
-test("a cash-out near the coin limit is refused and keeps the sigil", (t) => {
-  const { player, messages } = actor(t);
-  const resilience = sigil("Resilience");
-  give(player, resilience, true);
-  player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 2147483647 - 100), false);
-  const slot = give(player, resilience);
-  click(player, slot, "Attune");
-  answer(player, 1);
-  assert.equal(idAt(player, slot), resilience.unattuned);
-  assert.ok(messages.length > 0);
 });
 
 test("an attuned sigil is kept on death beyond the kept count, an unattuned one is not", (t) => {

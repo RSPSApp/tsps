@@ -31037,7 +31037,8 @@
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
             "Main 3b61a15a8 (6 November 2026): #2481 Stop A Kingdom Divided's lamps being unlimited. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates.",
-            "2026-11-24, main 74609edfe: Xamphur prays Protect from Magic and the Judge of Yama Protect from Missiles and Magic (https://github.com/RSPSApp/tsps/pull/5800). Verified by server/tests/akd-boss-protection-prayers.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: Xamphur prays Protect from Magic and the Judge of Yama Protect from Missiles and Magic (https://github.com/RSPSApp/tsps/pull/5800). Verified by server/tests/akd-boss-protection-prayers.test.cjs. All tasks were already done; no status change.",
+            "2026-12-22: The Judge of Yama is fought on his pier, reached after his last line or by the Port Piscarilius portal, with his waves of fire, their burn, his swings, the boss bar and the kill as recorded (rsprox.com 832babad1e2b4c2d95c87d16d32050e7 ticks 2818-3162 and 9405d6837b8244138374f753124a1f84 ticks 3936-4181, rev 243). His throws back up the pier are not modelled: the recordings only bound the hitpoints he does them at (docs/quests/a-kingdom-divided/README.md). Verified by server/tests/akd-judge-of-yama-fight.test.cjs. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

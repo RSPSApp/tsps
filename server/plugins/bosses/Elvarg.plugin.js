@@ -190,7 +190,7 @@ function restorePlayer({ player }) {
   player.moveTo(outsideWall());
 }
 
-function dragonfireDamage(player) {
+function dragonfireDamage(character, player) {
   const { CombatEquipment, PrayerHandler, Misc } = pluginApi.core;
   const shield = CombatEquipment.hasDragonProtectionGear(player);
   const prayer = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MAGIC);
@@ -201,7 +201,12 @@ function dragonfireDamage(player) {
   const message = shield ? "Your shield absorbs most of the dragon fire." :
     superPotion ? "You are completely protected from the dragon fire." :
       prayer || potion ? "You manage to resist some of the dragon fire." : "You're horribly burnt by the dragon fire!";
-  player.sendMessage(message);
+  // Quest Elvarg only: rev 243 ad3d17b3 at 20291–20303 sends the shield line as spam.
+  if (shield && encounters.get(player)?.npc === character) {
+    player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, message);
+  } else {
+    player.sendMessage(message);
+  }
   sendDragonfireMessages(player, emitDragonfireBreath(null, player, []));
   const skills = player.getSkillManager(), prayerLevel = skills.getCurrentLevel(pluginApi.core.Skill.PRAYER);
   if (prayerLevel >= 10) skills.setCurrentLevels(pluginApi.core.Skill.PRAYER, prayerLevel - Math.floor(prayerLevel / 10));
@@ -245,7 +250,7 @@ function installCombatMethod() {
     type() { return this.dragonfire ? CombatType.MAGIC : CombatType.MELEE; }
     hits(character, target) {
       const hit = new PendingHit(character, target, this, { delay: this.dragonfire ? this.breathTicks : 1, rollAccuracy: !this.dragonfire });
-      hit.setTotalDamage(this.dragonfire ? (target.isPlayer() ? dragonfireDamage(target.getAsPlayer()) : Misc.randomInclusive(0, 70)) : Math.min(Math.max(QUEST_MELEE_MAX_HIT, character.getDefinition().getMaxHit()), hit.getTotalDamage()));
+      hit.setTotalDamage(this.dragonfire ? (target.isPlayer() ? dragonfireDamage(character, target.getAsPlayer()) : Misc.randomInclusive(0, 70)) : Math.min(Math.max(QUEST_MELEE_MAX_HIT, character.getDefinition().getMaxHit()), hit.getTotalDamage()));
       // dragonfireDamage already applied Protect from Magic; leave the custom total alone.
       if (this.dragonfire) hit.markProtectionBypassed();
       return [hit];

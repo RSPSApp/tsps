@@ -32,18 +32,32 @@ function pointPrice(player) {
   return request.coins > 0 ? request.coins : null;
 }
 
-/** Ours: no capture shows the sale, so the words are. */
+/**
+ * The sale's words as recorded on a League world (rsprox 1150; Leagues VI, none exists of Trailblazer): the refund
+ * warning, the amount, the "Convert" question and the handover line.
+ */
 function buyPoints(player, coins) {
-  player.setEnteredAmountAction?.({ execute: (asked) => {
-    const inventory = player.getInventory();
-    const room = Common.data.pointsCap - Common.points(player);
-    const amount = Math.max(0, Math.min(Math.floor(Number(asked) || 0), Math.floor(inventory.getAmount(COINS) / coins), room));
-    if (!amount) return;
+  const { commas } = Common;
+  const inventory = player.getInventory();
+  const most = () => Math.max(0, Math.min(Common.data.pointsCap - Common.points(player), Math.floor(inventory.getAmount(COINS) / coins)));
+  const convert = (amount) => {
+    if (amount > most()) return;
     inventory.delete(COINS, amount * coins);
     Common.addPoints(player, amount);
-    player.sendMessage(`You buy ${Common.commas(amount)} reward points.`);
-  } });
-  player.getPacketSender().sendEnterAmountPrompt("How many reward points would you like to buy?");
+    Common.talk(player, [["box", `You hand over ${commas(amount * coins)} coins and you now have ${commas(Common.points(player))} Nightmare Zone Points.`]]);
+  };
+  const ask = () => {
+    player.setEnteredAmountAction?.({ execute: (asked) => {
+      const amount = Math.min(Math.floor(Number(asked) || 0), most());
+      if (amount <= 0) return;
+      Common.choose(player, `Convert ${commas(amount * coins)} coins to ${commas(amount)} Nightmare Zone Points?`, [
+        ["Yes", () => convert(amount)],
+        ["No", () => {}],
+      ]);
+    } });
+    player.getPacketSender().sendEnterAmountPrompt(`How many Nightmare Zone Points would you like? (0 - ${commas(most())})`);
+  };
+  Common.talk(player, [["npc", "Just so you know, once I've converted your coins into Nightmare Zone points, I will not be offering any refunds.", 613]], { done: ask });
 }
 
 function mainMenu(player) {

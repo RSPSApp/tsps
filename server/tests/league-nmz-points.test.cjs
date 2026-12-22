@@ -45,6 +45,17 @@ test("a Trailblazer character buys reward points at a coin each", (t) => {
   assert.equal(options[0], "Can I buy reward points?");
   if (prompt) core.MultiChatboxPrompt.answer?.(player, 1);
   else manager.handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1);
+  const next = () => {
+    for (let i = 0; i < 5 && !(manager.getCurrent() instanceof core.OptionDialogue) && !core.MultiChatboxPrompt.getPending(player); i++) manager.advance();
+  };
+  const press = () => {
+    if (core.MultiChatboxPrompt.getPending(player)) core.MultiChatboxPrompt.answer?.(player, 1);
+    else manager.handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1);
+  };
+  manager.advance(); // past the refund warning, to the amount prompt
   player.getEnteredAmountAction().execute(200);
+  next();
+  assert.equal(Common.points(player), 0, "nothing moves before the Yes");
+  press();
   assert.deepEqual([Common.points(player), player.getInventory().getAmount(995)], [200, 300]);
 });

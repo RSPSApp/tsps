@@ -529,7 +529,8 @@ test('running out of time takes you to the Hunllef; the barrier then offers Esca
   bindHooks();
   const player = fakePlayer('Slowpoke');
   const run = Run.startRun(player, { corrupted: true, random: seeded(2) });
-  ticks(3);
+  // In 3 ticks after the fade-out starts (rsprox 3276 ticks 11076-11079), and the timer's first tick the one after.
+  ticks(4);
   assert.equal(run.prepLeft, 750 - 1, 'Corrupted: 7 minutes 30');
   run.prepLeft = 2;
   ticks(2);
@@ -1854,7 +1855,7 @@ test('the Hunllef\'s death: its death form, the times a tick later, the lobby an
   for (const id of [9021, 9022, 9023, 9035, 9036, 9037]) assert.equal(NpcDefinition.forId(id).getDeathTicks(), 3, String(id));
 });
 
-test("the Hunllef's death through the engine's death task: its animation the tick after the hit though it was mid-step, the same for every prayer form (rsprox 3285)", (t) => {
+test("the Hunllef's death through the engine's death task: its animation and sound on the killing hit's own tick though it was mid-step, the same for every prayer form (rsprox 3285 ticks 2348-2355, 3413-3420)", (t) => {
   new NpcDefinitionLoader().load();
   const { NPC } = require('../dist/game/entity/impl/npc/NPC');
   const { World } = require('../dist/game/World');
@@ -1893,16 +1894,21 @@ test("the Hunllef's death through the engine's death task: its animation the tic
       npc.appendDeath();
       const on = {};
       const first = (key, tick, seen) => { if (seen && on[key] === undefined) on[key] = tick; };
-      for (let tick = 1; tick <= 8; tick++) {
-        TaskManager.process();
+      const look = (tick) => {
         first('animation', tick, npc.getAnimation()?.getId() === 8421);
         first('sound', tick, heard.includes(4167));
         first('form', tick, npc.getNpcTransformationId() === (corrupted ? 9038 : 9024) && npc.getAnimation()?.getId() === 8422);
         first('times', tick, player.messages.some((line) => line.includes('hallenge duration:')));
         first('gone', tick, removals.includes(npc));
         first('lobby', tick, player.getLocation().getX() === 3032);
+      };
+      // Tick 0 is the killing hit's own: live shows the hit, the animation and both sounds together (3285 tick 2348).
+      look(0);
+      for (let tick = 1; tick <= 8; tick++) {
+        TaskManager.process();
+        look(tick);
       }
-      assert.deepEqual(on, { animation: 1, sound: 1, form: 4, times: 5, gone: 7, lobby: 8 }, `npc ${id}`);
+      assert.deepEqual(on, { animation: 0, sound: 0, form: 3, times: 4, gone: 6, lobby: 7 }, `npc ${id}`);
       assert.equal(heard.filter((sound) => sound === 4167).length, 1, 'its death sound once');
     } finally {
       World.unregisterNpcPosition(npc);

@@ -24568,7 +24568,8 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: using the lantern beyond 8 tiles walks until within 8 tiles (live runs until within 10 tiles in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, then refuses in place at 9-10 tiles in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848).",
+                  "The lantern walks the player until within 10 tiles, then a creature more than 8 tiles away is refused. The 10 is inferred from six recorded refusals (after a run in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, in place in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848); no public recording states it.",
+                  "Known difference: at 117ff6dd t16046 live also ran 2 tiles for a creature 6 tiles away, probably to get it in sight. Ours does not ask for sight: the creature comes at once.",
                   "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not. The 4 on main is our choice.",
                   "The northbound crossing, Attract after the quest, the refusals for missing tools, levels or space, and a logout mid-crossing have no public recording."
                 ]

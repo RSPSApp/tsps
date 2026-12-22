@@ -255,6 +255,27 @@ test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, an
   assert.equal(player.sent.subs.at(-1)[1], 657, "the task list interface");
 });
 
+test("each newly opened slot brings its free fragment once (Wiki, Tiers)", (t) => {
+  t.mock.method(Math, "random", () => 0); // the first candidate every time
+  const Fragments = require("../plugins/modes/league/Fragments.LeagueMode");
+  const player = settled("slot-fragments");
+  const owned = () => Object.keys(Fragments._test.owned(player)).map((id) => Fragments.definition(Number(id)));
+  const count = (test) => owned().filter(test).length;
+  assert.equal(owned().length, 1, "the class's own");
+  points(player, 10);
+  assert.equal(count((row) => row.name === "Smooth Criminal"), 1);
+  points(player, 14990);
+  assert.ok(count((row) => row.tier === 2) >= 1 && count((row) => row.tier === 3) >= 1, "tier 2 and 3 combat fragments");
+  const xp = () => Object.values(Fragments._test.owned(player)).reduce((sum, value) => sum + value, 0);
+  // Six rewards after the class's fragment (id 1): four new ones (1 XP) and two duplicates (500 XP), the class's
+  // own at slot 3 and the first skilling one again at slot 6.
+  assert.deepEqual(Fragments._test.owned(player), { 1: 501, 2: 1, 8: 1, 10: 501, 23: 1 });
+  const before = xp();
+  points(player, 5);
+  emit("league:login", { player });
+  assert.equal(xp(), before, "no second reward");
+});
+
 test("a new character chooses a class: select, decline, accept", () => {
   const player = character("warrior");
   assert.equal(player.sent.subs.some(([, group]) => group === CLASS), false, "after the login's other packets");
@@ -455,7 +476,8 @@ test("fragment tasks: the first and tenth fragment at the last level complete th
   assert.equal(emit("league:complete-task", { player: other, id: "max-out-10-fragments" }).completed, false);
 });
 
-test("fragments: equip owned ones into open slots, unequip, unequip all, and keep them over a relog", () => {
+test("fragments: equip owned ones into open slots, unequip, unequip all, and keep them over a relog", (t) => {
+  t.mock.method(Math, "random", () => 0); // pins the free slot fragments, none of which is 4 or 6
   const player = settled("fragments");
   emit("league:grant-fragment", { player, id: 4 });
   emit("league:grant-fragment", { player, id: 6 });
@@ -488,7 +510,8 @@ test("fragments: equip owned ones into open slots, unequip, unequip all, and kee
   assert.equal(player.sent.varbits.get(SLOT_VARBITS[0]), 0, "nothing with the screen closed");
 });
 
-test("fragments: a listed fragment dragged onto a slot goes in there, replacing what was in it (cache drag scripts)", () => {
+test("fragments: a listed fragment dragged onto a slot goes in there, replacing what was in it (cache drag scripts)", (t) => {
+  t.mock.method(Math, "random", () => 0); // pins the free slot fragments
   const player = settled("dragger");
   emit("league:grant-fragment", { player, id: 4 });
   emit("league:grant-fragment", { player, id: 6 });
@@ -927,4 +950,14 @@ test("a task's award pays its tier's renown, read from its points", () => {
   } finally {
     worldLeague = 3;
   }
+});
+
+test("from the sixth slot the Slayer task is the player's choice (Wiki, Tiers)", () => {
+  const player = settled("slayer-choice");
+  const offer = () => emit("slayer:task-offer", { player, choices: 0, amount: null, boss: false });
+  points(player, 3000);
+  assert.equal(offer().choices, 0, "five slots");
+  points(player, 4500);
+  assert.ok(offer().choices > 100, "every task");
+  assert.equal(offer().amount, "master");
 });

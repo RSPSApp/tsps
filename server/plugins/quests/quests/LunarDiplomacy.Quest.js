@@ -542,13 +542,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function owned(player, itemId) {
     const searchTab = api.core.Bank?.BANK_SEARCH_TAB_INDEX;
     return held(player, itemId) || (player.getEquipment?.()?.contains?.(itemId) ?? false)
-      || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.getAmount?.(itemId) > 0);
+      || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(itemId));
   }
 
   /**
-   * The seal is still the player's: carried, worn, in a bank tab (a placeholder is not one), in their grave or with Death, or
-   * kept by an item retrieval service. Brundt replaces a lost one only (Wiki, Seal of Passage: "a free replacement ... if
-   * they do not have one banked"), and The Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
+   * The seal is still the player's: carried, worn, in a bank tab, in their grave or with Death, or kept by an item
+   * retrieval service. A placeholder for it in a bank tab counts too (Wiki, Lunar Diplomacy: "If you lose or destroy the
+   * seal and have a placeholder for it in your bank, Brundt won't give you a replacement until you remove the
+   * placeholder"). Brundt replaces a lost one only (Wiki, Seal of Passage: "if they do not have one banked"), and The
+   * Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
    */
   function sealOwned(player) {
     if (hasSeal(player) || owned(player, SEAL_OF_PASSAGE)) return true;

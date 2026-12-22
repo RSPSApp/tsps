@@ -74,6 +74,8 @@ const KEPT = {
   "in a grave": (player) => player.setAttribute("gravestones:grave", { x: 3200, y: 3200, z: 0, items: [{ id: SEAL, amount: 1 }], fee: 0, ticks: 1500 }),
   "with Death": (player) => player.setAttribute("gravestones:office", [{ id: SEAL, amount: 1, fee: 0 }]),
   "in another bank tab": (player) => player.getBank(4).add(new h.core.Item(SEAL, 1), false),
+  // Wiki, Lunar Diplomacy: with a placeholder for the seal in the bank, Brundt gives no replacement until it is removed.
+  "as a bank placeholder only": (player) => player.getBank(0).setItem(0, new h.core.Item(SEAL, 0)),
   "kept by an item retrieval service": (player) => player.setAttribute("zulrah:retrieval", { items: [{ id: SEAL, amount: 1 }], paid: false }),
 };
 for (const [where, keep] of Object.entries(KEPT)) {
@@ -82,16 +84,6 @@ for (const [where, keep] of Object.entries(KEPT)) {
     assert.deepEqual(options(f), [...QUESTIONS, "Goodbye."]);
   });
 }
-
-test("a bank placeholder is not a seal: the replacement is offered and given once", async (t) => {
-  const f = await asked(t, { keep: (player) => player.getBank(0).setItem(0, new h.core.Item(SEAL, 0)) });
-  assert.equal(options(f)[0], OPTION);
-  await h.choose(f, OPTION);
-  await lines(f);
-  assert.equal(seals(f), 1);
-  await talkAgain(f);
-  assert.deepEqual(options(f), [...QUESTIONS, "Goodbye."]);
-});
 
 // The longhall's Brundt (Lunar Diplomacy) asks the same question: his replacement goes to a player who lost the seal, not
 // one who still has it banked or kept (Wiki, Seal of Passage: "if they do not have one banked").
@@ -114,13 +106,9 @@ test("the longhall replaces a lost seal", async (t) => {
   const f = await longhall(t, () => {});
   assert.equal(seals(f), 1);
 });
-for (const where of ["in the bank", "in a grave", "with Death", "in another bank tab", "kept by an item retrieval service"]) {
+for (const where of ["in the bank", "in a grave", "with Death", "in another bank tab", "as a bank placeholder only", "kept by an item retrieval service"]) {
   test(`the longhall gives no second seal when it is ${where}`, async (t) => {
     const f = await longhall(t, KEPT[where]);
     assert.equal(seals(f), 0, "none given");
   });
 }
-test("the longhall replaces a seal that is only a bank placeholder", async (t) => {
-  const f = await longhall(t, (player) => player.getBank(0).setItem(0, new h.core.Item(SEAL, 0)));
-  assert.equal(seals(f), 1);
-});

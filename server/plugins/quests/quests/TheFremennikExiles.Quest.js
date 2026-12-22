@@ -1667,8 +1667,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   /**
-   * Not carried, worn, in a bank tab, in the player's grave, with Death or kept by an item retrieval service: the Seal of
-   * Passage has to be replaced. Lunar Diplomacy answers, so the longhall and the woods agree ("seal-of-passage:owned").
+   * Not carried, worn, in a bank tab (a placeholder for it there counts: Wiki, Lunar Diplomacy), in the player's grave, with
+   * Death or kept by an item retrieval service: the Seal of Passage has to be replaced. Lunar Diplomacy answers, so the longhall and the woods agree ("seal-of-passage:owned").
    */
   function sealLost(player) {
     const question = { player, owned: true };

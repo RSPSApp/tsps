@@ -3440,10 +3440,12 @@ test("Agility Pyramid: jump gaps and low walls go straight over, never along (rs
   }
 });
 
-test("the ice troll caves' rope bridge: a step onto the end, then a three-tile gap jump, both ways, with no level, XP or message (rsprox 3026 tick 2917)", () => {
-  for (const [objectId, objectTile, from, to] of [
-    [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263]],
-    [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260]],
+test("the Ice Troll King's lair's rope bridges: a step onto the end, a three-tile gap jump and a step off, both ways, with no level, XP or message (rsprox 3026 ticks 2917, 2291, 2441)", () => {
+  for (const [objectId, objectTile, from, to, off] of [
+    [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263], [2385, 10264, 1]],
+    [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260], [2385, 10259, 1]],
+    [21318, [2397, 10258, 1], [2398, 10258, 1], [2394, 10258], [2393, 10258, 1]],
+    [21319, [2394, 10258, 1], [2393, 10258, 1], [2397, 10258], [2398, 10258, 1]],
   ]) {
     const player = createPlayer(...from, 1);
     const moves = [];
@@ -3458,11 +3460,10 @@ test("the ice troll caves' rope bridge: a step onto the end, then a three-tile g
     const ticks = timeline(player, objectId, objectTile);
     assert.deepEqual(moves.map((move) => move.to), [to], `${objectId}: one exact move across the gap`);
     assert.deepEqual(moves[0].cycles, [53, 85], "exactmove delay1 53, delay2 85");
-    assert.deepEqual(tileOf(player).slice(0, 2), to, `${objectId}: lands on the far end`);
     const jumps = ticksWith(ticks, (entry) => entry.animations.includes(3067));
     assert.deepEqual(jumps, [1], `${objectId}: agility_pyramid_gap_jump the tick after stepping onto the bridge end`);
     assert.deepEqual(ticks[1].sounds, [2465], "synth 2465 with the jump");
-    assert.deepEqual(tileOf(player), to.concat(1));
+    assert.deepEqual(tileOf(player), off, `${objectId}: steps off the far end`);
     assert.equal(player.state.xp, 0);
     assert.deepEqual(player.state.messages, []);
   }

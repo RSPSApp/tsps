@@ -1027,9 +1027,9 @@ module.exports = function registerRatcatchersQuest(api) {
 
   function handleSnakeCharmPlay(event) {
     const { player } = event;
-    if (!player || !quest || event.itemId !== SNAKE_CHARM_ITEM_ID) return;
+    if (!player || !quest || event.itemId !== SNAKE_CHARM_ITEM_ID) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_HAS_CHARM) return;
+    if (stage < STAGE_HAS_CHARM) return false; // The Feud's own Play
     event.handled = true;
     if (stage >= STAGE_RATS_CHARMED) {
       startTranscript(api, player, ALI_NPC_ID, PAGE, "back-to-port-sarim-playing-the-correct-song-again-after-charming-the-rats");

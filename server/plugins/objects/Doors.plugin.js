@@ -1112,6 +1112,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 2410,
     }),
+    // Hemenster, rev 243: 4562c610668e49d4937365bd039b972d t680-682 and
+    // 680ffe9f6eb74e66b30e63dae54e657b t3246-3248. Morris checks entry in FishingContest.
+    Object.freeze({
+      closed: [[O.GATE_4, 2642, 3442, 0, 2], [O.GATE_5, 2642, 3441, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2642, 3442, 0, 2],
+        [O.GATE_6, 2643, 3442, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2642, 3441, 0, 2],
+        [O.GATE_7, 2644, 3442, 0, 1],
+      ],
+      crossX: 2643,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 67,
+    }),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
     // tiles and the open leaves (inacmetalgateopenr/l) on the tiles north, sound 71, the player

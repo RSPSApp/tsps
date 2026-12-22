@@ -147,3 +147,26 @@ test('Batch 2 Slayer families (Aberrant & Abhorrent Spectres, Black Demons, Less
   NpcCombatSounds.attack(npc(499), p);
   assert.deepEqual(p.sent, [], 'Thermonuclear smoke devil 499 NpcCombatSounds.attack must stay silent');
 });
+
+test('blue dragon 267 keeps its hit sound and sends one private death synth (#4745)', () => {
+  const p = player();
+  NpcCombatSounds.hit(npc(267), p);
+  NpcCombatSounds.death(npc(267), [p]);
+  assert.deepEqual(p.sent, [[410, 0, 0], [409, 0, 0]]);
+});
+
+test('mithril dragon 2919 keeps its hit, leaves attacks to the plugin and sends one death sound (#4745)', () => {
+  const p = player();
+  NpcCombatSounds.hit(npc(2919), p);
+  NpcCombatSounds.attack(npc(2919), p);
+  NpcCombatSounds.death(npc(2919), [p]);
+  assert.deepEqual(p.sent, [[410, 0, 0], [409, 0, 0]]);
+});
+
+test('the maze key zombie sends one private sound per combat event (#4745)', () => {
+  const p = player(), zombie = npc(3980);
+  NpcCombatSounds.hit(zombie, p);
+  NpcCombatSounds.attack(zombie, p);
+  NpcCombatSounds.death(zombie, [p]);
+  assert.deepEqual(p.sent, [[3765, 0, 0], [3763, 0, 0], [3764, 0, 0]]);
+});

@@ -35,6 +35,10 @@
       "brazier": 1373
     }
   },
+  "sail_pattern_construction_xp": {
+    "plain": 1,
+    "pattern": 10
+  },
   "facility_construction_xp": {
     "Bronze cannon": 157,
     "Iron cannon": 328,

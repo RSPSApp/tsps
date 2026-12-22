@@ -34,3 +34,15 @@ test("sibling conditional labels do not share variables or leave markup delimite
     assert.equal(resolveTextTemplates("<bool_m=0><cond,!bool_m,Press,Tap> to <cond,!bool_m,play,play>"), "Press to play");
     assert.equal(resolveTextTemplates("<cond,bool_m,YES,NO>"), "NO");
 });
+test("a condition reads the closest definition before it when a name is defined twice", () => {
+    assert.equal(resolveTextTemplates("<int_0=5><cond,int_0>3,Big,Small>|<int_0=1><cond,int_0>3,Big,Small>"), "Big|Small");
+    // An int with no definition before the condition compares as -1.
+    assert.equal(resolveTextTemplates("<cond,int_0>3,Big,Small><int_0=5>"), "Small");
+    assert.equal(resolveTextTemplates("<cond,int_0<3,Lt,Ge><int_0=5>"), "Lt");
+    // `!` on a bool with no definition before it, or on a str name, is false (native getBoolean).
+    assert.equal(resolveTextTemplates("<cond,!bool_x,T,F><bool_x=1>"), "F");
+    assert.equal(resolveTextTemplates("<cond,!bool_x,T,F>"), "F");
+    assert.equal(resolveTextTemplates("<str_a=X><cond,!str_a,T,F>"), "F");
+    // A definition inside the chosen branch counts from there on.
+    assert.equal(resolveTextTemplates("<int_0=1><cond,int_0=1,<int_0=7>,N><int_0>"), "7");
+});

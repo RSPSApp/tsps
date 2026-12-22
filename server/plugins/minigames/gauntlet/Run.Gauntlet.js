@@ -184,12 +184,12 @@ function hitHunllef(event) {
 }
 
 /**
- * The Hunllef's death animation does not wait for it to stand still, as another NPC's would: live
- * plays it with the killing hit in both recorded kills (rsprox 3285 ticks 2348 and 3413), sooner
- * than a death that waits could come. The Echo's is the same (docs/echo-corrupted-hunllef.md).
+ * The Hunllef's death animation comes with the killing hit, on its own tick, and does not wait for it to stand
+ * still as another NPC's would: live (rsprox 3285 tick 2348, Corrupted 3413) shows the hit, the death
+ * animation and its sound (4167) together. The Echo's is the same (docs/echo-corrupted-hunllef.md).
  */
 function hunllefDying(event) {
-  if (event.npc?.__gauntletHunllef) event.animateAtOnce = true;
+  if (event.npc?.__gauntletHunllef) event.animateNow = true;
 }
 
 /** How long the Hunllef's death form stays, and how long after it appears the run's times are told. */

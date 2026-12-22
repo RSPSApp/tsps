@@ -693,7 +693,17 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     assert.ok(p.messages.some(message => /dismount the gorilla/.test(message)));
     object(harness, p, O.HOLDING_AREA, 'Use', [2213, 5464, 0]);
 
+    // The re-fetched lab sections: the lab crate's hammer and chisel take the gem out, the chisel reshapes it, and the
+    // reshaped gem goes back into the device.
+    object(harness, p, O.CRATE_223, 'Search');
+    p.setEquipment(null); // the greegree off: as a monkey the device refuses ("You can't do that as a monkey.")
     object(harness, p, O.DEVICE, 'Tamper');
+    drive(p);
+    assert.equal(p.items.get(I.CHARGED_ONYX) ?? 0, 1);
+    assert.equal(itemOnItem(harness, p, I.CHISEL, I.CHARGED_ONYX).handled, true);
+    drive(p);
+    assert.equal(p.items.get(I.DECONSTRUCTED_ONYX) ?? 0, 1);
+    assert.equal(itemOnObject(harness, p, I.DECONSTRUCTED_ONYX, O.DEVICE).handled, true);
     drive(p);
     assert.equal(p.items.get(I.CHARGED_ONYX) ?? 0, 0);
     assert.equal(p.items.get(I.DECONSTRUCTED_ONYX) ?? 0, 0);

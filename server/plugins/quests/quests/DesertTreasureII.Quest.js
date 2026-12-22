@@ -7198,8 +7198,11 @@ module.exports = function registerDesertTreasureII(api) {
    * Hazeel Cult lines (1703 [9707-9709]) and Persten's While Guthix Sleeps lines (1703 [5881-5883]).
    * A Hazeel Cult side that was never recorded counts as opposing the cult, as most players did.
    */
-  function resolveOtherQuestCondition({ player, text }) {
+  function resolveOtherQuestCondition({ player, text, stepId }) {
     if (!player) return null;
+    // Ketla with the second schematic: whether the strange icon is made yet (re-fetched Wiki).
+    if (stepId === "hDy84z") return !!(player.getAttribute(LASSAR) ?? {}).strangeIcon;
+    if (stepId === "hb5huD") return !(player.getAttribute(LASSAR) ?? {}).strangeIcon;
     const helpedCult = Number(player.getAttribute("quest.hazeel_cult.side")) === 1;
     if (text === "If the player opposed the cult during the quest Hazeel Cult:") return !helpedCult;
     if (text === "If the player helped the cult during the quest Hazeel Cult:") return helpedCult;

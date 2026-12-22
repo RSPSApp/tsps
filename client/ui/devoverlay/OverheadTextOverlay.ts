@@ -63,6 +63,9 @@ type CachedTexture = {
     tex: Texture;
     w: number;
     h: number;
+    /** Pixels between the texture's edges and the resting text. */
+    padX: number;
+    padY: number;
     disposable?: boolean;
 };
 
@@ -75,6 +78,8 @@ type IconCanvas = {
 const ICON_SPACING = 2;
 const H_PADDING = 2;
 const V_PADDING = 2;
+/** The furthest wave, wave2 and shake move a letter (shake starts at 7), as extra texture room on each side. */
+const LETTER_MOTION_PADDING = 7;
 
 function mapPaletteToLength(palette: Int32Array, length: number): Int32Array | undefined {
     if (length <= 0) return undefined;
@@ -259,7 +264,7 @@ export class OverheadTextOverlay implements Overlay {
                 alpha,
                 centerX,
                 baseline,
-                halfWidth: Math.floor((Math.max(0, tex.w - H_PADDING * 2) * scale) / 2),
+                halfWidth: Math.floor((Math.max(0, tex.w - tex.padX * 2) * scale) / 2),
                 ascent: Math.round(fontAscent * scale),
             });
         }
@@ -301,15 +306,15 @@ export class OverheadTextOverlay implements Overlay {
             const offsetY = Math.round(this.computeEffectOffset(entry.effect, progress) * scale);
 
             let left = centerX - Math.round(width / 2);
-            // The texture's internal baseline sits at V_PADDING + ascent from its top.
-            const top = layout.baseline - Math.round(V_PADDING * scale) - layout.ascent + offsetY;
+            // The texture's internal baseline sits at padY + ascent from its top.
+            const top = layout.baseline - Math.round(tex.padY * scale) - layout.ascent + offsetY;
 
             if ((entry.effect | 0) === 4) {
-                const textWidth = Math.max(0, tex.w - H_PADDING * 2) * scale;
+                const textWidth = Math.max(0, tex.w - tex.padX * 2) * scale;
                 const scrollHalf = 50 * scale;
                 const scroll = (progress * (textWidth + scrollHalf * 2)) / 150;
                 const drawX = centerX + scrollHalf - scroll;
-                left = Math.round(drawX - H_PADDING * scale);
+                left = Math.round(drawX - tex.padX * scale);
                 const scLeft = Math.round(centerX - scrollHalf);
                 const scTop = top;
                 const scWidth = Math.round(scrollHalf * 2);
@@ -325,9 +330,8 @@ export class OverheadTextOverlay implements Overlay {
                 }
             } else if ((entry.effect | 0) === 5) {
                 const scLeft = Math.round(left);
-                const scTop = top;
+                const { y: scTop, height: scHeight } = this.slideClip(layout.baseline, scale);
                 const scWidth = width;
-                const scHeight = heightPx;
                 const scBottom = Math.round(this.app.height - (scTop + scHeight));
                 if (scWidth > 0 && scHeight > 0) {
                     this.app.enable(PicoGL.SCISSOR_TEST);
@@ -421,18 +425,22 @@ export class OverheadTextOverlay implements Overlay {
 
         const measure = this.measureSegments(font, segments);
         if (measure.width <= 0 || measure.height <= 0) return undefined;
+        const padX = H_PADDING + (style.xOffsets ? LETTER_MOTION_PADDING : 0);
+        const padY = V_PADDING + (style.yOffsets ? LETTER_MOTION_PADDING : 0);
+        const canvasWidth = measure.width + (padX - H_PADDING) * 2;
+        const canvasHeight = measure.height + (padY - V_PADDING) * 2;
 
         const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, measure.width);
-        canvas.height = Math.max(1, measure.height);
+        canvas.width = Math.max(1, canvasWidth);
+        canvas.height = Math.max(1, canvasHeight);
         const ctx = canvas.getContext("2d", {
             willReadFrequently: true as any,
         }) as CanvasRenderingContext2D | null;
         if (!ctx) return undefined;
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const baseline = V_PADDING + (font.maxAscent || font.ascent || 12);
-        let penX = H_PADDING;
+        const baseline = padY + (font.maxAscent || font.ascent || 12);
+        let penX = padX;
         const baseColorHex = `#${(style.colour >>> 0).toString(16).padStart(6, "0")}`;
 
         let charIndex = 0;
@@ -489,12 +497,24 @@ export class OverheadTextOverlay implements Overlay {
             tex,
             w: canvas.width,
             h: canvas.height,
+            padX,
+            padY,
             disposable: style.dynamic,
         };
         if (key) {
             this.textCache.set(key, cachedTexture);
         }
         return cachedTexture;
+    }
+
+    /**
+     * The rows slide shows its text through: the resting line's, from one pixel over the font's
+     * ascent to five under the baseline. They stay put while the text moves in and out of them.
+     */
+    private slideClip(baseline: number, scale: number): { y: number; height: number } {
+        const ascent = this.font ? this.font.ascent || this.font.maxAscent || 12 : 12;
+        const y = Math.round(baseline - (ascent + 1) * scale);
+        return { y, height: Math.round(baseline + 5 * scale) - y };
     }
 
     private computeEffectOffset(effect: number, progress: number): number {

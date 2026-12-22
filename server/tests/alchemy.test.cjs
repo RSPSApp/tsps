@@ -201,7 +201,8 @@ test('server-flagged untradeables (PvP preset items) and coins are still refused
   const player = fakePlayer([fakeItem(RUNE_PLATELEGS, { presetUntradeable: true }), fakeItem(COINS, { high: 1, low: 1 })]);
   listener.castOnItem(player, HIGH_ALCHEMY, RUNE_PLATELEGS, 0);
   listener.castOnItem(player, HIGH_ALCHEMY, COINS, 1);
-  assert.deepEqual(player.log.messages, ['This spell can not be cast on this item.', 'This spell can not be cast on this item.']);
+  // Coins have their own line (rsprox 910506).
+  assert.deepEqual(player.log.messages, ['This spell can not be cast on this item.', 'Coins are already made of gold.']);
   assert.equal(player.log.dialogues.length, 0);
   assert.equal(player.amounts.get(NATURE_RUNE), 100);
 });

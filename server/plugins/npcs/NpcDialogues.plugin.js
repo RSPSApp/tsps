@@ -220,6 +220,12 @@ function formatPlayerText(text, player) {
   });
 }
 
+/** The first of `pages` that `accept`s and has `wanted`: by the index's variant list, then by the dump's own variants. */
+function findVariantPage(data, pages, wanted, accept) {
+  return pages.find((entry) => accept(entry) && entry.variants.includes(wanted))
+    ?? pages.find((entry) => accept(entry) && Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
+}
+
 /**
  * Most records list several variants and name no default, which used to leave the
  * NPC silent. Prefer the standard talk transcript over overhead shouts.
@@ -1596,6 +1602,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               const open = packets.getChatboxGroupId?.() ?? -1;
               if (open >= 0) packets.closeInterface(open);
               startChain(idle);
+              // Let the caller recognise this exact pause until the conversation moves on.
+              message.box.onPause?.(waiting);
               api.core.TaskManager.submit(new api.core.CountdownTask(player, pause, () => {
                 if (cancelled || manager.getCurrent?.() !== waiting) return;
                 run(rest, currentRecord);
@@ -1907,8 +1915,11 @@ module.exports = {
           const page = wantedPage
             ? pages.find((entry) => entry.page === wantedPage)
             // The id index sometimes slugifies a variant differently from the dump
-            // (drops words), so fall back to whichever page actually has it.
-            : pages.find((entry) => entry.variants.includes(wanted)) ?? pages.find((entry) => Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
+            // (drops words), so fall back to whichever page actually has it. A bare variant name
+            // looks at the NPC's ordinary pages before its seasonal-event ones: the index lists the
+            // Cook's 2019 Birthday event "starting-off" ahead of Cook's Assistant's.
+            : findVariantPage(data, pages, wanted, (entry) => data[entry.page]?.activation !== "explicit")
+              ?? findVariantPage(data, pages, wanted, () => true);
           if (page) {
             const record = data[page.page];
             // Flat pages hold `steps` directly (no variants); use their default.

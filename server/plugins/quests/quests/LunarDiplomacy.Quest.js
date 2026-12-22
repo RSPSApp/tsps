@@ -1536,7 +1536,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         event.handled = true;
         ferry(player, "pirates-cove-bentley", PIRATES_COVE_DOCKS);
         return;
-      case "jJ33Bh":
+      case "vU-ZIO":
         if (stageOf(player) !== STAGE_STARTED) return;
         event.handled = true;
         giveSeal(player);

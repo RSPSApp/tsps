@@ -894,6 +894,11 @@ module.exports = function registerGiantDwarfQuest(api) {
   function answerCondition(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      // Myndill: "If the player is partway through The Giant Dwarf:" / "Otherwise:" (re-fetched Wiki).
+      case "rw1oCs":
+        return stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE;
+      case "XY4BDM":
+        return !(stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE);
       // Commander Veldaban's Between a Rock... branches and the meeting.
       case "N3znPB":
         return questComplete(player, BETWEEN_A_ROCK);

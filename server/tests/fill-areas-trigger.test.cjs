@@ -115,3 +115,77 @@ test("a plan is JSON only: plugins/bots/plans holds no code", () => {
   assert.ok(files.length > 10, "the shipped plans are found (21 since 17 scripts and their plans went)");
   assert.deepEqual(files.filter((file) => !file.endsWith(".json")), [], "plans are JSON; their machinery is sdk.plan's, their players are scripts");
 });
+
+// In a real headless world (tests/helpers/scenario.cjs). Pest Control's match area is a private area on the real map: no region rebuild
+// ever tells the client of an instance, so what its map was built from says nothing about whether it is in a game.
+process.env.BOT_PLANS_RUN = "pest-control";
+
+test("Pest Control: the bots its trigger logged in stay when the lander leaves, know they are in the game, and play it", async (t) => {
+  const { scenario } = require("./helpers/scenario.cjs");
+  const Host = require("../plugins/bots/Host.Bots");
+  const s = await scenario(t, { at: [2661, 2639, 0], skills: { attack: 70, strength: 70, defence: 70, hitpoints: 70 } });
+  // The waiting player is a person: not a bot, with an open connection.
+  s.player.setPlayerBot(false);
+  s.player.getSession().getChannel = () => ({ readyState: 1 });
+  const bots = () => Host.entryList().filter((entry) => entry.source === "trigger:pest-control_1");
+  t.after(() => bots().forEach((entry) => Host.remove(entry.username)));
+  // Onto the lander by a real move from elsewhere, so its waiting area takes them in.
+  s.player.moveTo(new s.core.Location(3222, 3218, 0));
+  await s.ticks(1);
+  s.player.moveTo(new s.core.Location(2661, 2639, 0));
+  for (let tick = 0; tick < 100 && !s.player.getPrivateArea(); tick++) await s.ticks(1);
+  const match = s.player.getPrivateArea();
+  assert.ok(match, `the lander leaves once it is full (${bots().length} bots came)`);
+  const fought = new Set();
+  // At least 60 ticks, then until half of them have fought. Bots decide by the clock (every 1.2 s), not by the tick, so the faster a machine
+  // steps the world, the more ticks their first fight takes. 180 is short of the end of a match nobody plays (193 at the earliest in 15 runs), when they rightly leave.
+  for (let tick = 1; tick <= 180 && (tick <= 60 || fought.size < 12); tick++) {
+    await s.ticks(1);
+    assert.equal(bots().length, 24, `every bot is still logged in, ${tick} ticks after the lander left`);
+    assert.equal(bots().filter(({ player }) => player.getPrivateArea() === match).length, 24, `and in the same game, ${tick} ticks after the lander left`);
+    for (const { username, player } of bots()) if (player.getCombat().getTarget()) fought.add(username);
+  }
+  assert.ok(bots().every(({ player }) => player.getAttribute("bots:params").briefing.instance != null), "their briefing says so");
+  assert.ok(fought.size >= 12, `they play it: ${fought.size} of 24 fought a pest or a portal`);
+});
+
+/** A player's `instance` as the plan's side reads it, with real moves into and out of an area. */
+async function instanceScene(t) {
+  const { scenario } = require("./helpers/scenario.cjs");
+  const { worldServer } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  const s = await scenario(t, { at: [3222, 3218, 0] });
+  const S = worldServer();
+  const instance = () => S.instance(S.playerNamed(s.username));
+  assert.equal(instance(), null, "the open world");
+  return {
+    s, instance,
+    enter: (area, tile) => { area.enter(s.player); s.player.moveTo(tile); },
+    leave: (area) => { area.leave(s.player, false); s.player.moveTo(new s.core.Location(3222, 3218, 0)); },
+  };
+}
+
+test("a private area on the real map is an instance to the plan's side, from the tick a player enters until they leave", async (t) => {
+  const { s, instance, enter, leave } = await instanceScene(t);
+  const { Boundary, Location, PrivateArea } = s.core;
+  const area = new (class extends PrivateArea {})([new Boundary(3200, 3230, 3200, 3230, 0)]);
+  enter(area, new Location(3210, 3210, 0));
+  const token = instance();
+  assert.ok(token, "at once");
+  await s.ticks(3);
+  assert.equal(instance(), token, "the same token while they are in it");
+  leave(area);
+  assert.equal(instance(), null, "out again");
+});
+
+test("a copy of the map is an instance to the plan's side at once, before the client is sent its map", async (t) => {
+  const { s, instance, enter, leave } = await instanceScene(t);
+  const area = new s.core.TemplatedInstanceArea(2, 2);
+  for (const x of [0, 1]) for (const y of [0, 1]) area.setChunk(0, x, y, { sourceChunkX: 402 + x, sourceChunkY: 402 + y, sourcePlane: 0, rotation: 0 });
+  enter(area, area.tile(8, 8, 0));
+  const token = instance();
+  assert.ok(token, "on the tick they enter");
+  await s.ticks(3);
+  assert.equal(instance(), token, "the same token once the client has its map");
+  leave(area);
+  assert.equal(instance(), null, "out again");
+});

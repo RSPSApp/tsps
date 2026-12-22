@@ -8,8 +8,9 @@ The plugin lives under `areas/` so that its "Ladder" handler runs before the gen
 
 - **Veins:** the map holds all 266 veins depleted (locs 26665-26668), and the server spawns the live veins (26661-26664) over them at startup.
   - Mining needs level 30 (not boostable) and gives 60 XP per pay-dirt. The roll for each pay-dirt is OpenRune's, made every pickaxe interval.
-  - A vein's timer starts with its first pay-dirt. It depletes 38-45 ticks later (Wiki: 23-27 seconds), or 60-67 on the upper level (36-40 seconds). Everyone mining it stops.
-  - It respawns 159-176 ticks later, or 94-101 upstairs.
+  - A vein's lifespan timer starts with its first pay-dirt: 38-45 ticks below (Wiki: 23-27 seconds; rev 241 [`d6cfc3ea`](https://rsprox.com/recordings/d6cfc3ea671d48f8b9c212de8c00dd2c/) records 44 ticks twice: t3461→t3505 and t3701→t3745), or 60-67 on the upper level (Wiki: 36-40 seconds).
+  - When that lifespan expires, the respawn clock starts immediately — 175 ticks on the lower inner ring and 100 ticks on the lower outer ring and upper level across rev 241-243 captures (broadcast to scene viewers via `add_overlaytimer_loc` 5474 as `remaining + 1`: 176 vs 101) — while the vein stays live for one final pay-dirt (Wiki `Ore vein`; `d6cfc3ea` t3505→t3521, t3508→t3511, t3745→t3757, t3820→t3831). The next pay-dirt depletes the vein, stops everyone mining it on that tick, plays sound 2661, and sends `add_overlaytimer_loc` (5474) on the depleted loc with `remaining + 1` ticks. If nobody mines the vein before the respawn timer ends, it resets cleanly without depleting.
+    - **Wiki differences (captures take precedence per `server/docs/agents/sources.md`):** the OSRS Wiki `Ore vein` page states 150 ticks for the lower inner ring and claims untouched lower-level veins remain expired indefinitely, whereas normal-world rev 241-243 captures consistently record 175 ticks on the lower inner ring (`5474` = 176) and clean resets on untouched lower veins (`3e1b1cf9` `(3729, 5677)` t5951→t6051 and `(3754, 5654)` t7729→t8146). Unobserved lower outer-ring veins without recorded `5474` events default to the 100-tick outer-ring timer, and all 61 upper-level veins (46 individually recorded with `101` on `rsprox.com`, 0 with `176`) use the 100-tick upper-level timer.
 - **The ore** is rolled when the pay-dirt is mined, not when it's cleaned (Wiki). Pay-dirt with no roll (given by a command, or banked before #6804) is rolled when it's deposited.
   - Rolls go top-down: nugget, runite (85), adamantite (70), mithril (55), gold (40), else coal.
   - The rates give a nugget 1 in 32 at every level, and coal 96.9% at level 30 down to 24.6% at 99, as the Wiki's chart shows.
@@ -63,8 +64,7 @@ Bold is captured; the rest are OpenRune's.
 - **A vein:**
   - Mining plays the pickaxe's wall animation (6758 with a dragon pickaxe) and starts with "You swing your pick at the rock.".
   - Each pay-dirt gives "You manage to mine some pay-dirt." and sound 3600.
-  - A vein depleted 43 ticks after its first pay-dirt. It was sent as the depleted loc being added, with sound 2661 (delay 10, range 1).
-  - The respawn timers sent were 159-176 ticks below and 94-101 above (one outlier, 69, on a "left" vein).
+  - Across normal-world rev 241-243 captures ([`d6cfc3ea`](https://rsprox.com/recordings/d6cfc3ea671d48f8b9c212de8c00dd2c/) World 622 `2026-10-25`, [`3e1b1cf9`](https://rsprox.com/recordings/3e1b1cf9b3ea405c996e730b19cb059a/) World 357 `2026-11-03`, [`50e638d4`](https://rsprox.com/recordings/50e638d4327f4a82bda4bb9308d9ef19/) World 306 `2026-11-04`, [`2ffabf3c`](https://rsprox.com/recordings/2ffabf3c62dd482587cd002761c781e9/) World 325 `2026-11-10`, [`abf56d3f`](https://rsprox.com/recordings/abf56d3f02d646c6abc0fc8c7504eaf8/) World 307 `2026-12-18`, [`b064973b`](https://rsprox.com/recordings/b064973bcce444ad812df41099769b7e/) World 393 `2026-12-19`, plus rev 242 `912181` for `(3764, 5660)`), lower inner-ring veins hit expiry 44 ticks after their first pay-dirt (`d6cfc3ea` `t3461→t3505` on `(3729, 5669)`, `t3701→t3745` on `(3732, 5665)`), sending `runclientscript` 5474 (`add_overlaytimer_loc`, `[coord, loc, 0, 1, ticks, 16765184, 0]`) to scene viewers (observed up to 24 tiles away for `5474` in `d6cfc3ea` `t3508`/`t4239`, and up to 29 tiles away for rockfall collapses at `t5304`) with `176` on all 36 recorded lower inner-ring veins and `101` on recorded lower outer-ring veins (40 on `rsprox.com`) and 46 individually recorded upper-level veins (0 `176` on any outer or upper vein; all 61 cache upper-level veins use `101`). When the next pay-dirt is mined (`d6cfc3ea` `t3521`, `t3511`, `t3757`, `t3831`; `b064973b` `t2283`), live resets the miner's animation (`seq -1`), sends the depleted loc (`26665-26668`), plays `sound_area` 2661 (delay 10, range 1), and sends `5474` on the depleted loc with `remaining + 1` ticks (`160`, `98`, `164`, `165`, `99`), explaining the `159-176` / `94-101` depletion timers seen in earlier captures. Respawn `loc_add` arrives 175 ticks after expiry on the lower inner ring (`d6cfc3ea` `t3505→t3680`, `t3575→t3750`, `t3745→t3920`; `912181` `t14091→t14266`) and 100 ticks after expiry on the lower outer ring (`3e1b1cf9` `t5951→t6051`, `t6561→t6661`) and upper level (`d6cfc3ea` `t3508→t3608`).
 - **The hopper:**
   - Deposit plays animation 832 and sound 2496.
   - A pay-dirt NPC (6564) appears at (3748, 5671) the next tick and moves one tile south each tick. Each move is an NPC teleport that keeps it in view (local recording mlm-loop: added tick 554, 11 moves at ticks 556-566 down to (3748, 5660), removed at 567), sent without the jump flag (rsprox prints `teleport`, never `telejump`), so the client floats it from tile to tile. The server moves it with `NPC.teleportInView`: a plain move drops an NPC from view for the tick, which hid it the whole way down (#6420), and a telejump would snap it.
@@ -82,7 +82,7 @@ Bold is captured; the rest are OpenRune's.
   - Varbit 5558 was updated twice (172 → 165 → 139).
   - Interface 193 (objectbox) showed pay-dirt with "You collect your ore from the sack." even though ore was left. It is built by script 2868, with the item at zoom 400. This is the new core `ItemStatementDialogue`.
   - When the search empties the sack the objectbox says "You collect your ore from the sack.<br>The sack is now empty." (187 of 586 searches, 59 recordings).
-- **A rockfall:** it was gone 2 ticks after the swing. It came down again 78 ticks later as two falling rocks (projectile 645, from heights 1000 and 900, landing after 30 cycles), a splash (spotanim 305) and sound 360.
+- **A rockfall:** it was gone 2 ticks after the swing. It came down again 78 ticks later as two falling rocks (projectile 645, from heights 1000 and 900, landing after 30 cycles), a tile splash (`map_anim` `castlewars_catapult_splash` 305, delay 30; confirmed in rev 241 `d6cfc3ea` t3518, t3880, t5304) and sound 360 (delay 30, range 2), with the rockfall loc added on the next tick.
 - **The channel:**
   - Water overlays (10459) and small foams (2018) are spawned by the server. They are all re-sent every 3 ticks while a wheel turns, and a single jammed wheel leaves them as they are.
   - The tick after the second wheel jams, every overlay and foam is removed (`loc_del`), with Percy's "That water ain't flowing!". Nothing is re-sent while both are jammed.
@@ -130,7 +130,5 @@ Bold is captured; the rest are OpenRune's.
 
 ## Not built yet
 
-- The rockfall's splash (spotanim 305): there's no packet for a graphic on a tile.
-- The respawn timers drawn over depleted veins (client script 5474, `add_overlaytimer_loc`).
-- The prospector outfit's XP bonus. The coal bag and gem bag work (docs/storage-items.md), but the sack's ore and gems don't go into them.
+- The coal bag and gem bag work (docs/storage-items.md), but the sack's ore and gems don't go into them.
 - Mercy's other dialogue, and the Falador elite diary's better ore chances.

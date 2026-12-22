@@ -144,9 +144,11 @@ test('Karil the Tainted (1675) sends area sound 2695 (loops=1, delay=0, range=5)
   assert.deepEqual(areaSounds(far.frames), [], 'distant player does not hear Karil crossbow area sound');
 });
 
-test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), Pyrefiends/Pyrelords, Fire Giants and Turoths send private SynthSound packets (delay 0), while 3130/7932/7935 send no NpcCombatSounds attack', (t) => {
+test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), Pyrefiends/Pyrelords, Fire Giants, Turoths and the maze key zombie send private SynthSound packets (delay 0), while 3130/7932/7935 send no NpcCombatSounds attack', (t) => {
   const cases = [
     [2027, 399, 397, 398],
+    [3972, 779, 2548, 777],
+    [3975, 3757, 3755, 3756],
     [7244, 399, 397, 398],
     [7871, 399, 397, 398],
     [104, 3719, 3717, 3718],
@@ -154,12 +156,14 @@ test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), 
     [135, 3719, 3717, 3718],
     [436, 698, 696, 697],
     [6795, 698, 696, 697],
+    [3980, 3765, 3763, 3764],
     [2075, 451, 447, 450],
     [2082, 451, 447, 450],
     [2083, 451, 447, 450],
     [427, 875, 873, 874],
     [429, 875, 873, 874],
     [430, 875, 873, 874],
+    [3982, 3748, 3746, 3747], // Melzar’s Maze lesser demon
   ];
   for (const [npcId, hit, attack, death] of cases) {
     const f = fighter(t, npcId);

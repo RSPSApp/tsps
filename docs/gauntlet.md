@@ -8,7 +8,7 @@ Status: done so far are the maze, the lobby, the run (entry, timer, exits, death
 
 | File | What it owns |
 | --- | --- |
-| `Shared.Gauntlet.js` | Ids, varbits, tiles and helpers such as fades and dialogues. |
+| `Shared.Gauntlet.js` | Ids, varbits, tiles and helpers such as fades (50 cycles; entering a run and finishing one move the player 3 ticks after the fade-out and fade back in the tick after the move, rsprox 3276 and 3285) and dialogues. |
 | `Map.Gauntlet.js` | The maze: its layout, the room templates and turns, and lighting rooms. |
 | `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending. |
 | `RunState.Gauntlet.js` | One player's run: the starting kit, the preparation timer, the boss phase, ending a run, and stats. |
@@ -29,7 +29,10 @@ Status: done so far are the maze, the lobby, the run (entry, timer, exits, death
 The maze is a 7x7 grid of rooms, each 2x2 chunks:
 - The Hunllef's room is in the centre.
 - The start room sits on a random side of it (Wiki).
-- Six rim rooms hold demi-bosses: the bear, the dragon and the dark beast, twice each (Near-Reality).
+- Six rim rooms hold demi-bosses: the bear, the dragon and the dark beast, twice each, in a random order (Near-Reality's count).
+  - Since 22 July 2026 the four rim rooms straight north, east, south and west of the centre always hold one, and demi-bosses can be in any edge or corner room (Wiki, The Gauntlet changes). The other two go to random rim rooms, corners included. The update doesn't give a new total, so six stays.
+  - A demi-boss in a corner room stands on the free square nearest the room's middle: only the edge templates' pads are recorded.
+- The dragon's and the dark beast's attacks reach 10 tiles (22 July 2026: "Demi-bosses have had their attack range reduced from 16 to 10"). Before this, the dark beast used the core ranged default of 6.
 
 It is built with the core `TemplatedInstanceArea` (`server/src/main/typescript/elvarg/game/model/areas/impl/`), which:
 - copies cache template chunks, turned, into an allocated grid at tile 8192+;
@@ -97,8 +100,7 @@ When time runs out, you are taken into the boss room.
 Every exit takes everything you carry and returns you to the lobby at (3032, 6127, 1). Dying drops nothing, counts a death and loses what every [item retrieval service](gravestones.md#which-deaths-make-a-grave) holds (Wiki: "a dangerous minigame", in which Ultimate Ironmen "will lose items in instanced banks"); leaving and logging out don't. Teleports are blocked inside. A player saved inside a maze (after a server stop) is returned to the lobby on login.
 
 **Lobby:**
-- The Gauntlet Portal (36081) at (3229, 6114) in Prifddinas leads down.
-- The lobby's Teleport Platform (36082) channels back up.
+- The Gauntlet Portal (36081) at (3229, 6114) in Prifddinas leads down, and the lobby's teleport platform (36082) channels back up to (3228, 6116). Neither fades the screen: the Prifddinas overlay (641) opens with `prif_overlay_portal` (2921), the player moves the next tick, `prif_remove_portal` (2922) runs the tick after that and the overlay closes the tick after it (rsprox 3276, 3285, 911325 down; 227/910289, 910497, 910661 up).
 - `::teleports` has a Minigames entry for the lobby.
 
 ## Preparing
@@ -118,6 +120,7 @@ A spent node turns into its depleted version (the next id). Rooms are stocked as
 - one in five also gets a few grym roots;
 - nodes go on inner floor beside a wall or object, apart from each other and clear of the doorways;
 - demi-boss rooms hold only their demi-boss;
+- the inner 3x3 around the boss room (Wiki, Resource nodes; 2 July 2020): four of its seven resource rooms are picked when the maze is made and hold at least 3 crystal deposits, 3 linum tirinum, 3 phren roots and 3 weak monsters respectively. A Corrupted run has none of these and one room with 3 fishing spots instead. A room holds at most five nodes ("zero to five"). The start room and the boss room are not resource rooms, so the pick is among the other seven. No recording of the update's counts was read.
 - the other rooms are marked for monsters (phase 4).
 
 **Gathering** follows rsprox captures (local recordings 1001295, 1000628, 1000629; index recordings 1158, 3276, 3285; revisions 227-237, both modes):
@@ -201,9 +204,9 @@ It restores prayer like a prayer potion, gives 40% run energy, and works as a st
 - three times in four, away from the rim, 1–4 weak monsters;
 - otherwise 2 strong ones.
 
-Each demi-boss stands alone on its room's pad. Each of the four edge-room templates has a 4x4 square clear of the vines, which turns with the room, and every demi-boss appears on that square's south-western tile: the 4x4 dragon fills it, the 3x3 bear and dark beast stand in its corner (27 of 27 spawns in rsprox 3276, 3285 and 1158, over the four templates and 12 of their 16 turns). The pad's south-western tile in the unturned room is (6, 4), (6, 6), (7, 6) and (6, 7) for template chunk Y 704, 706, 708 and 710. Standing clear of the vines, a demi-boss can't be attacked through them. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
+Each demi-boss stands alone on its room's pad. Each of the four edge-room templates has a 4x4 square clear of the vines, which turns with the room, and every demi-boss appears on that square's south-western tile: the 4x4 dragon fills it, the 3x3 bear and dark beast stand in its corner (27 of 27 spawns in rsprox 3276, 3285 and 1158, over the four templates and 12 of their 16 turns). The pad's south-western tile in the unturned room is (6, 4), (6, 6), (7, 6) and (6, 7) for template chunk Y 704, 706, 708 and 710. Standing clear of the vines, a demi-boss can't be attacked through them. Until it has a target it walks about its room (rsprox 3276 and 3285: 2 to 16 steps in view before it first faces the player; an exact area is not on record), on the box round the room's free floor away from the doorways (`setWanderBounds`), so it never stands in a doorway strip. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
 
-**Drops.** The plugin replaces the general tables for a run's monsters (the `npc-drops:roll` event). The weights are the Corrupted Gauntlet Wiki pages', which are exact; the crystalline pages only say common/uncommon.
+**Drops.** The plugin replaces the general tables for a run's monsters (the `npc-drops:roll` event). Monster shards go straight to the inventory in both modes ([22 July 2026 update](https://oldschool.runescape.wiki/w/The_Gauntlet#Changes)). Other loot stays on the floor. Any shards that do not fit also fall to the floor to avoid loss. That fallback is unconfirmed on live. The weights are the Corrupted Gauntlet Wiki pages', which are exact; the crystalline pages only say common/uncommon.
 
 | Tier | Always | Then one of (weight) | Weapon frame |
 | --- | --- | --- | --- |
@@ -223,7 +226,7 @@ A demi-boss also drops its own component (bear: spike, dragon: orb, dark beast: 
 
 ## The Hunllef
 
-The Hunllef waits in the boss room from the start of a run. It fights once the boss phase begins: through the barrier, or when the timer runs out. Killing it completes the run.
+The Hunllef waits in the boss room from the start of a run, walking about its arena until the fight (rsprox 3276: 212 steps in one preparation, 390 in another, over every tile its 5x5 body can stand on; 3285: 253 Crystalline, 309 Corrupted; the Echo's fight has no preparation and it stands). It fights once the boss phase begins: through the barrier, or when the timer runs out. Killing it completes the run.
 
 **Mechanics from the Wiki** (both versions share them):
 
@@ -259,7 +262,7 @@ The Crystalline no-prayer maxes aren't on the Wiki: they're the Corrupted ratio 
 - The stomp: animation 8420, "You're trampled beneath the Hunllef.", synths 4180 and 3752, and the damage 2 ticks on.
 - The floor: a pattern is blue (crimson) for 8 / 6 / 4 ticks by its hitpoints' third (Corrupted 7 / 5 / 3), then orange for twice that, and the next starts as it clears. The time is read as each tick comes, so a pattern speeds up when the Hunllef loses a third part-way, and the fight's first pattern stays blue a tick longer. Area sound 1315 plays as a pattern starts and as it turns orange. The patterns are live's sets, shared with the Echo: eight 6x6 squares; then squares and bands; then corners, a ring and the centre.
 - Its hit sound (4166) and death sound (4167) come from its definition (`npc-combat-sounds.json`, `npc-combat-defs.json`).
-- Its death (rsprox 3285, ticks 2348-2355 and 3413-3420): the death animation (8421, `hunllef_death_part_a`) with the death sound; 3 ticks later its death form (`crystal_hunllef_death`, 9024, Corrupted 9038) with no prayer overhead and animation 8422 (`hunllef_death_part_b`); a tick later the times and the completion count, then what the kill completes, as the screen fades; the Hunllef gone 3 ticks after its death form; and the lobby with "Your reward awaits you in the nearby chest." the tick after. Live starts the death animation on the killing hit's tick; here it starts the tick after, when the engine's death task first runs (`docs/npc-death-timing.md`), and the rest keeps live's intervals from it. It does not wait for a walking Hunllef to stand still, as another NPC's death would.
+- Its death (rsprox 3285, ticks 2348-2355 and 3413-3420): the death animation (8421, `hunllef_death_part_a`) with the death sound; 3 ticks later its death form (`crystal_hunllef_death`, 9024, Corrupted 9038) with no prayer overhead and animation 8422 (`hunllef_death_part_b`); a tick later the times and the completion count, then what the kill completes, as the screen fades; the Hunllef gone 3 ticks after its death form; and the lobby with "Your reward awaits you in the nearby chest." the tick after. The animation and its sound start on the killing hit's own tick (`animateNow`, `docs/npc-death-timing.md`), the death form 3 ticks on, the times a tick after that, the Hunllef gone 3 ticks after the form and the lobby the tick after, as live does (rsprox 3285 ticks 2348-2355: hit, animation and sounds 4166 and 4167 on 2348, form 2351, times 2352, gone 2354, lobby 2355). It does not wait for a walking Hunllef to stand still, as another NPC's death would.
 
 **Not checked against these fights:** how close it walks (it closes in until the player is within 5 tiles), and when an orange tile hurts. An orange tile hurts a player who ended the last tick on it, as recorded for the Echo's floor (`docs/echo-corrupted-hunllef.md`); the fights above hold only two floor hits.
 
@@ -286,7 +289,7 @@ Death, escaping at the barrier and logging out are all "anything else". The main
 - 2: a weak monster, or a basic item;
 - 1: cooking a paddlefish, or adding crystals to one. The Wiki lists that last one at 2 in one place, but its worked example counts 1.
 
-The chest needs one free slot; anything that doesn't fit goes on the ground.
+The chest needs one free slot; anything that doesn't fit goes on the ground. Opening it says "You open the chest." with `human_openchest` (536) and sound 2402 on the click's tick; the loot, its drop and collection log lines and "You find some treasure in the chest!" come one tick later, as in all 126 recorded opens (e.g. rsprox 237/01158 t6313-t6314, 235/03285 t1451-t1452). The reward stays saved until that tick takes it, so a player who logs out in between still finds it waiting next time (`server/tests/gauntlet-chest-logout.test.cjs`).
 
 ## Stats and the scoreboard
 

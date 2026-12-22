@@ -6,7 +6,7 @@ module.exports = function registerGettingAheadQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const PAGE = "Getting Ahead";
   const GORDON_PAGE = "Gordon";
-  const MARY_PAGE = "Mary (Getting Ahead)";
+  const MARY_PAGE = "Mary (Kebos Lowlands)";
   const START_HOOK = "quest:getting-ahead:start";
   const GORDON_NPC_ID = NpcIdentifiers.GORDON; // 10500
   const GORDON_NPC_IDS = new Set([NpcIdentifiers.GORDON, NpcIdentifiers.GORDON_2]);
@@ -462,7 +462,7 @@ module.exports = function registerGettingAheadQuest(api) {
       return;
     }
     const { player, stepId } = event;
-    if (stepId === "cUU4Bn" && MARY_NPC_IDS.has(event.npcId) && quest.isComplete(player)) {
+    if (stepId === "UxVUZJ" && MARY_NPC_IDS.has(event.npcId) && quest.isComplete(player)) {
       event.handled = true;
       event.end = true;
       later(player, 1, () => { if (player.isRegistered?.() !== false) api.emitCustomEvent("tanning:open", { player, npc: event.npc }); });

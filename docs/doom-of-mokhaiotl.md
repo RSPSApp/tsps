@@ -223,7 +223,7 @@ The buttons: Claim & Leave 14, Descend 23, Leave 16, Take-all 17, Bank-all 26.
 
 - **Claim & Leave** moves the loot to the claiming view (7927 with 1 as its second argument): Take-all, Bank-all, then Leave walks out to the lobby.
 - **Leaving without claiming** (Exit, teleport, logout) leaves the loot in the lobby's chest (50938, Look-inside). The chest uses the same screen (7927 with 1 as its third argument).
-- **Dying after descending** loses the run's loot (Wiki).
+- **Any death in a run**, at a burrow hole too, loses the run's loot (Wiki: "The delve level is reset to 1, and all drops from that run are lost.").
 
 ## The scoreboard
 

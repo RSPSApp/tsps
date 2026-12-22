@@ -69,11 +69,14 @@ function openPicker(player, kind) {
     .sendClientScript(PICKER_INIT);
 }
 
-/** The spell icon's "Animation" option (op 10, as on the home teleport). */
+/**
+ * The spell icon's "Animation" option (op 10, as on the home teleport). Self-cast spells (Vengeance) are
+ * taken by their cast handlers before the interface-click hook, so this listens to both.
+ */
 function spellAnimationOption(event) {
   if ((event.opId ?? event.action) !== 10) return;
   const packed = (event.groupId << 16) | (event.childId & 0xffff);
-  const name = (CacheDefinitions.getSpellName(event.buttonId, event.itemId ?? -1)
+  const name = (event.spellName ?? CacheDefinitions.getSpellName(event.buttonId, event.itemId ?? -1)
     ?? CacheDefinitions.getSpellName(packed, event.itemId ?? -1) ?? "").toLowerCase();
   const kind = SPELLS[name];
   if (!kind) return;
@@ -137,9 +140,10 @@ function play(player, look) {
 }
 
 function dying({ player }) {
-  if (!reloaded(player, "death")) return;
-  play(player, DEATH);
-  player.setAttribute("animation-override:respawn", true);
+  // Set on every death: another plugin can take a death over, and then no respawn event clears it.
+  const look = reloaded(player, "death");
+  player.setAttribute("animation-override:respawn", look);
+  if (look) play(player, DEATH);
 }
 
 /** The respawn animation plays where the player arrives, a tick after the move. */
@@ -182,6 +186,7 @@ module.exports = {
     api.onItemAction("Trailblazer reloaded vengeance scroll", { Read: readScroll });
     api.onItemAction("Trailblazer reloaded alchemy scroll", { Read: readScroll });
     api.onInterfaceActionClick(spellAnimationOption);
+    api.onSpellCast(spellAnimationOption);
     api.onInterfaceActionClick(toggle);
     api.onPlayerLogin(sendState);
     api.onCustomEvent("death-animations:choose", chooseDeath);

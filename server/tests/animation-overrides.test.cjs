@@ -121,6 +121,15 @@ test("the spells' Animation option opens their picker", () => {
   assert.deepEqual(player.log.configs[0], [4559, 4095]);
 });
 
+test("a default death after a Reloaded one plays no Reloaded respawn", () => {
+  const player = fakePlayer();
+  onlyReloaded(player, "death");
+  emit("player:dying", { player });
+  player.setAttribute("animation-override:death-toggles", 1);
+  emit("player:dying", { player });
+  assert.equal(player.getAttribute("animation-override:respawn"), false);
+});
+
 test("the home teleport scroll unlocks picker entry 7", () => {
   assert.equal(core.CacheDefinitions.getObjId("league_4_home_teleport_scroll"), 28705);
   const player = fakePlayer();

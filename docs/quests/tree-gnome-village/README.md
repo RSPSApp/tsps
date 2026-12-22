@@ -18,7 +18,8 @@ A fresh run followed the Wiki route from King Bolren through the trackers, balli
 ## Live behaviour (rsprox captures)
 
 The user's three whole-quest rsprox captures (local 1001802, 1001800 and 1002235, revision 242) run it start to
-finish. Ticks are 1001802's; the other two agree wherever they cover the same step.
+finish. Ticks are 1001802's; the other two agree wherever they cover the same step. What public rsprox.com recordings
+(revisions 242 and 243) add is linked.
 
 - **Boxes.** Every message of the quest's transcript shows in a message box (229) with its continue, not in the
   chat: the trackers' coordinates, "He's clearly lost the plot.", the ballista's lines, the chest, the ceremony.
@@ -38,8 +39,13 @@ finish. Ticks are 1001802's; the other two agree wherever they cover the same st
 - **Crumbled wall.** On the climb's continue (t1524) the ground-floor commander attacks the next tick and shouts
   "Don't even think of taking the orb!" the tick after (t1526). Ours: the shout is on time; the attack starts
   the tick after the player lands, 3 ticks after the continue, since combat drops a target that is being placed.
-- **Chest.** Open (536, sound 52), then Search: the orb, stage 6 and the box as it opens (t1567). The Wiki's
-  "Oi! You! Get out of there." comes from a commander in view; the capture's had been killed, and nothing is said.
+- **Chest.** Open (536, sound 52), then Search: the orb, stage 6 and the box as it opens (t1567). A commander in
+  view shouts "Oi! You! Get out of there." the tick after the open animation, as the chest swings open, and "Oi! You!
+  Hands off the property of General Khazard." as the orb's box is continued
+  ([b9e15fc8 t1055-1063](https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1050&to=1065#t1055),
+  [885e3d5b t1543-1552](https://rsprox.com/recordings/885e3d5b022c47b7b33b0f2f78374532/?from=1540&to=1555#t1543)). With
+  the commanders killed first nobody says either. A Search with the orb already taken: "You search the chest, but find
+  nothing." ([d115d0cf t8043](https://rsprox.com/recordings/d115d0cf7b14429588b04990ab586599/?from=8038&to=8046#t8043)).
 - **Front door from inside** (t1587-1592): inviswall 38848 on the doorway, inactivepoordoor (1539) on the tile
   north, sound 46, the player steps out onto 2502,3250 and the door is back two ticks later. From outside it
   stays locked.
@@ -53,6 +59,16 @@ finish. Ticks are 1001802's; the other two agree wherever they cover the same st
 - **Warlord.** The fighter (7622) appears on the talking warlord's tile, with current_hint_arrow 7 and an arrow on
   him (t1885); live never clears that varbit. Varbit 3460 goes back to 0 30 ticks after the orbs drop, in all
   three captures (t2068 -> t2098).
+- **Warlord's range.** He follows up to 10 tiles from his home, not the usual 7. A hit landing from a player outside
+  his range makes him back away from them; one landing from inside turns him back
+  ([b9e15fc8 t1367-1386](https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1364&to=1392#t1370),
+  [885e3d5b t1854-1860](https://rsprox.com/recordings/885e3d5b022c47b7b33b0f2f78374532/?from=1850&to=1862#t1854)): the
+  core's retreat rules, docs/npc-retreat.md. Kited, hit every 12 ticks from inside and out of range again before it
+  lands, he does not come back until a spell splashes from inside
+  ([885e3d5b t1867-2036](https://rsprox.com/recordings/885e3d5b022c47b7b33b0f2f78374532/?from=2020&to=2036#t2031)).
+  Ours, as before: home again, he takes the fight up himself once his challenger is in range.
+- **Villagers.** Remsai, Kalron, Bolkoy and the local gnomes have their own words for each part of the quest and after
+  it (Wiki transcripts; no public recording talks to them).
 - **Ceremony.** On the chant box's continue the four chanters (Local Gnome 4979, who wander within one tile of their spawn: recordings 242/912220 and 237/03998) play 12049 and
   say "Su tana." (the northern pair) and "En tania." (the southern pair), twice each, every 2 ticks (t2263-2269).
   Two ticks after the last, Bolren plays spotanim 79 and seq 199 (both delay 20, t2271); 3 ticks later 598 goes to
@@ -70,6 +86,18 @@ handlers.
   dialogue export, as for every page.
 - A wrong ballista coordinate's flight and sound (no capture misses): the spear lands 3 tiles east or west per
   step out, with the launch sound only.
+- "Bah, enough of you!": the Wiki's transcript has the warlord say it when he is not attacked for around 30 seconds. No
+  public recording shows it, and he doesn't do it here.
+- The commander upstairs waits to be attacked here. The recordings disagree: he attacks an untouched player in four
+  ([b9e15fc8 t1051](https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1048&to=1056#t1051), 885e3d5b
+  t1540, ca4bb6bb t6258, 8fd9be94 t20669) and ignores one beside him in two
+  ([c3a9f441 t2607-2680](https://rsprox.com/recordings/c3a9f4410e414787b31f62c5b0c2cd92/?from=2605&to=2680#t2607),
+  [d115d0cf t8002-8008](https://rsprox.com/recordings/d115d0cf7b14429588b04990ab586599/?from=8000&to=8012#t8002)).
+- Kited, live's warlord stands still between hits 12 ticks apart. Ours steps two tiles towards home before each hit: the
+  core holds a retreat for 8 ticks after a hit.
+- The warlord's home is the tile beside the talking warlord; live's is his spawn tile (no NPC of ours steps onto
+  another's).
+- Elkoy's line waits for the client's map to load in live (4 to 8 ticks after the guide box); here it is a fixed 4 or 5.
 - "You've started a new quest" is sent here; live's `last_quest_id` varbits are not (no quest sends them).
 
 ## Findings

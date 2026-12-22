@@ -308,6 +308,9 @@ test("Undying Retribution: a death restores, cures and strikes everything within
     who.relic.setPoisonDamage(6);
     who.relic.setVenomed(true);
     who.relic.getCombat().getPoisonImmunityTimer().start(60);
+    const cured = [];
+    const spy = ({ player }) => cured.push(player);
+    custom["disease:cure"] = [spy];
     skills.setCurrentLevel(Skill.HITPOINTS, 0, false);
     const event = { player: who.relic, preventDeath: false };
     hooks.onPlayerBeforeDeath(event);
@@ -316,6 +319,7 @@ test("Undying Retribution: a death restores, cures and strikes everything within
     assert.equal(skills.getCurrentLevel(Skill.PRAYER), 70, "prayer restored");
     assert.equal(who.relic.isPoisoned(), false);
     assert.equal(who.relic.isVenomed(), false);
+    assert.deepEqual(cured, [who.relic], "disease is cleansed");
     assert.equal(who.relic.getCombat().getPoisonImmunityTimer().secondsRemaining(), 0, "the immunity goes too (Mod Ash)");
     assert.equal(who.relic.getGraphic()?.getId(), 437);
     assert.deepEqual([...struck.keys()].sort(), ["Goblin", "Vorkath"], "within 3 tiles; recoil-immune skipped unless excepted; attack-immune and policy-refused NPCs left alone");

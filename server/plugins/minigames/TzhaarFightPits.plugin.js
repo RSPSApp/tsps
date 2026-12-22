@@ -347,10 +347,13 @@ function championTeleports({ player }) {
   dropChampionSkull({ player });
 }
 
-// Weapons and armour: any worn slot but the ammunition, changed outside the pits.
-function championChangesGear({ player, slot }) {
+// Weapons and armour: any worn slot but the ammunition, changed outside the pits. An item that
+// comes by itself isn't put on, so it doesn't cost the skull.
+function championChangesGear(event) {
+  const { player, slot } = event;
   if (slot === core.Equipment.AMMUNITION_SLOT || inside(player, WAITING) || inside(player, ARENA)) return;
-  dropChampionSkull({ player });
+  if (event.unprompted && champions.has(player)) event.allow = false;
+  else dropChampionSkull({ player });
 }
 
 // Overhead prayers carry a head icon; the check runs as a prayer is switched on.

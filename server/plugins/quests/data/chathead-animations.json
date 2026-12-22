@@ -1628,7 +1628,14 @@
     "But your men are threatening the other shopkeepers!": 571,
     "Aren't you going to do anything about your men?": 575,
     "But they're threatening to hurt the shopkeepers if they don't cooperate!": 572,
-    "Are you planning to take over all of Al Kharid's shops?": 554
+    "Are you planning to take over all of Al Kharid's shops?": 554,
+    "What do you need assistance with?": 554,
+    "How would I go about catching them?": 554,
+    "Okay, I will do it then.": 567,
+    "I need to locate some scorpions.": 588,
+    "I'm looking for some lesser Kharid scorpions. They belong to Thormac the Sorcerer.": 589,
+    "Well can I join your order?": 588,
+    "I have retrieved all your scorpions.": 567
   },
   "Gillie Groats": {
     "Hello, I'm Gillie the Milkmaid. What can I do for you?": 567,
@@ -4033,5 +4040,28 @@
     "Hah, as if they think they could threaten me with a hammer and a pair of scissors.": 606,
     "The other shopkeepers and I won't give in to their threats. Osman's also told us that he'll make sure we're protected.": 590,
     "I'll keep tanning leather for people like you to make into clothes and armour.": 589
+  },
+  "Thormac": {
+    "Hello I am Thormac the sorcerer. I don't suppose you could be of assistance to me?": 589,
+    "I've lost my pet scorpions. They're lesser Kharid scorpions, a very rare breed.": 611,
+    "I left their cage door open, now I don't know where they've gone.": 611,
+    "There's three of them, and they're quick little beasties. They're all over Gielinor.": 589,
+    "Well I have a scorpion cage here which you can use to catch them in.": 589,
+    "If you go up to the village of Seers, to the North of here, one of them will be able to tell you where the scorpions are now.": 590,
+    "How goes your quest?": 554,
+    "Aha, my little scorpions home at last!": 567
+  },
+  "Seer": {
+    "Many greetings.": 567,
+    "Well you have come to the right place. I am a master of animal detection.": 568,
+    "Do you need to locate any particular scorpion? Scorpions are a creature somewhat in abundance.": 555,
+    "Let me look into my looking glass.": 588,
+    "I can see a scorpion that you seek. It would appear to be near some nasty spiders. I can see two coffins there as well.": 577,
+    "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room.": 576,
+    "Well see if you can find that scorpion then, and I'll try and get you some information on the others.": 589
+  },
+  "Abbot Langley": {
+    "Only members of our order can go up there.": 588,
+    "Ok, I see you are someone suitable for our order. You may join.": 568
   }
 }

@@ -420,4 +420,5 @@ module.exports = function registerFrozenDoorQuest(api) {
   api.onCustomEvent("nex:frozen-door-unsealed", doorUnsealed);
   api.onCustomEvent("nex:prison-door", prisonDoor);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => dismiss(player));
 };

@@ -130,6 +130,7 @@ class DoomRun {
     this.acid = new AcidPools(this);
     this.shield = new ShieldPhase(this);
     this.burrow = new BurrowPhase(this);
+    this.achievements = new CombatAchievements.Attempt(this);
     runs.set(player, this);
   }
 
@@ -220,6 +221,7 @@ class DoomRun {
     this.levelStart = this.ticks;
     this.attacks.begin();
     this.acid.levelStarted();
+    this.achievements.surfaced();
     const sender = this.player.getPacketSender();
     // Capture: the level's start cycle, the level (0-based), and the last level's time cleared.
     sender.sendConfig(Shared.VARP.LEVEL_START, Shared.cycle())
@@ -248,6 +250,7 @@ class DoomRun {
   tick() {
     if (this.stage === "ended") return false;
     this.ticks++;
+    this.achievements.tick();
     if (this.stage === "waiting") {
       if (this.readyToEmerge()) this.emerge();
       return true;
@@ -270,7 +273,7 @@ class DoomRun {
   hurt(amount, mask = "RED") {
     // Wiki: a short grace as the Doom burrows, when nothing it does can hurt.
     if (this.stage !== "fight" || this.ticks < this.immuneUntil) return;
-    Shared.damage(this.player, amount, mask);
+    this.achievements.hurtBy(Shared.damage(this.player, amount, mask));
   }
 
   /** Capture: the Doom's heal shows as a heal hitsplat (6). */
@@ -332,6 +335,7 @@ class DoomRun {
     const { Animation } = Shared.core();
     const boss = this.boss;
     this.stage = "burrowing";
+    this.achievements.downed();
     this.attacks.stop();
     this.shield.stop();
     this.burrow.stop();

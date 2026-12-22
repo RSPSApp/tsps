@@ -170,7 +170,10 @@ function modifyHit(event) {
   const run = ownRun(npc);
   if (!run) return;
   if (npc.__doomLarva) run.hazards.modifyLarvaHit(npc, hit);
-  else if (npc === run.boss) bossHit(run, hit);
+  else if (npc === run.boss) {
+    bossHit(run, hit);
+    run.achievements.struck(hit);
+  }
 }
 
 // ---------------------------------------------------------------- death and logging in

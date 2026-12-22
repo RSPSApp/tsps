@@ -144,6 +144,8 @@ export class UseItemPacketListener {
     }
 
     player.getMovementQueue().walkToEntity(target, () => {
+      // As for an object: a trade, a teleport or a death on the way ends the use.
+      if (player.busy()) return;
       player.setPositionToFace(target.getLocation());
       PluginManager.emitItemOnPlayer({
         player,

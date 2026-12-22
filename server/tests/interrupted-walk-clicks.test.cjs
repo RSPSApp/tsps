@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/interrupted-walk-clicks.test.cjs
-// An item or a spell used on an object or an NPC, and an NPC's own option, are queued behind the
-// walk there. If a trade opens or the player dies on the way, the click must not run. All Settings,
+// An item, a spell or an option used on an object, an NPC, a player or a ground item is queued behind
+// the walk there. If a trade opens or the player dies on the way, the click must not run. All Settings,
 // which live opens over the game rather than as a blocking screen, must not stop it. Native input:
 // real Players in the World, their ClientConnection and the packets the client sends, advanced with
 // World.process().
@@ -374,4 +374,194 @@ test("All Settings opened on the way does not drop an item on an NPC", async (t)
   await settingsOpenOnTheWay(shearer, itemOnNpc(shearer, npcAt(t, SHEEP()), SHEARS));
   ticks(14);
   assert.equal(held(shearer, WOOL), 1);
+});
+
+// Clicks on ground items and players: an open lane east of Varrock. A walker starts at
+// its west end and Bob, who trades, beside them; the click's target is at `x` further east.
+const LANE_Y = 3463;
+const LANE_START = 3300;
+const NEAR = 3308;
+const FAR = 3316; // further than Telekinetic Grab reaches from the start
+
+const inLane = (t, x, items, hitpoints) => actor(t, x, LANE_Y, items, hitpoints);
+
+/** `amount` of an item on the lane at `x`, the player's own. */
+function onGround(t, { player }, itemId, x, amount = 1) {
+  const item = core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), new core.Location(x, LANE_Y, 0));
+  t.after(() => { if (core.World.getItems().includes(item)) core.ItemOnGroundManager.deregister(item); });
+  return item;
+}
+
+const groundOption = (itemId, option) => ({ type: "ground_item_action", itemId, x: NEAR, y: LANE_Y, option });
+
+function itemOnPlayer({ player }, target, itemId) {
+  const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+  return { type: "item_on_player", targetIndex: target.player.getIndex(), itemId, slot, widgetId: core.Inventory.INTERFACE_ID };
+}
+
+function telegrab(itemId) {
+  const spell = core.CacheDefinitions.getSpellByName("Telekinetic Grab");
+  return { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId: itemId, x: FAR, y: LANE_Y };
+}
+
+const grabKit = () => [[core.ItemIdentifiers.LAW_RUNE, 1], [core.ItemIdentifiers.AIR_RUNE, 1]];
+
+test("Take picks an item up after a walk, unless a trade opened on the way", async (t) => {
+  const { COINS } = core.ItemIdentifiers;
+  const looter = inLane(t, LANE_START);
+  onGround(t, looter, COINS, NEAR, 50);
+  ticks();
+  await send(looter, groundOption(COINS, "Take"));
+  ticks(12);
+  assert.equal(held(looter, COINS), 50);
+
+  const alice = inLane(t, LANE_START);
+  const bob = inLane(t, LANE_START + 1);
+  onGround(t, alice, COINS, NEAR, 50);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, groundOption(COINS, "Take"));
+  ticks(12);
+  assert.equal(held(alice, COINS), 0, "nothing was picked up behind the trade screen");
+  assertStillTrading(alice, bob);
+});
+
+test("a player killed as they reach an item does not pick it up", async (t) => {
+  const { COINS } = core.ItemIdentifiers;
+  const alice = inLane(t, NEAR - 3, [], 10);
+  onGround(t, alice, COINS, NEAR, 50);
+  ticks();
+  lethalHit(t, alice, 4);
+  await send(alice, groundOption(COINS, "Take"));
+  ticks(4);
+  assert.equal(alice.player.getHitpoints(), 0);
+  assert.deepEqual(at(alice), [NEAR, LANE_Y], "the player reached the item");
+  assert.equal(held(alice, COINS), 0);
+});
+
+test("logs on the ground are lit after a walk, unless a trade opened on the way", async (t) => {
+  const { LOGS, TINDERBOX } = core.ItemIdentifiers;
+  const lighting = core.CacheDefinitions.getSeqId("human_createfire");
+  /** The number of lighting animations the player starts from now on. */
+  const lights = ({ player }) => {
+    let count = 0;
+    const perform = player.performAnimation.bind(player);
+    t.mock.method(player, "performAnimation", (animation) => { if (animation?.getId?.() === lighting) count++; return perform(animation); });
+    return () => count;
+  };
+  const clicks = {
+    "a log's own Light": () => groundOption(LOGS, "Light"),
+    "a tinderbox on a log": () => ({
+      type: "item_on_ground", itemId: TINDERBOX, slot: 0, widgetId: core.Inventory.INTERFACE_ID, groundItemId: LOGS, x: NEAR, y: LANE_Y,
+    }),
+  };
+  for (const [name, click] of Object.entries(clicks)) {
+    const camper = inLane(t, LANE_START, [[TINDERBOX, 1]]);
+    onGround(t, camper, LOGS, NEAR);
+    const lit = lights(camper);
+    ticks();
+    await send(camper, click());
+    ticks(9);
+    assert.ok(lit() > 0, name);
+
+    const alice = inLane(t, LANE_START, [[TINDERBOX, 1]]);
+    const bob = inLane(t, LANE_START + 1);
+    onGround(t, alice, LOGS, NEAR);
+    const litInTrade = lights(alice);
+    ticks();
+    await tradeOpensOnTheWay(alice, bob, click());
+    ticks(12);
+    assert.equal(litInTrade(), 0, `${name}, behind the trade screen`);
+    assertStillTrading(alice, bob);
+  }
+});
+
+test("Telekinetic Grab cast from out of range resolves after the walk, unless a trade opened on the way", async (t) => {
+  const { COINS, LAW_RUNE } = core.ItemIdentifiers;
+  const caster = inLane(t, LANE_START, grabKit());
+  onGround(t, caster, COINS, FAR, 50);
+  ticks();
+  await send(caster, telegrab(COINS));
+  ticks(18);
+  assert.equal(held(caster, COINS), 50);
+  assert.equal(held(caster, LAW_RUNE), 0);
+
+  const alice = inLane(t, LANE_START, grabKit());
+  const bob = inLane(t, LANE_START + 1);
+  onGround(t, alice, COINS, FAR, 50);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, telegrab(COINS));
+  ticks(18);
+  assert.equal(held(alice, LAW_RUNE), 1, "no rune was spent behind the trade screen");
+  assert.equal(held(alice, COINS), 0);
+  assertStillTrading(alice, bob);
+});
+
+test("an item used on a player after a walk works, unless a trade or a death stopped it on the way", async (t) => {
+  const { CHRISTMAS_CRACKER } = core.ItemIdentifiers;
+  const wishing = ({ player }) => player.getCreationMenu() != null;
+  const friend = inLane(t, NEAR);
+  const puller = inLane(t, LANE_START, [[CHRISTMAS_CRACKER, 1]]);
+  ticks();
+  await send(puller, itemOnPlayer(puller, friend, CHRISTMAS_CRACKER));
+  ticks(10);
+  assert.equal(wishing(puller), true, "the wish menu opened");
+
+  const alice = inLane(t, LANE_START, [[CHRISTMAS_CRACKER, 1]]);
+  const bob = inLane(t, LANE_START + 1);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, itemOnPlayer(alice, friend, CHRISTMAS_CRACKER));
+  ticks(10);
+  assert.equal(wishing(alice), false, "no menu opened over the trade");
+  assertStillTrading(alice, bob);
+
+  const carol = inLane(t, NEAR - 3, [[CHRISTMAS_CRACKER, 1]], 10);
+  ticks();
+  lethalHit(t, carol, 2);
+  await send(carol, itemOnPlayer(carol, friend, CHRISTMAS_CRACKER));
+  ticks(2);
+  assert.equal(carol.player.getHitpoints(), 0);
+  assert.deepEqual(at(carol), [NEAR - 1, LANE_Y], "the player reached the other");
+  assert.equal(wishing(carol), false);
+});
+
+test("a player's option after a walk runs, unless a trade opened on the way", async (t) => {
+  const REPORT = 8;
+  const ran = [];
+  const emit = PM.emitPlayerOption;
+  t.mock.method(PM, "emitPlayerOption", (event) => { ran.push(event.player); return emit.call(PM, event); });
+  const other = inLane(t, NEAR);
+  const report = { type: "player_option", index: other.player.getIndex(), option: REPORT };
+  const reporter = inLane(t, LANE_START);
+  ticks();
+  await send(reporter, report);
+  ticks(10);
+  assert.equal(ran.includes(reporter.player), true);
+
+  const alice = inLane(t, LANE_START);
+  const bob = inLane(t, LANE_START + 1);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, report);
+  ticks(10);
+  assert.equal(ran.includes(alice.player), false);
+  assertStillTrading(alice, bob);
+});
+
+test("All Settings or a conversation opened on the way does not drop a Take", async (t) => {
+  const { COINS } = core.ItemIdentifiers;
+  const looter = inLane(t, LANE_START);
+  onGround(t, looter, COINS, NEAR, 50);
+  ticks();
+  await settingsOpenOnTheWay(looter, groundOption(COINS, "Take"));
+  ticks(10);
+  assert.equal(held(looter, COINS), 50);
+
+  const talker = inLane(t, LANE_START);
+  onGround(t, talker, COINS, NEAR, 50);
+  ticks();
+  await send(talker, groundOption(COINS, "Take"));
+  ticks(2);
+  talker.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Hello.")));
+  assert.equal(talking(talker), true);
+  ticks(10);
+  assert.equal(held(talker, COINS), 50);
 });

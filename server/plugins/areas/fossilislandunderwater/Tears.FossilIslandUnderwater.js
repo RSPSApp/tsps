@@ -172,6 +172,12 @@ function nibble(player, state) {
   });
 }
 
+function thievingRoll(player, odds) {
+  const picked = { player, success: Math.random() < odds };
+  core.PluginManager.emitCustomEvent("thieving:roll", picked);
+  return picked.success;
+}
+
 function resolveSearch(player, object) {
   const state = states.get(player);
   if (!state) return;
@@ -181,7 +187,7 @@ function resolveSearch(player, object) {
   }
   const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
   const { low, high } = TEARS.searchChance;
-  if (!state.searched || Math.random() < chance(low, high, level)) {
+  if (!state.searched || thievingRoll(player, chance(low, high, level))) {
     state.searching = false;
     reward(player, state);
   } else {

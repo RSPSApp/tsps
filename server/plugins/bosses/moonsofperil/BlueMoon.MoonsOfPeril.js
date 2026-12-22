@@ -531,7 +531,7 @@ function canEquip(event) {
   const fight = Cycle.arenaOf("blue")?.fights.get(event.player);
   if (!fight?.state.frozen || fight.state.retrieved) return;
   event.allow = false;
-  event.player.sendMessage(freeze().equipMessage);
+  if (!event.unprompted) event.player.sendMessage(freeze().equipMessage);
 }
 
 /** A weapon frozen at logout comes back at login (Wiki: Eyatlalli keeps it). */

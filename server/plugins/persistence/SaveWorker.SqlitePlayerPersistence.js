@@ -1,8 +1,8 @@
 /**
  * The SQLite backend's writer, on its own thread (worker_threads) so the game tick never waits on
- * the disk. It owns the only connection that writes: each message is one player's writes (their
- * save row and history copies), validated, then committed in one transaction, and answered with
- * `{ seq, username, ok, error? }`. Messages are handled in the order they were sent.
+ * the disk. It owns the only connection that writes: each message is the writes (save row and history
+ * copies) of one player, or of several whose items changed hands, validated, then committed in one
+ * transaction, so all of it is stored or none, and answered with `{ seq, ok, error? }`. Messages are handled in the order they were sent.
  * See SqlitePlayerPersistence.plugin.js and docs/player-saves.md.
  */
 const { isMainThread, parentPort, workerData } = require("worker_threads");
@@ -18,7 +18,8 @@ const PRAGMAS = `
 `;
 
 /**
- * Returns `write(message) -> answer` for a connection: `message.writes` are
+ * Returns `write(message) -> answer` for a connection: `message.players` are
+ * `{ username, writes }`, and `writes` are
  * `{ kind: "row", json }` (the player's save) and `{ kind: "history", json, reason }` (a copy), and `{ kind: "delete", historyKey }` (removes the row and re-keys the
  * player's history to `historyKey`), validated and committed in one transaction. The backend also uses this on the game thread if
  * the writer thread can't run.
@@ -33,18 +34,22 @@ function createWriter(database, skillCount) {
       updated_at = excluded.updated_at
   `);
   const deleteRow = database.prepare("DELETE FROM player_saves WHERE username = ?");
-  function commit({ username, savedAt, writes }) {
-    for (const write of writes) {
-      if (write.kind === "row") validateSerializedSave(write.json, username, skillCount);
+  function commit({ savedAt, players }) {
+    for (const { username, writes } of players) {
+      for (const write of writes) {
+        if (write.kind === "row") validateSerializedSave(write.json, username, skillCount);
+      }
     }
     database.exec("BEGIN");
     try {
-      for (const write of writes) {
-        if (write.kind === "row") writeRow.run(username, write.json, savedAt);
-        else if (write.kind === "delete") {
-          deleteRow.run(username);
-          history.rekey(username, write.historyKey);
-        } else history.record(username, write.json, write.reason, savedAt);
+      for (const { username, writes } of players) {
+        for (const write of writes) {
+          if (write.kind === "row") writeRow.run(username, write.json, savedAt);
+          else if (write.kind === "delete") {
+            deleteRow.run(username);
+            history.rekey(username, write.historyKey);
+          } else history.record(username, write.json, write.reason, savedAt);
+        }
       }
       database.exec("COMMIT");
     } catch (error) {
@@ -55,9 +60,9 @@ function createWriter(database, skillCount) {
   return (message) => {
     try {
       commit(message);
-      return { seq: message.seq, username: message.username, ok: true };
+      return { seq: message.seq, ok: true };
     } catch (error) {
-      return { seq: message.seq, username: message.username, ok: false, error: error?.message ?? String(error) };
+      return { seq: message.seq, ok: false, error: error?.message ?? String(error) };
     }
   };
 }

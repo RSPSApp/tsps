@@ -278,6 +278,26 @@ test("a donated bond arrives untradeable; untradeable bonds cannot be donated", 
   assert.ok(target.messages.some((message) => message.includes("cannot donate an untradeable bond")));
 });
 
+test("a donated bond comes out of the giver's inventory", () => {
+  const handlers = registerBonds();
+  const giver = makePlayer("alice");
+  const target = makePlayer("bob");
+  const donate = () => {
+    const event = { player: giver, target, item: new Item(TRADEABLE_BOND, 1), slot: 0, handled: false };
+    handlers.itemOnPlayer[0](event);
+    return event.handled;
+  };
+  const bonds = () => [giver.getInventory().getAmount(TRADEABLE_BOND), target.getInventory().getAmount(UNTRADEABLE_BOND)];
+
+  giver.getInventory().adds(TRADEABLE_BOND, 2);
+  assert.equal(donate(), true);
+  assert.deepEqual(bonds(), [1, 1]);
+  assert.equal(donate(), true);
+  assert.deepEqual(bonds(), [0, 2]);
+  assert.equal(donate(), false);
+  assert.deepEqual(bonds(), [0, 2]);
+});
+
 test("converting an untradeable bond costs 10% of the tradeable guide price", () => {
   const handlers = registerBonds();
   const convert = handlers.itemActions.get("Old school bond (untradeable)").Convert;

@@ -191,14 +191,15 @@ function dialogueAction(event) {
   Common.later(event.player, 1, () => openTrophies(event.player));
 }
 
-function openStatistics(player) {
+/** `owner` is whose records show: the house owner's at a guest's scroll (Wiki, League accomplishments scroll). */
+function openStatistics(player, owner = player) {
   if (!isMainGame(player)) return false;
   const { group, script, components } = records().statistics;
   const sender = openModal(player, group);
   sender.sendInterfaceScript(script, [
     ...components.map((child) => uid(group, child)),
-    player.getDisplayName(),
-    ...leagueTypes().map((type) => pointsIn(player, type)),
+    owner.getDisplayName(),
+    ...leagueTypes().map((type) => pointsIn(owner, type)),
   ]);
   return true;
 }
@@ -233,7 +234,9 @@ function pickFirsts({ player, slot }) {
 }
 
 function scrollStatistics({ player }) {
-  return openStatistics(player);
+  const query = { player, owner: player };
+  Common.api.emitCustomEvent("poh:owner", query);
+  return openStatistics(player, query.owner);
 }
 
 function scrollRankings({ player }) {

@@ -139,8 +139,10 @@ module.exports = function registerDescent({ api, isFirst, enter, inChasm, landed
       },
       [AT.back]() {
         sender.sendVarbit(MINIMAP_STATE, 0);
+        descent.shown = true;
         player.setAttribute(MUSIC_HOLD, null);
         Scenes.fade(player, false);
+        landed.back(player);
         if (first) landed.speak(player);
       },
       [AT.free]() {
@@ -172,5 +174,5 @@ module.exports = function registerDescent({ api, isFirst, enter, inChasm, landed
 
   api.onCustomEvent("tears-of-guthix:chasm-drop", drop);
   api.onCustomEvent("gravestones:grave-location", graveOnLedge);
-  return { active, logout };
+  return { active, logout, shown: (player) => descents.get(player)?.shown === true };
 };

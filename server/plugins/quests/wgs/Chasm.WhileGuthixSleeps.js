@@ -1,10 +1,10 @@
 /** Wiki chasm route; puzzle symbols and scenery come from the live cache. */
 module.exports=function registerChasm({api,stage,open,advance,held,give,val,play,replace,ATTRIBUTES}){
- const {PrivateArea,Boundary,Location,Equipment}=api.core;
+ const {PrivateArea,Boundary,Location,Equipment,TaskManager,CountdownTask}=api.core;
  const ORBS_ATTRIBUTE='while-guthix-sleeps:elemental-orbs',BLOCKS_ATTRIBUTE='while-guthix-sleeps:elemental-blocks';
  const ROUTE_ATTRIBUTE='while-guthix-sleeps:cavity-route',ROCKS_ATTRIBUTE='while-guthix-sleeps:uncovered-braziers';
  ATTRIBUTES.push(ORBS_ATTRIBUTE,BLOCKS_ATTRIBUTE,ROUTE_ATTRIBUTE,ROCKS_ATTRIBUTE);
- const MOVARIO=13567,DARVE=13570,LIGHT=5435,LANTERN=4702,ROBES=[29566,29568,29570];
+ const MOVARIO=13567,DARVE=13570,LIGHT=5435,LANTERN=4702,REACH=8,ROBES=[29566,29568,29570];
  const SPADE=952,HAMMER=2347,CHISEL=1755,REMAINS=[53809,53810];
  const WALLS=[53623,53624],WALL_DOWN=53676,CAVITIES=[53631,53632,53633],HOLES=[53830,53831,53832];
  const CUBE=54084,CUBE_READY=53693,OPENING=53622,SKULL=54082;
@@ -23,10 +23,10 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
   p.getPacketSender().sendVarbit(10820,open(p)||stage(p)>=760?0:(orbs&8)?(blocks&4?1:2):(blocks&4?3:4));
  }
  class ChasmArea extends PrivateArea{
-  constructor(p){super([0,1,2].map(z=>new Boundary(4032,4095,4544,4607,z)).concat([new Boundary(4096,4159,5056,5119,0),new Boundary(4095,4095,4607,4607,3)]));this.player=p;this.cast=[];}
+  constructor(p){super([0,1,2].map(z=>new Boundary(4032,4095,4544,4607,z)).concat([new Boundary(4096,4159,5056,5119,0),new Boundary(4095,4095,4607,4607,3),new Boundary(4068,4090,4608,4611,0)]));this.player=p;this.cast=[];}
   canAttack(){return false;}
   canTeleport(p){return descent.active(p)?false:null;}
-  postLeave(m,logout){if(m===this.player){for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout&&!descent.logout(m)&&!open(m))m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){TaskManager.cancelTasks(this);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout&&!descent.logout(m)&&!open(m))m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
  }
  function enter(p,tile=loc(4064,4600)){
   let area=sessions.get(p);if(!area){area=new ChasmArea(p);sessions.set(p,area);area.enter(p);}
@@ -41,9 +41,12 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
    for(const[id,x,y,z,type=10,face=0]of [[53809,4067,4600,0,22,2],[53810,4070,4605,0,22,3],[53727,4072,4604,0,10,3],[53731,4056,4602,0,10,3],[53819,4053,4589,0,10,3],[53820,4073,4588,0,10,3],[53615,4062,4554,0],[53616,4056,4557,0],[53617,4068,4557,0],[CUBE,4063,4552,2],[53625,4147,5094,0],[53627,4137,5071,0],[53629,4113,5098,0],[53830,4126,5081,0],[53831,4143,5103,0],[53832,4109,5113,0]])replace(p,id,[x,y,z],type,face);
    area.scenery=true;
   }
-  // After the quest Movario and Darve are gone; the light creature still carries players back up.
-  if(!area.cast.length)for(const[id,x,y]of open(p)?[[LIGHT,4063,4602]]:[[LIGHT,4063,4602],[MOVARIO,4062,4599],[DARVE,4061,4599]]){
-   const n=api.spawnNpc({id,x,y,z:0,wanderRadius:0,owner:p,ownerOnly:true});area.enter(n);area.cast.push(n);
+  // After the quest Movario and Darve are gone; the light creatures still carry players back up.
+  if(!area.cast.length){
+   for(const[id,x,y]of open(p)?[]:[[MOVARIO,4062,4599],[DARVE,4061,4599]]){
+    const n=api.spawnNpc({id,x,y,z:0,wanderRadius:0,owner:p,ownerOnly:true});area.enter(n);area.cast.push(n);
+   }
+   creatures.spawn(p,area);
   }
   for(const [i,e]of ELEMENTS.entries())if(e.rocks&&(val(p,ROCKS_ATTRIBUTE)&(1<<i))){
    const tile=e.name==='fire'?[4072,4604,0]:[4056,4602,0];replace(p,e.brazier,tile,10,3);
@@ -55,6 +58,7 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
    // The light creatures here are the chasm's own (TearsOfGuthix.Quest.js); live has no other.
    actors.set(p,(open(p)?[]:[[MOVARIO,3229,9528],[DARVE,3228,9528]]).map(([id,x,y])=>api.spawnNpc({id,x,y,z:2,wanderRadius:0,owner:p,ownerOnly:true})));
   }sync(p);
+  TaskManager.submit(new CountdownTask(p,1,()=>sendInstance(p)));
  }
  function talk({player:p,npcId}){
   if(stage(p)<700||![MOVARIO,DARVE].includes(npcId))return false;
@@ -66,11 +70,32 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  // What a light creature at the top offers: the first time down it goes straight there (1698, wgs 710); from the stage the
  // landing sets, or with the chasm open, the menu with both ways (1696 wgs 780, 3308 wgs 900, and four Leagues V recordings).
  function journey(e){const s=stage(e.player);if(open(e.player)||s>=720)e.menu=true;else if(s>=710)e.into=true;else if(s>=700)e.refusal='Speak to Movario about reaching the bottom first.';}
- // The one at the bottom carries players back up (no recording shows it).
- function up(p,npc){if(npc?.getId()!==LIGHT||npc.getLocation().getZ()!==0||!sessions.has(p)||descent.active(p))return false;p.moveTo(loc(3229,9527,2));return true;}
+ // Those at the bottom carry players back up at once (ours: no recording shows the trip).
+ const atBottom=(p,npc)=>creatures.isCreature(npc)&&npc.getLocation().getZ()===0&&sessions.has(p)&&!descent.active(p);
+ function up(p,npc){if(!atBottom(p,npc))return false;p.moveTo(loc(3229,9527,2));return true;}
+ // They float over the pit, so both ways of using them reach them from its edge, as at the top (ours).
+ function reachCreature(e){if((e.itemId===undefined||e.itemId===LANTERN)&&atBottom(e.player,e.npc)){e.range=REACH;e.ignoreProjectileClip=true;}}
+ /**
+  * wgs_temple_instance (10827): 1 in the chasm and 2 in the quest's temple, a tick after each move, or with the screen when
+  * they came down with a creature; 0 a tick after leaving, and in the temple everyone shares (1696, 1698; 552, 1754, 910259,
+  * 910330, 910655 in Leagues V). A player who has finished the quest never gets it (3308). Ours: the ways in that no
+  * recording shows (the way back from the temple, a scroll, a login) follow the same rule.
+  */
+ const TEMPLE_INSTANCE=10827,instance=new WeakMap();
+ function instanceOf(p){
+  const l=p.getLocation(),x=l.getX(),y=l.getY();if(stage(p)>=900||x<4032||x>4159)return 0;
+  if(x<=4095&&y>=4544&&y<=4607||x>=4096&&y>=5056&&y<=5119)return 1; // the chasm and its three elemental rooms
+  return !open(p)&&y>=4352&&y<=4543?2:0;
+ }
+ function sendInstance(p){
+  if(p.isRegistered?.()===false||descent.active(p)&&!descent.shown(p))return;
+  const value=instanceOf(p);if((instance.get(p)??0)===value)return;instance.set(p,value);p.getPacketSender().sendVarbit(TEMPLE_INSTANCE,value);
+ }
+ const creatures=require('./Creatures.WhileGuthixSleeps')({api});
  function light(e){if(e.itemId===LANTERN&&up(e.player,e.target))e.handled=true;}
  function attract({player:p,npc}){return up(p,npc);}
  function landed(p){if(!open(p))advance(p,720);}
+ landed.back=sendInstance;
  landed.speak=p=>play(p,MOVARIO,prefix+'arriving-at-the-bottom-of-the-chasm');
  const descent=require('./Descent.WhileGuthixSleeps')({api,enter,landed,isFirst:p=>!open(p)&&stage(p)===710,inChasm:p=>sessions.has(p),
   movario:p=>(actors.get(p)||[]).find(n=>n.getId()===MOVARIO)});
@@ -120,7 +145,7 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  function login(e){const l=e.player.getLocation();
   if(l.getZ()===3&&l.getX()===4095&&l.getY()===4607){e.player.moveTo(loc(3229,9527,2));mapChange(e);return;} // the server stopped on the way down
   if(open(e.player)&&l.getX()>=4032&&l.getX()<=4095&&l.getY()>=4544&&l.getY()<=4607){enter(e.player,l.clone());mapChange(e);return;}if((l.getX()>=4032&&l.getX()<=4095&&l.getY()>=4544&&l.getY()<=4607)||(l.getX()>=4096&&l.getX()<=4159&&l.getY()>=5056&&l.getY()<=5119))e.player.moveTo(loc(3229,9527,2));mapChange(e);}
- function logout({player}){descent.logout(player);clear(player);}
+ function logout({player}){instance.delete(player);descent.logout(player);clear(player);}
  api.onNpcInteraction('Movario',{'Talk-to':talk});
  api.onNpcInteraction('Darve',{'Talk-to':talk});
  api.onNpcInteraction('Light creature',{Attract:attract});
@@ -137,6 +162,7 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  api.onCustomEvent('wgs:enter-chasm',({player:p,tile})=>{if(open(p))enter(p,tile);});
  api.onCustomEvent('wgs:return-chasm',({player:p})=>{if(open(p)||stage(p)>=760){enter(p);p.moveTo(loc(4063,4553,2));}});
  api.onCustomEvent('npc-dialogue:line',line);
+ api.onNpcRoute(reachCreature);
  api.onCustomEvent('tears-of-guthix:journey',journey);
  api.onPlayerMapSquareChange(mapChange);
  api.onPlayerLogin(login);

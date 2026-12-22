@@ -384,6 +384,7 @@ function end(session, loser) {
             && inventory.getAmount(item.getId()) + item.getAmount() <= 2147483647
           : inventory.getFreeSlots() >= item.getAmount();
         if (fits) inventory.add(item.clone(), false);
+        else if (player.isLeavingWorld?.()) player.keepForNextLogin([item]); // Both leave: the second still has the winnings.
         else {
           ItemOnGroundManager.registerNonGlobal(player, item.clone());
           player.sendMessage("Your inventory is full. Your duel stake is on the ground beneath you.");

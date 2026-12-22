@@ -381,6 +381,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const BASILISK_TARGET = 31;
   const SECOND_KEG_LINE = "The chieftain quickly drinks the second keg and stumbles off.";
   const SECOND_KEG_STEP_ID = "F4atZx";
+  const SEAL_OPTION = "Ask about a Seal of Passage.";
   const KEG_TAIL_VARIANT = "making-v-s-shield-making-the-shield-brundt-with-v-s-shield-without-two-kegs-of-beer-bringing-the-kegs-afterwards";
 
   const SCHEMA_ATTRIBUTE = "the-fremennik-exiles:schema";
@@ -1665,10 +1666,47 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (asked && stageOf(player) === STAGE_EXILED_BRIEFED) setStage(player, STAGE_COMPONENTS);
   }
 
+  /**
+   * Not carried, worn, in a bank tab (a placeholder for it there counts: Wiki, Lunar Diplomacy), in the player's grave, with
+   * Death or kept by an item retrieval service: the Seal of Passage has to be replaced. Lunar Diplomacy answers, so the longhall and the woods agree ("seal-of-passage:owned").
+   */
+  function sealLost(player) {
+    const question = { player, owned: true };
+    api.emitCustomEvent("seal-of-passage:owned", question);
+    return question.owned === false;
+  }
+
+  /**
+   * Brundt in the woods has the longhall's seal option while the seal is lost: an exile can't go in to ask him there, and
+   * V's shield needs Lunar Isle. With the seal the menu has only his four questions and "Goodbye." (227/01768 t1706).
+   * Offering it here is ours; the option and his lines are the longhall's (Transcript:Lunar Diplomacy).
+   */
+  function sealMenu(notice) {
+    const { player, npcId, options } = notice;
+    if (npcId !== BRUNDT_SOUTH_EAST || !player || !isExiled(player) || !Array.isArray(options)) return;
+    const texts = options.map((option) => option.text);
+    if (!texts.includes("Where can I find a Fremennik Shield?") || !texts.includes("Goodbye.") || !sealLost(player)) return;
+    notice.options = [{ text: SEAL_OPTION, steps: [] }, ...options];
+  }
+
+  /** The longhall's lines for a lost seal, with or without room for another. */
+  function sealSteps(player) {
+    const menu = loadTranscripts(api)?.["Lunar Diplomacy"]?.variants
+      ?.["getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage"]?.[0];
+    const steps = menu?.options?.find(({ text }) => text === SEAL_OPTION)?.steps ?? [];
+    const full = player.getInventory().getFreeSlots() === 0;
+    return steps.flatMap((step) => step.type !== "condition" ? [step] : full ? step.steps : []);
+  }
+
   function handleChoice(event) {
     const { player, option } = event;
     if (!player) return;
     const npcId = contentNpcId(event);
+
+    if (npcId === BRUNDT_SOUTH_EAST && option === SEAL_OPTION) {
+      event.steps = sealSteps(player);
+      return;
+    }
 
     if (BRUNDT_NPC_IDS.has(npcId)) {
       if (startMenu.has(player)) {
@@ -1805,6 +1843,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       player.setAttribute(PEER_FORGOT_ATTRIBUTE, true);
       player.setAttribute(ROCK_INFO_ATTRIBUTE, 2);
       player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 2);
+      return;
+    }
+
+    if (npcId === BRUNDT_SOUTH_EAST && text.startsWith("Then you had better take a replacement")) {
+      if (isExiled(player) && sealLost(player) && player.getInventory().getFreeSlots() > 0) addItem(player, ItemIdentifiers.SEAL_OF_PASSAGE);
       return;
     }
 
@@ -2776,6 +2819,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", sealMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onObjectInteraction(handleObjectInteraction);

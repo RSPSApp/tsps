@@ -25,8 +25,8 @@ const { RegionManager } = require(path.join(ROOT, "dist/game/collision/RegionMan
 const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManager"));
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
-const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/Sdk.PlayerSdk"));
-const Runner = require(path.join(ROOT, "plugins/player-sdk/Runner.PlayerSdk"));
+const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/runtime/Sdk.PlayerSdk"));
+const Runner = require(path.join(ROOT, "plugins/player-sdk/runtime/Runner.PlayerSdk"));
 const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
 const DEFAULT_MAX_TICKS = 500;

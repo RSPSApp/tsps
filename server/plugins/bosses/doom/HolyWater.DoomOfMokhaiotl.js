@@ -25,9 +25,14 @@ const HOLY_WATER = {
   lastDelve: 8,
 };
 
-/** Whether the Doom just died to a melee punish (the hit, or its bonus the tick after). */
+/** Whether a melee punish is landing on the Doom (the hit, or its bonus the tick after). */
+function punished(run) {
+  return Number.isFinite(run.punishedAt) && run.ticks - run.punishedAt <= 1;
+}
+
+/** Whether the Doom just died to a melee punish that sends the holy water out. */
 function punishKill(run) {
-  return run.level <= HOLY_WATER.lastDelve && Number.isFinite(run.punishedAt) && run.ticks - run.punishedAt <= 1;
+  return run.level <= HOLY_WATER.lastDelve && punished(run);
 }
 
 /** The holy water flies out; acid around each landing tile goes, and a player in a splash is restored once. */
@@ -70,4 +75,4 @@ function restore(player) {
   player.setSpecialPercentage(Math.min(100, player.getSpecialPercentage() + HOLY_WATER.special));
 }
 
-module.exports = { HOLY_WATER, punishKill, launch, restore };
+module.exports = { HOLY_WATER, punished, punishKill, launch, restore };

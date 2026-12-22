@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/player-sdk-sync.test.cjs
 //
-// The mirror's scene (plugins/player-sdk/Scene.PlayerSdk.js, decoding with the client's decoders ported in Sync.PlayerSdk.js) against
+// The mirror's scene (plugins/player-sdk/client/mirror/Scene.PlayerSdk.js, decoding with the client's decoders ported in Sync.PlayerSdk.js) against
 // the REAL server: real players and NPCs in a real world, the session's real per-tick flush (PlayerSession.flushClient and its
 // encoders), and the scene the mirror decodes from those frames has to be what the server holds. Also the tap stream: a tap that
 // joins a connected client's session mid-stream is sent a stream of its own, and the connection's frames are untouched.
@@ -17,8 +17,8 @@ const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
-const ClientView = require("../plugins/player-sdk/ClientView.PlayerSdk");
-const Scene = require("../plugins/player-sdk/Scene.PlayerSdk");
+const ClientView = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk");
+const Scene = require("../plugins/player-sdk/client/mirror/Scene.PlayerSdk");
 
 const AT = { x: 3222, y: 3230 }; // Lumbridge, open ground east of the castle
 let core;
@@ -99,8 +99,131 @@ test("a watched bot's scene is what the server holds: its own tile, the players 
   }
 });
 
+test("an idle bot is not re-synced every tick; anything that happens near it is sent the tick it happens", () => {
+  const me = player(-30, 20);
+  const other = player(-28, 20);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 32, y: AT.y + 22, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  try {
+    // Counted on the mirror's stream: a second tap added later would get a stream of its own, which is always flushed.
+    let syncs = 0;
+    me.getSession().addFrameTap((frame) => { if (frame[0] === Scene.OP.PLAYER_SYNC) syncs++; });
+    const view = ClientView.track(me, core.World);
+    tick(3);
+    syncs = 0;
+    tick(9);
+    // BOT_IDLE_FLUSH_STRIDE (3 by default): nothing moved, so one sync in three ticks.
+    assert.ok(syncs <= 4, `an idle bot is synced ${syncs} times in 9 ticks`);
+    assert.ok(syncs >= 3, `it is still synced every third tick (${syncs} in 9)`);
+
+    for (let t = 0; t < 3; t++) {
+      other.performAnimation(new core.Animation(422 + t));
+      tick();
+      assert.equal(view.scene.players.get(other.getIndex())?.anim?.id, 422 + t, `a nearby animation is seen at once (tick ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      npc.performAnimation(new core.Animation(423 + t));
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.anim?.id, 423 + t, `an NPC's animation is seen at once (tick ${t})`);
+    }
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x - 26, AT.y + 21, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "a nearby player's move is seen at once");
+    me.moveTo?.(new core.Location(AT.x - 31, AT.y + 19, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "its own move is seen at once");
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
+test("an idle bot whose mirror restarted (a stream of its own) is skipped too, and its mirror keeps decoding", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const me = player(-30, 60);
+    const other = player(-28, 60);
+    let syncs = 0;
+    me.getSession().addFrameTap((frame) => { if (frame[0] === Scene.OP.PLAYER_SYNC) syncs++; });
+    const view = ClientView.track(me, core.World);
+    tick(3);
+    // Its mirror loses its place and asks for a stream of its own (PlayerSession.restartTapStream), as live mirrors sometimes do.
+    view.scene.sync = Scene.newScene().sync;
+    me.getMovementQueue().reset?.();
+    me.getMovementQueue().requestWalk?.(new core.Location(me.getLocation().getX() + 1, me.getLocation().getY(), 0), false);
+    tick(4);
+    assert.equal(failures.length, 1, "it lost its place once");
+    tick(3);
+    syncs = 0;
+    tick(9);
+    assert.ok(syncs <= 4, `an idle bot with its own stream is synced ${syncs} times in 9 ticks`);
+    other.performAnimation(new core.Animation(424));
+    tick();
+    assert.equal(view.scene.players.get(other.getIndex())?.anim?.id, 424, "a nearby animation is seen at once");
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x - 27, AT.y + 61, 0));
+    tick();
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "a nearby move is seen at once");
+    tick(9);
+    assert.equal(failures.length, 1, "no more failures on its own stream");
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("an idle bot sees a player swap at once: one leaves and another arrives on the same tick", () => {
+  const me = player(-30, 40);
+  const leaving = player(-28, 40);
+  const arriving = player(-300, 40);
+  const view = ClientView.track(me, core.World);
+  tick(4);
+  for (let t = 0; t < 3; t++) {
+    const [gone, come] = t % 2 === 0 ? [leaving, arriving] : [arriving, leaving];
+    gone.moveTo?.(new core.Location(AT.x - 300, AT.y + 40 + t, 0));
+    come.moveTo?.(new core.Location(AT.x - 28, AT.y + 41 + t, 0));
+    tick();
+    assert.equal(view.scene.players.has(come.getIndex()), true, `the arrival is in the scene (swap ${t})`);
+    assert.equal(view.scene.players.has(gone.getIndex()), false, `the leaver is gone from the scene (swap ${t})`);
+  }
+});
+
+test("an idle bot sees an NPC swap, an NPC's options and its head icon change at once, wherever they fall in the stride (review #9195)", () => {
+  const me = player(-30, 80);
+  const view = ClientView.track(me, core.World);
+  const spawn = (dy) => PM.spawnNpc({ id: 3106, x: AT.x - 32, y: AT.y + 80 + dy, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  let npc = spawn(2);
+  try {
+    tick(4);
+    for (let t = 0; t < 3; t++) {
+      // One NPC is removed and another arrives on the same tick: as many NPCs in view as before.
+      const gone = npc;
+      PM.removeNpc(gone);
+      npc = spawn(t % 2 === 0 ? 3 : 2);
+      tick();
+      assert.equal(view.scene.npcs.has(npc.getIndex()), true, `the arrival is in the scene (swap ${t})`);
+      if (gone.getIndex() !== npc.getIndex()) assert.equal(view.scene.npcs.has(gone.getIndex()), false, `the removed NPC is gone (swap ${t})`);
+      assert.deepEqual(sceneTile(view.scene.npcs.get(npc.getIndex())), tileOf(npc), `the scene has the new NPC's tile (swap ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      const mask = [0x01, 0x1f, 0x03][t];
+      npc.setEnabledOps(mask);
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.enabledOps, mask, `its options change at once (tick ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      const before = JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null);
+      npc.setHeadIcon(t % 2 === 0 ? 1 : 2);
+      tick();
+      assert.notEqual(JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null), before, `its head icon changes at once (tick ${t})`);
+    }
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
 test("a dialogue click goes to the chatbox's modal, not to another interface in the chatbox (Tutorial Island's hint, 263)", () => {
-  const Messages = require("../plugins/player-sdk/Messages.PlayerSdk");
+  const Messages = require("../plugins/player-sdk/client/write/Messages.PlayerSdk");
   const me = player(-20, -20);
   const view = ClientView.track(me, core.World);
   tick();
@@ -217,6 +340,10 @@ test("a mirror that loses its place in the stream starts again from a fresh one,
     const view = ClientView.track(me, core.World);
     tick(2);
     view.scene.sync = Scene.newScene().sync; // its decoders forget where they were: the next sync cannot be read
+    // It walks a tile, so the next syncs carry a move the forgotten decoders cannot place (an idle bot is synced every
+    // BOT_IDLE_FLUSH_STRIDE ticks, and a sync with nothing in it can happen to decode even from a fresh start).
+    me.getMovementQueue().reset?.();
+    me.getMovementQueue().requestWalk?.(new core.Location(me.getLocation().getX() + 1, me.getLocation().getY(), 0), false);
     tick(4);
     assert.equal(failures.length, 1, "one failure, logged once");
     assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "the scene is back");
@@ -380,7 +507,7 @@ test("a scene's changed locs do not outlive it: the client loads a new scene fro
 test("routes are planned on the client's map: the world's changes in its scene, the cache map beyond it", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(5, 5);
   ClientView.track(me, core.World);
   tick(2);
@@ -432,7 +559,7 @@ function solidMapObjectNear(x0, y0) {
 
 test("a map object hidden for one player is gone from that player's routes only", () => {
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(1, -3);
   const other = player(-1, -3);
   ClientView.track(me, core.World);
@@ -464,7 +591,7 @@ test("a map object hidden for one player is gone from that player's routes only"
 test("an object shown only to its owner is in the owner's routes only", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(2, -5);
   const other = player(-2, -5);
   ClientView.track(me, core.World);
@@ -495,7 +622,7 @@ test("an owner's object takes the place of the map's on the same tile, for the o
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(1, -3);
   const other = player(-1, -3);
   ClientView.track(me, core.World);
@@ -525,7 +652,7 @@ test("in an instance the route's collision is the instance's as its client build
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
   const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const SIZE = 4; // chunks
   const area = new TemplatedInstanceArea(SIZE, SIZE);
   // Lumbridge castle's chunks, some turned, so the palette's rotation is part of the check.

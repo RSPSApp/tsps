@@ -42,6 +42,7 @@
  */
 module.exports = function registerRovingElvesQuest(api) {
   const {
+    Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -80,8 +81,11 @@ module.exports = function registerRovingElvesQuest(api) {
   const OLD_SEED_ITEM_ID = ItemIdentifiers.CONSECRATION_SEED; // 4205, no Plant option
   const ENCHANTED_SEED_ITEM_ID = ItemIdentifiers.CONSECRATION_SEED_2; // 4206, Plant option
   const SPADE_ITEM_ID = ItemIdentifiers.SPADE; // 952
-  const NEW_CRYSTAL_BOW_ITEM_ID = ItemIdentifiers.NEW_CRYSTAL_BOW; // 4212
-  const NEW_CRYSTAL_SHIELD_ITEM_ID = ItemIdentifiers.NEW_CRYSTAL_SHIELD; // 4224
+  // Today's bow and shield (Wiki, Crystal bow (historical): the New items were removed in 2019). These are
+  // the 2,500-charge forms Islwyn sells and Ilfeen sings; the quest's own is partly used, 500 charges.
+  const CRYSTAL_BOW_ITEM_ID = ItemIdentifiers.CRYSTAL_BOW_3;
+  const CRYSTAL_SHIELD_ITEM_ID = ItemIdentifiers.CRYSTAL_SHIELD_3;
+  const REWARD_CHARGES = 500;
   const CRYSTAL_WEAPON_SEED_ITEM_ID = ItemIdentifiers.CRYSTAL_WEAPON_SEED; // 4207
   const SHIELD_CHANT_COINS = 750000;
   const BOW_CHANT_COINS = 900000;
@@ -220,18 +224,22 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.STRENGTH, STRENGTH_XP);
-    give(player, chosenRewardItemId(player), 1);
+    const shield = chosenRewardItemId(player) === CRYSTAL_SHIELD_ITEM_ID;
+    // The partly used form and its saved count, as CrystalBowAndShield.plugin.js keeps them.
+    const reward = new Item(shield ? ItemIdentifiers.CRYSTAL_SHIELD : ItemIdentifiers.CRYSTAL_BOW, 1);
+    reward.setMetaValue(shield ? "crystal-shield" : "crystal-bow", { charges: REWARD_CHARGES });
+    player.getInventory().add(reward, true);
   }
 
   function chosenRewardItemId(player) {
     const choice = Number(player.getAttribute(REWARD_CHOICE_ATTRIBUTE));
-    if (choice === REWARD_CHOICE_SHIELD) return NEW_CRYSTAL_SHIELD_ITEM_ID;
-    if (choice === REWARD_CHOICE_BOW) return NEW_CRYSTAL_BOW_ITEM_ID;
-    const bankedShield = (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(NEW_CRYSTAL_SHIELD_ITEM_ID)
-      || (bank?.getAmount?.(NEW_CRYSTAL_SHIELD_ITEM_ID) ?? 0) > 0);
-    return held(player, NEW_CRYSTAL_SHIELD_ITEM_ID) || bankedShield
-      ? NEW_CRYSTAL_SHIELD_ITEM_ID
-      : NEW_CRYSTAL_BOW_ITEM_ID;
+    if (choice === REWARD_CHOICE_SHIELD) return CRYSTAL_SHIELD_ITEM_ID;
+    if (choice === REWARD_CHOICE_BOW) return CRYSTAL_BOW_ITEM_ID;
+    const bankedShield = (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(CRYSTAL_SHIELD_ITEM_ID)
+      || (bank?.getAmount?.(CRYSTAL_SHIELD_ITEM_ID) ?? 0) > 0);
+    return held(player, CRYSTAL_SHIELD_ITEM_ID) || bankedShield
+      ? CRYSTAL_SHIELD_ITEM_ID
+      : CRYSTAL_BOW_ITEM_ID;
   }
 
   // ==========================================================================
@@ -358,7 +366,7 @@ module.exports = function registerRovingElvesQuest(api) {
     if (stepId === ISLWYN_BOW_MESSAGE_ID || stepId === ISLWYN_SHIELD_MESSAGE_ID) {
       if (!ISLWYN_NPC_IDS.has(npcId)) return;
       const coins = stepId === ISLWYN_BOW_MESSAGE_ID ? BOW_CHANT_COINS : SHIELD_CHANT_COINS;
-      const reward = stepId === ISLWYN_BOW_MESSAGE_ID ? NEW_CRYSTAL_BOW_ITEM_ID : NEW_CRYSTAL_SHIELD_ITEM_ID;
+      const reward = stepId === ISLWYN_BOW_MESSAGE_ID ? CRYSTAL_BOW_ITEM_ID : CRYSTAL_SHIELD_ITEM_ID;
       if (player.getInventory().isFull() || !held(player, ItemIdentifiers.COINS, coins)) {
         event.end = true;
         return;
@@ -371,7 +379,7 @@ module.exports = function registerRovingElvesQuest(api) {
       if (!ILFEEN_NPC_IDS.has(npcId)) return;
       const shield = stepId === ILFEEN_SHIELD_MESSAGE_ID;
       const coins = chantPrice(player, shield);
-      const reward = shield ? NEW_CRYSTAL_SHIELD_ITEM_ID : NEW_CRYSTAL_BOW_ITEM_ID;
+      const reward = shield ? CRYSTAL_SHIELD_ITEM_ID : CRYSTAL_BOW_ITEM_ID;
       if (!held(player, CRYSTAL_WEAPON_SEED_ITEM_ID) || !held(player, ItemIdentifiers.COINS, coins)) {
         event.end = true;
         return;

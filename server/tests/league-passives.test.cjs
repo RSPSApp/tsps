@@ -986,6 +986,21 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
   }
 });
 
+test("Nightmare Zone and Last Man Standing are shut in every league but Shattered Relics and Twisted", () => {
+  const shut = (name, profile, type, minigame) => {
+    const request = { player: character(name, profile, 0, type), minigame, closed: false };
+    for (const handler of custom["minigame:closed"]) handler(request);
+    return request.closed;
+  };
+  assert.equal(shut("closedecho", "league", 5, "nightmare-zone"), true);
+  assert.equal(shut("closedpacts", "league", 6, "last-man-standing"), true);
+  assert.equal(shut("closedreloaded", "league", 4, "nightmare-zone"), true);
+  assert.equal(shut("closedtrail", "league", 2, "last-man-standing"), true);
+  assert.equal(shut("closedshattered", "league", 3, "nightmare-zone"), false);
+  assert.equal(shut("closedmain", "main", 5, "last-man-standing"), false);
+  assert.equal(shut("closedother", "league", 5, "pest-control"), false);
+});
+
 test("no league has Sailing: boarding is refused for a league character, not for a main one", () => {
   const board = (name, profile) => {
     const request = { player: character(name, profile, 0, 6), dock: null, allow: true, reason: null };

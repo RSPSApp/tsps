@@ -283,6 +283,14 @@ function end(player) {
 
 const leaveChallenge = ({ player }) => end(player);
 
+/** Talk-to on the Pete in the arena: what the challenge has him say, and never the conversation he has outside. */
+function talkInside({ player }) {
+  const session = sessionOf(player);
+  if (!session) return false;
+  session.talkTo?.(session);
+  return true;
+}
+
 function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
@@ -320,7 +328,7 @@ function attachSession(api) {
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
-  api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
+  api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, despawn,

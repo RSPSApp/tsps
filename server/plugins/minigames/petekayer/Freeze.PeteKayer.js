@@ -1,54 +1,56 @@
 /**
- * Power of Freezes (pvptut_freeze). The client's page: "Use a binding spell on your opponent to stop them from moving",
- * then break their line of sight behind an obstacle, or stand under them. Wiki: three stages. One partner; then one who
- * plants seeds to step east or west while frozen; then two, who both have to be frozen. Out of reach for a count of three
- * ends a stage, and a player who falls starts it over. The partners only use ranged.
+ * Power of Freezes (pvptut_freeze), as Transcript:Pete Kayer's Challenges and the client's own page tell it. Stage 1:
+ * freeze the partner and stay under him. Stage 2: freeze him and stay out of his sight behind the tree, while he plants
+ * seeds to step east or west. Stage 3: the same with two of them, both frozen. A player who falls starts the stage
+ * over. The partners only use ranged. The words and numbers are in data/pete-kayers-challenges.json.
  */
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
+const Talk = require("./Talk.PeteKayer");
 
 const { data } = Common;
 const { freeze } = data;
+const { overhead } = freeze;
 const NAME = "pvptut_freeze";
 const STAGE = "pvptut_score_freeze_stage";
 const SOUTH = 6;
 /** Wiki: a freeze ends once the two are more than ten tiles apart. */
 const FREEZE_RANGE = 10;
-const EAST_OR_WEST = [1, -1];
 const SCENERY = 10;
 
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const frozen = (npc) => npc.getTimers().has(Common.core.TimerKey.FREEZE);
+const stageOf = (session) => freeze.stages[session.stage - 1];
+const sameTile = (a, b) => a.getLocation().equals(b.getLocation());
 
 function begin(session) {
   const { player } = session;
-  const { MagicSpellbook } = Common.core;
-  Object.assign(session, { partners: [], flowers: [], hidden: 0, rest: 0, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
+  const { CacheDefinitions, MagicSpellbook } = Common.core;
+  Object.assign(session, { partners: [], flowers: [], hidden: 0, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
   Session.giveKit(session);
   player.setSpellbook(MagicSpellbook.ANCIENT);
   player.getPacketSender().sendTabInterface(6, MagicSpellbook.ANCIENT.getInterfaceId());
-  Session.spawn(session, Common.core.CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
+  session.pete = Session.spawn(session, CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
   startStage(session, 1);
-}
-
-/** Scenery in this copy of the arena; it goes when the copy does. */
-function place(session, id, tile) {
-  const { GameObject, ObjectManager } = Common.core;
-  const object = new GameObject(id, tile, SCENERY, 0, session.area);
-  ObjectManager.register(object, true);
-  return object;
+  Talk.converse(session, stageOf(session).talk);
 }
 
 function startStage(session, stage) {
   session.stage = stage;
   session.hidden = 0;
+  session.talkTo = explainAgain;
   Common.varbit(session.player, STAGE, stage);
-  session.partners = freeze.stages[stage - 1].partners.map((tile) => {
+  session.partners = stageOf(session).partners.map((tile) => {
     const npc = Session.spawn(session, Common.core.CacheDefinitions.getNpcId(freeze.partner), tile, SOUTH);
     npc.setFlag("combat:no-retaliate", true);
-    return { npc, clock: 0, step: null };
+    return { npc, clock: 0, step: null, wasHeld: false, wasUnder: false };
   });
+}
+
+/** What this stage asks for, without his greeting. */
+function explainAgain(session) {
+  Talk.converse(session, stageOf(session).talk.slice(1));
 }
 
 function clearStage(session) {
@@ -60,36 +62,56 @@ function clearStage(session) {
 
 function process(session) {
   if (session.fallen) return startOver(session);
-  if (session.rest > 0) {
-    if (--session.rest === 0) startStage(session, session.stage + 1);
-    return;
-  }
+  if (Talk.listening(session)) return;
   for (const partner of session.partners) act(session, partner);
-  session.hidden = session.partners.every((partner) => held(partner) && !reaches(session, partner)) ? session.hidden + 1 : 0;
+  session.hidden = session.partners.every((partner) => held(partner) && escaped(session, partner)) ? session.hidden + 1 : 0;
   if (session.hidden === 0) return;
-  if (session.hidden <= freeze.hideTicks) session.player.forceChat(String(freeze.hideTicks + 1 - session.hidden));
-  else finishStage(session);
+  if (session.hidden > freeze.hideTicks) finishStage(session);
+  else if (!stageOf(session).under) session.pete.forceChat(overhead.count[session.hidden - 1]);
 }
 
 /** Still frozen, a step taken over a seed included. */
 const held = (partner) => partner.step !== null || frozen(partner.npc);
 
-/** He sees the player and isn't stood on. */
-function reaches({ player }, { npc }) {
-  return !npc.getLocation().equals(player.getLocation()) && Common.core.RegionManager.canProjectileAttackTarget(npc, player);
+/** Where the stage wants the player: under him, or out of his sight. */
+function escaped(session, { npc }) {
+  if (stageOf(session).under) return sameTile(npc, session.player);
+  return !sameTile(npc, session.player) && !sees(session, npc);
 }
+
+const sees = ({ player }, npc) => Common.core.RegionManager.canProjectileAttackTarget(npc, player);
 
 function act(session, partner) {
   const { npc } = partner;
   const { player } = session;
   partner.clock++;
   if (partner.step !== null) refreeze(partner);
-  if (frozen(npc) && !npc.getLocation().isWithinDistance(player.getLocation(), FREEZE_RANGE)) npc.getTimers().cancel(Common.core.TimerKey.FREEZE);
+  watch(session, partner);
   npc.setPositionToFace(player.getLocation());
-  if (reaches(session, partner)) {
+  if (sees(session, npc) && !sameTile(npc, player)) {
     if (partner.clock % freeze.attack.everyTicks === 0) shoot(session, npc);
   } else if (!frozen(npc)) approach(session, npc);
-  if (frozen(npc) && freeze.stages[session.stage - 1].seeds && partner.clock % freeze.seedEveryTicks === 0) plant(session, partner);
+  if (frozen(npc) && stageOf(session).seeds && partner.clock % freeze.seedEveryTicks === 0) plant(session, partner);
+}
+
+/** Ends a freeze that is too far away, and says what changed: frozen, loose again, or the player under him too soon. */
+function watch(session, partner) {
+  const { npc } = partner;
+  const { player, pete } = session;
+  const { under, seeds } = stageOf(session);
+  const isHeld = held(partner);
+  const isUnder = sameTile(npc, player);
+  if (isHeld && !npc.getLocation().isWithinDistance(player.getLocation(), FREEZE_RANGE)) {
+    npc.getTimers().cancel(Common.core.TimerKey.FREEZE);
+    npc.forceChat(overhead.tooFar);
+    player.sendMessage(freeze.tooFarMessage);
+  } else if (isHeld && !partner.wasHeld) {
+    if (under) pete.forceChat(overhead.frozen);
+    else if (seeds && onFlowers(session, npc)) pete.forceChat(overhead.onFlowers);
+  } else if (!isHeld && partner.wasHeld) npc.forceChat(overhead.unfrozen);
+  else if (!isHeld && under && isUnder && !partner.wasUnder) pete.forceChat(overhead.notFrozen);
+  partner.wasHeld = held(partner);
+  partner.wasUnder = isUnder;
 }
 
 function shoot({ player }, npc) {
@@ -100,29 +122,39 @@ function shoot({ player }, npc) {
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
 }
 
-const free = (session, from, to) => Common.core.RegionManager.canMove(from, to, 1, 1, session.area);
+/** Whether nothing stands in the way of one step. */
+function free({ area }, at, dx, dy) {
+  return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
+}
 
-/** One tile nearer: straight at the player, or along whichever side is open. */
-function approach({ area, player }, npc) {
+/** One tile nearer. Something straight ahead of him, like the tree, is passed on whichever side is open. */
+function approach(session, npc) {
   const at = npc.getLocation();
-  const dx = Math.sign(player.getLocation().getX() - at.getX());
-  const dy = Math.sign(player.getLocation().getY() - at.getY());
-  const step = [[dx, dy], [dx, 0], [0, dy], [1, 0], [-1, 0]].find(([x, y]) => (x || y) && free({ area }, at, at.transform(x, y)));
+  const dx = Math.sign(session.player.getLocation().getX() - at.getX());
+  const dy = Math.sign(session.player.getLocation().getY() - at.getY());
+  const past = dy === 0 ? [[0, 1], [0, -1]] : dx === 0 ? [[1, 0], [-1, 0]] : [];
+  const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && free(session, at, x, y));
   if (step) npc.getMovementQueue().walkStep(step[0], step[1]);
 }
+
+const onFlowers = ({ flowers }, npc) => flowers.some((flower) => flower.getLocation().equals(npc.getLocation()));
 
 /** Wiki: he plants a seed and moves east or west; it can't go on flowers already there. The freeze is lifted for that step alone. */
 function plant(session, partner) {
   const { npc } = partner;
-  const { ObjectIdentifiers, TimerKey } = Common.core;
+  const { GameObject, ObjectIdentifiers, ObjectManager, TimerKey } = Common.core;
+  if (onFlowers(session, npc)) return;
   const at = npc.getLocation().clone();
-  if (session.flowers.some((flower) => flower.getLocation().equals(at))) return;
-  const dx = EAST_OR_WEST.find((x) => free(session, at, at.transform(x, 0)));
+  const dx = (Math.random() < 0.5 ? [1, -1] : [-1, 1]).find((x) => free(session, at, x, 0));
   if (dx === undefined) return;
-  session.flowers.push(place(session, ObjectIdentifiers[freeze.flower], at));
+  const flower = new GameObject(ObjectIdentifiers[freeze.flower], at, SCENERY, 0, session.area);
+  ObjectManager.register(flower, true);
+  session.flowers.push(flower);
   partner.step = npc.getTimers().timers().get(TimerKey.FREEZE).ticks();
   npc.getTimers().cancel(TimerKey.FREEZE);
   npc.getMovementQueue().walkStep(dx, 0);
+  npc.forceChat(overhead.planted);
+  session.pete.forceChat(overhead.planting);
 }
 
 function refreeze(partner) {
@@ -133,33 +165,50 @@ function refreeze(partner) {
 
 function finishStage(session) {
   clearStage(session);
+  recover(session);
   session.hidden = 0;
   if (session.stage === freeze.stages.length) return complete(session);
-  recover(session);
-  session.rest = freeze.restTicks;
+  startStage(session, session.stage + 1);
+  Talk.converse(session, stageOf(session).talk);
 }
 
-/** Nothing follows the third stage: the player leaves through Pete, or starts it again by coming back. */
+/** Nothing follows the third stage until the player goes back to Pete. */
 function complete(session) {
   Completion.complete(session.player, NAME);
   session.process = null;
+  session.talkTo = offerAgain;
+  Talk.converse(session, freeze.won);
 }
 
+function offerAgain(session) {
+  const { replay, leave } = freeze.again;
+  Talk.converse(session, [], { options: [[replay, () => playAgain(session)], [leave, () => Session.end(session.player)]] });
+}
+
+function playAgain(session) {
+  session.process = process;
+  recover(session);
+  startStage(session, freeze.stages.length);
+}
+
+/** Between stages: full hitpoints and kit, and no arrow still on its way. */
 function recover(session) {
   const { player } = session;
-  player.getSkillManager().setCurrentLevel(Common.core.Skill.HITPOINTS, player.getSkillManager().getMaxLevel(Common.core.Skill.HITPOINTS), true);
+  const skills = player.getSkillManager();
+  const { HITPOINTS } = Common.core.Skill;
+  player.getCombat().reset();
+  player.getCombat().getHitQueue().clear();
+  skills.setCurrentLevel(HITPOINTS, skills.getMaxLevel(HITPOINTS), true);
   Session.giveKit(session);
 }
 
 function startOver(session) {
-  const { player } = session;
   session.fallen = false;
   clearStage(session);
-  player.getCombat().reset();
-  player.getCombat().getHitQueue().clear();
-  player.moveTo(session.area.at(data.arena.player));
+  session.player.moveTo(session.area.at(data.arena.player));
   recover(session);
   startStage(session, session.stage);
+  session.pete.forceChat(stageOf(session).fallen);
 }
 
-module.exports = { NAME, begin, _test: { process, held, reaches } };
+module.exports = { NAME, begin, _test: { process, held, escaped } };

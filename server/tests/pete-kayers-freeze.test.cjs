@@ -16,13 +16,20 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
+const Talk = require("../plugins/minigames/petekayer/Talk.PeteKayer");
 
 const { data } = Common;
 const { freeze } = data;
+const { overhead } = freeze;
 const BESIDE_PETE = [3139, 3631];
 const OPEN_SIDE = [2656, 5928];
+/** The yard's own tree, and the tile the partners can't see from in front of it. */
+const TREE = [2654, 5930];
+const BEHIND_TREE = [2653, 5930];
 const BARRAGE_TICKS = 32;
 const HIDE = freeze.hideTicks + 1;
+const OPTIONS = 219;
+const TALK_TO = 1;
 
 let core;
 let cycle = 1000;
@@ -66,10 +73,57 @@ const npcs = (session) => session.partners.map(({ npc }) => npc);
 const freezeAll = (f, session, ticks = BARRAGE_TICKS) => npcs(session).forEach((npc) => core.CombatFactory.freezeTicks(npc, ticks, null, f.p, "ice"));
 const stand = (f, tile) => f.p.setLocation(tile.clone ? tile.clone() : tile);
 const under = (f, session) => stand(f, npcs(session)[0].getLocation());
+/** The partners' arrows would otherwise end a long test early. */
+function healthy(f) {
+  f.p.getCombat().getHitQueue().clear();
+  f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, true);
+}
+const isFrozen = (npc) => npc.getTimers().has(core.TimerKey.FREEZE);
+const box = (f) => f.sender.getChatboxGroupId();
+/** A line of the data file as `listen` hears it. */
+const lines = (talk) => talk.map(([who, text]) => [D().getNpcId(who), text]);
 
-function begin(f) {
+async function send(f, packet) {
+  await f.c.dispatch([packet]);
+  f.c.processTurnPackets();
+}
+
+/** Clicks through what is being said, up to a choice. */
+async function listen(f) {
+  const heard = [];
+  for (let i = 0; i < 12 && box(f) >= 0 && box(f) !== OPTIONS; i++) {
+    const line = f.p.getDialogueManager().getCurrent();
+    heard.push([line.getNpcId(), line.getText()]);
+    await send(f, { type: "dialogue_continue", widgetId: (box(f) << 16) | 5, childIndex: -1 });
+  }
+  return heard;
+}
+
+async function talkToPete(f, session) {
+  stand(f, session.pete.getLocation().transform(1, 0));
+  await send(f, { type: "npc_option", index: session.pete.getIndex(), clickType: TALK_TO });
+  for (let i = 0; i < 6 && box(f) < 0; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    tick(f, session);
+  }
+}
+
+/** What is said over the heads of Pete and this stage's partners from here on. */
+function overheads(session) {
+  const said = [];
+  for (const npc of [session.pete, ...npcs(session)]) npc.forceChat = (text) => said.push(text);
+  return said;
+}
+
+function start(f) {
   const session = Session.start(f.p, Common.row(Freeze.NAME), Freeze.begin);
   f.p.setNeedsPlacement(false);
+  return session;
+}
+
+async function begin(f) {
+  const session = start(f);
+  await listen(f);
   return session;
 }
 
@@ -86,20 +140,29 @@ function tick(f, session, times = 1) {
   }
 }
 
-/** A tile the partners can't see from where they stand: behind the tree. */
-function hiddenTile(session) {
-  for (let x = 2651; x <= 2653; x++) for (let y = 5929; y <= 5931; y++) {
-    const tile = session.area.at([x, y]);
-    if (core.RegionManager.blocked(tile, session.area)) continue;
-    session.player.setLocation(tile);
-    if (npcs(session).every((npc) => !npc.getLocation().equals(tile) && !core.RegionManager.canProjectileAttackTarget(npc, session.player))) return tile;
+/** Freezes everyone and stays where this stage wants the player until it ends. */
+async function win(f, session) {
+  const from = session.stage;
+  for (let i = 0; i < 60 && session.stage === from && session.process; i++) {
+    freezeAll(f, session);
+    if (from === 1) under(f, session);
+    else stand(f, session.area.at(BEHIND_TREE));
+    tick(f, session);
   }
-  return null;
 }
 
-test("the cache's own kit is worn and carried, on the Ancient spellbook, and none of it leaves", (t) => {
+async function reach(f, wanted) {
+  const session = await begin(f);
+  while (session.stage < wanted) {
+    await win(f, session);
+    await listen(f);
+  }
+  return session;
+}
+
+test("the cache's own kit is worn and carried, on the Ancient spellbook, and none of it leaves", async (t) => {
   const f = actor(t);
-  const session = begin(f);
+  const session = await begin(f);
   for (const [inventory, slot, id, amount] of session.row.items) {
     const item = (inventory === 94 ? f.p.getEquipment() : f.inv).getItems()[slot];
     assert.deepEqual([item.getId(), item.getAmount()], [id, amount]);
@@ -112,100 +175,237 @@ test("the cache's own kit is worn and carried, on the Ancient spellbook, and non
   assert.equal(f.p.getSpellbook() === core.MagicSpellbook.NORMAL, true);
 });
 
-test("stage 1: a count under a frozen partner ends it; an unfrozen one doesn't count", (t) => {
+test("Pete explains each stage, and the partner waits until he is heard out or walked away from", async (t) => {
   const f = actor(t);
-  const session = begin(f);
+  const session = start(f);
+  const [partner] = session.partners;
+  tick(f, session, 6);
+  assert.equal(partner.clock, 0, "waiting");
+  assert.deepEqual(await listen(f), lines(freeze.stages[0].talk));
+  tick(f, session);
+  assert.equal(partner.clock, 1);
+  await win(f, session);
+  assert.equal(stage(f), 2);
+  tick(f, session, 6);
+  assert.equal(session.partners[0].clock, 0, "waiting again");
+  const to = session.area.at(OPEN_SIDE);
+  await send(f, { type: "move", worldX: to.getX(), worldY: to.getY(), modifierFlags: 0 });
+  assert.equal(box(f), -1, "walking off closes the box");
+  tick(f, session);
+  assert.equal(session.partners[0].clock, 1);
+});
+
+test("stage 1 is a stay under a frozen partner, and nobody counts aloud", async (t) => {
+  const f = actor(t);
+  const session = await begin(f);
+  const said = overheads(session);
   under(f, session);
-  tick(f, session, 2);
+  tick(f, session);
   assert.equal(session.hidden, 0, "not frozen");
+  assert.deepEqual(said.splice(0), [overhead.notFrozen]);
+  session.partners[0].npc.getMovementQueue().reset();
+  under(f, session);
+  tick(f, session);
+  assert.deepEqual(said, [], "once is enough");
   freezeAll(f, session);
+  stand(f, session.area.at(BEHIND_TREE));
+  tick(f, session, HIDE);
+  assert.equal(session.hidden, 0, "out of sight isn't what he asked for");
   under(f, session);
   tick(f, session, HIDE - 1);
   assert.equal(session.hidden, HIDE - 1);
-  tick(f, session);
-  assert.equal(session.partners.length, 0);
-  tick(f, session, freeze.restTicks);
+  f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(30, core.HitMask.RED)]);
+  core.TaskManager.process();
   assert.equal(stage(f), 2);
+  tick(f, session, 3);
+  assert.equal(f.p.getHitpoints(), 99, "no arrow follows into the next stage");
+  assert.deepEqual(said, [overhead.frozen]);
+  assert.deepEqual(await listen(f), lines(freeze.stages[1].talk));
 });
 
-test("stepping back into his sight starts the count again", (t) => {
+test("stage 2 is a count out of his sight, which Pete speaks; under him doesn't count, and a step back starts it again", async (t) => {
   const f = actor(t);
-  const session = begin(f);
+  const session = await reach(f, 2);
   freezeAll(f, session);
   under(f, session);
-  tick(f, session, 2);
-  assert.equal(session.hidden, 2);
+  tick(f, session);
+  assert.equal(session.hidden, 0, "under him");
+  stand(f, session.area.at(BEHIND_TREE));
+  tick(f, session);
+  assert.equal(session.hidden, 1);
   stand(f, session.area.at(OPEN_SIDE));
   tick(f, session);
-  assert.equal(session.hidden, 0);
-  assert.equal(stage(f), 1);
+  assert.equal(session.hidden, 0, "seen");
+  const said = overheads(session);
+  await win(f, session);
+  assert.equal(stage(f), 3);
+  assert.deepEqual(said.filter((text) => overhead.count.includes(text)).slice(-3), overhead.count);
+  assert.deepEqual(await listen(f), lines(freeze.stages[2].talk));
 });
 
-test("the tree hides the player in every stage", (t) => {
+test("the yard's own tree hides the player from every partner, wherever a seed takes him", async (t) => {
   const f = actor(t);
-  const session = begin(f);
-  assert.notEqual(hiddenTile(session), null);
-});
-
-test("stage 2: he plants a seed, takes one step east or west, and is still frozen after it", (t) => {
-  const f = actor(t);
-  const session = begin(f);
-  under(f, session);
-  freezeAll(f, session);
-  tick(f, session, HIDE + freeze.restTicks);
-  assert.equal(stage(f), 2);
-  freezeAll(f, session);
-  stand(f, session.area.at(OPEN_SIDE));
+  const session = await begin(f);
+  assert.equal(core.RegionManager.blocked(session.area.at(TREE), session.area), true);
+  stand(f, session.area.at(BEHIND_TREE));
   const [npc] = npcs(session);
-  const from = npc.getLocation().clone();
+  for (const { partners } of freeze.stages) for (const [x, y] of partners) for (const dx of [-1, 0, 1]) {
+    npc.setLocation(session.area.at([x + dx, y]));
+    assert.equal(core.RegionManager.canProjectileAttackTarget(npc, f.p), false, `${x + dx},${y}`);
+  }
+});
+
+test("a seed takes a frozen partner one step east or west, never into the tree, and he stays frozen", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  const said = overheads(session);
+  const [npc] = npcs(session);
+  for (let i = 0; i < 12; i++) {
+    const beside = session.area.at([TREE[0] + 1, TREE[1]]);
+    npc.setLocation(beside.clone());
+    session.flowers = [];
+    said.length = 0;
+    freezeAll(f, session);
+    stand(f, session.area.at(OPEN_SIDE));
+    tick(f, session, freeze.seedEveryTicks);
+    assert.equal(session.flowers.length, 1);
+    assert.deepEqual([npc.getLocation().getX() - beside.getX(), npc.getLocation().getY() - beside.getY()], [1, 0], "the tree is west of him");
+    assert.deepEqual(said.filter((text) => [overhead.planted, overhead.planting].includes(text)), [overhead.planted, overhead.planting]);
+    tick(f, session);
+    assert.equal(isFrozen(npc), true);
+    assert.equal(said.includes(overhead.unfrozen), false);
+    npc.getTimers().cancel(core.TimerKey.FREEZE);
+    npc.getTimers().cancel(core.TimerKey.FREEZE_IMMUNITY);
+    tick(f, session, freeze.seedEveryTicks - 1);
+    healthy(f);
+  }
+});
+
+test("frozen on flowers he can't plant, and Pete says so", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  const [npc] = npcs(session);
+  freezeAll(f, session);
+  stand(f, session.area.at(OPEN_SIDE));
   tick(f, session, freeze.seedEveryTicks + 1);
   assert.equal(session.flowers.length, 1);
-  assert.deepEqual([Math.abs(npc.getLocation().getX() - from.getX()), npc.getLocation().getY() - from.getY()], [1, 0]);
-  assert.equal(npc.getTimers().has(core.TimerKey.FREEZE), true);
+  npc.getTimers().cancel(core.TimerKey.FREEZE);
+  npc.getTimers().cancel(core.TimerKey.FREEZE_IMMUNITY);
+  tick(f, session);
+  const said = overheads(session);
+  npc.setLocation(session.flowers[0].getLocation().clone());
+  freezeAll(f, session);
+  tick(f, session, freeze.seedEveryTicks);
+  assert.equal(session.flowers.length, 1);
+  assert.deepEqual(said, [overhead.onFlowers]);
 });
 
-test("stage 3 needs both frozen, and completes the challenge with its reward", (t) => {
+test("a freeze ends when it runs out or past ten tiles, and he says which", async (t) => {
   const f = actor(t);
-  const session = begin(f);
-  for (let done = 0; done < 2; done++) {
-    freezeAll(f, session);
-    under(f, session);
-    for (let i = 0; i < 60 && stage(f) === done + 1; i++) { if (session.partners.length) under(f, session); tick(f, session); }
+  const session = await begin(f);
+  const said = overheads(session);
+  const messages = [];
+  const { sendMessage } = f.p;
+  f.p.sendMessage = (text) => { messages.push(text); return sendMessage.call(f.p, text); };
+  const [npc] = npcs(session);
+  freezeAll(f, session, 3);
+  tick(f, session, 5);
+  assert.deepEqual(said.splice(0), [overhead.frozen, overhead.unfrozen]);
+  assert.deepEqual(messages, []);
+  npc.getTimers().cancel(core.TimerKey.FREEZE_IMMUNITY);
+  npc.setLocation(session.area.at([2661, 5930]));
+  freezeAll(f, session);
+  stand(f, session.area.at([2651, 5927]));
+  tick(f, session);
+  assert.equal(isFrozen(npc), true, "ten tiles");
+  npc.setLocation(session.area.at([2662, 5930]));
+  tick(f, session, 2);
+  assert.equal(isFrozen(npc), false, "eleven");
+  assert.deepEqual(said, [overhead.frozen, overhead.tooFar]);
+  assert.deepEqual(messages, [freeze.tooFarMessage]);
+});
+
+test("loose, he comes round the tree to a player behind it, over open ground", async (t) => {
+  const f = actor(t);
+  const session = await begin(f);
+  const [npc] = npcs(session);
+  npc.setLocation(session.area.at([TREE[0] + 1, TREE[1]]));
+  stand(f, session.area.at(BEHIND_TREE));
+  for (let i = 0; i < 6 && !core.RegionManager.canProjectileAttackTarget(npc, f.p); i++) {
+    tick(f, session);
+    assert.equal(core.RegionManager.blocked(npc.getLocation(), session.area), false);
   }
-  assert.equal(stage(f), 3);
+  assert.equal(core.RegionManager.canProjectileAttackTarget(npc, f.p), true);
+});
+
+test("stage 3 needs both frozen; it completes the challenge, and Pete offers it again or the way out", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
   assert.equal(session.partners.length, 2);
-  const tile = hiddenTile(session);
-  assert.notEqual(tile, null);
+  stand(f, session.area.at(BEHIND_TREE));
   core.CombatFactory.freezeTicks(npcs(session)[0], BARRAGE_TICKS, null, f.p, "ice");
   tick(f, session);
   assert.equal(session.hidden, 0, "one is loose");
-  freezeAll(f, session);
-  stand(f, hiddenTile(session));
-  tick(f, session, HIDE);
-  assert.equal(f.sender.getVarbit(D().getVarbitId("pvptut_freeze_complete")), 1);
+  const done = () => f.sender.getVarbit(D().getVarbitId("pvptut_freeze_complete"));
+  assert.equal(done(), 0);
+  await win(f, session);
+  assert.equal(done(), 1);
+  assert.deepEqual(await listen(f), lines(freeze.won));
+  tick(f, session, 3);
+  assert.equal(session.partners.length, 0, "nothing more comes");
+
+  const talkAndPick = async (choice) => {
+    await talkToPete(f, session);
+    assert.equal(box(f), OPTIONS);
+    assert.deepEqual(f.p.getDialogueManager().getCurrent().getOptions(), [freeze.again.replay, freeze.again.leave]);
+    await send(f, { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: choice });
+  };
+  await talkAndPick(1);
+  assert.equal(stage(f), 3);
+  assert.equal(session.partners.length, 2);
+  await talkToPete(f, session);
+  assert.deepEqual(await listen(f), lines(freeze.stages[2].talk.slice(1)), "while it runs he repeats what it asks for");
+  await win(f, session);
+  await listen(f);
   f.p.getSkillManager().getTotalLevel = () => 750;
-  Session.end(f.p);
+  await talkAndPick(2);
+  assert.equal(Session.sessionOf(f.p) === null, true);
   const amount = (name) => f.inv.getAmount(D().getObjId(name));
   assert.deepEqual([amount("blighted_sack_icebarrage"), amount("blighted_sack_entangle")], [100, 100]);
   assert.equal(f.inv.getValidItems().length, 2);
 });
 
-test("a player who falls starts the stage over with full hitpoints and kit", (t) => {
+test("an answer that arrives after the player has left does nothing", async (t) => {
   const f = actor(t);
-  const session = begin(f);
-  f.inv.setItem(0, new core.Item(-1, 0));
-  f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
-  tick(f, session, 2);
-  assert.equal(Session.sessionOf(f.p) === session, true);
-  assert.equal(f.p.getHitpoints(), 99);
-  assert.equal(f.inv.getItems()[0].getId(), D().getObjId("br_shark"));
-  assert.equal(stage(f), 1);
-  assert.equal(session.partners.length, 1);
+  const session = await begin(f);
+  let answered = false;
+  Talk.converse(session, [], { options: [["Yes.", () => { answered = true; }]] });
+  const dialogue = f.p.getDialogueManager().getCurrent();
+  Session.end(f.p);
+  dialogue.execute(1);
+  assert.equal(answered, false);
+});
+
+test("a player who falls starts that stage over with full hitpoints and kit, and Pete's advice for it", async (t) => {
+  for (const wanted of [1, 2, 3]) {
+    const f = actor(t);
+    const session = await reach(f, wanted);
+    const said = overheads(session);
+    f.inv.setItem(0, new core.Item(-1, 0));
+    f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+    tick(f, session, 2);
+    assert.equal(Session.sessionOf(f.p) === session, true);
+    assert.equal(f.p.getHitpoints(), 99);
+    assert.equal(f.inv.getItems()[0].getId(), D().getObjId("br_shark"));
+    assert.equal(stage(f), wanted);
+    assert.equal(session.partners.length, freeze.stages[wanted - 1].partners.length);
+    assert.equal(said.at(-1), freeze.stages[wanted - 1].fallen);
+  }
 });
 
 test("Ice Barrage from the client, with the challenge's own runes, freezes him", async (t) => {
   const f = actor(t);
-  const session = begin(f);
+  const session = await begin(f);
   const [npc] = npcs(session);
   const spell = D().getSpellByName("Ice Barrage");
   const runes = () => [25, 26, 27].map((slot) => f.inv.getItems()[slot].getAmount());
@@ -218,7 +418,8 @@ test("Ice Barrage from the client, with the challenge's own runes, freezes him",
   for (; ticks < 40 && !npc.getTimers().has(core.TimerKey.FREEZE); ticks++) {
     f.p.getCombat().performNewAttack(false);
     tick(f, session);
-    if (f.p.getCombat().getTarget() !== npc) await cast();
+    healthy(f);
+    if (ticks % 6 === 5) await cast(); // a cast is one try: it can splash
   }
   assert.equal(npc.getTimers().has(core.TimerKey.FREEZE), true);
   const [death, blood, water] = runes().map((amount) => 1000 - amount);

@@ -23,6 +23,7 @@ const { data } = Common;
 const PETE = [3139, 3630];
 const BESIDE = [3139, 3631];
 const CHALLENGES = 3;
+const TALK_TO = 1;
 const QUICK_EXIT = 3;
 const PRAYER_INDEX = 0;
 const MEDIUM_INDEX = 6;
@@ -463,6 +464,20 @@ test("the arena is a walled yard: everyone can reach each other, and nobody can 
   assert.ok(reached.size < 400, `${reached.size} tiles`);
   const spots = [data.arena.opponent, data.arena.pete, ...Object.values(data.combo.cast), ...data.freeze.stages.flatMap(({ partners }) => partners)];
   assert.deepEqual(spots.filter((spot) => !reached.has(key(spot))), []);
+});
+
+test("the Pete in the arena doesn't start the conversation he has outside", async (t) => {
+  const f = actor(t);
+  const session = await startPrayer(t, f);
+  const tutor = [...session.npcs].find((npc) => npc !== session.partner);
+  f.p.setLocation(tutor.getLocation().transform(1, 0));
+  await send(f, { type: "npc_option", index: tutor.getIndex(), clickType: TALK_TO });
+  for (let i = 0; i < 6; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    ticks();
+  }
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+  assert.equal(inChallenge(f), true);
 });
 
 test("the Pete in the arena leads out, and the arena's NPCs go with it", async (t) => {

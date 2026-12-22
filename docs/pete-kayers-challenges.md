@@ -2,8 +2,8 @@
 
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
-the session every challenge runs in, Prayer Protection, and the rewards. The other five basic challenges
-and the two fights are not, so nothing in the game completes the final challenge or hands out vouchers yet.
+the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, and the rewards. The other
+three basic challenges and the two fights are not, so nothing in the game completes the final challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
 the reviewer of #9101; they are not on rsprox.net). None shows his menu or a challenge, so that behaviour is the
@@ -51,6 +51,22 @@ hitpoints and prayer points are filled each tick (Wiki: "Your health never deple
 
 The first completion gives 20 blighted super restores, noted, at a total level of 750. They are handed over
 when the challenge ends, however it ends; if the level or the room is short, they wait for the next time one does.
+
+## Power of Freezes
+
+`Freeze.PeteKayer.js`, on the row's own kit and the Ancient spellbook. The kit's runes are the cache's copies
+(`fake_deathrune` and the rest), which a challenge's spells take in place of real ones. The words are the Wiki's
+(Transcript:Pete Kayer's Challenges); a stage waits until Pete is heard out or walked away from.
+
+| Stage | Partners | Ends with |
+| --- | --- | --- |
+| 1 | one | a stay under him while he is frozen |
+| 2 | one, who plants seeds to step east or west while frozen | a count of three, spoken by Pete, frozen and out of his sight |
+| 3 | two, both with seeds | the same, with both frozen |
+
+The partners only use ranged. A freeze ends more than ten tiles away, and no seed goes on flowers already there. A
+player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
+completion gives 100 blighted ancient ice sacks and 100 blighted entangle sacks.
 
 ## Combo Eating
 
@@ -102,6 +118,9 @@ at 1; Justine and the crate read the same varbit on the server.
   before), its hits' sizes,
   and an unprotected attack setting the score back to 0. The numbers are in
   `server/plugins/minigames/data/pete-kayers-challenges.json`.
+- Power of Freezes' numbers: how long the stay and the count last (a tick a number), the partners' hits, speed and
+  places, a seed every 4 ticks, and a random side. Also the two options once it is complete, and that Pete's
+  Talk-to repeats what a stage asks for.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
   stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, and
   the line for a stage lost.
@@ -112,9 +131,10 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Pete's Talk-to, Information and Reclaim-items, and what he and the opponents say in the challenges. The Wiki has
-  his lines (Transcript:Pete Kayer); they come in a later change.
-- Freeze, special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+- Pete outside: his first conversation, Information, Reclaim-items and the lines over his head. The words are in
+  `npc-dialogues.json`; Talk-to always plays the later conversation, and nothing opens the menu from it.
+- What he and the opponents say in Prayer Protection and Combo Eating.
+- Special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.

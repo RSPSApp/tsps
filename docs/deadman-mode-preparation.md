@@ -40,6 +40,10 @@ Iteration: permanent Deadman (world 345) only; the rules are the Wiki's current 
 
 Not built: the Yanille/POH portal and minecart variants, and the unskulled "You must be out of combat for another X seconds to teleport." message (no recording); interruption is detected by movement only, not by being hit. The 11 ticks and the teleport form's -1 are ours (the only recorded teleport form, rsprox 1682 tick 131, is from ordinary world 367 with a different tick argument). The bolt pouch (Wiki: Other disabled content and restrictions) is left out: it needs a shared rules unit that is not here yet.
 
+## Grand Exchange respawn
+
+Iteration: permanent Deadman (world 345). Brugsen Bursen's transcript offers, only on a Deadman world, to move the respawn point to the Grand Exchange and back to Lumbridge; `plugins/world/RespawnPoints.plugin.js` holds the point (3163, 3478, the Wiki's Spawning page).
+
 ## Defender drop rates (`deadman/Drops.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). A Deadman character's Warriors' Guild cyclopes drop bronze to rune defenders at 1/25 and the dragon defender at 1/50, twice the ordinary rates (Wiki: Deadman Mode).

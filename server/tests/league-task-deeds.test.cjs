@@ -5736,6 +5736,7 @@ test("deed: Raging Echoes' Bob and Tramp are credited on the player's own line a
   ]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", 5);
+    f.player.getInventory().adds(995, 1); // the Tramp shows his menu only to someone with a coin
     const manager = talkTo(f, npcId);
     chooseDialogueOption(f, manager, choice);
     assert.equal(manager.getCurrent?.()?.getText?.(), choice, `${task}: the player's own line shows`);

@@ -143,8 +143,9 @@ start to completion through the agent MCP.
     (256 east, 128 south, plane 0); 12 the fade in, the light source out (synth 2412) and 5 damage. The Wiki does not
     mention the damage.
   - Ours: the swarm's tile among those the pit reaches in two or three steps, and one swarm a player at a time; the player
-    held, and out of any fight, for the whole fall; the minimap back on with the fade in, as this dungeon has no darkness here; how far away a
-    player must be for the swarm to give up (15 tiles, or once it is five from where it came up and not beside them).
+    held for the whole fall, unable to attack or hit back; the minimap back on with the fade in, as this dungeon has no
+    darkness here; how far away a player must be for the swarm to give up (15 tiles, or once it is five from where it
+    came up and not beside them).
   - Not covered: the darkness itself (`darkness_level`), the scarab mages' "Your lights have been magically
     extinguished." (rec 3015 tick 5862), and two swarms in rec 101 (Leagues V, ticks 7855 and 7952) that came up with no
     message and away from any pit.

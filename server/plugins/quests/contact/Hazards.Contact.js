@@ -23,10 +23,10 @@
  *   2412) and 5 damage.
  *
  * Ours (not recorded): the swarm's tile is any the pit reaches in two or three steps; one swarm a player at a time; the
- * player is held, and out of any fight they were in, from the trap's line to the fade in; synth 2412 only when a light went out; the minimap back on with
- * the fade in, as this server has no darkness here (live's darkness_level then drives it). The lights a trap puts out
- * are LightSources' extinguishable ones, so the Wiki's bruma torch, Kandarin headgear, Firemaking cape and abyssal
- * lantern stay lit.
+ * player is held from the trap's line to the fade in, and can't attack or hit back while they fall; synth 2412 only when
+ * a light went out; the minimap back on with the fade in, as this server has no darkness here (live's darkness_level
+ * then drives it). The lights a trap puts out are LightSources' extinguishable ones, so the Wiki's bruma torch,
+ * Kandarin headgear, Firemaking cape and abyssal lantern stay lit.
  */
 
 const { createWallCrushers } = require("../QuestWallCrushers");
@@ -231,6 +231,11 @@ function stepByScarab(player, location) {
   });
 }
 
+/** No attack, clicked or in return, by a player who is falling. Asked by others too (plugins.md), so it only answers. */
+function noAttackWhileFalling(event) {
+  if (falling.has(event.attacker)) event.allow = false;
+}
+
 function land(player) {
   if (LightSources.extinguishAll(player) > 0) player.getPacketSender().sendSound(FALL.lightSound, 255, 0);
   const damage = new core.HitDamage(FALL.damage, core.HitMask.RED).onApplied((taken) => {
@@ -244,6 +249,7 @@ module.exports = function registerContactHazards(pluginApi) {
   core = api.core;
   crushers = createWallCrushers(api);
   api.onPlayerLocationChange(moved);
+  api.onCanAttack(noAttackWhileFalling);
 };
 
 module.exports._test = {

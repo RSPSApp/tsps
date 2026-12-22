@@ -284,13 +284,10 @@ test("a scarab trap (rec 3015 5871-5883): line, pitfall, fade, the cavern below 
   const log = fallLog(t, f);
   walk(f, 2148, 4384);
   arrive(f, 2148, 4384);
-  const foe = core.NPC.create(794, new core.Location(2148, 4386, 2));
-  f.p.getCombat().setTarget?.(foe);
   const start = core.World.getProcessCycle();
   assert.equal(count(f, TRIGGERED), 0);
   tick(f);
   assert.equal(count(f, TRIGGERED), 1);
-  assert.equal(f.p.getCombat().getTarget(), null, "out of the fight");
   walk(f, 2148, 4386);
   ticks(f, 8);
   assert.deepEqual(at(f), [2148, 4384, 2], "held");
@@ -316,6 +313,35 @@ test("a scarab trap (rec 3015 5871-5883): line, pitfall, fade, the cavern below 
   walk(f, 2404, 4254);
   tick(f);
   assert.notDeepEqual(at(f), [2404, 4256, 0], "walks again");
+});
+
+test("a falling player neither hits back nor attacks on a click", (t) => {
+  for (const [retaliate, click] of [[true, false], [false, true]]) {
+    const f = actor(t, [2148, 4385, 2]);
+    f.p.setAutoRetaliate(retaliate);
+    const foe = core.NPC.create(794, new core.Location(2149, 4384, 2));
+    core.World.getNpcs().add(foe);
+    t.after(() => core.World.getNpcs().remove(foe));
+    f.p.moveTo(new core.Location(2148, 4384, 2));
+    f.p.needsPlacement = false;
+    f.p.getCombat().attack(foe);
+    const swings = { player: 0, foe: 0 };
+    for (const [who, combat] of [["player", f.p.getCombat()], ["foe", foe.getCombat()]]) {
+      const swing = combat.executeAttack.bind(combat);
+      t.mock.method(combat, "executeAttack", (...args) => { swings[who]++; return swing(...args); });
+    }
+    for (let n = 1; n <= 11; n++) {
+      foe.getCombat().attack(f.p);
+      if (click) f.p.getCombat().attack(foe);
+      core.World.process();
+      f.p.process(); // the world's loop leaves out a hand-built player; players come last in its tick
+      f.p.needsPlacement = false;
+    }
+    assert.deepEqual(at(f), [2404, 4256, 0]);
+    assert.ok(swings.foe > 0, "attacked on the way");
+    assert.equal(swings.player, 0, `retaliate ${retaliate}, click ${click}`);
+    assert.deepEqual(texts(f), [TRIGGERED], "refused without a line");
+  }
 });
 
 test("every scarab symbol drops to the walkable tile below", (t) => {

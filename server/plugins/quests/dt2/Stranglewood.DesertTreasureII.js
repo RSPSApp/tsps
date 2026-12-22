@@ -100,7 +100,7 @@ module.exports = function createStranglewood(api, ctx) {
       setStep(p, 14); // rsprox 1703 [2043]
       return true;
     }
-    if (stepId === "nJRAbJ") {
+    if (stepId === "_BZGaE") {
       // rsprox 1703 [2055-2059]: the tendril message and sound, then the hop over the barricade.
       p.sendMessage(RUINS_TENDRILS);
       p.getPacketSender().sendSound(RUINS_TENDRIL_SOUND, 0, 0);

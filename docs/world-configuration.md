@@ -718,6 +718,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Notifications` | Notifications | interface | yes | Shows the pop-up banner at the top of the screen for collection log and Combat Achievements, queuing them one at a time. |
 | `NpcContact` | NpcContact | interface | yes | NPC Contact's contact list (interface 75) and the conversation each contact opens. (members only) |
 | `Omnishop` | Omnishop | interface | yes | Opens Jagex's shared reward shop interface from the cache's shop data, tracks currency balances and handles buying and selling for other plugins' shops. |
+| `OpenWindowItems` | OpenWindowItems | interface | yes | Gives back items a player had in an open window when they were saved with a full inventory. |
 | `PoisonTimer` | Poison Timer | interface | yes | Sends the poison and venom state to the client so the poison timer shows the seconds until the next damage hit. |
 | `PopoutPanel` | PopoutPanel | interface | yes | Popout panel buttons (mobile): open and close the XP tracker, loot tools and hiscores in the panel. |
 | `PriceChecker` | PriceChecker | interface | yes | Price checker opened from the worn-items tab: deposit items to see each value and the total, and get them back on close. |
@@ -735,7 +736,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TabFilters` | TabFilters | interface | yes | Prayer and spellbook filter menus that hide prayers or spells, saved per player, with unusable spells hidden for new accounts. |
 | `TeleportInterface` | TeleportInterface | interface | yes | Adds the ::teleports command, a searchable teleport list with tabs, favourites, recent teleports and a Wilderness warning. |
 | `Teleports` | Teleports | interface | yes | Handles the home, training, PvP and boss teleport buttons and their dialogue menus, including boss instance destinations. |
-| `Trading` | Trading | interface | yes | Closes a player-to-player trade when its offer, confirmation or inventory interface is closed. |
+| `Trading` | Trading | interface | yes | Closes a player-to-player trade when its offer, confirmation or inventory interface is closed, or an activity takes its items back. |
 | `ValueWarnings` | ValueWarnings | interface | yes | All Settings value warnings (drop, Alchemy) and loot drop notifications, and their thresholds. |
 | `VengeanceTimer` | Vengeance Timer | interface | yes | Keeps the client's 30-second Vengeance cooldown overlay in sync with the player's cooldown. |
 | `VoiceChat` | VoiceChat | interface | no | Proximity voice chat: signalling between nearby players on the same plane and private area. Voice also needs client support and browser microphone permission. |

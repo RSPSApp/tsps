@@ -283,3 +283,25 @@ test("loot that does not fit is not given, though the XP is", async (t) => {
   assert.equal(f.inv.getAmount(I.COINS), 0);
   assert.equal(thievingXp(f) - xp, 200);
 });
+
+test("a plugin can refuse an attempt through thieving:can-picklock-chest, before the level check", async (t) => {
+  const hooks = PM.customEventHooks;
+  const before = hooks.get("thieving:can-picklock-chest");
+  t.after(() => (before ? hooks.set("thieving:can-picklock-chest", before) : hooks.delete("thieving:can-picklock-chest")));
+  const asked = [];
+  let allow = false;
+  hooks.set("thieving:can-picklock-chest", [{ handler: (event) => { asked.push(event.object.getId()); event.allow = allow; } }]);
+  const refused = actor(t, DOGNOSE, { thieving: 1 });
+  await picklock(refused, DOGNOSE);
+  settle(refused);
+  assert.deepEqual(asked, [DOGNOSE.closedId]);
+  assert.equal(refused.messages.length, 0, "neither the level message nor an attempt");
+  assert.equal(refused.animations.length, 0);
+  allow = true;
+  const allowed = actor(t, DOGNOSE);
+  rolls(t, [0, 0.99]);
+  await picklock(allowed, DOGNOSE);
+  settle(allowed);
+  assert.equal(asked.length, 2);
+  assert.ok(at(allowed, "You attempt to picklock the chest.") !== undefined);
+});

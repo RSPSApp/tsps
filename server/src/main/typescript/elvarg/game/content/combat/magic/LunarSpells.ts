@@ -323,13 +323,14 @@ export class LunarSpells {
     }
 
     private static castGroupTeleport(player: Player, spell: LunarTeleport): boolean {
+        if (this.singleWayByRule(player)) return true;
         if (!TeleportHandler.checkReqs(player, spell.teleport.destination) || !spell.castable(player)) return true;
         TeleportHandler.confirm(player, spell.teleport.destination, () => spell.cast(player, () => {
             TeleportHandler.teleport(player, spell.teleport.destination, TeleportType.LUNAR, false,
                 () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: spell.name }));
             this.forNearbyPlayers(player, 1, target => {
                 // A passenger is asked too (the boat-at-sea warning) before they go.
-                if (TeleportHandler.checkReqs(target, spell.teleport.destination)) {
+                if (!this.singleWayByRule(target) && TeleportHandler.checkReqs(target, spell.teleport.destination)) {
                     TeleportHandler.confirm(target, spell.teleport.destination,
                         () => TeleportHandler.teleport(target, spell.teleport.destination, TeleportType.LUNAR, false));
                 }
@@ -578,8 +579,8 @@ export class LunarSpells {
         if (key === "energy transfer" && (this.inSingleWayPvp(player) || this.inSingleWayPvp(target))) return false;
         // Wiki (Vengeance Other): "unable to cast" it "in a single-combat area inside the Wilderness" (the house half
         // is Construction's spell-disabled hook). The Wilderness itself, levelled: not a PvP zone elsewhere.
-        if (key === "vengeance other" && this.inSingleWayPvp(player) &&
-            Wilderness.levelAt(player.getLocation().getX(), player.getLocation().getY()) > 0) return false;
+        if (key === "vengeance other" && (this.singleWayByRule(player) || (this.inSingleWayPvp(player) &&
+            Wilderness.levelAt(player.getLocation().getX(), player.getLocation().getY()) > 0))) return false;
         this.interrupt(player);
         if (key === "vengeance other") return this.castVengeanceOther(player, target);
         const spell = this.SPELLS.get(key)!;
@@ -828,7 +829,14 @@ export class LunarSpells {
 
     /** Standing on single-way PvP ground (the Wilderness or another PvP zone, outside its safe spots). */
     private static inSingleWayPvp(player: Player): boolean {
-        return Wilderness.isIn(player) && !AreaManager.inMulti(player);
+        return this.singleWayByRule(player) || (Wilderness.isIn(player) && !AreaManager.inMulti(player));
+    }
+
+    /** "magic:single-way-restricted": a world rule that treats this spot as single-way PvP (Deadman). */
+    private static singleWayByRule(player: Player): boolean {
+        const request = { player, restricted: false };
+        PluginManager.emitCustomEvent("magic:single-way-restricted", request);
+        return request.restricted;
     }
 
     private static acceptsAid(player: Player): boolean {

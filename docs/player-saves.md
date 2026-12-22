@@ -50,9 +50,34 @@ A player who has left the world is not saved again: the `logout` save, made even
 (`Player.hasLeftWorld`). A later save of them is logged and not written, so content must settle by the logout
 hook, or use `updateOffline` afterwards. Grand Exchange offers stay in the save and complete at the next login.
 
-An unfinished trade's snapshot includes the player's offered items, preserving their metadata;
-the live trade is unchanged. A disconnect cancels the trade before saving. Completed trades clear
-their offers before snapshotting, so received items cannot be counted twice.
+Items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's
+stake and a Rat Pits bet. The snapshot has them back in the inventory with their metadata, as closing the window
+would; the live window is unchanged. Content that takes items out of the inventory and keeps them only in memory
+adds them on `persistence:window-items` `{ player, items }`. Items the saved inventory has no room for (it can fill
+up behind the price checker) are saved beside it in the `inventory:window-items` attribute, and
+`OpenWindowItems.plugin.js` gives them back a tick after the login, on the ground if there is still no room.
+An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`
+`{ player, discard(id, item) }`, which removes them there and from the price checker.
+A logout closes the windows before saving, and completed trades clear their offers first, so no item is counted twice.
+
+A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
+`{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
+into `inventory:window-items`; the Tombs' `storeLost` and the Theatre's `storeAfterWipe` then send both to their chest.
+`window-items:return` `{ player }` gives back what the raid let them keep and the inventory still has no room for.
+A death does the same as it begins, and so does `PlayerDeathTask.loseItemsAsDeath` (a wipe in the Fractured Archive): the
+items beside the inventory count for the kept slots, the grave, the floor or a retrieval service as the carried ones do
+([items kept on death](items-kept-on-death.md)). A death that loses nothing gives them back after the respawn. Inside an
+instance, where the floor goes with it, they wait for room in the inventory or for the player to leave.
+A window that closes between the killing blow and the death's start (the trade partner declines or dies in the same tick)
+leaves what doesn't fit beside the inventory for that death.
+
+A player whose connection is gone while a fight, a death or a kill's rewards hold them in an instance
+(`Player.isHeldInInstance`) keeps the same way what a closing window has no room for. A death or a failed raid takes it
+from there with the rest; otherwise it comes back at the next login. When either side of a trade logs out, loses their
+connection or dies, a partner in an instance gets what doesn't fit once there is room, or outside the instance.
+
+`persistence:snapshot` `{ player, save }` runs last. A handler that sets another inventory (the PvP Arena, which
+lends a character) replaces the window items with it. One that only takes items out edits the array it finds.
 
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
 queues the write through the same backend, and waits for completion. `update` is a synchronous

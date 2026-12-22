@@ -53,6 +53,10 @@ function dropLoot({ killer, npc, npcId }) {
     ownsLootingBag: ownsLootingBag(player),
     boost: Revenants.dropBoost(player, npc.getDefinition().getName?.() ?? "Revenant"),
   });
+  // `revenants:rolled` { player, rolled, skulled }: Deadman replaces the ancient artefacts before they are logged.
+  if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+    Revenants.api.emitCustomEvent("revenants:rolled", { player, rolled, skulled: player.isSkulled() });
+  }
   const avarice = player.getEquipment().getItems()[AMULET_SLOT]?.getId?.() === ITEMS.AMULET_OF_AVARICE;
   const drops = [];
   for (const drop of rolled) {
@@ -66,6 +70,7 @@ function dropLoot({ killer, npc, npcId }) {
   // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.
   if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
     Revenants.api.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
+    Revenants.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops }); // the global table and emblem
     Revenants.api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
   }
   if (drops.length > 0) {

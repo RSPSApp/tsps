@@ -41,6 +41,8 @@ class PlayerItemContainer extends ItemContainer {
   }
 
 export class Trading {
+    /** How far apart the two may be as they accept: as far as players see each other. */
+    private static readonly MAX_DISTANCE = 15;
     public static readonly INVENTORY_CONTAINER_INTERFACE: number = 3322;
     private static readonly OFFER_INTERFACE = 335;
     private static readonly CONFIRM_INTERFACE = 334;
@@ -153,6 +155,12 @@ export class Trading {
         return PluginManager.emitCanTrade(player, target) !== false;
     }
 
+    /** Whether the two still stand together: a game or raid that starts moves its players with their trades open. */
+    private static together(player: Player, target: Player): boolean {
+        return (player.getPrivateArea?.() ?? null) === (target.getPrivateArea?.() ?? null)
+            && player.getLocation?.()?.isWithinDistance(target.getLocation(), Trading.MAX_DISTANCE) !== false;
+    }
+
     public requestTrade(t_: Player) {
         if (!Trading.canTrade(this.player, t_)) {
             this.player.sendMessage("You cannot trade here.");
@@ -232,24 +240,33 @@ export class Trading {
         this.abort("Trade declined.");
         if (partner != null && partner.getTrading().getInteract() == this.player
             && partner.getTrading().getState() >= TradeState.TRADE_SCREEN) {
-            partner.getTrading().abort("Other player declined trade.");
+            // The other one is leaving the world or dying, not declining: in an instance, whose floor goes with it, what
+            // doesn't fit waits for room (their own connection may be next).
+            const area = partner.getPrivateArea?.();
+            partner.getTrading().abort("Other player declined trade.",
+                (this.player.isQueuedToLeave?.() === true || this.player.isFinishingDeath?.() === true) && area != null && !area.countsAsMainWorld());
         }
     }
 
-    private abort(message: string) {
+    private abort(message: string, holdOverflow = false) {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
         let dropped = false;
+        // Not on the floor as a player leaves: the next login may be elsewhere, and an instance's floor goes with it.
+        const waiting: Item[] = [];
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
+            } else if (holdOverflow || this.player.keepsOverflow?.()) {
+                waiting.push(item.clone());
             } else {
                 // resetAttributes clears the container below.
                 ItemOnGroundManager.registers(this.player, item.clone());
                 dropped = true;
             }
         });
+        if (waiting.length > 0) this.player.keepForNextLogin(waiting);
         inventory.refreshItems();
         this.resetAttributes();
         this.player.sendMessage(message);
@@ -257,10 +274,14 @@ export class Trading {
             this.player.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
         }
         this.player.getPacketSender().sendInterfaceRemoval();
+        if (waiting.length > 0 && !this.player.isQueuedToLeave() && !this.player.isFinishingDeath()) {
+            this.player.sendMessage("Your inventory is full, so some of your offered items will be returned once there is room.");
+            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+        }
     }
 
     public acceptTrade() {
-        if (this.interact && !Trading.canTrade(this.player, this.interact)) {
+        if (this.interact && (!Trading.canTrade(this.player, this.interact) || !Trading.together(this.player, this.interact))) {
             this.closeTrade();
             return;
         }

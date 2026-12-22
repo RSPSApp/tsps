@@ -246,6 +246,12 @@ test("back at the bridge after his death: straight to the corpse, which has a he
   until("the lair's copy", owner.inLair);
   assert.deepEqual(corpse(owner, CORPSE_NO_HEAD), [2386, 10255]);
 
+  const given = actor(t, { slain: true, stage: 20 });
+  given.player.setAttribute("quest.the_fremennik_isles.head-given", 1);
+  click(given, NORTH_BRIDGE);
+  until("the lair's copy", given.inLair);
+  assert.deepEqual(corpse(given, CORPSE_NO_HEAD), [2386, 10255], "Mawnis has it");
+
   const lost = actor(t, { slain: true, stage: 20 });
   click(lost, NORTH_BRIDGE);
   until("the lair's copy", lost.inLair);

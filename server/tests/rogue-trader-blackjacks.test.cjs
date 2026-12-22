@@ -41,7 +41,7 @@ test('3170 t659-686: the proposal sets 911 = 2 at "He did?" and ends on the cunn
 test('3170 t707-725: the urchin takes 100 gold for his help and sends the player to the seller', async (t) => {
   const f = H.actor(t); const urchin = npcBeside(f, URCHIN, 3355, 2972);
   H.setState(f, { clothes: 1, blackjacks: 2 });
-  f.p.setAttribute('quest.the_feud.flags', 1 << 4); // paid him during The Feud, so the capture's 100 gold line plays
+  f.p.setAttribute('the-feud:urchin', 1); // paid him during The Feud, so the capture's 100 gold line plays
   f.p.getInventory().add(new core.Item(COINS(), 1000), true);
   const before = f.p.getInventory().getAmount(COINS());
   await H.replay(f, H.fixture('bj-urchin'), { start: () => H.talkTo(f, urchin) });
@@ -51,7 +51,7 @@ test('3170 t707-725: the urchin takes 100 gold for his help and sends the player
 test('an unpaid Feud debt costs 300 gold', async (t) => {
   const f = H.actor(t); const urchin = npcBeside(f, URCHIN, 3355, 2972);
   H.setState(f, { clothes: 1, blackjacks: 2 });
-  f.p.setAttribute('quest.the_feud.flags', 0);
+  f.p.setAttribute('the-feud:urchin', 0);
   f.p.getInventory().add(new core.Item(COINS(), 1000), true);
   const before = f.p.getInventory().getAmount(COINS());
   await H.talkTo(f, urchin);

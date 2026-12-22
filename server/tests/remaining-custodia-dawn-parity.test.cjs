@@ -34,7 +34,10 @@ function harness(name) {
   const groundManager = {
     ownedBy: () => [],
     getGroundItem(username, id, tile) { return ground.get(`${username}:${id}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`) ?? null; },
-    registerLocation(player, item, tile) { ground.set(`${player.getUsername()}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`, item); },
+    registerLocation(player, item, tile) { ground.set(`${player.getUsername()}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`, item);
+      const area = player.getPrivateArea?.() ?? null;
+      return { isPendingRemoval: () => false, getPrivateArea: () => area, item, tile, username: player.getUsername() }; },
+    deregister({ item, tile, username }) { ground.delete(`${username}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`); },
   };
   const api = new Proxy({
     core: {

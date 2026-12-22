@@ -885,13 +885,34 @@ module.exports = function registerTheFinalDawnQuest(api) {
     { itemId: KNIFE_ITEM, x: 1646, y: 3095, z: 0 },
   ];
 
-  /** Captured ground loot inside the Janus house; the purse appears upstairs. */
+  /** What ensureSafehouseLoot has put down, by username. */
+  const safehouseLoot = new Map();
+
+  /** The player's own loot that was put down outside `area` (every one without it) goes. */
+  function clearSafehouseLoot(player, area) {
+    const username = player.getUsername();
+    const placed = (safehouseLoot.get(username) ?? []).filter((ground) => !ground.isPendingRemoval());
+    const inside = (ground) => area !== undefined && ground.getPrivateArea() === area;
+    for (const ground of placed) if (!inside(ground)) api.getItemOnGroundManager().deregister(ground);
+    const kept = placed.filter(inside);
+    if (kept.length) safehouseLoot.set(username, kept);
+    else safehouseLoot.delete(username);
+    return kept;
+  }
+
+  /**
+   * Captured ground loot inside the Janus house; the purse appears upstairs. It lies where the player can take it:
+   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open.
+   */
   function ensureSafehouseLoot(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_HOME || stage > STAGE_JANUS) return;
+    if (stage < STAGE_HOME || stage > STAGE_JANUS || !inSafehouseZone(player)) return;
+    if (stage >= STAGE_HOUSE_OPEN && Scenes.get(player)?.name !== "safehouse-door") return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
+    const placed = clearSafehouseLoot(player, area);
+    safehouseLoot.set(player.getUsername(), placed);
     // The purse is there again for a player whose blackjack is lost: another needs both parts.
     const purse = (stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND)
       || (stage === STAGE_TRAP && !ownsAnywhere(api, player, MAKESHIFT_BLACKJACK_ITEM));
@@ -906,7 +927,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
         (held(player, COIN_PURSE_ITEM) || held(player, EMPTY_COIN_PURSE_ITEM) || held(player, SANDY_COIN_PURSE_ITEM))) continue;
       const tile = new Location(entry.x, entry.y, entry.z);
       if (manager.getGroundItem?.(player.getUsername(), entry.itemId, tile, area)) continue;
-      manager.registerLocation(player, new Item(entry.itemId, 1), tile);
+      placed.push(manager.registerLocation(player, new Item(entry.itemId, 1), tile));
     }
   }
 
@@ -1018,7 +1039,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
       ? { id: MOON_PUZZLE_ITZLA_ID, x: MOON_PUZZLE_ITZLA_TILE.x, y: MOON_PUZZLE_ITZLA_TILE.y, z: MOON_PUZZLE_ITZLA_TILE.z, wanderRadius: 0 }
       : null);
     ensureTeumoBarrels(player);
-    ensureSafehouseLoot(player);
   }
 
   function itzlaTileForStage(stage) {
@@ -1080,6 +1100,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     quest.setStage(player, stage);
     if (stage === STAGE_CAVERN) ensureSunItzla(player);
     ensureQuestNpcs(player);
+    ensureSafehouseLoot(player);
     syncQuestVarbits(player);
   }
 
@@ -1374,6 +1395,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (npc) { scene.area.enter(npc); attached.push(npc); }
     }
     safehouseDoorNpcs.set(player, attached);
+    ensureSafehouseLoot(player);
   }
 
   /** Where a Strange Tile takes the player at this stage, or null. */
@@ -1420,6 +1442,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleSafehouseZoneEnter({ player }) {
     const stage = quest.getStage(player);
+    ensureSafehouseLoot(player);
     // Open while the trap is still to be sprung too: a player who left has to get back to Vibia, and to the plant.
     if (stage < STAGE_HOUSE_OPEN || stage > STAGE_JANUS) return;
     ensureQuestNpcs(player);
@@ -3236,6 +3259,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     markSermonLogin(player);
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
+    ensureSafehouseLoot(player);
     ensureSafehouseTopObjects(player);
     syncNeypotzliCheckpoint(player);
     syncQuestVarbits(player);
@@ -3260,6 +3284,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Scenes.end(player, true);
     stopTemplePatrol(player);
     clearSafehouseTopObjects(player);
+    clearSafehouseLoot(player);
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
   }
@@ -3423,6 +3448,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
   api.onZoneEnter(SERMON_ZONE, handleSermonZoneEnter);
   api.onZoneEnter(SAFEHOUSE_ZONE, handleSafehouseZoneEnter);
+  api.onZoneExit(SAFEHOUSE_ZONE, ({ player }) => clearSafehouseLoot(player));
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);
   api.onCustomEvent("ladders:climb", advanceSafehouseStairs);

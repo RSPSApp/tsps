@@ -370,6 +370,7 @@ module.exports = function registerDesertTreasureII(api) {
   const SUCELLUS_WEST_ASSASSIN_TALKED = "desert-treasure-ii:sucellus-west-assassin-talked";
   const SUCELLUS_CAPTAIN_ACCEPTED = "desert-treasure-ii:sucellus-captain-accepted";
   const SUCELLUS_PRISON_GEAR = "desert-treasure-ii:sucellus-prison-gear";
+  const SUCELLUS_GEAR_RETURNED = "desert-treasure-ii:sucellus-prison-gear-returned"; // Prison.DesertTreasureII.js GEAR_RETURNED
   const SUCELLUS_PRISON_PROGRESS = "desert-treasure-ii:sucellus-prison-progress";
   const SUCELLUS_PRISON_CHECKPOINT = "desert-treasure-ii:sucellus-prison-checkpoint";
   // rsprox 1703 (174400-174591): out of the cell east of its door at 2921,6375, then the walk west.
@@ -2773,6 +2774,7 @@ module.exports = function registerDesertTreasureII(api) {
       // Out of the cell already: back to where the player got to, as a login at the door goes. The guard and the
       // cell are behind them, and the cell's own way out no longer answers.
       if (p.getAttribute(SUCELLUS_CELL_ESCAPED) || p.getAttribute(SUCELLUS_DEFEATED)) {
+        returnStrandedGear(p);
         resumeSucellusPrison(p);
         showChapterTitle(p, "Ghorrock Prison");
         syncNativeProgress(p);
@@ -4161,6 +4163,7 @@ module.exports = function registerDesertTreasureII(api) {
   function handleLogin({ player: p }) {
     migrateChapterStage(p);
     recoverFromLostInstance(p);
+    returnStrandedGear(p);
     finale.handleLogin(p);
     if (stage(p) === S.FINALE && p.getAttribute(FINAL_WIGHTS_STARTED) === true
       && !p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
@@ -7055,7 +7058,8 @@ module.exports = function registerDesertTreasureII(api) {
     // First of all: closing a window (Guide prices) puts the items it holds back in the inventory.
     if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
-    p.setAttribute(attribute, { inventory: save(p.getInventory()), equipment: save(p.getEquipment()) });
+    // Anything still kept from before stays on the list.
+    p.setAttribute(attribute, { inventory: [...save(p.getInventory()), ...storedRows(p.getAttribute(attribute))], equipment: save(p.getEquipment()) });
     const clear = (container) => {
       container.setItems(container.getItems().map(() => new Item(-1, 0)));
       container.refreshItems();
@@ -7078,11 +7082,54 @@ module.exports = function registerDesertTreasureII(api) {
    * and the chest there gives them back, so nothing that replaces a lost item gives another meanwhile.
    */
   function takenGear({ player, items }) {
-    const taken = [inChapter(player, "sucellus") && player.getAttribute(SUCELLUS_PRISON_GEAR),
-      inLastMedallionTrial(player) && player.getAttribute(FINAL_CELL_GEAR)];
-    for (const gear of taken) {
-      if (!gear?.inventory || !gear?.equipment) continue;
-      for (const [itemId, amount] of [...gear.inventory, ...gear.equipment]) if (itemId >= 0 && amount > 0) items.push({ itemId, amount });
+    for (const attribute of [SUCELLUS_PRISON_GEAR, FINAL_CELL_GEAR]) {
+      for (const [itemId, amount] of storedRows(player.getAttribute(attribute))) items.push({ itemId, amount });
+    }
+  }
+  /** The [id, amount, meta] rows of the things a jailer keeps; empty slots and unreadable rows are left out. */
+  function storedRows(gear) {
+    return [gear?.inventory, gear?.equipment].flatMap(rows => Array.isArray(rows) ? rows : [])
+      .filter(row => Array.isArray(row) && row[0] > 0 && row[1] > 0);
+  }
+  /** Whether the prison's gear chest is still to be searched: it gives things back once, at progress 48. */
+  function prisonChestAhead(p) {
+    return inChapter(p, "sucellus") && !chapterFound(p, "sucellus") && !p.getAttribute(SUCELLUS_GEAR_RETURNED)
+      && !p.getAttribute(SUCELLUS_PRISON_COMPLETE) && !p.getAttribute(SUCELLUS_DEFEATED)
+      && !(Number(p.getAttribute(SUCELLUS_PRISON_PROGRESS)) >= 50);
+  }
+  /** Whether the chest outside the last cell is still to be searched. */
+  function finalCellChestAhead(p) {
+    return inLastMedallionTrial(p) && !!p.getAttribute(FINAL_CELL_ACTIVE) && !p.getAttribute(FINAL_CELL_CHEST)
+      && !p.getAttribute(FINAL_FIGURE_STARTED) && !p.getAttribute(FINAL_FIGURE_DEFEATED);
+  }
+  /**
+   * Things a jailer still keeps when no chest will give them back any more go to the bag, then the bank; worn
+   * gear is left as it is. What fits neither stays kept and counted, for the next login or prison visit. Waits
+   * while the player is somewhere that lends them things or lets none in (its answer to "grand-exchange:can-open").
+   */
+  function returnStrandedGear(p) {
+    for (const [attribute, chestAhead] of [[SUCELLUS_PRISON_GEAR, prisonChestAhead], [FINAL_CELL_GEAR, finalCellChestAhead]]) {
+      const rows = storedRows(p.getAttribute(attribute));
+      if (!rows.length || chestAhead(p)) continue;
+      const place = { player: p, allow: true };
+      api.emitCustomEvent("grand-exchange:can-open", place);
+      if (!place.allow) return;
+      const giveBack = inventory => returnStoredGear(p, { inventory, equipment: [] }, new Set(), () => {});
+      let kept = [], banked = giveBack(rows);
+      if (!banked) {
+        // Not all of it fits: as much as does.
+        banked = [];
+        kept = rows.filter(row => {
+          const overflow = giveBack([row]);
+          banked.push(...overflow ?? []);
+          return !overflow;
+        });
+      }
+      p.setAttribute(attribute, kept.length ? { inventory: kept, equipment: [] } : null);
+      if (kept.length < rows.length) {
+        p.sendMessage(`Your belongings have been recovered.${banked.length ? " Supplies that would not fit were sent to your bank." : ""}`);
+      }
+      if (kept.length) p.sendMessage("Some of your belongings are still being kept for you. Make room for them and log in again.");
     }
   }
   /**
@@ -7090,8 +7137,8 @@ module.exports = function registerDesertTreasureII(api) {
    * Exchange and the like stay shut. Outside (a death, a teleport) they open as anywhere else.
    */
   function heldInCells(player) {
-    if (player.getAttribute(SUCELLUS_PRISON_GEAR) && player.getPrivateArea() instanceof SucellusArea) return true;
-    return Boolean(player.getAttribute(FINAL_CELL_GEAR)) && inFinalCell(player.getLocation());
+    if (player.getAttribute(SUCELLUS_PRISON_GEAR) && prisonChestAhead(player) && player.getPrivateArea() instanceof SucellusArea) return true;
+    return Boolean(player.getAttribute(FINAL_CELL_GEAR)) && finalCellChestAhead(player) && inFinalCell(player.getLocation());
   }
   function allowScarFood(request) {
     if (request?.area !== "the-scar" || !request.player) return;
@@ -7108,9 +7155,10 @@ module.exports = function registerDesertTreasureII(api) {
    * Gives confiscated gear back around what the player now holds: saved items return to their old
    * slots where free, worn items swap back with the displaced ones going to the bag, and anything
    * that will not fit goes to the bank. Items in `takenBack` leave the bag. Moves nothing and
-   * returns null if the overflow cannot be banked; otherwise returns the banked overflow.
+   * returns null, after telling the player with `refuse`, if the overflow cannot be banked; otherwise returns the
+   * banked overflow.
    */
-  function returnStoredGear(player, gear, takenBack = new Set()) {
+  function returnStoredGear(player, gear, takenBack = new Set(), refuse = message => player.sendMessage(message)) {
     if (!Array.isArray(gear?.inventory) || !Array.isArray(gear?.equipment)) return null;
     const inventory = player.getInventory(), equipment = player.getEquipment();
     const bag = inventory.getItems().map(item => takenBack.has(item.getId()) ? new Item(-1, 0) : item.clone());
@@ -7149,7 +7197,8 @@ module.exports = function registerDesertTreasureII(api) {
       if (item.getId() <= 0 || item.getAmount() <= 0) return;
       if (!place(bag, item, item.getDefinition().isStackable())) overflow.push(item);
     };
-    gear.inventory.forEach(([id, amount, meta], slot) => {
+    gear.inventory.forEach((row, slot) => {
+      const [id, amount, meta] = row ?? [];
       if (!(id > 0 && amount > 0)) return;
       const item = new Item(id, amount, meta);
       // A stack the player already holds takes the stored one, rather than a second stack.
@@ -7158,8 +7207,8 @@ module.exports = function registerDesertTreasureII(api) {
       else recover(item);
     });
     for (let slot = 0; slot < gear.equipment.length; slot++) {
-      const [id, amount, meta] = gear.equipment[slot];
-      if (id <= 0 || amount <= 0) continue;
+      const [id, amount, meta] = gear.equipment[slot] ?? [];
+      if (!(id > 0 && amount > 0)) continue;
       if (slot >= worn.length) return null;
       recover(worn[slot]);
       worn[slot] = new Item(id, amount, meta);
@@ -7175,11 +7224,11 @@ module.exports = function registerDesertTreasureII(api) {
     }
     // Keep what the player carries; send what will not fit to the bank.
     if (overflow.length && isUltimateIronman(player)) {
-      player.sendMessage("Make room in your inventory before recovering your belongings. Nothing has been moved.");
+      refuse("Make room in your inventory before recovering your belongings. Nothing has been moved.");
       return null;
     }
     if (overflow.some(item => item.getMetaValue(Item.UNBANKABLE_META) === true)) {
-      player.sendMessage("Make room in your inventory for belongings that cannot be banked. Nothing has been moved.");
+      refuse("Make room in your inventory for belongings that cannot be banked. Nothing has been moved.");
       return null;
     }
     const bank = overflow.length ? player.getBank(0) : null;
@@ -7208,7 +7257,7 @@ module.exports = function registerDesertTreasureII(api) {
       const unnoted = item.getDefinition().unNote();
       const banked = unnoted === item.getId() ? item : new Item(unnoted, item.getAmount(), item.getMeta?.() ?? null);
       if (!place(tabItems(tabFor(banked.getId())), banked, true, room)) {
-        player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
+        refuse("Make room in your bank before recovering your belongings. Nothing has been moved.");
         return null;
       }
     }

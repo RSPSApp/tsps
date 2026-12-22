@@ -42,7 +42,7 @@ module.exports=function registerTemple({api,stage,open,advance,held,give,val,rep
   const puzzle = state(p);
   p.getPacketSender()
    .sendVarbit(10828, count(puzzle.placed))
-   .sendVarbit(10815, puzzle.placed === 255 ? 0 : 1)
+   .sendVarbit(10815, puzzle.placed === 255 || open(p) ? 0 : 1)
    .sendVarbit(10810, val(p, POUCHES_ATTRIBUTE) ? 1 : 0);
  }
  function count(mask){let n=0;while(mask){n+=mask&1;mask>>>=1;}return n;}

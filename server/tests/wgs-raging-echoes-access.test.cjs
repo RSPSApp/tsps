@@ -42,7 +42,11 @@ const stage = (p) => QuestRuntime.getRegisteredQuests().find((entry) => entry.ke
 
 for (const [league, open] of [[5, true], [null, false]]) test(`league ${league}: the temple and the chasm are ${open ? "open" : "shut"} without the quest`, (t) => {
   const temple = player(t, `wgstemple${league}`, league, 4061, 4466);
+  const varbits = new Map();
+  const sender = temple.getPacketSender(), send = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value) => (varbits.set(id, value), send(id, value));
   PM.emitPlayerLogin({ player: temple, username: temple.getUsername(), isNewAccount: false, profile: "league" });
+  assert.equal(varbits.get(10815), open ? 0 : 1, "the huge door");
   assert.deepEqual(at(temple), open ? [4061, 4466, 0] : [3229, 9527, 2], "a login inside the temple");
 
   const arriving = player(t, `wgsscroll${league}`, league, 3229, 9527, 2);

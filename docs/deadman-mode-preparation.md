@@ -40,6 +40,10 @@ Iteration: permanent Deadman (world 345) only; the rules are the Wiki's current 
 
 Not built: the Yanille/POH portal and minecart variants, and the unskulled "You must be out of combat for another X seconds to teleport." message (no recording); interruption is detected by movement only, not by being hit. The 11 ticks and the teleport form's -1 are ours (the only recorded teleport form, rsprox 1682 tick 131, is from ordinary world 367 with a different tick argument). The bolt pouch (Wiki: Other disabled content and restrictions) is left out: it needs a shared rules unit that is not here yet.
 
+## PJ timer (`deadman/PjTimer.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345) only. A Deadman character attacked in single-way combat holds the PJ window for 24 ticks instead of 20 or 16 (Wiki: Deadman Mode#Changes, 21 January 2026). Multi-combat and the monster PJ timer are unchanged.
+
 ## Safety nets and the skulled (`deadman/Survival.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345) only. A Deadman character's ring of life and Defence cape effect never fires, and the escape crystal does nothing outside the Theatre of Blood and the Tombs of Amascut (their own units answer it there: not built). While skulled, the Colosseum's tunnel, a private Hueycoatl fight and the Fossil Island rowboat dive are refused (Wiki: Deadman Mode#Changes, 30 August 2023, 13 November 2024, 12 and 26 March 2025). The refusal line is ours; no recording exists.
@@ -136,6 +140,10 @@ This qualifies the supplied CLI deployment refusal before GameBuilder and Networ
 The provider completed with retry 0. The unchanged 714,472-byte terminal raw (SHA256 `2fe496b33d329ad9a996a293b4b4b021036e260e7bc46a0cba4bf3f22aa95f1e`) was fetched once and retained successfully. All 5,584 actual input SHA values match the immutable manifest, and source 8647 / dist 749 / cache 28 content seals remained unchanged. Closure covers content identities, observed stage process groups and retained provider terminal status; PID 1 or sandbox-wide escaped descendants and Windows execution are outside that evidence. Mixed001 and Mixed002 retain their prestart refusals and absence of local intent/submission records. Mixed003 was separately reviewed and admitted once; no refused attempt or completed job was re-entered or retried.
 
 The external preparation P2 and wording findings remain resolved, with the approval-only mode/profile/storage maintainer Hold preserved. Previously published preparation `1e02fd2c` and its draft review history remain retained; the maintainer scope Hold persists regardless of the PR draft status. This mixed-source qualification does not clear that Hold or claim publication equivalence, maintainer approval, Ready or full-mode completion.
+
+## Wilderness loot (`deadman/Loot.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345) only. A Deadman killer's revenant rolls hold no ancient artefacts: each gives 2-6 magic or yew seeds when skulled, a dragon med helm when not (ancient crystals stay); green and black dragons in the Wilderness, and Vorkath, give double bones (Wiki: Deadman Mode#Drop rate, #Changes 12 March and 27 August 2025). The seeds' amount and split are ours. The Maledictus is unchanged.
 
 ## PvP (`deadman/Attack.DeadmanMode.js`, `deadman/Safezones.DeadmanMode.js`)
 

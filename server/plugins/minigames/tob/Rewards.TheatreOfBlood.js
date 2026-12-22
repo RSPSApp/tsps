@@ -239,6 +239,12 @@ function enterRaid({ raid, player }) {
   if (!(raid.room instanceof RewardsRoom)) loseLoot(player);
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.SCYTHE_OF_VITUR_UNCHARGED_ : id;
+}
+
 /**
  * The chest's loot reaches the collection log when the interface is opened, as the Tombs' loot
  * does. Lil' Zik is left to the pet delivery (`npc-drops:roll`), which already logs it, so it
@@ -256,7 +262,7 @@ function logLoot(player) {
     if (amount > 0 && entry.id !== LIL_ZIK) {
       tracked.push([entry.id, amount]);
       // The popup a tick after the line, as for other loot (227/01779 t8334-8335, 227/01837 t7061-7062).
-      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount, popupLater: true });
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount, popupLater: true });
     }
     if (entry.loggedAmount !== entry.amount) {
       entry.loggedAmount = entry.amount;

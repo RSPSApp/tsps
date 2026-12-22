@@ -1634,6 +1634,15 @@ the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimst
 hasta, a Frozen Cache's ancient icon). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
 
+### Raids megarare voucher
+
+In Raging Echoes and Demonic Pacts a raid's Twisted bow, Scythe of vitur or Tumeken's shadow drops as a
+Raids megarare voucher ([Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)), by the same
+swaps (`drops:rolled`; the Tombs' sarcophagus included). Using it on the Sage (Raging Echoes) or the
+Leagues Tutor (Demonic Pacts) trades it for any of the three, the weapons uncharged
+(`league/Voucher.LeagueMode.js`). The exchange is Raging Echoes' recording (227/01757 ticks 26310-26333);
+Demonic Pacts has none, so it uses the same lines.
+
 Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail
 runtime has no per-step save to carry across scrolls); the crystal of memories's recording (none exists).
 The ironman restriction is under "The league character" above: every league character is a standard

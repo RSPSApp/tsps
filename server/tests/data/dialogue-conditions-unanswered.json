@@ -182,12 +182,6 @@
     "During The Feud:": 2
    }
   },
-  "Ali the Carter": {
-   "refused": {
-    "If the player does not have 1000 coins:": 1,
-    "If the player has 1000 coins:": 1
-   }
-  },
   "Ali the Kebab seller": {
    "own": {
     "If the player does not have enough coins:": 2,
@@ -203,17 +197,6 @@
   "Ali the Snake Charmer": {
    "scene": {
     "Ratcatchers dialogue:": 1
-   }
-  },
-  "Ali the dyer": {
-   "refused": {
-    "If the player has less than 25 coins:": 3,
-    "If the player has less than three redberries:": 1,
-    "If the player has less than two onions:": 1,
-    "If the player has less than two woad leaves:": 1,
-    "If the player has sufficient gold and berries:": 1,
-    "If the player has sufficient gold and onions:": 1,
-    "If the player has sufficient gold and woad leaves:": 1
    }
   },
   "Alry the Angler": {
@@ -671,13 +654,6 @@
     "If Forgettable Tale... is in progress": 1
    }
   },
-  "Barman (Blurberry Bar)": {
-   "items": {
-    "If the player has enough money:": 3,
-    "If the player has free inventory space:": 3,
-    "If the player has no free inventory spaces:": 3
-   }
-  },
   "Barnabus Hurma": {
    "items": {
     "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
@@ -688,12 +664,6 @@
    "scene": {
     "When given a reward casket:": 1,
     "When given another clue scroll:": 1
-   }
-  },
-  "Bartender (Dragon Inn)": {
-   "items": {
-    "If the player does not have 2 coins:": 2,
-    "If the player has 2 coins:": 2
    }
   },
   "Bartender (Forester's Arms)": {
@@ -707,10 +677,6 @@
    }
   },
   "Bartender (Rusty Anchor Inn)": {
-   "refused": {
-    "If the player does not have 2 coins:": 1,
-    "If the player has 2 coins:": 1
-   },
    "quest": {
     "If the player has completed Goblin Diplomacy": 1,
     "If the player has started but not finished Alfred Grimhand's Barcrawl": 1,
@@ -719,12 +685,6 @@
    "items": {
     "If the player does not have at least 8 coins": 1,
     "If the player has at least 8 coins": 1
-   }
-  },
-  "Bartender (The Warrens)": {
-   "items": {
-    "If the player has insufficient coins:": 1,
-    "If the player has no inventory space:": 1
    }
   },
   "Bast": {
@@ -1282,12 +1242,6 @@
     "If the player does not have 200 coins:": 1
    }
   },
-  "Cook (Blue Moon Inn)": {
-   "items": {
-    "If the player does not have at least 1 GP in their inventory:": 1,
-    "If the player has a full inventory:": 1
-   }
-  },
   "Cook (Jolly Boar Inn)": {
    "chat": {
     "If spoken to normally:": 1,
@@ -1352,12 +1306,6 @@
     "Before The Blood Moon Rises:": 1
    }
   },
-  "Cuali, Teoki of Ralos": {
-   "refused": {
-    "If the player is at full hitpoints:": 1,
-    "If the player is wounded:": 1
-   }
-  },
   "Current duck": {
    "scene": {
     "Periodically, while at the end of the current:": 1,
@@ -1405,8 +1353,8 @@
   "Dark Mage (Abyss)": {
    "refused": {
     "If the player already has a Colossal pouch:": 1,
-    "If the player does not have a free inventory space:": 2,
-    "If the player has a free inventory space:": 2
+    "If the player does not have a free inventory space:": 1,
+    "If the player has a free inventory space:": 1
    },
    "scene": {
     "When given a reward casket:": 1,
@@ -3231,12 +3179,6 @@
     "If the player has not completed the Forgettable Tale... quest:": 1
    }
   },
-  "Knight (Sir Gerry)": {
-   "refused": {
-    "If the player has completed Recruitment Drive:": 1,
-    "If the player has not completed Recruitment Drive:": 1
-   }
-  },
   "Knight of Varlamore (Kourend Castle)": {
    "quest": {
     "If the player completed In Search of Knowledge:": 1
@@ -3253,16 +3195,6 @@
    "chat": {
     "If the player has talked to Konar before:": 1,
     "If this is the first time talking to Konar:": 1
-   }
-  },
-  "Konoo": {
-   "refused": {
-    "If the player does not have a free inventory space:": 1,
-    "If the player has a free inventory space:": 1
-   },
-   "items": {
-    "If the player does not have a spade:": 1,
-    "If the player has a spade:": 1
    }
   },
   "Kragen": {
@@ -3634,13 +3566,6 @@
     "If the player does not have at least 25 Construction:": 1,
     "If the player has a servant already:": 1,
     "If the player has the above conditions met and the player doesn't have a servant:": 1
-   }
-  },
-  "Makeover Mage": {
-   "refused": {
-    "If the player doesn't have at least 100 coins:": 1,
-    "If the player has enough space and at least 100 coins:": 1,
-    "If the player's inventory is full:": 1
    }
   },
   "Making History": {
@@ -4060,10 +3985,6 @@
    }
   },
   "Nelta of Ralos": {
-   "refused": {
-    "If the player is at full hitpoints:": 1,
-    "If the player is wounded:": 1
-   },
    "state": {
     "In the Teomat:": 1
    }
@@ -4486,12 +4407,6 @@
     "If player has Sacraments of Ent Folk in their inventory:": 1
    }
   },
-  "Raqueel": {
-   "refused": {
-    "If the player does not have 5 coins:": 1,
-    "If the player has 5 coins:": 1
-   }
-  },
   "Rassain": {
    "quest": {
     "If A Kingdom Divided has not been started:": 1,
@@ -4625,10 +4540,6 @@
    }
   },
   "Roavar": {
-   "refused": {
-    "If the player doesn't have enough coins:": 1,
-    "If the player has enough coins:": 1
-   },
    "quest": {
     "After The Blood Moon Rises:": 1,
     "Before The Blood Moon Rises:": 1,
@@ -5256,10 +5167,6 @@
    }
   },
   "Shop keeper (Fossil Island)": {
-   "refused": {
-    "If the player has no inventory space:": 1,
-    "If there is at least one free inventory space:": 1
-   },
    "items": {
     "If the player doesn't have a Fossil island note book in their inventory or bank, or stored in their grave, Death's Office or an item retrieval service:": 1
    }
@@ -5926,13 +5833,6 @@
   "Thyria": {
    "items": {
     "If the player does not have 20% Arceuus favour:": 1
-   }
-  },
-  "Tindar": {
-   "refused": {
-    "If the player does not have at least 10 coins:": 1,
-    "If the player does not have enough inventory space:": 1,
-    "If the player has at least 10 coins and enough inventory spaces:": 1
    }
   },
   "Tindel Marchant": {

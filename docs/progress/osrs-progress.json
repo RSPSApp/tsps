@@ -23840,63 +23840,267 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Tears of Guthix"
+              "npc:5784",
+              "seq:2046"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0cf0279ed7d9f652290898f3a79ccfd34428ed23",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Tears of Guthix core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Juna before the quest with fewer than 43 Quest Points.",
+                "Use Attract on a light creature without a sapphire lantern, and again after the quest.",
+                "Cross the chasm back from the south shelf to the north ledge.",
+                "Mine the magical rocks without a pickaxe, below 20 Mining, with a full inventory, and after the quest.",
+                "Log out or teleport during the crossing."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:100229f78e154250b51397f255f5b133",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "varbit 451 goes 0 to 1 with the start message on the camera pan (t428) and 1 to 2 with completion (t563); varbit 452 goes 0 to 1 as Juna's introduction ends (t403)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=403&to=563"
+                  },
+                  {
+                    "id": "rsprox.com:97d9f5be173a4026a085bbd28ea1b14d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same three changes at t541, t679 and t518."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=518&to=679"
+                  },
+                  {
+                    "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start, with the menu at t19407."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19407&to=19454"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The refusal below 43 Quest Points has no recording; ours is a system line.",
+                  "The stage after a logout is covered by unit tests, not by a recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tears-of-guthix/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:100229f78e154250b51397f255f5b133",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "First meeting with no opening menu, the menus, the story box as a statement box, and the return with the bowl, every line as in our transcript."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=378&to=563"
+                  },
+                  {
+                    "id": "rsprox.com:e03768d8c98049e08c10b6a57633a017",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 483",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines with a story that Juna answers (Plague City)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13040&to=13239"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines with the Desert Treasure story and her reply."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=5699&to=5880"
+                  },
+                  {
+                    "id": "rsprox.com:38b2f7d246ef488aa4ae2ad3e9bb6ade",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines with The Restless Ghost story and her reply."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4139&to=4338"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five; ours sends none.",
+                  "The stories for quests not told in a recording come from the Wiki transcript.",
+                  "Juna's words before the bowl is made, and for the magic stone used on her, have no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tears-of-guthix/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:100229f78e154250b51397f255f5b133",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Juna asleep the tick after the player is 5 tiles away (t443), the climbs, the beam taken at 8 tiles (t462) and refused at 9 (t456), the crossing, the mining, the chisel and the south rocks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=441&to=530"
+                  },
+                  {
+                    "id": "rsprox.com:97d9f5be173a4026a085bbd28ea1b14d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Juna asleep at t555, the beam refused at 9 tiles where the player stands (t575), taken at 4 (t581), and the mining and chisel."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=553&to=628"
+                  },
+                  {
+                    "id": "rsprox.com:117ff6dde52a4f38976fa5920a44c288",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 493",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The beam refused at 11 tiles twice (t16031, t16039) and taken at 6 (t16046)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=16031&to=16092"
+                  },
+                  {
+                    "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The approach, crossing, mining, chisel and climb that the implementation is timed on; Juna asleep at t19479."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19477&to=19676"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Main differs, fixed on branch fix/tears-of-guthix-rsprox-parity: beyond 8 tiles the player walks towards the creature instead of being told it is too far away, and Juna never wakes or sleeps.",
+                  "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not.",
+                  "The northbound crossing, Attract after the quest, the refusals for missing tools, levels or space, and a logout mid-crossing have no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tears-of-guthix/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:100229f78e154250b51397f255f5b133",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 664",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Completion on the last continue (t563): the bowl leaves, 1 Quest Point, the scroll with the stone bowl, 1,000 Crafting XP and access to the Tears of Guthix."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=559&to=569"
+                  },
+                  {
+                    "id": "rsprox.com:97d9f5be173a4026a085bbd28ea1b14d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t679."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=675&to=684"
+                  },
+                  {
+                    "id": "rsprox.com:133b499ae8044347901765b0006857f2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first weekly visit straight after the quest: Juna lets the player in with no new adventures."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=12&to=63"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Main differs, fixed on branch fix/tears-of-guthix-rsprox-parity: the weekly visit runs in a private copy of the cave, and reminders start switched off.",
+                  "The quest journal's text was not opened in any recording.",
+                  "The weekly game itself is tracked under Minigames."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tears-of-guthix/README.md",
+                  "date": "2026-12-22"
+                }
               }
+            ],
+            "docs": [
+              "docs/quests/tears-of-guthix/README.md",
+              "docs/tears-of-guthix.md"
             ]
           }
         },

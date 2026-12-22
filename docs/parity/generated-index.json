@@ -2490,7 +2490,7 @@
       }
     },
     "Quests/Tears of Guthix": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tears_of_Guthix",
         "revid": 15292296,
@@ -2498,12 +2498,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Tears of Guthix",
-        "totalHits": 40,
-        "qualifyingHits": 12,
-        "newestQualifyingId": "3929",
-        "newestQualifyingDate": "2026-02-13",
-        "newestQualifyingRevision": 236,
+        "query": "npc:5784 OR seq:2046",
+        "totalHits": 6,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "1698",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
         "newestQualifyingWorldActivity": "-"
       }
     },

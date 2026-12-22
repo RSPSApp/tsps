@@ -497,6 +497,7 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 
 | Signature | Who | Why here | Description |
 |---|---|---|---|
+| `sdk.data.cache.charterPorts()` | script + draft + plan + MCP | cache: the ports a charter ship's map lists, in the order its rows are drawn (CacheDefinitions, table chartering_destinations) | The ports of the charter ships' map, `{ index, name }` each, by row: the map's list shows port `index` on slot `index * 2`. |
 | `sdk.data.cache.component(name)` | script + draft + plan + MCP | cache: the id of a component name, as the client's cache lists it (CacheDefinitions) | The cache's id for a component name, or null (Data.PlayerSdk.js). |
 | `sdk.data.cache.interface(name)` | script + draft + plan + MCP | cache: the id of a interface name, as the client's cache lists it (CacheDefinitions) | The cache's id for a interface name, or null (Data.PlayerSdk.js). |
 | `sdk.data.cache.inv(name)` | script + draft + plan + MCP | cache: the id of a inv name, as the client's cache lists it (CacheDefinitions) | The cache's id for a inv name, or null (Data.PlayerSdk.js). |

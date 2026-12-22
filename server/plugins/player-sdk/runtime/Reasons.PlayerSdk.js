@@ -432,6 +432,7 @@ const REASONS = Object.freeze({
   "queries.getCombatStyle": "derived from read.equipment, the attack-style varps the server set (ClientView mirror)",
   "queries.getWorldEntities": "derived from the world-entity info and rebuild packets and the own boat's sailing varbits",
   "data.cache.membersWorld": "cache: whether this world is a members world, which the client knows from the world list it logged in from (no live player state)",
+  "data.cache.charterPorts": "cache: the ports a charter ship's map lists, in the order its rows are drawn (CacheDefinitions, table chartering_destinations)",
   "data.cache.membersArea": "cache: whether a tile lies in a members-only area, a fact of the map's regions and the world list",
   "data.cache.water": "cache: whether a tile is water, a fact of the map alone (no player, no instance layer), so a static fact and not a client query",
   "queries.nearestIndexedObject": "a rule over the map and the object catalogue (collision, object index, map icons)",

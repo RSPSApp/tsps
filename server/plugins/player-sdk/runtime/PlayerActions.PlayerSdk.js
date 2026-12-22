@@ -99,6 +99,10 @@ const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
+const CHARTER_SHORTEST_TRIP = 20;
+const CHARTER_ANSWER_TICKS = 5;
+const CHARTER_LANDING_TICKS = 2;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -529,8 +533,50 @@ class PlayerActions {
     }
   }
 
+  /**
+   * Charter a ship (a `charter_ships` row; `info` is its port): pick the port on the crew's map, pay the fare the route counted, and
+   * cross the gangplank off the ship. `blocked` when the map does not offer the port (one not visited yet).
+   */
+  async _charterTo(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const port = this.sdk.data.cache.charterPorts().find(({ name }) => name === transport.info || name.endsWith(` ${transport.info}`));
+    const list = read.componentId("chartering_menu_side:list_content");
+    if (!port || list == null) return fail("blocked", `No charter port named ${transport.info}`);
+    const clicked = actions.clickTransport(transport);
+    if (clicked.error) return fail("blocked", clicked.error);
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    const from = read.getPlayer();
+    const sailed = () => chebyshev(read.getPlayer(), from) > CHARTER_SHORTEST_TRIP;
+    const mapOpen = () => read.isInterfaceOpen(list >>> 16);
+    await this._waitUntil(() => mapOpen() || !!read.getDialog(), left(TRANSPORT_WAIT_TICKS));
+    if (mapOpen()) {
+      write.clickComponentWithOption(list, 1, port.index * 2);
+      await this._waitUntil(() => sailed() || read.getDialog()?.kind === "options", left(CHARTER_ANSWER_TICKS));
+      const yes = read.getDialog()?.options?.findIndex((option) => /^yes\.?$/i.test(option)) ?? -1;
+      if (yes >= 0) {
+        write.clickDialog(yes);
+        await this._waitUntil(sailed, left(TRANSPORT_WAIT_TICKS));
+      }
+    }
+    if (!sailed()) {
+      await this.dismissBlockingUI();
+      return fail("blocked", `${clicked.name} does not sail to ${port.name}`, { clicked });
+    }
+    // On the ship's deck, the screen fading back in: off it by its gangplank.
+    const ashore = () => { const now = read.getPlayer(); return now.z === arrive.z && chebyshev(now, arrive) <= TRANSPORT_ARRIVE_REACH; };
+    for (let i = 0; i < 3 && !ashore(); i++) {
+      await actions.waitForTicks(CHARTER_LANDING_TICKS);
+      const plank = read.getNearbyLocs({ radius: 8 }).find((loc) => /^gangplank$/i.test(loc.name) && this._hasOption(loc, "Cross"));
+      if (!plank) break;
+      write.interactLoc(plank.x, plank.y, plank.id, "Cross");
+      await this._waitUntil(ashore, left(10));
+    }
+    return ok(`Sailed to ${port.name}`, { clicked });
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
+    if (transport.type === "charter_ships") return this._charterTo(transport, arrive, deadline);
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;

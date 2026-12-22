@@ -41,6 +41,7 @@ before(() => {
   const api = {
     core,
     persistAttribute() {},
+    displacedAttribute() {},
     getPluginConfig: (key, fallback) => config[key] ?? fallback,
     onObjectInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.objects, `${name}:${op}`, fn); },
     onNpcInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.npcs, `${name}:${op}`, fn); },

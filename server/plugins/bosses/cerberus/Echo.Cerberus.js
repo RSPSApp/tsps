@@ -278,7 +278,7 @@ function shutdown() {
 }
 function attach(api) {
   ObstacleRunner.init(api);
-  api.persistAttribute(RETURN_ATTRIBUTE, null);
+  api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onCustomEvent("echo-boss:start", start);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("npc-drops:location", lootOnMiddle);

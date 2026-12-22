@@ -314,7 +314,7 @@ test('stage 6 canvas dispatches on the painting through the real item-on-object 
     getPacketSender: () => ({ getVarbit: id => id === 16663 ? 6 : 0, getVarp: () => 0, sendDestination: noop }),
     getInventory: () => ({ capacity: () => 28, getItems: () => [new Item(30950, 1)] }),
     getPacketSender: () => ({ getVarbit: () => 0, getVarp: () => 0, sendDestination: noop }),
-    getFollowing: () => null, getTimers: () => ({ has: () => false }), getHitpoints: () => 10,
+    getFollowing: () => null, getTimers: () => ({ has: () => false }), getHitpoints: () => 10, busy: () => false,
     getCombat: () => ({ setCastSpell: noop, reset: noop, isAnimationStalled: () => false }), getSkillManager: () => ({ stopSkillable: noop }),
     getDueling: () => ({ getButtonDelay: () => ({ finished: () => true }), inDuel: () => false }),
     getTrading: () => ({ getButtonDelay: () => ({ finished: () => true }) }),

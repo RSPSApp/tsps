@@ -2203,8 +2203,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.persistAttribute(MAIN_PROGRESS_ATTRIBUTE, 0);
   api.persistAttribute(CHECKAL_PROMPT_ATTRIBUTE, 0);
   api.persistAttribute(REWARD_PENDING_ATTRIBUTE, 0);
-  api.persistAttribute(TRAINING_ATTRIBUTE, 0);
-  api.persistAttribute(STORY_SCENE_ATTRIBUTE, 0);
+  api.persistAttribute(TRAINING_ATTRIBUTE, 0, { boundToPlace: true });
+  api.persistAttribute(STORY_SCENE_ATTRIBUTE, 0, { boundToPlace: true });
   api.onNpcInteraction("Willow", { "Talk-to": handleWillowTalk });
   api.onNpcInteraction("Atlas", { "Talk-to": handleAtlasTalk });
   api.onCustomEvent("player:emote", handleFlex);

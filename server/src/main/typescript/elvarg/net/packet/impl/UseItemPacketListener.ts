@@ -71,6 +71,9 @@ export class UseItemPacketListener {
     }
 
     const useItem = () => {
+      // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+      // the use, as busy() refuses an object's own option (ObjectActionPacketListener).
+      if (player.busy()) return;
       if (!MapObjects.stillStands(player, objectId, objectLocation, object)) return;
       // The item was checked at the click; dropped, banked or moved during the walk, the use is gone.
       if (player.getInventory().getItems()[itemSlot]?.getId() !== itemId) return;
@@ -189,6 +192,8 @@ export class UseItemPacketListener {
     PluginManager.emitNpcRoute(routeEvent);
     // Item use can target an NPC occupying the player's tile; route geometry governs approach.
     player.getMovementQueue().walkToEntity(target, () => {
+      // As for an object: a trade, a teleport or a death on the way ends the use.
+      if (player.busy()) return;
       // Inventory rearrangement and NPC removal can happen while walking to the target.
       if (player.getInventory().getItems()[slot] !== item || item.getId() !== itemId ||
           item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
@@ -225,6 +230,8 @@ export class UseItemPacketListener {
     }
     player.getMovementQueue().walkToObject(object, {
       execute: () => {
+        // As for an item: a trade, a teleport or a death on the way ends the cast.
+        if (player.busy()) return;
         if (!MapObjects.stillStands(player, objectId, location, object)) return;
         player.getMovementQueue().reset();
         player.getMovementQueue().walkToReset();

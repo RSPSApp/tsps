@@ -297,7 +297,7 @@ function graveOutside(request) {
 }
 
 function attachLair(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(INTRO_ATTRIBUTE, false);
   api.persistAttribute(SKIP_PROMPT_ATTRIBUTE, false);
   api.onServerStartup(spawnRaymond);

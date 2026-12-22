@@ -88,6 +88,8 @@ class Dream {
     this.area = new (areaClass())();
     this.area.dream = this;
     this.players = new Set();
+    /** Players on their way in, asleep by her body until they are moved. */
+    this.arriving = new Set();
     this.fight = null;
     this.ended = false;
     this.copyArena();
@@ -124,6 +126,11 @@ class Dream {
   /** Players in the dream who are still alive and in it. */
   present() {
     return [...this.players].filter((player) => player.isRegistered() && player.getArea?.() === this.area);
+  }
+
+  /** Everyone she wakes to: anyone may join until then, so those still on their way in count too. */
+  team() {
+    return [...this.present(), ...[...this.arriving].filter((player) => player.isRegistered())];
   }
 
   /** An NPC of the dream's, gone with it. */
@@ -194,7 +201,9 @@ function pullIn(player, dream) {
   Common.fade(player, entry.fadeOut);
   Common.core.StatementDialogue.send(player, message, false);
   Common.later(1, () => player.isRegistered() && sender.sendVarbit(varbits.minimap, 2));
+  dream.arriving.add(player);
   Common.later(entry.moveTicks, () => {
+    dream.arriving.delete(player);
     if (!player.isRegistered() || dream.ended) return;
     dream.addPlayer(player);
     dream.area.enter(player);
@@ -390,7 +399,7 @@ function wakeByPool(event) {
 }
 
 function attachDream(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.persistAttribute(Common.SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.PHOSANI_SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.SKIP_LEAVE_WARNING_ATTRIBUTE);

@@ -453,3 +453,17 @@ test("Message In A Bottle: clue vessels x3 at level 1; Catch Of The Day rolls th
   const ferret = emit("hunter:rewards", { player: hunter.owner, kind: "box", npcId: core.NpcIdentifiers.FERRET, rewards: [[I.FERRET, 1]], xp: 115 });
   assert.equal(ferret.xp, 115, "not a chinchompa");
 });
+
+test("Chef's Catch's fish and Slash & Burn's logs are reported to the tasks", () => {
+  const seen = [];
+  (custom["league:food-cooked"] ??= []).push((event) => seen.push(["cooked", event.itemId, event.amount]));
+  (custom["league:log-burnt"] ??= []).push((event) => seen.push(["burnt", event.itemId, event.tasks]));
+  const fisher = shattered("taskFisher");
+  equip(fisher, F.chefsCatch);
+  const cutter = shattered("taskCutter");
+  equip(cutter, F.slashAndBurn);
+  Math.random = () => 0.1;
+  gather(fisher, "FISHING", I.RAW_SHARK, 110);
+  gather(cutter, "WOODCUTTING", I.YEW_LOGS, 175);
+  assert.deepEqual(seen, [["cooked", I.SHARK, 1], ["burnt", I.YEW_LOGS, true]]);
+});

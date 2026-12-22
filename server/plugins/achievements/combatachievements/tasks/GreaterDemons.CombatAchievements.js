@@ -40,4 +40,4 @@ module.exports = function attachGreaterDemonTasks(pluginApi) {
   api.onNpcDeath(died);
 };
 
-Object.assign(module.exports, { dealt, died, isDemonbaneHit });
+Object.assign(module.exports, { dealt, died, isDemonbaneHit, DEMONBANE_WEAPONS_WITHOUT_DIRECT_BONUS });

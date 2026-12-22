@@ -43,6 +43,7 @@ function enclosed(at) {
 
 /** Saved mid-game and the game is over (the server stopped): its items go, and the player is back in the lobby. */
 function recoverOnLogin({ player }) {
+  if (Common.api.displacedAttribute(player, Common.IN_GAME_ATTRIBUTE)) Game.clearOwnItems(player);
   if (Game.gameOf(player) || (!player.getAttribute(Common.IN_GAME_ATTRIBUTE) && !enclosed(player.getLocation()))) return;
   player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
   Game.clearItems(player);
@@ -51,7 +52,7 @@ function recoverOnLogin({ player }) {
 
 module.exports = function attachAreas(api) {
   api.registerArea(createArena());
-  api.persistAttribute(Common.IN_GAME_ATTRIBUTE);
+  api.persistAttribute(Common.IN_GAME_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
 };
 

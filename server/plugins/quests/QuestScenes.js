@@ -469,7 +469,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   }
 
   if (recoveryAttribute) {
-    api.persistAttribute(recoveryAttribute, null);
+    api.persistAttribute(recoveryAttribute, null, { boundToPlace: true });
     api.onPlayerLogin(recover);
   }
   api.onCustomEvent?.("gravestones:grave-location", graveAtExit);

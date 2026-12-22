@@ -576,7 +576,7 @@ function chopSapling(event) {
     player.sendMessage("Not enough space in your inventory.");
     return true;
   }
-  player.sendMessage("You swing your axe...");
+  Shared.spam(player, "You swing your axe...");
   let ticks = 0;
   Shared.action(player, {
     first: 1,

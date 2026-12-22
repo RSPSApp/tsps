@@ -24,9 +24,9 @@
  * - Protect from Magic or Missiles against the knockback is read in his turn, before the
  *   player's clicks that tick; his other attacks' damage reads the prayer after them.
  * The plugin also applies the shield to the ice troll females' and thrower trolls' rocks.
- * rsprox (rsprox.net/api/search): no capture has him (NPC 5822, 6294, 6356: 0 results). The text
- * "Troll King" matches submissions 1512 and 3027, and 3026 has the frenzied ice trolls (5823,
- * 5824) but not him; none of them is decoded here.
+ * rsprox 243/970784 (not public) has one fight with him: see quests/fremennikisles/King.FremennikIsles.js for the scenes
+ * round it. His combat here is not taken from it yet. rsprox.net/api/search has no public capture of him (NPC 5822, 6294,
+ * 6356: 0 results); 3026 has the frenzied ice trolls (5823, 5824) but not him.
  * The Nightmare Zone copies (6294, 6356) keep the plain melee attack: the Wiki's trivia says the
  * Nightmare Zone version "only attacks using melee".
  */

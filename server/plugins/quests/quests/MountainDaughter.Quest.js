@@ -732,8 +732,8 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function receiveNecklace(player) {
     if (hasNecklace(player)) return;
-    setFlag(player, NECKLACE_ATTRIBUTE, true);
-    if (!has(player, NECKLACE_ITEM_ID)) give(player, NECKLACE_ITEM_ID);
+    // With no room he keeps it: the burial needs it, and the flag stops a second one.
+    if (give(player, NECKLACE_ITEM_ID)) setFlag(player, NECKLACE_ATTRIBUTE, true);
   }
 
   /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */

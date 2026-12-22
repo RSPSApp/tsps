@@ -180,7 +180,7 @@ function gather(event) {
  * which may be a kind it has no room for even when the raw one is held.
  */
 function answerRoom(event) {
-  if (!running() || event.room || !carriesOpen(event.player)) return;
+  if (!running() || event.room || event.containers === false || !carriesOpen(event.player)) return;
   const id = productOf?.(event.player, event.skill, event.itemId) ?? event.itemId;
   if (!family.accepts(id)) return;
   if (room(event.player, id, Storage.contents(event.player, family)) > 0) event.room = true;

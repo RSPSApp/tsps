@@ -60,6 +60,7 @@ import {
   PluginNpcDeathAnimationEvent,
   PluginNpcBeforeDeathEvent,
   PluginNpcHitModifyEvent,
+  PluginNpcImmuneEvent,
   PluginPlayerHitModifyEvent,
   PluginNpcAggressionToleranceEvent,
   PluginNpcInteractionEvent,
@@ -344,6 +345,8 @@ export class PluginManager {
   private static npcHitModifyHooks: PluginHook<PluginNpcHitModifyEvent>[] = [];
   /** How many of npcHitModifyHooks (at its front) were registered with stage "base". */
   private static npcHitModifyBaseCount = 0;
+  /** By NPC id, so that a hit on any other NPC costs one map miss. */
+  private static npcImmuneHooks = new Map<number, PluginHook<PluginNpcImmuneEvent>[]>();
   private static playerHitModifyHooks: PluginHook<PluginPlayerHitModifyEvent>[] = [];
   private static zoneHooks: Array<{
     pluginName: string;
@@ -1409,6 +1412,17 @@ export class PluginManager {
       PluginManager.executeHook(hook, event, "npc_hit_modify", "npc_hit_modify");
     }
     return event.hit;
+  }
+
+  public static isNpcImmune(npc: any, hit: any, combatType: any, attacker: any): boolean {
+    const hooks = PluginManager.npcImmuneHooks.get(npc?.getId?.());
+    if (!hooks) return false;
+    const event: PluginNpcImmuneEvent = { npc, hit, combatType, attacker, immune: false };
+    for (const hook of hooks) {
+      PluginManager.executeHook(hook, event, "npc_immune", "npc_immune");
+      if (event.immune === true) return true;
+    }
+    return false;
   }
 
   public static emitPlayerHitModify(player: any, hit: any): any {
@@ -4126,6 +4140,15 @@ export class PluginManager {
       onCombatHitRoll: (handler) => {
         if (typeof handler !== "function") return;
         PluginManager.combatHitRollHooks.push({ ...hookProfile(handler), handler });
+      },
+      onNpcImmune: (npcIds, handler) => {
+        if (typeof handler !== "function") return;
+        for (const id of new Set(Array.isArray(npcIds) ? npcIds : [npcIds])) {
+          if (!Number.isInteger(id)) continue;
+          const hooks = PluginManager.npcImmuneHooks.get(id) ?? [];
+          hooks.push({ ...hookProfile(handler), handler });
+          PluginManager.npcImmuneHooks.set(id, hooks);
+        }
       },
       onCombatHitDamage: (handler) => {
         if (typeof handler !== "function") return;

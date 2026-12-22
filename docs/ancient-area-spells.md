@@ -45,6 +45,8 @@ damage dealt, and the XP paid for it, stay capped.
   (`onNpcHitModify`). Examples are the Desert Treasure II totems, and Surok's warriors in While Guthix
   Sleeps until they are weakened. The cast has already taken the heal from the roll by then, so such
   a target heals the caster, as the Wiki says.
+- A monster that is immune as the hit is rolled (`onNpcImmune`, `NPC.setTakesNoDamage`) has its
+  hitsplats capped to 0 (`HitDamage.capTo`), which keeps the roll, so the heal is the same.
 - A monster under attack immunity (`TimerKey.ATTACK_IMMUNITY`) can't be attacked at all
   (`TARGET_IS_IMMUNE`), so no cast reaches it and it gives no heal.
 - The bloodbark armour's top-up and the blood ancient sceptre's overheal scale the same roll

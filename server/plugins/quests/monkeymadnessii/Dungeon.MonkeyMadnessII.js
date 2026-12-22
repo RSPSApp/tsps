@@ -27,6 +27,47 @@ const CHECKPOINTS = [
   { hole: [2556, 9264], rope: [2363, 9264], upper: [2555, 9264], lower: [2363, 9263], fall: [2368, 9263] },
 ];
 
+// The upper and lower tunnels have different layouts. Resolve a fall by the
+// section the player is in, including the far side of each checkpoint room.
+// The next hole can be closer across a wall than the one behind the player.
+function checkpointFor([x, y]) {
+  if (y >= 9268) return CHECKPOINTS[3]; // northern corridor above the last squeeze
+  if (y >= 9225 && x < 2567) return CHECKPOINTS[4]; // both approaches to Kruk
+  if (y >= 9196 || (y >= 9188 && x <= 2610)) return CHECKPOINTS[2]; // through the bronze door
+  // The two ways into hole 2 are the pad from the south and the swing from the north.
+  if (x >= 2576 || (x >= 2567 && y >= 9166 && y <= 9178)) return CHECKPOINTS[1];
+  return CHECKPOINTS[0];
+}
+
+// Wiki, Monkey Madness II, The Agility Route. The working branch belongs to
+// the player. Group parallel clicks together, using the first loc of each
+// crossing in Crossings.MonkeyMadnessII and the entry pillars of the last fork.
+const ROUTE_ATTRIBUTE = "monkey-madness-ii:agility-route";
+const FORKS = {
+  entrance: [[[2513, 9138]], [[2517, 9148]]],
+  north: [[[2528, 9170]], [[2535, 9165], [2535, 9166]]],
+  bronzeKey: [[[2591, 9161], [2591, 9162], [2591, 9163]], [[2589, 9177]]],
+  bronzeDoor: [[[2596, 9195]], [[2600, 9197]]],
+  northFloor: [[[2583, 9259]], [[2589, 9252]], [[2611, 9246]]],
+  lair: [[[2546, 9258]], [[2554, 9256], [2554, 9255]]],
+};
+const branches = new Map();
+for (const [fork, paths] of Object.entries(FORKS)) {
+  paths.forEach((tiles, path) => {
+    for (const tile of tiles) branches.set(tile.join(","), { fork, path });
+  });
+}
+
+function wrongRoute(player, branch) {
+  if (!branch) return false;
+  const { fork, path } = branch;
+  const route = player.getAttribute(ROUTE_ATTRIBUTE) ?? {};
+  if (route[fork] != null) return route[fork] !== path;
+  const choice = Math.floor(Math.random() * FORKS[fork].length);
+  player.setAttribute(ROUTE_ATTRIBUTE, { ...route, [fork]: choice });
+  return choice !== path;
+}
+
 const CLIMB_UP = 828;
 const CLIMB_DOWN = 827;
 const JUMP = 769; // human_steppingstonejump
@@ -191,7 +232,10 @@ function attach(api, { hasAccess, entry }) {
           first[1] + index * Math.sign(last[1] - first[1]),
         ])
         : tiles;
-      const crossing = { option, steps, render, keepAnimation, a: [a[0], a[1], a[2] ?? 1], b: [b[0], b[1], b[2] ?? 1], type };
+      const crossing = {
+        option, steps, render, keepAnimation, type, branch: branches.get(first.join(",")),
+        a: [a[0], a[1], a[2] ?? 1], b: [b[0], b[1], b[2] ?? 1],
+      };
       for (const [x, y, z = 1] of clickTiles) {
         for (const id of ids) routes.set(`${id},${x},${y},${z}`, crossing);
       }
@@ -213,7 +257,6 @@ function attach(api, { hasAccess, entry }) {
   // The open chest each closed one shows its unlocker.
   const openChests = new Map([[O.CHEST_91, O.CHEST_92], [O.CHEST_93, O.CHEST_94]]);
   const unlockedChests = new WeakMap();
-  const lastCheckpoint = new WeakMap();
 
   function optionOf(event) {
     return event.definition?.getActions?.()[event.clickType - 1];
@@ -253,8 +296,7 @@ function attach(api, { hasAccess, entry }) {
   // The Wiki describes the danger from the monkeys below. No separate
   // impact hit is documented for falling through the floor.
   function fall(player, tile, floor = null) {
-    const checkpoint = lastCheckpoint.get(player) ?? CHECKPOINTS.reduce((nearest, entry) =>
-      distance(tile, entry.hole) < distance(tile, nearest.hole) ? entry : nearest);
+    const checkpoint = checkpointFor(tile);
     if (floor) player.getPacketSender().sendObjectAnimation(floor, new Animation(TILE_BREAK));
     obstacle.run({ player }, [
       { anim: FALL },
@@ -263,7 +305,12 @@ function attach(api, { hasAccess, entry }) {
     ], { agility: true });
   }
 
-  function attempt(player, from, to, steps, { render = null, keepAnimation = false } = {}) {
+  function attempt(player, from, steps, { render = null, keepAnimation = false, branch } = {}) {
+    if (wrongRoute(player, branch)) {
+      player.sendMessage("Something about this route feels wrong.");
+      fall(player, from);
+      return;
+    }
     const level = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
     // The Wiki describes a skill-dependent risk but gives no threshold or
     // roll. Keep higher levels more reliable and retain a chance of failure.
@@ -290,7 +337,7 @@ function attach(api, { hasAccess, entry }) {
       return;
     }
     const loc = { tile: coords(object.getLocation()), face: object.getFace() };
-    attempt(player, from, to, route.steps(from, to, loc), route);
+    attempt(player, from, route.steps(from, to, loc), route);
   }
 
   function jumpPillar({ player, object }) {
@@ -301,7 +348,7 @@ function attach(api, { hasAccess, entry }) {
       player.sendMessage("You are too far away to jump to that pillar.");
       return;
     }
-    attempt(player, from, to, pillarSteps(to));
+    attempt(player, from, pillarSteps(to), { branch: branches.get(to.slice(0, 2).join(",")) });
   }
 
   function stepOffPillar(event) {
@@ -314,7 +361,7 @@ function attach(api, { hasAccess, entry }) {
     if (to[2] !== from[2] || steps < 1 || steps > 2 || !atMapObject(O.PILLAR_64, from)) return;
     if (RegionManager.blocked(new Location(...to), null) || atMapObject(O.DODGY_GROUND_2, to)) return;
     event.handled = true;
-    attempt(player, from, to, pillarSteps(to));
+    attempt(player, from, pillarSteps(to));
   }
 
   function climbCheckpoint(event, tile, option) {
@@ -324,7 +371,6 @@ function attach(api, { hasAccess, entry }) {
     // The first hole and its return rope already use recorded LocTeleports entries.
     const match = CHECKPOINTS.slice(1).find(checkpoint => onTile(tile, [...(down ? checkpoint.hole : checkpoint.rope), 1]));
     if (!match) return false;
-    lastCheckpoint.set(event.player, match);
     obstacle.run(event, [
       { anim: down ? CLIMB_DOWN : CLIMB_UP },
       { wait: down ? 1 : 2 },
@@ -428,7 +474,6 @@ function attach(api, { hasAccess, entry }) {
     if (x !== 2510 || y !== 9173 || (z !== 1 && z !== 2)) return;
     event.handled = true;
     if (!obstacle.isBusy(player)) {
-      lastCheckpoint.delete(player);
       lockChests(player);
       obstacle.run({ player }, [{ anim: CLIMB_UP }, { wait: 2 }, { tele: SURFACE_LANDING }]);
     }
@@ -473,12 +518,7 @@ function attach(api, { hasAccess, entry }) {
       const player = mobile.getAsPlayer();
       if (!hasAccess(player) || obstacle.isBusy(player)) return;
       const tile = coords(player.getLocation());
-      if (player.getLocation().equals(entry)) {
-        lastCheckpoint.delete(player);
-        lockChests(player);
-      }
-      const checkpoint = CHECKPOINTS.find(entry => distance(tile, entry.hole) <= 2);
-      if (checkpoint) lastCheckpoint.set(player, checkpoint);
+      if (player.getLocation().equals(entry)) lockChests(player);
       const run = player.getRunningDirection();
       // A running player also stood on the intermediate tile in this tick.
       if (run && (run.getX() || run.getY())) {
@@ -495,6 +535,7 @@ function attach(api, { hasAccess, entry }) {
   }
 
   api.persistAttribute(SHORTCUT_ATTRIBUTE, 0);
+  api.persistAttribute(ROUTE_ATTRIBUTE, null);
   api.registerArea(new KruksDungeon([new Boundary(2497, 2684, 9133, 9276, 1)]));
   api.onObjectRoute(routeObstacle);
   api.onWalkRoute(stepOffPillar);

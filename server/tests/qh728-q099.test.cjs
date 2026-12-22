@@ -307,3 +307,16 @@ test('after the first cutscene the stray dog follows from the player side and is
   assert.equal(p.getAttribute('quest.a_ruff_situation.dog-waiting'), true);
   assert.equal(p.configs.get(447), -1, 'a dismissed dog waits and is no follower');
 });
+
+test('a player back at stage 45 or 50 (logged out in the first cutscene) finds the dog by the Cooks\' Guild, where Quest Helper points', () => {
+  // Live 2026-12-22: two players at stage 50 stood at Quest Helper's (3146, 3456) with the dog 20 tiles off by the goblins, out of view.
+  for (const stage of [45, 50]) {
+    const h = harness(), p = player();
+    clean(p);
+    h.quest.setStage(p, stage);
+    h.login(p);
+    const dog = h.npcs.findLast(npc => !npc.removed && (npc.id === N.STRAY_DOG_8 || npc.id === N.STRAY_DOG_9));
+    assert.ok(dog, 'stage ' + stage + ': the dog is spawned');
+    assert.ok(dog.getLocation().getDistance(new core.Location(3146, 3456, 0)) <= 3, 'stage ' + stage + ': by the Cooks\' Guild');
+  }
+});

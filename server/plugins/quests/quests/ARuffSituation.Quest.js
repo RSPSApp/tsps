@@ -567,7 +567,8 @@ module.exports = function registerARuffSituationQuest(api) {
   function dogTileFor(player, stage) {
     if (dogWaiting(player)) return DEN_DOG_TILE;
     if (stage === STAGE_GERTRUDE || stage === STAGE_LEADING) return BANK_DOG_TILE;
-    if (stage === STAGE_FIRST_SCENE) return COOK_DOG_TILE;
+    // Stages 45 and 50 are mid-cutscene saves: Quest Helper's "Talk to the stray dog" points at the Cooks' Guild, where she was.
+    if (stage === STAGE_FIRST_SCENE || stage === STAGE_FIRST_PICKUP || stage === STAGE_FIRST_SAFE) return COOK_DOG_TILE;
     if (stage === STAGE_RESCUE || stage === STAGE_OUTLAW_SCENE) return CAMP_DOG_TILE;
     if (stage === STAGE_DOG || stage === STAGE_INSPECTED || stage === STAGE_DEN) return DEN_DOG_TILE;
     if (stage >= STAGE_FIRST_SAFE && stage <= STAGE_SECOND_PUPPY) return GOBLIN_DOG_TILE;

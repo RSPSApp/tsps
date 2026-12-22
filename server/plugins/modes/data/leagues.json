@@ -169,7 +169,7 @@
         }
       },
       "_lootKeysOff": "Wiki Trailblazer_League_(2020)/Areas/Wilderness: PvP deaths are treated as PvM deaths, and the gravestone moves to the respawn point.",
-      "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 } }
+      "passives": { "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone and Last Man Standing are disabled in leagues.", "minigames": ["nightmare-zone", "last-man-standing"] }, "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 } }
     },
     "3": {
       "key": "shattered-relics",
@@ -213,6 +213,7 @@
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
+        "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone and Last Man Standing are disabled in leagues.", "minigames": ["nightmare-zone", "last-man-standing"] },
         "_pvpKeepsItems": "Wiki Update:Leagues IV FAQs & Teasers: 'You shouldn't lose any items on PvP death in Trailblazer Reloaded, including untradeables.'",
         "pvpKeepsItems": { "fromTier": 0 },
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },

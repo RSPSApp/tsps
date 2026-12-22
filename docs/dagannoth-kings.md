@@ -107,7 +107,7 @@ The ladder recording covers the normal lairs.
 | Prime | Magic, AoE 3x3 | 2854 | 162, impact 477 | 4 | 12 | 50 |
 | Supreme | Ranged, multi 6x6 | 2855 | 475 | 4 | 10 | 30 |
 | Rex | Melee | 2853 | - | 4 | edge | 26 |
-| Spinolyp | Ranged 60% / Magic 40% | 2868 | 476 / 124 | 4 | 10 | 10 |
+| Spinolyp | Ranged (5947), Magic (5961), either (5963) | 2868 | 294 / 94 | 4 | 10 | 10 |
 
 - **Prayers work:** Protect from Magic/Missiles/Melee each cut their king (captured
 prayer flicking and the failedspell splash on blocked Prime hits). Nothing here
@@ -138,9 +138,28 @@ pets 1/5000).
 
 ## Spinolyps
 
-- **Styles:** 60% ranged (spine 476, poisons, starts at 6 - the engine's poison
-severity 30 lands exactly there), 40% magic (124, drains 1 prayer point on a
-damaging hit). Both max 10, speed 4 (dumps + Wiki).
+- **Styles go by form.** `dagannoth_water_creature_1x1` (5947) shoots spines (2,118 of its 2,126 recorded shots; the
+other 8 are one run of eight casts in a row), `_1x12` (5961) casts Water Strike (3,189 of 3,189), and `_1x13` (5963)
+does either, evenly and independently of its last shot (2,050 magic, 2,008 ranged). Both max 10, speed 4 (Wiki; 6,890 recorded
+intervals of 4 ticks, the next commonest 8 of 5). It used to be 60/40 for every form.
+- **The shots, as recorded** (client cycles, 30 a tick; distance is tile to tile, the larger axis):
+
+| Style | Projectile | Start | End | Angle, progress | Heights | Launch sound | Impact, sent with the cast and delayed to the end |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ranged | `horror_spines_travel` (294) | 10 | 46 + 5 a tile | 25, 50 | 27 to 27 | 1623 | none |
+| Magic, hit | `waterstrike_travel` (94) | 51 | 46 + 5 a tile | 16, 64 | 43 to 31 | none | `waterstrike_impact` (95), height 124, sound 212 |
+| Magic, splash | the same | 51 | 46 + 5 a tile | 16, 64 | 43 to 31 | none | `failedspell_impact` (85), height 124, sound 227, no hitsplat |
+
+The end cycle held in 9,373 of 9,373 shots. The hitsplat shows after the flight's whole ticks (1 tick at 1-2 tiles, 2 at
+3-8, 3 at 9-14, 4 at 15). The player's block animation goes out on the cast tick with the same delay. Sounds are area
+sounds of range 10. A ranged miss shows its 0; a magic splash shows nothing (1,355 of 1,528 recorded splashes with no other
+spinolyp or king shot landing had no splat on their tick; we read the rest as other damage, such as Rex's melee). The Wiki agrees that the magic "takes the appearance of Water Strike".
+- **Poison:** only the ranged attack poisons (Wiki: "Their ranged attack is poisonous"), starting at 6 - the engine's
+poison severity 30 lands exactly there. The magic drains 1 prayer point on a damaging hit.
+- **Recordings:** rsprox captures 1000243, 1000273, 1000371, 1000416, 1000433, 1000513, 1000564 (private, rev 227), 1856 and 1863
+(rev 227), all Leagues V worlds, and 3433 (rev 235, a Grid Master world). None is a normal world, so they rank below the Wiki
+(sources.md); the Wiki gives no timing or ids, and nothing it says disagrees. The two revisions agree on every figure above.
+- **Not matched yet:** they are recorded attacking from up to 15 tiles (10 here), and staying under for 35, 45 or 50 ticks (5 here).
 - **Magic defence:** the magic rolls ranged accuracy against Ranged defence (Mod
 Ash; `accuracyDefenceType`), with magic damage and the Magic splash graphic - the
 Kree'arra pattern. Prayer-wise it is Magic: Protect from Magic blocks it.

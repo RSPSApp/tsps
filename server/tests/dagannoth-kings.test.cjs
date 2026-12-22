@@ -40,6 +40,7 @@ const hitResolvedHandlers = [];
 const deathHandlers = [];
 const objectClicks = {};
 const customEvents = [];
+const customEventHandlers = {};
 let slayerTask = null;
 let holdEchoEntry = false;
 const api = new Proxy(
@@ -55,6 +56,7 @@ const api = new Proxy(
     onObjectClick: (ids, clickType, handler) => {
       for (const id of Array.isArray(ids) ? ids : [ids]) objectClicks[`${id}:${clickType}`] = handler;
     },
+    onCustomEvent: (name, handler) => { (customEventHandlers[name] ??= []).push(handler); },
     emitCustomEvent: (name, payload) => {
       customEvents.push({ name, payload });
       if (name === "slayer:current-task") payload.task = slayerTask;
@@ -109,8 +111,10 @@ test("the ids are the cache's dagannoth gamevals", () => {
   const spotanim = gamevals.namesOf(GamevalKind.SPOTANIM);
   assert.equal(spotanim.get(Common.PROJECTILE.prime), "waterwave_travel");
   assert.equal(spotanim.get(Common.PROJECTILE.supreme), "dagannoth_spine_spotanim_travel");
-  assert.equal(spotanim.get(Common.PROJECTILE.spinolypRanged), "dagannoth_spine_spotanim_travel2");
-  assert.equal(spotanim.get(Common.PROJECTILE.spinolypMagic), "earthbolt_travel");
+  for (const name of [Common.SPINOLYP.ranged.projectile, Common.SPINOLYP.magic.projectile,
+    Common.SPINOLYP.magic.hit.spotanim, Common.SPINOLYP.magic.miss.spotanim]) {
+    assert.equal(spotanim.get(Common.cacheId("spotanim", name)), name);
+  }
   assert.equal(spotanim.get(Common.PROJECTILE.primeImpact), "dagannoth_whirlpool");
   const loc = gamevals.namesOf(GamevalKind.LOC);
   assert.equal(loc.get(Common.LADDER_ID), "dagexp_bossroomladder_down");
@@ -222,14 +226,14 @@ test("Prime splashes his 3x3 around the target", () => {
   assert.ok(!victims.includes(far));
 });
 
-test("Prime's, Supreme's and spinolyps' hits land with their projectiles (#1862)", (t) => {
+test("Prime's and Supreme's hits land with their projectiles (#1862)", (t) => {
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const sent = [];
   t.mock.method(core.Projectile.prototype, "sendProjectile", function () { sent.push(this); });
   t.mock.method(Hud, "engaged", () => {});
   const byId = new Map();
   for (const { ids, method } of combatProviders) for (const id of ids) byId.set(id, method);
-  for (const id of [Common.PRIME_ID, Common.SUPREME_ID, Common.SPINOLYP_IDS[0]]) {
+  for (const id of [Common.PRIME_ID, Common.SUPREME_ID]) {
     const npc = core.NPC.create(id, new Location(2911, 4451, 0));
     npc.getPlayersWithinDistance = () => [];
     for (const tiles of [1, 9]) {
@@ -245,6 +249,96 @@ test("Prime's, Supreme's and spinolyps' hits land with their projectiles (#1862)
       assert.equal(method.hits(npc, player)[0].getDelay(), Math.ceil(end / 30), `${id} at ${tiles} tiles`);
     }
   }
+});
+
+const spinolypClass = () => combatProviders.find(({ ids }) => ids.includes(Common.SPINOLYP_IDS[0])).method;
+
+/** One spinolyp attack on a real player `tiles` east of it: what it sent and the hit it queued. */
+function spinolypShot(t, id, tiles, { accurate = true, pick = 0 } = {}) {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
+  const shots = [];
+  const sounds = [];
+  const mocks = [
+    t.mock.method(core.Projectile.prototype, "sendProjectile", function () { shots.push(this); }),
+    t.mock.method(core.Sounds, "playAreaSound", (sound) => sounds.push([sound.soundId, sound.x, sound.delay, sound.radius])),
+    t.mock.method(core.Misc, "randomInclusive", () => pick),
+    t.mock.method(PendingHit.prototype, "isAccurate", () => accurate),
+  ];
+  try {
+    const npc = core.NPC.create(id, new Location(2900, 4440, 0));
+    const player = new Player(null, new Location(2900 + tiles, 4440, 0));
+    player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+    const method = new (spinolypClass())();
+    method.start(npc, player);
+    const [hit] = method.hits(npc, player);
+    return { npc, player, method, hit, shot: shots[0], sounds, style: method.type() };
+  } finally {
+    for (const mock of mocks) mock.mock.restore();
+  }
+}
+
+test("each spinolyp form attacks in its own style (rsprox: 5947 spines, 5961 Water Strike, 5963 both)", (t) => {
+  const { RANGED, MAGIC } = core.CombatType;
+  const styles = (id) => [0, 1].map((pick) => spinolypShot(t, id, 5, { pick }).style);
+  assert.deepEqual(styles(5947), [RANGED, RANGED]);
+  assert.deepEqual(styles(5961), [MAGIC, MAGIC]);
+  assert.deepEqual(styles(5963), [RANGED, MAGIC]);
+});
+
+test("a spinolyp's spines and Water Strike fly and land as recorded", (t) => {
+  const timing = (shot) => [shot.projectileId, shot.delay, shot.speed, shot.angle, shot.progress, shot.startHeight, shot.endHeight];
+  // [tiles, end cycle, ticks to the hitsplat], as in the captures' distance table.
+  for (const [tiles, end, ticks] of [[1, 51, 1], [2, 56, 1], [3, 61, 2], [8, 86, 2], [9, 91, 3], [10, 96, 3]]) {
+    const spines = spinolypShot(t, 5947, tiles);
+    assert.deepEqual(timing(spines.shot), [294, 10, end, 25, 50, 27, 27]);
+    assert.equal(spines.hit.getDelay(), ticks, `spines at ${tiles}`);
+    assert.deepEqual(spines.sounds, [[1623, 2900, 0, 10]], "the launch sound, at the spinolyp");
+    assert.equal(spines.player.getGraphic() ?? null, null, "spines have no impact graphic");
+    const water = spinolypShot(t, 5961, tiles);
+    assert.deepEqual(timing(water.shot), [94, 51, end, 16, 64, 43, 31]);
+    assert.equal(water.hit.getDelay(), ticks, `Water Strike at ${tiles}`);
+    assert.deepEqual(water.sounds, [[212, 2900 + tiles, end, 10]], "only the impact, at the player");
+    const graphic = water.player.getGraphic();
+    assert.deepEqual([graphic.getId(), graphic.getDelay(), graphic.getHeight()], [95, end, 124]);
+    for (const { player, hit } of [spines, water]) {
+      assert.deepEqual([player.getAnimation().getId(), player.getAnimation().getDelay()], [player.getBlockAnim(), end]);
+      assert.equal(hit.getQueuedImpact().block, true, "not played again at the landing");
+      assert.equal(hit.getHits().length, 1);
+    }
+  }
+});
+
+test("a spinolyp's Water Strike that splashes shows no hitsplat; spines that miss show their 0", (t) => {
+  const splash = spinolypShot(t, 5961, 6, { accurate: false });
+  const graphic = splash.player.getGraphic();
+  assert.deepEqual([graphic.getId(), graphic.getDelay(), graphic.getHeight()], [85, 76, 124]);
+  assert.deepEqual(splash.sounds, [[227, 2906, 76, 10]]);
+  assert.deepEqual(splash.hit.getHits(), []);
+  assert.equal(splash.hit.silentImpact, true);
+  const missed = spinolypShot(t, 5947, 6, { accurate: false });
+  assert.equal(missed.hit.getHits().length, 1);
+  assert.notEqual(missed.hit.silentImpact, true);
+});
+
+test("only a spinolyp's spines poison, by the shot that lands", (t) => {
+  t.mock.method(Dive, "afterOwnAttack", () => {});
+  const [poison] = customEventHandlers["combat:npc-poison"];
+  const handled = ({ npc, player, method, hit }) => {
+    method.handleAfterHitEffects(hit);
+    const event = { attacker: npc, target: player, handled: false };
+    poison(event);
+    return event.handled;
+  };
+  assert.equal(handled(spinolypShot(t, 5947, 5)), false);
+  assert.equal(handled(spinolypShot(t, 5961, 5)), true);
+  // A 5963 that has cast spines since still lands its Water Strike as magic.
+  const mixed = spinolypShot(t, 5963, 5, { pick: 1 });
+  mixed.method.style = core.CombatType.RANGED;
+  assert.equal(handled(mixed), true);
+  const king = { attacker: fakeNpc(Common.PRIME_ID), handled: false };
+  poison(king);
+  assert.equal(king.handled, false);
 });
 
 test("Rex only reaches edge-adjacent tiles", () => {
@@ -287,17 +381,14 @@ test("spinolyp magic rolls ranged defence and drains prayer", () => {
     getEquipment: () => ({ getItems: () => [] }),
     getSkillManager: () => ({ decreaseCurrentLevel: (skill, amount) => drained.push(amount) }),
   };
-  method.style = core.CombatType.MAGIC;
-  method.handleAfterHitEffects({ getTarget: () => player, isAccurate: () => true, getTotalDamage: () => 6 });
+  method.handleAfterHitEffects({ getCombatType: () => core.CombatType.MAGIC, getTarget: () => player, isAccurate: () => true, getTotalDamage: () => 6 });
   assert.deepEqual(drained, [1]);
   // Ranged hits never drain.
   drained.length = 0;
-  method.style = core.CombatType.RANGED;
-  method.handleAfterHitEffects({ getTarget: () => player, isAccurate: () => true, getTotalDamage: () => 6 });
+  method.handleAfterHitEffects({ getCombatType: () => core.CombatType.RANGED, getTarget: () => player, isAccurate: () => true, getTotalDamage: () => 6 });
   assert.deepEqual(drained, []);
   // Misses never drain either.
-  method.style = core.CombatType.MAGIC;
-  method.handleAfterHitEffects({ getTarget: () => player, isAccurate: () => false, getTotalDamage: () => 0 });
+  method.handleAfterHitEffects({ getCombatType: () => core.CombatType.MAGIC, getTarget: () => player, isAccurate: () => false, getTotalDamage: () => 0 });
   assert.deepEqual(drained, []);
 });
 

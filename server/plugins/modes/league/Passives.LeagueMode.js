@@ -149,6 +149,13 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
+/** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
+function pvpKeepsItems(event) {
+  const { player, killer } = event;
+  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !Common.core.Wilderness.isIn(player)) return;
+  event.shouldDrop = false;
+}
+
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
 const pvpAsPvm = new WeakMap();
 
@@ -280,6 +287,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
+  api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);

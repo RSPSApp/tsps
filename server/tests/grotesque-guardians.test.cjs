@@ -69,7 +69,7 @@ function fakeGuardian(id, x, y, hp = 450) {
     getId: () => (transform !== -1 ? transform : id),
     setNpcTransformationId: (to) => { transform = to; },
     getLocation: () => loc(x, y),
-    getSize: () => 4,
+    getSize: () => (npc.getId() >= Common.ids.npcs.duskPhase4Spawn ? 6 : 4),
     getHitpoints: () => npc.hitpoints,
     setHitpoints: (value) => { npc.hitpoints = value; },
     getMaxHitpoints: () => 450,
@@ -94,6 +94,10 @@ function fakePlayer(x = 1695, y = 4575) {
     getAsPlayer: () => player,
     getHitpoints: () => 99,
     sendMessage: (m) => player.messages.push(m),
+    said: [], forced: null,
+    forceChat: (text) => player.said.push(text),
+    getForceMovement: () => player.forced,
+    setForceMovement: (forced) => { player.forced = forced; },
     getAttribute: (key) => player.attributes[key],
     setAttribute: (key, value) => { player.attributes[key] = value; },
     boxes: [], anims: [], sounds: [], locAnims: [], faded: [], graphics: [], tileGraphics: [], areaSounds: [],
@@ -114,7 +118,7 @@ function fakePlayer(x = 1695, y = 4575) {
       contains: (id) => (player.items.get(id) ?? 0) > 0,
       deleteNumber: (id, n) => player.items.set(id, (player.items.get(id) ?? 0) - n),
     }),
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
+    getCombat: () => ({ reset: () => {}, getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
     getMovementQueue: () => ({ reset: () => {}, setBlockMovement: (value) => { player.blocked = value; } }),
   };
   return player;
@@ -124,6 +128,7 @@ function fakeRoof(player) {
   const [minX, maxX, minY, maxY] = Common.data.roof.floor;
   return {
     players: () => (player ? [player] : []),
+    area: new core.PrivateArea([]),
     contains: (l) => l.getX() >= minX && l.getX() <= maxX && l.getY() >= minY && l.getY() <= maxY,
   };
 }
@@ -155,7 +160,7 @@ function strike({ npc, hit }) {
 
 test('every id resolves from the cache', () => {
   const { npcs, locs, items, varbits } = Common.ids;
-  assert.deepEqual(Common.duskForms(), [7851, 7854, 7882, 7883, 7887, 7888, 7889]);
+  assert.deepEqual(Common.duskForms(), [7851, 7854, 7882, 7883, 7886, 7887, 7888, 7889]);
   assert.deepEqual(Common.dawnForms(), [7852, 7853, 7884, 7885]);
   assert.equal(npcs.duskPhase4, 7888);
   assert.equal(locs.entrance, 31681);
@@ -264,13 +269,88 @@ test('Dawn finished: Dusk takes her essence, enrages and opens with a prison', (
   dawn.dying = true;
   fight.tick([player]);
   assert.equal(fight.phase, 4);
+  assert.equal(dusk.getId(), Common.ids.npcs.duskToPhase4);
+  const ticks = (n) => { for (let i = 0; i < n; i++) fight.tick([player]); };
+  ticks(6);
   assert.equal(dusk.getId(), Common.ids.npcs.duskPhase4Spawn);
-  flush();
-  assert.equal(dusk.getId(), Common.ids.npcs.duskPhase4);
+  assert.equal(fight.prison, null);
+  ticks(4);
   assert.ok(fight.prison, 'the prison closes round the player');
   assert.equal(fight.vulnerable(dusk), false, 'Dusk cannot be hurt during the first prison');
+  ticks(10);
+  assert.equal(fight.vulnerable(dusk), false);
+  ticks(1);
+  assert.equal(dusk.getId(), Common.ids.npcs.duskPhase4);
+  assert.equal(fight.vulnerable(dusk), true, 'nor until he stands');
   fight.dawnDied();
   assert.equal(fight.prisons, 1, 'a second death report changes nothing');
+});
+
+/** The prison, up to the player landing in it. */
+function imprisoned(fight, player) {
+  fight.imprison(player);
+  for (let i = 0; i < Common.data.prison.throwTicks; i++) fight.tick([player]);
+  flush();
+}
+
+test('Dusk grows about his middle for the last phase and stays on the roof (rsprox)', () => {
+  for (const [from, to] of [
+    [[1695, 4570], [1694, 4569]], [[1691, 4569], [1690, 4568]], [[1697, 4579], [1696, 4577]], [[1700, 4578], [1699, 4577]],
+    // Live has him a tile past the corner here.
+    [[1689, 4567], [1689, 4567]],
+  ]) {
+    const { fight } = newFight();
+    const dusk = fight.dusk = fakeGuardian(Common.ids.npcs.duskPhase1, ...from);
+    fight.phase = 3;
+    fight.dawnDied();
+    for (let i = 0; i <= Common.data.enrage.grows; i++) fight.tick([]);
+    assert.deepEqual([dusk.movedTo.getX(), dusk.movedTo.getY()], to, `from ${from}`);
+  }
+});
+
+test('the prison throws the player, and its flames are up as they land (rsprox)', () => {
+  const player = fakePlayer(1695, 4575);
+  const { fight } = newFight(player);
+  fight.phase = 4;
+  const flames = () => player.tileGraphics.filter(({ id }) => id === Common.ids.spotanims.enragedLightning).length;
+  fight.imprison(player);
+  const { centre } = fight.prison;
+  assert.deepEqual(player.said, ['Arghhh!']);
+  assert.deepEqual(player.sounds, [[3201, 0]]);
+  assert.equal(player.forced.getAnimation(), 1157);
+  assert.deepEqual([player.forced.getEnd().getX(), player.forced.getEnd().getY()], [centre.getX() - 1695, centre.getY() - 4575]);
+  fight.tick([player]);
+  assert.equal(flames(), 0);
+  fight.tick([player]);
+  assert.equal(flames(), 15);
+  flush();
+  assert.equal(Common.chebyshev(player.getLocation(), centre), 0);
+  for (let i = 0; i < 3; i++) fight.tick([player]);
+  assert.ok(fight.prison);
+  fight.tick([player]);
+  assert.equal(fight.prison, null, '4 ticks after they went up');
+});
+
+test('every prison is wholly on the roof and clear of Dusk, its opening never a corner (rsprox)', () => {
+  const { player, fight, dusk } = newFight();
+  dusk.setNpcTransformationId(Common.ids.npcs.duskPhase4);
+  const roof = fakeRoof(player);
+  for (let x = 1689; x <= 1699; x++) for (let y = 4567; y <= 4577; y++) {
+    dusk.getLocation = () => loc(x, y);
+    for (const roll of [0, 0.25, 0.5, 0.75, 0.999]) {
+      fight.random = () => roll;
+      fight.imprison(player);
+      const { centre, gap, wall } = fight.prison;
+      const cell = [...wall, gap];
+      assert.notEqual(Common.chebyshev(centre, player.getLocation()), 0, 'thrown somewhere else');
+      assert.equal(new Set(cell.map((tile) => `${tile.getX()},${tile.getY()}`)).size, 16);
+      assert.ok(cell.every((tile) => roof.contains(tile) && Common.chebyshev(tile, centre) === 2), `Dusk at ${x},${y}`);
+      const under = (tile) => tile.getX() >= x && tile.getX() < x + 6 && tile.getY() >= y && tile.getY() < y + 6;
+      assert.ok(!cell.some(under) && !under(centre), `Dusk at ${x},${y}`);
+      assert.notEqual(Math.abs(gap.getX() - centre.getX()), Math.abs(gap.getY() - centre.getY()));
+    }
+  }
+  tasks = [];
 });
 
 test('the prison hits whoever is still inside when it closes, and heals Dusk by as much', () => {
@@ -278,7 +358,7 @@ test('the prison hits whoever is still inside when it closes, and heals Dusk by 
   const { fight, dusk } = newFight(player);
   fight.phase = 4;
   dusk.hitpoints = 200;
-  fight.imprison(player);
+  imprisoned(fight, player);
   for (let i = 0; i < Common.data.prison.escapeTicks; i++) fight.tick([player]);
   assert.equal(fight.prison, null);
   const hit = player.damage.at(-1);
@@ -291,7 +371,7 @@ test('stepping onto the gap escapes the prison', () => {
   const player = fakePlayer(1695, 4575);
   const { fight, dusk } = newFight(player);
   fight.phase = 4;
-  fight.imprison(player);
+  imprisoned(fight, player);
   player.moveTo(fight.prison.gap);
   const before = player.damage.length;
   for (let i = 0; i < Common.data.prison.escapeTicks; i++) fight.tick([player]);
@@ -444,7 +524,7 @@ function realCombat() {
   player.moveTo(loc(1695, 4575));
   const dusk = core.NPC.create(Common.ids.npcs.duskPhase1, loc(1689, 4573));
   const dawn = core.NPC.create(Common.ids.npcs.dawnPhase1, loc(1701, 4573));
-  const fight = new Fight({ players: () => [player] }, dusk, dawn, () => 0);
+  const fight = new Fight({ players: () => [player], area: new core.PrivateArea([]) }, dusk, dawn, () => 0);
   return { player, dusk, dawn, fight, graphics };
 }
 
@@ -535,13 +615,15 @@ test('the 5x5 prison keeps its closed wall inside and its gap safe in the real h
     dusk.setTakesNoDamage(false);
     dusk.setHitpoints(200);
     fight.imprison(player);
-    const { centre, gap } = fight.prison;
+    const { centre, gap, lands, closes } = fight.prison;
+    fight.tickCount = lands;
+    fight.tickPrison();
     assert.equal(graphics.length, 15);
     assert.ok(graphics.every(tile => Common.chebyshev(tile, centre) === 2));
     assert.ok(graphics.every(tile => Common.chebyshev(tile, gap) > 0));
     assert.equal(Common.chebyshev(gap, centre), 2);
     player.moveTo(offset ? centre.transform(...offset) : gap);
-    fight.tickCount = Common.data.prison.escapeTicks;
+    fight.tickCount = closes;
     fight.tickPrison();
     assert.equal(player.getCombat().getHitQueue().getQueuedDamage(), damaged ? 65 : 0);
     assert.equal(dusk.getHitpoints(), damaged ? 265 : 200);
@@ -814,7 +896,7 @@ test('Dusk down to the hammer takes nothing back from a prison', () => {
   const player = fakePlayer(1695, 4575);
   const { fight, dusk } = newFight(player);
   fight.phase = 4;
-  fight.imprison(player);
+  imprisoned(fight, player);
   dusk.hitpoints = 0;
   for (let i = 0; i < Common.data.prison.escapeTicks; i++) fight.tick([player]);
   assert.equal(dusk.hitpoints, 0);
@@ -1017,3 +1099,53 @@ test('the roof plays Tempest from the Guardians coming down until the statues ar
   roof.destroy();
   tasks = [];
 });
+
+test('a later prison: his special animation, the throw 3 ticks on, and his next swing 15 ticks after it (rsprox 228/02215)', () => {
+  const player = fakePlayer(1695, 4575);
+  const { fight, dusk } = newFight(player);
+  const delays = [];
+  dusk.getCombat = () => ({ reset: () => {}, setAttackDelay: (ticks) => delays.push(ticks) });
+  let blocked = false;
+  dusk.getMovementQueue = () => ({ setBlockMovement: (value) => { blocked = value; } });
+  fight.phase = 4;
+  fight.windUp(player);
+  assert.deepEqual(dusk.anims, [Common.ids.seqs.enragedSpecial]);
+  assert.deepEqual(delays, [18], 'his next swing is 15 ticks after the throw');
+  assert.equal(blocked, true, 'he stays where he is');
+  assert.equal(fight.prison, null);
+  assert.equal(fight.prisons, 0);
+  assert.equal(fight.vulnerable(dusk), true, 'hurt as usual meanwhile');
+  // His swing comes ahead of the tick's fight tick.
+  for (let i = 0; i < 3; i++) fight.tick([player]);
+  assert.equal(fight.prison, null);
+  assert.deepEqual(player.said, []);
+  fight.tick([player]);
+  assert.ok(fight.prison, 'thrown 3 ticks after the swing began');
+  assert.deepEqual(player.said, ['Arghhh!']);
+  assert.equal(fight.prisons, 1);
+});
+
+for (const [how, change] of [
+  ['Dusk dying', ({ dusk }) => { dusk.hitpoints = 0; }],
+  ['the player dying', ({ player }) => { player.getHitpoints = () => 0; }],
+  ['the player leaving the roof', ({ fight }) => { fight.roof.players = () => []; }],
+  ['the fight ending', ({ fight }) => fight.stop()],
+]) {
+  test(`${how} during a later prison's wind-up: no throw, no cell, and he is free again`, () => {
+    const player = fakePlayer(1695, 4575);
+    const { fight, dusk } = newFight(player);
+    let blocked = false;
+    dusk.getMovementQueue = () => ({ setBlockMovement: (value) => { blocked = value; } });
+    fight.phase = 4;
+    fight.windUp(player);
+    change({ fight, dusk, player });
+    const present = fight.stopped ? [] : fight.roof.players();
+    for (let i = 0; i < 5; i++) fight.tick(present);
+    flush();
+    assert.equal(fight.prison, null);
+    assert.equal(fight.prisons, 0);
+    assert.deepEqual(player.said, []);
+    assert.equal(player.forced, null);
+    assert.equal(blocked, false);
+  });
+}

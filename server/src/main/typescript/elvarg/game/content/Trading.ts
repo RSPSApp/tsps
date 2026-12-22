@@ -1,3 +1,4 @@
+import type { PlayerPersistence } from "../entity/impl/player/persistence/PlayerPersistence";
 import { GameConstants } from "../GameConstants";
 import { ItemDefinition } from "../definition/ItemDefinition";
 import { ItemOnGroundManager } from "../entity/impl/grounditem/ItemOnGroundManager";
@@ -50,6 +51,7 @@ export class Trading {
     private static readonly TRADE_REQUEST_CHAT_TYPE = 101;
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
+    private static readonly NOT_COMPLETED_MESSAGE = "The trade could not be completed. Your items were returned.";
     /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
     private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
     private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
@@ -331,6 +333,13 @@ export class Trading {
                     Trading.sendCannotHold(short);
                     return;
                 }
+                // Both are saved with the trade below: one who can't be saved keeps what they have, and so does the other.
+                if (![this.player, interact_].every(Trading.canSave)) {
+                    const partner = interact_.getTrading();
+                    this.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    partner.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    return;
+                }
                 // Give items to both players...
                 const receivingItems = interact_.getTrading().getContainer().getValidItems();
                 for (const item of receivingItems) {
@@ -358,8 +367,7 @@ export class Trading {
                 // Reset attributes for both players...
                 this.resetAttributes();
                 interact_.getTrading().resetAttributes();
-                Trading.save(this.player);
-                Trading.save(interact_);
+                Trading.saveBoth(this.player, interact_);
                 this.player.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 interact_.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 // Send interface removal for both players...
@@ -508,12 +516,26 @@ export class Trading {
             && JSON.stringify(held.getMeta() ?? null) === meta);
     }
 
-    private static save(player: Player): void {
-        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return;
+    private static canSave(player: Player): boolean {
+        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return true;
         try {
-            GameConstants.PLAYER_PERSISTENCE.save(player, "trade");
+            GameConstants.PLAYER_PERSISTENCE.checkSave?.(player);
+            return true;
         } catch (err) {
-            console.error(`[trade] Failed to save ${player.getUsername()} after a trade`, err);
+            console.error(`[trade] ${player.getUsername()} can't be saved; the trade is called off`, err);
+            return false;
+        }
+    }
+
+    /** Both in one write where the backend can: a trade is stored for the two of them or for neither. */
+    private static saveBoth(...traders: Player[]): void {
+        const persistence = GameConstants.PLAYER_PERSISTENCE;
+        const players = traders.filter((player) => player.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true);
+        try {
+            if (typeof persistence.saveTogether === "function") persistence.saveTogether(players, "trade");
+            else for (const player of players) (persistence as PlayerPersistence).save(player, "trade");
+        } catch (err) {
+            console.error(`[trade] Failed to save ${players.map((player) => player.getUsername()).join(" and ")} after a trade`, err);
         }
     }
 

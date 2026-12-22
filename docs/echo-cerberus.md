@@ -117,6 +117,12 @@ Where neither the Wiki nor the recordings settle it:
   Kings' respawn.
 - **`leagues_6_hh_hellfire_mage_absorb`.** Not used: neither recording sends it.
 
+### Combat Achievements
+
+An Echo kill finishes Ghost Buster (six soul attacks prayed against): rsprox 227/910490 tick 2151, nine
+souls of which three hit. Her other three fight tasks were already done in every recording of an Echo
+kill, so whether live gives them isn't known, and none is given.
+
 ### Leagues VI graphics
 
 The recordings carry Leagues V's `league_5_` graphics. The server sends their Leagues VI versions,

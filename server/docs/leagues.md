@@ -158,6 +158,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `cooking:cooked`, `smithing:bar-for-ore`, `crafting:cut-gem`, `fletching:shafts` | Cooking, Smelting, Gems, Fletching | lookups: what a raw item, ore, uncut gem or log turns into and the XP |
 | `hunter:catch-chance`, `hunter:rewards`, `hunter:lure-interval`, `hunter:jar-kept` | Hunter | `{ player, npcId, chance }` in the shared roll; `{ player, kind, npcId, rewards, xp }` for a trap's catch; `{ player, kind, ticks }` between an idle trap's looks; `{ player, kept }` for an impling jar |
 | `thieving:loot`, `thieving:done`, `thieving:deplete-stall`, `thieving:stall-watch`; `pouchLimit` and `alwaysSucceeds` on `thieving:pickpocket-target` | Thieving | `{ player, npc, target, loot }` before the loot is handed over; `{ player, kind, npc \| object, succeeded, again }` after a pickpocket or theft (again repeats the click a tick later, while neither the player nor the NPC has moved); `{ player, object, handled }` before a stall empties; `thieving:stall-watch` `{ player, object, unseen }` before a theft's guard and owner check (`unseen` skips it) |
+| `thieving:roll` | Thieving locks, doors, chests, safes, the blackjack, Pyramid Plunder | `{ player, success }` after the roll; content may force it |
 | `agility:roll`, `agility:lap-reward`, `agility:mark`, `agility:mark-chance`, `agility:mark-taken` | Agility | `{ player, objectId, success }` after the obstacle roll; `{ player, course, count, xp }` before a lap is recorded; `{ player, location, items }` as a mark spawns; `{ player, course, chance }` before a lap's mark roll (after the overlevel cut); `{ player, course, completesLap, items }` as a course's own mark is picked up (with room for it): `completesLap` finishes a lap of that course, `items` go to the inventory (the floor when full) |
 | `agility:course-item` | Agility, as an obstacle's own find is handed over (Prifddinas's portal shard) | `{ player, course, itemId, amount }`: `amount` may change; what the inventory can't take goes to the floor |
 | `skills:level-boost` | Crafting, Smithing, Herblore, Fletching and Cooking, where they check their own level | `{ player, skill, boost }`: an invisible boost |
@@ -524,7 +525,7 @@ toggles them: the spell's "Animation" option, or "Can I change how I die?" at De
 the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
 respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls work
 the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
-Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
+The rejuvenation pool scroll and the Raging Echoes house scrolls are the house kits below.
 
 ### God Wars Dungeon kill count
 
@@ -534,10 +535,17 @@ kills are still needed.
 
 ### Player-owned house kits
 
-The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
-and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
-the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
-the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
+The Leagues IV rejuvenation pool scroll restyles every ornate rejuvenation pool in the house
+(`skills/construction/Ornaments.Construction.js`): use it on one in building mode; Revert clears
+the theme from every ornate pool and returns one scroll. A newly built or loaded ornate pool
+takes the fiery look, and `poh_decor_leagues_4_pool` follows the house. The Raging Echoes spirit
+tree, scrying pool, portal nexus and marble portal scrolls decorate one piece each: use the
+scroll on it in building mode; Remove gives the scroll back and leaves the furniture. After a
+view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
+marble portal keeps that look after a logout. The Raging
+Echoes rug and curtains are ordinary furniture: the build menu lists each greyed when that League
+item is missing, building fills that room, Remove returns only the League item, and deleting the
+room gives that item back. A walled League curtain draws the League wall decoration. Not done: the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 
@@ -547,7 +555,7 @@ Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMo
 March 2022, before the captures' rev 223), so every packet is from the cache's scripts and every
 rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (varbit 10032).
 
-- **Catherby:** a new character starts beside the Sage and every spellbook's home teleport goes
+- **Catherby:** a new character starts with Tutorial Island's items (leagues.json `starterKit`, `starterBank`) beside the Sage, a death that would go to Lumbridge lands there too (a chosen respawn point stays: ours), and every spellbook's home teleport goes
   there (Wiki, Shattered Relics League; the tile is ours). Unlocking Obor, Bryophyta or Skotizo
   gives 5 giant keys, mossy keys or dark totems (Wiki /Guide), into the inventory, else the bank.
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
@@ -602,8 +610,11 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   XP; a kill may turn up the combat one, by the NPC's hitpoints, carrying the NPC's tier on the
   item (the Wiki's boss lists; any other NPC tier 1). Break opens it into a fragment not yet
   mastered whose own item it is (enum 4136 param 1462), for combat of its tier (param 1454) or the
-  nearest with one left: new at level 1, or 500 XP for one already owned (Wiki). The rates are this
-  server's; misc fragments have no listed source, so only `::fragment` gives their item.
+  nearest with one left: new at level 1, or 500 XP for one already owned (Wiki). A skill's item
+  opens only into that skill's fragments (data `skillFragments`; once all are level 3 it drops no
+  more), one not yet owned three times as likely (a hotfix favoured them; the weight is ours).
+  Magic XP rolls only out of combat. Misc items come from clue caskets and minigame payouts
+  (Wiki). The rates are this server's.
 - **Effects (batch 1):** Unholy Warrior / Ranger / Wizard (accuracy at 0 Prayer points),
   Bottomless Quiver (ammunition and bow charges saved, through the core `combat:ammo-saving`),
   Arcane Conduit (runes and powered-staff charges), Larger Recharger, Divine Restoration,
@@ -928,8 +939,8 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 6 | Culling Spree | partial: the three-task choice, one a boss from the unlocked areas with Like a Boss, and a typed count of 5-200 (`slayer:task-offer`, a chatbox menu: no Leagues VI recording has a Culling Spree holder, and the cache's slayer_task_choice (236) is now Mortimer's, reading his rows), free perks, elite clues per superior, a 50% second superior (`slayer:superior-again`), the Slayer helmet (i)'s boosts and protection unworn (`slayer:helmet`); its facemask and nose peg protection also covers Nex's Smoke virus, Duke Sucellus's gas, the sulphur mine (clouds and mining) the Smoke Dungeon's smoke and the Blood Moon Rises' Wyrd screech; not the equipment screen's Slayer line, which reads the worn item |
 | 7 | Flow State | done: a 2-tick pace for Fishing, Mining, Woodcutting, Cooking, Firemaking (lighting, campfire tending), bone offering, Fletching, Smithing (furnace, anvil, cannonballs: the Wiki's current list), Crafting, Farming (raking, harvesting), alchemy, Superheat Item, enchanting and transmutation (`skills:action-interval`), Wintertodt's root chopping and fletching and brazier lighting, Tempoross's harpooning, stealing valuables' searches, with a fletching knife's tick off after it (1 tick) |
 | 7 | Reloaded | done (a pick from tiers 1 to 6) |
-| 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7) |
-| 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it |
+| 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7); the Gauntlet takes it in (`gauntlet:starting-kit`) |
+| 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it; the Gauntlet takes it in (`gauntlet:starting-kit`) |
 | 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
 Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting
@@ -1130,10 +1141,15 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
   (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
   Hunter, Thieving and Firemaking plugins roll themselves: Ape Atoll's stalls ask `thieving:stall-roll` (only the
-  chance roll; the stall's level and inventory refusals stay); the Werewolf course goes through the
+  chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
+  trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
+  the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
+  safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
   ask `agility:roll` too (`objectId` is -1 for pressure pads, which have no loc; below the trap's level it still always fails; the broken planks are not rolls);
-  the Hallowed Sepulchre and the Chambers of Xeric tightrope (a level check) are not rolls here.
+  the Hallowed Sepulchre's Agility obstacles and the Chambers of Xeric tightrope (a level check) are not rolls here.
 
 ### Raging Echoes' gathering relics
 
@@ -2120,7 +2136,7 @@ Recipe for Disaster's rescues through that quest, its "Another Cook's Quest" lef
 Desert elite Kalphite Queen head and the Wilderness easy earth warrior have no task there) over
 `diary:task`, before the unlock's own line as recorded, and its Combat Achievements
 (`combatAchievements`, by name) over `combat-achievements:complete`. Trailblazer Reloaded's and Trailblazer League (2020)'s areas carry
-`diaryTasks` too. Reloaded's were matched by hand from its area pages ("Pickpocket Movario" was replaced by the pylon task in 2024; the Fremennik elite "Kill the generals" is the plugin's `kill-the-generals-of-armadyl-bandos-saradomin-an`); 2020's were matched against the diaries plugin's task keys by the tasks' text ("Pickpocket Movario" has no diaries task and has no row; the Fremennik elite "God Wars Dungeon Generals" is the same plugin task). Both are given with the area's quests. A character whose area content was already given gets them too, once: they have their own marker (`league:area-diaries`). A character born in
+`diaryTasks` too. A league's `tasks` (area id to task ids) are completed with the area over `league:complete-task` (`gift`, so a task filed under a locked area still counts), after the area's line, and again at each login: Demonic Pacts' Thurgo pie (Asgarnia), rum (Morytania) and aether runes (Kourend), Wiki 23 April 2026; Raging Echoes' Conrad King (Kourend) and Garden of Death (Desert), 10 December 2024. Reloaded's were matched by hand from its area pages ("Pickpocket Movario" was replaced by the pylon task in 2024; the Fremennik elite "Kill the generals" is the plugin's `kill-the-generals-of-armadyl-bandos-saradomin-an`); 2020's were matched against the diaries plugin's task keys by the tasks' text ("Pickpocket Movario" has no diaries task and has no row; the Fremennik elite "God Wars Dungeon Generals" is the same plugin task). Both are given with the area's quests. A character who already had the area gets the ones not yet done at login. A character born in
 Varlamore is treated as having visited it: `varlamore_visited` (the varbit the fairy rings'
 AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation, saved in
 `league:varlamore-visited` (varbits are not saved) and sent again at every login, so a character
@@ -3391,3 +3407,8 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 `generate-league2-tasks.mjs` still needs the offline Wiki database. The 7474 regeneration uses
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
+
+Echo boss kills count towards the Combat Achievements kill-count tasks (Wiki, Raging Echoes, 10 December
+2024): the tasks compare the normal kill count plus the saved Echo count (`echo-boss:progress`), checked after
+each Echo kill's lines and at login; the normal count and its varp stay as they are. Sol Heredit and the Corrupted Hunllef are
+reported by the Colosseum and the Gauntlet.

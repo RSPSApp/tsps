@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Location, Skill, ItemIdentifiers,
+const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Item, Location, Skill, ItemIdentifiers,
   ItemDefinition, PlayerRights, Task, TaskManager, DialogueChainBuilder, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const { actionExperience } = require("../SkillActions");
@@ -116,10 +116,10 @@ const ADVERT_WARNING_TICKS = 100;
 // Expand the named furniture groups used by parlour hotspot menus.
 const FURNITURE_GROUPS = {
   PARLOUR_CHAIRS: ["CRUDE_WOODEN_CHAIR", "WOODEN_CHAIR", "ROCKING_CHAIR", "OAK_CHAIR", "OAK_ARMCHAIR", "TEAK_ARMCHAIR", "MAHOGANY_ARMCHAIR"],
-  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG"],
+  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "LEAGUE_RUG"],
   BOOKCASES: ["WOODEN_BOOKCASE", "OAK_BOOKCASE", "MAHOGANY_BOOKCASE"],
   FIREPLACES: ["CLAY_FIREPLACE", "STONE_FIREPLACE", "MARBLE_FIREPLACE"],
-  CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS"],
+  CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS", "LEAGUE_CURTAINS"],
   // Dungeon spaces, in the house viewer's order (cache table 111/112).
   GUARDS: ["SKELETON_GUARD", "GUARD_DOG", "HOBGOBLIN", "BABY_RED_DRAGON", "HUGE_SPIDER", "TROLL_GUARD", "HELLHOUND"],
   DUNGEON_TRAPS: ["SPIKE_TRAP", "MAN_TRAP", "TANGLE_VINE", "MARBLE_TRAP", "TELEPORT_TRAP"],
@@ -127,8 +127,8 @@ const FURNITURE_GROUPS = {
   DUNGEON_LIGHTINGS: ["CANDLES", "TORCH", "SKULL_TORCH"],
   DUNGEON_DECORATIONS: ["DECORATIVE_BLOOD", "DECORATIVE_PIPE", "HANGING_SKELETON"],
   // The hall and dungeon stair spaces take a rug or a staircase (cache hotspot row stair_hotspot).
-  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE"],
-  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE"],
+  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
 };
 
 const HOUSE_OPTIONS_INTERFACE = Ids.iface("poh_options");
@@ -991,6 +991,7 @@ function removeRoomPrompt(player, house, target, onNo = () => {}, onRemoved = ()
     const currentProblem = house.canRemoveRoom(target);
     if (currentProblem) return Menu.refuse(player, currentProblem);
     house.removeRoom(target);
+    returnLeagueFurniture(player, room);
     api.emitCustomEvent("construction:room-removed", { player, house, room });
     player.sendMessage("Room deleted!");
     rebuildRooms(player, house, onRemoved);
@@ -1104,6 +1105,11 @@ function closeHouseOptions(player) {
 function isSeated(player) {
   const seat = seatedPlayers.get(player);
   return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.sitting ? seat.location : seat.front);
+}
+
+/** "avas-device:drop": an Ava's device can't leave its find in building mode or by a seat (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (isBuildingMode(request.player) || isSeated(request.player)) request.refused = true;
 }
 
 function toggleBuildingMode(player, house, on) {
@@ -1630,6 +1636,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 function placeFurniture(player, house, target, buildable) {
   house.setFurniture(target, buildable, isCreative(player));
   GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
+  Ornaments.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.
@@ -1730,12 +1737,29 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
-/** What removing a piece gives back (`returnsMaterials`): the Greenman statue (Wiki: Greenman statue (Construction)). */
+/** What removing a piece gives back: the Greenman statue's materials, or a League rug/curtains item. */
 function returnedMaterials(furniture) {
   // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
   if (furniture?.free) return [];
   const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
+  // Wiki (Raging echoes rug/curtains (Construction)): Remove returns only the League item.
+  if (buildable?.returnsItem) {
+    const material = buildable.materials.find((entry) => entry.itemId === buildable.requiresItem);
+    return material ? [material] : [];
+  }
   return buildable?.returnsMaterials ? buildable.materials : [];
+}
+
+/** A deleted room gives back one League rug or curtains item per hotspot that was built with one. */
+function returnLeagueFurniture(player, room) {
+  const returned = new Set();
+  for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
+    const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
+    if (!buildable?.returnsItem || furniture.free || returned.has(furniture.hotspotKey)) continue;
+    returned.add(furniture.hotspotKey);
+    // ponytail: forceAdd, as a League scroll is returned; no live case to copy for a full inventory.
+    player.getInventory().forceAdd(player, new Item(buildable.requiresItem, 1));
+  }
 }
 
 /** "Really remove it?" for the building-mode owner, then the piece at `location` comes out. */
@@ -2235,6 +2259,7 @@ function attach(api) {
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
   api.onCustomEvent("construction:exit-house", exitHouseTo);
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
   api.onPlayerBeforeDeath(safeHouseDeath);
   api.onPlayerLogin(loginHouse);

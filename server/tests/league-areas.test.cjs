@@ -1930,3 +1930,10 @@ test("a Demonic Pacts Paddewwa cast in the desert completes the task without mov
     worldLeague = previous;
   }
 });
+
+test("a teleport cast without runes is refused in one line", () => {
+  const player = character("norunes", "main");
+  const from = player.sent.messages.length;
+  assert.equal(core.SpellTeleports.handleSelf(player, "Varrock Teleport"), true);
+  assert.equal(player.sent.messages.length, from + 1, player.sent.messages.slice(from).join(" | "));
+});

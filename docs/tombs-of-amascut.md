@@ -612,7 +612,9 @@ full-inventory line, which no capture shows.
   and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
   stops exactly on the threshold (every one of 153 crossings in 19 recordings). Attacks made with the crossing shot
   still in the air are rolled and paid the same way and land what is left (3280 pays for 17 and 6 at 5821 and 5822; 6
-  lands at 5823).
+  lands at 5823). All the hits of one player's attack share the room (ours: no recording has a multi-hit attack crossing a
+  threshold); other players' attacks have their own. A thrall's hit stops at the threshold too (1759, 930108 and 1838: 23
+  crossings, none past it).
 - **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
   threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
   none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
@@ -683,7 +685,7 @@ red zero the engine draws when a hit's damage is zeroed. What is rolled at the f
 or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
 lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
 XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
-skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect.
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect. The combat masteries' 60% prayer penetration lets 60% of an attack made during the skulls through, with XP for that: in Leagues V 101, 1753 and 1852 land 13 to 36 (the 60% is the Wiki's; the shots are too few to measure it).
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op

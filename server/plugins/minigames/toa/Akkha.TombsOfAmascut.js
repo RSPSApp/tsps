@@ -1343,6 +1343,44 @@ function capRoll({ target, hit, damage }) {
   rollRoom.set(hit, left - damage.getDamage());
 }
 
+/** Player -> what the hits of their attack this tick have left above the threshold. */
+const attackRoom = new WeakMap();
+
+/**
+ * "combat:hit-queued": the same cap on the final damage, just before its XP, and once for all of a player's hits on him in a
+ * tick: a scythe's three, a dark bow's two and a special that sets its own damage share what he had left. Other players'
+ * attacks keep their own room. That the hits of one attack share it is ours: no recording has one crossing a threshold.
+ */
+function capAttack({ player, target, hit }) {
+  if (!target?.__toaAkkha || hit.getBlockedDamage?.() !== undefined) return;
+  const room = akkhaRoom(target);
+  if (room?.akkha !== target || room.standing) return;
+  const now = Shared.cycle();
+  let mine = attackRoom.get(player);
+  if (mine?.at !== now || mine.target !== target) {
+    mine = { at: now, target, left: room.aboveThreshold() };
+    attackRoom.set(player, mine);
+  }
+  if (mine.left === undefined) return;
+  for (const part of hit.getHits()) {
+    part.capTo(mine.left);
+    mine.left -= part.getDamage();
+  }
+  hit.updateTotalDamage();
+}
+
+/**
+ * "combat:damage-apply": a thrall's hit skips the hit hooks and stops at the threshold too. In 1759, 930108 and 1838 none of
+ * 23 crossings goes past it, and a thrall's hit landing on the crossing tick is a 0 (1759 at 1493 and 10042, 930108 at 1924).
+ */
+function thrallLands({ target, hit }) {
+  if (!target?.__toaAkkha || hit.getOrigin?.() !== "thrall") return;
+  const room = akkhaRoom(target);
+  if (room?.akkha !== target || room.standing) return;
+  if (room.thresholdReached()) hit.setDamage(0);
+  else hit.capTo(room.aboveThreshold() ?? Infinity);
+}
+
 /** "magic:thrall-attack": a thrall's hit skips the hit hooks, and does nothing to him in a shaded quadrant either. */
 function thrallAttack(event) {
   const room = event.target?.__toaAkkha ? akkhaRoom(event.target) : null;
@@ -1438,6 +1476,8 @@ module.exports = function registerAkkha(api) {
   api.onNpcImmune([N.AKKHA, N.AKKHA_2, N.AKKHA_3, N.AKKHA_4, N.AKKHA_5, N.AKKHA_6, N.AKKHA_7, N.AKKHAS_SHADOW, N.AKKHAS_SHADOW_2], immune);
   api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.onCustomEvent("combat:hit-finalize", capRoll);
+  api.onCustomEvent("combat:hit-queued", capAttack);
+  api.onCustomEvent("combat:damage-apply", thrallLands);
   api.onNpcHitModify(filterDamage);
   api.onNpcBeforeDeath(akkhaDowned);
   api.onPlayerDealtDamage(iceSlows);

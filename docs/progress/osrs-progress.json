@@ -37819,7 +37819,7 @@
                 ],
                 "uncovered": [
                   "Differs on main, fixed on branch fix/castle-wars-rsprox-parity: the Ferox portal text, timing, sound and landing tile, and blighted supplies in the lobby.",
-                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
+                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
                   "The lobby double doors stand open in every recorded visit; whether they can be closed is not shown."
                 ]
               },
@@ -37831,7 +37831,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Match start, both status overlays, death and respawn, the end, tickets, early leave and logout recovery."
+                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Match start, both status overlays, death and respawn, the end, tickets, early leave and logout recovery."
                 ]
               },
               {
@@ -37842,7 +37842,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Taking, dropping, returning and scoring a standard, and what each team sees and hears."
+                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Taking, dropping, returning and scoring a standard, and what each team sees and hears."
                 ]
               },
               {
@@ -37853,7 +37853,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No recording on rsprox.net or rsprox.com covers this (both searched 2026-12-22). Barricades, catapult, doors, rockfalls, ropes, supply tables, bandages and explosive potions. Door damage, lock odds, catapult mapping, burn time and several messages come from another server, not from live."
+                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Barricades, catapult, doors, rockfalls, ropes, supply tables, bandages and explosive potions. Door damage, lock odds, catapult mapping, burn time and several messages come from another server, not from live."
                 ]
               }
             ]

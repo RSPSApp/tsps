@@ -6,7 +6,8 @@
  *   (831) with sound 1470 and the five lines two ticks apart, the fissure (2218) appearing with the fifth
  *   (t2464-2474). The dug fissure turns back into the mound 49 ticks later (t2521, seen once), and a dig
  *   then opens it again with human_dig (830), human_stumble_back (846) two ticks on and the box two more
- *   ticks on (t2539-2543);
+ *   ticks on (t2539-2543). The spade used on the mound needs no search and makes no sound (rsprox.com, four
+ *   recordings: `digWithUsedSpade`);
  * - the fissure: the torch dropped in (menu, seq 827 a tick on, the torch's object box; stage 5 and the
  *   torch gone on its continue, then "The torch burns out." and "Some rope might help here.", t2502-2513);
  *   the rope (seq 827 two ticks on, the roped fissure 2219, stage 6 and the rope's box a tick later,
@@ -25,6 +26,8 @@
  * The strange looking stone, the smashed table, the waterfall rocks and the stone-plaque were not played
  * in the capture: their transcript lines and the old handling are kept.
  */
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+
 module.exports = function attachAhZaRhoon(api, sv) {
   const { ObstacleRunner, STAGE, MECH, NPC, ITEM, LOC } = sv;
   const { Location, GameObject, ObjectManager, CacheDefinitions, Graphic, Area, Boundary } = api.core;
@@ -40,7 +43,10 @@ module.exports = function attachAhZaRhoon(api, sv) {
   const DIG_LONG = 831; // human_dig_long
   const DIG = 830; // human_dig
   const STUMBLE_BACK = 846; // human_stumble_back
+  const STAND = -1; // ends the dig's sequence
   const DIG_SOUND = 1470;
+  /** The client's BUSY varbit, which the used spade's dig sets and clears on its own ticks (`digWithUsedSpade`). */
+  const VARBIT_BUSY = 12393;
   const PICK_UP = 827; // human_pickupfloor
   const DIG_LINES = [
     "You start digging...",
@@ -198,20 +204,43 @@ module.exports = function attachAhZaRhoon(api, sv) {
     sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-look-at-mound-of-earth");
   }
 
-  /** Stage 3: the first dig (t2464-2474). The quest's stage is set on the click. */
+  /** The first dig from its second line on: two ticks apart, the fissure with the fifth. */
+  const restOfFirstDig = (player) => [
+    { msg: DIG_LINES[1] },
+    { wait: 2 }, { msg: DIG_LINES[2] },
+    { wait: 2 }, { msg: DIG_LINES[3] },
+    { wait: 2 }, { msg: DIG_LINES[4] },
+    { run: () => { placeFissure(player, LOC.FISSURE); scheduleRevert(player); } },
+  ];
+
+  /** The spade's Dig at stage 3: the first dig (t2464-2474). The quest's stage is set on the click. */
   function firstDig(player) {
     sv.advance(player, STAGE.DUG_MOUND);
     ObstacleRunner.run({ player }, [
       { anim: DIG_LONG },
       { sound: DIG_SOUND },
       { msg: DIG_LINES[0] },
-      { wait: 2 }, { msg: DIG_LINES[1] },
-      { wait: 2 }, { msg: DIG_LINES[2] },
-      { wait: 2 }, { msg: DIG_LINES[3] },
-      { wait: 2 }, { msg: DIG_LINES[4] },
-      { run: () => { placeFissure(player, LOC.FISSURE); scheduleRevert(player); } },
+      { wait: 2 }, ...restOfFirstDig(player),
       { wait: 2 },
     ], { busyVarbit: true });
+  }
+
+  /**
+   * The first dig with the spade used on the mound (rsprox.com be4024c7 t946-957, c01f812a t4146, 0854cee5 t27005,
+   * 491323d8 t2832-2843): no sound; BUSY is set with the first line after a walk there, a tick later for a player
+   * who was already standing there; the sequence ends 10 ticks after the first line, and BUSY is cleared at 11.
+   */
+  function digWithUsedSpade(player, walkedUp) {
+    const busy = { varbit: [VARBIT_BUSY, 1] };
+    sv.advance(player, STAGE.DUG_MOUND);
+    ObstacleRunner.run({ player }, [
+      { anim: DIG_LONG },
+      { msg: DIG_LINES[0] },
+      ...(walkedUp ? [busy, { wait: 2 }] : [{ wait: 1 }, busy, { wait: 1 }]),
+      ...restOfFirstDig(player),
+      { wait: 2 }, { anim: STAND },
+      { wait: 1 },
+    ], { keepAnimation: true, onFinish: () => player.getPacketSender().sendVarbit(VARBIT_BUSY, 0) });
   }
 
   /** A dig once dug: the fissure open again, the stumble, and the box (t2539-2543). */
@@ -229,13 +258,30 @@ module.exports = function attachAhZaRhoon(api, sv) {
     ], { keepAnimation: true });
   }
 
-  /** The spade at the mound: Dig from the inventory or the spade used on it. False when it isn't this dig. */
+  /** The spade's Dig beside the mound. False when it isn't this dig. */
   function digMound(player) {
     if (ObstacleRunner.isBusy(player)) return true;
     const stage = sv.stage(player);
     if (stage < STAGE.SEARCHED_MOUND) return false;
     if (stage === STAGE.SEARCHED_MOUND) firstDig(player);
     else digAgain(player);
+    return true;
+  }
+
+  /**
+   * The spade used on the mound or its fissure. The first dig needs no search (varp 116 from 1 to 4) and comes two
+   * ticks after a walk's arrival (0854cee5 t27003, 491323d8 t2830), at once for a player already there (be4024c7
+   * t946, c01f812a t4146). False when it isn't this dig.
+   */
+  function useSpadeOnMound(player) {
+    const stage = sv.stage(player);
+    if (stage < STAGE.STARTED || stage >= STAGE.DUG_MOUND || ObstacleRunner.isBusy(player)) return digMound(player);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (!player.isRegistered() || ObstacleRunner.isBusy(player)) return;
+      if (!sv.held(player, ITEM.SPADE) || sv.stage(player) >= STAGE.DUG_MOUND) return;
+      digWithUsedSpade(player, walkedUp);
+    });
     return true;
   }
 
@@ -438,7 +484,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
     if (itemId === ITEM.SPADE && (objectId === LOC.MOUND_OF_EARTH || FISSURE_IDS.has(objectId))) {
-      if (digMound(player)) event.handled = true;
+      if (useSpadeOnMound(player)) event.handled = true;
     } else if (LIGHTS.has(itemId) && FISSURE_IDS.has(objectId)) {
       event.handled = true;
       lightFissure(player, itemId);
@@ -603,6 +649,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
 
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  ignoreInputWhenDue(api);
   api.onItemAction(handleItemAction);
   api.onItemAction("Spade", { Dig: handleSpadeDig });
   api.onNpcDialogueCondition(answerCondition);

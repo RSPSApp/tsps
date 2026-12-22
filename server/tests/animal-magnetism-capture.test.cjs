@@ -254,6 +254,34 @@ test("Alice's other stages: savings, bank pass, the reminders and her thanks fro
   }
 });
 
+// rsprox.com bddf481588aa420ea6249abd7f2f843b, ticks 6839-6867: Alice before Malcolm has been talked to.
+test("Alice's first talk about the chickens has live's chat animations", async (t) => {
+  const f = actor(t, "alice", 10);
+  await h.talk(f, f.npc);
+  for (const [text, animation] of [
+    ["I am after one of your, er, unhealthier poultry.", 555],
+    ["You need those useless, undead chickens?", 589],
+    ["You need to talk to my husband", 589],
+    ["Whyever would this be?", 554],
+    ["Can't you see, he is dead.", 610],
+  ]) {
+    await until(f, text, ["I'm here about a quest."]);
+    assert.equal(expression(f), animation, text);
+  }
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 10, "only Malcolm moves the quest on");
+});
+
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 1051: Ghosts Ahoy is done, so the player reminds her of it.
+test("after Ghosts Ahoy the player recalls Necrovarus to the crone with live's chat animation", async (t) => {
+  const f = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  await h.talk(f, f.npc);
+  await until(f, "In addition, when I was attempting to thwart Necrovarus", ["I'm here about the farmers east of here."]);
+  assert.equal(expression(f), 591);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^Well, the poor young lady has such family problems/);
+});
+
 test("the crone: the hair is a message box, the amulet comes when the second talk ends (1411-1429, 1453)", async (t) => {
   const f = actor(t, "crone", 70);
   await h.talk(f, f.npc);

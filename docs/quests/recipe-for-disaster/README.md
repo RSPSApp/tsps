@@ -17,11 +17,15 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** The start ([#8296](https://github.com/RSPSApp/tsps/issues/8296)), against RFD-Start, RFD-MountainDwarf, RFD-LumbridgeGuide and RFD-Finish (rev 243.1):
+  - "Angry! It makes me angry!" goes on to "I needed to test you and see if I could trust you..." like the other answer. Both share one continuation, which the Wiki writes only under the second; the dumper now follows it.
+  - The hand-in opens Another Cook's Quest's own scroll on its tick (RFD-Start tick 354): jingle 152, "You have assisted the Lumbridge Cook... again!", the chef's hat at zoom 400 and 78,128, and four reward lines. The Cook's "You absolutely MUST go through..." and the game message come once it is closed (tick 364). It is at the hand-in, not after the feast.
+  - From the feast until the last guest is freed, the quest's own journal row shows the council's portraits (script 3757) and a click opens that guest's journal ([quest-journal.md](../../quest-journal.md#a-journal-that-asks-which-part-to-read)). With all eight freed it is text again (RFD-Finish tick 63). Between the hand-in and the feast it is the recorded nine lines (rsprox 241/911429 tick 249).
 - **fixed** Defeating the Culinaromancer follows the live recording RFD-Finish (rev 243.1): the dining room's own portal (12354) after Aris's warning, a copy of his room, the recorded summons and lines, the kill tally kept between visits, the death camera and Aris's call back, and completion on the return with the recorded scroll. Code commit 7c116796bd.
 - **fixed** Freeing Sir Amik Varze follows the live recording RFD-SirAmikVarze, played start to finish on `5ef4393f23` (see [the run below](#freeing-sir-amik-varze-parity--16-december-2026)). The Wise Old Man's lair warning (1919 = 1) used to need a flag that the chat box cleared before the first choice, so it never fired in play; the transcript page alone gates it now. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 - **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
-- **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
+- **open** Transcript (osrsreboxed-db) differences from the capture: the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
 - **fixed** The frozen-room Aris is live's multinpc 4847, showing Aris 11890 on varbit 1850 (it was the plain 11891).
 - **open** The frozen room keeps its 24-tile offset from live's.
 - **fixed** After a Pirate Pete inspect, the Cook's first talk after the feast skipped his first-time time-bubble lines and went straight to the recap menu (his talk came from the pirate page's copy, which has none). Live plays them (RFD-Start ticks 1006, 1242, 1256); the pirate page's copy now serves only later talks.
@@ -182,9 +186,9 @@ Played start to finish on `d2914912bd` (agent, claude-opus-5-5, slot 1, headless
 | Kaylee's secret for 200 gold (item box) | 10 / 1 / 0 / 0 | yes; the stage no longer moves here |
 | A coin on each ale (same slot, message, sound); drinking one is refused | unchanged | yes |
 | Rohak's first refusal | 20 / 1 / 1 / 0 | yes |
-| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade overlay is not drawn |
+| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade was added later (#8301, below) |
 | Drunk Rohak agrees | 30 / 1 / 1 / 4 | yes |
-| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | yes |
+| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | his clock starts at the first ale, not at the fee (#8301, below) |
 | Ingredients: egg box, 21-tick bake, hot cake on the table, game message and box | 50 | yes |
 | Take the cake in ice gloves: cool cake and message | 50 | yes |
 | Bare hands: the cake is juggled, then burns for 2 and drops at the player's feet; leather gloves take it hot with "Your gloves sizzle..." (review fix, played) | 50 | yes, rsprox 3250 |
@@ -198,10 +202,23 @@ Found in play and fixed: the barmaids' 3-coin check was never answered, so every
 Differences left as they are:
 - The coin message follows Wiki trivia's "the coin"; the recordings (RFD-MountainDwarf, 1003231, 1003072, 1003172) send "a coin".
 - Sober Rohak's "Oh my aching head...." has four dots in the recording and three in the generated transcript, which is not edited by hand.
-- Not implemented: Rohak walking to his oven and the beers fade.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
+
+### Rohak's scenes and Aris after the scroll — #8301, 22 December 2026
+
+From rsprox captures 1003231 (RFD-MountainDwarf), 1003172 and 1003072, all revision 243 on a normal world.
+
+- **Ales two to four:** the ale goes and 1893 rises as "Don't mind if I do!" shows (1003231 ticks 994, 1004, 1008). The "looks a bit drunk" messages come when it is continued.
+- **"Several beers later....":** the fourth ale's line is continued at 1009 and the screen fades out. The box shows at 1011 with no continue. At 1015 drunk Rohak (npc 6255) takes over and the screen fades in; at 1018 the box closes with "Rohak the dwarf looks very drunk."
+- **Drunk Rohak:** npc 6255 stands with seq 900 (`dwarf_drunkready`), a slump on his feet, and walks with seq 104. No recording has him lying down. In 31 recordings he keeps to x 2864-2866, y 9875-9878, and sober Rohak (6254) to x 2864-2866, y 9875-9877, so both spawns wander one tile.
+- **Sobering:** he stands sober for the deal (1046) and is drunk again at his first sobering step (1089, 1003172 tick 755, 1003072 tick 1181), before the fee in the last two. Steps are 100 ticks apart, from the first ale, and wait for an open chat or window to close. The Wiki has him sober up before the deal too, so more ales are needed; all three recordings give the fourth ale within 70 ticks. "Rohak the dwarf looks a little more sober." comes as he goes from three to two with the player by his table (1003172 tick 855); four to three is silent (755), and nobody was near him for the last two.
+- **The fee:** "100 gold, no less!", the ingredients line, then "You hand over 100 gold." No recording and no Wiki transcript has a choice to pay here. The choice ("Okay, 100 coins will be fine." / "No thanks.") belongs to the cake after the rescue (tick 1554).
+- **The bake:** as the egg box is continued (1108) he is moved to (2866,9875). Three ticks later he faces (2865,9875) and plays seq 3398 with sound 1017. The ingredients go, and the cake is on the table, at +21 (1129). The recorded walk, talk and worn-item clicks do nothing meanwhile; ours also holds every teleport, the All Settings window's close button, and every other tab's clicks except Examine. He stays at the fire at 1555-1577 and in 1003072; at 1108 and in 1003172 he wanders as he cooks. We keep him there.
+- **Aris:** her "council members left" line follows the scroll's close (1309), and the reward's level-ups follow her line (1316). The live client sends IF_CLOSE before the scroll's button; the web client sends it after, which used to close her line.
+
+Ours: sobering below four ales before the deal puts him back on his feet until he gets another. Where a player logs in partway through his sobering, the next step is 100 ticks from the login.
 
 ## Freeing Sir Amik Varze parity — 16 December 2026
 

@@ -52,6 +52,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const REWARD_PENDING_ATTRIBUTE = "below-ice-mountain:reward-pending";
   const STORY_SCENE_ATTRIBUTE = "below-ice-mountain:scene";
   const TRAINING_ATTRIBUTE = "below-ice-mountain:training";
+  // Templated instances sit at tile 8192 and beyond.
+  const FIRST_INSTANCE_X = 8192;
   const FADE_TARGET_UID = (161 << 16) | 1;
   const FADE_GROUP = 174;
   const FADE_SCRIPT = 948;
@@ -2139,17 +2141,19 @@ module.exports = function registerBelowIceMountainQuest(api) {
 
   function handleLogin({ player }) {
     syncVariables(player);
+    // Saved in one of the quest's private copies: someone who died in it is back at their respawn instead.
+    const inCopy = player.getLocation().getX() >= FIRST_INSTANCE_X;
     if (attrFlag(player, STORY_SCENE_ATTRIBUTE) && quest.getStage(player) < STAGE_GUARDIAN) {
-      moveTo(player, attrFlag(player, STORY_SCENE_ATTRIBUTE) === 1 ? { x: 2956, y: 3368 } : ENTRANCE_ARRIVAL_TILE);
+      if (inCopy) moveTo(player, attrFlag(player, STORY_SCENE_ATTRIBUTE) === 1 ? { x: 2956, y: 3368 } : ENTRANCE_ARRIVAL_TILE);
       player.setAttribute(STORY_SCENE_ATTRIBUTE, 0);
     }
     if (attrFlag(player, TRAINING_ATTRIBUTE)) {
       player.setAttribute(TRAINING_ATTRIBUTE, 0);
       player.getMovementQueue().setBlockMovement(false);
       player.setUntargetable(false);
-      moveTo(player, { x: 3075, y: 3440 });
+      if (inCopy) moveTo(player, { x: 3075, y: 3440 });
     }
-    if (quest.getStage(player) === STAGE_GUARDIAN || quest.getStage(player) === STAGE_GUARDIAN_DEAD) {
+    if (inCopy && (quest.getStage(player) === STAGE_GUARDIAN || quest.getStage(player) === STAGE_GUARDIAN_DEAD)) {
       enterArena(player);
       if (quest.getStage(player) === STAGE_GUARDIAN) spawnGuardian(player)?.getCombat?.().attack(player);
     }

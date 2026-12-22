@@ -92,7 +92,8 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   static spawns now use the cache's `tog_light_creature_op` (5435), replacing
   the `tog_light_creature_carrying` (5784) form that has no Attract option.
   `npc-spawns.json` is maintained world data, as documented in [npc-spawns.md](npc-spawns.md).
-  While Guthix Sleeps retains its separate northern creature and descent.
+  The same creatures carry the player down into the chasm in While Guthix Sleeps; see
+  [its notes](quests/while-guthix-sleeps/README.md#into-the-chasm).
 
 Cache identifiers were checked with `lookup-gameval.ts`: `tog_light_creature_op`
 5435, `tog_player_float_up` 2046, `tog_player_float_down` 2047,

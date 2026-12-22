@@ -54,8 +54,9 @@ function staff({ player }) {
   return true;
 }
 
+/** The quest journals share this button: closed by name, `interface:closed` lets them clean up too. */
 function closeStaff({ player }) {
-  player.getPacketSender().closeSubInterface(FLOATER_OVERLAY);
+  player.getPacketSender().closeInterface(JOURNAL_GROUP);
 }
 
 function commandTail(raw, parts) {

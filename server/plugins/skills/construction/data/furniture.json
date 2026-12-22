@@ -489,5 +489,19 @@
   {"key": "FISH_DISPLAY_TEAK", "experience": 180, "menuRowId": 5678, "buildAnimationId": 3676, "objectIds": [56131], "materials": []},
   {"key": "FISH_DISPLAY_OAK_TO_TEAK", "experience": 180, "menuRowId": 5679, "buildAnimationId": 3676, "objectIds": [56131], "materials": [{"source": "FISH_DISPLAY_OAK", "amount": 1}], "savesAs": "FISH_DISPLAY_TEAK"},
   {"key": "FISH_DISPLAY_MAHOGANY", "experience": 280, "menuRowId": 5680, "buildAnimationId": 3676, "objectIds": [56132], "materials": []},
-  {"key": "FISH_DISPLAY_TEAK_TO_MAHOGANY", "experience": 280, "menuRowId": 5681, "buildAnimationId": 3676, "objectIds": [56132], "materials": [{"source": "FISH_DISPLAY_TEAK", "amount": 1}], "savesAs": "FISH_DISPLAY_MAHOGANY"}
+  {"key": "FISH_DISPLAY_TEAK_TO_MAHOGANY", "experience": 280, "menuRowId": 5681, "buildAnimationId": 3676, "objectIds": [56132], "materials": [{"source": "FISH_DISPLAY_TEAK", "amount": 1}], "savesAs": "FISH_DISPLAY_MAHOGANY"},
+  {"key": "TROPHY_PEDESTAL", "experience": 86, "menuRowId": 6008, "buildAnimationId": 3676, "objectIds": [41035, 41065, 41095], "objectIdByHotspot": {"LEAGUE_PEDESTAL_1": 41035, "LEAGUE_PEDESTAL_2": 41065, "LEAGUE_PEDESTAL_3": 41095}, "materials": []},
+  {"key": "ORNATE_TROPHY_PEDESTAL", "experience": 2106, "menuRowId": 6009, "buildAnimationId": 3676, "objectIds": [41050, 41080, 41110], "objectIdByHotspot": {"LEAGUE_PEDESTAL_1": 41050, "LEAGUE_PEDESTAL_2": 41080, "LEAGUE_PEDESTAL_3": 41110}, "materials": []},
+  {"key": "LEAGUE_HALL_RUG", "experience": 60, "menuRowId": 6010, "buildAnimationId": 3683, "objectIds": [41125, 41127, 41129], "materials": []},
+  {"key": "LEAGUE_OPULENT_RUG", "experience": 360, "menuRowId": 6011, "buildAnimationId": 3683, "objectIds": [41126, 41128, 41130], "materials": []},
+  {"key": "OAK_TROPHY_CASE", "experience": 360, "menuRowId": 6013, "buildAnimationId": 3676, "objectIds": [41155], "materials": []},
+  {"key": "MAHOGANY_TROPHY_CASE", "experience": 1440, "menuRowId": 6014, "buildAnimationId": 3676, "objectIds": [41157], "materials": []},
+  {"key": "BANNER_STAND", "experience": 40, "menuRowId": 6015, "buildAnimationId": 3676, "objectIds": [41159], "materials": []},
+  {"key": "ORNATE_BANNER_STAND", "experience": 1300, "menuRowId": 6016, "buildAnimationId": 3676, "objectIds": [41162], "materials": []},
+  {"key": "OAK_OUTFIT_STAND", "experience": 240, "menuRowId": 6017, "buildAnimationId": 3676, "objectIds": [41165], "materials": []},
+  {"key": "MAHOGANY_OUTFIT_STAND", "experience": 860, "menuRowId": 6018, "buildAnimationId": 3676, "objectIds": [41172], "materials": []},
+  {"key": "LEAGUE_STATUE", "experience": 120, "menuRowId": 6019, "buildAnimationId": 3676, "objectIds": [41179], "materials": []},
+  {"key": "ORNATE_LEAGUE_STATUE", "experience": 3600, "menuRowId": 6020, "buildAnimationId": 3676, "objectIds": [41180], "materials": []},
+  {"key": "TRAILBLAZER_GLOBE", "experience": 120, "menuRowId": 6021, "buildAnimationId": 3676, "objectIds": [41181], "requiresItem": 25093, "returnsItem": true, "materials": []},
+  {"key": "LEAGUE_ACCOMPLISHMENT_SCROLL", "experience": 310, "menuRowId": 6022, "buildAnimationId": 3676, "objectIds": [41182], "materials": []}
 ]

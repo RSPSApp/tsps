@@ -49015,7 +49015,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world rev 243 Corporeal Beast kill (cave peek/private instance, damage-reduction overlay varbit 999, dark energy core leech/stun, occasional 3-tick attack, empty-room regen). Public hits 3359/3365/837 are Grid Master."
+                "Record a qualifying normal-world rev 243 Corporeal Beast kill (cave peek/private instance, damage overlay varbit 999, dark energy core leech/stun, occasional 3-tick attack, empty-room regen). Public hits 3359/3365/837 are Grid Master."
               ]
             },
             "aspects": [
@@ -49027,7 +49027,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task marked in-progress; damage-reduction overlay (varbit 999) was not re-verified in the audit.",
+                  "Task marked in-progress; damage overlay (varbit 999) was not re-verified in the audit.",
                   "Public captures 3359/3365/837 are Grid Master; normal-world cave entry and 50-tick respawn need a capture."
                 ],
                 "notes": "Grid Master capture 3359 corroborated 4-tick cadence, magic attack mix, drain lines, and 2-tick core leech messages; excluded from normal-world rsprox-partial."
@@ -50089,7 +50089,7 @@
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; Whisperer melee distribution, zero-sanity ramp, column health distribution, bind selection, and Awakened numbers remain provisional.",
-                  "Leviathan late projectile client-cycle offsets and exact volley roar packet times need normal-world captures; Vardorvis Budget Cutter & DT2 quest placeholder fight remain open."
+                  "Leviathan late projectile client-cycle offsets and exact volley roar packet times need normal-world captures; Vardorvis Budget Cutter remains open."
                 ]
               },
               {
@@ -50266,7 +50266,7 @@
                     "worldActivity": "normal world 338",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Mine 2 landing (1352, 3122) confirmed at ticks 2116 and 3083; Mine 1 landing (1277, 3168) at tick 3083",
+                      "Mine 2 landing (1352, 3122) at tick 2116; Mine 1 landing (1277, 3168) at tick 3083",
                       "Boss HUD colours 303:14-16 (25600, 576, 800) and script 2376/2887"
                     ],
                     "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2108"
@@ -52411,7 +52411,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The scoreboard's interface is not built (ours is a message box). Ashuelot Reis's refusal follows The Frozen Door and lacks a normal-world capture.",
+                  "The scoreboard's interface (ours is a message box) and Ashuelot Reis's check at the Ancient Barrier (varbit 13182 below 2) are not built. Her refusal at the outer prison door follows The Frozen Door and lacks a normal-world capture.",
                   "All audited captures (806, 807, 808, 3284, 801, 819) are Grid Master / Leagues worlds."
                 ]
               },
@@ -56979,7 +56979,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Post-quest 3-tick charge windup and Brutus 15-tick anti-safespot / obstacle-push behaviour not captured or modelled.",
+                  "The post-quest 3-tick charge windup is built but not captured in 4153. The 15-tick anti-safespot and obstacle-push behaviours are not modelled.",
                   "Demonic Brutus unmodelled mechanics: 3 ghost bulls and clockwise/counter-clockwise order, faster specials at 2/3 HP, phase-2 orbs, enchanted-bolt immunity."
                 ]
               },
@@ -57314,7 +57314,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Revenant maledictus spawn trigger and broadcast have not been separately captured (docs/revenants.md audited regular revenants)."
+                  "The spawn rate (10,000) is an estimate; the Wiki gives none. The spawn, announcement and fight in docs/revenants.md come from recordings that do not qualify as normal-world evidence here."
                 ]
               },
               {

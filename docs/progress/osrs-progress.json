@@ -36041,7 +36041,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: Zooknock gives the items at once, with sound 190, without live's 4-tick pause and spotanim 160 before them.",
+                  "Ours, with no public recording: a walk or a teleport during Zooknock's 4-tick pause is dropped, as recorded clicks on him are; a player who leaves between a greegree's box and the end of the talk, or whose pack is full then, is owed it and gets it at the end of a later talk.",
                   "Zooknock's praise varies in live and is fixed in the Wiki's transcript.",
                   "Conversations after t2204 were compared only where listed; post-quest, refusal and lost-item talks: no public recording read."
                 ]
@@ -36079,7 +36079,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: tunnel hits always play sound 521 instead of the player's own hurt voice (monkey-form hits have no public recording); the mould crate omits sound 2582; three Marim garden banana trees (2742,2797; 2741,2795; 2744,2792) never empty; and the demon's magic uses constant end 186 / 6 ticks (only 7 tiles 186 and 8 tiles 206, both 6 ticks, are recorded).",
+                  "Ours: the demon's magic at distances other than 7 and 8 tiles uses end 186 / 6 ticks; tunnel hits in monkey form play sound 521; the Marim banana trees at 2741,2795 and 2744,2792 empty after five picks as the Wiki says and the recorded trees do.",
                   "The demon and the squad arrive on other tiles in the two recordings; ours are fixed. The curtain rises 6 ticks after the landing in one and 10 in the other.",
                   "Roof shakes 14 ticks apart (c083e0bc t2884 and t2898); ours come 20 to 30 apart. An emptied tree fills after 499 ticks there, 500 here.",
                   "The demon's spells at distances other than 7 and 8 tiles, tunnel hits in monkey form, the spare controls' crate, and an empty tree's message: no public recording.",
@@ -36119,7 +36119,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the completion scroll's item, zoom/position, and reward lines differ from live (item 4033, zoom 400, position 78,128, five lines).",
                   "The quest journal's text is paraphrased. One page is recorded, on reaching Ape Atoll (c083e0bc t1948): it is laid out by chapter, chapter 1 struck through in live's words; ours has no chapters.",
                   "Daero's training and a full inventory at the reward: no public recording read."
                 ]

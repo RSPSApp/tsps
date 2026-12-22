@@ -91,6 +91,10 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   or `{ matches: "regex" }`, tested on the params with their defaults), and `pvpKit` (`"random"`, a kit id
   or `"$param"`) rolls a PvP kit per bot. `sdk.plan.expandSetup` shows what a row hands out; the plan
   preview lists it.
+- **Post-quest gear requirements.** PvP and Bounty Hunter use `postQuestEquipment: true` alongside
+  `pvpKit` and `quests: { all: "complete" }`. Once the required quest is complete, this grants the
+  extra unlocks for worn and inventory items in that setup part, including weapon switches.
+  Completing a quest alone leaves optional training untouched.
 - **A script never changes its own account (hard rule).** `sdk.admin.setup` throws for a script; only the agent MCP and
   the bot host call it. Everything a bot starts with (items, tools, levels, spellbook, a PvP kit) is the plan's setup or
   the script's default plan, so a script that needs a tinderbox, a rake or bait **checks that it carries it** and fails

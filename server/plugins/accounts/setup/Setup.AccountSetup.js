@@ -16,6 +16,7 @@
 //     spellbook: "ancient" | "lunar" | "arceuus" | "normal",
 //     hitpoints: 50, prayer: 43, runEnergy: 100, specialEnergy: 100,   current values
 //     boosts:    { strength: 118, defence: 80 },    current levels above or below the real ones
+//     postQuestEquipment: true,   grant post-quest unlocks for the equipment and inventory in this setup
 //     running: true, autoRetaliate: false,
 //     skull:     "white" | "red" | false,          a 20-minute skull, or none
 //     heal: true    every level back to its real one (hitpoints and prayer too), full run and
@@ -56,7 +57,7 @@ const Actions = require("./Actions.AccountSetup");
 const { GODMODES } = Actions;
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
-  "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
+  "boosts", "running", "autoRetaliate", "postQuestEquipment", "skull", "attributes", "varps", "varbits", "replace", "location",
   "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "tools", "boat", "remove", "kit", "appearance", "onboarded"]);
 /** The player attribute `onboarded` sets; the welcome screen and Death's tutorial read it (an account that has met them already). */
 const ONBOARDED_ATTRIBUTE = "account:onboarded";
@@ -231,7 +232,7 @@ function planSetup(setup, core) {
       return { skill, level };
     });
   }
-  for (const key of ["running", "autoRetaliate"]) {
+  for (const key of ["running", "autoRetaliate", "postQuestEquipment"]) {
     if (setup[key] === undefined) continue;
     if (typeof setup[key] !== "boolean") throw new Error(`${key}: true or false`);
     plan[key] = setup[key];
@@ -343,6 +344,10 @@ function applySetup(player, setup, core) {
   if (plan.appearance) Actions.setAppearance(player, plan.appearance);
   if (plan.onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, plan.onboarded);
   for (const { quest, stage } of plan.quests ?? []) Actions.setQuestStage(player, quest, stage);
+  if (plan.postQuestEquipment) {
+    const items = [...(plan.equipment ?? []), ...(plan.inventory ?? [])];
+    core.PluginManager.emitCustomEvent("quest:setup-equipment", { player, items });
+  }
   if (plan.spellbook) Actions.setSpellbook(player, plan.spellbook);
   if (plan.hitpoints !== undefined) Actions.setHitpoints(player, plan.hitpoints);
   if (plan.prayer !== undefined) Actions.setPrayerPoints(player, plan.prayer);
@@ -382,7 +387,7 @@ function describeSetup(plan) {
   if (plan.boat) parts.push(`boat ${plan.boat}`);
   if (plan.tools?.length) parts.push(`tools ${plan.tools.join(", ")}`);
   for (const key of ["ensure", "remove"]) if (plan[key]) parts.push(`${key} ${plan[key].length} items`);
-  for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
+  for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "postQuestEquipment", "skull"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);
   for (const key of ["heal", "cure", "poison", "venom", "disease", "poisonImmunity"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.godmode) parts.push(`godmode ${plan.godmode.map(([mode, on]) => `${mode} ${on ? "on" : "off"}`).join(", ")}`);

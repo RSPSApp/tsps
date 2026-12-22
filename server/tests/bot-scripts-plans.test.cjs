@@ -574,9 +574,11 @@ test("a script's account setup is its default plan: default-<script> holds it, t
   assert.ok(defaults.length >= 4);
   for (const plan of defaults) assert.ok(ids.has(plan.rows[0].script), `${plan.id} names a script that exists`);
   Host.host.scripts = new Map([["pvp_fighter", { params: {} }], ["bounty_hunter", { params: {} }], ["last_man_standing", { params: { mode: { type: "choice", default: "casual" } } }]]);
-  assert.deepEqual(Plan.expandSetup({ script: "pvp_fighter", params: {} })[0].quests, { all: "complete" });
+  const fighter = Plan.expandSetup({ script: "pvp_fighter", params: {} })[0];
+  assert.deepEqual(fighter.quests, { all: "complete" });
+  assert.equal(fighter.postQuestEquipment, true);
   assert.deepEqual(Plan.expandSetup({ script: "pvp_fighter", params: {}, players: true }), []);
-  const draw = { quests: { all: "complete" }, pvpKit: { band: null, game: "bounty_hunter", index: null, profile: null, style: null } };
+  const draw = { postQuestEquipment: true, quests: { all: "complete" }, pvpKit: { band: null, game: "bounty_hunter", index: null, profile: null, style: null } };
   const coins = [{ inventory: [["Coins", 300000]] }, draw];
   assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {} }), coins, "the script's default plan (coins, quests and the plan's kit draw)");
   assert.deepEqual(Plan.expandSetup({ script: "last_man_standing", params: {} }), []);

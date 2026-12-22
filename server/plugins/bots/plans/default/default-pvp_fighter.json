@@ -30,7 +30,8 @@
         },
         "quests": {
           "all": "complete"
-        }
+        },
+        "postQuestEquipment": true
       }
     }
   ]

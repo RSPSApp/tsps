@@ -7,8 +7,8 @@ import { buildCensusSummary } from './run-parity-censuses.mjs';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ASPECT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RECORDING_ID_RE = /^(?:(?:\d{3}\/)?[0-9]{1,8}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
-const PROTOCOL_RSPROX_REF_RE = /^rsprox:(?:(?:\d{3}\/)?[0-9]{1,8}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
+const RECORDING_ID_RE = /^(?:(?:\d{3}\/)?[0-9]{1,8}|rsprox\.com:[0-9a-f]{32}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
+const PROTOCOL_RSPROX_REF_RE = /^rsprox:(?:(?:\d{3}\/)?[0-9]{1,8}|rsprox\.com:[0-9a-f]{32}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
 export const SEARCH_HINT_RE =
   /^(?:(?:message|text):.*\S.*|(?:npc|obj|loc|mapsquare|varp|varbit|interface|seq|spotanim|midi|synth|jingle|clientscript|ambience):\d+)$/;
 const PUBLIC_NUMERIC_ID_RE = /^[0-9]{1,8}$/;

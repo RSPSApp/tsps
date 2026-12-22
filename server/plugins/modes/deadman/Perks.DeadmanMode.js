@@ -5,6 +5,7 @@
  * (Wiki: Deadman Mode#Changes):
  * - Chivalry, Rigour and Augury at their Prayer level "regardless of their Defence level" (26 March 2025);
  * - no Hitpoints level to wear a Nightmare staff (5 August 2026);
+ * - Elite Void upgrades without the Hard Western Provinces diary (26 March 2025);
  * - God Wars kill count kept on leaving (21 January 2026);
  * - four times the Pest Control points, and 30,000 coins a pyramid top instead of 10,000 (12 March 2025).
  */
@@ -30,6 +31,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("equipment:skill-requirement", (query) => {
     if (participant(query.wearer) && query.skill === api.core.Skill.HITPOINTS
       && NIGHTMARE_STAFF.test(query.definition.getName())) query.waived = true;
+  });
+  api.onCustomEvent("elite-void:diary-waived", (query) => {
+    if (participant(query.player)) query.waived = true;
   });
   api.onCustomEvent("godwars:keep-essence", (query) => {
     if (participant(query.player)) query.keep = true;

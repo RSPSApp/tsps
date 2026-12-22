@@ -36,7 +36,7 @@ The world-configuration reference is generated from the plugin declarations. On 
 
 ## Perks (`deadman/Perks.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345) only. A Deadman character uses Chivalry, Rigour and Augury without their Defence level, keeps God Wars kill count on leaving, earns four times the Pest Control points and is paid 30,000 coins a pyramid top (Wiki: Deadman Mode#Changes, 12 and 26 March 2025, 21 January 2026). Not verified: whether the client's prayer book still greys these prayers out. A Nightmare staff needs no Hitpoints level (5 August 2026).
+Iteration: permanent Deadman (world 345) only. A Deadman character uses Chivalry, Rigour and Augury without their Defence level, keeps God Wars kill count on leaving, earns four times the Pest Control points and is paid 30,000 coins a pyramid top (Wiki: Deadman Mode#Changes, 12 and 26 March 2025, 21 January 2026). Not verified: whether the client's prayer book still greys these prayers out. A Nightmare staff needs no Hitpoints level (5 August 2026). The Elite Void Knight upgrades without the Hard Western Provinces diary (26 March 2025).
 
 ## Closed minigames (`deadman/Closed.DeadmanMode.js`)
 

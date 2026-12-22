@@ -6,6 +6,10 @@
  *   outside of these guarded areas" (Town protection): `looting-bag:usable` is true outside the safezones
  *   (Safezones.DeadmanMode.js) and false inside them, whatever the Wilderness says.
  * - "Minigame Teleports" are disabled (Other disabled content and restrictions): `minigame-teleport:allowed`.
+ * - "Players can no longer pick up food or potions within 15 ticks" of combat (change of 1 October 2025, "in Deadman
+ *   worlds"): an item with Eat or Drink stays on the floor that soon after a hit.
+ * - "Naturally occurring (not player-grown) yew trees, magic trees and flax within safezones" are disabled (same
+ *   list): refused inside the safezones. A grown tree is a farming patch, whose own loc has another name.
  * The bag's refusal is the recorded line (rsprox 241/911423 ticks 17097, 17104); the teleports' is ours.
  */
 const Safezones = require("./Safezones.DeadmanMode");
@@ -17,12 +21,30 @@ const Common = {
   participant: (player) => player?.getProfile?.() === PROFILE,
 };
 
+const PICKUP_BLOCK_TICKS = 15;
+const WILD_RESOURCES = new Set(["Yew tree", "Magic tree", "Flax"]);
+
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
   api.onCustomEvent("looting-bag:usable", (request) => {
     if (!Common.participant(request.player)) return;
     request.usable = !Safezones.zoneAt(request.player.getLocation());
     if (!request.usable) request.message = "You can't put items in the looting bag in a guarded area.";
+  });
+  api.onGroundItemPickup((event) => {
+    const { player } = event;
+    if (event.handled || !Common.participant(player) || player.getCombat().ticksSinceAttacked() >= PICKUP_BLOCK_TICKS) return;
+    const ops = api.core.CacheDefinitions.getItem(event.groundItemId).inventoryActions ?? [];
+    if (!ops.includes("Eat") && !ops.includes("Drink")) return;
+    player.sendMessage("You can't pick that up so soon after combat.");
+    event.handled = true;
+  });
+  api.onBeforeObjectInteraction((event) => {
+    const { player } = event;
+    if (event.handled || !Common.participant(player) || !Safezones.zoneAt(player.getLocation())) return;
+    if (!WILD_RESOURCES.has(api.core.ObjectDefinition.forId(event.objectId)?.getName?.())) return;
+    player.sendMessage("That isn't available on this world.");
+    event.handled = true;
   });
   api.onCustomEvent("minigame-teleport:allowed", (request) => {
     if (Common.participant(request.player)) request.allowed = false;

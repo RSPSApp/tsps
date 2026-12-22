@@ -174,3 +174,7 @@ Iteration: permanent Deadman (world 345). A withdrawal, closing the bank or a ba
 ## Bolt pouch (`deadman/Closed.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadman character (Wiki: Deadman Mode#Other disabled content and restrictions): storing, Open and ground pickup ask `bolt-pouch:disabled`. The refusal line is ours.
+
+## Combat and safezone limits (`deadman/Rules.DeadmanMode.js`, `Logout.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). No food or potion pickup within 15 ticks of a hit; natural yews, magic trees and flax are refused inside safezones; an unskulled teleport within 11 ticks of a hit says how long is left (Wiki: Deadman Mode#Other disabled content and restrictions, #Town protection). The pickup and resource refusal lines are ours.

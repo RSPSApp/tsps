@@ -123,6 +123,10 @@ test('changing weapons or armour takes it only after leaving the pits; ammunitio
   const outside = champion(OUTSIDE_PITS);
   T.championChangesGear({ player: outside, slot: core.Equipment.AMMUNITION_SLOT });
   assert.equal(skulled(outside), true, 'ammunition is not weapons or armour');
+  const found = { player: outside, slot: core.Equipment.WEAPON_SLOT, allow: null, unprompted: true };
+  T.championChangesGear(found);
+  assert.equal(skulled(outside), true, "nor is an item that comes by itself (an Ava's device's find)");
+  assert.equal(found.allow, false, 'which is not put on');
   T.championChangesGear({ player: outside, slot: core.Equipment.BODY_SLOT });
   assert.equal(skulled(outside), false);
 });

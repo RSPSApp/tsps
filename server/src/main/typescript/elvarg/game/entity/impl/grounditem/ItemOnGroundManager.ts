@@ -48,7 +48,10 @@ export class ItemOnGroundManager {
             item.process();
             if (item.isPendingRemoval()) {
                 if (item.respawns()) {
-                    TaskManager.submit(new GroundItemRespawnTask(item, item.getRespawnTimer()));
+                    // "ground-item:respawn" { item, ticks }: content may change the wait (a league's faster respawns).
+                    const respawn = { item, ticks: item.getRespawnTimer() };
+                    PluginManager.emitCustomEvent("ground-item:respawn", respawn);
+                    TaskManager.submit(new GroundItemRespawnTask(item, respawn.ticks));
                 }
                 const index = World.getItems().indexOf(item);
                 World.getItems().splice(index, 1);

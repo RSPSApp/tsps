@@ -16,6 +16,9 @@ const { DonatorRights } = require("../../src/main/typescript/elvarg/game/model/r
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
+const { MOVED_ON, RecoveryHolds, describeSave, hashOf, refusedSaves, withChanges, writeRefused } = require("./RecoveryFile");
+const { markInUse } = require("./SavesInUse");
+const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
 /** Consecutive startup failures before flushing reports an unavailable writer. */
 const MAX_WRITER_FAILURES = 3;
@@ -62,22 +65,27 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     );
     // This connection only reads once the writer starts (SaveWorker.SqlitePlayerPersistence.js owns the writes).
     this.history = new SqliteSaveHistory(this.database);
-    this.markInUse();
-    /** Restores waiting for an online player's next save: username -> { json, recorded }. */
-    this.pendingRestores = new Map();
+    markInUse(SqlitePlayerPersistence.DATABASE_PATH);
     if (SqlitePlayerPersistence.IMPORT_LEGACY_JSON) {
       this.importLegacySaves();
     } else {
       console.debug("[persistence] legacy JSON import is disabled");
     }
-    /** Saves sent to the writer and not yet committed: username -> { seq, json }. Loads read these first. */
+    /** Saves sent to the writer and not yet committed: username -> { seq, since, json, writes, offline, joined }. `since`: the message this state was first sent in. Loads read these first. */
     this.unwritten = new Map();
+    /**
+     * The newest state of a character that wasn't stored, though it could be (the disk failed it, or a partner's save was
+     * refused): username -> { since, json, writes, joined }. Loads read it; a shutdown sends it again. `joined`: the
+     * players it was to be stored together with (see withJoined).
+     */
+    this.unstored = new Map();
     /** Keys whose delete the writer hasn't committed: key -> seq. load/exists treat them as absent. */
     this.deleted = new Map();
     /** Messages the writer hasn't answered, by seq, to resend if it dies. */
     this.inFlight = new Map();
+    /** username -> the error of the newest failed save, with its `seq`, and for a refused one the `unsaved` state (RecoveryFile). */
     this.failedWrites = new Map();
-    /** Callers waiting for one message's answer: seq -> { resolve, reject } (see waitForWrite). */
+    /** Callers waiting for one message's answer: seq -> [{ resolve, reject, username }] (see waitForWrite). */
     this.writeWaiters = new Map();
     this.idleWaiters = [];
     this.sequence = 0;
@@ -109,80 +117,173 @@ class SqlitePlayerPersistence extends PlayerPersistence {
         console.error("[persistence]", error);
         this.writerError = error;
         for (const resolve of this.idleWaiters.splice(0)) resolve();
-        for (const waiter of this.writeWaiters.values()) waiter.reject(error);
+        for (const waiter of [...this.writeWaiters.values()].flat()) waiter.reject(error);
         this.writeWaiters.clear();
         return;
       }
       console.error(`[persistence] SQLite save writer exited (${code}); restarting it with ${this.inFlight.size} unwritten save(s)`);
       this.startWriter();
-      for (const message of this.inFlight.values()) this.writer.postMessage(message);
+      this.resend();
     });
     if (this.inFlight.size === 0) writer.unref();
   }
 
+  /** After one that gave up: a new writer, with everything unanswered sent again. */
+  restartWriter() {
+    this.writerFailures = 0;
+    this.writerError = null;
+    this.startWriter();
+    this.resend();
+  }
+
+  /** Everything unanswered, some of it stored already perhaps: in one go, or an older save could stand until the newer one follows. */
+  resend() {
+    if (this.inFlight.size > 0) this.writer.postMessage({ resent: [...this.inFlight.values()] });
+  }
+
   /** Sends one player's writes to the writer; a row write is what load() returns until it's committed. */
   enqueue(username, writes) {
+    return this.enqueueTogether([{ username, writes }]);
+  }
+
+  /**
+   * Players whose joined write (a trade) isn't known to be stored stay joined until one is, whether the disk failed it or
+   * it is still on its way: a save of one takes the others' newest state along, or only one side of the trade could be stored.
+   */
+  withJoined(players) {
+    const all = new Map(players.map((player) => [player.username, player]));
+    for (const username of all.keys()) {
+      for (const other of [this.unwritten, this.unstored].flatMap((saves) => [...(saves.get(username)?.joined ?? [])])) {
+        const newest = this.unwritten.get(other) ?? this.unstored.get(other);
+        if (all.has(other) || !newest || this.deleted.has(other)) continue;
+        all.set(other, { username: other, writes: newest.writes, since: newest.since, offline: newest.offline });
+      }
+    }
+    return [...all.values()];
+  }
+
+  /** Several players' writes as one message: the writer commits all of them or none. */
+  enqueueTogether(players) {
+    return this.send(this.withJoined(players));
+  }
+
+  send(players) {
+    const joined = players.length > 1 ? players.map((player) => player.username) : [];
     const seq = ++this.sequence;
-    const message = { seq, username, savedAt: new Date().toISOString(), writes };
-    const row = writes.find((write) => write.kind === "row");
-    if (row) {
-      this.unwritten.set(username, { seq, json: row.json });
-      this.deleted.delete(username);
+    const message = { seq, savedAt: new Date().toISOString(), players };
+    for (const { username, writes, offline, since = seq } of players) {
+      const row = writes.find((write) => write.kind === "row");
+      if (row) {
+        this.unwritten.set(username, { seq, since, json: row.json, writes, offline, joined });
+        this.deleted.delete(username);
+      }
     }
     this.inFlight.set(seq, message);
-    if (!this.writer) {
-      this.writerFailures = 0;
-      this.writerError = null;
-      this.startWriter();
-      for (const pending of this.inFlight.values()) this.writer.postMessage(pending);
-    } else {
+    if (!this.writer) this.restartWriter();
+    else {
       if (this.inFlight.size === 1) this.writer.ref();
       this.writer.postMessage(message);
     }
     return seq;
   }
 
-  /** Resolves once the writer commits message `seq`; rejects if that message (only) failed. */
-  waitForWrite(seq) {
+  /**
+   * Resolves once the writer commits message `seq`; rejects if that message (only) failed. With `username`, one refused
+   * for another player's save isn't the end: it waits for the message that has theirs again.
+   */
+  waitForWrite(seq, username) {
     if (!this.inFlight.has(seq)) return Promise.resolve();
     if (this.writerError) return Promise.reject(this.writerError);
-    return new Promise((resolve, reject) => this.writeWaiters.set(seq, { resolve, reject }));
+    return new Promise((resolve, reject) => {
+      const waiters = this.writeWaiters.get(seq) ?? [];
+      this.writeWaiters.set(seq, [...waiters, { resolve, reject, username }]);
+    });
   }
 
-  onWritten({ seq, username, ok, error }) {
+  async writeDone(username, profile = MAIN_PROFILE) {
+    const key = this.saveKey(username, profile);
+    const waiting = this.unwritten.get(key);
+    if (waiting) return this.waitForWrite(waiting.seq, key);
+    if (this.failedWrites.has(key)) throw this.failedWrites.get(key);
+  }
+
+  onWritten({ seq, ok, error, refused }) {
+    const players = this.inFlight.get(seq)?.players ?? [];
     this.inFlight.delete(seq);
-    const waiter = this.writeWaiters.get(seq);
+    const waiters = this.writeWaiters.get(seq) ?? [];
     this.writeWaiters.delete(seq);
-    if (this.unwritten.get(username)?.seq === seq) this.unwritten.delete(username);
-    if (this.deleted.get(username) === seq) this.deleted.delete(username);
-    if (ok) {
-      this.failedWrites.delete(username);
-    } else {
-      // Nothing of this save was written: the player's previous save stays.
-      console.error(`[persistence] Failed to save ${username}: ${error}`);
-      this.failedWrites.set(username, new Error(error));
+    // Nothing of a failed message was written: each player's previous save stays.
+    if (!ok) console.error(`[persistence] Failed to save ${(refused ?? players.map((player) => player.username)).join(" and ")}: ${error}`);
+    const spared = this.sparedOf(players, refused);
+    const again = players.filter(({ username }) => spared.has(username) && this.unwritten.get(username)?.seq === seq);
+    for (const { username, writes, offline, since = seq } of players) {
+      if (this.unwritten.get(username)?.seq === seq) this.unwritten.delete(username);
+      if (this.deleted.get(username) === seq) this.deleted.delete(username);
+      const row = writes.find((write) => write.kind === "row");
+      if (!(this.unstored.get(username)?.since > since)) {
+        if (ok) this.unstored.delete(username);
+        else if (row && (!refused || spared.has(username)) && !offline) {
+          const joined = new Set([...(this.unstored.get(username)?.joined ?? []), ...players.map((player) => player.username)]);
+          this.unstored.set(username, { since, json: row.json, writes, joined });
+        }
+      }
+      const failed = this.failedWrites.get(username);
+      // Neither an older answer nor an offline update settles what the player has unsaved. A failed update is its caller's.
+      // One sent along with another's save wasn't refused itself.
+      if (spared.has(username) || failed?.seq > since || (offline && (!ok || failed?.unsaved)) || (refused && since !== seq)) continue;
+      if (ok) this.failedWrites.delete(username);
+      else {
+        // An offline update sent meanwhile was made to the stored save, not to this state: the file doesn't follow on from it.
+        const base = this.unwritten.get(username)?.offline ? MOVED_ON : undefined;
+        this.failedWrites.set(username, Object.assign(new Error(error), { seq: since, unsaved: row && refused ? { key: username, json: row.json, base } : undefined }));
+      }
     }
-    if (ok) waiter?.resolve();
-    else waiter?.reject(new Error(error));
+    if (again.length > 0) this.enqueueTogether(again.map((player) => ({ since: seq, ...player })));
+    for (const waiter of waiters) {
+      const next = spared.has(waiter.username) ? this.unwritten.get(waiter.username)?.seq : undefined;
+      if (ok) waiter.resolve();
+      else if (next !== undefined) this.waitForWrite(next, waiter.username).then(waiter.resolve, waiter.reject);
+      else waiter.reject(new Error(error));
+    }
     if (this.inFlight.size === 0) {
       this.writer?.unref();
       for (const resolve of this.idleWaiters.splice(0)) resolve();
     }
   }
 
-  /** Waits until the writer has committed everything sent so far (shutdown awaits this). */
-  async flush() {
-    await super.flush();
+  /**
+   * The players of a refused message whose own save could be stored: theirs is sent again, with the others' last state
+   * that could be (`unstored`), so a trade between them stays whole. Not when their save was made in one go with a
+   * refused one: that trade can't be stored on both sides, and on one side alone its items would be there twice or not at all.
+   */
+  sparedOf(players, refused = []) {
+    const together = players.filter((player) => player.since === undefined);
+    const split = together.some((player) => refused.includes(player.username));
+    return new Set(players.filter((player) => refused.length > 0 && !refused.includes(player.username) && !(split && together.includes(player)))
+      .map((player) => player.username));
+  }
+
+  /** Waits until the writer has committed everything sent so far (shutdown awaits this), or with `player` their newest save. */
+  async flush(player) {
+    await super.flush(player);
+    if (player) return this.writeDone(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
     if (this.writerError) throw this.writerError;
     if (this.inFlight.size > 0) await new Promise((resolve) => this.idleWaiters.push(resolve));
     if (this.writerError) throw this.writerError;
     if (this.failedWrites.size > 0) throw this.failedWrites.values().next().value;
   }
 
-  /** The player's newest save JSON: one waiting for the writer, else the stored one. */
+  /** Sends the saves that weren't stored again, joined ones together. */
+  retryUnstored() {
+    for (const [username, { since, writes }] of [...this.unstored]) {
+      if (!this.unwritten.has(username)) this.enqueueTogether([{ username, writes, since }]);
+    }
+  }
+
+  /** The player's newest save JSON: one waiting for the writer, else one that wasn't stored, else the stored one. */
   currentJson(username) {
     if (this.deleted.has(username)) return undefined;
-    return this.unwritten.get(username)?.json ?? this.findSave.get(username)?.saveJson;
+    return (this.unwritten.get(username) ?? this.unstored.get(username))?.json ?? this.findSave.get(username)?.saveJson;
   }
 
   /** The row key: the normalised name, prefixed for any profile but the main one (`league:bob`). */
@@ -191,8 +292,6 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   }
 
   load(username, profile = MAIN_PROFILE) {
-    // Logging back in after a rollback: the restored save is in place.
-    this.pendingRestores.delete(this.saveKey(username, profile));
     const json = this.currentJson(this.saveKey(username, profile));
     if (typeof json !== "string") {
       return null;
@@ -202,51 +301,120 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   }
 
   /**
-   * Writes the player's save and, for a real player, a copy in the save history. A player with a
-   * restore waiting (rolled back while online) gets the restored save instead, until they log
-   * back in; their own state goes in the history first as "pre-rollback". Only the JSON is made
+   * Writes the player's save and, for a real player, a copy in the save history. Only the JSON is made
    * here, on the tick: the writer thread validates and stores it.
    */
   save(player, reason = "save") {
-    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
-      return;
-    }
+    this.saveTogether([player], reason);
+  }
 
-    const username = this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
-    const save = PlayerSave.fromPlayer(player);
-    const serialized = JSON.stringify(save, this.replacer.bind(this));
-    const pending = this.pendingRestores.get(username);
-    if (pending) {
-      const writes = pending.recorded ? [] : [{ kind: "history", json: serialized, reason: PRE_ROLLBACK_REASON }];
-      pending.recorded = true;
-      this.enqueue(username, [...writes, { kind: "row", json: pending.json }, { kind: "history", json: pending.json, reason: ROLLBACK_REASON }]);
-      return;
+  /** Every save is made before any is sent, and they go as one message: all of them are stored or none. */
+  saveTogether(players, reason = "save") {
+    this.saveJoinedFirst(players);
+    const saves = players
+      .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
+      .map((player) => {
+        try {
+          return this.writesOf(player, reason);
+        } catch (error) {
+          this.noteRefused(player, error);
+          throw error;
+        }
+      });
+    if (saves.length === 1) this.enqueue(saves[0].username, saves[0].writes);
+    else if (saves.length > 1) this.enqueueTogether(saves);
+  }
+
+  /** A save that couldn't even be made: what the player has unsaved is kept for a shutdown, as for one the writer refuses. */
+  noteRefused(player, error) {
+    const key = this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
+    let unsaved;
+    try {
+      unsaved = { key, ...describeSave(PlayerSave.fromPlayer(player), this.replacer.bind(this)) };
+    } catch {
+      // Nothing to write to a file: a shutdown is cancelled instead.
     }
+    this.failedWrites.set(key, Object.assign(new Error(error?.message ?? String(error)), { seq: ++this.sequence, unsaved }));
+  }
+
+  async refusedAtShutdown() {
+    this.settleRequests();
+    if (this.writerError) this.restartWriter();
+    // A character's own failed save is settled below; anything else ends it here.
+    const flush = () => this.flush().catch((error) => { if (![...this.failedWrites.values()].includes(error)) throw error; });
+    await flush();
+    if (this.unstored.size > 0) {
+      this.retryUnstored();
+      await flush();
+    }
+    return refusedSaves(this.failedWrites);
+  }
+
+  writeRecoveryFiles(refused) {
+    return writeRefused(SqlitePlayerPersistence.recoveryDirectory(), refused, {
+      backend: "sqlite", skillCount: SkillManager.AMOUNT_OF_SKILLS, storedText: (key) => this.findSave.get(key)?.saveJson,
+    });
+  }
+
+  opened() {
+    this.recoveryHolds = new RecoveryHolds(SqlitePlayerPersistence.recoveryDirectory(), "sqlite");
+  }
+
+  heldFromLogin(username, profile = MAIN_PROFILE, { log = false } = {}) {
+    const key = this.saveKey(username, profile);
+    const held = (this.recoveryHolds?.of(key).length ?? 0) > 0;
+    if (held && log) this.recoveryHolds.logRefused(key);
+    return held;
+  }
+
+  heldPassword(username, profile) {
+    return this.recoveryHolds?.passwordOf(this.saveKey(username, profile)) ?? null;
+  }
+
+  savedText(username, profile) {
+    return this.currentJson(this.saveKey(username, profile)) ?? null;
+  }
+
+  followHeld(username, profile, update, { before, after, stored }) {
+    const plain = (save) => JSON.parse(JSON.stringify(save, this.replacer.bind(this)));
+    const change = (raw) => {
+      const save = this.hydratePlayerSave(JSON.parse(JSON.stringify(raw), this.reviver.bind(this)));
+      const was = plain(save);
+      update(save);
+      return withChanges(raw, was, plain(save));
+    };
+    return this.recoveryHolds.follow(this.saveKey(username, profile), { stored, before, after, change });
+  }
+
+  static recoveryDirectory() {
+    return path.join(path.dirname(SqlitePlayerPersistence.DATABASE_PATH), "recovery");
+  }
+
+  writesOf(player, reason) {
+    const username = this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
+    const serialized = this.serialize(player);
     const keepHistory = player.isPlayerBot?.() !== true;
-    this.enqueue(username, [{ kind: "row", json: serialized }, ...(keepHistory ? [{ kind: "history", json: serialized, reason }] : [])]);
+    return { username, writes: [{ kind: "row", json: serialized }, ...(keepHistory ? [{ kind: "history", json: serialized, reason }] : [])] };
+  }
+
+  serialize(player) {
+    return JSON.stringify(PlayerSave.fromPlayer(player), this.replacer.bind(this));
+  }
+
+  /** The writer thread's check, made here on the tick. */
+  checkSave(player) {
+    validateSerializedSave(this.serialize(player), player.getUsername(), SkillManager.AMOUNT_OF_SKILLS);
   }
 
   saveOffline(username, save, reason, profile = MAIN_PROFILE) {
     const serialized = JSON.stringify(save, this.replacer.bind(this));
-    this.enqueue(this.saveKey(username, profile), [
-      { kind: "row", json: serialized }, { kind: "history", json: serialized, reason },
-    ]);
-  }
-
-  /**
-   * Writes `<database>.pid` while this server has the database open, so the rollback script
-   * (scripts/rollback-saves.mjs) can refuse to run under it.
-   */
-  markInUse() {
-    const pidFile = `${SqlitePlayerPersistence.DATABASE_PATH}.pid`;
-    fs.writeFileSync(pidFile, String(process.pid));
-    process.once("exit", () => {
-      try {
-        if (fs.readFileSync(pidFile, "utf8") === String(process.pid)) fs.unlinkSync(pidFile);
-      } catch {
-        // Already gone.
-      }
-    });
+    const key = this.saveKey(username, profile);
+    // The unsaved state follows on from the save as it is before this update.
+    const unsaved = this.failedWrites.get(key)?.unsaved;
+    if (unsaved && unsaved.base === undefined) unsaved.base = hashOf(this.currentJson(key) ?? "");
+    this.enqueueTogether([{
+      username: key, offline: true, writes: [{ kind: "row", json: serialized }, { kind: "history", json: serialized, reason }],
+    }]);
   }
 
   supportsHistory() {
@@ -258,16 +426,12 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     return this.deleted.has(key) ? [] : this.history.list(key, limit);
   }
 
-  /** See PlayerPersistence.restoreSnapshot. An offline player's current save goes in the history first. */
-  restoreSnapshot(username, id, { online = false } = {}, profile = MAIN_PROFILE) {
+  /** See PlayerPersistence.restoreSnapshot. The current save goes in the history first. */
+  restoreSnapshot(username, id, profile = MAIN_PROFILE) {
     const name = this.saveKey(username, profile);
     if (this.deleted.has(name)) return null;
     const copy = this.history.get(name, id);
     if (!copy) return null;
-    if (online) {
-      this.pendingRestores.set(name, { json: copy.json, recorded: false });
-      return { snapshot: copy.snapshot, pending: true };
-    }
     const current = this.currentJson(name);
     this.enqueue(name, [
       ...(typeof current === "string" ? [{ kind: "history", json: current, reason: PRE_ROLLBACK_REASON }] : []),
@@ -276,7 +440,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     ]);
     // A login pending for the name reads the rolled-back save as it enters (PlayerPersistence.writtenOfflineSince).
     this.noteOfflineWrite(username);
-    return { snapshot: copy.snapshot, pending: false };
+    return copy.snapshot;
   }
 
   /**
@@ -288,7 +452,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     const found = new Map();
     const rows = this.database.prepare("SELECT username AS key, json_extract(save_json, '$.displayName') AS name FROM player_saves WHERE json_extract(save_json, ?) = ?").all(attribute, value);
     for (const row of rows) found.set(row.key, row.name || row.key);
-    for (const [key2, { json }] of this.unwritten) {
+    for (const [key2, { json }] of [...this.unstored, ...this.unwritten]) {
       try {
         const save = JSON.parse(json);
         if (save?.attributes?.[key] === value) found.set(key2, save.displayName || key2);
@@ -304,7 +468,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   exists(username, profile = MAIN_PROFILE) {
     const name = this.saveKey(username, profile);
     if (this.deleted.has(name)) return false;
-    return this.unwritten.has(name) || this.findSave.get(name) !== undefined;
+    return this.currentJson(name) !== undefined;
   }
 
   /**
@@ -314,14 +478,18 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   async delete(username, profile = MAIN_PROFILE) {
     const key = this.saveKey(username, profile);
     const current = this.currentJson(key);
-    this.pendingRestores.delete(key);
-    if (typeof current !== "string") return;
+    if (typeof current !== "string") {
+      this.recoveryHolds?.dismissAll(key);
+      return;
+    }
     this.unwritten.delete(key);
     const historyKey = `deleted:${Date.now()}:${key}`;
-    const seq = this.enqueue(key, [{ kind: "history", json: current, reason: "character-delete" }, { kind: "delete", historyKey }]);
+    // On its own (`send`): a partner's save can't hold it up.
+    const seq = this.send([{ username: key, writes: [{ kind: "history", json: current, reason: "character-delete" }, { kind: "delete", historyKey }] }]);
     this.deleted.set(key, seq);
     // Only this delete's own write decides the result: another player's failed save doesn't.
     await this.waitForWrite(seq);
+    this.recoveryHolds?.dismissAll(key);
   }
 
   normalizeUsername(username) {

@@ -166,6 +166,14 @@ class Room {
     return false;
   }
 
+  /**
+   * Whether what a raider's ring of recoil, Vengeance or another reflection returns to one of the room's NPCs does
+   * nothing just now: it still goes off, and lands as a 0.
+   */
+  blocksRebounds() {
+    return false;
+  }
+
   /** The room's raiders: players standing in it. */
   raiders() {
     return [...this.raid.players].filter((player) => this.raid.roomAt(player.getLocation()) === this);

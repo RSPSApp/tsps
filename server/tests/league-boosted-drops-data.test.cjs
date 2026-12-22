@@ -125,3 +125,8 @@ test("Trailblazer 2020 boosts only the sources its nine Areas/<region>/Notable d
   assert.ok(boosted(4, "Vorkath", "Draconic visage") && boosted(5, "Obor", "Hill giant club"), "the later leagues keep theirs");
   assert.ok(BoostedDrops.patternsFor(1001, "Nex").length > 0, "Grid Master's rows keep applying");
 });
+
+test("the Corporeal Beast's holy elixir is boosted from Trailblazer Reloaded on (21 November 2023 changes), not in Trailblazer 2020", () => {
+  const boosted = (league) => BoostedDrops.patternsFor(league, "Corporeal Beast").some((p) => p.test("Holy elixir"));
+  assert.deepEqual([2, 4, 5, 6].map(boosted), [false, true, true, true]);
+});

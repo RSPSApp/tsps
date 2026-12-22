@@ -60,7 +60,7 @@ module.exports = function registerPandemoniumQuest(api) {
     TeleportHandler,
     TeleportType,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
   const { Sailing, BoatManager } = api.core;
@@ -1287,11 +1287,14 @@ module.exports = function registerPandemoniumQuest(api) {
     return null;
   }
 
+  /** No requirements, but a league has no Sailing: Will and Anne turn the player away and their ship stays shut. */
+  const closed = (player) => questClosed(api, player, "pandemonium");
+
   /** Answers the wiki prose conditions, scoped by the page's own step ids. */
   function answerCondition({ player, stepId }) {
     switch (stepId) {
       case CANNOT_START_CONDITION_ID:
-        return false; // no requirements
+        return closed(player);
       case INTERVIEW_NO_SPACE_CONDITION_ID:
       case BACK_NO_SPACE_CONDITION_ID:
       case CUP_RECOVERY_NO_SPACE_CONDITION_ID:
@@ -1380,7 +1383,7 @@ module.exports = function registerPandemoniumQuest(api) {
   // ==========================================================================
 
   function handleStartHook({ player, hook }) {
-    if (hook !== START_HOOK) return;
+    if (hook !== START_HOOK || closed(player)) return;
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
@@ -1472,6 +1475,10 @@ module.exports = function registerPandemoniumQuest(api) {
 
   /** rsprox 242, 1002482: the fade out (3171), aboard (3172), the fade in (3173), then Will speaks (3174). */
   function boardShip(player) {
+    if (closed(player)) {
+      player.sendMessage("Sailing is disabled in this League.");
+      return;
+    }
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
     travelFade(player, true);
     Scenes.later(player, 1, () => {

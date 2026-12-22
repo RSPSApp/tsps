@@ -83,8 +83,12 @@ export class PlayerSave {
     private static readonly placeBoundKeys = new Set<string>();
     /** How far from where it was saved such a mark still holds: about the length of a room. */
     private static readonly PLACE_RANGE = 32;
+    /** The plugin that registered each attribute, for the log. */
+    private static readonly attributeOwners = new Map<string, string>();
+    /** The attributes already logged as not wholly storable, per player: every save would repeat it. */
+    private static readonly reportedAttributes = new WeakMap<Player, Set<string>>();
 
-    public static persistAttribute(key: string, defaultValue?: unknown, options: { boundToPlace?: boolean } = {}): void {
+    public static persistAttribute(key: string, defaultValue?: unknown, options: { boundToPlace?: boolean } = {}, owner?: string): void {
         if (typeof key !== "string" || !key.trim() || key !== key.trim()) {
             throw new Error("Persistent attribute keys must be non-empty strings without surrounding whitespace");
         }
@@ -93,6 +97,7 @@ export class PlayerSave {
             PlayerSave.attributeDefaults.set(key, JSON.stringify(PlayerSave.cloneAttribute(key, defaultValue)));
         }
         if (options.boundToPlace) PlayerSave.placeBoundKeys.add(key);
+        if (owner) PlayerSave.attributeOwners.set(key, owner);
     }
 
     /** Saved attributes nothing on this world registers, as the player's save held them: fromPlayer writes them back. */
@@ -126,7 +131,8 @@ export class PlayerSave {
             Object.entries(PlayerSave.unusedAttributes.get(player) ?? {})
                 .map(([key, value]): [string, unknown] => [PlayerSave.migrateAttributeKey(key), value])
                 .filter(([key]) => !PlayerSave.persistentAttributeKeys.has(key) || !player.hasAttribute(key))
-                .map(([key, value]) => [key, PlayerSave.cloneAttribute(key, value)])
+                .map(([key, value]): [string, unknown] => [key, PlayerSave.storableAttribute(player, key, value)])
+                .filter(([, value]) => value !== undefined)
         );
     }
 
@@ -157,6 +163,49 @@ export class PlayerSave {
                     || Object.getPrototypeOf(entry) === null))) return entry;
             throw new Error(`Persistent attribute ${key} must contain only JSON-compatible values`);
         }));
+    }
+
+    /**
+     * A copy of an attribute for the save. A part JSON can't hold never stops the player's save: it is left out (null in
+     * a list, and for a number that isn't finite), the rest of the attribute is saved as it is now, and the log names it.
+     * An older copy of the attribute is not used instead: it could disagree with the inventory saved beside it. Undefined
+     * in an object is left out as JSON always does, unlogged. The result is undefined when nothing of the value can be saved.
+     */
+    private static storableAttribute(player: Player, key: string, value: unknown): unknown {
+        const unstorable: string[] = [];
+        const parents: unknown[] = [];
+        try {
+            const json = JSON.stringify(value, function (this: unknown, name, entry) {
+                while (parents.length > 0 && parents[parents.length - 1] !== this) parents.pop();
+                if (entry === null || typeof entry === "string" || typeof entry === "boolean"
+                    || (typeof entry === "number" && Number.isFinite(entry))) return entry;
+                if (entry === undefined && !Array.isArray(this)) return undefined;
+                if (typeof entry === "object" && !parents.includes(entry)
+                    && (Array.isArray(entry) || Object.getPrototypeOf(entry) === Object.prototype || Object.getPrototypeOf(entry) === null)) {
+                    parents.push(entry);
+                    return entry;
+                }
+                const kind = typeof entry === "number" ? String(entry)
+                    : typeof entry !== "object" ? typeof entry
+                    : parents.includes(entry) ? "a value inside itself" : entry.constructor?.name ?? "object";
+                unstorable.push(name === "" && parents.length === 0 ? kind : `${kind} at "${name}"`);
+                return typeof entry === "number" && parents.length > 0 ? null : undefined;
+            });
+            return json === undefined ? undefined : JSON.parse(json);
+        } catch (error) {
+            unstorable.push(error instanceof Error ? error.message : String(error));
+            return undefined;
+        } finally {
+            if (unstorable.length > 0) PlayerSave.reportUnstorable(player, key, unstorable);
+        }
+    }
+
+    private static reportUnstorable(player: Player, key: string, parts: string[]): void {
+        const reported = PlayerSave.reportedAttributes.get(player) ?? new Set<string>();
+        if (reported.has(key)) return;
+        PlayerSave.reportedAttributes.set(player, reported.add(key));
+        console.error(`[persistence] Attribute "${key}" (${PlayerSave.attributeOwners.get(key) ?? "core"}) of ${player.getUsername()} `
+            + `holds what a save can't: ${[...new Set(parts)].slice(0, 5).join(", ")}. The rest of the player is saved.`);
     }
 
     private static readonly MAX_FRIENDS = 200;
@@ -908,8 +957,8 @@ export class PlayerSave {
             ...Object.fromEntries(
                 [...PlayerSave.persistentAttributeKeys]
                     .filter((key) => player.getAttribute(key) !== undefined)
-                    .map((key) => [key, PlayerSave.cloneAttribute(key, player.getAttribute(key))])
-                    .filter(([key, value]) => JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key as string))
+                    .map((key): [string, unknown] => [key, PlayerSave.storableAttribute(player, key, player.getAttribute(key))])
+                    .filter(([key, value]) => value !== undefined && JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key))
             ),
         };
 
@@ -956,8 +1005,8 @@ export class PlayerSave {
         PluginManager.emitCustomEvent("persistence:snapshot", { player, save: playerSave });
         if (unfitted.length > 0 && playerSave.inventory === carried) {
             const waiting = playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE];
-            playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE] = PlayerSave.cloneAttribute(
-                PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []), ...unfitted]);
+            playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE] = PlayerSave.storableAttribute(
+                player, PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []), ...unfitted]);
         }
 
         // One bound to a place is saved with where the save leaves the player; an unused one keeps the place it had.

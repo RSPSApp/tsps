@@ -31,6 +31,7 @@ const CURTAIN_WALL_DECO = {
   TORN_CURTAINS: Ids.loc("poh_wall_deco_1"),
   CURTAINS: Ids.loc("poh_wall_deco_2"),
   OPULENT_CURTAINS: Ids.loc("poh_wall_deco_3"),
+  LEAGUE_CURTAINS: Ids.loc("poh_wall_deco_league05"),
 };
 const allocatedHouses = new Array(HOUSE_ALLOCATION_COUNT).fill(false);
 function allocateHouse() {
@@ -368,7 +369,7 @@ class PlayerHouseInstance extends PrivateArea {
   /** Where the house already has a room that it may only have one of (the menageries count as one). */
   getOnlyCopy(room) {
     const keys = room.key === "MENAGERIE_INDOORS" || room.key === "MENAGERIE_OUTDOORS" ? ["MENAGERIE_INDOORS", "MENAGERIE_OUTDOORS"]
-      : room.key === "COSTUME_ROOM" || room.key === "PORTAL_NEXUS" ? [room.key] : [];
+      : ["COSTUME_ROOM", "PORTAL_NEXUS", "LEAGUE_HALL"].includes(room.key) ? [room.key] : [];
     return keys.length ? this.findRoom(position => keys.includes(this.getRoom(position).roomKey)) : null;
   }
 

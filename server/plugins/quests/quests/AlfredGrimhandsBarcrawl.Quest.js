@@ -64,8 +64,11 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    * varp 77 barcrawl, as live sends it (rsprox capture AlfredGrimhandsBarcrawl, rev 243): 0 before the crawl, then bit 0
    * (started), one bit per signed bar from bit 3 in the card's (alphabetical) order, and bit 2 once the card is read
    * with all ten signed; 2 when the card is handed in. The guard's multinpc (5227) is 7285 for every value but 2.
+   * Completing Scorpion Catcher sends it back to 0 (rsprox 3f36c1561aa94790844c8031213e9995 tick 1352 and
+   * 5fbe0e5802594c26bc370ccee2875537 tick 1278); the crawl itself stays done (varbit 13714 is not touched).
    */
   const VARP_BARCRAWL = 77;
+  const SCORPION_CATCHER = "scorpion_catcher";
   const VARP_STARTED = 1;
   const VARP_TOO_DRUNK = 1 << 2;
   const VARP_FIRST_BAR = 3;
@@ -397,9 +400,15 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     return BARS.filter((bar) => isSigned(player, bar)).length;
   }
 
+  function scorpionCatcherComplete(player) {
+    const request = { player, key: SCORPION_CATCHER, complete: false };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+
   /** varp 77's value for the player's state (VARP_BARCRAWL). */
   function varpValue(player, stage) {
-    if (stage >= 2) return 2;
+    if (stage >= 2) return scorpionCatcherComplete(player) ? 0 : 2;
     if (stage < 1) return 0;
     const drunk = player.getAttribute(TOO_DRUNK_ATTRIBUTE) === true ? VARP_TOO_DRUNK : 0;
     return VARP_STARTED | drunk | ((barMask(player) & ALL_BARS_MASK) << VARP_FIRST_BAR);
@@ -671,6 +680,12 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   function setAutoSmash(player, on) {
     player.setAttribute(AUTO_SMASH_ATTRIBUTE, on === true);
     player.getPacketSender().sendVarbit(VARBIT_AUTO_SMASH, on === true ? 1 : 0);
+  }
+
+  /** `vials:auto-smash` { player, on?, enabled }: content reads the toggle, or sets it with `on` (Trailblazer Reloaded's Sage). */
+  function autoSmashRequest(request) {
+    if (request.on !== undefined) setAutoSmash(request.player, request.on);
+    request.enabled = request.player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true;
   }
 
   /**
@@ -1175,7 +1190,11 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.onCustomEvent("door:toggle", handleGateToggle);
   api.onPlayerLogin(syncVars);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
+  api.onCustomEvent("quest:stage-changed", ({ player, key }) => {
+    if (key === SCORPION_CATCHER) sendVar(player, quest.getStage(player));
+  });
   api.onCustomEvent("settings:setting-clicked", autoSmashSettingClicked);
+  api.onCustomEvent("vials:auto-smash", autoSmashRequest);
   api.onCustomEvent("player:widget-action", dropButton);
   api.onCustomEvent("player:inventory-move", dropButton);
   api.onCustomEvent("player:varp-transmit", dropSetting);

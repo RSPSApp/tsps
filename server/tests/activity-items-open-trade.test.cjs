@@ -323,14 +323,17 @@ for (const [place, at] of [["outside", OUTSIDE], ["in the Wilderness", WILDERNES
     assert.equal(gone(a), false);
   });
 
-  test(`a lost connection during a death ${place}: they are still there, and so is what does not fit`, (t) => {
+  test(`a lost connection on the tick of the killing blow ${place}: the death counts what does not fit`, (t) => {
     const [a] = traders(t);
-    a.player.isFinishingDeath = () => true;
+    a.player.setHitpoints(0);
     lose(a);
-    assert.deepEqual([lying(a, OWN), waiting(a, OWN)], [1, 0]);
+    assert.deepEqual([lying(a, OWN), waiting(a, OWN)], [0, 1]);
     h.core.World.process();
     assert.equal(gone(a), false);
-    delete a.player.isFinishingDeath;
+    for (let i = 0; i < 20 && !gone(a); i++) h.core.World.process();
+    assert.equal(gone(a), true);
+    const grave = (a.player.getAttribute("gravestones:grave")?.items ?? []).filter((item) => item?.id === OWN);
+    assert.deepEqual([all(a, OWN) + grave.length, waiting(a, OWN)], [1, 0], "once, where the death put it");
   });
 }
 

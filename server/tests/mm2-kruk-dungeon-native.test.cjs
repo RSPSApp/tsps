@@ -483,3 +483,143 @@ test("a player who lost the paw can enter again without Kruk and take another", 
   await click(f, 28675, 2535, 9213, "Take-remains", 20);
   assert.equal(f.player.getInventory().getAmount(19523), 1);
 });
+
+const ownNpcs = (f, id) => [...h.core.World.getNpcs()].filter(n => n?.getId() === id && n.isRegistered()
+  && n.getOwner()?.getUsername() === f.player.getUsername());
+
+async function enterArena(f) {
+  await click(f, 28684, 2531, 9227, "Enter", 3);
+  assert.deepEqual(position(f), [2531, 9224, 1]);
+  assert.equal(krukOf(f).getHitpoints(), 210);
+  for (let line = 0; line < 3; line++) await h.continueLine(f);
+  return krukOf(f);
+}
+
+/** The world's own logout, the save it makes, and a new Player of that name loaded from it. */
+function relog(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const save = PlayerSave.fromPlayer(f.player);
+  h.core.World.getRemovePlayerQueue().push(f.player);
+  ticks(3);
+  assert.equal(f.player.isRegistered(), false);
+  const back = actor(t, position(f), [], 0);
+  back.player.setUsername(f.player.getUsername());
+  save.applyToPlayer(back.player);
+  back.player.needsPlacement = false;
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+  ticks(2);
+  return back;
+}
+
+/** A blow from the player that lands on the next tick and kills. */
+function lastHit(f, npc) {
+  npc.setHitpoints(1);
+  h.core.CombatFactory.addPendingHit(new h.core.PendingHit(f.player, npc, h.core.CombatFactory.MELEE_COMBAT,
+    { delay: 1, damage: 5, rollAccuracy: false }));
+}
+
+for (const way of ["a teleport", "a death"]) {
+  test(`Enter after ${way} out of the arena starts a new fight, and leaves another player's alone`, async (t) => {
+    const f = actor(t, [2531, 9228, 1]), other = actor(t, [2531, 9228, 1]);
+    const first = await enterArena(f), theirs = await enterArena(other);
+    first.setHitpoints(50);
+    theirs.setHitpoints(60);
+    if (way === "a death") {
+      f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 1, false);
+      h.core.CombatFactory.addPendingHit(new h.core.PendingHit(first, f.player, h.core.CombatFactory.MELEE_COMBAT,
+        { delay: 1, damage: 5, rollAccuracy: false }));
+      ticks(12);
+      assert.ok(f.player.getHitpoints() > 0);
+      assert.ok(f.player.getLocation().getDistance(first.getLocation()) > 50, "the player respawned elsewhere");
+    }
+    f.player.moveTo(new h.core.Location(2531, 9228, 1));
+    ticks(2);
+    const second = await enterArena(f);
+    assert.ok(second !== first);
+    assert.equal(first.isRegistered(), false);
+    assert.equal(ownNpcs(f, 6805).length, 1);
+    assert.ok(krukOf(other) === theirs);
+    assert.equal(theirs.getHitpoints(), 60);
+  });
+}
+
+test("entering again while Kruk is dying leaves only his remains", async (t) => {
+  const f = actor(t, [2531, 9228, 1]);
+  const first = await enterArena(f);
+  f.player.moveTo(new h.core.Location(2531, 9224, 1));
+  ticks(1);
+  lastHit(f, first);
+  ticks(1);
+  await click(f, 28685, 2531, 9225, "Exit", 2);
+  await click(f, 28684, 2531, 9227, "Enter", 2);
+  assert.equal(h.stage(f), 65);
+  assert.equal(ownNpcs(f, 6805).length, 1);
+  ticks(12);
+  assert.equal(h.stage(f), 66);
+  assert.equal(ownNpcs(f, 6805).length, 0);
+  assert.equal(f.player.getInventory().getAmount(19523), 1);
+});
+
+for (const { name, stage, peaceful, fighter, at, picks } of [
+  { name: "Kob", stage: 72, peaceful: 7106, fighter: 7107, at: [2831, 10061, 2],
+    picks: ["I know about your deal with the monkeys.", "You won't be around to crush anyone when I'm done with you.", "I accept your challenge."] },
+  { name: "Keef", stage: 74, peaceful: 7104, fighter: 7105, at: [2543, 3031, 0],
+    picks: ["I know about your deal with the monkeys.", "I offer to spare your life.", "I accept your challenge."] },
+]) {
+  test(`${name} is there to fight after a logout during his challenge, and once beaten he is not`, async (t) => {
+    h.core.RegionManager.loadMapFiles(at[0], at[1]);
+    const f = actor(t, [at[0], at[1] - 1, at[2]], [], stage);
+    const other = actor(t, [at[0], at[1] - 1, at[2]], [], stage);
+    for (const each of [f, other]) {
+      const npc = h.spawn(each, peaceful, at);
+      const said = await h.converse(each, () => h.talk(each, npc), picks);
+      assert.equal(h.stage(each), stage + 1, said.join("\n"));
+      h.core.World.getNpcs().remove(npc);
+      ticks(2);
+    }
+    const [first] = ownNpcs(f, fighter), [theirs] = ownNpcs(other, fighter);
+    assert.ok(first && theirs);
+    let back = relog(t, f);
+    assert.equal(first.isRegistered(), false);
+    assert.ok(ownNpcs(other, fighter)[0] === theirs, "the other player's fight goes on");
+    assert.equal(h.stage(back), stage + 1);
+    const again = ownNpcs(back, fighter);
+    assert.equal(again.length, 1);
+    assert.ok(again[0].getOwner() === back.player);
+
+    const clickType = again[0].getCurrentDefinition(back.player).getActions().indexOf("Attack") + 1;
+    await input(back, { type: "npc_option", index: again[0].getIndex(), clickType }, 2);
+    assert.ok(back.player.getCombat().getTarget() === again[0]);
+    lastHit(back, again[0]);
+    ticks(12);
+    assert.equal(h.stage(back), stage + 2, `${name} is beaten`);
+    back = relog(t, back);
+    assert.equal(h.stage(back), stage + 2);
+    assert.equal(ownNpcs(back, fighter).length, 0);
+  });
+}
+
+for (const { name, id, count, stage, items, meet, at } of [
+  { name: "the lab's gorillas", id: 7095, count: 3, stage: 83, items: [19525], meet: 7098, at: [2207, 5450, 0] },
+  { name: "the Stronghold's gorillas", id: 7097, count: 4, stage: 140, items: [], meet: 7108, at: [2434, 3520, 0] },
+]) {
+  test(`${name} and Awowogei leave with the player who logs out, and only theirs`, async (t) => {
+    h.core.RegionManager.loadMapFiles(at[0], at[1]);
+    const players = [0, 1].map(() => actor(t, [at[0], at[1] - 1, at[2]], [], stage));
+    for (const f of players) {
+      for (const item of items) f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(item, 1));
+      h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+      const npc = h.spawn(f, meet, at);
+      await input(f, { type: "npc_option", index: npc.getIndex(), clickType: 1 }, 4);
+      h.core.World.getNpcs().remove(npc);
+      assert.equal(ownNpcs(f, id).length, count);
+      assert.equal(ownNpcs(f, 6812).length, 1);
+    }
+    const [f, other] = players;
+    h.core.World.getRemovePlayerQueue().push(f.player);
+    ticks(3);
+    assert.equal(f.player.isRegistered(), false);
+    assert.deepEqual([ownNpcs(f, id).length, ownNpcs(f, 6812).length], [0, 0]);
+    assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 1]);
+  });
+}

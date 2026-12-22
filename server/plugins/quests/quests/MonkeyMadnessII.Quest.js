@@ -676,16 +676,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
   }
 
+  /** Entering the arena always starts a new fight, however the last one ended. */
   function spawnKruk(player) {
-    const state = playerState(player);
-    if (alive(state.kruk)) return;
-    state.kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    removeKruk(player);
+    playerState(player).kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
   }
 
   /** The fight is the player's own instance (Wiki), so leaving ends it. */
   function removeKruk(player) {
     const state = playerState(player);
-    if (alive(state.kruk)) api.removeNpc(state.kruk);
+    if (state.kruk) api.removeNpc(state.kruk);
     state.kruk = null;
   }
 
@@ -1943,6 +1943,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (!hasItem(player, KRUKS_PAW_ITEM)) giveOrDrop(player, KRUKS_PAW_ITEM);
       player.sendMessage("Kruk collapses; you take his paw.");
       advance(player, STAGE_KRUK_KILLED);
+      // A player who left and entered again while he was dying has a second one waiting.
+      if (playerState(player).kruk !== npc) removeKruk(player);
       return;
     }
     if (npcId === NpcIdentifiers.KOB_2) {
@@ -2012,6 +2014,19 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     syncSideVarps(player);
     ensureAwowogei(player);
     ensureKrukRemains(player);
+    // The peaceful Kob or Keef stays hidden during his challenge, so the one who fights has to be there.
+    if (stageOf(player) === STAGE_KOB_CHALLENGE) spawnKob(player);
+    if (stageOf(player) === STAGE_KEEF_CHALLENGE) spawnKeef(player);
+  }
+
+  /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
+  function handleLogout({ player }) {
+    const state = npcs.get(player);
+    if (!state) return;
+    npcs.delete(player);
+    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, ...state.lab, ...state.stronghold]) {
+      if (npc) api.removeNpc(npc);
+    }
   }
 
   function handleQuestCompleted({ player, key }) {
@@ -2399,5 +2414,5 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(({ player }) => removeKruk(player));
+  api.onPlayerLogout(handleLogout);
 };

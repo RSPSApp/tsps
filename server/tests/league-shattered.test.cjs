@@ -727,6 +727,8 @@ test("a world running Shattered Relics spawns the Sage at Catherby", () => {
   spawned.length = 0;
   hooks.onServerStartup({});
   assert.deepEqual(spawned.filter((definition) => definition.id === 11232), [{ id: 11232, x: 2774, y: 3433, z: 0, wanderRadius: 0 }]);
+  assert.ok(spawned.some((definition) => definition.id === 11233 && definition.x === 2801 && definition.y === 3444), "the League Tutor north of the candle shop");
+  assert.deepEqual(Object.keys(hooks["npc:League Tutor"]).sort(), ["Claim-trophies", "Rewards", "Trade"]);
   spawned.length = 0;
   worldLeague = 5;
   try {

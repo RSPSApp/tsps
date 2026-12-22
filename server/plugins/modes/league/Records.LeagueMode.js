@@ -268,6 +268,7 @@ module.exports = function attach(api) {
   api.onPlayerLogout(logout);
   api.onCustomEvent("league:account-points", accountPoints);
   api.onNpcInteraction(TUTOR, { "Claim-trophies": claimTrophies });
+  api.onNpcInteraction("League Tutor", { "Claim-trophies": claimTrophies }); // Shattered Relics' (11233)
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onObjectInteraction(SCROLL, { "League-statistics": scrollStatistics, "League-rankings": scrollRankings, "League-firsts": scrollFirsts });
   api.onInterfaceActionButton(trophyItems, clickTrophy);

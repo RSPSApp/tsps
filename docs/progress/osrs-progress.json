@@ -82812,7 +82812,7 @@
                 "Beside a ring, use Zanaris and Last-destination twice each: once by clicking from several tiles away, once after standing beside it for a few ticks.",
                 "Leave AKQ, BIQ, DLQ, DIP, CLR and a house ring at least six times each, to record the creature that comes through.",
                 "Dial a locked code of each kind (quest unfinished, Varlamore not visited), dial AJQ without a light source and answer Yes, and use both one-way exit rings in Zanaris.",
-                "Use a ring with neither the staff nor the Fairy Godfather's permission, to record which refusal comes first.",
+                "Use a ring with the Fairy Godfather's permission but no staff, to record the staff's refusal.",
                 "Stand in the centre of a ring near aggressive monsters: at DIR with Goraks and at a ring with others, for example in the Haunted Woods."
               ]
             },
@@ -82960,10 +82960,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: Confirm from the ring's tile shows its flowers at once and again a tick later (live: once, at T+1), Confirm from beside the ring runs a tick late (flowers T+2, teleport T+5), the permission refusal is worded differently, and a Confirm in the same tick as a step away, or after the dials have closed, still teleports.",
                   "Recordings disagree on Zanaris and Last-destination from beside the ring: after a walk up to it everything comes a tick later (d53c688b, 198fb8ae) than for a player who stood there already (9b4349d8). On main both have the standing player's ticks. Inference: the extra tick is the delay after arriving on the tile.",
                   "No public recording found of Zanaris, Last-destination or Favourites from the ring's own tile (all of rsprox.com's named ring recordings read; rsprox.net's not).",
-                  "No public recording shows the staff refusal, a locked quest code or the order of the staff and permission checks. The quest locks' lines are our wording."
+                  "No public recording shows the staff refusal or a locked quest code. The quest locks' lines are our wording.",
+                  "On main: permission is checked before the staff. Inference: in 328523c1 (t23269-t23280) and 8c1771c6 (t6654-t6663) the player uses a butterfly net, changes no equipment and then gets the permission line, so no staff was wielded.",
+                  "On main: Confirm, and Yes at the dark cave's warning (AJQ), go nowhere if the player was moved away from the ring while the screen was open. This is our safeguard; public recordings were not searched for it."
                 ]
               },
               {

@@ -745,6 +745,30 @@ test('the White Tree shoot: her line, then on continue garden_cut_shoot and the 
   assert.equal(f.amount(6461), 1);
 });
 
+test('with several cans carried, the shoot is watered from the one used, and an empty one waters nothing', async (t) => {
+  const EMPTY = 'You need to fill the watering can first.';
+  for (const [cans, used, after, watered] of [
+    [[5335, 5340], 1, [5335, 5339], true], // can(3) first, can(8) used
+    [[5335, 5340], 0, [5334, 5340], true],
+    [[5340, 5331], 1, [5340, 5331], false], // an empty can used with a full one carried
+    [[5331], 0, [5331], false],
+  ]) for (const shootFirst of [false, true]) {
+    const f = fixture(t, [3007, 3496, 0]);
+    setStage(f, 40);
+    const inv = f.p.getInventory();
+    cans.forEach((id, slot) => inv.setItem(slot, new core.Item(id, 1)));
+    inv.setItem(5, new core.Item(6462, 1));
+    const [from, to] = shootFirst ? [5, used] : [used, 5];
+    const start = f.tick();
+    await f.send({ type: 'inventory_use_on', slot: from, itemId: inv.getItems()[from].getId(), target: { kind: 'inventory', slot: to } });
+    f.step();
+    const label = `${cans} used ${used} shootFirst ${shootFirst}`;
+    assert.deepEqual(cans.map((_, slot) => inv.getItems()[slot].getId()), after, label);
+    assert.equal(f.amount(6463), watered ? 1 : 0, label);
+    assert.equal(f.since(start).some((e) => e[1] === 'sendMessage' && e[2] === EMPTY), !watered, label);
+  }
+});
+
 test('potting and watering the shoot: a spam line each, the can a charge lighter (ticks 2454, 2457)', async (t) => {
   const f = fixture(t, [3007, 3496, 0]);
   setStage(f, 40);

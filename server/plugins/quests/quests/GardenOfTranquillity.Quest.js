@@ -1828,11 +1828,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       (usedWithItemId === WHITE_TREE_SHOOT_POTTED && WATERING_CANS.has(usedItemId));
     if (waterOnShoot) {
       event.handled = true;
-      // One charge from the can, as Farming pours it (watering_can_8 -> 7 at tick 2457).
-      const pour = { player, used: false };
+      // One charge from the can used, as Farming pours it (watering_can_8 -> 7 at tick 2457).
+      const slot = usedItemId === WHITE_TREE_SHOOT_POTTED ? event.usedWithItemSlot : event.usedItemSlot;
+      const pour = { player, slot, used: false };
       api.emitCustomEvent("farming:use-water", pour);
       if (!pour.used) {
-        player.sendMessage("You need a watering can containing water.");
+        player.sendMessage("You need to fill the watering can first.");
         return;
       }
       player.getInventory().deleteNumber(WHITE_TREE_SHOOT_POTTED, 1);

@@ -248,6 +248,8 @@
       }
     },
     "diaryBonus": 1.5,
+    "_numbers": "varbit pyre_loc by the pyre's tile, from the logs to the fire: ea2716803db74e4eaff10031ee015b01 t265-t273 and 9e40ac5d69c94d94b0438fc9987bea4f t38-t51. The other 22 pyres' numbers have no public recording.",
+    "numbers": {"3466,3294,0": 4, "3507,3276,0": 21},
     "stand": "pyre_stand",
     "standReach": 4,
     "spirit": "shade_heaven",

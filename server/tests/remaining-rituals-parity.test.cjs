@@ -485,7 +485,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
   // The funeral pyres are the minigame's (ShadesOfMortton.plugin.js): it tells the quest.
   h.emit('shades-of-mortton:pyre-logs');
   assert.equal(h.quest.getStage(h.player), 75);
-  h.emit('shades-of-mortton:cremated');
+  h.emit('shades-of-mortton:burning');
   assert.equal(h.quest.getStage(h.player), 80);
 
   h.action(N.ULSQUIRE_SHAUNCY, 'LyXCwi');

@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { encodeRunClientScript, encodeVarbit, encodeVarp } = require("../dist/net/protocol/ClientProtocol");
 const Pyres = require("../plugins/minigames/shadesofmortton/Pyres.ShadesOfMortton");
 
 let core, id;
@@ -26,9 +27,9 @@ const SITES = {
 };
 const TILE = [3468, 3295];
 
-function burner(t, at = TILE) {
+function burner(t, at = TILE, stage = 85) {
   Pyres.pyres.clear();
-  const f = h.actor(t, { stage: 85, done: ["priest_in_peril"], at: [...at, 0], items: ["logs_pyre", "shade_bones1", "tinderbox"].map((name) => id.obj(name)) });
+  const f = h.actor(t, { stage, done: ["priest_in_peril"], at: [...at, 0], items: ["logs_pyre", "shade_bones1", "tinderbox"].map((name) => id.obj(name)) });
   const { player } = f;
   for (const skill of [core.Skill.FIREMAKING, core.Skill.PRAYER]) {
     player.getSkillManager().setMaxLevels(skill, 50);
@@ -36,6 +37,9 @@ function burner(t, at = TILE) {
   }
   const sender = player.getPacketSender(), area = sender.sendAreaSound.bind(sender);
   sender.sendAreaSound = (...args) => { f.calls.push({ tick: f.tick, name: "sendAreaSound", args }); return area(...args); };
+  const session = player.getSession(), send = session.sendClientPacket.bind(session);
+  f.packets = [];
+  session.sendClientPacket = (packet, ...rest) => { f.packets.push({ tick: f.tick, packet }); return send(packet, ...rest); };
   t.after(() => {
     core.World.getAddNPCQueue().length = 0;
     core.World.getRemoveNPCQueue().length = 0;
@@ -58,6 +62,8 @@ const click = (f, loc, [x, y]) => send(f, { type: "object_option", id: id.loc(lo
 const since = (list, tick) => list.filter((entry) => entry.tick >= tick);
 const line = (f, tick) => since(f.messages, tick).map(({ type, text }) => [type, text]);
 const sounds = (f, tick) => since(f.calls, tick).filter((call) => call.name === "sendSoundEffect").map((call) => [call.tick - tick, call.args[0]]);
+/** The ticks after `tick` on which the client was sent exactly this packet. */
+const sentOn = (f, tick, packet) => since(f.packets, tick).filter((sent) => Buffer.from(sent.packet).equals(packet)).map((sent) => sent.tick - tick);
 const tile = (location) => [location.getX(), location.getY()];
 const spirits = (queue) => [...queue].filter((npc) => npc.getId() === id.npc("shade_heaven"));
 const lootOf = (f) => core.World.getItems().filter((item) => item.getOwner() === f.player.getUsername());
@@ -80,8 +86,10 @@ test("logs and remains: the spam lines, animation 832 and sounds 1771 and 2581 (
 
 for (const [rotation, site] of Object.entries(SITES)) {
   test(`a pyre of rotation ${rotation}: fire at 3 ticks, the spirit at 5, the reward at 7 (t270-t284)`, async (t) => {
-    const f = burner(t, site.at);
+    const f = burner(t, site.at, 70);
+    f.player.setAttribute("loot-tracker:next-key", 69161);
     await ready(f, site);
+    assert.equal(h.stage(f), 75);
     const lit = await click(f, "temple_pyre_bones_logs", site.pyre);
     assert.deepEqual(line(f, lit), [[core.ChatType.SPAM, "You attempt to light the funeral pyre."]]);
     assert.deepEqual(since(f.animations, lit).map((a) => a.id), [733]);
@@ -104,11 +112,49 @@ for (const [rotation, site] of Object.entries(SITES)) {
     const sighs = since(f.calls, lit).filter((call) => call.name === "sendAreaSound").map(({ tick, args }) => [tick - lit, args[0], args[1], args[2], args[6]]);
     assert.deepEqual(sighs, [[5, 748, ...site.middle, 5]]);
     assert.deepEqual(since(f.animations, lit).map((a) => [a.tick - lit, a.id]), [[0, 733], [3, 65535]], "the lighting ends as the fire takes");
+    assert.deepEqual(sentOn(f, lit, encodeVarp(339, 80)), [3], "the quest goes on with the fire");
+    const loot = lootOf(f)[0].getItem();
+    assert.deepEqual(sentOn(f, lit, encodeRunClientScript(7195, [id.obj("shade_bones1"), 69161, 3, -1])), [3]);
+    assert.deepEqual(sentOn(f, lit, encodeRunClientScript(7196, [id.obj("shade_bones1"), 69161, loot.getId(), loot.getAmount()])), [7]);
     assert.equal(core.MapObjects.get(id.loc("temple_pyre"), new core.Location(...site.pyre, 0), null) != null, true, "the pyre is empty");
     core.ItemOnGroundManager.deregister(lootOf(f)[0]);
     core.World.getItems().splice(core.World.getItems().indexOf(lootOf(f)[0]), 1);
   });
 }
+
+test("pyre_loc is the player's pyre from the logs to the fire (t265-t273; 9e40ac5d t38-t51)", async (t) => {
+  for (const [site, number] of [[SITES[1], 4], [SITES[0], 21]]) {
+    const f = burner(t, site.at);
+    const logs = await on(f, "logs_pyre", "temple_pyre", site.pyre);
+    assert.deepEqual(sentOn(f, logs, encodeVarbit(10, number)), [0]);
+    await click(f, "temple_pyre_logs", site.pyre);
+    const lit = await click(f, "temple_pyre_bones_logs", site.pyre);
+    h.ticks(f, 9);
+    assert.deepEqual(sentOn(f, lit, encodeVarbit(10, 0)), [3]);
+  }
+});
+
+test("a burner who dies before the fire keeps the death animation, and the burn still pays", async (t) => {
+  const f = burner(t, TILE, 70);
+  await ready(f);
+  const lit = await click(f, "temple_pyre_bones_logs", SITES[1].pyre);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 4);
+  assert.deepEqual(since(f.animations, lit).map((a) => a.id), [733, 836]);
+  assert.equal(h.stage(f), 80);
+  h.ticks(f, 8);
+  assert.equal(Pyres.pyres.size, 0);
+});
+
+test("a burner who logs out before the fire has the quest's step", async (t) => {
+  const f = burner(t, TILE, 70);
+  await ready(f);
+  await click(f, "temple_pyre_bones_logs", SITES[1].pyre);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(h.stage(f), 80);
+  assert.equal(Pyres.pyres.size, 0);
+});
 
 test("a burner who walks or teleports off before the fire keeps their own animation, and the burn still ends", async (t) => {
   for (const leave of ["walk", "teleport"]) {

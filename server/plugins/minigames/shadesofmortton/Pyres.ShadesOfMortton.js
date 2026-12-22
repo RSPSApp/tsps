@@ -10,8 +10,10 @@
  * - Wiki: the Prayer experience by remains and wood, +50% Prayer (Morytania Hard) and +50% Firemaking
  *   (Morytania Elite), the Firemaking level each wood needs and gives, the wood each remains needs, 21% coins or
  *   else a key (the remains decide which).
- * The quest (quests/quests/ShadesOfMortton.Quest.js) hears "shades-of-mortton:pyre-logs" and
- * "shades-of-mortton:cremated" for its stages.
+ * - the client's loot tracker is told of the remains at the fire and of the reward under the same key as it comes;
+ * - varbit pyre_loc holds the number of the player's pyre from the logs to the fire.
+ * The quest (quests/quests/ShadesOfMortton.Quest.js) hears "shades-of-mortton:pyre-logs" and, at the fire,
+ * "shades-of-mortton:burning" for its stages.
  */
 const Common = require("./Common.ShadesOfMortton");
 
@@ -25,9 +27,19 @@ const pyres = new Map();
  * respawn point or a teleport's end) before it is given up.
  */
 const LEFT_DISTANCE = 64;
+/** The cache's pyre_loc, part of varp 340. */
+const VARBIT_PYRE_LOC = 10;
+/** The category live gives the loot tracker for burnt remains. */
+const LOOT_CATEGORY_CREMATION = 3;
 
 const p = () => Common.data.pyres;
 const tileKey = (object) => `${object.getLocation().getX()},${object.getLocation().getY()},${object.getLocation().getZ()}`;
+
+/** Tells the client which pyre is the player's (0: none). Only the recorded pyres' numbers are known. */
+function sendPyreNumber(player, key, held) {
+  const number = p().numbers[key];
+  if (number) player.getPacketSender().sendVarbit(VARBIT_PYRE_LOC, held ? number : 0);
+}
 
 /** wood -> { level, xp, logs, pyre, ready } from the cache's names. */
 let woodTable = null;
@@ -107,6 +119,7 @@ function putLogs(player, object, wood) {
   play(player, "logs");
   const use = { player, wood, remains: null, burning: false, object: swap(object, wood.pyre) };
   pyres.set(tileKey(object), use);
+  sendPyreNumber(player, tileKey(object), true);
   watchUnlit(tileKey(object), use);
   Common.api.emitCustomEvent("shades-of-mortton:pyre-logs", { player });
 }
@@ -127,6 +140,7 @@ function watchUnlit(key, use) {
     if (pyres.get(key) !== use || use.burning) return false;
     if (!awayFrom(use.player, use.object.getLocation())) return true;
     pyres.delete(key);
+    sendPyreNumber(use.player, key, false);
     swap(use.object, Common.locId(EMPTY_PYRE));
     return false;
   });
@@ -194,7 +208,10 @@ function graphicAt(graphic, location, viewers) {
   for (const viewer of viewers) viewer.getPacketSender().sendGraphic?.(graphic, location);
 }
 
-/** Which way the stand lies from a pyre of each rotation (recorded for 0, 1 and 3). */
+/**
+ * Which way the stand lies from a pyre of each rotation (recorded for all four: 2 is rsprox.com
+ * ed8f50f43012463eaa6831e80b7f2fee t6599).
+ */
 const stands = ["NORTH", "EAST", "SOUTH", "WEST"];
 
 /** The pyre is 1 by 3 tiles: the fire and the spirit are on the middle one. */
@@ -288,9 +305,16 @@ function light({ player, object }) {
   Common.later(p().fireTicks, () => {
     if (!current()) return;
     graphicAt(Common.core.Graphic.delayed(p().graphics.fire, p().graphics.fireDelay), at, nearbyPlayers(at));
-    if (player.getLocation().equals(litFrom)) player.performAnimation?.(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+    // A burner who has left or is dying keeps the animation they are in.
+    if (player.getLocation().equals(litFrom) && !(player.getHitpoints?.() <= 0)) {
+      player.performAnimation?.(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+    }
     play(player, "fire");
+    sendPyreNumber(player, key, false);
     use.payExperience();
+    const source = { player, objId: remains.itemId, category: LOOT_CATEGORY_CREMATION };
+    Common.api.emitCustomEvent("loot-tracker:add-obj-source", source);
+    use.lootKey = source.key;
   });
   Common.later(p().fireTicks + p().spiritTicks, () => {
     if (!current()) return;
@@ -310,6 +334,9 @@ function light({ player, object }) {
       stand, player.getPrivateArea(), { goesGlobal: false, despawnDelay: p().rewardDespawnTicks });
     graphicAt(Common.core.Graphic.atHeight(p().graphics.smoke, p().graphics.smokeHeight), stand, nearbyPlayers(stand));
     play(player, "smoke");
+    Common.api.emitCustomEvent("loot-tracker:add-obj", {
+      player, objId: remains.itemId, key: use.lootKey, items: [[reward.id, reward.amount]],
+    });
     pyres.delete(key);
     swap(object, Common.locId(EMPTY_PYRE));
     Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: remains.itemId, wood: use.wood.wood, reward });

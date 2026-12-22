@@ -583,6 +583,53 @@ test('Dragon Slayer offer: recorded Guildmaster and Oziach lines, and Oziach sta
   ]);
 });
 
+test("Dragon Slayer offer side answers: the Guildmaster's place and reminder, and Oziach's detective (rev240 911378 ticks 1860-2068, rev242 900232 tick 984)", () => {
+  const h = harness('DragonSlayer'), p = player(); p.attrs.set('quest.points', 32); p.combat = 60;
+  const finish = () => h.continueUntil(p, () => !p.manager.getCurrent());
+  const ask = option => { continueToMenu(h, p); h.choose(p, option); };
+  h.talk(p, N.GUILDMASTER);
+  ask('What is this place?');
+  finish();
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, 'Greetings!'],
+    [217, 554, 'What is this place?'],
+    [231, 590, "This is the Champions' Guild. Only adventurers who<br>have proved themselves worthy by gaining influence<br>from quests are allowed in here."],
+  ]);
+  h.talk(p, N.GUILDMASTER);
+  ask('Can I have a quest?'); ask('No.');
+  finish();
+  assert.deepEqual(spokenLines(p).at(-1), [217, 588, "Actually, I'll give it a miss."]);
+  assert.equal(h.quest.getStage(p), 0);
+  p.log.length = 0;
+
+  h.quest.setStage(p, 1);
+  h.talk(p, N.GUILDMASTER);
+  ask('Can I have a quest?');
+  finish();
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, 'Greetings!'],
+    [217, 554, 'Can I have a quest?'],
+    [231, 589, "You're already on a quest for me, if I recall correctly.<br>Have you talked to Oziach yet?"],
+    [217, 588, 'No, not yet.'],
+    [231, 590, "Well, he's the only one who can grant you the right to<br>wear rune platemail. He lives in a hut, by the cliffs west<br>of Edgeville."],
+    [217, 588, "Okay, I'll go and talk to him."],
+  ]);
+
+  h.talk(p, N.OZIACH);
+  ask('Can you sell me a rune platebody?'); ask('I am a master detective.'); ask("That's a pity, I'm not a hero.");
+  finish();
+  assertSpoken(p, 'Oziach', [
+    [231, 592, "Aye, 'tis a fair day my friend."],
+    [217, 554, 'Can you sell me a rune platebody?'],
+    [231, 571, "So, how does thee know I 'ave some?"],
+    [217, 588, 'I am a master detective.'],
+    [231, 616, "Well, however you found out about it, I'm not going to<br>let just anyone wear my rune platemail. It's only for<br>heroes. So leave me alone."],
+    [217, 588, "That's a pity, I'm not a hero."],
+    [231, 605, 'Aye, I ken tell!'],
+  ]);
+  assert.equal(h.quest.getStage(p), 1);
+});
+
 test('Dragon Slayer briefing: recorded Guildmaster lines, clue varbits and the shorter second talk', () => {
   // Only a player who has finished Pandemonium offers to captain the ship.
   const pandemonium = harness('Pandemonium').quest, h = harness('DragonSlayer'), p = player(); pandemonium.setStage(p, 50); p.attrs.set('quest.points', 32);

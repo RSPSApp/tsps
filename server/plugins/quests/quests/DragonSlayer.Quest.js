@@ -454,6 +454,14 @@ module.exports = function registerDragonSlayerQuest(api) {
     ["I suppose you", 590, "be", "worry"],
     ["Ask me about", 589, "enough"],
     ["Okay, I'll get", 567],
+    // Rev 240 911378 (1860-1872); "Actually..." is rev 242 900232 (984).
+    ["What is this", 554],
+    ["This is the", 590, "have proved", "from quests"],
+    ["Actually, I'll give", 588],
+    ["You're already on", 589, "Have you"],
+    ["No, not yet.", 588],
+    ["Well, he's the", 590, "wear", "of Edgeville."],
+    ["Okay, I'll go", 588],
   ];
   // The offer: rev 242 3e1b1cf9 (4478-4566), rev 243 9105ee12 (2361-2419) and 31ae2e18 (11253-11308).
   // After the kill: rev 243 ad3d17b3 (20416-20432), 31ae2e18 (13104-13121) and 654dcbf7 (11979-11994).
@@ -478,6 +486,11 @@ module.exports = function registerDragonSlayerQuest(api) {
     ["You actually did", 571],
     ["I underestimated ye,", 588],
     ["Yer a true", 589, "platebodies."],
+    // The detective answer: rev 240 911378 (2062-2068).
+    ["I am a", 588],
+    ["Well, however you", 616, "let", "heroes."],
+    ["That's a pity,", 588],
+    ["Aye, I ken", 605],
   ];
 
   function freeze(player) {

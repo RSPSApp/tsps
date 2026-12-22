@@ -189,6 +189,32 @@ test("Trouble Brewing: an own axe offered in a trade when the round ends is one 
   assert.equal(axes(mate), 0);
 });
 
+for (const how of ["the round ends", "the round ends with the partner first", "they die"]) {
+  test(`Trouble Brewing: an own item offered from a full pack comes back when ${how}`, (t) => {
+    const [SWORD, BODY, BUCKET] = [1319, 1127, 1925];
+    const [f, mate] = [h.actor(t, { at: [3812, 3020, 0], done: [] }), h.actor(t, { at: [3813, 3020, 0], done: [] })];
+    h.tick(f);
+    h.tick(mate);
+    const blue = how.endsWith("partner first") ? [mate.player, f.player] : [f.player, mate.player];
+    const game = require("../plugins/minigames/troublebrewing/Game.TroubleBrewing").startNew({ red: [], blue });
+    h.ticks(f, 2);
+    const inventory = f.player.getInventory();
+    inventory.adds(SWORD, 1);
+    while (inventory.getFreeSlots() > 0) inventory.adds(BUCKET, 1);
+    f.player.getTrading().requestTrade(mate.player);
+    mate.player.getTrading().requestTrade(f.player);
+    f.player.getTrading().handleItem(SWORD, 1, inventory.getSlotForItemId(SWORD), inventory, f.player.getTrading().getContainer());
+    inventory.adds(BODY, 1); // Armour taken off fills the slot.
+    assert.equal(amount(f, SWORD), 0, "offered");
+    assert.equal(inventory.getFreeSlots(), 0);
+    if (how === "they die") f.player.setHitpoints(0);
+    else game.finish();
+    assert.equal(amount(f, SWORD), 1);
+    assert.equal(amount(f, BODY), 1);
+    assert.equal(amount(f, BUCKET), 0);
+  });
+}
+
 test("Trouble Brewing: a death during the round leaves the game's items out of the grave", (t) => {
   const { f } = brewing(t, AXE);
   takeOff(f);

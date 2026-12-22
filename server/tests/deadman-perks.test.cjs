@@ -51,7 +51,7 @@ test("a Deadman character uses Rigour with 1 Defence; a main character doesn't",
 
 function answer(enabled, name, query) {
   const custom = {};
-  attach({ getPluginConfig: () => enabled, onCustomEvent: (event, handler) => (custom[event] = handler) });
+  attach({ getPluginConfig: () => enabled, onPlayerLogin: () => {}, onCustomEvent: (event, handler) => (custom[event] = handler) });
   custom[name]?.(query);
   return query;
 }
@@ -66,4 +66,14 @@ test("kill count, Pest Control points and the pyramid top price change for a Dea
   assert.equal(answer(true, "pyramid-plunder:top-price", { player: deadman, coins: 10000 }).coins, 30000);
   assert.equal(answer(true, "pyramid-plunder:top-price", { player: main, coins: 10000 }).coins, 10000);
   assert.equal(answer(false, "pyramid-plunder:top-price", { player: deadman, coins: 10000 }).coins, 10000);
+});
+
+test("login sends a Deadman character the prayer book's no-Defence varbit", () => {
+  let login;
+  attach({ getPluginConfig: () => true, onPlayerLogin: (handler) => (login = handler), onCustomEvent: () => {} });
+  for (const [profile, expected] of [["deadman", [[10949, 1]]], ["main", []]]) {
+    const sent = [];
+    login({ player: { getProfile: () => profile, getPacketSender: () => ({ sendVarbit: (...args) => sent.push(args) }) } });
+    assert.deepEqual(sent, expected);
+  }
 });

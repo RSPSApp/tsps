@@ -12,10 +12,16 @@ const CONFIG = "DeadmanMode:enabled";
 const UNLOCKED_PRAYERS = new Set(["Chivalry", "Rigour", "Augury"]);
 const PEST_CONTROL_POINTS = 4;
 const PYRAMID_TOP_COINS = 30000;
+/** deadman_remove_prayer_def_req. */
+const REMOVE_PRAYER_DEFENCE_VARBIT = 10949;
 const participant = (player) => player?.getProfile?.() === PROFILE;
 
 module.exports = function attach(api) {
   if (api.getPluginConfig(CONFIG, false) !== true) return;
+  // The client's own switch for the same rule (cache script 10156), so the book doesn't show them locked.
+  api.onPlayerLogin(({ player }) => {
+    if (participant(player)) player.getPacketSender().sendVarbit(REMOVE_PRAYER_DEFENCE_VARBIT, 1);
+  });
   api.onCustomEvent("prayer:defence-level", (query) => {
     if (participant(query.player) && UNLOCKED_PRAYERS.has(query.prayer)) query.waived = true;
   });

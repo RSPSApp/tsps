@@ -186,14 +186,14 @@ test("a Raging Echoes character's pack pickaxe comes repaired; anyone else's is 
 test("the recorded lines: the space refusals and the broken pickaxe with its item box", () => {
   const random = Math.random;
   const open = (p) => {
-    Math.random = () => 0; // iron 71, coal 10, silver 10, the pickaxe: four rewards, three slots beyond the pack's own
+    Math.random = () => 0; // iron 71, coal 10, silver 10, the pickaxe: four rewards, but the pack asks for all seven ores and the pickaxe
     try { OrePack.openOrePack({ player: p, itemId: OrePack.PACK_ID }); } finally { Math.random = random; }
   };
   const held = (spare) => ({ [OrePack.PACK_ID]: 1, ...Object.fromEntries(Array.from({ length: 27 - spare }, (_, i) => [i + 1, 1])) });
-  const two = player(held(1));
+  const two = player(held(5)); // seven spaces needed, none of the ores held: 5 free
   open(two);
   assert.deepEqual(two.messages, ["You will need another 2 free inventory spaces before you can open the pack."]);
-  const one = player(held(2));
+  const one = player(held(6)); // 6 free
   open(one);
   assert.deepEqual(one.messages, ["You will need another free inventory space before you can open the pack."]);
   const boxes = [];
@@ -203,4 +203,34 @@ test("the recorded lines: the space refusals and the broken pickaxe with its ite
   assert.deepEqual(p.messages, ["You find something unexpected in the ore pack... it's a broken pickaxe!"]);
   assert.equal(boxes.length, 1, "the item box that says '...broken pickaxe, cool!'");
   assert.equal(p.getInventory().getAmount(27695), 1);
+});
+
+// The space asked for is fixed by what the pack can hold, not by what it rolled (recording 227/910574 ticks 6645-6651).
+test("the pack asks for seven free spaces whatever it rolled, less the ores already held", () => {
+  const random = Math.random;
+  const tryOpen = (p, roll) => {
+    Math.random = () => roll;
+    try { OrePack.openOrePack({ player: p, itemId: OrePack.PACK_ID }); } finally { Math.random = random; }
+  };
+  const filler = (free) => ({ [OrePack.PACK_ID]: 1, ...Object.fromEntries(Array.from({ length: 27 - free }, (_, i) => [i + 1, 1])) });
+  // A pack of a few ores and no pickaxe (a roll that keeps picking the dearest ore would leave little): still seven.
+  for (const roll of [0, 0.5, 0.99]) {
+    const six = player(filler(6));
+    tryOpen(six, roll);
+    assert.deepEqual(six.messages, ["You will need another free inventory space before you can open the pack."], `roll ${roll}`);
+    assert.equal(six.getInventory().contains(OrePack.PACK_ID), true, "the pack stays");
+  }
+  const seven = player(filler(7));
+  tryOpen(seven, 0.5);
+  assert.equal(seven.getInventory().contains(OrePack.PACK_ID), false, "seven free spaces opens it");
+  // A held noted ore stacks, so it needs no space: two held ores leave five to find.
+  const iron = Common.core.ItemDefinition.forId(Common.core.ItemIdentifiers.IRON_ORE).getNoteId();
+  const coal = Common.core.ItemDefinition.forId(Common.core.ItemIdentifiers.COAL).getNoteId();
+  const heldOres = player({ ...filler(7), [iron]: 4, [coal]: 2 }); // 5 free, two ores held: five needed
+  assert.equal(heldOres.getInventory().getFreeSlots(), 5);
+  tryOpen(heldOres, 0.5);
+  assert.equal(heldOres.getInventory().contains(OrePack.PACK_ID), false, "opens with five free");
+  const short = player({ ...filler(6), [iron]: 4, [coal]: 2 }); // 4 free: one short
+  tryOpen(short, 0.5);
+  assert.deepEqual(short.messages, ["You will need another free inventory space before you can open the pack."]);
 });

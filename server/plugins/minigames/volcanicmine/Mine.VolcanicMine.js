@@ -277,10 +277,9 @@ function throwWater(event) {
   const { data } = Common;
   const throws = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
   if (throws <= 0) {
-    // Recording 227/910574 tick 6230: the next throw on an empty vessel says so, takes the vessel away and plays synth 2412.
+    // A vessel with nothing left (the last throw has already taken it away): the same line and the vessel gone.
     player.sendMessage(Common.message("vesselEmpty"));
     if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
-    player.getPacketSender().sendSound?.(2412, 0, 0);
     return true;
   }
   const tile = target(game, player);
@@ -293,9 +292,15 @@ function throwWater(event) {
   harden(game, tile);
   const left = throws - 1;
   player.setAttribute("volcanic-mine:throws", left);
+  // Recording 227/910574 ticks 6158 and 6230: every throw plays synth 2412.
+  Common.sound(player, "jump");
   // Recorded: the count on throws 1, 6, 11, 16... (35, 30, 25, 20 left).
   // Recording 227/910574 (tick 6158): "...enough water for one more throw."
-  if (left === 1) player.sendMessage(Common.message("throwOneLeft"));
+  if (left === 0) {
+    // Tick 6230, the 36th throw: the lava hardens and the vessel goes in that same tick.
+    player.sendMessage(Common.message("vesselEmpty"));
+    if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
+  } else if (left === 1) player.sendMessage(Common.message("throwOneLeft"));
   else if ((Number(player.getAttribute(Capacity.INITIAL_THROWS_ATTRIBUTE) ?? data.water.throws) - left) % 5 === 1) player.sendMessage(Common.message("throwsLeft", { n: left }));
   game.addPoints(player, data.points.throw);
   return true;

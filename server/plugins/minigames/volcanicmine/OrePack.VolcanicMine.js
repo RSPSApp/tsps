@@ -126,9 +126,12 @@ function openOrePack({ player, itemId }) {
   const drops = pickaxe ? [{ id: BROKEN_PICKAXE_ID, amount: 1 }] : [];
   if (pickaxe) emit?.("drops:rolled", { player, source: "Ore pack", drops });
   rewards.push(...drops.map((drop) => [drop.id, drop.amount]));
-  // Opening frees the pack's own slot. A reward needs another slot unless it stacks onto one
-  // already held: noted ores do, but the broken pickaxe never stacks, even beside another one.
-  const needed = rewards.filter(([id]) =>
+  // Opening frees the pack's own slot. Live asks for room for everything the pack can hold, not for what this one rolled
+  // (recording 227/910574 ticks 6645-6651: seven spaces with 5 and 6 free): a slot for each of the seven noted ores
+  // and the broken pickaxe, less the pack's own. A noted ore already held stacks, so it needs none (no refusal with
+  // ores held is recorded: ours); the broken pickaxe never stacks, even beside another one.
+  const possible = [...ORES.map(([name]) => notedId(name)), BROKEN_PICKAXE_ID];
+  const needed = possible.filter((id) =>
     !(inventory.contains(id) && Common.core.ItemDefinition.forId(id)?.isStackable?.())).length - 1;
   if (needed > inventory.getFreeSlots()) {
     player.sendMessage(MESSAGE.SPACE(needed - inventory.getFreeSlots()));

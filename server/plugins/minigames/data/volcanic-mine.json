@@ -144,6 +144,7 @@
     "fossil": "You mine out a fossil alongside the fragment.",
     "numulite": "You mine out some Numulite alongside the fragment.",
     "midSession": "Sorry {name} I can't let people head in mid way through a mine out session. It's not safe and will cause mine collapse!",
+    "alreadyPaid": "You've already paid up! You can head right on in. Better you than me...",
     "paidLine": "You can now enter the Volcanic mine. Should you leave, Pete would expect payment again.",
     "paidBox": "You hand over 30 Numulites to Pete.",
     "paidThanks": "Thanks {name}. That will grant you access to the mine, for one trip. You're a crazy one.",

@@ -21,8 +21,8 @@ before(async () => {
 after(() => h.teardown());
 
 /** A player in the basement with a grown cat beside them and a hell-rat three tiles off. */
-function hunt(t, { roll }) {
-  const f = h.actor(t, { stage: 4, at: [3080, 9890, 0], done: ["gertrudes_cat", "shadow_of_the_storm"], attributes: { [DAVE_STATE]: 3 } });
+function hunt(t, { roll, dave = 3 }) {
+  const f = h.actor(t, { stage: 4, at: [3080, 9890, 0], done: ["gertrudes_cat", "shadow_of_the_storm"], attributes: { [DAVE_STATE]: dave } });
   f.player.setRegistered(true);
   t.mock.method(Math, "random", () => roll);
   f.cat = h.spawn(f, CAT, [3081, 9890, 0]);
@@ -128,6 +128,7 @@ test("the seventh hell-rat turns the cat as the rat dies, and the hellcat is the
   assert.deepEqual(f.messages.map((m) => m.text), ["Your cat suddenly transforms!"]);
   assert.ok(f.calls.some((c) => c.name === "sendSoundEffect" && c.args[0] === 1008));
   assert.equal(hellcat.getFollowing(), null, "it holds its place too");
+  assert.equal(hellcat.getInteractingMobile(), f.player, "facing its owner");
   for (let at = 5; at <= 7; at++) h.tick(f);
   assert.equal(f.shouts.at(-1)[1], "Hey well done puss, you got it!");
   assert.equal(hellcat.getForcedChat(), "MeeeoooooW!");
@@ -151,4 +152,37 @@ test("a cat picked up in mid-chase ends it, and the next cat can be sent out at 
   assert.equal(gone(f), false, "the first cat's chase came to nothing");
   await tick(f);
   assert.equal(gone(f), true, "the second's is on its own clock");
+});
+
+test("before Doris a hell-rat leaves only ashes (Wiki), and after Dave is freed still a spice", async (t) => {
+  for (const [dave, freed, stacks] of [[0, false, 1], [3, true, 2]]) {
+    const f = hunt(t, { roll: 0, dave });
+    if (freed) f.player.setAttribute("recipe-for-disaster:rescues", 16);
+    await tick(f, true);
+    for (let at = 1; at <= 4; at++) await tick(f);
+    const loot = floor(f).map((item) => item.getItem().getId());
+    assert.equal(loot.length, stacks, `state ${dave}: ${loot}`);
+    assert.ok(loot.includes(ASHES));
+  }
+});
+
+test("a rat killed by a cat picked up before the praise still counts", async (t) => {
+  const f = hunt(t, { roll: 0 });
+  await tick(f, true);
+  for (let at = 1; at <= 4; at++) await tick(f);
+  assert.equal(gone(f), true);
+  f.player.setAttribute("pets:current", null);
+  h.ticks(f, 5);
+  assert.equal(f.player.getAttribute("pets:cat").ratsCaught, 1);
+  assert.equal(f.shouts.length, 1, "no praise with no cat there");
+});
+
+test("cancelling the player's tasks in mid-chase does not strand the cat", async (t) => {
+  const f = hunt(t, { roll: 0.99 });
+  await tick(f, true);
+  for (let at = 1; at <= 3; at++) await tick(f);
+  assert.equal(f.cat.getFollowing(), null);
+  h.core.TaskManager.cancelTasks(f.player);
+  for (let at = 4; at <= 8; at++) await tick(f);
+  assert.equal(f.cat.getFollowing(), f.player);
 });

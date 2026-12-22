@@ -91,7 +91,8 @@ function attach(pluginApi, petServices) {
   services = petServices;
 }
 
-const later = (player, ticks, fn) => api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, fn));
+// Keyed on the chase: cancelling the player's tasks must not leave the cat held where it landed.
+const later = (chase, ticks, fn) => api.core.TaskManager.submit(new api.core.CountdownTask(chase, ticks, fn));
 
 const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
 
@@ -146,16 +147,18 @@ function hold(cat) {
 function finish(player, chase) {
   if (chase.over) return;
   chase.over = true;
-  later(player, 1, () => { if (chases.get(player) === chase) chases.delete(player); });
+  later(chase, 1, () => { if (chases.get(player) === chase) chases.delete(player); });
   const { cat } = chase;
-  if (!chase.held || player.getAttribute?.(services.currentAttribute) !== cat || services.removing(cat)) return;
+  if (!chase.held || cat.isRegistered?.() === false || player.getAttribute?.(services.currentAttribute) !== cat || services.removing(cat)) return;
   cat.setFollowing?.(player);
   cat.setMobileInteraction?.(player);
 }
 
 function step(player, chase, ticks, fn) {
-  later(player, ticks, () => {
+  later(chase, ticks, () => {
     if (stillOn(player, chase)) return fn();
+    // Ours: a rat killed by a cat that has since left counts all the same, without the cat's lines or what follows them.
+    if (chase.killed && !chase.over && player.isRegistered?.() !== false) count(player, chase);
     finish(player, chase);
   });
 }
@@ -228,22 +231,29 @@ function kill(player, chase) {
   chase.cat = current;
   chase.info = services.catInfoOf(services.getPetByNpcId(current.getId())) ?? info;
   hold(current);
+  current.setMobileInteraction?.(player); // it turns to its owner as it changes (RFD-EvilDave tick 1583)
+}
+
+/** The catch on the cat's record and for the quests: the cat's total, and the event with a quest's `followUp`. */
+function count(player, { cat, vermin, info, location }) {
+  const total = services.countCatch(player, info);
+  const event = { player, cat, vermin, verminId: vermin.getId?.(), verminName: services.nameOf(vermin),
+    location: location ?? vermin.getLocation().clone(), followUp: null };
+  api.emitCustomEvent?.("pets:vermin-caught", event);
+  return { total, event };
 }
 
 function caught(player, chase) {
   const { cat, vermin, rules, info } = chase;
-  const verminName = services.nameOf(vermin);
-  const location = chase.location ?? vermin.getLocation().clone();
   finish(player, chase);
   player.forceChat(rules.caught);
   cat.forceChat(LINES.proud);
   sound(player, SOUNDS.mew);
-  const milestone = MILESTONES[services.countCatch(player, info)];
   // Counted at once, whatever the player does next; `followUp` (a quest's question or talk) waits for a counted
   // catch's line (1003249 ticks 2640-2642: the quest's count with the catch, its question after the line).
-  const event = { player, cat, vermin, verminId: vermin.getId?.(), verminName, location, followUp: null };
-  api.emitCustomEvent?.("pets:vermin-caught", event);
-  if (rules.keepsVermin) services.afterCatch(player, cat, info, verminName);
+  const { total, event } = count(player, chase);
+  const milestone = MILESTONES[total];
+  if (rules.keepsVermin) services.afterCatch(player, cat, info, event.verminName);
   if (milestone) celebrate(player, cat, milestone, () => event.followUp?.());
   else event.followUp?.();
 }

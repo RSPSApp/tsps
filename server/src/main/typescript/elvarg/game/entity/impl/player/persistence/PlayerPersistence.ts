@@ -40,6 +40,8 @@ export abstract class PlayerPersistence {
     /** `reason` says why the save happened ("logout", "autosave", "shutdown", ...); a backend with a history records it. The key is the player's name and profile. */
     abstract save(player: Player, reason?: string): void;
     abstract exists(username: string, profile?: PlayerProfile): boolean;
+    /** Throws when the player can't be saved as they are now; writes nothing. A backend that checks its saves overrides it. */
+    public checkSave(_player: Player): void {}
 
     /**
      * External stores must use this path instead of editing a live account's saved row. Both

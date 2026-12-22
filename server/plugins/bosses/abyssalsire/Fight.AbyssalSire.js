@@ -384,8 +384,8 @@ class Fight {
 
   /**
    * Phase 2's tick. It attacks once in range. A player who hits it from where it can't come (behind a
-   * wall, with it frozen, or let go: then at any distance, melee too) is pulled in from there: Wiki, Strategies, "if the
-   * player attempts to safespot the Sire, it will forcibly teleport them next to it".
+   * wall, with it frozen, or let go: then at any distance, melee too) is pulled in from there: Wiki,
+   * Strategies, "if the player attempts to safespot the Sire, it will forcibly teleport them next to it".
    */
   followAndAttack() {
     const reach = this.follow();

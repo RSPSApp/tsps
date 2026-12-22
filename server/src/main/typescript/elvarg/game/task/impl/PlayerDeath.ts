@@ -383,6 +383,7 @@ export class PlayerDeathTask extends Task {
                 despawnDelay: options.despawnDelay,
                 ...(botsOnly ? { goesGlobal: false } : {}),
             });
+            ItemOnGroundManager.cameFrom(player, groundItem);
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
             dropped = true;
         }
@@ -468,8 +469,8 @@ export class PlayerDeathTask extends Task {
         const at = death.location ?? death.player.getLocation();
         // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller says otherwise.
         const settled = options.goesGlobal === undefined && PlayerDeathTask.botKillsBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
-        ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at,
-            PlayerDeathTask.dropArea(death), settled);
+        ItemOnGroundManager.cameFrom(death.player, ItemOnGroundManager.registerLocation(
+            PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at, PlayerDeathTask.dropArea(death), settled));
     }
 
     /**

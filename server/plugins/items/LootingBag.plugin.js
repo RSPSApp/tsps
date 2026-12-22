@@ -451,6 +451,7 @@ function pickUp(event) {
     return;
   }
   store(bag, item);
+  api.emitCustomEvent("ground-items:stored", { player, groundItem: event.groundItem, itemId: item.getId(), amount: item.getAmount() });
   ItemOnGroundManager.deregister(event.groundItem);
   player.getLastItemPickup().reset();
   player.sendMessage(`You put the ${item.getDefinition().getName().toLowerCase()} in your Looting bag.`);

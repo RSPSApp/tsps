@@ -213,6 +213,8 @@
     }
   },
 
+  "_slayerTaskChoiceSlot": "Wiki Shattered_Relics_League, Tiers: from the sixth fragment slot the player chooses the Slayer task.",
+  "slayerTaskChoiceSlot": 6,
   "_fragmentXp": "Wiki /Fragments: \"Gaining any experience in any unlocked skill while the fragment is equipped will gain 1 XP, at a maximum of one per 4 ticks\"; a duplicate gives 500 XP even unequipped. Levels from client script 5789: 1 from 1 XP, 2 from 2,000, 3 from 8,000; a fragment stops at 8,000 and then leaves the drop pool (Wiki).",
   "fragmentXp": { "everyTicks": 4, "perGain": 1, "levels": [1, 2000, 8000], "duplicate": 500 },
 

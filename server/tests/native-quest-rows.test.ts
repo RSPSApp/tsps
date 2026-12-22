@@ -7,13 +7,13 @@ before(async () => CachePipeline.initialize(process.cwd()));
 const pirate = { key: "pirate", name: "Pirate's Treasure" };
 const elemental = { key: "elemental", name: "Elemental Workshop I" };
 const rfd = { key: "rfd", name: "Recipe for Disaster" };
-// Matching cache 242 / OpenRS2 2757: quest IDs 1..219, then generated headers.
+// Matching cache 243: quest IDs 1..224 (A Shell of a Friend to The Graveyard are 220..224), then generated headers.
 // https://github.com/Joshua-F/osrs-dumps/tree/853150e3f75e1463391b470f98caf5d3bf796339
 // config/dump.dbrow + dump.dbtable; script/[proc,questlist_draw].cs2.
-const LAST_QUEST_ROW = 219;
-const FIRST_HEADER_ROW = 220;
-const RELEASED_MAIN_QUESTS = 187;
-const RELEASED_QUEST_POINTS = 346;
+const LAST_QUEST_ROW = 224;
+const FIRST_HEADER_ROW = 225;
+const RELEASED_MAIN_QUESTS = 192;
+const RELEASED_QUEST_POINTS = 357; // 346 and the five quests since cache 242: 2 + 1 + 2 + 3 + 3 (Wiki)
 
 test("canonical cache identities select quests independently of registration or visual order", () => {
     for (const quests of [[pirate, elemental], [elemental, pirate]]) {
@@ -38,7 +38,7 @@ test("RFD subrows resolve to the combined quest unless registered separately", (
 
 test("native row ops use canonical journals, metadata map/wiki actions and the live event mask", () => {
     assert.equal(questRowById(218, cache).displayname[0], "Mudfoot's Big Adventure", "the former header slot is now a quest");
-    assert.equal(questRowById(LAST_QUEST_ROW, cache).displayname[0], "The Writing's on the Wall");
+    assert.equal(questRowById(LAST_QUEST_ROW, cache).displayname[0], "The Graveyard");
     assert.equal(questRowById(FIRST_HEADER_ROW, cache), undefined, "header control is outside the native quest IDs");
     const buttons = new Map<number, Function>();
     const Q = require("../plugins/quests/QuestRuntime");

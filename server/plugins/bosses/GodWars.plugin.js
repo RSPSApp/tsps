@@ -14,6 +14,7 @@ const { attachArmadyl } = require("./godwars/Armadyl.GodWars");
 const { attachSaradomin } = require("./godwars/Saradomin.GodWars");
 const { attachZamorak } = require("./godwars/Zamorak.GodWars");
 const { attachKeys } = require("./godwars/Keys.GodWars");
+const { attachCombatAchievements } = require("./godwars/CombatAchievements.GodWars");
 
 module.exports = {
   name: "GodWars",
@@ -29,5 +30,7 @@ module.exports = {
     attachSaradomin(api);
     attachZamorak(api);
     attachKeys(api);
+    // After the dungeon, whose kill count line comes before the tasks'.
+    attachCombatAchievements(api);
   },
 };

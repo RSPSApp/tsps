@@ -13,6 +13,7 @@ The God Wars Dungeon and its four generals (General Graardor, Kree'arra, Command
 | `Crossings.GodWars.js` | The way into each stronghold. |
 | `Combat.GodWars.js` | Attacks built from captured specs, the chamber's "attack on sight", Armadyl's melee rule. |
 | `Bandos/Armadyl/Saradomin/Zamorak.GodWars.js` | Each general's and bodyguards' attacks. |
+| `CombatAchievements.GodWars.js` | The generals' Combat Achievements that the fight decides. |
 
 ## Essence
 
@@ -69,7 +70,7 @@ All need a level of 70 (Wiki). Ticks count from arrival.
 
 ## Boss doors
 
-The cache's door is a multiloc on varbit `godwars_entrance` (11708): 0 shows Open / Peek, 1 shows Open (normal) / Open (private) / Peek. OSRS sets it with the Hard Combat Achievements; tsps has none, so everyone gets it at login.
+The cache's door is a multiloc on varbit `godwars_entrance` (11708): 0 shows Open / Peek, 1 shows Open (normal) / Open (private) / Peek. OSRS sets it with the Hard Combat Achievements; here everyone gets it at login.
 
 | Option | What happens | Source |
 | --- | --- | --- |
@@ -113,6 +114,21 @@ Animations, spot animations, projectiles and sounds are from the captures. Proje
 `npc-combat-defs.json` had the human punch and block (422/424) for Kree'arra, Zilyana and K'ril and a generic death sound; they now have their own animations and captured death sounds (Graardor 3838, Kree'arra 3839, Zilyana 3860, K'ril 3864, the sergeants 471). Wingman Skree's attack is the cannon (6955), not Geerin's spear.
 
 Where sounds were played at the same moment by two bodyguards in every capture (Armadyl's and Saradomin's ranged and magic guards attack together), which sound belongs to which is a guess.
+
+## Combat Achievements
+
+`CombatAchievements.GodWars.js` judges the 23 tasks of the four generals that aren't plain kill counts. The rules are the cache's descriptions and the Wiki's page of each task; what follows is what those leave open.
+
+- **A fight** is one spawn of a general, from when it appears. An emptied shared chamber heals its general, and the next fight is a new one.
+- **When.** "Finish off ..." completes as the killing hit lands, for whoever dealt it (227/00552 t13831, 227/00083 t21236); "Kill ..." at the death, right after the kill count line, for the player with the kill (227/00550 t30779, 227/01856 t3593). Those recordings are of other monsters' tasks with the same wording. The only general's task recorded is Ourg Freezer II failing: "You have failed Ourg Freezer II: General Graardor attacked someone." (224/01461 t33).
+- **Without leaving the room.** A private chamber ends when its player leaves, so the 15, 20, 30 and 50 kill tasks count that chamber's kills. Defence Matters is two in a row in one.
+- **Without taking damage** is hits of 1 or more; a blocked hit or a 0 doesn't fail it.
+- **Own damage only** (Wiki). Recoil, Vengeance, the Voidwaker's special and any thrall but a zombified one fail Reminisce. Anything but demonbane spells fails The Bane of Demons, and anything but a salamander fails The Worst Ranged Weapon, thralls included in both. A burn or a cannonball counts as neither weapon nor spell (Ours).
+- **Not attacking.** An attack on Zilyana fails Moving Collateral; an attack on Kree'arra, or only targeting him, fails Collateral Damage. Barrages and chinchompas aimed at a bodyguard, recoil and Vengeance are fine, and so are thralls (Ours: the Wiki doesn't name them).
+- **Ourg Freezer** counts a freeze landing with the killing hit. Ourg Freezer II fails for everyone in the chamber as soon as Graardor starts an attack on anyone.
+- **Demonbane Weaponry II** takes the greater demon task's set: demonbane weapons and spells, holy water and the purging staff. Another spell cast with such a weapon in hand doesn't count.
+
+Ours, with nothing to go by: a kill is judged as of the killing hit, so what lands on the player while the general falls doesn't fail it; a sergeant's damage from then until the next kill does start Defence Matters over; with several players in the shared chamber, The Worst Ranged Weapon looks only at the damage of the one who gets the kill.
 
 ## Testing
 

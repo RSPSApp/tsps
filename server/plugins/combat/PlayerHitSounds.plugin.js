@@ -1,3 +1,5 @@
+const { blockSoundIdsFor } = require("./BlockSounds.PlayerHitSounds");
+
 // Body0: Raw4014/4025/4028/4029/4031; body1: Raw2530 and Soul Wars Raw3277.
 // Paired Duel Arena captures 1591/1592 show both participants hear a separate variant.
 // The recordings do not establish native random weights.
@@ -6,6 +8,9 @@ const HURT_IDS = {
   body1: [509, 510],
 };
 const HURT_DELAY = 20;
+// A 0 sounds like the struck player's armour: at delay 20 for them, whether a player or an npc missed (a recorder's
+// own zeros), and at once for the player who dealt it (rsprox 241/900122, 242/900253).
+const BLOCK_DELAY = { target: 20, attacker: 0 };
 // Retain the existing range boundary for the attacking participant.
 const HURT_LISTENER_RANGE = 15;
 // All Settings > Audio > "Hit sounds" (varbit 10731 settings_hit_sounds): Type A is body0's
@@ -39,17 +44,33 @@ function sendHitSounds({ player }) {
   if (type !== TYPE_A) player.getPacketSender().sendVarbit(HIT_SOUNDS_VARBIT, type);
 }
 
-function playHurtSound(listener, hurtIds) {
+function playOneOf(listener, ids, delay) {
   // Uniform selection is an inference; the captures do not establish native weights.
-  const id = hurtIds[core.Misc.getRandom(hurtIds.length - 1)];
-  core.Sounds.sendSound(listener, new core.Sound(id, 1, HURT_DELAY, 1));
+  const id = ids[core.Misc.getRandom(ids.length - 1)];
+  core.Sounds.sendSound(listener, new core.Sound(id, 1, delay, 1));
+}
+
+function playHurtSound(listener, hurtIds) {
+  playOneOf(listener, hurtIds, HURT_DELAY);
 }
 
 function playHurtSoundForListeners(attacker, target, hurtIds) {
+  forEachListener(attacker, target, (listener) => playHurtSound(listener, hurtIds));
+}
+
+/** One 0 landing on a player: a block sound for them, and one for the player who dealt it. */
+function playBlockSound(attacker, target) {
+  const ids = blockSoundIdsFor(core, target);
+  forEachListener(attacker, target, (listener) =>
+    playOneOf(listener, ids, listener === target ? BLOCK_DELAY.target : BLOCK_DELAY.attacker));
+}
+
+/** Who hears a hit on a player, each once: them, and the player who dealt it. Nobody else does on live. */
+function forEachListener(attacker, target, play) {
   if (attacker.isNpc()) {
     // Pest Control4014/4025/4028/4029/4031: NPC-inflicted voices accompany
     // local HP loss, not the many nearby players' fights. This is a private synth.
-    if (target.isRegistered()) playHurtSound(target, hurtIds);
+    if (target.isRegistered()) play(target);
     return;
   }
   const location = target.getLocation();
@@ -62,7 +83,7 @@ function playHurtSoundForListeners(attacker, target, hurtIds) {
     // Paired Duel Arena1591/1592 confirms independent private participant variants.
     // Limit ordinary hit voices to that demonstrated audience: unpositioned
     // synths cannot fade with distance and drowned out nearby fights when broadcast.
-    playHurtSound(listener, hurtIds);
+    play(listener);
   }
 }
 
@@ -93,15 +114,15 @@ function playResolvedHitSound({ attacker, target, hit }) {
       ? core.Sound.PLAYER_GETTING_HIT : core.Sound.DEFENCE_BLOCK);
     return;
   }
-  if (hit.getTotalDamage() <= 0) {
-    core.Sounds.sendSound(player, core.Sound.DEFENCE_BLOCK);
-    return;
-  }
   for (const part of hit.getHits()) {
     const mask = part.getHitmask();
     if (part.isReflected() || (mask !== core.HitMask.RED && mask !== core.HitMask.BLUE)) continue;
+    // Live plays one block sound for each 0 shown, also beside damage in the same hit, and none without a splat.
+    const zero = part.getDamage() <= 0;
     part.onApplied(taken => {
-      if (!(taken > 0) || player.getNpcTransformationId() >= 0) return;
+      if (player.getNpcTransformationId() >= 0) return;
+      if (zero) return playBlockSound(attacker, player);
+      if (!(taken > 0)) return;
       const hurtIds = hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1;
       playHurtSoundForListeners(attacker, player, hurtIds);
     });
@@ -126,7 +147,7 @@ function playReflectedHurtSound({ target, source, taken }) {
 
 module.exports = {
   name: "PlayerHitSounds",
-  description: "Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses.",
+  description: "Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses, and their armour's block sound for a 0.",
   hitSoundsType,
   playOwnHurtSound,
   register(api) {

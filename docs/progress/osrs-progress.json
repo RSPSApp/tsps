@@ -42393,7 +42393,7 @@
                 "uncovered": [
                   "105 lower-level outer veins unobserved in indexed recordings default to 100 ticks; rockfall respawn range (78-100t) and pay-dirt roll weights remain OpenRune/Wiki-based.",
                   "Two Wiki Ore vein claims (150t inner ring; indefinite lower-vein expiry) were superseded by rev 241-243 normal-world captures.",
-                  "How the level, pickaxe and full-sack refusals at a vein are sent. A vein clicked with a full inventory was confirmed in a rev 243 recording by the PR #9169 review, which gives no recording id."
+                  "How the level, pickaxe and full-sack refusals at a vein are sent, and a vein clicked with a full inventory: no recording cited here shows them."
                 ],
                 "audit": {
                   "ref": "docs/motherlode-mine.md",
@@ -47279,7 +47279,7 @@
               "npc:5891",
               "npc:5908"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/abyssal-sire.md"
@@ -47297,7 +47297,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/abyssal-sire.md",
@@ -47312,7 +47312,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/abyssal-sire.md",
@@ -47329,7 +47329,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/abyssal-sire.md",
@@ -47337,14 +47337,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Unsired pre-roll in npc-drops.json lacks out_of so NpcDrops does not roll it (shared with 113 other pre-roll entries)."
+                  "The drop table and the 1/100 Unsired roll need a qualifying normal-world capture."
                 ]
               },
               {
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/abyssal-sire.md",
@@ -47484,7 +47484,7 @@
               "npc:8621",
               "npc:8622"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-slayer.md",
@@ -47503,7 +47503,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -47518,7 +47518,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -47526,17 +47526,16 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Flame-phase stun is not implemented (Wiki gives no tick duration).",
-                  "Enraged poison always throws 1 blob (random 1-vs-5 probability unstated on Wiki).",
-                  "Phase 1/2 attacks roll a single hit capped at 35 (52 empowered) rather than split 17x2/26x2 hits; side fire walls deal flat 10 with no burn.",
-                  "No live fight capture exists."
+                  "The flame-phase stun's length and the burn's ticks need a normal-world check; the recordings behind the fight (rev 227) are not in the public archive.",
+                  "Enraged poison throws one blob while the flame phase's fires burn and five otherwise; the Wiki gives no odds.",
+                  "No public recording has a fight (1521 is a walk-past)."
                 ]
               },
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -47551,7 +47550,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -47559,7 +47558,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Instance cleanup, death item retrieval, and logout recovery need a qualifying normal-world capture."
+                  "The chamber's cleanup, Orrvor quo Maten's item retrieval and logout recovery need a normal-world recording that is checked here."
                 ]
               }
             ]
@@ -47894,7 +47893,7 @@
             "searchHints": [
               "npc:13668"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/araxxor.md"
@@ -47914,7 +47913,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/araxxor.md",
@@ -47967,7 +47966,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/araxxor.md",
@@ -48012,7 +48011,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/araxxor.md",
@@ -48054,7 +48053,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/araxxor.md",
@@ -48178,7 +48177,7 @@
             "searchHints": [
               "npc:8195"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/edgeville-dungeon.md",
@@ -48197,7 +48196,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/edgeville-dungeon.md",
@@ -48212,7 +48211,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -48220,14 +48219,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki-only fight; Combat Achievements and music unlock lines not modelled."
+                  "Fight timings and rates are Wiki-based or estimated (docs/audits/boss-fights.md); the music unlock line is not modelled."
                 ]
               },
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/edgeville-dungeon.md",
@@ -48242,7 +48241,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/edgeville-dungeon.md",
@@ -48371,7 +48370,7 @@
               "npc:6503",
               "npc:6609"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/wilderness-bosses.md"
@@ -48389,7 +48388,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -48405,7 +48404,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -48420,7 +48419,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -48435,7 +48434,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -48579,7 +48578,7 @@
               "npc:5862",
               "npc:13657"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-slayer.md"
@@ -48597,7 +48596,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -48613,7 +48612,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -48629,7 +48628,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -48644,7 +48643,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -48762,7 +48761,7 @@
               "npc:2054",
               "npc:6505"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-wilderness-simple.md"
@@ -48780,7 +48779,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -48795,7 +48794,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -48810,7 +48809,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -48825,7 +48824,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -48944,7 +48943,7 @@
             "searchHints": [
               "npc:6619"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-wilderness-simple.md"
@@ -48962,7 +48961,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -48977,7 +48976,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -48992,7 +48991,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -49007,7 +49006,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -49137,7 +49136,7 @@
             "searchHints": [
               "npc:319"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-gwd-classic.md",
@@ -49156,7 +49155,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49173,7 +49172,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49189,7 +49188,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49204,7 +49203,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49323,7 +49322,7 @@
               "npc:3481",
               "npc:6393"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/f2p-lumbridge-vampyre.md"
@@ -49341,7 +49340,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -49356,7 +49355,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -49371,7 +49370,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -49386,7 +49385,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -49505,7 +49504,7 @@
             "searchHints": [
               "npc:6618"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-wilderness-simple.md"
@@ -49523,7 +49522,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -49538,7 +49537,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -49553,7 +49552,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -49568,7 +49567,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -49698,7 +49697,7 @@
             "searchHints": [
               "text:Dagannoth Kings"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-gwd-classic.md",
@@ -49717,7 +49716,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49733,7 +49732,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49749,7 +49748,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49764,7 +49763,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -49894,7 +49893,7 @@
             "searchHints": [
               "npc:14707"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/doom-of-mokhaiotl.md"
@@ -49904,7 +49903,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world rev 243 Doom of Mokhaiotl run reaching delves 6-9 (lobby exit, reward chest/claim script 7927 views, orb/rock timings at delves 6+, burrow rock counts & speeds)."
+                "Record a qualifying normal-world rev 243 Doom of Mokhaiotl run reaching delves 6-9 (lobby exit, reward chest view of script 7927, orb/rock timings at delves 6+, burrow rock counts & speeds)."
               ]
             },
             "aspects": [
@@ -49912,7 +49911,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/doom-of-mokhaiotl.md",
@@ -49927,7 +49926,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/doom-of-mokhaiotl.md",
@@ -49942,7 +49941,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/doom-of-mokhaiotl.md",
@@ -49950,14 +49949,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Reward claiming and chest views of script 7927, \"The chest is empty.\", bonus unique roll, and moon key half (30105) are guessed."
+                  "The chest view of script 7927, \"The chest is empty.\", the bonus unique roll and the moon key half (30105) are guessed. The claim and risk questions follow recordings, all of them seasonal."
                 ]
               },
               {
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/doom-of-mokhaiotl.md",
@@ -50076,7 +50075,7 @@
               "npc:6349",
               "npc:8033"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/elvarg-parity.md"
@@ -50094,7 +50093,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/elvarg-parity.md",
@@ -50109,7 +50108,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/elvarg-parity.md",
@@ -50117,14 +50116,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Dragonfire protection combinations and melee cadence need explicit qualifying normal-world capture citations."
+                  "The dragonfire damage table and melee cadence need a normal-world audit. Her sounds and the shield, super antifire and Protect from Magic lines follow recordings (#784, #4745) that were not audited here."
                 ]
               },
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/elvarg-parity.md",
@@ -50139,7 +50138,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/elvarg-parity.md",
@@ -50280,7 +50279,7 @@
             "searchHints": [
               "text:The Forgotten Four"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/vardorvis.md",
@@ -50302,7 +50301,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/vardorvis.md",
@@ -50317,7 +50316,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/leviathan-normal-evidence.md",
@@ -50333,7 +50332,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/vardorvis.md",
@@ -50341,14 +50340,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Task marked in-progress; osrsreboxed-db drop dumper drops commas in normal/perfect kill quantities (e.g. 130,195 -> 130195 coal) across all four DT2 bosses in npc-drops.json."
+                  "Task marked in-progress; drop rolls, perfect-kill quantities and kill credit need qualifying normal-world captures."
                 ]
               },
               {
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/duke-sucellus.md",
@@ -50464,7 +50463,7 @@
             "searchHints": [
               "npc:14779"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/gemstone-crab.md"
@@ -50495,7 +50494,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-01",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 516",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Burrow (1382, anim 12482 + gfx 3454), announce + loc 32740 (+2 ticks), shell 14780 + gfx 3452 (+4 ticks), next crab rise (+29 ticks)",
@@ -50508,7 +50507,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-25",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 338",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Mine 2 landing (1352, 3122) confirmed at ticks 2116 and 3083; Mine 1 landing (1277, 3168) at tick 3083",
@@ -50538,7 +50537,7 @@
                     "visibility": "public",
                     "revision": 242,
                     "captureDate": "2026-11-13",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 481",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Captured hpbar_hud_basehp lifetime = 903 ticks (varp 1682 = 59179910 at tick 2135; widened to [902, 1100] in PR #8843 / 44a97f2)"
@@ -50550,7 +50549,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-01",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 516",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Captured hpbar_hud_basehp lifetime = 913 ticks (varp 1682 = 59835280 at tick 1419)"
@@ -50579,7 +50578,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-01",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 516",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Burrow + 4 ticks eligibility message and persisted varp 4825 (total_gemstone_crab_kills) increment at tick 1386 (merged in PR #8843 / 44a97f2)"
@@ -50596,7 +50595,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/gemstone-crab.md",
@@ -50722,7 +50721,7 @@
               "npc:5779",
               "npc:6499"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-gwd-classic.md",
@@ -50741,7 +50740,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50749,7 +50748,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Paid private instances (25,000 gp / 12,500 gp Hard CA / halved for ironmen) are not implemented.",
+                  "Private instances (25,000 coins, 12,500 with the Hard Combat Achievements, halved for ironmen) are built from the Wiki and lack a live capture.",
                   "No RSProx recording of Giant Mole (5779/6499) exists in the public corpus."
                 ]
               },
@@ -50757,7 +50756,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50765,7 +50764,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Extinguishing non-bullseyes/tinderbox light sources on burrow is not implemented.",
+                  "Her dirt putting out open light sources as she burrows is not implemented (the Wiki gives no chance for it).",
                   "Burrow animation/timing and 13-spot distribution lack a live capture."
                 ]
               },
@@ -50773,7 +50772,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50788,7 +50787,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50910,7 +50909,7 @@
             "searchHints": [
               "text:God Wars Dungeon generals"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-gwd-classic.md",
@@ -50929,7 +50928,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50945,7 +50944,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50962,7 +50961,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -50977,7 +50976,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -51113,7 +51112,7 @@
             "searchHints": [
               "text:Grotesque Guardians"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-slayer.md"
@@ -51131,7 +51130,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -51147,7 +51146,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -51164,7 +51163,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -51179,7 +51178,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -51299,7 +51298,7 @@
               "npc:8583",
               "npc:11192"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights.md"
@@ -51317,7 +51316,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -51332,7 +51331,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -51347,7 +51346,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -51362,7 +51361,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -51497,7 +51496,7 @@
               "npc:14011",
               "npc:14012"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/hueycoatl.md"
@@ -51515,7 +51514,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/hueycoatl.md",
@@ -51530,7 +51529,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/hueycoatl.md",
@@ -51547,7 +51546,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/hueycoatl.md",
@@ -51562,7 +51561,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/hueycoatl.md",
@@ -51695,7 +51694,7 @@
               "npc:6500",
               "npc:6501"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-gwd-classic.md",
@@ -51714,7 +51713,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -51730,7 +51729,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -51746,7 +51745,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -51761,7 +51760,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-gwd-classic.md",
@@ -51889,7 +51888,7 @@
               "npc:6502",
               "npc:12440"
             ],
-            "verifiedCommit": "f77169d9ddba6c543c2ca0c0787d7f2b9f6b16b3",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights.md",
@@ -51936,7 +51935,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -51951,7 +51950,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -51987,7 +51986,7 @@
                   }
                 ],
                 "uncovered": [
-                  "In-lair death gravestone/UIM death pile outside spider-room lever and mid-pull full-inventory fee refund are Wiki/test-verified (PR #8909) but not captured live in 4e067f43."
+                  "A death in the lair (grave or item pile by the lever), the fee refund for a pull cut short and the refund owed at the next login are Wiki- or test-based, not captured in 4e067f43."
                 ]
               }
             ]
@@ -52114,7 +52113,7 @@
             "searchHints": [
               "npc:494"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-slayer.md",
@@ -52135,7 +52134,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -52143,7 +52142,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "25,000 gp private instance and 10-14 tick respawn are not yet verified/modelled.",
+                  "The private room (25,000 coins) and the 10-14 tick respawn are built from the Wiki and Leagues VI recordings, and lack a normal-world capture.",
                   "Public recordings 1150 and 1151 are Leagues VI (non-qualifying for normal-world parity)."
                 ],
                 "notes": "Leagues VI capture 1151 corroborated surfacing anim 7135 and 4-tick attack anim 3992; excluded from normal-world rsprox-partial."
@@ -52152,7 +52151,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -52167,7 +52166,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -52182,7 +52181,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -52190,7 +52189,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Task marked in-progress; 25,000 gp private instance cleanup and death/logout recovery remain unbuilt/uncaptured."
+                  "Task marked in-progress; leaving the private room, death and logout recovery are built but lack a normal-world capture."
                 ]
               }
             ]
@@ -52322,7 +52321,7 @@
             "searchHints": [
               "npc:8633"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/mimic.md"
@@ -52340,7 +52339,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/mimic.md",
@@ -52355,7 +52354,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/mimic.md",
@@ -52370,7 +52369,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/mimic.md",
@@ -52385,7 +52384,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/mimic.md",
@@ -52534,7 +52533,7 @@
             "searchHints": [
               "text:Moons of Peril"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/moons-of-peril.md",
@@ -52545,37 +52544,75 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world rev 243 full Neypotzli Moons of Peril circuit (Blood/Blue/Eclipse Moon fights with 2+ players, hitsplat 44 at kill+4, rev 241 river fishing lanes, Lunar Chest). Audited boss captures 1104/3276/1693 are Leagues/Grid Master."
+                "Record a qualifying normal-world rev 243 full Neypotzli Moons of Peril circuit (Blood/Blue/Eclipse Moon fights with 2+ players, hitsplat 44 at kill+4, river fishing lanes, Lunar Chest). The only normal-world fights are in 1693 (rev 226)."
               ]
             },
             "aspects": [
               {
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
-                "state": "wiki-verified",
-                "provenance": "audited",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/moons-of-peril.md",
                   "date": "2026-12-20"
                 },
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1693",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Entries to all three arenas, and the camps being built"
+                    ],
+                    "excerptRef": "docs/moons-of-peril.md"
+                  },
+                  {
+                    "id": "2278",
+                    "visibility": "public",
+                    "revision": 228,
+                    "captureDate": "2025-01-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Blood Moon entry, and Quick-escape on the exit stairs"
+                    ],
+                    "excerptRef": "docs/moons-of-peril.md"
+                  }
+                ],
                 "uncovered": [
-                  "Locate target behaviour, rev 241 river fishing spawn/lane rules, and multi-player arena visibility are open questions.",
-                  "Audited boss captures (1104, 3276, 1693, 2278) are Leagues / Grid Master worlds (0 normal-world boss hits on rsprox.net)."
+                  "Locate target behaviour, how river fish spawn and choose lanes, and what a second player in the arena sees are open questions.",
+                  "Recordings 1104 and 3276 are Leagues VI and Grid Master; the entries have no rev 243 capture."
                 ]
               },
               {
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
-                "state": "wiki-verified",
-                "provenance": "audited",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/moons-of-peril.md",
                   "date": "2026-12-20"
                 },
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1693",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "One kill each of the Blue, Blood and Eclipse Moon: damage and healing, the focus glyph, and the Blue Moon's cold lock (tick 2703)"
+                    ],
+                    "excerptRef": "docs/moons-of-peril.md"
+                  }
+                ],
                 "uncovered": [
                   "Focus glyph double-step behaviour, weapon-freeze punch damage (9 at rev 226 vs 8 at 234-237), Blood Jaguar late-drain scaling (offsets 3-44), and hitsplat 44 after kill remain open questions."
                 ]
@@ -52583,23 +52620,36 @@
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
-                "state": "wiki-verified",
-                "provenance": "audited",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/moons-of-peril.md",
                   "date": "2026-12-20"
                 },
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1693",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first Lunar Chest after the three kills"
+                    ],
+                    "excerptRef": "docs/moons-of-peril.md"
+                  }
+                ],
                 "uncovered": [
-                  "Lunar Chest duplicate protection and drop rolls need qualifying normal-world captures."
+                  "Duplicate protection and the drop rolls: one chest cannot show them."
                 ]
               },
               {
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/moons-of-peril.md",
@@ -52739,7 +52789,7 @@
               "npc:11281",
               "npc:11282"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/nex.md"
@@ -52757,7 +52807,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nex.md",
@@ -52765,7 +52815,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Ashuelot Reis barrier check (varbit 13182 < 2) and scoreboard interface (currently a message box) are not implemented.",
+                  "The scoreboard's interface is not built (ours is a message box). Ashuelot Reis's refusal follows The Frozen Door and lacks a normal-world capture.",
                   "All audited captures (806, 807, 808, 3284, 801, 819) are Grid Master / Leagues worlds."
                 ]
               },
@@ -52773,7 +52823,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nex.md",
@@ -52788,7 +52838,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nex.md",
@@ -52803,7 +52853,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nex.md",
@@ -52962,7 +53012,7 @@
               "npc:9432",
               "npc:9433"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/nightmare.md"
@@ -52980,7 +53030,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nightmare.md",
@@ -52996,7 +53046,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nightmare.md",
@@ -53011,7 +53061,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nightmare.md",
@@ -53026,7 +53076,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/nightmare.md",
@@ -53149,7 +53199,7 @@
             "searchHints": [
               "npc:7416"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/edgeville-dungeon.md",
@@ -53160,7 +53210,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world rev 243 Obor kill (giant key gate, knockback & ranged attacks, chest loot, F2P vs members drops, Check-Count singular wording). Audited hits 550/91 are Leagues V."
+                "Record a qualifying normal-world rev 243 Obor kill (giant key gate, knockback & ranged attacks, chest loot, F2P vs members drops). Audited hits 550/91 are Leagues V."
               ]
             },
             "aspects": [
@@ -53168,7 +53218,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/edgeville-dungeon.md",
@@ -53176,14 +53226,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Singular Check-Count wording at 1 chest, giantsoul amulet teleport, world-hop inside lair, and steel key ring are not modelled; hits 550/91 are Leagues V."
+                  "The giantsoul amulet teleport, changing worlds inside the lair and the steel key ring are not modelled; hits 550/91 are Leagues V."
                 ]
               },
               {
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -53191,14 +53241,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki-only fight with estimates noted in boss-fights.md; Combat Achievements and music unlock lines not modelled."
+                  "Fight timings and rates are Wiki-based or estimated (docs/audits/boss-fights.md); the music unlock line is not modelled."
                 ]
               },
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/edgeville-dungeon.md",
@@ -53213,7 +53263,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/edgeville-dungeon.md",
@@ -53531,7 +53581,7 @@
             "searchHints": [
               "text:Royal Titans"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/royal-titans.md"
@@ -53549,7 +53599,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/royal-titans.md",
@@ -53578,7 +53628,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/royal-titans.md",
@@ -53605,23 +53655,36 @@
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
-                "state": "wiki-verified",
-                "provenance": "audited",
+                "state": "rsprox-partial",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/royal-titans.md",
                   "date": "2026-12-20"
                 },
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "2283",
+                    "visibility": "public",
+                    "revision": 228,
+                    "captureDate": "2025-02-05",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Loot from Eldric: claim (tick 1825), animation (1828) and drops (1830); then the refusals to loot, sacrifice or take pages from Branda (1838-1846)"
+                    ],
+                    "excerptRef": "docs/royal-titans.md"
+                  }
+                ],
                 "uncovered": [
-                  "All three corpse claim paths (loot/pages/sacrifice) and duo contribution splits need qualifying normal-world captures."
+                  "Sacrifice, Take pages, the drop rolls and duo contribution splits need qualifying normal-world captures."
                 ]
               },
               {
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/royal-titans.md",
@@ -53744,7 +53807,7 @@
             "searchHints": [
               "npc:8713"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/sarachnis.md"
@@ -53766,7 +53829,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/sarachnis.md",
@@ -53822,7 +53885,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/sarachnis.md",
@@ -53855,7 +53918,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/sarachnis.md",
@@ -53884,7 +53947,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/sarachnis.md",
@@ -54010,7 +54073,7 @@
             "searchHints": [
               "npc:6615"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/wilderness-bosses.md"
@@ -54028,7 +54091,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -54043,7 +54106,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -54058,7 +54121,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -54073,7 +54136,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -54447,14 +54510,12 @@
               "npc:14860",
               "npc:15010"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-wilderness-simple.md"
             ],
-            "wikiConflicts": [
-              "Corrosive spit tick interval: capture 3456 shows corrosion splats ~6 ticks apart (2526, 2533, 2539, 2545), while data keeps every: 5 from a Wiki-derived capture."
-            ],
+            "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
@@ -54467,7 +54528,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -54482,7 +54543,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -54505,15 +54566,14 @@
                 ],
                 "uncovered": [
                   "Special cadence (\"every fourth attack\") is calibrated without a Wiki figure.",
-                  "Knockback counter omits \"knock it back one tile\" and \"one additional attack free of attack delay\".",
-                  "Corrosion spacing (every: 5 vs ~6 ticks in 3456) and devastating/regains message strings need a longer rev 243 capture (Wiki changed 2026-07-22)."
+                  "The devastating-hit and regains lines are the Wiki's wording and need a longer rev 243 capture (Wiki changed 2026-07-22)."
                 ]
               },
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -54528,7 +54588,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -54660,7 +54720,7 @@
             "searchHints": [
               "npc:7286"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-slayer.md",
@@ -54679,7 +54739,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -54695,7 +54755,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -54711,7 +54771,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -54726,7 +54786,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -54870,7 +54930,7 @@
             "searchHints": [
               "text:Tempoross"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/tempoross.md"
@@ -54880,7 +54940,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Capture untethered wave/fire harpoonfish loss counts (1-3), harpoon special attacks, south-east cannon torrent warning boundary, storm 100% failure, Spirit Angler stats board, and Retired sailor exchange on a normal rev 243 world."
+                "Capture untethered wave/fire harpoonfish loss counts (1-3), south-east cannon torrent warning boundary, storm 100% failure, Spirit Angler stats board, and Retired sailor exchange on a normal rev 243 world."
               ]
             },
             "aspects": [
@@ -54900,7 +54960,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-06",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "No-rope tether refusal game message + OBJECTBOX_DOUBLE (interface 11, Rope 954 + Spirit angler headband 25592, zoom 400; merged in PR #8852 / 5efe1d0)"
@@ -54912,7 +54972,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-24",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Douse refusal without bucket of water (\"You need a bucket of water to put out the fire.\", 6/6 across 5 normal rev 241-243 captures; PR #8852 / 5efe1d0)"
@@ -54924,7 +54984,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-24",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Routine lines are spam: boat out (t69), tether (t199), untether (t204), cannon loading (t251), bucket fill (t24), dousing (t1779) (PR #9105 / c77cde46)"
@@ -54936,7 +54996,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-23",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 311",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Ferry south to the Ruins of Unkah is a spam line (PR #9105 / c77cde46)"
@@ -54966,7 +55026,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-23",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Torrent cast warning (up to Chebyshev 7), cast sounds 4957/213 (range 30), edge-origin projectile 1842 to inboard ship tiles (3041/3053), +4/+5 cannoneer shock (3170/560, sounds 577/581 range 5), +6 impact sound 4386 (range 6) + 24-tick cannon disable + 13 cannoneer stun-star pulses (245, height 124) + 4-tick player stun (merged in PR #8852 / 5efe1d0)"
@@ -54978,7 +55038,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-02",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Torrent impact shocks every player within Chebyshev <= 1 of crate.tile (loading or not) with seq 3170 + spotanim 560 on +0/+1 and 4-tick hold (merged in PR #8852 / 5efe1d0)"
@@ -54990,7 +55050,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-01",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Diagonal/non-loading crate Chebyshev <= 1 torrent shock and +4/+5 cannoneer electrocution confirmed on rev 243 (PR #8852 / 5efe1d0)"
@@ -54999,7 +55059,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Untethered wave and fire harpoonfish loss counts (1-3) are estimates; harpoon special attacks remain a follow-up.",
+                  "Untethered wave and fire harpoonfish loss counts (1-3) are estimates; harpoon special attacks were not audited.",
                   "Exact south-east approach warning rule (4 unwarned casts at 3052,2840 / 3054,2842) remains a follow-up; the cannoneer knockdown (7211) and get-up (534) merged in PR #9098, not audited here."
                 ]
               },
@@ -55019,7 +55079,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-24",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "A win at 1,935 points: uncoloured no-permit game message, personal bests and jingle 288, no kill-count line and no varp 2934 change (PR #9105 / c77cde46)"
@@ -55031,7 +55091,7 @@
                     "visibility": "public",
                     "revision": 242,
                     "captureDate": "2026-11-05",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 422",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Three no-permit wins add no kill (varp 2934 stays 2); Tempoross Novice completes at kill 5 (t4742) and Champion at kill 10 (t8624) (PR #9105 / c77cde46)"
@@ -55040,7 +55100,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Reward pool item perks (tome of water charging, fish barrel, tackle box, spirit flakes) noted as follow-ups.",
+                  "What the reward items do outside the fight (tome of water, fish barrel, tackle box, spirit flakes) was not audited.",
                   "No recording shows whether a win without a permit can complete Dress Like You Mean It, Why Cook?, The Lone Angler or a league task; ours withholds them."
                 ]
               },
@@ -55048,7 +55108,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/tempoross.md",
@@ -55172,7 +55232,7 @@
               "npc:499",
               "npc:13659"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-slayer.md",
@@ -55191,7 +55251,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -55207,7 +55267,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -55223,7 +55283,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -55238,7 +55298,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-slayer.md",
@@ -55372,7 +55432,7 @@
             "searchHints": [
               "npc:7706"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights.md"
@@ -55390,7 +55450,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -55405,7 +55465,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -55420,7 +55480,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -55435,7 +55495,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights.md",
@@ -55757,7 +55817,7 @@
               "npc:6504",
               "npc:6610"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/wilderness-bosses.md"
@@ -55775,7 +55835,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -55790,7 +55850,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -55805,7 +55865,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -55820,7 +55880,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -55950,7 +56010,7 @@
               "npc:6611",
               "npc:6612"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/wilderness-bosses.md"
@@ -55968,7 +56028,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -55983,7 +56043,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -55998,7 +56058,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -56013,7 +56073,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wilderness-bosses.md",
@@ -56342,7 +56402,7 @@
             "searchHints": [
               "text:Wintertodt"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/wintertodt.md"
@@ -56384,7 +56444,7 @@
                     "visibility": "public",
                     "revision": 242,
                     "captureDate": "2026-11-08",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 311",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Mid-round Doors of Dinh exit confirmation (\"Are you sure you want to leave?\" / \"Leave and lose all progress.\" / \"Stay.\"; merged in PR #8861 / 9993399)"
@@ -56396,7 +56456,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-23",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 311",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Food warmth restore (+350 on varbit 11434) and standard cold tick-0 interruption + +1 hit delay (merged in PR #8861 / 9993399)"
@@ -56436,7 +56496,7 @@
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-27",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 402",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Exact 0-1000 varbit 11434 warmth loss formulas + half-down hitsplat rounding (54/54 hits), large-brazier +1 pyromancer shrapnel hit (49/49), staggered +1/+3 pyromancer fall + sounds 513/512, purple heal splat 6 (merged in PR #8861 / 9993399)"
@@ -56448,7 +56508,7 @@
                     "visibility": "public",
                     "revision": 243,
                     "captureDate": "2026-12-13",
-                    "worldActivity": "normal",
+                    "worldActivity": "normal world 389",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Rev 243 warmth loss formula verification, same-tick pyromancer heal +1 fall presentation without incapacitation, and Nov 2026 warm clothing additions (merged in PR #8861 / 9993399)"
@@ -56464,7 +56524,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wintertodt.md",
@@ -56479,7 +56539,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wintertodt.md",
@@ -56629,7 +56689,7 @@
               "npc:15555",
               "npc:15700"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/yama.md"
@@ -56647,7 +56707,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/yama.md",
@@ -56663,7 +56723,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/yama.md",
@@ -56678,7 +56738,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "unverified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/yama.md",
@@ -56693,7 +56753,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/yama.md",
@@ -56818,7 +56878,7 @@
             "searchHints": [
               "npc:9049"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-wilderness-simple.md"
@@ -56836,7 +56896,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -56852,7 +56912,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -56869,7 +56929,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -56884,7 +56944,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -57022,7 +57082,7 @@
             "searchHints": [
               "npc:2042"
             ],
-            "verifiedCommit": "2d510feb2192af9d3953005c35a09b47fc76c92a",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -57030,7 +57090,7 @@
               "targetMode": "normal",
               "steps": [
                 "Capture post-first-rotation random phase deviations on a normal world to establish selection rules and odds.",
-                "Capture pillar line-of-sight attack skipping, dive-pause regen isolation, boat/priestess dialogue, and Zul-Gwenwynig item retrieval UI and daily resurrection."
+                "Capture pillar line-of-sight attack skipping, dive-pause regen isolation, boat/priestess dialogue, and the daily resurrection."
               ]
             },
             "aspects": [
@@ -57042,7 +57102,7 @@
                 "targetMode": "normal",
                 "rsprox": [
                   {
-                    "id": "241/911521",
+                    "id": "rsprox.com:c3e724855b63454b9477ec92b5ecc275",
                     "visibility": "public",
                     "revision": 241,
                     "captureDate": "2026-10-23",
@@ -57067,13 +57127,14 @@
                   }
                 ],
                 "uncovered": [
-                  "Pillar line-of-sight attack skipping, dive-pause regen isolation, boat/priestess dialogue, and Zul-Gwenwynig retrieval UI/daily resurrection remain unverified (docs/zulrah.md)",
+                  "Pillar line-of-sight attack skipping, the pause in regeneration while diving, the boat and priestess lines and the daily resurrection remain unverified (docs/zulrah.md).",
                   "Unchanged rotation phases outside Rotation 1 P7 and Rotation 3 P3/P7/P9/P11 were not re-checked in PR #8872"
                 ],
                 "audit": {
                   "ref": "https://github.com/RSPSApp/tsps/pull/8872",
                   "date": "2026-12-21"
-                }
+                },
+                "notes": "The tail strike's sound was later moved beside Zulrah from the same recording (f860121273, 508e4d3b76)."
               },
               {
                 "id": "post-first-rotation-deviation",
@@ -57167,7 +57228,7 @@
             "searchHints": [
               "npc:7806"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/audits/boss-fights-wilderness-simple.md"
@@ -57185,7 +57246,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -57200,7 +57261,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -57216,7 +57277,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -57231,7 +57292,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/audits/boss-fights-wilderness-simple.md",
@@ -57344,7 +57405,7 @@
               "npc:16305",
               "npc:16309"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/wyrmscraig.md"
@@ -57362,7 +57423,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wyrmscraig.md",
@@ -57370,7 +57431,7 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Fallen From Grace quest is not built; every player receives varbit 15759=20 open access at login.",
+                  "The post-quest cathedral entry needs a qualifying normal-world capture.",
                   "Kill capture cited in docs/wyrmscraig.md has no public recording ID or stated world mode."
                 ]
               },
@@ -57378,7 +57439,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wyrmscraig.md",
@@ -57393,7 +57454,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wyrmscraig.md",
@@ -57408,7 +57469,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/wyrmscraig.md",
@@ -57518,7 +57579,7 @@
               "npc:15626",
               "npc:15627"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/ides-of-milk.md"
@@ -57539,7 +57600,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/ides-of-milk.md",
@@ -57570,7 +57631,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/ides-of-milk.md",
@@ -57602,7 +57663,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/ides-of-milk.md",
@@ -57617,7 +57678,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/ides-of-milk.md",
@@ -57755,7 +57816,7 @@
             "searchHints": [
               "npc:15742"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/maggot-king.md"
@@ -57773,7 +57834,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/maggot-king.md",
@@ -57788,7 +57849,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/maggot-king.md",
@@ -57796,14 +57857,14 @@
                 },
                 "rsprox": [],
                 "uncovered": [
-                  "Sticky-bile bracelet protection remains separate follow-up work; no live RSProx capture exists."
+                  "Sticky-bile bracelet protection remains separate follow-up work. The rev 243 recording behind the fight (docs/maggot-king.md) has no public id or stated world."
                 ]
               },
               {
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/maggot-king.md",
@@ -57818,7 +57879,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/maggot-king.md",
@@ -57931,7 +57992,7 @@
             "searchHints": [
               "npc:11246"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3953bb481a000b67794aa794ed3f984f30a1c3f0",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/revenants.md"
@@ -57949,7 +58010,7 @@
                 "id": "implement-access-and-encounter-setup",
                 "name": "Implement access and encounter setup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/revenants.md",
@@ -57964,7 +58025,7 @@
                 "id": "implement-attacks-and-phases",
                 "name": "Implement attacks and phases",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/revenants.md",
@@ -57979,7 +58040,7 @@
                 "id": "implement-drops-and-kill-credit",
                 "name": "Implement drops and kill credit",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/revenants.md",
@@ -57994,7 +58055,7 @@
                 "id": "implement-failure-and-recovery",
                 "name": "Implement failure and recovery",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "audit": {
                   "ref": "docs/revenants.md",

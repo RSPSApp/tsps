@@ -9,7 +9,6 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ASPECT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RECORDING_ID_RE = /^(?:(?:\d{3}\/)?[0-9]{1,8}|rsprox\.com:[0-9a-f]{32}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
 const PROTOCOL_RSPROX_REF_RE = /^rsprox:(?:(?:\d{3}\/)?[0-9]{1,8}|rsprox\.com:[0-9a-f]{32}|local [0-9T-]{8,20}|unnumbered-local:[a-z0-9-]+)$/;
-const RSPROX_COM_ID_RE = /^rsprox\.com:[0-9a-f]{32}$/;
 export const SEARCH_HINT_RE =
   /^(?:(?:message|text):.*\S.*|(?:npc|obj|loc|mapsquare|varp|varbit|interface|seq|spotanim|midi|synth|jingle|clientscript|ambience):\d+)$/;
 const PUBLIC_NUMERIC_ID_RE = /^[0-9]{1,8}$/;
@@ -227,7 +226,7 @@ function isShallowRepo(root) {
 }
 
 function validateGeneratedEntry(entry, label) {
-  assertExactKeys(entry, ['checkedDate', 'wiki', 'publicArchive', 'rsproxCom'], label);
+  assertExactKeys(entry, ['checkedDate', 'wiki', 'publicArchive'], label);
   assertIsoDate(entry.checkedDate, `${label}.checkedDate`);
 
   assertExactKeys(entry.wiki, ['url', 'revid', 'pageTimestamp', 'latestChangeDate'], `${label}.wiki`);
@@ -277,53 +276,6 @@ function validateGeneratedEntry(entry, label) {
         pa.newestQualifyingDate <= entry.checkedDate,
         `${label}.publicArchive: newestQualifyingDate (${pa.newestQualifyingDate}) cannot be after checkedDate (${entry.checkedDate})`,
       );
-    }
-  }
-
-  if (entry.rsproxCom !== undefined) {
-    const rc = entry.rsproxCom;
-    assertExactKeys(
-      rc,
-      [
-        'query',
-        'eventHits',
-        'qualifyingRecordings',
-        'newestQualifyingId',
-        'newestQualifyingDate',
-        'newestQualifyingRevision',
-        'newestQualifyingWorldType',
-      ],
-      `${label}.rsproxCom`,
-    );
-    assert.ok(typeof rc.query === 'string' && rc.query.trim().length > 0, `${label}.rsproxCom.query: required`);
-    assert.ok(Number.isInteger(rc.eventHits) && rc.eventHits >= 0, `${label}.rsproxCom.eventHits: non-negative integer`);
-    assert.ok(
-      Number.isInteger(rc.qualifyingRecordings) && rc.qualifyingRecordings >= 0,
-      `${label}.rsproxCom.qualifyingRecordings: non-negative integer`,
-    );
-    if (rc.qualifyingRecordings === 0) {
-      assert.equal(rc.newestQualifyingId, null, `${label}.rsproxCom.newestQualifyingId must be null when qualifyingRecordings is 0`);
-      assert.equal(rc.newestQualifyingDate, null, `${label}.rsproxCom.newestQualifyingDate must be null when qualifyingRecordings is 0`);
-      assert.equal(rc.newestQualifyingRevision, null, `${label}.rsproxCom.newestQualifyingRevision must be null when qualifyingRecordings is 0`);
-      assert.equal(rc.newestQualifyingWorldType, null, `${label}.rsproxCom.newestQualifyingWorldType must be null when qualifyingRecordings is 0`);
-    } else {
-      assert.ok(
-        typeof rc.newestQualifyingId === 'string' && RSPROX_COM_ID_RE.test(rc.newestQualifyingId),
-        `${label}.rsproxCom.newestQualifyingId: expected rsprox.com:<32-hex>`,
-      );
-      if (rc.newestQualifyingDate !== null) {
-        assertIsoDate(rc.newestQualifyingDate, `${label}.rsproxCom.newestQualifyingDate`);
-        assert.ok(
-          rc.newestQualifyingDate <= entry.checkedDate,
-          `${label}.rsproxCom: newestQualifyingDate (${rc.newestQualifyingDate}) cannot be after checkedDate (${entry.checkedDate})`,
-        );
-      }
-      if (rc.newestQualifyingRevision !== null) {
-        assert.ok(
-          Number.isInteger(rc.newestQualifyingRevision) && rc.newestQualifyingRevision >= 200 && rc.newestQualifyingRevision <= 400,
-          `${label}.rsproxCom.newestQualifyingRevision: expected integer in [200, 400] or null`,
-        );
-      }
     }
   }
 }
@@ -935,28 +887,22 @@ export function formatReport({
       });
     }
     const pa = generated.publicArchive;
-    const rc = generated.rsproxCom;
     const hasTypedIdHint = parity.searchHints.some(h => !h.toLowerCase().startsWith('text:'));
-    const hasRsproxComQual = Boolean(rc && rc.qualifyingRecordings > 0);
-    if (hasNonFullAspect && (pa.qualifyingHits > 0 || hasRsproxComQual)) {
-      const useComAsNewest =
-        hasRsproxComQual &&
-        (pa.qualifyingHits === 0 || (rc.newestQualifyingDate ?? '') >= (pa.newestQualifyingDate ?? ''));
-      const newestId = useComAsNewest ? rc.newestQualifyingId : pa.newestQualifyingId;
-      const newestDate = useComAsNewest ? rc.newestQualifyingDate : pa.newestQualifyingDate;
-      const source = useComAsNewest ? 'rsprox.com' : 'rsprox.net';
-      const predatesWiki = Boolean(latestWikiChange) && Boolean(newestDate) && newestDate < latestWikiChange;
+    if (hasNonFullAspect && pa.qualifyingHits > 0) {
+      const predatesWiki =
+        Boolean(latestWikiChange) &&
+        Boolean(pa.newestQualifyingDate) &&
+        pa.newestQualifyingDate < latestWikiChange;
       const entry = {
         category,
         name,
-        source,
-        qualifyingHits: (pa.qualifyingHits ?? 0) + (rc?.qualifyingRecordings ?? 0),
-        newestId,
-        newestDate,
+        qualifyingHits: pa.qualifyingHits,
+        newestId: pa.newestQualifyingId,
+        newestDate: pa.newestQualifyingDate,
         predatesWiki,
         wikiChangeDate: latestWikiChange,
       };
-      if (hasTypedIdHint || (hasRsproxComQual && rc.query.startsWith('key='))) {
+      if (hasTypedIdHint) {
         captureReady.push(entry);
       } else {
         textMentionLeads.push(entry);
@@ -1026,11 +972,11 @@ export function formatReport({
 
   lines.push(
     '',
-    `Capture Ready Queue (typed-id / indexed hits on rsprox.net & rsprox.com, ${captureReady.length} items):`,
+    `Capture Ready Queue (typed-id hits on rsprox.net, ${captureReady.length} items):`,
     ...(readyShown.length > 0
       ? readyShown.map(
           entry =>
-            `  - [${entry.category}] ${entry.name}: ${entry.qualifyingHits} qualifying hit(s) on ${entry.source} (newest id=${entry.newestId ?? 'unknown'}, date=${entry.newestDate ?? 'unknown'}${entry.predatesWiki ? `; predates Wiki change ${entry.wikiChangeDate}` : ''})`,
+            `  - [${entry.category}] ${entry.name}: ${entry.qualifyingHits} qualifying hit(s) on rsprox.net (newest id=${entry.newestId ?? 'unknown'}, date=${entry.newestDate ?? 'unknown'}${entry.predatesWiki ? `; predates Wiki change ${entry.wikiChangeDate}` : ''})`,
         )
       : ['  (none)']),
   );

@@ -4,8 +4,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { worldQualifiesForMode } from './check-parity-ledger.mjs';
 
 const RSPROX_SEARCH_URL = 'https://rsprox.net/api/search';
-const RSPROX_COM_SEARCH_URL = 'https://rsprox.com/search';
-const RSPROX_COM_RECORDING_URL = 'https://rsprox.com/recordings';
 const WIKI_API_URL = 'https://oldschool.runescape.wiki/api.php';
 const USER_AGENT = 'tsps-parity-ledger-refresh/1.0 (https://github.com/RSPSApp/tsps)';
 const MAX_RETRIES = 6;
@@ -254,72 +252,6 @@ export async function queryRsprox(searchHints, targetMode, { fetchImpl = fetch, 
   };
 }
 
-export function buildRsproxComSearchParams(itemKey, itemName) {
-  const cleanName = String(itemName ?? '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  if (String(itemKey ?? '').startsWith('Quests/')) {
-    return { label: `key=quest:${cleanName}`, params: new URLSearchParams({ format: 'json', key: `quest:${cleanName}` }) };
-  }
-  return { label: `q="${cleanName}"`, params: new URLSearchParams({ format: 'json', q: `"${cleanName}"` }) };
-}
-
-export async function queryRsproxCom(
-  itemKey,
-  itemName,
-  targetMode,
-  { fetchImpl = fetch, baseDelayMs = BASE_RETRY_MS, recordingCache = new Map(), maxSampleRecordings = 5 } = {},
-) {
-  const { label, params } = buildRsproxComSearchParams(itemKey, itemName);
-  const resp = await fetchWithRetry(
-    `${RSPROX_COM_SEARCH_URL}?${params.toString()}`,
-    { headers: { 'User-Agent': USER_AGENT } },
-    { fetchImpl, baseDelayMs },
-  );
-  const data = await resp.json();
-  const rows = Array.isArray(data.results) ? data.results : [];
-  const eventHits = Number.isInteger(data.count) ? data.count : rows.length;
-  const uniqueIds = [...new Set(rows.map(r => r?.recording).filter(id => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id)))];
-
-  const qualifying = [];
-  for (const uuid of uniqueIds.slice(0, maxSampleRecordings)) {
-    let recMeta = recordingCache.get(uuid);
-    if (recMeta === undefined) {
-      const recResp = await fetchWithRetry(
-        `${RSPROX_COM_RECORDING_URL}/${uuid}/?format=json`,
-        { headers: { 'User-Agent': USER_AGENT } },
-        { fetchImpl, baseDelayMs },
-      );
-      const recJson = await recResp.json();
-      recMeta = recJson?.recording ?? null;
-      recordingCache.set(uuid, recMeta);
-    }
-    if (!recMeta) continue;
-    const worldType = String(recMeta.world_type ?? '');
-    if (worldQualifiesForMode(worldType, targetMode)) {
-      const dateStr = typeof recMeta.start_time === 'string' && /^\d{4}-\d{2}-\d{2}/.test(recMeta.start_time)
-        ? recMeta.start_time.slice(0, 10)
-        : null;
-      qualifying.push({
-        id: `rsprox.com:${uuid}`,
-        date: dateStr,
-        revision: Number.isInteger(recMeta.revision) ? recMeta.revision : null,
-        worldType,
-      });
-    }
-  }
-
-  qualifying.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id));
-  const newest = qualifying[0] ?? null;
-  return {
-    query: label,
-    eventHits,
-    qualifyingRecordings: qualifying.length,
-    newestQualifyingId: newest ? newest.id : null,
-    newestQualifyingDate: newest ? newest.date : null,
-    newestQualifyingRevision: newest ? newest.revision : null,
-    newestQualifyingWorldType: newest ? newest.worldType : null,
-  };
-}
-
 export function wikiTitleFromUrl(wikiUrl) {
   const m = String(wikiUrl ?? '').match(/\/w\/([^#?]+)/);
   if (!m) return null;
@@ -487,15 +419,12 @@ export function mergePartialRefreshIndex({ existingIndex, allTracked, refreshedB
 async function main() {
   const rawArgs = process.argv.slice(2);
   let dryRun = false;
-  let includeRsproxCom = false;
   let concurrency = DEFAULT_CONCURRENCY;
   const itemFilters = new Set();
   for (let i = 0; i < rawArgs.length; i += 1) {
     const arg = rawArgs[i];
     if (arg === '--dry-run') {
       dryRun = true;
-    } else if (arg === '--include-rsprox-com') {
-      includeRsproxCom = true;
     } else if (arg === '--concurrency' && i + 1 < rawArgs.length) {
       const parsed = Number(rawArgs[i + 1]);
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_CONCURRENCY) {
@@ -509,12 +438,11 @@ async function main() {
       i += 1;
     } else {
       console.error(
-        `Unknown argument: ${arg}\nUsage: node scripts/refresh-parity-ledger.mjs [--dry-run] [--include-rsprox-com] [--concurrency 1..${MAX_CONCURRENCY}] [--item "<Category>/<Item>"]`,
+        `Unknown argument: ${arg}\nUsage: node scripts/refresh-parity-ledger.mjs [--dry-run] [--concurrency 1..${MAX_CONCURRENCY}] [--item "<Category>/<Item>"]`,
       );
       process.exit(2);
     }
   }
-  if (itemFilters.size > 0) includeRsproxCom = true;
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const progressPath = path.join(root, 'docs', 'progress', 'osrs-progress.json');
   const outPath = path.join(root, 'docs', 'parity', 'generated-index.json');
@@ -530,7 +458,6 @@ async function main() {
       if (!item.parity) continue;
       allTracked.push({
         key: `${cat.name}/${item.name}`,
-        name: item.name,
         wikiUrl: item.wiki,
         wikiTitle: wikiTitleFromUrl(item.wiki),
         searchHints: item.parity.searchHints,
@@ -603,23 +530,12 @@ async function main() {
     if (tracked.length > 1) await sleep(250);
   });
 
-  // Step 4 (optional / default for --item): Query rsprox.com rev 241-243 sanitized event index
-  const rsproxComResults = new Map();
-  if (includeRsproxCom) {
-    const recordingCache = new Map();
-    await runPool(tracked, RSPROX_MAX_CONCURRENCY, async entry => {
-      const comSummary = await queryRsproxCom(entry.key, entry.name, entry.targetMode, { recordingCache });
-      rsproxComResults.set(entry.key, comSummary);
-      if (tracked.length > 1) await sleep(600);
-    });
-  }
-
   // Assemble in deterministic inventory order
   const refreshedByKey = new Map();
   for (const entry of tracked) {
     const revInfo = revByInputTitle.get(entry.wikiTitle) ?? { resolvedTitle: null, revid: null, pageTimestamp: null };
     const latestChangeDate = revInfo.resolvedTitle ? (changeDateByResolved.get(revInfo.resolvedTitle) ?? null) : null;
-    const record = {
+    refreshedByKey.set(entry.key, {
       checkedDate: generatedDate,
       wiki: {
         url: entry.wikiUrl,
@@ -628,11 +544,7 @@ async function main() {
         latestChangeDate,
       },
       publicArchive: rsproxResults.get(entry.key),
-    };
-    if (rsproxComResults.has(entry.key)) {
-      record.rsproxCom = rsproxComResults.get(entry.key);
-    }
-    refreshedByKey.set(entry.key, record);
+    });
   }
 
   let output;

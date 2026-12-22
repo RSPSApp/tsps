@@ -29,12 +29,14 @@ feature-existence score no longer tells contributors or agents what still falls 
   (`docs/audits/`), capture-backed data definitions (`server/data/definitions/npc-captured-*.json`),
   protocol tracking ([#590](https://github.com/RSPSApp/tsps/issues/590)), and merged PRs hold the real
   gaps, estimates, and capture requests—buried in prose where neither players nor automation can query them.
-- **Public captures span two complementary archives.** The official [rsprox.net database](https://rsprox.net/database)
-  (rev 223–239 through `2026-07-14`, 4,302 submissions) and the community [rsprox.com database](https://rsprox.com/)
-  (rev 241–243 up to current live OSRS, 5,800+ sanitized recordings with decoded tick ranges) both carry
-  normal and special-mode worlds. Under `server/docs/agents/sources.md`, a recording qualifies for main-game
-  parity only when it matches the target game mode and no later update listed on the OSRS Wiki (`Changes` /
-  `Update history`) changed that behaviour.
+- **Public captures have two real-world constraints.** The public [rsprox.net database](https://rsprox.net/database)
+  (checked 2026-12-20: 4,302 submissions, newest recorded 2026-07-14 at rev 239) trails `server/target.txt`
+  (`osrs-243_2026-12-09`), and many public hits come from Leagues or Grid Master worlds rather than normal
+  main-game worlds. Under `server/docs/agents/sources.md`, a recording qualifies for main-game parity only
+  when it matches the target game mode and no later update listed on the OSRS Wiki (`Changes` / `Update history`)
+  changed that behaviour.
+- **Newer recordings are on [rsprox.com](https://rsprox.com/)** (revisions 241-243). Evidence may cite them as
+  `rsprox.com:<32-hex id>`. `generated-index.json` and the report's queues still search rsprox.net only.
 
 ## Architecture: one human-edited inventory + generated columns
 
@@ -143,9 +145,9 @@ The ledger tracks the source-of-truth order in `server/docs/agents/sources.md`:
 node scripts/seed-parity-ledger.mjs --dry-run
 node scripts/seed-parity-ledger.mjs --commit <40-hex-sha>
 
-# Regenerate docs/parity/generated-index.json from rsprox.net, rsprox.com, and the OSRS Wiki API
-node scripts/refresh-parity-ledger.mjs --include-rsprox-com
-node scripts/refresh-parity-ledger.mjs --item "Bosses/Gemstone Crab"
+# Regenerate docs/parity/generated-index.json from rsprox.net and the OSRS Wiki API (full or single item)
+node scripts/refresh-parity-ledger.mjs
+node scripts/refresh-parity-ledger.mjs --item "Bosses/The Nightmare"
 
 # Print the deterministic offline entity/data census JSON (or write a local snapshot with --out)
 node scripts/run-parity-censuses.mjs

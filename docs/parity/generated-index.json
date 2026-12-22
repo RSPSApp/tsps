@@ -5223,15 +5223,6 @@
         "newestQualifyingDate": "2025-12-01",
         "newestQualifyingRevision": 235,
         "newestQualifyingWorldActivity": "-"
-      },
-      "rsproxCom": {
-        "query": "q=\"Gemstone Crab\"",
-        "eventHits": 985,
-        "qualifyingRecordings": 5,
-        "newestQualifyingId": "rsprox.com:5ddb5e2cfa1847ceb8185ab908639b63",
-        "newestQualifyingDate": "2026-11-03",
-        "newestQualifyingRevision": 242,
-        "newestQualifyingWorldType": "normal"
       }
     },
     "Bosses/Giant Mole": {

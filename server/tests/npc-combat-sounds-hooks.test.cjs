@@ -157,6 +157,16 @@ test('Karil the Tainted (1675) sends area sound 2695 (loops=1, delay=0, range=5)
   assert.deepEqual(areaSounds(far.frames), [], 'distant player does not hear Karil crossbow area sound');
 });
 
+test("the Eagles' Peak kebbit (1494) sends its recorded hit 1504 and attack 1502, and no death sound", (t) => {
+  const f = fighter(t, 1494);
+  CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+  f.npc.getCombat().setTarget(f.player);
+  assert.equal(f.npc.getCombat().performNewAttack(true), true);
+  f.npc.getCombat().addDamage(f.player, 10);
+  new NPCDeathTask(f.npc, true).execute();
+  assert.deepEqual(f.heardWithDelay, [[1504, 0], [1502, 0]]);
+});
+
 test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), Pyrefiends/Pyrelords, Fire Giants, Turoths and the maze key zombie send private SynthSound packets (delay 0), while 3130/7932/7935 send no NpcCombatSounds attack', (t) => {
   const cases = [
     [2027, 399, 397, 398],

@@ -300,6 +300,7 @@ function templeHarness() {
   const f = require('../plugins/quests/wgs/Temple.WhileGuthixSleeps')({
     api,
     stage: () => 760,
+    open: () => false,
     advance: (_player, stage) => stages.push(stage),
     held: (player, id) => player.getInventory().contains(id),
     give: (player, id, amount = 1) => {

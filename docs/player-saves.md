@@ -25,11 +25,13 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `death`, `respawn`, `hardcore-death` | Item loss, respawn state and Hardcore downgrade (or, on a [Hardcore World](hardcore-worlds.md), the death that ends the life), after the death operation finishes |
 | `hardcore-transfer` | A Hardcore World character transferring: its save copied into the account's main profile (`PlayerPersistence.copyProfile`) |
 | `hardcore-reset` | A Hardcore World life ending (Reset, or after a Transfer): the Hardcore save unmade (`PlayerSave.unmake`) to the account's name, password and remembered logins, so the next login is a new character |
-| `duel-settlement` | Both duelists after stakes, inventory and respawn changes |
+| `duel-settlement`, `rat-pits-settlement` | Both players in one write when one of them won the stake, after inventory and respawn changes; a stake placed or given back: each on their own |
+| `loot-key`, `bounty-hunter-coffer`, `ring-of-wealth` | The defeated player and the one who got their loot key, coffer coins or the coins of an imbued ring of wealth, in one write with the `death` save |
+| `christmas-cracker` | Both pullers in one write |
 | `character-delete` | The history copy taken just before a character is deleted ([character slots](./character-slots.md)) |
 | `reward-shop`, `slayer-points` | Non-coin shop purchases and Slayer points spent or earned |
-| `bond-redemption`, `bond-conversion`, `bond-transfer` | Bond redemption/conversion and both accounts in a donation |
-| `construction`, `wilderness-entry` | Changes to house rooms/furniture, and entering the Wilderness |
+| `bond-redemption`, `bond-conversion`, `bond-transfer` | Bond redemption/conversion, and both accounts of a donation in one write |
+| `construction`, `wilderness-entry` | Changes to house rooms/furniture (coins a visitor puts in the tip jar or takes from a prize or treasure chest: the owner and the visitor in one write), and entering the Wilderness |
 | `valuable-item-discard`, `rare-drop` | A stack worth at least 10m coins or a collection-log item; discarded untradeable/restricted items always qualify |
 | `collection-log-unlock`, `mystery-box` | A new collection-log item and opening a mystery box |
 | `grave-storage`, `death-retrieval`, `death-coffer`, `pet-insurance`, `pet-retrieval` | Death storage, retrieval fees and pet ownership/reclaim |
@@ -38,12 +40,15 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `achievement-tier-reward` | Claiming Combat Achievement tier rewards |
 | `offline-purchase` | An external store using `PlayerPersistence.updateOffline` |
 
-Content requests a save with `api.emitCustomEvent("persistence:save", { player, reason })`.
+Content requests a save with `api.emitCustomEvent("persistence:save", { player, reason })`. When items
+went straight from one player to another it names both, `{ players, reason }`, and they are stored in one
+write (below, `requestSaveTogether`).
 `SaveEvents` forwards that request to the backend's `requestSave`. Requests in the same operation
 share one snapshot, taken after the operation completes, including its item, currency and attribute
 changes. The snapshot is captured on the game thread; disk writes remain asynchronous. Shutdown
-drains pending requests and waits for player and punishment writes. A failed snapshot or disk write
-cancels shutdown and logs an error; the operator must fix the failure and retry. Save reasons are combined when
+drains pending requests and waits for player and punishment writes. A failed disk write
+cancels shutdown and logs an error; the operator must fix the failure and retry. A character whose own
+save is refused doesn't: see [recovery files](#recovery-files). Save reasons are combined when
 several events share a snapshot. An ordinary coin purchase or cheap tradeable discard adds no write.
 
 A player who has left the world is not saved again: the `logout` save, made even if a logout step fails, is their last
@@ -81,12 +86,12 @@ lends a character) replaces the window items with it. One that only takes items 
 
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
 queues the write through the same backend, and waits until that write is stored. Another character's
-failed save doesn't fail it. When the save is refused, nothing of the update is stored and it can be made again. When the
-writer or the disk is unavailable, the update stays queued and may still be written later: check the save before repeating it. `update` is a synchronous
+failed save doesn't fail it. When the save is refused or the disk fails, nothing of the update is stored and it can be made again. When the
+writer thread is unavailable, the update stays queued and may still be written later: check the save before repeating it. `update` is a synchronous
 mutation callback. Online accounts are refused: stores must deliver to their live player instead.
 A login that has passed its password check but not yet entered the world isn't online yet: its
 save was read already, so entering reads it again when an offline write for that name landed in
-between (`offlineWriteMark`, `writtenOfflineSince`): `updateOffline`, `copyProfile` or an offline
+between (`offlineWriteMark`, `writtenOfflineSince`): `updateOffline`, `copyProfile` or a
 rollback (`restoreSnapshot`). The write is kept, not overwritten by the login's next save; an
 unmade save read then enters as a new character with its remembered logins, as at the password check.
 No web-store receiver, high-value gambling/dicing system, bank PIN system, generic reward-casket
@@ -102,12 +107,64 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 - Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows.
 - After that save the backend holds any other save of a player (`PlayerPersistence.holdSaves`) until the process ends. A password change is refused; `updateOffline` still works.
 - A second signal or shutdown request is ignored.
-- If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
+- If a character's save is refused for what it holds, their unsaved progress goes in a [recovery file](#recovery-files) and the shutdown goes on.
+- A character's save that the disk failed earlier, a logout's included, is written once more, and a writer thread that gave up is started once more. If that works, nothing is cancelled.
+- If the disk or the writer fails then too, a recovery file can't be written, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
 
 `checkSave(player)` throws when a save of the player as they are now would be refused, and writes nothing.
+`World.removeNow(player)` first sends `player:removing-now` `{ player }`. An activity that holds items of two players at once (a stake)
+calls it off there, without a result, and gives each their own back; the ordinary logout hooks follow. `Player.isRemovingNow()` is true from then on.
+
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+
+## Recovery files
+
+A save can be refused for what it holds: an item amount that isn't a number, a missing skill level. That character's stored save then stays the previous one. When the server stops with such a character, everyone else is saved and the refused state is written to `data/saves/recovery/<time>-<random>.json` (beside the SQLite database, or beside the JSON backend's `characters` folder). It covers characters who are online and those whose logout save was refused. The log says `COULD NOT BE SAVED`, with the character and the file.
+
+- **The file** is written to a temporary name, flushed, then renamed, and never replaces an earlier one. It has a checksum. It holds what a save holds, the password hash included: it is readable only by the server's user, git ignores it and nothing serves it. Don't share it.
+- **Every way of stopping** does this: Ctrl+C, `::gameUpdate`, the panel, and `systemctl restart` (SIGTERM), as in a deploy. The files are written after the saves, within the same 30 seconds, so systemd's 60 seconds cover them. A shutdown cancelled later removes them again; one that can't be removed is named in the log. Remove it by hand, or its character is kept out after the next start.
+- **The character can't log in** until their file is restored or dismissed, because playing on from the older stored save would make a restore impossible. See [below](#while-a-character-waits).
+- **At startup** the log names each file neither restored nor dismissed, and its character.
+- **The browser (IndexedDB) backend** has no recovery files: a refused save still cancels its shutdown.
+
+To restore one, from `server/`:
+
+```sh
+systemctl stop rsps-game-server                 # stop the server first, however it runs
+yarn saves:recover                              # the files neither restored nor dismissed
+yarn saves:recover data/saves/recovery/<file>   # what would change
+yarn saves:recover data/saves/recovery/<file> --apply
+```
+
+The character can log in again once the server has started. To leave the file unrestored instead, with the server running or not:
+
+```sh
+yarn saves:recover data/saves/recovery/<file> --dismiss
+```
+
+- **A dismissed file** is renamed to `.json.dismissed` and kept, but not used. The character logs in again at once, with their stored save: what they did after that save isn't part of it, so staff may have to put some of it right by hand. To take it back, stop the server and rename the file to `.json` before the character plays. `--database` or `--characters` applies here too.
+- **A character that was never stored** can only be restored: `--dismiss` refuses their file.
+- **When the stored save has changed** since the file was written, the script refuses: what they had then could come back beside what they have now, and what they did since would be undone. `--force` overrides this; compare the listed items first.
+- **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save (without one, it is a new character's). Give an emptied item back by hand if it was real.
+- **The password and remembered logins** stay the stored ones.
+- **`--apply`** first copies what it replaces: the database to `players-before-recovery-<time>.sqlite`, with the old save in the history as `pre-recovery`, or the JSON file to `recovery/before-recovery-<time>.json.bak`. It then renames the file to `.json.used`, so it can't be restored twice.
+- **It refuses to run under a running server** (`players.sqlite.pid`, or `characters.pid` for the JSON backend).
+- **`--database <path>`** or **`--characters <folder>`** points it at other saves.
+
+A character that isn't restored keeps their previous save. Anything they traded or were given since then is only in the file, so restore it or check with the other player.
+
+### While a character waits
+
+- **A login** is refused after the password with OSRS response 24: "Your character is being restored. Please contact staff.", in the web client and in RuneLite. For a character that was never stored, the password is checked against the one in the file. The log names the character and the file, at most once in ten minutes for each character.
+- **Only that character** is kept out: the account's other characters log in, by name or with the picker, and so does the same character on a world with another profile (league, Deadman, Hardcore). A changed display name makes no difference.
+- **Offline updates** (`updateOffline`: a delivery, a rank, a new password) are stored and made to the file too, so a restore keeps them. The callback runs a second time for that, on the state in the file. When it can't be done, the update is still stored, the log says so, and the script then refuses the file without `--force`.
+- **`copyProfile`** refuses to copy from or to them. After a `::rollback` of them the script refuses the file without `--force`: dismiss it.
+- **Deleting the character** dismisses their files. A new character of that name starts clean.
+- **A damaged file** still keeps its character out when it says whose it is: restore a copy of it from a backup, or dismiss it (not when the character was never stored). When it doesn't, the log says so and nobody is kept out.
+- **A bot** with a file isn't spawned.
+- The files are read once, at startup, and only those with a name the server gave. A login looks at no file but the character's own. A file moved away by hand counts from the next start.
 
 ## Plugin attributes
 
@@ -150,7 +207,7 @@ failed writes or queued snapshots can extend it. This is not a guaranteed maximu
 For an intentional restart, use **Stop/Restart in the online local panel** and wait for it to finish.
 Those buttons already ask the backend to save and exit through its local HTTP endpoint, then the
 runner starts it again only after the child exits. They do not use the forced file-watch restart
-path. If saving or flushing fails, shutdown is cancelled: fix the error and retry. A real terminal
+path. If the disk or the writer fails, shutdown is cancelled: fix the error and retry. A real terminal
 Ctrl+C can also reach the shutdown handler; wait for shutdown to finish. Closing a Windows console
 or programmatically killing its process is not equivalent: see [Node's platform-specific signal
 behavior](https://nodejs.org/api/process.html#signal-events).
@@ -168,8 +225,10 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **Saves not yet written** are kept on the game thread; `load()` and `exists()` read them first, so a quick re-login can't load an older save.
 - **`flush(player)`** waits for that player's newest save only, and fails only for theirs. `updateOffline`, `copyProfile` and `changePassword` wait the same way.
 - **`saveTogether(players, reason)`** saves players whose items just changed hands (a trade). SQLite writes them in one transaction: all of them are stored or none, also when one is refused or the process is killed. The JSON backend checks all of them before writing any, but writes one file after another: a kill or a disk error in between can leave only the first.
+- **`requestSaveTogether(players, reason)`** is `requestSave` for such players: one `saveTogether` after the current operation, for a duel's stake, a bond, a loot key and the like. Requests that share a player become one write, and a direct save of one of them (a logout, an autosave) is made after it.
+- **When the disk fails a player's save** (it is full, for example), the backend keeps it in memory: `load()` and `exists()` read it, their next stored save replaces it, and a shutdown writes it once more, never over a newer save. Players saved together (a trade) stay joined until one write of theirs is stored: a save of either takes the other's newest state along, also while the trade's own write is still on its way. When that state is refused, the save goes again with the other's last state that could be stored, so the trade stays whole and only the refused character gets a recovery file. A trade is never stored on one side: if one side's save for it can't be stored at all, neither is. The JSON backend keeps failed saves too, each on its own. A hard kill before then loses them.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
-- **If the writer dies,** a new one is started and gets every unanswered save again. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
+- **If the writer dies,** a new one is started and gets every unanswered save again, stored in one transaction, so no older save stands beside a newer one. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
 - **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.
 - **Saves are stored without indentation** (loading doesn't care), about half the size.
 
@@ -191,7 +250,7 @@ The SQLite backend (`plugins/persistence/SqlitePlayerPersistence.plugin.js`, the
 | --- | --- |
 | `username` | As in `player_saves` |
 | `saved_at` | ISO time (UTC) |
-| `reason` | The save's reason, or `pre-rollback` / `rollback` / `character-delete` |
+| `reason` | The save's reason, or `pre-rollback` / `rollback` / `pre-recovery` / `recovery` / `character-delete` |
 | `save_hash` | SHA-1 of the save JSON |
 | `save_gz` | The save JSON, gzipped (about 1.5 KB against 5–6 KB) |
 
@@ -213,9 +272,9 @@ Owner commands (`plugins/commands/SaveHistory.plugin.js`):
 - A name means the character this world logs in: on a league world the account's league character (`server/docs/leagues.md`), elsewhere the main one.
 
 What a rollback does:
-- **Offline player:** their current save goes in the history as `pre-rollback`, then the copy is written (and recorded as `rollback`).
-- **Online player:** they're logged out. Their own state goes in the history as `pre-rollback`, and their logout save writes the copy instead. Until they log back in, every save of theirs writes the copy, so a save in between can't undo it.
-- **Undoing a rollback:** roll back to the `pre-rollback` copy.
+- **Online player:** they leave the world first, in the same step (`World.removeNow`): a fight, a death under way or a kill's rewards don't keep them, an open trade is declined, and no input of theirs counts any more. Their logout save goes in the history as `logout`. A duel or a rat pit match under way is called off, without a winner, and each player has their own stake back. What an open window has no room for is kept beside the inventory in that save, not put on the floor.
+- Then the copy is written (and recorded as `rollback`). The save it replaces is kept in the history as `pre-rollback`, unless the newest copy is the same.
+- **Undoing a rollback:** roll back to the copy before it (`logout` or `pre-rollback`).
 
 ## Rolling everyone back
 
@@ -239,6 +298,12 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 
 ## Testing
 
-`tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, offline and online restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
+`tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
+
+`tests/save-rollback.test.cjs`: `::rollback` of players who are online, in a trade, a fight, a death, a staked duel or a rat pit match, through real connections.
+
+`tests/recovery-login.test.cjs`: characters kept out by a recovery file, through real logins.
+
+`tests/shutdown-recovery.test.cjs`: recovery files, and saves the disk failed, through the real shutdown.
 
 `tests/player-save-unused-attributes.test.cjs`: attributes a world doesn't register, across server processes that share one SQLite database.

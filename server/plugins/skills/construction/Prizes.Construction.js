@@ -84,7 +84,7 @@ function open(event) {
   house.save.prize = 0;
   offeredTo.delete(house);
   player.getInventory().adds(COINS, prize);
-  House.saveHouse(house);
+  House.saveHouse(house, player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new ItemStatementDialogue(0, PRIZE_MODEL, "You take the prize.")
   ));

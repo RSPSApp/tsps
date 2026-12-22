@@ -23,6 +23,7 @@ let processCycle = 0;
 const fakeApi = new Proxy({
   core: {
     CacheDefinitions, Task, ItemIdentifiers,
+    TaskManager: { submit: (task) => { task.setRunning(true); tasks.push(task); } },
     NpcDefinition: require("../dist/game/definition/NpcDefinition").NpcDefinition,
     Item: class { constructor(id, amount) { this.id = id; this.amount = amount; } getId() { return this.id; } },
     World: { getProcessCycle: () => processCycle },
@@ -157,12 +158,14 @@ test("a second popup waits for the first: 13 ticks shown, 2 ticks apart", () => 
   assert.equal(player.log[0], "open 161:13 660 1");
 });
 
-test("crossing a threshold unlocks the tier: status 1 and the unlock message", () => {
+test("crossing a threshold unlocks the tier: status 1, and the unlock message a tick later", () => {
   const player = createPlayer();
   for (const task of Data.tiers()[0].tasks.slice(0, -1)) Progress.complete(player, task, { silent: true });
   player.log.length = 0;
   Progress.complete(player, Data.tiers()[0].tasks.at(-1));
   assert.ok(player.log.includes("varbit 12863=1"), "ca_tier_status_easy");
+  assert.ok(!player.log.some((line) => line.includes("Easy Tier rewards")));
+  for (const each of tasks.filter((task) => task.isRunning())) each.tick();
   assert.ok(player.log.includes("You've completed enough Combat Achievement tasks to unlock Easy Tier rewards! You can now claim your rewards from Ghommal."));
   assert.deepEqual(Progress.claimableTiers(player).map((tier) => tier.name), ["Easy"]);
 });

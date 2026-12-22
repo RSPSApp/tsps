@@ -214,3 +214,9 @@ Iteration: permanent Deadman (world 345). Wiki: Accumulation charm. The charm's 
 ## Accumulation: Runecraft (`deadman/Runecraft.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). With the charm held, each altar craft and Ourania's make five times the runes (Wiki: Accumulation charm), through `runecrafting:rune-multiplier`. The raiments' bonus follows the multiplied count; so are Guardians of the Rift's guardian essence, combination runes and chaos cores, for the same experience. Blood essence and extract bonus runes are not multiplied (our choice: the Wiki names neither).
+
+## Iterations (`DeadmanMode:iteration`)
+
+Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit; the others load only what their Wiki page supports (Annihilation: the disabled content, guards and looting bag; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
+
+Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.

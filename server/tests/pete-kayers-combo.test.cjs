@@ -11,6 +11,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
@@ -305,6 +306,20 @@ test("the kit stays behind, and the player's own things and anything gained come
   assert.equal(itemAt(f, BREW), vial);
   Session.end(f.p);
   assert.deepEqual(held(f), [own, gained].sort((a, b) => a - b), "not the vial either");
+});
+
+test("a save made in the challenge has none of the kit, and what the player gained", async (t) => {
+  const f = actor(t);
+  const { Item, ItemIdentifiers: Ids } = core;
+  f.inv.setItem(4, new Item(Ids.SHARK, 1));
+  begin(f);
+  await useOn(f, BREW + 3, BREW);
+  await click(f, BREW + 6, "Drink");
+  f.inv.setItem(SHARK, new Item(Ids.COAL, 1));
+  const g = actor(t);
+  PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+  assert.deepEqual(held(g), [Ids.SHARK, Ids.COAL].sort((a, b) => a - b));
+  assert.equal(itemAt(g, 4), Ids.SHARK);
 });
 
 test("brews poured together are still the kit's: the crate takes their place and none leaves", async (t) => {

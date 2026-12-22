@@ -250,7 +250,8 @@ function noExperience(event) {
 
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
-  if (sessionOf(player)) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player) });
+  const session = sessionOf(player);
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut) });
 }
 
 function attachSession(api) {

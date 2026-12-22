@@ -658,6 +658,21 @@
       "terms": "doom"
     },
     {
+      "key": "duke-sucellus",
+      "name": "Duke Sucellus",
+      "tab": "bosses",
+      "group": "Bosses",
+      "tile": [
+        3039,
+        6432,
+        0
+      ],
+      "icon": "magus_vestige",
+      "description": "Outside the Duke's asylum in Ghorrock Prison. Needs Desert Treasure II.",
+      "kc": "Duke Sucellus",
+      "terms": "dt2"
+    },
+    {
       "key": "elvarg",
       "name": "Elvarg",
       "tab": "bosses",
@@ -740,6 +755,21 @@
       "description": "Kraken Cove.",
       "kc": "Kraken",
       "terms": "slayer cove"
+    },
+    {
+      "key": "the-leviathan",
+      "name": "The Leviathan",
+      "tab": "bosses",
+      "group": "Bosses",
+      "tile": [
+        2063,
+        6435,
+        0
+      ],
+      "icon": "venator_vestige",
+      "description": "The camp in the Scar, by the boat to the island. Needs Desert Treasure II.",
+      "kc": "Leviathan, The",
+      "terms": "dt2 scar"
     },
     {
       "key": "mad-angel",
@@ -963,6 +993,21 @@
       "description": "Ungael, by Vorkath's island.",
       "kc": "Vorkath",
       "terms": "dragon"
+    },
+    {
+      "key": "the-whisperer",
+      "name": "The Whisperer",
+      "tab": "bosses",
+      "group": "Bosses",
+      "tile": [
+        2656,
+        6393,
+        0
+      ],
+      "icon": "bellator_vestige",
+      "description": "Outside the Sunken Cathedral in Lassar. Needs Desert Treasure II.",
+      "kc": "Whisperer, The",
+      "terms": "dt2 lassar"
     },
     {
       "key": "yama",

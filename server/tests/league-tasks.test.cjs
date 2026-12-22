@@ -1119,6 +1119,19 @@ test("a Nightmare Zone dream (a copy of the King Black Dragon's lair) is not the
   });
 });
 
+test("Demonic Pacts: the Wiki's item variants count (black (g)/(t), avernic treads, boots) and a magic totem is a redwood one too", () => {
+  worldLeague = 6;
+  const doer = character("variants");
+  worldLeague = 4;
+  doer.getEquipment = () => ({ getItems: () => ["Black platelegs (g)", "Avernic treads (max)"].map((name) => ({ getId: () => itemId(name) })) });
+  emit("equipment:changed", { player: doer });
+  assert.ok(completed(doer).includes("equip-some-black-armour"));
+  assert.ok(completed(doer).includes("equip-some-ranger-boots"));
+  emit("vale-totems:decorated", { player: doer, wood: "magic" });
+  assert.ok(completed(doer).includes("fully-decorate-a-redwood-totem-in-the-auburn-valley"));
+  assert.ok(completed(doer).includes("fully-decorate-a-magic-totem-in-the-auburn-valley"));
+});
+
 test("a kill reported a few ticks after its death (Araxxor's corpse) still counts once; two deaths still count twice", (t) => {
   let cycle = 50000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);

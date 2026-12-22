@@ -368,7 +368,7 @@ class PlayerHouseInstance extends PrivateArea {
   /** Where the house already has a room that it may only have one of (the menageries count as one). */
   getOnlyCopy(room) {
     const keys = room.key === "MENAGERIE_INDOORS" || room.key === "MENAGERIE_OUTDOORS" ? ["MENAGERIE_INDOORS", "MENAGERIE_OUTDOORS"]
-      : room.key === "COSTUME_ROOM" || room.key === "PORTAL_NEXUS" ? [room.key] : [];
+      : ["COSTUME_ROOM", "PORTAL_NEXUS", "LEAGUE_HALL"].includes(room.key) ? [room.key] : [];
     return keys.length ? this.findRoom(position => keys.includes(this.getRoom(position).roomKey)) : null;
   }
 

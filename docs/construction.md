@@ -19,6 +19,7 @@ covers something, this page says so.
 | `Portals`, `Altars`, `Storage`, `Servants`, `EstateAgent` | Portal chamber and nexus, altars and burners, costume storage, servants, Estate agents |
 | `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
+| `Heraldry` | Family-crest looks on oak/teak/gilded wall decorations and the round, square and kite shields |
 | `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
@@ -857,6 +858,21 @@ and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` a
 organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,
 interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
 player who plays (a plain `synth_sound`); no guest was recorded.
+
+Heraldic wall decorations and shields (`Heraldry`). Wiki (Heraldic crest, Oak/Teak wall decoration,
+Gilded decoration, Round/Square/Kite shield (Construction)): oak, teak and gilded decorations and
+the three shields show the owner's family crest from Sir Renitee. A new crest shows from the next
+house load; a house that is already loaded keeps the old crest (checked on live). Each piece is
+16 cache locs in crest order (`poh_decor_oak_*` 13798-13813, `poh_decor_teak_*` 13814-13829,
+`poh_decor_mahogany_*` 13782-13797, `poh_round_shield_*` 13734-13749, `poh_kite_shield_*`
+13750-13765, `poh_square_shield_*` 13766-13781), not a multiloc. Live keeps the crest in varbit
+`poh_house_logo` (2189, bits 10-15 of varp `poh_house_data` 738; rsprox 9c422a56 t1659 sets it
+0 -> 2 for Asgarnia), but no clientscript reads it and no loc or NPC transforms on it, so the
+drawn loc is the server's choice; we do not send the varbit. `furniture.json` keeps the cache default loc (Arrav on the wall decorations, Dragon
+on the shields); drawing remaps to the owner's `sir-renitee:crest`. Guests see the owner's
+crest. With no crest assigned the cache default is drawn. rsprox.com's loc database has no
+capture of these locs. Ours: building them without a crest is still allowed (the Wiki says a
+crest is required; the refusal line is not recorded).
 
 Heraldry stands (`Workshop`), from rsprox capture 229/2599 (the pluming stand, then the banner
 easel built in its place): Make-helmet on the pluming stand, and Use on either easel, opens "What

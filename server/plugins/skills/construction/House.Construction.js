@@ -36,6 +36,7 @@ const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
 const GoblinDecorations = require("./GoblinDecorations.Construction");
 const Ornaments = require("./Ornaments.Construction");
+const Heraldry = require("./Heraldry.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
@@ -2178,6 +2179,7 @@ function attach(api) {
   const furnitureObjectIds = [...new Set([
     ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
     ...Object.values(Instance.CURTAIN_WALL_DECO),
+    ...Heraldry.locIds(),
   ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);

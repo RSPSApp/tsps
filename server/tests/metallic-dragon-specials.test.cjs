@@ -483,10 +483,18 @@ function rolled(t, queue, close = 1) {
   });
 }
 const launchSounds = (f) => f.log.sounds.filter(([, s]) => s === 408 || s === 3750);
-const projectileSent = (f, id) => {
-  const packets = f.p.getPacketSender();
-  return packets.__projectiles?.filter((p) => p === id) ?? [];
-};
+/** Records the dragon's createProjectile calls ([id, start, end]) while still sending them. */
+function castProjectiles(t) {
+  const sent = [];
+  const create = core.Projectile.createProjectile;
+  t.mock.method(core.Projectile, "createProjectile", function (source, victim, id, start, end, ...rest) {
+    sent.push([id, start, end]);
+    return create.call(this, source, victim, id, start, end, ...rest);
+  });
+  return sent;
+}
+// Rev 243 970002/970004: cast projectiles launch at 51 and end 75 + 5 a tile from the dragon's centre (1555,5073).
+const FAR_9 = [1554, 5064];
 const CASES = [
   // [dragon, where, rolls, close roll, anim, sound, hit delay or null]
   [2919, CLOSE, [0], 1, 80, 408, null, "melee beside the player"],
@@ -495,6 +503,8 @@ const CASES = [
   [2919, FAR, [0, 99], 1, 6722, 408, 3, "ranged from range"],
   [2919, FAR, [99, 99], 1, 6722, 408, 3, "magic from range"],
   [2919, FAR, [0, 0], 1, 81, 3750, null, "breath from range"],
+  [2919, FAR_9, [0, 99], 1, 6722, 408, 4, "ranged from nine tiles"],
+  [2919, FAR_9, [99, 99], 1, 6722, 408, 4, "magic from nine tiles"],
   [2918, FAR, [99], 1, 6722, 408, 3, "magic from range"],
   [2918, FAR, [0], 1, 81, 3750, null, "breath from range"],
   [2918, CLOSE, [], 1, 80, 408, null, "melee beside the player"],
@@ -505,8 +515,14 @@ for (const [id, at, queue, close, animation, sound, delay, name] of CASES) {
     const f = fight(t, { id, dragonAt: [1554, 5072], at });
     rolled(t, queue, close);
     sureHits.add(f.dragon);
+    const shots = castProjectiles(t);
     const launch = firstAttack(f);
     assert.equal(f.log.attacks[0][1], animation);
+    if (animation === 6722) {
+      // 136 is the magic cast, 16 the mithril's ranged one; 6 tiles from FAR, 9 from FAR_9, 2 from CLOSE.
+      const tiles = at === FAR_9 ? 9 : at === FAR ? 6 : 2;
+      assert.deepEqual(shots, [[name.startsWith("ranged") ? 16 : 136, 51, 75 + 5 * tiles]]);
+    }
     assert.deepEqual(launchSounds(f), [[launch, sound, 0]]);
     if (delay !== null) {
       f.turn(6);

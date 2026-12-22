@@ -95,6 +95,21 @@ async function send(f, packet) {
   f.c.processTurnPackets();
 }
 
+const barrage = () => D().getSpellByName("Ice Barrage");
+
+async function castAt(f, npc) {
+  const spell = barrage();
+  await send(f, { type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId });
+}
+
+/** The size of every hit sent at the player from here on, before it lands. */
+function hitsOn(f) {
+  const sizes = [];
+  const queue = f.p.getCombat().getHitQueue();
+  queue.addPendingDamage = (hits) => sizes.push(...hits.map((hit) => hit.getDamage()));
+  return sizes;
+}
+
 /** Clicks through what is being said, up to a choice. */
 async function listen(f) {
   const heard = [];
@@ -175,6 +190,7 @@ test("the cache's own kit is worn and carried, on the Ancient spellbook, and non
     assert.deepEqual([item.getId(), item.getAmount()], [id, amount]);
   }
   assert.equal(f.p.getSpellbook() === core.MagicSpellbook.ANCIENT, true);
+  assert.equal(f.p.getBonusManager().getOtherBonus()[core.BonusManager.MAGIC_STRENGTH] > 0, true, "the kit counts");
   assert.equal(stage(f), 1);
   Session.end(f.p);
   assert.equal(f.inv.getValidItems().length, 0);
@@ -373,8 +389,10 @@ test("stage 3 needs both frozen; it completes the challenge, and Pete offers it 
   await win(f, session);
   assert.equal(done(), 1);
   assert.deepEqual(await listen(f), lines(freeze.won));
-  tick(f, session, 3);
+  tick(f, session, 2 * HIDE);
   assert.equal(session.partners.length, 0, "nothing more comes");
+  assert.equal(session.npcs.size, 1, "only Pete is left");
+  assert.equal(box(f), -1, "it isn't completed again");
 
   const talkAndPick = async (choice) => {
     await talkToPete(f, session);
@@ -382,7 +400,9 @@ test("stage 3 needs both frozen; it completes the challenge, and Pete offers it 
     assert.deepEqual(f.p.getDialogueManager().getCurrent().getOptions(), [freeze.again.replay, freeze.again.leave]);
     await send(f, { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: choice });
   };
+  f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 40, true);
   await talkAndPick(1);
+  assert.equal(f.p.getHitpoints(), 99);
   assert.equal(box(f), -1, "the options close");
   assert.equal(stage(f), 3);
   assert.equal(session.partners.length, 2);
@@ -414,36 +434,165 @@ test("a player who falls starts that stage over with full hitpoints and kit, and
     const f = actor(t);
     const session = await reach(f, wanted);
     const said = overheads(session);
+    const coins = D().getObjId("coins");
     f.inv.setItem(0, new core.Item(-1, 0));
+    f.inv.setItem(1, new core.Item(coins, 7));
+    f.inv.setItem(26, new core.Item(D().getObjId("fake_bloodrune"), 3));
+    f.p.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 5, true);
+    stand(f, session.area.at(OPEN_SIDE));
     f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
     tick(f, session, 2);
     assert.equal(Session.sessionOf(f.p) === session, true);
     assert.equal(f.p.getHitpoints(), 99);
+    assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 99);
     assert.equal(f.inv.getItems()[0].getId(), D().getObjId("br_shark"));
+    assert.equal(f.inv.getItems()[1].getId(), coins, "their own item keeps its slot");
+    assert.equal(f.inv.getItems()[26].getAmount(), 1000);
+    assert.equal(f.p.getLocation().equals(session.area.at(data.arena.player)), true);
     assert.equal(stage(f), wanted);
-    assert.equal(session.partners.length, freeze.stages[wanted - 1].partners.length);
-    assert.equal(said.at(-1), freeze.stages[wanted - 1].fallen);
+    const partners = freeze.stages[wanted - 1].partners.length;
+    assert.equal(session.partners.length, partners);
+    assert.equal(session.npcs.size, 1 + partners, "the old ones are gone");
+    healthy(f);
+    tick(f, session, 3);
+    assert.equal(said.filter((text) => text === freeze.stages[wanted - 1].fallen).length, 1, "once a fall");
   }
+});
+
+test("the partner shoots who he sees, and Protect from Missiles takes 40% off", async (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  const f = actor(t);
+  const session = await begin(f);
+  const sizes = hitsOn(f);
+  const { everyTicks, maxHit } = freeze.attack;
+  tick(f, session, 2 * everyTicks);
+  assert.deepEqual(sizes.splice(0), [maxHit, maxHit]);
+  core.PrayerHandler.activatePrayerPrayerId(f.p, core.PrayerHandler.PROTECT_FROM_MISSILES);
+  tick(f, session, 2 * everyTicks);
+  assert.deepEqual(sizes.splice(0), [0.6 * maxHit, 0.6 * maxHit]);
+  core.PrayerHandler.deactivatePrayers(f.p);
+  freezeAll(f, session);
+  npcs(session)[0].getTimers().cancel(core.TimerKey.FREEZE);
+  for (let i = 0; i < 2 * everyTicks; i++) {
+    under(f, session);
+    tick(f, session);
+  }
+  assert.deepEqual(sizes, [], "not from on top of the player");
+});
+
+test("nobody beats a partner: he is back to full hitpoints each tick, and never fights back by himself", async (t) => {
+  const f = actor(t);
+  const session = await begin(f);
+  const [npc] = npcs(session);
+  const full = npc.getHitpoints();
+  for (let i = 0; i < 5; i++) {
+    npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(full - 1, core.HitMask.RED)]);
+    tick(f, session);
+    healthy(f);
+  }
+  tick(f, session);
+  assert.equal(npc.isRegistered(), true);
+  assert.equal(npc.getHitpoints(), full);
+});
+
+test("one Ice Barrage freezes two partners who stand together, and never Pete", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
+  const pair = npcs(session);
+  const beside = session.pete.getLocation().transform(1, 0);
+  f.p.getLocalNpcs().push(...pair, session.pete);
+  let together = false;
+  for (let i = 0; i < 30 && !together; i++) {
+    pair.forEach((npc, n) => {
+      npc.setLocation(beside.transform(0, -n));
+      npc.getTimers().cancel(core.TimerKey.FREEZE);
+      npc.getTimers().cancel(core.TimerKey.FREEZE_IMMUNITY);
+    });
+    stand(f, beside.transform(3, -3));
+    await castAt(f, pair[0]); // one try: each of them can be missed
+    f.p.getCombat().performNewAttack(false);
+    for (let wait = 0; wait < 6; wait++) {
+      cycle++;
+      for (const npc of [...pair, session.pete]) npc.getCombat().getHitQueue().process(cycle);
+    }
+    together = pair.every(isFrozen);
+    assert.equal(pair[0].getCombat().getTarget() === null, true, "he doesn't fight back by himself");
+  }
+  assert.equal(together, true);
+  assert.equal(isFrozen(session.pete), false);
+});
+
+test("two partners never step onto one tile, so neither is left on his own flowers", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
+  const pair = npcs(session);
+  const middle = session.area.at([2660, 5930]);
+  for (let i = 0; i < 40; i++) {
+    const apart = 1 + (i % 2);
+    for (const partner of session.partners) partner.clock = 0;
+    pair.forEach((npc, n) => {
+      npc.setLocation(middle.transform(n * apart, 0));
+      npc.getTimers().cancel(core.TimerKey.FREEZE_IMMUNITY);
+    });
+    session.flowers = [];
+    freezeAll(f, session);
+    stand(f, session.area.at(OPEN_SIDE));
+    tick(f, session, freeze.seedEveryTicks);
+    assert.equal(session.flowers.length >= 1, true);
+    for (const flower of session.flowers) assert.equal(pair.some((npc) => npc.getLocation().equals(flower.getLocation())), false, `${apart} apart`);
+    tick(f, session);
+    healthy(f);
+    pair.forEach((npc) => npc.getTimers().cancel(core.TimerKey.FREEZE));
+  }
+});
+
+test("a seed costs a frozen partner none of his freeze, a loose one plants none, and flowers stay in the arena", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  const [npc] = npcs(session);
+  stand(f, session.area.at(OPEN_SIDE));
+  tick(f, session, 2 * freeze.seedEveryTicks);
+  assert.equal(session.flowers.length, 0);
+  healthy(f);
+  session.partners[0].clock = 0;
+  freezeAll(f, session);
+  tick(f, session, freeze.seedEveryTicks + 1);
+  assert.equal(session.flowers.length, 1);
+  assert.equal(npc.getTimers().timers().get(core.TimerKey.FREEZE).ticks(), BARRAGE_TICKS - freeze.seedEveryTicks - 1);
+  const [flower] = session.flowers;
+  assert.equal(flower.getPrivateArea() === session.area, true);
+  const there = () => core.ObjectManager.exists(flower.getId(), flower.getLocation(), session.area);
+  assert.equal(there(), true);
+  await win(f, session);
+  assert.equal(stage(f), 3);
+  assert.equal(there(), false, "they go with the stage");
+});
+
+test("only the runes the kit has are swapped, and only in a challenge", async (t) => {
+  const f = actor(t);
+  const price = (...names) => {
+    const cost = { player: f.p, items: names.map((name) => new core.Item(D().getObjId(name), 2)) };
+    PM.emitCustomEvent("magic:spell-cost", cost);
+    return cost.items.map((item) => D().getObjNames().get(item.getId()));
+  };
+  assert.deepEqual(price("deathrune", "lawrune"), ["deathrune", "lawrune"]);
+  await begin(f);
+  assert.deepEqual(price("deathrune", "lawrune"), ["fake_deathrune", "lawrune"]);
 });
 
 test("Ice Barrage from the client, with the challenge's own runes, freezes him", async (t) => {
   const f = actor(t);
   const session = await begin(f);
   const [npc] = npcs(session);
-  const spell = D().getSpellByName("Ice Barrage");
   const runes = () => [25, 26, 27].map((slot) => f.inv.getItems()[slot].getAmount());
-  const cast = async () => {
-    await f.c.dispatch([{ type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
-    f.c.processTurnPackets();
-  };
   tick(f, session, 6);
-  await cast();
+  await castAt(f, npc);
   let ticks = 0;
   for (; ticks < 90 && !isFrozen(npc); ticks++) {
     f.p.getCombat().performNewAttack(false);
     tick(f, session);
     healthy(f);
-    if (ticks % 6 === 5) await cast(); // a cast is one try: it can splash
+    if (ticks % 6 === 5) await castAt(f, npc); // a cast is one try: it can splash
   }
   assert.equal(isFrozen(npc), true);
   const [death, blood, water] = runes().map((amount) => 1000 - amount);

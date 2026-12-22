@@ -118,7 +118,7 @@
     "partner": "pvptut_freeze_npc",
     "flower": "FLOWERS_12",
     "hideTicks": 3,
-    "attack": { "everyTicks": 4, "maxHit": 25, "anim": 7552, "projectile": 27 },
+    "attack": { "style": "RANGED", "everyTicks": 4, "maxHit": 25, "anim": 7552, "projectile": 27 },
     "seedEveryTicks": 4,
     "stages": [
       {
@@ -176,7 +176,7 @@
   },
   "ours": [
     "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
-    "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks, and where the partners stand",
+    "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks, where the partners stand, that they can't be beaten, and full prayer points for each stage",
     "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words; and in a stage his Talk-to repeats what it asks for",
     "prayer.everyTicks, fasterTicks and warningTicks: the client only says the partner attacks far faster than normal, and the Wiki that he speeds up once the seven are done; the weapon shows this long before it strikes",
     "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",

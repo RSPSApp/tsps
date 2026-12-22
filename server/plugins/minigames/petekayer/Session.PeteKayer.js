@@ -21,6 +21,9 @@ const HITPOINTS = 99;
 const WORN = 94;
 /** A kit's runes are the cache's own copies ("fake_deathrune"), which only a challenge's spells take. */
 const RUNES = ["fire", "water", "air", "earth", "mind", "body", "death", "nature", "chaos", "law", "cosmic", "blood", "soul", "astral", "wrath"];
+const PROTECTION = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
+/** What a protection prayer leaves of an opponent's hit, as of a player's. */
+const PROTECTED_SHARE = 0.6;
 /** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
 const RAISE = 0;
 const LOWER = 1;
@@ -54,8 +57,9 @@ function arenaClass() {
       return this.tile(x - cx * 8, y - cy * 8, 0);
     }
 
+    /** A challenge whose spells are meant to reach more than one opponent sets `multi`. */
     isMulti() {
-      return false;
+      return this.multi === true;
     }
 
     allowSummonPet() {
@@ -188,6 +192,31 @@ function despawn(session, npc) {
   if (!npc || !session.npcs.delete(npc)) return;
   session.area.remove(npc);
   Common.core.World.getRemoveNPCQueue().push(npc);
+}
+
+/** An opponent's hit of up to `maxHit`, less what a protection prayer against its style takes off. True when one was on. */
+function hit(player, { maxHit, style }) {
+  const { HitDamage, HitMask, PrayerHandler } = Common.core;
+  const safe = PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
+  const rolled = Math.floor(Math.random() * (maxHit + 1));
+  const damage = safe ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
+  return safe;
+}
+
+/** Hitpoints and prayer points back to full. */
+function refill(player) {
+  const { Skill } = Common.core;
+  const skills = player.getSkillManager();
+  for (const skill of [Skill.HITPOINTS, Skill.PRAYER]) {
+    if (skills.getCurrentLevel(skill) < skills.getMaxLevel(skill)) skills.setCurrentLevel(skill, skills.getMaxLevel(skill), true);
+  }
+}
+
+/** An opponent who is there to be practised on, not beaten: back to full hitpoints. */
+function mend(npc) {
+  const full = npc.getDefinition().getHitpoints();
+  if (npc.getHitpoints() < full) npc.setHitpoints(full);
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -332,4 +361,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, despawn,
-  giveKit, beside, sessionOf, stashed: stash.stashed };
+  giveKit, hit, refill, mend, beside, sessionOf, stashed: stash.stashed };

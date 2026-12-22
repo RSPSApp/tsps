@@ -64,8 +64,10 @@ when the challenge ends, however it ends; if the level or the room is short, the
 | 2 | one, who plants seeds to step east or west while frozen | a count of three, spoken by Pete, frozen and out of his sight |
 | 3 | two, both with seeds | the same, with both frozen |
 
-The partners only use ranged. A freeze ends more than ten tiles away, and no seed goes on flowers already there. A
-player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
+The partners only use ranged, and Protect from Missiles takes 40% off, as Pete tells the player to use it. They can't be
+beaten: their hitpoints fill each tick. A freeze ends more than ten tiles away, and no seed goes on flowers already
+there. One Ice Barrage can catch both partners, as in multicombat, because Pete says to draw them together and freeze
+them both. A player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
 completion gives 100 blighted ancient ice sacks and 100 blighted entangle sacks.
 
 ## Combo Eating
@@ -119,7 +121,7 @@ at 1; Justine and the crate read the same varbit on the server.
   and an unprotected attack setting the score back to 0. The numbers are in
   `server/plugins/minigames/data/pete-kayers-challenges.json`.
 - Power of Freezes' numbers: how long the stay and the count last (a tick a number), the partners' hits, speed and
-  places, a seed every 4 ticks, and a random side. Also the two options once it is complete, and that Pete's
+  places, a seed every 4 ticks, and a random side. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
   Talk-to repeats what a stage asks for.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
   stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, and

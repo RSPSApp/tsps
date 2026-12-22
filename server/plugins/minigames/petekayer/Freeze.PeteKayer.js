@@ -19,7 +19,6 @@ const SOUTH = 6;
 const FREEZE_RANGE = 10;
 const SCENERY = 10;
 
-const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const frozen = (npc) => npc.getTimers().has(Common.core.TimerKey.FREEZE);
 const stageOf = (session) => freeze.stages[session.stage - 1];
 const sameTile = (a, b) => a.getLocation().equals(b.getLocation());
@@ -29,6 +28,7 @@ function begin(session) {
   const { CacheDefinitions, MagicSpellbook } = Common.core;
   Object.assign(session, { partners: [], flowers: [], hidden: 0, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
   Session.giveKit(session);
+  session.area.multi = true; // Pete: "draw them together", then "freeze them both"
   player.setSpellbook(MagicSpellbook.ANCIENT);
   player.getPacketSender().sendTabInterface(6, MagicSpellbook.ANCIENT.getInterfaceId());
   session.pete = Session.spawn(session, CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
@@ -44,7 +44,7 @@ function startStage(session, stage) {
   session.partners = stageOf(session).partners.map((tile) => {
     const npc = Session.spawn(session, Common.core.CacheDefinitions.getNpcId(freeze.partner), tile, SOUTH);
     npc.setFlag("combat:no-retaliate", true);
-    return { npc, clock: 0, step: null, wasHeld: false, wasUnder: false };
+    return { npc, clock: 0, step: null, to: null, wasHeld: false, wasUnder: false };
   });
 }
 
@@ -85,6 +85,7 @@ function act(session, partner) {
   const { npc } = partner;
   const { player } = session;
   partner.clock++;
+  Session.mend(npc);
   if (partner.step !== null) refreeze(partner);
   watch(session, partner);
   npc.setPositionToFace(player.getLocation());
@@ -115,11 +116,10 @@ function watch(session, partner) {
 }
 
 function shoot({ player }, npc) {
-  const { Animation, HitDamage, HitMask, Projectile } = Common.core;
+  const { Animation, Projectile } = Common.core;
   npc.performAnimation(new Animation(freeze.attack.anim));
   Projectile.createProjectile(npc, player, freeze.attack.projectile, 41, 60, 43, 36).sendProjectile();
-  const damage = randomInt(0, freeze.attack.maxHit);
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
+  Session.hit(player, freeze.attack);
 }
 
 /** Whether nothing stands in the way of one step. */
@@ -139,17 +139,23 @@ function approach(session, npc) {
 
 const onFlowers = ({ flowers }, npc) => flowers.some((flower) => flower.getLocation().equals(npc.getLocation()));
 
+/** Whether the other partner is on that tile or stepping onto it: he would block the step. */
+function taken({ partners }, tile) {
+  return partners.some(({ npc, to }) => npc.getLocation().equals(tile) || to?.equals(tile) === true);
+}
+
 /** Wiki: he plants a seed and moves east or west; it can't go on flowers already there. The freeze is lifted for that step alone. */
 function plant(session, partner) {
   const { npc } = partner;
   const { GameObject, ObjectIdentifiers, ObjectManager, TimerKey } = Common.core;
   if (onFlowers(session, npc)) return;
   const at = npc.getLocation().clone();
-  const dx = (Math.random() < 0.5 ? [1, -1] : [-1, 1]).find((x) => free(session, at, x, 0));
+  const dx = (Math.random() < 0.5 ? [1, -1] : [-1, 1]).find((x) => free(session, at, x, 0) && !taken(session, at.transform(x, 0)));
   if (dx === undefined) return;
   const flower = new GameObject(ObjectIdentifiers[freeze.flower], at, SCENERY, 0, session.area);
   ObjectManager.register(flower, true);
   session.flowers.push(flower);
+  partner.to = at.transform(dx, 0);
   partner.step = npc.getTimers().timers().get(TimerKey.FREEZE).ticks();
   npc.getTimers().cancel(TimerKey.FREEZE);
   npc.getMovementQueue().walkStep(dx, 0);
@@ -160,6 +166,7 @@ function plant(session, partner) {
 function refreeze(partner) {
   const left = partner.step - 1;
   partner.step = null;
+  partner.to = null;
   if (left > 0) partner.npc.getTimers().registers(Common.core.TimerKey.FREEZE, left);
 }
 
@@ -191,14 +198,12 @@ function playAgain(session) {
   startStage(session, freeze.stages.length);
 }
 
-/** Between stages: full hitpoints and kit, and no arrow still on its way. */
+/** Between stages: full hitpoints, prayer points and kit, and no arrow still on its way. */
 function recover(session) {
   const { player } = session;
-  const skills = player.getSkillManager();
-  const { HITPOINTS } = Common.core.Skill;
   player.getCombat().reset();
   player.getCombat().getHitQueue().clear();
-  skills.setCurrentLevel(HITPOINTS, skills.getMaxLevel(HITPOINTS), true);
+  Session.refill(player);
   Session.giveKit(session);
 }
 

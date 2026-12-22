@@ -420,6 +420,7 @@ function takeTreasure(player, house, open) {
     // Only what the inventory can hold leaves the chest: the rest stays for the next guest (it was zeroed and lost).
     coins = player.getInventory().getAddableAmount(new Item(COINS, treasure.coins));
     if (coins <= 0) return player.getInventory().full(), true;
+    if (!House.canSaveBoth(house, player)) return player.sendMessage("The treasure could not be taken. It stays in the chest."), true; // Ours
     treasure.coins -= coins;
     player.getInventory().adds(COINS, coins);
     House.saveHouse(house, player);

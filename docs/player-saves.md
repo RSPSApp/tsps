@@ -98,7 +98,8 @@ Guild animator is with Shanomi, and the private King Black Dragon lair's fee is 
 
 `persistence:can-save` `{ players, allowed: true }` turns `allowed` false when one of the players can't be saved as they are.
 Content asks it before something changes hands, as a trade does: a Legacy Duel's stakes and a Rat Pits match's bets then go
-back to their owners, and Group Storage moves nothing.
+back to their owners, and Group Storage moves nothing. Nor does giving a bond, pulling a Christmas cracker, or a guest's tip
+or chest coins in a player-owned house.
 
 A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
 `{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit

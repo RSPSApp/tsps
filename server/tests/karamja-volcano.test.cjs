@@ -34,7 +34,9 @@ before(async () => {
 
 function visitor(x, y) {
   let at = new core.Location(x, y, 0);
-  return { getLocation: () => at, moveTo: (location) => (at = location), get at() { return [at.getX(), at.getY(), at.getZ()]; } };
+  const said = [];
+  return { said, getPacketSender: () => ({ sendTypedMessage: (type, text) => said.push([type, text]) }),
+    getLocation: () => at, moveTo: (location) => (at = location), get at() { return [at.getX(), at.getY(), at.getZ()]; } };
 }
 
 const click = (hook, player, [x, y, z]) => {
@@ -43,13 +45,18 @@ const click = (hook, player, [x, y, z]) => {
   return event.handled;
 };
 
-test("the rocks lead into the volcano dungeon, below the side the player stands on", () => {
+test("the rocks lead into the volcano dungeon, straight below the player's tile, with the pot hole line", () => {
   const west = visitor(2855, 3168);
   assert.equal(click("Karamja:Rocks:Climb-down", west, [2856, 3168, 0]), true);
   assert.deepEqual(west.at, [2855, 9568, 0]);
   const east = visitor(2858, 3168);
   click("Karamja:Rocks:Climb-down", east, [2856, 3168, 0]);
   assert.deepEqual(east.at, [2858, 9568, 0]);
+  // https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=499&to=503#t501
+  const south = visitor(2856, 3167);
+  click("Karamja:Rocks:Climb-down", south, [2856, 3168, 0]);
+  assert.deepEqual(south.at, [2856, 9567, 0]);
+  assert.deepEqual(south.said, [[core.ChatType.SPAM, "You climb down through the pot hole."]]);
   assert.equal(click("Karamja:Rocks:Climb-down", visitor(3000, 3000), [3001, 3000, 0]), false, "other rocks aren't these");
 });
 

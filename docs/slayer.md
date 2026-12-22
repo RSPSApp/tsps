@@ -70,6 +70,9 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 ## Client state
 
+- **Combat bracelet:** a charged one tells its wearer the count every 10 kills ([Wiki](https://oldschool.runescape.wiki/w/Combat_bracelet)),
+  as the count changes to a multiple of 10 ([recorded](https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2879#t2877)).
+  Unrecorded, so silent: a partner's kill, and extra credit that steps over a multiple of 10.
 - **Task:** varps `slayer_count`, `slayer_target`, `slayer_count_original` and `slayer_area`;
   varbits `slayer_master` and `slayer_target_bossid`.
 - **Progress:** varbits `slayer_points`, `slayer_tasks_completed` and

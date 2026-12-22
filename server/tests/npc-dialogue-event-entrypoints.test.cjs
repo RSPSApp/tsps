@@ -3104,7 +3104,8 @@ const REJECTED_START_ROUTES = [
     route: ['I follow the path of Saradomin.', 'I come seeking challenges and quests.', 'Yes.'] },
   { page: 'Between a Rock...', key: 'between_a_rock', npc: 'DONDAKAN_THE_DWARF', skills: true, quests: ['dwarf_cannon', 'fishing_contest'],
     route: ['Why are you firing a cannon at a wall?', 'Yes.'] },
-  { page: 'The Lost Tribe', key: 'the_lost_tribe', npc: 'SIGMUND_13', skills: true, quests: ['goblin_diplomacy', 'rune_mysteries'],
+  // Sigmund's reply starts it, once the player's own line is continued (rsprox.com 30e858e7 ticks 2642-2645).
+  { page: 'The Lost Tribe', key: 'the_lost_tribe', npc: 'SIGMUND_13', skills: true, quests: ['goblin_diplomacy', 'rune_mysteries'], startsAfterLines: 1,
     route: ['Do you have any quests for me?', 'Yes.'] },
   { page: 'Meat and Greet', key: 'meat_and_greet', npc: 'EMELIO', quests: ['children_of_the_sun'], route: ['Yes.'] },
   { page: 'The Curse of Arrav', key: 'curse_of_arrav', npc: 'ELIAS_WHITE', skills: true, quests: ['defender_of_varrock', 'troll_romance'], route: ['Yes.'] },
@@ -4246,19 +4247,43 @@ test('Lost Tribe: every transcript step id the quest keys on is in the imported 
   assert.deepEqual(used.filter((id) => !ids.has(id)), [], 'no step id is missing from the data');
 });
 
-test('Lost Tribe start picks one of the four cellar witnesses and keeps Bob for saves past asking around', t => {
-  const f = lostTribeFixture(t, 0);
-  for (const skill of [core.Skill.MINING, core.Skill.AGILITY, core.Skill.THIEVING]) f.player.getSkillManager().setMaxLevel(skill, 20).setCurrentLevel(skill, 20);
-  const complete = (request) => { if (['goblin_diplomacy', 'rune_mysteries'].includes(request.key)) request.complete = true; };
-  PM.onCustomEvent?.('quest:is-complete', complete);
-  const hook = { player: f.player, npcId: core.NpcIdentifiers.SIGMUND_13, hook: 'quest:the-lost-tribe:start' };
-  PM.emitCustomEvent('npc-dialogue:hook', hook);
-  if (f.quest.getStage(f.player) === 1) assert.ok([1, 2, 3, 4].includes(f.player.getAttribute(LT_WITNESS)), 'the witness is picked as the quest starts');
+// lost_tribe_contact (varbit 537) names the witness; the client's Quest Helper reads it. rsprox.com d205f0c7
+// tick 236 (the Cook), d00b6958 tick 174 (Hans), 26131eda tick 5100 (Bob), 30e858e7 tick 2645 (Father Aereck).
+const LT_CONTACT = { 1: 2, 2: 0, 3: 1, 4: 3 };
+const lostTribeContact = (f) => f.varbits.filter(([id]) => id === 537).at(-1)?.[1];
+function lostTribeReady(player) {
+  startSkillLevels(player, 20);
+  completePrerequisites(player, ['goblin_diplomacy', 'rune_mysteries']);
+}
+async function lostTribeAccept(f) {
+  f.talk(core.NPC.create(core.NpcIdentifiers.SIGMUND_13, new core.Location(3211, 3219, 1)));
+  for (const option of ['Do you have any quests for me?', 'Yes.']) {
+    for (let n = 0; n < 6 && !MultiChatboxPrompt.getPending(f.player); n++) await nextLine(f);
+    await lostTribeChoose(f, option);
+  }
+}
+
+test('Lost Tribe starts on Sigmund\'s reply, picks one of the four cellar witnesses and names them in lost_tribe_contact', async t => {
+  const f = lostTribeFixture(t, 0, [3210, 3219, 1]);
+  lostTribeReady(f.player);
+  await lostTribeAccept(f);
+  assert.equal(f.text(), 'So what do you need me to do?');
+  assert.equal(f.quest.getStage(f.player), 0, 'not started while the player still asks');
+  await nextLine(f);
+  assert.match(f.text(), /^You should ask people around the town about it/);
+  assert.equal(f.quest.getStage(f.player), 1);
+  assert.equal(lostTribeContact(f), LT_CONTACT[f.player.getAttribute(LT_WITNESS)], 'the picked witness is published');
+  for (const [witness, contact] of Object.entries(LT_CONTACT)) {
+    f.player.setAttribute(LT_WITNESS, Number(witness));
+    PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    assert.equal(lostTribeContact(f), contact, `witness ${witness} after a login`);
+  }
   const legacy = lostTribeFixture(t, 3);
   const duke = core.NPC.create(core.NpcIdentifiers.DUKE_HORACIO, new core.Location(3211, 3220, 1));
   legacy.player.setLocation(new core.Location(3211, 3221, 1));
   legacy.talk(duke);
   assert.equal(legacy.player.getAttribute(LT_WITNESS), 3, 'an old save already told the Duke about Bob');
+  assert.equal(lostTribeContact(legacy), 1);
 });
 
 test('Lost Tribe witness: Hans tells what he saw as live did, the others answer as themselves (ticks 62-121)', async t => {
@@ -4312,16 +4337,20 @@ test('Lost Tribe witness: Hans tells what he saw as live did, the others answer 
   church.talk(hans);
   assert.notEqual(church.player.getAttribute(LT_WITNESS), 4, 'a saved Aereck witness is swapped while still asking around');
   church.player.closeInterruptibleInterfaces();
+  lostTribeReady(church.player);
   for (let n = 0; n < 40; n++) {
     church.player.setAttribute(LT_WITNESS, 0);
     church.quest.setStage(church.player, 0);
-    for (const skill of [core.Skill.MINING, core.Skill.AGILITY, core.Skill.THIEVING]) church.player.getSkillManager().setMaxLevel(skill, 20).setCurrentLevel(skill, 20);
-    for (const key of ['goblin_diplomacy', 'rune_mysteries']) registeredQuest(key).complete(church.player, { experience: false });
-    PM.emitCustomEvent('npc-dialogue:hook', { player: church.player, npcId: core.NpcIdentifiers.SIGMUND_13, hook: 'quest:the-lost-tribe:start' });
+    await lostTribeAccept(church);
+    await nextLine(church);
+    church.player.closeInterruptibleInterfaces();
+    assert.equal(church.quest.getStage(church.player), 1);
+    assert.ok([1, 2, 3].includes(church.player.getAttribute(LT_WITNESS)));
     assert.notEqual(church.player.getAttribute(LT_WITNESS), 4, 'not Father Aereck while The Restless Ghost is under way');
   }
 
-  // The Duke hears the witness's name, and gives permission on his last line.
+  // The Duke hears the witness's name, and gives permission once his last line is continued
+  // (rsprox.com 30e858e7 ticks 2916-2920, d00b6958 ticks 381-386).
   const duke = core.NPC.create(core.NpcIdentifiers.DUKE_HORACIO, new core.Location(3211, 3220, 1));
   f.player.setLocation(new core.Location(3211, 3221, 1));
   f.talk(duke);
@@ -4329,8 +4358,23 @@ test('Lost Tribe witness: Hans tells what he saw as live did, the others answer 
   await lostTribeChoose(f, 'Hans says he saw something in the cellar');
   const duke2 = await lostTribeLines(f, 10);
   assert.equal(duke2[0].text, 'Hans says he saw something in the cellar. Like a goblin with big eyes.');
-  assert.ok(duke2.filter((line) => !line.text.startsWith('Hmm, very well')).every((line) => line.stage === 2), 'permission is the Duke\'s last line');
+  assert.match(duke2.at(-1).text, /^Hmm, very well/);
+  assert.ok(duke2.every((line) => line.stage === 2), 'no permission until that line is continued');
   assert.equal(f.quest.getStage(f.player), 3);
+});
+
+test('Lost Tribe: Sigmund vouches for the player once, by Elvarg or else by the talisman', async t => {
+  for (const [done, said] of [[['rune_mysteries'], /took that talisman/], [['rune_mysteries', 'dragon_slayer_i'], /defeated the dragon Elvarg/]]) {
+    const f = lostTribeFixture(t, 2, [3211, 3221, 1]);
+    completePrerequisites(f.player, done);
+    f.player.setAttribute(LT_WITNESS, LT_HANS);
+    f.talk(core.NPC.create(core.NpcIdentifiers.DUKE_HORACIO, new core.Location(3211, 3220, 1)));
+    await lostTribeLines(f, 2);
+    await lostTribeChoose(f, 'Hans says he saw something in the cellar');
+    const vouched = (await lostTribeLines(f)).map((line) => line.text).filter((text) => text.startsWith('Your grace, th'));
+    assert.equal(vouched.length, 1, JSON.stringify(vouched));
+    assert.match(vouched[0], said);
+  }
 });
 
 test('Lost Tribe cellar hole squeezes across both ways with the captured animations; no light warns first (ticks 191-245)', async t => {
@@ -4501,6 +4545,61 @@ test('Lost Tribe pickpocket, chest and crate give what live gives (ticks 972-100
   t.mock.method(crate.player, 'sendMessage', (text) => crateMessages.push(text));
   crate.search();
   assert.deepEqual(crateMessages, ['You search the crate but find nothing.']);
+});
+
+test('Lost Tribe hand-in: the silverware goes as the Duke backs down and the treaty comes after the signing box', async t => {
+  // rsprox.com 30e858e7 ticks 4002-4012, d00b6958 ticks 1486-1498.
+  const f = lostTribeSilverwareFixture(t), I = core.ItemIdentifiers;
+  f.talk();
+  for (let n = 0; n < 10 && !MultiChatboxPrompt.getPending(f.player); n++) await lostTribeContinue(f);
+  const options = MultiChatboxPrompt.getPending(f.player)?.options ?? [];
+  await choose(f, options.indexOf('I found the missing silverware in the HAM cave!') + 1);
+  const seen = [];
+  for (let n = 0; n < 20 && f.player.getDialogueManager().getCurrent(); n++) {
+    const text = String(f.player.getDialogueManager().getCurrent().getText?.() ?? '').replace(/\s+/g, ' ');
+    seen.push([text.slice(0, 22), f.quest.getStage(f.player), f.player.getInventory().getAmount(I.SILVERWARE), f.player.getInventory().getAmount(I.PEACE_TREATY)]);
+    await lostTribeContinue(f);
+  }
+  assert.deepEqual(seen.slice(-4), [
+    ["That's enough! Get out", 9, 1, 0],
+    ['I see I was ill-advise', 10, 0, 0],
+    ['The Duke writes a docu', 10, 0, 0],
+    ['This peace treaty spec', 10, 0, 1],
+  ]);
+});
+
+test('Lost Tribe treaty: the camera turns to the Duke at rate 2 while it moves at rate 1 (rsprox.com 30e858e7 tick 4163)', async t => {
+  core.RegionManager.init();
+  const f = lostTribeFixture(t, 10, [3318, 9611, 0]);
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.PEACE_TREATY, 1), false);
+  const sender = f.player.getPacketSender(), rates = [];
+  for (const name of ['sendCameraMoveTo', 'sendCameraLookAt']) {
+    const send = sender[name].bind(sender);
+    t.mock.method(sender, name, (...args) => { rates.push([name, args[3].rate, args[3].rate2]); return send(...args); });
+  }
+  f.talk(core.NPC.create(5324, new core.Location(3318, 9610, 0)));
+  for (let n = 0; n < 120 && !f.text().includes('Lumbridge is in your debt'); n++) {
+    if (f.text() && !f.text().startsWith('<col=800000>')) await nextLine(f);
+    f.process();
+  }
+  assert.match(f.text(), /Lumbridge is in your debt/);
+  assert.deepEqual(rates.slice(-2), [['sendCameraMoveTo', 1, 1], ['sendCameraLookAt', 2, 2]]);
+  f.player.closeInterruptibleInterfaces();
+  f.process(3);
+});
+
+test('Lost Tribe completion scroll shows the brooch and live\'s four lines (rsprox.com 30e858e7 tick 4197)', t => {
+  const f = lostTribeFixture(t, 11, [3207, 3224, 0]);
+  const sender = f.player.getPacketSender(), strings = new Map(), items = [], positions = [];
+  const string = sender.sendString.bind(sender);
+  t.mock.method(sender, 'sendString', (text, id) => { strings.set(id, text); return string(text, id); });
+  t.mock.method(sender, 'sendItemOnInterfaces', (...args) => { items.push(args); return sender; });
+  t.mock.method(sender, 'sendInterfacePosition', (...args) => { positions.push(args); return sender; });
+  f.quest.complete(f.player, { experience: false });
+  assert.deepEqual([9, 10, 11, 12, 13].map((child) => strings.get((153 << 16) | child)),
+    ['1 Quest Point', '3,000 Mining XP', 'A Ring of Life', 'Dorgeshuun Mine Access', '']);
+  assert.deepEqual(items.at(-1), [(153 << 16) | 5, core.ItemIdentifiers.BROOCH, 400]);
+  assert.deepEqual(positions.at(-1), [(153 << 16) | 5, 78, 128]);
 });
 
 test('Lost Tribe dismissal: Sigmund walks out for 15 ticks while lost_tribe_sigmund_leaving is 1 for 30 (ticks 1238-1268)', async t => {

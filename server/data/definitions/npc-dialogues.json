@@ -1181293,7 +1181293,13 @@
                         {
                           "type": "jump",
                           "reference": "continue",
-                          "id": "aT7yYx"
+                          "id": "aT7yYx",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-a46b2bcd7ce3f4bb"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1184863,6 +1184869,394 @@
       ]
     },
     "branches": {
+      "jump-a46b2bcd7ce3f4bb": [
+        {
+          "type": "line",
+          "speaker": "Cook",
+          "text": "I needed to test you and see if I could trust you...",
+          "speaker_ids": [
+            4626
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Cook",
+          "text": "I am in a terrible pickle, and I desperately need somebody trustworthy to help me out!",
+          "speaker_ids": [
+            4626
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "What seems to be the problem?",
+              "steps": [
+                {
+                  "player": "You need help AGAIN? Well, what seems to be the problem?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Well, you're obviously trustworthy, I guess I could tell you...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Please do. The suffering of others always seems to turn out very profitable for me."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Well... It's like this...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Did you ever hear of Franizzard Van Lumbcook?",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Erm... Can't say I have."
+                },
+                {
+                  "player": "And with a name like that, I'm sure I would remember."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Well, he was a great chef, and also my ancestor.",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "One hundred years ago there was a very important meeting held here in Lumbridge Castle, and he cooked a banquet for the meeting, which was so stupendously amazing that he was offered a job for life, along with all",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "of his descendants.",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "So you have your job because a hundred years ago your ancestor was a very good cook."
+                },
+                {
+                  "player": "I don't see how that's much of a problem for you..."
+                },
+                {
+                  "player": "In fact I would say you are a VERY LUCKY man indeed. Frankly, I'd have fired you by now if you worked for me."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Oooooh no.... You don't understand...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "This big important secret meeting that Franizzard cooked for is held here in Lumbridge castle every 10 years, and tonight will be the tenth anniversary of it!",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Still not seeing the problem..."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Well, I have always felt like a failure as a cook, and that my job here is down to the skills of my ancestor.",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "I want to prove to the world that I am a great cook too!",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "But to do that... (sigh) No, it just won't work...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "What won't? Come on man, pull yourself together and speak to me!"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "(sniff) Weeeeelll... I thought that I would recreate the meal Franizzard cooked all of those years ago, the one that impressed",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "everybody so much... There's just this small problem though...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Let me take a wild guess: You have the recipe but you don't have any of the ingredients, and OBVIOUSLY you can't just go and get them yourself?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Yes! However did you know?",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Call it a hunch."
+                },
+                {
+                  "player": "Okay, tell me what you're after and then I'll decide if I want to help you or not."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Well, they are common enough ingredients, although I must admit the recipe I am following is very strange indeed...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "I will pay you upfront for any expenses you may incur while obtaining them, and of course you may keep the change for being so helpful to me.",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "Please can you help me? The feast is scheduled to start very soon, and I simply cannot leave!",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "prompt": "Start the Recipe for Disaster quest?",
+                  "options": [
+                    {
+                      "text": "Yes.",
+                      "steps": [
+                        {
+                          "player": "I would love to help you! What do I have to do?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "Well, I have an incredibly important banquet that I have to prepare for, and I am using an ancient cookbook to recreate the meal my famous ancestor made a hundred years ago.",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "Most of the ingredients I was able to obtain fairly easily, but there were some... oddities... that I have been unable to lay my hands on.",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "player": "Like what?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "I need the following ingredients as soon as possible!",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "One Eye Of NewtA freshly made 'Dirty Blast'A rotten tomato",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "And a glass of greenman's ale.",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "I have given you 100 coins to cover any expenses you may incur, feel free to keep the change.",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "player": "I'll go look for those for you then!"
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "hook": "quest:recipe-for-disaster:start",
+                      "quest": "Recipe for Disaster"
+                    },
+                    {
+                      "text": "No.",
+                      "steps": [
+                        {
+                          "player": "To be honest... I just can't be bothered."
+                        },
+                        {
+                          "player": "Sorry about that."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "Oh nooooo... What am I going to do now?",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "player": "Dunno. Maybe I'll change my mind and come back later and help you."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Cook",
+                          "text": "Oooohhh... I really hope you do...",
+                          "speaker_ids": [
+                            4626
+                          ]
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "No thanks, I don't want to help.",
+              "steps": [
+                {
+                  "player": "You know... Thinking about it..."
+                },
+                {
+                  "player": "I just can't be bothered to help you out. You'll have to find some other adventurer to do your little quest for you."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "I guess I don't have anything more to say to you then.",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "I guess you don't."
+                },
+                {
+                  "type": "end"
+                }
+              ]
+            },
+            {
+              "text": "How do you still have a job?",
+              "steps": [
+                {
+                  "player": "I'm curious... How exactly do you still have a job?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "I'm sorry? How do you mean?",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "It's just surprising that you would still have employment as head cook of Lumbridge castle, given how obviously bad at your job you are."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "WHAT?",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Well, things you would expect every kitchen to have... Eggs, milk, flour... You know... But you don't."
+                },
+                {
+                  "player": "And what is worse, you don't even go off and get them yourself, you expect people like me to run around after you!"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cook",
+                  "text": "I know I'm such a failure... I bring shame to my honourable ancestor, and now I need help again...",
+                  "speaker_ids": [
+                    4626
+                  ]
+                },
+                {
+                  "player": "Help again?"
+                },
+                {
+                  "player": "You need help AGAIN? Well, what seems to be the problem?"
+                },
+                {
+                  "type": "jump",
+                  "id": "y1SXXR",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "jump-16d78645568819e3"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "jump-16d78645568819e3": [
         {
           "type": "line",

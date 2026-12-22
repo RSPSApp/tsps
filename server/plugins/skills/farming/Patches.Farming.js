@@ -16,6 +16,7 @@ const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
 const { pauseForLevelUp, actionInterval, actionExperience } = require("../SkillActions");
+const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
 const FARM_ATTRIBUTE = "farming:state";
 const GROWTH_MULTIPLIER_CONFIG = "Farming:growthMultiplier";
@@ -1748,6 +1749,7 @@ function attach(api) {
     api.onCustomEvent("magic:humidified", Services.humidified);
     api.onCustomEvent("agent:advance-time", advanceTime);
     api.onCustomEvent("farming:growth-clock", growthClock);
+    ignoreInputWhenDue(api);
     api.onCustomEvent("player:world-input", Hespori.hesporiInput);
     api.onCustomEvent("npc-dialogue:action", Hespori.reentryAction);
     api.onCustomEvent("npc-dialogue:action", Services.gardenerProtection);

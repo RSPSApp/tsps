@@ -447,3 +447,27 @@ for (const [who, raiders] of [["alone", 1], ["with a second raider inside", 2]])
     assert.equal(own(DAWNBRINGER), 0, "the Dawnbringer stays in the Theatre");
   });
 }
+
+test("Logout aboard their boat with the window open and a full inventory: the player's own things come back aboard at the next login", async (t) => {
+  const { Sailing } = h.core;
+  const f = actor(t, [3060, 2980, 0]);
+  Sailing.giveBoat(f.player, "skiff", "the_pandemonium");
+  assert.equal(Sailing.board(f.player, "the_pandemonium"), null);
+  h.ticks(f, 3);
+  const inventory = f.player.getInventory();
+  for (const [id, count] of [[SWORD, 1], [LOBSTER, 3], [COINS, 500]]) inventory.add(new h.core.Item(id, count), false);
+  await priceChecker(f);
+  for (let k = 0; inventory.getFreeSlots() > 0; k++) inventory.add(new h.core.Item(FILLER[k], 1), false);
+  f.player.onLogout();
+  assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length, 0, "nothing is left at the dock");
+  const back = actor(t, HOME);
+  saved(f.player).applyToPlayer(back.player);
+  Sailing.onLogin(back.player);
+  t.after(() => Sailing.onLogout(back.player));
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+  assert.ok(Sailing.instanceAboard(back.player), "aboard again");
+  h.ticks(back, 4);
+  const own = (id) => back.player.getInventory().getAmount(id) + h.core.ItemOnGroundManager.ownedBy(back.player.getUsername())
+    .filter((g) => g.getItem().getId() === id && g.getPrivateArea() === back.player.getPrivateArea()).reduce((n, g) => n + g.getItem().getAmount(), 0);
+  assert.deepEqual([SWORD, LOBSTER, COINS].map(own), [1, 3, 500], "all of them are within reach, once");
+});

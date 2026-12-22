@@ -255,6 +255,12 @@ function closeIfOpen({ player, overflowAt }) {
 
 const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items"; // PlayerSave.WINDOW_ITEMS_ATTRIBUTE (given back by OpenWindowItems)
 
+/** Their own boat is at sea. A logout has recorded it and stepped them ashore before the window closes (Sailing.onLogout). */
+function sailing(player) {
+  const state = player.getSailing?.();
+  return state?.boats.find((boat) => boat.slot === state.activeBoatSlot)?.location.kind === "at_sea";
+}
+
 // Closing the price checker (or logging out) hands everything back, like OSRS.
 function returnItems({ player, interfaceId }) {
   const priceChecker = player?.__priceCheckerContainer;
@@ -263,11 +269,11 @@ function returnItems({ player, interfaceId }) {
   }
   // "price-checker:logout" { player }: an activity they are in takes its own items back first, as at its other exits.
   if (player.isLoggingOut?.() && priceChecker.getValidItems().length > 0) pluginApi.emitCustomEvent("price-checker:logout", { player });
-  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance: the floor there is
-  // gone with the instance, so it is kept beside the inventory (as a save with the window open keeps it) and comes back
-  // at the next login, wherever that puts the player.
+  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance or on their boat:
+  // the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
+  // inventory (as a save with the window open keeps it) and comes back at that login, wherever it puts the player.
   const inventory = player.getInventory();
-  const keep = player.isLoggingOut?.() && !!player.getPrivateArea?.();
+  const keep = player.isLoggingOut?.() && (!!player.getPrivateArea?.() || sailing(player));
   const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {

@@ -43936,7 +43936,8 @@
             "server/plugins/items/DizanasQuiver.plugin.js",
             "server/src/main/typescript/elvarg/game/content/combat/ranged/RangedData.ts",
             "server/src/main/typescript/elvarg/net/protocol/ClientProtocol.ts",
-            "server/tests/dizanas-quiver.test.cjs"
+            "server/tests/dizanas-quiver.test.cjs",
+            "server/tests/dizanas-quiver-protected-death.test.cjs"
           ],
           "devNotes": [
             "PR #275 (a93c9e88): the quiver is a cape-slot item (Equipment.CAPE_SLOT) whose ammunition lives in the player's dizanas-quiver attribute and is drawn through varps 4141/4142 on component 387:28; Fill/Quiver-Remove/Swap/Examine are registered on all three stages and accept arrows and bolts only.",
@@ -43946,7 +43947,8 @@
             "Known gap: the Shrine of Ralos blessing object has no spawn in this worktree, so blessing remains unreachable in-game.",
             "Main 3b61a15a8 (6 November 2026): #2342 Complete Castle Wars rewards and combat XP toggle; #2390 Refuse uncharging and refunds that wouldn't fit, rather than losing them; #2522 Refuse preset items in charging, storage and Grand Exchange sales. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4300 Settings: Rune-picking and Ammo-picking behaviour send pickups to the rune pouch and quiver. #3943 Ranged: no invented line when the last arrow or bolt goes. #3611 Dizana's quiver: Swap wears the stored ammo only as equipping would. 5 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: ammo stored in Dizana's max cape follows the quiver's Wilderness death rules (https://github.com/RSPSApp/tsps/pull/4805); Open shows Sunfire as permanent while the max cape is worn (https://github.com/RSPSApp/tsps/pull/4939); the worn-slot Fill refusal and Quiver-Remove line match the recordings (https://github.com/RSPSApp/tsps/pull/4701); ranged ammo is paid as the shot leaves, so moving it mid-flight no longer makes a free shot (https://github.com/RSPSApp/tsps/pull/4792). Verified by server/tests/dizanas-quiver.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: ammo stored in Dizana's max cape follows the quiver's Wilderness death rules (https://github.com/RSPSApp/tsps/pull/4805); Open shows Sunfire as permanent while the max cape is worn (https://github.com/RSPSApp/tsps/pull/4939); the worn-slot Fill refusal and Quiver-Remove line match the recordings (https://github.com/RSPSApp/tsps/pull/4701); ranged ammo is paid as the shot leaves, so moving it mid-flight no longer makes a free shot (https://github.com/RSPSApp/tsps/pull/4792). Verified by server/tests/dizanas-quiver.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22, branch fix/dizanas-quiver-protected-death: a Dizana's quiver among the items a Wilderness death keeps now comes back whole, with its charges and stored ammo, and a kept Dizana's max cape keeps its ammo. Before, the quiver broke (or was destroyed above level 20) and paid the killer even while it took a kept slot. Source: Wiki, Spindel/Strategies revision 15433868 (the repair fee is due \"if not a protected item in a PVP death\") and (broken) revision 15418638. Verified by server/tests/dizanas-quiver-protected-death.test.cjs (real deaths, every plugin loaded). An unprotected quiver's rules are unchanged. All tasks stay done. Limits: no recording of a protected quiver's death was found, so that it keeps its charges and ammo, and the same rule for a death to no player, is inferred. The ammo is one stack per player and is still lost when an unprotected quiver is carried too."
           ],
           "taskDetails": [
             {

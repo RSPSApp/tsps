@@ -16827,6 +16827,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-21, fix/maze-zombie-sounds (#4745): the key zombie in Melzar's Maze (3980) plays hit 3765, attack 3763 and death 3764 as in https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=19291&to=19303#t19295. Miner and runtime tests cover attribution and dispatch. Zombie 3981 and live client playback remain unverified.",
             "2026-12-21, fix/elvarg-quest-sounds (#4745) — Quest Elvarg sends private melee sound 408 and area sounds 409 and 3752 on the death animation. Normal-world revision 243, https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=20343&to=20356#t20347. server/tests/elvarg-parity.test.cjs checks the owner, timing and Nightmare Zone exclusion. Live playback and variation in death delays remain unverified.",
             "Implemented: server/plugins/quests/quests/DragonSlayer.Quest.js registers via registerQuest(api, {key: \"dragon_slayer_i\", varpId: 176, questPoints: 2, Strength/Defence 18,650}) with stages 0..10.",
             "Dialogue/actions come from the 'Dragon Slayer I' page in npc-dialogues.json; documented gaps include Duke Horacio's page split, the missing ship captains and maze-key droppers absent from the id index.",

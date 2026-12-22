@@ -437,7 +437,19 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     new Location(2675, 3658, 0),
     new Location(2668, 3658, 0),
   ];
-  const PRISON_ENTRY = new Location(2455, 10390, 0);
+  // rsprox_transcripts/227/01768.txt tick 4142 (lines 80696-80709): the cave lands the player on (2455, 10393) facing
+  // south and adds Brundt 9279 at (2453, 10393); ticks 4145-4152 both walk eight tiles south, to (2455, 10385) and
+  // (2453, 10385), and Typhor's "Humans!" opens on tick 4153. Brundt keeps (2453, 10385) through the Typhor fight; the
+  // tick-4199 cutscene walks him to (2453, 10380), where the tick-4357 rebuild after the Jormungand puts him again.
+  const PRISON_LANDING = new Location(2455, 10393, 0);
+  const PRISON_LANDING_FACING = new Location(2455, 10392, 0);
+  const PRISON_WALK_TO = [2455, 10385, 0];
+  const PRISON_BRUNDT_ID = NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12; // 9279, vikingexile_brundt_boss (no options)
+  const PRISON_BRUNDT_LANDING = new Location(2453, 10393, 0);
+  const PRISON_BRUNDT = new Location(2453, 10385, 0);
+  const PRISON_BRUNDT_JORMUNGAND = new Location(2453, 10380, 0);
+  const PRISON_ENTRY_WALK_TICKS = 2;
+  const PRISON_ENTRY_SCENE_TICKS = 11;
   // rsprox_transcripts/227/01768.txt tick 4142 (the prison rebuild, rotation-0 copy of this map): Bakuna 9294 at
   // (2453, 10379), Typhor 9295 at (2455, 10382), Vritra 9297 at (2451, 10382); the tick-4199 copy repeats Bakuna and Vritra.
   const PRISON_BAKUNA = new Location(2453, 10379, 0);
@@ -461,6 +473,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const BALLAD_SINGER_TILE = { x: 2659, y: 3683 };
   const CELEBRATION_START = new WeakSet();
   const JORM_PHASE_STARTED = new WeakSet();
+  /** Players in the cutscene after Typhor dies, while Vritra and Bakuna are still to fall. */
+  const TYPHOR_AFTERMATH = new WeakSet();
 
   const RUNE_NAMES = ["Air", "Water", "Earth", "Fire", "Astral", "Cosmic"];
   const PUZZLE_SLOTS = 4;
@@ -778,6 +792,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     player.getPacketSender().sendCameraReset();
     CELEBRATION_START.delete(player);
     JORM_PHASE_STARTED.delete(player);
+    TYPHOR_AFTERMATH.delete(player);
     const tracked = trackedNpcs.get(player);
     if (tracked) {
       for (const npc of tracked.values()) {
@@ -838,6 +853,14 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     } else if (stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && typhorDead(player) && !jormungandDead(player)) {
       ensureJormungand(player);
     }
+    // Brundt fights beside the player from the prison entry until the talk after the Jormungand (stage 115).
+    if (stage < STAGE_PRISON || stage > STAGE_JORMUNGAND_DEAD) syncTracked(player, "brundt", null);
+    else if (stage === STAGE_JORMUNGAND_DEAD) ensurePrisonBrundt(player, PRISON_BRUNDT_JORMUNGAND);
+  }
+
+  /** The prison Brundt; one already standing keeps his tile (he walks between the phases). */
+  function ensurePrisonBrundt(player, tile) {
+    return syncTracked(player, "brundt", { id: PRISON_BRUNDT_ID, ...tile, z: 0, wanderRadius: 0 });
   }
 
   function ensurePrisonScene(player) {
@@ -845,12 +868,17 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     syncTracked(player, "vritra", { id: VRITRA, ...PRISON_VRITRA, z: 0, wanderRadius: 0 });
     // 9295 is the non-attackable Typhor; 9296 carries the Attack option.
     syncTracked(player, "typhor", { id: TYPHOR_2, ...PRISON_TYPHOR, z: 0, wanderRadius: 0 });
+    ensurePrisonBrundt(player, PRISON_BRUNDT);
   }
 
   function ensureJormungand(player) {
-    syncTracked(player, "bakuna", null);
-    syncTracked(player, "vritra", null);
+    // Vritra and Bakuna fall during the cutscene after Typhor (startTyphorAftermath); otherwise they are gone.
+    if (!TYPHOR_AFTERMATH.has(player)) {
+      syncTracked(player, "bakuna", null);
+      syncTracked(player, "vritra", null);
+    }
     syncTracked(player, "typhor", null);
+    ensurePrisonBrundt(player, PRISON_BRUNDT_JORMUNGAND);
     // 9289 is the non-attackable Jormungand; 9291 carries the Attack option.
     // Retail spawns him facing north (rsprox recording 1768, line 83192: angle 1024; NPC.ts angle 1024 is north).
     // Direction NORTH is id 1; without a face the spawn faces south, 180 degrees off.
@@ -1476,7 +1504,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         clearMarketNpcs(player);
         return;
       case "DwWDam":
-        if (player) syncTracked(player, "bakuna", null);
+        // "The Jormungand kills Bakuna in one hit", past "Good, for I have one final use of you...".
+        if (player) jormungandDrainsBakuna(player);
         return;
       case "TxYAiw":
         player.getPacketSender().sendVarbit(VARBIT_BALLAD, 1);
@@ -2049,8 +2078,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   function fightingInPrison(player) {
     const stage = stageOf(player);
     const at = player.getLocation();
-    return stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && at.getZ() === PRISON_ENTRY.getZ()
-      && at.getX() >> 6 === PRISON_ENTRY.getX() >> 6 && at.getY() >> 6 === PRISON_ENTRY.getY() >> 6;
+    return stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && at.getZ() === PRISON_LANDING.getZ()
+      && at.getX() >> 6 === PRISON_LANDING.getX() >> 6 && at.getY() >> 6 === PRISON_LANDING.getY() >> 6;
   }
 
   function enterIslandCave(player) {
@@ -2066,13 +2095,30 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
   function enterPrison(player) {
     if (stageOf(player) < STAGE_PRISON) setStage(player, STAGE_PRISON);
-    player.moveTo(PRISON_ENTRY);
+    TYPHOR_AFTERMATH.delete(player);
+    player.moveTo(PRISON_LANDING);
+    player.setPositionToFace(PRISON_LANDING_FACING);
+    let brundt = null;
     if (!typhorDead(player)) {
       ensurePrisonScene(player);
+      // Brundt comes in with the player and walks down beside them (PRISON_LANDING notes).
+      brundt = tracked(player, "brundt");
+      brundt?.moveTo?.(PRISON_BRUNDT_LANDING);
     } else if (!jormungandDead(player)) {
       ensureJormungand(player);
     }
-    playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
+    // The recorded walk is one tile a tick, so the player walks rather than runs, as the scene sets it.
+    const wasRunning = player.isRunningReturn?.() === true;
+    Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
+      player.setRunning?.(false);
+      player.getMovementQueue().reset();
+      Scenes.walk(player, PRISON_WALK_TO);
+      if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT.getX(), PRISON_BRUNDT.getY(), 0]);
+    });
+    Scenes.later(player, PRISON_ENTRY_SCENE_TICKS, () => {
+      if (wasRunning) player.setRunning?.(true);
+      playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
+    });
   }
 
   // ==========================================================================
@@ -2383,7 +2429,51 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (!player?.isPlayer?.()) return;
     const npcId = npc?.getContentId?.(player) ?? npc?.getId?.();
     if (!JORMUNGAND_NPC_IDS.has(npcId)) return;
-    if (stageOf(player) === STAGE_TYPHOR_DEAD) setStage(player, STAGE_JORMUNGAND_PHASE);
+    if (stageOf(player) === STAGE_TYPHOR_DEAD) {
+      // A fight begun before the cutscene finished: Vritra and Bakuna are gone by then (startTyphorAftermath).
+      TYPHOR_AFTERMATH.delete(player);
+      setStage(player, STAGE_JORMUNGAND_PHASE);
+    }
+  }
+
+  /**
+   * rsprox_transcripts/227/01768.txt, the cutscene after Typhor (stage 105 on tick 4196, lines 81944-83120): Vritra
+   * plays basilisk_knight_death (8501) on tick 4206 and goes on 4211; Brundt walks two tiles south on 4212-4213. The
+   * continue past "Good, for I have one final use of you..." (tick 4231) has the Jormungand cast jormungand_magic (8511)
+   * at Bakuna, who plays 8501 on 4234 and goes on 4239, as Brundt walks on to (2453, 10380) (4239-4241).
+   */
+  const VRITRA_FALLS_TICKS = 10;
+  const VRITRA_GONE_TICKS = 15;
+  const BRUNDT_STEPS_TICKS = 16;
+  const BAKUNA_FALLS_TICKS = 3;
+  const BAKUNA_GONE_TICKS = 8;
+  const BASILISK_KNIGHT_DEATH_ANIM = 8501;
+  const JORMUNGAND_MAGIC_ANIM = 8511;
+  const BRUNDT_AFTERMATH_STEP = [2453, 10383, 0];
+
+  function animate(npc, id) {
+    if (npc?.isRegistered?.()) npc.performAnimation(new api.core.Animation(id));
+  }
+
+  function startTyphorAftermath(player) {
+    Scenes.later(player, VRITRA_FALLS_TICKS, () => animate(tracked(player, "vritra"), BASILISK_KNIGHT_DEATH_ANIM));
+    Scenes.later(player, VRITRA_GONE_TICKS, () => syncTracked(player, "vritra", null));
+    Scenes.later(player, BRUNDT_STEPS_TICKS, () => {
+      const brundt = tracked(player, "brundt");
+      if (brundt?.isRegistered?.()) Scenes.walk(brundt, BRUNDT_AFTERMATH_STEP);
+    });
+  }
+
+  function jormungandDrainsBakuna(player) {
+    animate(tracked(player, "jormungand"), JORMUNGAND_MAGIC_ANIM);
+    Scenes.later(player, BAKUNA_FALLS_TICKS, () => animate(tracked(player, "bakuna"), BASILISK_KNIGHT_DEATH_ANIM));
+    Scenes.later(player, BAKUNA_GONE_TICKS, () => {
+      TYPHOR_AFTERMATH.delete(player);
+      syncTracked(player, "bakuna", null);
+      syncTracked(player, "vritra", null);
+      const brundt = tracked(player, "brundt");
+      if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT_JORMUNGAND.getX(), PRISON_BRUNDT_JORMUNGAND.getY(), 0]);
+    });
   }
 
   function handleNpcDeath(event) {
@@ -2417,10 +2507,12 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
     if (TYPHOR_NPC_IDS.has(npcId)) {
       if (stageOf(player) < STAGE_PRISON) return;
+      TYPHOR_AFTERMATH.add(player);
       player.setAttribute(TYPHOR_DEAD_ATTRIBUTE, true);
       setStage(player, STAGE_TYPHOR_DEAD);
       ensureJormungand(player);
       playScene(player, THE_JORMUNGAND, "island-of-stone-the-jormungand");
+      startTyphorAftermath(player);
       return;
     }
 

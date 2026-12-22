@@ -67,12 +67,19 @@ const ticks = (n) => { for (let i = 0; i < n; i++) core.World.process(); };
 const TYPHOR_DEAD = { "quest.the_fremennik_exiles.typhor-dead": true };
 const owned = (player, id) => core.NPC.ownedBy(player).filter((npc) => npc.getId() === id);
 
+// Ticks until the cave click has taken the player in (the walk to the cave, then Enter).
 function enter(t, stage, attrs) {
   const f = actor(t, stage, attrs);
   new ObjectActionPacketListener().executeAction(f.player, 37433, ...CAVE, 1);
-  ticks(6);
-  assert.deepEqual(xy(f.player.getLocation()), [2455, 10390, 0], `stage ${stage}: entered the prison`);
+  for (let i = 0; i < 12 && f.player.getLocation().getY() < 10000; i++) ticks(1);
+  assert.deepEqual(xy(f.player.getLocation()), [2455, 10393, 0], `stage ${stage}: landed on the recorded tile`);
   return f;
+}
+
+// 227/01768 ticks 4145-4152: the player and Brundt walk eight tiles south before "Humans!" (4153).
+function walkIn(player) {
+  ticks(14);
+  assert.deepEqual(xy(player.getLocation()), [2455, 10385, 0], "walked to the recorded tile");
 }
 
 function tileOf(player, id) {
@@ -84,6 +91,7 @@ function tileOf(player, id) {
 for (const stage of [95, 100]) {
   test(`stage ${stage}: the cave leads in, and Bakuna, Typhor and Vritra stand on the recorded tiles`, (t) => {
     const { player } = enter(t, stage, {});
+    walkIn(player);
     assert.deepEqual(tileOf(player, core.NpcIdentifiers.BAKUNA), [2453, 10379, 0]);
     assert.deepEqual(tileOf(player, core.NpcIdentifiers.TYPHOR_2), [2455, 10382, 0]);
     assert.deepEqual(tileOf(player, core.NpcIdentifiers.VRITRA), [2451, 10382, 0]);
@@ -93,6 +101,44 @@ for (const stage of [95, 100]) {
 for (const stage of [105, 110]) {
   test(`stage ${stage}: after Typhor the cave leads in to the Jormungand on the recorded tile`, (t) => {
     const { player } = enter(t, stage, TYPHOR_DEAD);
+    walkIn(player);
+    // 227/01768 ticks 4239-4241: after Typhor Brundt stands at (2453, 10380) for the Jormungand.
+    assert.deepEqual(tileOf(player, core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12), [2453, 10380, 0]);
     assert.deepEqual(tileOf(player, core.NpcIdentifiers.THE_JORMUNGAND_3), [2452, 10373, 0]);
   });
 }
+
+// 227/01768 tick 4142 (lines 80696-80709): the landing (2455, 10393) and Brundt 9279 beside it at (2453, 10393), facing
+// south; ticks 4145-4152 both walk south, the player to (2455, 10385) and Brundt to (2453, 10385); "Humans!" on 4153.
+test("stage 95: the player lands on (2455, 10393) with Brundt, and both walk south before Typhor speaks", (t) => {
+  const { player } = enter(t, 95, {});
+  assert.deepEqual(tileOf(player, core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12), [2453, 10393, 0], "Brundt arrives beside the player");
+  assert.equal(player.getDialogueManager().isActive(), false, "no dialogue on landing");
+  walkIn(player);
+  assert.deepEqual(tileOf(player, core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12), [2453, 10385, 0], "Brundt walked down beside the player");
+  assert.equal(player.getDialogueManager().isActive(), true, "Typhor's scene opens after the walk");
+});
+
+// 227/01768, the cutscene after Typhor (lines 81944-83120): Vritra falls on tick 4206 and goes on 4211 (stage 105 on
+// 4196); Bakuna stays until the continue past the Jormungand's "Good, for I have one final use of you..." (4231), falls
+// on 4234 and goes on 4239. Neither is left for the Jormungand fight.
+test("after Typhor: Vritra falls first, Bakuna stays until the Jormungand drains him, then both are gone", (t) => {
+  const { player } = enter(t, 100, {});
+  walkIn(player);
+  player.getDialogueManager().reset();
+  const [typhor] = owned(player, core.NpcIdentifiers.TYPHOR_2);
+  PM.emitNpcDeath({ npc: typhor, npcId: core.NpcIdentifiers.TYPHOR_2, killer: player });
+  assert.equal(owned(player, core.NpcIdentifiers.BAKUNA).length, 1, "Bakuna is still there as the cutscene opens");
+  assert.equal(owned(player, core.NpcIdentifiers.VRITRA).length, 1, "Vritra is still there as the cutscene opens");
+  ticks(16);
+  assert.equal(owned(player, core.NpcIdentifiers.VRITRA).length, 0, "Vritra has fallen");
+  assert.equal(owned(player, core.NpcIdentifiers.BAKUNA).length, 1, "Bakuna waits for the Jormungand");
+  const manager = player.getDialogueManager();
+  for (let i = 0; i < 3 && manager.isActive(); i++) manager.advance(); // the third continue is past "Good, for I have..."
+  ticks(2);
+  assert.equal(owned(player, core.NpcIdentifiers.BAKUNA).length, 1, "Bakuna falls before he goes");
+  ticks(8);
+  assert.equal(owned(player, core.NpcIdentifiers.BAKUNA).length, 0, "the Jormungand drained Bakuna");
+  ticks(6);
+  assert.deepEqual(tileOf(player, core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12), [2453, 10380, 0], "Brundt walked on to face the Jormungand");
+});

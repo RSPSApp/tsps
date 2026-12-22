@@ -251,7 +251,7 @@ const REASONS = Object.freeze({
   "read.getDialog": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",
   "read.getEquipment": "packets: the equipment container packets and the varps the server set (ClientView)",
   "read.getEquipmentItem": "packets: the equipment container packets and the varps the server set (ClientView)",
-  "read.getGEState": "packets: the map, hint, projectile, graphic and event packets (ClientView)",
+  "read.getGEState": "packets: the exchange's and collection box's interface mounts, the offer varps, setup varbits and collection inventories their open and script packets carry (ClientView widgets, inventories); the slot count from data.cache.membersWorld",
   "read.getGraphics": "packets: the map, hint, projectile, graphic and event packets (ClientView)",
   "read.getGroundItems": "packets: the client scene: the players and NPCs the player sync and NPC info packets put in view, the locs of the region rebuild and loc packets, the ground items of the object packets (Scene.PlayerSdk.js)",
   "read.getHintArrow": "packets: the map, hint, projectile, graphic and event packets (ClientView)",

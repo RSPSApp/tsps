@@ -41,12 +41,12 @@
   },
   "actions_buyFromShop": {
     "signature": "sdk.client.actions.buyFromShop(target, amount = 1)",
-    "description": "Buy `amount` of a stock item in 50/10/5/1 clicks.",
+    "description": "Buy `amount` of a stock item in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first).",
     "section": "Banks and shops"
   },
   "actions_cancelGEOffer": {
     "signature": "sdk.client.actions.cancelGEOffer(slot)",
-    "description": "Abort the offer in `slot`.",
+    "description": "Abort the offer in `slot`. Success is the offer seen stopped; `outcome` says how: `\"refunded\"` (what was put in waits in the slot) or `\"filled\"` (it traded before the abort arrived, so the trade's result waits there).",
     "section": "The Grand Exchange"
   },
   "actions_castSpell": {
@@ -101,12 +101,12 @@
   },
   "actions_collectGE": {
     "signature": "sdk.client.actions.collectGE({ toBank = false } = {})",
-    "description": "Collect every finished offer (to the inventory, or `{ toBank: true }`).",
+    "description": "Collect every finished offer (to the inventory, or `{ toBank: true }`). Answers as collectGEOffer does; nothing waiting is a success.",
     "section": "The Grand Exchange"
   },
   "actions_collectGEOffer": {
     "signature": "sdk.client.actions.collectGEOffer(slot)",
-    "description": "Collect one finished offer into the inventory.",
+    "description": "Collect one finished offer into the inventory. Success is every part seen leaving the slot; `collected` and `remaining` list the parts, and calling it again after `partial` takes only what remains.",
     "section": "The Grand Exchange"
   },
   "actions_craftJewelry": {
@@ -136,12 +136,12 @@
   },
   "actions_depositAll": {
     "signature": "sdk.client.actions.depositAll()",
-    "description": "Deposit the whole inventory into the open bank.",
+    "description": "Deposit the whole inventory into the open bank (locked slots stay). Success is items seen leaving it, or nothing to deposit.",
     "section": "Banks and shops"
   },
   "actions_depositItem": {
     "signature": "sdk.client.actions.depositItem(target, amount = -1)",
-    "description": "Deposit matching items; amount -1 (or \"all\") deposits every one.",
+    "description": "Deposit matching items; amount -1 (or \"all\") deposits every one. Success is items seen leaving the inventory: `deposited` says how many.",
     "section": "Banks and shops"
   },
   "actions_depositToGroupStorage": {
@@ -271,7 +271,7 @@
   },
   "actions_placeGEOffer": {
     "signature": "sdk.client.actions.placeGEOffer({ type, item, quantity = 1, price, slot } = {})",
-    "description": "Place an offer: `{ type: \"buy\" | \"sell\", item, quantity, price, slot? }`. The item is a name or id for a buy and an inventory item for a sale; price defaults to the guide price.",
+    "description": "Place an offer: `{ type: \"buy\" | \"sell\", item, quantity, price, slot? }`. The item is a whole name or an id (for a sale also an inventory entry or a RegExp; a noted stack sells as its item); price defaults to the guide price. Nothing is confirmed until the setup screen shows that item, quantity and price in that slot. `unconfirmed` and `unexpected_offer` carry `reconcile: true`: the client did not see what became of the click, so read the offers before trying again.",
     "section": "The Grand Exchange"
   },
   "actions_planRoute": {
@@ -306,7 +306,7 @@
   },
   "actions_sellToShop": {
     "signature": "sdk.client.actions.sellToShop(target, amount = 1)",
-    "description": "Sell an amount of an inventory item to the open shop.",
+    "description": "Sell an amount of one inventory item to the open shop (at most 50 clicks; more is refused before the first). A string is the item's whole name, so \"Logs\" never sells Oak logs; a RegExp, an id or an inventory entry pick as written. The item picked first is the only one sold and counted, wherever its stack moves.",
     "section": "Banks and shops"
   },
   "actions_serveTrades": {
@@ -446,7 +446,7 @@
   },
   "actions_withdrawItem": {
     "signature": "sdk.client.actions.withdrawItem(target, amount = 1, { asNote = false } = {})",
-    "description": "Withdraw an item from the open bank: an amount, or as notes.",
+    "description": "Withdraw an item from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested` (less when the inventory filled up).",
     "section": "Banks and shops"
   },
   "queries_accountMode": {
@@ -926,7 +926,7 @@
   },
   "read_getGEState": {
     "signature": "sdk.client.read.getGEState()",
-    "description": "The Grand Exchange as its client sees it: offer slots from their varps, or null outside it.",
+    "description": "The Grand Exchange as its client was sent it: `{ isOpen, collectionBoxOpen, searching, setup, offersKnown, offers, usableSlots }`. Each offer: `{ slot, type, itemId, item, quantity, price, finished, traded, collectable: [{ slot, itemId, item, quantity }] }` (`finished` with nothing `traded` was aborted). The offers come with the exchange or the collection box: until one was opened since login `offersKnown` is false and `offers` empty, which is not \"no offers\". Closed, they stay as last sent.",
     "section": "read"
   },
   "read_getGraphics": {

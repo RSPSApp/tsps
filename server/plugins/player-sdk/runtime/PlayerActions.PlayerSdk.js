@@ -19,6 +19,10 @@ const GE_SETUP_CHILD = 34;
 const GE_CONFIRM_CHILD = 30;
 const GE_OFFER_ACTIONS_CHILD = 23;
 const GE_COLLECT_ALL_CHILD = 6;
+const GE_BACK_CHILD = 4;
+// An offer's two collection slots are children 2 and 3 of its details' collection (cache script 816).
+const GE_COLLECTION_CHILD = 24;
+const GE_COLLECTION_FIRST_SLOT = 2;
 const GE_SETUP_QUANTITY_SLOT = 7;
 const GE_SETUP_PRICE_SLOT = 12;
 const GE_BUY_SLOT = 3;
@@ -171,6 +175,53 @@ class PlayerActions {
     if (typeof target === "number") return this.sdk.client.read.getInventory().find((item) => item.id === target && accept(item)) ?? null;
     const regex = toRegex(target);
     return this.sdk.client.read.getInventory().find((item) => regex.test(item.name) && accept(item)) ?? null;
+  }
+
+  /**
+   * The inventory's items a sale may take, in slot order: the one item asked for, never a similar name. A string is the whole name
+   * (case does not matter), a RegExp as written, a number the id (else that item's note, or the item of that note), and an entry its
+   * own id, its slot first. `_inv` is the wider search for finding things.
+   */
+  _held(target) {
+    const items = this.sdk.client.read.getInventory();
+    if (typeof target === "number") {
+      const same = items.filter((item) => item.id === target);
+      return same.length ? same : items.filter((item) => this._unnoted(item.id) === this._unnoted(target));
+    }
+    if (isRegExp(target)) { const regex = toRegex(target); return items.filter((item) => regex.test(item.name)); }
+    if (target && typeof target === "object") {
+      const same = items.filter((item) => item.id === target.id);
+      return [...same.filter((item) => item.slot === target.slot), ...same.filter((item) => item.slot !== target.slot)];
+    }
+    const name = String(target ?? "").toLowerCase();
+    return items.filter((item) => item.name.toLowerCase() === name);
+  }
+
+  /** The item a note stands for (the cache's link), or the item itself. */
+  _unnoted(id) {
+    return this.core.ItemDefinition.forId(id)?.unNote?.() ?? id;
+  }
+
+  /** How many of these item ids the inventory holds. */
+  _countIds(...ids) {
+    return this.sdk.client.read.getInventory().filter((item) => ids.includes(item.id)).reduce((sum, item) => sum + item.count, 0);
+  }
+
+  /** A condition waited for: its value, or null when it did not come true in `ticks` (a stopped run still throws). */
+  async _within(ticks, condition) {
+    let value = null;
+    try {
+      return await this.sdk.client.actions.waitForCondition((sdk) => (value = condition(sdk) || null), ticks);
+    } catch (error) {
+      if (error?.name === "ExecutionStopped") throw error;
+      return value;
+    }
+  }
+
+  /** The shop clicks for `amount`, or the failure an action answers before clicking anything. */
+  _shopClicks(amount) {
+    if (!Number.isSafeInteger(amount) || amount < 1) return fail("bad_amount", `An amount is a whole number from 1, not ${amount}`);
+    try { return Messages.splitClicks(amount); } catch (error) { return fail("too_many_clicks", error.message); }
   }
 
   /** Whether the bank deposit box (interface bank_depositbox) is open. */
@@ -590,7 +641,7 @@ class PlayerActions {
 module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
-Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BUY_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
+Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BACK_CHILD, GE_BUY_SLOT, GE_COLLECTION_CHILD, GE_COLLECTION_FIRST_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
 
 // The methods of PlayerActions, by group and topic (docs/player-sdk.md, "Where the code lives").
 require("./Install.PlayerSdk").register("Actions", PlayerActions);

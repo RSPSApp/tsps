@@ -8,7 +8,7 @@
  */
 const Common = require("./Common.LeagueMode");
 const Fragments = require("./Fragments.LeagueMode");
-const { data } = require("./Shattered.LeagueMode");
+const { data, isShattered } = require("./Shattered.LeagueMode");
 
 /** Clue scroll entries in a drop table (NpcDrops' tertiary rows). */
 const CLUE_SCROLL = /^clue scroll \(/i;
@@ -123,7 +123,20 @@ function clueChance(request) {
   if (oneIn !== null && oneIn > 0 && Array.isArray(request.rules)) request.rules.push({ pattern: CLUE_SCROLL, outOf: oneIn });
 }
 
+/**
+ * The sixth fragment slot's passive (Wiki Shattered_Relics_League, Tiers): the player picks the
+ * Slayer assignment (`slayer:task-offer`, Offer.Slayer.js), the last one included, and the master
+ * rolls the count.
+ */
+function slayerTaskChoice(request) {
+  if (!request?.player || !isShattered(request.player) || Fragments.openSlots(request.player) < data.slayerTaskChoiceSlot) return;
+  request.choices = Number.MAX_SAFE_INTEGER;
+  request.amount = "master";
+  request.boss = true;
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("slayer:task-offer", slayerTaskChoice);
   api.onCustomEvent("npc-drops:roll", buryDrops);
   api.onCustomEvent("thieving:pickpocket-target", pickpocketTarget);
   api.onCustomEvent("thieving:loot", doubleLoot);

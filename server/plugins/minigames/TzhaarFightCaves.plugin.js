@@ -271,6 +271,7 @@ function spawnWave(player, session) {
   const { NpcIdentifiers: Npcs } = core;
   session.nextWaveAt = -1;
   player.sendMessage(`<col=${WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  api.emitCustomEvent("fight-caves:wave-started", { player, wave: session.wave });
   if (session.wavesStarted++ > 0) player.getPacketSender().sendJingle(WAVE_JINGLE);
   if (session.wave === FINAL_WAVE) {
     player.sendMessage(FINAL_WAVE_MESSAGE);
@@ -658,7 +659,6 @@ function enterCave({ player }) {
   player.setAttribute(ATTR_START_WAVE, null);
   const session = startRun(player, wave, rotationAt(Date.now()), ENTRY);
   session.walkInAt = core.World.getProcessCycle() + 1;
-  api.emitCustomEvent("fight-caves:entered", { player });
   openIntro(player, session);
   return true;
 }

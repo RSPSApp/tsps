@@ -290,8 +290,10 @@ const SCOPED_SOUNDS = new Map([
     [274, [5867, 5868, 5869]], // Cerberus's summoned souls leaving (bosses/data/cerberus.json); Aberrant & Abhorrent Spectres (2-7, 7402) keep it
     [4085, [8610, 8611, 10398, 10399, 12584, 12585]], // magic-capable Wyrms (npcs/Wyrms.plugin.js sends melee [4085, 0] vs magic [4085, 5] + [1965, 20]); Wyrmlings keep it
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
+    [713, []], // a cat pet's catch of a rat, the same rat_hit synth (npcs/pets/Chase.Pets); the rats' own hit keeps it
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
     [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
+    [1980, []], // a blocked hit on a player's Neitiznot shield (plugins/combat/data/block-sounds.json); the Feud's bandit 738 keeps it as its hit
     [512, []], // Wintertodt's pyromancer falling, an area sound at the brazier (minigames/wintertodt); humans keep their death synth
     // Scripted fights whose sounds the combat hooks don't add: the Echo Dusk's cone, on the same id (7888) the
     // normal Grotesque Guardians fight attacks with (its hook swing says it plays its own sounds); Kephri's
@@ -558,7 +560,9 @@ for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) li
 // Short key-carrier fights in Melzar's Maze, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4.
 // Require each event and its own synth together. The skeleton slashes (2548) at 19202–19230
 // every four ticks, one tick before the player's stab (2549). Death 19233. Ghost 19164–19169.
+// The Eagles' Peak kebbit, rsprox 243/930060: hits 1267/1271, attacks 1269/1273. Its death isn't recorded.
 for (const [id, cues] of [
+    [1494, { hit: 1504, attack: 1502 }],
     [3972, { hit: 779, attack: 2548, death: 777 }],
     [3975, { hit: 3757, attack: 3755, death: 3756 }],
     [3980, { hit: 3765, attack: 3763, death: 3764 }], // Zombie hits 19293/19297/19301, attack 19295, death 19302.

@@ -5,7 +5,7 @@
  * whoever tries to slip between them is knocked back.
  *
  * Wiki (Guardian (Chambers of Xeric); Chambers of Xeric, Gaining points):
- * - Only pickaxes hurt them, the damage times (50 + Mining + the pickaxe's level) / 150, the
+ * - Only pickaxes hurt them, by their own melee attacks and not a spell cast with one worn, the damage times (50 + Mining + the pickaxe's level) / 150, the
  *   pickaxe's level counting no higher than a dragon pickaxe's.
  * - Hitpoints: 151 x (1 + team / 2) + average Mining x team.
  * - Melee (max 20, 33 in Challenge Mode; attack speed 4), and now and then a stomp hitting a 3x3
@@ -69,14 +69,24 @@ function guardianHitpoints(team, averageMining, challenge) {
   return challenge ? Math.floor(hitpoints * 1.5) : hitpoints;
 }
 
-/** Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe. */
-function pickaxeFactor(player) {
-  const { Equipment } = Shared.core();
+/**
+ * Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe, or for a `hit` that isn't
+ * the pickaxe's own ("all other sources of damage will not count"): a spell cast or a missile that lands while one is worn.
+ */
+function pickaxeFactor(player, hit) {
+  const { CombatType, Equipment } = Shared.core();
+  if (hit && hit.getCombatType() !== CombatType.MELEE) return 0;
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   // Any pickaxe Mining knows (crystal, 3rd age, trailblazer...), by the level it needs.
   const request = { itemId: weapon, pickaxe: null };
   Shared.api().emitCustomEvent("mining:pickaxe", request);
-  const pickaxe = request.pickaxe;
+  let pickaxe = request.pickaxe;
+  // Barbarian Gathering's empty hands punch as a dragon pickaxe or better (Wiki): content's stand-in ("mining:tool").
+  if (!pickaxe && !(weapon > 0)) {
+    const hands = { player, pickaxes: require("../../skills/Mining.plugin").PICKAXES, pickaxe: null };
+    Shared.api().emitCustomEvent("mining:tool", hands);
+    pickaxe = hands.pickaxe && { rank: DRAGON_PICKAXE_LEVEL };
+  }
   if (!pickaxe) return 0;
   return (50 + Shared.level(player, "MINING") + Math.min(pickaxe.rank ?? pickaxe.requiredLevel ?? 1, DRAGON_PICKAXE_LEVEL)) / 150;
 }
@@ -149,8 +159,8 @@ class GuardiansRoom extends Raid.Room {
     const past = this.blocked[index];
     const dx = Math.sign(at.getX() - past.getX());
     const dy = Math.sign(at.getY() - past.getY());
-    // Facing the gap as they go: thrown east they face west (512).
-    const direction = dx > 0 ? 512 : dx < 0 ? 1536 : dy > 0 ? 0 : 1024;
+    // Facing the way they are thrown (rsprox 3282 t6457, 820 t1690/t4235). Indexes: north, east, south, west.
+    const direction = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
     const { ForceMovement, ForceMovementTask, Location, TaskManager } = Shared.core();
     player.getMovementQueue().reset();
     TaskManager.submit(new ForceMovementTask(player, 1,
@@ -212,7 +222,12 @@ class GuardiansRoom extends Raid.Room {
   immune(npc, hit) {
     if (!this.guardians.includes(npc)) return false;
     const attacker = hit.getAttacker?.();
-    return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer()) === 0;
+    return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer(), hit) === 0;
+  }
+
+  /** Wiki: "all other sources of damage will not count"; a rebound is not the pickaxe's. */
+  blocksRebounds(npc) {
+    return this.guardians.includes(npc);
   }
 
   /** What lands once it has crumbled does nothing: its remains are kept at 1 hitpoint. */
@@ -228,7 +243,7 @@ class GuardiansRoom extends Raid.Room {
   resistance(npc, hit) {
     const attacker = hit.getAttacker?.();
     if (!this.guardians.includes(npc) || npc.__coxCrumbled || !attacker?.isPlayer?.()) return 1;
-    return pickaxeFactor(attacker.getAsPlayer()) || 1;
+    return pickaxeFactor(attacker.getAsPlayer(), hit) || 1;
   }
 
   /** ::coxclear: the guardians go and the gap opens at once. */

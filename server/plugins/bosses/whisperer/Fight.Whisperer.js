@@ -246,6 +246,8 @@ class Fight {
     // reactions once; the constructor still performs the accuracy roll.
     Common.sound(this.player, Common.data.sounds[style === 'magic' ? 'magicImpact' : 'rangedImpact']);
     const hit = new PendingHit(this.boss, this.player, method, { delay: 0, damage: 0 });
+    // That sound replaces the player's block sound and hurt voice (rsprox 229/911000 tick 76, 226/01703 tick 15883).
+    hit.silentImpact = true;
     CombatFactory.applyStyleDamage(hit, (this.awakened ?? Common.data).maxHit[style]);
     if (Common.protectedFrom(this.player, style)) {
       for (const part of hit.getHits())

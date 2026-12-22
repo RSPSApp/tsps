@@ -54,7 +54,7 @@
  */
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const StaticShips = require("../../skills/sailing/StaticShips.Sailing");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -430,6 +430,7 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   function meetsRequirements(player) {
+    if (questClosed(api, player, "the_red_reef")) return false;
     const skills = player.getSkillManager();
     if (skills.getMaxLevel(Skill.SAILING) < SAILING_REQUIREMENT) return false;
     if (skills.getMaxLevel(Skill.SMITHING) < SMITHING_REQUIREMENT) return false;

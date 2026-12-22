@@ -84,11 +84,12 @@ function makeFlatpack(player, bench, buildable) {
   // Seated at the bench, the nails go in with the hammer's sound only.
   const animation = seats.has(player) ? -1 : BUILD_ANIMATION;
   House.hammer(player, animation);
-  House.hammerNails(player, { ...buildable, buildAnimationId: animation }, {
+  House.hammerNails(player, buildable, {
     building: () => House.houseFor(player) === bench.house,
     rest: (withoutNails) => House.getBuildMaterials(player, bench.house, null, withoutNails),
     complete: (rest) => finishFlatpack(player, bench, buildable, rest, Math.max(FLATPACK_TICKS - nails, FLATPACK_AFTER_LAST_NAIL)),
     lastNail: false,
+    nailAnimation: animation,
   });
 }
 

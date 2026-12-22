@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/akd-boss-protection-prayers.test.cjs
 // Wiki (Protection prayers; Xamphur; Judge of Yama (A Kingdom Divided)): Xamphur uses Protect from Magic during the
 // fight and the Judge Protect from Missiles and Magic simultaneously; the cache draws those overheads on their combat
-// ids (headicons_prayer 2 and 6). They prayed nothing, so every style hurt them. Real engine: every plugin loaded, a
+// ids (headicons_prayer 2 and 6). They prayed nothing, so every style hurt them. The Judge's half of this is in
+// akd-judge-of-yama-fight.test.cjs, on the pier he is fought on. Real engine: every plugin loaded, a
 // real Player logging in at the fight's stage, the NPC the quest spawns, and real hits through the queue.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -69,14 +70,4 @@ test("Xamphur prays Protect from Magic: magic does nothing, melee and ranged lan
   assert.equal(dealt(t, p, xamphur, CombatType.MAGIC), 0, "magic blocked");
   assert.equal(dealt(t, p, xamphur, CombatType.MELEE), 10);
   assert.equal(dealt(t, p, xamphur, CombatType.RANGED), 10);
-});
-
-test("the Judge of Yama prays Protect from Missiles and Magic at once: only melee hurts him", (t) => {
-  const p = loggedInAt(t, 18, 1823, 3690, 0);
-  const judge = spawned(10938, p);
-  assert.equal(PrayerHandler.isActivated(judge, PrayerHandler.PROTECT_FROM_MISSILES), true);
-  assert.equal(PrayerHandler.isActivated(judge, PrayerHandler.PROTECT_FROM_MAGIC), true);
-  assert.equal(dealt(t, p, judge, CombatType.RANGED), 0, "ranged blocked");
-  assert.equal(dealt(t, p, judge, CombatType.MAGIC), 0, "magic blocked");
-  assert.equal(dealt(t, p, judge, CombatType.MELEE), 10, "melee lands");
 });

@@ -28,6 +28,7 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **fixed** A gold room bird vanished before its flight: the flight sent only its landing spotanim, not the takeoff on the bird's own tile (delay 20, t1526, t1627) that covers the loc going a tick on until the projectile sets off at cycle 60. #6943
 - **fixed** The kebbit's jump left the player two tiles back. Live puts them on 1971,4880, beside it, with the stumble's exactmove drawing only the first two tiles (t1257), and their next run starts from there (t1301); the kebbit appears with the camera's reset four ticks on (t1261). #6943
 - **fixed** The desert boulder was a squeeze past it, either way. From the cave side it is now live's push: the player slides five tiles north with eaglepeak_desert_boulder_push and the boulder rolls a tile a tick (t3186-3193); from the eagles' side it is "Pushing the boulder from this side will just make it harder to get out." (t2942). The eyries' big openings give the player's "big drop" line (t2855, t2934, t2977), and the caves their "You enter/exit the cave." with no fade. #6943
+- **fixed** A feather put in the eagle door said "engravings", the Wiki's word. Live says "...feather-shaped indentations in the engraving." (t1194, t1936; rsprox.com d9ad5cd6 t7467, t7472; c0a13f5c t18382, t18389; 2a5cc979 t2299, t2309; 6df563b3 t755, t763).
 - **open** The feathered journal's ground spawn in ground-items.json is on plane 0. Live has it on the eyrie's plane 3 (2004,4983,3). It is a legacy importer row with no export row behind it.
 
 ## Capture facts
@@ -61,7 +62,6 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 ## Recorded differences (Wiki wording kept)
 
 - Asyff's "Errr...what are you saying exactly?" (live: "Errr... what").
-- The door's "...indentations in the engravings." (live: "engraving", t1194, t1936).
 
 ## Not capture-verified (Wiki or Ours)
 

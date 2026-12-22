@@ -52,7 +52,9 @@ in osrsreboxed-db's `capture-sources.json`.
   Magnetism quest?" Yes./No. (t98). Her Trade and Devices are her "busy with my research" line until the quest
   is done (t158, t162, t2335), then her shop (Ava's Odds and Ends) and Ava's Devices (interface 67).
 - **Heads.** Every line carries the spawn's id as its chathead: 4408 Ava, 4410 the Witch, 4415 Malcolm, 13651
-  the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture.
+  the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture; the six
+  lines it has not got (Alice's first talk about the chickens, the player's Necrovarus line to the crone) are from
+  rsprox.com bddf481588aa420ea6249abd7f2f843b (t6848-6867) and 6a2e12566b9e46298af1fce846130f3c (t1051).
 - **Malcolm** is understood with a ghostspeak amulet worn or Morytania legs 2 or better (Wiki, Ghostspeak
   amulet); without either every talk at every stage is "Woo woo!" and items used on him get no
   remark (the Wiki's general rule; not recorded); the crone wants the amulet itself, which she makes hers from.
@@ -63,9 +65,10 @@ in osrsreboxed-db's `capture-sources.json`.
 - **The chase** (t1674-t1842) plays in a private copy of the farm (source chunk 451,437, 6x7 chunks): the
   player on the copy of 3630,3533, camera 3632,3536 height 500 looking at 3631,3532 height 300, cutscene
   varbits, jingles 235 and 236. Malcolm 4414, the fowl 4419, the cow 4421, Cow31337Killer 4420 and Alice 4422
-  walk the recorded tiles; each part starts when the line before it is continued. The cow takes splat 17 for 8
-  and the fowl splat 13 for 0. It ends behind a fade at 3617,3525. A logout inside leaves stage 90 and Malcolm
-  starts it again; a chase that reached stage 100 is not replayed.
+  walk the recorded tiles; each part starts when the line before it is continued. The cow takes splat 17 for 8,
+  plays seq 5851 a tick later and is gone four ticks after that; the fowl takes splat 13 for 0. It ends behind a
+  fade on the tile the player started it from (the recordings below). A logout inside leaves stage 90, saves the
+  player on that tile, and Malcolm starts the chase again; a chase that reached stage 100 is not replayed.
 - **Chickens.** 10 ecto-tokens each as Malcolm thanks the player (t1906); an undead chicken wielded swings
   seq 5439 with the unarmed punch (t1950).
 - **The magnet.** Hammer on the selected iron: seq 5365 and sound 3280 each time, then the message for the
@@ -84,7 +87,24 @@ in osrsreboxed-db's `capture-sources.json`.
 - **The container** (t3577): sound 3278, 50 Crafting XP, no animation or message.
 - **Destroy notes** of the crone-made amulet, the blessed axe and the twigs are recorded (t1451, t3184,
   t3443); the other items' are their Wiki pages'.
+- **The scroll** shows the accumulator (10499) at zoom 400, placed at 78,128, whichever device is handed out. On
+  rsprox.com (revision 243, normal worlds) 6a2e12566b9e46298af1fce846130f3c gives the attractor under it (t2449);
+  c8aad1271f484ae8b7d09803c79f8a0d (t7183), bddf481588aa420ea6249abd7f2f843b (t9076) and
+  31a9052e37cf465e86c9ec9226ab5ea1 (t19596) give the accumulator.
 - **Journal.** The capture opened it at stages 10, 100 and 190; those pages are sent as recorded.
+
+## Public recordings of the chase
+
+rsprox.com, revision 243, normal worlds. The player leaves for the copy from the same tile they come back to:
+
+| Recording | Tile | Leaves, comes back | Cow hit, seq 5851, gone |
+| --- | --- | --- | --- |
+| 6a2e12566b9e46298af1fce846130f3c | 3621,3530 | t1196, t1313 | t1275, t1276, t1280 |
+| c8aad1271f484ae8b7d09803c79f8a0d | 3613,3528 | t5937, t6058 | t6019, t6020, t6024 |
+| bddf481588aa420ea6249abd7f2f843b | 3622,3524 | t7598, t7718 | t7678, t7679, t7683 |
+| 31a9052e37cf465e86c9ec9226ab5ea1 | 3620,3529 | t10234, t10363 | t10316, t10317, t10321 |
+| 1ae59776f43d47c69a7cdb2f70bb93c7 | 3618,3529 | t2767, t2894 | t2852, t2853, t2857 |
+| 76753355245c48b2a3c9eab7bdce9c8e | 3619,3523 | t2143, t2269 | t2226, t2227, t2231 |
 
 ## Recorded differences (Wiki values kept)
 

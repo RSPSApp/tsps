@@ -130,3 +130,8 @@ test("Trailblazer boosts dragon defenders (Wiki: Leagues II fixes)", () => {
   const { sources } = require("../plugins/modes/data/league-boosted-drops.json");
   assert.ok(sources.some((source) => source.leagues.includes(2) && source.npcs?.includes("Cyclops") && source.items.includes("Dragon defender")));
 });
+
+test("the Corporeal Beast's holy elixir is boosted from Trailblazer Reloaded on (21 November 2023 changes), not in Trailblazer 2020", () => {
+  const boosted = (league) => BoostedDrops.patternsFor(league, "Corporeal Beast").some((p) => p.test("Holy elixir"));
+  assert.deepEqual([2, 4, 5, 6].map(boosted), [false, true, true, true]);
+});

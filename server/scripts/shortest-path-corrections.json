@@ -144,6 +144,78 @@
       "id": 41863,
       "expectedItems": "SHANTAY_PASS=1|COINS=5",
       "items": "SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1"
+    },
+    {
+      "table": "transports",
+      "from": [3057, 3484, 0],
+      "to": [3057, 3484, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3056, 3483, 0],
+      "to": [3056, 3483, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3057, 3482, 0],
+      "to": [3057, 3482, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3058, 3483, 0],
+      "to": [3058, 3483, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3047, 3483, 0],
+      "to": [3047, 3483, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3046, 3484, 0],
+      "to": [3046, 3484, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3045, 3483, 0],
+      "to": [3045, 3483, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
+    },
+    {
+      "table": "transports",
+      "from": [3046, 3482, 0],
+      "to": [3046, 3482, 1],
+      "menu": "Climb-up Ladder",
+      "id": 2641,
+      "expectedVarbits": null,
+      "varbits": "4907=1"
     }
   ]
 }

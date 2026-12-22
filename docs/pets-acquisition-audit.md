@@ -45,8 +45,11 @@ diary flag and plucking did not request its roll. See `chompy-pet-acquisition.md
   catch vermin (Wiki "Overgrown cat": "will lose its ability to catch vermin"); they get no
   hell-rat route here. Not modelled: the activity-level
   catch bonus, the hell-rat behemoth route (no Rat Pits),
-  kalphite larva/butterfly catches, and exact transformation messages (no capture or Wiki
-  text; only the hellcat line is shown, matching the hell-kitten one).
+  kalphite larva/butterfly catches, and the hell-kitten's exact transformation message (no
+  capture or Wiki text). The hellcat's line, call and sound are recorded (RFD-EvilDave tick 1583).
+  A common rat (2854) a cat catches is back 3 ticks after it goes (rsprox 243/930115 tick 450, 232/3216
+  tick 5854, 232/3219 tick 27165; 10 catches), a hell-rat 5 (81). Killed any other way, the common rat
+  keeps its own respawn.
 - Felkrash names a carried or following wily or lazy cat after Ratcatchers. The six-letter
   name is shared by these cat forms and appears in her naming conversation; it persists in
   the player save. The first naming starts blank, as recorded; later opens restore the saved

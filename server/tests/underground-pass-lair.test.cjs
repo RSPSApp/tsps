@@ -699,3 +699,12 @@ test("only the doll used on the well ends Iban's speech: another item leaves the
   assert.equal(f.player.getLocation().getX(), 2142, "still held inside the doors");
   assert.equal(stage(f), STAGE.TEMPLE);
 });
+
+test("a bridge jumped southwards faces south: ForceMovement direction 2, sent as angle 0 (#8322)", async (t) => {
+  withRandom(t, 0);
+  const f = player(t, { stage: STAGE.CHEST, at: [2162, 4666, 1] });
+  await H.objectOption(f, LOC.BRIDGES[0], [2162, 4663]);
+  assert.equal(f.player.getForceMovement().getDirection(), 2);
+  H.ticks(f, 3);
+  assert.deepEqual(H.xy(f.player.getLocation()), [2162, 4662, 1]);
+});

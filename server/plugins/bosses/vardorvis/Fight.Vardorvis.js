@@ -268,6 +268,7 @@ class Fight {
   fell() {
     if (this.over) return;
     this.over = true;
+    CombatAchievements.fell(this);
     this.updateHud();
     Axes.clear(this);
     Head.clear(this);

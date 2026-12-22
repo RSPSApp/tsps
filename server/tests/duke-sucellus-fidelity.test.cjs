@@ -83,14 +83,15 @@ function slayerState(h){
   const Tasks=require('../plugins/skills/slayer/Tasks.Slayer');
   h.p.getSession=()=>({sendClientPacket:()=>true,write(){}});
   const sender=new PacketSender(h.p);h.p.getPacketSender=()=>sender;
-  for(const unit of [Data,State,Tasks])unit.init(h.api);
+  const bracelets=['SlaughterBracelet','ExpeditiousBracelet','MorytaniaDiary'].map(name=>require(`../plugins/skills/slayer/${name}.Slayer`));
+  for(const unit of [Data,State,Tasks,...bracelets])unit.init(h.api);
   Tasks.attach(h.api);
   const [bossId]=[...Data.get().bosses].find(([id])=>Data.isBossNpc(id,'Duke Sucellus'));
-  return {assign(){State.update(h.p,{slayer_target_bossid:bossId,slayer_master:5},
+  return {assign(matches=true){State.update(h.p,{slayer_target_bossid:bossId,slayer_master:5},
     {slayer_target:Data.BOSS_TASK_ID,slayer_count:2,slayer_count_original:2});
     const request={player:h.p,npc:h.session.boss,onTask:false};h.api.emitCustomEvent('slayer:on-task',request);
-    assert.equal(request.onTask,true,'the real Slayer assignment matches this owned Duke');
-  },clear(){Tasks.clear(h.p);}};
+    assert.equal(request.onTask,matches,'the real Slayer assignment matches this owned Duke');
+  },clear(){Tasks.clear(h.p);},count:()=>State.varp(h.p,'slayer_count')};
 }
 const speedAwards=h=>h.emitted.filter(([name,event])=>name==='combat-achievements:complete'&&event.task.startsWith('Duke Sucellus Speed-'));
 
@@ -245,8 +246,8 @@ test('two normal gas spits are three ticks apart and finish before the next auto
 test('the dead body remains until the captured normal respawn boundary',t=>{
   const h=H.harness(t);const s=h.enter();h.fight.wake();h.fight.fell();s.boss.setHitpoints(0);
   const event={npc:s.boss,killer:h.p,remains:null};h.dispatch('onNpcDeath',event);
-  assert.ok(event.remains?.ticks>0);assert.equal(h.fight.respawnAt,23);
-  const old=h.fight;h.step(22);assert.equal(s.fight,old);h.step();assert.notEqual(s.fight,old);
+  assert.ok(event.remains?.ticks>0);assert.equal(h.fight.respawnAt,24,'23 ticks after his death animation, the tick after the lethal hit');
+  const old=h.fight;h.step(23);assert.equal(s.fight,old);h.step();assert.notEqual(s.fight,old);
 });
 
 test('poison feeding sends the captured green meter instead of changing sleeping hitpoints',t=>{
@@ -267,7 +268,7 @@ test('a fermenting vat has its native six-tick progress actor and removes it on 
 });
 
 test('preparation eyes use independent staggered native cones, not the vent clock',t=>{
-  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(2);
+  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(4);
   const cones=()=>[...s.passive].filter(n=>[12199,12200,12201].includes(n.getId()));
   assert.deepEqual(cones().map(n=>[n.getId(),h.C.source(s,n.getLocation())]),[[12199,[3028,6444]],[12201,[3046,6444]]]);
   h.step(2);assert.ok(cones().some(n=>n.getId()===12200));
@@ -290,7 +291,7 @@ test(`extremity gaze damage is ${damage} at the ${roll===0?'lower':'upper'} boun
 });
 
 test('preparation vents move east independently in each row every 25 ticks',t=>{
-  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(15);
+  const h=H.harness(t),s=h.enter();h.move([3039,6434]);h.step(17);
   const vents=()=>[...s.passive].filter(n=>n.getId()===12198);
   assert.deepEqual(vents().map(n=>h.C.source(s,n.getLocation())),[[3041,6441],[3038,6445],[3035,6449]]);
   assert.equal(vents()[0].getGraphic().getId(),2431);assert.equal(vents()[0].getGraphic().getDelay(),120);
@@ -305,8 +306,9 @@ test('icefall uses the native shadow and impact four ticks apart with safe mushr
   const h=H.harness(t),s=h.enter(),Hazards=require('../plugins/bosses/dukesucellus/Hazards.DukeSucellus');h.move([3031,6442]);
   t.mock.method(Math,'random',()=>.5);Hazards.ice(h.fight,[3031,6442]);
   assert.equal(h.packets.filter(x=>x[0]==='sendGraphic').at(-1)[1].getId(),1447);
-  h.step(3);assert.equal(h.p.getHitpoints(),99);h.step();assert.ok(h.p.getHitpoints()<99);
+  h.step(3);assert.equal(h.p.getHitpoints(),99);h.step();
   assert.ok(h.packets.some(x=>x[0]==='sendGraphic'&&x[1].getId()===538));
+  assert.equal(h.p.getHitpoints(),99,'frozen on the impact, hurt a tick later (8 of 8 live icefall hits)');h.step();assert.ok(h.p.getHitpoints()<99);
   h.move([3031,6453]);t.mock.method(Math,'random',()=>0);h.step(8);
   const warned=h.packets.filter(x=>x[0]==='sendGraphic'&&x[1].getId()===1447).map(x=>h.C.source(s,x[2]));
   assert.equal(warned.some(([x,y])=>y>=6451),false);
@@ -350,7 +352,7 @@ test(`an off-centre north extremity gaze reaches ${tile}`,t=>{
 
 test('icefall covers the four corridor entrance corner tiles recorded in ordinary preparation',t=>{
   const h=H.harness(t),s=h.enter();h.move([3039,6434]);
-  t.mock.method(Math,'random',()=>0);h.step(4);
+  t.mock.method(Math,'random',()=>0);h.step(6);
   const warned=h.packets.filter(x=>x[0]==='sendGraphic'&&x[1].getId()===1447).map(x=>h.C.source(s,x[2]));
   for(const tile of [[3033,6435],[3033,6436],[3045,6435],[3045,6436]])
     assert.ok(warned.some(at=>at[0]===tile[0]&&at[1]===tile[1]),`missing warning at ${tile}`);
@@ -441,4 +443,31 @@ test('Duke auxiliary actors keep scripted HP until their owner session removes t
     assert.equal(npc.hasFlag('combat:no-regen'),true,'the policy lasts through removal');
   }
   assert.equal(s.passive.size,0);
+});
+
+/** Kills him through his death animation (the dead form) and the death event, as the death task does. */
+function killOnTask(h,s){
+  h.fight.fell();s.boss.setHitpoints(0);
+  h.dispatch('onNpcDeathAnimation',{npc:s.boss,npcId:s.boss.getId(),location:{}});
+  assert.equal(s.boss.getNpcTransformationId(),h.C.data.npcs.dead,'he dies as his dead form');
+  h.dispatch('onNpcDeath',{npc:s.boss,npcId:s.boss.getContentId(h.p),killer:h.p,damagers:[h.p],remains:null});
+}
+
+test('a kill on a Slayer task gives his own 305 Slayer XP, not the hitpoints of the dead form he dies as (Wiki)',t=>{
+  const h=H.harness(t),s=h.enter(),slayer=slayerState(h);
+  slayer.assign();h.fight.wake();h.fight.nextAttack=Infinity;
+  const skill=h.core.Skill.SLAYER,before=h.p.getSkillManager().getExperience(skill);
+  killOnTask(h,s);
+  assert.equal(h.p.getSkillManager().getExperience(skill)-before,305);
+  assert.equal(slayer.count(),1,'one off the task');
+});
+
+test('an Awakened kill still gives no Slayer XP or task credit (Wiki)',t=>{
+  const h=H.harness(t);h.api.onCustomEvent('quest:is-complete',e=>{e.complete=true;});
+  h.Site.enter(h.p,true);const s=h.session,slayer=slayerState(h);
+  slayer.assign(false);h.fight.wake();h.fight.nextAttack=Infinity;
+  const skill=h.core.Skill.SLAYER,before=h.p.getSkillManager().getExperience(skill);
+  killOnTask(h,s);
+  assert.equal(h.p.getSkillManager().getExperience(skill)-before,0);
+  assert.equal(slayer.count(),2);
 });

@@ -9,6 +9,7 @@ const Roof = require("./grotesqueguardians/Roof.GrotesqueGuardians");
 const Retrieval = require("./grotesqueguardians/Retrieval.GrotesqueGuardians");
 const Combat = require("./grotesqueguardians/Combat.GrotesqueGuardians");
 const Kills = require("./grotesqueguardians/Kills.GrotesqueGuardians");
+const CombatAchievements = require("./grotesqueguardians/CombatAchievements.GrotesqueGuardians");
 
 
 function describeEncounters({ npcIds }) {
@@ -26,6 +27,7 @@ module.exports = {
     Retrieval.attach(api);
     Combat.attach(api);
     Kills.attach(api);
+    CombatAchievements.attach(api);
     require("./grotesqueguardians/Echo.GrotesqueGuardians")(api);
     require("./grotesqueguardians/Commands.GrotesqueGuardians")(api);
   },

@@ -143,6 +143,8 @@ Hunllef kill for Combat Achievements and League tasks (rsprox.net 1158: Echo kil
 "Corrupted Gauntlet Master" and "Complete the Corrupted Gauntlet 50 Times"), though not as a
 Corrupted completion. Its time and fight Combat Achievements judge the run; the ones about
 preparation and the kit don't, since the Echo run skips the first and supplies the second.
+The Echo of the Grotesque Guardians counts for their speed tasks alone (rsprox.net 1754 and 1144:
+kills of 0:33.00 and 1:17.40 complete "Grotesque Guardians Speed-Runner").
 
 ## Loot
 

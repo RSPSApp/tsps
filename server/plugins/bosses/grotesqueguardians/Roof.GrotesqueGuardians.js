@@ -21,6 +21,7 @@
  *   227/910264, 910266).
  */
 const Common = require("./Common.GrotesqueGuardians");
+const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
 const { Fight } = require("./Fight.GrotesqueGuardians");
 const { EchoFight, BOSS: ECHO_BOSS } = require("./EchoFight.GrotesqueGuardians");
 
@@ -43,6 +44,11 @@ class Roof {
     /** The bell rung, the statues not down yet. */
     this.waking = false;
     this.startedAt = -1;
+    /** The fight Dusk was finished in, until his death has played (Kills). */
+    this.finished = null;
+    /** Kills this visit, and those in a row up to now with Perfect Grotesque Guardians (CombatAchievements). */
+    this.kills = 0;
+    this.perfectInARow = 0;
     this.idle();
   }
 
@@ -188,7 +194,10 @@ class Roof {
       Common.api.emitCustomEvent("echo-boss:completed", completion);
       // The Guardians' table only for a completion the Echo service accepted (not a player who
       // died, or whose encounter ended, in the ticks before it).
-      if (completion.completed) require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+      if (completion.completed) {
+        CombatAchievements.timed(this.player, fight.downCycle - this.startedAt);
+        require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+      }
       // Done with: the orb's next Yes claims a new encounter.
       Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
       this.echo.token = null;

@@ -17,7 +17,7 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `disconnect` | A closed connection, including x-logs, of a player still in the world; the logout saves the final state again after combat |
 | `shutdown` | A successful graceful stop or restart: Ctrl+C, online local-panel Stop/Restart, `::gameUpdate`, or POSIX SIGTERM/SIGHUP/SIGUSR2 (nodemon). Windows watch restarts are excluded; see below. |
 | `tick-error` | Everyone, after a game tick throws |
-| `trade` | Both players, after a completed trade. A trade is called off, with both offers returned, when either of them couldn't be saved (`PlayerPersistence.checkSave`) |
+| `trade` | Both players in one write (`saveTogether`), after a completed trade. A trade is called off, with both offers returned, when either of them couldn't be saved (`PlayerPersistence.checkSave`) |
 | `grand-exchange` | A Grand Exchange offer changing |
 | `doom`, `colosseum`, `gauntlet` | Starting (and for the Gauntlet, ending) a run, so the fee and items are on disk |
 | `saveall`, `save` | `::saveall`, `::save` and other plugin saves |
@@ -80,7 +80,9 @@ connection or dies, a partner in an instance gets what doesn't fit once there is
 lends a character) replaces the window items with it. One that only takes items out edits the array it finds.
 
 `await persistence.updateOffline(username, update, reason)` loads and updates a stored account,
-queues the write through the same backend, and waits for completion. `update` is a synchronous
+queues the write through the same backend, and waits until that write is stored. Another character's
+failed save doesn't fail it. When the save is refused, nothing of the update is stored and it can be made again. When the
+writer or the disk is unavailable, the update stays queued and may still be written later: check the save before repeating it. `update` is a synchronous
 mutation callback. Online accounts are refused: stores must deliver to their live player instead.
 A login that has passed its password check but not yet entered the world isn't online yet: its
 save was read already, so entering reads it again when an offline write for that name landed in
@@ -164,6 +166,8 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **On the tick,** `save()` only builds the save as compact JSON (about 0.05 ms) and posts it to the writer.
 - **On the writer thread:** validation, the hash, gzip, the transaction with the history copy, and pruning. It has the only connection that writes. Rollbacks go through it too, so the game thread never waits for a lock.
 - **Saves not yet written** are kept on the game thread; `load()` and `exists()` read them first, so a quick re-login can't load an older save.
+- **`flush(player)`** waits for that player's newest save only, and fails only for theirs. `updateOffline`, `copyProfile` and `changePassword` wait the same way.
+- **`saveTogether(players, reason)`** saves players whose items just changed hands (a trade). SQLite writes them in one transaction: all of them are stored or none, also when one is refused or the process is killed. The JSON backend checks all of them before writing any, but writes one file after another: a kill or a disk error in between can leave only the first.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
 - **If the writer dies,** a new one is started and gets every unanswered save again. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
 - **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.

@@ -4693,6 +4693,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.prescott) api.removeNpc(owned.prescott);
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
+    if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
       if (area && !area.isDestroyed?.()) {

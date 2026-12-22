@@ -78,7 +78,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     /** Messages the writer hasn't answered, by seq, to resend if it dies. */
     this.inFlight = new Map();
     this.failedWrites = new Map();
-    /** Callers waiting for one message's answer: seq -> { resolve, reject } (see waitForWrite). */
+    /** Callers waiting for one message's answer: seq -> [{ resolve, reject }] (see waitForWrite). */
     this.writeWaiters = new Map();
     this.idleWaiters = [];
     this.sequence = 0;
@@ -110,7 +110,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
         console.error("[persistence]", error);
         this.writerError = error;
         for (const resolve of this.idleWaiters.splice(0)) resolve();
-        for (const waiter of this.writeWaiters.values()) waiter.reject(error);
+        for (const waiter of [...this.writeWaiters.values()].flat()) waiter.reject(error);
         this.writeWaiters.clear();
         return;
       }
@@ -123,12 +123,19 @@ class SqlitePlayerPersistence extends PlayerPersistence {
 
   /** Sends one player's writes to the writer; a row write is what load() returns until it's committed. */
   enqueue(username, writes) {
+    return this.enqueueTogether([{ username, writes }]);
+  }
+
+  /** Several players' writes as one message: the writer commits all of them or none. */
+  enqueueTogether(players) {
     const seq = ++this.sequence;
-    const message = { seq, username, savedAt: new Date().toISOString(), writes };
-    const row = writes.find((write) => write.kind === "row");
-    if (row) {
-      this.unwritten.set(username, { seq, json: row.json });
-      this.deleted.delete(username);
+    const message = { seq, savedAt: new Date().toISOString(), players };
+    for (const { username, writes } of players) {
+      const row = writes.find((write) => write.kind === "row");
+      if (row) {
+        this.unwritten.set(username, { seq, json: row.json });
+        this.deleted.delete(username);
+      }
     }
     this.inFlight.set(seq, message);
     if (!this.writer) {
@@ -147,33 +154,46 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   waitForWrite(seq) {
     if (!this.inFlight.has(seq)) return Promise.resolve();
     if (this.writerError) return Promise.reject(this.writerError);
-    return new Promise((resolve, reject) => this.writeWaiters.set(seq, { resolve, reject }));
+    return new Promise((resolve, reject) => {
+      const waiters = this.writeWaiters.get(seq) ?? [];
+      this.writeWaiters.set(seq, [...waiters, { resolve, reject }]);
+    });
   }
 
-  onWritten({ seq, username, ok, error }) {
+  async writeDone(username, profile = MAIN_PROFILE) {
+    const key = this.saveKey(username, profile);
+    const waiting = this.unwritten.get(key);
+    if (waiting) return this.waitForWrite(waiting.seq);
+    if (this.failedWrites.has(key)) throw this.failedWrites.get(key);
+  }
+
+  onWritten({ seq, ok, error }) {
+    const names = (this.inFlight.get(seq)?.players ?? []).map((player) => player.username);
     this.inFlight.delete(seq);
-    const waiter = this.writeWaiters.get(seq);
+    const waiters = this.writeWaiters.get(seq) ?? [];
     this.writeWaiters.delete(seq);
-    if (this.unwritten.get(username)?.seq === seq) this.unwritten.delete(username);
-    if (this.deleted.get(username) === seq) this.deleted.delete(username);
-    if (ok) {
-      this.failedWrites.delete(username);
-    } else {
-      // Nothing of this save was written: the player's previous save stays.
-      console.error(`[persistence] Failed to save ${username}: ${error}`);
-      this.failedWrites.set(username, new Error(error));
+    // Nothing of a failed message was written: each player's previous save stays.
+    if (!ok) console.error(`[persistence] Failed to save ${names.join(" and ")}: ${error}`);
+    for (const username of names) {
+      if (this.unwritten.get(username)?.seq === seq) this.unwritten.delete(username);
+      if (this.deleted.get(username) === seq) this.deleted.delete(username);
+      if (ok) this.failedWrites.delete(username);
+      else this.failedWrites.set(username, new Error(error));
     }
-    if (ok) waiter?.resolve();
-    else waiter?.reject(new Error(error));
+    for (const waiter of waiters) {
+      if (ok) waiter.resolve();
+      else waiter.reject(new Error(error));
+    }
     if (this.inFlight.size === 0) {
       this.writer?.unref();
       for (const resolve of this.idleWaiters.splice(0)) resolve();
     }
   }
 
-  /** Waits until the writer has committed everything sent so far (shutdown awaits this). */
-  async flush() {
-    await super.flush();
+  /** Waits until the writer has committed everything sent so far (shutdown awaits this), or with `player` their newest save. */
+  async flush(player) {
+    await super.flush(player);
+    if (player) return this.writeDone(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
     if (this.writerError) throw this.writerError;
     if (this.inFlight.size > 0) await new Promise((resolve) => this.idleWaiters.push(resolve));
     if (this.writerError) throw this.writerError;
@@ -209,21 +229,29 @@ class SqlitePlayerPersistence extends PlayerPersistence {
    * here, on the tick: the writer thread validates and stores it.
    */
   save(player, reason = "save") {
-    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
-      return;
-    }
+    this.saveTogether([player], reason);
+  }
 
+  /** Every save is made before any is sent, and they go as one message: all of them are stored or none. */
+  saveTogether(players, reason = "save") {
+    const saves = players
+      .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
+      .map((player) => this.writesOf(player, reason));
+    if (saves.length === 1) this.enqueue(saves[0].username, saves[0].writes);
+    else if (saves.length > 1) this.enqueueTogether(saves);
+  }
+
+  writesOf(player, reason) {
     const username = this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
     const serialized = this.serialize(player);
     const pending = this.pendingRestores.get(username);
     if (pending) {
       const writes = pending.recorded ? [] : [{ kind: "history", json: serialized, reason: PRE_ROLLBACK_REASON }];
       pending.recorded = true;
-      this.enqueue(username, [...writes, { kind: "row", json: pending.json }, { kind: "history", json: pending.json, reason: ROLLBACK_REASON }]);
-      return;
+      return { username, writes: [...writes, { kind: "row", json: pending.json }, { kind: "history", json: pending.json, reason: ROLLBACK_REASON }] };
     }
     const keepHistory = player.isPlayerBot?.() !== true;
-    this.enqueue(username, [{ kind: "row", json: serialized }, ...(keepHistory ? [{ kind: "history", json: serialized, reason }] : [])]);
+    return { username, writes: [{ kind: "row", json: serialized }, ...(keepHistory ? [{ kind: "history", json: serialized, reason }] : [])] };
   }
 
   serialize(player) {

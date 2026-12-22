@@ -4950,6 +4950,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       Feast.end(player, true);
       Feast.cancel(player);
       hideFrozenRoom(player);
+      for (const npc of [...(COUNCIL_BY_PLAYER.get(player) ?? []), EVIL_CHICKEN_BY_PLAYER.get(player)]) if (npc) api.removeNpc(npc);
+      COUNCIL_BY_PLAYER.delete(player);
+      EVIL_CHICKEN_BY_PLAYER.delete(player);
       KKlik.logout(player);
       Culinaromancer.logout(player);
     }

@@ -16,6 +16,8 @@ travel: travel_to
 Fresh run from Sigmund to the treaty cutscene and the ring of life, against the user's start-to-finish capture
 (#4071, #4175). It was run on the fix branch (then on `ac3564d7c`; since rebased onto `5303576e4`). Unchecked: the maze's traps (none are modelled),
 the Cook, Bob and Father Aereck as the witness (Hans was this account's), and the brooch-for-helmet exchange.
+Checked again on 2026-12-22 against ten rsprox.com recordings, by test and not in a client
+([below](#rsprox-com-recordings)).
 
 ## Findings
 
@@ -23,30 +25,65 @@ the Cook, Bob and Father Aereck as the witness (Hans was this account's), and th
   only runs Lumbridge Swamp Caves' insect timer. The dark-cave warning before the hole is done.
 - **open** Duke Horacio can wander onto the tile of his room's closed door (3210,3220,1). From there he can't be
   reached ("I can't reach that!") until the door is opened. This is NPC wander collision, not quest code.
-- **open** How the Cook and Father Aereck are named as the witness ("The cook says ...", "Father Aereck says ...")
-  is ours. Only Hans is captured; Bob's wording is the Wiki's older revision.
+- **fixed** The client was always told that Hans saw the goblin (varbit 537 stayed 0), so Quest Helper sent
+  every player to him.
+- **fixed** After Dragon Slayer I, Sigmund vouched for the player twice, by Elvarg and by the talisman.
+- **fixed** A save from before the witness was stored has none. It gets one at login: any of the four while the
+  player is still asking around, Bob after that, as he was the only witness then. Both choices are ours.
+- **fixed** The witness's lines are recorded from all four residents. So are the Duke's "The cook says ..." and "Father
+  Aereck says ...", and Sigmund's "... enough to prove the cook's story"
+  ([d205f0c7 tick 512](https://rsprox.com/recordings/d205f0c7ca0b4d5e8720c879c796ca60/?from=508&to=516#t512),
+  [b6907149 tick 5103](https://rsprox.com/recordings/b69071497d394930bb77594b411691f3/?from=5100&to=5106#t5103),
+  [133c4634 tick 13913](https://rsprox.com/recordings/133c463467334df3b2e928fa1bb68e89/?from=13910&to=13916#t13913)).
+- **open** How the dismissed Sigmund leaves. With the Duke's west door open he walked out of it and up the hall in
+  two recordings and stayed inside the room in a third; the time until he is gone was 12, 13, 15 and 29 ticks.
 - **fixed** The cellar hole moved the player 3 tiles from the wall's x with no animation, so from the tunnel side it
   sent them further in, again and again. #4175 #4071
 - **fixed** Only Bob could be the witness; Father Aereck had no cellar question. #4071
 - **fixed** The generals didn't show the greetings; Mistag didn't answer the Goblin Bow emote. #4071
 - **fixed** The chest gave a H.A.M. cloak for the shirt; the brooch lay on the wrong tile.
-- **open** Father Aereck's "Could you tell me more about prayers?" and "... about Saradomin?" have no lines in any
-  transcript, so they are left out of his Lost Tribe menu. While The Restless Ghost is under way he keeps that quest's
-  dialogue and is never picked as the witness (ours).
+- **open** While The Restless Ghost is under way Father Aereck keeps that quest's dialogue and is never picked as the
+  witness (ours).
 - **fixed** The book moved the quest on when closed, and the bookcase needed Reldo first.
+
+## rsprox.com recordings
+
+All on normal worlds, revisions 242 and 243, from 17 November to 15 December 2026.
+
+- **Start:** "You've started a new quest" and 532's move to 1 come with Sigmund's "You should ask people around the
+  town about it"
+  ([30e858e7 tick 2645](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2638&to=2650#t2645),
+  [d00b6958 tick 174](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=166&to=180#t174)).
+- **Witness:** `lost_tribe_contact` (537) names the witness from that tick: Hans 0 (d00b6958), Bob 1
+  ([26131eda tick 5100](https://rsprox.com/recordings/26131edafbbf4b55be53ce0c6855a324/?from=5095&to=5290#t5100)), the
+  Cook 2 ([d205f0c7 tick 236](https://rsprox.com/recordings/d205f0c7ca0b4d5e8720c879c796ca60/?from=230&to=372#t236)) and
+  Father Aereck 3 (30e858e7 tick 2645). It keeps the value to the end of the quest.
+- **Duke:** Sigmund vouches for the player with one line: Elvarg once Dragon Slayer I is done
+  ([d00b6958 tick 376](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=350&to=387#t376), d205f0c7
+  tick 364), otherwise the talisman
+  ([30e858e7 tick 2912](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2888&to=2920#t2912)). 532
+  moves to 3 when the Duke's permission is continued (ticks 386 and 2920).
+- **Hand-in:** the silverware goes with "I see I was ill-advised ...", and the treaty arrives with the Duke's last line,
+  after the signing's box ([30e858e7 ticks 4005-4012](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=4002&to=4017#t4005),
+  [d00b6958 ticks 1490-1498](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=1486&to=1504#t1490)).
+- **Treaty camera:** at "Lumbridge is in your debt" the camera moves at rate 1 and turns at rate 2 (30e858e7 tick 4163,
+  d00b6958 tick 1653).
+- **Scroll:** the brooch, "1 Quest Point", "3,000 Mining XP", "A Ring of Life", "Dorgeshuun Mine Access"
+  ([30e858e7 tick 4197](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=4185&to=4198#t4197),
+  [d00b6958 tick 1690](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=1676&to=1690#t1690)).
 
 ## Live behaviour (rsprox captures)
 
 From the user's capture 20261112T152024-5ab63b4 (revision 242, the whole quest). Ticks are the capture's.
 `lost_tribe_quest` (varbit 532) is the quest's progress; the plugin's saved stages map onto it.
 
-- **Start (38):** "So what do you need me to do?" moves 532 from 0 to 1.
+- **Start:** on Sigmund's "You should ask people around the town about it" ([above](#rsprox-com-recordings)).
 - **Witness (62-73):** Hans was the witness. His menu's "Do you know what happened in the cellar?" plays the witness
   lines (Transcript:The Lost Tribe revision 15398483, "Talking to the NPC who saw the goblin"). His last line,
   "Thank you, ...! If you can convince the Duke ...", moves 532 to 2 as it opens. The Cook, not the witness, keeps
   his own menu.
-- **Duke (110-121):** the option reads "Hans says he saw something in the cellar"; the Duke's last line, "Hmm, very
-  well. I give you permission ...", moves 532 to 3.
+- **Duke (110-121):** the option reads "Hans says he saw something in the cellar"; continuing the
+  Duke's last line, "Hmm, very well. I give you permission ...", moves 532 to 3 ([above](#rsprox-com-recordings)).
 - **Dig (173-181):** the pickaxe's wall swing (`human_mining_dragon_pickaxe_wall`, 6758). Three ticks later 532
   moves to 4 and an item box of the pickaxe says "You dig a narrow tunnel through the rocks."
 - **The hole (191-245):** Squeeze-through on either side (6898 at 3219,9618, 6899 at 3221,9618) sends "You squeeze
@@ -66,8 +103,8 @@ From the user's capture 20261112T152024-5ab63b4 (revision 242, the whole quest).
   show you the Goblin Victory Salute and Goblin Bow.", then the menu.
 - **Mistag (845-884):** every Talk-to is the two panic lines. The Goblin Bow emote beside him starts "A human knows
   ancient greeting?" by itself; he bows (`dttd_zanik_bow`, 6000) at "Greetings, friend", and "We blocked up our
-  tunnel ..." moves 532 to 8. Varbits 535 (mistag_denial) and 537
-  (contact) stay 0 for the whole quest. "Can you show me the way out of the mines?" fades to 200, and three ticks
+  tunnel ..." moves 532 to 8. Varbits 535 (mistag_denial) and 537 (the witness, Hans here) stay 0 for the whole
+  quest. "Can you show me the way out of the mines?" fades to 200, and three ticks
   later the player is at 3235,9610.
 - **Duke and contact (933-941):** "Unless it is returned ..." moves 532 to 9.
 - **Pickpocket (972-976):** `human_pickpocket` (881) facing Sigmund, the key in an item box ("You steal a little

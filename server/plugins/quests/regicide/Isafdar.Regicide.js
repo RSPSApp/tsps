@@ -39,6 +39,7 @@
  * well's exit if the server restarted meanwhile); the Arandar gate's and the forest's refusals (the old
  * plugin's words); the second log balance's ends.
  */
+const agilityWaived = require("../../skills/AgilityWaiver");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const TILE = Object.freeze({
@@ -621,7 +622,7 @@ function register(api, common, talk) {
     const { player, objectId, location } = event;
     const log = LOG_BALANCES[objectId];
     if (!log || location.y !== log.y) return false;
-    if (agility(player) < 45) {
+    if (agility(player) < 45 && !agilityWaived(api.core, player)) {
       common.message(player, "You need an Agility level of 45 to cross this log balance.");
       return true;
     }

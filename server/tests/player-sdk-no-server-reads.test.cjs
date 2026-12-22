@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/Queries.PlayerSdk.js"), "utf8");
+const source = require("./helpers/sdk-files.cjs").textOf("Queries.PlayerSdk.js");
 
 test("reads do not ask the server what interfaces are open", () => {
   for (const banned of ["getOpenSubInterfaces", "isSubInterfaceOpen", "Bank.isOpen", "getFrameUpdater", "interfaceTextMap"]) {
@@ -18,7 +18,7 @@ test("reads do not ask the server what interfaces are open", () => {
 // A ratchet over the raw SDK (Sdk.PlayerSdk.js) and the rules (Queries.PlayerSdk.js): the live server objects they may still touch, with the
 // most each file may use and why. A new use fails this test; lower a ceiling when one goes. Every entry is either plumbing (finding the
 // player's own object), a fallback branch taken only by the agent MCP and the bot host (never by a script), or the instance map layer.
-const read = (name) => fs.readFileSync(path.join(__dirname, "../plugins/player-sdk", name), "utf8");
+const read = (name) => require("./helpers/sdk-files.cjs").textOf(name);
 const count = (text, pattern) => (text.match(pattern) ?? []).length;
 const CEILINGS = {
   "Sdk.PlayerSdk.js": [

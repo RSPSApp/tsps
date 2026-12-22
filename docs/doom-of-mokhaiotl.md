@@ -40,6 +40,7 @@ The Doom's items (Eye of Ayak, avernic treads, Mokhaiotl cloth, Dom) are a separ
 | `Scoreboard.*` | The lobby's scoreboard. |
 | `Lobby.*` | The ruins' entrance, the lobby's exit and the gap. |
 | `Delve.*` | Objects in the arena, combat rules, death and logging in. |
+| `CombatAchievements.*` | [Combat Achievements](#combat-achievements): what a run did that its tasks turn on. |
 | `Commands.*` | Developer commands. |
 
 ## Access
@@ -172,6 +173,7 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
   - Headbar 81 runs 510 cycles (17 ticks) at every delve. Each demonbane hit restarts it (12410 in place of the loop that tick; a larva bursting on the shield doesn't), and shows the shield's points on headbar 11 (120 wide) instead of hitpoints. Anything else is "The demonic shield resists your attack!" (Wiki).
   - A larva bursting on it takes 100, shown as a type-17 hitsplat. Larvae come every 7–9 ticks from the north-west, 8–12 tiles out, the first 5 ticks in.
   - Broken, it becomes the Doom again with a rock throw (delves 3–4), or burrows (delve 5).
+  - What it resists does nothing from its roll (`onNpcImmune`), and thralls do nothing to that form (Wiki). A hit rolled before the shield was up lands in full, on the Doom while it draws back and on the shield's points after, and restarts the charge (capture, 235/03340).
   - Left to charge, the beam fires and the shield drops (Wiki). Stored damage from larvae killed during it, up to 50, lands as it drops (Wiki; none was seen).
 
 ## Delves 5–8+
@@ -231,6 +233,35 @@ The buttons: Claim & Leave 14, Descend 23, Leave 16, Take-all 17, Bank-all 26.
 The scoreboard (57288) opens interface 920, filled with strings:
 - **Read** and **Delve-stats** show component 5: personal and global completions and best times per level.
 - **General-stats** shows component 3: deepest delve, deaths, best time from delve 1 to 8, and deep delves, personal and global.
+
+## Combat Achievements
+
+All 15 tasks (cache ids 610–624) are judged in `CombatAchievements.DoomOfMokhaiotl.js`. The fight's units tell the run's `Attempt` what happened, and a delve's defeat completes what it earned. The rules are the cache's task texts, then each task's Wiki page (read in December 2026).
+
+**A run through delves 1–8.** These six complete with delve 8, if the run began at delve 1 and never broke the rule. The run counts from delve 1's Doom surfacing to delve 8's defeat, the time between delves included (Jagex, 3 September 2025, on Prayer). Dying, leaving or logging out ends the run, so the next one starts clean.
+
+| Task | What breaks it |
+| --- | --- |
+| Grub Patrol | A larva reaching the Doom. Killing one never does. |
+| Perfect Doom | As Grub Patrol; health lost to anything the Doom does (orbs, tongue, debris, larva blasts, shockwaves, beam, trample, slam); a step in acid while the Doom is up. |
+| The Praying Mantis | Prayer going up, by any means and at any point, a boost included. Holy water at or above the base level restores nothing, so it doesn't. |
+| Duel of Mokhaiotl | Damage to the Doom or its shield from anything but a worn one-handed weapon's melee hit: two-handed weapons, Ranged, Magic (demonbane spells too), bare fists, a larva bursting on the Doom itself, ghostly and skeletal thralls. Larvae killed during the shield, poison, burns and zombified thralls don't. |
+| Darkness Is Your Ally? | A demonbane weapon worn: silverlight, darklight, arclight, emberlight, burning claws, the scorching bow, the purging staff or holy water. Demonbane spells don't. |
+| Mine's Better | No shield worn. Defenders, god books, the antler guard and the aquanite hopper aren't shields; the crystal shield is. The cache's item categories 18 and 107 are exactly the Wiki's shields. |
+
+**One delve.**
+- **Exposed Doom** – the Doom beaten during its melee charge, at any delve: by the melee hit that stops the charge, or by its bonus the tick after. In rsprox 1164 the task came on the tick of a punish kill.
+- **Mokhaiotl Drift** – delve 8 or deeper, beaten before its first burrow ends.
+- **Mopping up** – one earthen shield clearing its eighth tile of acid, there and then rather than on the kill (Wiki).
+
+Where the sources leave it open, here:
+- Worn items are read once a tick, so a swap and back within one tick isn't seen.
+- The burrow phase ends with the Doom's surfacing animation (12418, 150 cycles, so 5 ticks). The Wiki says only that a kill "just as it surfaces" still counts, for a few ticks.
+- Venom ticks don't break Perfect Doom, as they aren't the Doom's hits. A step in acid already has.
+- Recoil and Vengeance don't break the Duel, and neither does a blow that deals nothing.
+- The Voidwaker's special doesn't break the Duel: its damage is Magic, but the attack is melee.
+- Dinh's bulwark, a two-handed weapon, isn't a shield for Mine's Better.
+- No "You have failed" line is sent: no recording of the Doom shows one.
 
 ## Guesses
 

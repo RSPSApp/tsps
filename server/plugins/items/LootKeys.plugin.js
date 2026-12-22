@@ -9,6 +9,8 @@ const Potions = require("./Potions.plugin");
 const { GameObject } = require("../../src/main/typescript/elvarg/game/entity/impl/object/GameObject");
 const { ObjectManager } = require("../../src/main/typescript/elvarg/game/entity/impl/object/ObjectManager");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
+const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
+const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 
@@ -31,7 +33,7 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes and Demonic Pacts). */
+/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes, Demonic Pacts, Deadman). */
 const lootKeysDisabled = (player) => {
   const request = { player, disabled: false };
   pluginApi?.emitCustomEvent("loot-keys:disabled", request);
@@ -79,11 +81,13 @@ function isEligibleKill(killer, victim) {
 /**
  * A player-versus-player kill whose victim's loot keys go to the killer. Wiki (Loot key, Death and key transfer):
  * "the existing loot keys will be transferred to an eligible opponent even if the opponent does not have loot keys
- * enabled"; past five, "some loot keys will be deleted".
+ * enabled"; past five, "some loot keys will be deleted". The victim dying in the Wilderness is what counts: the killer
+ * may have walked or teleported out while the death ran. That such a killer still is an "eligible opponent" is our
+ * reading; one who disengaged before is not (keyTaker).
  */
 function isPvpKill(killer, victim) {
   if (!(killer && victim && killer !== victim && killer.isPlayer?.() && victim.isPlayer?.())) return false;
-  if (Wilderness.isIn(killer) && Wilderness.isIn(victim)) return true;
+  if (Wilderness.isIn(victim)) return true;
   const request = { killer, victim, allowed: false };
   pluginApi?.emitCustomEvent("loot-keys:eligible-kill", request);
   return request.allowed === true;
@@ -221,6 +225,8 @@ const recentlyDefeated = new WeakMap();
 const warnedAtKeyLimit = new WeakSet();
 const UNLOCK_COST = 1_000_000;
 const RECENT_DEATH_WINDOW_TICKS = 10;
+/** Wiki (Loot key, Death and key transfer): "more than 30 ticks (18 seconds)". */
+const DISENGAGED_AFTER_TICKS = 30;
 const DESTROY_VALUE_LIMIT = 1_000_000;
 
 function pending(victim) {
@@ -235,6 +241,25 @@ function killerCannotReceiveKey(killer) {
   return defeatedAt !== undefined && World.getProcessCycle() - defeatedAt < RECENT_DEATH_WINDOW_TICKS;
 }
 
+/**
+ * Who a player kill's loot keys go to, or null. Wiki (Loot key, Death and key transfer): "In case player A has disengaged
+ * from combat with player B, and is consequently finished off by player C, the loot key will go to player C if more than 30
+ * ticks (18 seconds) have passed since the moment of disengagement, even if player B has dealt a majority of the damage
+ * total" (Mod Ash, 27 February 2023: "I think ~18 secs"). So a killer who disengaged gets none, and the finisher does if
+ * they have not disengaged too; else nobody is eligible. The finisher is the player whose attack landed last, also when
+ * someone else's burn deals the last damage.
+ *
+ * Our reading: disengagement is a player's last attack that landed on the victim (a splash or a 0 counts), up to the
+ * killing blow. What the victim did, and poison or burns still running, don't hold it off.
+ */
+function keyTaker(killer, victim) {
+  const fight = victim?.__recentDeathFight; // PlayerDeathTask's
+  // Without an entry their damage was already running out of the record.
+  const disengaged = (player) => fight != null && !(fight.sinceAttack.get(player) <= DISENGAGED_AFTER_TICKS);
+  if (!killer || !disengaged(killer)) return killer ?? null;
+  return fight.finisher && !disengaged(fight.finisher) ? fight.finisher : null;
+}
+
 function neverKeepLootKey(event) {
   if (LootKeys.isLootKey(event.item)) event.keep = false;
 }
@@ -246,24 +271,33 @@ function queueDrop(event) {
     event.handled = true; // Keys are never kept on the defeated player.
     return;
   }
-  if (!LootKeys.isEligibleKill(event.killer, event.player) || killerCannotReceiveKey(event.killer)) return;
-  if (!LootKeys.shouldStoreItem(event.killer, event.item)) return;
+  const taker = keyTaker(event.killer, event.player);
+  if (!LootKeys.isEligibleKill(taker, event.player) || killerCannotReceiveKey(taker)) return;
+  // Loot that would fall to the floor for the top damager: an Ironman finisher takes none of it either.
+  if (taker !== event.killer && PlayerDeathTask.lootOwner(event.player, taker) !== taker) return;
+  if (!LootKeys.shouldStoreItem(taker, event.item)) return;
   state.drops.push(event);
   event.suppressDefaultDrop = true;
 }
 
-function giveKey(killer, key, location) {
+/**
+ * The key goes in the killer's inventory, or lies where the victim died, for the killer alone: with no room, or while
+ * they trade (Wiki, Loot key, 1 March 2023: "Players can no longer receive a loot key if they are in a trade screen. The
+ * key will now be dropped where the player died."). It lies in the victim's area, not in an instance the killer went to.
+ */
+function giveKey(killer, key, victim) {
   const receivedKey = LootKeys.reindexKey(key, LootKeys.countKeys(killer));
-  if (!killer.hasLeftWorld?.() && killer.getInventory().getFreeSlots() > 0) {
+  if (!killer.hasLeftWorld?.() && killer.getStatus?.() !== PlayerStatus.TRADING && killer.getInventory().getFreeSlots() > 0) {
     killer.getInventory().addItem(receivedKey);
     syncLootKeySkull(killer);
     return true;
   }
-  ItemOnGroundManager.registerNonGlobals(killer, receivedKey, location.clone());
+  ItemOnGroundManager.registerLocation(killer, receivedKey, victim.getLocation().clone(), victim.getPrivateArea(), { goesGlobal: false });
   return false;
 }
 
-function createLootKey({ killer, victim }) {
+function createLootKey({ killer: topDamager, victim }) {
+  const killer = keyTaker(topDamager, victim);
   const state = pendingLoot.get(victim);
   pendingLoot.delete(victim);
   recentlyDefeated.set(victim, World.getProcessCycle());
@@ -276,10 +310,14 @@ function createLootKey({ killer, victim }) {
   const candidates = drops.length ? [LootKeys.createKey(drops, LootKeys.countKeys(killer))] : [];
   candidates.push(...state.keys.sort((left, right) => LootKeys.describeKey(right).value - LootKeys.describeKey(left).value));
   const available = LootKeys.MAX_KEYS - LootKeys.countKeys(killer);
-  const received = candidates.slice(0, available).map((key) => giveKey(killer, key, victim.getLocation()));
-  if (drops.length) killer.sendMessage(received[0]
-    ? "Your opponent's loot has been placed in a Loot key."
-    : "Your inventory is full, so your Loot key has been placed on the ground.");
+  const received = candidates.slice(0, available).map((key) => giveKey(killer, key, victim));
+  if (!drops.length) return;
+  if (received[0]) killer.sendMessage("Your opponent's loot has been placed in a Loot key.");
+  // Ours: no recording has a key dropped for a trade.
+  else if (killer.getStatus?.() === PlayerStatus.TRADING) killer.sendMessage("As you are trading, your loot key was dropped to the floor.");
+  // The wording is rsprox_transcripts/243/922282.txt tick 417's, where a player is told it as they die, with no kill of
+  // theirs; that a killer is told the same is our reading.
+  else killer.sendMessage("As your inventory is full, your loot key was dropped to the floor.");
 }
 
 function checkOrDestroy(api, event) {
@@ -315,12 +353,16 @@ function setFloorValue(player) {
   player.getPacketSender().sendEnterAmountPrompt("Set Loot Key floor-value threshold (0 to disable)");
 }
 
+const KEYS_OFF = "That isn't available on this world.";
+
 function openSkullyPrompt(api, player) {
+  if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF); // never sell what the mode turned off
   const enabled = LootKeys.hasEnabledLootKeys(player);
   const settings = LootKeys.getSettings(player);
   api.sendMultiChatboxPrompt(
     player, "Skully's Loot Keys",
     enabled ? "Disable Loot Keys" : LootKeys.hasUnlockedLootKeys(player) ? "Enable Loot Keys" : "Unlock Loot Keys (1,000,000 coins)", () => {
+      if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF);
       if (LootKeys.hasEnabledLootKeys(player)) {
         LootKeys.setLootKeysEnabled(player, false);
         player.sendMessage("You will now receive normal PvP loot piles.");
@@ -529,10 +571,11 @@ function handleChestInterfaceAction(player, event) {
 }
 
 function handleDeathItemDrop(event) {
-  if (LootKeys.countKeys(event.killer) < LootKeys.MAX_KEYS) warnedAtKeyLimit.delete(event.killer);
-  if (LootKeys.hasEnabledLootKeys(event.killer) && LootKeys.countKeys(event.killer) >= LootKeys.MAX_KEYS && !warnedAtKeyLimit.has(event.killer)) {
-    warnedAtKeyLimit.add(event.killer);
-    event.killer.sendMessage("You have reached the limit of 5 loot keys.");
+  const taker = keyTaker(event.killer, event.player);
+  if (LootKeys.countKeys(taker) < LootKeys.MAX_KEYS) warnedAtKeyLimit.delete(taker);
+  if (LootKeys.hasEnabledLootKeys(taker) && LootKeys.countKeys(taker) >= LootKeys.MAX_KEYS && !warnedAtKeyLimit.has(taker)) {
+    warnedAtKeyLimit.add(taker);
+    taker.sendMessage("You have reached the limit of 5 loot keys.");
   }
   queueDrop(event);
 }
@@ -578,5 +621,5 @@ module.exports = {
     api.onPlayerDeathItemDrop(handleDeathItemDrop);
   },
   ...LootKeys,
-  _test: { createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
+  _test: { LootKeys, createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
 };

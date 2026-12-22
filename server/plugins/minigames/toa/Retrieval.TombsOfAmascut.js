@@ -18,6 +18,7 @@
 const Shared = require("./Shared.TombsOfAmascut");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const { createItemRetrieval } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
+const { besideInventory, setBesideInventory, hold } = require("../../interface/WindowItems");
 
 const ATTR_STORED = "toa:retrieval";
 const CHEST_NAME = "toa_lobby_gravestone_chest";
@@ -44,12 +45,17 @@ function setFee(player, lot) {
 /**
  * What a death wouldn't keep moves to the chest, replacing anything already there. Returns how many
  * stacks it holds now. A raid death is a PvM death, so items Death protection from cosmetics
- * protects (All Settings row 386) stay with the player as they would on any other.
+ * protects (All Settings row 386) stay with the player as they would on any other. What was in Guide
+ * prices or on offer in a trade counts with the rest, also what a full inventory has no room for
+ * (kept beside it, as after a logout). Kept items that still don't fit come back outside
+ * ("window-items:return", or OpenWindowItems after a login).
  */
 function storeLost(player) {
   const { Item, Flag, PlayerDeathTask } = Shared.core();
+  Shared.api().emitCustomEvent("window-items:hold", { player });
+  const beside = besideInventory(player);
   const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player),
-    PlayerDeathTask.protectsCosmetics(player, null));
+    PlayerDeathTask.protectsCosmetics(player, null), beside, null);
   const lost = [];
   for (const container of [player.getInventory(), player.getEquipment()]) {
     const items = container.getItems();
@@ -61,6 +67,9 @@ function storeLost(player) {
     }
     container.refreshItems();
   }
+  lost.push(...beside.filter((item) => !kept.includes(item)));
+  setBesideInventory(player, []);
+  hold(player, beside.filter((item) => kept.includes(item)));
   Shared.api().getBonusManager().update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
   // Dying here loses what every service held, this chest's last lot too (Wiki, Tombs of Amascut, Death mechanics).

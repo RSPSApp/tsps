@@ -174,6 +174,9 @@ test("scroll-box clue drops deliver the empty nest to inventory and count it onc
       emitCustomEvent(name, payload) {
         if (name === "quest:is-complete" && payload.key === "x_marks_the_spot") payload.complete = questComplete;
         if (name === "treasure-trails:can-receive") payload.allowed = true;
+        if (name === "treasure-trails:clue-item" && questComplete) {
+          payload.itemId = I[Object.keys(I).find(key => I[key] === payload.itemId && key.startsWith("CLUE_NEST_")).replace("CLUE_NEST", "SCROLL_BOX")];
+        }
       },
     };
     if (fillBag) {

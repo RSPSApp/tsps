@@ -39,10 +39,12 @@ function getSettings(player) {
 }
 
 function getAmountToKeep(player, settings) {
-  if (settings.skullActive && player.getSkullType() === core.SkullType.RED_SKULL) {
-    return 0;
-  }
-  return (settings.skullActive ? 0 : 3) + (settings.protectItemPrayer ? 1 : 0);
+  const count = settings.skullActive && player.getSkullType() === core.SkullType.RED_SKULL
+    ? 0 : (settings.skullActive ? 0 : 3) + (settings.protectItemPrayer ? 1 : 0);
+  // The death's own mode rule (PlayerDeathTask.getAmountToKeep), for the preview's PvP and Skull toggles.
+  const rule = { player, killer: null, playerKill: settings.playerKill === true, skulled: settings.skullActive === true, count };
+  pluginApi.emitCustomEvent("player-death:kept-count", rule);
+  return Number.isInteger(rule.count) && rule.count >= 0 ? rule.count : count;
 }
 
 /**
@@ -56,7 +58,8 @@ function getKeptItems(player, settings) {
   // The keep hook cannot see these toggles. A PvM preview is 0, so a PvM-only keep still applies.
   player.setAttribute("items-kept-on-death:preview-pvp", settings.playerKill ? 1 : 0);
   try {
-    return core.PlayerDeathTask.getKeptItems(player, getAmountToKeep(player, settings), cosmetics);
+    return core.PlayerDeathTask.getKeptItems(player, getAmountToKeep(player, settings), cosmetics, undefined,
+      settings.playerKill ? undefined : null);
   } finally {
     player.setAttribute("items-kept-on-death:preview-pvp", 0);
   }
@@ -167,8 +170,10 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
 
 function open(player, settings = getSettings(player)) {
   const { ranked, always, cosmetic } = getKeptItems(player, settings);
-  const toKeep = [...ranked, ...always];
-  const deathItems = getDeathItems(player, toKeep, settings, cosmetic);
+  // What a plugin keeps beyond the count is listed with the other items, marked kept, and not in the top row, which has
+  // four slots (recorded: League items in 237/04060, 238/01240 and 238/01244, a locked max cape in 234/00780, 237/04030).
+  const toKeep = ranked;
+  const deathItems = getDeathItems(player, toKeep, settings, [...always, ...cosmetic]);
   const keptItemIds = toKeep.map((item) => item.getId());
   while (keptItemIds.length < 4) keptItemIds.push(-1);
   player.setInterfaceId(ITEMS_KEPT_ON_DEATH_INTERFACE_ID);

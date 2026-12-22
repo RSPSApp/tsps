@@ -515,15 +515,29 @@ The Wiki pools every league's points. This server knows one league per account, 
 character played. On this server's NPC spawns only `::leagueshop` reaches the shop: the one Leagues
 Tutor spawned (315, Lumbridge) has neither Trade nor Rewards.
 
-### Reloaded animation scrolls
+### League animation scrolls
 
 The Trailblazer Reloaded reward scrolls unlock their cosmetic override when read (Wiki "Animation
 overrides"): the home teleport (`combat/HomeTeleports.plugin.js`, picker entry 7, 21 ticks), and
 death, Vengeance and alchemy (`combat/AnimationOverrides.plugin.js`). The cache's picker (525)
 toggles them: the spell's "Animation" option, or "Can I change how I die?" at Death. Sequence ids are
 the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
-respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
-Raging Echoes scrolls.
+respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls work
+the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
+Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
+
+### God Wars Dungeon kill count
+
+A league character's God Wars kill count never goes down: the boss doors (Nex's too) and the rope
+keep it (`godwars:keep-essence`; Wiki, "Revenant Cave Tweaks and Leagues II Fixes"). The first 40
+kills are still needed.
+
+### Player-owned house kits
+
+The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
+and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
+the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
+the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 
@@ -533,6 +547,9 @@ Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMo
 March 2022, before the captures' rev 223), so every packet is from the cache's scripts and every
 rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (varbit 10032).
 
+- **Catherby:** a new character starts beside the Sage and every spellbook's home teleport goes
+  there (Wiki, Shattered Relics League; the tile is ours). Unlocking Obor, Bryophyta or Skotizo
+  gives 5 giant keys, mossy keys or dark totems (Wiki /Guide), into the inventory, else the bank.
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
   (`journal.sidePanelByLeague`). It draws points, tasks and Sage's Renown from varps. Its Info
   button opens the Info panel, Tasks emits `league:open-tasks` (the task list, `Interface.LeagueTasks`
@@ -691,7 +708,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Motherlode Mine's golden nuggets and Fossil Island's unidentified fossils, from drift nets and
   the Volcanic Mine, likelier) pay x2/x3/x4, through the
   minigames' `minigame:points` (tier passives, below) and new `minigame:chance`, and the quest's
-  `big-chompy-bird-hunting:kill-credit`.
+  `big-chompy-bird-hunting:kill-credit`. Rogues' Chompy Farm also raises the Rogues' Den maze safe's chance by 10/20/40% of itself (ours: the safe's roll is Mod Ash's slip chance, scaled).
 - **The Sage's items** (`league/FragmentSage.LeagueMode.js`, data `sageEffects`): Endless
   Knowledge, Last Recall and Trailblazer give the item their set struct names (param 1471: the
   Arcane grimoire, the Crystal of memories, which this cache calls Crystal of Echoes, and the
@@ -709,7 +726,12 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   second Teleport-back returns to where the first was used. Home teleports, fairy rings, spirit
   trees and Wilderness obelisks move the player themselves and send the same event. The waystone's Teleport lists the league's twelve
   waystones in pages, not past Wilderness level 20, Canifis needing Priest in Peril and Prifddinas
-  Song of the Elves; the tiles are this server's (the Wiki names only the towns).
+  Song of the Elves.
+- **Waystones** (`league/Waystones.LeagueMode.js`): the twelve stand at the Wiki's pins (Waystone
+  (Shattered Relics League)) as the cache's multilocs 43068-43079 (varbits 13509-13520). Activate
+  turns one on for the character; its Teleport offers the other activated ones. The portable
+  waystone reaches all twelve. Arriving beside a stone (south where it is free), the two messages and
+  requiring activation at both ends are this server's.
 
 - **Slot passives:** this league has no relic tiers; its tiers are the fragment slots (Wiki
   /Shattered_Relics_League, Tiers), so `Fragments.LeagueMode` answers `league:highest-tier` with
@@ -782,11 +804,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
   ours).
 
-Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at
-the end of the maze, whose roll here is a slip chance it gives no base for); Plank
-Stretcher outside a house build, as Mahogany Homes; the ranged weapons' own charges, which
-no hook reports; the league's waystone objects themselves (only the portable one's teleports
-are here). Fishing has no clue bottles of
+Not yet: the ranged weapons' own charges, which
+no hook reports. Fishing has no clue bottles of
 its own, so Message In A Bottle reaches only Hunter's aerial fishing and drift nets for bottles.
 A listed fragment can also be dragged onto a slot (no recording; the cache's drag scripts):
 each fragment's icon gets DEPTH1, a slot's fragment (735:36) and its frame (735:35) DRAGTARGET,
@@ -1507,10 +1526,13 @@ Tier 1 counts once the character chose its first relic.
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
 - **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
   recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
-  1102 and 4046): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
-  the time, as recorded), oak and willow 2. Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
+  1102 and 4046; teak and mahogany 75, maple 1098, yew 70 and 1098, magic 559 and 1098): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
+  the time, as recorded), oak, willow, teak and mahogany 2, maple 14, yew and magic 19 (maple is recorded in Leagues VI only,
+  mahogany in Leagues V only; both leagues use the one time). Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
   "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
   Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  A tree on a farming patch keeps the main game's wait (`patchTicks` of `woodcutting:deplete-tree`): in Leagues V a magic
+  patch's stump stood at least 96 ticks (rsprox 910435 ticks 4324-4420) and a yew's 43 until it was dug up (910375 ticks 831-874).
   Ground items are not covered. In the Mining Guild's members' area the guild's halving runs first: a
   recorded rock time replaces it (coal stays 11), while an unrecorded rock takes half and then a third
   (ours: no recording of a league character in the guild).

@@ -111,11 +111,24 @@ function removeProtection(event) {
   return true;
 }
 
+/** Protected players neither attack nor are attacked, on every iteration that gives protection (Attack is permanent's). */
+function protectedCombat(event) {
+  const { attacker, target } = event;
+  if (!attacker?.isPlayer?.() || !target?.isPlayer?.()) return;
+  const remaining = (player) => {
+    const request = { player, remainingMilliseconds: 0 };
+    api.emitCustomEvent("deadman:protection", request);
+    return request.remainingMilliseconds;
+  };
+  if (remaining(attacker) > 0 || remaining(target) > 0) event.allow = false;
+}
+
 module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
   // The experience gate (Experience.DeadmanMode) fails closed for non-Deadman profiles; installed before claiming a profile.
-  require("./Experience.DeadmanMode")(api);
+  // The XP rates are the permanent world's; the seasonal iterations have per-bracket tables, not built.
+  if (require("./Common.DeadmanMode").includes("Experience", pluginApi)) require("./Experience.DeadmanMode")(api);
   api.onCustomEvent("skills:can-set-level", blockUnqualifiedStatSetting);
   api.onCustomEvent("presets:can-use", blockUnqualifiedPresets);
   api.setWorldProfile(PROFILE);
@@ -124,6 +137,8 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(PROTECTION_END_ATTRIBUTE, PROTECTION_MS);
   api.onPlayerLogin(login);
   api.onCustomEvent("deadman:protection", queryProtection);
+  // `Attack` checks protection itself and says why in a guarded town; only cover the iterations without it.
+  if (!require("./Common.DeadmanMode").includes("Attack", pluginApi)) api.onCanAttack(protectedCombat);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:choice", choice);

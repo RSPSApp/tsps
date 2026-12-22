@@ -23,6 +23,7 @@ const Records = require("./Records.GuardiansOfTheRift");
 const DATA = require("../data/guardians-of-the-rift-rewards.json");
 const DIARY = require("../data/atlax-diary");
 const { openIndexedBook } = require("../../quests/QuestRuntime");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
@@ -139,6 +140,9 @@ function rollSearch(player) {
 
 // ------------------------------------------------------------------ giving
 
+/** The intricate pouch's hard clue scroll. */
+const HARD_CLUE = "trail_clue_hard_map001";
+
 /** Free slots a set of rewards needs: none for a stack already held (a pet may need one). */
 function slotsNeeded(player, rewards) {
   const inventory = player.getInventory();
@@ -159,11 +163,15 @@ function give(player, reward) {
   // The loot line goes out before the inventory update: RuneLite's loot tracker snapshots the
   // inventory on it and records what the next update adds.
   Shared.spam(player, `You found some loot: ${reward.amount} x ${itemName(itemId)}`);
+  hand(player, reward, itemId);
+  return true;
+}
+
+function hand(player, reward, itemId = Shared.obj(reward.item)) {
   player.getInventory().adds(itemId, reward.amount);
   player.getInventory().refreshItems();
   if (reward.once && ONCE_VARBITS[reward.item]) Records.setSetting(player, ONCE_VARBITS[reward.item], 1);
   Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId, amount: reward.amount });
-  return true;
 }
 
 function searchesLeft(player) {
@@ -331,6 +339,10 @@ function rollIntricate(player) {
   return rewards;
 }
 
+/**
+ * No loot line, unlike the rift. A clue: "You find a clue scroll at the bottom of the pouch." (spam, for a scroll box
+ * too), and the item box shows it beside the other item (rsprox 243/921873 t12463, 243/923088 t4581).
+ */
 function openPouch({ player }) {
   const inventory = player.getInventory();
   if (inventory.getFreeSlots() < INTRICATE_FREE_SLOTS) {
@@ -339,9 +351,19 @@ function openPouch({ player }) {
   }
   const rewards = rollIntricate(player);
   inventory.delete(Shared.obj("gotr_intricate_pouch"), 1);
-  for (const reward of rewards) give(player, reward);
+  let clue = null;
+  for (const reward of rewards) {
+    if (reward.item !== HARD_CLUE) {
+      hand(player, reward);
+      continue;
+    }
+    clue = awardClue(Shared.api(), player, "hard", Shared.obj(HARD_CLUE));
+    if (clue === null) continue;
+    Shared.spam(player, "You find a clue scroll at the bottom of the pouch.");
+    hand(player, reward, clue);
+  }
   // The box shows what was inside, not the pouch.
-  Shared.itemStatement(player, rewards[0].item, "You open the intricate pouch and find something inside!");
+  Shared.itemStatement(player, rewards[0].item, "You open the intricate pouch and find something inside!", clue);
   return true;
 }
 

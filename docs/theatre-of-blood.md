@@ -251,6 +251,7 @@ Each boss's unit is the reference for its numbers and their sources. What's most
 - **Sotetseg.** The realm's path is a column every 2nd row within 5 tiles of the last, as captured. Hard: all but one go to the realm, the maze divided among them (varbit 12269); two death balls.
 - **Xarpus.** It begins at the Wiki's figure, which is 75% of its true maximum; the stare comes at a third of its risen hitpoints on the 4-tick beat (14 of 14 samples), not the Wiki's 25%. Absorbed exhumed raise its stats and poison by 1.4% each (an estimate; the Wiki gives no rate, and that's the lowest the captures allow). Hard: poison round the arena's edge, Defence 200, the stare turning to whoever hits it.
 - **Verzik.** Any member may start her (captured). Phase 1: blasts behind pillars by a ray from her middle; the Dawnbringer's special, which needed `combat-special:can-use` allowed by the room. Phase 2 and 3's order, timing and tiles as captured in the unit. Hard: rubble, pools for 16 ticks, three-strike dots, a lethal green ball with two or more, a heal of 30% at 5% ("You think this is over?!" captured).
+- **Verzik, immune in phase 3.** On her way to the middle for the webs, and while she charges the green blast, an attack on her is refused with "Verzik Vitur is currently immune!" and nothing is fired (553, 1764, 1779, 1833, 1837, 3299); thralls and other direct damage do nothing. A shot in flight lands in full (3299 ticks 2262 -> 2264, 6400 -> 6403, 10356 -> 10358).
 
 ## Supply chests
 

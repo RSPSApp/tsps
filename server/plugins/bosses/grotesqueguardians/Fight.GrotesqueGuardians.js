@@ -46,7 +46,7 @@ class Fight {
     this.toldLost = new Set();
     dusk.__ggFight = this;
     dawn.__ggFight = this;
-    this.lockHitpoints();
+    this.shelter();
   }
 
   // --- Who can be hurt
@@ -59,11 +59,11 @@ class Fight {
   }
 
   /**
-   * A Guardian that can't be hurt keeps its hitpoints whatever reaches it - recoil, vengeance and
-   * thralls skip the hit hook (Roof.GrotesqueGuardians.js) that blocks ordinary hits.
+   * A Guardian that can't be hurt takes nothing - recoil, vengeance and thralls included, which no
+   * roll decides (guardianImmune, Roof.GrotesqueGuardians.js) - but what was already on its way.
    */
-  lockHitpoints() {
-    for (const npc of [this.dusk, this.dawn]) npc.setHitpointsLocked?.(!this.stopped && !this.vulnerable(npc));
+  shelter() {
+    for (const npc of [this.dusk, this.dawn]) npc.setTakesNoDamage?.(!this.stopped && !this.vulnerable(npc));
   }
 
   // --- Phases
@@ -76,7 +76,6 @@ class Fight {
       this.dawnLeft = this.tickCount;
       this.nextRockfall = this.tickCount + data.rockfall.firstAfter;
       this.dawn.getCombat?.().reset?.();
-      this.dawn.setUntargetable?.(true);
       this.changeForm(this.dawn, "dawnFlying");
       this.changeForm(this.dusk, "duskPhase2");
       return true;
@@ -99,13 +98,19 @@ class Fight {
     npc.setNpcTransformationId(Common.ids.npcs[ordinary]);
   }
 
-  /** Phase 2: Dawn climbs into the sky and is gone from the roof until she comes back. */
+  /**
+   * Phase 2: Dawn climbs into the sky and is gone from the roof until she comes back. Nobody attacks her from the
+   * start of it (flownOff, Roof), but what was on its way still reaches her (rsprox_transcripts/228/02202.txt).
+   */
   tickDawnFlight() {
     if (this.phase !== 2) return;
     const { upAfter, goneAfter } = Common.data.dawnFlight;
     const since = this.tickCount - this.dawnLeft;
     if (since === upAfter) this.dawn.performAnimation(new Common.core.Animation(Common.ids.seqs.dawnFlyUp));
-    if (since === goneAfter) this.dawn.setVisible?.(false);
+    if (since === goneAfter) {
+      this.dawn.setVisible?.(false);
+      this.dawn.setUntargetable?.(true);
+    }
   }
 
   /** Back down on the spot she took off from, in view and open to attack again. */
@@ -152,7 +157,7 @@ class Fight {
     this.tickVortices(players);
     this.tickSpheres(players);
     this.tickPrison(players);
-    this.lockHitpoints();
+    this.shelter();
   }
 
   // --- Phase 2: rockfall
@@ -334,7 +339,7 @@ class Fight {
     this.vortices = [];
     this.spheres = [];
     this.prison = null;
-    this.lockHitpoints();
+    this.shelter();
     if (this.dusk.__ggFight === this) this.dusk.__ggFight = null;
     if (this.dawn.__ggFight === this) this.dawn.__ggFight = null;
   }

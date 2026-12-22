@@ -214,7 +214,7 @@ function rewards(player, count) {
   for (const [min, id] of [[50, I.RAW_LOBSTER], [60, I.RAW_SWORDFISH], [70, I.RAW_SHARK],
     [80, I.RAW_SEA_TURTLE], [90, I.RAW_MANTA_RAY]]) if (l >= min) fish.push(id);
   const result = [];
-  const clueId = I[`${C.questComplete(player, "x_marks_the_spot") ? "SCROLL_BOX" : "CLUE_BOTTLE"}_MEDIUM_`];
+  const clueId = C.clueItem(player, I.CLUE_BOTTLE_MEDIUM_);
   // Content may make clue bottles commoner ("treasure-trails:vessel-chance", a league relic).
   const boost = { player, vessel: "bottle", tier: "medium", multiplier: 1 };
   H.api.emitCustomEvent("treasure-trails:vessel-chance", boost);
@@ -225,8 +225,9 @@ function rewards(player, count) {
   for (let i = 0; i < count; i++) {
     if (C.roll(1, 25) === 1) { const f = fossil(player, 3, 14, fossils.multiplier); if (f) result.push(f); }
     else if (boost.allowed !== false && C.roll(1, bottleOneIn) === 1) {
-      // Wiki Drift net fishing: a won clue becomes pufferfish when another clue cannot be received.
-      const unavailable = C.ownsClue(player, "MEDIUM") || result.some(([id]) => id === clueId);
+      // Wiki Drift net fishing: a won clue becomes pufferfish when another clue cannot be received. The net's
+      // earlier clues count towards the cap too.
+      const unavailable = C.ownsClue(player, "MEDIUM", result.filter(([id]) => id === clueId).length);
       result.push([unavailable ? I.PUFFERFISH : clueId, 1]);
       // The tier's clue scroll warning mentions the lost clue.
       if (unavailable) H.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: "medium" });
@@ -260,6 +261,13 @@ function harvest({ player, object }) {
     ["Bank catch (5 numulite)", () => finish(player, id, net, "bank")],
     ["Discard catch", () => finish(player, id, net, "discard")]]);
   return true;
+}
+
+/** "treasure-trails:unclaimed": the catch a harvested net still holds counts towards the clue cap. */
+function unclaimed({ player, items }) {
+  for (const net of Object.values(player.getAttribute(ATTRIBUTE)?.nets ?? {})) {
+    for (const [id, amount] of net?.rewards ?? []) items.push({ id, amount });
+  }
 }
 
 function finish(player, id, net, mode) {
@@ -332,8 +340,10 @@ function cleanup({ player }) {
   session.area.destroy();
 }
 
+/** The cavern's own water. Its map square corner also holds Ceto's side and the sea floor to the south-east. */
 function inCavern(location) {
-  return location.getZ() === 1 && location.getX() >= 3730 && location.getX() <= 3752 && location.getY() >= 10285 && location.getY() <= 10305;
+  const x = location.getX(), y = location.getY();
+  return location.getZ() === 1 && x >= 3737 && x <= (y === 10288 ? 3747 : 3749) && y >= 10288 && y <= 10301;
 }
 
 // ponytail: one passive shoal per minute; exact passive timing is unpublished.
@@ -360,5 +370,5 @@ function process() {
   }
 }
 
-module.exports = { ATTRIBUTE, initialize, state, enter, levels, permitted, hasAccess, buyDay, buyPermanent, setup, chase, harvest, inspect, takeDown, use, exit,
+module.exports = { ATTRIBUTE, initialize, state, enter, levels, permitted, hasAccess, buyDay, buyPermanent, setup, chase, harvest, unclaimed, inspect, takeDown, use, exit,
   graveOutside, cleanup, process, login, sync, experience, rewards, fossil, bases };

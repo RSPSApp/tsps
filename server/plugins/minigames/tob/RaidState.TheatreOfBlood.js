@@ -889,6 +889,15 @@ class Raid {
     if (this.over || this.failed) return;
     this.failed = true;
     const Retrieval = require("./Retrieval.TheatreOfBlood");
+    // Everyone's first: the Dawnbringer stays behind from an open window too, before a trade closes and gives offers back.
+    for (const player of this.players) {
+      if (player.getArea?.() !== this.area) continue;
+      Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, keepOpen: true, discard: (id) => id === Shared.ITEM.DAWNBRINGER });
+    }
+    // Then what each of the dead has in an open window joins their own items, so no offer falls as its trade closes.
+    for (const player of this.players) {
+      if (player.getArea?.() === this.area && this.member(player).jailed) Shared.api().emitCustomEvent("window-items:hold", { player });
+    }
     for (const player of [...this.players]) {
       if (player.getArea?.() !== this.area) {
         this.letGo(player);
@@ -949,6 +958,11 @@ class Raid {
     // Their own items must not fall in the instance they are leaving.
     Shared.removeDawnbringer(player, { overflowAt: this.isInside(player) ? Shared.loc(Shared.OUTSIDE) : undefined });
     Shared.removeBandages(player);
+    // One whose connection is gone can't pick anything up: an open window closes while they are still inside, where what
+    // doesn't fit waits for the next login.
+    if (this.isInside(player) && player.isHeldInInstance?.()) {
+      Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.OUTSIDE) });
+    }
     if (member?.jailed) {
       member.jailed = false;
       player.getMovementQueue().setBlockMovement(false);

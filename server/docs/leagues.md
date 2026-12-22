@@ -190,6 +190,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `prayer:bury` (extended) | Prayer | now scatters demonic ashes too (never for the bonecrusher's `crushed`) |
 | `teleport:landed` | core `TeleportHandler`, as a teleport lands; the home teleport, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves | `{ player, from, fromInstance, to }`: where it began, whether in an instance, and where it landed |
 | `league:fragments-changed` | LeagueMode (Fragments) | `{ player }` after Equip, Unequip or Unequip all changes the fragment slots |
+| `cox:completed`, `mess:served`, `pets:morph-unlocked`, `magic:thrall-summoned` | Chambers of Xeric, The Mess, Pets (metamorphic/sanguine dust), Arceuus thralls | `{ player, challenge, solo, ticks, inTime }` per raider of a finished raid; `{ player, dish }` per serving; `{ player, itemId }` (the dust used); `{ player, npcId }` per thrall resurrected. Shattered Relics' tasks read them |
 | `woodcutting:nest-chance`, `woodcutting:nest-drop` | Woodcutting | `{ player, multiplier }`: a bird nest `multiplier` times as likely; `{ player, itemId, handled }` before a nest falls (handled: a listener took it) |
 | `woodcutting:clue-nest` | Woodcutting (clue nests) | `{ player }` after a clue nest, or a scroll box and its empty nest, falls |
 | `farming:open-seed-vault` | Farming (the guild's seed vault) | `{ player, opened }`: the vault's menu from anywhere, behind the Bank PIN as at the guild |
@@ -700,6 +701,12 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   waystones in pages, not past Wilderness level 20, Canifis needing Priest in Peril and Prifddinas
   Song of the Elves; the tiles are this server's (the Wiki names only the towns).
 
+- **Slot passives:** this league has no relic tiers; its tiers are the fragment slots (Wiki
+  /Shattered_Relics_League, Tiers), so `Fragments.LeagueMode` answers `league:highest-tier` with
+  the open slots and leagues.json league 3 uses the usual tier passives: XP 8x / 12x / 16x at the
+  third / fifth / seventh slot, run energy and scroll boxes from the second, boosted drops 2x at
+  the fourth and 3x at the sixth (league 3's rows of league-boosted-drops.json). The doubled
+  Kourend favour (favour is gone) and repeatable Slayer task choice are not done.
 - **Unlocks (733):** skills, bosses and quest packs bought with renown, at the cache's prices for
   skills and bosses. Quest packs have no price in the cache: each pack's varbit holds its price
   now, from the Wiki's Initial Cost less the prerequisite packs already unlocked, and 0 once
@@ -757,9 +764,10 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   and no recording of it exists, so playing it would mean inventing it.
 - **Locks:** a locked skill gives no XP, and a locked boss can't be attacked, by the player or its
   thrall (its NPC names are in the data, raids by their final boss). Kraken's Disturb and Vorkath's
-  Poke ask `league:boss-locked` before waking them. Wintertodt and Tempoross aren't attacked, so
-  their locks aren't enforced, and instance entries (Zulrah, the Gauntlet, raids) aren't refused,
-  only the fights inside. The Wiki gives no message for either lock; the boss one is this
+  Poke ask `league:boss-locked` before waking them. So do Wintertodt's doors, Tempoross' rope
+  ladder, the Gauntlet's entrance and Zulrah's boat, which refuse the way in (refusing entry is
+  ours; the Wiki says the content is locked). Raid entries aren't refused, only the final fights
+  inside. The Wiki gives no message for either lock; the boss one is this
   server's, said once per boss every few seconds.
 
 Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at

@@ -20232,7 +20232,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the treaty arrives with the signing box instead of after it; the treaty camera turn rate is slower than live (move 1/1, look 2/2); and with the goblin symbol book (interface 183) open, spell and worn-jewellery teleports are refused (\"You cannot do that right now.\") while a tablet closes the book and loses its last line (live closes and teleports in all 8 recordings).",
+                  "On main: the treaty arrives with the signing box instead of after it; the treaty camera turn rate is slower than live (move 1/1, look 2/2); and with the goblin symbol book (interface 183) open, spell and worn-jewellery teleports are refused (\"You cannot do that right now.\") while a tablet closes the book and loses its last line (live closes the book, teleports and says the line on landing in all 8 recordings that show it, such as 30e858e7 t3203-t3207 and d00b6958 t719-t722).",
                   "The tunnel's darkness overlay is not drawn, and the fades do not follow the light carried.",
                   "How the dismissed Sigmund leaves varies between recordings; ours always stops at the door.",
                   "Wrong turns in the tunnel, a full inventory at the chest or crate, the brooch for a mining helmet: no public recording."

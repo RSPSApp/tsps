@@ -50,6 +50,7 @@ export class Trading {
     private static readonly TRADE_REQUEST_CHAT_TYPE = 101;
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
+    private static readonly NOT_COMPLETED_MESSAGE = "The trade could not be completed. Your items were returned.";
     /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
     private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
     private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
@@ -331,6 +332,13 @@ export class Trading {
                     Trading.sendCannotHold(short);
                     return;
                 }
+                // Both are saved with the trade below: one who can't be saved keeps what they have, and so does the other.
+                if (![this.player, interact_].every(Trading.canSave)) {
+                    const partner = interact_.getTrading();
+                    this.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    partner.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    return;
+                }
                 // Give items to both players...
                 const receivingItems = interact_.getTrading().getContainer().getValidItems();
                 for (const item of receivingItems) {
@@ -506,6 +514,17 @@ export class Trading {
         const meta = JSON.stringify(item.getMeta() ?? null);
         return container.getItems().some((held) => held != null && held.getId() === item.getId()
             && JSON.stringify(held.getMeta() ?? null) === meta);
+    }
+
+    private static canSave(player: Player): boolean {
+        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return true;
+        try {
+            GameConstants.PLAYER_PERSISTENCE.checkSave?.(player);
+            return true;
+        } catch (err) {
+            console.error(`[trade] ${player.getUsername()} can't be saved; the trade is called off`, err);
+            return false;
+        }
     }
 
     private static save(player: Player): void {

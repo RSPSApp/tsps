@@ -1156,7 +1156,9 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
   return done;
 }
 
-const keeper = { died: new Set(), dead: new Map(), kills: new Map() };
+/** How long a death settled at its start still withholds: the death task lasts five ticks. */
+const WITHHELD_TICKS = 20;
+const keeper = { died: new Set(), dead: new Map(), kills: new Map(), withheld: new WeakMap() };
 
 /** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath` and `onKill` for every run of that script. */
 const scriptDefault = (script) => (script ? list().find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
@@ -1281,6 +1283,13 @@ function startKeeper(S, deps) {
     }
   });
   // noBotDrops: the death's currency is not paid or dropped to a bot that kills a bot (the game's own two hooks, answered from the plan).
+  // It is settled as the death begins, on the killing blow (the death task's `player:death-began`): the run ending
+  // before or while the death plays out does not change it.
+  S.on("player:death-began", ({ player, killer }) => {
+    if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player) && noBotDrops(S.name(killer))) {
+      keeper.withheld.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS });
+    }
+  }, { live: true });
   S.on("player-death:allow-loot", (event) => {
     if (withholdsCurrency(S, event.killer, event.player, event.itemId)) event.allow = false;
   }, { live: true });
@@ -1424,6 +1433,8 @@ function noBotDrops(username) {
 function withholdsCurrency(S, killer, victim, itemId) {
   const { COINS, BLOOD_MONEY } = S.core.ItemIdentifiers;
   if (itemId !== COINS && itemId !== BLOOD_MONEY) return false;
+  const settled = victim ? keeper.withheld.get(victim) : null;
+  if (settled && settled.killer === killer && S.worldCycle() <= settled.until) return true;
   if (!killer || !victim || killer === victim || !S.isBot(killer) || !S.isBot(victim)) return false;
   return noBotDrops(S.name(killer));
 }

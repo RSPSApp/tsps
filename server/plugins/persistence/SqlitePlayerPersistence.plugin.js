@@ -16,6 +16,7 @@ const { DonatorRights } = require("../../src/main/typescript/elvarg/game/model/r
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
+const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
 /** Consecutive startup failures before flushing reports an unavailable writer. */
 const MAX_WRITER_FAILURES = 3;
@@ -213,8 +214,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     }
 
     const username = this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
-    const save = PlayerSave.fromPlayer(player);
-    const serialized = JSON.stringify(save, this.replacer.bind(this));
+    const serialized = this.serialize(player);
     const pending = this.pendingRestores.get(username);
     if (pending) {
       const writes = pending.recorded ? [] : [{ kind: "history", json: serialized, reason: PRE_ROLLBACK_REASON }];
@@ -224,6 +224,15 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     }
     const keepHistory = player.isPlayerBot?.() !== true;
     this.enqueue(username, [{ kind: "row", json: serialized }, ...(keepHistory ? [{ kind: "history", json: serialized, reason }] : [])]);
+  }
+
+  serialize(player) {
+    return JSON.stringify(PlayerSave.fromPlayer(player), this.replacer.bind(this));
+  }
+
+  /** The writer thread's check, made here on the tick. */
+  checkSave(player) {
+    validateSerializedSave(this.serialize(player), player.getUsername(), SkillManager.AMOUNT_OF_SKILLS);
   }
 
   saveOffline(username, save, reason, profile = MAIN_PROFILE) {

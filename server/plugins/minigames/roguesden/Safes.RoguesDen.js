@@ -174,7 +174,9 @@ function lobbyAttempt(attempt, tries) {
   // Content may make the safe likelier to open ("minigame:chance").
   const find = { player, minigame: "rogues-den", kind: "lobby-safe", multiplier: 1 };
   Common.core().PluginManager.emitCustomEvent("minigame:chance", find);
-  if (Math.random() < lobbyChance(player) * find.multiplier) {
+  const picked = { player, success: Math.random() < lobbyChance(player) * find.multiplier };
+  Common.core().PluginManager.emitCustomEvent("thieving:roll", picked);
+  if (picked.success) {
     attempts.delete(player);
     if (!lootLobbySafe(player)) return;
     player.getSkillManager().addExperience(Common.core().Skill.THIEVING, Common.DATA.lobbySafe.xp);

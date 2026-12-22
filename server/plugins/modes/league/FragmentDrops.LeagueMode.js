@@ -56,15 +56,27 @@ function skillingDrop({ player, skill, experience }) {
   if (pool(player, drops().items[category], 0, id).length) giveItem(player, category, 0, id);
 }
 
-/** "treasure-trails:casket-opened": a clue's casket may turn up a misc fragment. */
-function casketDrop({ player }) {
-  if (isShattered(player) && Math.random() < drops().misc.casketChance) giveItem(player, "misc");
+/** A misc fragment at `chance`, while one of them is still to be found. */
+function miscDrop(player, chance) {
+  if (!isShattered(player) || Math.random() >= chance) return;
+  if (pool(player, drops().items.misc, 0).length) giveItem(player, "misc");
 }
 
-/** `minigame:points`: a minigame's payout may turn up a misc fragment. */
+/** "treasure-trails:casket-opened": a clue's casket may turn up a misc fragment. */
+function casketDrop({ player }) {
+  miscDrop(player, drops().misc.casketChance);
+}
+
+/** `minigame:points`: a payout may turn up a misc fragment; small awards share one game's chance (`gamePoints`). */
 function minigameDrop({ player, minigame, points }) {
-  if (!(points > 0) || !drops().misc.minigames.includes(minigame) || !isShattered(player)) return;
-  if (Math.random() < drops().misc.minigameChance) giveItem(player, "misc");
+  const { minigames, minigameChance, gamePoints } = drops().misc;
+  if (!(points > 0) || !minigames.includes(minigame)) return;
+  miscDrop(player, minigameChance * Math.min(1, points / (gamePoints[minigame] ?? points)));
+}
+
+/** "fishing-trawler:completed": the trawler pays no points; a trip back in port is one game. */
+function trawlerDrop({ player }) {
+  miscDrop(player, drops().misc.minigameChance);
 }
 
 /** onNpcDeath: a kill may turn up a combat fragment of the NPC's tier, more likely the tougher the NPC. */
@@ -147,6 +159,7 @@ module.exports = function attach(api) {
   api.onNpcDeath(combatDrop);
   api.onCustomEvent("treasure-trails:casket-opened", casketDrop);
   api.onCustomEvent("minigame:points", minigameDrop);
+  api.onCustomEvent("fishing-trawler:completed", trawlerDrop);
   api.onItemAction("Unidentified fragment (harvesting)", { Break: breakFragment });
   api.onItemAction("Unidentified fragment (production)", { Break: breakFragment });
   api.onItemAction("Unidentified fragment (skilling)", { Break: breakFragment });

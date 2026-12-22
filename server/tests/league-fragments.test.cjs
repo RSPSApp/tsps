@@ -338,6 +338,16 @@ test("misc fragments come from clue caskets and minigame payouts", () => {
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 1);
   emit("treasure-trails:casket-opened", { player, tier: "easy" });
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 2);
+  emit("fishing-trawler:completed", { player });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 3);
+  Math.random = () => 0.05; // a whole game's 10% passes it; one Tithe point of 35 does not
+  emit("minigame:points", { player, minigame: "tithe-farm", points: 1 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 3);
+  emit("minigame:points", { player, minigame: "tithe-farm", points: 35 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 4);
+  for (const id of Drops.pool(player, ITEMS.misc, 0)) setXp(player, id, 8000);
+  emit("treasure-trails:casket-opened", { player, tier: "easy" });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 4, "none once every misc fragment is finished");
 });
 
 test("each item opens into its own fragments and tiers, from the cache (params 1462 / 1454)", () => {

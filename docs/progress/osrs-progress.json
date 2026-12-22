@@ -26127,7 +26127,8 @@
           ],
           "devNotes": [
             "Main 21a2a1daa: #1026 enforces a lockpick or hair clip for the drawers, closing the previously documented entry gap. Khaled assignments, level checks, guards, carried-artefact limits, interruption cleanup and once-only XP/coin rewards remain implemented.",
-            "Main 3b61a15a8 (6 November 2026): #2556 Complete Kourend Diary library, crane and intelligence activities. Existing completion credit and documented limitations are retained unless explicitly updated below."
+            "Main 3b61a15a8 (6 November 2026): #2556 Complete Kourend Diary library, crane and intelligence activities. Existing completion credit and documented limitations are retained unless explicitly updated below.",
+            "2026-12-22, branch fix/captain-khaled-task-option: Captain Khaled gives tasks again. Since the full dialogue re-fetch (https://github.com/RSPSApp/tsps/pull/9013) he refused every player as below 49 Thieving, at 99 too. The task and the drawers now read the base level, since the Wiki says it cannot be boosted. \"I'll be on my way.\" is back in his first menu, his story returns to that menu, and the task line ends the talk. Transcript:Captain Khaled and Stealing artefacts; no recording has him. Verified by server/tests/stealing-artefacts-khaled.test.cjs. Statuses unchanged."
           ],
           "taskDetails": [
             {

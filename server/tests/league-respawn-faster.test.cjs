@@ -107,6 +107,34 @@ test("teak, mahogany, maple, yew and magic trees return in their recorded ticks 
   }
 });
 
+/** A grown, checked `crop` on a farming tree patch, felled by the same `depleteTree`; the ticks until the patch shows the tree again. */
+function patchWait(t, player, crop, treeName) {
+  const Data = require("../plugins/skills/farming/Data.Farming");
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "TREE");
+  const state = Patches.stateFor(player, patch);
+  Object.assign(state, { crop, stage: Data.CROPS.get(crop).stages, status: "grown", checked: true, stump: false, weeds: 0, lives: 1,
+    nextAt: Number.MAX_SAFE_INTEGER, plantExperiencePending: false });
+  const object = new core.GameObject(patch.id, new core.Location(patch.x, patch.y, patch.z), 10, 0, null);
+  const row = Woodcutting._test.TREES.find((tree) => tree.name === treeName);
+  assert.equal(Woodcutting._test.depleteTree(player, object, row), true, `${crop} fell`);
+  assert.equal(state.stump, true, `${crop}: the patch shows its stump`);
+  return (state.nextAt - Date.now()) / 600;
+}
+
+// rsprox 910435 (Leagues V) ticks 4324-4420: a magic patch's stump stands at least 96 ticks; a wild magic tree returns in 19.
+test("a tree felled on a farming patch keeps the main game's time on league worlds", (t) => {
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const player = character(t, "main");
+  for (const type of [0, 4, 5, 6]) {
+    worldLeague(t, type);
+    const waits = ["oak", "willow", "maple", "yew", "magic"].map((name) => patchWait(t, player, name.toUpperCase(), name));
+    assert.deepEqual(waits, [14, 14, 59, 99, 199], `type ${type}`);
+  }
+});
+
 test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {
   const { TREES } = require("../plugins/skills/Woodcutting.plugin")._test;
   const normal = TREES.find((tree) => tree.name === "normal tree");

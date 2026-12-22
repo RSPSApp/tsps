@@ -1512,6 +1512,8 @@ Tier 1 counts once the character chose its first relic.
   mahogany in Leagues V only; both leagues use the one time). Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
   "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
   Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  A tree on a farming patch keeps the main game's wait (`patchTicks` of `woodcutting:deplete-tree`): in Leagues V a magic
+  patch's stump stood at least 96 ticks (rsprox 910435 ticks 4324-4420) and a yew's 43 until it was dug up (910375 ticks 831-874).
   Ground items are not covered. In the Mining Guild's members' area the guild's halving runs first: a
   recorded rock time replaces it (coal stays 11), while an unrecorded rock takes half and then a third
   (ours: no recording of a league character in the guild).

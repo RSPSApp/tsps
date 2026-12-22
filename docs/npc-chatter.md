@@ -119,6 +119,10 @@ excluded:
 - town crier banners recorded before the update they announce went live ("Hardcore Worlds open
   November 4th!"). The same revision has the "now live" line.
 
+`shownAs` names the multi-NPCs of the world that say the lines of a form players see. The data is
+keyed by that form, so a multi-NPC without an entry here is silent. Only Sheep Herder's plague
+sheep (6179-6182) are listed so far.
+
 ## Ours
 
 - Only NPCs in an active region (near a real player, not a bot) are scheduled. Every 8 ticks the

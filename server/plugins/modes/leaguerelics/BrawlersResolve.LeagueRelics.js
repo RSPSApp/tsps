@@ -3,7 +3,7 @@
  * tier 4 melee relic: melee weapons attack at half their speed (above 4 rounded down, below 3
  * rounded up), melee accuracy +50%, every defence +50%, a landed melee hit has a 10% chance to deal
  * double damage, 90% of a melee weapon's charges are saved, and the player is immune to poison,
- * venom and dragonfire (the Wiki's status effects; it keeps stuns and roots).
+ * venom, dragonfire, disease, icy breath and bleeds (the Wiki's status effects; it keeps stuns and roots).
  */
 const Common = require("./Common.LeagueRelics");
 const { halved } = require("./ArchersEmbrace.LeagueRelics");
@@ -49,7 +49,7 @@ function immuneSet() {
   return immune;
 }
 
-/** `combat:status-apply`: poison, venom and dragonfire never take. */
+/** `combat:status-apply`: the listed statuses never take. */
 function statusApply(request) {
   if (immuneSet().has(request.kind) && active(request.target)) request.allow = false;
 }

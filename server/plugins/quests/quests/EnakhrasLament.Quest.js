@@ -64,8 +64,12 @@
  *     Tunnel climb-down landings are the recorded loc-teleports tiles; climbing a
  *     sand pile surfaces one tile south of its hole.
  *   - The temple Lazim stays in the starting room instead of following the
- *     player; the magic barrier
- *     is gated only by its Pass-through handler, not by collision.
+ *     player. The magic barrier is solid in the map, so its Pass-through walks
+ *     the player over it.
+ *   - Recording 7471478c (rev 243) lights the candle brazier with an unlit candle;
+ *     the Wiki lists a lit one. Both work here.
+ *   - On live the furnace, ice and Crumble Undead results come with the cast; ours
+ *     come when the spell lands.
  */
 module.exports = function registerEnakhrasLamentQuest(api) {
   const {
@@ -81,6 +85,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     Item,
     Skill,
     CountdownTask,
+    Direction,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
@@ -280,6 +285,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const SOFT_CLAY = ItemIdentifiers.SOFT_CLAY; // 1761
   const COAL = ItemIdentifiers.COAL; // 453
   const LIT_CANDLE = ItemIdentifiers.LIT_CANDLE; // 33
+  const CANDLE = ItemIdentifiers.CANDLE; // 36
   const LOGS = ItemIdentifiers.LOGS; // 1511
   const OAK_LOGS = ItemIdentifiers.OAK_LOGS; // 1521
   const WILLOW_LOGS = ItemIdentifiers.WILLOW_LOGS; // 1519
@@ -311,6 +317,45 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const LIMB_REMOVE_ANIMATION = 3102;
   const CARVE_HEAD_ANIMATION = 1248;
   const CHISEL_STONE_SOUND = 1553;
+  // Recording 7471478c (rev 243): the animation and sound each action sends with its line.
+  const BLOCK_CARVE_ANIMATION = 898; // human_smithing
+  const PUSH_ANIMATION = 810; // human_push
+  const PICK_UP_ANIMATION = 827; // human_pickupfloor
+  const STATUE_CHISEL_SOUND = 2586; // chisel
+  const ATTACH_SOUND = 1550; // enak_attach
+  const PLACE_SIGIL_SOUND = 1558; // enak_place_sigil
+  const PICK_SOUND = 2581; // pick
+  const CHISEL_WALL_SOUND = 1549; // enak_chisel_wall
+  const WIND_SOUND = 1560; // enak_wind
+  const HISS_SOUND = 1556; // enak_hiss
+  const FIRE_LIT_SOUND = 2596; // fire_lit
+  const BARRIER_SOUND = 1551; // enak_barrier
+  const LIMB_LOCK = { animation: PUSH_ANIMATION, sound: PLACE_SIGIL_SOUND };
+  const BRAZIER_LIT = { sound: FIRE_LIT_SOUND };
+  /** By transcript message step. `box`: live shows a message box there, not a chat line. */
+  const MESSAGE_FEEDBACK = new Map([
+    ["Hxefkx", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t3968, the 32 kg block
+    ["OhjIoQ", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t4086, the 20 kg block
+    ["h7fYCS", { sound: PICK_SOUND }], // t4435, a sigil
+    ["BdkAa1", LIMB_LOCK], // t4463, t4543 and t4636, the limb locks
+    ["GDq0-D", LIMB_LOCK],
+    ["Sg9dPc", LIMB_LOCK],
+    ["qunwq1", LIMB_LOCK],
+    ["EGt0Xb", { ...LIMB_LOCK, box: true }], // t4730, a sigil lock
+    ["8nkKls", { animation: PUSH_ANIMATION, box: true }], // t4804, the mould
+    ["EkI0FQ", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t4816, the granite
+    ["3AT6Gx", { ...LIMB_LOCK, box: true }], // t4828, the pedestal head
+    ["W5fJ9l", { sound: WIND_SOUND }], // t4949, the furnace
+    ["YfKeQ7", { sound: HISS_SOUND }], // t5035, the fountain
+    ["jv8UkR", BRAZIER_LIT], // t4972-5011, the braziers
+    ["3QPBFQ", BRAZIER_LIT],
+    ["Zpy89y", BRAZIER_LIT],
+    ["4pN1ww", BRAZIER_LIT],
+    ["IwMXgb", BRAZIER_LIT],
+    ["5vRDNK", BRAZIER_LIT],
+    ["oPHnbo", LIMB_LOCK], // t5290, a stone on the wall
+    ["Gh_iu-", { animation: LIMB_REMOVE_ANIMATION, sound: CHISEL_WALL_SOUND }], // t5300, trimming it
+  ]);
   // Lazim's carving line is from capture 105537, the camel's from the Wiki transcript.
   // Neither source has the Zamorak or Icthlarin message, so those carve without one.
   const CARVE_MESSAGES = new Map([
@@ -370,6 +415,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   ]);
   const PEDESTAL = ObjectIdentifiers.PEDESTAL; // 10988
   const PEDESTAL_HEAD = ObjectIdentifiers.PEDESTAL_2; // 10989
+  const BARRIER_X = 3104; // the middle of its three panels
+  const BARRIER_Y = 9319;
   const PEDESTAL_TILE = { x: 3104, y: 9312, z: 1 };
   const MAGIC_BARRIER = ObjectIdentifiers.MAGIC_BARRIER; // 11005
   const FOUNTAIN = ObjectIdentifiers.FOUNTAIN_12; // 11007
@@ -1270,6 +1317,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
   }
 
+  function playFeedback(player, { animation, sound }) {
+    if (animation !== undefined) player.performAnimation(new Animation(animation));
+    if (sound !== undefined) player.getPacketSender().sendSound(sound, 1, 0);
+  }
+
   /** Capture 105537: message, then the player's line, with anim 1248 and sound 1553. */
   function carveHeadFeedback(player, pick, said) {
     player.performAnimation(new Animation(CARVE_HEAD_ANIMATION));
@@ -1338,6 +1390,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
 
+    const feedback = event.kind === "message" ? MESSAGE_FEEDBACK.get(stepId) : undefined;
+    if (feedback) {
+      playFeedback(player, feedback);
+      if (feedback.box) event.box = { statement: true };
+      return;
+    }
     if (stepId === "ARRUvf") {
       event.handled = true;
       setBit(player, BIT_HEAD_PLACED);
@@ -1628,6 +1686,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_BASE_MADE || !has(player, SANDSTONE_BASE)) return;
       take(player, SANDSTONE_BASE, 1);
+      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t3982
       advanceTo(player, STAGE_BASE_PLACED);
       return;
     }
@@ -1635,12 +1694,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_BODY_MADE || !has(player, SANDSTONE_BODY)) return;
       take(player, SANDSTONE_BODY, 1);
+      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t4098
       advanceTo(player, STAGE_BODY_PLACED);
       return;
     }
     if (isStatueObject(statueId) && isChiselItem(itemId)) {
       event.handled = true;
       if (quest.getStage(player) !== STAGE_BODY_PLACED) return;
+      playFeedback(player, { animation: LIMB_REMOVE_ANIMATION, sound: STATUE_CHISEL_SOUND }); // t4107
       advanceTo(player, STAGE_STATUE_CHISELLED);
       return;
     }
@@ -1653,6 +1714,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       }
       take(player, itemId, 1);
       setBit(player, BIT_HEAD_PLACED);
+      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t4206
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, "starting-out-using-the-head-on-the-statue-after-confirming-it-with-lazim");
       return;
     }
@@ -1673,9 +1735,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const brazier = BRAZIERS_BY_TILE.get(tileKey(event.location));
     if (brazier) {
       event.handled = true;
-      if (brazier.fuel !== itemId || !has(player, itemId)) return;
+      const unlitCandle = itemId === CANDLE && brazier.fuel === LIT_CANDLE;
+      if ((brazier.fuel !== itemId && !unlitCandle) || !has(player, itemId)) return;
       take(player, itemId, 1);
-      lightBrazier(player, brazier);
+      lightBrazier(player, brazier, unlitCandle);
     }
   }
 
@@ -1842,7 +1905,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         removeQuestNpc(player, BONEGUARD_NPC_ID);
         advanceTo(player, STAGE_BONEGUARD1);
         dropFreedSpiritBones(player);
-        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-crumble-undead-on-the-boneguard");
+        // t5093: the sigh comes with the spirit's thanks.
+        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-crumble-undead-on-the-boneguard", messageFirst);
       } else if (action === "furnace") {
         setBit(player, BIT_SMOKE);
         checkGlobes(player);
@@ -1857,12 +1921,18 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }));
   }
 
-  function lightBrazier(player, brazier) {
+  function lightBrazier(player, brazier, unlitCandle) {
     brazierContext.set(player, brazier);
     setBit(player, brazier.bit);
     if ((bits(player) & BIT_BRAZIERS) === BIT_BRAZIERS) {
       setBit(player, BIT_SHADOW);
       checkGlobes(player);
+    }
+    if (unlitCandle) {
+      // t4995; the Wiki's line is the lit candle's.
+      playFeedback(player, BRAZIER_LIT);
+      player.sendMessage("You place the candle in the brazier, and carefully light it.");
+      return;
     }
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-using-items-on-braziers");
   }
@@ -1888,8 +1958,17 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_WALL_AGREED) return;
-    if (attrNumber(player, ATTR_WALL_TAKEN) >= 3 && !has(player, SANDSTONE_5KG)) return;
-    give(player, SANDSTONE_5KG, 1);
+    const mayTake = () => attrNumber(player, ATTR_WALL_TAKEN) < 3 || has(player, SANDSTONE_5KG);
+    if (!mayTake()) return;
+    if (player.getInventory().getFreeSlots() <= 0) {
+      give(player, SANDSTONE_5KG, 1); // says there is no room
+      return;
+    }
+    // t5263: the animation; t5264: the stone.
+    playFeedback(player, { animation: PICK_UP_ANIMATION });
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered() && mayTake()) give(player, SANDSTONE_5KG, 1);
+    }));
   }
 
   function investigateBrazier(event) {
@@ -1910,7 +1989,31 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       player.sendMessage("The barrier repels you.");
       return;
     }
+    const side = Math.sign(BARRIER_Y - player.getLocation().getY());
+    if (Math.abs(player.getLocation().getX() - BARRIER_X) > 1 || side === 0) return;
+    if (!player.getMovementQueue().getMobility().canMove()) return;
+    playFeedback(player, { sound: BARRIER_SOUND });
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-pass-through-magic-barrier");
+    crossBarrier(player, side);
+  }
+
+  /**
+   * t5050: from (3104,9318) to (3104,9320) in the message's tick, drawn at walk speed whatever the
+   * run setting. Two steps in one tick, sent as Doors.plugin.js carryAcrossDiagonal sends them.
+   * Ours: the side panels (3103 and 3105, no recording) cross in their own column.
+   */
+  function crossBarrier(player, side) {
+    const queue = player.getMovementQueue();
+    const direction = Direction.fromDeltas(0, side);
+    const x = player.getLocation().getX();
+    const { z } = PEDESTAL_TILE;
+    queue.reset();
+    player.setLocation(new Location(x, BARRIER_Y, z));
+    player.setWalkingDirection(direction);
+    player.setLocation(new Location(x, BARRIER_Y + side, z));
+    player.setRunningDirection(direction);
+    queue.handleRegionChange();
+    player.setTemporaryMovementType(1);
   }
 
   /** Climb a temple sand pile: it unlocks that tunnel's surface entrance. */
@@ -2024,6 +2127,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     for (const state of [...states.values()]) closeDoorForPlayer(player, state, logout);
   }
 
+  function messageFirst(steps) {
+    return [...steps.filter((step) => step.type === "message"), ...steps.filter((step) => step.type !== "message")];
+  }
+
   function handleDoorToggle(request) {
     const { player, objectId, object } = request;
     if (!player || !object) return;
@@ -2042,7 +2149,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       take(player, limbDoor.item, 1);
       setBit(player, limbDoor.bit);
       if ((bits(player) & BIT_LIMB_DOOR_BITS) === BIT_LIMB_DOOR_BITS) advanceTo(player, STAGE_DOORS_OPEN);
-      startTranscript(api, player, LAZIM_NPC_ID, PAGE, limbDoor.variant);
+      // t4463: the lock's line and the headache come on the same tick.
+      startTranscript(api, player, LAZIM_NPC_ID, PAGE, limbDoor.variant, messageFirst);
       openDoorForPlayer(player, object, objectId, limbDoor.openId);
       return;
     }

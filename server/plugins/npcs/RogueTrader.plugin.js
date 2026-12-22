@@ -94,11 +94,12 @@ function state(player) {
 const get = (player, key) => Number(state(player)[key]) || 0;
 function set(player, key, value) {
   if (get(player, key) === value) return;
-  player.setAttribute(STATE, { ...state(player), [key]: value });
+  player.setAttribute(STATE, { alisSeen: 0, ...state(player), [key]: value });
   if (VARBITS[key] !== undefined) player.getPacketSender().sendVarbit(VARBITS[key], value);
   showAlis(player);
 }
 function syncVarbits({ player }) {
+  keepAlis(player);
   for (const [key, id] of Object.entries(VARBITS)) {
     const value = get(player, key);
     if (value) player.getPacketSender().sendVarbit(id, value);
@@ -109,13 +110,17 @@ function syncVarbits({ player }) {
 
 /**
  * The four Alis appear on the first talk with Ali Morrisane after all three errands (desert_alkharid_alis_visible, with
- * "Still selling." continued: 1003246 t2513). A save from before `alisSeen` was kept has them if Ali has heard both reports.
+ * "Still selling." continued: 1003246 t2513).
  */
 const ALIS_VISIBLE = 1353;
 function showAlis(player) {
-  if (get(player, "alisSeen") || (allDone(player) && get(player, "toldAli") && get(player, "garments"))) {
-    player.getPacketSender().sendVarbit(ALIS_VISIBLE, 1);
-  }
+  if (get(player, "alisSeen")) player.getPacketSender().sendVarbit(ALIS_VISIBLE, 1);
+}
+/** A save from before `alisSeen` was kept had them as soon as the three errands were done, and still has them. */
+function keepAlis(player) {
+  const saved = state(player);
+  if (saved.alisSeen !== undefined || Object.keys(saved).length === 0) return;
+  player.setAttribute(STATE, { ...saved, alisSeen: allDone(player) ? 1 : 0 });
 }
 
 /**

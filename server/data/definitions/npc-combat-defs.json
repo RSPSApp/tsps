@@ -66,6 +66,7 @@
     "715": {"name": "Ice wolf", "huntRange": 6},
     "816": {"anims": {"attack": 81, "block": 89, "death": 4642}, "deathTicks": 5},
     "817": {"anims": {"attack": 81, "block": 89, "death": 4642}, "deathTicks": 5},
+    "5822": {"name": "Ice Troll King", "deathTicks": 5},
     "823": {"name": "Melzar the Mad", "respawn": 30, "anims": {"attack": 423, "block": 425, "death": 836}, "sounds": {"hit": 513, "death": 512}},
     "989": {"name": "Veliaf Hurtz", "anims": {"attack": 390, "block": 388, "death": 836}},
     "1020": {"name": "Rat", "anims": {"attack": 2705, "block": 2706, "death": 2707}, "sounds": {"death": 512}},
@@ -1200,7 +1201,11 @@
     "131": {"name": "Guard dog", "anims": {"death": 6564}, "deathTicks": 5, "sounds": {"hit": 3719, "death": 3718}, "$comment": "POH dungeon guard dog: death 6564 and 5 ticks to removal, hit 3719 and death 3718 (rsprox_transcripts/230/02877.txt ticks 1282-1288)"},
     "135": {"name": "Hellhound", "anims": {"death": 6576}, "sounds": {"hit": 3719, "death": 3718}, "$comment": "POH dungeon hellhound: death 6576 at tick 5952, removed 4 ticks later, hit 3719 and death 3718 (rsprox_transcripts/230/02877.txt ticks 5951-5956)"},
     "139": {"name": "Steel dragon", "anims": {"death": 92}, "deathTicks": 5, "sounds": {"hit": 410, "death": 409}, "$comment": "POH dungeon steel dragon: dragon_death 92, 5 ticks and sounds 410/409 inferred from steel dragon 274 on the same rig (no recording of 139 dying)"},
-    "11463": {"name": "Reanimated hellhound", "anims": {"death": 6576}, "sounds": {"hit": 3719, "death": 3718}, "$comment": "Arceuus reanimated hellhound: death 6576 (4 ticks) and sounds 3719/3718 inferred from hellhound 105 and 7256 on the same rig (no recording of 11463 dying)"}
+    "11463": {"name": "Reanimated hellhound", "anims": {"death": 6576}, "sounds": {"hit": 3719, "death": 3718}, "$comment": "Arceuus reanimated hellhound: death 6576 (4 ticks) and sounds 3719/3718 inferred from hellhound 105 and 7256 on the same rig (no recording of 11463 dying)"},
+    "12191": {"name": "Duke Sucellus", "deathTicks": 4, "$comment": "The kill count, fight duration, drop and kill music come 4 ticks after the death animation in every captured kill (rsprox 91, 555, 1703, 1751, 1827 and 3285: 73 of 73); the shared timing of the death animation would give 2"},
+    "12195": {"name": "Duke Sucellus", "anims": {"death": 10181}, "deathTicks": 4, "$comment": "Desert Treasure II's awake Duke: the boss's death animation (10181, the tick after the lethal hit) and the kill count and odd key 4 ticks after it (rsprox 1703 ticks 11231 and 11235); the cache gives this form no death animation"},
+    "12192": {"name": "Duke Sucellus", "deathTicks": 4, "$comment": "Duke Sucellus's dead form, which he takes on the tick of his death animation (73 of 73 captured kills, e.g. rsprox 1751 tick 4175), so the death task reads its delay from this form: the kill count, fight duration, drop and music 4 ticks after the animation, as 12191"},
+    "12196": {"name": "Duke Sucellus", "deathTicks": 4, "$comment": "Desert Treasure II's dead Duke, taken on the tick of his death animation (rsprox 1703 tick 11231), so the death task reads its delay from this form: the kill count and odd key 4 ticks after it (11235), as 12195"}
   },
   "refs": {
     "$comment": "Additional NPC combat sequences inferred from cache-backed reference sequence names.",

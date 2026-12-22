@@ -52,7 +52,7 @@ before(async () => {
     onItemAction: (name, actions) => { if (name === DATA.horn) itemActions = actions; },
     onItemOnItem() {}, onCustomEvent() {}, onPlayerLogout() {}, onPlayerLogin() {}, onPlayerDealtDamage() {},
     emitCustomEvent: (name, payload) => {
-      if (name === "league:profile") payload.league = 5;
+      if (name === "league:profile") payload.league = payload.player.league ?? 5;
       if (name === "magic:can-resurrect-thrall") payload.refusal = refusals.thrall;
       if (name === "league:can-summon-guardian") require("../plugins/bosses/vorkath/Area.Vorkath").refuseGuardian(payload);
     },
@@ -222,6 +222,24 @@ test("the highest hit is 13, and a miss does nothing", () => {
   const rolls = [0, 0, 0.999999];
   assert.equal(damage(() => rolls.shift()), 13);
   assert.equal(damage(() => 0.999999), 0);
+});
+
+test("Trailblazer Reloaded's guardian attacks every 5 ticks, hitting 6-15", () => {
+  const player = Object.assign(fakePlayer(), { league: 4 });
+  player.setAttribute("league:relics", { 7: 3 }); // Trailblazer Reloaded tier 8, third choice
+  itemActions.Summon({ player });
+  const guardian = Guardian.guardians.get(player);
+  player.target = fakeNpc(1);
+  step(player);
+  step(player, 4);
+  assert.equal(shots.length, 1, "not on the 5th tick");
+  step(player);
+  assert.equal(shots.length, 2);
+  defence = { melee: 10, ranged: 100, magic: 100 };
+  const damage = (rolls) => { const target = fakeNpc(1); Guardian.attack(player, guardian, target, () => rolls.shift() ?? 0); return target.hits[0].getDamage(); };
+  guardian.style = "melee";
+  assert.equal(damage([0, 0, 0]), 6);
+  assert.equal(damage([0, 0, 0.999999]), 15);
 });
 
 test("in multi-combat, ranged and magic also hit the attackable NPCs within a tile; melee and a toggled-off area do not", () => {

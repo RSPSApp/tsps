@@ -1,6 +1,8 @@
 {
   "$comment": "Authored Duke encounter configuration. IDs/actions and map placements verified in cache revision 241; current normal mechanics from OSRS Wiki Duke Sucellus/Strategies and resource pages. Normal-world recording 1703 establishes visual packet details; quest-specific damage and preparation amounts are not substituted for current repeatable normal mode. Postquest normal-variant recordings 91/1751/1827 (rev227) and 3285 (rev234, after the June 2025 update) supply the poison splats, gaze timing, extremity loc changes, sounds, music and messages below.",
   "quest": "desert_treasure_ii",
+  "npcViewDistance": 32,
+  "npcViewDistanceAbout": "How far the player sees NPCs in the asylum (the world's is 15). Live lists Duke from the tick of arrival, 20 tiles from the entrance to his south-west tile, and sends his actors with the large NPC update (6 of 6 captured entries: 91, 555, 1703, 1751, 1827, 3285).",
   "music": {
     "asylum": 763,
     "kill": 759
@@ -68,6 +70,8 @@
   "awakened": {"$comment": "Wiki Duke Sucellus and /Strategies 'Awakened mode': hitpoints, stats, the 370 meter, the 440 enrage and the max hits. Ours: chip and protected hits scaled from normal's ratios; vent damage 'about 26 or 27'; how long the drip lasts. rsprox 1000277: the orb crosses y 6451 from x 3034 to 3044 every 12 ticks; pools are olm_acid_pool (30032) and last 9 ticks.", "hitpoints": 1697, "stats": [435, 500, 316, 0, 465], "meter": 370, "enrageHp": 440, "chip": 16, "protectedChip": 7, "slam": 81, "protectedSlam": 61, "magic": 71, "protectedMagic": 36, "gaze": 121, "gas": 27, "orbNpc": 11708, "orbHit": 27, "orbDrain": 8, "orbEveryTicks": 12, "orbRow": 6451, "orbColumns": [3034, 3044], "poolLoc": 30032, "poisonSeverity": 10, "bileTicks": 15, "poolTicks": 9},
   "normal": {
     "hitpoints": 485,
+    "slayerXp": 305,
+    "slayerXpAbout": "His own Slayer experience on a task, not his hitpoints or those of the dead form he dies as (Wiki Duke Sucellus infobox: post-quest 305). Awakened kills do not count for a task (Wiki), so the Awakened 1,697 is never paid.",
     "stats": [
       300,
       345,
@@ -340,7 +344,7 @@
       2440
     ],
     "freeze": 1575,
-    "iceFreeze": 369,
+    "eyeFreeze": 369,
     "meleeBody": 2439,
     "iceWarning": 1447,
     "iceImpact": 538,
@@ -397,7 +401,7 @@
     },
     "freezeSlot": 4,
     "freezeHeight": 124,
-    "iceFreezeSlot": 2,
+    "eyeFreezeSlot": 2,
     "eyeConeX": {
       "west": 3028,
       "east": 3046
@@ -416,9 +420,14 @@
     "gasVisualStart": 6,
     "gasVisualDuration": 5,
     "gasDespawn": 4,
+    "roomPlaced": 2,
+    "prepClockStart": 2,
+    "respawnEyeClockStart": 0,
+    "respawnHazardClockStart": 5,
     "prepCycle": 6,
     "eyeCycle": 15,
     "eyeStagger": 2,
+    "eyeCatch": 4,
     "eyeReset": 5,
     "eyeWarning": 2,
     "iceWarning": 4,
@@ -427,6 +436,7 @@
     "combatGasMinTicks": 12,
     "combatGasMaxTicks": 14,
     "gazeFreeze": 5,
+    "deathAnimation": 1,
     "eyeDeadSwap": 2
   },
   "killCountVarp": 3967,
@@ -456,8 +466,8 @@
     },
     "gasSpit": 5002,
     "saltMined": 3600,
-    "eyeFreeze": 2727,
-    "iceFreeze": [
+    "iceFreeze": 2727,
+    "eyeFreeze": [
       7200,
       171
     ],
@@ -465,6 +475,12 @@
       "id": 2707,
       "radius": 10
     },
+    "hit": {
+      "id": 7181,
+      "radius": 9,
+      "tile": [3039, 6455, 0]
+    },
+    "roar": 7249,
     "ventSpawn": {
       "id": 2041,
       "radius": 3

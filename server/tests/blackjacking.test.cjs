@@ -87,6 +87,7 @@ test('cache bandit transforms keep Lure and Knock-Out after The Feud and use the
   let stage = 28;
   const player = { getAttribute: (key) => key === 'quest.the_feud.stage' ? stage : 0,
     getPacketSender: () => ({ sendVarbit: (id, value) => values.set(id, value) }),
+    setAttribute() {}, getInventory: () => ({ getAmount: () => 0 }),
   };
   login({ player });
   const vars = { getVarbit: (id) => values.get(id) ?? 0, getVarp: () => 0 };

@@ -142,8 +142,9 @@ class QuestHelperRuntime {
    // Values already discovered for this route, refreshed from the server on every call: the chain
    // is walked once, not once per tool call.
    state.requested??=new Set();
-   if(state.requested.size&&this.fillRequests){
-    const seeded=this.fillRequests(player,[...state.requested].map(id=>({kind:'varbit',id})),snapshot);
+   state.requestedObjects??=new Set();
+   if((state.requested.size||state.requestedObjects.size)&&this.fillRequests){
+    const seeded=this.fillRequests(player,[...[...state.requested].map(id=>({kind:'varbit',id})),...[...state.requestedObjects].map(id=>({kind:'objectDefinitions',id}))],snapshot);
     if(seeded)snapshot=seeded.snapshot;
    }
    for(;;){
@@ -168,8 +169,10 @@ class QuestHelperRuntime {
     const signature=JSON.stringify(requests);
     const filled=requests.length&&this.fillRequests&&rounds<MAX_REQUEST_ROUNDS?this.fillRequests(player,requests,snapshot):null;
     // No new value to learn and the same ask again: the chain is stuck, report it rather than spin.
-    if(!filled||(signature===lastRequests&&!filled.ids.some(id=>!state.requested.has(id)))){unresolved=requests;break;}
+    const learned=filled&&(filled.ids.some(id=>!state.requested.has(id))||(filled.objectIds??[]).some(id=>!state.requestedObjects.has(id)));
+    if(!filled||(signature===lastRequests&&!learned)){unresolved=requests;break;}
     for(const id of filled.ids)state.requested.add(id);
+    for(const id of filled.objectIds??[])state.requestedObjects.add(id);
     snapshot=filled.snapshot;unresolved=filled.unsupported;rounds+=1;lastRequests=signature;
    }
    if(this.agents.get(player)!==state)throw new Error('Quest Helper session was closed while evaluating');

@@ -11,7 +11,7 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
  *   Items Perdu can't lock break as below level 20.
  * - The killer gets the repair cost in coins, or 500,000 for a mangled item.
  *
- * Protected items never break. Before one breaks, `broken-items:pvp-death` { player, killer, item, location, shouldDropItems }
+ * Protected items never break. Before one breaks, `broken-items:pvp-death` { player, killer, item, location, area, shouldDropItems }
  * is emitted with the item still in its original form.
  */
 const Common = require("./Common.BrokenItems");
@@ -29,10 +29,9 @@ function wildernessLevel(player) {
 
 function dropCoins(event, amount) {
   if (amount <= 0 || !event.location) return;
-  const { Item, ItemIdentifiers, ItemOnGroundManager } = Common.getCore();
+  const { Item, ItemIdentifiers } = Common.getCore();
   if (!PlayerDeathTask.allowsLoot(event.player, event.killer, ItemIdentifiers.COINS)) return;
-  const owner = PlayerDeathTask.lootOwner(event.player, event.killer);
-  ItemOnGroundManager.registerLocation(owner, new Item(ItemIdentifiers.COINS, amount), event.location);
+  PlayerDeathTask.dropLoot(event, new Item(ItemIdentifiers.COINS, amount));
 }
 
 /** { entry, form } for an item a PvP death breaks (or loses, or mangles), or null. */
@@ -53,7 +52,7 @@ function breakOnPvpDeath(event) {
   if (!found) return;
   const { entry, form } = found;
   // Before the item changes: content that keeps state with it (Dizana's max cape's stored ammo) sees what it was.
-  Common.getApi().emitCustomEvent("broken-items:pvp-death", { player, killer, item, location: event.location, shouldDropItems: event.shouldDropItems });
+  Common.getApi().emitCustomEvent("broken-items:pvp-death", { player, killer, item, location: event.location, area: event.area, shouldDropItems: event.shouldDropItems });
   const deep = entry.lockable && wildernessLevel(player) > DEEP_WILDERNESS_LEVEL;
   if (deep && form.kind === "locked" && form.mangledId != null) {
     item.setId(form.mangledId);

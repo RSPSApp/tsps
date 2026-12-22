@@ -30,6 +30,8 @@ const TRAPS = Object.freeze({
   spears: { share: 0.075, animation: 459, sound: 1383 },
   rock: { share: 0.2, animation: 462, sound: 2477, reset: { animation: 463, ticks: 2 } },
 });
+/** In monkey form, as before: no public recording read has a hit in that form here. */
+const MONKEY_FORM_HURT = Object.freeze({ sound: 521, delay: 20 });
 const SPIKE_POISON = 4; // Ours: the recorded account was immune, so its strength is not known.
 
 module.exports = function createTunnel(api, common) {
@@ -55,7 +57,9 @@ module.exports = function createTunnel(api, common) {
     const damage = Math.ceil(player.getHitpoints() * share);
     if (damage < 1) return;
     const hit = new HitDamage(damage, HitMask.RED).onApplied((taken) => {
-      if (taken > 0) PlayerHitSounds.playOwnHurtSound(player);
+      if (!(taken > 0)) return;
+      if (player.getNpcTransformationId() >= 0) common.sound(player, MONKEY_FORM_HURT.sound, MONKEY_FORM_HURT.delay);
+      else PlayerHitSounds.playOwnHurtSound(player);
     });
     player.getCombat().getHitQueue().addPendingDamage([hit]);
   }

@@ -91,7 +91,6 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     CountdownTask,
     DialogueChainBuilder,
     Equipment,
-    Graphic,
     HitDamage,
     HitMask,
     Item,
@@ -342,15 +341,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const NO_ANIMATION = 856;
   const FURNACE_ANIMATION = 899;
   const FURNACE_SOUND = 2725;
-  /**
-   * Zooknock's two castings, for the amulet and for a greegree: the chatbox closes for four ticks, then the light on
-   * him, the sound and the item box come together (rsprox.com 317dacf489ae4a2db13f59e894d3a491 ticks 3186-3190 and
-   * 6557-6561, c083e0bca0444119b7e065a14d8b64d3 ticks 3393-3397 and 7129-7133).
-   */
-  const SPELL = Object.freeze({ sound: 190, graphic: 160, height: 80, ticks: 4 });
   const AMULET_SPELL_LINE_END = "Now give me a moment.";
   const OOKS_SOUND = 1679;
-  /** The dentures' and the mould's crates (ticks 2130 and 2182); neither recording takes the spare controls. */
+  /**
+   * The dentures' and the mould's crates (rsprox.com 317dacf489ae4a2db13f59e894d3a491 ticks 2130 and 2182, the mould's
+   * also c083e0bca0444119b7e065a14d8b64d3 tick 2294); neither recording takes the spare controls.
+   */
   const CRATE_SOUND = 2582;
   const ARROW_ITEM = ItemIdentifiers.IRON_ARROW_P_; // 885
   const COINS_PILE_ITEM = 1004; // the reward box's heap of coins
@@ -517,16 +513,16 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const starting = new WeakSet();
 
   let quest;
-  const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
-    stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
-    remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
-    chapterThree, spell: { ticks: SPELL.ticks, cast: castSpell },
-  });
-
   const DIRECTORY = "../monkeymadnessi";
   const progress = require(`${DIRECTORY}/Progress.MonkeyMadnessI`)(api, gnomeOf);
   const scenes = require(`${DIRECTORY}/Scenes.MonkeyMadnessI`)(api, { hangar: PUZZLE_LANDING });
   const common = require(`${DIRECTORY}/Common.MonkeyMadnessI`)(api, { stageOf, atollStage: STAGE_ATOLL, questComplete });
+  const spell = require(`${DIRECTORY}/Spell.MonkeyMadnessI`)(api, common);
+  const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
+    stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
+    remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
+    chapterThree, spell,
+  });
   const jail = require(`${DIRECTORY}/Jail.MonkeyMadnessI`)(api, common, { scenes: scenes.Scenes, woken });
   const guards = require(`${DIRECTORY}/Guards.MonkeyMadnessI`)(api, common, jail);
   const village = require(`${DIRECTORY}/Village.MonkeyMadnessI`)(api, common, {
@@ -1244,17 +1240,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         event.box = { items: [GOLD_BAR_ITEM] };
         return;
       case "URF9yW": // Zooknock returns the enchanted bar and the mould
-        if (!allGiven(player)) {
-          event.handled = true;
-          return;
-        }
-        player.setAttribute(MOULD_GIVEN_ATTRIBUTE, false);
-        player.setAttribute(DENTURES_GIVEN_ATTRIBUTE, false);
-        player.setAttribute(BAR_GIVEN_ATTRIBUTE, false);
-        giveReward(player, ENCHANTED_BAR_ITEM, 1);
-        giveReward(player, MAMULET_MOULD_ITEM, 1);
-        castSpell(player, event.npc);
-        event.box = { items: [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM] };
+        if (spell.justGiven(player)) event.box = { items: spell.justGiven(player) };
+        else event.handled = true;
         return;
       case "RO3XS3": // "Uncle!"
         event.handled = true;
@@ -1383,11 +1370,6 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (itemId !== SPARE_CONTROLS_ITEM) common.sound(player, CRATE_SOUND);
   }
 
-  function castSpell(player, zooknock) {
-    common.sound(player, SPELL.sound);
-    zooknock?.performGraphic(Graphic.delayed(SPELL.graphic, 0, SPELL.height));
-  }
-
   function handOver(player, itemId, givenAttribute) {
     if (flag(player, givenAttribute) || !hasItem(player, itemId)) return;
     player.getInventory().deleteNumber(itemId, 1);
@@ -1396,6 +1378,28 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function allGiven(player) {
     return flag(player, MOULD_GIVEN_ATTRIBUTE) && flag(player, DENTURES_GIVEN_ATTRIBUTE) && flag(player, BAR_GIVEN_ATTRIBUTE);
+  }
+
+  /** What the amulet's spell gives for the three parts. A player who logs out without the room gets it another time. */
+  function giveEnchantedBar(player, leaving) {
+    const items = [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM];
+    if (!allGiven(player) || (leaving && player.getInventory().getFreeSlots() < items.length)) return null;
+    for (const { given } of AMULET_PARTS.values()) player.setAttribute(given, false);
+    for (const id of items) giveReward(player, id, 1);
+    return items;
+  }
+
+  /**
+   * Ours: a player who left before the amulet's spell, with all three parts handed over, gets it at the next talk or
+   * the next part used on Zooknock.
+   */
+  function resumeAmuletSpell(event) {
+    const { player, npcId } = event;
+    if (event.handled || !allGiven(player) || !exchanges.owns(event)) return false;
+    event.handled = true;
+    startTranscript(api, player, npcId, PAGE, AMULET_PARTS.get(GOLD_BAR_ITEM).variant,
+      (steps) => steps.filter(({ type }) => type === "condition"), event.npc ?? event.target);
+    return true;
   }
 
   /** Players the drop hurt: their landing has no catlike words. */
@@ -1591,7 +1595,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (effect) progress.afterLine(event, () => effect.run(player));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
-    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) event.pauseTicks = SPELL.ticks;
+    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) {
+      event.pauseTicks = spell.ticks;
+      progress.afterLine(event, () => spell.begin(player, event.npc, giveEnchantedBar));
+    }
   }
 
   /** The cage comes after the Minder's last word, and the way out before the player's thanks. */
@@ -1633,7 +1640,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (exchanges.item(event)) return;
     if (!flag(player, GARKOR_ASKED_ATTRIBUTE)) return;
     const part = AMULET_PARTS.get(itemId);
-    if (!part) return;
+    if (!part || resumeAmuletSpell(event)) return;
     event.handled = true;
     // In any order (#6614): the last of the three is followed by the spell, whichever it is.
     const others = [...AMULET_PARTS.values()].filter(({ given }) => given !== part.given && !flag(player, given));
@@ -2020,7 +2027,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       return true;
     }
     if (option !== "Talk-to") return false;
-    if (exchanges.talk(event)) return true;
+    if (exchanges.talk(event) || resumeAmuletSpell(event)) return true;
     if (village.talk(event)) return true;
     if (ELDER_GUARD_IDS.has(npcId) && mayEnterThroneRoom(player)) {
       event.handled = true;

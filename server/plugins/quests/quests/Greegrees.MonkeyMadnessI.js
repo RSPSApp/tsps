@@ -3,9 +3,7 @@
  * (capture local 1003132); the spell spends the credits and hands back the greegree. Initial scene progress
  * survives interruption/login. Each new repeat exchange needs a confirmed request;
  * reopening an unfinished offer resumes that same request without a second charge.
- * After "Bear with me human" the chatbox closes for four ticks, then the light on Zooknock, the sound and
- * the greegree's box come together, first greegree and later ones alike (rsprox.com
- * 317dacf489ae4a2db13f59e894d3a491 ticks 6557-6561, c083e0bca0444119b7e065a14d8b64d3 ticks 7129-7133).
+ * "Bear with me human" starts Zooknock's casting (Spell.MonkeyMadnessI), for the first greegree and later ones alike.
  * Generated transcripts remain read-only.
  */
 module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
@@ -145,7 +143,14 @@ module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
   }
   function line(event) {
     if (!owns(event)) return;
-    if (event.text.startsWith(SPELL_LINE_START)) event.pauseTicks = spell.ticks;
+    if (event.text.startsWith(SPELL_LINE_START)) {
+      event.pauseTicks = spell.ticks;
+      const earlier = event.after;
+      event.after = () => {
+        earlier?.();
+        spell.begin(event.player, event.npc, giveGreegree);
+      };
+    }
     if (stageOf(event.player) < CHAPTERS_STAGE) return;
     if (event.text === "Very well. Bring me the required materials again and I will prepare for you another one.") {
       event.after = () => { if (owns(event)) save(event.player, { ...(credits(state(event.player)) ?? {}), initial: false }); };
@@ -156,6 +161,8 @@ module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
     if (!["RiFs2s", "uDWMj-", "-wRWky", "hOYpYN"].includes(stepId) || !owns(event)) return false;
     event.handled = true;
     const offer = state(player);
+    const items = stepId === "-wRWky" ? spell.justGiven(player) : null;
+    if (items) { event.box = { items }; return true; }
     if (!offer) { event.end = true; return true; }
     if (stepId === "RiFs2s" || stepId === "uDWMj-") {
       // Each item leaves the pack as it is handed over, with its box (capture local 1003132, ticks 6525 and 6541):
@@ -175,28 +182,30 @@ module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
       chapterThree(event, () => save(player, null));
       return true;
     }
-    event.box = { items: [products.get(offer.remains)] };
-    if (offer.committed) return true; // replay the initial scene without charging/granting twice
-    if (!ready(player, offer)) {
-      player.sendMessage("You need the offered monkey remains and a monkey talisman in your inventory.");
-      event.end = true;
+    if (offer.committed) { // replay the initial scene without charging/granting twice
+      event.box = { items: [products.get(offer.remains)] };
       return true;
     }
+    player.sendMessage(ready(player, offer) ? "You need a free inventory slot for the greegree."
+      : "You need the offered monkey remains and a monkey talisman in your inventory.");
+    event.end = true;
+    return true;
+  }
+  /** What the spell gives for an offer whose two items are there, or null. */
+  function giveGreegree(player) {
+    const offer = state(player);
+    if (offer?.committed || !ready(player, offer)) return null;
     const inv = player.getInventory();
     const slotsFreed = Number(!offer.talismanCredit) + Number(!offer.remainsCredit);
-    if (inv.getFreeSlots() + slotsFreed < 1) {
-      player.sendMessage("You need a free inventory slot for the greegree.");
-      event.end = true;
-      return true;
-    }
+    if (inv.getFreeSlots() + slotsFreed < 1) return null;
     // Synchronous, checked transaction: both inputs are present (or previously
     // consumed legacy credits), and their removal guarantees room for one output.
     if (!offer.talismanCredit) inv.deleteNumber(I.MONKEY_TALISMAN, 1);
     if (!offer.remainsCredit) inv.deleteNumber(offer.remains, 1);
-    inv.adds(products.get(offer.remains), 1);
-    spell.cast(player, event.npc);
+    const greegree = products.get(offer.remains);
+    inv.adds(greegree, 1);
     save(player, offer.initial ? { ...offer, committed: true } : null);
-    return true;
+    return [greegree];
   }
   return { owns, talk, item, choice, line, action };
 };

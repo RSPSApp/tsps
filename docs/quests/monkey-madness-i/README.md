@@ -30,11 +30,18 @@ c083e0bca0444119b7e065a14d8b64d3 (B). A starts on the same tick as local 1003132
 recording the quest was aligned with; B is independent. What changed:
 
 - Zooknock falls silent for four ticks before each spell, then the light on him (spotanim 160), the sound and the
-  item box come together (A 3186-3190 and 6557-6561, B 3393-3397, 6948-6952, 7129-7133 and 7201-7205).
+  item box come together (A 3186-3190 and 6557-6561, B 3393-3397, 6948-6952, 7129-7133 and 7201-7205). Clicks on him
+  inside the pause do nothing in both recordings (Talk-to at A 6558 and B 6949, a talisman used on him at B 7132 and
+  7204), so the player is held for it. No public recording has a walk or a teleport there: that they are dropped too is
+  ours. The items don't depend on the talk: they also come when something else takes the chatbox, and at once at a
+  logout. A player who left with all three amulet parts handed over but before the spell gets it at the next talk (ours).
 - The tunnel's hits play the player's own hurt voice, 518 to 521, not always 521 (A 2600-2838, B 2841-2943).
-- The mould crate sounds as the dentures' does (A 2130 and 2182).
-- Every banana tree in Marim empties. The one at 2742,2797 gave bananas without end (B 5139-5154).
-- The Jungle Demon's waves fly 46 + 20 client ticks a tile: 186 at seven tiles (A), 206 at eight (B 9260-9332).
+  In monkey form it is still always 521, as before: neither recording has a tunnel hit in that form.
+- The mould crate sounds as the dentures' does (dentures A 2130, mould A 2182 and B 2294).
+- All five banana trees in Marim empty. Three gave bananas without end: 2742,2797 (B 5139-5154), and 2741,2795 and
+  2744,2792, which follow it and the Wiki (Banana tree: five bananas); no public recording read picks from those two.
+- The Jungle Demon's waves fly 206 client ticks from eight tiles away (B, all 40 casts, 9260-9494) and 186 from seven
+  (A, all 56 casts, 8782-9112), both landing after six ticks. Every other distance keeps 186: none is recorded.
 - The completion scroll shows the monkey and live's five reward lines (A 9350, B 9760).
 
 "You pick a banana." is a game message without a sound on these trees (B 4861-4877); on Karamja's it is spam.

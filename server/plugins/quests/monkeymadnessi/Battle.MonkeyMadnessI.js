@@ -54,12 +54,12 @@ const DEMON_REACH = 2;
 const DEMON_RANGE = 10;
 const CLAW = 64;
 /**
- * The flight grows with the distance, 46 + 20 client ticks a tile: 186 at seven tiles, all 36 casts of local 1003132,
- * and 206 at eight (rsprox.com c083e0bca0444119b7e065a14d8b64d3 ticks 9260-9332). Both landed six ticks on, as the
- * flight ends; other distances follow the same line, which is ours.
+ * `end`: every cast of rsprox.com 317dacf489ae4a2db13f59e894d3a491 (56, ticks 8782-9112), from seven tiles away.
+ * `far`: every cast of c083e0bca0444119b7e065a14d8b64d3 (40, ticks 9260-9494), from eight tiles away. In both
+ * the hit lands after six ticks. No public recording has another distance: those keep `end`, which is ours.
  */
-const CAST = Object.freeze({ animation: 69, height: 92, start: 51, flight: 46, perTile: 20, from: 87, to: 31, impactHeight: 124 });
-const CLIENT_TICKS = 30;
+const CAST = Object.freeze({ animation: 69, height: 92, start: 51, end: 186, far: Object.freeze({ tiles: 8, end: 206 }),
+  from: 87, to: 31, impactHeight: 124, ticks: 6 });
 const SPLASH = 85;
 const WAVES = Object.freeze([
   { cast: 158, shot: 159, impact: 160, hit: 2374, miss: 2375 }, // wind
@@ -278,7 +278,7 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     return gap(target, npc).reach;
   }
 
-  const castEnd = (npc, target) => CAST.flight + CAST.perTile * Math.max(1, separation(npc, target));
+  const castEnd = (npc, target) => separation(npc, target) === CAST.far.tiles ? CAST.far.end : CAST.end;
 
   class JungleDemonCombat extends CombatMethod {
     constructor(npc) {
@@ -311,7 +311,7 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     hits(npc, target) {
       if (this.style === CombatType.MELEE) return [new PendingHit(npc, target, this, { delay: 1, ordinary: true })];
       const end = castEnd(npc, target);
-      const hit = new PendingHit(npc, target, this, { delay: Math.floor(end / CLIENT_TICKS), ordinary: true });
+      const hit = new PendingHit(npc, target, this, { delay: CAST.ticks, ordinary: true });
       target.performGraphic(Graphic.delayed(hit.isAccurate() ? this.wave.impact : SPLASH, end, CAST.impactHeight));
       if (target.isPlayer?.()) common.sound(target, hit.isAccurate() ? this.wave.hit : this.wave.miss, end);
       return [hit];

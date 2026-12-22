@@ -32,7 +32,7 @@ function harness(names = ['MonkeyMadnessI']) {
   const firstQuest = runtime.getRegisteredQuests().length;
   const hooks = {}, events = {}, npcs = [], zones = [];
   const api = new Proxy({
-    core: { ...core, World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs } },
+    core: { ...core, World: { ...core.World, getProcessCycle: () => cycle, getNpcsNear: () => npcs, getNpcs: () => npcs } },
     onZoneEnter(zone, fn) { zones.push({ zone, fn }); },
     getItemOnGroundManager: () => ({ registerLocation: noop }),
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
@@ -172,9 +172,9 @@ function player() {
     getVarbit: id => varbits.get(id) ?? 0,
     getVarp: () => 0, sendInterfaceRemoval: noop, getChatboxGroupId: () => -1,
   }, { get: (t, key) => t[key] ?? (() => packet) });
-  let manager, blocked = false, area = null;
+  let manager, blocked = false, holds = 0, area = null;
   const movement = {
-    reset: () => movement, setBlockMovement: value => { blocked = !!value; return movement; },
+    reset: () => movement, setBlockMovement: value => { blocked = !!value; holds++; return movement; }, getBlockMovementGeneration: () => holds,
     isMovementBlocked: () => blocked, walkStep: noop, addStep: noop,
     // A held walk (gates, doors) takes its step at once: there is no movement phase here.
     stepWhileHeld(dx, dy) { location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ()); },
@@ -247,9 +247,14 @@ function transcriptLine(text) {
   return JSON.stringify(pages['Monkey Madness I']).includes(JSON.stringify(text));
 }
 
+/** The game clock, which only `ticks` moves. */
+let cycle = 0;
 /** Runs the game's scheduled tasks (fades, trips, cutscene steps) for this many ticks. */
 function ticks(count) {
-  for (let i = 0; i < count; i++) core.TaskManager.process();
+  for (let i = 0; i < count; i++) {
+    cycle++;
+    core.TaskManager.process();
+  }
 }
 
 /**
@@ -564,6 +569,9 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   h.itemOnNpc(p, N.ZOOKNOCK_3, I.MONKEY_TALISMAN);
   h.action(p, N.ZOOKNOCK_3, 'RiFs2s');
   h.itemOnNpc(p, N.ZOOKNOCK_3, I.MONKEY_BONES);
+  said(h, p, N.ZOOKNOCK_3, transcriptLineStarting('Bear with me human'));
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 0, 'Zooknock casts for four ticks first');
+  ticks(4);
   h.action(p, N.ZOOKNOCK_3, '-wRWky');
   assert.equal(p.inventory.getAmount(I.MONKEY_TALISMAN), 0);
   assert.equal(p.inventory.getAmount(I.MONKEY_BONES), 0);

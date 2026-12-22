@@ -7,17 +7,17 @@ const h = require("./quest-capture-harness.cjs");
 
 const KEYS_STAGE = 34, EQUIPMENT_TAB = 387, BODY_WIDGET = 19, GOBLIN_FORM_BIT = 1 << 6, GOBLIN_FORM_VARBIT = 13612;
 const LUMBRIDGE = [3222, 3218, 0], HALL = [3744, 4320, 0];
-// Mail, enclave, the tile inside past the guard and the tile outside.
+// Mail, enclave, the tile inside past the guard, the tile outside and the guard.
 const ENCLAVES = [
-  ["WHITE_GOBLIN_MAIL", "Saragorgak", [3731, 4320], [3733, 4320]],
-  ["YELLOW_GOBLIN_MAIL", "Yurkolgokh", [3734, 4330], [3736, 4328]],
-  ["BLACK_GOBLIN_MAIL", "Huzamogaarb", [3754, 4330], [3752, 4328]],
-  ["BLUE_GOBLIN_MAIL", "Ekeleshuun", [3757, 4320], [3755, 4320]],
-  ["ORANGE_GOBLIN_MAIL", "Narogoshuun", [3754, 4310], [3752, 4312]],
-  ["PURPLE_GOBLIN_MAIL", "Horogothgar", [3734, 4310], [3736, 4312]],
+  ["WHITE_GOBLIN_MAIL", "Saragorgak", [3731, 4320], [3733, 4320], 11319],
+  ["YELLOW_GOBLIN_MAIL", "Yurkolgokh", [3734, 4330], [3736, 4328], 11321],
+  ["BLACK_GOBLIN_MAIL", "Huzamogaarb", [3754, 4330], [3752, 4328], 11318],
+  ["BLUE_GOBLIN_MAIL", "Ekeleshuun", [3757, 4320], [3755, 4320], 11316],
+  ["ORANGE_GOBLIN_MAIL", "Narogoshuun", [3754, 4310], [3752, 4312], 11317],
+  ["PURPLE_GOBLIN_MAIL", "Horogothgar", [3734, 4310], [3736, 4312], 11320],
 ];
 const YELLOW = ENCLAVES[1], RECORDED_TILE = [3726, 4332, 0];
-const YELLOW_GUARD = 11321, PASS = 1;
+const PASS = 1;
 const thrownOut = (tribe) => `You are thrown out of the ${tribe} enclave.`;
 let core;
 
@@ -126,8 +126,8 @@ test("a logout at any point of the throw-out saves the player outside", async (t
   assert.deepEqual(where(dressed), RECORDED_TILE.slice(0, 2), "in the mail they stay");
 });
 
-const pass = (f) => {
-  const guard = [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === YELLOW_GUARD);
+const pass = (f, enclave = YELLOW) => {
+  const guard = [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === enclave[4]);
   return f.connection.dispatch([{ type: "npc_option", index: guard.getIndex(), clickType: PASS }]);
 };
 
@@ -160,4 +160,51 @@ test("a walk click that stops the player in the guard's gap leaves them inside, 
   await undress(f);
   h.ticks(f, 5);
   assert.deepEqual([where(f), boxes(f)], [YELLOW[3], 2]);
+});
+
+test("the mail off on the tick of the click on Pass: each enclave throws the player out as they step in", async (t) => {
+  const results = [], expected = [];
+  for (const enclave of ENCLAVES) {
+    const [mail, tribe, inside, outside] = enclave;
+    const f = wearer(t, mail, outside);
+    await pass(f, enclave);
+    await undress(f);
+    let entered = false;
+    for (let i = 0; i < 10; i++) {
+      h.tick(f);
+      entered ||= where(f).join() === inside.join();
+    }
+    results.push([mail, entered, where(f), boxes(f), h.shown(f)?.text]);
+    expected.push([mail, true, outside, 2, thrownOut(tribe)]);
+  }
+  assert.deepEqual(results, expected);
+});
+
+test("the mail off in the guard's gap: thrown out on stepping in, also after stopping there", async (t) => {
+  // These three gaps are hall tiles, outside the enclave's own floor.
+  const orangeGap = [3753, 4311];
+  for (const [enclave, gap] of [[ENCLAVES[0], [3732, 4320]], [ENCLAVES[3], [3756, 4320]], [ENCLAVES[4], orangeGap]]) {
+    const [mail, tribe, , outside] = enclave;
+    const f = wearer(t, mail, outside);
+    f.player.setRunning(false);
+    await pass(f, enclave);
+    h.tick(f);
+    assert.deepEqual(where(f), gap, mail);
+    await undress(f);
+    h.ticks(f, 10);
+    assert.deepEqual([where(f), boxes(f), h.shown(f)?.text], [outside, 2, thrownOut(tribe)], mail);
+  }
+  const orange = ENCLAVES[4];
+  const f = wearer(t, orange[0], orange[3]);
+  f.player.setRunning(false);
+  await pass(f, orange);
+  h.tick(f);
+  await walk(f, orangeGap);
+  h.ticks(f, 3);
+  await undress(f);
+  h.ticks(f, 5);
+  assert.deepEqual([where(f), boxes(f)], [orangeGap, 0], "stopped in the gap");
+  await walk(f, orange[2]);
+  h.ticks(f, 10);
+  assert.deepEqual([where(f), boxes(f)], [orange[3], 2]);
 });

@@ -2522,6 +2522,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onZoneEnter(MINE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(CITY_ZONE, handleQuestZoneEnter);
   api.onCustomEvent("equipment:changed", checkEnclaveMail);
+  for (const zone of TRIBE_ENCLAVE_ZONES) api.onZoneEnter(zone, checkEnclaveMail);
   api.onZoneEnter(TEMPLE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(MAGE_ZONE, handleQuestZoneEnter);

@@ -299,7 +299,7 @@
     "defeat-a-cockatrice-in-the-fremennik-province": {"kind":"kill","npcs":["Cockatrice"],"count":1,"area":8},
     "defeat-a-pyrefiend-in-the-fremennik-province": {"kind":"kill","npcs":["Pyrefiend"],"count":1,"area":8},
     "defeat-a-rock-crab-in-the-fremennik-province": {"kind":"kill","npcs":["Rock Crab"],"count":1,"area":8},
-    "defeat-a-troll-in-the-fremennik-province": {"kind":"kill","npcs":["Troll","Ice troll","Mountain troll"],"count":1,"area":8},
+    "defeat-a-troll-in-the-fremennik-province": {"kind":"kill","npcs":["Troll","Ice troll","Mountain troll","Ice troll male","Ice troll female","Ice troll runt","Ice troll grunt"],"count":1,"area":8},
     "defeat-a-greater-demon-on-karamja": {"kind":"kill","npcs":["Greater demon"],"count":1,"area":2},
     "defeat-a-tortoise-with-riders-in-kandarin": {"kind":"kill","npcs":[6076],"count":1,"area":4},
     "defeat-a-troll-in-asgarnia": {"kind":"kill","npcs":["Troll","Mountain troll"],"count":1,"area":3},

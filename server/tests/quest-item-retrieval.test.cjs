@@ -103,7 +103,7 @@ const FIGHTS = [
     line.after();
   }],
   ["the dwarven camp's siege", PASS, [2445, 6092, 0], siege],
-  ["Essyllt", PASS, [2445, 6092, 0], (p) => { p.setAttribute(`${SOTE}camp-defense-complete`, true); siege(p); act(p, "YAPX-R"); }],
+  ["Essyllt", PASS, [2445, 6092, 0], (p) => { p.setAttribute(`${SOTE}camp-defense-complete`, true); siege(p); act(p, "SCHkko"); }],
   ["the Fragment of Seren", PASS, [3284, 5918, 1], (p) => {
     quest("Song of the Elves").setStage(p, 190);
     for (const done of ["camp-defense-complete", "camp-battle"]) p.setAttribute(`${SOTE}${done}`, true); // after Essyllt

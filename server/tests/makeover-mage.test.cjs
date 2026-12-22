@@ -19,6 +19,7 @@ Makeover.register({
   },
   onInterfaceActionButton(uid, handler) { clicks.push([uid, handler]); },
   onNpcInteraction(name, actions) { talks.set(name, actions); },
+  onNpcDialogueCondition() {},
   registerCommand() {},
   getCombatFactory: () => ({ inCombat: () => false }),
 });

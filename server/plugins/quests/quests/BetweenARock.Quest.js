@@ -480,6 +480,9 @@ module.exports = function registerBetweenARockQuest(api) {
   function answerCondition(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      // Finishing up: "If your inventory is not full:" (re-fetched Wiki).
+      case "8KnvdE":
+        return player.getInventory().getFreeSlots() > 0;
       // Rolad's page-progress fork.
       case "n9bwRN":
         return pageCount(player) === 0;
@@ -716,8 +719,8 @@ module.exports = function registerBetweenARockQuest(api) {
         event.box = { items: [BASE_SCHEMATICS_ITEM] };
         return;
       // The furnace's messages come one after another as the cannonball is made (ticks 1767-1775).
-      case "i-Dp7-":
-      case "FuWG5m":
+      case "0LSVny":
+      case "lSY_bZ":
       case "4zrI1F":
       case "O6vmyg":
       case "ZQsP2t":
@@ -943,7 +946,7 @@ module.exports = function registerBetweenARockQuest(api) {
    * "Yes." is picked with human_furnace, one a tick for the next two, and the cannonball eight ticks
    * on, made from the first gold bar in its slot (37.5 Smithing XP, Wiki Cannon ball (Between a Rock...)).
    */
-  const FURNACE_TICKS = { "i-Dp7-": 0, FuWG5m: 0, "4zrI1F": 1, O6vmyg: 2, ZQsP2t: 8 };
+  const FURNACE_TICKS = { "0LSVny": 0, lSY_bZ: 0, "4zrI1F": 1, O6vmyg: 2, ZQsP2t: 8 };
   const FURNACE_ANIMATION = 899;
   const GOLDEN_CANNONBALL_XP = 37.5;
 
@@ -951,7 +954,7 @@ module.exports = function registerBetweenARockQuest(api) {
     const { player, stepId } = event;
     const text = formatPlayerText(String(event.text ?? ""), player);
     event.handled = true;
-    if (stepId === "i-Dp7-") {
+    if (stepId === "0LSVny") {
       player.getMovementQueue().reset();
       player.performAnimation(new api.core.Animation(FURNACE_ANIMATION));
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);

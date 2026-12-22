@@ -186,16 +186,25 @@ function play(player, npcId, spoken, onEnd) {
 }
 
 /**
- * Lines, then `give` with an item box of what was given, then more lines: an NPC handing something
- * over mid-speech (master's torn parts: "Here you go.", the part, then their compliment).
+ * Lines, then an item box of what was given, then more lines: an NPC handing something over mid-speech
+ * (master's torn parts: "Here you go.", the part, then their compliment). `give` runs with the last line
+ * before the box (rsprox 3929 ticks 1974 and 2183, 3931 ticks 138, 3088 and 3175); when it returns false, nothing
+ * was given and the talk ends. A line's `animation` is its chathead's.
  */
 function playHandOver(player, npcId, before, give, itemId, text, after = []) {
   const chain = new core.DialogueChainBuilder();
   let index = 0;
   const say = line => chain.add(line.player != null ? new core.PlayerDialogue(index++, named(line.player, player)) :
-    new core.NpcDialogue(index++, npcId, named(line.npc, player)));
-  before.forEach(say);
-  chain.add(new core.ActionDialogue(index++, { execute: give }));
+    new core.NpcDialogue(index++, npcId, named(line.npc, player), undefined, line.animation));
+  if (before.length > 1) {
+    before.slice(0, -1).forEach(say);
+    // An action entry does not move the chain on by itself.
+    chain.add(new core.ActionDialogue(index++, { execute: () => {
+      if (give() === false) { player.getDialogueManager().reset(); player.getPacketSender().sendInterfaceRemoval(); return; }
+      player.getDialogueManager().advance();
+    } }));
+  } else if (give() === false) return;
+  before.slice(-1).forEach(say);
   chain.add(new core.ItemStatementDialogue(index++, itemId, text));
   after.forEach(say);
   chain.add(new core.EndDialogue(index));

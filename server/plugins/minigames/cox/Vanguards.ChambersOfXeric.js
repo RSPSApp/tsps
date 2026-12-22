@@ -226,6 +226,11 @@ class VanguardRoom extends Raid.Room {
     return this.vanguards.includes(npc) && npc.__coxShell === true;
   }
 
+  /** In its shell too; out of it they land (239/930012 t1071-1072). */
+  blocksRebounds(npc) {
+    return this.immune(npc);
+  }
+
   /** A fatal hit in the shell leaves 1. */
   beforeNpcDeath(npc) {
     if (!this.vanguards.includes(npc) || !npc.__coxShell) return false;

@@ -9,15 +9,16 @@ const h = require("./quest-capture-harness.cjs");
 const MAGE_STAGE = 14, POTION_STAGE = 16, GOBLIN_STAGE = 18, KEYS_STAGE = 34;
 const BUSH = 43158, BUSH_TILE = [2922, 3326], BESIDE_BUSH = [2922, 3325, 0];
 const SELECTION = 739, CONFIRM = 30, INVENTORY = 3214, TYPE_BUTTONS = [12, 15, 18, 21, 24, 27];
-const FORM_VARBIT = 13612, TYPE_VARBIT = 13615, KNOWS_WHITEFISH_BIT = 1 << 14;
+const FORM_VARBIT = 13612, TYPE_VARBIT = 13615, KNOWS_WHITEFISH_BIT = 1 << 14, GOBLIN_FORM_BIT = 1 << 6;
 const PICKING = 2282, MIXING = 363, STEALING = 9291, CASTING = 622, TRANSFORMING = 9286;
 const TAKE_SOUND = 2581, MIX_SOUND = 2608;
 const SPOT = 4080, SPOT_TILE = [2637, 3444, 0], BESIDE_SPOT = [2638, 3444, 0];
 const LUMBRIDGE = [3222, 3218, 0];
-// Each priest and their key.
+// Each priest, their key and the mail their enclave requires.
 const PRIESTS = [
-  [11309, "SARAGORGAK_KEY"], [11313, "YURKOLGOKH_KEY"], [11307, "HUZAMOGAARB_KEY"],
-  [11303, "EKELESHUUN_KEY"], [11305, "NAROGOSHUUN_KEY"], [11311, "HOROGOTHGAR_KEY"],
+  [11309, "SARAGORGAK_KEY", "WHITE_GOBLIN_MAIL"], [11313, "YURKOLGOKH_KEY", "YELLOW_GOBLIN_MAIL"],
+  [11307, "HUZAMOGAARB_KEY", "BLACK_GOBLIN_MAIL"], [11303, "EKELESHUUN_KEY", "BLUE_GOBLIN_MAIL"],
+  [11305, "NAROGOSHUUN_KEY", "ORANGE_GOBLIN_MAIL"], [11311, "HOROGOTHGAR_KEY", "PURPLE_GOBLIN_MAIL"],
 ];
 let core, I;
 
@@ -29,10 +30,13 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, { knowsFish = false, herblore = 48, fishing = 40, ...options }) {
+/** `mail`: the player is a goblin wearing it, as an enclave of the temple requires. */
+function actor(t, { knowsFish = false, mail, herblore = 48, fishing = 40, ...options }) {
   const f = h.actor(t, { done: [], ...options, attributes: {
     "land-of-the-goblins:migration": 3, ...(knowsFish && { "quest.land_of_the_goblins.bits": KNOWS_WHITEFISH_BIT }),
+    ...(mail && { "quest.land_of_the_goblins.bits": GOBLIN_FORM_BIT }),
   } });
+  if (mail) f.player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(mail, 1));
   for (const [skill, level] of [[core.Skill.HERBLORE, herblore], [core.Skill.FISHING, fishing]]) {
     f.player.getSkillManager().setMaxLevels(skill, level);
     f.player.getSkillManager().setCurrentLevel(skill, level, false);
@@ -203,7 +207,8 @@ test("the potion: a closed selection or something put on meanwhile leaves the pl
 });
 
 function thief(t, id, options = {}) {
-  const f = actor(t, { stage: KEYS_STAGE, at: [3744, 4310, 0], ...options });
+  const mail = I[PRIESTS.find(([priestId]) => priestId === id)[2]];
+  const f = actor(t, { stage: KEYS_STAGE, at: [3744, 4310, 0], mail, ...options });
   const priest = [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === id);
   assert.ok(priest, `priest ${id}`);
   priest.getMovementCoordinator?.()?.setRadius?.(0);

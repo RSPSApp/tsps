@@ -114,6 +114,7 @@ function died({ player, killer, skulled }) {
   if (cost <= 0 || !core.PlayerDeathTask.allowsLoot(player, killer, core.ItemIdentifiers.COINS)) return;
   player.setAttribute(COFFER_ATTRIBUTE, balance(player) - cost);
   core.PlayerDeathTask.giveKiller(killer, new core.Item(core.ItemIdentifiers.COINS, cost));
+  pluginApi.emitCustomEvent("persistence:save", { players: [player, killer], reason: "bounty-hunter-coffer" });
 }
 
 function cofferLine(request) {

@@ -99,7 +99,7 @@
     { "name": "Fountain of Rune", "items": ["Amulet of eternal glory"], "leagues": [2, 3, 4, 5, 6, 1001] },
     { "name": "Larran's big chest", "items": ["/^Dagon'hai /"], "leagues": [2, 3, 4, 5, 6, 1001] },
     { "name": "Corporeal beast", "npcs": ["Corporeal Beast"], "items": ["Arcane sigil", "Spectral sigil", "Elysian sigil"], "leagues": [2, 3, 4, 5, 6, 1001] },
-    { "name": "Corporeal beast (Raging Echoes)", "npcs": ["Corporeal Beast"], "items": ["Holy elixir"], "leagues": [5, 6] },
+    { "name": "Corporeal beast (Holy elixir)", "npcs": ["Corporeal Beast"], "items": ["Holy elixir"], "leagues": [4, 5, 6] },
     { "name": "Zombie pirate", "npcs": ["/^Zombie pirate/"], "items": ["Teleport anchoring scroll"], "leagues": [5, 6] },
     { "name": "Zombie Pirate's Locker", "items": ["Teleport anchoring scroll"], "leagues": [5, 6] },
     { "name": "Elder chaos druid", "npcs": ["Elder Chaos druid"], "items": ["/^Elder chaos /"], "leagues": [5, 6] },

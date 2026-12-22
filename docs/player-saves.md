@@ -25,11 +25,13 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `death`, `respawn`, `hardcore-death` | Item loss, respawn state and Hardcore downgrade (or, on a [Hardcore World](hardcore-worlds.md), the death that ends the life), after the death operation finishes |
 | `hardcore-transfer` | A Hardcore World character transferring: its save copied into the account's main profile (`PlayerPersistence.copyProfile`) |
 | `hardcore-reset` | A Hardcore World life ending (Reset, or after a Transfer): the Hardcore save unmade (`PlayerSave.unmake`) to the account's name, password and remembered logins, so the next login is a new character |
-| `duel-settlement` | Both duelists after stakes, inventory and respawn changes |
+| `duel-settlement`, `rat-pits-settlement` | Both players in one write when one of them won the stake, after inventory and respawn changes; a stake placed or given back: each on their own |
+| `loot-key`, `bounty-hunter-coffer`, `ring-of-wealth` | The defeated player and the one who got their loot key, coffer coins or the coins of an imbued ring of wealth, in one write with the `death` save |
+| `christmas-cracker` | Both pullers in one write |
 | `character-delete` | The history copy taken just before a character is deleted ([character slots](./character-slots.md)) |
 | `reward-shop`, `slayer-points` | Non-coin shop purchases and Slayer points spent or earned |
-| `bond-redemption`, `bond-conversion`, `bond-transfer` | Bond redemption/conversion and both accounts in a donation |
-| `construction`, `wilderness-entry` | Changes to house rooms/furniture, and entering the Wilderness |
+| `bond-redemption`, `bond-conversion`, `bond-transfer` | Bond redemption/conversion, and both accounts of a donation in one write |
+| `construction`, `wilderness-entry` | Changes to house rooms/furniture (coins a visitor puts in the tip jar or takes from a prize or treasure chest: the owner and the visitor in one write), and entering the Wilderness |
 | `valuable-item-discard`, `rare-drop` | A stack worth at least 10m coins or a collection-log item; discarded untradeable/restricted items always qualify |
 | `collection-log-unlock`, `mystery-box` | A new collection-log item and opening a mystery box |
 | `grave-storage`, `death-retrieval`, `death-coffer`, `pet-insurance`, `pet-retrieval` | Death storage, retrieval fees and pet ownership/reclaim |
@@ -38,7 +40,9 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `achievement-tier-reward` | Claiming Combat Achievement tier rewards |
 | `offline-purchase` | An external store using `PlayerPersistence.updateOffline` |
 
-Content requests a save with `api.emitCustomEvent("persistence:save", { player, reason })`.
+Content requests a save with `api.emitCustomEvent("persistence:save", { player, reason })`. When items
+went straight from one player to another it names both, `{ players, reason }`, and they are stored in one
+write (below, `requestSaveTogether`).
 `SaveEvents` forwards that request to the backend's `requestSave`. Requests in the same operation
 share one snapshot, taken after the operation completes, including its item, currency and attribute
 changes. The snapshot is captured on the game thread; disk writes remain asynchronous. Shutdown
@@ -221,6 +225,7 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **Saves not yet written** are kept on the game thread; `load()` and `exists()` read them first, so a quick re-login can't load an older save.
 - **`flush(player)`** waits for that player's newest save only, and fails only for theirs. `updateOffline`, `copyProfile` and `changePassword` wait the same way.
 - **`saveTogether(players, reason)`** saves players whose items just changed hands (a trade). SQLite writes them in one transaction: all of them are stored or none, also when one is refused or the process is killed. The JSON backend checks all of them before writing any, but writes one file after another: a kill or a disk error in between can leave only the first.
+- **`requestSaveTogether(players, reason)`** is `requestSave` for such players: one `saveTogether` after the current operation, for a duel's stake, a bond, a loot key and the like. Requests that share a player become one write, and a direct save of one of them (a logout, an autosave) is made after it.
 - **When the disk fails a player's save** (it is full, for example), the backend keeps it in memory: `load()` and `exists()` read it, their next stored save replaces it, and a shutdown writes it once more, never over a newer save. Players saved together (a trade) stay joined until one write of theirs is stored: a save of either takes the other's newest state along, also while the trade's own write is still on its way. When that state is refused, the save goes again with the other's last state that could be stored, so the trade stays whole and only the refused character gets a recovery file. A trade is never stored on one side: if one side's save for it can't be stored at all, neither is. The JSON backend keeps failed saves too, each on its own. A hard kill before then loses them.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
 - **If the writer dies,** a new one is started and gets every unanswered save again, stored in one transaction, so no older save stands beside a newer one. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.

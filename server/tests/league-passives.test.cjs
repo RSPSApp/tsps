@@ -986,6 +986,19 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
   }
 });
 
+test("Raging Echoes' respawnable items come back three times as fast, as its NPCs do", (t) => {
+  const Common = require("../plugins/modes/league/Common.LeagueMode");
+  const wait = (world) => {
+    t.mock.method(Common.api, "getPluginConfig", (key, fallback) => (key === "league:type" ? world : fallback));
+    const request = { ticks: 60 };
+    for (const handler of custom["ground-item:respawn"]) handler(request);
+    t.mock.restoreAll();
+    return request.ticks;
+  };
+  assert.equal(wait(5), 20);
+  assert.equal(wait(4), 60);
+});
+
 test("Nightmare Zone and Last Man Standing are shut in every league but Shattered Relics and Twisted", () => {
   const shut = (name, profile, type, minigame) => {
     const request = { player: character(name, profile, 0, type), minigame, closed: false };

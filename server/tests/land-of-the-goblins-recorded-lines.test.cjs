@@ -10,6 +10,7 @@ const SELECTION = 739, CONFIRM = 30, INVENTORY = 3214;
 const AUTO_SMASH_SETTING = 380, AUTO_SMASH_VARBIT = 5668;
 const BIGHEAD = 11267, AGGIE_OUTSIDE = 4284;
 const CRATE = 43085, CRATE_ANIMATION = 9293, CRATE_SOUND = 2581;
+const GOBLIN_FORM_BIT = 1 << 6;
 let core, I;
 
 before(async () => {
@@ -20,8 +21,12 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, options) {
-  const f = h.actor(t, { done: [], ...options, attributes: { "land-of-the-goblins:migration": 3 } });
+/** `mail`: the player is a goblin wearing it, as an enclave of the temple requires. */
+function actor(t, { mail, ...options }) {
+  const f = h.actor(t, { done: [], ...options, attributes: {
+    "land-of-the-goblins:migration": 3, ...(mail && { "quest.land_of_the_goblins.bits": GOBLIN_FORM_BIT }),
+  } });
+  if (mail) f.player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(mail, 1));
   h.tick(f);
   return f;
 }
@@ -104,7 +109,7 @@ test("the potion with something worn answers with a box", async (t) => {
 });
 
 test("the sphere crate plays its search and shows the sphere, once", async (t) => {
-  const f = actor(t, { stage: TEMPLE_STAGE, at: [3757, 4340, 0] });
+  const f = actor(t, { stage: TEMPLE_STAGE, at: [3757, 4340, 0], mail: I.BLACK_GOBLIN_MAIL });
   await h.clickObject(f, CRATE, [3757, 4342]);
   const { who, text } = h.shown(f);
   assert.deepEqual([who, text], ["ItemStatementDialogue", "You find one of Oldak's moving-over-distance spheres in the crate."]);

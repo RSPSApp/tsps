@@ -233,6 +233,23 @@ function ironmanKeeps(request) {
   request.keep.push(...request.drops.map((drop) => drop.itemId));
 }
 
+/** A player's own share: rolled, on the floor and told. */
+function giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp }) {
+  const { fight } = session;
+  const { drops, main, uniques } = lootFor(player, fight.head, damage, team.length, mvp);
+  // Collection log, Ironman and saves hear each share as the player's own roll.
+  if (fight.head) rewarding.set(fight.head, new Set([player]));
+  try {
+    api.emitCustomEvent("npc-drops:roll", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops, damagers: fighters });
+  } finally {
+    if (fight.head) rewarding.delete(fight.head);
+  }
+  placeDrops(player, session, drops, location);
+  session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
+  for (const drop of main) player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(drop)}</col>`);
+  return { drops, uniques };
+}
+
 /** The head is beaten: kill counts, durations and each player's loot. */
 function killed(session) {
   const { fight } = session;
@@ -249,20 +266,18 @@ function killed(session) {
     const ticks = Math.max(0, t - Math.max(fight.spawnedAt + 1, fight.joinedAt.get(player) ?? 0));
     if (world.best <= 0 || ticks < world.best) world.best = ticks;
     if (damage.body < BODY_QUALIFY) player.sendMessage(Shared.MESSAGE.FEWER_REWARDS);
-    recordKill(player, ticks);
-    CombatAchievements.killed(player, session, ticks, team.length);
-    if (!qualifies(damage, team.length)) continue;
-    const { drops, main, uniques } = lootFor(player, fight.head, damage, team.length, player === mvp);
-    // Collection log, Ironman and saves hear each share as the player's own roll.
-    if (fight.head) rewarding.set(fight.head, new Set([player]));
+    let loot = null;
+    // The count, the duration and the drop, then the kill's tasks (rsprox 234/03274 tick 7044, 237/04052 tick 192).
+    api.emitCustomEvent("combat-achievements:hold", { player });
     try {
-      api.emitCustomEvent("npc-drops:roll", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops, damagers: fighters });
+      recordKill(player, ticks);
+      CombatAchievements.killed(player, session, ticks, team.length);
+      if (qualifies(damage, team.length)) loot = giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp: player === mvp });
     } finally {
-      if (fight.head) rewarding.delete(fight.head);
+      api.emitCustomEvent("combat-achievements:release", { player });
     }
-    placeDrops(player, session, drops, location);
-    session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
-    for (const drop of main) player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(drop)}</col>`);
+    if (!loot) continue;
+    const { drops, uniques } = loot;
     for (const drop of uniques.filter((entry) => drops.includes(entry))) {
       for (const other of team) other.sendMessage(`<col=${BROADCAST_COLOUR}>${player.getDisplayName()} received a drop: ${describe(drop)}</col>`);
     }

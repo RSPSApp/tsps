@@ -222,8 +222,7 @@ function resolvePull(pull, hat, trinket) {
   give(target, hat.id, 1);
   give(target, trinket.id, trinket.amount);
   target.getInventory().refreshItems();
-  pluginApi.emitCustomEvent("persistence:save", { player, reason: "christmas-cracker" });
-  pluginApi.emitCustomEvent("persistence:save", { player: target, reason: "christmas-cracker" });
+  pluginApi.emitCustomEvent("persistence:save", { players: [player, target], reason: "christmas-cracker" });
 }
 
 function useCrackerOnPlayer(event) {

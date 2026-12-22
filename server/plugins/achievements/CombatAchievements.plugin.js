@@ -28,6 +28,14 @@
  *   api.emitCustomEvent("combat-achievements:failed", { player, task: "Perfect Zebak", reason })
  *                                       "You have failed <task>: <reason>", as the player's
  *                                       failure settings allow
+ *   api.emitCustomEvent("combat-achievements:tell", { player })
+ *                                       tells the tasks an NPC's death has finished so far. Only for a boss
+ *                                       with lines after them (Phantom Muspah, Royal Titans): otherwise they follow the
+ *                                       boss's lines and precede its loot (Lines.CombatAchievements.js)
+ *   api.emitCustomEvent("combat-achievements:hold", {}) ... api.emitCustomEvent("combat-achievements:release", {})
+ *                                       holds what is finished in between, past a loot roll too, and tells it at the
+ *                                       release: a boss with lines about its loot before its tasks (Nex, the Hueycoatl).
+ *                                       Both in one call, the release in a finally
  * and it emits "combat-achievements:completed" { player, silent, task: { id, name, tier } }.
  *
  *   ::ca complete <task name|id>   finish a task through the real path
@@ -38,6 +46,7 @@
 const Data = require("./combatachievements/Data.CombatAchievements");
 const Progress = require("./combatachievements/Progress.CombatAchievements");
 const Kills = require("./combatachievements/Kills.CombatAchievements");
+const Lines = require("./combatachievements/Lines.CombatAchievements");
 const Interface = require("./combatachievements/Interface.CombatAchievements");
 const Rewards = require("./combatachievements/Rewards.CombatAchievements");
 const Fights = require("./combatachievements/Fights.CombatAchievements");
@@ -152,6 +161,7 @@ module.exports = {
   register(api) {
     Data(api);
     Progress(api);
+    Lines(api);
     Kills(api);
     Fights(api);
     KillingHit(api);

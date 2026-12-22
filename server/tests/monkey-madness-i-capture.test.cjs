@@ -551,8 +551,8 @@ async function castWith(t, f, items, line, box) {
 }
 
 // Both spells, in two recordings: the chatbox closes, four ticks pass, then the light, the sound and the box
-// (317dacf4 ticks 3186-3190 and 6557-6561, c083e0bc ticks 3393-3397 and 7129-7133).
-test("Zooknock falls silent for four ticks before each spell, then the light, the sound and the items come together", async (t) => {
+// (317dacf4 ticks 3186-3190 and 6557-6561, c083e0bc ticks 3393-3397 and 7129-7133). When the items come: below.
+test("Zooknock falls silent for four ticks before each spell, then the light, the sound and the item box come together", async (t) => {
   const f = await onAtoll(t, [2805, 9143, 0], { items: [ITEM.dentures, ITEM.mould, ITEM.bar, ITEM.talisman, ITEM.corpse],
     attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true } });
   assert.equal(await castWith(t, f, [ITEM.dentures, ITEM.mould, ITEM.bar], "Now give me a moment.",
@@ -565,14 +565,14 @@ test("Zooknock falls silent for four ticks before each spell, then the light, th
 const VARROCK_TABLET = 8007;
 const SPELLS = {
   amulet: { items: [ITEM.dentures, ITEM.mould, ITEM.bar], before: "Now listen closely", line: "Now give me a moment.", gives: [ITEM.enchanted, ITEM.mould], box: "Zooknock hands you back the gold bar" },
-  greegree: { items: [ITEM.talisman, ITEM.corpse], before: "Bear with me human", line: "Bear with me human", gives: [ITEM.greegree], box: "Zooknock hands you back the talisman" },
+  greegree: { items: [ITEM.talisman, ITEM.corpse], before: "Bear with me human", line: "Bear with me human", gives: [ITEM.greegree], box: "Zooknock hands you back the talisman", atEnd: true },
 };
 const PAUSE = 4;
 
 /** Hands Zooknock everything and continues his last line, so that his pause has just begun; `until`: stops at that line instead. */
-async function intoPause(t, { items, line }, until = null) {
-  const f = await onAtoll(t, [2805, 9143, 0], { items: [...items, VARROCK_TABLET],
-    attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true } });
+async function intoPause(t, { items, line, stage, attributes }, until = null) {
+  const f = await onAtoll(t, [2805, 9143, 0], { items: [...items, VARROCK_TABLET], stage,
+    attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true, ...attributes } });
   for (const id of items.slice(0, -1)) await useOn(f, id, 7170);
   f.zooknock = beside(f, 7170);
   const last = items.at(-1);
@@ -588,8 +588,39 @@ async function intoPause(t, { items, line }, until = null) {
   return f;
 }
 
+/** Leaves the world by `leave`, and comes back as a new player with what was saved on the way out. */
+async function relog(t, f, leave) {
+  const { World } = h.core;
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  let saved = null;
+  const save = f.player.saveLast;
+  f.player.saveLast = function () { saved = PlayerSave.fromPlayer(this); return save.call(this); };
+  await leave(f);
+  for (let i = 0; i < 5 && !f.player.hasLeftWorld(); i++) World.process();
+  assert.equal(f.player.hasLeftWorld(), true, "left the world");
+  const back = h.actor(t, { at: tile(f), stage: h.stage(f), done: [] });
+  JSON.parse(JSON.stringify(saved)); // it is plain data
+  saved.applyToPlayer(back.player);
+  back.player.onLogin();
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+  h.ticks(back, 3);
+  back.zooknock = f.zooknock;
+  return back;
+}
+
 const got = (f, { gives }) => gives.map((id) => has(f, id));
 const once = ({ gives }) => gives.map(() => 1);
+const none = ({ gives }) => gives.map(() => 0);
+/** What is in the pack while the box is up: the amulet's items, but no greegree yet. */
+const withBox = (spell) => (spell.atEnd ? none(spell) : once(spell));
+/** The talk, or a new one if a click ended it, is played to its end, and then another: the items are there once. */
+async function ending(f, spell, note) {
+  if (h.shown(f)?.text.startsWith(spell.box)) await play(f, async () => {});
+  else if (spell.atEnd) await play(f, () => h.talk(f, f.zooknock));
+  assert.deepEqual(got(f, spell), once(spell), `${note}: at the end`);
+  await play(f, () => h.talk(f, f.zooknock));
+  assert.deepEqual(got(f, spell), once(spell), `${note}: and never again`);
+}
 const send = (f, packet) => f.connection.dispatch([packet]);
 const CLICKS = {
   walk: (f) => send(f, { type: "move", worldX: 2801, worldY: 9143, modifierFlags: 0 }),
@@ -606,7 +637,7 @@ const CLICKS = {
 
 for (const [name, spell] of Object.entries(SPELLS)) {
   for (const [click, press] of Object.entries(CLICKS)) {
-    test(`a ${click} click during Zooknock's ${name} spell does nothing and the items still come on time`, async (t) => {
+    test(`a ${click} click during Zooknock's ${name} spell does nothing and the spell still comes on time`, async (t) => {
       // A click after `wait` ticks is read a tick later: 0 to 2 are inside the pause, 3 is the tick the box comes.
       for (let wait = 0; wait < PAUSE; wait++) {
         const f = await intoPause(t, spell);
@@ -618,7 +649,7 @@ for (const [name, spell] of Object.entries(SPELLS)) {
           assert.deepEqual([tile(f), got(f, spell), h.shown(f)], [from, spell.gives.map(() => 0), null], `click ${wait}, tick ${tick}`);
         }
         h.tick(f);
-        assert.deepEqual(got(f, spell), once(spell), `click ${wait}: given on the fourth tick`);
+        assert.deepEqual(got(f, spell), withBox(spell), `click ${wait}: on the fourth tick`);
         if (wait < PAUSE - 1) {
           assert.ok(h.shown(f)?.text.startsWith(spell.box), `click ${wait}: with the box`);
           h.ticks(f, 6);
@@ -626,28 +657,29 @@ for (const [name, spell] of Object.entries(SPELLS)) {
           assert.deepEqual([tile(f), has(f, VARROCK_TABLET)], [from, 1]);
         } else {
           h.ticks(f, 6);
-          assert.ok(!h.shown(f)?.text.startsWith(spell.box), "a click on the box's tick works, and closes it (317dacf4 tick 3190)");
+          // A new talk picks the greegree's up at its box, which opens a second time.
+          const again = click === "talk" && spell.atEnd === true;
+          assert.equal(h.shown(f)?.text.startsWith(spell.box) ?? false, again, "a click on the box's tick works, and closes it (317dacf4 tick 3190)");
+          const boxes = f.calls.filter(({ name, args }) => name === "sendString" && String(args[0]).replace(/<br>/g, " ").startsWith(spell.box));
+          assert.equal(boxes.length, again ? 2 : 1);
           if (click === "walk") assert.notDeepEqual(tile(f), from);
           if (click === "teleport") assert.equal(has(f, VARROCK_TABLET), 0);
         }
-        assert.deepEqual(got(f, spell), once(spell), "given once");
+        assert.deepEqual(got(f, spell), withBox(spell), "given once");
+        if (wait < PAUSE - 1 || click === "talk") await ending(f, spell, `click ${wait}`);
         h.core.World.getNpcs().remove(f.zooknock);
       }
     });
   }
 
-  test(`a logout during Zooknock's ${name} spell gives the items before the player is saved`, async (t) => {
+  test(`a logout during Zooknock's ${name} spell ${spell.atEnd ? "keeps the offer in the save, for the next talk" : "gives the items before the player is saved"}`, async (t) => {
     const { World } = h.core;
     for (let wait = 0; wait < PAUSE; wait++) {
       const f = await intoPause(t, spell);
       h.ticks(f, wait);
-      let saved = null;
-      const save = f.player.saveLast;
-      f.player.saveLast = function () { saved = got(f, spell); return save.call(this); };
-      await send(f, { type: "logout" });
-      for (let i = 0; i < 5 && !f.player.hasLeftWorld(); i++) World.process();
-      assert.equal(f.player.hasLeftWorld(), true, "logged out");
-      assert.deepEqual(saved, once(spell), `after ${wait} ticks`);
+      const back = await relog(t, f, (left) => send(left, { type: "logout" }));
+      assert.deepEqual(got(back, spell), withBox(spell), `after ${wait} ticks`);
+      if (spell.atEnd) await ending(back, spell, `after ${wait} ticks`);
       World.getNpcs().remove(f.zooknock);
     }
   });
@@ -659,7 +691,9 @@ for (const [name, spell] of Object.entries(SPELLS)) {
     f.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, "Something else.")));
     h.ticks(f, PAUSE);
     assert.equal(h.shown(f)?.text, "Something else.", "it keeps the chatbox");
-    assert.deepEqual(got(f, spell), once(spell));
+    assert.deepEqual(got(f, spell), withBox(spell));
+    await play(f, async () => {});
+    await ending(f, spell, "something else");
   });
 
   test(`a player who dies or walks off before Zooknock's ${name} spell gets it at the next talk`, async (t) => {
@@ -689,6 +723,123 @@ for (const [name, spell] of Object.entries(SPELLS)) {
     await finish(walked, "walked off");
   });
 }
+
+// 317dacf4 ticks 6561 and 6673; c083e0bc ticks 6952 and 7065, 7133 and 7149, 7205 and 7223.
+const LATER = { "monkey-madness-i:greegree-exchange": { initial: false } }; // he was asked for another
+const GREEGREES = {
+  first: { ...SPELLS.greegree, stage: 7 },
+  later: { ...SPELLS.greegree, stage: 8, attributes: LATER },
+};
+const TALK = ["Zooknock hands you back the talisman", "I am afraid", "The range at which", "Furthermore, you will not"];
+
+/** Plays on to the line that starts so. */
+async function upTo(f, start) {
+  for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith(start); i++) h.shown(f) ? await h.continueLine(f) : h.tick(f);
+  assert.ok(h.shown(f)?.text.startsWith(start), `${start}: ${JSON.stringify(f.said.slice(-4))}`);
+}
+
+test("the first greegree enters the pack on the landing after the cutscene, not with its box", async (t) => {
+  const f = await intoPause(t, GREEGREES.first);
+  const from = tile(f);
+  for (const line of [...TALK, "Understood."]) {
+    await upTo(f, line);
+    assert.equal(has(f, ITEM.greegree), 0, line);
+  }
+  await h.continueLine(f);
+  for (let i = 0; i < 20 && !has(f, ITEM.greegree); i++) {
+    assert.notDeepEqual(tile(f), from, "still in the cutscene");
+    h.tick(f);
+  }
+  assert.deepEqual([has(f, ITEM.greegree), tile(f), h.stage(f)], [1, from, 8]);
+  await ending(f, GREEGREES.first, "first");
+});
+
+test("a later greegree enters the pack as Zooknock's last line closes, not with its box", async (t) => {
+  const f = await intoPause(t, GREEGREES.later);
+  for (const line of TALK) {
+    await upTo(f, line);
+    h.ticks(f, 3);
+    assert.equal(has(f, ITEM.greegree), 0, line);
+  }
+  await h.continueLine(f);
+  assert.deepEqual([has(f, ITEM.greegree), h.shown(f)], [1, null], "on the tick the chatbox closes");
+  await ending(f, GREEGREES.later, "later");
+});
+
+const LEAVE = {
+  "walks away": CLICKS.walk,
+  teleports: CLICKS.teleport,
+  "closes the chatbox": (f) => send(f, { type: "interface_close" }),
+  dies: async (f) => {
+    f.player.setHitpoints(0);
+    for (let i = 0; i < 40 && (i < 2 || f.player.getHitpoints() <= 0); i++) h.tick(f);
+  },
+  "logs out": (f) => relog(f.t, f, (left) => send(left, { type: "logout" })),
+  disconnects: (f) => relog(f.t, f, (left) => left.connection.cleanup("socket_close")),
+};
+for (const [which, spell] of Object.entries(GREEGREES)) {
+  for (const [how, leave] of Object.entries(LEAVE)) {
+    test(`a player who ${how} between the ${which} greegree's box and the end of the talk gets it once, at the end of the next`, async (t) => {
+      for (const line of TALK) {
+        let f = await intoPause(t, spell);
+        const { zooknock } = f;
+        const spot = f.player.getLocation().clone();
+        await upTo(f, line);
+        f = (await leave(f)) ?? f;
+        h.ticks(f, 10);
+        assert.deepEqual([h.shown(f), has(f, ITEM.greegree)], [null, 0], `${line}: the talk is over`);
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+        f.player.moveTo(spot);
+        h.ticks(f, 2);
+        await h.talk(f, zooknock);
+        assert.ok(h.shown(f)?.text.startsWith(spell.box), `${line}: picked up at the box, ${JSON.stringify(h.shown(f))}`);
+        await play(f, async () => {});
+        assert.deepEqual([has(f, ITEM.greegree), has(f, ITEM.talisman), h.stage(f)], [1, 0, 8], line);
+        f.zooknock = zooknock;
+        await ending(f, spell, line);
+        h.core.World.getNpcs().remove(zooknock);
+      }
+    });
+  }
+
+  test(`the ${which} greegree waits for room when the pack is full at the end of the talk`, async (t) => {
+    const f = await intoPause(t, spell);
+    await upTo(f, TALK[3]);
+    while (f.player.getInventory().getFreeSlots() > 0) give(f, 1963);
+    const full = async (note) => {
+      assert.equal(has(f, ITEM.greegree), 0, note);
+      assert.equal(f.messages.filter(({ text }) => text === "You need a free inventory slot for the greegree.").length, 1, note);
+      assert.equal(h.stage(f), 8);
+      f.messages.length = 0;
+    };
+    await play(f, async () => {});
+    await full("at the end");
+    await play(f, () => h.talk(f, f.zooknock));
+    await full("still full at the next talk");
+    f.player.getInventory().deleteNumber(1963, 1);
+    await ending(f, spell, "with room");
+  });
+}
+
+test("a logout inside the first greegree's cutscene keeps it for the next talk", async (t) => {
+  const f = await intoPause(t, GREEGREES.first);
+  const spot = f.player.getLocation().clone();
+  await upTo(f, "Well observed.");
+  const back = await relog(t, f, (left) => send(left, { type: "logout" }));
+  assert.deepEqual([has(back, ITEM.greegree), h.stage(back)], [0, 7]);
+  back.player.moveTo(spot);
+  h.ticks(back, 2);
+  await ending(back, GREEGREES.first, "cutscene");
+  assert.equal(h.stage(back), 8);
+});
+
+test("an older save that already has its first greegree plays the scene without another", async (t) => {
+  const f = await onAtoll(t, [2805, 9143, 0], { items: [ITEM.greegree], attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true,
+    "monkey-madness-i:greegree-exchange": { initial: true, talisman: true, remains: ITEM.corpse, talismanCredit: true, remainsCredit: true, committed: true } } });
+  f.zooknock = beside(f, 7170);
+  await ending(f, GREEGREES.first, "older save");
+  assert.equal(h.stage(f), 8);
+});
 
 test("a talisman used on Zooknock during the spell stays in the pack", async (t) => {
   // c083e0bc ticks 7132 and 7204.

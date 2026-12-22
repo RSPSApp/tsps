@@ -575,15 +575,16 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   h.action(p, N.ZOOKNOCK_3, '-wRWky');
   assert.equal(p.inventory.getAmount(I.MONKEY_TALISMAN), 0);
   assert.equal(p.inventory.getAmount(I.MONKEY_BONES), 0);
-  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 0, 'the box only shows it');
   // hOYpYN is chapter 3's cutscene ("Meanwhile, somewhere far below the Ape Atoll..."); the chapter
   // starts as its curtain falls.
   const chapterThree = h.action(p, N.ZOOKNOCK_3, 'hOYpYN');
   assert.equal(h.quest.getStage(p), STAGE.atoll, 'the initial scene is not complete before its cutscene ends');
   // A repeated hand-back during the unfinished scene cannot charge or grant again.
   h.action(p, N.ZOOKNOCK_3, '-wRWky');
-  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 0);
   assert.equal(settle(chapterThree), true);
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1, 'it comes with the landing');
   assert.equal(h.quest.getStage(p), STAGE.chapters);
   assert.equal(p.configs.get(MM_MAIN), 4, 'Quest Helper keys the zoo trip on mm_main 4');
   assert.equal(p.varbits.get(127), 6, 'capture: "main 4", "zooknock 6"');

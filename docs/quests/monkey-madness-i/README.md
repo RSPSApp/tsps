@@ -33,8 +33,14 @@ recording the quest was aligned with; B is independent. What changed:
   item box come together (A 3186-3190 and 6557-6561, B 3393-3397, 6948-6952, 7129-7133 and 7201-7205). Clicks on him
   inside the pause do nothing in both recordings (Talk-to at A 6558 and B 6949, a talisman used on him at B 7132 and
   7204), so the player is held for it. No public recording has a walk or a teleport there: that they are dropped too is
-  ours. The items don't depend on the talk: they also come when something else takes the chatbox, and at once at a
-  logout. A player who left with all three amulet parts handed over but before the spell gets it at the next talk (ours).
+  ours. The spell doesn't depend on the talk: it is also cast when something else takes the chatbox. A player who left
+  with everything handed over but before the spell gets it at the next talk (ours).
+- The amulet's items come with their box (A 3190, B 3397), or at once at a logout before it (ours). A greegree is only
+  shown by its box. The first enters the pack on the landing after the cutscene (A 6673, B 7065), a later one as
+  Zooknock's last line closes (B 7149 and 7223); his three lines after the box now follow a later one too (B 7137-7149).
+  Ours, as no public recording has it: a player who leaves between the box and the end of the talk, in whatever way, or
+  whose pack is full at its end, is owed the greegree. It is saved, the next talk picks up at the box, and it comes at
+  the end of that one. After Monkey Madness II, Zooknock hands over one he still owes at the Stronghold.
 - The tunnel's hits play the player's own hurt voice, 518 to 521, not always 521 (A 2600-2838, B 2841-2943).
   In monkey form it is still always 521, as before: neither recording has a tunnel hit in that form.
 - The mould crate sounds as the dentures' does (dentures A 2130, mould A 2182 and B 2294).

@@ -124,6 +124,11 @@ async function advance(f){
   await input(f,{type:'dialogue_continue',widgetId:(group<<16)|component,childIndex:group===193?0:-1});
 }
 async function drain(f,max=160){for(let i=0;i<max && f.p.getDialogueManager().isActive();i++){assert.equal(options(f).length,0,'unexpected menu while draining');await advance(f);}assert.equal(f.p.getDialogueManager().isActive(),false,'dialogue finished within bound');for(let i=0;i<20 && f.p.getPrivateArea();i++)turn();assert.equal(f.p.getPrivateArea(),null,'back from the cutscene');assert.equal(options(f).length,0,'no unexpected remaining menu');}
+/** Plays on to the box that shows the item, and leaves it open. */
+async function toBox(f,id){
+  for(let i=0;i<60&&current(f)?.getItemId?.()!==id;i++){if(f.p.getPacketSender().getChatboxGroupId()>0)await advance(f);else turn();}
+  assert.equal(current(f)?.getItemId?.(),id,'the box shows it');
+}
 async function choose(f,label){const opts=options(f),n=opts.findIndex(o=>(typeof o==='string'?o:o.getText?.() ?? o.text)===label);assert.ok(n>=0,`ordinary option ${label}; current text=${text(f)} options=${JSON.stringify(opts)}`);await input(f,{type:'dialogue_continue',widgetId:(219<<16)|1,childIndex:n+1});}
 async function talk(f){
   const d=f.npc.getCurrentDefinition(f.p);assert.ok(d);assert.equal(d.getName(),'Zooknock');const op=d.getActions().indexOf('Talk-to')+1;assert.ok(op>0);
@@ -157,7 +162,8 @@ test('completed MM1 with demon-killed flag opens ordinary repeat menu rather tha
 });
 for(const [remains,product] of variants)for(const talismanFirst of [false,true])test(`repeat exact ${remains}->${product}, ${talismanFirst?'talisman':'remains'} first`,async t=>{
   const f=actor(t);assert.equal(tunnel.getContentId(f.p),7170);add(f,remains);add(f,4023);const start=position(f);
-  await request(f);await exchange(f,remains,talismanFirst);
+  await request(f);await use(f,talismanFirst?4023:remains);await drain(f);await use(f,talismanFirst?remains:4023);
+  await toBox(f,product);assert.equal(amount(f,product),0,'but it comes at the end of the talk');await drain(f);
   assert.equal(amount(f,remains),0);assert.equal(amount(f,4023),0);assert.equal(amount(f,product),1);assert.deepEqual(position(f),start);assert.equal(mm1.getStage(f.p),9);
 });
 test('permission is per pair; exact selected variant among different carried bones; repeated same output is paid',async t=>{
@@ -194,12 +200,18 @@ for(const first of [3183,4023])test(`initial MM1 both-order/restarted scene ${fi
   const f=actor(t,7);add(f,3183);add(f,4023);await use(f,first);await drain(f);assert.equal(amount(f,first),0);assert.equal(amount(f,first===3183?4023:3183),1);
   await use(f,first===3183?4023:3183);assert.ok(f.p.getDialogueManager().isActive());
   await input(f,{type:'interface_close'});await talk(f);assert.ok(f.p.getDialogueManager().isActive());
-  // Continue until the real hand-back item statement, then interrupt the story.
-  for(let i=0;i<25 && amount(f,4031)===0;i++)await advance(f);
-  assert.equal(amount(f,4031),1);assert.equal(amount(f,3183),0);assert.equal(amount(f,4023),0);assert.equal(mm1.getStage(f.p),7);
+  // Continue until the real hand-back item statement, then interrupt the story: the greegree is still owed.
+  await toBox(f,4031);assert.equal(amount(f,4031),0);assert.equal(amount(f,3183),0);assert.equal(amount(f,4023),0);assert.equal(mm1.getStage(f.p),7);
   const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   const g=actor(t,7);saved.applyToPlayer(g.p);g.p.onLogin();PM.emitPlayerLogin({player:g.p,username:g.p.getUsername(),isNewAccount:false});settlePlacement(g.p);
   await talk(g);await drain(g);assert.equal(amount(g,4031),1);assert.equal(mm1.getStage(g.p),8);
+});
+test('a greegree still owed after Monkey Madness II is handed over at the Stronghold, once',async t=>{
+  const f=actor(t);add(f,4034);add(f,4023);await request(f);await use(f,4034);await drain(f);await use(f,4023);
+  await toBox(f,4028);await input(f,{type:'interface_close'});assert.equal(amount(f,4028),0);
+  mm2.setStage(f.p,195);f.npc=stronghold;const at=stronghold.getLocation();f.p.moveTo(new core.Location(at.getX()+1,at.getY(),at.getZ()));settlePlacement(f.p);
+  await talk(f);assert.equal(current(f)?.getItemId?.(),4028);await drain(f);assert.equal(amount(f,4028),1);
+  await talk(f);assert.match(text(f),/Good day/);assert.equal(amount(f,4028),1);f.p.closeInterruptibleInterfaces();
 });
 test('legacy consumed initial credits recover with a full bag refusal and no guessed refund or duplicate reward',async t=>{
   const f=actor(t,7);f.p.setAttribute('quest.monkey_madness_i.talisman-given',true);f.p.setAttribute('quest.monkey_madness_i.remains-given',true);

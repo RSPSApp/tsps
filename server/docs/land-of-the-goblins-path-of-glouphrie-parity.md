@@ -102,7 +102,7 @@ migrations, including completed old saves.
   the leaves rotate but both doorway tiles remain clipped, so native4 cannot walk into the
   city. This is not recorded as a Land of the Goblins pass.
 - Goblin form uses the supported player appearance transform and native interface 739
-  (six unarmoured goblin types), with relog restoration and removal on completion.
+  (six unarmoured goblin types), with relog restoration and removal on completion and as a high priest rises (rsprox 1694 tick 1923).
   Sunlight/combat reversal is not simulated; `[goblin name]` is a name bit.
 - The storeroom is not instanced: the tree swap and monolith positions are world state; the
   singing bowl's Inspect/Sing-crystal forms follow each player's varbit 15289.

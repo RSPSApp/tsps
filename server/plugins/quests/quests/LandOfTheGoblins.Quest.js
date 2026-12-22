@@ -62,7 +62,8 @@
  *    starts the same descent.
  *  - Goblin form uses the supported player appearance transform
  *    (setNpcTransformationId with the six lotg unarmoured goblins), the type varbit and
- *    transform graphic/animation. Sunlight/combat reversal and the custom name chathead
+ *    transform graphic/animation. It ends as a high priest rises and with the quest;
+ *    sunlight/combat reversal and the custom name chathead
  *    are not simulated; "[goblin name]" placeholders play verbatim.
  *  - The Makeover Mage's Talk-to is owned by plugins/npcs/MakeOverMage.plugin.js
  *    (name hook, registers earlier), and Morris's Talk-to by FishingContest, so the
@@ -76,8 +77,8 @@
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
  *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
  *    interaction in the cache and is not played.
- *  - Crypt priests are summoned by Say-name (a message, the wiki has no line), turn
- *    into their Talk-to ghosts on death, and are owned per player.
+ *  - Crypt priests are called by name at their graves (HopespearsWill.Quest.js plays the call),
+ *    give up into their Talk-to ghosts instead of dying, and are owned per player.
  *  - The 9-4-1 power distribution uses the real cache interface 738 (Add/Subtract on
  *    widgets 21-26, Confirm 38) and drives varbits 13603-13605.
  */
@@ -186,7 +187,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   const BITS_ATTRIBUTE = "quest.land_of_the_goblins.bits";
   const KEYS_ATTRIBUTE = "quest.land_of_the_goblins.keys";
-  const CRYPT_ATTRIBUTE = "quest.land_of_the_goblins.crypt";
 
   const BIT_FOLLOWING = 1 << 0;
   // 1 << 1 is set in older saves (the first talk with Zanik): do not reuse it.
@@ -233,6 +233,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     NpcIdentifiers.REDEYES, // 11272
     NpcIdentifiers.STRONGBONES, // 11273
   ];
+  // lotg_goblin_to_player_goblin_anim..6, one for each type. Recorded: type 4 (rsprox 1694 tick 1923) and 2 (1702 tick
+  // 4784). Types 1, 3, 5 and 6 are inferred from the order of the ids and their names.
+  const HUMAN_AGAIN_GRAPHICS = [2042, 2043, 2044, 2045, 2046, 2047];
+  const HUMAN_AGAIN_ANIMATION = 9285;
+  const HUMAN_AGAIN_SOUND = 5323;
+  const HUMAN_AGAIN_SOUND_DELAY = 6;
+  const GIVING_UP_ANIMATION = 9312; // lotg_high_priest_giving_up
+  const GIVING_UP_SOUND = 5328;
+  /** How far from the beaten priest its first words still open. Ours. */
+  const GHOST_SPEAKS_DISTANCE = 15;
   const CRYPT_GHOST_NPC_IDS = [
     NpcIdentifiers.SNOTHEAD_2, // 11274
     NpcIdentifiers.SNAILFEET_2, // 11275
@@ -530,6 +540,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const pendingGoblinPotion = new WeakMap();
   /** The 9-4-1 relay values while the player is using interface 738. */
   const machinePower = new WeakMap();
+  /** High priests beaten and about to become their ghosts. */
+  const givingUp = new WeakSet();
   /** Captured machine animation values 1/2 while the Yu'biusk cutscene plays. */
   const fairyRingAnimating = new WeakMap();
   const Scenes = createQuestScenes(api);
@@ -564,18 +576,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function hasKey(player, tribe) {
     return (keysMask(player) & (1 << tribe)) !== 0;
-  }
-
-  function cryptMask(player) {
-    return Number(player.getAttribute(CRYPT_ATTRIBUTE)) || 0;
-  }
-
-  function hasCryptBit(player, index) {
-    return (cryptMask(player) & (1 << index)) !== 0;
-  }
-
-  function setCryptBit(player, index) {
-    player.setAttribute(CRYPT_ATTRIBUTE, cryptMask(player) | (1 << index));
   }
 
   /** Publish the helper's native Land of the Goblins sub-varbits (bit siblings survive). */
@@ -1816,49 +1816,76 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Crypt fights
   // ==========================================================================
 
-  // Walkable crypt tiles beside each grave (the grave tiles themselves block).
-  const GRAVE_SPAWN_TILES = [
-    { x: 3740, y: 4385 },
-    { x: 3744, y: 4385 },
-    { x: 3740, y: 4389 },
-    { x: 3744, y: 4389 },
-    { x: 3742, y: 4391 },
-  ];
-
-  function sayGraveName(player, objectId) {
+  /**
+   * A grave: step back from it and say a high priest's name. The menu holds the names learned so far; the first grave,
+   * with one name known, asks nothing (rsprox 1694 ticks 1913-1922 and 1967-1978).
+   */
+  function callHighPriest(player, objectId, grave) {
     if (!questActive(player) || !hasBit(player, BIT_CRYPT_UNLOCKED)) {
       player.sendMessage("The crypt gate is sealed.");
       return;
     }
     const index = CRYPT_GRAVE_OBJECT_IDS.indexOf(objectId);
-    if (index === -1 || hasCryptBit(player, index)) return;
-    if (tracked(player).has(`crypt-attacker-${index}`)) return;
-    player.sendMessage("You say the name of the ancient high priest.");
-    const npc = spawnTracked(player, `crypt-attacker-${index}`, CRYPT_ATTACKER_NPC_IDS[index], GRAVE_SPAWN_TILES[index]);
-    // The fight itself, Strongbones' skoblins too: hopespearswill/Combat.HopespearsWill.js.
-    if (npc) api.emitCustomEvent("high-priest:rise", { player, npc });
+    const answered = Math.max(0, (quest.getStage(player) - STAGE_SNOTHEAD) / 2);
+    if (index < answered || cryptBusy(player, index)) return;
+    // Played by HopespearsWill.Quest.js, whose miniquest calls the same priests.
+    api.emitCustomEvent("high-priest:call", { player, index, grave, known: answered + 1, raise: raiseHighPriest });
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npc } = event;
-    if (!killer || !npc) return;
-    const index = CRYPT_ATTACKER_NPC_IDS.indexOf(npc.getId?.());
-    // Only the quest's own fights turn into ghosts; Hopespear's Will priests die and drop bones.
-    if (index === -1 || tracked(killer).get(`crypt-attacker-${index}`) !== npc) return;
-    const location = npc.getLocation();
-    api.removeNpc(npc);
-    tracked(killer).delete(`crypt-attacker-${index}`);
-    setCryptBit(killer, index);
-    const ghost = api.spawnNpc({
-      id: CRYPT_GHOST_NPC_IDS[index],
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-      owner: killer,
-      ownerOnly: true,
+  /** This grave's priest is up already, as a fighter or as a ghost still to be asked. */
+  const cryptBusy = (player, index) => [`crypt-attacker-${index}`, `crypt-ghost-${index}`]
+    .some((key) => tracked(player).get(key)?.isRegistered());
+
+  function raiseHighPriest(player, index, tile) {
+    if (cryptBusy(player, index)) return;
+    player.sendMessage("An undead goblin high priest rises from the grave...");
+    // The last ghost goes as the next priest rises (rsprox 1694 ticks 1978 and 2081).
+    for (let ghost = 0; ghost < index; ghost++) removeTracked(player, `crypt-ghost-${ghost}`);
+    const npc = spawnTracked(player, `crypt-attacker-${index}`, CRYPT_ATTACKER_NPC_IDS[index], tile);
+    // The fight itself, Strongbones' skoblins too: hopespearswill/Combat.HopespearsWill.js.
+    if (npc) api.emitCustomEvent("high-priest:rise", { player, npc });
+    // rsprox 1694 ticks 1922-1923: the goblin form ends a tick after the priest rises.
+    Scenes.later(player, 1, () => {
+      if (!hasBit(player, BIT_GOBLIN_FORM)) return;
+      const { Animation, Graphic } = api.core;
+      player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
+      player.performAnimation(new Animation(HUMAN_AGAIN_ANIMATION));
+      player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
+      setGoblinForm(player, false);
     });
-    trackNpc(killer, `crypt-ghost-${index}`, ghost);
+  }
+
+  /**
+   * The quest's high priests give up instead of dying: a tick after the last hit the ghost stands there, and it speaks
+   * two ticks later (rsprox 1694 ticks 1952-1955 and 2205-2208). Hopespear's Will priests die and drop bones.
+   */
+  function handleNpcBeforeDeath(event) {
+    const { npc } = event;
+    const index = CRYPT_ATTACKER_NPC_IDS.indexOf(npc?.getId?.());
+    const player = index === -1 ? null : npc.getOwner?.();
+    const key = `crypt-attacker-${index}`;
+    if (!player || tracked(player).get(key) !== npc) return;
+    event.preventDeath = true;
+    if (givingUp.has(npc)) return;
+    givingUp.add(npc);
+    npc.setUntargetable(true);
+    npc.getCombat().reset();
+    npc.getMovementQueue().reset().setBlockMovement(true);
+    player.getCombat().reset();
+    Scenes.later(player, 1, () => {
+      if (tracked(player).get(key) !== npc) return;
+      const at = npc.getLocation();
+      removeTracked(player, key);
+      const ghost = spawnTracked(player, `crypt-ghost-${index}`, CRYPT_GHOST_NPC_IDS[index], { x: at.getX(), y: at.getY() });
+      if (!ghost) return;
+      ghost.performAnimation(new api.core.Animation(GIVING_UP_ANIMATION));
+      player.getPacketSender().sendSound(GIVING_UP_SOUND, 1, 0);
+      Scenes.later(player, 2, () => {
+        if (!ghost.isRegistered() || Scenes.chatOpen(player) || player.isDyingReturn()) return;
+        if (!player.getLocation().isWithinDistance(ghost.getLocation(), GHOST_SPEAKS_DISTANCE)) return;
+        startTranscript(api, player, CRYPT_GHOST_NPC_IDS[index], PAGE, CRYPT_GHOST_VARIANTS[index]);
+      });
+    });
   }
 
   // ==========================================================================
@@ -2087,7 +2114,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (CRYPT_GRAVE_OBJECT_IDS.includes(objectId)) {
-      sayGraveName(player, objectId);
+      callHighPriest(player, objectId, event.location);
     }
   }
 
@@ -2537,7 +2564,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(KEYS_ATTRIBUTE);
-  api.persistAttribute(CRYPT_ATTRIBUTE);
   api.persistAttribute(GOBLIN_TYPE_ATTRIBUTE, 1);
   MACHINE_POWER_ATTRIBUTES.forEach((key) => api.persistAttribute(key, 0));
   api.persistAttribute(MIGRATION_ATTRIBUTE, 0);
@@ -2570,7 +2596,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onNpcInteraction(handleNpcInteraction);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onCustomEvent("fishing-contest:bait-after-win", baitWithEel);

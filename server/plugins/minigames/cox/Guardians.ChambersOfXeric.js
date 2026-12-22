@@ -99,7 +99,7 @@ class GuardiansRoom extends Raid.Room {
     const variant = this.record.variant;
     const tiles = GUARDIAN_TILES[variant];
     const scaling = this.raid.scaling ?? this.raid.scalingInputs();
-    const hitpoints = guardianHitpoints(scaling.size, scaling.averageMining, scaling.challenge);
+    const hitpoints = Math.floor(guardianHitpoints(scaling.size, scaling.averageMining, scaling.challenge) * (scaling.buffs?.hitpoints ?? 1));
     this.behind = [this.tile(tiles[2].x, tiles[2].y), this.tile(tiles[3].x, tiles[3].y)];
     for (let i = 0; i < 2; i++) {
       const guardian = this.spawnNpc(NPC.GUARDIANS[i], this.tile(tiles[i].x, tiles[i].y, 2));

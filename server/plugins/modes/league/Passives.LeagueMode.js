@@ -211,6 +211,18 @@ function zulrahDamageCap(request) {
   if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
 }
 
+/**
+ * `raid:difficulty` { player, raid, hardMode, raidLevel, buffs }: Demonic Pacts' Chambers of Xeric Challenge
+ * Mode, Theatre of Blood Hard Mode and 500+ Tombs of Amascut hit harder and have tougher monsters.
+ */
+function raidDifficulty(request) {
+  const rules = passive(request.player, "raidDifficulty");
+  if (!rules) return;
+  if (request.raid === "toa" ? request.raidLevel >= rules.toaRaidLevel : request.hardMode) {
+    request.buffs = { hitpoints: rules.hitpoints, defence: rules.defence, damage: rules.damage };
+  }
+}
+
 /** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
 function wildernessBossGate(request) {
   if (passive(request.player, "wildernessBossesOpen")) request.open = true;
@@ -251,6 +263,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("raid:difficulty", raidDifficulty);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 

@@ -1301,3 +1301,11 @@ test('Tekton is never frozen or bound (Wiki: "immune to binding effects, should 
   core.CombatFactory.freezeTicks(spawned, 20, null, null, 'bind');
   assert.equal(spawned.getTimers().has(core.TimerKey.FREEZE), false);
 });
+
+test('a Demonic Pacts Challenge Mode monster has +50% hitpoints and +25% Defence', () => {
+  const inputs = { size: 1, maxCombat: 126, maxHitpoints: 99, challenge: true };
+  const plain = Monsters.scale(7540, inputs);
+  const tough = Monsters.scale(7540, { ...inputs, buffs: { hitpoints: 1.5, defence: 1.25, damage: 1.25 } });
+  assert.equal(tough.hitpoints, Math.floor(plain.hitpoints * 1.5));
+  assert.equal(tough.stats[Monsters.LEVELS.DEFENCE], Math.floor(plain.stats[Monsters.LEVELS.DEFENCE] * 1.25));
+});

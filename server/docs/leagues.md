@@ -1619,6 +1619,12 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+Demonic Pacts' Chambers of Xeric Challenge Mode, Theatre of Blood Hard Mode and Tombs of Amascut at
+level 500 or more have monsters with 50% more hitpoints and 25% more Defence, and hit raiders 25%
+harder (`raidDifficulty`, event `raid:difficulty`, `minigames/RaidDifficulty.js`;
+[Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)). A raider's own overload damage is
+unchanged.
+
 ## Combat masteries (Raging Echoes)
 
 `CombatMasteries.LeagueMode.js`, data `plugins/modes/data/league-combat-masteries.json`

@@ -2243,3 +2243,42 @@ test('walking Vasilias completes the room only when the engine actually removes 
   room.tickVasilias();
   assert.equal(completions, 1, 'the actual removal releases room completion');
 });
+
+// Wiki, Demonic Pacts: Hard Mode has +50% hitpoints, +25% Defence and +25% damage.
+test('a Demonic Pacts Hard Mode raid has tougher monsters and hits harder', (t) => {
+  const core = PluginManager.getCoreApi();
+  const Common = require('../plugins/modes/league/Common.LeagueMode');
+  Common.init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = new Map();
+  const api = new Proxy({ core, onCustomEvent: (name, handler) => handlers.set(name, handler) },
+    { get: (target, key) => target[key] ?? (() => {}) });
+  require('../plugins/modes/league/Passives.LeagueMode')(api);
+  t.mock.method(Shared, 'bind', () => {});
+  require('../plugins/minigames/tob/EscapeCrystal.TheatreOfBlood')(api);
+  t.mock.method(Shared, 'api', () => ({ core, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
+
+  const run = (type, mode) => {
+    const { raid, players: [player] } = startRaid([`Tough${type}${mode}`], mode);
+    const attribute = player.getAttribute.bind(player);
+    player.getAttribute = (key) => (key === 'league:type' ? type : attribute(key));
+    player.getProfile = () => 'league';
+    raid.difficultyBuffs = undefined;
+    let hitpoints;
+    let boost = 0;
+    raid.scale({
+      getDefinition: () => ({ getHitpoints: () => 1000 }), getMaxLevel: () => 200,
+      setMaxHitpoints: (value) => { hitpoints = value; }, setHitpoints: () => {},
+      setMaxLevelBoost: (skill, amount) => { boost = amount; },
+    });
+    let damage = 40;
+    handlers.get('combat:damage-apply')({
+      target: Object.assign(player, { isPlayer: () => true }),
+      hit: { getDamage: () => damage, setDamage: (value) => { damage = value; } },
+    });
+    raid.dispose();
+    return [hitpoints, boost, damage];
+  };
+  const [plain] = run(5, 'hard');
+  assert.deepEqual(run(6, 'hard'), [Math.floor(plain * 1.5), 50, 50]);
+  assert.deepEqual(run(6, 'normal').slice(1), [0, 40]);
+});

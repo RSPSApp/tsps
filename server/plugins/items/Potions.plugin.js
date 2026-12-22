@@ -2275,7 +2275,9 @@ function processOverload(player) {
   }
 
   if (state.damageHitsRemaining > 0 && now >= state.nextDamageAt) {
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+    const hit = new HitDamage(10, HitMask.RED);
+    hit.selfInflicted = true; // not for content to scale (a raid's extra damage)
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
     state.damageHitsRemaining--;
     state.nextDamageAt = now + OVERLOAD_DAMAGE_INTERVAL_MS;
   }

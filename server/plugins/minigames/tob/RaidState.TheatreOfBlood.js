@@ -21,6 +21,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
+const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const { ROOMS, VARBIT, SCRIPT, INTERFACE } = Shared;
@@ -523,13 +524,18 @@ class Raid {
     this.member(player);
   }
 
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "tob", hardMode: this.mode === "hard" });
+  }
+
   /** Wiki: hitpoints by team size (Shared.MODES); the team is whoever started the raid. */
   scale(npc) {
     const base = npc.getDefinition()?.getHitpoints?.() ?? npc.getHitpoints();
     // Rounded down: the Wiki's 11-hitpoint nylocas have 9 for four players and 8 for three.
-    const hitpoints = Math.max(1, Math.floor(base * Shared.MODES[this.mode].hitpoints(this.size)));
+    const hitpoints = Math.max(1, Math.floor(base * Shared.MODES[this.mode].hitpoints(this.size) * this.difficulty.hitpoints));
     npc.setMaxHitpoints?.(hitpoints);
     npc.setHitpoints(hitpoints);
+    buffDefence(npc, this.difficulty, Shared.core().Skill);
   }
 
   buildRoom(key) {

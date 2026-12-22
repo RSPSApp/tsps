@@ -27,6 +27,7 @@ const Monsters = require("./Monsters.ChambersOfXeric");
 const Layout = require("./Layout.ChambersOfXeric");
 const CoxMap = require("./Map.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
+const { difficultyOf } = require("../RaidDifficulty");
 
 const ATTR_RAID = "cox:raid";
 const raids = new Set();
@@ -425,7 +426,12 @@ class Raid {
       maxHitpoints: best((player) => player.getSkillManager().getMaxLevel(Skill.HITPOINTS)),
       averageMining: raiders.length ? mining / raiders.length : 1,
       challenge: this.challenge,
+      buffs: this.difficulty,
     };
+  }
+
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "cox", hardMode: this.challenge });
   }
 
   /** The Great Olm is slain: the raid is over, its time fixed; rewards and records follow. */

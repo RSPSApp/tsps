@@ -60,11 +60,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
     Equipment,
+    Animation,
     CountdownTask,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, startTranscript } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
+  const { lightingSuccessChance } = require("../../skills/firemaking/Logs.Firemaking");
 
   const ULSQUIRE_NPC_IDS = new Set([
     NpcIdentifiers.AFFLICTED_ULSQUIRE_,
@@ -169,6 +171,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   /** [sound, delay, radius]: a puff of smoke and a placed stone; the light. */
   const ALTAR_RESTORED_SOUNDS = [[1930, 0, 3], [1703, 10, 3]];
   const ALTAR_LIT_SOUND = [2594, 0, 2];
+  // Other players lighting it (ea271680 t58-t61, t163-t166; 5da7a057 t57-t60): the animation, and the flame 3 ticks
+  // later. One attempt that did not light it was followed by the next 4 ticks after it (5da7a057 t50, t54, t58).
+  // Inferred: an attempt fails as often as lighting logs does at the same Firemaking level.
+  const ALTAR_LIGHT_ANIMATION = 832;
+  const ALTAR_LIGHT_ANIMATION_DELAY = 30;
+  const ALTAR_LIGHT_TICKS = 3;
+  const ALTAR_LIGHT_AGAIN_TICKS = 1;
 
   const STAGE_NOT_STARTED = 0;
   const STAGE_READ_DIARY = 5;
@@ -1700,6 +1709,32 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage("The fire altar is already lit.");
       return;
     }
+    // A build or a sanctify loop ends here.
+    player.setAttribute(ACTION_ATTRIBUTE, null);
+    attemptAltarLight(player, player.getLocation().clone());
+  }
+
+  function mayLightAltar(player, start) {
+    return isOnline(player) && player.getLocation().equals(start) && !(player.getHitpoints?.() <= 0)
+      && !player.isTeleportingReturn?.() && altarRestored && !altarLit && held(player, ItemIdentifiers.TINDERBOX);
+  }
+
+  /** The tasks are the player's own, so another click, a step or a fight ends the attempt. */
+  function attemptAltarLight(player, start) {
+    player.performAnimation(new Animation(ALTAR_LIGHT_ANIMATION, ALTAR_LIGHT_ANIMATION_DELAY));
+    TaskManager.submit(new CountdownTask(player.getIndex(), ALTAR_LIGHT_TICKS, () => {
+      if (!mayLightAltar(player, start)) return;
+      if (Math.random() < lightingSuccessChance(player.getSkillManager().getCurrentLevel(Skill.FIREMAKING))) {
+        igniteAltar(player);
+        return;
+      }
+      TaskManager.submit(new CountdownTask(player.getIndex(), ALTAR_LIGHT_AGAIN_TICKS, () => {
+        if (mayLightAltar(player, start)) attemptAltarLight(player, start);
+      }));
+    }));
+  }
+
+  function igniteAltar(player) {
     altarLit = true;
     refreshAltar();
     altarSounds([ALTAR_LIT_SOUND]);

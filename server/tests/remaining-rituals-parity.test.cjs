@@ -454,6 +454,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
 
   h.give(I.TINDERBOX, 1);
   h.itemOnObject(I.TINDERBOX, O.FIRE_ALTAR);
+  h.runTasks(3); // the flame takes 3 ticks after the click
   h.give(I.OLIVE_OIL_4_, 1);
   h.itemOnObject(I.OLIVE_OIL_4_, O.FLAMING_FIRE_ALTAR);
   assert.equal(h.quest.getStage(h.player), 65);

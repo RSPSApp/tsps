@@ -27,6 +27,12 @@ function actor(t, at = INSIDE) {
   f.player.setAttribute("shades-of-mortton:temple-resources", 100);
   const sender = f.player.getPacketSender(), area = sender.sendAreaSound.bind(sender);
   sender.sendAreaSound = (...args) => { f.calls.push({ tick: f.tick, name: "sendAreaSound", args }); return area(...args); };
+  // Certain from level 43, as for logs.
+  f.player.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 43);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 43, false);
+  f.reached = [];
+  const animate = f.player.performAnimation;
+  f.player.performAnimation = (animation) => { f.reached.push({ tick: f.tick, id: animation.getId(), delay: animation.getDelay() }); return animate(animation); };
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   return f;
 }
@@ -40,8 +46,18 @@ async function click(f, id, [x, y]) {
 /** Lights the altar, walking up to it where needed. */
 async function light(f) {
   await click(f, O.FIRE_ALTAR, ALTAR);
-  for (let i = 0; i < 6 && altar()[0] === O.FIRE_ALTAR; i++) h.tick(f);
+  for (let i = 0; i < 9 && altar()[0] === O.FIRE_ALTAR; i++) h.tick(f);
   assert.deepEqual(altar(), [O.FLAMING_FIRE_ALTAR]);
+}
+/** The lighting animation as sent: [tick, id, delay]. */
+const reaches = (f, from) => f.reached.filter((a) => a.tick >= from).map((a) => [a.tick - from, a.id, a.delay]);
+/** A whole, unlit altar, and `f` beside it. */
+async function ready(t, f) {
+  if (altar()[0] === O.FLAMING_FIRE_ALTAR) for (let i = 0; i < 100 && altar()[0] === O.FLAMING_FIRE_ALTAR; i++) h.tick(f);
+  if (altar()[0] === O.BROKEN_FIRE_ALTAR) await restore(t, f);
+  f.player.setLocation(new core.Location(...INSIDE, 0));
+  h.ticks(f, 2);
+  assert.deepEqual(altar(), [O.FIRE_ALTAR]);
 }
 const wall = () => [...Array(11)].map((_, i) => O.BROKEN_WALL + i).find((id) => core.MapObjects.get(id, new core.Location(...WALL, 0), null));
 const step = (f) => f.player.setLocation(new core.Location(INSIDE[0], INSIDE[1] - 1, 0));
@@ -108,4 +124,83 @@ test("the one who lit it may log out: the flame still ends for the others", asyn
   assert.deepEqual(altar(), [O.FLAMING_FIRE_ALTAR]);
   h.tick(other);
   assert.deepEqual(altar(), [O.BROKEN_FIRE_ALTAR]);
+});
+
+test("Light: the animation, and the flame and its sound 3 ticks later (t58-t61, t163-t166, 5da7a057 t57-t60)", async (t) => {
+  const f = actor(t);
+  await ready(t, f);
+  await click(f, O.FIRE_ALTAR, ALTAR);
+  const at = f.tick;
+  h.ticks(f, 2);
+  assert.deepEqual(altar(), [O.FIRE_ALTAR]);
+  assert.deepEqual(areaSounds(f, at), []);
+  h.tick(f);
+  assert.deepEqual(altar(), [O.FLAMING_FIRE_ALTAR]);
+  assert.deepEqual(reaches(f, at), [[0, 832, 30]]);
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendAreaSound" && c.args[0] === 2594).map((c) => c.tick - at), [3]);
+  assert.equal(f.player.getSkillManager().getExperience(core.Skill.FIREMAKING), 0, "no experience: not recorded");
+});
+
+test("an attempt that fails is followed by the next 4 ticks after it (5da7a057 t50, t54, t58)", async (t) => {
+  const f = actor(t);
+  await ready(t, f);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 5, false);
+  let roll = 0.99;
+  const random = t.mock.method(Math, "random", () => roll);
+  await click(f, O.FIRE_ALTAR, ALTAR);
+  const at = f.tick;
+  h.ticks(f, 8);
+  assert.deepEqual(reaches(f, at), [[0, 832, 30], [4, 832, 30], [8, 832, 30]]);
+  assert.deepEqual(altar(), [O.FIRE_ALTAR]);
+  roll = 0;
+  h.ticks(f, 3);
+  random.mock.restore();
+  assert.deepEqual(altar(), [O.FLAMING_FIRE_ALTAR]);
+});
+
+test("the attempt ends with the one who made it: a step, a teleport, death, a logout, no tinderbox, another click", async (t) => {
+  for (const leave of ["walk", "teleport", "teleport begun", "death", "logout", "tinderbox", "wall"]) {
+    const f = actor(t);
+    await ready(t, f);
+    await click(f, O.FIRE_ALTAR, ALTAR);
+    const at = f.tick;
+    if (leave === "walk") await f.connection.dispatch([{ type: "move", worldX: INSIDE[0], worldY: INSIDE[1] - 1, modifierFlags: 0, run: false }]);
+    else if (leave === "teleport") f.player.moveTo(new core.Location(3222, 3218, 0));
+    else if (leave === "teleport begun") f.player.setTeleporting(true);
+    else if (leave === "death") f.player.setHitpoints(0);
+    else if (leave === "logout") {
+      h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+      core.World.getPlayers().remove(f.player);
+    } else if (leave === "tinderbox") f.player.getInventory().delete(I.TINDERBOX, 1);
+    else await click(f, wall(), WALL);
+    h.ticks(f, 9);
+    assert.deepEqual(altar(), [O.FIRE_ALTAR], leave);
+    assert.equal(reaches(f, at).filter(([tick, id]) => tick === 0 && id === 832).length, 1, leave);
+    if (leave === "teleport begun") f.player.setTeleporting(false);
+    if (leave === "death") assert.deepEqual(reaches(f, at).slice(0, 2).map(([tick, id]) => [tick, id]), [[0, 832], [1, 836]], "the death animation is left alone");
+  }
+});
+
+test("a second click starts the attempt again; two players on one tick light one flame", async (t) => {
+  const f = actor(t), other = actor(t);
+  await ready(t, f);
+  other.player.setLocation(new core.Location(ALTAR[0], ALTAR[1] - 1, 0));
+  h.tick(f);
+  const light = { type: "object_option", id: O.FIRE_ALTAR, x: ALTAR[0], y: ALTAR[1], clickType: 1 };
+  await click(f, O.FIRE_ALTAR, ALTAR);
+  h.tick(f);
+  await f.connection.dispatch([light, light]);
+  h.tick(f);
+  h.ticks(f, 2);
+  assert.deepEqual(altar(), [O.FIRE_ALTAR]);
+  await f.connection.dispatch([light]);
+  await other.connection.dispatch([light]);
+  other.connection.processTurnPackets();
+  h.tick(f);
+  const at = f.tick;
+  h.ticks(f, 3);
+  assert.deepEqual(altar(), [O.FLAMING_FIRE_ALTAR]);
+  h.ticks(f, 4);
+  const lights = f.calls.filter((c) => c.name === "sendAreaSound" && c.args[0] === 2594 && c.tick >= at);
+  assert.equal(lights.length, 1);
 });

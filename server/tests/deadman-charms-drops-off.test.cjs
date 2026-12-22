@@ -86,3 +86,26 @@ test("there is no Deadman's chest to loot", (t) => {
   });
   assert.equal(handled, false);
 });
+
+test("a Farming harvest and a chinchompa catch are not tripled or noted", (t) => {
+  const p = character(t);
+  p.getInventory().setItem(0, new core.Item(30682, 1));
+  p.getInventory().setItem(1, new core.Item(30679, 1));
+  const harvest = { player: p, crop: "SNAPE_GRASS", patch: null, itemId: 231, amount: 1, experience: 10, stored: 0 };
+  PM.emitCustomEvent("farming:pick", harvest);
+  assert.deepEqual([harvest.itemId, harvest.amount, harvest.experience], [231, 1, 10]);
+  const catchRequest = { player: p, npcId: 5079, rewards: [[10033, 1]], xp: 198, catches: 1 };
+  PM.emitCustomEvent("hunter:rewards", catchRequest);
+  assert.deepEqual([catchRequest.xp, catchRequest.rewards[0][1]], [198, 1]);
+});
+
+test("an open reagent pouch is no room for a harvest it never takes", () => {
+  const core = PM.getCoreApi();
+  const id = (name) => { for (let i = 20000; i < 40000; i++) if (core.CacheDefinitions.getItem(i)?.name === name) return i; };
+  const pouch = id("Open reagent pouch");
+  const inventory = { getValidItems: () => [new core.Item(pouch)], contains: (item) => item === pouch };
+  const player = { getInventory: () => inventory, getAttribute: () => undefined, getEquipment: () => ({ getValidItems: () => [] }), getProfile: () => "main" };
+  const ask = (containers) => { const r = { player, itemId: core.ItemIds.LIMPWURT_ROOT, skill: core.Skill.FARMING, room: false, containers }; PM.emitCustomEvent("storage:room", r); return r.room; };
+  assert.equal(ask(undefined), true);
+  assert.equal(ask(false), false);
+});

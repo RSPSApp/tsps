@@ -3,8 +3,9 @@
 /**
  * Accumulation (3x what Mining, Woodcutting and Fishing gather, with the extra resources' XP) and
  * Stockpiling (what they gather is noted into the inventory, the 5 August 2026 change) from the
- * skills' `storage:gather`, as the leagues' Endless Harvest hears it. Farming, Runecraft, clues and
- * the minigames are not built yet.
+ * skills' `storage:gather`, as the leagues' Endless Harvest hears it. Farming's harvests (`farming:pick`: x3 with
+ * the XP, noted) and chinchompa catches (`hunter:rewards`: x3 with the XP) follow the same charms (Wiki: Accumulation
+ * charm, Stockpiling charm). Runecraft, clues, planks and the minigames are not built yet: no hook exists for them.
  */
 const Common = require("./Common.DeadmanMode");
 
@@ -47,9 +48,33 @@ function gather(request) {
 /** `storage:room`: noted resources stack onto what the inventory already holds, so a full inventory keeps gathering. */
 function room(request) {
   const { player, itemId, skill } = request;
-  if (request.room || !gathered(skill) || !Common.holds(player, STOCKPILING)) return;
+  if (request.room || !(gathered(skill) || skill === core.Skill.FARMING) || !Common.holds(player, STOCKPILING)) return;
   const noted = noteOf(itemId);
   if (noted !== itemId && player.getInventory().contains(noted)) request.room = true;
+}
+
+/** `farming:pick`: Accumulation triples the harvest and its XP (as much of it as fits); Stockpiling notes it. */
+function pick(request) {
+  const { player } = request;
+  if (!Common.participant(player)) return;
+  const multiply = Common.holds(player, ACCUMULATION);
+  const note = Common.holds(player, STOCKPILING);
+  if (!multiply && !note) return;
+  if (note) request.itemId = noteOf(request.itemId);
+  if (!multiply) return;
+  const amount = Math.min(request.amount * MULTIPLIER, player.getInventory().getAddableAmount(new core.Item(request.itemId, request.amount * MULTIPLIER)));
+  if (amount <= request.amount) return;
+  request.experience *= amount / request.amount;
+  request.amount = amount;
+}
+
+/** `hunter:rewards`: Accumulation triples a chinchompa catch and its XP. */
+function chinchompa(request) {
+  const { player } = request;
+  if (!Common.participant(player) || !Common.holds(player, ACCUMULATION)) return;
+  if (!(core.NpcDefinition.forId(Number(request.npcId))?.getName?.() ?? "").toLowerCase().includes("chinchompa")) return;
+  request.xp *= MULTIPLIER;
+  request.rewards = request.rewards.map(([id, count]) => [id, count * MULTIPLIER]);
 }
 
 module.exports = function attach(api) {
@@ -57,4 +82,6 @@ module.exports = function attach(api) {
   core = api.core;
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);
+  api.onCustomEvent("farming:pick", pick);
+  api.onCustomEvent("hunter:rewards", chinchompa);
 };

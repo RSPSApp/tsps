@@ -34,9 +34,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * up and you will need to get more Asgoldian ales again"); every recording is quicker than that.
    */
   const DWARF_SOBER_TICKS = 100;
-  /** wornitems, magic_spellbook and inventory: the tabs whose clicks his scenes hold. */
-  const DWARF_HELD_TABS = new Set([387, 218, 149]);
-  /** An item's Examine on those tabs. */
+  /**
+   * The interfaces that still answer during his scenes: none of them ends one, and the client changes some of their
+   * settings itself (attack style, special attack), which a dropped click would leave out of step.
+   */
+  const DWARF_OPEN_INTERFACES = [
+    "orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap", "combat_interface", "settings_side", "settings", "logout",
+    "chatbox", "toplevel", "toplevel_osrs_stretch", "toplevel_pre_eoc", "toplevel_osm",
+  ];
+  let dwarfOpenGroups;
+  /** An item's Examine. */
   const EXAMINE_OP = 10;
   /** Ours: how near his table a player sees him sober up. */
   const DWARF_SEEN_WITHIN = 15;
@@ -3057,11 +3064,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if ((state & 7) >= 4 && dwarfQuestStage(player) < 30 && !DWARF_HELD.has(player)) seatDrunkDwarf(player);
   }
   /**
-   * Worn items can't be taken off in his scenes: clicks at ticks 1017 (beers) and 1123 (bake) did nothing. Ours: nor can
-   * a spell be cast or an item used, dropped or worn, which would end the scene or leave the cake behind. Examine works.
+   * Worn items can't be taken off in his scenes: clicks at ticks 1017 (beers) and 1123 (bake) did nothing. Ours: every
+   * other tab's clicks do nothing either (an item dropped, a spell, a quest list row), as many close the talk and lose the
+   * cake. Examine and DWARF_OPEN_INTERFACES answer.
    */
-  function holdDwarfTabs(event) {
-    if (DWARF_HELD_TABS.has(event?.packet?.groupId) && event.packet.buttonNum !== EXAMINE_OP && DWARF_HELD.has(event.player)) event.handled = true;
+  function holdDwarfClicks(event) {
+    if (!event?.player || !DWARF_HELD.has(event.player) || event.packet?.type !== "widget_action") return;
+    dwarfOpenGroups ??= new Set(DWARF_OPEN_INTERFACES.map((name) => api.core.CacheDefinitions.getInterfaceId(name)));
+    if (event.packet.buttonNum !== EXAMINE_OP && !dwarfOpenGroups.has(event.packet.groupId)) event.handled = true;
   }
   /** Ours: no teleport starts in his scenes, wherever it was clicked (the Grouping tab's, say). */
   function keepAtDwarfTable(event) {
@@ -5592,7 +5602,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
   api.onCustomEvent("skill-level-up:hold", holdRescueLevelUps);
   api.onCustomEvent("interface:close", keepDwarfScene);
-  api.onCustomEvent("player:widget-action", holdDwarfTabs);
+  api.onCustomEvent("player:widget-action", holdDwarfClicks);
   api.onCustomEvent("teleport:can-start", keepAtDwarfTable);
   api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });

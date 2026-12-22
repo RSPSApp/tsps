@@ -578,8 +578,9 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
       custom(h, 'player:widget-action').forEach(handler => handler(click));
       return click.handled;
     };
-    assert.deepEqual([[387, 1], [218, 1], [149, 7], [149, 10], [160, 1]].map(clickTab), [true, true, true, false, false],
-      'worn items stay on (tick 1017), no spell and no Drop; Examine works');
+    assert.deepEqual([[387, 1], [218, 1], [149, 7], [399, 2], [76, 1], [149, 10], [160, 1], [593, 5], [182, 8]].map(clickTab),
+      [true, true, true, true, true, false, false, false, false],
+      'worn items stay on (tick 1017), no spell, Drop, quest list row or minigame; Examine, orbs, styles and logout work');
     const mayTeleport = () => {
       const teleport = { player: p, allow: null };
       custom(h, 'teleport:can-start').forEach(handler => handler(teleport));

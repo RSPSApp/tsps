@@ -372,3 +372,17 @@ test('shops stay shut during a game, and open outside it', (t) => {
   playing.delete(p);
   assert.notEqual(ask('shop').allow, false, 'after the game');
 });
+
+test('a shop left open in the waiting room closes as the game starts', (t) => {
+  const { p } = player(t, false);
+  let closed = 0;
+  t.mock.method(p, 'getPacketSender', () => ({ sendInterfaceRemoval: () => { closed++; } }));
+  const start = () => { for (const handler of events.get('castlewars:started-player')) handler({ player: p }); };
+  t.mock.method(p, 'getInventory', () => ({ getFreeSlots: () => 0, getAmount: () => 0 }));
+  p.setStatus(core.PlayerStatus.NONE);
+  start();
+  assert.equal(closed, 0, 'nothing open');
+  p.setStatus(core.PlayerStatus.SHOPPING);
+  start();
+  assert.equal(closed, 1);
+});

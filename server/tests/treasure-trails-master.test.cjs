@@ -204,7 +204,8 @@ const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** Opens the light box in `slot` for the first time, dealt from the first seed whose box is `wanted`. */
 function openDealt(t, f, slot, wanted) {
   let seed = 1;
-  while (!wanted(Light.newBox(seeded(seed)))) seed++;
+  while (seed <= 1000 && !wanted(Light.newBox(seeded(seed)))) seed++;
+  assert.ok(seed <= 1000, "none of 1000 seeds deals the wanted box");
   const { masks, unlit } = Light.newBox(seeded(seed));
   const dealt = t.mock.method(Math, "random", seeded(seed));
   f.actions.get("Light box").Open(f.event(slot));
@@ -219,7 +220,7 @@ test("a light box is always solvable, its switches toggle their own lights, and 
     const box = Light.newBox(random);
     assert.equal(new Set(box.masks).size, Light.SWITCHES);
     assert.notEqual(box.unlit, 0);
-    assert.ok(solution(box), "solvable");
+    assert.equal(solution(box)?.length % 2, 0, "solvable, by an even number of presses");
   }
   const f = fixture();
   const step = ofKind("anagram")[1];
@@ -227,7 +228,7 @@ test("a light box is always solvable, its switches toggle their own lights, and 
   const slot = handOver(f, step, () => 0.1);
   assert.equal(f.items[slot].getId(), step.light.itemId);
   f.sent.length = 0;
-  // A box the first switch solves would take no second press: the next test.
+  // The first switch must not solve it: a solved box takes no second press.
   openDealt(t, f, slot, box => solution(box).length > 2);
   const varp = C.getVarpId("trail_lights");
   const meta = () => f.items[slot].getMetaValue(Runtime.metaKey(MASTER));
@@ -248,13 +249,40 @@ test("a light box is always solvable, its switches toggle their own lights, and 
   assert.equal(f.state().completed, 2);
 });
 
-test("a light box that one press lights is solved by it, and takes no more presses", t => {
+test("a light box is dealt all lit by 100 random switch presses, and never opens solved", () => {
+  /** The box `random` deals, the draws it took, and the lights the last 100 of them press from all lit. */
+  const dealt = random => {
+    const draws = [];
+    const box = Light.newBox(() => { draws.push(random(draws.length)); return draws.at(-1); });
+    const pressed = draws.slice(-Light.DEAL_PRESSES).reduce((unlit, draw) => unlit ^ box.masks[Math.floor(draw * Light.SWITCHES)], 0);
+    return { box, draws, pressed };
+  };
+  assert.equal(Light.DEAL_PRESSES, 100);
+  const maskDraws = Light.LIGHTS * Light.SWITCHES;
+  const { box, draws, pressed } = dealt(seeded(7));
+  assert.equal(draws.length, maskDraws + 100);
+  assert.equal(box.unlit, pressed);
+
+  const random = seeded(7);
+  const solved = dealt(count => count >= maskDraws && count < maskDraws + 100 ? 0 : random());
+  assert.equal(solved.draws.length, maskDraws + 200, "100 presses of one switch end all lit: 100 more");
+  assert.notEqual(solved.box.unlit, 0);
+  assert.equal(solved.box.unlit, solved.pressed);
+});
+
+test("a saved light box keeps its lights, and once solved takes no more presses", () => {
   const f = fixture();
   const step = ofKind("anagram")[1];
   f.place(step);
   const slot = handOver(f, step, () => 0.1);
-  openDealt(t, f, slot, box => box.unlit === box.masks[0]);
   const meta = () => f.items[slot].getMetaValue(Runtime.metaKey(MASTER));
+  // One press from all lit: a box saved before boxes were dealt by 100 presses can be.
+  const { masks } = Light.newBox(seeded(7));
+  f.items[slot].setMetaValue(Runtime.metaKey(MASTER), { ...meta(), masks, unlit: masks[0] });
+  f.sent.length = 0;
+  f.actions.get("Light box").Open(f.event(slot));
+  assert.deepEqual([meta().masks, meta().unlit], [masks, masks[0]]);
+  assert.ok(f.sent.some(([name, id, value]) => name === "sendConfig" && id === C.getVarpId("trail_lights") && value === masks[0]));
   const button = C.getComponentId("light_puzzle:button1");
   Light.click({ player: f.player, buttonId: button });
   assert.deepEqual([meta().unlit, meta().solved], [0, true]);

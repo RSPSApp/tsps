@@ -234,3 +234,22 @@ test("the pack asks for seven free spaces whatever it rolled, less the ores alre
   tryOpen(short, 0.5);
   assert.deepEqual(short.messages, ["You will need another free inventory space before you can open the pack."]);
 });
+
+test("boosted drops: the pack asks for chance rules as \"Ore pack (Volcanic Mine)\" and the pickaxe follows them", () => {
+  const asked = [];
+  OrePack.attachOrePack({
+    onItemAction() {},
+    emitCustomEvent: (name, event) => {
+      if (name !== "drops:chance") return;
+      asked.push(event.source);
+      event.rules.push({ pattern: /^Dragon pickaxe/, multiplier: 5 });
+    },
+  });
+  const random = Math.random;
+  const p = player({ [OrePack.PACK_ID]: 1 });
+  p.getDialogueManager = () => ({ startDialogues() {} });
+  Math.random = () => 0.03; // past 1/100, inside 5/100
+  try { OrePack.openOrePack({ player: p, itemId: OrePack.PACK_ID }); } finally { Math.random = random; }
+  assert.deepEqual(asked, ["Ore pack (Volcanic Mine)"]);
+  assert.equal(p.getInventory().getAmount(27695), 1);
+});

@@ -19,7 +19,9 @@ padlock rule, and Start on a challenge that isn't built does nothing.
 ## A challenge
 
 `server/plugins/minigames/petekayer/Session.PeteKayer.js`. The player is moved to a private copy of the
-arena. Their items, combat stats, spellbook, energy, timers, poison and unused Vengeance are held by
+arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
+December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
+ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
@@ -95,8 +97,7 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Ours
 
-- The arena's middle platform holds the basic challenge. Its canal cuts off the cache's exit portals, so
-  Quick-exit is the way out.
+- Where the player, the partner and Pete stand in the yard.
 - Prayer Protection's timing (an attack every 4 ticks, 3 once the seven are done, the weapon shown 2 ticks
   before), its hits' sizes,
   and an unprotected attack setting the score back to 0. The numbers are in

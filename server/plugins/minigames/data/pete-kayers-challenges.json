@@ -4,7 +4,7 @@
   "menuEnum": 6013,
   "activeVarp": "pvptut_active_tutorial",
   "exit": [3139, 3629],
-  "arena": { "chunk": [344, 736], "size": [8, 8], "player": [2783, 5917], "opponent": [2783, 5920], "pete": [2780, 5922] },
+  "arena": { "chunk": [328, 736], "size": [8, 8], "player": [2660, 5927], "opponent": [2660, 5930], "pete": [2657, 5932] },
   "arenaPete": "pvptut_tutor_instance",
   "claimTotalLevel": 750,
   "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count"],
@@ -54,10 +54,10 @@
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
     "restTicks": 8,
     "cast": {
-      "pvptut_combo_eating_npc_wizard": [2785, 5921],
-      "pvptut_combo_eating_npc_harm_orb_spec": [2786, 5919],
-      "pvptut_combo_eating_npc_ranged_dbow_spec_1": [2781, 5917],
-      "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2785, 5917]
+      "pvptut_combo_eating_npc_wizard": [2662, 5931],
+      "pvptut_combo_eating_npc_harm_orb_spec": [2663, 5929],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_1": [2658, 5927],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2662, 5927]
     },
     "stages": [
       { "ends": 10, "events": [
@@ -116,16 +116,15 @@
   },
   "freeze": {
     "partner": "pvptut_freeze_npc",
-    "tree": { "loc": "tree", "at": [2785, 5918] },
     "flower": "FLOWERS_12",
     "hideTicks": 3,
     "restTicks": 6,
     "attack": { "everyTicks": 4, "maxHit": 25, "anim": 7552, "projectile": 27 },
     "seedEveryTicks": 4,
-    "stages": [{ "partners": [[2783, 5920]] }, { "partners": [[2783, 5921]], "seeds": true }, { "partners": [[2781, 5921], [2785, 5922]] }]
+    "stages": [{ "partners": [[2660, 5930]] }, { "partners": [[2660, 5931]], "seeds": true }, { "partners": [[2658, 5931], [2662, 5932]] }]
   },
   "ours": [
-    "arena: the basic challenges use the middle platform of the template region that holds the cache's exit portals (62532); its canal cuts the portals off, so Pete's Quick-exit is the way out",
+    "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
     "prayer.everyTicks, fasterTicks and warningTicks: the client only says the partner attacks far faster than normal, and the Wiki that he speeds up once the seven are done; the weapon shows this long before it strikes",
     "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",
     "the endless mode's score goes back to 0 on an attack that isn't protected against",

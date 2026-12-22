@@ -125,7 +125,7 @@ async function startPrayer(t, f) {
   return session;
 }
 
-const BESIDE_PARTNER = [2783, 5919];
+const BESIDE_PARTNER = [2660, 5929];
 const pace = (session) => (session.endless ? data.prayer.fasterTicks : data.prayer.everyTicks);
 
 /** Runs to just after the partner's next attack, praying against it (or against nothing). */
@@ -442,6 +442,27 @@ test("an item that reached the player in the arena is in the save as well, or in
   assert.equal(full.inv.getAmount(Ids.LOBSTER), 28);
   assert.deepEqual(bankOf(full), [[Ids.SHARK, 27], [Ids.COINS, 500]], "unnoted, on the stack that is there");
   assert.deepEqual(bankOf(g), [[Ids.SHARK, 7]], "the running world's bank is untouched");
+});
+
+test("the arena is a walled yard: everyone can reach each other, and nobody can walk out", async (t) => {
+  const f = actor(t);
+  const session = await startPrayer(t, f);
+  const key = ([x, y]) => `${x},${y}`;
+  const reached = new Set([key(data.arena.player)]);
+  const next = [data.arena.player];
+  while (next.length && reached.size < 1000) {
+    const [x, y] = next.pop();
+    const from = session.area.at([x, y]);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const to = [x + dx, y + dy];
+      if (reached.has(key(to)) || !core.RegionManager.canMove(from.getX(), from.getY(), from.getX() + dx, from.getY() + dy, 0, 1, 1, session.area)) continue;
+      reached.add(key(to));
+      next.push(to);
+    }
+  }
+  assert.ok(reached.size < 400, `${reached.size} tiles`);
+  const spots = [data.arena.opponent, data.arena.pete, ...Object.values(data.combo.cast), ...data.freeze.stages.flatMap(({ partners }) => partners)];
+  assert.deepEqual(spots.filter((spot) => !reached.has(key(spot))), []);
 });
 
 test("the Pete in the arena leads out, and the arena's NPCs go with it", async (t) => {

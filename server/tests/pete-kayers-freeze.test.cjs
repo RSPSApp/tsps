@@ -20,7 +20,7 @@ const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
 const { data } = Common;
 const { freeze } = data;
 const BESIDE_PETE = [3139, 3631];
-const OPEN_SIDE = [2779, 5916];
+const OPEN_SIDE = [2656, 5928];
 const BARRAGE_TICKS = 32;
 const HIDE = freeze.hideTicks + 1;
 
@@ -88,7 +88,7 @@ function tick(f, session, times = 1) {
 
 /** A tile the partners can't see from where they stand: behind the tree. */
 function hiddenTile(session) {
-  for (let x = 2778; x <= 2788; x++) for (let y = 5914; y <= 5924; y++) {
+  for (let x = 2651; x <= 2653; x++) for (let y = 5929; y <= 5931; y++) {
     const tile = session.area.at([x, y]);
     if (core.RegionManager.blocked(tile, session.area)) continue;
     session.player.setLocation(tile);

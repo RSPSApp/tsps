@@ -28,7 +28,6 @@ function begin(session) {
   Session.giveKit(session);
   player.setSpellbook(MagicSpellbook.ANCIENT);
   player.getPacketSender().sendTabInterface(6, MagicSpellbook.ANCIENT.getInterfaceId());
-  place(session, Common.core.CacheDefinitions.getLocId(freeze.tree.loc), session.area.at(freeze.tree.at));
   Session.spawn(session, Common.core.CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
   startStage(session, 1);
 }

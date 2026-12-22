@@ -80153,62 +80153,193 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Canoes"
+              "varbit:1846",
+              "varbit:1843",
+              "interface:416",
+              "interface:953",
+              "interface:952"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e3c0117911177c099c60a093a3f083f33b98c5eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Canoes core flows, refusal/failure states, and logout/recovery edge cases."
+                "Chop, shape and ride from Barbarian Village, Edgeville, Ferox Enclave and each River Dougne station, clicking from both ends of the tree.",
+                "Take a waka to Ferox Enclave and to the Wilderness pond, once with the warning left on.",
+                "Chop with a bronze axe at a low level until an attempt fails; click Float and Paddle from a tile other than the shape tile.",
+                "Store and take back an axe with an assistant, with a full inventory too, and log out during the ride."
               ]
             },
             "aspects": [
               {
                 "id": "add-world-definitions",
                 "name": "Add world definitions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:9bb0c6e286dd4ffaa4dd75ab83f20d05",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Landing at Lumbridge (3240,3242) with the sinking canoe at (3239,3240), as ours has them."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=5167&to=5227"
+                  },
+                  {
+                    "id": "rsprox.com:08ff605c5d6640bbbb4e8e47c744e88b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lumbridge station states 0, 9, 10, 3, 7, 13, 0; landing at the Champions' Guild (3199,3344), sinking canoe at (3197,3342)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2056&to=2156"
+                  },
+                  {
+                    "id": "rsprox.com:df89a2d4ff8d4d1095dd7e0999fc9de3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Dugout at the Champions' Guild: state 2, 6, 12, 60 Woodcutting XP; stable dugout 90 XP elsewhere in the recordings."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=4099&to=4178"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Only Lumbridge and the Champions' Guild as starts, and Lumbridge, the Champions' Guild and Barbarian Village as landings, are on rsprox.com. Edgeville and the River Dougne rest on rsprox.net 4005 and 4045 as cited in the repository, not reread here.",
+                  "The Ferox Enclave and Wilderness pond landing and sinking tiles are not recorded."
+                ],
+                "audit": {
+                  "ref": "server/docs/canoes.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-interactions-and-routing",
                 "name": "Implement interactions and routing",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:9bb0c6e286dd4ffaa4dd75ab83f20d05",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The walk to the chop tile and the swing 3 ticks after it; the walk to the shape tile and the menu on its last step; carving from the tick after the choice, a failed attempt adding 6 ticks; Float."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=1113&to=1148"
+                  },
+                  {
+                    "id": "rsprox.com:08ff605c5d6640bbbb4e8e47c744e88b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at Lumbridge, with 3 failed carving attempts (23 ticks); a click during carving does not stop it."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2056&to=2113"
+                  },
+                  {
+                    "id": "rsprox.com:2548e99ed5fc44d0a82776f1de48dede",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The menu opens on the click's tick from the shape tile itself."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2548e99ed5fc44d0a82776f1de48dede/?from=8701&to=8770"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Main differs, fixed on branch fix/canoes-rsprox-parity: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6.",
+                  "The chop and shape tiles of the other eight stations are not on rsprox.com.",
+                  "No recording shows a failed Chop-down attempt, a level, axe or distance refusal, or Float and Paddle used away from the shape tile."
+                ],
+                "audit": {
+                  "ref": "server/docs/canoes.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
                 "name": "Connect dialogue, animation and UI",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:9bb0c6e286dd4ffaa4dd75ab83f20d05",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The map, the fade, the river scene, its camera, sound, scenery and closed side tabs, the arrival line, sounds, fade-in and sinking canoe."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=1156&to=1192"
+                  },
+                  {
+                    "id": "rsprox.com:df89a2d4ff8d4d1095dd7e0999fc9de3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same ticks in a second recording."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=533&to=570"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Main differs, fixed on branch fix/canoes-rsprox-parity: the rowing and arrival come a tick early, the side tabs stay open and the landing does not fade in.",
+                  "Live moves the player to the landing a tick before the arrival, under the black screen; ours does both on the arrival.",
+                  "Live waits for the client's map: in one ride of nine the rowing and the arrival each came a tick later. Ours is fixed.",
+                  "Ours does not close the XP drops, send busy, or set the area-sound override during the ride.",
+                  "The cave ride, the native Wilderness warning and the assistants' dialogue are not on rsprox.com."
+                ],
+                "audit": {
+                  "ref": "server/docs/canoes.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "handle-world-state-edge-cases",
                 "name": "Handle world-state edge cases",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "wiki-verified",
+                "provenance": "audited",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Checked against the Wiki (Canoe, Canoe Station): one use, cleared by logout or by starting at another station, kept through teleports, axe storage shared by all assistants.",
+                  "No recording shows a logout or death during the walk, carving or ride.",
+                  "The Wiki says free players can use a stored members' axe at a station, and that a stored axe ignores its Woodcutting requirement; ours refuses both."
+                ],
+                "audit": {
+                  "ref": "server/docs/canoes.md",
+                  "date": "2026-12-22"
+                }
               }
             ]
           }

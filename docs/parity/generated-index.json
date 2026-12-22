@@ -8106,7 +8106,7 @@
       }
     },
     "World, NPCs & transport/Canoes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Canoe",
         "revid": 15424440,
@@ -8114,11 +8114,11 @@
         "latestChangeDate": "2026-04-01"
       },
       "publicArchive": {
-        "query": "text:Canoes",
-        "totalHits": 3,
+        "query": "varbit:1846 OR varbit:1843 OR interface:416 OR interface:953 OR interface:952",
+        "totalHits": 6,
         "qualifyingHits": 3,
-        "newestQualifyingId": "4005",
-        "newestQualifyingDate": "2026-04-03",
+        "newestQualifyingId": "4045",
+        "newestQualifyingDate": "2026-04-09",
         "newestQualifyingRevision": 237,
         "newestQualifyingWorldActivity": "-"
       }

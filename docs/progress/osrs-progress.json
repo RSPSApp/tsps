@@ -58600,7 +58600,8 @@
             "2026-12-21 (PR #9028 review): six Shattered Relics region kill tasks now name NPCs that stand in their area (Venenatis and Iorwerth Waterfiend squares mapped), the tortoise task counts only riders, and four tasks follow the Wiki skill pages' corrected requirements. Task statuses unchanged.",
             "2026-12-21 (pr/l3-combat-tiers): combat fragment tiers now include the superior Slayer monsters the Wiki lists only in tiers 2 and 3 (those it also lists in tier 1 stay there), the King Black Dragon and the Thermonuclear smoke devil (tier 3), which dropped tier 1. Verified by server/tests/league-fragments.test.cjs; no recording exists. Existing task statuses are unchanged.",
             "2026-12-21 (pr/l3-raid-entry-locks): the Chambers of Xeric and Theatre of Blood entrances refuse a character who has not unlocked them (before, only Olm and Verzik could not be attacked). Verified by server/tests/chambers-of-xeric.test.cjs and theatre-of-blood.test.cjs; no recording exists. Existing task statuses are unchanged.",
-            "2026-12-22: the twelve fixed waystones are placed at the Wiki's pins (cache multilocs 43068-43079): Activate, then Teleport to the other activated ones; the portable waystone's list now follows the live menu order and lands beside each stone."
+            "2026-12-22: the twelve fixed waystones are placed at the Wiki's pins (cache multilocs 43068-43079): Activate, then Teleport to the other activated ones; the portable waystone's list now follows the live menu order and lands beside each stone.",
+            "2026-12-22: Rogues' Chompy Farm makes the Rogues' Den maze safe 10/20/40% likelier to crack."
           ],
           "taskDetails": [
             {

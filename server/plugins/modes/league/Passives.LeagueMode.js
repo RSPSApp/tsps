@@ -177,6 +177,8 @@ function respawnRule() {
 function faster(ticks, recorded) {
   const rule = respawnRule();
   if (!rule || !Number.isFinite(ticks)) return ticks;
+  // Recorded normal trees follow the main game's own roll (59-98): 14 to 18 a tenth each, 19 the other half.
+  if (recorded === "scaled") return Math.min(20, Math.floor((ticks + 1) / 4)) - 1;
   if (Number.isFinite(recorded)) return Math.max(1, recorded);
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
@@ -209,6 +211,18 @@ function synapseInstant(request) {
 /** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
 function zulrahDamageCap(request) {
   if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
+/**
+ * `raid:difficulty` { player, raid, hardMode, raidLevel, buffs }: Demonic Pacts' Chambers of Xeric Challenge
+ * Mode, Theatre of Blood Hard Mode and 500+ Tombs of Amascut hit harder and have tougher monsters.
+ */
+function raidDifficulty(request) {
+  const rules = passive(request.player, "raidDifficulty");
+  if (!rules) return;
+  if (request.raid === "toa" ? request.raidLevel >= rules.toaRaidLevel : request.hardMode) {
+    request.buffs = { hitpoints: rules.hitpoints, defence: rules.defence, damage: rules.damage };
+  }
 }
 
 /**
@@ -267,6 +281,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("raid:difficulty", raidDifficulty);
   api.onCustomEvent("raid:team-uniques", teamUniques);
   api.onCustomEvent("scythe:blood-cost", scytheBloodCost);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);

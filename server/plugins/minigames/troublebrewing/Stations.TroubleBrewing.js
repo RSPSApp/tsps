@@ -357,6 +357,10 @@ function attachStations(api) {
   api.onCustomEvent("price-checker:logout", ({ player }) => {
     if (Game.gameOf(player)) Game.clearItems(player);
   });
+  // Before a death sorts the player's items: the game's are not kept, dropped or put in a grave.
+  api.onPlayerBeforeDeath(({ player }) => {
+    if (Game.gameOf(player)) Game.clearItems(player);
+  });
   api.onCustomEvent("woodcutting:validate-tree", validateChopping);
 }
 

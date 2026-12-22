@@ -71,8 +71,8 @@ const addPercent = (x, percent) => x + Math.trunc((x * percent) / 100);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 /** The party's figures the scaling reads: size, highest combat and Hitpoints levels, average Mining, mode. */
-function inputsOf({ size, maxCombat, maxHitpoints, averageMining, challenge }) {
-  return { size: clamp(size, 1, 100), maxCombat, maxHitpoints, averageMining: averageMining ?? 1, challenge: !!challenge };
+function inputsOf({ size, maxCombat, maxHitpoints, averageMining, challenge, buffs }) {
+  return { size: clamp(size, 1, 100), maxCombat, maxHitpoints, averageMining: averageMining ?? 1, challenge: !!challenge, buffs };
 }
 
 function roles(id, base) {
@@ -136,6 +136,10 @@ function scale(id, raidInputs) {
     if (ID.OLM_MAGE_CLAW.has(id)) stats[LEVELS.MAGIC] = Math.trunc(stats[LEVELS.MAGIC] / 2);
   }
   const maxHit = maxHitAt(base, inputs.challenge, baseOffensive, offensive);
+  if (inputs.buffs) {
+    hp = Math.floor(hp * inputs.buffs.hitpoints);
+    stats[LEVELS.DEFENCE] = Math.floor(stats[LEVELS.DEFENCE] * inputs.buffs.defence);
+  }
   return { hitpoints: hp, stats, maxHit };
 }
 

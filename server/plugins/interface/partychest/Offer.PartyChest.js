@@ -93,9 +93,13 @@ function create(config) {
     return Array.isArray(raw) ? raw : (Array.isArray(raw?.items) ? raw.items : []);
   }
 
-  /** Never lost: what doesn't fit in the inventory lands at the player's feet. */
+  /** Never lost: what doesn't fit in the inventory lands at the player's feet, or waits for the next login as they leave. */
   function giveBack(player, id, amount) {
-    player.getInventory().forceAdd(player, new core.Item(id, amount));
+    const inventory = player.getInventory();
+    if (!player.isLeavingWorld?.()) return void inventory.forceAdd(player, new core.Item(id, amount));
+    const fits = Math.max(0, Math.min(amount, inventory.getAddableAmount(new core.Item(id, amount))));
+    if (fits > 0) inventory.add(new core.Item(id, fits), true);
+    if (fits < amount) player.keepForNextLogin([new core.Item(id, amount - fits)]);
   }
 
   function sendChest(player, context) {

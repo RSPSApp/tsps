@@ -280,6 +280,25 @@ test('the notice board lists parties; My Party makes one and shows its informati
   party.dispose();
 });
 
+test('a league with the Theatre locked (Shattered Relics) refuses the entrance, party or entry mode', (t) => {
+  const player = fakePlayer('Locked');
+  player.setAttribute(Lobby.ATTR.MET_STRANGER, true);
+  const party = Parties.create(player);
+  const handlers = (hooks.customHandlers ??= {});
+  const before = handlers['league:boss-locked'];
+  const asked = [];
+  handlers['league:boss-locked'] = [(query) => { asked.push(query.name); query.locked = true; }];
+  t.after(() => { handlers['league:boss-locked'] = before; party.dispose(); });
+  const prompts = hooks.prompts.length;
+  Lobby.useEntrance({ player });
+  assert.equal(player.statements.length, 0, 'no warning');
+  assert.equal(hooks.prompts.length, prompts);
+  player.setAttribute('tob:entry-party', true);
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  assert.equal(Entry._test.enter({ player, objectId: 32653 }), true);
+  assert.deepEqual(asked, ['Verzik Vitur', 'Verzik Vitur']);
+});
+
 test('the entrance: no party offers the list; the leader is warned once and asked about crystals', () => {
   const player = fakePlayer('Entrant');
   Lobby.useEntrance({ player });
@@ -2255,7 +2274,15 @@ test('a Demonic Pacts Hard Mode raid has tougher monsters and hits harder', (t) 
   require('../plugins/modes/league/Passives.LeagueMode')(api);
   t.mock.method(Shared, 'bind', () => {});
   require('../plugins/minigames/tob/EscapeCrystal.TheatreOfBlood')(api);
-  t.mock.method(Shared, 'api', () => ({ core, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
+  const standIn = () => {
+    let max = 0;
+    const npc = new Proxy({ setMaxHitpoints: (value) => { max = value; return npc; }, getMaxHitpoints: () => max,
+      getMaxLevel: () => 200, getMovementQueue: () => ({ setBlockMovement() {} }) }, { get: (target, key) => target[key] ?? (() => npc) });
+    return npc;
+  };
+  const real = Shared.api();
+  t.mock.method(Shared, 'api', () => Object.assign(Object.create(real),
+    { core, spawnNpc: standIn, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
 
   const run = (type, mode) => {
     const { raid, players: [player] } = startRaid([`Tough${type}${mode}`], mode);
@@ -2275,12 +2302,15 @@ test('a Demonic Pacts Hard Mode raid has tougher monsters and hits harder', (t) 
       target: Object.assign(player, { isPlayer: () => true }),
       hit: { getDamage: () => damage, setDamage: (value) => { damage = value; } },
     });
+    // A room that sets its own hitpoints (Sotetseg) takes the buff too.
+    require('../plugins/minigames/tob/Sotetseg.TheatreOfBlood')(api);
+    const sotetseg = raid.buildRoom('SOTETSEG').sotetseg.getMaxHitpoints();
     raid.dispose();
-    return [hitpoints, boost, damage];
+    return [hitpoints, boost, damage, sotetseg];
   };
-  const [plain] = run(5, 'hard');
-  assert.deepEqual(run(6, 'hard'), [Math.floor(plain * 1.5), 50, 50]);
-  assert.deepEqual(run(6, 'normal').slice(1), [0, 40]);
+  const [plain, , , sotetseg] = run(5, 'hard');
+  assert.deepEqual(run(6, 'hard'), [Math.floor(plain * 1.5), 50, 50, Math.floor(sotetseg * 1.5)]);
+  assert.deepEqual(run(6, 'normal').slice(1, 3), [0, 40]);
 });
 
 // Wiki, Raging Echoes and Demonic Pacts: a Hard Mode unique gives every raider one (rsprox 227/01852 t9421-9439).

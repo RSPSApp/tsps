@@ -532,10 +532,16 @@ class Raid {
   scale(npc) {
     const base = npc.getDefinition()?.getHitpoints?.() ?? npc.getHitpoints();
     // Rounded down: the Wiki's 11-hitpoint nylocas have 9 for four players and 8 for three.
-    const hitpoints = Math.max(1, Math.floor(base * Shared.MODES[this.mode].hitpoints(this.size) * this.difficulty.hitpoints));
-    npc.setMaxHitpoints?.(hitpoints);
-    npc.setHitpoints(hitpoints);
+    this.toughen(npc, Math.max(1, Math.floor(base * Shared.MODES[this.mode].hitpoints(this.size))));
+  }
+
+  /** Sets a monster's hitpoints (the team's share), with the raid's difficulty on top and on its Defence; returns them. */
+  toughen(npc, hitpoints) {
+    const tough = Math.floor(hitpoints * this.difficulty.hitpoints);
+    npc.setMaxHitpoints?.(tough);
+    npc.setHitpoints(tough);
     buffDefence(npc, this.difficulty, Shared.core().Skill);
+    return tough;
   }
 
   buildRoom(key) {

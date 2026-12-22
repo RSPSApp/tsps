@@ -319,8 +319,7 @@ class VerzikRoom extends Raid.Room {
     const base = Shared.byMode(raid, PHASE_HITPOINTS)[phase];
     const share = raid.isEntry ? ENTRY_TEAM[Math.min(raid.size, Shared.MAX_PARTY_SIZE)] ?? 1 : Shared.MODES[raid.mode].hitpoints(raid.size);
     const hitpoints = Math.max(1, Math.floor(base * share));
-    npc.setMaxHitpoints?.(hitpoints);
-    npc.setHitpoints(hitpoints);
+    raid.toughen(npc, hitpoints);
   }
 
   /** Talk-to: captured (554, 1852), any member can start her, not only the leader. */

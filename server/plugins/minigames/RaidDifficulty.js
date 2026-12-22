@@ -21,7 +21,10 @@ function buffDamage(hit, { damage } = NONE) {
 }
 
 function buffDefence(npc, { defence }, Skill) {
-  if (defence !== 1) npc.setMaxLevelBoost(Skill.DEFENCE, npc.getMaxLevel(Skill.DEFENCE) * (defence - 1));
+  if (defence === 1) return;
+  // getMaxLevel counts the boost: clear it so a second call (Verzik's next phase) doesn't compound.
+  npc.setMaxLevelBoost(Skill.DEFENCE, null);
+  npc.setMaxLevelBoost(Skill.DEFENCE, npc.getMaxLevel(Skill.DEFENCE) * (defence - 1));
 }
 
 module.exports = { difficultyOf, buffDamage, buffDefence };

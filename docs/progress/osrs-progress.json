@@ -20272,7 +20272,7 @@
                 ],
                 "uncovered": [
                   "On main: the completion scroll shows the ring of life and different wording instead of brooch 5008 (zoom 400, position 78,128) and live's four lines.",
-                  "The journal's text is paraphrased; it was not opened in any recording read here."
+                  "The journal's text is paraphrased; it was not opened in any public recording read here."
                 ]
               }
             ]
@@ -24434,7 +24434,7 @@
                 ],
                 "uncovered": [
                   "The refusal below 43 Quest Points has no public recording; ours is a system line.",
-                  "The stage after a logout is covered by unit tests, not by a recording."
+                  "The stage after a logout is covered by unit tests, not by a public recording."
                 ]
               },
               {
@@ -24607,7 +24607,7 @@
                 ],
                 "uncovered": [
                   "On main: the weekly visit runs in a private copy of the cave instead of a shared cave, and weekly login reminders start switched off.",
-                  "The quest journal's text was not opened in any recording.",
+                  "The quest journal's text was not opened in any public recording.",
                   "The weekly game itself is tracked under Minigames."
                 ]
               }

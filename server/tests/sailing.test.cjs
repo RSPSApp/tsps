@@ -585,6 +585,30 @@ test("a viewer is sent a boat in range, its moves, and its removal once out of r
   }
 });
 
+test("a late viewer of a fixed ship is sent its changed locs, each as it is now", () => {
+  const loc = (id, x, y = 4) => ({ id, x, y, level: 1, shape: 10, rotation: 0 });
+  // The template draws 100 and 101; 200 is the ship's own addition, sent to every viewer.
+  const ship = { ...RAFT, locs: [loc(100, 1), loc(101, 2), loc(200, 3)], syncLocs: [loc(200, 3)] };
+  const boat = BoatManager.spawnStatic(-1, ship, AT_SEA);
+  const sentTo = (watcher) => WorldEntitySync.flush(watcher).slice(2)
+    .map((packet) => (packet[0] === 134 ? packet.readUInt16BE(2) : `removed ${packet.readUInt16BE(2) - boat.deckBaseX}`));
+  try {
+    const early = viewer(boat.tileX + 10, boat.tileY);
+    assert.deepEqual(sentTo(early), [200], "the template's own locs are not sent");
+    BoatManager.setDeckLoc(boat, loc(110, 1));
+    BoatManager.setDeckLoc(boat, loc(111, 1));
+    // A floor decoration beside it on the tile.
+    BoatManager.setDeckLoc(boat, { ...loc(112, 1), shape: 22 });
+    BoatManager.removeDeckLoc(boat, loc(101, 2));
+    BoatManager.setDeckLoc(boat, loc(201, 3));
+    // Swapped without being queued for those who see the ship, as a sail cloth's options are.
+    BoatManager.updateDeckLoc(boat, loc(202, 3));
+    assert.deepEqual(sentTo(viewer(boat.tileX + 10, boat.tileY)), [202, 111, 112, "removed 2"]);
+  } finally {
+    BoatManager.dispose(boat);
+  }
+});
+
 test("an owner-only boat, and anyone aboard it, is shown only to its owner", () => {
   const boat = BoatManager.spawn(1, RAFT, AT_SEA);
   try {

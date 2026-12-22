@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/dialogue-offers.test.cjs
 // What NPCs offer or refuse by a condition on their page, played through their real dialogue data with native clicks:
-// Mairin's breathing gear, Count Check's one teleport, Wizard Sinina's free hood.
+// Mairin's breathing gear, Count Check's one teleport, the skill masters' free hoods.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
@@ -177,4 +177,37 @@ test("Wizard Sinina's free hood is for the owner of a Magic cape", async (t) => 
   await f.talk(); await f.choose(HOOD);
   assert.equal(f.inv.getAmount(hood), 1);
   assert.equal(f.messages.at(-1), "You don't have enough inventory space.");
+});
+
+test("a skill master's hood comes when his item box is continued, not before (232/03129, 232/03131)", async (t) => {
+  const masters = [
+    ["the Head chef", "COOKING", 2658, ["Yes please.", "Hood"]], // his page lists the hood before the message
+    ["Martin", "FARMING", 5832, ["Ask about the Skillcape of Farming.", "Hood"]], // and his after it
+    ["Wizard Sinina", "MAGIC", SININA, [HOOD]],
+  ];
+  for (const [name, skill, id, options] of masters) {
+    const { CacheDefinitions, Skill } = core;
+    const key = `skillcape_${skill.toLowerCase()}`;
+    const cape = CacheDefinitions.getObjId(key), hood = CacheDefinitions.getObjId(`${key}_hood`);
+    /** Asks for the hood: how many the player held as the box opened, and at the end. `close` shuts the box unread. */
+    const ask = async (close) => {
+      const f = actor(t, id);
+      f.player.getSkillManager().setMaxLevel(Skill[skill], 99);
+      f.inv.adds(cape, 1);
+      const push = f.said.push.bind(f.said);
+      let atBox = null;
+      f.said.push = (text) => {
+        if (/another hood for your skillcape/.test(text)) {
+          atBox = f.inv.getAmount(hood);
+          if (close) f.player.getDialogueManager().reset();
+        }
+        return push(text);
+      };
+      await f.talk();
+      for (const option of options) await f.choose(option);
+      return [atBox, f.inv.getAmount(hood)];
+    };
+    assert.deepEqual(await ask(false), [0, 1], `${name}: one hood, on the continue`);
+    assert.deepEqual(await ask(true), [0, 0], `${name}: none when the box is closed`);
+  }
 });

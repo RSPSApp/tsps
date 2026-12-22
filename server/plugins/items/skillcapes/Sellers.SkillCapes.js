@@ -140,7 +140,9 @@ function sell(player, cape) {
   return true;
 }
 
-/** Some transcripts both list the hood hand-out and narrate it; one hood per request. */
+/** The Head chef's page lists the hood hand-out just before the message that narrates it; the message gives it. */
+const HOOD_BEFORE_MESSAGE_STEP_ID = "1UrJpE";
+/** Martin's lists it just after, once his box has given it; one hood per request. */
 const HOOD_REPEAT_TICKS = 5;
 const lastHood = new WeakMap();
 
@@ -179,9 +181,8 @@ function sellerAction(event) {
     event.handled = handled;
   } else if (/hands you another hood|\bhood\.?$/i.test(text) && !/cape/i.test(text.replace(/skillcape/i, ""))) {
     event.handled = handled;
-    if (!ownsCape(event.player, master.cape)) event.handled = true;
+    if (event.stepId === HOOD_BEFORE_MESSAGE_STEP_ID || !ownsCape(event.player, master.cape)) event.handled = true;
     else if (event.kind !== "message") giveHood(event.player, master.cape);
-    else if (justHanded(event.player)) event.box = { items: [master.cape.hood] };
     else if (event.player.getInventory().getFreeSlots() === 0) {
       event.player.sendMessage("You don't have enough inventory space.");
       event.handled = true;

@@ -171,7 +171,7 @@ function onGraveLocation(event) {
 }
 
 function attach(api) {
-  api.persistAttribute(INSTANCE_ATTRIBUTE, false);
+  api.persistAttribute(INSTANCE_ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(onLogin);
   api.onCustomEvent("teleport:landed", onTeleportLanded);
   api.onCustomEvent("npc-drops:claim", onDropClaim);

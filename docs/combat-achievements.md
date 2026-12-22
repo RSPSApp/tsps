@@ -26,8 +26,10 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |
+| Moons of Peril | chest counts, Lunar Triplet, the two speed tasks, Back to Our Roots, Perilous Dancer, Fortified, Betrayal, High Hitter, The Clone Zone, Fat of the Land. See [moons-of-peril.md](moons-of-peril.md#combat-achievements) |
 | Skotizo | counts, Demonic Weakening, Demonbane Weaponry, Up for the Challenge, Demon Evasion, Precise Positioning |
 | God Wars generals | the 23 that aren't kill counts: Ourg Freezer (I and II), General Showdown, Defence Matters, Keep Away, Ourg Killer; Airborne Showdown, Collateral Damage, Swoop No More, The Worst Ranged Weapon, Feather Hunter; Commander Showdown, Reminisce, Moving Collateral, Animal Whisperer, Peach Conjurer; Yarr No More, Demonic Showdown, Demonbane Weaponry II, Demonic Defence, The Bane of Demons, Demon Whisperer, Ash Collector. See [god-wars-dungeon.md](god-wars-dungeon.md#combat-achievements) |
+| Grotesque Guardians | the three speed tasks (from the statues coming down to Dusk finished; an Echo kill's time counts too), Don't Look at the Eclipse, Prison Break, Granite Footwork, Heal No More, Static Awareness, Done before Dusk, Perfect Grotesque Guardians (I and II), From Dusk... and ... 'til Dawn (10 and 20 kills in one visit to the roof) |
 
 That's 397 of the 655 tasks: Easy 27/41, Medium 40/64, Hard 42/89, Elite 107/166, Master 102/173, Grandmaster 79/122 (the Chambers of Xeric's 40 and the Theatre of Blood's 50 on the 305 before them). Most of the rest belong to content this server doesn't have yet (the Nightmare, the Desert Treasure II bosses) or need a boss's own mechanics reported (ToA's rooms, Doom's grubs).
 

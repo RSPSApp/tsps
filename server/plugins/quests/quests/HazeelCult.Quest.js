@@ -15,7 +15,7 @@
  * by this runtime.
  */
 module.exports = function registerHazeelCultQuest(api) {
-  const { Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
+  const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
 
   const CERIL_IDS = new Set([NpcIdentifiers.CERIL_CARNILLEAN]);
@@ -241,7 +241,8 @@ module.exports = function registerHazeelCultQuest(api) {
 
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 1500);
-    give(player, COINS, 2000);
+    // What does not fit lands under the player, as every quest reward does.
+    player.getInventory().forceAdd(player, new Item(COINS, 2000));
   }
 
   // Semantic Gameval IDs in the active cache; QH's old numeric comments differ.

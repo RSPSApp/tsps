@@ -306,7 +306,7 @@ module.exports = {
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi = api;
-    api.persistAttribute(INSIDE_LAIR_ATTRIBUTE, false);
+    api.persistAttribute(INSIDE_LAIR_ATTRIBUTE, false, { boundToPlace: true });
     api.onServerStartup(installCombatMethod);
     api.onCustomEvent("elvarg:enter", enterLair);
     api.onCustomEvent("elvarg:leave", leaveLair);

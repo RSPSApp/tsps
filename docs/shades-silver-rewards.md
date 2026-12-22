@@ -44,6 +44,10 @@ No item is silently removed to force this discrepancy to disappear.
 - If the shared clue-capacity service refuses another hard clue, remove the
   clue row before normalization. If eligible, resolve through the shared
   clue-item service so unlocked scroll boxes are respected.
+- Ours: a chest without room for its reward keeps the roll for its key. As it
+  opens, a clue is checked against the cap (past it only the coins and paste
+  come, with the missed-clue line), a first book already received is its
+  runescroll, and a Flamtaer bag already owned is the paste.
 
 For example, ordinary red silver chest fine cloth in this model is
 (62/63)*(75/76)*(16/152) = about 10.223%, versus the published 10.5007%.

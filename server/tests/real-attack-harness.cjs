@@ -1,7 +1,7 @@
-// A worn weapon's own attack on an NPC, with every plugin's rolls and procs (always accurate, and Math.random at 0.1 so each proc happens).
+// A worn weapon's own attack on an NPC, with every plugin's rolls and procs (always accurate, and Math.random at `roll`: at 0.1 each proc happens).
 const { PluginManager } = require("../dist/plugins/PluginManager");
 
-exports.realAttack = function realAttack(t, core, player, npc, { weapon, charges, worn = {}, special = false, spell = null }) {
+exports.realAttack = function realAttack(t, core, player, npc, { weapon, charges, worn = {}, special = false, spell = null, roll = 0.1 }) {
   const { AccuracyFormulasDpsCalc, BonusManager, CombatFactory, CombatSpecial, Equipment, Item, Skill, WeaponInterfaceManager, World } = core;
   const equipment = player.getEquipment();
   const held = new Item(weapon, 100);
@@ -17,23 +17,25 @@ exports.realAttack = function realAttack(t, core, player, npc, { weapon, charges
   const combat = player.getCombat();
   combat.setAutocastSpell(null);
   combat.setCastSpell(spell);
-  const random = t.mock.method(Math, "random", () => 0.1);
+  const random = t.mock.method(Math, "random", () => roll);
   const accuracy = t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
   const hitpoints = npc.getHitpoints();
   const paid = () => player.getSkillManager().getExperience(Skill.HITPOINTS);
   const before = paid();
   try {
     const method = CombatFactory.getMethod(player);
+    PluginManager.emitCustomEvent("combat:attack-started", { attacker: player, target: npc, method });
     const hits = method.hits(player, npc);
     const rolled = hits.map((hit) => hit.getTotalDamage());
     for (const hit of hits) CombatFactory.addPendingHit(hit);
+    const final = hits.map((hit) => hit.getTotalDamage());
     player.setSpecialActivated(false);
     for (let i = 0; i < 10 && npc.getCombat().getHitQueue().hasPendingWork(); i++) {
       World.processCycle++;
       npc.getCombat().getHitQueue().process(World.getProcessCycle());
     }
     // Hitpoints XP comes from damage alone; a spell pays its base Magic XP either way.
-    return { rolled, xp: paid() - before, lost: hitpoints - npc.getHitpoints() };
+    return { rolled, final, xp: paid() - before, lost: hitpoints - npc.getHitpoints() };
   } finally {
     random.mock.restore();
     accuracy.mock.restore();

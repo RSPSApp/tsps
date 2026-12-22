@@ -333,6 +333,7 @@ function disconnect({ player }) {
 }
 function login({ player }) {
   player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, Common.count(player, Common.AWAKENED_KILLS));
+  if (Common.api.displacedAttribute(player, Common.INSIDE)) Common.clearSupplies(player);
   if (!player.getAttribute(Common.INSIDE) || Common.sessionOf(player))
     return;
   player.setAttribute(Common.INSIDE, false);
@@ -357,7 +358,7 @@ function best(request) {
     request.best = Common.count(request.player, Common.BEST);
 }
 function attach(api) {
-  api.persistAttribute(Common.INSIDE, false);
+  api.persistAttribute(Common.INSIDE, false, { boundToPlace: true });
   api.persistAttribute(Common.KILLS, 0);
   api.persistAttribute(Common.AWAKENED_KILLS, 0);
   api.persistAttribute(Common.BEST, 0);

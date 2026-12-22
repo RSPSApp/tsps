@@ -264,6 +264,7 @@ const coveOfNpc = (npc) => npc?.__temporossCove ?? null;
 
 /** A player saved inside (the server stopped mid-fight) comes back on the Ruins of Unkah's dock. */
 function recoverOnLogin({ player }) {
+  if (Shared.api().displacedAttribute(player, INSIDE_ATTRIBUTE)) dropCoveItems(player);
   if (!player.getAttribute(INSIDE_ATTRIBUTE) || coveOf(player)) return;
   player.setAttribute(INSIDE_ATTRIBUTE, null);
   player.moveTo(Shared.loc(DATA.lobby.dockTile));
@@ -279,7 +280,7 @@ function graveOnDock(request) {
 
 function attachCove(api) {
   Shared.bind(api);
-  api.persistAttribute(INSIDE_ATTRIBUTE);
+  api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOnDock);
 }

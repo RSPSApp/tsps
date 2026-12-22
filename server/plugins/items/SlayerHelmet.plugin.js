@@ -38,7 +38,7 @@
  * existed) gives a scroll of imbuing back. No recording shows it, so the plain mask's prompt and
  * sound are used and no line is sent. The Soul Wars and Emir's Arena ids aren't built.
  *
- * A black mask (i) a PvP death loses (to a player, in the Wilderness, not protected) loses its imbue:
+ * A black mask (i) a PvP death loses (PlayerDeathTask.isPvpDeath, not protected) loses its imbue:
  * it drops for the killer as the plain mask, charges kept, and the victim gets the imbue back as
  * the Uncharge does, points for a Nightmare Zone imbue, else a scroll of imbuing (Wiki, Black mask
  * (i): "If lost on death in PvP situations, the mask will lose its imbued status, but the player
@@ -546,11 +546,6 @@ function removeImbue(player, item, slot) {
   player.getPacketSender().sendSoundEffect(UNCHARGE_SOUND, 1, 0, 255);
 }
 
-/** As BrokenItems: a PvP death is one in the Wilderness to a player killer. */
-function isPvpDeath(player, killer) {
-  return killer != null && killer !== player && pluginApi.core.Wilderness.isIn(player) === true;
-}
-
 /** An imbued black mask a PvP death would take, imbue and all; preset copies were never paid for and stay as they are. */
 function losesImbueToKiller(item) {
   if (!item || item.isPresetItem?.() === true || item.isUntradeable?.() === true) return false;
@@ -615,7 +610,7 @@ function loseHelmetOnPvpDeath(event, helm) {
  */
 function loseImbueOnPvpDeath(event) {
   const { player, killer, item } = event;
-  if (event.kept || event.shouldDropItems === false || !isPvpDeath(player, killer) || !losesImbueToKiller(item)) return;
+  if (event.kept || event.shouldDropItems === false || !pluginApi.core.PlayerDeathTask.isPvpDeath(player, killer) || !losesImbueToKiller(item)) return;
   const helm = helmetLostToKiller(item);
   if (helm) {
     loseHelmetOnPvpDeath(event, helm);

@@ -13,11 +13,14 @@ module.exports = {
   },
   register(api) {
     require("./deadman/WorldType.DeadmanMode")(api);
+    require("./deadman/Survival.DeadmanMode")(api);
     require("./deadman/Preparation.DeadmanMode")(api);
     require("./deadman/Safezones.DeadmanMode")(api);
     require("./deadman/Attack.DeadmanMode")(api);
     require("./deadman/Closed.DeadmanMode")(api);
     require("./deadman/Logout.DeadmanMode")(api);
     require("./deadman/Fees.DeadmanMode")(api);
+    require("./deadman/Drops.DeadmanMode")(api);
+    require("./deadman/Spells.DeadmanMode")(api);
   },
 };

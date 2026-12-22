@@ -342,8 +342,8 @@ course's `marks` block:
   at the pipes, slope and slide, not the hurdles, and his line is "...whiskers plucking!!!!" (the
   Wiki's transcript says "perking"). The stick's projectile flies 30 tiles north of the Agility
   Boss wherever the stick lands (captured landings 3538,9912 and 3543,9911).
-- **The stick** goes when the player leaves by the ladder ("The werewolf trainer removes your
-  stick as you leave.", 1849) or logs out (Wiki).
+- **The stick** goes when the player leaves by the ladder or teleports, even to elsewhere on the course ("The
+  werewolf trainer removes your stick as you leave.", 1849 and 910371, on the landing tick), or logs out (Wiki).
 - **Not done:** the helmet refusal is the Agility Trainer's chathead dialogue in 1858, but stays a
   game message (a precondition can only send a message); the stick trainer's idle shouts; the
   Skullball course; putting a logged-out player back at the entrance (the Wiki's "may").

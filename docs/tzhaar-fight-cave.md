@@ -19,9 +19,8 @@ diary (rev 235), which are Wiki only.
   slower than the silent turn of one left alone, below). It is shown in full: 5 hitpoints, the healer's animation
   2639, graphic 444 at height 256 on Jad, a heal hitsplat and the selfheal sound (167). Every one of the 76 heals
   of Jad that came with a hitsplat in the rev 243 runs (75 in the ninth, wave 63 alone; 1 in the first) came from a
-  healer in combat with the player; that the heal needs the player in reach is the shape of its replacing an
-  attack, not itself recorded (a healer out of reach still heals itself or a healer beside it under half health:
-  the first run's tick 3143 and captures 83 and 3276). Jad is then healed only
+  healer in combat with the player, each with the player beside it on its turn (their tile at the end of the tick
+  before; the same holds for its heals of itself or another healer, below). Jad is then healed only
   under half health, and only with the healer's own tile within 6 tiles of his south-west tile: every recorded heal
   came from 6 or fewer, 14 at exactly 6, in all four directions, none from 7 (the one that measured 7 was the
   healer's tile mid-step, counted from where it stepped to). The Wiki (TzHaar Fight Cave, monsters) has "within
@@ -35,17 +34,22 @@ diary (rev 235), which are Wiki only.
   re-target Jad". Both numbers are ours, from two recorded cases at 10 and 12 tiles, 9 and 10 ticks after the hit.
 - **A healer fighting the player heals itself or another healer first, then Jad.** Wiki (TzHaar Fight Cave,
   monsters): "Will sometimes heal themselves or adjacent Yt-HurKot that are below half hp if they cannot reach Jad."
-  In the first live run below (rev 243, tick 3143), a healer the player had just hit took its attack turn, with the
-  player out of its reach, to heal the healer beside it, then under half health (13 of 30 on its bar): 5, its heal
+  In the first live run below (rev 243, tick 3143), a healer the player had just hit stepped beside them and took
+  its attack turn to heal the healer beside it, then under half health (13 of 30 on its bar): 5, its heal
   animation 2639, graphic 444 at height 64 on the other and the selfheal sound (167); Jad was as near. Recordings 83
-  (t8787) and 3276 (t18883) show a healer facing the player heal itself by 5 the same way, and in a public run all
+  (t8787) and 3276 (t18883) show a healer beside the player heal itself by 5 the same way, and in a public run all
   four fighting healers attacked at least twice between heals. The ninth live run shows the order: its poisoned
   healer healed itself 8 times over its heal turns (ticks 93 to 208) with Jad under half health as near, and healed
-  him again from tick 148 on, once back above its own half. Ours: on its attack turn, in reach of the player or not,
-  it heals itself or a healer within 1 tile under half health by 5 in place of the attack, one at random if two can
-  be healed, then Jad (under half health, within 6 tiles of his south-west tile), then attacks twice before it can
-  heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). One heal in that public run came from
-  2 tiles; ours keeps the Wiki's "adjacent".
+  him again from tick 148 on, once back above its own half. Every one of these visible heals came with the player
+  beside the healer on its turn: the ninth run's 83, the first run's two (ticks 3133 and 3143) and both captures'; the
+  healers' heals from farther off were all the silent heals of Jad below. Ours: on its attack turn, in reach of the
+  player, it heals itself or a healer within 3 tiles under half health by 5 in place of the attack, one at random if
+  two can be healed, then Jad (under half health, within 6 tiles of his south-west tile), then attacks twice before
+  it can heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). The 3 tiles beat the Wiki's
+  "adjacent": of 21 heals of another healer in recordings 83, 3276 and 911524, 15 came from 1 tile, 5 from 2 with both
+  standing still (911524, ticks 5931, 5943, 5955, 5972 and 5984) and 1 from 3 (83, tick 8817), counted from where the
+  healer stepped to on its turn (it was 4 off the tick before). On no turn it could heal was a living healer under half
+  health 2 or 3 tiles off passed over. No such turn shows one farther off, so the end at 3 is ours.
 - **A healer not fighting the player heals Jad silently.** It makes for Jad and, its own tile within the 6 tiles
   of his south-west tile, heals him on its attack turn every 4 ticks: 5 hitpoints, with the heal animation and
   graphic 444 at height 256 on him — but no hitsplat and no sound, so only his health bar shows the heal. The bar
@@ -111,14 +115,17 @@ rule for a healer letting go, which they do not contradict often enough to chang
   edge: 6 or less heals, 7 attacks, with no exception over three live runs (9 heals of others where both kinds of turn
   were seen, 30 attacks with a monster under half in sight). Edge to edge it does not fit: in the third run a Tok-Xil
   was healed with 6 tiles between them, and a Tok-Xil 5 tiles off was attacked three times before the MejKot
-  stepped closer and healed it (ticks 1090 to 1102). It heals on its attack turn whether or not the player is in its
-  reach: some heals came while it was still walking in, and it attacked 4 ticks later. With itself and another
-  monster both under half and in reach it healed either (the other at ticks 507 and 649 of the third run, itself at 592
-  and 1026), not always the lower: ours picks one at random. Twice in the second run a MejKot under half attacked on a
-  turn where it could have healed (ticks 818 and 1098); not explained. A heal is animation 2639, graphic 444 at
-  height 256, a heal hitsplat and sound 167. The Wiki says "any adjacent monster" and only "on a tile adjacent the
-  player". Until now ours never found another monster at all: the cave attaches its monsters with `PrivateArea.add`,
-  which `getNpcs()` leaves out.
+  stepped closer and healed it (ticks 1090 to 1102). The heal takes the place of a melee attack, so it needs the
+  player in its reach, as the Wiki's "on a tile adjacent the player" has it: all 60 heals and 187 attacks over the
+  three runs came with the player beside it on its turn (their tile at the end of the tick before; read at the end of
+  the heal's own tick, seven heals of the first run and one of the third look 2 or 3 tiles off, the player having
+  stepped away as it followed), and on 395 ticks with a monster to heal and the player out of its reach, some
+  stretches 7 to 15 ticks long, it healed on none. With itself and another monster both under half and in reach it
+  healed either (the other at ticks 507 and 649 of the third run, itself at 592 and 1026), not always the lower: ours
+  picks one at random. Twice in the second run a MejKot under half attacked on a turn where it could have healed
+  (ticks 818 and 1098); not explained. A heal is animation 2639, graphic 444 at
+  height 256, a heal hitsplat and sound 167. The Wiki says "any adjacent monster". Until now ours never found another
+  monster at all: the cave attaches its monsters with `PrivateArea.add`, which `getNpcs()` leaves out.
 - **TzTok-Jad.** His first attack comes 4 ticks after he spawns (the player was already in his reach). Melee plays
   sound 408. Ranged: his animation, then at 3 ticks graphic 451 on the player's tile, the
   impact 157 on the player and sound 163; the hit lands 5 ticks after the animation. Magic: sound 159 with the

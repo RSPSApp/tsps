@@ -26,8 +26,6 @@ const GRYPHONS_TASK = 128;
 /** 50.3 kg with a whip; the leather body in its place leaves 28 kg. */
 const HEAVY = ["Granite helm", "Granite body", "Granite legs", "Granite shield", "Abyssal whip"];
 const SPEEDRUN_TICKS = 1250;
-/** From its death, which the speed task is judged on, to its kill count and tasks. */
-const COUNT_DELAY = 1;
 
 async function enter(t, setup = {}) {
   const v = await bossVisit(t, { at: [3176, 2476], quests: { "Troubled Tortugans": "complete" }, equipment: ["Abyssal whip"], ...setup });
@@ -51,14 +49,14 @@ function leave(v) {
 
 const killCount = (v) => Number(v.player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0;
 
-/** Its next life, `ticks` long before the hit that kills it, to the kill count it ends with. */
+/** Its next life, `ticks` long before the hit that kills it. */
 function kill(v, ticks = 1) {
   const { cave } = v;
   v.until(() => cave.boss?.isRegistered(), 30, "it is there");
-  const told = Common.message("killCount", { kills: killCount(v) + 1 });
+  const kills = killCount(v);
   v.ticks(ticks);
   v.lethalHit(cave.boss);
-  v.until(() => v.messages.includes(told), 20, "it dies");
+  v.until(() => killCount(v) === kills + 1, 20, "it dies");
 }
 
 const now = (v) => v.core.World.getProcessCycle() - v.enteredCycle;
@@ -102,6 +100,20 @@ test("a kill tells its count first, then the tasks it finishes, in one tick", as
   assert.deepEqual(v.killLines(), ["Your Shellbane gryphon kill count is: 1.", "Perfect Shellbane"]);
 });
 
+test("a player who drops out as it dies, never hit by it, leaves with the kill and its task", async (t) => {
+  const v = await enter(t);
+  let left = null;
+  v.PM.createApi("ShellbaneLeaving").onPlayerLogout(({ player }) => {
+    if (player === v.player) left = { kills: killCount(v), earned: [...v.earned] };
+  });
+  v.lethalHit(v.cave.boss);
+  v.tick();
+  assert.equal(killCount(v), 0, "still dying");
+  v.core.World.getRemovePlayerQueue().push(v.player); // as a lost connection does
+  v.until(() => left, 20, "they leave the world");
+  assert.deepEqual(left, { kills: 1, earned: ["Perfect Shellbane"] });
+});
+
 test("Perfect Shellbane is met by exactly the kills in which nothing hurt", async (t) => {
   const v = await enter(t);
   const outcomes = new Set();
@@ -142,12 +154,12 @@ test("Shellbane Speedrunner: the tenth kill at 12:30 from entering earns it, a t
       v.ticks(3); // up, so its death takes as long as the tenth's
       const before = now(v);
       kill(v, 0);
-      deathTicks = now(v) - COUNT_DELAY - before;
+      deathTicks = now(v) - before;
     }
     assert.ok(!v.earned.includes("Shellbane Speedrunner"));
     v.until(() => now(v) === SPEEDRUN_TICKS + late - deathTicks, SPEEDRUN_TICKS, "time to strike");
     kill(v, 0);
-    assert.equal(now(v) - COUNT_DELAY, SPEEDRUN_TICKS + late);
+    assert.equal(now(v), SPEEDRUN_TICKS + late);
     assert.equal(v.earned.includes("Shellbane Speedrunner"), late === 0);
   }
 });

@@ -26,11 +26,9 @@ function bossDied({ npc, killer }) {
   const kills = (Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
   player.getPacketSender().sendConfig(Common.ids.varps.kills, kills);
-  const tasks = fight ? Achievements.finishedBy(cave, fight, player) : [];
-  Common.later(1, () => {
-    sendBossKillCount(player, Common.message("killCount", { kills }));
-    Achievements.complete(player, tasks); // Live's task message follows the kill count, in the same tick.
-  });
+  // All as it dies: a player who drops out is kept only until the kill's rewards are given.
+  sendBossKillCount(player, Common.message("killCount", { kills }));
+  if (fight) Achievements.killed(cave, fight, player);
   Scoreboard.won(player, ticks);
 }
 

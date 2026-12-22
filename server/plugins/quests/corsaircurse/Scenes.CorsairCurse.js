@@ -485,7 +485,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         anim(colin(s), 2171);
         camera(p, [2523, 2831, 650], [2540, 2844, 350]);
       }]] },
-      { say: "kiss*", at: 6, events: [
+      { say: "*kiss*", at: 6, events: [
         [2, (p, s) => { anim(colin(s), 863); camera(p, [2524, 2834, 400], [2540, 2839, 350]); }],
         [6, (p, s) => { anim(colin(s), 1374); sound(p, 1854, 5); }],
       ] },

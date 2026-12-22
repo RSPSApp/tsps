@@ -711,7 +711,8 @@ async function nativeDestroyConfirmation() {
         open(); key('x'); assert.deepEqual(outgoing, [], 'unrelated keys do not confirm');
         await connection.dispatch([{ type: 'dialogue_continue', widgetId: 584 << 16, childIndex: 2 }]); connection.processTurnPackets();
         assert.equal(player.getInventory().getAmount(11941), 1, 'invalid resume options cannot destroy');
-        player.getInventory().setItem(0, new core.Item(995, 10)); key('1'); await resume(1);
+        // An invalid option closes the prompt, so open it again before the slot changes under it.
+        open(); player.getInventory().setItem(0, new core.Item(995, 10)); key('1'); await resume(1);
         assert.equal(player.getInventory().getAmount(995), 10, 'a changed inventory slot is left intact');
         open(); player.getPacketSender().sendInterfaceRemoval();
         await connection.dispatch([{ type: 'dialogue_continue', widgetId: 584 << 16, childIndex: 1 }]); connection.processTurnPackets();

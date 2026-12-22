@@ -2956,6 +2956,26 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
   }
 });
 
+test("Minion: an echo item offered to the whistle is refused and kept", () => {
+  const who = cases(MINION);
+  const player = who.relic;
+  const fang = core.CacheDefinitions.getObjId("fang_of_the_hound") ?? Array.from({ length: core.CacheDefinitions.getCounts().items }, (_, id) => id)
+    .find((id) => core.CacheDefinitions.getItem(id)?.name === "Fang of the hound");
+  player.setAttribute(Minion().ITEMS_ATTRIBUTE, null);
+  const inventory = player.getInventory();
+  inventory.resetItems();
+  inventory.adds(I.MINION_WHISTLE, 1);
+  inventory.adds(fang, 1);
+  const said = [];
+  Minion().minions.set(player, { npc: { forceChat: (text) => said.push(text) }, ticksLeft: 100 });
+  const event = { player, usedItemId: fang, usedItemSlot: 1, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(event);
+  Minion().minions.delete(player);
+  assert.equal(event.handled, true);
+  assert.deepEqual(said, ["Master won't take kindly to me having that..."]);
+  assert.equal(inventory.getAmount(fang), 1);
+});
+
 test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {
   t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => emit(name, payload));
   const who = cases(MINION);

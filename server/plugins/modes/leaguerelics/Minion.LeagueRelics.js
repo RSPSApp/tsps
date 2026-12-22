@@ -401,7 +401,16 @@ function feed(event) {
   const whistleId = core.ItemIdentifiers.MINION_WHISTLE;
   const other = event.usedItemId === whistleId ? event.usedWithItemId : event.usedWithItemId === whistleId ? event.usedItemId : -1;
   const slot = event.usedItemId === whistleId ? event.usedWithItemSlot : event.usedItemSlot;
-  if (other < 0 || !zamorakIds.has(other) || !active(event.player)) return;
+  if (other < 0 || !active(event.player)) return;
+  if (DATA.echoItems.includes(core.CacheDefinitions.getItem(other)?.name)) {
+    // Wiki (Minion, Notes): offering an echo item makes the minion say so.
+    event.handled = true;
+    const npc = minions.get(event.player)?.npc;
+    if (npc?.forceChat) npc.forceChat(DATA.echoRefusal);
+    else event.player.sendMessage(DATA.echoRefusal);
+    return;
+  }
+  if (!zamorakIds.has(other)) return;
   event.handled = true;
   const player = event.player;
   const items = given(player);

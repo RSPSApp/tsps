@@ -96,6 +96,13 @@ test("the closed minigames' entrances refuse a Deadman character with the record
   }
 });
 
+test("the Yanille house portal is closed to a Deadman character only", (t) => {
+  const e = { name: "Portal", objectId: 15482 };
+  const r = click(character(t), e);
+  assert.deepEqual([r.handled, r.sent], [true, [PORTAL]]);
+  assert.equal(click(character(t, [], "main"), e).handled, false);
+});
+
 test("the Soul Wars portal stays open for its tutorial", (t) => {
   assert.equal(click(character(t), { name: "Soul Wars Portal" }).handled, false);
 });

@@ -1099,3 +1099,53 @@ test('the roof plays Tempest from the Guardians coming down until the statues ar
   roof.destroy();
   tasks = [];
 });
+
+test('a later prison: his special animation, the throw 3 ticks on, and his next swing 15 ticks after it (rsprox 228/02215)', () => {
+  const player = fakePlayer(1695, 4575);
+  const { fight, dusk } = newFight(player);
+  const delays = [];
+  dusk.getCombat = () => ({ reset: () => {}, setAttackDelay: (ticks) => delays.push(ticks) });
+  let blocked = false;
+  dusk.getMovementQueue = () => ({ setBlockMovement: (value) => { blocked = value; } });
+  fight.phase = 4;
+  fight.windUp(player);
+  assert.deepEqual(dusk.anims, [Common.ids.seqs.enragedSpecial]);
+  assert.deepEqual(delays, [18], 'his next swing is 15 ticks after the throw');
+  assert.equal(blocked, true, 'he stays where he is');
+  assert.equal(fight.prison, null);
+  assert.equal(fight.prisons, 0);
+  assert.equal(fight.vulnerable(dusk), true, 'hurt as usual meanwhile');
+  // His swing comes ahead of the tick's fight tick.
+  for (let i = 0; i < 3; i++) fight.tick([player]);
+  assert.equal(fight.prison, null);
+  assert.deepEqual(player.said, []);
+  fight.tick([player]);
+  assert.ok(fight.prison, 'thrown 3 ticks after the swing began');
+  assert.deepEqual(player.said, ['Arghhh!']);
+  assert.equal(fight.prisons, 1);
+});
+
+for (const [how, change] of [
+  ['Dusk dying', ({ dusk }) => { dusk.hitpoints = 0; }],
+  ['the player dying', ({ player }) => { player.getHitpoints = () => 0; }],
+  ['the player leaving the roof', ({ fight }) => { fight.roof.players = () => []; }],
+  ['the fight ending', ({ fight }) => fight.stop()],
+]) {
+  test(`${how} during a later prison's wind-up: no throw, no cell, and he is free again`, () => {
+    const player = fakePlayer(1695, 4575);
+    const { fight, dusk } = newFight(player);
+    let blocked = false;
+    dusk.getMovementQueue = () => ({ setBlockMovement: (value) => { blocked = value; } });
+    fight.phase = 4;
+    fight.windUp(player);
+    change({ fight, dusk, player });
+    const present = fight.stopped ? [] : fight.roof.players();
+    for (let i = 0; i < 5; i++) fight.tick(present);
+    flush();
+    assert.equal(fight.prison, null);
+    assert.equal(fight.prisons, 0);
+    assert.deepEqual(player.said, []);
+    assert.equal(player.forced, null);
+    assert.equal(blocked, false);
+  });
+}

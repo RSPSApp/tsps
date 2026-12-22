@@ -501,6 +501,13 @@ test("Dusk's prisons come as far apart as recorded: his first attack from 67-81 
   // Up to an attack's 6 ticks later than rolled, and a tick more for each he spends walking to the player.
   assert.ok(gaps[0] >= 67 && gaps[0] <= 81 + 12, `${gaps}`);
   assert.ok(gaps.slice(1).every((gap) => gap >= 173 && gap <= 299 + 12), `${gaps}`);
+  // The first prison comes with no swing of its own; each later one starts as a swing, thrown 3 ticks on, and the next swing is 15 ticks after the throw (rsprox 228/02215 to 02217).
+  for (const [i, thrown] of at.entries()) {
+    if (i === 0) continue;
+    assert.equal(attacks.filter((tickCount) => tickCount === thrown - Common.data.prison.windUp).length, 1, `a swing 3 ticks before the throw at ${thrown}`);
+    const next = attacks.find((tickCount) => tickCount > thrown);
+    if (next !== undefined) assert.ok(next - thrown >= 15 && next - thrown <= 22, `the next swing ${next - thrown} ticks after the throw`);
+  }
   // An attack every 6 ticks, and his walk to the player.
   const waits = attacks.slice(1).map((tickCount, i) => tickCount - attacks[i]);
   assert.ok(Math.max(...waits) <= 20, `${waits}`);

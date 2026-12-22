@@ -35,6 +35,8 @@ class Fight {
     this.prisons = 0;
     /** While Dusk takes in Dawn's essence: { since }, the tick it began (tickEnrage). */
     this.enraging = null;
+    /** A later prison being wound up: { at, target }, the tick he throws (windUp). */
+    this.winding = null;
     /** The tick from which Dusk's next attack is another prison. */
     this.nextPrison = Infinity;
     this.lightningUntil = 0;
@@ -160,7 +162,7 @@ class Fight {
 
   /** He stays where he is while he takes in her essence and while a cell stands (_enrage, _prison). */
   holdDusk() {
-    this.dusk.getMovementQueue?.().setBlockMovement?.(Boolean(this.enraging || this.prison));
+    this.dusk.getMovementQueue?.().setBlockMovement?.(Boolean(this.enraging || this.prison || this.winding));
   }
 
   /** Two tiles wider from here on, Dusk grows about his middle and stays on the roof (_duskGrows). */
@@ -182,6 +184,7 @@ class Fight {
     // at 0 hitpoints she waits for the rock hammer first.
     if (this.phase === 3 && this.dawn.getHitpoints() <= 0 && (this.dawn.isDyingFunction?.() || this.dawn.isRegistered?.() === false)) this.dawnDied();
     this.tickEnrage(players);
+    this.tickWindUp(players);
     this.tickDawnFlight();
     if (this.phase === 2 && this.tickCount >= this.nextRockfall && players[0]) {
       this.nextRockfall = this.tickCount + Common.randomInt(...Common.data.rockfall.every);
@@ -353,6 +356,29 @@ class Fight {
     return centres;
   }
 
+  /**
+   * A later prison: his special animation, the throw 3 ticks on, and his next attack 15 ticks after the throw
+   * (_prison, rsprox 228/02215 to 02217). The first one is thrown at once, by tickEnrage.
+   */
+  windUp(target) {
+    const { prison } = Common.data;
+    if (this.winding || this.prison) return;
+    // His swing starts ahead of this tick's fight tick, so the throw is windUp + 1 fight ticks on.
+    this.winding = { at: this.tickCount + 1 + prison.windUp, target };
+    this.dusk.performAnimation(new Common.core.Animation(Common.ids.seqs.enragedSpecial));
+    this.dusk.getCombat().setAttackDelay(prison.windUp + prison.pause);
+    this.holdDusk();
+  }
+
+  /** The throw, unless he or the player is gone from the fight meanwhile. */
+  tickWindUp(players) {
+    const wind = this.winding;
+    if (!wind || this.tickCount < wind.at) return;
+    this.winding = null;
+    if (this.dusk.getHitpoints() > 0 && wind.target.getHitpoints() > 0 && players.includes(wind.target)) this.imprison(wind.target);
+    else this.holdDusk();
+  }
+
   /** The player is thrown to a cell's middle; its 5x5 wall of fire, one tile open, is up as they land. */
   imprison(target) {
     const { prison } = Common.data;
@@ -436,6 +462,7 @@ class Fight {
     this.vortices = [];
     this.spheres = [];
     this.enraging = null;
+    this.winding = null;
     this.endPrison();
     this.shelter();
     if (this.dusk.__ggFight === this) this.dusk.__ggFight = null;

@@ -172,6 +172,7 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
   - Headbar 81 runs 510 cycles (17 ticks) at every delve. Each demonbane hit restarts it (12410 in place of the loop that tick; a larva bursting on the shield doesn't), and shows the shield's points on headbar 11 (120 wide) instead of hitpoints. Anything else is "The demonic shield resists your attack!" (Wiki).
   - A larva bursting on it takes 100, shown as a type-17 hitsplat. Larvae come every 7–9 ticks from the north-west, 8–12 tiles out, the first 5 ticks in.
   - Broken, it becomes the Doom again with a rock throw (delves 3–4), or burrows (delve 5).
+  - What it resists does nothing from its roll (`onNpcImmune`), and thralls do nothing to that form (Wiki). A hit rolled before the shield was up lands in full, on the Doom while it draws back and on the shield's points after, and restarts the charge (capture, 235/03340).
   - Left to charge, the beam fires and the shield drops (Wiki). Stored damage from larvae killed during it, up to 50, lands as it drops (Wiki; none was seen).
 
 ## Delves 5–8+

@@ -92,7 +92,7 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 | --- | --- |
 | 0 | "AT LAST!" (overhead and in the chatbox as Nex's line, like all her shouts). Her spawning form 11279 at (2924, 5202) facing west, seq 9182, sound 5303. Music 710 "Zaros Zeitgeist", with 710 and 711 unlocked. The HUD opens for her. |
 | 5, 9, 13, 17 | "Fumus!", "Umbra!", "Cruor!", "Glacies!": she turns to the corner, seq 9189/9188/9189/9188, sound 5275/5211. The mage appears at its corner ((2913, 5215), (2937, 5215), (2937, 5191), (2913, 5191)) facing her: spotanim 409, seq 1979, sound 198, and its power to her: projectile 2010 (30 to 120 cycles, angle 3, heights 35 to 48) with sound 5286 (delay 30). |
-| 21 | "Fill my soul with smoke!": her fighting form 11278. Hits do nothing until her first attack ("Nex is immune to your attacks!"). |
+| 21 | "Fill my soul with smoke!": her fighting form 11278. Until her first attack nobody can attack her ("Nex is immune to your attacks!"; captured, 234/03284: nothing is fired). |
 | 25 | Her first attack, always the virus. |
 
 ### Phases
@@ -106,7 +106,7 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 | Zaros | "NOW, THE POWER OF ZAROS!" | - | - | - | none |
 
 - A mage's killer gets 2 ancient essence (captured: varbit 13080 up 2).
-- At the call ("Fumus, don't fail me!") the mage becomes vulnerable and fights; before it, "Fumus is currently immune to your attacks." She still takes damage down to the floor, then nothing ("Nex is immune to your attacks!") until the mage dies (captured).
+- At the call ("Fumus, don't fail me!") the mage becomes vulnerable and fights; before it, "Fumus is currently immune to your attacks." She still takes damage down to the floor, then can't be attacked ("Nex is immune to your attacks!") until the mage dies (captured). A hit rolled at her while she is immune, such as a spread spell's, is a 0 (`onNpcImmune`).
 - The mage dies (seq 836), the next phase's line comes a tick later and its mage sends her its power again; the dead mage is gone two ticks after its death (captured).
 - An attack every 4 ticks; every 6th is a special, the phase's first 4 ticks after its line (captured). Each phase alternates its two specials and the next phase carries on in the lane of the last one used: virus leads to darkness, siphon and the ice prison; the dash to the smash, the sacrifice and containment (captured).
 - Umbra's death ends the darkness; Cruor's kills the reavers, who heal her their hitpoints (Wiki).

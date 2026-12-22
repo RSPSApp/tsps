@@ -362,6 +362,34 @@ test('SOUNDS_LIKE filters scoped sounds via !isKnown for Wyrms (8610, 8611) whil
   }
 });
 
+test('maze key carriers require each recorded sound on its own event (#4745)', () => {
+  const at = (id, t, sounds, info) => tick(t, sounds, info)
+    .map(line => line.replace('mourning_dark_beast (4005)', `dragonslayer_maze (${id})`));
+  const swing = SEQ('skeleton_update_attack_weapon', 5485);
+  const result = mine([
+    ...at(3975, 19164, ['3757'], [HIT]),
+    ...at(3975, 19166, ['3755'], [SEQ('ghost_update_tendrill_attack', 5540)]),
+    ...at(3975, 19169, ['3756'], [SEQ('ghost_update_tendrill_death', 5542)]),
+    ...at(3972, 19202, ['2548', '2963, delay=20'], [swing]),
+    ...at(3972, 19203, ['2549'], [SEQ('skeleton_update_defend', 5489)]),
+    ...at(3972, 19204, ['779'], [HIT]),
+    ...at(3972, 19233, ['777'], [SEQ('skeleton_update_death', 5491)]),
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.npcs[3975], { hit: [[3757, 0]], attack: [[3755, 0]], death: [[3756, 0]] });
+  assert.deepEqual(result.npcs[3972], { hit: [[779, 0]], attack: [[2548, 0]], death: [[777, 0]] });
+  const partial = mine([
+    ...fight(),
+    ...at(3972, 19202, ['2549'], [swing]),
+    ...at(3972, 19204, ['779', '2548'], [HIT]),
+    ...Array.from({ length: 15 }, (_, i) => at(3973, 19206 + i, ['2548'], [swing])).flat(),
+  ]);
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.deepEqual(partial.npcs[3972], { hit: [[779, 0]] });
+  assert.equal(partial.npcs[3973], undefined);
+  assert.equal(partial.npcs[3975], undefined);
+});
+
 test('RECORDED_SOUNDS preserves Wyrmling (13032) attack 4085 when scoped-out Wyrm 4085 ticks drop 13032 below MIN_SPECIFIC, without leaking 13032 into unrelated runs', () => {
   const lines = [];
   let t = 1;
@@ -409,6 +437,15 @@ test('a mined blue dragon 267 keeps its recorded death even with too few death t
   assert.equal(status, 0, stderr);
   assert.deepEqual(npcs[267], { hit: [[410, 0]], death: [[409, 0]] });
   assert.equal(npcs[269], undefined);
+});
+
+test('maze lesser demon gains its recorded attack and death alongside its mined hit (#4745)', () => {
+  const lines = Array.from({ length: 12 }, (_, i) =>
+    tick(i, ['dragonslayer_demon_hit (3748)'], [HIT])).flat()
+    .map(line => line.replace('mourning_dark_beast (4005)', 'dragonslayer_demon (3982)'));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs[3982], { hit: [[3748, 0]], attack: [[3746, 0]], death: [[3747, 0]] });
 });
 
 test('mithril dragon 2919 gains its recorded death only when mined (#4745)', () => {

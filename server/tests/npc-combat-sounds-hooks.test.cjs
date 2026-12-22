@@ -147,6 +147,8 @@ test('Karil the Tainted (1675) sends area sound 2695 (loops=1, delay=0, range=5)
 test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), Pyrefiends/Pyrelords, Fire Giants, Turoths and the maze key zombie send private SynthSound packets (delay 0), while 3130/7932/7935 send no NpcCombatSounds attack', (t) => {
   const cases = [
     [2027, 399, 397, 398],
+    [3972, 779, 2548, 777],
+    [3975, 3757, 3755, 3756],
     [7244, 399, 397, 398],
     [7871, 399, 397, 398],
     [104, 3719, 3717, 3718],
@@ -161,6 +163,7 @@ test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), 
     [427, 875, 873, 874],
     [429, 875, 873, 874],
     [430, 875, 873, 874],
+    [3982, 3748, 3746, 3747], // Melzar’s Maze lesser demon
   ];
   for (const [npcId, hit, attack, death] of cases) {
     const f = fighter(t, npcId);

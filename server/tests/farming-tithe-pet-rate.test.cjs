@@ -54,13 +54,15 @@ function prepare(t, { level = 34, current = level, xp = 0, roll = 0.99 } = {}) {
     const plot = Data.CACHE.scenery.find(p => p.id === core.ObjectIdentifiers.TITHE_PATCH && p.y >= 3485);
     const location = { x: plot.x, y: plot.y, z: plot.z };
     Tithe.titheItem({ player, itemId: seed, itemSlot: 0, location });
+    Patches.tick();
     assert.equal(inventory.getAmount(seed), 0);
     for (let stage = 0; stage < 3; stage++) {
         Tithe.titheItem({ player, itemId: can.getId(), itemSlot: 2, location });
+        Patches.tick();
         now += 60_000;
         Tithe.titheProcess({ player });
     }
-    const harvest = () => Tithe.titheObject({ player, object: { getId: () => core.ObjectIdentifiers.TITHE_PATCH }, location });
+    const harvest = () => { Tithe.titheObject({ player, object: { getId: () => core.ObjectIdentifiers.TITHE_PATCH }, location }); Patches.tick(); };
     return { player, inventory, petEvents, harvest, fruit: Data.itemId('Golovanova fruit') };
 }
 test('the exact published Tithe base rejects a roll accepted by the rounded old denominator', t => {

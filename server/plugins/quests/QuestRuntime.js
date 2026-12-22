@@ -31,6 +31,11 @@ const JOURNAL_GROUP = 119;
 const JOURNAL_TITLE_CHILD = 5;
 // The text layer the line widgets hang under (InterfaceID.Questjournal.TEXTLAYER, 119:6).
 const JOURNAL_TEXTLAYER_CHILD = 6;
+const JOURNAL_TEXTLAYER = (JOURNAL_GROUP << 16) | JOURNAL_TEXTLAYER_CHILD;
+/** Mount type of an interface that walking and other clicks leave open (IF_OPENSUB). */
+const OVERLAY = 1;
+/** The event mask bit that makes a component a pause button (IF_SETEVENTS). */
+const PAUSE_BUTTON = 1 << 0;
 const JOURNAL_CLOSE_CHILD = 8;
 const JOURNAL_SWITCH_CHILD = 9;
 const JOURNAL_FIRST_LINE_CHILD = 11;
@@ -257,6 +262,10 @@ function questListAction({ player, slot, opId, action }) {
     if (name) player.getPacketSender().sendInterfaceScript(3300, ["Search", "", "", "", name + (op === 5 ? "/Quick guide" : "")]);
     return;
   }
+  // A journal or overview takes the place of whatever is open: a chat, a scroll, a book, the bank. While a scene
+  // holds its chat box the click does nothing (server/docs/dialogue-click-close.md, "Quest list rows").
+  if (player.getPacketSender().isChatboxHeld?.()) return;
+  player.closeInterruptibleInterfaces?.();
   const quest = nativeQuestIndex(quests, coreApi?.CacheDefinitions).get(slot);
   let start = START_TEXT[row.displayname?.[0]];
   if (op === 1 && !start && quest) {
@@ -362,6 +371,7 @@ function closedNote(player, name) {
 }
 
 function openOverview(player, quest, row, start) {
+  endJournalSelector(player);
   const packet = player.getPacketSender();
   const updater = player.getFrameUpdater?.();
   const combatLevel = player.getSkillManager?.()?.getCombatLevel?.() ?? 3;
@@ -392,9 +402,10 @@ function showStartOnMap({ player, slot }) {
 
 /**
  * The quest list's "Read journal": the overview for a quest not started yet (as live OSRS opens
- * it), otherwise the journal (119) with the quest's progress lines.
+ * it), otherwise the journal (119) with the quest's progress lines. `latest` is the row the player opened,
+ * when a choice there led to this one (selectJournal).
  */
-function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDefinitions)) {
+function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDefinitions), latest = row) {
   const lines = journalLines(quest, player, row);
   if (row && !quest.isStarted(player)) {
     const start = startSentence(row, lines);
@@ -406,6 +417,12 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
     // nothing while it has no start text and no journal lines, rather than an empty journal.
     if (quest.hideEmptyJournal && lines.length === 0) return;
   }
+  const selector = row && quest.journalSelector?.(player, quest, { row });
+  if (selector) {
+    openJournalSelector(player, quest, row, selector);
+    return;
+  }
+  endJournalSelector(player);
   const packet = player.getPacketSender();
   const updater = player.getFrameUpdater?.();
   // The client remounts the interface blank, but the sender's per-widget text
@@ -414,7 +431,7 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
     updater?.clear?.(uid);
     packet.sendString(String(text ?? ""), uid);
   };
-  if (row) packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, row.rowId);
+  if (latest) packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, latest.rowId);
   packet.sendConfig(VARP_QJ_LINES, lines.length);
   packet.sendSubInterface(FLOATER_OVERLAY_UID, JOURNAL_GROUP, 0);
   packet.sendInterfaceFlagsRange((JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, -1, -1, 1 << 1);
@@ -425,6 +442,58 @@ function openJournal(player, quest, row = questMetadata(quest, coreApi?.CacheDef
     setText((JOURNAL_GROUP << 16) | (JOURNAL_FIRST_LINE_CHILD + index), journalText(line, quest));
   });
   packet.sendInterfaceScript(SCRIPT_QJ_SCROLL, [0, lines.length]);
+}
+
+/** Players choosing which part of a quest to read: player -> { quest, row, rows } (openJournalSelector). */
+const openSelectors = new WeakMap();
+
+/**
+ * A journal that asks which part of the quest to read (Recipe for Disaster's council portraits), as live
+ * opens it (RFD-Start ticks 1186-1216, all eight; RFD-MountainDwarf ticks 296-300): the journal as an overlay with
+ * no lines, the cache script that draws the choices in the text layer, a pause button on each, and busy until one
+ * is picked. `selector` is what the quest's `journalSelector(player, quest, { row })` returned:
+ * `script`, and `rows`, the quest table display name each choice opens, by slot.
+ */
+function openJournalSelector(player, quest, row, { script, rows }) {
+  const packet = player.getPacketSender();
+  packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, row.rowId);
+  packet.sendConfig(VARP_QJ_LINES, 0);
+  packet.sendSubInterface(FLOATER_OVERLAY_UID, JOURNAL_GROUP, OVERLAY);
+  packet.sendInterfaceFlagsRange((JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, -1, -1, 1 << 1);
+  packet.sendInterfaceScript(SCRIPT_QJ_RESET, []);
+  player.getFrameUpdater?.()?.clear?.((JOURNAL_GROUP << 16) | JOURNAL_TITLE_CHILD);
+  packet.sendString(`<col=7f0000>${row.displayname[0]}</col>`, (JOURNAL_GROUP << 16) | JOURNAL_TITLE_CHILD);
+  packet.sendInterfaceScript(script, []);
+  packet.sendInterfaceFlagsRange(JOURNAL_TEXTLAYER, 0, rows.length - 1, PAUSE_BUTTON);
+  openSelectors.set(player, { quest, row, rows });
+  packet.sendVarbit(BUSY_VARBIT, 1);
+}
+
+/**
+ * The choice is made, or its journal was closed or replaced. Ours on a close: live leaves busy at 1 there (RFD-Start
+ * ticks 1026-1032) and no recording shows what ends it without a pick, so ending it here keeps it from sticking.
+ */
+function endJournalSelector(player) {
+  if (openSelectors.delete(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+}
+
+/** A click on a choice: its pause button resumes with the slot. latest_quest_journal stays on the row clicked first. */
+function selectJournal(event) {
+  const { player } = event;
+  const open = openSelectors.get(player);
+  const name = open?.rows[event.slot ?? event.action];
+  const row = name && questMetadata({ name }, coreApi?.CacheDefinitions);
+  if (row) openJournal(player, open.quest, row, open.row);
+}
+
+/** Another floater (the world map, or ::staff's own journal) took the selector's place. */
+function endReplacedSelector({ player, targetUid }) {
+  if (targetUid === FLOATER_OVERLAY_UID) endJournalSelector(player);
+}
+
+/** By name, so `interface:closed` ends a selector; ::staff shares this close button and may take the click first. */
+function closeJournal({ player }) {
+  player.getPacketSender().closeInterface(JOURNAL_GROUP);
 }
 
 /** The scroll's reward groups after the quest points, in live's usual order unless a quest sets its own. */
@@ -672,6 +741,7 @@ function registerQuestWidgets(api) {
   api.onInterfaceActionButton([BOOK_CLOSE, BOOK_PREVIOUS, BOOK_NEXT], turnBookPage);
   api.onInterfaceActionButton(INDEXED_BOOK_BUTTONS, turnIndexedBookPage);
   api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
+    if (interfaceId === JOURNAL_GROUP) endJournalSelector(player);
     if (interfaceId === BOOK_GROUP || interfaceId === INDEXED_BOOK_GROUP) closeBook(player);
     if (interfaceId === LONGSCROLL_GROUP && openScrolls.delete(player)) {
       player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
@@ -683,8 +753,10 @@ function registerQuestWidgets(api) {
   // Journal close / switch-view.
   api.onInterfaceActionButton(
     [(JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, (JOURNAL_GROUP << 16) | JOURNAL_SWITCH_CHILD],
-    (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID)
+    closeJournal
   );
+  api.onInterfaceActionButton([JOURNAL_TEXTLAYER], selectJournal);
+  api.onCustomEvent("interface:opened", endReplacedSelector);
   // Overview close / "Show on Map".
   api.onInterfaceActionButton([OVERVIEW_CLOSE], (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID));
   api.onInterfaceActionButton([OVERVIEW_CONTENT_INNER], showStartOnMap);
@@ -949,7 +1021,7 @@ function sendQuestVarps({ player }) {
  *               "You are awarded:", in place of the generated ones),
  *               rewardOrder? (the scroll's groups after the points: "xp", "item", "other"),
  *               scrollItemId? (item id or function of player), scrollItemZoom?, scrollItemPosition? ([x, y]),
- *               buildJournal?(player, quest, { row }?), onReward?(player, quest),
+ *               buildJournal?(player, quest, { row }?), journalSelector?(player, quest, { row }), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
  *               varpValue?(stage, player) }
  */

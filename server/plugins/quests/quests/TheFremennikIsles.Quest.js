@@ -93,6 +93,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
 
   const PAGE = "The Fremennik Isles";
@@ -304,7 +305,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const JATIZSO_LANDING = new Location(2419, 3785, 0);
   const RELLEKKA_LANDING = new Location(2646, 3712, 0);
   const NEITIZNOT_LANDING = new Location(2314, 3784, 0);
-  const CAVE_LANDING = new Location(2394, 10288, 1);
 
   const WRONG_QUIZ1 = new Set([
     "They are ready now.",
@@ -1732,9 +1732,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       play(player, BORK_SIGMUNDSON, "bridge-building-after-learning-about-mawnis-plans-trying-to-enter-the-eastern-troll-caves");
       return;
     }
-    playChain(player, BORK_SIGMUNDSON, ["facing-the-trolls-entering-the-eastern-cave"], () => {
-      player.moveTo(CAVE_LANDING);
-    });
+    caveEntry.enter(player);
   }
 
   function spinYakHair(event) {
@@ -2040,6 +2038,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION });
 
   quest = registerQuest(api, {
     combatNpcIds: () => [ICE_TROLL_KING],

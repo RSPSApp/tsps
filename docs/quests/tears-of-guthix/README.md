@@ -28,8 +28,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **fixed** A light creature more than 8 tiles away is "too far away to see you clearly"; from farther
   off the player first walks until within 10 tiles. See The crossing's reach below.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
-  attracting a creature that is already carrying someone, and Attract after the quest. Ours for
-  each is in `TearsOfGuthix.Quest.js`.
+  attracting a creature that is already carrying someone, and Attract after this quest but before
+  While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
 
 ## Live captures
 
@@ -89,6 +89,9 @@ the other five send none, so ours stays without it.
   creature shrinks (`light_creature_shrink`, synth 1792) two ticks after the last step, 28 ticks
   after the float-up (30 from 3231,9529 in 1002071). The tick after, the player can move again
   and the creature is the plain creature, two tiles north-east, drifting north.
+- Later, While Guthix Sleeps answers `tears-of-guthix:journey` and the creatures also carry the
+  player down into the chasm: the menu, the way over the drop and the fall are in
+  [its notes](../while-guthix-sleeps/README.md#into-the-chasm).
 
 ### The crossing's reach
 

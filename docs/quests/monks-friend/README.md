@@ -20,10 +20,27 @@ Fresh natural route to the party and completion with exact rewards once. A later
 - **fixed** The 8 law runes were paid at Omad's item box; all four live captures add them at completion (varp 30 = 80).
 - **fixed** Blanket, water and wood hand-overs sent game messages ("You help Cedric repair the cart." has no live source); live shows item boxes only.
 - **fixed** The party played as a 2-tick dialogue cutscene; live is twelve overheads 3 ticks apart with dance 818, the player free to move, and party balloons in the monastery yard.
-- **open** The dump's wood transcript ends with "Ok! I'll see you later!", which the captures do not show (generated data; fix belongs in the dumper).
+- **correct** The dump's wood transcript ends with "Ok! I'll see you later!". An earlier run found no capture showing it; five of the six recordings below do, e.g. [35a6a565 t808](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=795&to=815#t808). In the sixth, 29dea326, the player closes the chat a line earlier.
+- **fixed** (2026-12-22) Stages and hand-overs came early: at the menu choice, the item box or the start of a talk. They now come at the line where live has them (table below), so leaving before that line changes nothing.
 
 - **fixed** Normal-rune payment came too late (after the party).
 - **fixed** Named Monk dialogue variants were unreachable.
+
+## When the stage changes
+
+The tick of each change of varp 30 in six public rsprox.com recordings, normal worlds. An item leaves on the same tick as its change.
+
+| varp 30 | As | [29dea326](https://rsprox.com/recordings/29dea3267cbf4eecba1aada91edf2acd/) | [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/) | [2eb3dce4](https://rsprox.com/recordings/2eb3dce4281d41f5bdb5b7a54ad9d273/) | [2ffabf3c](https://rsprox.com/recordings/2ffabf3c62dd482587cd002761c781e9/) | [35a6a565](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/) | [64d3e30e](https://rsprox.com/recordings/64d3e30e43ad471484756cf1939fcdfe/) |
+|---|---|---|---|---|---|---|---|
+| 10 | "They hide in a secret cave..." shows | 542 | 3242 | 1801 | 27587 | 480 | 330 |
+| 20 | "*yawn*..I'm off to bed!..." is continued; blanket | 742 | 3411 | 1967 | 27755 | 632 | 479 |
+| 30 | "Ok, I'll go and find him." is continued | 771 | 3488 | 2035 | 27826 | 690 | 539 |
+| 40 | "Pleashhh, find me a jug of water..." shows | 895 | 3541 | 2088 | 27881 | 733 | 583 |
+| 50 | the water's box is continued; jug, "Gulp... gulp!" overhead, sound 2401 and "Aah! That's better!" | 915 | 3573 | 2122 | 27914 | 762 | 614 |
+| 60 | "Excellent, I just need some wood..." shows | 926 | 3592 | 2139 | 27929 | 778 | 631 |
+| 70 | "Well done! Now I'll fix this cart..." shows; logs | 937 | 3621 | 2168 | 27955 | 804 | 657 |
+
+No public recording found hands over a plank; it follows the logs.
 
 ## Runs
 

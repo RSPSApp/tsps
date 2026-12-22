@@ -1268,6 +1268,14 @@ class OlmRoom extends Raid.Room {
     return npc.__coxOlm === true && (npc.__coxDown === true || (npc === this.leftClaw && npc.__coxClenched === true));
   }
 
+  /**
+   * The head until the final stand, though attacks hurt it: six Vengeances against it land as 0s (234/00820 t7751, t7759,
+   * t7815 and t7966, 239/930011 t3305, 239/930012 t2597). A claw as for hits.
+   */
+  blocksRebounds(npc) {
+    return npc === this.head ? !this.finalStand() : this.immune(npc);
+  }
+
   modifyHit(npc, hit) {
     if (!npc.__coxOlm) return;
     if (npc.__coxDown) {

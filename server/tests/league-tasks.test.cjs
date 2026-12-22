@@ -1937,3 +1937,20 @@ test("opening the Task List completes the Trailblazer Boon", () => {
     worldLeague = previous;
   }
 });
+
+test("Trailblazer Reloaded's full prospector outfit takes golden and ordinary pieces mixed (6 December 2023 changes)", () => {
+  const miner = character("goldprospector");
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3]; query.unlocked = [1, 2, 3]; }];
+  try {
+    const wear = (...names) => {
+      miner.getEquipment = () => ({ getItems: () => names.map((name) => ({ getId: () => itemId(name) })) });
+      emit("equipment:changed", { player: miner });
+      return completed(miner).includes("equip-a-full-prospector-outfit");
+    };
+    assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs"), false, "a piece short");
+    assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs", "Prospector boots"), true);
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});

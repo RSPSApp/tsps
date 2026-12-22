@@ -129,6 +129,30 @@ function thralled(f, npc, id) {
   return !event.cancelled;
 }
 
+/** The NPC's own hit of 20 on a raider with Vengeance and a ring of recoil: what the rebounds took off it. */
+function rebounded(f, npc) {
+  const { player } = f;
+  const { Item, ItemIdentifiers, Equipment, CombatFactory, World } = core;
+  player.setHitpoints(90);
+  player.setHasVengeance(true);
+  player.setAttribute(CombatFactory.RECOIL_DAMAGE_ATTRIBUTE, 0);
+  player.getEquipment().setItem(Equipment.RING_SLOT, new Item(ItemIdentifiers.RING_OF_RECOIL));
+  const before = npc.getHitpoints();
+  const hit = new core.PendingHit(npc, player, Shared.styleMethod("melee"), { damage: 20, delay: 0, rollAccuracy: false });
+  CombatFactory.addPendingHit(hit);
+  for (let i = 0; i < 2; i++) {
+    World.processCycle++;
+    player.getCombat().getHitQueue().process(World.getProcessCycle());
+  }
+  assert.equal(player.getHitpoints(), 70, "the hit itself");
+  land(npc);
+  assert.equal(player.hasVengeanceReturn(), false, "Vengeance is spent either way");
+  assert.equal(player.getAttribute(CombatFactory.RECOIL_DAMAGE_ATTRIBUTE), 3, "and so are the ring's charges");
+  return before - npc.getHitpoints();
+}
+/** 15 from Vengeance and 3 from the ring. */
+const REBOUND = 18;
+
 const direct = (player, npc, damage) => npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).setSource(player)]);
 
 test("a vanguard in its shell can't be attacked, and what was on its way still lands", (t) => {
@@ -307,6 +331,18 @@ test("a Guardian takes nothing without a pickaxe", (t) => {
   assert.equal(f.player.getHitpoints(), 55, "a quarter of the 20 rolled");
 });
 
+test("a spell or a missile does nothing to a Guardian while a pickaxe is worn, and its own swing does", (t) => {
+  const f = startRaid(t);
+  const [guardian] = f.room("GUARDIANS").guardians;
+  beside(f.player, guardian);
+  const weapon = core.ItemIdentifiers.DRAGON_PICKAXE;
+  const cast = realAttack(t, core, f.player, guardian, { weapon, spell: core.CombatSpells.FIRE_SURGE.getSpell() });
+  assert.deepEqual({ final: cast.final, xp: cast.xp, lost: cast.lost }, { final: [0], xp: 0, lost: 0 }, "Fire Surge");
+  for (const style of ["ranged", "magic"]) nothing(f, guardian, style, "in the air as the pickaxe is worn");
+  const swung = realAttack(t, core, f.player, guardian, { weapon, roll: 0.9 });
+  assert.ok(swung.lost > 0 && swung.xp > 0, "the pickaxe's own attack");
+});
+
 test("weapons that write their damage after the roll do nothing to the submerged Muttadile or a crab", (t) => {
   const f = startRaid(t);
   const { large } = f.room("MUTTADILES");
@@ -389,4 +425,92 @@ test("a crystal takes nothing once Vasa has left it, until it is gone", (t) => {
   assert.equal(crystal.isRegistered(), true);
   nothing(f, crystal, "melee", "his time at it is up");
   assert.equal(THRALLS.some((id) => thralled(f, crystal, id)), false);
+});
+
+test("rebounds and thralls do nothing to a vanguard in its shell and hurt it out of it", (t) => {
+  const f = startRaid(t);
+  const room = f.room("VANGUARD");
+  const [vanguard] = room.vanguards;
+  beside(f.player, vanguard);
+  for (const npc of room.vanguards) npc.__coxForm = 7527;
+  room.standUp();
+  assert.equal(rebounded(f, vanguard), REBOUND);
+  assert.equal(THRALLS.every((id) => thralled(f, vanguard, id)), true);
+  room.shuffle();
+  assert.equal(rebounded(f, vanguard), 0);
+  assert.equal(THRALLS.some((id) => thralled(f, vanguard, id)), false);
+});
+
+test("rebounds and thralls do nothing to the large Muttadile in the water and hurt it out of it", (t) => {
+  const f = startRaid(t);
+  const { large } = f.room("MUTTADILES");
+  beside(f.player, large);
+  assert.equal(rebounded(f, large), 0);
+  assert.equal(THRALLS.some((id) => thralled(f, large, id)), false);
+  large.setNpcTransformationId(7563);
+  assert.equal(rebounded(f, large), REBOUND);
+  assert.equal(THRALLS.every((id) => thralled(f, large, id)), true);
+});
+
+test("rebounds and thralls do nothing to Tekton at his anvil; fighting, only the ranged thralls don't hurt him", (t) => {
+  const f = startRaid(t);
+  const { tekton } = f.room("TEKTON");
+  tekton.setNpcTransformationId(7542);
+  beside(f.player, tekton);
+  assert.equal(rebounded(f, tekton), REBOUND);
+  assert.deepEqual(THRALLS.map((id) => thralled(f, tekton, id)), [true, false, false, false, true]);
+  tekton.setNpcTransformationId(7545);
+  assert.equal(rebounded(f, tekton), 0);
+  assert.equal(THRALLS.some((id) => thralled(f, tekton, id)), false);
+});
+
+test("a rebound does nothing to a Guardian, whatever is worn", (t) => {
+  const f = startRaid(t);
+  const [guardian] = f.room("GUARDIANS").guardians;
+  beside(f.player, guardian);
+  assert.equal(rebounded(f, guardian), 0, "bare hands");
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_PICKAXE));
+  assert.equal(rebounded(f, guardian), 0, "a pickaxe");
+});
+
+test("Vasa Nistirio takes rebounds while he casts, but not at a crystal; no thrall hurts him as he casts", (t) => {
+  const f = startRaid(t);
+  const room = f.room("VASA_NISTIRIO");
+  const { vasa } = room;
+  vasa.setNpcTransformationId(7566);
+  beside(f.player, vasa);
+  room.state = "special";
+  assert.equal(rebounded(f, vasa), REBOUND, "his spell's blast (236/911325 t8576-8577)");
+  assert.equal(THRALLS.some((id) => thralled(f, vasa, id)), false);
+  room.state = "aiming";
+  assert.equal(THRALLS.every((id) => thralled(f, vasa, id)), true);
+  vasa.setTakesNoDamage(true);
+  assert.equal(rebounded(f, vasa), 0, "at a crystal");
+});
+
+test("a landed Vespula takes nothing from ranged and magic thralls", (t) => {
+  const f = startRaid(t);
+  const room = f.room("VESPULA");
+  room.enter(f.player);
+  assert.equal(THRALLS.every((id) => thralled(f, room.vespula, id)), true, "flying");
+  room.land();
+  assert.deepEqual(THRALLS.map((id) => thralled(f, room.vespula, id)), [false, false, false, false, true], "landed");
+});
+
+test("rebounds do nothing to the Olm's head until the final stand, though attacks hurt it", (t) => {
+  const { f, room, left } = olm(t, true);
+  const { head } = room;
+  head.setHitpoints(head.getMaxHitpoints());
+  beside(f.player, head);
+  assert.equal(rebounded(f, head), 0, "with a claw left");
+  const request = { npc: head, takesNothing: false };
+  h.PM.emitCustomEvent("combat:takes-nothing", request);
+  assert.equal(request.takesNothing, true, "nor does Thorns pay for it");
+  assert.equal(THRALLS.every((id) => thralled(f, head, id)), true);
+  hurts(f, head, "ranged", "with a claw left");
+  room.protectLeftClaw();
+  assert.equal(THRALLS.some((id) => thralled(f, left, id)), false, "the protected claw");
+  room.leftClaw = null;
+  room.rightClaw = null;
+  assert.equal(rebounded(f, head), REBOUND, "the final stand");
 });

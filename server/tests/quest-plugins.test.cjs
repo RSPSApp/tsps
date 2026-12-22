@@ -24464,12 +24464,15 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
     'quest.desert_treasure_i.stage': 100, 'quest.horror_from_the_deep.stage': 100,
     ...attributes,
   }));
-  const strings = new Map(), configs = new Map(), interfaces = [], scripts = [];
+  const strings = new Map(), configs = new Map(), interfaces = [], scripts = [], flagged = [], varbits = new Map();
   const sender = new Proxy({
     sendString: (text, uid) => strings.set(uid, text),
     sendInterfaceScript: (id, args) => scripts.push([id, args]),
     sendConfig: (id, value) => configs.set(id, value),
+    sendVarbit: (id, value) => varbits.set(id, value),
+    sendInterfaceFlagsRange: (...flags) => flagged.push(flags),
     sendSubInterface: (uid, group) => interfaces.push(group),
+    isChatboxHeld: () => false,
   }, { get: (target, key) => target[key] ?? (() => sender) });
   const player = {
     getAttribute: key => attrs.get(key),
@@ -24481,7 +24484,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
   const open = (name, opId = 2) => {
     const row = rows.find(row => row.displayname?.[0] === name);
     assert.ok(row, `actual cache row ${name}`);
-    strings.clear(); configs.clear(); interfaces.length = 0; scripts.length = 0;
+    strings.clear(); configs.clear(); interfaces.length = 0; scripts.length = 0; flagged.length = 0;
     const before = [...attrs];
     const click = questTestButtons.get((399 << 16) | 7);
     assert.equal(typeof click, 'function', 'native row handler was registered');
@@ -24495,7 +24498,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
     assert.ok(lines.length <= 210, 'native line widget capacity');
     return { row, lines, scripts: [...scripts], interfaces: [...interfaces], text: lines.join(' ').replace(/<[^>]*>|@qj_[a-z]+@/g, ''), title: strings.get((119 << 16) | 5) };
   };
-  return { api, Q, quest, player, attrs, strings, configs, open };
+  return { api, Q, quest, player, attrs, strings, configs, scripts, flagged, varbits, open };
 }
 
 const rfdJournalCases = [
@@ -24576,9 +24579,11 @@ test('RFD intro journal lists actual banquet ingredients and completes before re
 test('RFD parent and finale journals distinguish remaining rescues, prerequisites, portal and final completion', () => {
   const f = rfdJournalFixture();
   for (const name of ['Recipe for Disaster', 'Recipe for Disaster - Culinaromancer']) {
-    assert.match(f.open(name).text, /free 8 council members/);
+    // While anyone is frozen the parent row is the portraits (tested below); the finale's own row counts them.
+    const counted = name.endsWith('Culinaromancer');
+    if (counted) assert.match(f.open(name).text, /free 8 council members/); else assertPortraits(f);
     f.attrs.set('recipe-for-disaster:rescues', 127);
-    assert.match(f.open(name).text, /free 1 council member\./);
+    if (counted) assert.match(f.open(name).text, /free 1 council member\./); else assertPortraits(f);
     f.attrs.set('recipe-for-disaster:rescues', 255);
     f.attrs.set('quest.points', 174);
     assert.match(f.open(name).text, /175 quest points/);
@@ -24685,7 +24690,6 @@ test('RFD Amik journal follows existing clue, kill, token and prepared food stat
 test('RFD parent journal counts legacy numeric completion consistently with its child without migrating flags', () => {
   const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:pirate-stage': 110 } });
   assert.match(f.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
-  assert.match(f.open('Recipe for Disaster').text, /free 7 council members/);
   assert.match(f.open('Recipe for Disaster - Culinaromancer').text, /free 7 council members/);
   assert.equal(f.attrs.get('recipe-for-disaster:rescues'), 0);
   for (const [, key, , end] of rfdJournalCases) f.attrs.set(`recipe-for-disaster:${key}-stage`, end);
@@ -24699,45 +24703,54 @@ test('RFD parent journal counts legacy numeric completion consistently with its 
 });
 
 
-test('RFD parent journal lists all council names once with truthful complete or pending status', () => {
-  const labels = rfdJournalCases.map(([name]) => name === 'Wartface & Bentnoze' ? 'Goblin generals (Wartface & Bentnoze)' : name);
-  const checkMembers = (f, completed) => {
-    const result = f.open('Recipe for Disaster');
-    assert.match(result.text, /Council members:/);
-    for (const [i, label] of labels.entries()) {
-      assert.equal(result.text.split(label).length - 1, 1, `${label} appears once`);
-      assert.ok(result.text.includes(`${label}: ${completed(i) ? 'rescue complete' : 'still needs rescuing'}.`), label);
-    }
-    assert.doesNotMatch(f.open('Recipe for Disaster - Culinaromancer').text, /Council members:/, 'finale child retains its own guidance');
-    return result;
+// RFD-MountainDwarf ticks 296-310 and RFD-LumbridgeGuide ticks 141-148 (rev 243.1).
+const RFD_PORTRAITS = 3757, RFD_BUSY = 12393, RFD_TEXTLAYER = (119 << 16) | 6;
+function assertPortraits(f) {
+  const result = f.open('Recipe for Disaster');
+  assert.deepEqual(result.lines, [], 'no text lines: qj_lines is 0');
+  assert.ok(result.scripts.some(([id]) => id === RFD_PORTRAITS), 'the council portraits are drawn');
+  assert.deepEqual(f.flagged.find(([uid]) => uid === RFD_TEXTLAYER), [RFD_TEXTLAYER, 0, 7, 1], 'eight pause buttons');
+  assert.equal(f.varbits.get(RFD_BUSY), 1, 'busy while the player chooses');
+}
+const pickPortrait = (f, slot) => questTestButtons.get(RFD_TEXTLAYER)({ player: f.player, buttonId: RFD_TEXTLAYER, action: slot });
+
+test('RFD parent journal shows the council portraits, and each opens its own guest journal', () => {
+  for (const [slot, [name]] of rfdJournalCases.entries()) {
+    const f = rfdJournalFixture({ flags: 85 });
+    assertPortraits(f);
+    const before = [...f.attrs], latest = f.configs.get(3679);
+    pickPortrait(f, slot);
+    assert.equal(f.configs.get(3679), latest, 'latest_quest_journal stays on the parent row');
+    assert.equal(f.strings.get((119 << 16) | 5), `<col=7f0000>Recipe for Disaster - ${name}</col>`);
+    assert.ok(f.configs.get(4398) > 0, 'the guest journal has lines');
+    assert.equal(f.varbits.get(RFD_BUSY), 0, 'busy ends with the choice');
+    assert.deepEqual([...f.attrs], before, 'reading never awards or migrates rescues');
+  }
+});
+
+test('RFD parent journal is text before the feast is over and once every guest is freed', () => {
+  const text = (options) => {
+    const f = rfdJournalFixture(options), result = f.open('Recipe for Disaster');
+    assert.equal(result.scripts.some(([id]) => id === RFD_PORTRAITS), false);
+    assert.notEqual(f.varbits.get(RFD_BUSY), 1);
+    return result.text;
   };
-  const zero = rfdJournalFixture();
-  checkMembers(zero, () => false);
-  const mixed = rfdJournalFixture({ flags: 85 });
-  const before = [...mixed.attrs];
-  checkMembers(mixed, i => Boolean(85 & rfdJournalCases[i][2]));
-  assert.deepEqual([...mixed.attrs], before, 'informational rendering never awards or migrates rescues');
-  const legacy = rfdJournalFixture({ attributes: { 'recipe-for-disaster:pirate-stage': 110 } });
-  checkMembers(legacy, i => i === 2);
-  assert.match(legacy.open('Recipe for Disaster').text, /free 7 council members/);
-  assert.match(legacy.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
-  assert.equal(legacy.attrs.get('recipe-for-disaster:rescues'), 0);
-  for (const [, key, , end] of rfdJournalCases) legacy.attrs.set(`recipe-for-disaster:${key}-stage`, end);
-  assert.match(checkMembers(legacy, () => true).text, /finish the council's rescue at the banquet/);
-  assert.equal(legacy.attrs.get('recipe-for-disaster:rescues'), 0);
-  const freed = rfdJournalFixture({ flags: 255 });
-  // RFD-Finish tick 354: once the finale can begin the parent journal is live's own story, no council list.
-  assert.match(freed.open('Recipe for Disaster').text, /into the portal and put an end to his schemes once and for all!/);
-  assert.doesNotMatch(freed.open('Recipe for Disaster').text, /Council members:/);
-  freed.attrs.set('quest.points', 174);
-  assert.match(checkMembers(freed, () => true).text, /175 quest points/);
-  freed.attrs.set('quest.recipe_for_disaster.stage', 5);
-  assert.match(checkMembers(freed, () => true).text, /QUEST COMPLETE/);
-  const intro = rfdJournalFixture({ stage: 1 });
-  assert.doesNotMatch(intro.open('Recipe for Disaster').text, /Council members:/, 'the banquet introduction remains separate');
-  // Reopen the long parent after a short child journal; only the new active lines count.
-  assert.match(mixed.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
-  checkMembers(mixed, i => Boolean(85 & rfdJournalCases[i][2]));
+  assert.match(text({ stage: 1 }), /preparing a banquet/);
+  // rsprox 241/911429 tick 249, between the hand-in and the feast.
+  const pending = rfdJournalFixture({ attributes: { 'recipe-for-disaster:feast-pending': true } }).open('Recipe for Disaster');
+  assert.equal(pending.lines.length, 9);
+  assert.equal(pending.lines[3], "<str>He needed a 'Dirty Blast', a greenman's ale, a rotten tomato");
+  assert.deepEqual(pending.lines.slice(7), [
+    '<col=000080>@qj_normal@I should go into the @qj_highlight@Dining Room@qj_normal@ next to the kitchen and see',
+    '<col=000080>@qj_normal@what this @qj_highlight@Feast@qj_normal@ he was telling me about is like!',
+  ]);
+  // RFD-Finish ticks 63 and 354: once the finale can begin the parent journal is live's own story.
+  assert.match(text({ flags: 255 }), /into the portal and put an end to his schemes once and for all!/);
+  // Ours: all freed, the finale's requirements unmet.
+  const waiting = text({ flags: 255, attributes: { 'quest.points': 174 } });
+  assert.match(waiting, /175 quest points/);
+  for (const [name] of rfdJournalCases) assert.ok(waiting.includes(`${name === 'Wartface & Bentnoze' ? 'Goblin generals (Wartface & Bentnoze)' : name}: rescue complete.`), name);
+  assert.match(text({ stage: 5, flags: 255 }), /QUEST COMPLETE/);
 });
 
 test('RFD Sir Amik saves from before 1911 and 1919 were kept log in with the brulee step, the shrine and the recap they reached', () => {

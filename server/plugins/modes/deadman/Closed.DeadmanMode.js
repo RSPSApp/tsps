@@ -46,6 +46,16 @@ const YANILLE_PORTAL = 15482;
 const PETE = 7776;
 let lines = null;
 
+const GUARDED_PICKPOCKET = "You can't pickpocket whilst in a guarded area, it's guarded!";
+/** What each `closed` key of data/iterations.json refuses (Wiki: Deadman: Annihilation#Disabled content): npc ids and object ids. */
+const EXTRA = {
+  "pest-control": (O) => ({ objects: [O.GANGPLANK_27, O.GANGPLANK_48, O.GANGPLANK_49] }),
+  "temple-trekking": () => ({ npcIds: require("../../minigames/data/temple-trekking.json").followers.map((f) => f.id) }),
+  // Villia, Professor Gracklebone, Sam (ids as ArceuusLibrary.plugin.js; other NPCs are also called Sam).
+  "arceuus-library": () => ({ npcIds: [7047, 7048, 7049] }),
+};
+const extraNpcs = new Set();
+
 function objectLine(event) {
   const name = event.definition?.getName?.();
   return OBJECT_NAMES.get(name) ?? lines.get(event.objectId);
@@ -53,7 +63,8 @@ function objectLine(event) {
 
 function npcLine(event) {
   const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
-  return event.npcId === PETE ? MINIGAME : NPC_LINES.get(name);
+  if (event.npcId === PETE || extraNpcs.has(event.npcId)) return MINIGAME;
+  return NPC_LINES.get(name);
 }
 
 module.exports = function attach(api) {
@@ -80,6 +91,28 @@ module.exports = function attach(api) {
     else messageBox(api, event.player, line);
     event.handled = true;
   };
+  const { closed = [], pickpocketClosedInGuardedZones } = require("./Common.DeadmanMode").iteration(api);
+  extraNpcs.clear();
+  for (const key of closed) {
+    const { objects = [], npcIds = [] } = EXTRA[key](O);
+    for (const id of objects) lines.set(id, MINIGAME);
+    for (const id of npcIds) extraNpcs.add(id);
+  }
+  // Using an item on a closed NPC: the library hand-in and the followers' food ask first.
+  api.onCustomEvent("content:closed", (request) => {
+    if (Common.participant(request.player) && extraNpcs.has(request.npcId)) request.closed = true;
+  });
+  if (pickpocketClosedInGuardedZones) api.onBeforeNpcInteraction((event) => {
+    const { player } = event;
+    if (event.handled || !Common.participant(player) || !require("./Safezones.DeadmanMode").zoneAt(player.getLocation())) return;
+    if (event.definition?.getActions?.()?.[event.clickType - 1] !== "Pickpocket") return;
+    player.sendMessage(GUARDED_PICKPOCKET);
+    // Wiki (11 February 2026): the refused attempt on an Ardougne Hero with 80 Thieving still completes the diary task.
+    if (event.definition.getName?.() === "Hero" && player.getSkillManager().getCurrentLevel(api.core.Skill.THIEVING) >= 80) {
+      api.emitCustomEvent("diary:task", { player, diary: "ardougne", task: "pickpocket-a-hero" });
+    }
+    event.handled = true;
+  });
   api.onBeforeObjectInteraction(refuse(objectLine));
   api.onBeforeNpcInteraction(refuse(npcLine));
 };

@@ -25,6 +25,7 @@ const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
 const Progress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
 const Data = require("../plugins/achievements/combatachievements/Data.CombatAchievements");
 const Tutorial = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+const { MASTERIES_ATTRIBUTE } = require("../plugins/modes/leaguemasteries/Common.LeagueCombatMasteries");
 
 const CHASM = [1440, 10080, 0];
 const INVENTORY = 149;
@@ -38,6 +39,8 @@ const FLAWLESS = [BACK, SHADOW, FIRE, PERFECT, PIZZA];
 
 let core;
 const names = [];
+/** The characters of a Grid Master world. */
+const gridMasters = new Set();
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -46,6 +49,7 @@ before(async () => {
   core.RegionManager.init();
   // The monsters' attributes (demon) come with the NPC definitions.
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  PM.createApi("YamaCombatAchievementsTest").onCustomEvent("gridmaster:is-playing", (event) => { event.playing ||= gridMasters.has(event.player); });
   PM.emitServerStartup({});
 });
 after(async () => {
@@ -142,7 +146,7 @@ class Pilot {
    */
   constructor(client, { slip = null, contract = null, hitpoints = PLENTY, immune = true } = {}) {
     const { player } = client;
-    Object.assign(this, { client, player, slip, slipped: false, rocks: [], glyphFor: null, special: null, plan: "kill", target: null });
+    Object.assign(this, { client, player, slip, slipped: false, rocks: [], glyphFor: null, special: null, plan: "kill", target: null, chips: new Set() });
     if (!Domain.sessionOf(player)) enter(player);
     this.session = Domain.sessionOf(player);
     assert.equal(player.getPrivateArea(), this.session.area, "in the domain");
@@ -209,6 +213,8 @@ class Pilot {
     const { fight, player } = this;
     /** Whether the slip's hit is due this tick, and at least how much it takes. */
     this.exposed = 0;
+    /** The style of a cast landing this tick, prayed against. */
+    this.prayed = null;
     if (fight.state === "fighting") this.fightStep();
     else if (fight.state === "judge") this.judgeStep();
     const before = player.getHitpoints();
@@ -216,6 +222,7 @@ class Pilot {
     player.setNeedsPlacement(false);
     this.lost = before - player.getHitpoints();
     if (this.exposed && this.lost >= this.exposed) this.slipped = true;
+    if (this.prayed && this.lost > 0 && this.lost < BIG) this.chips.add(this.prayed);
   }
 
   /** Steps until `when` holds. */
@@ -247,6 +254,7 @@ class Pilot {
     const prayer = PrayerHandler[PRAYERS[style]];
     if (this.slip !== style || this.slipped) {
       PrayerHandler.activatePrayerPrayerId(player, prayer);
+      if (incoming.revealCycle === World.getProcessCycle() + 1) this.prayed = style;
       return;
     }
     for (const each of Object.values(PRAYERS)) PrayerHandler.deactivatePrayer(player, PrayerHandler[each]);
@@ -457,9 +465,33 @@ class Pilot {
     return this.until(() => fight.phase > phase && fight.state === "fighting");
   }
 
-  /** The challenger's own hit finishes Yama, `ticks` after the challenge (however long the fight took here), and the throne speaks. */
-  kill({ ticks = null, falling = () => {} } = {}) {
+  /** A void flare killed by a special attack: one that is up, or else the one his swing calls. Those that go off don't count. */
+  fellFlare() {
+    const { fight, player } = this;
+    let aim = null;
+    this.wield("MAGIC_SHORTBOW");
+    this.until(() => {
+      if (aim && aim.getHitpoints() <= 0) return true;
+      aim = fight.flares.find(({ npc, exploded }) => !exploded && npc.getHitpoints() > 0)?.npc ?? null;
+      this.target = aim;
+      this.close = !aim;
+      if (!aim || aim.isUntargetable()) return false;
+      aim.setHitpoints(1);
+      if (!player.isSpecialActivated()) this.armSpecial();
+      this.shoot(aim);
+      return false;
+    });
+    this.target = null;
+    return this;
+  }
+
+  /**
+   * The challenger's own hit finishes Yama, `ticks` after the challenge (however long the fight took here), and the throne
+   * speaks. Before that, unless `flare` is false, a void flare for Fire fighter.
+   */
+  kill({ ticks = null, falling = () => {}, flare = true } = {}) {
     this.reach(3);
+    if (flare) this.fellFlare();
     const { fight } = this;
     this.finish(fight.yama);
     if (ticks) fight.startTick = World.getProcessCycle() + 1 - ticks;
@@ -484,9 +516,9 @@ test("a flawless kill earns the five tasks of one kill, after its messages, and 
   const client = login(t);
   const pilot = new Pilot(client, { hitpoints: 99 });
   // A stretch of each phase with its hazards, both trips to the Judge, and damage no play avoids: a glyph's burn.
-  pilot.until(() => pilot.fight.state === "fighting").play(60).reach(2).play(60).reach(3).play(60);
+  pilot.until(() => pilot.fight.state === "fighting").play(60).reach(2).play(60).reach(3).fellFlare().play(45);
   assert.ok(client.player.getHitpoints() < 99, "hurt all the same");
-  pilot.kill();
+  pilot.kill({ flare: false });
   assert.deepEqual(done(client.player), FLAWLESS);
   const said = client.lines.slice(client.lines.findIndex((line) => line.startsWith("Your Yama success count is")));
   assert.match(said[1], /^Fight duration: /);
@@ -541,7 +573,23 @@ test("his swing: unprayed it only loses Contract Choreographer, prayed (22 of it
   }
 });
 
+test("what a protection prayer lets through of his casts in phase 3 is no hit of fire or of shadow", (t) => {
+  const client = login(t);
+  const pilot = new Pilot(client);
+  pilot.reach(3);
+  pilot.until(() => pilot.chips.has("magic") && pilot.chips.has("ranged"));
+  pilot.kill();
+  // Long enough for a flare to go off, which Contract Choreographer doesn't allow.
+  assert.deepEqual(done(client.player).filter((task) => task !== PERFECT), without(PERFECT));
+});
+
 // ------------------------------------------------------------------ void flares
+
+test("a kill without a void flare is no Fire fighter (rsprox 3285, the 8th), nor Contract Choreographer", (t) => {
+  const client = login(t);
+  new Pilot(client).kill({ flare: false });
+  assert.deepEqual(done(client.player), without(FIRE, PERFECT));
+});
 
 /** In phase 3 with the void flare his swing calls, once it can be attacked. */
 function withFlare(t) {
@@ -577,7 +625,7 @@ test("a void flare hurt by a plain shot and killed by a special attack loses not
   pilot.armSpecial();
   pilot.until(dead(flare));
   assert.ok(client.player.getSpecialPercentage() < 100, "the special attack was spent");
-  pilot.kill();
+  pilot.kill({ flare: false });
   assert.deepEqual(done(client.player), FLAWLESS);
 });
 
@@ -594,7 +642,7 @@ test("the Purging staff's special attack, a spell, counts as one", (t) => {
     return flare.getHitpoints() <= 0;
   });
   assert.ok(spent, "the special attack was spent");
-  pilot.kill();
+  pilot.kill({ flare: false });
   assert.deepEqual(done(client.player), FLAWLESS);
 });
 
@@ -651,6 +699,27 @@ test("the Judge attacked with a style it prays against loses Back so soon? and C
   assert.equal(npc.getHitpoints(), full, "prayed against");
   pilot.back().kill();
   assert.deepEqual(done(client.player), without(BACK, PERFECT));
+});
+
+test("the Judge attacked with a bow alone, its prayers let through by a mastery, is no wrong style (rsprox 3285, the 3rd kill)", (t) => {
+  const client = login(t);
+  // Grid Master's (and a league's) sixth passive: 60% of a prayed hit.
+  client.player.setAttribute(MASTERIES_ATTRIBUTE, { melee: 0, ranged: 6, magic: 0 });
+  gridMasters.add(client.player);
+  const pilot = new Pilot(client);
+  for (const phase of [2, 3]) {
+    pilot.exile();
+    pilot.wield("MAGIC_SHORTBOW");
+    const { judge } = pilot.fight;
+    const full = judge.npc.getHitpoints();
+    pilot.plan = "ranged";
+    pilot.until(() => judge.npc.getHitpoints() < full);
+    assert.equal(judge.prayers, "meleeRanged");
+    judge.npc.setHitpoints(1);
+    pilot.until(() => pilot.fight.phase === phase && pilot.fight.state === "fighting");
+  }
+  pilot.kill();
+  assert.deepEqual(done(client.player), FLAWLESS);
 });
 
 test("a scythe's swing on the Judge is one attack, and only what it prays against as the swing starts counts", (t) => {
@@ -769,7 +838,7 @@ test("plain pizza, whole and half, and Hitpoints that come back by themselves ke
     hitpoints += gained;
     return gained === 1;
   }, 60);
-  pilot.reach(3).kill();
+  pilot.kill({ flare: false });
   assert.ok(done(player).includes(PIZZA));
 });
 
@@ -789,7 +858,7 @@ test("a Hitpoints level gained in the fight heals nobody", (t) => {
   // The level-up boxes, continued: they block the next spell.
   while (player.hasBlockingInterface()) player.getDialogueManager().advance();
   pilot.finish(pilot.fight.judge.npc);
-  pilot.back("wait").kill();
+  pilot.back("wait").kill({ flare: false });
   assert.ok(done(player).includes(PIZZA));
 });
 
@@ -831,7 +900,7 @@ test("Contractually Unbound: his six contracts that aren't for an acquisition", 
   const earned = [];
   for (const [key, contract] of Object.entries(Common.data.contracts.list)) {
     const client = login(t);
-    new Pilot(client, { contract: key }).kill();
+    new Pilot(client, { contract: key }).kill({ flare: false });
     assert.ok(client.lines.some((line) => line.includes("fulfilled")), key);
     if (done(client.player).includes(CONTRACT)) earned.push(contract.name);
   }
@@ -849,7 +918,7 @@ const seconds = (text) => text.split(":").reduce((total, part) => total * 60 + N
 /** One more kill, `ticks` long. */
 function killIn(client, ticks) {
   const pilot = new Pilot(client);
-  pilot.kill({ ticks });
+  pilot.kill({ ticks, flare: false });
   const shown = client.lines.filter((line) => line.startsWith("Fight duration: ")).at(-1);
   assert.equal(seconds(/(\d+:\d\d)/.exec(shown)[1]), Math.round(ticks * 0.6));
   pilot.leave();

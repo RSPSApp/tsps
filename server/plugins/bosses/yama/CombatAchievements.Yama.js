@@ -6,9 +6,9 @@
  * - Yama Speed-Trialist, -Chaser and -Runner: the average of the last four kills, saved with the player. An escape or
  *   a death is no kill and leaves them as they are.
  * - Shadow dancer and Fire fighter: nothing of that element got through (a hit the right prayer let a share of through
- *   doesn't count). Shadow dancer also: never more than a tile from a Shadow Crash's centre. Fire fighter also: no void
- *   flare killed by anything but a special attack (its explosion is allowed).
- * - Back so soon?: no attack on the Judge in a style it prays against, and at most one instance of damage each exile.
+ *   doesn't count). Shadow dancer also: never more than a tile from a Shadow Crash's centre. Fire fighter also: void
+ *   flares killed by special attacks, one at least, and by nothing else (an explosion is allowed).
+ * - Back so soon?: no attack on the Judge stopped by its prayers, and at most one instance of damage each exile.
  * - Contract Choreographer: those three, and no other hit that could have been kept off (`source`, Hits.Yama).
  * - No toppings, no drinks, thanks: no potion, and Hitpoints from nothing but plain pizza, from the Challenge on.
  * - Contractually Unbound: one of the six contracts that change the fight for more than an acquisition.
@@ -34,6 +34,8 @@ function newRecord() {
     /** The sources ("fire", "shadow", "melee", "flare") of the hits the challenger could have kept off. */
     hitBy: new Set(),
     strayed: false,
+    /** Whether a void flare has been killed by a special attack, and whether one has by anything else. */
+    flareFelled: false,
     flareKilled: false,
     /** Void flares that have just fallen, until the special attack that felled one says so. */
     fallen: new Set(),
@@ -100,7 +102,7 @@ function returned({ record }) {
   if (record) record.exile = null;
 }
 
-/** An attack on the Judge starts in a style it prays against. */
+/** The Judge's prayers stop an attack. */
 function wrongStyle({ record }) {
   if (record) record.judgeFailed = true;
 }
@@ -138,7 +140,7 @@ function onFlareAttack({ player, target, hit }) {
   if (!fight || !player.isSpecialActivated() || fight.record.specialCycle !== Common.core.World.getProcessCycle()) return;
   for (const part of hit.getHits()) {
     part.onApplied((taken) => {
-      if (taken > 0 && target.getHitpoints() <= 0) fight.record.fallen.delete(target);
+      if (taken > 0 && target.getHitpoints() <= 0 && fight.record.fallen.delete(target)) fight.record.flareFelled = true;
     });
   }
 }
@@ -215,7 +217,7 @@ function award(fight, ticks) {
   const recent = [...recentTicks(player), ticks].slice(-RECENT_KILLS);
   player.setAttribute(RECENT_TICKS_ATTRIBUTE, recent);
   const shadow = !record.hitBy.has("shadow") && !record.strayed;
-  const fire = !record.hitBy.has("fire") && !record.flareKilled;
+  const fire = !record.hitBy.has("fire") && record.flareFelled && !record.flareKilled;
   const judge = !record.judgeFailed;
   const finished = [
     ...SPEED_TASKS.map(([task, seconds]) => [task, recent.length === RECENT_KILLS && averageUnder(recent, seconds)]),

@@ -199,25 +199,28 @@ Yama Adept and Veteran are kill counts, and finish by themselves ([combat-achiev
 | Task | What it takes | What loses it |
 | --- | --- | --- |
 | Yama Speed-Trialist, Speed-Chaser, Speed-Runner | The last four kills average under 3:38, 3:00 and 2:34. The four are saved with the player, so they can be trips or logins apart. | Nothing: an escape or a death is no kill and leaves the four as they are. |
-| Back so soon? | | An attack on the Judge in a style it prays against as the attack starts (a scythe's swing is one attack); a second instance of damage in one exile. The cavern's shake, a fire spell, a fireball and a poison splat are one each. |
+| Back so soon? | | An attack on the Judge that its prayers stop (a scythe's swing is one attack), not one that prayer penetration lets through; a second instance of damage in one exile. The cavern's shake, a fire spell, a fireball and a poison splat are one each. |
 | Shadow dancer | | A shadow hit: a cast not prayed against, the spike, the stomp, a wave, a Shadow Crash. Standing more than a tile from a crash's centre as its shadows appear. |
-| Fire fighter | | A fire hit: a cast not prayed against, the rockfall, Meteor Strike, a streak, the Judge's fire spells and fireballs. A void flare killed by anything but a special attack; hurting one first is fine, and so is its explosion, or a hit on one that has just gone off. |
+| Fire fighter | A void flare killed by a special attack, at least one. | A fire hit: a cast not prayed against, the rockfall, Meteor Strike, a streak, the Judge's fire spells and fireballs. A void flare killed by anything but a special attack; hurting one first is fine, and so is its explosion, or a hit on one that has just gone off. |
 | Contract Choreographer | The three above. | Any other hit that could have been kept off: his swing without Protect from Melee, a void flare's explosion. |
 | No toppings, no drinks, thanks | | From the Challenge until he falls: Hitpoints gained from anything but plain pizza (special attacks, spells and jewellery too), and any potion, a hunter's mix too. Hitpoints that come back by themselves and a Hitpoints level gained are fine. |
 | Contractually Unbound | A kill under one of the five sigil contracts or Familiar acquisition. | The five other acquisition contracts don't count. |
 
-Captured in rsprox 3285, eight kills with the hiscore times 3:55, 3:31, 2:47, 2:43, 2:52, 2:47, 2:37 and 2:34: Speed-Trialist came on the 4th and Speed-Chaser on the 5th, as the average of the last four gives, and Speed-Runner never. `yama_transition_damage_taken` (varbit 16549) goes to 1 with the first damage of an exile: a poison splat in four of the recorded ones, so poison counts.
+Captured in rsprox 3285, eight kills with the hiscore times 3:55, 3:31, 2:47, 2:43, 2:52, 2:47, 2:37 and 2:34: Speed-Trialist came on the 4th and Speed-Chaser on the 5th, as the average of the last four gives, and Speed-Runner never. `yama_transition_damage_taken` (varbit 16549) goes to 1 with the first damage of an exile: a poison splat in four of the recorded ones, so poison counts. Two of its kills set rules of their own:
+
+- **Back so soon?** came with the 3rd, whose only attacks on either Judge were a bow's, under Melee and Missiles from first to last: Grid Master's prayer penetration let 37 to 43 of each through. So what counts is an attack the prayers stop.
+- **Fire fighter** did not come with the 8th, though it was not done yet and no fire hit was let in: only a glyph's own 2, and the 2 and 1 that two fire casts did through Protect from Magic. It was also a kill without a single void flare, so the task takes one killed by a special attack ("having only killed void flares with special attacks"). The share through prayer is unlikely to be what lost it: in phase 3 it hurt in 9 of 13 prayed fire casts there, yet by the Wiki's completion rates 18.1% have Fire fighter and 13.8% Contract Choreographer, of the 22.2% who have killed him at all (22 December 2026), and the Wiki's page says "off-prayer".
 
 Ours, where neither source says:
 
-- A hit the right prayer let a share of through isn't a hit taken (Contracts let up to 17% of a cast through), nor is one of 0.
+- A hit the right prayer let a share of through isn't a hit taken, of fire (above) or of shadow (Contracts let up to 17% of a cast through), nor is one of 0.
+- That the 8th kill of rsprox 3285 went without Fire fighter for want of a void flare is a reading: no recording shows the task earned.
 - What Contract Choreographer calls avoidable is only what the table names: poison, a glyph's burn and drain, the shake and the share of a prayed hit don't lose it.
 - The distance from a crash's centre is read on the tick its shadows appear.
-- An attack in a style the Judge prays against counts even when prayer penetration lets part of it through.
 - A flare is killed by a special attack when a hit of the special itself takes its last hitpoint. What comes after it doesn't count (the Saradomin sword's lightning, burning claws' burn), nor do the two specials that go off at a press without a swing (the rondache's Shield Slam, the lithic sceptre's Explosive Shatter).
 - Damage the challenger does to themselves (a divine potion, a locator orb) is no instance of damage in an exile.
 
-Not in, as there are no duo fights: one player's food or potion losing No toppings, no drinks, thanks for both. No message says that a task has been lost: no recording has one for Yama's.
+Not in, as there are no duo fights: one player's food or potion losing No toppings, no drinks, thanks for both. No message says that a task has been lost: live has one for Contract Choreographer (a player's note on its Wiki talk page, which adds that a flare's explosion gives none), but no recording has its wording, for this or any other of Yama's tasks.
 
 ## Estimates
 

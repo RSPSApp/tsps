@@ -319,15 +319,13 @@ function praysAgainst(prayers, type) {
  * nothing (ours: no recording has one).
  */
 function judgeAttacked({ attacker, target, method }) {
-  const fight = target?.__yamaJudge;
-  const judge = fight?.judge;
+  const judge = target?.__yamaJudge?.judge;
   if (!judge || !attacker?.isPlayer?.()) return;
   const { CombatType, World } = Common.core;
   const type = method.type();
-  if (praysAgainst(judge.prayers, type)) CombatAchievements.wrongStyle(fight);
+  judge.attack = { at: World.getProcessCycle(), type, met: judge.prayers };
   const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : judge.prayers;
   if (next === judge.prayers) return;
-  judge.turned = { at: World.getProcessCycle(), from: judge.prayers };
   judge.prayers = next;
   target.setHeadIcon(Common.data.judge.icons[next]);
 }
@@ -336,14 +334,19 @@ function judgeAttacked({ attacker, target, method }) {
  * onNpcImmune: a player's hit of a style it prays against is a 0 as it is rolled. Every hit of one attack meets the prayer
  * the attack began with. Prayer penetration, a league's or Grid Master's, lets its share through: 60% of the hit in 3347,
  * 3386 and 3389 (casts at 131 and 132 pay for 152 and 68 before either lands: about 109 with the magic mastery's 40% for the
- * wait, then with its 5% for one tick and times 0.6).
+ * wait, then with its 5% for one tick and times 0.6). An attack that gets through this way is not in the wrong style for
+ * Back so soon? (3285: the kill at 5618 earns it with nothing but a bow on both Judges, 37 to 43 a hit under icon 7).
  */
 function judgeImmune(event) {
-  const judge = event.npc?.__yamaJudge?.judge;
+  const fight = event.npc?.__yamaJudge;
+  const judge = fight?.judge;
   if (!judge || !event.attacker?.isPlayer?.()) return;
-  const met = judge.turned?.at === Common.core.World.getProcessCycle() ? judge.turned.from : judge.prayers;
-  if (!praysAgainst(met, event.combatType)) return;
-  if (event.hit.isStatusDamage?.() || !penetrates(event)) event.immune = true;
+  const attack = judge.attack?.at === Common.core.World.getProcessCycle() ? judge.attack : null;
+  if (!praysAgainst(attack?.met ?? judge.prayers, event.combatType)) return;
+  const status = event.hit.isStatusDamage?.();
+  if (!status && penetrates(event)) return;
+  event.immune = true;
+  if (!status && attack?.type === event.combatType) CombatAchievements.wrongStyle(fight);
 }
 
 /** "combat:npc-prayer-penetration": whether some of this hit goes through the prayer; whoever answers cuts it. */

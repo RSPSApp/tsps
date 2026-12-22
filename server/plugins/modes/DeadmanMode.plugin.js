@@ -19,5 +19,6 @@ module.exports = {
     require("./deadman/Closed.DeadmanMode")(api);
     require("./deadman/Logout.DeadmanMode")(api);
     require("./deadman/Fees.DeadmanMode")(api);
+    require("./deadman/Drops.DeadmanMode")(api);
   },
 };

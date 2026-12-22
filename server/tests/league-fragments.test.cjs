@@ -238,6 +238,16 @@ test("a set's tier counts the equipped fragments that list it (enum 4137)", () =
   assert.equal(Fragments.setTier(player, 1), 2, "Venomaster makes 3: tier 2");
 });
 
+test("fully active set effects are counted for the Activate tasks as the slots change", () => {
+  const seen = [];
+  (custom["league:set-effects-active"] ??= []).push((event) => seen.push(event.sets));
+  const player = warrior("activator", 300);
+  equip(player, 9, 20);
+  assert.deepEqual(seen, [], "two of Absolute Unit's three pieces are not the whole set");
+  equip(player, 13);
+  assert.deepEqual(seen, [1]);
+});
+
 // ---- Drops and Break ----
 
 test("skilling XP may turn up its category's Unidentified fragment; combat kills by the NPC's tier", () => {

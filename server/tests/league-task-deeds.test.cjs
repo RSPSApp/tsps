@@ -6549,3 +6549,11 @@ test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and th
   PM.emitCustomEvent("equipment:changed", { player });
   assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });
+
+test("Shattered Relics: fully active set effects complete the Activate tasks", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  PM.emitCustomEvent("league:set-effects-active", { player: f.player, sets: 2 });
+  assert.ok(done(f, "activate-1-set-effect") && done(f, "activate-2-set-effects"));
+  assert.ok(!done(f, "activate-3-set-effects"));
+});

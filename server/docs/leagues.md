@@ -597,7 +597,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
 - **Fragment XP:** each equipped fragment gains 1 XP for any XP gained in an unlocked skill, at
   most once every 4 ticks (Wiki), through the core `onExperienceGained` hook. Levels 2 and 3 come
   at 2,000 and 8,000 XP (script 5789), where a fragment stops. A set's tier counts the equipped
-  fragments that list it (enum 4137: 2 or 3 pieces).
+  fragments that list it (enum 4137: 2 or 3 pieces); sets at their last tier count for the "Activate N
+  Set Effects" tasks (`league:set-effects-active`).
 - **Drops:** a skill's XP may turn up its category's Unidentified fragment, the likelier the more
   XP; a kill may turn up the combat one, by the NPC's hitpoints, carrying the NPC's tier on the
   item (the Wiki's boss lists; any other NPC tier 1). Break opens it into a fragment not yet

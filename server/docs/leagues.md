@@ -117,7 +117,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
 | `welcome-screen:shown` | `{ player }` when the welcome screen is up | Tutorial, Welcome listen |
 | `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
-| `league:area-at` | `{ x, y, player \| league } -> { area: id \| null, name }` | Area unlocks |
+| `league:area-at` | `{ x, y, player \| league, orBase? } -> { area: id \| null, name }` (`orBase`: the cache's areas for a league without its own) | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
 | `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
@@ -531,13 +531,15 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   after `generate-league-tasks.ts`, which does not know league 3). The client's list has five tiers, so the Wiki's
   Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
   Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
-  requirement: Skill, a quest: Quest, else Other). **1,117 tasks have a trigger**: the same task id's trigger from another league's
-  catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description --skip-field area` only
-  where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here) and carries no `area` (Shattered
-  Relics has no league areas, so an area trigger could never be met). 58 of them were mapped by hand in the overlay block "3" (Wintertodt, Tempoross, Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex,
-  Nightmare and Theatre of Blood counts, Drake and Hydra with the `karuulm-slayer-dungeon` place, the Shades of Mort'ton chests, equips and ornament kits).
-  The other 143 have none yet (Combat Achievement tier counts, farming contracts, library books and grubby chests are mapped): a region the catalog has no place for (Fremennik Province, Tirannwn...), a count the server does not emit
-  (fragments, CoX times) or a deed no other league has; they are separate batches. Whether the client draws the list for this league
+  requirement: Skill, a quest: Quest, else Other). **1,216 tasks have a trigger**: the same task id's trigger from another league's
+  catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description` only
+  where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here), and hand-mapped ones in the overlay
+  block "3" (diaries, Stealing Artefacts, Lizardman shaman and Chambers of Xeric counts, cacti, Wintertodt, Tempoross,
+  Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex, Nightmare and Theatre of Blood counts, Shades of Mort'ton chests,
+  equips and ornament kits). A task that names a region ("in the Fremennik Province") carries the area id: the league has
+  no areas of its own, so the tasks ask `league:area-at` with `orBase: true` and get the cache's geographic areas.
+  Combat Achievement tier counts, farming contracts, library books and grubby chests are mapped too. The other 44 have none
+  yet: a count the server does not emit (fragments, CoX times) or a deed no other league has; they are separate batches. Whether the client draws the list for this league
   (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
   Shattered Relics recording.
 - **Sage's Renown:** `league:renown`, sent as varp 3276. A task award pays its tier's renown, read
@@ -561,6 +563,9 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   seventh, a random skilling one at the fourth and sixth (data `slotRewards`), on the task award
   that opens it, once; a character already past a slot gets it at login. Random ones come from
   those not mastered, and one already owned gains the duplicate XP.
+- **Choosing the Slayer task:** from the sixth fragment slot a master offers every task he could
+  give, to pick from, the last one included (Wiki /Shattered_Relics_League, Tiers); he rolls the
+  count. The menu is Culling Spree's (ours; no recording).
 - **Fragment XP:** each equipped fragment gains 1 XP for any XP gained in an unlocked skill, at
   most once every 4 ticks (Wiki), through the core `onExperienceGained` hook. Levels 2 and 3 come
   at 2,000 and 8,000 XP (script 5789), where a fragment stops. A set's tier counts the equipped
@@ -695,6 +700,12 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   waystones in pages, not past Wilderness level 20, Canifis needing Priest in Peril and Prifddinas
   Song of the Elves; the tiles are this server's (the Wiki names only the towns).
 
+- **Slot passives:** this league has no relic tiers; its tiers are the fragment slots (Wiki
+  /Shattered_Relics_League, Tiers), so `Fragments.LeagueMode` answers `league:highest-tier` with
+  the open slots and leagues.json league 3 uses the usual tier passives: XP 8x / 12x / 16x at the
+  third / fifth / seventh slot, run energy and scroll boxes from the second, boosted drops 2x at
+  the fourth and 3x at the sixth (league 3's rows of league-boosted-drops.json). The doubled
+  Kourend favour (favour is gone) and repeatable Slayer task choice are not done.
 - **Unlocks (733):** skills, bosses and quest packs bought with renown, at the cache's prices for
   skills and bosses. Quest packs have no price in the cache: each pack's varbit holds its price
   now, from the Wiki's Initial Cost less the prerequisite packs already unlocked, and 0 once

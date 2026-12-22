@@ -93,6 +93,12 @@ const HEAP = { SOUTH: 0, EAST: 1, NORTH: 2 };
 const BURN = { PER_STACK: 0.08, MAX: 8, MAGIC: 1, BLAST: 3, SHELTERED: 2, FIRE: 1, TICKS: 40 };
 /** The AoE's bind: until its fireballs leave (captured: 60 of their 120 cycles), as a tormented demon's does (Wiki). */
 const BIND_TICKS = 2;
+/**
+ * Wiki (The Fractured Archive/Strategies, 15430133): his melee "has a chance to apply a bleed that has a starting value
+ * of 2" (the shared bleed, #8060). The recordings are a spectator's and show no bleed; the chance, and that only a hit
+ * that deals damage bleeds, are ours.
+ */
+const MELEE_BLEED = { DAMAGE: 2, CHANCE: 1 / 4 };
 const FIRES_AT_START = 7;
 const FIRES_PER_CYCLE = 3;
 const CORPSE_HP = 62;
@@ -273,7 +279,18 @@ class XarthRoom extends Raid.Room {
     } catch {
       // No melee sequence under that name: the hit lands without one.
     }
-    this.strike(this.boss, player, "melee", DAMAGE.MELEE, 1, { prayable: false });
+    const hit = this.strike(this.boss, player, "melee", DAMAGE.MELEE, 1, { prayable: false });
+    if (!this.meleeBleeds()) return;
+    for (const part of hit.getHits()) {
+      part.onApplied((taken) => {
+        if (taken > 0) Shared.api().emitCustomEvent("combat:bleed", { target: player, damage: MELEE_BLEED.DAMAGE });
+      });
+    }
+  }
+
+  /** Whether this slash bleeds (MELEE_BLEED: the chance is ours). */
+  meleeBleeds() {
+    return Math.random() < MELEE_BLEED.CHANCE;
   }
 
   /** A magic attack at an edge tile, where a corpse rises three ticks later. */
@@ -534,4 +551,4 @@ module.exports = function registerXarth(api) {
   api.onPlayerHitModify(playerHit);
 };
 
-Object.assign(module.exports, { XarthRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, BURN, BIND_TICKS, inWedge, shelter });
+Object.assign(module.exports, { XarthRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, BURN, BIND_TICKS, MELEE_BLEED, inWedge, shelter });

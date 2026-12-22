@@ -254,6 +254,30 @@ test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, an
   assert.equal(player.sent.subs.at(-1)[1], 657, "the task list interface");
 });
 
+test("the fragment slots open the league's passives: XP 8x / 12x / 16x, run energy, scroll boxes, boosted drops (Wiki, Tiers)", () => {
+  const Common = require("../plugins/modes/league/Common.LeagueMode");
+  const Passives = require("../plugins/modes/league/Passives.LeagueMode");
+  const BoostedDrops = require("../plugins/modes/league/BoostedDrops.LeagueMode");
+  const player = settled("slot-passives");
+  const state = () => {
+    const boxes = emit("treasure-trails:scroll-boxes", { player, unlocked: false, capacity: 1 });
+    return [Common.xpMultiplier(player), Boolean(Passives.passive(player, "runEnergy")), boxes.unlocked,
+      BoostedDrops.rule(player, "Zulrah")?.multiplier ?? 1];
+  };
+  let earned = 0;
+  for (const [total, expected] of [
+    [0, [5, false, false, 1]], [10, [5, true, true, 1]], [300, [8, true, true, 1]], [1500, [8, true, true, 2]],
+    [3000, [12, true, true, 2]], [7500, [12, true, true, 3]], [15000, [16, true, true, 3]],
+  ]) {
+    if (total > earned) points(player, total - earned);
+    earned = total;
+    assert.deepEqual(state(), expected, `${total} points`);
+  }
+  assert.equal(BoostedDrops.rule(player, "Sarachnis"), null, "a later league's row is not this league's");
+  for (const item of ["Dragon axe", "Burnt page"]) assert.equal(BoostedDrops.rule(player, "Wintertodt").pattern.test(item), true, item);
+  assert.equal(BoostedDrops.rule(player, "Tempoross").pattern.test("Big harpoonfish"), true, "Big harpoonfish");
+});
+
 test("each newly opened slot brings its free fragment once (Wiki, Tiers)", (t) => {
   t.mock.method(Math, "random", () => 0); // the first candidate every time
   const Fragments = require("../plugins/modes/league/Fragments.LeagueMode");
@@ -933,4 +957,14 @@ test("a task's award pays its tier's renown, read from its points", () => {
   } finally {
     worldLeague = 3;
   }
+});
+
+test("from the sixth slot the Slayer task is the player's choice (Wiki, Tiers)", () => {
+  const player = settled("slayer-choice");
+  const offer = () => emit("slayer:task-offer", { player, choices: 0, amount: null, boss: false });
+  points(player, 3000);
+  assert.equal(offer().choices, 0, "five slots");
+  points(player, 4500);
+  assert.ok(offer().choices > 100, "every task");
+  assert.equal(offer().amount, "master");
 });

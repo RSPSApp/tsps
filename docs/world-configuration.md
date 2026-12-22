@@ -487,7 +487,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `Cooking:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for cooking and food preparation. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Cooking:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for cooking and repeated food preparation after the initial recipe wait. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Crafting:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for making items and pottery. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Farming:growthMultiplier` | number (> 0, <= 60000) | `1` | **Crop growth speed.** Makes crops and seedlings grow this many times faster. 1 is the normal speed. A Grid Master world defaults to 5 here. Weeds, compost bins and Tithe Farm keep theirs. Crops already planted keep the growth they have done and continue at the new speed. |
 | `Farming:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for raking and harvesting. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
@@ -496,7 +496,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `Fletching:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for fletching batches. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Herblore:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mixing and grinding. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Hunter:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for idle trap lure checks. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
-| `Mining:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mining attempts, including shooting stars. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Mining:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mining attempts, including shooting stars, except dense runestone and saltpetre. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Prayer:sequentialBurying` | boolean | `false` | **Bury all bones with one click.** By default Bury buries one bone per click, as in OSRS. On, one click continues through the eligible unnoted bones in the inventory. |
 | `Prayer:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for altar offerings and sequential burials. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Sailing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for salvaging and sorting. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |

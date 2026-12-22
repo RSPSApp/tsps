@@ -83,7 +83,14 @@ function scaledTicks(api, name, ticks) {
 function actionInterval(emitter, player, skill, kind, ticks, saving = 0) {
   const request = { player, skill, kind, ticks };
   emitter?.emitCustomEvent("skills:action-interval", request);
-  return scaledTicks(emitter, skill?.getName?.(), (request.ticks | 0) - saving);
+  return scheduledTicks(emitter, player, skill, (request.ticks | 0) - saving);
+}
+
+// Observers need the final wait after all interval modifiers have run.
+function scheduledTicks(api, player, skill, ticks) {
+  const wait = scaledTicks(api, skill?.getName?.(), ticks);
+  api?.emitCustomEvent("skills:action-scheduled", { player, skill, ticks: wait });
+  return wait;
 }
 
 /**
@@ -115,4 +122,4 @@ function giveBonusItem(api, player, skill, itemId) {
   return true;
 }
 
-module.exports = { tickRateConfig, scaledTicks, pauseForLevelUp, modalPause, actionInterval, delaySkilling, actionExperience, giveBonusItem };
+module.exports = { tickRateConfig, scaledTicks, scheduledTicks, pauseForLevelUp, modalPause, actionInterval, delaySkilling, actionExperience, giveBonusItem };

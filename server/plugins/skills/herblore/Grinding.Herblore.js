@@ -4,7 +4,7 @@
  * are left or the player does something else. Crystal shards prompt for a quantity and crush
  * that many at once.
  */
-const { scaledTicks } = require("../SkillActions");
+const { scheduledTicks } = require("../SkillActions");
 const Common = require("./Common.Herblore");
 
 const GRIND_ANIMATION = "human_herbing_grind";
@@ -111,10 +111,10 @@ function grind(event) {
   const withFeedback = alternateTool === null;
   if (!grindOne(player, found, 1, alternateTool, withFeedback)) return;
   // Common.run's first step is the tick after the click: the second grind is 2 ticks on.
-  let wait = scaledTicks(Common.api, "Herblore", 2);
+  let wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, 2);
   Common.run(player, () => {
     if (--wait > 0) return true;
-    wait = scaledTicks(Common.api, "Herblore", 3);
+    wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, 3);
     return grindOne(player, found, 1, alternateTool, withFeedback);
   });
 }

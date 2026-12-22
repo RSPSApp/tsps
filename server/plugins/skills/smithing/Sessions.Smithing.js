@@ -7,7 +7,7 @@
  * session, as do `remaining` running out and the player moving, dying or logging out.
  */
 const Core = require("./Core.Smithing");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, scaledTicks } = require("../SkillActions");
 
 const SESSIONS = new Map();
 /** Other per-tick work (closing menus a player walked away from). */
@@ -17,7 +17,9 @@ let tick = 0;
 function start(player, { type, skill = null, remaining, interval, firstDelay = 0, finishDelay = 0, begin, step, onStop }) {
   stop(player, false);
   SESSIONS.set(player, {
-    type, skill, remaining, interval, finishDelay, begin, step, onStop,
+    type, skill, remaining, interval, begin, step, onStop,
+    // The opening tick counts towards the furnace duration. A one-tick cycle finishes on that same tick.
+    finishDelay: finishDelay ? scaledTicks(Core.api, (skill ?? Core.Skill.SMITHING).getName(), finishDelay + 1) - 1 : 0,
     // Movement before admission (such as approaching a furnace) belongs to the old action.
     startLocation: player.getLocation().clone(),
     // The task's next run is the tick the session started on (offset 0).

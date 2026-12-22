@@ -10,7 +10,7 @@ const Wine = require("./cooking/Wine.Cooking");
 module.exports = {
   name: "Cooking",
   config: {
-    "Cooking:tickRateMultiplier": require("./SkillActions").tickRateConfig("cooking and food preparation"),
+    "Cooking:tickRateMultiplier": require("./SkillActions").tickRateConfig("cooking and repeated food preparation after the initial recipe wait"),
   },
   description: "Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred eels, leaping fish, gnome cooking and dairy churns.",
   register(api) {

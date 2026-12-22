@@ -1483,7 +1483,7 @@ function pauseMining(event) {
 module.exports = {
   name: "Mining",
   config: {
-    "Mining:tickRateMultiplier": require("./SkillActions").tickRateConfig("mining attempts, including shooting stars"),
+    "Mining:tickRateMultiplier": require("./SkillActions").tickRateConfig("mining attempts, including shooting stars, except dense runestone and saltpetre"),
   },
   description: "Mining: rocks and ores with pickaxes, respawn timers and depleted rocks, plus events other content uses for pickaxe and ore checks.",
   PICKAXES,

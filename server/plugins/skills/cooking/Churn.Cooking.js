@@ -5,7 +5,7 @@
  * plugins/skills/data/cooking.json; the menu, animation, butter line, slots and timing are from
  * rsprox captures (recordings 90 and 1105). See docs/cooking.md.
  */
-const { scaledTicks } = require("../SkillActions");
+const { scheduledTicks } = require("../SkillActions");
 const Common = require("./Common.Cooking");
 const DATA = require("../data/cooking.json").churn;
 const FreeToPlay = require("../../modes/FreeToPlay.plugin");
@@ -104,10 +104,7 @@ function start(player, rows, amount) {
   let row = nextRow(player, rows);
   if (!row) return;
   let remaining = amount;
-  let wait = scaledTicks(Common.api, "Cooking", row.ticks - 1);
-  // The wait to each item, for content that asks ("skills:action-interval"); churning's own pace is fixed.
-  const announce = (ticks) => Common.api.emitCustomEvent("skills:action-interval", { player, skill: Common.core.Skill.COOKING, kind: "churn", ticks });
-  announce(wait);
+  let wait = scheduledTicks(Common.api, player, Common.core.Skill.COOKING, row.ticks - 1);
   playChurn(player, row);
   Common.run(player, () => {
     if (--wait > 0) return true;
@@ -120,8 +117,7 @@ function start(player, rows, amount) {
     row = nextRow(player, rows);
     if (remaining <= 0 || !row) return false;
     playChurn(player, row);
-    wait = scaledTicks(Common.api, "Cooking", row.ticks);
-    announce(wait);
+    wait = scheduledTicks(Common.api, player, Common.core.Skill.COOKING, row.ticks);
     return true;
   });
 }

@@ -91,6 +91,8 @@ function sailingBlocked(request) {
   if (!request?.player || Common.leagueOf(request.player) === null) return;
   request.allow = false;
   request.reason = "Sailing is disabled in this League.";
+}
+
 /** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */
 function coxUniqueWeights(request) {
   const type = request?.player && request.challenge ? Common.leagueOf(request.player) : null;

@@ -38,6 +38,7 @@ test("only the city, not the boatman's entrance-mine dock, marks Keldagrim visit
     onNpcInteraction() {},
     onNpcDialogueVariant() {},
     onNpcDialogueCondition() {},
+    persistAttribute() {},
     onCustomEvent() {},
     emitCustomEvent(name, payload) { if (name === "keldagrim:entered-city") entered.push(payload); },
   });
@@ -74,6 +75,7 @@ test("the ferrymen's Travel takes the 2-coin fare, one coin as the transcript's 
       get coins() { return balance; },
       moveTo: (location) => landings.push([location.getX(), location.getY()]),
       sendMessage() {},
+      setAttribute() {},
       getInventory: () => ({
         getAmount: () => balance,
         deleteNumber: (id, amount) => { balance -= amount; },
@@ -116,6 +118,7 @@ test("the ferrymen land the player on live's far-bank tiles (rsprox captures 100
         const player = {
           moveTo: (location) => { landed = `${location.getX()},${location.getY()}`; assert.equal(location.getZ(), 0); },
           sendMessage() {},
+          setAttribute() {},
           getInventory: () => ({ getAmount: () => 10, deleteNumber() {} }),
         };
         Keldagrim._test.travel({ player, npcId });

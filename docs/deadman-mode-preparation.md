@@ -40,6 +40,14 @@ Iteration: permanent Deadman (world 345) only; the rules are the Wiki's current 
 
 Not built: the Yanille/POH portal and minecart variants, and the unskulled "You must be out of combat for another X seconds to teleport." message (no recording); interruption is detected by movement only, not by being hit. The 11 ticks and the teleport form's -1 are ours (the only recorded teleport form, rsprox 1682 tick 131, is from ordinary world 367 with a different tick argument). The bolt pouch (Wiki: Other disabled content and restrictions) is left out: it needs a shared rules unit that is not here yet.
 
+## Defender drop rates (`deadman/Drops.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). A Deadman character's Warriors' Guild cyclopes drop bronze to rune defenders at 1/25 and the dragon defender at 1/50, twice the ordinary rates (Wiki: Deadman Mode).
+
+## Single-way spells (`deadman/Spells.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). Teleother, Tele Group (the caster, and each passenger standing in one), Energy Transfer and Vengeance Other are refused to a Deadman character outside multicombat, as in the single-way Wilderness (Wiki: Deadman Mode). The spell code asks `magic:single-way-restricted`, which only this unit answers. Not built: Energy Transfer's refusal on a player recently in combat (no source gives the length).
+
 ## Fixture source and verification limits
 
 The five `deadman-preparation-{main,league,hardcore,deadman,conflict}.test.cjs` entries and shared `tests/fixtures/deadman-preparation-body.cjs` are preparation fixtures, not a causal feature-absence baseline or full-mode result. Each fixed profile and invalid conflict case runs in a separate native process because selection is process-wide. The af74 fixture selected for preparation 003 failed its main setup; the later bounded results remain recorded below. Disposable CWD/config precedes the first Server/core import, and its `dist` link resolves to the canonical compiled code. CacheDefinitions path/module identity, disposable WorldDefinition config/spawn/zones/members and static GameConstants spawn/rate assertions are retained. The original 9b4 setup imported Server from shipped CWD first; that source failure remains distinct from runtime results. Preparation 032 called the existing resolver with canonical source/dist/plugin roots and loaded canonical plugins. Mixed003 instead copies plugins, links installed dependencies, installs the same resolver under disposable CWD and imports helpers/persistence from that copied plugin tree. It checks actual ItemDefinitionLoader registration without adding a resolver, import-cache reset or core bootstrap API.

@@ -1102,7 +1102,7 @@ test("kill-each: one death of each NPC, in the task's area (Defeat a Moss, Fire 
 function killWith(f, name, opts = {}) {
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
-  const id = core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
+  const id = typeof name === "number" ? name : core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
@@ -1328,8 +1328,10 @@ test("conditional/area kills: the monster and the place (Snail, Elf, Tortoise, S
   killWith(elf, "Elf Warrior");
   assert.ok(done(elf, "defeat-an-elf-in-tirannwn"));
   const tortoise = at(2700, 3400); // Kandarin
-  killWith(tortoise, "Tortoise");
-  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"));
+  killWith(tortoise, 6075);
+  assert.ok(!done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise without riders");
+  killWith(tortoise, 6076);
+  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise with riders");
   const spinners = at(2660, 2600); // Pest Control's arena, Asgarnia
   for (let i = 0; i < 5; i++) killWith(spinners, "Spinner");
   assert.ok(done(spinners, "defeat-5-spinners"), spinners.messages.join(" | "));
@@ -1753,6 +1755,11 @@ test("equip in an area: worn there, also as the player walks in wearing it (Equi
 test("tempoross: subdued, as the real fight rewards it (no NPC dies)", (t) => {
   const f = pactsCharacter(t);
   const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
+  const { VARBIT } = require("../plugins/minigames/tempoross/Shared.Tempoross");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 1999);
+  Fight.prototype.reward.call({}, f.player, 300);
+  assert.ok(!done(f, "defeat-tempoross-1-time"), "a win without a permit is no kill");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 2000);
   Fight.prototype.reward.call({}, f.player, 300);
   assert.ok(f.messages.some((text) => /Tempoross kill count/.test(text)), `the real reward: ${f.messages}`);
   assert.ok(done(f, "defeat-tempoross-1-time"));
@@ -5729,6 +5736,7 @@ test("deed: Raging Echoes' Bob and Tramp are credited on the player's own line a
   ]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", 5);
+    f.player.getInventory().adds(995, 1); // the Tramp shows his menu only to someone with a coin
     const manager = talkTo(f, npcId);
     chooseDialogueOption(f, manager, choice);
     assert.equal(manager.getCurrent?.()?.getText?.(), choice, `${task}: the player's own line shows`);

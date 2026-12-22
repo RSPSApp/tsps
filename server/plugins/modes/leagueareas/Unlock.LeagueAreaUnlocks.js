@@ -77,7 +77,9 @@ function completeAreaContent(player, type, areaId) {
   const given = contentGiven(player);
   if (given.includes(areaId)) return;
   player.setAttribute(CONTENT_ATTRIBUTE, [...given, areaId]);
-  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
+  // Silent: live shows no "Congratulations" line or popup for them, at the start (237/01098-01100) or on an unlock (237/01107,
+  // Morytania), only the tier-unlock line the points reach.
+  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task, silent: true, unlockMessages: true });
   const quests = rules?.quests?.[areaId];
   // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines.
   const quiet = rules?.questRewards === false;
@@ -252,13 +254,14 @@ const LEAGUE_TYPE_CONFIG = "league:type";
  * `league:area-at` { x, y, player | league | base } -> area (id or null when open), name. The
  * world's league when none is given; `base: true` asks for the areas as the cache's region table
  * and the data place them, with no league's overrides (a death broadcast's "in Misthalin" on any
- * world).
+ * world); `orBase: true` asks for that only when the league has no areas of its own (a Shattered
+ * Relics task's "in the Fremennik Province").
  */
 function answerAreaAt(query) {
   if (!query) return;
   let type = query.player ? Common.leagueOf(query.player) : Number(query.league ?? Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
   if (!Common.league(type)) type = null;
-  if (query.base === true) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
+  if (query.base === true || (query.orBase === true && type === null)) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
   else query.area = type === null ? null : Regions.areaAt(type, query.x | 0, query.y | 0);
   query.name = query.area === null ? null : Common.area(query.area).name;
   // The area's key (its data name, e.g. "kourend"): what a rule that names areas compares against.

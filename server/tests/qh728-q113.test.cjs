@@ -695,6 +695,7 @@ test('the real item-on-NPC packet carries quest route policy into MovementQueue'
   h.quest.setStage(player, 1);
   const targetIndex = 18;
   const target = {
+    canBeObservedBy: () => true, // the packet listener asks it of any real NPC (#784)
     getCurrentDefinition: () => null,
     getContentId: () => N.LIGHT_CREATURE_4,
     getLocation: () => new core.Location(3226, 9518, CHASM_PLANE),

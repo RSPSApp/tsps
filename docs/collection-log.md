@@ -10,7 +10,19 @@ The collection log lives in `server/plugins/achievements/collectionlog/`. What i
     - ToA: as in OSRS, when the loot is claimed, i.e. when the sarcophagus is searched or a chest opened, each entry once;
     - Wintertodt: each crate reward;
     - the Colosseum: each wave's loot;
-    - the Inferno and the Fight Caves: their capes.
+    - the Inferno and the Fight Caves: their capes;
+    - the Volcanic Mine's ore pack: its pickaxe fills "Dragon pickaxe (broken)", also in Raging Echoes, where the pack gives the finished one (recorded, rsprox 227/910574 tick 7697);
+    - the Frozen cache: another cache, the ancient icon, a Venator shard and ancient essence. No recording shows a first one from a cache;
+    - pickpocketing: a blood shard (rsprox 234/3273 tick 9939, 237/1140 tick 28246) and an enhanced crystal teleport seed (234/3273 tick 10510, 237/1104 tick 13369);
+    - the raids' capes, once however often they are taken: Sinhaza shrouds (rsprox 231/410 tick 877), Icthlarin's shrouds and the Xeric's capes for Challenge Mode;
+    - a port task's shark paint, when the task pays it (242/912183 tick 1742), also when it then waits at the port master;
+    - Fishing: the big bass, swordfish and shark and Camdozaal's barronite handle, also when a bank or container takes the catch, and the golden tench;
+    - Camdozaal: a crushed deposit's barronite head and ancient relics, and the mace and Imcando hammer Ramarno makes;
+    - an impling jar's or catch's loot: the elven signet, and a lucky impling's clue items;
+    - the picklocked chests' Medallion fragment and Xeric's talisman, and the Dark Chest's shield left half;
+    - golem crafting's Jeweller's chisel, a bounty crate's ancient artefacts and a sacred eel's scales.
+
+    Not logged, as on the Wiki: a dragon cannonball from the cannonball stall, dragon nails from a port reward bag (nothing is known of the bag's other logged items, so none is logged), a chromium ingot from the Stranglewood, and an uncut onyx bought or stolen. Of the raids, chests and activities in the last seven lines only the Sinhaza shroud and the shark paint are recorded; the Wiki lists the others as collection log items, and says an entry is tracked by the item, not by where it came from.
 
     ToA, Wintertodt, the Colosseum and the Inferno roll only their pets through `npc-drops:roll` (Pets takes them from there), so no loot is counted twice.
 - **Kills tally the category of the same name,** e.g. killing Zulrah adds to "Zulrah". Plugins that keep their own count answer for it instead (Zulrah, the Kalphite Queen; Guardians of the Rift's rifts closed and searches, varps 2048 and 2941).

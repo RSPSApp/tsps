@@ -13,6 +13,9 @@
  *   hell-rat's ashes and spice, the cat's change into a hellcat. (The mansion's quest rats go at +7.)
  * - +7: after a catch, the player's praise overhead, the cat's "MeeeoooooW!" with `kittens_mew`, and the quest's count.
  *
+ * A hell-rat is back 5 ticks after it goes (all 81 returns seen, in seven recordings: 243/930083, 232/3216 and others),
+ * and a common rat 3 (232/3216 tick 5854, 243/930115 tick 450).
+ *
  * From the leap the cat stays where it landed; it turns back to its owner at +7 after a catch and at +8 after an
  * escape. Until then another Chase does nothing at all: no line, no message (RFD-EvilDave ticks 1222, 1460, 1575 and
  * 2426, 7 and 8 ticks after the click of a chase that failed; the soonest next chase is 8 ticks after a catch's click,
@@ -89,6 +92,7 @@ const chases = new WeakMap();
 function attach(pluginApi, petServices) {
   api = pluginApi;
   services = petServices;
+  api.onPlayerLogout?.(leave);
 }
 
 // Keyed on the chase: cancelling the player's tasks must not leave the cat held where it landed.
@@ -161,6 +165,14 @@ function step(player, chase, ticks, fn) {
     if (chase.killed && !chase.over && player.isRegistered?.() !== false) count(player, chase);
     finish(player, chase);
   });
+}
+
+/** Ours: a rat already killed as its owner logs out counts before the save, without the praise it was waiting for. */
+function leave({ player }) {
+  const chase = chases.get(player);
+  if (!chase || chase.over) return;
+  if (chase.killed) count(player, chase);
+  chase.over = true;
 }
 
 const sound = (player, id) => player.getPacketSender().sendSoundEffect(id, 1, 0);

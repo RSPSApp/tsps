@@ -11,7 +11,9 @@
  * - the fort's Arena gates (Enter) put the player on a random demonic sigil in the arena, once
  *   their coffer holds the minimum deposit and the other units agree ("bounty-hunter:can-enter");
  *   the arena's Exit gates lead back into the fort, though not while dying or straight after a
- *   special attack (7 June 2023).
+ *   special attack (7 June 2023);
+ * - where a world mode shuts the minigame ("minigame:closed"), the Ferox portal and the arena gates refuse. Whoever is
+ *   already in the crater can still leave.
  *
  * Refusal messages other than the transcripts' are our wording.
  */
@@ -43,7 +45,16 @@ function inCraterBox(location) {
   return bh.isArenaTile(location) || bh.isLobbyTile(location);
 }
 
+/** "minigame:closed" { player, minigame, closed }: a world mode may shut a minigame (the leagues' Bounty Hunter). */
+function closedRefusal(player) {
+  const shut = { player, minigame: "bounty-hunter", closed: false };
+  api.emitCustomEvent("minigame:closed", shut);
+  return shut.closed ? "Bounty Hunter is disabled on this world." : null;
+}
+
 function portalRefusal(player) {
+  const closed = closedRefusal(player);
+  if (closed) return closed;
   if (player.getSkillManager().getCombatLevel() < MIN_COMBAT_LEVEL) {
     return `You need a combat level of at least ${MIN_COMBAT_LEVEL} to enter Bounty Hunter.`;
   }
@@ -101,6 +112,8 @@ function usePortal({ player, objectId }) {
 
 /** The coffer (Agent B's) and any other unit may refuse; an unanswered query lets the player in. */
 function arenaRefusal(player) {
+  const closed = closedRefusal(player);
+  if (closed) return closed;
   const deposit = { player, amount: null };
   const coffer = { player, balance: null };
   api.emitCustomEvent("bounty-hunter:minimum-deposit", deposit);

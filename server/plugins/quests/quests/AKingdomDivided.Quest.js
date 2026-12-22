@@ -72,10 +72,10 @@
  *
  * Gaps / approximations (see also the final report):
  *  - Cutscenes are played as transcript dialogue plus summary messages; the
- *    cinematic camera/fade presentation is not reproduced. The Judge and
- *    Xamphur fights happen where their transcripts leave the player
- *    (Piscarilius docks and the lab instance at 3031,5943) rather than in a
- *    scripted instance with the special wave/hand mechanics.
+ *    cinematic camera/fade presentation is not reproduced. The Judge's fight
+ *    plays on the pier as recorded (akd/Judge.AKingdomDivided.js), without the
+ *    throws back up the pier. Xamphur's happens where his transcript leaves the
+ *    player (the lab at 3031,5943), without his hand mechanics.
  *  - The Forthos ROSE stone-pile combination is simplified: inspecting all
  *    four piles reveals the word, then checking the panel opens it (no
  *    per-player random digit entry UI exists).
@@ -101,6 +101,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
     PrayerHandler,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const JUDGE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
+  const Scenes = require("../QuestScenes").createQuestScenes(api, { recoveryAttribute: JUDGE_EXIT_ATTRIBUTE });
 
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
@@ -322,6 +324,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
   ]);
   const HUGHES_DRAWERS_SLOT = 7;
   const HUGHES_JUDGE_PORTAL_ID = 42442; // (1823,3684,0) Port Piscarilius re-entry
+  /** Where a logout or a death in the fight comes back to: the tile the recorded player clicked the portal from. */
+  const JUDGE_EXIT = [1822, 3686, 0];
+  /** Outside Kourend Castle, where the quest goes on once he is dead. */
+  const AFTER_JUDGE = [1634, 3684, 0];
   const ARCHIVE_DISPLAY_ID = 42443; // (1559,10219,0)
   const FORTHOS_VINES_ID = 42444; // (1671,3577,0)
   const FORTHOS_PANEL_ID = 42445; // (1672,3579,0)
@@ -1363,8 +1369,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (HERBERT_IDS.has(npcId) && text.includes(JUDGE_BEGIN_TEXT)) {
       if (stage < STAGE_JUDGE) {
         quest.setStage(player, STAGE_JUDGE);
-        spawnJudge(player);
-        player.sendMessage("The Judge of Yama attacks! It is immune to magic and ranged - use melee.");
+        startJudgeAfterLine(player);
       }
       return;
     }
@@ -1649,15 +1654,27 @@ module.exports = function registerAKingdomDividedQuest(api) {
     return false;
   }
 
-  function spawnJudge(player) {
-    const location = player.getLocation();
-    ensureNpc(player, "judge", {
-      id: JUDGE_OF_YAMA_NPC_ID,
-      x: Math.max(0, location.getX() - 1),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-    });
+  const judgeFight = require("../akd/Judge.AKingdomDivided")(api, { scenes: Scenes, exit: JUDGE_EXIT, onSpawn: prayBossProtections });
+
+  /**
+   * The fight starts once his last line is continued (recorded: the tick after). A player who has left
+   * the docks by then has the portal to go in by.
+   */
+  function startJudgeAfterLine(player) {
+    const from = player.getLocation().clone();
+    const wait = () => {
+      if (stageOf(player) !== STAGE_JUDGE || Scenes.get(player) || player.getHitpoints() <= 0) return;
+      if (player.getLocation().getDistance(from) > 15) return;
+      if (Scenes.chatOpen(player)) Scenes.later(player, 1, wait);
+      else judgeFight.start(player);
+    };
+    Scenes.later(player, 1, wait);
+  }
+
+  function enterJudgePortal(player) {
+    const from = player.getLocation().clone();
+    const ready = () => stageOf(player) === STAGE_JUDGE && player.getHitpoints() > 0 && player.getLocation().equals(from);
+    if (ready() && !Scenes.get(player)) judgeFight.enterByPortal(player, ready);
   }
 
   function spawnAssassin(player, id, x, y) {
@@ -1690,13 +1707,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
       } else {
         removeNpc(player, spawn.key);
       }
-    }
-    if (stage === STAGE_JUDGE) {
-      // Re-entry after a death/relog: the portal and a fresh login must both
-      // still leave a Judge to fight.
-      spawnJudge(player);
-    } else {
-      removeNpc(player, "judge");
     }
     if (stage === STAGE_XAMPHUR) {
       // Likewise for Xamphur's lair: re-entering the door or relogging inside
@@ -1731,17 +1741,20 @@ module.exports = function registerAKingdomDividedQuest(api) {
   }
 
   function handleNpcDeath(event) {
-    const killer = event.killer?.isPlayer?.() ? event.killer : null;
+    // The Judge's fight is its owner's, whoever is credited with the last hit.
+    const killer = event.killer?.isPlayer?.() ? event.killer
+      : event.npcId === JUDGE_OF_YAMA_NPC_ID ? event.npc?.__questSceneOwner : null;
     if (!killer || typeof killer.getAttribute !== "function") return;
     const stage = stageOf(killer);
     switch (event.npcId) {
       case JUDGE_OF_YAMA_NPC_ID:
-        removeNpc(killer, "judge");
         if (stage >= STAGE_JUDGE && stage < STAGE_JUDGE_DEAD) {
           quest.setStage(killer, STAGE_JUDGE_DEAD);
           killer.getPacketSender().sendVarbit(VARBIT_DEMON_FOUND, 1);
-          killer.sendMessage("The Judge of Yama is defeated. Councillor Andrews will want to hear of this.");
-          killer.moveTo(new Location(1634, 3684, 0));
+          // The kill counts for a player dying with him, or gone by now; their own way out stays theirs.
+          if (!judgeFight.standing(killer, event.npc)) return;
+          Scenes.end(killer, false);
+          killer.moveTo(new Location(...AFTER_JUDGE));
         }
         return;
       case ASSASSIN_SETTLEMENT_ID:
@@ -2075,8 +2088,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
     switch (objectId) {
       case HUGHES_JUDGE_PORTAL_ID:
         event.handled = true;
-        player.moveTo(new Location(1690, 5918, 0));
-        player.sendMessage("You step through the portal.");
+        if (stageOf(player) !== STAGE_JUDGE) return;
+        api.sendMultiChatboxPrompt(player, "Are you sure you want to enter the portal?",
+          "Yes.", () => enterJudgePortal(player),
+          "No.", () => {});
         return;
       case ARCHIVE_DISPLAY_ID:
         event.handled = true;
@@ -2369,6 +2384,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handleLogout({ player }) {
     clearNpcs(player);
+    Scenes.end(player, true);
+    Scenes.cancel(player);
   }
 
   function handlePlayerDeath(event) {

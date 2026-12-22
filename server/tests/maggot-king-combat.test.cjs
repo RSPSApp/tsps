@@ -339,6 +339,11 @@ test('one genuine owned Maggot death advances both counts once after local-ahead
   assert.equal(Kills.killCount(p, monster), 24);
   assert.equal(Progress.isComplete(p, tasks[0].id), true);
   assert.equal(Progress.isComplete(p, tasks[1].id), false);
+  // What the kill earns for the fight itself depends on it (maggot-king-combat-achievements.test.cjs).
+  const Data = require('../plugins/achievements/combatachievements/Data.CombatAchievements');
+  const fightPoints = () => ['King-sized clobbering', 'Perfect Maggot King', 'Cordoned Off', 'Digging in', 'Trying to fit in']
+    .map(name => Data.taskNamed(name)).filter(task => Progress.isComplete(p, task.id)).reduce((sum, task) => sum + task.points, 0);
+  assert.equal(fightPoints(), 0);
   const points = Progress.points(p), priorCompletions = row.completed.length;
   const BossKillCount = require('../plugins/interface/BossKillCount.plugin');
   p.getPacketSender().sendVarbit(BossKillCount.FILTERED_VARBIT, 0); // supplied unfiltered message setting
@@ -362,7 +367,7 @@ test('one genuine owned Maggot death advances both counts once after local-ahead
   assert.equal(deaths[0].killer, p);
   assert.equal(Kills.killCount(p, monster), 25, 'generic native handler adds exactly one after catch-up');
   assert.equal(p.getAttribute(Recovery.KILLS_ATTRIBUTE), 25, 'existing local native handler adds exactly one');
-  assert.equal(Progress.points(p), points + tasks[1].points);
+  assert.equal(Progress.points(p), points + tasks[1].points + fightPoints());
   assert.deepEqual(row.completed.slice(priorCompletions), [{ id: tasks[1].id, silent: false }]);
   assert.equal(row.messages.filter(text => text.includes('Your Maggot King kill count is:')).length, 1);
   assert.equal(row.messages.filter(text => text.startsWith(`CA_ID:${tasks[1].id}|`)).length, 1);
@@ -372,7 +377,7 @@ test('one genuine owned Maggot death advances both counts once after local-ahead
   Kills.restore(p);
   assert.equal(Kills.killCount(p, monster), 25);
   assert.equal(p.getAttribute(Recovery.KILLS_ATTRIBUTE), 25);
-  assert.equal(Progress.points(p), points + tasks[1].points);
+  assert.equal(Progress.points(p), points + tasks[1].points + fightPoints());
   assert.equal(row.completed.length, priorCompletions + 1);
   console.log(JSON.stringify({ event: 'maggot-native-ca-count-after-owned-death', local: 25, generic: 25,
     nativeDeaths: deaths.length, completions: row.completed, observedOrder: row.order,

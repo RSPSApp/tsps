@@ -305,3 +305,23 @@ test("a plugin can refuse an attempt through thieving:can-picklock-chest, before
   assert.equal(asked.length, 2);
   assert.ok(at(allowed, "You attempt to picklock the chest.") !== undefined);
 });
+
+test("the Medallion fragment and Xeric's talisman fill their collection log slots; a chest that has no room for its loot fills none", async (t) => {
+  const Progress = require("../plugins/achievements/collectionlog/Progress.CollectionLog");
+  const talisman = I.XERICS_TALISMAN_INERT_;
+  for (const [chest, itemId, values] of [[DOGNOSE, I.MEDALLION_FRAGMENT, [0, 0]], [LIZARDMAN, talisman, [0, 0.9999, 0]]]) {
+    const f = actor(t, chest);
+    rolls(t, values);
+    await picklock(f, chest);
+    settle(f);
+    assert.equal(f.inv.getAmount(itemId), 1, chest.id);
+    assert.equal(Progress.obtained(f.player, itemId), 1, chest.id);
+  }
+  const full = actor(t, LIZARDMAN);
+  full.inv.adds(I.BRONZE_DAGGER, 28);
+  rolls(t, [0, 0.9999, 0]);
+  await picklock(full, LIZARDMAN);
+  settle(full);
+  assert.equal(full.inv.getAmount(talisman), 0);
+  assert.equal(Progress.obtained(full.player, talisman), 0);
+});

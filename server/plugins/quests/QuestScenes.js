@@ -28,8 +28,9 @@
  * are offsets from the copy's south-west corner, as the capture's raw coordinates are from the instance's. `swap` replaces a
  * scene's copy with a new one, as a second rebuild_region does, without ending the scene. `plane: 1` copies that plane
  * alone onto the copy's ground (The Fremennik Isles' cave), and tiles keep naming it by its source plane; it takes a square
- * `size` and no `fill` or `layout`. A logout, a death or a server stop inside it all come back to `exit`: a
- * factory given `recoveryAttribute` saves the exit while the scene plays and restores it at login.
+ * `size` and no `fill` or `layout`. A logout or a server stop inside a scene comes back to `exit`: a factory given
+ * `recoveryAttribute` saves the exit while the scene plays and restores it at login. A death inside it leaves its grave at
+ * `exit`, and the player respawns as after any death.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -434,8 +435,11 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     // Out of a copy before it goes: a logout is saved at the exit, otherwise the player stands on
     // the real tile their copy's tile stands for (a caller's own move comes after this).
     // A layout's offsets stand for no real tile; its caller moves the player out.
-    const from = copy?.contains(player.getLocation()) && !copy.layout ? copy.toSource(player.getLocation()) : null;
-    if (copy && logout && scene.exit) player.setLocation(new Location(...scene.exit));
+    const inside = copy?.contains(player.getLocation()) === true;
+    const from = inside && !copy.layout ? copy.toSource(player.getLocation()) : null;
+    // One already out of it is saved where they are: a death that ends after the connection was lost has respawned
+    // them on the tick they leave the world.
+    if (inside && logout && scene.exit) player.setLocation(new Location(...scene.exit));
     if (copy && recoveryAttribute) player.setAttribute(recoveryAttribute, null);
     scenes.delete(player);
     TaskManager.cancelTasks(scene);

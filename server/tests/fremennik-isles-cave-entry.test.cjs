@@ -151,7 +151,8 @@ function readTo(f, stretch) {
   readAll(f, { waiting: 1, runIn: 4, orders: 9, answers: 18, charge: 19 }[stretch]);
   return f;
 }
-const actors = (f) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player);
+/** The scene's own: a login gives the player other quests' NPCs too. */
+const actors = (f) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && [BORK, ...SCENE_GUARDS].includes(npc.getId()));
 const where = (f, npc) => f.source(npc.getLocation().getX(), npc.getLocation().getY());
 const tracksAt = ([x, y, z]) => core.Music.tracksAt(x, y, z);
 const facing = (f) => {
@@ -168,7 +169,7 @@ function assertFree(f, message) {
   assert.equal(f.player.isUntargetable(), false, message);
   assert.notEqual(f.player.getAttribute("music:hold"), true, `${message}: the music follows them again`);
   assert.notEqual(f.log.filter(([, what]) => /cutscene/.test(what)).at(-1)?.[1], "cutscene on", message);
-  assert.deepEqual(actors(f), [], message);
+  assert.deepEqual(actors(f).map((npc) => npc.getId()), [], message);
 }
 
 test("before the oaths the eastern cave refuses, as before", (t) => {
@@ -296,7 +297,7 @@ test("the answers and the charge: shouts over their heads, and everyone's steps"
     [[2394, 10294], [2392, 10292], [2393, 10295], [2395, 10295], [2396, 10292]],
   ]);
   tick();
-  assert.deepEqual(actors(f), [], "gone with the scene");
+  assert.deepEqual(actors(f).map((npc) => npc.getId()), [], "gone with the scene");
 });
 
 // The capital mid-sentence is the video's ("I knew He wouldn't let us down!").
@@ -367,7 +368,7 @@ test("a logout at any point of the scene leaves the player outside, and it plays
     assert.equal(Number(player.getAttribute(SEEN) ?? 0), 0, `${name}: not seen yet`);
     tick(8);
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], OUTSIDE.slice(0, 2), `${name}: nothing moves them later`);
-    assert.deepEqual(actors(f), [], name);
+    assert.deepEqual(actors(f).map((npc) => npc.getId()), [], name);
   }
 });
 

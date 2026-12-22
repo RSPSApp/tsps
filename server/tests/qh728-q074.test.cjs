@@ -627,25 +627,18 @@ test('the stone circle spawns the canonical ladder and scopes both ladder clicks
   assert.equal(ladder.getFace(), 1);
   assert.ok(p.messages.includes('A ladder mysteriously appears.'));
 
-  const click = (objectId, x, y) => {
-    const event = {
-      player: p,
-      objectId,
-      location: new core.Location(x, y, 0),
-      clickType: 1,
-      definition: { getActions: () => ['Climb-down'] },
-      handled: false,
-    };
-    for (const handler of h.objectHooks) handler(event);
-    return event;
-  };
+  // Ladders asks for a claim and does the climb (monks-friend-capture.test.cjs drives both with real packets).
+  h.custom.set('ladders:climbUp', [({ destination }) => p.moveTo(destination)]);
+  const click = (objectId, x, y) => emit(h, 'ladders:climb', {
+    objectId, object: { getLocation: () => new core.Location(x, y, 0) }, clickType: 1,
+  });
 
-  assert.equal(click(O.LADDER_192, 2561, 3222).handled, true, 'the spawned circle ladder is handled');
+  assert.equal(click(O.LADDER_192, 2561, 3222).handled, true, 'the spawned circle ladder is claimed');
   assert.deepEqual(p.moves.at(-1), [2561, 9621, 0], 'it enters the thieves cave');
   assert.equal(click(O.LADDER_192, 2884, 3397).handled, false, 'other ladders with the same id are untouched');
   assert.deepEqual(p.moves.at(-1), [2561, 9621, 0], 'an unrelated 16680 click does not move the player');
 
-  assert.equal(click(O.LADDER_216, 2561, 9622).handled, true, 'the cave exit ladder is handled');
+  assert.equal(click(O.LADDER_216, 2561, 9622).handled, true, 'the cave exit ladder is claimed');
   assert.deepEqual(p.moves.at(-1), [2561, 3221, 0], 'it returns to the stone circle');
   assert.equal(click(O.LADDER_216, 3405, 9907).handled, false, 'other cellar ladders stay with their own plugins');
 

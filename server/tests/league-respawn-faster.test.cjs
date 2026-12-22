@@ -95,6 +95,46 @@ test("a chopped oak and normal tree return in their recorded ticks on league 5 a
   assert.deepEqual(waits, [14, 17, 19, 19], "normal tree 14 to 19, the upper half of the main roll all 19");
 });
 
+test("teak, mahogany, maple, yew and magic trees return in their recorded ticks on league 5 and 6 worlds only", (t) => {
+  const waits = () => ["teak", "mahogany", "maple", "yew", "magic"].map((name) => stumpWait(t, name, { x: 3222, y: 3218 }));
+  for (const type of [5, 6]) {
+    worldLeague(t, type);
+    assert.deepEqual(waits(), [2, 2, 14, 19, 19], `league ${type}`);
+  }
+  for (const type of [4, 0]) {
+    worldLeague(t, type);
+    assert.deepEqual(waits(), [15, 14, 59, 99, 199], `type ${type}: the main game's`);
+  }
+});
+
+/** A grown, checked `crop` on a farming tree patch, felled by the same `depleteTree`; the ticks until the patch shows the tree again. */
+function patchWait(t, player, crop, treeName) {
+  const Data = require("../plugins/skills/farming/Data.Farming");
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "TREE");
+  const state = Patches.stateFor(player, patch);
+  Object.assign(state, { crop, stage: Data.CROPS.get(crop).stages, status: "grown", checked: true, stump: false, weeds: 0, lives: 1,
+    nextAt: Number.MAX_SAFE_INTEGER, plantExperiencePending: false });
+  const object = new core.GameObject(patch.id, new core.Location(patch.x, patch.y, patch.z), 10, 0, null);
+  const row = Woodcutting._test.TREES.find((tree) => tree.name === treeName);
+  assert.equal(Woodcutting._test.depleteTree(player, object, row), true, `${crop} fell`);
+  assert.equal(state.stump, true, `${crop}: the patch shows its stump`);
+  return (state.nextAt - Date.now()) / 600;
+}
+
+// rsprox 910435 (Leagues V) ticks 4324-4420: a magic patch's stump stands at least 96 ticks; a wild magic tree returns in 19.
+test("a tree felled on a farming patch keeps the main game's time on league worlds", (t) => {
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const player = character(t, "main");
+  for (const type of [0, 4, 5, 6]) {
+    worldLeague(t, type);
+    const waits = ["oak", "willow", "maple", "yew", "magic"].map((name) => patchWait(t, player, name.toUpperCase(), name));
+    assert.deepEqual(waits, [14, 14, 59, 99, 199], `type ${type}`);
+  }
+});
+
 test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {
   const { TREES } = require("../plugins/skills/Woodcutting.plugin")._test;
   const normal = TREES.find((tree) => tree.name === "normal tree");

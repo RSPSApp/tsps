@@ -135,8 +135,44 @@ function fill(container, items) {
   container.refreshItems();
 }
 
-/** Everything back as it was before the game; nothing to do when nothing is held. */
-function restore(player) {
+/** Adds what fits of `entries` ([id, amount, meta]) to `container` and returns the rest. */
+function fit(container, entries) {
+  const { Item } = Common.core;
+  const left = [];
+  for (const [id, amount, meta] of entries) {
+    const item = new Item(id, amount, meta ? { ...meta } : null);
+    const fits = Math.max(0, Math.min(amount, container.getAddableAmount(item)));
+    if (fits > 0) container.add(item.clone().setAmount(fits), false);
+    if (fits < amount) left.push([id, amount - fits, meta ?? null]);
+  }
+  return left;
+}
+
+/**
+ * What the player came by while waiting, into their inventory. What doesn't fit goes on the floor by them, or at `at`
+ * (outside, for a player still in the game's instance); with `later` (a logout) it is saved for their next login.
+ */
+function giveExtra(player, entries, { at = null, later = false } = {}) {
+  if (!entries?.length) return;
+  const { Item, ItemOnGroundManager } = Common.core;
+  const left = fit(player.getInventory(), entries);
+  player.getInventory().refreshItems();
+  if (left.length === 0) return;
+  if (later) {
+    player.setAttribute(Common.ATTRIBUTES.owed, left);
+    return;
+  }
+  const area = at ? null : player.getPrivateArea();
+  for (const [id, amount, meta] of left) {
+    ItemOnGroundManager.registerLocation(player, new Item(id, amount, meta ? { ...meta } : null), at ?? player.getLocation().clone(), area);
+  }
+}
+
+/**
+ * Everything back as it was before the game, with what they came by while waiting for it (`options`: giveExtra);
+ * nothing to do when nothing is held.
+ */
+function restore(player, options) {
   const stash = stashed(player);
   if (!stash) return false;
   // Emptied first: what an open window still holds is the game's, and goes with the rest of its items.
@@ -167,6 +203,7 @@ function restore(player) {
   WeaponInterfaceManager.assign(player);
   BonusManager.update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+  giveExtra(player, stash.extra, options);
   return true;
 }
 
@@ -175,14 +212,20 @@ function restore(player) {
  * are put in the lobby rather than on an arena copy that no longer exists.
  */
 function login({ player }) {
-  if (!stashed(player)) return;
-  const [x, y] = Common.pick(Common.data.lobby.afterGame);
-  player.moveTo(new Common.core.Location(x, y, 0));
-  giveBack(player);
+  if (stashed(player)) {
+    const [x, y] = Common.pick(Common.data.lobby.afterGame);
+    player.moveTo(new Common.core.Location(x, y, 0));
+    giveBack(player);
+  }
+  const owed = player.getAttribute(Common.ATTRIBUTES.owed);
+  if (!owed) return;
+  player.setAttribute(Common.ATTRIBUTES.owed, null);
+  giveExtra(player, owed);
 }
 
+/** What the player carries and wears, as the stash holds items. */
 function carried(player) {
-  return [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()];
+  return [...itemsOf(player.getInventory()), ...itemsOf(player.getEquipment())].filter(Boolean);
 }
 
 /** Puts a waiting player's things aside. Nothing is lent until a game starts, so what they come by meanwhile is theirs. */
@@ -192,23 +235,21 @@ function saveWaiting(player) {
   player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: true });
 }
 
-/** Their things put aside as a game starts, with whatever they came by while waiting. */
+/** Their things put aside as a game starts; whatever they came by while waiting is held with them, as `extra`. */
 function saveForGame(player) {
-  if (stashed(player)?.waiting) {
-    closeWindows(player);
-    if (carried(player).length > 0) giveBack(player);
-    else player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: false });
-  }
-  save(player);
+  if (!stashed(player)?.waiting) return save(player);
+  closeWindows(player);
+  player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: false, extra: carried(player) });
+  clear(player);
 }
 
 /** Everything back. A waiting player also keeps what they carry now; what doesn't fit goes on the floor by them. */
 function giveBack(player) {
   if (!stashed(player)?.waiting) return restore(player);
   closeWindows(player);
-  const own = carried(player).map((item) => item.clone());
+  const own = carried(player);
   restore(player);
-  for (const item of own) player.getInventory().forceAdd(player, item);
+  giveExtra(player, own);
   return true;
 }
 
@@ -219,8 +260,9 @@ function exchangeEntry(event) {
 
 function attachStash(api) {
   api.persistAttribute(Common.ATTRIBUTES.stash, null);
+  api.persistAttribute(Common.ATTRIBUTES.owed, null);
   api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
   api.onPlayerLogin(login);
 }
 
-module.exports = { attachStash, save, saveWaiting, saveForGame, restore, giveBack, stashed, clear, COMBAT_SKILLS };
+module.exports = { attachStash, save, saveWaiting, saveForGame, restore, giveBack, stashed, clear, fit, COMBAT_SKILLS };

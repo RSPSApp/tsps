@@ -234,3 +234,122 @@ test("Last Man Standing: a waiting player's windows close as the game starts, an
   assert.deepEqual(carried(f), WITH_COINS);
   assert.deepEqual(carried(other), OWN);
 });
+
+const WHIP = 4151;
+const FULL = 28;
+const onFloor = (f, id) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((ground) => ground.getItem().getId() === id);
+const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+
+/** A player's save as its file holds it, loaded into a new Player. */
+function reload(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  const back = h.actor(t, { at: [3200, 3200, 0], done: [] });
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(back.player);
+  return back;
+}
+
+/** Waiting, with a full inventory of lobsters put aside and a whip and coins come by meanwhile. */
+async function waitWithMore(t) {
+  const f = actor(t, LOBBY);
+  while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().adds(LOBSTER, 1);
+  await barrier(f);
+  h.ticks(f, 4);
+  assert.deepEqual(carried(f), []);
+  f.player.getInventory().adds(WHIP, 1);
+  pickUp(f);
+  return f;
+}
+
+/** Their own full inventory, and the whip and coins once each on the floor within reach. */
+function allOnce(f, where) {
+  const inventory = f.player.getInventory();
+  assert.deepEqual([inventory.getAmount(LOBSTER), inventory.getAmount(SWORD), inventory.getAmount(WHIP), inventory.getAmount(COINS)], [FULL - 1, 1, 0, 0], where);
+  for (const [id, count] of [[WHIP, 1], [COINS, 5]]) {
+    const ground = onFloor(f, id);
+    assert.deepEqual(ground.map((item) => item.getItem().getAmount()), [count], `${where}: ${id} once`);
+    assert.ok(h.core.ItemOnGroundManager.canInteract(f.player, ground[0]), `${where}: ${id} within reach`);
+  }
+}
+
+test("Last Man Standing: a first death that leaves a grave gives everything back at full health", async (t) => {
+  const f = actor(t, LOBBY);
+  const skills = f.player.getSkillManager();
+  const { STRENGTH } = h.core.Skill;
+  skills.setMaxLevels(STRENGTH, 50);
+  skills.setCurrentLevel(STRENGTH, 1, false);
+  f.player.setHitpoints(4);
+  await barrier(f);
+  h.ticks(f, 4);
+  for (let i = 0; i < 5; i++) f.player.getInventory().adds(WHIP, 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 9);
+  assert.ok(f.player.getPrivateArea(), "in Death's Office");
+  assert.ok(!stashed(f));
+  assert.deepEqual(carried(f), [...OWN, ...Array(3).fill(`${WHIP}x1`)].sort(), "their own, and the three the death keeps");
+  assert.deepEqual([f.player.getHitpoints(), skills.getCurrentLevel(STRENGTH)], [skills.getMaxLevel(h.core.Skill.HITPOINTS), 50]);
+});
+
+test("Last Man Standing: a death ends the divine potion put aside, and the antifire runs on", async (t) => {
+  const Dragonfire = require("../plugins/combat/DragonfireProtection");
+  const f = actor(t, LOBBY);
+  const endsAt = Date.now() + 200000;
+  f.player.setAttribute("potions:divine:state", { targets: [{ skillIndex: h.core.Skill.STRENGTH.getIndex(), target: 5, endsAt }], endsAt });
+  Dragonfire.setDragonfireProtection(f.player, { tier: "super", label: "super antifire potion", seconds: 200 });
+  await barrier(f);
+  h.ticks(f, 4);
+  assert.ok(lms("Stash").stashed(f.player).timers.divine && lms("Stash").stashed(f.player).timers.dragonfire);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 9);
+  assert.ok(!stashed(f));
+  assert.equal(f.player.getAttribute("potions:divine:state") ?? null, null);
+  assert.ok(f.player.getAttribute(Dragonfire.ATTR_DRAGONFIRE_STATE));
+});
+
+for (const ending of ["forfeit", "death", "win"]) {
+  test(`Last Man Standing: what doesn't fit is kept through a game left by ${ending}`, async (t) => {
+    const fs = [await waitWithMore(t), await waitInside(t)];
+    const [f] = fs;
+    const game = startGame(fs);
+    assert.equal(onFloor(f, WHIP).length + onFloor(f, COINS).length, 0, "nothing is left in the waiting area");
+    assert.equal(f.player.getInventory().getAmount(WHIP) + f.player.getInventory().getAmount(COINS), 0, "only the game's things");
+    ENDINGS[ending](game, f, fs.slice(1));
+    h.ticks(f, 8);
+    allOnce(f, ending);
+    login(f);
+    h.ticks(f, 4);
+    allOnce(f, "nothing twice");
+  });
+}
+
+test("Last Man Standing: what doesn't fit after a logout from a game waits for the next login", async (t) => {
+  const fs = [await waitWithMore(t), await waitInside(t)];
+  startGame(fs);
+  fs[0].player.onLogout();
+  assert.equal(onFloor(fs[0], WHIP).length, 0);
+  const back = reload(t, fs[0]);
+  login(back);
+  allOnce(back, "login");
+  const again = reload(t, back);
+  login(again);
+  assert.equal(onFloor(again, WHIP).length + again.player.getInventory().getAmount(WHIP), 0, "given once");
+});
+
+for (const place of ["waiting area", "game"]) {
+  test(`Last Man Standing: a save made in a ${place} holds what the player came by while waiting`, async (t) => {
+    const fs = [await waitWithMore(t), await waitInside(t)];
+    pickUp(fs[1]);
+    if (place === "game") startGame(fs);
+    const back = reload(t, fs[0]);
+    login(back);
+    allOnce(back, place);
+    const fits = reload(t, fs[1]);
+    assert.deepEqual(carried(fits), WITH_COINS, "in the inventory when it fits, before any login code");
+    login(fits);
+    assert.deepEqual(carried(fits), WITH_COINS);
+  });
+}

@@ -421,12 +421,14 @@ class Game {
     clearCombat(player);
     player.getMovementQueue().setBlockMovement(false);
     Common.core.PrayerHandler.deactivatePrayers(player);
-    Stash.restore(player);
+    // Still in the arena: what doesn't fit goes to the lobby they are sent to, or waits for the next login.
+    const lobby = lobbyTile();
+    Stash.restore(player, how === "logout" ? { later: true } : { at: lobby });
     // Back to their own unlocks, whatever they had earned before the game.
     Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
     if (how !== "logout") {
       if (player.getArea() === this.area) this.area.leave(player, false);
-      player.moveTo(lobbyTile());
+      player.moveTo(lobby);
     }
     // Captured: a death plays its song and jingle, and the lobby's song follows a tick later.
     if (how === "dead") {

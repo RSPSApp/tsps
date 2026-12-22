@@ -59,7 +59,8 @@ and leaving it through the barrier gives them back, as does the end of their gam
 waiting area is refused with "Please use the door if you need to leave." (captured); anyone who
 leaves some other way (a staff teleport, a death) gets them back at once. Poison runs on past the barrier
 (Wiki, 17 November 2021). Whatever a player comes by while waiting is theirs: it is returned with the rest,
-or left on the floor by them when it doesn't fit. A window open as the game starts is closed. Bots wait the same way,
+or left on the floor by them when it doesn't fit. A game holds it with the rest (`extra` in the stash), and what
+a logout or a save has no room for waits in `last-man-standing:owed` for the next login. A window open as the game starts is closed. Bots wait the same way,
 standing still with no brain until their game starts (the PvP brain would wander to the Wilderness and re-gear an empty bot).
 
 ## Load-outs

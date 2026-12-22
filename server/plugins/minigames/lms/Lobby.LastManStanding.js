@@ -43,6 +43,11 @@ const overlay = new Set();
  * (which holds its players first), so it is followed per map square instead.
  */
 const nearby = new Set();
+/**
+ * Waiting players whose death is under way. A respawn may move them (Death's Office) before `player:died`, which gives
+ * their things back, so the move itself doesn't.
+ */
+const dying = new WeakSet();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
@@ -339,16 +344,29 @@ function tick() {
  * come back, as they would through the barrier.
  */
 function returnBelongings(player) {
-  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true) return;
+  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true || dying.has(player)) return;
   Stash.giveBack(player);
 }
 
 /** A waiting player died: the death took nothing that was put aside, so it comes back with the respawn. */
 function died({ player }) {
-  if (!Stash.stashed(player) || Match.gameOf(player)) return;
+  dying.delete(player);
+  const stash = Stash.stashed(player);
+  if (!stash || Match.gameOf(player)) return;
+  // A death ends a divine potion (rsprox_transcripts/237/01148.txt), the one put aside too. An antifire runs on.
+  if (stash.timers?.divine) player.setAttribute(Common.ATTRIBUTES.stash, { ...stash, timers: { ...stash.timers, divine: null } });
   Stash.giveBack(player);
   // A death restores the player; the levels and timers put aside are from before it.
   player.resetAttributes();
+}
+
+function dyingStarts({ player }) {
+  if (Stash.stashed(player)?.waiting) dying.add(player);
+}
+
+/** The death stopped on an error: the move that follows gives everything back. */
+function deathFailed({ player }) {
+  dying.delete(player);
 }
 
 /** Whether a location's map square overlaps the lobby. */
@@ -407,7 +425,9 @@ function attachLobby(api) {
   api.persistAttribute(Common.ATTRIBUTES.forfeits, null);
   api.onPlayerMapSquareChange(follow);
   api.onPlayerLogin(follow);
+  api.onCustomEvent("player:dying", dyingStarts);
   api.onCustomEvent("player:died", died);
+  api.onCustomEvent("player:death-failed", deathFailed);
   api.onNpcFirstClick(lisaIds(), talkToLisa);
   api.onNpcThirdClick(lisaIds(), joinLisa);
   api.onObjectFirstClick(entranceIds(), barrier);

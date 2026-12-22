@@ -5,7 +5,7 @@
  * not touched. A save from before this still holds the stash, which Stash's login gives back.
  */
 const Common = require("./Common.LastManStanding");
-const { stashed, COMBAT_SKILLS } = require("./Stash.LastManStanding");
+const { stashed, fit, COMBAT_SKILLS } = require("./Stash.LastManStanding");
 const Dragonfire = require("../../combat/DragonfireProtection");
 
 const DIVINE_STATE_ATTRIBUTE = "potions:divine:state";
@@ -19,7 +19,13 @@ function snapshot({ player, save }) {
   const stash = stashed(player);
   if (!stash) return;
   const { Skill, MagicSpellbook, Location } = Common.core;
-  save.setInventory(itemsOf(stash.inventory));
+  // What they came by while waiting is theirs too: carried now, or held with the rest once a game has started.
+  const extra = stash.waiting
+    ? [...save.getInventory(), ...save.getEquipment()].filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount(), item.getMeta()])
+    : stash.extra ?? [];
+  const inventory = new Common.core.Inventory(player).setItems(itemsOf(stash.inventory));
+  const owed = fit(inventory, extra);
+  save.setInventory(inventory.getCopiedItems());
   save.setEquipment(itemsOf(stash.equipment));
   const skills = save.getSkills();
   COMBAT_SKILLS.forEach((name, index) => {
@@ -52,7 +58,8 @@ function snapshot({ player, save }) {
   save.poisonClock = timers?.poison ?? undefined;
   // Without a clock of their own the legacy immunity seconds would rebuild the game's on load.
   save.setPoisonImmunityTimer(0);
-  const own = { [DIVINE_STATE_ATTRIBUTE]: timers?.divine };
+  // What the inventory has no room for is given at the next login.
+  const own = { [DIVINE_STATE_ATTRIBUTE]: timers?.divine, [Common.ATTRIBUTES.owed]: owed.length > 0 ? owed : null };
   // The saved antifire is its tier; its time is the fire timer above.
   const dragonfire = timers?.dragonfire;
   own[Dragonfire.ATTR_DRAGONFIRE_TIER] = dragonfire ? { tier: dragonfire.tier, label: dragonfire.label } : null;

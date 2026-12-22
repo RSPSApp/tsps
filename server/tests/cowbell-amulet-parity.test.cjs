@@ -27,6 +27,7 @@ function scene() {
     getPacketSender: () => ({ sendVarbit: (...args) => varbits.push(args), sendSoundEffect: (...args) => sounds.push(args), sendEnterAmountPrompt: title => { p.prompt = title; }, sendTypedMessage: (type, text) => messages.push(type === core.ChatType.SPAM ? `spam: ${text}` : text) }),
     getDialogueManager: () => ({ startDialogues: chain => { p.dialogue = [...chain.getDialogues().values()][0]; } }),
     getUpdateFlag: () => ({ flag: noop }), setEnteredAmountAction: action => { p.entered = action; },
+    getIndex: () => 1, getHitpoints: () => 10,
     getLocation: () => p.location ?? new core.Location(3252, 3270, 0), getPrivateArea: () => null,
     sendMessage: text => messages.push(text),
   };

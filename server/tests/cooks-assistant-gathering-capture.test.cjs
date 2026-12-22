@@ -166,3 +166,86 @@ test("picking wheat, milling flour and milking the cow play as recording 1718 sh
   assert.deepEqual(unexplained.map((d) => `${d.window}: ${describe(d)}`), [], "differences from live not in KNOWN");
   assert.deepEqual(gone.map((k) => `${k.window}: ${k.type} ${k.event} ${k.t ?? `live ${k.live}, ours ${k.ours}`}`), [], "KNOWN lists a difference that is gone");
 });
+
+// The cow itself. Live fills the bucket two ticks after the op (above; also rsprox 3179, rev 232, world 367) and goes on to
+// the next one 8 ticks later without a click (3179 ticks 11611 and 11619; 90, a Leagues V world, ticks 8593 and 8601).
+// Wiki (Bucket of milk): "Left-clicking a dairy cow [...] is 3 ticks, using a bucket is 4 ticks. Auto-milking after either of
+// those two methods is 8 ticks." Wiki (Cowbell amulet): "Whilst worn, players can milk dairy cows in 6 ticks".
+const COW = capture.windows[1].actions.findLast((a) => a.type === "loc");
+const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
+// Where the recording's player clicked the cow from.
+const MILK_FROM = [capture.windows[1].actions.at(-2).x, capture.windows[1].actions.at(-2).z, 0];
+const MILK_SOUND = 372, MILKING = 2305;
+
+function milker(t, items, amulet = null) {
+  const f = h.actor(t, { done: [], items, at: MILK_FROM });
+  if (amulet) f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(amulet, 1));
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  h.ticks(f, 2);
+  return f;
+}
+const milk = (f) => f.connection.dispatch([{ type: "object_option", id: COW.loc, x: COW.x, y: COW.z, clickType: COW.op }]);
+const amount = (f, id) => f.player.getInventory().getAmount(id);
+/** Walks to the cow and milks: the Milk op runs the tick after the arrival (1718 ticks 2208-2209). */
+function milkFor(f, ticks) {
+  for (let i = 0, at = f.player.getLocation(); i < ticks; i++) {
+    worldTick(h, f);
+    if (!f.player.getLocation().equals(at)) f.op = f.tick + 1;
+    at = f.player.getLocation().clone();
+  }
+}
+/** The ticks buckets filled on, counted from the op; the milking animation plays on those ticks (3179 tick 11866, 1718 tick 2211). */
+const fills = (f) => {
+  const ticks = f.messages.filter((m) => m.text === "You milk the cow.").map((m) => m.tick - f.op);
+  assert.deepEqual(f.animations.filter((a) => a.id === MILKING).map((a) => a.tick - f.op), ticks);
+  return ticks;
+};
+const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === MILK_SOUND).length;
+
+test("one click fills every bucket: after 2 ticks, then every 8, or every 6 with the cowbell amulet", async (t) => {
+  for (const [amulet, expected] of [[null, [2, 10, 18]], [I.COWBELL_AMULET, [2, 8, 14]], [I.COWBELL_AMULET_2, [2, 8, 14]]]) {
+    const f = milker(t, [I.BUCKET, I.BUCKET, I.BUCKET], amulet);
+    await milk(f);
+    milkFor(f, 30);
+    assert.deepEqual(fills(f), expected);
+    assert.equal(sounds(f), 3);
+    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], [0, 3]);
+  }
+});
+
+test("a bucket used on the cow takes a tick more for the first", async (t) => {
+  const f = milker(t, [I.BUCKET, I.BUCKET]);
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: I.BUCKET, target: { kind: "loc", id: COW.loc, x: COW.x, y: COW.z } }]);
+  milkFor(f, 25);
+  assert.deepEqual(fills(f), [3, 11]);
+});
+
+test("walking away, an inventory action, or a logout ends the milking with the buckets left as they are", async (t) => {
+  const stops = {
+    walk: (f) => f.connection.dispatch([{ type: "move", worldX: f.player.getLocation().getX() + 2, worldY: f.player.getLocation().getY(), modifierFlags: 0 }]),
+    "inventory action": (f) => h.PM.emitCustomEvent("player:interaction-cleared", { player: f.player }),
+    logout: (f) => f.player.setRegistered(false),
+  };
+  for (const [name, stop] of Object.entries(stops)) {
+    const f = milker(t, [I.BUCKET, I.BUCKET]);
+    await milk(f);
+    for (let i = 0; i < 12 && !amount(f, I.BUCKET_OF_MILK); i++) h.tick(f);
+    h.ticks(f, 3);
+    await stop(f);
+    h.ticks(f, 20);
+    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], [1, 1], name);
+    f.player.setRegistered(true);
+  }
+});
+
+test("clicking the cow every tick is never faster than the Wiki's 3 ticks a bucket", async (t) => {
+  for (const every of [1, 2, 3, 4]) {
+    const f = milker(t, [I.BUCKET, I.BUCKET, I.BUCKET, I.BUCKET]);
+    for (let i = 0; i < 40; i++) {
+      if (i % every === 0) await milk(f);
+      h.tick(f);
+    }
+    const ticks = f.messages.filter((m) => m.text === "You milk the cow.").map((m) => m.tick);
+    for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] - ticks[i - 1] >= 3, `a click every ${every}: ${ticks}`);
+  }
+});

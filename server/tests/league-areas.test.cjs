@@ -208,11 +208,15 @@ test("Trailblazer Reloaded completes each area's diary tasks with it (Wiki, Area
   }
 });
 
-test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", () => {
+test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", (t) => {
   const old = character("olddiaries", "league", { login: false });
   old.setAttribute("league:area-content", [MISTHALIN, KARAMJA]);
   old.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
   const tasks = () => emitted.filter(([name, payload]) => name === "diary:task" && payload.player === old).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  // The diaries plugin's part: a task already sent is done.
+  const before = custom["diary:has-task"];
+  t.after(() => { custom["diary:has-task"] = before; });
+  custom["diary:has-task"] = (before ?? []).concat((query) => { query.done = tasks().includes(`${query.diary}:${query.task}`); });
   hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
   const first = tasks();
   assert.ok(first.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");
@@ -244,6 +248,33 @@ test("a Demonic Pacts character whose diary tasks were already done is not re-se
   assert.equal(sent.length, 0, "tasks already done are not emitted again");
   assert.deepEqual(old.getAttribute("fremennik-diary:dagannoth-kings"), ["Dagannoth Rex", "Dagannoth Prime"]);
   assert.equal(old.getAttribute("fremennik-diary:tiara-stage"), 2);
+});
+
+test("Demonic Pacts completes Thurgo's pie, the rum and the aether runes with their areas, at login too (Wiki, 23 April 2026)", () => {
+  worldLeague = 6;
+  const old = character("pactstasks", "league", { login: false });
+  old.setAttribute("league:areas", [3, 5, 20]);
+  old.setAttribute("league:area-content", [3, 5, 20]);
+  hooks.onPlayerLogin({ player: old, username: "pactstasks", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
+  assert.deepEqual(done.sort(), ["craft-100-aether-runes", "give-thurgo-a-redberry-pie", "smuggle-some-rum"]);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues["6"].tasks.map((task) => task.id);
+  for (const id of done) assert.ok(tasks.includes(id), id);
+  assert.ok(require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["5"].some(([, , task]) => task === "use-an-ectophial-to-return-to-port-phasmatys"));
+});
+
+test("Raging Echoes completes Conrad King with Kourend and The Garden of Death with the Desert (Wiki, 10 December 2024)", () => {
+  worldLeague = 5;
+  const old = character("echoestasks", "league", { login: false });
+  old.setAttribute("league:areas", [6, 20]);
+  old.setAttribute("league:area-content", [6, 20]);
+  hooks.onPlayerLogin({ player: old, username: "echoestasks", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
+  assert.deepEqual(done.sort(), ["brutally-murder-conrad-king", "complete-the-garden-of-death"]);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues["5"].tasks.map((task) => task.id);
+  for (const id of done) assert.ok(tasks.includes(id), id);
 });
 
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {

@@ -117,6 +117,18 @@ Script 56 reads started and complete; script 2200 reads count, the total and rew
 - **Upgrading:** a lower tier's item the player owns is turned into the new tier's item in the inventory or worn slot, and only the lamp is added. A copy in the bank is removed and the new item goes in the inventory with the lamp. Recordings 102, 1843, 1844, 1850 and 1857 (rev 227) show the bank case; 787 (rev 234) shows the carried case.
 - **Reclaiming:** the transcript's "<NPC> gives you another …" line hands back the highest claimed tier's item only while the player owns none of it in the inventory, worn or bank. Otherwise the NPC says "You don't need another … right now."
 
+## Areas that ask for a diary
+
+- **Mining Guild amethyst cave** (Elite Falador): Belona gives access in her dialogue, see [mining.md](mining.md)
+  (`server/plugins/areas/MiningGuild.plugin.js`).
+- **Red chinchompa hunting ground** (hard Western Provinces, completed; the reward need not be claimed): the cave in the
+  south-west of the Feldip Hills, 2525,2893. The Hunting expert tells everyone else "Sorry, but only those who've
+  completed the hard set of the Western Provinces tasks may enter my private hunting ground." (Wiki transcript). Leaving
+  asks for nothing. No recording goes through this cave, so the landing tiles in front of each cave object, and going
+  through without an animation, are ours (`server/plugins/areas/RedChinchompaHuntingGround.plugin.js`).
+
+Tests: `server/tests/diary-area-gates.test.cjs`.
+
 ## Fremennik noted drops
 
 From the Wiki ([Dagannoth bones](https://oldschool.runescape.wiki/w/Dagannoth_bones), [Aviansie](https://oldschool.runescape.wiki/w/Aviansie), [Thorodin](https://oldschool.runescape.wiki/w/Thorodin)); no capture covers them. `server/plugins/achievements/diaries/NotedDrops.FremennikDiary.js` marks the rolled drops on `npc-drops:roll`:

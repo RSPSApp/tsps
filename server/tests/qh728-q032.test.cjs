@@ -285,6 +285,8 @@ function setup() {
     addCheckpoint() { return this; },
     addSteps() { return this; },
     setRadius() { return this; },
+    getMobility: () => ({ canMove: () => true }),
+    handleRegionChange() {},
   };
   const player = {
     getAttribute: (key) => attrs.get(key),
@@ -316,6 +318,9 @@ function setup() {
     setUntargetable() {},
     getAsPlayer: () => player,
     isNpc: () => false,
+    setWalkingDirection() {},
+    setRunningDirection() {},
+    setTemporaryMovementType() {},
     isRegistered: () => online,
     isPlayer: () => true,
   };

@@ -74,6 +74,24 @@ function click(player, house, id, option) {
   settle();
 }
 
+test("a decorated marble portal without a destination saves and loads with its look", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const scroll = Ids.obj(Ornaments.KITS.MARBLE_PORTAL_FRAME.scroll);
+  const { player, house } = ownerWith(t, "PORTAL_CHAMBER", { PORTAL_1: "MARBLE_PORTAL_FRAME" }, true);
+  player.getInventory().adds(scroll, 1);
+  PM.emitItemOnObject({ player, itemId: scroll, ...at(house, Ids.loc("poh_portal_marble_empty")) });
+  settle();
+  const saved = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(player).attributes["construction:house"]));
+  House.releaseHouse(player, true);
+  player.setAttribute("construction:house", saved);
+  assert.equal(House.enterHouse(player, true), true);
+  const loaded = House.houseFor(player);
+  at(loaded, Ids.loc("poh_portal_league_5_empty"));
+  const { furniture } = loaded.furnitureEntries().find((row) => row.furniture.buildableKey === "MARBLE_PORTAL_FRAME");
+  assert.equal(furniture.ornament, true);
+  assert.equal("ornamentPlain" in furniture, false);
+});
+
 for (const [key, room, hotspot, plainName, lookName, option] of [
   ["ORNATE_REJUVENATION_POOL", "SUPERIOR_GARDEN", "POOL_SPACE", "poh_pool_regeneration", "league_4_poh_pool_rejuvenation", "Revert"],
   ["SPIRIT_TREE", "SUPERIOR_GARDEN", "TELEPORT_SPACE", "poh_spirit_tree", "league_5_poh_spirit_tree", "Remove"],

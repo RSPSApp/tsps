@@ -1,508 +1,60 @@
 /**
- * Rag and Bone Man I (members).
+ * Rag and Bone Man I (members): eight polished bones for the Odd Old Man (npc 1259 at 3361,3505). Built from a local
+ * recording of the whole quest (rev 243, after the update of 18 November 2026 that replaced the pot-boiler with a fire);
+ * docs/quests/rag-and-bone-man-i/README.md says what comes from where.
  *
- * The words come from the "Rag and Bone Man I" transcript page plus the
- * "Odd Old Man" and "Fortunato" pages, which hold the post-quest variants the
- * quest page itself lacks. The plugin owns the start hook, the eight bone
- * hand-ins (the quest page carries no action steps for them), the vinegar
- * chain, the bone cleaning and the wish-list run-down of the bones still owed.
+ * Its units, in ragandboneman/, also serve Rag and Bone Man II, and are registered here:
+ * - Common: both quests' bones, progress and client variables; Talk: the conversations and hand-ins;
+ * - Vinegar: pouring, adding and polishing; Journal: the journals and the Wish-list (loc 14010 at 3361,3507).
  *
- * Stage varp: 714 ("rag_quest" in the cache gameval dump; `dump:cs2 4024`'s
- * quest-value getter returns get_varp 714 for the Rag and Bone Man entry). The
- * durable stage is 0 not started, 1 started, 2 complete. Quest DB row 114
- * (table 0, column 19) completes at 4, which is the value script 4029 compares
- * against, so the wire mapping is 0/1/4 rather than 0/1/2. Rag and Bone Man II
- * shares the same varp and takes it over from 4 once this quest is complete.
- * Which of the eight bones have been handed in lives in the persisted
- * "quest.rag_and_bone_man_i.handed" bit attribute, because varp 714 has no
- * varbits to carry them.
- *
- * Bones (raw / bone in vinegar / cleaned), cache item dump:
- *   goblin 7812/7813/7814, bear 7815/7816/7817, ram 7818/7819/7820,
- *   unicorn 7821/7822/7823, giant rat 7824/7825/7826, giant bat 7827/7828/7829,
- *   monkey 7854/7855/7856, big frog 7908/7909/7910.
- *
- * Cleaning: the update of 18 November 2026 removed the pot-boiler (map object 14004 at 3360,3505) and
- * put a fire, 26185, in its place. Wiki (Rag and Bone Man I, oldid 15432885): "Potted bones no longer
- * need to be cleaned one by one on a pot-boiler as they can now be cleaned on a fire or range, no longer
- * requiring a wait", and "All potted bones will automatically boil one by one". The Wish-list is object
- * 14010 at 3361,3507.
- *
- * Source: OSRS Wiki "Rag and Bone Man I", its Quick guide and Transcript,
- * "Pot of vinegar", "Pot-boiler", "Wish-list" and "Transcript:Wish-list".
- *
- * Gaps / approximations:
- *  - The post-quest Odd Old Man and Fortunato variants come from their own
- *    transcript pages; the quest page has none.
- *  - The wish-list "Read" plays the wiki's phase text as-is (no per-bone
- *    strike-through); the Odd Old Man's run-down is the place that skips
- *    already-handed bones.
- *  - The Wiki lists each raw bone as a guaranteed drop only while the quest still wants it;
- *    this plugin answers `npc-drops:quest-item` for the rows in npc-drops.json, so the tables
- *    own the drop and it stops as soon as the bone is handed in or the quest completes.
- *  - The cleaning was not checked against a recording made after the update: its pace and animation are ordinary
- *    cooking's (Cookers.Cooking.js), and it sends no message.
- *  - Pouring vinegar into a pot and adding a bone to the pot of vinegar send filtered (spam) messages on the click's tick (recording 923124).
- *  - The item's Empty option (the wiki's bone-loss warning) is not implemented, so bones cannot be
- *    destroyed here.
- *  - A bone left in the old pot-boiler by an earlier save is handed back, still in vinegar, at login.
+ * The bones drop from npc-drops.json's rows, always, while their quest wants them (`npc-drops:quest-item`).
+ * Rewards (tick 1451): 1 Quest Point, 500 Cooking and 500 Prayer XP; the scroll shows the goblin skull in vinegar.
  */
+const { common: createCommon, ATTRIBUTE, STAGE_COMPLETE, STAGE_STARTED, VARP_I } = require("../ragandboneman/Common.RagAndBoneMan");
+const { createJournal } = require("../ragandboneman/Journal.RagAndBoneMan");
+const { createTalk } = require("../ragandboneman/Talk.RagAndBoneMan");
+const { createVinegar } = require("../ragandboneman/Vinegar.RagAndBoneMan");
+
+/** A bone in vinegar that a save from before the update left in the pot-boiler. */
+const BOILER_ATTRIBUTE = "quest.rag_and_bone_man_i.boiler";
+
 module.exports = function registerRagAndBoneManIQuest(api) {
-  const {
-    ChatType,
-    CountdownTask,
-    DialogueChainBuilder,
-    EndDialogue,
-    ItemIdentifiers,
-    NpcIdentifiers,
-    ShopManager,
-    Skill,
-    StatementDialogue,
-    Task,
-    TaskManager,
-  } = api.core;
+  const { ItemIdentifiers, Skill } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
-  const Cookers = require("../../skills/cooking/Cookers.Cooking");
+  const common = createCommon(api);
+  const journal = createJournal(common);
+  const talk = createTalk(api, common);
+  const vinegar = createVinegar(api, common);
 
-  const ODD_OLD_MAN_NPC_ID = NpcIdentifiers.ODD_OLD_MAN; // 1259, the spawn; nameless since revision 243
-  // Revision 243: 1259 is a multinpc (varbit 16877) and interactions carry the named variant, 16895.
-  const ODD_OLD_MAN_IDS = new Set([ODD_OLD_MAN_NPC_ID, NpcIdentifiers.ODD_OLD_MAN_2]);
-  const isOddOldMan = (id) => ODD_OLD_MAN_IDS.has(id);
-  const FORTUNATO_NPC_ID = NpcIdentifiers.FORTUNATO; // 1260
-
-  const VARP_RAG_AND_BONE_MAN_I = 714; // "rag_quest"
-  const STAGE_STARTED = 1;
-  const STAGE_COMPLETE = 2;
-  const WIRE_STARTED = 1;
-  const WIRE_COMPLETE = 4; // quest DB row 114, column 19 (script 4029 threshold)
-
-  const START_HOOK = "quest:rag-and-bone-man-i:start";
-  const CLEAN_BONES_EVENT = "rag-and-bone-man-i:clean-bones"; // { event, bones: [{ vinegar, cleaned }] }
-
-  const JUG_OF_VINEGAR_ITEM_ID = ItemIdentifiers.JUG_OF_VINEGAR; // 7810
-  const POT_OF_VINEGAR_ITEM_ID = ItemIdentifiers.POT_OF_VINEGAR; // 7811
-  const POT_ITEM_ID = ItemIdentifiers.POT; // 1931
-  // synth_sound on the click's own tick (recording 923124 rev 243: 1737 at t1240, 1741 at t1254); delay 0, one loop.
-  const POUR_VINEGAR_SOUND = 1737; // rag_pour_vinegar
-  const BONE_IN_POT_SOUND = 1741; // rag_put_in_pot
-
-  const WINE_SHOP_ID = 1383; // shops.json "Wine Shop." (Fortunato, npc 1260)
-
-  // Ordinary cooking's pace: the first bone two ticks after the click, then one every four.
-  const FIRST_CLEAN_TICKS = 2;
-  const CLEAN_INTERVAL_TICKS = 4;
-
-  const BIT_GOBLIN = 1 << 0;
-  const BIT_BEAR = 1 << 1;
-  const BIT_BIG_FROG = 1 << 2;
-  const BIT_RAM = 1 << 3;
-  const BIT_UNICORN = 1 << 4;
-  const BIT_MONKEY = 1 << 5;
-  const BIT_GIANT_RAT = 1 << 6;
-  const BIT_GIANT_BAT = 1 << 7;
-  const ALL_BONES = (1 << 8) - 1;
-
-  const BONES = [
-    { bit: BIT_GOBLIN, label: "Goblin", item: "goblin skull", raw: ItemIdentifiers.GOBLIN_SKULL, vinegar: ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.GOBLIN_SKULL_2 },
-    { bit: BIT_BEAR, label: "Bear", item: "bear ribs", raw: ItemIdentifiers.BEAR_RIBS, vinegar: ItemIdentifiers.BEAR_RIBS_IN_VINEGAR, cleaned: ItemIdentifiers.BEAR_RIBS_2 },
-    { bit: BIT_BIG_FROG, label: "Big Frog", item: "big frog leg", raw: ItemIdentifiers.BIG_FROG_LEG, vinegar: ItemIdentifiers.BIG_FROG_LEG_IN_VINEGAR, cleaned: ItemIdentifiers.BIG_FROG_LEG_2 },
-    { bit: BIT_RAM, label: "Ram", item: "ram skull", raw: ItemIdentifiers.RAM_SKULL, vinegar: ItemIdentifiers.RAM_SKULL_IN_VINEGAR, cleaned: ItemIdentifiers.RAM_SKULL_2 },
-    { bit: BIT_UNICORN, label: "Unicorn", item: "unicorn bone", raw: ItemIdentifiers.UNICORN_BONE, vinegar: ItemIdentifiers.UNICORN_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.UNICORN_BONE_2 },
-    { bit: BIT_MONKEY, label: "Monkey", item: "monkey paw", raw: ItemIdentifiers.MONKEY_PAW, vinegar: ItemIdentifiers.MONKEY_PAW_IN_VINEGAR, cleaned: ItemIdentifiers.MONKEY_PAW_2 },
-    { bit: BIT_GIANT_RAT, label: "Giant Rat", item: "giant rat bone", raw: ItemIdentifiers.GIANT_RAT_BONE, vinegar: ItemIdentifiers.GIANT_RAT_BONE_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_RAT_BONE_2 },
-    { bit: BIT_GIANT_BAT, label: "Giant Bat", item: "giant bat wing", raw: ItemIdentifiers.GIANT_BAT_WING, vinegar: ItemIdentifiers.GIANT_BAT_WING_IN_VINEGAR, cleaned: ItemIdentifiers.GIANT_BAT_WING_2 },
-  ];
-  const RAW_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.raw, bone]));
-  const VINEGAR_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.vinegar, bone]));
-  const CLEANED_BONE_BY_ITEM = new Map(BONES.map((bone) => [bone.cleaned, bone]));
-
-  /** The wish-list run-down, one need-line and one hint per bone. */
-  const WISH_LIST_LINE_PREFIXES = [
-    ["You still need to bring me a Goblin bone.", BIT_GOBLIN],
-    ["Goblins are relatively common.", BIT_GOBLIN],
-    ["You still need to bring me a Bear bone.", BIT_BEAR],
-    ["I heard that there are some Bears over", BIT_BEAR],
-    ["You still need to bring me a Big Frog bone.", BIT_BIG_FROG],
-    ["This might be a little tricky", BIT_BIG_FROG],
-    ["You still need to bring me a Ram bone.", BIT_RAM],
-    ["I'm sure you will be able to find a ram", BIT_RAM],
-    ["You still need to bring me a Unicorn bone.", BIT_UNICORN],
-    ["I seem to remember that there were Unicorns", BIT_UNICORN],
-    ["You still need to bring me a Monkey bone.", BIT_MONKEY],
-    ["Monkeys tend to live in Jungle areas", BIT_MONKEY],
-    ["You still need to bring me a Giant Rat bone.", BIT_GIANT_RAT],
-    ["If you can't find one in a sewer", BIT_GIANT_RAT],
-    ["You still need to bring me a Giant Bat bone.", BIT_GIANT_BAT],
-    ["Giant bats tend to live underground", BIT_GIANT_BAT],
-  ];
-  const HAND_IN_LINES = new Set([
-    "Wonderful! I'll put this with the rest.",
-    "That's the last of them!",
-  ]);
-  const COMPLETE_ACTION_ID = "TzmM_e"; // "Quest complete!" on finishing-up
-  const WINE_SHOP_ACTION_IDS = new Set([
-    "gW205J", // R&B I page, "getting-the-vinegar-need-more-vinegar" Yes
-    "QsclKe", // Fortunato page, standard before the quest
-    "CeVOhV", // Fortunato page, standard after the quest
-  ]);
-
-  const WISH_LIST_BEFORE = "Wish List: Goblin, Bear, Big Frog, Ram, Unicorn, Monkey, Giant Rat, and Giant Bat.";
-  const WISH_LIST_AFTER = "Wish List: Wolf, Bat, Rat, Baby Blue Dragon, Ogre, Jogre, Zogre, Mogre, Dagannoth, Snake, Zombie, Werewolf, Moss Giant, Fire Giant, Ice Giant, Terrorbird, Ghoul, Troll, Seagull, Undead Cow, Experiment, Rabbit, Basilisk, Massive Desert Lizard, Cave Goblin, Vulture and Jackal.";
-
-  const HANDED_ATTRIBUTE = "quest.rag_and_bone_man_i.handed";
-  const DECLINED_ATTRIBUTE = "quest.rag_and_bone_man_i.declined";
-  const VINEGAR_ASKED_ATTRIBUTE = "quest.rag_and_bone_man_i.vinegar-asked";
-  const BOILER_ATTRIBUTE = "quest.rag_and_bone_man_i.boiler";
-
-  let quest;
-  const cleaning = new WeakMap(); // player -> the running cleaning task
-  const wishListSkips = new WeakMap(); // player -> bone bit whose block is skipped
-
-  const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
-
-  function handedBits(player) {
-    return Number(player.getAttribute(HANDED_ATTRIBUTE)) || 0;
-  }
-
-  function hasHanded(player, bit) {
-    return (handedBits(player) & bit) !== 0;
-  }
-
-  /** Durable stage -> the value native getState compares against threshold 4. */
-  function wireValue(stage) {
-    if (stage >= STAGE_COMPLETE) return WIRE_COMPLETE;
-    if (stage >= STAGE_STARTED) return WIRE_STARTED;
-    return 0;
-  }
-
-  function allBonesHandedIn(player) {
-    return (handedBits(player) & ALL_BONES) === ALL_BONES;
-  }
-
-  function setHanded(player, bit) {
-    player.setAttribute(HANDED_ATTRIBUTE, handedBits(player) | bit);
-  }
-
-  function isDeclined(player) {
-    return (Number(player.getAttribute(DECLINED_ATTRIBUTE)) || 0) !== 0;
-  }
-
-  function isVinegarAsked(player) {
-    return (Number(player.getAttribute(VINEGAR_ASKED_ATTRIBUTE)) || 0) !== 0;
-  }
-
-  function hasUnhandedItem(player, byItem) {
-    for (const [itemId, bone] of byItem) {
-      if (!hasHanded(player, bone.bit) && held(player, itemId)) return true;
-    }
-    return false;
-  }
-
-  function wouldFinishCollection(player) {
-    let bits = handedBits(player);
-    for (const [itemId, bone] of CLEANED_BONE_BY_ITEM) {
-      if (!hasHanded(player, bone.bit) && held(player, itemId)) bits |= bone.bit;
-    }
-    return (bits & ALL_BONES) === ALL_BONES;
-  }
-
-  /** "I have some bones for you." consumes one cleaned bone per missing type. */
-  function handInCleanedBones(player) {
-    const inventory = player.getInventory();
-    for (const bone of BONES) {
-      if (hasHanded(player, bone.bit) || inventory.getAmount(bone.cleaned) <= 0) continue;
-      inventory.deleteNumber(bone.cleaned, 1);
-      setHanded(player, bone.bit);
-    }
-  }
-
-  // ==========================================================================
-  // Dialogue branch selection
-  // ==========================================================================
-
-  function selectVariant({ npcId, player }) {
-    if (isOddOldMan(npcId)) return selectOddOldManVariant(player);
-    if (npcId === FORTUNATO_NPC_ID) return selectFortunatoVariant(player);
-    return null;
-  }
-
-  function selectOddOldManVariant(player) {
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) return "after-rag-and-bone-man-i";
-    if (stage < STAGE_STARTED) {
-      return isDeclined(player)
-        ? "starting-off-after-initally-declining-the-quest"
-        : "starting-off";
-    }
-    if (allBonesHandedIn(player)) return "finishing-up"; // hand-in was cut short
-    if (hasUnhandedItem(player, CLEANED_BONE_BY_ITEM)) {
-      return wouldFinishCollection(player) ? "finishing-up" : "handing-in-some-bones";
-    }
-    if (hasUnhandedItem(player, RAW_BONE_BY_ITEM)) return "trying-to-hand-in-unclean-bones";
-    if (hasUnhandedItem(player, VINEGAR_BONE_BY_ITEM)) {
-      return "trying-to-hand-in-a-bone-while-its-in-a-pot-of-vinegar";
-    }
-    return "before-having-any-bones";
-  }
-
-  function selectFortunatoVariant(player) {
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-rag-and-bone-man-i";
-    if (stage >= STAGE_STARTED) {
-      if (!isVinegarAsked(player)) {
-        player.setAttribute(VINEGAR_ASKED_ATTRIBUTE, 1);
-        return "getting-the-vinegar";
-      }
-      return "getting-the-vinegar-need-more-vinegar";
-    }
-    return null; // "Fortunato" default: standard-dialogue-before-starting-...
-  }
-
-  function handleDialogueChoice(event) {
-    if (!isOddOldMan(event.npcId)) return;
-    if (quest.getStage(event.player) !== 0) return;
-    if (event.option === "No") event.player.setAttribute(DECLINED_ATTRIBUTE, 1);
-  }
-
-  function handleStartHook(event) {
-    if (!isOddOldMan(event.npcId) || event.hook !== START_HOOK) return;
-    if (quest.getStage(event.player) !== 0) return;
-    // A fresh start also clears side-state left by a test reset.
-    for (const attribute of [DECLINED_ATTRIBUTE, HANDED_ATTRIBUTE, VINEGAR_ASKED_ATTRIBUTE, BOILER_ATTRIBUTE]) {
-      event.player.setAttribute(attribute, 0);
-    }
-    quest.setStage(event.player, STAGE_STARTED);
-  }
-
-  function skippedBoneBit(text) {
-    for (const [prefix, bit] of WISH_LIST_LINE_PREFIXES) {
-      if (text.startsWith(prefix)) return bit;
-    }
-    return undefined;
-  }
-
-  /** Skip the wish-list block (need line, hint, Sack mumble) for handed-in bones. */
-  function handleDialogueLine(event) {
-    if (!isOddOldMan(event.npcId)) return;
-    const { player, text } = event;
-    const pending = wishListSkips.get(player);
-    if (pending !== undefined) {
-      if (text === "Mumblemumble") {
-        wishListSkips.delete(player);
-        event.skip = true;
-        return;
-      }
-      if (skippedBoneBit(text) === pending) {
-        event.skip = true;
-        return;
-      }
-      wishListSkips.delete(player);
-    }
-    const bit = skippedBoneBit(text);
-    if (bit !== undefined && hasHanded(player, bit)) {
-      event.skip = true;
-      wishListSkips.set(player, bit);
-      return;
-    }
-    if (HAND_IN_LINES.has(text)) handInCleanedBones(player);
-  }
-
-  function openWineShop(player) {
-    const open = () => {
-      if (player.isRegistered?.() === false) return;
-      ShopManager.open(player, WINE_SHOP_ID, true);
-    };
-    if (!CountdownTask || !TaskManager) {
-      open();
-      return;
-    }
-    // The dialogue runtime sends its interface removal right after the action.
-    TaskManager.submit(new CountdownTask(player, 1, open));
-  }
-
-  function handleDialogueAction(event) {
-    const { player, npcId, stepId } = event;
-    if (isOddOldMan(npcId) && stepId === COMPLETE_ACTION_ID) {
-      event.handled = true;
-      event.end = true;
-      if (allBonesHandedIn(player) && !quest.isComplete(player)) quest.complete(player);
-      return;
-    }
-    if (npcId === FORTUNATO_NPC_ID && WINE_SHOP_ACTION_IDS.has(stepId)) {
-      event.handled = true;
-      event.end = true;
-      openWineShop(player);
-    }
-  }
-
-  // ==========================================================================
-  // Vinegar and cleaning
-  // ==========================================================================
-
-  function handleItemOnItem(event) {
-    const { player, usedItemId, usedWithItemId } = event;
-    const jugOnPot =
-      (usedItemId === JUG_OF_VINEGAR_ITEM_ID && usedWithItemId === POT_ITEM_ID) ||
-      (usedWithItemId === JUG_OF_VINEGAR_ITEM_ID && usedItemId === POT_ITEM_ID);
-    if (jugOnPot) {
-      event.handled = true;
-      player.getInventory().deleteNumber(JUG_OF_VINEGAR_ITEM_ID, 1);
-      player.getInventory().deleteNumber(POT_ITEM_ID, 1);
-      player.getInventory().adds(POT_OF_VINEGAR_ITEM_ID, 1);
-      // Recording 923124 (rev 243): both messages are filtered (spam) and arrive on the click's own tick.
-      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You pour some vinegar into the pot.");
-      player.getPacketSender().sendSound(POUR_VINEGAR_SOUND, 1, 0);
-      return;
-    }
-    const bone = RAW_BONE_BY_ITEM.get(usedItemId) ?? RAW_BONE_BY_ITEM.get(usedWithItemId);
-    const withPotOfVinegar =
-      usedItemId === POT_OF_VINEGAR_ITEM_ID || usedWithItemId === POT_OF_VINEGAR_ITEM_ID;
-    if (!bone || !withPotOfVinegar) return;
-    event.handled = true;
-    player.getInventory().deleteNumber(bone.raw, 1);
-    player.getInventory().deleteNumber(POT_OF_VINEGAR_ITEM_ID, 1);
-    player.getInventory().adds(bone.vinegar, 1);
-    player
-      .getPacketSender()
-      .sendTypedMessage(ChatType.SPAM, `You add the ${bone.item} to the pot of vinegar.`);
-    player.getPacketSender().sendSound(BONE_IN_POT_SOUND, 1, 0);
-  }
-
-  function stopCleaning({ player }) {
-    cleaning.get(player)?.stop();
-    cleaning.delete(player);
-  }
-
-  /** Cleans every carried bone of `bones` one by one while the player stays at the fire or range. */
-  function cleanBones({ event, bones }) {
-    const { player, object, itemId } = event;
-    const definition = event.definition ?? object?.getDefinition?.();
-    if (!definition || !Cookers.isCooker(definition)) return;
-    if (!bones.some((bone) => bone.vinegar === itemId)) return;
-    event.handled = true;
-    stopCleaning({ player });
-    const cooker = {
-      objectId: object.getId(), location: object.getLocation().clone(), privateArea: object.getPrivateArea(),
-      objectType: object.getType(), objectFace: object.getFace(),
-    };
-    const animation = Cookers.cookAnimationFor(definition);
-    const inventory = player.getInventory();
-    // The bone used goes first.
-    const order = [...bones].sort((a, b) => Number(b.vinegar === itemId) - Number(a.vinegar === itemId));
-    const nextBone = () => order.find((bone) => inventory.contains(bone.vinegar));
-    let wait = FIRST_CLEAN_TICKS;
-    const task = new (class extends Task {
-      constructor() { super(1); }
-      execute() {
-        if (!player.isRegistered() || player.getHitpoints() <= 0 || !Cookers.atCooker(player, cooker)) {
-          stopCleaning({ player });
-          return;
-        }
-        if (--wait > 0) return;
-        wait = CLEAN_INTERVAL_TICKS;
-        const bone = nextBone();
-        if (bone) {
-          player.performAnimation(animation);
-          inventory.deleteNumber(bone.vinegar, 1);
-          inventory.adds(bone.cleaned, 1);
-        }
-        if (!nextBone()) stopCleaning({ player });
-      }
-    })();
-    cleaning.set(player, task);
-    TaskManager.submit(task);
-  }
-
-  function handleItemOnObject(event) {
-    if (VINEGAR_BONE_BY_ITEM.has(event.itemId)) cleanBones({ event, bones: BONES });
-  }
-
-  function handleReadWishList({ player }) {
-    const text = quest.getStage(player) >= STAGE_COMPLETE ? WISH_LIST_AFTER : WISH_LIST_BEFORE;
-    const builder = new DialogueChainBuilder();
-    builder.add(new StatementDialogue(0, text));
-    builder.add(new EndDialogue(1));
-    player.getDialogueManager().startDialogues(builder);
-  }
-
-  // ==========================================================================
-  // Bones from monsters
-  // ==========================================================================
-
-  /**
-   * npc-drops.json marks each raw bone row with the Wiki's quest condition; this answers it, so
-   * the bone drops only while Rag and Bone Man I is in progress and still wants that species.
-   */
-  function handleQuestItem(event) {
-    const bone = RAW_BONE_BY_ITEM.get(event.itemId);
-    if (!bone) return;
-    event.allowed = quest.getStage(event.player) === STAGE_STARTED && !hasHanded(event.player, bone.bit);
-  }
-
-  function handleLogin({ player }) {
-    // The pot-boiler is gone; hand back a bone in vinegar an earlier save left in it.
-    const pending = Number(player.getAttribute(BOILER_ATTRIBUTE)) || 0;
-    if (pending > 0 && player.getInventory().getFreeSlots() > 0) {
-      player.setAttribute(BOILER_ATTRIBUTE, 0);
-      player.getInventory().adds(pending, 1);
-    }
-    refreshQuestList(player);
-  }
-
-  // ==========================================================================
-  // Journal and reward
-  // ==========================================================================
-
-  function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I helped the Odd Old Man complete his collection of bones</str>",
-        "<str>for the museum displays in Silvarea.</str>",
-        "<str>I cleaned each bone in a pot of vinegar before handing it over.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      const lines = [
-        "The <col=800000>Odd Old Man</col> in Silvarea asked me to collect",
-        "fresh bones for the museum, cleaning them in a pot of vinegar.",
-        "",
-      ];
-      for (const bone of BONES) {
-        lines.push(
-          hasHanded(player, bone.bit)
-            ? `<str>${bone.label} bone</str>`
-            : `I still need to bring him a <col=800000>${bone.label} bone</col>.`
-        );
-      }
-      return lines;
-    }
-    return [
-      "I can start this quest by speaking to the",
-      "<col=800000>Odd Old Man</col> at the bone pit in <col=800000>Silvarea</col>,",
-      "north-east of Varrock.",
-      "",
-      "There aren't any requirements for this quest.",
-    ];
-  }
-
-  function grantReward(player) {
+  function grantReward(player, _quest, options = {}) {
+    if (options.experience === false) return;
     player.getSkillManager().addExperiences(Skill.COOKING, 500);
     player.getSkillManager().addExperiences(Skill.PRAYER, 500);
   }
 
-  api.persistAttribute(HANDED_ATTRIBUTE);
-  api.persistAttribute(DECLINED_ATTRIBUTE);
-  api.persistAttribute(VINEGAR_ASKED_ATTRIBUTE);
-  api.persistAttribute(BOILER_ATTRIBUTE);
+  function questItem(event) {
+    const bone = common.byRaw.get(event.itemId);
+    if (!bone) return;
+    event.allowed = bone.collection.active(event.player) && !bone.collection.handed(event.player, bone);
+  }
 
-  quest = registerQuest(api, {
+  function login({ player }) {
+    const left = Number(player.getAttribute(BOILER_ATTRIBUTE)) || 0;
+    if (left > 0 && player.getInventory().getFreeSlots() > 0) {
+      player.setAttribute(BOILER_ATTRIBUTE, 0);
+      player.getInventory().adds(left, 1);
+    }
+    common.sendVarbits(player);
+    refreshQuestList(player);
+  }
+
+  for (const attribute of [common.first.attribute, BOILER_ATTRIBUTE, ...Object.values(ATTRIBUTE)]) api.persistAttribute(attribute);
+
+  common.first.quest = registerQuest(api, {
     key: "rag_and_bone_man_i",
     name: "Rag and Bone Man I",
-    varpId: VARP_RAG_AND_BONE_MAN_I,
-    varpValue: wireValue,
+    varpId: VARP_I,
+    varpValue: common.wireI,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
@@ -510,21 +62,27 @@ module.exports = function registerRagAndBoneManIQuest(api) {
       { skillId: Skill.COOKING.getIndex(), amount: 500, label: "Cooking" },
       { skillId: Skill.PRAYER.getIndex(), amount: 500, label: "Prayer" },
     ],
-    buildJournal,
+    scrollItemId: ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    journalAsSent: true,
+    buildJournal: journal.buildFirst,
     onReward: grantReward,
   });
 
-  api.onNpcDialogueVariant(selectVariant);
-  api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
-  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
-  api.onItemOnItem(handleItemOnItem);
-  api.onItemOnObject(handleItemOnObject, { noted: false });
-  api.onCustomEvent(CLEAN_BONES_EVENT, cleanBones);
-  api.onCustomEvent("player:interaction-cleared", stopCleaning);
-  api.onPlayerDisconnect(stopCleaning);
-  api.onObjectInteraction("Wish-list", { Read: handleReadWishList });
-  api.onCustomEvent("npc-drops:quest-item", handleQuestItem);
-  api.onPlayerLogin(handleLogin);
+  api.onNpcInteraction("Odd Old Man", { "Talk-to": talk.talkToOddOldMan });
+  api.onNpcInteraction("Fortunato", { "Talk-to": talk.talkToFortunato });
+  api.onNpcDialogueVariant(talk.fortunatoVariant);
+  api.onItemOnNpc(talk.itemOnNpc, { noted: false });
+  api.onCustomEvent("npc-dialogue:line", talk.dialogueLine);
+  api.onCustomEvent("npc-dialogue:action", talk.dialogueAction);
+  api.onCustomEvent("npc-dialogue:choice", talk.dialogueChoice);
+  api.onCustomEvent("quest:completed-scroll-closed", talk.scrollClosed);
+  api.onItemOnItem(vinegar.itemOnItem);
+  api.onItemOnObject(vinegar.itemOnObject, { noted: false });
+  api.onCustomEvent("player:interaction-cleared", vinegar.stop);
+  api.onPlayerDisconnect(vinegar.stop);
+  api.onObjectInteraction("Wish-list", { Read: journal.readWishList });
+  api.onCustomEvent("npc-drops:quest-item", questItem);
+  api.onPlayerLogin(login);
 };

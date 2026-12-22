@@ -30,15 +30,11 @@ const MILK_SOUND = 372;
  * 11864-11866 and 11870-11872) and each one after it eight ticks later without a click (3179 ticks
  * 11611 and 11619; 90 ticks 8593 and 8601). Wiki (Bucket of milk): "Left-clicking a dairy cow [...]
  * is 3 ticks, using a bucket is 4 ticks. Auto-milking after either of those two methods is 8 ticks."
+ * The cowbell amulet changes none of these: its 6 ticks instead of 7 are the bottomless bucket's.
  */
 const FIRST_MILK_TICKS = 2;
 const FIRST_MILK_WITH_BUCKET_TICKS = 3;
 const NEXT_MILK_TICKS = 8;
-/**
- * Wiki (Cowbell amulet): "Whilst worn, players can milk dairy cows in 6 ticks (3.6s) instead of 7 ticks (4.2s)".
- * Seven is the bottomless bucket's rate; that the six also holds for empty buckets is our reading. No recording shows it.
- */
-const COWBELL_MILK_TICKS = 6;
 
 const STEAL_LEVEL = 15;
 const STEAL_XP = 16;
@@ -80,6 +76,10 @@ function useBucketOnCow({ player }) {
   if (hasBucket(player)) milkBuckets(player, FIRST_MILK_WITH_BUCKET_TICKS);
 }
 
+/** Teleporting, dying, moved off the tile, or with a dialogue or another blocking interface open. */
+const interrupted = (player, from) => !player.isRegistered() || player.busy() || player.hasBlockingInterface() ||
+  !player.getLocation().equals(from);
+
 /** Fills one empty bucket after another until none is left or the player does something else. */
 function milkBuckets(player, firstTicks) {
   const from = player.getLocation().clone();
@@ -89,18 +89,24 @@ function milkBuckets(player, firstTicks) {
     // Keyed on the index, so a walk click or another interaction ends it.
     token.task = new pluginApi.core.CountdownTask(player.getIndex(), ticks, () => {
       if (milking.get(player) !== token) return;
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(from) || !hasBucket(player)) {
+      if (interrupted(player, from) || !hasBucket(player)) {
         milking.delete(player);
         return;
       }
       fillBucket(player);
       if (milking.get(player) !== token) return;
       if (hasBucket(player)) {
-        fillAfter(wearsCowbell(player) ? COWBELL_MILK_TICKS : NEXT_MILK_TICKS);
+        fillAfter(NEXT_MILK_TICKS);
         return;
       }
       milking.delete(player);
     });
+    // Every tick, so a dialogue closed again before the next bucket still ends it.
+    token.task.onTick = () => {
+      if (milking.get(player) !== token || !interrupted(player, from)) return;
+      milking.delete(player);
+      token.task.stop();
+    };
     TaskManager.submit(token.task);
   };
   // Clicks run after the tick's tasks: one on the tick a bucket filled still waits its three.
@@ -165,6 +171,7 @@ function stopMilking({ player }) {
   if (!token) return;
   milking.delete(player);
   if (token.task?.isStopped()) return; // another click ended it already
+  token.task?.stop();
   player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
 }
 

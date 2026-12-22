@@ -637,3 +637,44 @@ test('A door walk does not hold the quest action token, so a ship repair clicked
   h.clicks.get(25036)({ player: p });
   assert.ok(p.animations.includes(3676), 'the repair began while the door walk was under way');
 });
+
+test('Dragon Slayer assembles the map before Continue and shows the completed map once (rev 243 tick 19594)', () => {
+  const h = harness('DragonSlayer');
+  const parts = [I.MAP_PART, I.MAP_PART_2, I.MAP_PART_3];
+  const line = 'You put the three pieces together and assemble a map<br>that shows the route through the reefs to Crandor.';
+  for (const usedItemId of parts) for (const usedWithItemId of parts) {
+    if (usedItemId === usedWithItemId) continue;
+    const p = player();
+    for (const id of parts) p.items.set(id, 1);
+    const event = { player: p, usedItemId, usedWithItemId, handled: false };
+    h.hooks.onItemOnItem[0](event);
+    assert.equal(event.handled, true);
+    assert.deepEqual(parts.map(id => p.items.get(id)), [0, 0, 0]);
+    assert.equal(p.items.get(I.CRANDOR_MAP), 1);
+    assert.deepEqual(p.messages, []);
+    assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage'),
+      [['sendTypedMessage', core.ChatType.MESBOX, line.replace('<br>', ' ')]]);
+    assert.deepEqual(p.log.filter(row => row[0] === 'sendItemOnInterfaces'),
+      [['sendItemOnInterfaces', (193 << 16) | 1, I.CRANDOR_MAP, 400]]);
+    assert.equal(p.text, line);
+    assert.ok(p.manager.getCurrent());
+    p.manager.advance();
+    assert.ok(!p.manager.getCurrent());
+    assert.equal(p.items.get(I.CRANDOR_MAP), 1);
+  }
+});
+
+test('Dragon Slayer leaves two map pieces intact and ignores self-use', () => {
+  const h = harness('DragonSlayer'), p = player();
+  p.items.set(I.MAP_PART, 1);
+  p.items.set(I.MAP_PART_2, 1);
+  const event = { player: p, usedItemId: I.MAP_PART, usedWithItemId: I.MAP_PART, handled: false };
+  h.hooks.onItemOnItem[0](event);
+  assert.equal(event.handled, false);
+  event.usedWithItemId = I.MAP_PART_2;
+  h.hooks.onItemOnItem[0](event);
+  assert.equal(event.handled, true);
+  assert.deepEqual(p.messages, ['You still need one more piece of map.']);
+  assert.deepEqual([...p.items], [[I.MAP_PART, 1], [I.MAP_PART_2, 1]]);
+  assert.ok(!p.manager.getCurrent());
+});

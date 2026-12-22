@@ -201,6 +201,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const GUILDMASTER_MAP_QUESTION = "Where can I find a map to Crandor?";
   const GUILDMASTER_RETELL = "What's so special about this dragon?";
   const MAP_PIECE_QUESTIONS = ["Where is Melzar's map piece?", "Where is Thalzar's map piece?", "Where is Lozar's map piece?"];
+  const MAP_ASSEMBLY = { variant: "an-old-crandorian-ship-joining-the-maps-together", step: "9JkLO-" };
   /** "Study" on each map piece (rev242 capture ticks 2942-2948): its transcript line, in an item box showing it. */
   const MAP_STUDY = [
     { item: ITEM.mapMelzar, variant: "melzar-s-map-piece-studying-melzar-s-map-part", step: "wjI3Hx" },
@@ -828,6 +829,12 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
 
     if (handleMapChestStep(event)) return;
+    if (stepId === MAP_ASSEMBLY.step) {
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19594: the completed map in objectbox 193.
+      event.text = event.text.replace("map that shows", "map<br>that shows");
+      event.box = { items: [ITEM.crandorMap] };
+      return;
+    }
     const studied = MAP_STUDY.find(piece => piece.step === stepId);
     if (studied) { event.box = { items: [studied.item] }; return; }
 
@@ -890,9 +897,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (hasAllMapPieces(player)) {
       for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
       player.getInventory().adds(ITEM.crandorMap, 1);
-      player.sendMessage(
-        "You put the three pieces together and assemble a map that shows the route through the reefs to Crandor."
-      );
+      startTranscript(api, player, 0, PAGE, MAP_ASSEMBLY.variant);
     } else {
       player.sendMessage("You still need one more piece of map.");
     }

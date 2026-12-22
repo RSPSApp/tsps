@@ -480,4 +480,4 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   };
 }
 
-module.exports = { init, createQuestScenes, CAMERA_RATES, setCutsceneInterface, hideSideTabs, restoreSideTabs };
+module.exports = { init, createQuestScenes, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs };

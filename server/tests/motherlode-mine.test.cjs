@@ -12,6 +12,7 @@ const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
 const { ItemIds } = require("../dist/util/IdEnums");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
+const { ChatType } = require("../dist/plugins/PluginManager").PluginManager.getCoreApi();
 
 const Mine = require("../plugins/areas/motherlode/State.MotherlodeMine");
 const Veins = require("../plugins/areas/motherlode/Veins.MotherlodeMine");
@@ -122,7 +123,7 @@ function inventory(capacity = 28) {
 function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
   const attributes = new Map();
   const p = {
-    messages: [], xp: [], animations: [], varbits: new Map(), dialogues: [], hits: [], graphics: [], scripts: [],
+    messages: [], spam: [], sounds: [], xp: [], animations: [], varbits: new Map(), dialogues: [], hits: [], graphics: [], scripts: [],
     location: new Location(x, y, 0),
     inventory: inventory(),
     getUsername: () => "miner",
@@ -148,6 +149,8 @@ function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
         if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
         if (name === "sendGraphic") p.graphics.push(args);
         if (name === "sendClientScript") p.scripts.push(args);
+        if (name === "sendSound") p.sounds.push(args[0]);
+        if (name === "sendTypedMessage" && args[0] === ChatType.SPAM) p.spam.push(args[1]);
         return sender;
       } });
       return sender;
@@ -214,11 +217,12 @@ test("mining a lower inner-ring vein gives pay-dirt with its ore rolled then, ex
   World.getPlayers = () => [p];
   try {
     withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
-    assert.equal(p.messages.at(-1), "You swing your pick at the rock.");
+    assert.deepEqual(p.spam, ["You swing your pick at the rock."]);
     assert.equal(p.animations.at(-1), 6758, "the dragon pickaxe's wall animation, as captured");
     withRandom(0, () => ticks(3));
     assert.equal(p.inventory.getAmount(Mine.PAY_DIRT), 1);
-    assert.equal(p.messages.at(-1), "You manage to mine some pay-dirt.");
+    assert.deepEqual(p.spam.slice(1), ["You manage to mine some pay-dirt."]);
+    assert.deepEqual(p.messages, [], "neither is a game message (rev 241-243)");
     assert.deepEqual(p.xp.at(-1), ["Mining", 60]);
     assert.deepEqual(Mine.stateOf(p).held, ["nugget"], "its ore is rolled as it is mined");
     // Wiki (Rock golem): Motherlode Mine 247,200, a roll per pay-dirt.
@@ -422,6 +426,48 @@ test("the first roll comes 2 ticks after the click whatever the pickaxe; later r
     withRandom(0, () => ticks(1));
     assert.equal(payDirt(), 2);
   } finally { Veins.stopMining(p); }
+});
+
+test("the pay-dirt that fills the inventory opens the message box and stops the mining on its own tick (rsprox)", () => {
+  const FULL = "Your inventory is too full to hold any more pay-dirt.";
+  const boxes = (p) => p.dialogues.map((chain) => {
+    const box = chain.getDialogues().get(0);
+    assert.equal(box.constructor.name, "StatementDialogue");
+    return box.text;
+  });
+  const free = () => [...Veins.veins.values()].find((candidate) => !candidate.upper && candidate.respawnsAt < 0 && candidate.depletesAt < 0);
+  const start = (vein) => {
+    const p = player(vein.tile[0] - 1, vein.tile[1]);
+    p.inventory = inventory(2);
+    p.inventory.add({ getId: () => ItemIds.DRAGON_PICKAXE, getAmount: () => 1 });
+    const mine = () => withRandom(0, () => interact("Ore vein", "Mine", { player: p, objectId: vein.oreId, location: { x: vein.tile[0], y: vein.tile[1], z: 0 } }));
+    mine();
+    return { p, mine };
+  };
+
+  const { p, mine } = start(free());
+  withRandom(0, () => ticks(1));
+  assert.deepEqual(boxes(p), []);
+  withRandom(0, () => ticks(1)); // d6cfc3ea t3867: the pay-dirt, the box and the animation's end together
+  assert.equal(p.inventory.getAmount(Mine.PAY_DIRT), 1);
+  assert.deepEqual(boxes(p), [FULL]);
+  assert.deepEqual(p.sounds, [3600, 2277], "the pay-dirt's sound, then the box's");
+  assert.equal(p.animations.at(-1), 65535);
+  assert.equal(Veins.miners.has(p), false);
+  ticks(3);
+  assert.deepEqual(boxes(p), [FULL], "once");
+  mine();
+  assert.deepEqual(boxes(p), [FULL, FULL], "a click with no room opens it too");
+  assert.equal(Veins.miners.has(p), false);
+  assert.deepEqual(p.messages, []);
+
+  // The same pay-dirt can also use the vein up (not recorded): the box still opens.
+  const vein = free();
+  const last = start(vein).p;
+  vein.depletesAt = now + 1;
+  withRandom(0, () => ticks(2));
+  assert.equal(vein.depleted, true);
+  assert.deepEqual(boxes(last), [FULL]);
 });
 
 test("a gem pre-roll hit (Wiki, Ore vein: 'can not receive an ore') gives no pay-dirt, no XP and leaves the vein", () => {
@@ -854,6 +900,33 @@ test("the batch that fills the sack says the sack is now full (rsprox)", () => {
   depositAt(p);
   ticks(12);
   assert.equal(p.messages.at(-1), "Some ore is ready to be collected from the sack. The sack is now full.");
+});
+
+test("searching the sack with a full inventory opens the message box and takes nothing (rsprox)", () => {
+  const p = player(3748, 5660);
+  Mine.stateOf(p).sack = { coal: 5 };
+  p.inventory = inventory(1);
+  payDirt(p, 1);
+  interact("Sack", "Search", { player: p, objectId: Machine.SACK, location: { x: 3748, y: 5659, z: 0 } });
+  const box = p.dialogues.at(-1).getDialogues().get(0);
+  assert.equal(box.constructor.name, "StatementDialogue");
+  assert.equal(box.text, "You don't have space to collect any ore.");
+  assert.deepEqual([p.messages, p.sounds], [[], []]);
+  assert.deepEqual(Mine.stateOf(p).sack, { coal: 5 });
+});
+
+test("Percy asks for his 100 nuggets at the upper level's ladder until he is paid (rsprox)", () => {
+  const p = player(3755, 5672);
+  const climb = () => interact("Ladder", "Climb", { player: p, objectId: 19044 });
+  climb();
+  assert.equal(boxText(p), "Ye wants to go up there, eh? Gimme 100 golden<br>nuggets first. Then ye can go up as many times as ye<br>pleases - I won't charge ye again.");
+  const line = p.dialogues[0].getDialogues().get(0);
+  assert.deepEqual([line.getNpcId(), line.expression], [6562, 556]);
+  assert.deepEqual([p.messages, p.animations], [[], []]);
+  Mine.stateOf(p).upperLevel = true;
+  climb();
+  assert.equal(p.dialogues.length, 1);
+  assert.equal(p.animations.length, 1, "paid: the climb");
 });
 
 test("collecting the last ore from the sack says it is now empty (rsprox)", () => {

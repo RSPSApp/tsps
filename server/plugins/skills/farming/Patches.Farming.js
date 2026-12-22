@@ -1288,7 +1288,9 @@ function depleteTree(event) {
     state.stump = true;
     // Wiki (Willow tree (Farming)): chopped to a stump, a willow loses its branches.
     if (state.crop === "WILLOW") state.branches = 0;
-    state.nextAt = Date.now() + event.respawnTicks * 600;
+    // The main game's wait on league worlds too: a magic patch's stump stood 96 ticks and more in Leagues V (rsprox 910435
+    // ticks 4324-4420) and a yew's 43 before it was dug up (910375 ticks 831-874), where wild ones return in 19.
+    state.nextAt = Date.now() + event.patchTicks * 600;
     // The chop ends as a wild tree's does: the tree-down sound, then idle (Woodcutting's depleteTree).
     // A fruit tree also says so (rsprox 1853 tick 616, Leagues V); a willow patch says nothing more (local 1000118 tick 600).
     event.felled = true;

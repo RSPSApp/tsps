@@ -56,7 +56,7 @@ export class PlayerSave {
      */
     private static readonly TRANSIENT_FLAGS = new Set(["movement:ignore-clipping"]);
     /** Items of an open window that the saved inventory had no room for: [{ id, amount, meta }], or null. */
-    public static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
+    public static readonly WINDOW_ITEMS_ATTRIBUTE = Player.WINDOW_ITEMS_ATTRIBUTE;
 
     /** Core state kept as attributes: logging out doesn't reset aggression tolerance (Wiki). */
     private static readonly persistentAttributeKeys = new Set<string>([

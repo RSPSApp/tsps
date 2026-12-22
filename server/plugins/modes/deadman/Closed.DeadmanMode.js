@@ -58,6 +58,10 @@ function npcLine(event) {
 
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
+  // Wiki (Deadman Mode#Other disabled content and restrictions): the bolt pouch is disabled. The line is ours.
+  api.onCustomEvent("bolt-pouch:disabled", (request) => {
+    if (Common.participant(request.player)) request.disabled = true;
+  });
   const O = api.core.ObjectIdentifiers;
   const ids = api.core.CacheDefinitions;
   lines = new Map([[O.ZAMORAK_PORTAL, PORTAL], [O.SARADOMIN_PORTAL, PORTAL], [O.GUTHIX_PORTAL, PORTAL],

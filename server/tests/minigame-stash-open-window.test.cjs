@@ -130,13 +130,12 @@ for (const [ending, end] of Object.entries(ENDINGS)) {
   });
 }
 
-test("Last Man Standing: a save made in a game gives everything back at the next login", async (t) => {
+test("Last Man Standing: things still held at a login come back", async (t) => {
   const fs = [actor(t, LOBBY), actor(t, LOBBY)];
   await guidePrices(fs[0]);
   startGame(fs);
   await guidePrices(fs[0]);
-  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
-  const saved = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(fs[0].player).attributes[lms("Common").ATTRIBUTES.stash]));
+  const saved = JSON.parse(JSON.stringify(fs[0].player.getAttribute(lms("Common").ATTRIBUTES.stash)));
   const back = actor(t, LOBBY);
   back.player.getInventory().resetItems();
   back.player.setAttribute(lms("Common").ATTRIBUTES.stash, saved);

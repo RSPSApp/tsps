@@ -16,6 +16,7 @@ import { getTransmitCycles, markVarTransmit, resetTransmitCycles } from "../game
 import { markWidgetInteractionDirty } from "../widgets/WidgetInteraction";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
+import { resolveTextTemplates } from "../rs/font/textTemplates";
 
 // The native skillmulti script uses each production mode's verb on the same recipe buttons.
 {
@@ -57,7 +58,7 @@ import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdat
         [12345678901n, ...Array(27).fill(0n)]);
     assert.equal(wm.getWidgetByUid((464 << 16) | 2).children[0].itemId, 1333);
     assert.ok(wm.getWidgetByUid((464 << 16) | 2).children.some((child: any) =>
-        child?.text?.includes('12,345,678,901')), 'guide-price text preserves a 64-bit total');
+        resolveTextTemplates(child?.text ?? '').includes('12,345,678,901')), 'guide-price text preserves a 64-bit total');
 
     // Looting bag prices precede setup: wrong int arguments throw before it can draw the items.
     wm.getGroup(81);
@@ -85,7 +86,7 @@ import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdat
     assert.deepEqual(bagItems.children.slice(0, 2).map((child: any) => [child.itemId, child.itemQuantity]),
         [[995, 7], [1333, 1]], 'Check draws the decoded bag inventory');
     assert.ok(bagItems.children[1].onMouseRepeat.some((arg: any) =>
-        typeof arg === 'string' && arg.includes('12,345,678,901')), 'per-slot prices retain 64 bits');
+        typeof arg === 'string' && resolveTextTemplates(arg).includes('12,345,678,901')), 'per-slot prices retain 64 bits');
     runPacket(encodeWidgetRunScript(1235, [93, 42n, ...Array(27).fill(-1n)]));
     runPacket(encodeWidgetRunScript(495, ['Add to bag', 1]));
     assert.equal(bagItems.children[0].itemId, 1511, 'Deposit draws the backpack instead');
@@ -210,7 +211,7 @@ import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdat
         registerArea() {}, onServerStartup() {}, onPlayerLogin() {}, onCanEquip() {}, onCanUnequip() {},
         onCustomEvent() {}, onPlayerBeforeDeath() {}, onPlayerDeath() {}, onShouldDropItemsOnDeath() {}, emitCustomEvent() {},
         onItemAction(_name: string, actions: any) { setUp = actions['Set-up']; },
-        onNpcDeath() {}, onNpcInteraction() {}, onItemOnNpc() {},
+        onSpellDisabled() {}, onNpcDeath() {}, onNpcInteraction() {}, onItemOnNpc() {},
     };
     const game = require(serverRoot + '/plugins/minigames/castlewars/Game.CastleWars')(api);
     require(serverRoot + '/plugins/minigames/castlewars/Areas.CastleWars')(api, game);

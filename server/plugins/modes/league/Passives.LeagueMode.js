@@ -254,10 +254,18 @@ function disabledShop(event) {
   if (passive(event.player, "disabledShops")?.shops.includes(event.shopId)) event.allow = false;
 }
 
+/** A death in the Wilderness, or one soon after leaving it that counts as such (EscapeDeath.Wilderness.js). */
+function isWildernessDeath(player) {
+  if (Common.core.Wilderness.isIn(player)) return true;
+  const query = { player, pvp: false };
+  Common.api.emitCustomEvent("wilderness:escape-death", query);
+  return query.pvp;
+}
+
 /** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
 function pvpKeepsItems(event) {
   const { player, killer } = event;
-  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !Common.core.Wilderness.isIn(player)) return;
+  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !isWildernessDeath(player)) return;
   event.shouldDrop = false;
 }
 
@@ -266,7 +274,7 @@ const pvpAsPvm = new WeakMap();
 
 /** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
 function wildernessPvm(request) {
-  if (!passive(request.player, "lootKeysOff") || !Common.core.Wilderness.isIn(request.player)) return;
+  if (!passive(request.player, "lootKeysOff") || !isWildernessDeath(request.player)) return;
   request.pvm = true;
   pvpAsPvm.set(request.player, { time: Date.now() });
 }

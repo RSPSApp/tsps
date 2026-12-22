@@ -188,6 +188,8 @@ function stepByScarab(player, location) {
     // A death, a logout or a teleport out of the fall ends it where it is.
     if (!alive(player) || !player.getLocation().equals(tick > 10 ? landing : tile)) {
       if (overlay) sender.closeSubInterfaceMount(overlay);
+      // Out of the fall's pose and its stall; a death plays its own.
+      if (alive(player) && tick > 2 && tick <= 10) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
       return end();
     }
     if (tick === 1) {
@@ -198,6 +200,8 @@ function stepByScarab(player, location) {
       player.sendMessage(FALL.message);
     } else if (tick === 2) {
       player.performAnimation(new core.Animation(FALL.sequence));
+      // Up to the landing's reset: a refused attack would otherwise put the player back on their feet.
+      player.getCombat().setAnimationStall(10 - tick);
       viewers = [player, ...player.getLocalPlayers()];
       for (const viewer of viewers) {
         viewer.getPacketSender().sendObject(pitfall);

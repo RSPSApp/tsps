@@ -330,7 +330,12 @@ test("a falling player neither hits back nor attacks on a click", (t) => {
       const swing = combat.executeAttack.bind(combat);
       t.mock.method(combat, "executeAttack", (...args) => { swings[who]++; return swing(...args); });
     }
+    const played = [];
+    const perform = f.p.performAnimation.bind(f.p);
+    let now = 0;
+    t.mock.method(f.p, "performAnimation", (animation, ...rest) => { played.push([now, animation.getId()]); return perform(animation, ...rest); });
     for (let n = 1; n <= 11; n++) {
+      now = n;
       foe.getCombat().attack(f.p);
       if (click) f.p.getCombat().attack(foe);
       core.World.process();
@@ -341,6 +346,8 @@ test("a falling player neither hits back nor attacks on a click", (t) => {
     assert.ok(swings.foe > 0, "attacked on the way");
     assert.equal(swings.player, 0, `retaliate ${retaliate}, click ${click}`);
     assert.deepEqual(texts(f), [TRIGGERED], "refused without a line");
+    assert.ok(played.some(([n, id]) => n === 2 && id === 2311));
+    assert.deepEqual(played.filter(([n, id]) => id === 65535 && n > 1 && n < 10), [], "the fall plays to the landing");
   }
 });
 
@@ -371,5 +378,20 @@ test("leaving mid-fall (a teleport, a death) gives the screen, the minimap, the 
     assert.equal(log.filter((e) => e[1] === "closeSubInterfaceMount").length, 1);
     assert.equal(log.filter((e) => e[1] === "sendObjectRemoval").length, 1);
     assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  }
+});
+
+test("leaving early in the fall doesn't leave the player's clicks held", (t) => {
+  for (const [how, leave] of [["teleport", (f) => f.p.moveTo(new core.Location(2166, 4409, 2))], ["death", (f) => f.p.setHitpoints(0)]]) {
+    const f = actor(t, [2148, 4385, 2]);
+    f.p.moveTo(new core.Location(2148, 4384, 2));
+    const turn = () => { f.p.needsPlacement = false; core.World.process(); f.p.process(); };
+    for (let n = 1; n <= 3; n++) turn();
+    assert.equal(f.p.getCombat().isAnimationStalled(), true, `${how}: held while falling`);
+    leave(f);
+    turn();
+    if (how === "death") for (let n = 0; n < 12 && f.p.getHitpoints() <= 0; n++) turn();
+    assert.ok(f.p.getHitpoints() > 0);
+    assert.equal(f.p.getCombat().isAnimationStalled(), false, `${how}: free again`);
   }
 });

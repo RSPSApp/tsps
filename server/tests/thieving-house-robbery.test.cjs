@@ -480,3 +480,36 @@ test("4 ticks after the door reopens (whistle +19) the house is announced as reo
   assert.equal(reopened[0][1].house.key, "lavinia");
   assert.equal(reopened[0][2] - at, 19);
 });
+
+test("Larcenist: ten times the valuables a theft, 140 for the shiny object, XP as ever (rsprox 1104)", () => {
+  const thief = playerAt(DATA.houses[0].entry);
+  const gain = (request) => { request.amount *= 10; };
+  handlers.set("house-robbery:loot", [gain]);
+  try {
+    const before = emitted.length;
+    HouseRobbery._test.steal(thief, { stolen: 0 }, 1, 45);
+    HouseRobbery._test.steal(thief, { stolen: 0 }, 14, 630, false);
+    assert.equal(thief.items.get(id.valuable()), 150);
+    assert.equal(thief.xp, 675);
+    assert.deepEqual(emitted.slice(before).filter(([name]) => name === "house-robbery:stole").map(([, e]) => e.amount), [10, 140]);
+  } finally {
+    handlers.delete("house-robbery:loot");
+  }
+});
+
+test("content may pace the search: a roll every 2 ticks (Flow State)", () => {
+  handlers.set("skills:action-interval", [(request) => { if (request.kind === "house-robbery") request.ticks = 2; }]);
+  try {
+    const house = DATA.houses[0];
+    const thief = playerAt(house.entry);
+    visits.set(thief, { house: houses[0], stolen: 0, warned: false, object: null, progress: 0, shiny: null, nextShiny: Infinity });
+    const [x, y] = house.searchables[0];
+    HouseRobbery._test.search({ player: thief, object: { getId: () => id.loc(Object.keys(DATA.locs.searchables)[0]), getLocation: () => new Location(x, y, 0) } });
+    const rolls = () => thief.log.filter((line) => line.startsWith(`varbit ${id.varbit("lootProgress")}=`)).length;
+    const start = rolls();
+    for (let i = 0; i < 6; i++) for (const task of tasks.splice(0)) if (task.tick()) tasks.push(task);
+    assert.equal(rolls() - start, 3);
+  } finally {
+    handlers.delete("skills:action-interval");
+  }
+});

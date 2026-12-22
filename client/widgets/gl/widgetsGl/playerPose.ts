@@ -1,3 +1,5 @@
+import type { WidgetNode } from "../../WidgetNode";
+
 /**
  * Whether a model widget is drawn in the local player's live pose:
  *  - content type 328 (the local player's model), when it has no sequence of its own;
@@ -11,4 +13,46 @@ export function usesLocalPlayerPose(
 ): boolean {
     if (((w.modelType ?? 0) | 0) === 7 || w.isPlayerModel === true) return true;
     return sequenceId === undefined && ((w.contentType ?? 0) | 0) === 328;
+}
+
+/**
+ * Whether a model widget moves without anything changing on the widget: content types 327 and 328
+ * turn with the client clock, and a live pose follows the player's idle animation. Both are worked
+ * out as it is drawn, so nothing else asks for the redraw.
+ */
+export function isLivePlayerModel(
+    w: { contentType?: number; modelType?: number; isPlayerModel?: boolean; sequenceId?: number },
+): boolean {
+    const contentType = (w.contentType ?? 0) | 0;
+    if (contentType === 327 || contentType === 328) return true;
+    return usesLocalPlayerPose(w, (w.sequenceId ?? -1) >= 0 ? w.sequenceId : undefined);
+}
+
+/**
+ * Remembers where a live player model was drawn, in device pixels: it stands well outside its
+ * widget's box. While the box stays put the area only grows, so it soon covers the whole turn and
+ * each redraw has room for the next pose.
+ */
+export function noteLiveModelBounds(
+    w: WidgetNode,
+    box: { x: number; y: number; width: number; height: number },
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+): void {
+    const last = w._liveModelBounds;
+    if (!last || last.boxX !== box.x || last.boxY !== box.y ||
+        last.boxWidth !== box.width || last.boxHeight !== box.height) {
+        w._liveModelBounds = {
+            x, y, width, height, boxX: box.x, boxY: box.y, boxWidth: box.width, boxHeight: box.height,
+        };
+        return;
+    }
+    const right = Math.max(last.x + last.width, x + width);
+    const bottom = Math.max(last.y + last.height, y + height);
+    last.x = Math.min(last.x, x);
+    last.y = Math.min(last.y, y);
+    last.width = right - last.x;
+    last.height = bottom - last.y;
 }

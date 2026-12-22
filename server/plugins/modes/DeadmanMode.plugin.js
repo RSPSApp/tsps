@@ -23,6 +23,8 @@ module.exports = {
     if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
       for (const key of ["skills:combat-xp-locked", "deadman:hitpoints-xp-off", "deadman:planks"]) api.persistAttribute(key, false);
       api.persistAttribute("deadman:recent-kills", []);
+      for (const key of ["deadman:skull-points-earned", "deadman:skull-points-spent"]) api.persistAttribute(key, 0);
+      for (const key of ["deadman:free-sigils", "deadman:skull-levels", "deadman:skull-clue-counts"]) api.persistAttribute(key, {});
     }
     // A unit the selected iteration does not list is never loaded.
     const load = (unit) => { if (Common.includes(unit, api)) require(`./deadman/${unit}.DeadmanMode`)(api); };
@@ -36,6 +38,10 @@ module.exports = {
     load("Closed");
     load("Logout");
     load("Features");
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+      load("Skull");
+      load("Points");
+    }
     load("Charms");
     load("Runecraft");
     load("Planks");

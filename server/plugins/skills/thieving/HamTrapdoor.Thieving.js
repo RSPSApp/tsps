@@ -1,5 +1,6 @@
 /** H.A.M. entrance: its own Wiki success chart, cache multiloc and live capture 3199. */
 let core;
+let pluginApi;
 const HAM_TRAPDOOR_ID = 5492; // ham_multi_trapdoor is nameless in the cache
 const OPEN_VARBIT = 235;
 const PICK_ANIMATION = 537;
@@ -98,7 +99,9 @@ function pickLock(player) {
       // Every roll tick starts with the attempt line and plays human_openchest (rsprox 1723, 3199, 3275).
       spam(player, ATTEMPT_MESSAGE);
       player.performAnimation(new core.Animation(OPEN_ANIMATION));
-      if (Math.random() < chance) {
+      const picked = { player, success: Math.random() < chance };
+      pluginApi.emitCustomEvent("thieving:roll", picked);
+      if (picked.success) {
         spam(player, "You pick the lock on the trapdoor.");
         player.getPacketSender().sendVarbit(OPEN_VARBIT, 1);
         player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
@@ -149,6 +152,7 @@ function cancel({ player }) {
 }
 
 module.exports = function attach(api) {
+  pluginApi = api;
   core = api.core;
   api.onBeforeObjectInteraction(useTrapdoor);
   api.onCustomEvent("loc-teleports:arrived", arrived);

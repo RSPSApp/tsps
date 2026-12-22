@@ -685,8 +685,16 @@ function dartSaved(player, blowpipeItem) {
   return (saving.saved | 0) > 0;
 }
 
+/** A scaled pipe's dart, apart from its scales: content may save it on its own roll ("combat:dart-saving"). */
+function loadedDartSaved(player, blowpipeItem) {
+  if (kindOf(blowpipeItem)?.scales === false) return false;
+  const saving = { player, saved: false };
+  pluginApi.emitCustomEvent("combat:dart-saving", saving);
+  return saving.saved;
+}
+
 function maybeConsumeLoadedDart(player, blowpipeItem) {
-  if (dartSaved(player, blowpipeItem)) {
+  if (loadedDartSaved(player, blowpipeItem) || dartSaved(player, blowpipeItem)) {
     return false;
   }
   // An Ava's device keeps its share of the darts out of the pipe's count (Wiki: 60/72/80%).

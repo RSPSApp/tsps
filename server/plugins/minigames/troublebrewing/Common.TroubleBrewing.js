@@ -105,6 +105,8 @@ const MAX_FLOWERS = 5;
 const STORE_LOGS = 75;
 
 const PIECES_ATTRIBUTE = "trouble-brewing:pieces-of-eight";
+/** Whether the player came into the round wielding a bronze axe of their own. */
+const OWN_AXE_ATTRIBUTE = "trouble-brewing:own-axe";
 
 let api = null;
 let core = null;
@@ -164,6 +166,6 @@ module.exports = {
   SWEETGRUB_MOUNDS, SCRAPEY_TREES, BITTERNUT_TREES, WATERING_HOLE, MONKEY_SPAWNS, JUNGLE_TREES,
   GAME_TICKS, BREW_TICKS, BOTTLE_LIFETIME, BOILER_BURN_TICKS, START_COUNTDOWN,
   BREW_REQUIRED, MIN_BOILER_LOGS, MAX_BOILER_LOGS, MAX_KETTLE_FLOWERS, MAX_FLOWERS, STORE_LOGS,
-  PIECES_ATTRIBUTE,
+  PIECES_ATTRIBUTE, OWN_AXE_ATTRIBUTE,
   key, toLocation, other, randomInt, inArena, inWaiting, later, every, clock,
 };

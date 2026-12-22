@@ -56,6 +56,7 @@ class Game {
     const [x, y, z] = Common.BASE[team].spawn;
     player.moveTo(new Common.core.Location(x, y, z));
     this.contribution.set(player, 0);
+    player.setAttribute(Common.OWN_AXE_ATTRIBUTE, wieldsBronzeAxe(player));
   }
 
   teamOf(player) {
@@ -352,6 +353,10 @@ function newState() {
   };
 }
 
+function wieldsBronzeAxe(player) {
+  return player.getEquipment().getItems()[Common.core.Equipment.WEAPON_SLOT]?.getId() === itemIds().axe;
+}
+
 function clearItems(player) {
   // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
   // fit lands in the lobby they are sent to.
@@ -363,6 +368,15 @@ function clearItems(player) {
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
   inventory.refreshItems?.();
+  // The table's axe can be wielded; one the player came in with stays theirs.
+  if (player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === false && wieldsBronzeAxe(player)) {
+    const { BonusManager, Equipment, Flag, Item, WeaponInterfaceManager } = Common.core;
+    player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));
+    player.getEquipment().refreshItems();
+    WeaponInterfaceManager.assign(player);
+    BonusManager.update(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
   Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: Common.toLocation(Common.LOBBY_RETURN) });
 }
 

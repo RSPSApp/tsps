@@ -187,9 +187,11 @@ function announceLater(player, tiers) {
   }
   pendingUnlocks.set(player, [...tiers]);
   const { Task, TaskManager } = pluginApi.core;
+  // Its own key: a cancel of the player's tasks (logout, a quest) must not strand the entry, and the task always clears it.
+  const key = {};
   TaskManager.submit(new (class extends Task {
     constructor() {
-      super(1, player, false);
+      super(1, key, false);
     }
 
     execute() {
@@ -280,4 +282,6 @@ Object.assign(module.exports, {
   COMPLETED_ATTRIBUTE, CLAIMED_ATTRIBUTE,
   isComplete, completedTasks, points, claimedTiers, teamCap, excused, thresholdFor, tierStatus, claimableTiers, setClaimed,
   tierCount, monsterCount, sendAll, sendCounts, complete, announceFailure, reset,
+  /** How many players have a tier line waiting for the next tick (a test's check that nothing is left holding one). */
+  pendingAnnouncements: () => pendingUnlocks.size,
 });

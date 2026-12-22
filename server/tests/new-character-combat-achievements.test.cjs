@@ -115,6 +115,34 @@ test("a player who logs out before the tier line is owed gets no second one at l
   assert.deepEqual(messages.filter((text) => TIER_LINE.test(text)), [], "the task is spent, nothing comes later");
 });
 
+test("cancelling the player's tasks in that tick does not strand the tier lines that come later", (t) => {
+  const { player, messages } = login(t, "league", 6);
+  handOut(player, 41);
+  core.TaskManager.cancelTasks(player);
+  core.TaskManager.cancelTasks(player.getIndex());
+  tick();
+  assert.equal(CAProgress.pendingAnnouncements(), 0, "nothing is left waiting");
+  const first = messages.filter((text) => TIER_LINE.test(text)).length;
+  handOut(player, 1000);
+  tick();
+  const lines = messages.filter((text) => TIER_LINE.test(text)).map((text) => /unlock (\w+) Tier/.exec(text)[1]);
+  assert.ok(lines.length > first, "the next tier's line still comes");
+  assert.deepEqual(lines.slice(0, 2), ["Easy", "Medium"]);
+});
+
+test("a player who logs out in that tick leaves nothing holding them", (t) => {
+  const { player, messages } = login(t, "league", 6);
+  const before = CAProgress.pendingAnnouncements();
+  handOut(player, 41);
+  assert.equal(CAProgress.pendingAnnouncements(), before + 1);
+  PM.emitPlayerLogout({ player, username: player.getUsername() });
+  player.setRegistered(false);
+  core.TaskManager.cancelTasks(player);
+  tick();
+  assert.equal(CAProgress.pendingAnnouncements(), before, "the entry is gone");
+  assert.deepEqual(messages.filter((text) => TIER_LINE.test(text)), []);
+});
+
 test("the tiers reached by back-to-back areas are each announced once, in order", (t) => {
   const { player, messages } = login(t, "league", 6);
   handOut(player, 41);

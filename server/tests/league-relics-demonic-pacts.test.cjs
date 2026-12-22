@@ -2988,6 +2988,11 @@ test("Minion: an echo item offered to the whistle is refused and kept", () => {
   assert.equal(event.handled, true);
   assert.deepEqual(said, ["Master won't take kindly to me having that..."]);
   assert.equal(inventory.getAmount(fang), 1);
+  // The form the blowpipe drops in, without charges.
+  inventory.adds(30373, 1);
+  const empty = { player, usedItemId: 30373, usedItemSlot: 2, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(empty);
+  assert.equal(empty.handled, true);
 });
 
 test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {

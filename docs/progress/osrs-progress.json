@@ -16824,6 +16824,7 @@
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
+            "2026-12-21, fix/crandor-wall-sound: entering Elvarg's lair over the low wall sends private climb_wall 2453 with delay 30 alongside sequence 839 (https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=20281&to=20291#t20286). f2p-adventure-parity covers refusal, entry and repeat clicks. Exit sound and live client playback remain unverified.",
             "Implemented: server/plugins/quests/quests/DragonSlayer.Quest.js registers via registerQuest(api, {key: \"dragon_slayer_i\", varpId: 176, questPoints: 2, Strength/Defence 18,650}) with stages 0..10.",
             "Dialogue/actions come from the 'Dragon Slayer I' page in npc-dialogues.json; documented gaps include Duke Horacio's page split, the missing ship captains and maze-key droppers absent from the id index.",
             "The 32-Quest-Point gate is enforced in handleStartHook via the quest.points attribute; Elvarg's death completes only at STAGE_CRANDOR.",

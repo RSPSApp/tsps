@@ -57,14 +57,14 @@ function click(p, name, option, x = 3130, y = 3635) {
 const keys = (p) => { const r = { player: p, disabled: false }; PM.emitCustomEvent("loot-keys:disabled", r); return !r.disabled; };
 test("the Scrying pool and the Ferox pool refuse a Deadman character, and loot keys are off", (t) => {
   const p = character(t);
-  assert.deepEqual(click(p, "Scrying pool", "Scry"), { handled: true, sent: [MESSAGE] });
+  assert.deepEqual(click(p, "Scrying pool", "scry"), { handled: true, sent: [MESSAGE] });
   assert.deepEqual(click(p, "Pool of Refreshment", "Drink"), { handled: true, sent: [MESSAGE] });
   assert.equal(click(p, "Door", "Open").handled, false);
-  assert.equal(click(p, "Scrying pool", "Remove").sent.includes(MESSAGE), false);
+  assert.equal(click(p, "Scrying pool", "remove").sent.includes(MESSAGE), false);
   assert.equal(click(p, "Pool of Refreshment", "Drink", 3417, 4061).sent.includes(MESSAGE), false);
   assert.equal(keys(p), false);
   const main = character(t, [], "main");
-  assert.equal(click(main, "Scrying pool", "Scry").handled, false);
+  assert.equal(click(main, "Scrying pool", "scry").handled, false);
   assert.equal(keys(main), true);
 });
 

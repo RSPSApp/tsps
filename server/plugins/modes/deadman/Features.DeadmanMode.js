@@ -19,7 +19,7 @@ const { isInsideEnclave } = require("../../areas/ferox/Bounds.FeroxEnclave");
 /** Only scrying closes (Remove and Direct-portal stay), and only the enclave's pool, not Bounty Hunter's. */
 function closed(event) {
   const name = event.definition?.getName?.();
-  if (name === "Scrying pool") return event.option === "Scry";
+  if (name === "Scrying pool") return event.option?.toLowerCase() === "scry";
   return name === "Pool of Refreshment" && isInsideEnclave(event.location);
 }
 

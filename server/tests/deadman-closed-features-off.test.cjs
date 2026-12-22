@@ -57,7 +57,7 @@ function click(p, name, option) {
 const keys = (p) => { const r = { player: p, disabled: false }; PM.emitCustomEvent("loot-keys:disabled", r); return !r.disabled; };
 test("nothing is closed in the ordinary world, and loot keys work", (t) => {
   const p = character(t);
-  assert.deepEqual(click(p, "Scrying pool", "Scry").sent.filter((m) => m === MESSAGE), []);
+  assert.deepEqual(click(p, "Scrying pool", "scry").sent.filter((m) => m === MESSAGE), []);
   assert.deepEqual(click(p, "Pool of Refreshment", "Drink").sent.filter((m) => m === MESSAGE), []);
   assert.equal(keys(p), true);
 });

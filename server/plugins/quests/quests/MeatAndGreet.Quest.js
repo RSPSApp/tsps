@@ -45,6 +45,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
 
   const PAGE = "Meat and Greet";
   const START_HOOK = "quest:meat-and-greet:start";
@@ -525,6 +526,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       event.speakerId = SCENE_SPEAKERS[step.speaker];
       event.speakerName = step.speaker;
     }
+    const advert = scenes.get(player);
+    if (advert?.cutscene) event.before = () => { advert.line = step; };
     const current = stage(player);
     if (npcId === EMELIO_NPC_ID) {
       if (current === STAGE_STARTED) at(START_LINE, () => {
@@ -633,6 +636,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         // An empty box for a tick, then the minotaur speaks (rsprox 1695, ticks 8596-8597).
         const scene = scenes.get(player);
         if (scene) event.wait = (resume) => {
+          scene.line = null;
           StatementDialogue.send(player, "", false);
           later(scene, 1, resume);
         };
@@ -773,6 +777,13 @@ module.exports = function registerMeatAndGreetQuest(api) {
     return scene;
   }
 
+  /** The side tabs come back with the fight, as live reopens them, or with whatever else ends the advert. */
+  function showTabs(player, scene) {
+    if (!scene.tabsHidden) return;
+    scene.tabsHidden = false;
+    restoreSideTabs(player);
+  }
+
   function endScene(player, logout) {
     const scene = scenes.get(player);
     if (!scene) return;
@@ -782,6 +793,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     for (const loc of scene.locs.splice(0)) player.getPacketSender().sendObjectRemoval(loc);
     const area = scene.area;
     scene.area = null;
+    if (!logout) showTabs(player, scene);
     if (area && player.getArea() === area) area.leave(player, logout);
     controls(player, false);
     hideOps(player, false);
@@ -856,6 +868,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       const scene = openScene(player, "arena", ARENA_BOUNDS);
       controls(player, true, true);
       hideOps(player, true);
+      scene.tabsHidden = true;
+      hideSideTabs(player);
       player.moveTo(new Location(...ADVERT_TILE, 0));
       face(player, [ADVERT_TILE[0], ADVERT_TILE[1] + 1]);
       scene.cutscene = actor(player, scene, CUTSCENE_MINOTAUR_NPC_ID, CUTSCENE_MINOTAUR_TILE, [1824, 3105]);
@@ -869,19 +883,35 @@ module.exports = function registerMeatAndGreetQuest(api) {
       later(scene, 1, () => player.getPacketSender().sendCameraMoveTo(1819, 3099, 600, CAMERA_RATES).sendCameraLookAt(1826, 3112, 300, CAMERA_RATES));
       later(scene, 2, () => fade(player, false));
       later(scene, 4, () => {
-        startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
-          const found = locate(steps, ADVERT_STEP);
-          return found ? found.list.slice(found.index + 1) : [];
-        });
+        playAdvert(player);
+        watchAdvert(player, scene);
       });
     });
   }
 
+  /** The advert's lines, from the first or from the step `from`. */
+  function playAdvert(player, from = null) {
+    startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
+      const found = locate(steps, ADVERT_STEP);
+      if (!found) return [];
+      const lines = found.list.slice(found.index + 1);
+      return lines.slice(Math.max(0, lines.indexOf(from)));
+    });
+  }
+
   /**
-   * The advert moves on only from the continue of its own lines, so Escape and world clicks are kept
-   * from closing them: the player would stay held in the arena. Ours: no recording tries either.
+   * The advert moves on only from the continue of its own lines, so a line lost to anything else
+   * (Escape, the run orb) opens again a tick or two later: the player would stay held in the arena.
+   * Ours: no recording tries it.
    */
-  function protectAdvert(event) {
+  function watchAdvert(player, scene) {
+    if (stage(player) !== STAGE_ADVERT) return;
+    if (scene.line && !player.getDialogueManager().isActive()) playAdvert(player, scene.line);
+    later(scene, 1, () => watchAdvert(player, scene));
+  }
+
+  /** World clicks would close the line, and spam clicking would keep it closed. */
+  function ignoreAdvertClicks(event) {
     const scene = scenes.get(event.player);
     if (scene?.cutscene && !scene.minotaur) event.handled = true;
   }
@@ -914,6 +944,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.gate = sceneLoc(scene, ARENA_GATE);
       player.getPacketSender().sendCameraReset().sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
       hideOps(player, false);
+      showTabs(player, scene);
       player.setUntargetable(false);
       api.emitCustomEvent("music:unlock-track", { player, trackId: ARENA_TRACK_ID });
       player.getPacketSender().sendSong(ARENA_TRACK_ID);
@@ -1278,8 +1309,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
-  api.onCustomEvent("interface:close", protectAdvert);
-  api.onCustomEvent("player:world-input", protectAdvert);
+  api.onCustomEvent("player:world-input", ignoreAdvertClicks);
   api.onPlayerDeath(respawnInLobby);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

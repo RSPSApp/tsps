@@ -152,6 +152,7 @@ function player() {
   let location = new core.Location(3210, 3220, 0), area = null;
   const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id)??0)>0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
+    refreshItems: noop,
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
@@ -165,6 +166,7 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
@@ -638,7 +640,9 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.equal(p.getLocation().getY(), 3099, 'the player walks into view from the tick the camera moves (#8252)');
   h.tick(3); assert.match(p.text, /^Welcome, one and all/); assert.equal(p.getLocation().getY(), 3102, 'a tile a tick, still walking under the first line');
   const guarded = name => { const event = { player: p, handled: false }; h.emit(name, event); return event.handled; };
-  assert.deepEqual(['interface:close', 'player:world-input'].map(guarded), [true, true], 'Escape or a click cannot close a line and strand the player');
+  assert.equal(guarded('player:world-input'), true, 'a click cannot close a line');
+  const closedTabs = () => p.log.filter(row => row[0] === 'closeSubInterface').length, openedTabs = () => p.log.filter(row => row[0] === 'sendTabInterface').length;
+  assert.equal(closedTabs(), 9, 'the advert closes the side tabs, as captured'); assert.equal(openedTabs(), 0);
   h.tick(3); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]); h.tick(2);
   assert.equal(p.getLocation().getY(), 3105, 'and stops there'); assert.equal(p.blocked, true, 'held throughout');
   h.continueUntil(p, () => p.text.startsWith('Indeed, observe')); assert.equal(p.animations.includes(829), false); p.manager.advance();
@@ -651,7 +655,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54689));
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
-  assert.deepEqual(['interface:close', 'player:world-input'].map(guarded), [false, false], 'the fight is played with clicks');
+  assert.equal(guarded('player:world-input'), false, 'the fight is played with clicks'); assert.ok(openedTabs() >= 9, 'and with the side tabs back');
   h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
   h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);

@@ -89,7 +89,7 @@ function passTrap(event, random = Math.random) {
   }
   Common.later(DISARM.resultAt, () => {
     if (!still()) return;
-    if (!Common.roll(Common.chanceOf("speartrap", Common.thievingLevel(player), run.room), random)) {
+    if (!Common.thievingRoll(player, Common.chanceOf("speartrap", Common.thievingLevel(player), run.room), random)) {
       Common.spam(player, Common.MESSAGES.trapFail);
       Common.hit(player, Common.rollHit(random));
       return;
@@ -173,7 +173,7 @@ function pickLock(event, random = Math.random) {
   Common.sound(player, Common.ids().sound.door);
   Common.spam(player, lockpick ? Common.MESSAGES.lockpick : Common.MESSAGES.noLockpick);
   const chance = Common.chanceOf(lockpick ? "doorLockpick" : "door", Common.thievingLevel(player), run.room);
-  if (!Common.roll(chance, random)) {
+  if (!Common.thievingRoll(player, chance, random)) {
     Common.spam(player, Common.MESSAGES.doorFail);
     return true;
   }

@@ -305,6 +305,67 @@ test("when every fragment of a kind is mastered, Break keeps the item", () => {
   assert.match(player.sent.messages.at(-1), /mastered every fragment/);
 });
 
+test("a skill's item opens into that skill's fragments, and goes once they are all mastered", () => {
+  const player = warrior("skilled");
+  Math.random = () => 0;
+  gain(player, "FISHING", 50);
+  const item = player.getInventory().getItems()[slotOf(player, ITEMS.harvesting)];
+  assert.equal(item.getMetaValue(Drops.SKILL_META), 10);
+  assert.deepEqual(Drops.pool(player, ITEMS.harvesting, 0, 10).sort((a, b) => a - b), [21, 22]);
+  assert.deepEqual(Drops.pool(player, ITEMS.production, 0, 6).sort((a, b) => a - b), [35, 36], "Magic's are the cache's production two");
+  for (const id of [21, 22]) setXp(player, id, 8000);
+  breakItem(player, ITEMS.harvesting);
+  assert.equal(player.getInventory().contains(ITEMS.harvesting), false);
+  assert.match(player.sent.messages.at(-1), /All Fishing Fragments have reached their maximum level/);
+  gain(player, "FISHING", 50);
+  assert.equal(player.getInventory().contains(ITEMS.harvesting), false, "no more of them");
+});
+
+test("every fragment of the three skill categories belongs to a skill that rolls for it", () => {
+  const data = require("../plugins/modes/data/league-shattered.json").fragmentDrops;
+  for (const category of ["harvesting", "production", "skilling"]) {
+    const player = warrior(`all-${category}`);
+    const reached = Object.entries(data.skills).filter(([, each]) => each === category)
+      .flatMap(([skill]) => Drops.pool(player, ITEMS[category], 0, Number(skill)));
+    for (const id of Drops.pool(player, ITEMS[category], 0)) assert.ok(reached.includes(id), `${category} ${id}`);
+  }
+});
+
+test("a fragment not yet owned is likelier than an owned one", () => {
+  const player = warrior("chooser");
+  setXp(player, 21, 1);
+  Math.random = () => 0.3; // weights 1 (owned) and 3: past the owned one's quarter
+  assert.equal(Drops.weighted(player, [21, 22]), 22);
+  Math.random = () => 0.2;
+  assert.equal(Drops.weighted(player, [21, 22]), 21);
+});
+
+test("misc fragments come from clue caskets and minigame payouts", () => {
+  const player = warrior("clued");
+  Math.random = () => 0;
+  emit("minigame:points", { player, minigame: "motherlode-mine", points: 5 });
+  assert.equal(player.getInventory().contains(ITEMS.misc), false);
+  emit("minigame:points", { player, minigame: "pest-control", points: 3 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 1);
+  emit("treasure-trails:casket-opened", { player, tier: "easy" });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 2);
+  emit("fishing-trawler:rewarded", { player });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 3);
+  Math.random = () => 0.05; // a whole game's 10% passes it; one Tithe point of 35 does not
+  emit("minigame:points", { player, minigame: "tithe-farm", points: 1 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 3);
+  emit("minigame:points", { player, minigame: "tithe-farm", points: 35 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 4);
+  emit("guardians-of-the-rift:rift-closed", { player, elemental: 200, catalytic: 200 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 5);
+  emit("minigame:points", { player, minigame: "guardians-of-the-rift", points: 200 });
+  emit("minigame:points", { player, minigame: "volcanic-mine", points: 1 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 5, "the rift rolls once, and one mine point is not a game");
+  for (const id of Drops.pool(player, ITEMS.misc, 0)) setXp(player, id, 8000);
+  emit("treasure-trails:casket-opened", { player, tier: "easy" });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 5, "none once every misc fragment is finished");
+});
+
 test("each item opens into its own fragments and tiers, from the cache (params 1462 / 1454)", () => {
   const player = warrior("pools");
   const production = Drops.pool(player, ITEMS.production, 0);

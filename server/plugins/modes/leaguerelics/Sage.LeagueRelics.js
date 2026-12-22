@@ -5,7 +5,7 @@
  * Dramen staff and the crystal of memories: the data's `items`). A world running either spawns it; the cache's NPC (14144) has only
  * Talk-to (the Sage was removed in January 2025), so Collect-items is the first choice of Talk-to here,
  * the other being the Sage's own transcript. What is owed is Collect's `owed`: each item the character's
- * relics hand out that it owns none of, carried, worn or banked, as many as the inventory takes.
+ * relics hand out that it owns none of, carried, worn or banked, and Raging Echoes' Dramen staff every time, as many as the inventory takes.
  * The transcript's own openings (League Info, Tasks, Areas and Relics interfaces), its collect box and Reloaded's
  * "Can you help me smash vials?" (Wiki "Transcript:The Sage (Trailblazer Reloaded League)") work too.
  */
@@ -55,7 +55,7 @@ function say(player, text) {
 
 /** Hands over what is owed and fits, once each (a second ask finds the items owned). */
 function handOver(player) {
-  const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue } = Common.core;
+  const { DialogueChainBuilder, StatementDialogue } = Common.core;
   const type = Common.leagueOf(player);
   const messages = config(type).messages;
   const items = Collect.owed(player, type);
@@ -72,7 +72,7 @@ function handOver(player) {
     manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, messages.full)));
     return;
   }
-  manager.startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, given[0], given.length === 1 ? (messages.receivedOne ?? messages.received) : messages.received)));
+  manager.startDialogues(new DialogueChainBuilder().add(Collect.receivedBox(given, given.length === 1 ? (messages.receivedOne ?? messages.received) : messages.received)));
   if (given.length < items.length) player.sendMessage(messages.full);
 }
 

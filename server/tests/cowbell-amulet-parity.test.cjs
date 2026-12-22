@@ -110,6 +110,7 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
       emitCustomEvent: (name, request) => {
         // The league's "Steal a Cow bell in Rellekka" hears a success, and only a success.
         if (name === 'dairy-cow:cowbell-stolen') { stolen.push(request); return; }
+        if (name === 'thieving:roll') return;
         assert.equal(name, 'quest:is-started');
         assert.equal(request.key, 'cold_war');
         request.started = started;

@@ -8,8 +8,23 @@
  * Diary. The landings are the ones the cart path-finds to: 2834,2951 from Brimhaven and
  * 2776,3214 from Shilo.
  *
+ * A Pay-fare ride on live: the fare line and the fade out, the landing two ticks later, then the
+ * "tired" line and the fade in, and the overlay closed two ticks after that. Both lines are spam.
+ * The fade in has no fixed delay on live: it waits for the client's map to load, mostly for two ticks
+ * after the landing. This server isn't told when the map has loaded (the gateway drops
+ * MAP_BUILD_COMPLETE), so ours is always those two, and a slow client sees the fade lift early.
+ * The 14 paid rides recorded on normal worlds, by landing tick and the ticks to the fade in:
+ *   +2: f673928b t2565, 02057ab8 t9253, face14df t3338, 189a3dd8 t3534, e7f12737 t353,
+ *       759e19c9 t1758, fc1f7ab9 t340, 7f3bb30e t6185
+ *   +3: 189a3dd8 t3981 and t4304, e3c9417b t337 and t1952
+ *   +5: e20d3f86 t981, rsprox 242/930036 t5876
+ * The one recorded free ride (243/950004 t948) and the rides in Leagues took one tick. All 14 are
+ * Hajedy's; Vigroy's ride is taken to be the same.
+ *
  * OSRS Wiki: Shilo Village cart system, Travel cart, Hajedy.
  */
+const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+
 // NpcIdentifiers.HAJEDY (5356) and .VIGROY (5357).
 const DRIVERS = new Map([
   [5356, { name: "Hajedy", destination: "Shilo Village", to: [2834, 2951, 0],
@@ -28,6 +43,12 @@ const BASE_FARE = 200;
 const MIN_FARE = 10;
 const MAX_FARE = 200;
 const FARE_PERCENT = 0.05;
+/**
+ * Pay-fare: from the fade out to the landing, to the fade in, and to the overlay's close. The middle
+ * one is live's usual wait: live waits for the client's map to load (see the header).
+ */
+const RIDE_STEP_TICKS = 2;
+const TIRED_LINE = "You feel tired from the journey, but at least you didn't have to walk all that distance.";
 
 let core;
 let api;
@@ -99,11 +120,8 @@ function fillLine(event) {
   event.text = event.text.replace("[amount]", String(quotedFare(player, driver).amount));
 }
 
-/**
- * The cart ride itself: free after the elite diary, else the quoted fare (the dialogue) or the
- * flat 200 (Pay-fare). A refused fare never moves the player.
- */
-function ride(player, driver, amount, announce = false) {
+/** Takes the fare. False, with nothing taken, for a player who can't use the carts or can't pay. */
+function takeFare(player, amount) {
   if (!questDone(player, "shilo_village")) {
     player.sendMessage("You must complete Shilo Village before using the cart service.");
     return false;
@@ -114,14 +132,67 @@ function ride(player, driver, amount, announce = false) {
     inventory.deleteNumber(core.ItemIdentifiers.COINS, amount);
     inventory.refreshItems?.();
   }
-  if (announce) player.sendMessage("You feel tired from the journey, but at least you didn't have to walk all that distance.");
-  player.moveTo(new core.Location(...driver.to));
-  api.emitCustomEvent("shilo-cart:arrived", { player, from: driver.name, to: driver.destination });
   return true;
 }
 
+function arrived(player, driver) {
+  api.emitCustomEvent("shilo-cart:arrived", { player, from: driver.name, to: driver.destination });
+}
+
+/** The dialogue's ride: free after the elite diary, else the quoted fare. A refused fare never moves the player. */
+function ride(player, driver, amount) {
+  if (!takeFare(player, amount)) return false;
+  player.moveTo(new core.Location(...driver.to));
+  arrived(player, driver);
+  return true;
+}
+
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
+}
+
+/** Closes the fade once the screen is back, unless another ride (which closes its own) has begun. */
+function closeFadeLater(player) {
+  const task = new core.Task(RIDE_STEP_TICKS, false);
+  task.execute = () => {
+    task.stop();
+    if (player.isRegistered() && !ObstacleRunner.isBusy(player)) ObstacleRunner.closeFade(player);
+  };
+  core.TaskManager.submit(task);
+}
+
+/** Pay-fare: the flat 200, or free after the elite diary, and the ride behind a fade. */
 function payFare(player, driver) {
-  return ride(player, driver, eliteFree(player) ? 0 : BASE_FARE, true);
+  if (ObstacleRunner.isBusy(player)) return false;
+  const amount = eliteFree(player) ? 0 : BASE_FARE;
+  if (!takeFare(player, amount)) return false;
+  if (amount > 0) spam(player, `You pay ${amount} coins to ${driver.name}.`);
+  let landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true;
+    arrived(player, driver);
+  };
+  ObstacleRunner.sendFade(player, true);
+  ObstacleRunner.run({ player }, [
+    { wait: RIDE_STEP_TICKS },
+    { tele: driver.to },
+    { run: land },
+    { wait: RIDE_STEP_TICKS },
+    { run: () => spam(player, TIRED_LINE) },
+    { run: () => ObstacleRunner.sendFade(player, false) },
+  ], {
+    busyVarbit: true,
+    onFinish: (completed) => {
+      if (!completed) {
+        ObstacleRunner.closeFade(player);
+        return;
+      }
+      land(); // a logout on the way skips the steps and lands the player
+      closeFadeLater(player);
+    },
+  });
+  return true;
 }
 
 /** Both drivers' transcripts ride from their "The player is transported to ..." action step. */
@@ -163,6 +234,7 @@ module.exports = {
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
+    ObstacleRunner.init(api);
     api.onNpcDialogueVariant(selectVariant);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:line", fillLine);

@@ -968,3 +968,39 @@ test("from the sixth slot the Slayer task is the player's choice (Wiki, Tiers)",
   assert.ok(offer().choices > 100, "every task");
   assert.equal(offer().amount, "master");
 });
+
+test("a locked Wintertodt, Tempoross, Gauntlet or Zulrah refuses the way in", (t) => {
+  // Past the priestess's own quest gate, which comes first.
+  const Access = require("../plugins/bosses/zulrah/Access.Zulrah");
+  const gate = Access.refuseBoarding;
+  Access.refuseBoarding = () => false;
+  t.after(() => { Access.refuseBoarding = gate; });
+  const actions = {};
+  const api = new Proxy({
+    core,
+    emitCustomEvent: emit,
+    // Each plugin's first Enter / Board is its way in (the Gauntlet's portal has its own Enter later).
+    onObjectInteraction: (name, handlers) => {
+      for (const [option, handler] of Object.entries(handlers ?? {})) actions.found[option] ??= handler;
+    },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const enter = (module, option, event) => {
+    actions.found = {};
+    const attach = require(module);
+    (attach.attachLobby ?? attach)(api);
+    const player = settled(`locked-${option}-${module.length}`);
+    for (const skill of [core.Skill.FIREMAKING, core.Skill.FISHING]) {
+      player.getSkillManager().setMaxLevel(skill, 50);
+      player.getSkillManager().setCurrentLevels(skill, 50);
+    }
+    player.sent.messages.length = 0;
+    actions.found[option]({ player, ...event });
+    return player.sent.messages;
+  };
+  require("../plugins/minigames/tempoross/Shared.Tempoross").bind(api); // The plugin's index binds it.
+  const refusal = (name) => [`You need to unlock ${name} with Sage's Renown before you can fight it.`];
+  assert.deepEqual(enter("../plugins/minigames/wintertodt/Doors.Wintertodt", "Enter", {}), refusal("Wintertodt"));
+  assert.deepEqual(enter("../plugins/minigames/tempoross/Lobby.Tempoross", "Solo-start", { objectId: 41305 }), refusal("Tempoross"));
+  assert.deepEqual(enter("../plugins/minigames/gauntlet/Lobby.Gauntlet", "Enter", {}), refusal("The Gauntlet"));
+  assert.deepEqual(enter("../plugins/bosses/zulrah/Shrine.Zulrah", "Board", {}), refusal("Zulrah"));
+});

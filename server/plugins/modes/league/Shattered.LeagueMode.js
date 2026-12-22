@@ -315,6 +315,13 @@ function respawnTile(query) {
   if (respawnsAtHome(query.player)) query.tile = homeTile();
 }
 
+/** `deaths-office:exit`: the portal to the default spawn (the first death's) leads home too. */
+function officeExit(query) {
+  const spawn = Common.core.GameConstants.DEFAULT_LOCATION;
+  const at = query.destination;
+  if (at.getX() === spawn.getX() && at.getY() === spawn.getY() && respawnsAtHome(query.player)) query.destination = homeTile();
+}
+
 function homeDestination(request) {
   if (isShattered(request.player)) request.destination = homeTile();
 }
@@ -324,6 +331,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("magic:home-teleport-destination", homeDestination);
   api.onCustomEvent("player:respawn", respawn);
   api.onCustomEvent("league:respawn-tile", respawnTile);
+  api.onCustomEvent("deaths-office:exit", officeExit);
   const ids = buttons();
   api.persistAttribute(RENOWN_ATTRIBUTE, 0);
   api.persistAttribute(CLASS_ATTRIBUTE, 0);

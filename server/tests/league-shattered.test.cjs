@@ -801,6 +801,19 @@ test("a new character gets Tutorial Island's items, in the pack and bank", () =>
   assert.equal(player.getBank(0).getAmount(I.COINS), 25);
 });
 
+test("Catherby: Death's portal and an instance death's grave follow the same landing", () => {
+  const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const player = character("shatteredportal");
+  const spawn = GameConstants.DEFAULT_LOCATION;
+  assert.equal(emit("deaths-office:exit", { player, destination: spawn.clone() }).destination.getX(), 2772);
+  const lumbridgeChurch = spawn.clone().add(20, -20);
+  assert.equal(emit("deaths-office:exit", { player, destination: lumbridgeChurch }).destination.getX(), lumbridgeChurch.getX());
+  player.getPrivateArea = () => ({});
+  require("../plugins/world/gravestones/Common.Gravestones").bind({ emitCustomEvent: emit, core });
+  assert.equal(Grave.graveSpot(player, spawn).tile.x, 2772);
+});
+
 test("Catherby: a death with no chosen respawn point lands beside the Sage", () => {
   const player = character("fallen");
   player.setLocation(new core.Location(3000, 3000, 0));

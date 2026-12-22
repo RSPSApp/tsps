@@ -438,7 +438,7 @@
     "4688": {"name": "Angry unicorn", "anims": {"attack": 6376, "block": 6375, "death": 6377}, "sounds": {"death": 877, "hit": 878}},
     "4689": {"name": "Angry giant rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 704, "hit": 705}},
     "4690": {"name": "Angry giant rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 704, "hit": 705}},
-    "4809": {"name": "Hell-Rat", "anims": {"attack": 2705, "block": 2706, "death": 2707}, "sounds": {"death": 512}},
+    "4809": {"name": "Hell-Rat", "respawn": 5, "anims": {"attack": 2705, "block": 2706, "death": 2707}, "sounds": {"death": 512}},
     "5007": {"name": "Imp", "anims": {"attack": 169, "block": 170, "death": 172}, "sounds": {"death": 535}},
     "5023": {"name": "Combat stone", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
     "5192": {"name": "Goblin", "anims": {"attack": 6184, "block": 6183, "death": 6182}, "sounds": {"death": 512}},

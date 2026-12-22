@@ -27,6 +27,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Phosani's Nightmare | counts, both speed tasks, Perfect Phosani's Nightmare, Crush Hour, Dreamland Express, I Would Simply React, Can't Wake Up (five kills in one dream) |
 | Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
+| Yama | count, the three speed tasks (the last four kills' average, saved), Back so soon?, Shadow dancer, Fire fighter, Contract Choreographer, No toppings, no drinks, thanks and Contractually Unbound. See [yama.md](yama.md#combat-achievements) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |
 | Moons of Peril | chest counts, Lunar Triplet, the two speed tasks, Back to Our Roots, Perilous Dancer, Fortified, Betrayal, High Hitter, The Clone Zone, Fat of the Land. See [moons-of-peril.md](moons-of-peril.md#combat-achievements) |
 | Skotizo | counts, Demonic Weakening, Demonbane Weaponry, Up for the Challenge, Demon Evasion, Precise Positioning |

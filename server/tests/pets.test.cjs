@@ -826,9 +826,12 @@ test("chasing vermin catches a rat and a hell-rat makes a hell-kitten", () => {
   advance(1);
   assert.deepEqual(rat.chats, ["Eek!"]);
   assert.equal(kitten.leap.endCycles, 15, "15 cycles a tile");
+  advance(1);
   assert.equal(npcApi.removeQueue.includes(rat), false, "the rat is there until the catch");
-  advance(5);
-  assert.ok(npcApi.removeQueue.includes(rat));
+  advance(1);
+  assert.ok(npcApi.removeQueue.includes(rat), "gone two ticks after the leap (RFD-EvilDave tick 1232)");
+  assert.deepEqual(player.chats, ["Go on puss...kill that rat!"], "the praise comes three ticks later");
+  advance(3);
   assert.equal(player.chats.at(-1), "Hey well done puss, you got it!");
   assert.equal(kitten.chats.at(-1), "MeeeoooooW!");
   assert.deepEqual(player.sounds.slice(-3), [333, 713, 339]);
@@ -836,6 +839,7 @@ test("chasing vermin catches a rat and a hell-rat makes a hell-kitten", () => {
   const hellRat = createVermin("Hell-Rat");
   npcApi.npcs.length = 0;
   npcApi.npcs.push(hellRat);
+  advance(1); // the cat is back
   assert.equal(Pets.__internals.chaseVermin(player, kitten, Pets.__internals.PET_BY_ID.get(5591)), true);
   advance(7);
   assert.equal(player.getAttribute("pets:current").getId(), 5597);

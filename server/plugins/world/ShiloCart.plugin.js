@@ -21,6 +21,16 @@
  * The one recorded free ride (243/950004 t948) and the rides in Leagues took one tick. All 14 are
  * Hajedy's; Vigroy's ride is taken to be the same.
  *
+ * Pay-fare without the 200 coins: the driver says so, with chathead 610, and nothing else happens. Recorded once,
+ * on Hajedy (rsprox 227/910392 t11058); Vigroy's line and a click on a cart are taken to be the same.
+ *
+ * A ride agreed in the talk (Talk-to a driver, or Board) shows its lines in message boxes instead, with no
+ * fare line. The one recorded is Vigroy's, rsprox 242/930036, from the Continue after "Yes please":
+ *   t5695: the fare, the fade out and the "You hop into the cart" box without its Continue;
+ *   t5698: the landing, the fade in and the same box with the "tired" sentence and its Continue;
+ *   t5705: the box closed (continued on t5704), and with it the overlay and `busy`.
+ * Hajedy's, and a free one after the elite diary, are taken to be the same.
+ *
  * OSRS Wiki: Shilo Village cart system, Travel cart, Hajedy.
  */
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
@@ -48,12 +58,21 @@ const FARE_PERCENT = 0.05;
  * one is live's usual wait: live waits for the client's map to load (see the header).
  */
 const RIDE_STEP_TICKS = 2;
+/** The talk's ride: from the fade out to the landing, which brings the fade in with it. */
+const TALK_RIDE_TICKS = 3;
+const BUSY_VARBIT = 12393;
+/** The driver's face turning away a player without the fare (recorded, see the header). */
+const SAD_CHATHEAD = 610;
+/** The transcripts' box as the ride begins; the action and the second box after it are the ride's own. */
+const HOP_LINE = "You hop into the cart and the driver urges the horses on.";
 const TIRED_LINE = "You feel tired from the journey, but at least you didn't have to walk all that distance.";
 
 let core;
 let api;
 /** Each conversation's quoted fare, so the line, the guards and the payment agree. */
 const fares = new WeakMap();
+/** Players off a talked ride with its last box still up: closing it ends the scene. */
+const arrivalBoxes = new WeakSet();
 
 const inventoryOf = (player) => player.getInventory();
 const coinsOf = (player) => inventoryOf(player).getAmount(core.ItemIdentifiers.COINS);
@@ -139,14 +158,6 @@ function arrived(player, driver) {
   api.emitCustomEvent("shilo-cart:arrived", { player, from: driver.name, to: driver.destination });
 }
 
-/** The dialogue's ride: free after the elite diary, else the quoted fare. A refused fare never moves the player. */
-function ride(player, driver, amount) {
-  if (!takeFare(player, amount)) return false;
-  player.moveTo(new core.Location(...driver.to));
-  arrived(player, driver);
-  return true;
-}
-
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
 }
@@ -165,6 +176,12 @@ function closeFadeLater(player) {
 function payFare(player, driver) {
   if (ObstacleRunner.isBusy(player)) return false;
   const amount = eliteFree(player) ? 0 : BASE_FARE;
+  if (questDone(player, "shilo_village") && coinsOf(player) < amount) {
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(
+      0, driver.id, `You need ${amount} coins to travel to ${driver.destination}.`, driver.name, SAD_CHATHEAD,
+    )));
+    return false;
+  }
   if (!takeFare(player, amount)) return false;
   if (amount > 0) spam(player, `You pay ${amount} coins to ${driver.name}.`);
   let landed = false;
@@ -195,14 +212,73 @@ function payFare(player, driver) {
   return true;
 }
 
-/** Both drivers' transcripts ride from their "The player is transported to ..." action step. */
+/** The ride's box without its Continue, held by an entry that a stray Continue can't advance. */
+function holdBox(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ActionDialogue(0, { execute: () => core.StatementDialogue.send(player, text, false) }, true),
+  ));
+}
+
+/** The talk's scene is over: the overlay and `busy` go. */
+function endTalkScene(player) {
+  ObstacleRunner.closeFade(player);
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+}
+
+/**
+ * The talk's ride: free after the elite diary, else the quoted fare. A refused fare never moves the
+ * player. It takes the conversation over, so the transcript's own steps after the box don't play.
+ */
+function talkRide(player, driver, amount) {
+  if (ObstacleRunner.isBusy(player) || !takeFare(player, amount)) return false;
+  const boarding = `${HOP_LINE}<br>You take a taxing journey through the jungle to ${driver.destination}.`;
+  let landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true;
+    arrived(player, driver);
+  };
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  ObstacleRunner.sendFade(player, true);
+  holdBox(player, boarding);
+  const held = player.getDialogueManager().getCurrent();
+  ObstacleRunner.run({ player }, [
+    { wait: TALK_RIDE_TICKS },
+    { tele: driver.to },
+    { run: land },
+  ], {
+    onFinish: (completed) => {
+      if (!completed) {
+        // Died, or moved by something else: only the ride's own box goes with it.
+        if (player.getDialogueManager().getCurrent() === held) player.getPacketSender().sendInterfaceRemoval();
+        endTalkScene(player);
+        return;
+      }
+      land(); // a logout on the way skips the steps and lands the player
+      if (player.isLoggingOut()) return;
+      ObstacleRunner.sendFade(player, false);
+      player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+        new core.StatementDialogue(0, `${boarding}<br>${TIRED_LINE}`),
+      ));
+      arrivalBoxes.add(player);
+    },
+  });
+  return true;
+}
+
+/** The arrival box closed, by its Continue or by walking away. A new ride's fade is its own. */
+function chatboxClosed({ player }) {
+  if (!arrivalBoxes.delete(player) || ObstacleRunner.isBusy(player)) return;
+  endTalkScene(player);
+}
+
+/** Both drivers' transcripts ride from their "You hop into the cart" box. */
 function dialogueAction(event) {
   const { player, definition, text } = event;
   const driver = driverOfNpc(definition);
-  if (!driver) return;
-  if (text === `The player is transported to ${driver.destination}`) {
-    ride(player, driver, quotedFare(player, driver).amount);
-  }
+  if (!driver || event.kind !== "message" || !text?.startsWith(HOP_LINE)) return;
+  event.handled = true;
+  if (!talkRide(player, driver, quotedFare(player, driver).amount)) event.end = true;
 }
 
 function boardCart(event) {
@@ -230,7 +306,7 @@ module.exports = {
   name: "ShiloCart",
   description: "Shilo Village carts: board with Hajedy or Vigroy, or Pay-fare, between Brimhaven and Shilo Village, free after the elite Karamja Diary.",
   members: true,
-  _test: { DRIVERS, CARTS, fareFor, selectVariant, answerCondition, fillLine, ride, payFare, boardCart, payFareCart, payFareNpc, dialogueAction },
+  _test: { DRIVERS, CARTS, fareFor, selectVariant, answerCondition, fillLine, talkRide, payFare, boardCart, payFareCart, payFareNpc, dialogueAction },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
@@ -239,6 +315,7 @@ module.exports = {
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:line", fillLine);
     api.onCustomEvent("npc-dialogue:action", dialogueAction);
+    api.onCustomEvent("interface:closed", chatboxClosed);
     api.onObjectInteraction("Travel cart", { Board: boardCart, "Pay-fare": payFareCart });
     for (const name of ["Hajedy", "Vigroy"]) api.onNpcInteraction(name, { "Pay-fare": payFareNpc });
   },

@@ -3751,6 +3751,28 @@ test("a boat's facility hotspots, what they allow and their deck locs come from 
   assert.equal(facing("skiff", 2, 8507), 3);
   assert.equal(facing("skiff", 3, 8506), 1);
   assert.equal(facing("skiff", 3, 8498), 1, "a chum station");
+  // Fathom stones and pearls face out although they work on the deck (rsprox: every placement, 34 on
+  // sloops, at the side's own rotation). They can only be used from the side that is then the deck's.
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+  const REACHED_FROM_INBOARD = { 1: 1, 3: -1 };
+  for (const name of ["Fathom stone", "Fathom pearl"]) {
+    for (const type of ["skiff", "sloop"]) {
+      const taking = facilities.hotspotsOf(type).filter(({ allowed }) => allowed.includes(facilities.facilityNamed(name)));
+      assert.ok(taking.length > 0);
+      for (const { id, side } of taking) {
+        const boat = { type, facilities: [] };
+        facilities.setFacility(boat, id, facilities.facilityNamed(name));
+        const loc = facilities.hotspotLocs(boat).find(({ hotspot }) => hotspot === id);
+        assert.equal(loc.rotation, side, `${name} on ${type} hotspot ${id}`);
+        const { clipMask } = CacheDefinitions.getObject(loc.id);
+        const reached = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => PathFinder.reachedObject(
+          { getLocation: () => new Location(3222 + dx, 3218 + dy, 0), getSize: () => 1, getPrivateArea: () => null },
+          3222, 3218, 1, 1, loc.rotation, 10, clipMask));
+        assert.deepEqual(reached, [[REACHED_FROM_INBOARD[side], 0]], `${name} on ${type} hotspot ${id}`);
+      }
+    }
+  }
 
   assert.equal(facilities.facilityNamed("Mithril salvaging hook"), 8437);
   assert.deepEqual(facilities.facilityRequirements(8512), {

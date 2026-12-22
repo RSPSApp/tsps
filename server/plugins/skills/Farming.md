@@ -200,6 +200,24 @@ Regression checks drive the object interaction with real inventories and
 cache definitions, including every threshold, boost/drain, repeat clicks,
 missing spades, full inventory and dead/fruit-tree exclusions.
 
+### Tithe Farm plots
+
+The farm has 41 plots: the 40 in `farming-data.json` and one in the south alcove at 1820,3482.
+
+A plant, water or harvest swing plays on the click's tick; the plot, the seed or fruit and the XP change on the
+next. A can loses its dose on the swing. Each stage lasts 100 ticks from planting, a plant still dry at the end of
+one dies, and a dead plant leaves an empty plot 100 ticks later. Grown plants stay.
+
+A deposit lands a tick after its swing too. Reaching the 75th fruit says "You receive a bonus for harvesting fruit
+from at least 75 seeds."; the 100th opens the box about the farmer emptying the sack. The overlay shows the counts,
+so a smaller deposit says nothing. Live also shows the full sack after any deposit, once for 19 ticks; ours does not.
+
+Source: [rsprox.com af6afa0d](https://rsprox.com/recordings/af6afa0d78294779aa9b7d8bdf23f8a5/?from=321&to=333#t322)
+(revision 243, normal world, Golovanova only): planting 322/323, watering 325/326, harvest 1425/1426, a death at
+1289 and its plot empty at 1389, the alcove plot at 1143, a deposit of 105 fruit at 4691/4692 (100 taken, 9,060 XP,
+35 points), one of 20 fruit at 5359/5360 (120 XP, 6 points, no line). Bologano and Logavano follow the same timing
+by inference, and so does a fertilised plant's 100 ticks as a dead one: no recording shows either.
+
 ### Native Tithe status overlay
 
 The revision241 cache resolves `hosidius_strip_farming` to group241 and

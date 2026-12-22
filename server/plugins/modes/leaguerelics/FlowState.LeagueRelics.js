@@ -7,11 +7,12 @@
  * offerings on an altar, Fletching's batches, Smithing at a furnace or an anvil and cannonballs,
  * Crafting's make-many loops and pottery, Farming's rake swings and harvest picks, the alchemy,
  * Superheat Item, jewellery enchanting and transmutation casts, and the minigames' loops the Wiki
- * names: Wintertodt's root chopping and fletching and brazier lighting, Tempoross's harpooning. A
+ * names: Wintertodt's root chopping and fletching and brazier lighting, Tempoross's harpooning,
+ * stealing valuables' searches. A
  * pace already under 2 (a recipe's own) stays as it is. The Wiki's "stacks with the fletching
  * knife": the knife's tick comes off after the relic's 2 (SkillActions' `saving`), 1 tick a fletch.
- * Not here: diabolic worms, which no Fishing spot here takes as bait; stealing valuables (not on
- * the server); and the mining that asks `mining:roll-interval` without a player (shooting stars,
+ * Diabolic worms stack by themselves (the fishing rod's `haste` takes its tick off the paced roll).
+ * Not here: the mining that asks `mining:roll-interval` without a player (shooting stars,
  * Guardians of the Rift, Volcanic Mine).
  */
 const Common = require("./Common.LeagueRelics");

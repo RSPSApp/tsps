@@ -211,10 +211,12 @@ function unchainedTalent({ player }) {
   else boosted.delete(player);
 }
 
-/** Rune Escape: the Ourania Altar makes no mind, body or elemental runes (Wiki); the rest keep their odds. */
+/** Rune Escape: the Ourania Altar drops mind runes, then body, then elemental by level (Wiki); the rest keep their odds. */
 function runeEscape(request) {
-  const { fragment, runes } = effects().runeEscape;
-  if (!request?.player || Fragments.equippedLevel(request.player, fragment) <= 0) return;
+  const { fragment, runesByLevel } = effects().runeEscape;
+  const level = request?.player ? Fragments.equippedLevel(request.player, fragment) : 0;
+  if (level <= 0) return;
+  const runes = runesByLevel.slice(0, level).flat();
   request.weights = request.weights.map((weight, index) => (runes.includes(request.runes[index]) ? 0 : weight));
 }
 

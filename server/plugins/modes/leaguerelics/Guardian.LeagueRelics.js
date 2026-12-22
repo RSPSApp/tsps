@@ -204,6 +204,8 @@ function summon(player) {
   // A fresh one replaces the last at once, with no leaving (recorded on Change-outfit).
   guardians.delete(player);
   if (previous?.npc?.isRegistered?.()) api.removeNpc(previous.npc);
+  // Summoned inside an instance (the Gauntlet), it is in the owner's instance.
+  player.getPrivateArea()?.add(npc);
   npc.setPet(true);
   // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
   npc.setFlag?.("movement:walk-through-entities");
@@ -279,6 +281,11 @@ function only(fn) {
   };
 }
 
+/** Wiki: the horn may be taken into the Gauntlet. */
+function gauntletKit({ player, carried }) {
+  if (active(player)) Common.keepInGauntlet(player, carried, (item) => core.ItemDefinition.forId(item.id)?.getName?.() === DATA.horn);
+}
+
 function logout({ player }) {
   const guardian = guardians.get(player);
   guardians.delete(player);
@@ -301,6 +308,7 @@ module.exports = function attach(pluginApi) {
   api.onItemAction(DATA.horn, { Summon: only(summon), Dismiss: only(dismissByHand), "Toggle-modes": only(toggleModes), "Change-outfit": only(summon) });
   api.onPlayerDealtDamage(autoSummon);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("gauntlet:starting-kit", gauntletKit);
 };
 
 Object.assign(module.exports, { AREA_ATTRIBUTE, AUTO_ATTRIBUTE, DISMISSED_ATTRIBUTE, guardians, tick, attack, volley, summon, dismiss, autoSummon, toggleModes });

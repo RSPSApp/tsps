@@ -3334,6 +3334,48 @@ test('native Gauntlet kit retains the selected carried flask, activates it witho
   assert.equal(p.getInventory().getAmount(flask), 1);
 });
 
+for (const [label, league, picks, module, option, itemId] of [
+  ['the Minion whistle (Leagues VI)', 6, { 7: 2 }, 'Minion', 'Blow', () => I.MINION_WHISTLE],
+  ['the Guardian horn (Leagues V)', 5, { 7: 2 }, 'Guardian', 'Summon', () => 50001],
+  ["the Sage's axe (Leagues VI Executioner)", 6, { 7: 1 }, 'Executioner', null, () => I.SAGES_AXE],
+]) test(`native Gauntlet kit keeps ${label}${option ? ', and summons inside the instance' : ''}`, async t => {
+  const { PlayerSession } = require('../dist/net/PlayerSession'), { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const core = PluginManager.getCoreApi(), channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel), p = new Player(session), connection = new ClientConnection(channel);
+  session.setPlayer(p); connection.player = p;
+  const name = `kit${module.toLowerCase().slice(0, 8)}`;
+  p.setUsername(name); p.setLongUsername(core.Misc.stringToLongBigInt(name)); p.setProfile('league');
+  p.setAttribute('bot-skip-persistence', true); p.setAttribute('league:relics', picks);
+  p.setAttribute(Lobby.ATTR_SPOKEN_TO_BRYN, true); songQuest.setStage(p, songQuest.completionValue);
+  p.setLocation(new Location(3032, 6127, 1));
+  Shared.bind(nativeApi);
+  nativeApi.onCustomEvent('league:profile', request => { if (request.player === p) request.league = league; });
+  require('../plugins/modes/leaguerelics/Common.LeagueRelics').init(nativeApi);
+  require(`../plugins/modes/leaguerelics/${module}.LeagueRelics`)(nativeApi);
+  // The Guardian horn is a custom item, named by data/definitions/custom-items.json.
+  require('../dist/game/cache/CacheDefinitions').CacheDefinitions.registerCustomItems(require('../data/definitions/custom-items.json'));
+  const item = itemId();
+  p.getInventory().setItem(20, new core.Item(item, 1)); const before = originals(p);
+  assert.equal(core.World.getPlayers().add(p), true);
+  t.after(() => { Run.runOf(p)?.end('logout', { fade: false }); core.World.getPlayers().remove(p); TaskManager.cancelTasks(p); });
+  for (let i = 0; i < 4 && p.isNeedsPlacement(); i++) core.World.process();
+  await connection.dispatch([{ type: 'object_option', id: 36083, x: 3032, y: 6128, clickType: 1 }]); connection.processTurnPackets();
+  for (let i = 0; i < 12 && !Run.runInside(p); i++) core.World.process();
+  const run = Run.runInside(p); assert.ok(run);
+  assert.equal(p.getInventory().getAmount(item), 1);
+  if (option) {
+    const area = p.getPrivateArea(); assert.ok(area);
+    const slot = p.getInventory().getItems().findIndex(entry => entry?.getId() === item);
+    await connection.dispatch([{ type: 'inventory_action', widgetId: 149 << 16, slot, itemId: item, option, optionIndex: 1 }]); connection.processTurnPackets();
+    core.World.process();
+    const followers = [...core.World.getNpcs()].filter(npc => npc?.getOwner?.() === p && npc.isPet());
+    assert.equal(followers.length, 1);
+    assert.equal(followers[0].getPrivateArea(), area);
+  }
+  run.end('exit', { fade: false });
+  assert.deepEqual(originals(p), before);
+});
+
 test('Gauntlet gear command cannot replace original items during entry or recovery waits', async t => {
   const commands = {}, api = bindHooks();
   require('../plugins/minigames/gauntlet/Commands.Gauntlet')({ ...api, registerCommand: (name, fn) => { commands[name] = fn; } });

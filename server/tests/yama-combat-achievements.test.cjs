@@ -22,6 +22,7 @@ const Common = require("../plugins/bosses/yama/Common.Yama");
 const Domain = require("../plugins/bosses/yama/Domain.Yama");
 const Fight = require("../plugins/bosses/yama/Fight.Yama");
 const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
+const Hits = require("../plugins/bosses/yama/Hits.Yama");
 const Progress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
 const Data = require("../plugins/achievements/combatachievements/Data.CombatAchievements");
 const Tutorial = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
@@ -136,7 +137,9 @@ const SPECIALS = { 1: { fire: ["rockfall", 6], shadow: ["spike", 6] }, 2: { fire
 const BIG = 7;
 /** More than any fight here takes: the pilot starts with this many (boosted) hitpoints, so that a slip never kills it. */
 const PLENTY = 1500;
-/** A Ranged level at which a shot at a void flare hits. */
+/** The most a prayed hit of his takes in phase 3 (tests/yama-contracts.test.cjs): `through` has the styles that did. */
+const THROUGH = { magic: 3, ranged: 3, melee: 22 };
+/** A level at which a shot or a spell at a void flare hits. */
 const SURE = 100000;
 const NORTH = [1503, 10085];
 
@@ -148,7 +151,7 @@ class Pilot {
    */
   constructor(client, { slip = null, contract = null, hitpoints = PLENTY, immune = true } = {}) {
     const { player } = client;
-    Object.assign(this, { client, player, slip, slipped: false, rocks: [], glyphFor: null, special: null, plan: "kill", target: null, chips: new Set() });
+    Object.assign(this, { client, player, slip, slipped: false, rocks: [], glyphFor: null, special: null, plan: "kill", target: null, through: new Set() });
     if (!Domain.sessionOf(player)) enter(player);
     this.session = Domain.sessionOf(player);
     assert.equal(player.getPrivateArea(), this.session.area, "in the domain");
@@ -215,7 +218,7 @@ class Pilot {
     const { fight, player } = this;
     /** Whether the slip's hit is due this tick, and at least how much it takes. */
     this.exposed = 0;
-    /** The style of a cast landing this tick, prayed against. */
+    /** The style of his hit landing this tick, prayed against. */
     this.prayed = null;
     if (fight.state === "fighting") this.fightStep();
     else if (fight.state === "judge") this.judgeStep();
@@ -224,7 +227,7 @@ class Pilot {
     player.setNeedsPlacement(false);
     this.lost = before - player.getHitpoints();
     if (this.exposed && this.lost >= this.exposed) this.slipped = true;
-    if (this.prayed && this.lost > 0 && this.lost < BIG) this.chips.add(this.prayed);
+    if (this.prayed && this.lost > 0 && this.lost <= THROUGH[this.prayed]) this.through.add(this.prayed);
   }
 
   /** Steps until `when` holds. */
@@ -565,15 +568,15 @@ test("his swing: unprayed it only loses Contract Choreographer, prayed (22 of it
     const client = login(t);
     const pilot = new Pilot(client);
     pilot.reach(3);
-    Object.assign(pilot, { slip, close: true });
-    let hurt = 0;
-    pilot.until(() => {
-      hurt += pilot.lost ?? 0;
-      return slip ? pilot.slipped : hurt > 0;
-    });
-    pilot.close = false;
-    // The flare each swing calls goes before it explodes.
-    pilot.kill();
+    if (slip) {
+      Object.assign(pilot, { slip, close: true });
+      pilot.until(() => pilot.slipped);
+      pilot.kill();
+    } else {
+      // Many a prayed swing takes nothing. Each calls a flare, which goes before it explodes.
+      do pilot.fellFlare(); while (!pilot.through.has("melee"));
+      pilot.kill({ flare: false });
+    }
     assert.deepEqual(done(client.player), without(...lost), String(slip));
   }
 });
@@ -582,7 +585,7 @@ test("what a protection prayer lets through of his casts in phase 3 is no hit of
   const client = login(t);
   const pilot = new Pilot(client);
   pilot.reach(3);
-  pilot.until(() => pilot.chips.has("magic") && pilot.chips.has("ranged"));
+  pilot.until(() => pilot.through.has("magic") && pilot.through.has("ranged"));
   pilot.kill();
   // Long enough for a flare to go off, which Contract Choreographer doesn't allow.
   assert.deepEqual(done(client.player).filter((task) => task !== PERFECT), without(PERFECT));
@@ -607,6 +610,9 @@ function withFlare(t) {
   const [flare] = pilot.fight.flares;
   pilot.target = flare.npc;
   pilot.until(() => !flare.npc.isUntargetable());
+  // No miss, so that it falls before it explodes.
+  pilot.set("RANGED", SURE);
+  pilot.set("MAGIC", SURE);
   return { client, pilot, flare: flare.npc };
 }
 const dead = (npc) => () => npc.getHitpoints() <= 0;
@@ -623,8 +629,8 @@ test("a void flare killed by anything but a special attack loses Fire fighter an
 test("a void flare hurt by a plain shot and killed by a special attack loses nothing", (t) => {
   const { client, pilot, flare } = withFlare(t);
   pilot.wield("MAGIC_SHORTBOW");
-  const full = flare.getHitpoints();
-  pilot.until(() => { pilot.shoot(flare); return flare.getHitpoints() < full; });
+  flare.setHitpoints(SURE);
+  pilot.until(() => { pilot.shoot(flare); return flare.getHitpoints() < SURE; });
   assert.ok(flare.getHitpoints() > 0);
   flare.setHitpoints(1);
   pilot.armSpecial();
@@ -769,6 +775,10 @@ test("a second spell in a row on the Judge is the wrong style", (t) => {
 for (const plan of ["surge", "fireball"]) {
   test(`the Judge's ${plan}, once an exile: one instance of damage keeps Back so soon?, but it is fire`, (t) => {
     const client = login(t);
+    // A surge can take 0, no damage at all; the next would leave time for the cavern's shake.
+    const { randomInt } = Hits;
+    const { maxHit } = Common.data.judge.surge;
+    t.mock.method(Hits, "randomInt", (least, most) => randomInt(most === maxHit ? 1 : least, most));
     const pilot = new Pilot(client).exile();
     pilot.plan = plan;
     pilot.until(() => pilot.lost > 0);

@@ -106,6 +106,24 @@ test("Last Man Standing: a save in the waiting area or in a game holds the playe
   ownThings(load(t, saved(f.player)).player);
 });
 
+test("Last Man Standing: a save in a game holds no poison or venom from it, and one in the waiting area holds the player's own", async (t) => {
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  const fs = await lmsGame(t);
+  const [{ player }] = fs;
+  player.setPoisonDamage(3);
+  assert.equal(load(t, saved(player)).player.getPoisonDamage(), 3);
+
+  new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual")).start();
+  h.ticks(fs[0], 3);
+  for (const [damage, venom] of [[20, false], [6, true]]) {
+    CombatFactory.poisonEntity(player, damage, venom ? 2 : 1);
+    assert.ok(player.getPoisonDamage() > 0 && player.isVenomed() === venom);
+    const back = load(t, saved(player)).player;
+    assert.deepEqual([back.getPoisonDamage(), back.isVenomed()], [0, false]);
+  }
+  assert.equal(player.isVenomed(), true, "the live player still has it");
+});
+
 test("Last Man Standing: an older save that still holds them put aside gives them back at login", async (t) => {
   const [f] = await lmsGame(t);
   const save = saved(f.player);

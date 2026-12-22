@@ -39,6 +39,12 @@ function snapshot({ player, save }) {
   save.setSpecPercentage(stash.special ?? 100);
   save.setRunEnergy(stash.run ?? 100);
   save.setHasVengeance(false);
+  // Poison and venom from a game end as it's left (Match's clearCombat). In a waiting area they are still the player's own.
+  if (require("./Match.LastManStanding").gameOf(player)) {
+    save.setPoisonDamage(0);
+    save.setVenomed(false);
+    save.lastVenomDamage = undefined;
+  }
   // The player's own timers, not the game's. A save never carries a Tele Block.
   const timers = stash.timers;
   save.setLastVengeanceTimer(timers?.vengeance ?? 0);

@@ -46,6 +46,13 @@ export class PlayerDeathTask extends Task {
         this.message = message;
         const entries = this.player.getCombat().getRecentDamagerEntries();
         (this.player as any).__recentDeathDamagerEntries = entries;
+        // For loot keys (LootKeys.plugin.js), as the killing blow lands: whose attack landed last, and how many ticks
+        // ago each damager's last attack landed.
+        const combat = this.player.getCombat();
+        (this.player as any).__recentDeathFight = {
+            finisher: combat.getLastAttacker?.() ?? null,
+            sinceAttack: new Map(entries.map((entry) => [entry.player, combat.ticksSinceAttackBy?.(entry.player)])),
+        };
         this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
     }
@@ -103,7 +110,8 @@ export class PlayerDeathTask extends Task {
                         ItemOnGroundManager.registerLocation(
                             this.killer ? this.killer : this.player,
                             new Item(ItemIdentifiers.BONES),
-                            deathPosition
+                            deathPosition,
+                            PlayerDeathTask.dropArea({ player: this.player })
                         );
                     }
                     // Moved drops lie in the open world, not in the area the player died in.
@@ -138,6 +146,7 @@ export class PlayerDeathTask extends Task {
                     // post-death cleanup even when no killer is present.
                     PluginManager.emitPlayerDefeated(this.killer ?? null, this.player);
                     (this.player as any).__recentDeathDamagerEntries = null;
+                    (this.player as any).__recentDeathFight = null;
 
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "death");
                     const handledDeath = PluginManager.emitPlayerDeath({
@@ -260,6 +269,7 @@ export class PlayerDeathTask extends Task {
                 item,
                 kept: itemsToKeep.includes(item),
                 location: position,
+                area: PlayerDeathTask.dropArea({ player, area: dropArea }),
                 shouldDropItems: !PlayerDeathTask.keepsEverything(player),
                 dropEligible,
                 suppressDefaultDrop: false,
@@ -335,7 +345,9 @@ export class PlayerDeathTask extends Task {
             // deathpile); the options are generic so the mode plugin owns the policy.
             const options: { despawnDelay?: number } = {};
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
-            const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, floor.area, {
+            // In the area the player died in, not in an instance the killer has gone into since.
+            const area = PlayerDeathTask.dropArea({ player, area: floor.area });
+            const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, area, {
                 despawnDelay: options.despawnDelay,
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
@@ -391,6 +403,25 @@ export class PlayerDeathTask extends Task {
         const query = { player, killer, owner: killer as Player };
         PluginManager.emitCustomEvent("player-death:loot-owner", query);
         return query.owner ?? player;
+    }
+
+    /**
+     * The area a death's drops lie in: the one the victim died in (null: the open world), never one the killer has gone
+     * into since. `area` when the death says so itself: drops it moved lie in the open world. Ask before the respawn.
+     */
+    public static dropArea(death: { player: Player; area?: PrivateArea | null }): PrivateArea | null {
+        return death.area !== undefined ? death.area : death.player.getPrivateArea?.() ?? null;
+    }
+
+    /**
+     * Drops an item of a player's death where they died, for whoever its loot goes to (`lootOwner`). `death` is a death
+     * hook's event, or just { player, killer }: a plugin with death loot of its own (repair coins, ether, fees) drops it here.
+     */
+    public static dropLoot(death: { player: Player; killer?: Player | null; location?: Location; area?: PrivateArea | null },
+        item: Item, options: { goesGlobal?: boolean } = {}): void {
+        const at = death.location ?? death.player.getLocation();
+        ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at,
+            PlayerDeathTask.dropArea(death), options);
     }
 
     /**

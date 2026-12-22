@@ -722,8 +722,7 @@ function shouldKeepQuiver({ player, item }) {
 
 function dropCoins(event, amount) {
   if (!event.location || !PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
-  const { Item, ItemOnGroundManager } = core();
-  ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(event.player, event.killer), new Item(COINS, amount), event.location);
+  PlayerDeathTask.dropLoot(event, new (core().Item)(COINS, amount));
 }
 
 function clearQuiverState(player, item) {
@@ -750,8 +749,7 @@ function maxCapeDeathAmmo(event) {
   const ammo = stored(player);
   if (level <= 0 || !ammo || event.shouldDropItems === false) return;
   if (event.location && (level <= 20 || !locked)) {
-    const { Item, ItemOnGroundManager } = core();
-    ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, event.killer), new Item(ammo.id, ammo.amount), event.location);
+    PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   store(player, null);
 }
@@ -777,8 +775,7 @@ function deathItemDrop(event) {
   }
   // Above 20 a locked quiver is kept, but its ammo is lost rather than dropped (Wiki).
   if (ammo && event.location && (level <= 20 || !locked)) {
-    const { Item, ItemOnGroundManager } = core();
-    ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, event.killer), new Item(ammo.id, ammo.amount), event.location);
+    PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   clearQuiverState(player, item);
 }

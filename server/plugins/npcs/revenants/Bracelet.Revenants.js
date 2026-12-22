@@ -170,9 +170,8 @@ function braceletDeathDrop(event) {
   const ether = emptyForDeathDrop(event.item);
   const drops = [new core.Item(ITEMS.BRACELET_UNCHARGED, 1)];
   if (ether > 0) drops.push(new core.Item(ITEMS.ETHER, ether));
-  // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.lootOwner).
-  const owner = core.PlayerDeathTask.lootOwner(event.player, killer);
-  for (const drop of drops) core.ItemOnGroundManager.registerLocation(owner, drop, event.location);
+  // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.dropLoot).
+  for (const drop of drops) core.PlayerDeathTask.dropLoot({ ...event, killer }, drop);
 }
 
 let pluginApi = null;

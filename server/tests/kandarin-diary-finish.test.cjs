@@ -80,6 +80,16 @@ test("Seers' pub stew takes 20 coins and credits only after the stew is received
   assert.equal(poor.tasks.length, 0);
 });
 
+test("Seers' pub meat pie is a whole one, for 16 coins", (t) => {
+  const f = fixture(t);
+  add(f.player, core.ItemIdentifiers.COINS, 16);
+  for (const [action, stepId] of [["give", "V1d7Na"], ["receive", "Y4aArb"]]) {
+    T.foresterArms({ player: f.player, pages: [{ page: "Bartender (Forester's Arms)" }], action, stepId, handled: false });
+  }
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.MEAT_PIE), 1);
+});
+
 test("bass must be caught and then cooked in Catherby; another diary task resets it", (t) => {
   const f = fixture(t);
   at(f.player, 2840, 3430);

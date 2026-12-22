@@ -461,7 +461,7 @@ module.exports = function registerMountainDaughterQuest(api) {
         ? "fighting-the-kendal-talking-to-hamal-again"
         : "fighting-the-kendal-talking-to-hamal-about-the-kendal-for-the-first-time";
     }
-    if (stage >= STAGE_KENDAL) return "finding-food-talking-to-hamal-before-fighting-the-kendal";
+    if (stage >= STAGE_KENDAL) return "fighting-the-kendal-talking-to-hamal-before-fighting-the-kendal";
     if (stage >= STAGE_HELPING) {
       if (has(player, WHITE_PEARL_SEED_ITEM_ID)) return "finding-food-talking-to-hamal-after-obtaining-the-white-pearl";
       if (relationsOf(player) >= 40) {

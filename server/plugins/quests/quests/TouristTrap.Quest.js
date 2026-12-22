@@ -236,7 +236,7 @@ module.exports = function registerTouristTrapQuest(api) {
   /** Al Shabim gives the Bedabin copy of the gate key. */
   const SHABIM_KEY_MESSAGE_ID = "pdpFAf";
   /** Al Shabim hands over the Tenti pineapple after the prototype dart. */
-  const SHABIM_PINEAPPLE_MESSAGE_ID = "NJ2t2J";
+  const SHABIM_PINEAPPLE_MESSAGE_ID = "jnIM0w";
   /** Al Shabim replaces a lost Bedabin key. */
   const SHABIM_REPLACEMENT_KEY_MESSAGE_ID = "AgNSAO";
   /** Male slave trades his clothes for the desert outfit. */
@@ -251,7 +251,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const PINEAPPLE_HANDOVER_MESSAGE_ID = "A30Q5M";
   const PINEAPPLE_HANDOVER_VARIANT = "the-quest-for-tenti-s-using-the-tenti-pineapple-on-the-guard-in-the-cave";
   /** First line of the deeper-mine guard conversation. */
-  const GUARD_TALKED_MESSAGE_ID = "jZJCvV";
+  const GUARD_TALKED_MESSAGE_ID = "UW10f3";
   const GUARD_PINEAPPLE_REQUEST_MESSAGE_ID = "CxRIlB";
   /** The two skill choice menus offer the same four skills. */
   const XP_CHOICE_SKILLS = new Map([

@@ -270,6 +270,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     ItemIdentifiers.WATERING_CAN_6_, // 5338
     ItemIdentifiers.WATERING_CAN_7_, // 5339
     ItemIdentifiers.WATERING_CAN_8_, // 5340
+    ItemIdentifiers.GRICOLLERS_CAN, // 13353 (farming:use-water refuses it when dry)
   ]);
   const FISHING_RODS = new Set([FISHING_ROD, FLY_FISHING_ROD]);
   const SECATEURS_ITEMS = new Set([SECATEURS, MAGIC_SECATEURS]);

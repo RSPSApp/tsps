@@ -63,9 +63,12 @@ function die(t, tile, killer, cape, { carried = [], skulled = false, protectItem
   victim.setHitpoints(0);
   for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
   mock.mock.restore();
-  // A finished death takes everything off: what it kept is in the inventory. A death that stopped halfway leaves the cape worn.
-  assert.equal(victim.getEquipment().getValidItems().length, 0, "the death finished");
-  const held = victim.getInventory().getValidItems();
+  // A finished death takes everything off, what it kept is in the inventory; only a locked cape stays worn, in a death to
+  // no player (Wiki, (l)). A death that stopped halfway leaves any cape worn.
+  const locked = cape === I.DIZANAS_QUIVER_L_ || cape === I.DIZANAS_MAX_CAPE_L_;
+  const stillWorn = victim.getEquipment().getValidItems();
+  assert.deepEqual(stillWorn.map((item) => item.getId()), locked && !killer ? [cape] : [], "the death finished");
+  const held = [...victim.getInventory().getValidItems(), ...stillWorn];
   return {
     ids: held.map((item) => item.getId()),
     charges: held.find((item) => item.getId() === cape)?.getMetaValue(CHARGE_META),

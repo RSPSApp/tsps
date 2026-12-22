@@ -16,6 +16,9 @@ import { PluginManager } from "../../../plugins/PluginManager";
 import { ItemIdentifiers } from "../../../util/ItemIdentifiers";
 import { Barrows } from "../../content/combat/Barrows";
 import { CombatSpecial } from "../../content/combat/CombatSpecial";
+import { WeaponInterfaceManager } from "../../content/combat/WeaponInterfaceManager";
+import { BonusManager } from "../../model/equipment/BonusManager";
+import { Flag } from "../../model/Flag";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { ArceuusThralls } from "../../content/combat/magic/ArceuusThralls";
 
@@ -364,14 +367,27 @@ export class PlayerDeathTask extends Task {
         // Reset items
         player.getInventory().resetItems().refreshItems();
         if (beside.length > 0) player.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, null);
-        if (PlayerDeathTask.keepsEverything(player)) PlayerDeathTask.leaveWornOn(player, itemsToKeep);
+        const staying = PlayerDeathTask.keepsEverything(player)
+            ? itemsToKeep
+            : itemsToKeep.filter((item) => PlayerDeathTask.staysWorn(player, keepKiller, item));
+        if (staying.length > 0) PlayerDeathTask.leaveWornOn(player, staying);
         else player.getEquipment().resetItems().refreshItems();
         return itemsToKeep;
     }
 
     /**
-     * A death that keeps everything leaves the kept worn items worn: moved to the inventory they
-     * don't all fit. Whatever a hook took, or a preset item, still goes.
+     * Whether a kept worn item is still worn after the death (`player-death:stays-worn` { player, killer, item, stays };
+     * BrokenItems answers for a locked one in a death to no player), instead of coming back in the inventory.
+     */
+    private static staysWorn(player: Player, killer: Player | null, item: Item): boolean {
+        const query = { player, killer, item, stays: false };
+        PluginManager.emitCustomEvent("player-death:stays-worn", query);
+        return query.stays === true;
+    }
+
+    /**
+     * Empties the equipment but for the `kept` items: all a death that keeps everything kept (moved to the inventory
+     * they don't all fit), else those that stay worn. Whatever a hook took, or a preset item, still goes.
      */
     private static leaveWornOn(player: Player, kept: Item[]): void {
         const equipment = player.getEquipment();
@@ -467,6 +483,10 @@ export class PlayerDeathTask extends Task {
     public static loseItemsAsDeath(player: Player, position: Location): void {
         PluginManager.emitCustomEvent("window-items:hold", { player });
         PlayerDeathTask.returnKeptItems(player, PlayerDeathTask.dropItems(player, null, position));
+        // A death's resetAttributes does this for the others.
+        WeaponInterfaceManager.assign(player);
+        BonusManager.update(player);
+        player.getUpdateFlag().flag(Flag.APPEARANCE);
         GameConstants.PLAYER_PERSISTENCE.requestSave(player, "death");
     }
 

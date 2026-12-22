@@ -3,7 +3,7 @@
 // wealth (i)): a death that keeps everything (an owner's or a developer's) keeps them as they are, with nothing for the
 // killer, and only a player's own quiver pays coins. What each quiver breaks or mangles into, what the killer gets and
 // what Perdu repairs it to follow the Wiki (Dizana's quiver, Blessed Dizana's quiver, (broken), (mangled), (l)). Real engine: every plugin loaded, real players in the Wilderness,
-// the real PlayerDeathTask.dropItems and the defeated hooks.
+// the real PlayerDeathTask (or its dropItems) and the defeated hooks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -166,5 +166,94 @@ test("an Ultimate Ironman's locked quiver drops whole in a death to no player", 
   for (const tile of [SHALLOW, DEEP]) {
     const { held, loot } = die(t, tile, [new core.Item(I.DIZANAS_QUIVER_L_, 1)], { byPlayer: false, mode: "ultimate" });
     assert.deepEqual([held.length, loot], [0, [[I.DIZANAS_QUIVER_L_, 1]]]);
+  }
+});
+
+/** Runs a whole death to no player, or to `killer`, from the animation to the respawn. Returns what fell on the floor. */
+function dieFully(t, victim, killer = null) {
+  if (killer) victim.getCombat().addDamage(killer, 50);
+  const floor = [];
+  const mock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, item) => { floor.push([item.getId(), item.getAmount()]); });
+  const errors = t.mock.method(console, "error", () => {});
+  const task = new PlayerDeathTask(victim);
+  task.setRunning(true);
+  for (let tick = 0; tick < 5; tick++) task.execute();
+  mock.mock.restore();
+  assert.equal(errors.mock.callCount(), 0);
+  errors.mock.restore();
+  assert.ok(task.isStopped());
+  return floor.filter(([id]) => id !== I.BONES);
+}
+
+function wear(player, slots) {
+  for (const [slot, id] of Object.entries(slots)) player.getEquipment().setItem(core.Equipment[slot], new core.Item(id, 1));
+  player.getBonusManager().constructor.update(player);
+}
+
+const LOCKED_WORN = () => ({ CAPE_SLOT: I.INFERNAL_CAPE_L_, BODY_SLOT: I.VOID_KNIGHT_TOP_L_ });
+const bonusesOf = (player) => [player.getBonusManager().getAttackBonus(), player.getBonusManager().getDefenceBonus(), player.getBonusManager().getOtherBonus()].map((all) => [...all]);
+
+test("worn locked items are still worn after a death to no player (rsprox 236/911325 tick 4332; Wiki, (l))", (t) => {
+  for (const tile of [LUMBRIDGE, SHALLOW, DEEP]) {
+    const victim = actor(t, tile), bare = actor(t, tile);
+    wear(bare, LOCKED_WORN());
+    // A two-handed weapon and a full inventory: nothing that stays worn needs room.
+    wear(victim, { ...LOCKED_WORN(), WEAPON_SLOT: I.SCYTHE_OF_VITUR, HEAD_SLOT: I.TORVA_FULL_HELM });
+    victim.getInventory().getItems().forEach((_, slot) => victim.getInventory().setItem(slot, new core.Item(I.IRON_ORE, 1)));
+    victim.getInventory().setItem(0, new core.Item(I.FIGHTER_TORSO_L_, 1));
+    const floor = dieFully(t, victim);
+    assert.deepEqual(ids(victim.getEquipment().getValidItems()), Object.values(LOCKED_WORN()).sort((a, b) => a - b), `worn at ${tile}`);
+    assert.equal(victim.getEquipment().getItems()[core.Equipment.CAPE_SLOT].getId(), I.INFERNAL_CAPE_L_);
+    const held = ids(victim.getInventory().getValidItems());
+    assert.deepEqual(held, ids([I.SCYTHE_OF_VITUR, I.TORVA_FULL_HELM, I.FIGHTER_TORSO_L_, I.IRON_ORE].map((id) => new core.Item(id, 1))), "the three most valuable, and the locked torso carried");
+    assert.deepEqual([floor, victim.getAttribute("gravestones:grave").items.map(({ id, amount }) => [id, amount])], [[], [[I.IRON_ORE, 26]]], "the rest goes to the grave, once");
+    assert.deepEqual(bonusesOf(victim), bonusesOf(bare), "the bonuses of what is left on");
+    assert.ok(victim.getUpdateFlag().flagged(core.Flag.APPEARANCE));
+  }
+});
+
+test("a raid that takes its dead's items leaves worn locked ones on, and the bonuses follow", (t) => {
+  const victim = actor(t, LUMBRIDGE), bare = actor(t, LUMBRIDGE);
+  wear(bare, LOCKED_WORN());
+  wear(victim, { ...LOCKED_WORN(), WEAPON_SLOT: I.ABYSSAL_WHIP });
+  victim.getUpdateFlag().reset();
+  PlayerDeathTask.loseItemsAsDeath(victim, victim.getLocation());
+  assert.deepEqual(ids(victim.getEquipment().getValidItems()), ids(bare.getEquipment().getValidItems()));
+  assert.deepEqual(ids(victim.getInventory().getValidItems()), [I.ABYSSAL_WHIP]);
+  assert.deepEqual(bonusesOf(victim), bonusesOf(bare));
+  assert.ok(victim.getUpdateFlag().flagged(core.Flag.APPEARANCE));
+});
+
+test("a worn locked item comes off, broken or mangled, in a death to a player, and off an Ultimate Ironman", (t) => {
+  for (const [tile, broken] of [[SHALLOW, I.INFERNAL_CAPE_L_BROKEN_], [DEEP, I.INFERNAL_CAPE_L_MANGLED_]]) {
+    const victim = actor(t, tile), killer = actor(t, tile);
+    wear(victim, { CAPE_SLOT: I.INFERNAL_CAPE_L_ });
+    core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+    dieFully(t, victim, killer);
+    assert.deepEqual([ids(victim.getEquipment().getValidItems()), ids(victim.getInventory().getValidItems())], [[], [broken]]);
+  }
+  const ultimate = actor(t, SHALLOW);
+  ultimate.setAttribute("ironman:mode", "ultimate");
+  wear(ultimate, { CAPE_SLOT: I.INFERNAL_CAPE_L_ });
+  assert.deepEqual(dieFully(t, ultimate), [[I.INFERNAL_CAPE_L_, 1]]);
+  assert.deepEqual([ultimate.getEquipment().getValidItems().length, ultimate.getInventory().getValidItems().length], [0, 0]);
+});
+
+test("a locked rune pouch survives a death to a player, emptied; an unlocked one is destroyed (Wiki, Rune pouch)", (t) => {
+  const Pouch = require("../plugins/items/runepouch/Common.RunePouch");
+  const RUNES = [[I.DEATH_RUNE, 700], [I.BLOOD_RUNE, 400]];
+  for (const tile of [SHALLOW, DEEP]) {
+    for (const [id, kept] of [[I.RUNE_POUCH_L_, true], [I.DIVINE_RUNE_POUCH_L_, true], [I.RUNE_POUCH, false], [I.DIVINE_RUNE_POUCH, false]]) {
+      const victim = actor(t, tile), killer = actor(t, tile);
+      victim.getInventory().setItem(0, new core.Item(id, 1));
+      Pouch.setSlots(victim, [...RUNES.map(([rune, amount]) => ({ id: rune, amount })), null, null]);
+      core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+      const floor = dieFully(t, victim, killer);
+      const name = `${core.CacheDefinitions.getItem(id).name} at ${tile}`;
+      assert.deepEqual(ids(victim.getInventory().getValidItems()), kept ? [id] : [], name);
+      assert.deepEqual(floor, RUNES, `${name}: its runes, once, and no coins`);
+      assert.equal(killer.getInventory().getValidItems().length, 0);
+      assert.deepEqual(Pouch.slots(victim).filter(Boolean), []);
+    }
   }
 });

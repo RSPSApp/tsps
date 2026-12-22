@@ -5,7 +5,7 @@ Untradeable combat items (fire capes, defenders, Void, Fighter torso and others)
 ## When an item breaks (Wiki: Items Kept on Death, (broken), (l))
 
 - **PvM deaths:** nothing breaks, in or out of the Wilderness, but for an unlocked Dizana's quiver (below). An unlocked item goes to the grave like any other untradeable ([gravestones](gravestones.md)).
-- **Locked items on a PvM death** stay with the player, whole, at any Wilderness level, and take none of the kept slots ([Wiki: (l)](https://oldschool.runescape.wiki/w/(l)), "will stay with the player, in unbroken and unmangled form"; [Items Kept on Death](https://oldschool.runescape.wiki/w/Items_Kept_on_Death), "automatically protected"). Recorded: the PvM preview in 234/00780 and 237/04030 marks a locked infernal max cape kept, outside the three kept items, and unlocked breakables for the grave. An `(l)` item Perdu no longer locks behaves like the plain one, and an Ultimate Ironman keeps nothing.
+- **Locked items on a PvM death** stay with the player, whole, at any Wilderness level, and take none of the kept slots ([Wiki: (l)](https://oldschool.runescape.wiki/w/(l)), "will stay with the player, in unbroken and unmangled form"; [Items Kept on Death](https://oldschool.runescape.wiki/w/Items_Kept_on_Death), "automatically protected"). Recorded: the PvM preview in 234/00780 and 237/04030 marks a locked infernal max cape kept, outside the three kept items, and unlocked breakables for the grave. Worn ones stay worn ((l): "they will stay equipped after respawning"; 236/911325 tick 4332 clears every worn slot in use but the locked infernal cape's), a raid wipe that takes items included; `player-death:stays-worn` asks for each kept item. An `(l)` item Perdu no longer locks behaves like the plain one, and an Ultimate Ironman keeps nothing.
 - **PvP deaths:** a death in the Wilderness (or a PvP zone) where the killer is a player.
 - **Protected items** (the 3 or 4 a death keeps) never break.
 - **A death that keeps everything** (an owner's or a developer's) breaks nothing and pays the killer nothing. A Dizana's quiver, a looting bag and a ring of wealth (i)'s imbue are kept the same way.
@@ -32,7 +32,7 @@ Before this, every kept item with a broken form came back broken after **any** d
 | Locked, mangled | `Infernal cape (l) (mangled)` |
 
 - **Ancient sceptres:** they cost 200,000 plus the Grand Exchange price of an ancient staff to repair (Wiki).
-- **Rune pouches and Dizana's quivers** follow their own death rules, kept in their own plugins.
+- **Rune pouches and Dizana's quivers** follow their own death rules, kept in their own plugins. A locked rune pouch is emptied by a player's kill but never broken, mangled or paid for ([rune pouch](rune-pouch.md#death)).
 - **An unprotected Dizana's quiver** ([Dizana's quiver](https://oldschool.runescape.wiki/w/Dizana%27s_quiver), [Blessed Dizana's quiver](https://oldschool.runescape.wiki/w/Blessed_Dizana%27s_quiver), [(mangled)](https://oldschool.runescape.wiki/w/(mangled))):
 
   | Wilderness death | Quiver | Killer gets | Repaired |

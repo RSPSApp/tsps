@@ -38,8 +38,10 @@ async function actor(t, items, sanctity) {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   if (!lit()) {
     const random = t.mock.method(Math, "random", () => 0);
-    if (!is(O.FIRE_ALTAR, ALTAR)) await click(f, [...Array(11)].map((_, i) => O.BROKEN_WALL + i).find((id) => is(id, WALL)), WALL);
-    for (let i = 0; i < 450 && !is(O.FIRE_ALTAR, ALTAR); i++) h.tick(f);
+    for (let i = 0; i < 900 && !is(O.FIRE_ALTAR, ALTAR); i++) {
+      if (i % 110 === 0) await click(f, [...Array(11)].map((_, step) => O.BROKEN_WALL + step).find((id) => is(id, WALL)), WALL);
+      else h.tick(f);
+    }
     random.mock.restore();
     await click(f, O.FIRE_ALTAR, ALTAR);
     h.ticks(f, 8);

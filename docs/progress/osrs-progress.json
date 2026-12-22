@@ -60317,7 +60317,8 @@
             "2026-12-21 (pr/l4-reward-animations): reading the Trailblazer Reloaded home teleport, death, Vengeance and alchemy scrolls now unlocks their animation override, toggled in the cache's picker (spell 'Animation' option; Death for dying). Cache sequences, no recording. Remaining: the rejuvenation pool scroll and the Raging Echoes scrolls.",
             "2026-12-22: the Raging Echoes death and Astral Contact scrolls unlock their animation overrides in the same picker.",
             "Wilderness PvP death: Trailblazer Reloaded loses nothing; Trailblazer League (II) treats it as PvM, grave at the respawn point (Wiki Areas/Wilderness, Leagues IV FAQs).",
-            "Guardian uses Trailblazer Reloaded's numbers on League IV: every 5 ticks, hits 6-15 (Wiki Relics)."
+            "Guardian uses Trailblazer Reloaded's numbers on League IV: every 5 ticks, hits 6-15 (Wiki Relics).",
+            "Trailblazer (2020) boosts Cyclopes' dragon defender drop (Wiki)."
           ],
           "taskDetails": [
             {

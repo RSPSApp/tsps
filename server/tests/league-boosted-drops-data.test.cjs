@@ -125,3 +125,8 @@ test("Trailblazer 2020 boosts only the sources its nine Areas/<region>/Notable d
   assert.ok(boosted(4, "Vorkath", "Draconic visage") && boosted(5, "Obor", "Hill giant club"), "the later leagues keep theirs");
   assert.ok(BoostedDrops.patternsFor(1001, "Nex").length > 0, "Grid Master's rows keep applying");
 });
+
+test("Trailblazer boosts dragon defenders (Wiki: Leagues II fixes)", () => {
+  const { sources } = require("../plugins/modes/data/league-boosted-drops.json");
+  assert.ok(sources.some((source) => source.leagues.includes(2) && source.npcs?.includes("Cyclops") && source.items.includes("Dragon defender")));
+});

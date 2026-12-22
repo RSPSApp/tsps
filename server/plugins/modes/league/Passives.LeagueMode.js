@@ -273,6 +273,11 @@ function respawnTree(event) {
   if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
 }
 
+/** "ground-item:respawn" { item, ticks }: a taken ground item comes back in a third of its wait. */
+function respawnItem(request) {
+  request.ticks = faster(request.ticks);
+}
+
 /** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
 function minigameXpReward(request) {
   const entry = passive(request.player, "minigameXpOff");
@@ -364,6 +369,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("ground-item:respawn", respawnItem);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);

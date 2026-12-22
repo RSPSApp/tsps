@@ -254,13 +254,29 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     for (const id of [I.SNAKE_CHARM, I.MUSIC_SCROLL]) if (!owned(player, id)) giveReward(player, id, 1);
   }
 
+  const priceFor = (player) => (cats.wearsCharos(player) ? CHARMED_PRICE : PRICE);
+  /** Ours: no source has the line for a player without the money. */
+  const tooPoor = (cost) => `You need ${cost} coins to pay the snake charmer.`;
+
+  /** The offer each way to the deal ends on, and his answer: a player who cannot pay gets no "Deal!". */
+  const OFFERS = { Stop: "Deal!", "(Charm) How about I give you 50 coins?": "Yes... that sounds fair..." };
+  const SALE = "learning-to-charm-animals-using-a-coin-on-the-snake-charmer-s-money-pot";
+  function unpaidOffer(player, option) {
+    const cost = priceFor(player);
+    if (!OFFERS[option] || state.stage(player) !== STAGE.STORY_HEARD || ownsTools(player) || held(player, I.COINS, cost)) return null;
+    const steps = talk.chosen(SALE, option);
+    const deal = steps.findIndex((step) => talk.words(step) === OFFERS[option]);
+    if (deal < 0) return null;
+    return [...steps.slice(0, deal), talk.run((who) => who.sendMessage(tooPoor(cost)))];
+  }
+
   /** The deal: nothing already owned is sold again, and nothing is paid for nothing. */
   function buyTools(player) {
     if (state.stage(player) !== STAGE.STORY_HEARD) return;
-    const cost = cats.wearsCharos(player) ? CHARMED_PRICE : PRICE;
+    const cost = priceFor(player);
     soldTo.set(player, owned(player, I.SNAKE_CHARM));
     if (!ownsTools(player)) {
-      if (!held(player, I.COINS, cost)) return;
+      if (!held(player, I.COINS, cost)) return player.sendMessage(tooPoor(cost));
       player.getInventory().deleteNumber(I.COINS, cost);
       giveTools(player);
     }
@@ -420,6 +436,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     } else if (CHARMERS.has(npcId) && choice.playing?.page === PAGE && option.startsWith("Wow, a snake charmer!")) {
       const [, menu] = talk.pageSteps(CHARMER_PAGE, COIN_TALK);
       choice.steps = menu?.options?.find((entry) => entry.text === option)?.steps;
+    } else if (CHARMERS.has(npcId) && choice.playing?.page === PAGE) {
+      const steps = unpaidOffer(player, option);
+      if (steps) choice.steps = steps;
     }
   }
 

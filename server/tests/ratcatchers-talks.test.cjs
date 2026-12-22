@@ -193,6 +193,21 @@ test("Gertrude asks after the ratcatchers only once the player has met them", as
   says(await meet(t, N.GERTRUDE_2, { stage: 22, at: VARROCK }), asks);
 });
 
+test("without the money there is no deal: he takes nothing, gives nothing and the talk can be had again", async (t) => {
+  for (const [coins, ring, picks, cost] of [[61, false, HAGGLE, 100], [31, true, [CHARMING, "What if I offered you some money?", "(Charm) How about I give you 50 coins?"], 50]]) {
+    const f = await coin(t, { stage: 19, coins });
+    if (ring) f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_CHAROS_A_, 1));
+    await f.coin(picks);
+    for (const line of ["Deal!", "that sounds fair", "Here, take these", "Study the sheet music"]) silent(f, line);
+    assert.ok(f.messages.some((m) => m.text === `You need ${cost} coins to pay the snake charmer.`));
+    assert.deepEqual([I.COINS, I.SNAKE_CHARM, I.MUSIC_SCROLL].map((id) => amount(f, id)), [coins - 1, 0, 0]);
+    assert.equal(h.stage(f), 19);
+    f.player.getInventory().add(new h.core.Item(I.COINS, 1000), false);
+    await f.coin(picks);
+    assert.equal(h.stage(f), 20);
+  }
+});
+
 test("a Ring of Charos(a) gets the lesson for half", async (t) => {
   const f = await coin(t, { stage: 19, coins: 1000 });
   f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_CHAROS_A_, 1));

@@ -1471,8 +1471,15 @@ function trainWilyCat(request) {
   request.trained = true;
 }
 
-/** "pets:cat-lost" { player }: a carried cat that died away from its owner takes its growth record with it. */
-function forgetCat({ player }) {
+/**
+ * "pets:cat-lost" { player, itemId }: a carried cat that died away from its owner takes its growth record with it. The one
+ * record is the follower's while a cat follows, and may be that of another carried cat of another stage.
+ */
+function forgetCat({ player, itemId }) {
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (npc?.isRegistered?.() && !isBeingRemoved(npc) && catInfoOf(getPetByNpcId(npc.getId()))) return;
+  const lost = CAT_BY_ITEM.get(itemId)?.stage, record = getCatState(player)?.stage;
+  if (lost && record && lost !== record) return;
   clearCatState(player);
   stopCatTask(player);
 }

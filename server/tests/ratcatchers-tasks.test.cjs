@@ -273,6 +273,87 @@ test("leaving before the box says the cat died forgets the cat as the box does",
   assert.equal(catsLeft(f), 0);
 });
 
+// ---- another pet at the player's heels ----
+
+const KITTEN = 1555, HELLCAT = 7582;
+/** The fight with a kitten following: cats in the backpack and on the floor, and the follower's item. */
+async function accompanied(t, order, lands) {
+  const f = await upstairs(t, 12, [CAT]);
+  h.PM.emitCustomEvent("pets:summon", { player: f.player, itemId: KITTEN });
+  h.ticks(f, 2);
+  f.kitten = f.player.getAttribute("pets:current");
+  assert.ok(f.kitten?.isRegistered(), "the kitten follows");
+  f.player.setAttribute("pets:cat", { ...f.player.getAttribute("pets:cat"), growth: 200 });
+  rolls(t, lands ?? (() => false));
+  await h.converse(f, () => use(f, CAT, Warehouse.WALL_HOLE), ["Yes", order]);
+  assert.equal(amount(f, CAT), 0);
+  f.player.setRegistered(true);
+  return f;
+}
+const kittenStays = (f) => {
+  assert.ok(f.player.getAttribute("pets:current") === f.kitten && f.kitten.isRegistered(), "the kitten still follows");
+  assert.equal(f.player.getAttribute("pets:cat")?.growth, 200);
+};
+
+test("with another pet out the cat comes back once, to the backpack: a win, Call follower, the ladder", async (t) => {
+  const won = await accompanied(t, NASTY, (who) => who === "cat");
+  h.ticks(won, 60);
+  assert.equal(h.stage(won), 13);
+  assert.equal(amount(won, CAT), 1);
+  kittenStays(won);
+  const called = await accompanied(t, CAREFUL);
+  h.PM.emitCustomEvent("follower:call", { player: called.player, handled: false });
+  h.ticks(called, 5);
+  assert.equal(amount(called, CAT), 1);
+  kittenStays(called);
+  const left = await accompanied(t, CAREFUL);
+  const [x, y] = left.at(3268, 3379);
+  await h.dispatch(left, { type: "object_option", id: 11795, x, y, clickType: 1 });
+  h.ticks(left, 12);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(amount(left, CAT), 1);
+});
+
+test("a logout in the fight with another pet out: both are back after the login", async (t) => {
+  const f = await accompanied(t, CAREFUL);
+  f.player.getArea().leave(f.player, true);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.player.setRegistered(false);
+  await new Promise((resolve) => setImmediate(resolve));
+  f.player.setRegistered(true);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 4);
+  const pet = f.player.getAttribute("pets:current");
+  const held = [...(pet?.isRegistered?.() ? [pet.getId()] : [])];
+  const kittenNpc = f.kitten.getId(), kittens = amount(f, KITTEN) + (held.includes(kittenNpc) ? 1 : 0);
+  const grown = amount(f, CAT) + (pet?.isRegistered?.() && pet.getId() !== kittenNpc ? 1 : 0);
+  assert.deepEqual([kittens, grown], [1, 1]);
+});
+
+test("a cat killed in there leaves the following kitten's growth alone", async (t) => {
+  const f = await accompanied(t, NASTY, (who) => who === "rat");
+  h.ticks(f, 80);
+  assert.equal(amount(f, CAT), 0, "the cat is dead");
+  assert.equal(f.player.getAttribute("quest.ratcatchers.fighting-cat") || 0, 0);
+  kittenStays(f);
+});
+
+test("a hellcat calls Miaooow! through the wall and as it comes back, a cat Meeeew! (1003250 ticks 5157 and 5353)", async (t) => {
+  const { NPC } = h.core;
+  for (const [item, line] of [[HELLCAT, "Miaooow!"], [CAT, "Meeeew!"]]) {
+    const f = await upstairs(t, 12, [item]);
+    f.player.setRegistered(true);
+    rolls(t, (who) => who === "cat");
+    const heard = [], say = NPC.prototype.forceChat;
+    NPC.prototype.forceChat = function (text) { heard.push(text); return say.call(this, text); };
+    try {
+      await h.converse(f, () => use(f, item, Warehouse.WALL_HOLE), ["Yes", CAREFUL]);
+      h.ticks(f, 80);
+    } finally { NPC.prototype.forceChat = say; }
+    assert.deepEqual(heard.filter((text) => text === "Miaooow!" || text === "Meeeew!"), [line, line]);
+  }
+});
+
 test("Call follower on the worn tab calls the cat out of the fight", async (t) => {
   const f = await fight(t, CAREFUL);
   f.player.setRegistered(true);

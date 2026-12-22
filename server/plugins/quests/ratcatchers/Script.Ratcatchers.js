@@ -51,6 +51,9 @@ module.exports = function createScript(api) {
     return step;
   }
 
+  /** The steps of the option `text` of `name`. */
+  const chosen = (name, text) => find(variant(name), (entry) => entry.text === text && Array.isArray(entry.steps))?.steps ?? [];
+
   /** The steps of the prose condition `id` of `name`. */
   function under(name, id) {
     const step = find(variant(name), (entry) => entry.id === id);
@@ -85,6 +88,6 @@ module.exports = function createScript(api) {
   }
   api.onCustomEvent("npc-dialogue:action", handleAction);
 
-  return { variant, pageSteps, stepIds, pick, under, run, wait, say, box, play, talk, speak, words };
+  return { variant, pageSteps, stepIds, pick, under, chosen, run, wait, say, box, play, talk, speak, words };
 };
 module.exports.PAGE = PAGE;

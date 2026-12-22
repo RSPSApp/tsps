@@ -30,6 +30,8 @@ module.exports = function createCats(api) {
 
   return {
     cats, follower, headId, questComplete,
+    /** Its call through the wall and back: a cat's in 1003249 (ticks 4103 and 4260), a hellcat's in 1003250 (ticks 5157 and 5353). */
+    mew: (stage) => (String(stage).includes("hell") ? "Miaooow!" : "Meeeew!"),
     hasGrown: (player) => cats(player).some((cat) => GROWN.has(cat.stage)),
     hasOvergrown: (player) => cats(player).some((cat) => OVERGROWN.has(cat.stage)),
     isSpeaker: (definition) => SPEAKERS.has(definition?.getName?.()),

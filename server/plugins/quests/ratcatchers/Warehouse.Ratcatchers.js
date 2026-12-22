@@ -189,7 +189,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     scene.king.getMovementQueue().reset();
     const fight = { scene, cat, king: scene.king, itemId, stats, catHp: stats.hitpoints, kingHp: KING.hitpoints, tick: 0, careful: true, on: false };
     fights.set(player, fight);
-    cat.forceChat("Meeeew!");
+    cat.forceChat(cats.mew(carried.stage));
     sound(player, SOUND.putDown);
     Scenes.later(scene, 1, () => waitForOrders(player, fight));
   }
@@ -294,7 +294,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
         player.setAttribute(ATTRIBUTE.FIGHTING_CAT, 0);
         Scenes.removeActor(fight.scene, fight.cat);
         calm(fight);
-        api.emitCustomEvent("pets:cat-lost", { player });
+        api.emitCustomEvent("pets:cat-lost", { player, itemId: fight.itemId });
         talk.talk(player, KING_ID, "hooknosed-jack-fighting-the-king-rat-if-your-cat-dies-to-the-king-rat");
       });
       return;
@@ -325,12 +325,12 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     if (!itemId) return;
     player.setAttribute(ATTRIBUTE.FIGHTING_CAT, 0);
     if (!logout) {
-      const request = { player, itemId, following: false, pet: null };
+      const before = cats.follower(player);
+      const request = { player, itemId, summoned: false, following: false, pet: null };
       api.emitCustomEvent("pets:summon", request);
-      if (request.following) {
-        request.pet?.forceChat("Meeeew!");
-        return;
-      }
+      if (request.pet && request.pet !== before) request.pet.forceChat(cats.mew(cats.cats(player).find((cat) => cat.npc)?.stage));
+      // At the player's heels, or in the backpack or on the floor when another pet is there: either way it is back.
+      if (request.summoned) return;
     }
     player.getInventory().forceAdd(player, new Item(itemId, 1));
   }
@@ -343,7 +343,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     if (fight.outcome === "died") {
       fights.delete(player);
       player.setAttribute(ATTRIBUTE.FIGHTING_CAT, 0);
-      api.emitCustomEvent("pets:cat-lost", { player });
+      api.emitCustomEvent("pets:cat-lost", { player, itemId: fight.itemId });
       return;
     }
     if (fight.outcome === "won") state.advance(player, STAGE.JACK_TOLD, STAGE.KING_RAT_KILLED);

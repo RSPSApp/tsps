@@ -232,7 +232,9 @@ function resolvePick(player, door, through) {
   }
   springTrap(player, door, level);
   const lockpick = player.getInventory().contains(core.ItemIdentifiers[LOCKPICK_ITEM]);
-  if (random() >= successChance(door, level, lockpick)) {
+  const picked = { player, success: random() < successChance(door, level, lockpick) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (!picked.success) {
     player.sendMessage(MESSAGE.FAIL);
     if (door.failXp) player.getSkillManager().addExperiences(core.Skill.THIEVING, door.failXp);
     return;

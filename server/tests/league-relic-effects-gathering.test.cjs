@@ -225,6 +225,8 @@ test("Trickster: sure thieving, agility, hunter and firemaking, tripled pouches,
   ], "doubled and noted; coins a second pouch; a clue and an unnotable item once");
   assert.equal(emit("thieving:done", { player: who.relic, kind: "pickpocket", npc: null, succeeded: true, again: false }).again, true);
   assert.equal(emit("thieving:done", { player: who.relic, kind: "stall", object: null, succeeded: true, again: false }).again, false, "stalls are not repeated");
+  assert.equal(emit("thieving:roll", { player: who.relic, success: false }).success, true);
+  for (const player of others(who)) assert.equal(emit("thieving:roll", { player, success: false }).success, false);
   assert.equal(emit("agility:roll", { player: who.relic, objectId: 1, success: false }).success, true);
   assert.equal(emit("hunter:catch-chance", { player: who.relic, npcId: 1, chance: 0.3 }).chance, 1);
   const box = emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5 });
@@ -504,6 +506,8 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
 
 test("Corner Cutter: sure agility, two laps and 25% more a lap, 10,000 coins with a mark", () => {
   const who = cases(CORNER_CUTTER, 5);
+  assert.equal(emit("thieving:roll", { player: who.relic, success: false }).success, true);
+  for (const player of others(who)) assert.equal(emit("thieving:roll", { player, success: false }).success, false);
   assert.equal(emit("agility:roll", { player: who.relic, objectId: 1, success: false }).success, true);
   const lap = emit("agility:lap-reward", { player: who.relic, course: "gnome", count: 1, xp: 39.5 });
   assert.deepEqual([lap.count, lap.xp], [2, 49.375]);

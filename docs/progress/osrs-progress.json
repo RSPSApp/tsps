@@ -21151,7 +21151,8 @@
             "No plugin exists yet; item-delivery then dungeon/boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Olaf's Quest' page in npc-dialogues.json carries 20 variants ('talking-to-olaf-if-the-fremennik-trials-has-not-been-completed'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The start selector must branch on The Fremennik Trials completion ('...has-not-been-completed' vs '...has-been-completed').",
-            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Planks of theirs still on the ground are not replaced. Verified by server/tests/quest-items-no-room.test.cjs."
+            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Planks of theirs still on the ground are not replaced. Verified by server/tests/quest-items-no-room.test.cjs.",
+            "2026-12-22, branch fix/recorded-olafs-quest: the windswept tree, the carvings, both presents, the fire, the food and map, the dig, the picture wall, the walkway and its fall, the rusty gate, the chest scene with Ulfric and the reward follow three rev 243 recordings (rsprox 5c233a3a07df4e2fa5e7d38ec2bddf4c, 262fc23ac5d74db8bb3016c683aefb16, 9834b296c050474f88565f5f718f2e42). Verified by server/tests/olafs-quest-capture.test.cjs. Limits: the odds of a fall, the cave exit tile, wrong locks and pictures, and the messages for missing tools are ours; official RuneLite was not run. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -64528,7 +64529,8 @@
             "Brawler's Resolve blocks disease, icy breath and bleeds; Undying Retribution cleanses disease (Wiki relic pages).",
             "The Sage plays its Reloaded transcript; its Info/Tasks/Areas openings work and it toggles automatic vial smashing (Wiki transcript).",
             "Fremennik unlock banks ice gloves (II, IV; reclaimable); Desert unlock gives the Flex emote (Wiki).",
-            "2026-12-22 (pr/l4-trickster): Trickster forces Thieving rolls (locks, doors and their traps, chests, safes, searches, blackjack, Pyramid Plunder; not the Rogues' Den maze safes or quest rolls) through thieving:roll (Wiki Trickster)."
+            "2026-12-22 (pr/l4-trickster): Trickster forces Thieving rolls (locks, doors and their traps, chests, safes, searches, blackjack, Pyramid Plunder; not the Rogues' Den maze safes or quest rolls) through thieving:roll (Wiki Trickster).",
+            "No Revenant Caves fee, no mark of grace over-level cut, Ore seller disabled; Thessalia's Other-services works for league characters (Wiki)."
           ],
           "taskDetails": [
             {
@@ -76570,7 +76572,8 @@
             "Missing: primordial/eternal crystal combinations (using primordial/eternal crystals on dragon boots), the avernic treads combination, and any boots passives; the crystals are item-on-item in the same style as pegasian.",
             "PR #751 (f9354e6b): remaining definitions, effects, feedback and edge cases completed.",
             "Main 3b61a15a8 (6 November 2026): #2231 Add Primordial and Eternal boots crafting; #2255 Refuse preset items in Cerberus boots infusion. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3024 PegasianBoots: register is attach-only (AGENTS.md rule 3)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3024 PegasianBoots: register is attach-only (AGENTS.md rule 3).",
+            "2026-12-22 (branch pr/l5-echo-boots): echo boots (plugins/items/EchoBoots.plugin.js): made from guardian boots and an echo crystal, 6,000 recoil charges a crystal to 60,000, 1 recoil to an adjacent attacker, Check/Toggle-activity/Revert (Wiki: Echo boots; lines rsprox 1150). Verified by server/tests/echo-boots.test.cjs. Not done: the bank Configure-Charges option."
           ],
           "taskDetails": [
             {
@@ -82739,6 +82742,7 @@
             "server/data/definitions/world.json",
             "server/plugins/world/FairyRings.plugin.js",
             "server/tests/fairy-rings.test.cjs",
+            "server/tests/fairy-ring-house.test.cjs",
             "docs/fairy-rings.md"
           ],
           "devNotes": [
@@ -82753,7 +82757,8 @@
             "Main 3b61a15a8 (6 November 2026): #2236 fix: show native Fairytale II documents; #2238 feat: complete Ardougne easy and medium diary tasks; #2383 Quests: audit Fairytale I and II progression; #2534 Implement Ardougne Hard and Elite diary gameplay tasks; #2695 Fix rev 241 client actions the server dropped or misrouted (Accept Aid, teleport warnings, furnace, nexus, clans, fairy log, close buttons). Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3901 Fairy rings: the ring you're at, or an invalid code: 'I hardly moved at all!'. #3896 Fairy rings: the elite Lumbridge & Draynor Diary needs no staff. #3306 fix: five fairy ring codes need their quests.",
             "2026-11-24, main 74609edfe: the travel log keeps favourites in fixed slots with the \"Added\" line and Use code sound (https://github.com/RSPSApp/tsps/pull/4650), partial-quest and Varlamore codes are locked and refused as live does (https://github.com/RSPSApp/tsps/pull/4910), the Fairytale II skipped-sign line plays at AJS (https://github.com/RSPSApp/tsps/pull/4498), Wilderness codes use the shared warning screens (https://github.com/RSPSApp/tsps/pull/5948), and walk clicks during the teleport do nothing (https://github.com/RSPSApp/tsps/pull/6682). Verified by server/tests/fairy-rings.test.cjs and docs/fairy-rings.md. Existing task statuses are otherwise unchanged.",
-            "2026-12-22: Confirm follows rev 242-243 recordings (the flowers come a tick after it and the teleport on tick 4, from the ring's tile and from beside it), a ring used without permission says \"You don't have permission to use that fairy ring.\", whether or not a staff is wielded, and a Confirm or travel log click that arrives after the dials closed does nothing, nor does a Confirm (or the dark cave warning's Yes) once the player was moved away from the ring. Recordings and ticks in docs/fairy-rings.md, verified by server/tests/fairy-rings.test.cjs. Task statuses unchanged."
+            "2026-12-22: Confirm follows rev 242-243 recordings (the flowers come a tick after it and the teleport on tick 4, from the ring's tile and from beside it), a ring used without permission says \"You don't have permission to use that fairy ring.\", whether or not a staff is wielded, and a Confirm or travel log click that arrives after the dials closed does nothing, nor does a Confirm (or the dark cave warning's Yes) once the player was moved away from the ring. Recordings and ticks in docs/fairy-rings.md, verified by server/tests/fairy-rings.test.cjs. Task statuses unchanged.",
+            "2026-12-22, branch fix/fairy-ring-own-house: code DIQ goes to the fairy ring in the player's own house, in the house's default mode; without a ring there (or a house) it plays back with \"No suitable ring could be found at the destination.\". The travel log names the house's town. Recordings and ticks in docs/fairy-rings.md, verified by server/tests/fairy-ring-house.test.cjs. Not run in a client. Task statuses unchanged."
           ],
           "taskDetails": [
             {

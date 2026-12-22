@@ -2192,6 +2192,16 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       npcAction(alry, "Get bird");
     }
   }
+  /** Takes a fixture's rock or tree away for good: the respawn it left behind (a tree's is a random wait) would otherwise
+   *  put it back on its tile, in place of a later fixture's object. */
+  function removeFixture(object) {
+    for (const task of fixtureTasks) {
+      if (task.originalTreeObject !== object && task.originalRockObject !== object) continue;
+      task.stop();
+      core.ObjectManager.deregister(task.stumpObject ?? task.depletedObject, true);
+    }
+    core.ObjectManager.deregister(object, true);
+  }
   async function checkMiningAndWoodcutting(enabled) {
     core.RegionManager.loadMapFiles(3222, 3218);
     player.setLocation(new Location(3222, 3218, 0));
@@ -2239,7 +2249,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
         else assert.equal(clueCalls, 0, `${row.action} suppresses its opted-out clue`);
       } finally {
         skills.stopSkillable();
-        core.ObjectManager.deregister(object, true);
+        removeFixture(object);
         player.setLocation(new Location(3218, 3218, 0));
         player.needsPlacement = false;
         World.process();
@@ -2282,7 +2292,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       } finally {
         Math.random = prior;
         skills.stopSkillable();
-        for (const object of objects) core.ObjectManager.deregister(object, true);
+        for (const object of objects) removeFixture(object);
         player.setLocation(new Location(3218, 3218, 0));
         player.needsPlacement = false;
         World.process();

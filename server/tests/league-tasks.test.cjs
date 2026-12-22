@@ -1891,3 +1891,18 @@ test("Obtain a Cake from a Nest is a Raging Echoes deed on a swapped cake from t
   const row = require("../plugins/modes/data/league-task-triggers.json")["5"]["obtain-a-cake-from-a-nest"];
   assert.deepEqual(row, { kind: "deed", event: "aldarin-nest:retrieved", where: { itemId: 1891, swapped: true }, count: 1 });
 });
+
+// Update:Christmas 2020: opening the Task List grants Trailblazer's 250-point boon.
+test("opening the Task List completes the Trailblazer Boon", () => {
+  const previous = worldLeague;
+  worldLeague = 2;
+  try {
+    const player = character("trailblazer-boon");
+    assert.equal(completed(player).includes("trailblazer-boon"), false);
+    const [group, child] = require("../plugins/modes/leaguetasks/Common.LeagueTasks").data.interface.openButton;
+    hooks[`button:${uid(group, child)}`]({ player });
+    assert.equal(completed(player).includes("trailblazer-boon"), true);
+  } finally {
+    worldLeague = previous;
+  }
+});

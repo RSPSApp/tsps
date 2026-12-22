@@ -1662,6 +1662,10 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+The Echo home teleport scroll (Raging Echoes reward) unlocks its home teleport animation, picker
+entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured). The
+Demonic Pacts Impish ritual scroll does the same for entry 10 (varbit 13332).
+
 In Raging Echoes and Demonic Pacts a unique in the Theatre of Blood's Hard Mode, or in a Tombs of
 Amascut raid at level 500 or more, gives every raider a unique of their own (`teamUniques`, event
 `raid:team-uniques`; [Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Changes_from_Trailblazer_Reloaded_League);

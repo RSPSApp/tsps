@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Sea Slug",
+  "note": "2026-12-23, branch fix/sea-slug-chat-rsprox-parity: every recorded line of the quest is sent with live's chat animation, and NPC lines with the head of the NPC as spawned (Holgart 5071 and 6241, Kennith 5065), from the quest's talks in five rsprox.com recordings (revisions 241 to 243, normal worlds). Verified by server/tests/sea-slug-capture.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/seaslug/data/lines.json", "server/tests/sea-slug-capture.test.cjs"]
+}

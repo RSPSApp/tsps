@@ -28,6 +28,8 @@
  * - Caroline's reward (stage 12, the quest point, the pearls and the Fishing XP) lands as the player says "Thanks!";
  *   the message, the jingle and the scroll come once her last line is continued.
  * - The platform Holgart is the world's 6241, which shows 5070 while slug2_npc_track1 is 0.
+ * - Each line carries the chat animation live sent with it (seaslug/data/lines.json) and the head of the
+ *   NPC as spawned (Holgart 5071, 6241 on the platform; Kennith 5065), not of the form it currently shows.
  *
  * Gaps: the swamp-paste mixing recipe (flour + swamp tar on a fire) is not wired here.
  */
@@ -130,6 +132,7 @@ module.exports = function registerSeaSlugQuest(api) {
   const KENT_ACTION_ID = "EkOxin";
   const KENT_FIRST_VARIANT = "at-the-shipwreck-island-talking-to-kent";
   const PAGE = "Sea Slug";
+  const LINES = require("../seaslug/data/lines.json").lines;
   // Capture tick 450: the completion scroll's model and lines, and jingle 154.
   const SCROLL_ITEM_ID = ItemIdentifiers.SEA_SLUG; // seasluginv
   const SCROLL_ITEM_ZOOM = 400;
@@ -396,6 +399,22 @@ module.exports = function registerSeaSlugQuest(api) {
     [ROUTE_ISLAND_RETURN]: PLATFORM_TILE,
     [ROUTE_WITCHAVEN]: SHORE_TILE,
   };
+
+  /** Live's chat animation for the line, and the spawned NPC's head. */
+  function handleLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request;
+    const own = typeof step.player === "string";
+    const name = request.definition?.getName?.();
+    const speaker = own ? "player" : step.speaker ?? name;
+    // The dump's own words: request.text may have the player's name filled in already.
+    const animation = LINES[`${speaker}|${step.player ?? step.npc ?? step.text}`];
+    if (Number.isInteger(animation)) request.expression = animation;
+    const spawnId = request.npc?.getId?.();
+    if (own || speaker !== name || !Number.isInteger(spawnId)) return;
+    request.speakerId = spawnId;
+    request.speakerName ??= name; // a multi-form spawn's own name is "null"
+  }
 
   /** A transcript travel step: the trip replaces the step's own message, which is the box it lands with. */
   function travelStep(event) {
@@ -775,6 +794,7 @@ module.exports = function registerSeaSlugQuest(api) {
   api.onCustomEvent("npc-dialogue:line", rewardAfterLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("ladders:climb", climbPlatformLadder);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(BROKEN_GLASS_ITEM_NAME, DAMP_STICKS_ITEM_NAME, handleGlassOnSticks, { noted: false });
   api.onItemAction(DRY_STICKS_ITEM_NAME, { [RUB_TOGETHER_OPTION]: handleRubSticks });

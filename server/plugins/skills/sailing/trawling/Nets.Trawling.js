@@ -89,6 +89,17 @@ function move(player, boat, net, down, { worker, who, shoal } = {}) {
   return true;
 }
 
+/**
+ * What whoever works a net plays each tick (rsprox, crewmates: 987 ticks 519 to 531, 907 ticks 2782 to 3882
+ * and 3886 to 3967): the raised net's idle, the pull of a net without a shoal, and at a shoal two pulls a
+ * roll, between which it `rests`.
+ */
+function pose(worker, net, depth, rests) {
+  const { seqs } = net.kind;
+  if (depth !== DEPTH.raised && rests) return;
+  worker.performAnimation(new (common.core().Animation)(depth === DEPTH.raised ? seqs.idle : seqs.engage));
+}
+
 /** The best net tier built on a boat (its saved record), or -1 without a net. */
 function bestTier(owned) {
   let best = -1;
@@ -110,4 +121,4 @@ function levelOf(owned, hotspot) {
   return facilityRequirements(facilityAt(owned, hotspot)).sailing;
 }
 
-module.exports = { kindOf, netsOn, netAt, depthOf, sendNets, move, bestTier, tierOfFacility, levelOf };
+module.exports = { kindOf, netsOn, netAt, depthOf, sendNets, move, pose, bestTier, tierOfFacility, levelOf };

@@ -534,10 +534,10 @@ test("a cannon, a hook and sorting take each other's place, and a guest's hook s
   const stand = (who, x, y) => who.setLocation(new Location(boat.deckBaseX + x, boat.deckBaseY + y, 0));
   const click = (who, hotspot) => ({ player: who, objectId: locOn(hotspot).id, clickType: 1, handled: false,
     location: { x: boat.deckBaseX + locOn(hotspot).x, y: boat.deckBaseY + locOn(hotspot).y, z: 0 } });
-  const deploy = (who, hotspot) => {
+  const deploy = (who, hotspot, ticks = 3) => {
     const event = { ...click(who, hotspot), definition: { getName: () => "Bronze salvaging hook", getInteractions: () => ["Deploy"] } };
     for (const handler of deploys) handler(event);
-    tick(3);
+    tick(ticks);
   };
   const operate = (who, hotspot) => options["Bronze cannon"].Operate(click(who, hotspot));
   /** The hotspots the side panel has a player at, then the varbits of a manned cannon. */
@@ -606,6 +606,21 @@ test("a cannon, a hook and sorting take each other's place, and a guest's hook s
     assert.equal(jim.position, common.POSITION.IDLE);
     assert.equal(player.varbits.get(VARBIT.SLOT0_POSITION), 0, "the captain's crew, not the guest's");
     assert.deepEqual([state(guest), state(player)], [[[hooks[0]], 0, 0], [[], 0, 0]]);
+
+    // Nor is he sent back to it while a player works it, from the cast on.
+    const job = assign.jobAt(owned, common.POSITION.HOTSPOT0 + hooks[0]);
+    for (const [who, off] of [[guest, 8], [player, 9]]) {
+      stand(who, 3, 7);
+      deploy(who, hooks[0], 0);
+      assert.deepEqual([boat, { ...boat }].map((one) => salvaging.playerAt(one, hooks[0])), [true, false], "on this boat alone");
+      player.sent.length = 0;
+      assign.order(player, boat, owned, jim, job);
+      assert.deepEqual([player.messages(), jim.position], [["A player is already working at that facility."], common.POSITION.IDLE]);
+      stand(who, 3, off);
+      tick();
+      assign.order(player, boat, owned, jim, job);
+      assert.equal(jim.position, job.position, "once they have left it");
+    }
   } finally {
     Math.random = random;
     Sailing.disembark(player, "the_pandemonium");

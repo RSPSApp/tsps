@@ -26,6 +26,8 @@ const { emptySailingState } = require("../../dist/game/content/sailing/SailingSt
 
 const SAILING_DIRECTORY = "../../plugins/skills/sailing";
 const facilities = require(`${SAILING_DIRECTORY}/BoatFacilities.Sailing`);
+const crewmates = require(`${SAILING_DIRECTORY}/crew/Common.Crew`);
+const assign = require(`${SAILING_DIRECTORY}/crew/Assign.Crew`);
 const shoals = require(`${SAILING_DIRECTORY}/trawling/Shoals.Trawling`);
 const nets = require(`${SAILING_DIRECTORY}/trawling/Nets.Trawling`);
 
@@ -158,13 +160,22 @@ function sameName(a, b) {
  * A captain at sea on their own sloop, beside a shoal and keeping pace with it: `phase` is the tick
  * of the shoal's lap it starts on, `offset` how far east of the shoal's middle the boat keeps, in tiles;
  * with `anchored` set on what this gives, the boat stays where it is.
+ * `crew` are the crewmates in the captain's slots, by id.
  */
-function atShoal(route, { captain = sailor(), type = "sloop", facilities: built = [], phase = 0, offset = 0 } = {}) {
+function atShoal(route, { captain = sailor(), type = "sloop", facilities: built = [], crew = [], phase = 0, offset = 0 } = {}) {
   start();
+  crewmates.update(captain, (state) => {
+    crew.forEach((id, slot) => {
+      state.recruited.push(id);
+      state.met.push(id);
+      state.slots[slot] = id;
+    });
+  });
   const owned = Sailing.giveBoat(captain, type, DOCK);
   const hotspots = built.map((one) => (Array.isArray(one) ? build(owned, ...one) : build(owned, one)));
   const refusal = Sailing.board(captain, DOCK);
   if (refusal) throw new Error(refusal);
+  TaskManager.process();
   const boat = Sailing.instanceAboard(captain);
   const shoal = fleet.find((candidate) => candidate.route.name === route);
   shoals.all().splice(0, Infinity, shoal);
@@ -193,9 +204,22 @@ function atShoal(route, { captain = sailor(), type = "sloop", facilities: built 
     const { loc } = nets.netAt(boat, hotspot);
     return clickLoc(player, boat, loc, OPTIONS[option]);
   };
+  /** Has the crewmate in a slot take the facility on a hotspot, and puts them there. Gives what they say from then on. */
+  at.assign = (slot, hotspot) => {
+    const member = crewmates.crewAboard(boat)[slot];
+    const said = [];
+    const played = [];
+    member.npc.forceChat = (text) => said.push(text);
+    member.npc.performAnimation = (animation) => played.push([World.processCycle, animation.getId()]);
+    assign.order(captain, boat, owned, member, assign.jobAt(owned, crewmates.POSITION.HOTSPOT0 + hotspot));
+    at.tick(22);
+    return { member, said, played };
+  };
   at.leave = () => {
     if (Sailing.instanceAboard(captain)) Sailing.escape(captain);
   };
+  // As it swims between two stops; a jump of the clock runs none of what comes with the ticks.
+  shoal.depth = shoal.own.movingDepth === "shallow" ? 1 : 2;
   // Whole ticks before the asked one, so that the boat is beside the shoal when it comes.
   World.processCycle += lap - (World.processCycle % lap) + phase - 2;
   BoatManager.tick();
@@ -325,6 +349,6 @@ function worldSpeed(t, skill) {
 const plain = (chat) => chat.map((line) => line.replace(/<[^>]*>/g, ""));
 
 module.exports = {
-  start, sailor, atShoal, build, clickLoc, onFeet, clickAshore, dockAtShoal, clickPanel, boardGuest, withRandom, worldSpeed, plain, prompts,
+  start, sailor, atShoal, crewmates, assign, build, clickLoc, onFeet, clickAshore, dockAtShoal, clickPanel, boardGuest, withRandom, worldSpeed, plain, prompts,
   BoatManager, PluginManager, Sailing, TaskManager, World, Location, CacheDefinitions, OPTIONS, shoals, nets, DOCK,
 };

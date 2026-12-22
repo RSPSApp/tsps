@@ -6,6 +6,7 @@
 const common = require("./Common.Trawling");
 const access = require("./Access.Trawling");
 const catches = require("./Catch.Trawling");
+const depths = require("./Depth.Trawling");
 const lines = require("./Lines.Trawling");
 const nets = require("./Nets.Trawling");
 const shoals = require("./Shoals.Trawling");
@@ -15,6 +16,9 @@ const { outwardFrom } = require("../Salvaging.Sailing");
 const { PANEL, VARBIT } = require("../seacombat/Common.SeaCombat");
 const { HANDS_TAKEN_EVENTS, SIDEPANEL_FACILITIES_CHILD, SIDEPANEL_GROUP, facilityRowSlot } = require("../SailingContent.Sailing");
 const { actionExperience, scaledTicks } = require("../../SkillActions");
+
+/** Loaded as needed: the crew load the nets, and they this. */
+const crewNets = () => require("../crew/Trawl.Crew");
 
 const { DEPTH, species } = common;
 
@@ -51,10 +55,6 @@ function shoalInReach(boat, net) {
   return shoals.inReach(boat, net.loc);
 }
 
-function animate(player, seq) {
-  player.performAnimation(new (common.core().Animation)(seq));
-}
-
 /** Lets go of the net, with its reset unless a sequence of their own shows what the player does next. */
 function stop(player, reset = true) {
   const session = sessions.get(player);
@@ -63,7 +63,7 @@ function stop(player, reset = true) {
   const sender = player.getPacketSender();
   sender.sendVarbit(VARBIT.HOTSPOT_NUMBER, 0);
   sender.sendVarbit(PANEL.playerAtFacility(session.net.hotspot), 0);
-  if (reset && !player.getAnimation()) animate(player, session.net.kind.seqs.reset);
+  if (reset && !player.getAnimation()) player.performAnimation(new (common.core().Animation)(session.net.kind.seqs.reset));
 }
 
 /** Whether the player is still where they took the net, not on their way out by a teleport, and it still theirs to work. */
@@ -73,9 +73,6 @@ function stillAt(player, { boat, net, stance }) {
     && player.getLocation().equals(stance) && boatOf(player)?.boat === boat
     && nets.netAt(boat, net.hotspot)?.loc.id === net.loc.id;
 }
-
-/** A shoal and its depth, as the player was last told of them. */
-const depthKey = (shoal) => `${shoal.route.name} ${shoal.depth}`;
 
 /** What the net does at the shoal nearby (videos: the line after "You begin operating"; none without a shoal). */
 function describe(player, session) {
@@ -87,9 +84,7 @@ function describe(player, session) {
   }
   const shoal = shoalInReach(boat, net);
   if (!shoal) return;
-  lines.netDepth(player, undefined, depth, shoal);
-  session.shoalDepth = depthKey(shoal);
-  session.told = session.shoalDepth;
+  depths.described(player, session, depth, shoal);
 }
 
 /** The net a player clicked, when it is one of the boat they are on. */
@@ -139,10 +134,8 @@ function operate(event) {
 
 /** Lowers or raises a net the player stands at, from its options or the side panel. */
 function changeDepth(player, { boat, net }, down) {
-  const session = sessions.get(player);
   const moved = nets.move(player, boat, net, down, { worker: player, shoal: shoalInReach(boat, net) });
   if (!moved) player.sendMessage(down ? NO_FURTHER : ALREADY_RAISED);
-  else if (session) session.told = undefined;
 }
 
 /** Ours: the net's own Lower and Raise work for whoever stands by it, working it or not. */
@@ -162,35 +155,24 @@ function collectFrom(event) {
   return true;
 }
 
-/** The side panel's arrows, which it enables for the net the player works (cache script 8732). */
+/**
+ * The side panel's arrows. The client enables them for the net the player works, and for the captain
+ * those of a net their crew works (cache script 8732).
+ */
 function onPanelClick(event) {
   if (event.groupId !== SIDEPANEL_GROUP || event.childId !== SIDEPANEL_FACILITIES_CHILD) return;
-  const session = sessions.get(event.player);
-  if (!session) return;
-  const { hotspot } = session.net;
-  const button = [PANEL_LOWER, PANEL_RAISE].find((one) => event.slot === facilityRowSlot(hotspot, one));
-  if (button === undefined) return;
-  event.handled = true;
-  if (!refused(event.player, session)) changeDepth(event.player, session, button === PANEL_LOWER);
-}
-
-/**
- * What the player is told as their net meets a depth: that the shoal moved, on the first roll after
- * it did, or once that the net is at the wrong depth, on a later one (w-AbsPku-TM: blue at 155.1 s,
- * red at 156.9; red alone when a crewmate's roll met the change first, 285.3).
- */
-function tellDepth(player, session, depth, shoal) {
-  const now = depthKey(shoal);
-  if (session.shoalDepth === undefined || !session.shoalDepth.startsWith(shoal.route.name)) session.shoalDepth = now;
-  if (session.shoalDepth !== now) {
-    session.shoalDepth = now;
-    session.told = undefined;
-    lines.shoalMoved(player, undefined, depth, shoal);
+  const { player } = event;
+  const aboard = boatOf(player);
+  if (!aboard) return;
+  for (const net of nets.netsOn(aboard.boat)) {
+    const button = [PANEL_LOWER, PANEL_RAISE].find((one) => event.slot === facilityRowSlot(net.hotspot, one));
+    if (button === undefined) continue;
+    event.handled = true;
+    const session = sessions.get(player);
+    if (session?.net.hotspot !== net.hotspot) crewNets().changeDepth(player, aboard.boat, net, button === PANEL_LOWER);
+    else if (!refused(player, session)) changeDepth(player, session, button === PANEL_LOWER);
     return;
   }
-  if (depth === shoal.depth || session.told === now) return;
-  session.told = now;
-  lines.netDepth(player, undefined, depth, shoal);
 }
 
 /** Paint goes to the player at once (Wiki, Angler's paint 15370630). Ours: with a full inventory, onto the deck. */
@@ -241,25 +223,13 @@ function roll(player, session, shoal) {
   session.tooLow = undefined;
   lastRolls.set(player, common.clock());
   const wrongDepth = depth !== shoal.depth;
-  tellDepth(player, session, depth, shoal);
+  depths.rolled(player, session, undefined, depth, shoal);
   skills.addExperiences(Skill.SAILING, actionExperience(common.api(), player, "SAILING", null, net.kind.xp / (wrongDepth ? 2 : 1)));
   PluginManager.emitCustomEvent("sailing:success", { player, skill: Skill.SAILING, petChance: common.SOUP_ONE_IN });
   if (Math.random() >= catches.chanceOf(shoal.kind, skills.getCurrentLevel(Skill.FISHING))) return;
   land(player, session, shoal, catches.haul(shoal, {
     most: net.kind.most, wrongDepth, baited: shoal.baited.has(player), keg: hasKeg(owned, "trawlers_trust"),
   }));
-}
-
-/**
- * The sequence of the work, as crewmates play it (rsprox 907, 944, 987): the raised net's idle and
- * the pull of a net without a shoal every tick, and at a shoal two pulls a roll.
- */
-function pose(player, { net }, depth, shoal) {
-  const { seqs } = net.kind;
-  // A bite, a cut or an emote of this tick shows, which the net's sequence would replace.
-  if (player.getAnimation()) return;
-  if (depth === DEPTH.raised) animate(player, seqs.idle);
-  else if (!shoal || common.clock() - (lastRolls.get(player) ?? 0) <= 1) animate(player, seqs.engage);
 }
 
 function workNet(player, session) {
@@ -279,11 +249,14 @@ function workNet(player, session) {
   const shoal = storage.restsForLanding(player, boat) ? undefined : shoalInReach(boat, net);
   const clicked = session.clicked;
   session.clicked = false;
+  if (depth === DEPTH.raised) session.told = undefined;
   if (shoal && depth !== DEPTH.raised) {
     const since = common.clock() - (lastRolls.get(player) ?? -Infinity);
     if (since >= scaledTicks(common.api(), "Sailing", clicked ? CLICKED_ROLL_TICKS : ROLL_TICKS)) roll(player, session, shoal);
   }
-  pose(player, session, depth, shoal);
+  // A bite, a cut or an emote of this tick shows, which the net's sequence would replace.
+  if (player.getAnimation()) return;
+  nets.pose(player, net, depth, shoal !== undefined && common.clock() - (lastRolls.get(player) ?? 0) > 1);
 }
 
 /** Every tick, once boats and shoals have moved. */

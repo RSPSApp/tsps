@@ -130,9 +130,29 @@ Rope, linen, hemp and cotton, on the skiff's one net hotspot and the sloop's two
   ticks a roll. What the player starts on a tick, such as eating or cutting a fish, shows in its place. Fishing
   enhancers such as Rada's blessing do nothing at the nets (Wiki, Fishing enhancers 15335618).
 
+### Crewmates
+
+Code: `crew/Trawl.Crew.js`; tests: `server/tests/sailing-trawling-crew.test.cjs`.
+
+- A crewmate with the net's Deckhandiness (rope 1 to cotton 4) rolls every five ticks at a flat 4% (Wiki, Deep sea
+  trawling/Strategies 15418031). The captain gets a share of the net's Sailing XP a roll, with "You gain some experience by watching your crew
+  work." every 25 ticks (`w-AbsPku-TM`): 70% at Deckhandiness 4, which is the Wiki's 10.5 and 5.2 with a cotton net.
+- What they catch goes into the captain's nets, rare fish and all, with the captain's bait and the boat's keg. It
+  gives no Fishing XP, paint, pets or clue bottles. A rare fish of theirs fills the captain's Collection Log.
+- The captain lowers and raises their net from the side panel, which says "Cabin Boy Jenkins lowers the net...".
+- Whose roll meets a shoal's new depth first decides the lines. This is inferred, and one video does not fit it: in
+  `milPBoWij0E` (26 November 2025) at 48 a blue line comes with nobody but the crew at a net. The captain's own gets
+  the blue line. A crewmate's gets the red one at once, or the blue one with their name when the shoal came to their
+  net's depth (`w-AbsPku-TM` 155, 273 and 285, `OzvQgErl4Gg` 89).
+- They pull the net on the tick a shoal comes into reach, and on the next pull again and roll. At the wrong depth
+  they call out with each roll (907 ticks 1548 to 1584, `E6_TMkNIGV0` 361): "This net doesn't look like it's at
+  the right depth, Captain." Jolly Jim has two more lines in his transcript, at work and on a catch.
+- A player who takes a net a crewmate works sends them off it. A net a player works is refused to them: "A player is
+  already working at that facility."
+
 ### Rare rolls
 
-What a player's own roll can bring besides the fish (crewmates' are below their work):
+What a player's own roll can bring besides the fish:
 
 | Roll | When | Chance |
 | --- | --- | --- |
@@ -164,6 +184,16 @@ Game is set to Filtered.
 
 Ours, where no source has it:
 
+- Crewmates' share of the XP at Deckhandiness 1, 2 and 3 is 40, 50 and 60%, as when they trim the sails; the Wiki
+  says only that it grows with Deckhandiness.
+- Crewmates fish only what the captain has the Fishing level for, as they salvage only what the captain can. That
+  the captain needs the net's Sailing level is Jagex's (news of 7 January 2026).
+- Everyone at a net at the wrong depth gets the red line with a roll of their own, whoever moved it, and the captain
+  gets it for a crewmate's: the rolls of all of them are halved.
+- A boat boarded again, or logged in on again at sea, has its nets raised, since it is a new boat every time. Crewmates go
+  back to theirs but catch nothing until the captain lowers them.
+- Jolly Jim talks at work on one roll in 72, as often as a crewmate at a salvaging hook. At the wrong depth he calls
+  that out instead, as the others do, since one line at a time shows over a head.
 - Paint caught with a full inventory lands on the deck, as other rare finds without room do here.
 - The order after a success: the wrong depth halves the catch first, then bait, then the keg. Bait before the keg gives
   the Wiki's table of a baited catch, and halving first leaves what the two add a whole fish.

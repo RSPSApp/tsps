@@ -167,6 +167,11 @@ function windInLater(player, { boat, hook, anims }, ticks = HOOK_RESET_TICKS) {
   });
 }
 
+/** Whether a player works the hook on this hotspot. */
+function playerAt(boat, hotspot) {
+  return [...sessions.values()].some((session) => session.boat === boat && session.hook?.hotspot === hotspot);
+}
+
 function hookInUse(boat, hook) {
   for (const session of sessions.values()) if (session.boat === boat && session.hook === hook) return true;
   return false;
@@ -542,6 +547,7 @@ module.exports = {
   outwardFrom,
   hookTile,
   hookAnims,
+  playerAt,
   HOOK_RANGE,
   register(api) {
     pluginApi = api;

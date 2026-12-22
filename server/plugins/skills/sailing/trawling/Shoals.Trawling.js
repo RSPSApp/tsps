@@ -231,26 +231,30 @@ function tick() {
   }
 }
 
-/** The main-world tile a deck loc was over on the last tick. */
-function lastTileOf(boat, loc) {
+/** The main-world tile a deck loc is over with its boat at this place. */
+function tileUnder(boat, loc, [fineX, fineY]) {
   const x = loc.x * routes.FINE + routes.FINE / 2 - boat.deckCentreX;
   const y = loc.y * routes.FINE + routes.FINE / 2 - boat.deckCentreY;
   const [sin, cos] = [Math.sin((boat.angle * Math.PI) / 1024), Math.cos((boat.angle * Math.PI) / 1024)];
-  return tileOf(boat.prevFineX + x * cos + y * sin, boat.prevFineY + y * cos - x * sin);
+  return tileOf(fineX + x * cos + y * sin, fineY + y * cos - x * sin);
 }
 
 function tileOf(fineX, fineY) {
   return { x: Math.floor(fineX / routes.FINE), y: Math.floor(fineY / routes.FINE) };
 }
 
-/** The nearest shoal a net or a chum station on a boat's deck reaches, or undefined. */
-function inReach(boat, loc) {
+/**
+ * The nearest shoal a net or a chum station on a boat's deck reaches, or undefined: by where both were on the
+ * last tick, as a roll goes, or with `now` by where they are.
+ */
+function inReach(boat, loc, now = false) {
   if (boat.level !== 0) return undefined;
-  const from = lastTileOf(boat, loc);
+  const placeOf = (one) => (now ? [one.fineX, one.fineY] : [one.prevFineX, one.prevFineY]);
+  const from = tileUnder(boat, loc, placeOf(boat));
   let best;
   let bestDistance = REACH + 1;
   for (const shoal of shoals) {
-    const middle = tileOf(shoal.boat.prevFineX, shoal.boat.prevFineY);
+    const middle = tileOf(...placeOf(shoal.boat));
     const distance = Math.max(Math.abs(middle.x - from.x), Math.abs(middle.y - from.y));
     if (distance >= bestDistance) continue;
     best = shoal;

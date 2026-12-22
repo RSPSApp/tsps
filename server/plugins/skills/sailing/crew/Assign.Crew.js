@@ -9,12 +9,15 @@ const common = require("./Common.Crew");
 const helmCrew = require("./Helm.Crew");
 const salvageCrew = require("./Salvage.Crew");
 const cannonCrew = require("./Cannon.Crew");
+const trawlCrew = require("./Trawl.Crew");
 const repairCrew = require("./Repair.Crew");
 const lines = require("./Lines.Crew");
 const cargo = require("../Cargo.Sailing");
 const facilities = require("../BoatFacilities.Sailing");
 const { partOptions, partTiers } = require("../BoatParts.Sailing");
 const { boatType } = require("../SailingContent.Sailing");
+const operate = require("../trawling/Operate.Trawling");
+const salvaging = require("../Salvaging.Sailing");
 
 const { POSITION, STAT, STAT_NAMES, VARBIT } = common;
 const BOAT_TABLE = 166;
@@ -195,6 +198,11 @@ function order(player, boat, owned, member, job) {
     return;
   }
   if (job.kind === cannonCrew.CREW_FACILITY_CANNON && cannonCrew.refuseIfManned(player, boat, job.hotspot)) return;
+  if (job.hotspot !== undefined && [operate, salvaging].some((facility) => facility.playerAt(boat, job.hotspot))) {
+    // Video milPBoWij0E, 42 s (26 November 2025), as at a cannon. Ours: at a hook too.
+    player.sendMessage(cannonCrew.BUSY);
+    return;
+  }
   if (job.position !== POSITION.IDLE) {
     for (const other of common.crewAboard(boat)) {
       if (other !== member && other.position === job.position) setPosition(player, boat, other, POSITION.IDLE);
@@ -319,13 +327,14 @@ function isHelm(position) {
   return position === POSITION.HELM || position === POSITION.HELM_AND_SAILS || position === POSITION.SAILS;
 }
 
-/** The work itself, once there: the helm, repairs, salvaging hooks and cannons; other facilities are manned only. */
+/** The work itself, once there: the helm, repairs, salvaging hooks, cannons and nets; other facilities are manned only. */
 function beginJob(player, boat, owned, member, resumed) {
   if (isHelm(member.position)) return helmCrew.work(player, boat, member, { setSail: !resumed });
   if (member.position === POSITION.REPAIRS) return checkRepairKits(player, boat, owned, member, resumed);
   const job = jobAt(owned, member.position);
   if (job?.kind === salvageCrew.CREW_FACILITY_HOOK) return salvageCrew.work(player, boat, owned, member, job.hotspot);
   if (job?.kind === cannonCrew.CREW_FACILITY_CANNON) return cannonCrew.work(player, boat, owned, member, job.hotspot);
+  if (job?.kind === trawlCrew.CREW_FACILITY_NET) return trawlCrew.work(player, boat, owned, member, job.hotspot);
   return undefined;
 }
 

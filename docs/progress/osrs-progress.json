@@ -60154,7 +60154,8 @@
             "2026-12-21 (pr/l3-raid-entry-locks): the Chambers of Xeric and Theatre of Blood entrances refuse a character who has not unlocked them (before, only Olm and Verzik could not be attacked). Verified by server/tests/chambers-of-xeric.test.cjs and theatre-of-blood.test.cjs; no recording exists. Existing task statuses are unchanged.",
             "2026-12-22: the twelve fixed waystones are placed at the Wiki's pins (cache multilocs 43068-43079): Activate, then Teleport to the other activated ones; the portable waystone's list now follows the live menu order and lands beside each stone.",
             "2026-12-22: Rogues' Chompy Farm makes the Rogues' Den maze safe 10/20/40% likelier to crack.",
-            "2026-12-22: a new Shattered Relics character starts beside the Sage and every home teleport goes to Catherby; unlocking Obor, Bryophyta or Skotizo gives their 5 keys or totems."
+            "2026-12-22: a new Shattered Relics character starts beside the Sage and every home teleport goes to Catherby; unlocking Obor, Bryophyta or Skotizo gives their 5 keys or totems.",
+            "2026-12-22 (pr/l3-start-of-league): a new Shattered Relics character gets Tutorial Island's items in the pack and bank, and deaths that would go to Lumbridge respawn in Catherby (launch post). Verified by server/tests/league-shattered.test.cjs; no recording exists. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

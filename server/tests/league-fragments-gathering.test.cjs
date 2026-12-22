@@ -129,6 +129,7 @@ function character(name, { league = 3, profile = "league" } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   return Object.assign(player, { messages });
 }

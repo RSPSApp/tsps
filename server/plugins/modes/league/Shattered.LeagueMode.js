@@ -292,6 +292,29 @@ function joined({ player, isNewAccount }) {
   if (isNewAccount && isShattered(player)) player.moveTo(homeTile());
 }
 
+/**
+ * Any death respawns at Catherby (launch post) where it would have been the default Lumbridge: a
+ * respawn point the character chose stays theirs (ours; the post does not speak of them).
+ */
+function respawnsAtHome(player) {
+  if (!isShattered(player)) return false;
+  const point = { player, location: null };
+  Common.api.emitCustomEvent("respawn-point:location", point);
+  const spawn = Common.core.GameConstants.DEFAULT_LOCATION;
+  return !point.location || (point.location.getX() === spawn.getX() && point.location.getY() === spawn.getY());
+}
+
+function respawn(event) {
+  if (event.handled || !respawnsAtHome(event.player)) return;
+  event.player.moveTo(homeTile());
+  event.handled = true;
+}
+
+/** `league:respawn-tile`: where that respawn lands, for content that asks ahead (a grave). */
+function respawnTile(query) {
+  if (respawnsAtHome(query.player)) query.tile = homeTile();
+}
+
 function homeDestination(request) {
   if (isShattered(request.player)) request.destination = homeTile();
 }
@@ -299,6 +322,8 @@ function homeDestination(request) {
 module.exports = function attach(api) {
   api.onCustomEvent("league:joined", joined);
   api.onCustomEvent("magic:home-teleport-destination", homeDestination);
+  api.onCustomEvent("player:respawn", respawn);
+  api.onCustomEvent("league:respawn-tile", respawnTile);
   const ids = buttons();
   api.persistAttribute(RENOWN_ATTRIBUTE, 0);
   api.persistAttribute(CLASS_ATTRIBUTE, 0);

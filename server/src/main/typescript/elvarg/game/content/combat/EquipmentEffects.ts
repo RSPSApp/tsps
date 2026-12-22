@@ -33,6 +33,8 @@ export type SpecialEnergyCostModifier = (entity: Mobile, cost: number) => number
 export interface IncomingDamageContext {
   type?: unknown;
   attacker?: Mobile;
+  /** The style a protection prayer is checked against (a Voidwaker special: magic on a melee attack). */
+  protectionType?: unknown;
   /** Melee attack bonus index (0 stab, 1 slash, 2 crush) when the hit is melee. */
   meleeAttackBonusIndex?: number;
 }

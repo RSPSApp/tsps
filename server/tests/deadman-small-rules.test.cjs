@@ -99,3 +99,41 @@ test("no food off the floor within 15 ticks of being hit, and no wild yews, magi
   p.setLocation(new core.Location(3100, 3500, 0));
   assert.equal(click(id("Yew tree")), false);
 });
+
+test("monks and nurses don't heal a Deadman character, and nobody trades within 20 ticks of being hit", (t) => {
+  const p = character(t);
+  const other = character(t);
+  const main = character(t, [], "main");
+  assert.equal(ask("npc-healing:allowed", { player: p, allowed: true }).allowed, false);
+  assert.equal(ask("npc-healing:allowed", { player: main, allowed: true }).allowed, true);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  p.setHitpoints(1);
+  require("../plugins/minigames/duelarena/Hospital.DuelArena").healOption({ player: p, definition: { getName: () => "Jaraah" } });
+  assert.deepEqual([p.getHitpoints(), sent], [1, ["That isn't available on this world."]]);
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+  other.getCombat().ticksSinceAttacked = () => 19;
+  assert.equal(PM.emitCanTrade(p, other), false);
+  other.getCombat().ticksSinceAttacked = () => 20;
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+});
+
+test("the healers take their transcripts' Deadman branches, and attacking or multi-combat decides the trade", (t) => {
+  const p = character(t);
+  const Hospital = require("../plugins/minigames/duelarena/Hospital.DuelArena");
+  const nurse = (player) => Hospital.answerCondition({ player, definition: { getName: () => "Jaraah" }, text: "If the player is on a Deadman world:" });
+  assert.equal(nurse(p), true);
+  assert.equal(nurse(character(t, [], "main")), false);
+  const other = character(t);
+  p.getCombat().ticksSinceSwing = () => 1;
+  assert.equal(PM.emitCanTrade(p, other), false);
+  t.mock.method(core.AreaManager, "inMulti", () => true);
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+});
+
+test("Tafani takes her Deadman branch with the skill cape sellers loaded too", (t) => {
+  const ask = (player) => PM.emitNpcDialogueCondition({ player, definition: { getName: () => "Surgeon General Tafani", getId: () => 3344 },
+    npc: null, text: "If the player is on a Deadman world:" });
+  assert.equal(ask(character(t)), true);
+  assert.equal(ask(character(t, [], "main")), false);
+});

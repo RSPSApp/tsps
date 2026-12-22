@@ -621,11 +621,14 @@ function wonQuest(fight) {
     fight.session.area.leave(player, false);
   });
 }
-/** The quest's player stays standing in the cathedral, so what lies there (her loot) outlasts the fight's instance. */
+/**
+ * The quest's player stays standing in the cathedral, so what lies in her arena (the loot) outlasts the fight's
+ * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it.
+ */
 function keepFloor(player, area) {
   const { ItemOnGroundManager } = Common.core;
   for (const item of ItemOnGroundManager.ownedBy(player.getUsername()))
-    if (item.getPrivateArea() === area)
+    if (item.getPrivateArea() === area && Common.inBounds(Common.data.site.arena, item.getPosition()))
       ItemOnGroundManager.relocate(item, item.getPosition(), null);
 }
 /** Its own kill count and Combat Achievement; the normal count and records stay put. */

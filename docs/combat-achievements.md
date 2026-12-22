@@ -22,7 +22,15 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Doom of Mokhaiotl | depth (3, 8, 16), Doom Crawler, Doom Chaser, Doom Racer; count = delves completed |
 | Fortis Colosseum | count, speed (total of every wave), One-off, Reinforcements |
 | Barrows | chest count, Pray for Success, Faithless Crypt Run, Can't Touch Me |
-| Obor, Bryophyta | chest counts, Fighting as Intended (I and II) on a free-to-play world |
+| Obor, Bryophyta | chest counts, Fighting as Intended (I and II) on a free-to-play world, Back to the Wall, Sleeping Giant, Quick Cutter (as the third growthling falls) |
+| Dagannoth Kings | Death to the Archer King, Warrior King and Seer King (the other two attacking the player as he dies), A Frozen King, From One King to Another |
+| King Black Dragon | Who Is the King Now? (kills in one rented lair) |
+| Corporeal Beast | Hot on Your Feet, Finding the Weak Spot |
+| Deranged archaeologist | I'd Rather Be Illiterate |
+| Demonic gorillas | Hitting Them Where It Hurts |
+| Thermonuclear smoke devil | Hazard Prevention |
+| Lizardman shamans | Shayzien Protector (the Lizardman Temple's) |
+| Undead thralls | Sit Back and Relax (the total is saved with the player) |
 | Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |

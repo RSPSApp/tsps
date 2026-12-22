@@ -208,6 +208,10 @@ function dreamName(dream) {
 function start(player) {
   const dream = Common.preparedDream(player);
   if (!dream || dreams.has(player)) return;
+  // "minigame:closed" { player, minigame, closed }: a world mode may shut a minigame (the leagues' Nightmare Zone).
+  const shut = { player, minigame: "nightmare-zone", closed: false };
+  Common.api.emitCustomEvent("minigame:closed", shut);
+  if (shut.closed) return void player.sendMessage("The Nightmare Zone is disabled on this world.");
   const unlocked = Common.unlockedBosses(player);
   if (unlocked.length < Common.data.questsNeeded) {
     player.sendMessage(Common.message("notEnoughQuests", { needed: Common.data.questsNeeded }));

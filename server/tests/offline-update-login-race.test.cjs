@@ -123,7 +123,7 @@ test("a rollback while a login is pending is the save the player enters with", a
   const [five] = GameConstants.PLAYER_PERSISTENCE.listSnapshots(name, 1);
   await setMark(name, 9);
   const login = await passwordChecked(name);
-  assert.equal(GameConstants.PLAYER_PERSISTENCE.restoreSnapshot(name, five.id).pending, false);
+  assert.equal(GameConstants.PLAYER_PERSISTENCE.restoreSnapshot(name, five.id).id, five.id);
   await GameConstants.PLAYER_PERSISTENCE.flush();
   const player = await enter(login, name);
   const has = player.getAttribute(MARK);

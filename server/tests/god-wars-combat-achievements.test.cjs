@@ -777,6 +777,9 @@ test("the shared chamber: a burn that finishes him is the burner's \"Finish off\
 
 test("the shared chamber: a dwarf cannon's kill is not the kill of the weapon in hand", (t) => {
   const { CANNON_BASE, CANNON_STAND, CANNON_BARRELS, CANNON_FURNACE, STEEL_CANNONBALL, ARCLIGHT, BLACK_SALAMANDER, HARRALANDER_TAR } = I();
+  // Nothing is left to chance: a cannon rolls its own accuracy, spends balls on the bodyguards too, and never
+  // fires at a general standing right against it, so every ball lands, it stays loaded and he is held in its range.
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
   for (const [key, gear, task] of [["zamorak", [ARCLIGHT], "Demonbane Weaponry II"], ["armadyl", [BLACK_SALAMANDER, HARRALANDER_TAR], "The Worst Ranged Weapon"]]) {
     const f = adventurer(t, key);
     walkIn(f);
@@ -793,7 +796,14 @@ test("the shared chamber: a dwarf cannon's kill is not the kill of the weapon in
     ticks(2);
     const cannon = Cannon.cannonOf(f.player);
     Ammo.fire({ player: f.player, object: cannon.object });
-    until("he dies", () => { f.player.setHitpoints(99); if (f.general.getHitpoints() > 1) f.general.setHitpoints(1); return deaths.includes(f.general); }, 600);
+    f.general.moveTo(new core.Location(cannon.centre.getX() + 4, cannon.centre.getY(), z));
+    f.general.getMovementQueue().setBlockMovement(true);
+    until("he dies", () => {
+      f.player.setHitpoints(99);
+      cannon.steel = 30;
+      if (f.general.getHitpoints() > 1) f.general.setHitpoints(1);
+      return deaths.includes(f.general);
+    }, 600);
     assert.ok(f.messages.some((text) => /kill count/.test(text)), "the player's kill");
     assert.equal(earned(f, task), false, task);
     Decay.lose(cannon);

@@ -261,7 +261,7 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   const flight = { done: false };
   flights.set(player, flight);
   // The search has passed: the flight counts as Entrana until it lands or is called off.
-  if (to.key === ENTRANA) Common.api.emitCustomEvent("entrana:bound", { player, stillGoing: () => flying(player) });
+  if (to.key === ENTRANA) Common.api.emitCustomEvent("entrana:bound", { player, stillGoing: () => !flight.done });
   const finish = () => {
     if (flight.done) return;
     flight.done = true;

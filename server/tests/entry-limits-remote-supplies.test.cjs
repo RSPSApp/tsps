@@ -303,3 +303,46 @@ test("Entrana by balloon: shut from the search to the landing, and let go when t
   assert.equal(g.player.getLocation().getY() > 3400, true, "still at the station");
   assert.deepEqual(opens(g), ALL, "nobody stays refused");
 });
+
+test("a later trip elsewhere is its own: nothing is shut when Entrana was reached and left without asking", async (t) => {
+  const pass = (f, count) => {
+    for (let i = 0; i < count; i++) h.tick(f);
+    f.player.needsPlacement = false;
+  };
+  const Common = require("../plugins/world/ferries/Common.Ferries");
+  const Voyages = require("../plugins/world/ferries/Voyages.Ferries");
+  const Travel = require("../plugins/world/balloontransport/Travel.BalloonTransport");
+  const sailor = visitor(t, PORT_SARIM);
+  await takeBoat(sailor);
+  pass(sailor, 20);
+  assert.equal(sailor.player.getLocation().getY() >= 3320, true, "landed on Entrana");
+  place(sailor, PORT_SARIM);
+  assert.equal(Voyages.travel(sailor.player, "barnaby-ardougne"), true);
+  assert.equal(Common.travelling(sailor.player), true);
+  assert.deepEqual(opens(sailor), ALL, "another boat");
+
+  const caster = visitor(t, OUTSIDE);
+  await teleportTo(caster, "port-entrana");
+  pass(caster, 12);
+  assert.equal(caster.player.getLocation().getX(), 2878, "landed on Entrana");
+  place(caster, OUTSIDE);
+  await teleportTo(caster, "standard-varrock");
+  assert.equal(caster.player.isTeleportingReturn(), true);
+  // Any teleport keeps the windows and commands shut; presets show whether the place still does.
+  assert.deepEqual(opens(caster), ["presets"], "another teleport");
+
+  const flyer = balloonVisitor(t);
+  await balloonTo(flyer, "zep_balloon_map:btn_ent");
+  pass(flyer, 14);
+  assert.equal(flyer.player.getLocation().getX() < 2880, true, "landed on Entrana");
+  const Data = require("../plugins/world/balloontransport/Common.BalloonTransport");
+  flyer.player.moveTo(new h.core.Location(2938, 3421, 0));
+  pass(flyer, 1);
+  flyer.player.getInventory().add(new h.core.Item(Data.ids.objs.logs, 1), false);
+  Data.openRoute(flyer.player, Data.data.stations.find((s) => s.key !== "entrana" && s.log === "logs") ?? Data.data.stations[0]);
+  const other = Data.data.stations.find((s) => s.key !== "entrana" && Data.opened(flyer.player, s)) ;
+  flyer.player.getInventory().add(new h.core.Item(Data.ids.objs[other.log], 1), false);
+  assert.equal(Travel.fly(flyer.player, other, 1), true);
+  assert.equal(Travel.flying(flyer.player), true);
+  assert.deepEqual(opens(flyer), ALL, "another flight");
+});

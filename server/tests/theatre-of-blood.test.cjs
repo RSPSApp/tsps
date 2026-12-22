@@ -280,6 +280,25 @@ test('the notice board lists parties; My Party makes one and shows its informati
   party.dispose();
 });
 
+test('a league with the Theatre locked (Shattered Relics) refuses the entrance, party or entry mode', (t) => {
+  const player = fakePlayer('Locked');
+  player.setAttribute(Lobby.ATTR.MET_STRANGER, true);
+  const party = Parties.create(player);
+  const handlers = (hooks.customHandlers ??= {});
+  const before = handlers['league:boss-locked'];
+  const asked = [];
+  handlers['league:boss-locked'] = [(query) => { asked.push(query.name); query.locked = true; }];
+  t.after(() => { handlers['league:boss-locked'] = before; party.dispose(); });
+  const prompts = hooks.prompts.length;
+  Lobby.useEntrance({ player });
+  assert.equal(player.statements.length, 0, 'no warning');
+  assert.equal(hooks.prompts.length, prompts);
+  player.setAttribute('tob:entry-party', true);
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  assert.equal(Entry._test.enter({ player, objectId: 32653 }), true);
+  assert.deepEqual(asked, ['Verzik Vitur', 'Verzik Vitur']);
+});
+
 test('the entrance: no party offers the list; the leader is warned once and asked about crystals', () => {
   const player = fakePlayer('Entrant');
   Lobby.useEntrance({ player });
@@ -2242,4 +2261,31 @@ test('walking Vasilias completes the room only when the engine actually removes 
   npc.setRegistered(false);
   room.tickVasilias();
   assert.equal(completions, 1, 'the actual removal releases room completion');
+});
+
+// Wiki, Raging Echoes and Demonic Pacts: a Hard Mode unique gives every raider one (rsprox 227/01852 t9421-9439).
+test('a league Hard Mode unique gives every raider one of their own', (t) => {
+  const core = PluginManager.getCoreApi();
+  const Common = require('../plugins/modes/league/Common.LeagueMode');
+  Common.init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = new Map();
+  const api = { core, onCustomEvent: (name, handler) => handlers.set(name, handler) };
+  require('../plugins/modes/league/Passives.LeagueMode')(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }));
+  t.mock.method(Shared, 'api', () => ({ core, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
+  const roll = (type, mode) => {
+    const { raid, players } = startRaid([`Team${type}${mode}A`, `Team${type}${mode}B`, `Team${type}${mode}C`], mode);
+    for (const player of players) {
+      const attribute = player.getAttribute.bind(player);
+      player.getAttribute = (key) => (key === 'league:type' ? type : attribute(key));
+      player.getProfile = () => (type === null ? 'main' : 'league');
+    }
+    const { uniques } = Rewards.rollRaid(raid, () => 0);
+    raid.dispose();
+    return uniques.size;
+  };
+  assert.equal(roll(5, 'hard'), 3);
+  assert.equal(roll(6, 'hard'), 3);
+  assert.equal(roll(5, 'normal'), 1);
+  assert.equal(roll(4, 'hard'), 1);
+  assert.equal(roll(null, 'hard'), 1);
 });

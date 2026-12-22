@@ -146,6 +146,8 @@ module.exports = function registerDragonSlayerQuest(api) {
   // Attacks every 4 ticks (2589-2605); kicks only from beside the player.
   const MELZAR_ATTACK_SPEED = 4;
   const MELZAR_KICK = 423;
+  // Normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4: private unarmed_kick with 423 at 19331 and 19335.
+  const MELZAR_KICK_SOUND = 2565;
   // NOT FROM OSRS: the attack tables, the stat gating and the cabbage attack below come from another
   // server's script, LostCity's 2004 (revision 274) melzar_the_mad.rs2 ("data based off of 200 or so
   // attacks"), as server/AGENTS.md rule 10 asks us to say. The capture (5 attacks, no cabbage) is
@@ -1548,11 +1550,18 @@ module.exports = function registerDragonSlayerQuest(api) {
       let plan = melzarPlan(npc);
       if (plan.approach) plan = { kick: true }; // in reach but not beside (a diagonal past a corner): melee anyway
       this.made = plan;
-      if (plan.kick) { npc.performAnimation(new Animation(MELZAR_KICK)); return; }
+      if (plan.kick) {
+        npc.performAnimation(new Animation(MELZAR_KICK));
+        if (target?.isPlayer() && target.isRegistered()) {
+          target.getPacketSender().sendSoundEffect(MELZAR_KICK_SOUND, 1, 0);
+        }
+        return;
+      }
       if (plan.cabbage) { castCabbage(npc, target); return; }
       npc.getCombat().setCastSpell(castAt(plan.spell, npc, target));
       super.start(npc, target);
     }
+    playsOwnAttackSound() { return this.made?.kick === true; }
     current() { return this.made ?? this.plan(); }
     type() { const plan = this.current(); return plan.kick || plan.approach ? CombatType.MELEE : super.type(); }
     attackDistance(npc) { const plan = this.current(); return plan.kick || plan.approach ? 1 : super.attackDistance(npc); }

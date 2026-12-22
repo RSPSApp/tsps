@@ -236,7 +236,7 @@ test('Melzar shouts his transcript lines only in a fight, and fights with the ca
 
   let target = null, hitpoints = 44, roll = 0, cast = null;
   t.mock.method(Math, 'random', () => roll);
-  const said = [], anims = [];
+  const said = [], anims = [], sounds = [];
   let melzarAt = new core.Location(2928, 9649, 0);
   const melzar = {
     getLocation: () => melzarAt, getSize: () => 1, getIndex: () => 1, isPlayer: () => false,
@@ -264,7 +264,11 @@ test('Melzar shouts his transcript lines only in a fight, and fights with the ca
   Object.assign(target, {
     getSkillManager: () => ({ getCurrentLevel: (s) => levels[s.getName()]?.[0] ?? 99, getMaxLevel: (s) => levels[s.getName()]?.[1] ?? 99 }),
     getCombat: () => ({ getTarget: () => playerTarget, reset: () => { resets++; playerTarget = null; } }),
-    getPacketSender: () => ({ sendGlobalGraphic: (g, at) => graphics.push([g.id, at.getX(), at.getY()]) }),
+    isRegistered: () => true,
+    getPacketSender: () => ({
+      sendGlobalGraphic: (g, at) => graphics.push([g.id, at.getX(), at.getY()]),
+      sendSoundEffect: (...args) => sounds.push(args),
+    }),
   });
   melzar.performGraphic = g => graphics.push([g.id]);
   const attack = (tableRoll, distance) => {
@@ -285,12 +289,16 @@ test('Melzar shouts his transcript lines only in a fight, and fights with the ca
   m = attack(30, 1); assert.equal(cast.castAnimation().getId(), 11428, 'Curse'); done(m);
   m = attack(50, 1); assert.equal(cast.castAnimation().getId(), 9144, 'Fire Strike'); assert.ok(cast.maximumHit() <= 5, 'the Wiki max hit'); done(m);
   anims.length = 0;
+  assert.deepEqual(sounds, [], 'no kick sound during spells');
   m = attack(100, 1);
+  assert.deepEqual(sounds, [[2565, 1, 0]], 'private kick sound on attack start');
+  assert.equal(m.playsOwnAttackSound(), true);
   assert.deepEqual(anims, [423], 'a kick'); assert.equal(m.type(), core.CombatType.MELEE); assert.equal(m.attackSpeed(melzar), 4); done(m);
 
   // The cabbage: cast animation and graphic, no hit, 5 ticks to his next attack; the player stops attacking him.
   anims.length = 0; graphics.length = 0; playerTarget = melzar;
   m = attack(70, 1);
+  assert.equal(m.playsOwnAttackSound(), false);
   assert.deepEqual(anims, [710]); assert.deepEqual(graphics, [[177]]);
   assert.deepEqual(m.hits(melzar, target), []); assert.equal(m.attackSpeed(melzar), 5);
   assert.equal(resets, 1, 'the player stops attacking him');
@@ -315,6 +323,8 @@ test('Melzar shouts his transcript lines only in a fight, and fights with the ca
   assert.deepEqual(graphics.at(-1), [86, tile.getX(), tile.getY()], 'a puff of smoke where it lands');
   done(m);
 
+  assert.equal(sounds.length, 1, 'no kick sound during cabbage casts');
+
   // At range: Weaken under 8, Fire Strike under 16, the cabbage under 24; otherwise he walks in, then rolls again beside.
   m = attack(10, 5); assert.equal(cast.castAnimation().getId(), 9144, 'Fire Strike from range'); done(m);
   melzar.calculateDistance = () => 5; roll = 50 / 128;
@@ -322,6 +332,14 @@ test('Melzar shouts his transcript lines only in a fight, and fights with the ca
   assert.equal(walking.attackDistance(melzar), 1, 'walks in'); assert.equal(walking.type(), core.CombatType.MELEE);
   anims.length = 0; melzar.calculateDistance = () => 1; roll = 100 / 128;
   walking.start(melzar, target); assert.deepEqual(anims, [423], 'beside now: the beside table (a kick)'); done(walking);
+  assert.deepEqual(sounds, [[2565, 1, 0], [2565, 1, 0]], 'one sound on the walk-in kick');
+  for (const [player, registered] of [[false, true], [true, false]]) {
+    target.isPlayer = () => player;
+    target.isRegistered = () => registered;
+    done(attack(100, 1));
+  }
+  assert.equal(sounds.length, 2, 'no private send for NPCs or disconnected players');
+  target.isPlayer = target.isRegistered = () => true;
   // Combat reads the speed before start(): walked in, the beside roll is already the plan it sees (review P3).
   melzar.calculateDistance = () => 5; roll = 50 / 128;
   const arriving = new Combat(melzar);

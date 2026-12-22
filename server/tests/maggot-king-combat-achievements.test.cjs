@@ -19,7 +19,6 @@ after(() => fs.rmSync(SCOREBOARD_FILE, { force: true }));
 
 const Common = require("../plugins/bosses/maggotking/Common.MaggotKing");
 const Instance = require("../plugins/bosses/maggotking/Instance.MaggotKing");
-const Rewards = require("../plugins/bosses/maggotking/Rewards.MaggotKing");
 const { FLOOR, CARRION, BILE_POISON, BILE_STICKY } = require("../plugins/bosses/maggotking/Fight.MaggotKing");
 /** Low enough for his melee phase after a screech, high enough for the screech to hurt through a protection prayer. */
 const HITPOINTS = 900;
@@ -131,11 +130,11 @@ function kill(v) {
   v.until(() => session.campingKills === campingKills + 1, 20, "he dies");
 }
 
-/** Claims his corpse, as its Take-eggs does (killed on his far row it lies out of reach), and waits for the next king. */
+/** Takes the eggs from his corpse and waits for the next king. */
 function nextKing(v) {
   const { session } = v;
   v.until(() => session.corpse, 10, "his corpse is there");
-  v.input(() => Rewards.takeEggs({ player: v.player, npc: session.corpse }));
+  v.input(() => v.clickNpc(session.corpse, "Take-eggs"));
   v.until(() => session.boss, 60, "the next king is there");
 }
 

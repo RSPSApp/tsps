@@ -458,7 +458,10 @@ function onBossDeath(event) {
   Common.later(HUD_HIDE_TICKS, () => {
     if (!session.ended) Common.api().emitCustomEvent("boss-hud:hide", { player: session.player });
   });
-  if (!session.spawnCorpse(npc.getLocation(), CORPSE_RESPAWN_TICKS)) {
+  // On the melee row, wherever he died: from his far row the bone wall keeps it out of the player's reach.
+  const { ROWS } = require("./Fight.MaggotKing");
+  const [x] = session.worldTile(npc.getLocation());
+  if (!session.spawnCorpse(session.tile([x, ROWS.melee]), CORPSE_RESPAWN_TICKS)) {
     session.scheduleRespawn(CORPSE_RESPAWN_TICKS);
   }
   // Achievement notification must not interrupt authoritative retirement/respawn,

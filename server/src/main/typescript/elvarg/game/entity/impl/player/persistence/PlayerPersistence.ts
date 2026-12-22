@@ -14,13 +14,6 @@ export interface PlayerSaveSnapshot {
     bytes: number;
 }
 
-/** The outcome of restoring a snapshot. */
-export interface PlayerSaveRestore {
-    snapshot: PlayerSaveSnapshot;
-    /** True when the player was online: the snapshot is written by their logout save instead. */
-    pending: boolean;
-}
-
 /** A character whose save was refused for what it holds (not for the disk): their unsaved state, for a recovery file. */
 export interface RefusedSave {
     key: string;
@@ -308,16 +301,11 @@ export abstract class PlayerPersistence {
     }
 
     /**
-     * Puts a snapshot back as the player's save; null when there is no such snapshot. With
-     * `online`, the player's next save writes it instead (log them out), so their logout save
-     * can't overwrite it.
+     * Puts a snapshot back as the player's save and returns it; null when there is no such snapshot. Not for a
+     * character who is online: take them out of the world first (`World.removeNow`), or they could go on handing over
+     * what the copy still has.
      */
-    public restoreSnapshot(
-        _username: string,
-        _id: number,
-        _options?: { online?: boolean },
-        _profile: PlayerProfile = MAIN_PROFILE
-    ): PlayerSaveRestore | null {
+    public restoreSnapshot(_username: string, _id: number, _profile: PlayerProfile = MAIN_PROFILE): PlayerSaveSnapshot | null {
         return null;
     }
 

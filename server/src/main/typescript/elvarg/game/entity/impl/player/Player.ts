@@ -600,6 +600,7 @@ export class Player extends Mobile {
         if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
+        if (this.leftWorld) return;
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
         // (buff bar cooldowns, script4678 and script5940) count against it.
         // Client-only packets: a bot an administrator drives has their client, so it gets them as a player does.

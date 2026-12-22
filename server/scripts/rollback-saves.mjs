@@ -16,6 +16,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("../plugins/persistence/SaveHistory.SqlitePlayerPersistence.js");
@@ -123,7 +124,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     run(process.argv.slice(2));
   } catch (error) {

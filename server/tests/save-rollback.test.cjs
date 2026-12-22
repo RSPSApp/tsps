@@ -1,0 +1,239 @@
+// Run after `yarn build`: node --test tests/save-rollback.test.cjs
+// ::rollback of a character who is online (docs/player-saves.md): they leave the world in the same step, before their
+// copy is put back. Real connections, commands, trades, deaths and SQLite saves.
+process.env.DISABLE_PLAYER_BOTS = "1";
+process.env.NODE_ENV = "test";
+require("./helpers/isolated-plugin-runtime.cjs")("save-rollback");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { afterEach, before, test } = require("node:test");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { World } = require("../dist/game/World");
+const { GameConstants } = require("../dist/game/GameConstants");
+
+const WHIP = 4151, COINS = 995, LOGS = 1511;
+const DEATH_TICKS = 5, WILDERNESS = [3100, 3600];
+let core, next = 0;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+});
+afterEach(async () => {
+  for (const item of [...World.getItems()]) core.ItemOnGroundManager.deregister(item);
+  for (const player of [...World.getPlayers()]) {
+    player.getCombat().reset();
+    player.getForcedLogoutTimer().start(0);
+    player.getSession().getChannel().close();
+  }
+  await settle();
+  for (let i = 0; i < 30 && World.getPlayers().sizeReturn() > 0; i++) World.process();
+  assert.equal(World.getPlayers().sizeReturn(), 0);
+  await saves().flush();
+});
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+const saves = () => GameConstants.PLAYER_PERSISTENCE;
+const ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
+const online = (client) => World.getPlayerByName(client.name) === client.player;
+const held = (client, id) => client.player.getInventory().getAmount(id);
+const stored = (client, id) => saves().load(client.name).getInventory().filter((item) => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0);
+const lying = (client, id) => World.getItems().filter((item) => item.getItem().getId() === id && !item.isPendingRemoval()
+  && item.getPosition().getDistance(client.at) <= 2).length;
+
+function channel() {
+  const listeners = [];
+  return {
+    kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+    isOpen() { return this.readyState === 1; },
+    send() { return true; }, onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+    close() {
+      if (this.readyState !== 1) return;
+      this.readyState = 3;
+      this.connected = false;
+      // As a real socket: the close is reported later, not within the call.
+      setImmediate(() => { for (const listener of listeners) listener(1006, ""); });
+    },
+    disconnect() { this.close(); },
+  };
+}
+
+async function enter([x, y] = [3205, 3225], name = `restored${next++}`) {
+  const socket = channel();
+  const connection = new ClientConnection(socket);
+  connection.pending = {
+    username: name, credentialName: name, isNewLoginAccount: true, profile: "main",
+    passwordHash: "x", save: saves().load(name) ?? null, loginTokens: null, reconnect: false,
+  };
+  connection.enterWorld(0, 0);
+  const player = connection.player;
+  core.RegionManager.loadMapFiles(x, y, true);
+  player.moveTo(new core.Location(x, y, 0));
+  player.needsPlacement = false;
+  PM.emitCustomEvent("gravestones:met-death", { player });
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  player.getPacketSender().sendInterfaceRemoval();
+  const client = { name, socket, connection, player, at: new core.Location(x, y, 0) };
+  ticks(1);
+  return client;
+}
+
+/** A character with a copy of `coins` alone, who has since got a whip and logs. */
+async function withCopy(place, coins = 100) {
+  const client = await enter(place);
+  client.player.getInventory().resetItems();
+  client.player.getInventory().adds(COINS, coins);
+  saves().save(client.player, "autosave");
+  await saves().flush();
+  client.copy = saves().listSnapshots(client.name, 1)[0].id;
+  client.player.getInventory().adds(WHIP, 1);
+  client.player.getInventory().adds(LOGS, 1);
+  return client;
+}
+
+async function owner(place) {
+  const client = await enter(place);
+  client.player.setRights(core.PlayerRights.OWNER);
+  return client;
+}
+
+/** Everyone's input of one tick, handled in this order. */
+async function turn(...inputs) {
+  World.playerProcessOrder = [...new Set([...inputs.map(([client]) => client.player), ...World.playerProcessOrder])];
+  World.nextPlayerOrderShuffleCycle = Infinity;
+  for (const [client, ...packets] of inputs) await client.connection.dispatch(packets);
+  ticks(1);
+}
+const rollback = (client) => ({ type: "chat", messageType: "public", text: `::rollback ${client.name} #${client.copy}` });
+const drop = (id, client) => ({ type: "inventory_action", slot: client.player.getInventory().getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option: "Drop" });
+
+const accept = { type: "trade_action", action: "confirm_accept" };
+
+/** Someone just hit stays in the world after losing their connection. */
+function fight(client, attacker) {
+  client.player.getCombat().setUnderAttack(attacker.player);
+  client.player.getCombat().addDamage(attacker.player, 99);
+}
+
+/** Out of the world, with the copy stored and the state they left with kept as the newest copy before it. */
+async function restored(client) {
+  assert.equal(online(client), false);
+  assert.equal(client.player.hasLeftWorld(), true);
+  await saves().flush();
+  assert.deepEqual([stored(client, COINS), stored(client, WHIP)], [100, 0]);
+  const [newest, before] = saves().listSnapshots(client.name, 2);
+  assert.deepEqual([newest.reason, before.reason], ["rollback", "logout"]);
+}
+
+/** Both on the second trade screen, `a` offering their whip and `b` having accepted. */
+async function trading(a, b) {
+  const both = [a, b].map((client) => client.player.getTrading());
+  for (const own of both) {
+    own.button_delay.finished = own.request_delay.finished = () => true;
+    own.acceptDelayRemaining = () => 0;
+  }
+  both[0].requestTrade(b.player);
+  both[1].requestTrade(a.player);
+  const inventory = a.player.getInventory();
+  both[0].handleItem(WHIP, 1, inventory.getSlotForItemId(WHIP), inventory, both[0].getContainer());
+  for (const own of both) own.acceptTrade();
+  both[1].acceptTrade();
+  assert.equal(a.player.getInterfaceId(), 334, "the second screen");
+}
+
+test("a trade about to be accepted is off, and the items stay with their owners", async () => {
+  const admin = await owner();
+  const [client, partner] = [await withCopy(), await enter()];
+  await trading(client, partner);
+  await turn([admin, rollback(client)], [client, accept]);
+  await restored(client);
+  assert.equal(held(partner, WHIP), 0);
+  assert.equal(partner.player.getTrading().getInteract(), null);
+  ticks(1);
+  assert.equal(online(partner), true);
+});
+
+test("a fight doesn't keep them in the world, and nothing they own is left behind", async () => {
+  const admin = await owner(WILDERNESS);
+  const [client, killer] = [await withCopy(WILDERNESS), await enter(WILDERNESS)];
+  fight(client, killer);
+  await turn([admin, rollback(client)], [client, drop(LOGS, client)]);
+  await restored(client);
+  ticks(DEATH_TICKS + 1);
+  assert.deepEqual([lying(client, WHIP), lying(client, LOGS)], [0, 0]);
+});
+
+test("a death under way ends there: the killer gets nothing", async () => {
+  const admin = await owner(WILDERNESS);
+  const [client, killer] = [await withCopy(WILDERNESS), await enter(WILDERNESS)];
+  client.player.setSkullType(core.SkullType.WHITE_SKULL);
+  client.player.setSkullTimer(5000); // nothing kept
+  fight(client, killer);
+  client.player.setHitpoints(0);
+  ticks(1);
+  assert.equal(client.player.isFinishingDeath(), true);
+  await turn([admin, rollback(client)]);
+  await restored(client);
+  ticks(DEATH_TICKS + 1);
+  assert.deepEqual([lying(client, WHIP), lying(client, LOGS)], [0, 0]);
+});
+
+test("an owner who rolls themselves back does nothing more that tick", async () => {
+  const client = await withCopy();
+  client.player.setRights(core.PlayerRights.OWNER);
+  await turn([client, rollback(client), drop(LOGS, client)]);
+  await restored(client);
+  assert.deepEqual([lying(client, WHIP), lying(client, LOGS)], [0, 0]);
+});
+
+test("whoever has left takes no turn, their own or what was left of it", async (t) => {
+  const admin = await owner();
+  const [client, own] = [await withCopy(), await withCopy()];
+  own.player.setRights(core.PlayerRights.OWNER);
+  const acted = [];
+  const emit = PM.emitPlayerProcess.bind(PM);
+  t.mock.method(PM, "emitPlayerProcess", (event) => { acted.push(event.player.getUsername()); return emit(event); });
+  for (const { player } of [client, own]) {
+    const process = player.getTimers().process.bind(player.getTimers());
+    t.mock.method(player.getTimers(), "process", () => { if (player.hasLeftWorld()) acted.push("turn"); process(); });
+  }
+  await turn([admin, rollback(client)], [client], [own, rollback(own)]);
+  await restored(client);
+  await restored(own);
+  assert.equal(acted.includes(admin.name), true);
+  for (const what of [client.name, own.name, "turn"]) assert.equal(acted.includes(what), false, what);
+});
+
+test("they log back in with the copy, and what they do then is saved", async () => {
+  const admin = await owner();
+  const client = await withCopy();
+  await turn([admin, rollback(client)]);
+  const again = await enter(undefined, client.name);
+  assert.deepEqual([held(again, COINS), held(again, WHIP)], [100, 0]);
+  again.player.getInventory().adds(COINS, 5);
+  saves().save(again.player, "autosave");
+  assert.equal(stored(again, COINS), 105);
+});
+
+test("a login under way in another client enters with the copy", async () => {
+  const admin = await owner();
+  const client = await withCopy();
+  const connection = new ClientConnection(channel());
+  connection.offlineWriteMark = saves().offlineWriteMark();
+  connection.pending = {
+    username: client.name, credentialName: client.name, isNewLoginAccount: false, profile: "main",
+    passwordHash: "x", save: saves().load(client.name), loginTokens: null, reconnect: false,
+  };
+  saves().save(client.player, "autosave"); // the whip is stored now
+  await turn([admin, rollback(client)]);
+  connection.enterWorld(0, 0);
+  const player = connection.player;
+  assert.deepEqual([COINS, WHIP].map((id) => player.getInventory().getAmount(id)), [100, 0]);
+});

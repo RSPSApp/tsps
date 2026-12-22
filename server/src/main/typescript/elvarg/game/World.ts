@@ -1312,6 +1312,35 @@ export class World {
         return Server.isUpdating() ? player.heldToSettle?.() !== true : player.readyToLeaveWorld();
     }
 
+    /**
+     * Logs a player out and takes them out of the world in this call, whatever would keep them in it (a fight, a death,
+     * rewards due). They do nothing more: the rest of their turn and of their input is dropped.
+     */
+    public static removeNow(player: Player): void {
+        player.requestLogout();
+        World.removePlayerQueue.splice(World.removePlayerQueue.indexOf(player), 1);
+        World.deregister(player);
+        World.refreshActiveRegions();
+    }
+
+    private static deregister(player: Player): void {
+        // A socket closing after its player already left queues them again.
+        if (player.isPlayerBot?.() !== true && player.isRegistered()) {
+            PluginManager.emitPlayerDisconnect({
+                player,
+                username: player.getUsername(),
+                source: player.getDisconnectSource() ?? "removed",
+            });
+        }
+        try {
+            World.players.remove(player);
+        } catch (e) {
+            // A removal hook (logout/save) threw: the player is already deregistered,
+            // so keep the tick alive and leave the failure observable.
+            console.error(`[world] Failed to remove player ${player.getUsername?.() ?? "unknown"}`, e);
+        }
+    }
+
     public static getRemovePlayerQueue(): Player[] {
         return this.removePlayerQueue;
     }
@@ -1457,21 +1486,7 @@ export class World {
                     if (player.isPlayerBot?.() !== true) {
                         activeRegionsChanged = true;
                     }
-                    // A socket closing after its player already left queues them again.
-                    if (player.isPlayerBot?.() !== true && player.isRegistered()) {
-                        PluginManager.emitPlayerDisconnect({
-                            player,
-                            username: player.getUsername(),
-                            source: player.getDisconnectSource() ?? "removed",
-                        });
-                    }
-                    try {
-                        World.players.remove(player);
-                    } catch (e) {
-                        // A removal hook (logout/save) threw: the player is already deregistered,
-                        // so keep the tick alive and leave the failure observable.
-                        console.error(`[world] Failed to remove player ${player.getUsername?.() ?? "unknown"}`, e);
-                    }
+                    World.deregister(player);
                     World.removePlayerQueue.splice(index, 1);
                 }
                 amount++;
@@ -1576,7 +1591,10 @@ export class World {
             for (const player of World.orderedPlayersForCycle(cycle)) {
                 try {
                     if (!World.shouldProcessBotPlayerThisTick(player, cycle)) continue;
+                    // One can leave the world during another's turn, or their own (removeNow).
+                    if (player.hasLeftWorld?.()) continue;
                     player.process();
+                    if (player.hasLeftWorld?.()) continue;
                     ShopManager.processPlayer(player);
                     if (player.isPlayerBot?.() !== true) {
                         PluginManager.emitPlayerProcess({ player });

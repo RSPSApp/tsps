@@ -55,6 +55,9 @@ export class PlayerSave {
      * is cleaned on load).
      */
     private static readonly TRANSIENT_FLAGS = new Set(["movement:ignore-clipping"]);
+    /** Items of an open window that the saved inventory had no room for: [{ id, amount, meta }], or null. */
+    public static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
+
     /** Core state kept as attributes: logging out doesn't reset aggression tolerance (Wiki). */
     private static readonly persistentAttributeKeys = new Set<string>([
         ...Object.values(PlayerSave.LEGACY_FIELD_ATTRIBUTES),
@@ -63,6 +66,8 @@ export class PlayerSave {
         LOGIN_TOKENS_ATTRIBUTE,
         Player.STAT_RESTORE_LEFT_ATTRIBUTE,
         COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE,
+        // Known before the first load: the login after a crash is what gives these items back.
+        PlayerSave.WINDOW_ITEMS_ATTRIBUTE,
     ]);
 
     /** JSON of each attribute's default: a value equal to it isn't saved, and a save without the key loads it. */
@@ -71,10 +76,8 @@ export class PlayerSave {
         [LOGIN_TOKENS_ATTRIBUTE, "[]"],
         [Player.STAT_RESTORE_LEFT_ATTRIBUTE, String(Player.STAT_RESTORE_TICKS)],
         [COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, "{}"],
+        [PlayerSave.WINDOW_ITEMS_ATTRIBUTE, "null"],
     ]);
-
-    /** Items of an open window that the saved inventory had no room for: [{ id, amount, meta }], or null. */
-    public static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
 
     public static persistAttribute(key: string, defaultValue?: unknown): void {
         if (typeof key !== "string" || !key.trim() || key !== key.trim()) {
@@ -835,7 +838,6 @@ export class PlayerSave {
         PlayerSave.persistAttribute(Player.BANK_QUANTITY_MODE_ATTRIBUTE, 0);
         PlayerSave.persistAttribute(Player.BANK_CUSTOM_QUANTITY_ATTRIBUTE, 0);
         PlayerSave.persistAttribute(Player.BANK_PLACEHOLDERS_ATTRIBUTE, false);
-        PlayerSave.persistAttribute(PlayerSave.WINDOW_ITEMS_ATTRIBUTE, null);
         const carried = inventory.getCopiedItems();
         playerSave.inventory = carried;
         playerSave.equipment = player.getEquipment().getCopiedItems();

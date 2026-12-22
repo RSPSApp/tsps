@@ -4,6 +4,10 @@
 // each exactly once, whenever the save is made. Real plugins, cache, Player, packets, PlayerSave and its file format.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
+const { spawnSync } = require("node:child_process");
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
 const h = require("./quest-capture-harness.cjs");
 
 const PRICE_CHECKER = 464;
@@ -92,6 +96,29 @@ function recordingSaves(t, f, act) {
   try { act(); } finally { f.player.setAttribute("bot-skip-persistence", true); }
   return saves;
 }
+
+const RESTARTED = "a server that has just started gives back what waited beside the inventory";
+test(RESTARTED, async (t) => {
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  if (process.env.CRASH_SAVE) { // The new process: its first act with a save is this login.
+    const save = codec.hydratePlayerSave(JSON.parse(readFileSync(process.env.CRASH_SAVE, "utf8"), codec.reviver.bind(codec)));
+    assert.deepEqual(rows(login(t, save).ground), [`${SWORD}x1`]);
+    return;
+  }
+  const f = actor(t, HOME, [[SWORD, 1]]);
+  await priceChecker(f);
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(LOGS, 1), false);
+  const directory = mkdtempSync(join(tmpdir(), "open-window-items-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "save.json");
+  writeFileSync(file, JSON.stringify(PlayerSave().fromPlayer(f.player), codec.replacer.bind(codec)));
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const child = spawnSync(process.execPath, ["--test-name-pattern", RESTARTED, __filename],
+    { env: { ...env, CRASH_SAVE: file }, encoding: "utf8", timeout: 100000 });
+  assert.equal(child.status, 0, child.stdout?.slice(-1500));
+});
 
 test("the price checker's items are saved once, with their own data, and the window is left alone", async (t) => {
   const f = actor(t, HOME, [[LOBSTER, 1, { mark: "mine" }], [LOBSTER, 1], [DEATH_RUNE, 300], [SWORD, 1]]);
@@ -266,6 +293,20 @@ test("Legacy Duel: an offered stake is still carried, a fought-over one is saved
   end(session, b.player);
   assert.deepEqual(rows(saved(a.player).getInventory()), [`${COINS}x1700`, `${SWORD}x1`].sort());
   assert.deepEqual(rows(saved(b.player).getInventory()), []);
+});
+
+test("Castle Wars: its supplies don't come back from the price checker after a login inside", async (t) => {
+  const { BARRICADE } = h.core.ItemIdentifiers;
+  const f = actor(t, HOME, [[BARRICADE, 2], [SWORD, 1]]);
+  await priceChecker(f);
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(BARRICADE, 1), false);
+  const save = saved(f.player);
+  assert.equal(save.attributes[WAITING].length, 3);
+  save.setPosition(new h.core.Location(2426, 3076, 0)); // Saradomin's castle, during a game.
+  const back = login(t, save);
+  assert.deepEqual(carried(back.player), [`${SWORD}x1`]);
+  assert.deepEqual(back.ground, []);
 });
 
 for (const minigame of ["Last Man Standing", "The Gauntlet"]) {

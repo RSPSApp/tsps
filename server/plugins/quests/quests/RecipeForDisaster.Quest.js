@@ -2137,15 +2137,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
 
-  // RFD-EvilDave capture (2026-12-16, ticks 1232-1537): every hell-rat the cat catches after Doris's
-  // line drops one spice of 1-4 doses beside its ashes, owner-only for 200 ticks, with no game
-  // message (the player's "Hey well done puss, you got it!" is the cat's).
+  // RFD-EvilDave capture (2026-12-16, ticks 1232-3160): every hell-rat the cat catches after Doris's
+  // line leaves its ashes (others see them after 100 ticks) and one spice of 1-4 doses, owner-only,
+  // both for 200 ticks, with no game message.
   function dropDaveSpice({ player, verminName, location }) {
     if (verminName !== "Hell-Rat" || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)
       || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2) || !location) return;
     const spice = DAVE_SPICES[Math.floor(Math.random() * DAVE_SPICES.length)];
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
+    api.getItemOnGroundManager().registerLocation(player, new Item(ItemIdentifiers.ASHES, 1), location.clone(),
+      player.getPrivateArea(), { despawnDelay: 200 });
     api.getItemOnGroundManager().registerLocation(player, new Item(spice.ids[spice.ids.length - dose], 1),
       new Location(location.getX(), location.getY(), location.getZ()), player.getPrivateArea(),
       { goesGlobal: false, despawnDelay: 200 });
@@ -5363,7 +5365,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handlePenGuardLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAwowogeiMilestoneLine);
-  api.onCustomEvent("pets:vermin-caught", dropDaveSpice);
+  api.onCustomEvent("pets:vermin-killed", dropDaveSpice);
   api.onItemOnItem(handleFruitBlast, { noted: false });
   api.onItemOnItem(handleGoblinIngredients, { noted: false });
   api.onItemOnItem(handleDwarfItems, { noted: false });

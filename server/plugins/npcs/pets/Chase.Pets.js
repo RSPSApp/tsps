@@ -2,14 +2,21 @@
  * A cat follower's Chase: the shout, the leap at the rat, and what comes of it.
  *
  * rsprox captures: the user's Ratcatchers runs (local recordings 1003249 and 1003250, revision 243; 45 chases by a
- * cat and a hellcat, 1003249 ticks 317-487 and 2086-2828, 1003250 ticks 434-848 and 2326-3265). From the click:
+ * cat and a hellcat, 1003249 ticks 317-487 and 2086-2828, 1003250 ticks 434-848 and 2326-3265) and their hell-rat
+ * hunt (RFD-EvilDave, revision 243, ticks 1194-1650 and 2395-3163; 44 chases). From the click:
  *
  * - +0: the player's "Go on puss...kill that rat!" overhead. With no rat in sight nothing but a message.
  * - +1: the cat's "Meeeeeoooowww!" with `cat_attack`.
  * - +2: the rat's "Eek!" with `rat_hit`. A cat with no straight walk to the rat stays: "Your cat cannot get to its
  *   prey." Otherwise it glides onto the rat's tile, 15 cycles a tile, and `cat_pounce` plays as it lands.
- * - +4: "The rat manages to get away!", or
- * - +7: the rat is caught: the player's praise overhead, the cat's "MeeeoooooW!" with `kittens_mew`.
+ * - +4: "The rat manages to get away!", or the rat is gone, where it stands by then, with what its death brings: a
+ *   hell-rat's ashes and spice, the cat's change into a hellcat. (The mansion's quest rats go at +7.)
+ * - +7: after a catch, the player's praise overhead, the cat's "MeeeoooooW!" with `kittens_mew`, and the quest's count.
+ *
+ * From the leap the cat stays where it landed; it turns back to its owner at +7 after a catch and at +8 after an
+ * escape. Until then another Chase does nothing at all: no line, no message (RFD-EvilDave ticks 1222, 1460, 1575 and
+ * 2426, 7 and 8 ticks after the click of a chase that failed; the soonest next chase is 8 ticks after a catch's click,
+ * tick 2927, and 9 after an escape's, tick 1215).
  *
  * The rat is the nearest the cat has a line of sight to (all 45; 1003249 tick 2657 has one five tiles off behind a
  * wall and none "around"). The walk test is the ray from the cat to the rat over the walk flags: it is blocked in all
@@ -19,7 +26,8 @@
  * cat's tenth) and "Wow, incredible puss! That's 100 rodents caught!" (Wiki, Cat training medal, Trivia, which also
  * names 50). Ours: 50 uses the line of 10, as no source quotes it.
  */
-const CHASE_TICKS = Object.freeze({ meow: 1, leap: 2, escape: 2, caught: 5 });
+// The first two from the click, `outcome` from the leap, `praise` and `back` from the outcome.
+const CHASE_TICKS = Object.freeze({ meow: 1, leap: 2, outcome: 2, praise: 3, back: 4 });
 const SIGHT_RANGE = 8;
 const CYCLES_PER_TILE = 15;
 const SOUNDS = Object.freeze({ cat: 333, rat: 713, mew: 339 }); // cat_attack, rat_hit, kittens_mew
@@ -75,7 +83,7 @@ function lineOfWalk(clipping, from, to) {
 }
 
 let api, services;
-/** player -> the chase under way; a second click waits for it. */
+/** player -> the chase under way; until the cat is back, another click does nothing. */
 const chases = new WeakMap();
 
 function attach(pluginApi, petServices) {
@@ -119,15 +127,36 @@ function findVermin(cat, rules) {
 
 /** The chase goes on only while both are there: the cat still following, the rat not killed or caught by another. */
 function stillOn(player, chase) {
-  return chases.get(player) === chase && player.isRegistered?.() !== false
+  return chases.get(player) === chase && !chase.over && player.isRegistered?.() !== false
     && player.getAttribute?.(services.currentAttribute) === chase.cat && !services.removing(chase.cat)
-    && chase.vermin.isRegistered?.() !== false && !services.removing(chase.vermin);
+    && (chase.killed || (chase.vermin.isRegistered?.() !== false && !services.removing(chase.vermin)));
+}
+
+/** The cat stays where it leapt to, following nobody, until `finish`. */
+function hold(cat) {
+  cat.getMovementQueue?.().reset();
+  cat.setFollowing?.(null);
+  cat.setMobileInteraction?.(null);
+}
+
+/**
+ * The chase is over, however it ended: the cat turns back to its owner. It can be sent out again from the next tick: a
+ * click in the tick it turns still does nothing (RFD-EvilDave ticks 1460 and 2426).
+ */
+function finish(player, chase) {
+  if (chase.over) return;
+  chase.over = true;
+  later(player, 1, () => { if (chases.get(player) === chase) chases.delete(player); });
+  const { cat } = chase;
+  if (!chase.held || player.getAttribute?.(services.currentAttribute) !== cat || services.removing(cat)) return;
+  cat.setFollowing?.(player);
+  cat.setMobileInteraction?.(player);
 }
 
 function step(player, chase, ticks, fn) {
   later(player, ticks, () => {
     if (stillOn(player, chase)) return fn();
-    if (chases.get(player) === chase) chases.delete(player);
+    finish(player, chase);
   });
 }
 
@@ -136,14 +165,14 @@ const sound = (player, id) => player.getPacketSender().sendSoundEffect(id, 1, 0)
 function chaseVermin(player, cat, pet) {
   const info = services.catInfoOf(pet);
   if (!info || player.getAttribute?.(services.currentAttribute) !== cat) return false;
-  if (chases.has(player)) return true;
+  if (chases.get(player)?.cat === cat) return true;
   const rules = rulesFor(player, cat, info);
   const vermin = findVermin(cat, rules);
   if (!vermin) {
     player.sendMessage(rules.none);
     return true;
   }
-  const chase = { cat, vermin, rules, info };
+  const chase = { cat, vermin, rules, info, held: false, killed: false, over: false };
   chases.set(player, chase);
   player.forceChat(LINES.go);
   step(player, chase, CHASE_TICKS.meow, () => {
@@ -162,31 +191,50 @@ function leap(player, chase) {
   vermin.forceChat(LINES.eek);
   sound(player, SOUNDS.rat);
   if (!lineOfWalk((x, y, z) => api.getRegionManager().getClipping(x, y, z, area), from, to)) {
-    chases.delete(player);
+    finish(player, chase);
     player.sendMessage(LINES.blocked);
     return;
   }
   const cycles = distance(from, to) * CYCLES_PER_TILE;
   const { Animation, CacheDefinitions } = api.core;
-  cat.getMovementQueue?.().reset();
+  hold(cat);
+  chase.held = true;
   if (cycles > 0) cat.exactMove(to, { endCycles: cycles });
   cat.performAnimation(new Animation(CacheDefinitions.getSeqId(POUNCE_SEQ), cycles));
-  if (Math.random() >= rules.chance) {
-    step(player, chase, CHASE_TICKS.escape, () => {
-      chases.delete(player);
+  const escapes = Math.random() >= rules.chance;
+  step(player, chase, CHASE_TICKS.outcome, () => {
+    cat.setPositionToFace?.(vermin.getLocation().clone());
+    if (escapes) {
       player.sendMessage(LINES.escaped);
-    });
-    return;
-  }
-  step(player, chase, CHASE_TICKS.caught, () => caught(player, chase));
+      step(player, chase, CHASE_TICKS.back, () => finish(player, chase));
+      return;
+    }
+    if (!rules.keepsVermin) kill(player, chase);
+    step(player, chase, CHASE_TICKS.praise, () => caught(player, chase));
+  });
+}
+
+/** The rat dies where it stands: what it leaves, and what killing it does to the cat (which may be another NPC then). */
+function kill(player, chase) {
+  const { cat, vermin, info } = chase;
+  const verminName = services.nameOf(vermin);
+  chase.location = vermin.getLocation().clone();
+  chase.killed = true;
+  services.removeVermin(vermin);
+  api.emitCustomEvent?.("pets:vermin-killed", { player, cat, vermin, verminName, location: chase.location });
+  services.afterCatch(player, cat, info, verminName);
+  const current = player.getAttribute?.(services.currentAttribute);
+  if (!current || current === cat) return;
+  chase.cat = current;
+  chase.info = services.catInfoOf(services.getPetByNpcId(current.getId())) ?? info;
+  hold(current);
 }
 
 function caught(player, chase) {
   const { cat, vermin, rules, info } = chase;
-  chases.delete(player);
   const verminName = services.nameOf(vermin);
-  const location = vermin.getLocation().clone();
-  if (!rules.keepsVermin) services.removeVermin(vermin);
+  const location = chase.location ?? vermin.getLocation().clone();
+  finish(player, chase);
   player.forceChat(rules.caught);
   cat.forceChat(LINES.proud);
   sound(player, SOUNDS.mew);
@@ -195,7 +243,7 @@ function caught(player, chase) {
   // catch's line (1003249 ticks 2640-2642: the quest's count with the catch, its question after the line).
   const event = { player, cat, vermin, verminId: vermin.getId?.(), verminName, location, followUp: null };
   api.emitCustomEvent?.("pets:vermin-caught", event);
-  services.afterCatch(player, cat, info, verminName);
+  if (rules.keepsVermin) services.afterCatch(player, cat, info, verminName);
   if (milestone) celebrate(player, cat, milestone, () => event.followUp?.());
   else event.followUp?.();
 }

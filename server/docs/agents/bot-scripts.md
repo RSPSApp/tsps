@@ -11,7 +11,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 | Word | What it is | Where |
 | --- | --- | --- |
-| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
+| **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>.script.js` |
 | **Bots** | The plugin that hosts them: logs bots in, runs their scripts, plans, `::bots`, the MCP's bot tools | `plugins/bots` |
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.client.read.*`, `sdk.client.write.*` | Raw: what a client has (`sdk.client.read.getInventory`, `sdk.client.read.getNearbyNpcs`...) and every single click (`sdk.client.write.useItem`) | `Sdk.PlayerSdk.js` |
@@ -82,7 +82,7 @@ plan is one self-describing file.
 1. `list_scripts` and read the `gather` script. Most skilling is **parameters of an existing script, not a new script** (the shipped skilling, quest and Slayer scripts were removed; `gather` is the one that stays). Extend it before writing a new one.
 2. Only if nothing fits, write a new script (the checklist below), SDK calls only.
 3. Add its plan `plans/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/default/default-<script>.json`.
-4. Try it over the agent MCP (`execute_code`, then `bot_plan op run`; several bots when the real use has several), then restart once so it is registered.
+4. Try it over the agent MCP (`execute_code`, then `bot_plan op run`; several bots when the real use has several), then call `reload_scripts` (or `::bot reload`): no restart.
 5. Never touch a content plugin, `Sdk.*`, or `plugins/player-sdk/plan/` for this.
 
 **Extending the SDK is the exception, never the way.** Add or change an SDK call only when *all* of these hold:
@@ -149,8 +149,8 @@ when the boat stalls and, with `stop` (default), lowers the sails on arrival. It
 
 ## Building a new script: the shape, and what not to copy
 
-**Read this before you open any existing script as a model.** Most scripts are small and clean (copy `GatherScript.plugin.js`,
-`WalkToScript.plugin.js` or `RoamScript.plugin.js`). `pvp_fighter` (`bot-scripts/pvp-fighter/`) is the worked example of a large script in the same shape: one player's brain, `sdk` passed explicitly, no module state, kits, hotspots and re-gear drawn by the plan. No script has a side door (`tests/bot-scripts-legacy-side-doors.test.cjs`, all lists empty).
+**Read this before you open any existing script as a model.** Most scripts are small and clean (copy `Gather.script.js`,
+`WalkTo.script.js` or `Roam.script.js`). `pvp_fighter` (`bot-scripts/pvp-fighter/`) is the worked example of a large script in the same shape: one player's brain, `sdk` passed explicitly, no module state, kits, hotspots and re-gear drawn by the plan. No script has a side door (`tests/bot-scripts-legacy-side-doors.test.cjs`, all lists empty).
 
 ### The shape of a new script
 
@@ -186,7 +186,7 @@ part ([when to extend the SDK](#when-to-extend-the-sdk-and-which-part)), with a 
 
 1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart. On a bot already running a script it takes the bot
    over and holds the script until it ends; to look at a running bot without stopping it use `interject`.
-2. **Make it a script**: one `<Name>Script.plugin.js` in `plugins/bots/bot-scripts/` (a helper
+2. **Make it a script**: one `<Name>.script.js` in `plugins/bots/bot-scripts/` (a helper
    folder under it for big ones; never deeper than `plugins/<a>/<b>/`, the loader will not find it).
    It uses `sdk.*` / `sdk.client.actions.*` only (never `sdk.plan`) and acts only as its own player.
    **Every action can fail, so every action has a fallback (hard rule).** A click can be ignored, interrupted or refused: check its
@@ -236,7 +236,7 @@ scripts/agents/mcp execution_status '{"player":"t1"}'
 
 In `execute_code`, use `sdk`, `log`, `params` and `state`. Check the action result and
 the inventory change. Try the same body as a draft with `define_script` before making it a file at
-`plugins/bots/bot-scripts/UseObjectScript.plugin.js`:
+`plugins/bots/bot-scripts/UseObject.script.js`:
 
 ```js
 "use strict";
@@ -261,24 +261,14 @@ const useObject = {
   },
 };
 
-function registerScript(event) {
-  event.register(useObject);
-}
-
-module.exports = {
-  name: "UseObjectScript",
-  description: "Bot script that uses a map object repeatedly.",
-  script: useObject,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", registerScript);
-  },
-};
+module.exports = { script: useObject };
 ```
 
-Once the worktree server has loaded the plugin, check `list_scripts`. Try one of the two
+Call `reload_scripts` so the running server loads the file, then check `list_scripts`. Try one of the two
 runs below. Keep the returned run ID so you can stop that run with `bot_plan`.
 
 ```bash
+scripts/agents/mcp reload_scripts                        # loads the new file, no restart
 scripts/agents/mcp list_scripts                          # use_object is there, with its params
 scripts/agents/mcp bot_plan '{"op":"run","player":"t1","script":"use_object","params":{"times":3}}'
 scripts/agents/mcp bot_plan '{"op":"run","script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
@@ -297,7 +287,7 @@ Ship `plugins/bots/plans/solo/use_object_solo.json` alongside the script. The pl
 ```
 
 Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
-existing script (`GatherScript`, `WalkToScript`, `RoamScript`) rather than starting empty.
+existing script (`Gather.script.js`, `WalkTo.script.js`, `Roam.script.js`) rather than starting empty.
 
 Other fields: `members: true` for members-only content, and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the
 account a new bot starts with (skills, items, bank, quests, place, PvP kit) is a plan, a
@@ -594,13 +584,13 @@ Six steps, each with the exact call and what to check. The worked example is a w
 2. **Watch it in the client.** Log in as the player (or open the world view) and watch the bot act as a player would: it walks, clicks the tree, drops. If it does something a player could not, it is using something it must not: stop and fix.
 3. **Turn it into a `define_script` draft.** `define_script { id: "chop_and_drop", name: "Chop and drop", params: { tree: { type: "string", default: "Tree" } }, code: "<body>" }`. The code is only the body of `run` (`sdk`, `log`, `params`, `state`). Check `list_scripts` shows it with `draft: true`.
 4. **Put it in a plan and try a few bots.** `bot_plan { op: "run", plan: { id: "chop_test", rows: [{ script: "chop_and_drop", count: 3, location: {x,y,z}, setup: { tools: ["axe"] } }] } }`. The plan, not the script, gives the axe and the place. Check `observe { player }` for each bot (xp rising, inventory emptying) and stop with `bot_plan { op: "stop_all" }`. Tune live with `bot_plan { op: "params" }`; redefine the draft to change the code while it runs.
-5. **Save it.** The script becomes a file in `plugins/bots/bot-scripts/` (a script object registered on `sdk:collect-scripts`, as `RoamScript.plugin.js` does; same body as `run`), its `<script>_solo` plan in `plugins/bots/plans/solo/` (with a `category`), and the multi-bot plan with `bot_plan { op: "save", run: "run-chop_test-1", id: "chop_test" }`. `bot_plan op save` refuses a draft: make the file first.
+5. **Save it.** The script becomes a file in `plugins/bots/bot-scripts/` (`<Name>.script.js`, `module.exports = { script }`, as `Roam.script.js` does; same body as `run`; `reload_scripts` loads it), its `<script>_solo` plan in `plugins/bots/plans/solo/` (with a `category`), and the multi-bot plan with `bot_plan { op: "save", run: "run-chop_test-1", id: "chop_test" }`. `bot_plan op save` refuses a draft: make the file first.
 6. **Run the tests.** `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure). Stop this worktree's server first.
 
 A worked script, in the groups:
 
 ```js
-// plugins/bots/bot-scripts/ChopAndDropScript.plugin.js (the body of `run`)
+// plugins/bots/bot-scripts/ChopAndDrop.script.js (the body of `run`)
 async run({ sdk, params, log }) {
   const inventory = sdk.client.read.getInventory();                               // read: what the inventory packets say
   if (inventory.length >= 28) {                                            // full: drop the logs, one click each
@@ -621,16 +611,28 @@ Never put an axe, a level or a place in the script: those are the plan's `setup`
 
 ## Try it with the agent MCP first, then make it a plugin
 
-You do not need to restart the server to develop a script. Everything before the file is over the MCP:
+You do not need to restart the server to develop a script.
+
+**Script files reload.** Scripts are plain `plugins/bots/bot-scripts/*.script.js` files (`module.exports = { script }`), not plugins. After you add, change or
+delete one, or a helper file it requires, run `reload_scripts` (agent MCP), `::bot reload`, or *Reload* on the Running tab of `::bots`:
+
+- The whole folder is loaded afresh. A script counts as changed when any file it requires from the folder changed (a change in `pvp-fighter/` also changes the
+  minigames that fight). Only bots on a changed script start again: they stay logged in and keep their items, place and parameters, but the script's own `state` is new.
+- All or nothing: a file that does not load, an invalid script or an id used twice refuses the reload, and every bot plays on with the old scripts.
+- Every running copy of a plan uses the same file, so all copies restart. To compare two versions side by side, give one its own id (a draft).
+- A script whose file is gone is refused while bots run it. A file takes over a draft with the same id. A run on a real player keeps the version it started on.
+- Still a restart: the SDK, plugins, and a new or changed shipped plan file (save a plan live with `bot_plan op save`).
+
+Everything before the file is over the MCP:
 
 1. `execute_code` the behaviour on a test account (`interject` runs a step beside the running script).
 2. Fix it from `execution_status`, `observe` and screenshots until it does what a player would.
-3. Move the body into `plugins/bots/bot-scripts/<Name>Script.plugin.js` as above, declare `params`
-   (and, if it needs an account, a `default-<id>` plan), restart once, `list_scripts`, then `bot_plan op run` on a test account.
+3. Move the body into `plugins/bots/bot-scripts/<Name>.script.js` as above, declare `params`
+   (and, if it needs an account, a `default-<id>` plan), `reload_scripts`, `list_scripts`, then `bot_plan op run` on a test account.
 4. `bot_plan op run` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
 SDK changes also need a restart (the MCP loads them at startup). `yarn start` runs the server under nodemon, which restarts
-it when a script or SDK file is saved (bots and players drop); a server run from `dist` needs `yarn build` and a restart.
+it when an SDK or other server file is saved (bots and players drop; script files are left to `reload_scripts`); a server run from `dist` needs `yarn build` and a restart.
 
 ## Building a script from an RSProx log
 
@@ -668,7 +670,7 @@ Use your own worktree's agent MCP ([testing.md](testing.md)); never another work
 | Create or replace a plan | `bot_plan { op: "save", plan }` (or `bot_plan { op: "save", run, id }`: a run, with its live-changed rows, kept as a plan) | rows `{ script, count, params?, location?, keep? }`, `{ script, count, near: "wilderness-players", perRegion }` or `{ script, players: [...] }`, 1-12 rows |
 | Delete a plan | `bot_plan { op: "delete", id }` | |
 
-A typical loop for a new script: `execute_code` until it works, add the file, restart,
+A typical loop for a new script: `execute_code` until it works, add the file, `reload_scripts`,
 `list_scripts`, `bot_plan op run` on a test account, `execution_status` plus a screenshot to
 check it, then `bot_plan op run` with `count` 1, and a plan once it should run many.
 

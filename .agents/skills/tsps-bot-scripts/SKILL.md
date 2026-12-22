@@ -11,7 +11,7 @@ One page that says which path to take and where everything is. It holds no rules
 
 ## The model in four lines
 
-- A **script** (`plugins/bots/bot-scripts/<Name>Script.plugin.js`) is one player's brain. It gets `sdk` and nothing
+- A **script** (`plugins/bots/bot-scripts/<Name>.script.js`) is one player's brain. It gets `sdk` and nothing
   else: `sdk.client.read` / `sdk.client.queries` (what a client sees or works out), `sdk.client.write` (one client click each),
   `sdk.client.actions` (composed clicks and waits), and `sdk.llm` only when a plan granted the bot a model. Static facts are `sdk.data.cache|db` (a plan gets `sdk.plan` + `sdk.data`). There are no top-level `sdk.read|queries|write|actions`; a new static fact is never a new `sdk.client` method (`tests/player-sdk-client-purity.test.cjs`).
 - A **plan** (JSON in `plugins/bots/plans/`) says who plays what, where, how many, with what setup and when. Every
@@ -67,7 +67,7 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
 | Plans, triggers, `sdk.plan`, LLM brains | `server/docs/agents/bot-deployment.md` |
 | Running and testing with the agent MCP | `server/docs/agents/testing.md`, `scripts/agents/mcp <tool> '<json>'` |
 | Briefing fields (facts no client could see) | `FIELDS` in `server/plugins/bots/Briefing.Bots.js` |
-| Existing scripts to copy from | `server/plugins/bots/bot-scripts/`: `GatherScript` (any gathering skill, by parameters: most skilling bots are a `gather` plan, not new code), `WalkToScript`, `RoamScript`, `LlmChatScript`, `minigames/`, `pvp-fighter/` (the worked example of a large script) |
+| Existing scripts to copy from | `server/plugins/bots/bot-scripts/`: `Gather.script.js` (any gathering skill, by parameters: most skilling bots are a `gather` plan, not new code), `WalkTo.script.js`, `Roam.script.js`, `LlmChat.script.js`, `minigames/`, `pvp-fighter/` (the worked example of a large script) |
 | Shipped plans | `server/plugins/bots/plans/` (solo plans in `solo/`) |
 | Quoting an RSProx capture in a PR | `scripts/rsprox-excerpt.mjs` (never commit a raw log) |
 | Where the SDK work stands | `server/docs/player-sdk-handoff.md` |

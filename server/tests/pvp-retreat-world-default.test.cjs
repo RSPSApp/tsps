@@ -20,7 +20,7 @@ const Gear = require("../plugins/bots/bot-scripts/pvp-fighter/Gear.BotScripts");
 const Movement = require("../plugins/bots/bot-scripts/pvp-fighter/Movement.BotScripts");
 const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
 const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
-const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighterScript.plugin").script;
+const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighter.script").script;
 const BotsPlugin = require("../plugins/bots/Bots.plugin");
 
 function fakeBot(username) {

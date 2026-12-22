@@ -81,12 +81,4 @@ const pvpFighter = {
   },
 };
 
-module.exports = {
-  name: "PvpFighterScript",
-  description: "Bot script: the PvP bots' fighting, as a configurable script.",
-  script: pvpFighter,
-  boundsFor,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", (event) => event.register(pvpFighter));
-  },
-};
+module.exports = { script: pvpFighter, boundsFor };

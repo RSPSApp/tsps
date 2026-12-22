@@ -1,9 +1,9 @@
-// The walk_to bot script walks to the tile's floor too (bots/bot-scripts/WalkToScript.plugin.js).
+// The walk_to bot script walks to the tile's floor too (bots/bot-scripts/WalkTo.script.js).
 // node --test tests/walk-to-script-floor.test.cjs
 
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { script } = require("../plugins/bots/bot-scripts/WalkToScript.plugin");
+const { script } = require("../plugins/bots/bot-scripts/WalkTo.script");
 
 test("walk_to passes the tile's plane to walkTo, so a walk to another floor takes the stairs", async () => {
   const calls = [];

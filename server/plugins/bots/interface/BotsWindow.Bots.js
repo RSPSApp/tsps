@@ -280,7 +280,7 @@ function makeHandlers(ctx) {
       },
       buttons(state, row) {
         const runs = control("plans").reduce((sum, plan) => sum + (plan.instances?.length ?? 0), 0);
-        return [row ? 0 : null, runs ? (state.confirm === "stop-all" ? 1 : 0) : null, null, null, null, null, null];
+        return [row ? 0 : null, runs ? (state.confirm === "stop-all" ? 1 : 0) : null, 0, null, null, null, null];
       },
     },
   };
@@ -654,7 +654,7 @@ function makeHandlers(ctx) {
     return Object.fromEntries(names.map((key) => [key, draft.params[key] !== undefined ? { ...plan.variables[key], default: draft.params[key] } : plan.variables[key]]));
   }
 
-  /** The Running tab: Stop the selected run, Stop all (asks to press again). */
+  /** The Running tab: Stop the selected run, Stop all (asks to press again), Reload (the bot script files, without a restart). */
   function pressRunning(player, state, slot, variant, row) {
     if (slot === 0) {
       if (!row?.instance) return "Select a run first";
@@ -672,6 +672,7 @@ function makeHandlers(ctx) {
       state.selected[TAB.RUNNING] = null;
       return `Stopped ${stopped.instances.length} runs: ${stopped.removed.length} bots logged out${stopped.stopped.length ? `, ${stopped.stopped.length} players stopped` : ""}`;
     }
+    if (slot === 2) return control("scripts-reload-text");
     return null;
   }
 

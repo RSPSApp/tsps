@@ -43,15 +43,4 @@ const llmChat = {
   },
 };
 
-function registerScript(event) {
-  event.register(llmChat);
-}
-
-module.exports = {
-  name: "LlmChatScript",
-  description: "Bot script: answers nearby public chat through the model its plan grants.",
-  script: llmChat,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", registerScript);
-  },
-};
+module.exports = { script: llmChat };

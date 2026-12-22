@@ -2,8 +2,9 @@
 
 const { ExecutionStopped } = require("./Sdk.PlayerSdk");
 
-// Bot scripts: plugins that drive one player through the SDK. Each script is a plugin file under
-// plugins/bots/bot-scripts/ that answers `sdk:collect-scripts` with `event.register(defineBotScript({...}))`.
+// Bot scripts drive one player through the SDK. Each is a plain object in a `*.script.js` file under
+// plugins/bots/bot-scripts/, which the bots plugin loads (and reloads: ScriptFiles.Bots.js). Another plugin can offer
+// one too: it answers `sdk:collect-scripts` with `event.register({...})`.
 //
 // A script is written in one of three styles:
 //   run(ctx)      an async function that plays until it returns (or forever);
@@ -353,6 +354,21 @@ function defineDraft(definition, ensure = () => registry) {
   return script;
 }
 
+/**
+ * Script files loaded again: the ids in `remove` go and `definitions` come, all or nothing. A new script takes the place of a draft of
+ * the same id (a draft that became a file); any other id already in use is refused.
+ */
+function replaceScripts(remove, definitions, ensure = () => registry) {
+  const next = new Map(ensure());
+  for (const id of remove) if (!next.get(id)?.draft) next.delete(id);
+  for (const definition of definitions) {
+    const script = defineBotScript(definition);
+    if (next.has(script.id) && !next.get(script.id).draft) fail(`Script id '${script.id}' is used twice`);
+    next.set(script.id, script);
+  }
+  registry = next;
+}
+
 function removeDraft(id) {
   const existing = registry?.get(id);
   if (!existing) fail(`No script '${id}'`);
@@ -405,5 +421,5 @@ const BUILTIN_SCRIPTS = [combo];
 module.exports = {
   scriptView,
   defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
-  applyLiveParams, collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, COLLECT_EVENT, ExecutionStopped,
+  applyLiveParams, collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, replaceScripts, COLLECT_EVENT, ExecutionStopped,
 };

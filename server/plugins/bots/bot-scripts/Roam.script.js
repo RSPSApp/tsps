@@ -41,15 +41,4 @@ const roam = {
   },
 };
 
-function registerScript(event) {
-  event.register(roam);
-}
-
-module.exports = {
-  name: "RoamScript",
-  description: "Bot script: hang around a place, walking about it now and then.",
-  script: roam,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", registerScript);
-  },
-};
+module.exports = { script: roam };

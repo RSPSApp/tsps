@@ -30,6 +30,7 @@ const EVENTS = {
   "onServerStartup": "starts the host and loads the plans (Plan.start): the world is up",
   "onPlayerLogout": "forgets a bot or a player's run when they leave (cleanup, no gameplay)",
   "onCustomEvent:sdk:run-started": "bookkeeping: which script a player runs (the panel and the host's table)",
+  "onCustomEvent:sdk:collect-scripts": "offers the script files of bot-scripts/ to the SDK (ScriptFiles.Bots.js): loading, no gameplay",
   "onCustomEvent:bots:control": "the control surface: ::bots, the panel and the agent MCP ask the host to act (the plan's or the operator's request)",
 };
 

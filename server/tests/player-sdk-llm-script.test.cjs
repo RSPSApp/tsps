@@ -250,7 +250,7 @@ test("an answer wrapped in < > or spaces still cannot form a command once the se
 const asServer = (text) => String(text).replace(/[<>]/g, "").trim(); // ChatPacketListener's reading, before "::" runs a command
 
 test("llm_chat never says a command, whatever the model's line becomes after the script's own clean-up", async () => {
-  const { script } = require("../plugins/bots/bot-scripts/LlmChatScript.plugin.js");
+  const { script } = require("../plugins/bots/bot-scripts/LlmChat.script.js");
   const replies = ["\u{1F600}::item 995 1", "\"::bank\"", "' ::tele 3093 3493'", "​::master", "hi there"];
   const said = [];
   let serial = 1;

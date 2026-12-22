@@ -63,7 +63,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "list_scripts",
-    "The bot scripts plugins register (plugins/bots/bot-scripts): id, name, description and parameters with their types and defaults. Run one with bot_plan op run; combine several with the combo script. Every script also has a solo plan <script>_solo (list_bot_plans).",
+    "The bot scripts (plugins/bots/bot-scripts/*.script.js, and any a plugin registers): id, name, description and parameters with their types and defaults. Run one with bot_plan op run; combine several with the combo script. Every script also has a solo plan <script>_solo (list_bot_plans).",
     {},
     async () => {
       const event = {};
@@ -84,7 +84,7 @@ module.exports = function registerSdkTools(ctx, { emit }) {
 
   tool(
     "define_script",
-    "A draft script, in memory only: try a bot script as a plan row without a server restart or a file. `code` is an async function body like execute_code's (sdk, log, params, state; it runs on one player; actions are sdk.client.actions). `params` (optional) are the script's parameters like a script file's: { name: { type: number|string|boolean|choice, label?, default?, choices?, min?, max? } }. Use it as a row's `script` in bot_plan op run (inline plan or rows); define it again with the same id to change it live (the bots running it start again with the new code). It shows in list_scripts with draft: true, is gone after a restart and cannot be in a saved plan (bot_plan op save refuses it): when it works, write it as a script file in plugins/bots/bot-scripts.",
+    "A draft script, in memory only: try a bot script as a plan row without a server restart or a file. `code` is an async function body like execute_code's (sdk, log, params, state; it runs on one player; actions are sdk.client.actions). `params` (optional) are the script's parameters like a script file's: { name: { type: number|string|boolean|choice, label?, default?, choices?, min?, max? } }. Use it as a row's `script` in bot_plan op run (inline plan or rows); define it again with the same id to change it live (the bots running it start again with the new code). It shows in list_scripts with draft: true, is gone after a restart and cannot be in a saved plan (bot_plan op save refuses it): when it works, write it as plugins/bots/bot-scripts/<Name>.script.js and call reload_scripts.",
     {
       id: z.string().describe("1-48 lowercase letters, digits or _, starting with a letter"),
       name: z.string().optional(), description: z.string().optional(),
@@ -99,6 +99,13 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     "Remove a draft script (define_script). Refused while bots run it (stop their plan first) and for script files.",
     { id: z.string() },
     async ({ id }) => control("draft-remove", { id }),
+  );
+
+  tool(
+    "reload_scripts",
+    "Load the bot script files (plugins/bots/bot-scripts, helper files too) again without a server restart, after adding, changing or deleting one. Bots on a changed script stay logged in and start it again with their parameters; other bots play on, and a run on a real player keeps the version it started on. Answers changed, added, removed (script ids), restarted (bots) and problems. When a file does not load or a script is not valid it fails with the reason and nothing changes. A file takes over a draft with the same id. SDK changes still need a restart.",
+    {},
+    async () => control("scripts-reload"),
   );
 
   tool(

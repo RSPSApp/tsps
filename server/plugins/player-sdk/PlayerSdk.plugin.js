@@ -114,6 +114,15 @@ function answerRemoveDraft(event) {
   }
 }
 
+/** `{ remove: [ids], scripts: [definitions] }`: the script files read again (plugins/bots); `error` and no change when one is not valid. */
+function answerReplaceScripts(event) {
+  try {
+    Scripts.replaceScripts(event.remove ?? [], event.scripts ?? [], scripts);
+  } catch (error) {
+    event.error = error.message;
+  }
+}
+
 function answerRunScript(event) {
   const script = scripts().get(event.id);
   if (!script) {
@@ -159,6 +168,7 @@ module.exports = {
     api.onCustomEvent("sdk:run-script", answerRunScript);
     api.onCustomEvent("sdk:define-draft", answerDefineDraft);
     api.onCustomEvent("sdk:remove-draft", answerRemoveDraft);
+    api.onCustomEvent("sdk:replace-scripts", answerReplaceScripts);
     api.onCustomEvent("sdk:script-action", answerScriptAction);
     api.onPlayerLogout(forgetPlayer);
   },

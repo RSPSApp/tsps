@@ -105,15 +105,4 @@ const gather = {
   ],
 };
 
-function registerScript(event) {
-  event.register(gather);
-}
-
-module.exports = {
-  name: "GatherScript",
-  description: "Bot script that gathers from objects or NPCs for any gathering skill.",
-  script: gather,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", registerScript);
-  },
-};
+module.exports = { script: gather };

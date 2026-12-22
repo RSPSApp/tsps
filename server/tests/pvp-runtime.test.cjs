@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 test('a roaming PvP fighter wanders within the map square it started in', () => {
-  const { boundsFor } = require('../plugins/bots/bot-scripts/PvpFighterScript.plugin');
+  const { boundsFor } = require('../plugins/bots/bot-scripts/PvpFighter.script');
   const sdk = { data: { server: { wildernessHotspots: () => [] } } };
   assert.deepEqual(boundsFor(sdk, 'roaming', { x: 3095, y: 3497, z: 0 }), { minX: 3072, maxX: 3135, minY: 3456, maxY: 3519, z: 0, wilderness: true });
 });

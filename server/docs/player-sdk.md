@@ -423,14 +423,16 @@ released. Interjections run beside the script and hold nothing.
 ## Bot script framework
 
 Every bot, scripted or agent-tested, is written the same way: a **bot script**. One format,
-registered as a plugin, runnable by the bot runtime and by the MCP.
+a plain script file, runnable by the bot runtime and by the MCP.
 
-### A script is a plugin
+### A script is a file
 
 Use the [quick start](agents/bot-scripts.md#quick-start-one-script-end-to-end) for a complete
-plugin and solo plan. For a real example, compare [GatherScript](../plugins/bots/bot-scripts/GatherScript.plugin.js)
-with [gather_solo](../plugins/bots/plans/solo/gather_solo.json). A named handler for
-`sdk:collect-scripts` calls `event.register(definition)`. The plugin's `register` only attaches hooks.
+script and solo plan. For a real example, compare [Gather.script.js](../plugins/bots/bot-scripts/Gather.script.js)
+with [gather_solo](../plugins/bots/plans/solo/gather_solo.json). The file is
+`plugins/bots/bot-scripts/<Name>.script.js` and exports `{ script }`; the bots plugin loads the folder (`ScriptFiles.Bots.js`) and loads it
+again without a restart on `reload_scripts`, `::bot reload` or *Reload* in `::bots` ([how](agents/bot-scripts.md)). A plugin elsewhere can still
+offer a script: a handler for `sdk:collect-scripts` calls `event.register(definition)`; that one changes only with a restart.
 
 ### `defineBotScript` fields
 
@@ -471,7 +473,7 @@ one-off code.
 ## PvP bots
 
 The PvP bots are a bot script, `pvp_fighter`
-(`plugins/bots/bot-scripts/PvpFighterScript.plugin.js`), deployed and controlled like any other:
+(`plugins/bots/bot-scripts/PvpFighter.script.js`), deployed and controlled like any other:
 `::bot pvp_fighter`, `bot_plan op run`, `bot_plan` (`params`), a startup group.
 
 | Parameter | Choices | |
@@ -543,7 +545,7 @@ counts.
 | `stress_test` | steps about, chats and emotes (load for the player updates; the `--stressTest` flag) | `radius` |
 
 `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing` and `bounty_hunter`
-(`pvp_fighter` in `PvpFighterScript.plugin.js`; the minigames in `plugins/bots/bot-scripts/minigames/`, registered by `MinigameScripts.plugin.js`) are
+(`pvp_fighter` in `PvpFighter.script.js`; the minigames in `plugins/bots/bot-scripts/minigames/`, each with its own `*.script.js`) are
 bot scripts like any other: visible in `::bots`, the panel and the MCP, deployable and stoppable.
 Each one plays its minigame the way a player does: it walks to the lobby, clicks the game's own
 NPCs, objects and portals to enter, reads what the client shows (varbits, widgets, chat, nearby

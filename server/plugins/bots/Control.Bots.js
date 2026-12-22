@@ -47,6 +47,7 @@
 // unless the run was started with then="hold". Interjections run beside and hold nothing.
 
 const Host = require("./Host.Bots");
+const ScriptFiles = require("./ScriptFiles.Bots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
 const Plan = require("./Startup.Bots").configureDeployment();
@@ -241,6 +242,9 @@ const actions = {
   // Draft scripts: in-memory run scripts (the agent MCP's define_script). A redefined draft restarts its bots.
   "draft-define": (args) => defineDraft(args),
   "draft-remove": ({ id }) => removeDraft(id),
+  // The script files read again (ScriptFiles.Bots.js): the bots on a changed script start it again, everyone else plays on.
+  "scripts-reload": () => reloadScripts(),
+  "scripts-reload-text": () => reloadSummary(reloadScripts()),
   "script-triggers": ({ script }) => Plan.scriptTriggers(script),
   "play-many": playMany,
   "plan-run": ({ plan, location, variables, trigger, ask, source = "control" }) => Plan.runPlan(plan, { location, variables, trigger, ask, source }),
@@ -250,17 +254,59 @@ const actions = {
   "plan-stop-all": () => Plan.stopAll(),
 };
 
+/** Starts the bots on these scripts again, on the version registered now, with the parameters they had (its defaults when those no longer fit). */
+function restartScripts(ids) {
+  const restarted = [];
+  const problems = [];
+  for (const entry of Host.entryList().filter((each) => ids.includes(each.script?.id))) {
+    const { username, script: { id } } = entry;
+    try {
+      try {
+        Host.assign(username, id, entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {});
+      } catch (error) {
+        Host.assign(username, id, {});
+        problems.push(`${username}: its parameters no longer fit ${id} (${error.message}); it runs on the defaults`);
+      }
+      restarted.push(username);
+    } catch (error) {
+      problems.push(`${username}: ${id} did not start again (${error.message})`);
+    }
+  }
+  return { restarted, problems };
+}
+
+/**
+ * The script files loaded again, without a server restart. Refused as a whole, with the old scripts still running, when a file does not
+ * load, a script is not valid, or a script whose file is gone still has bots. A run on a real player goes on with the version it started on.
+ */
+function reloadScripts() {
+  scripts(); // collected once before anything is replaced
+  const { changed, added, removed } = ScriptFiles.reload((next) => {
+    const orphans = Host.entryList().filter((entry) => next.removed.includes(entry.script?.id)).map((entry) => `${entry.username} (${entry.script.id})`);
+    if (orphans.length) throw new Error(`${orphans.join(", ")} still run a script whose file is gone: stop their plan first`);
+    const event = { remove: [...next.changed, ...next.removed], scripts: next.scripts };
+    api.emitCustomEvent("sdk:replace-scripts", event);
+    if (event.error) throw new Error(event.error);
+    return next;
+  });
+  Host.refreshScripts();
+  // An added script may take the place of a draft of the same id: that draft's bots go on as the file.
+  return { changed, added, removed, ...restartScripts([...changed, ...added]) };
+}
+
+/** One line for a chat box or a status line. */
+function reloadSummary({ changed, added, removed, restarted, problems }) {
+  const parts = [["changed", changed], ["new", added], ["removed", removed]].filter(([, ids]) => ids.length).map(([word, ids]) => `${word}: ${ids.join(", ")}`);
+  if (!parts.length) return "Bot scripts reloaded: nothing changed";
+  return `Bot scripts reloaded (${parts.join("; ")}); ${restarted.length} bots restarted${problems.length ? `; ${problems.join("; ")}` : ""}`;
+}
+
 function defineDraft({ id, name, description, params, code }) {
   const event = { id, name, description, params, code };
   api.emitCustomEvent("sdk:define-draft", event);
   if (event.error) throw new Error(event.error);
   Host.refreshScripts();
-  const restarted = [];
-  for (const entry of Host.entryList().filter((each) => each.script?.id === id)) {
-    let kept = entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {};
-    try { Host.assign(entry.username, id, kept); } catch { Host.assign(entry.username, id, {}); kept = {}; }
-    restarted.push(entry.username);
-  }
+  const { restarted } = restartScripts([id]);
   return { ...event.script, draft: true, restarted };
 }
 
@@ -408,7 +454,7 @@ const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; `
  * ::bot help                                these commands
  * ::bot <script> [count] [name value ...]   log bots in here on a script
  * ::bot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
- *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot>
+ *        reload (the script files, without a restart) | assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot>
  */
 function command({ player, parts = [] }) {
   const [, sub, ...rest] = parts;
@@ -422,13 +468,16 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
+        say(player, "::bot <script> [count] [name value ...] | list | scripts | reload | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
         break;
       case "list": {
         const bots = list();
         say(player, bots.length ? `${bots.length} bots: ${bots.map((bot) => `${bot.name} (${bot.script.id})`).join(", ")}` : "No bots");
         break;
       }
+      case "reload":
+        say(player, reloadSummary(reloadScripts()));
+        break;
       case "scripts":
         say(player, `Scripts: ${scripts().map((script) => script.id).join(", ")}`);
         break;

@@ -43,11 +43,4 @@ const stressTest = {
   },
 };
 
-module.exports = {
-  name: "StressTestScript",
-  description: "Bot script: bots that load-test player updates.",
-  script: stressTest,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(stressTest));
-  },
-};
+module.exports = { script: stressTest };

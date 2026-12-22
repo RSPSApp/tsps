@@ -29,7 +29,7 @@ nothing and runs as `run-<id>-<n>`; change its script parameters live with `bot_
 script (an async function body like `execute_code`'s: `sdk, log, params, state`), which a plan row, inline or `rows`, can name like any
 script. Define the same id again to change it live: the bots running it start again with the new code, and `bot_plan { op: "params" }` changes the
 plan live as before. It shows in `list_scripts` with `draft: true`, is gone after a restart, and `bot_plan op save` refuses a plan that uses one. When it
-works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
+works, write it as `plugins/bots/bot-scripts/<Name>.script.js` and call `reload_scripts` (no restart; a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
 `execute_code` stays the direct probe on one player.
 
 The rule, short: a bot script uses only `sdk.client.read/write/queries/actions.*` (never `sdk.plan`, `sdk.admin`; `sdk.llm` when its plan grants a model), and it is the only
@@ -54,7 +54,7 @@ scripts/agents/mcp --list
 scripts/agents/mcp login '{"username":"t1","password":"pw123456"}'
 ```
 
-`yarn start` runs the server under nodemon: saving a script file or anything in `plugins/player-sdk` restarts it (bots and
+`yarn start` runs the server under nodemon: saving anything in `plugins/player-sdk` or another server file restarts it, but not a file in `plugins/bots/bot-scripts` (call `reload_scripts`) (bots and
 logged-in players drop; log them in again). A server run from `dist` (`yarn --cwd server start`) needs `yarn build` and a
 restart instead. Code you pass to `execute_code` needs neither. A password the person will type in the client must be at
 least 8 characters.
@@ -70,8 +70,8 @@ least 8 characters.
 3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `log`,
    `params`, `state`; `execute_code` also has `sdk.admin` and `sdk.plan`, which a saved script never has). Poll with `execution_status` and `observe` (a second `execute_code` replaces
    the running one), and take screenshots for what the code cannot read.
-4. When it works: move it into `plugins/bots/bot-scripts/<Name>Script.plugin.js` with its `<script>_solo` plan in
-   `plugins/bots/plans/solo/` (with a `category`), let the server restart, `list_scripts`, `bot_plan { op: "run", players: [name], script, params }`.
+4. When it works: move it into `plugins/bots/bot-scripts/<Name>.script.js` with its `<script>_solo` plan in
+   `plugins/bots/plans/solo/` (with a `category`), `reload_scripts` (no restart; a shipped plan file still needs one), `list_scripts`, `bot_plan { op: "run", players: [name], script, params }`.
 5. `bot_plan { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
    Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
    Change a running run's parameters live with `bot_plan { op: "params", id: <run name>, params }` (rows or bots to narrow it), `bot_plan { op: "run", players, setup }`;

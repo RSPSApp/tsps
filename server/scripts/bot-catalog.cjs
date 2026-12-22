@@ -8,7 +8,7 @@
 //
 //   node scripts/bot-catalog.cjs [out.json]     (after `yarn build`; prints to stdout without a file)
 //
-// Scripts are collected as the PlayerSdk plugin collects them (sdk:collect-scripts, from plugins/bots/bot-scripts),
+// Scripts are the files of plugins/bots/bot-scripts, loaded as the bots plugin loads them (ScriptFiles.Bots.js),
 // against the core API the tests bind. A script that fails to load fails this script: a partial list would
 // quietly drop it from /host's editor.
 
@@ -24,20 +24,14 @@ require("../plugins/player-sdk/core/Core.PlayerSdk").bindCoreApi(PluginManager.g
 
 const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+const ScriptFiles = require("../plugins/bots/ScriptFiles.Bots");
 const Startup = require("../plugins/bots/Startup.Bots");
 const { catalogOf } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
 
 function collect() {
-  const listeners = [];
-  // Only their sdk:collect-scripts listeners matter here; every other hook they register is a no-op.
-  const hooks = { onCustomEvent: (name, listener) => name === "sdk:collect-scripts" && listeners.push(listener) };
-  const api = new Proxy(hooks, { get: (target, key) => target[key] ?? (() => undefined) });
-  const folder = path.join(server, "plugins/bots/bot-scripts");
-  for (const file of fs.readdirSync(folder).filter((name) => name.endsWith(".plugin.js")).sort()) {
-    require(path.join(folder, file)).register?.(api);
-  }
+  const files = [...ScriptFiles.loadAll().values()]; // throws on a file that does not load
   const skipped = [];
-  const scripts = Scripts.collectScripts((name, event) => listeners.forEach((listener) => listener(event)), (line) => skipped.push(line));
+  const scripts = Scripts.collectScripts((name, event) => files.forEach(({ script }) => event.register(script)), (line) => skipped.push(line));
   if (skipped.length) throw new Error(skipped.join("\n"));
   return scripts;
 }

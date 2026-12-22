@@ -29,7 +29,7 @@ test("AGENTS.md, API.md and bot-scripts.md link to the rules", () => {
 
 test("the bot-building flow's worked script only calls methods that exist in the group it names", () => {
   const doc = read("docs/agents/bot-scripts.md");
-  const example = doc.slice(doc.indexOf("// plugins/bots/bot-scripts/ChopAndDropScript.plugin.js"), doc.indexOf("Never put an axe"));
+  const example = doc.slice(doc.indexOf("// plugins/bots/bot-scripts/ChopAndDrop.script.js"), doc.indexOf("Never put an axe"));
   const layout = Groups.layout(PlayerSDK, PlayerActions);
   const missing = [...example.matchAll(/sdk\.client\.(read|queries|write|actions)\.(\w+)/g)].filter(([, group, name]) => !layout[group].has(name)).map(([all]) => all);
   assert.deepEqual(missing, []);

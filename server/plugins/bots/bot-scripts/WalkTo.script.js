@@ -20,15 +20,4 @@ const walkTo = {
   },
 };
 
-function registerScript(event) {
-  event.register(walkTo);
-}
-
-module.exports = {
-  name: "WalkToScript",
-  description: "Bot script that walks a bot to a tile.",
-  script: walkTo,
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", registerScript);
-  },
-};
+module.exports = { script: walkTo };

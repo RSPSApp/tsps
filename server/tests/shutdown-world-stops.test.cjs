@@ -317,6 +317,17 @@ for (const [why, error, limit] of [["fail", /write failed/, false], ["are not wr
   });
 }
 
+test("one value that can't be stored doesn't stop a shutdown", async (t) => {
+  t.mock.method(console, "error", () => {});
+  PM.createApi("Halting").persistAttribute("halting:room");
+  const client = await enter();
+  client.player.setAttribute("halting:room", { id: 1, at: new Map() });
+  await Server.gracefulShutdown("test");
+  assert.equal(exit.mock.callCount(), 1);
+  assert.deepEqual(saved(client), LOAD);
+  assert.deepEqual(stored(client).getAttribute("halting:room"), { id: 1 });
+});
+
 test("a player held in combat after a lost connection can still die", async () => {
   const fighter = await enter();
   const other = await enter();

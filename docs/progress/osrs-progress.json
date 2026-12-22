@@ -59689,7 +59689,8 @@
             "2026-12-17 (pr/l6-trigger-kinds-2): league-trigger-kinds-2 drives the remaining catalog kinds (item-op, rumours, tob, hit, kill-any-with/one/each, take, pick, plant, harvest, bury, cook, teleport, the minigame and equip kinds and more) of Leagues VI/IV/V; league-trigger-producers lets the real combat engine produce a kill's weapon, spell, style, fight type, damage, worn and hurt-player fields; league-trigger-clicks drives npc-op, bank and object-op through the real npc_option and object_option packets. Task statuses are unchanged.",
             "2026-12-16 (pr/l6-trigger-kinds-4): server/tests/league-relic-drives-2.test.cjs drives Trailblazer Reloaded, Raging Echoes and remaining Demonic Pacts relics through real plugins; no defect found. Not driven: Corner Cutter, Farmers' Fortune, Overgrown planting, Bloodthirsty, Treasure Arbiter. Task statuses are unchanged.",
             "2026-12-16 (pr/l6-trigger-kinds-3): server/tests/league-trigger-ca.test.cjs, league-trigger-clicks-2.test.cjs and league-relic-drives.test.cjs drive CA kinds, click paths and Demonic Pacts relic effects. The Tirannwn gem-stall diamond task (Raging Echoes and Demonic Pacts) also accepts the uncut diamond the stall gives, through an overlay row in league-task-triggers.json. Task statuses are unchanged.",
-            "2026-12-22, branch pr/l6-house-robbery-relics: stealing valuables now takes Larcenist (ten valuables a theft, 140 for the shiny object, XP unchanged; rsprox 1104) and Flow State (a search roll every 2 ticks; Wiki only). Verified by thieving-house-robbery and league-relics-demonic-pacts tests."
+            "2026-12-22, branch pr/l6-house-robbery-relics: stealing valuables now takes Larcenist (ten valuables a theft, 140 for the shiny object, XP unchanged; rsprox 1104) and Flow State (a search roll every 2 ticks; Wiki only). Verified by thieving-house-robbery and league-relics-demonic-pacts tests.",
+            "2026-12-22, branch pr/l5-l6-gauntlet-relic-kit: a carried Guardian horn, Sage's axe (Executioner) or Minion whistle now joins the Gauntlet starting kit (Wiki), and the guardian and minion are summoned into the owner's instance. Verified by gauntlet tests."
           ],
           "taskDetails": [
             {
@@ -60157,7 +60158,8 @@
             "2026-12-22: the twelve fixed waystones are placed at the Wiki's pins (cache multilocs 43068-43079): Activate, then Teleport to the other activated ones; the portable waystone's list now follows the live menu order and lands beside each stone.",
             "2026-12-22: Rogues' Chompy Farm makes the Rogues' Den maze safe 10/20/40% likelier to crack.",
             "2026-12-22: a new Shattered Relics character starts beside the Sage and every home teleport goes to Catherby; unlocking Obor, Bryophyta or Skotizo gives their 5 keys or totems.",
-            "2026-12-22 (pr/l3-rune-escape): Rune Escape now removes mind runes at level 1, body runes at 2 and elemental runes at 3 (before, any level removed all of them). Verified by server/tests/league-fragments-production.test.cjs; no recording exists. Existing task statuses are unchanged."
+            "2026-12-22 (pr/l3-rune-escape): Rune Escape now removes mind runes at level 1, body runes at 2 and elemental runes at 3 (before, any level removed all of them). Verified by server/tests/league-fragments-production.test.cjs; no recording exists. Existing task statuses are unchanged.",
+            "2026-12-22 (pr/l3-gathering-task-credit): fish cooked by Chef's Catch count for the Shattered Relics Cooking tasks and logs burnt by Slash & Burn for the burn tasks (Wiki). Verified by league-fragments-gathering and league-task-deeds tests; no recording exists. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -60315,6 +60317,7 @@
             "2026-12-21 (pr/l4-reward-animations): reading the Trailblazer Reloaded home teleport, death, Vengeance and alchemy scrolls now unlocks their animation override, toggled in the cache's picker (spell 'Animation' option; Death for dying). Cache sequences, no recording. Remaining: the rejuvenation pool scroll and the Raging Echoes scrolls.",
             "2026-12-22: the Raging Echoes death and Astral Contact scrolls unlock their animation overrides in the same picker.",
             "Wilderness PvP death: Trailblazer Reloaded loses nothing; Trailblazer League (II) treats it as PvM, grave at the respawn point (Wiki Areas/Wilderness, Leagues IV FAQs).",
+            "Guardian uses Trailblazer Reloaded's numbers on League IV: every 5 ticks, hits 6-15 (Wiki Relics).",
             "2026-12-22 (pr/l4-trickster): Trickster forces Thieving rolls (locks, doors and their traps, chests, safes, searches, blackjack, Pyramid Plunder; not the Rogues' Den maze safes or quest rolls) through thieving:roll (Wiki Trickster)."
           ],
           "taskDetails": [

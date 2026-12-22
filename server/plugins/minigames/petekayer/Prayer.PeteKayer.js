@@ -48,10 +48,7 @@ function process(session) {
   if (!partner?.isRegistered()) return;
   refill(player);
   partner.setPositionToFace(player.getLocation());
-  if (!Session.beside(player, partner)) {
-    session.clock = 0;
-    return;
-  }
+  if (!Session.beside(player, partner)) return;
   const phase = session.clock++ % (session.endless ? data.prayer.fasterTicks : data.prayer.everyTicks);
   if (phase === 0) {
     session.attack = pick(session.attack);

@@ -40,7 +40,11 @@
   "combo": {
     "kitEnum": 6008,
     "crate": "pvptut_combo_eating_supply_crate",
-    "emptyVial": "br_vial_empty",
+    "brew": {
+      "name": "Saradomin brew",
+      "doses": ["br_4dosepotionofsaradomin", "br_3dosepotionofsaradomin", "br_2dosepotionofsaradomin", "br_1dosepotionofsaradomin"],
+      "emptyVial": "br_vial_empty"
+    },
     "fallenMessage": "You didn't eat enough to survive. Step up to Blink to try again.",
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
     "restTicks": 8,

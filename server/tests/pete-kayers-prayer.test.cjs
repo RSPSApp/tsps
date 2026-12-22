@@ -501,6 +501,22 @@ test("the partner attacks only a player beside him, and faster once the seven ar
   assert.ok(data.prayer.fasterTicks < data.prayer.everyTicks);
 });
 
+test("stepping away puts an attack off and doesn't call it off", async (t) => {
+  const f = actor(t);
+  const session = await startPrayer(t, f);
+  const queue = f.p.getCombat().getHitQueue();
+  f.p.setLocation(session.area.at(BESIDE_PARTNER));
+  ticks();
+  const shown = session.attack;
+  f.p.setLocation(session.area.at(data.arena.player));
+  ticks(data.prayer.everyTicks * 3);
+  assert.equal(queue.hasPendingWork(), false);
+  assert.equal(session.attack === shown, true, "still the weapon the player saw");
+  f.p.setLocation(session.area.at(BESIDE_PARTNER));
+  ticks(data.prayer.warningTicks);
+  assert.equal(queue.hasPendingWork(), true);
+});
+
 test("the first completion's supplies wait for a total level of 750, and come once", async (t) => {
   const f = actor(t);
   const restore = D().getObjId("cert_blighted_4dose2restore");

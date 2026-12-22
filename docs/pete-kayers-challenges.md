@@ -41,7 +41,8 @@ message box. What he says before it is not in yet.
 `Prayer.PeteKayer.js`. The partner is seven NPCs (16611-16617), one a weapon. It changes into another one,
 then attacks. A protection prayer against the right style takes 40% off, as the client's page says, and
 counts. Seven complete the challenge (Wiki: they needn't be in a row), on every visit; he then speeds up, and
-the scoreboard counts a score and keeps the best. He attacks only a player standing beside him. The player's
+the scoreboard counts a score and keeps the best. He attacks only a player standing beside him; stepping away
+puts an attack off, and it comes with the same weapon on the way back. The player's
 hitpoints and prayer points are filled each tick (Wiki: "Your health never depletes").
 
 The first completion gives 20 blighted super restores, noted, at a total level of 750. They are handed over
@@ -67,7 +68,9 @@ Katara's Fire Surge, with Combo Cameron's whip and granite maul now and then.
 
 A stage that would kill the player starts over instead; nobody dies in any challenge. Brews don't lift
 hitpoints over 99 here, and the row's level 1 Prayer rules out overhead prayers (both from the client's page).
-The first completion gives 100 blighted manta rays and 50 blighted karambwans. The kit stays behind.
+The first completion gives 100 blighted manta rays and 50 blighted karambwans. The kit stays behind, and so
+do the fuller brews its doses pour into. The challenge registers those brews itself, so it works in a world
+without Last Man Standing.
 
 ## Rewards
 

@@ -91,8 +91,21 @@ async function click(f, slot, option) {
   f.c.processTurnPackets();
 }
 
+async function useOn(f, slot, targetSlot) {
+  const target = { kind: "inventory", slot: targetSlot, id: itemAt(f, targetSlot) };
+  await f.c.dispatch([{ type: "inventory_use_on", slot, itemId: itemAt(f, slot), target }]);
+  f.c.processTurnPackets();
+}
+
+const held = (f) => f.inv.getItems().map((item) => item?.getId() ?? -1).filter((id) => id > 0).sort((a, b) => a - b);
+
+/** No test runs this long: a round that never ends fails instead of hanging. */
+const MOST_TICKS = 5000;
+
 /** One server tick, with the given foods of the kit's next row eaten in it. */
 async function tick(f, foods = []) {
+  f.ticks = (f.ticks ?? 0) + 1;
+  assert.ok(f.ticks < MOST_TICKS, "the round never ends");
   core.TaskManager.process();
   f.p.setNeedsPlacement(false);
   for (const column of foods) await click(f, f.row * 3 + column, column === BREW ? "Drink" : "Eat");
@@ -181,7 +194,8 @@ test("every opponent stands on ground of the platform, clear of the player and e
       assert.equal(new Set(tiles).size, tiles.length, `one tile each in stage ${wanted}`);
       await tick(f, WINNING[wanted][session.round.tick]);
     }
-    assert.ok(seen.size >= 1);
+    const named = combo.stages[wanted - 1].events.flatMap((event) => (event.npc && event.npc !== combo.partner ? [D().getNpcId(event.npc)] : []));
+    assert.deepEqual([...seen].sort(), [...new Set(named)].sort(), `nobody but stage ${wanted}'s own opponents`);
     assert.equal(session.npcs.size, 2, "only Blink and Pete stay between rounds");
   }
 });
@@ -198,6 +212,19 @@ test("each stage is won by the foods the Wiki names, with 5 hitpoints to spare",
   }
   assert.equal(stage(f), EXTENDED);
   assert.equal(varbit(f, "pvptut_combo_eating_complete"), 1);
+});
+
+test("a stage leaves a pause before the next, for a player who stays beside Blink", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  await reach(f, session, 2);
+  assert.equal(Session.beside(f.p, session.partner), true);
+  for (let i = 0; i < combo.restTicks; i++) {
+    await tick(f);
+    assert.equal(session.round === null, true, `tick ${i + 1}`);
+  }
+  await tick(f);
+  assert.equal(session.round !== null, true);
 });
 
 test("one food too few, or a tick too late, starts the same stage over and never kills", async (t) => {
@@ -268,15 +295,37 @@ test("the kit stays behind, and the player's own things and anything gained come
   const f = actor(t);
   const own = core.ItemIdentifiers.SHARK;
   const gained = core.ItemIdentifiers.COAL;
+  const vial = D().getObjId(combo.brew.emptyVial);
   f.inv.setItem(0, new core.Item(own, 1));
   begin(f);
-  await click(f, BREW, "Drink");
-  f.inv.setItem(BREW, new core.Item(gained, 1));
+  f.inv.setItem(SHARK, new core.Item(gained, 1));
   await click(f, CRATE_SLOT, "Open");
-  assert.equal(itemAt(f, BREW), gained, "the crate leaves other items alone");
+  assert.equal(itemAt(f, SHARK), gained, "the crate leaves other items alone");
+  await click(f, BREW, "Drink");
+  assert.equal(itemAt(f, BREW), vial);
   Session.end(f.p);
-  const held = f.inv.getItems().map((item) => item?.getId() ?? -1).filter((id) => id > 0).sort((a, b) => a - b);
-  assert.deepEqual(held, [own, gained].sort((a, b) => a - b));
+  assert.deepEqual(held(f), [own, gained].sort((a, b) => a - b), "not the vial either");
+});
+
+test("brews poured together are still the kit's: the crate takes their place and none leaves", async (t) => {
+  const f = actor(t);
+  begin(f);
+  const brews = combo.brew.doses.map((name) => D().getObjId(name));
+  const [four, three, two] = brews;
+  for (const [index, poured] of [two, three, four].entries()) {
+    await useOn(f, BREW + 3 * (index + 1), BREW);
+    assert.equal(itemAt(f, BREW), poured, `${index + 2} doses`);
+    core.TaskManager.process();
+    f.p.getTimers().process();
+  }
+  Session.end(f.p);
+  assert.deepEqual(held(f), []);
+  begin(f);
+  await useOn(f, BREW + 3, BREW);
+  assert.equal(itemAt(f, BREW), two);
+  await click(f, CRATE_SLOT, "Open");
+  assert.equal(count(f, two), 0, "no stock of fuller ones builds up");
+  assert.equal(count(f, brews.at(-1)), KIT_ROWS);
 });
 
 /** Eats `foods` whenever they are ready and there is room for them, for up to `attacks` attacks. */

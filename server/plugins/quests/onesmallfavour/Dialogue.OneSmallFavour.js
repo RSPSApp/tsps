@@ -685,10 +685,11 @@ module.exports = function attachDialogue(api, osf) {
     ["uMblPY", { box: item(ITEM.WEATHER_REPORT), take: ITEM.WEATHER_REPORT, stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
     ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
     ["CNZzA5", { box: item(ITEM.SOFT_CLAY) }],
-    ["HwUNbQ", { box: item(ITEM.AIRTIGHT_POT), take: ITEM.AIRTIGHT_POT }],
+    ["HwUNbQ", { box: item(ITEM.AIRTIGHT_POT) }],
     ["RWoHyM", { box: STATEMENT }],
     // t7496: the box, and "The Apothecary gives you some breathing salts." in the chat with it.
-    ["2zkKoZ", { box: item(ITEM.BREATHING_SALTS), give: ITEM.BREATHING_SALTS, now: [STAGE.POT_LIDS, STAGE.SALTS],
+    // The pot goes with the salts (243/970399 t1684, 243/971837 t5438), not when it is shown.
+    ["2zkKoZ", { box: item(ITEM.BREATHING_SALTS), take: ITEM.AIRTIGHT_POT, give: ITEM.BREATHING_SALTS, now: [STAGE.POT_LIDS, STAGE.SALTS],
       chat: "The Apothecary gives you some breathing salts." }],
     ["tBZ_3K", { box: item(ITEM.BREATHING_SALTS), take: ITEM.AIRTIGHT_POT, pay: 200, give: ITEM.BREATHING_SALTS }],
     ["RGnIIu", { box: item(ITEM.PIGEON_CAGE_BOX) }],

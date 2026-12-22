@@ -18,7 +18,8 @@
  * apart as those ticks. So the clock starts in the arena, not in the statue's room as the Wiki words it.
  * - Speed-Trialist and Speed-Chaser: the third Moon down under 8 and 6 minutes from there.
  * - Back to Our Roots: no attack on a Moon or a clone with anything but a dragon scimitar, the ornamented
- *   one included (Wiki). Punching the ice blocks and hitting the jaguars is no attack on a Moon.
+ *   one included (Wiki). Punching the ice blocks and hitting the jaguars is no attack on a Moon. Leaving
+ *   Neypotzli before the third Moon falls fails it too (Wiki, "without leaving Neypotzli"); a logout inside does not.
  * - Perilous Dancer: no damage but the regular attacks'. The burn off the glyph fails it and the jaguars'
  *   first drain does not (Wiki; rsprox 1693 tick 2868 fails on a burn of 1).
  * And Lunar Triplet: the Lunar Chest opened with all three down.
@@ -167,8 +168,9 @@ function chestOpened(player, moons) {
   if (moons.length === Common.MOONS.length) complete(player, "Lunar Triplet");
 }
 
-/** Out of Neypotzli (Camps.leave). */
+/** Out of Neypotzli (Camps.leave). No line was recorded for Back to Our Roots failing this way, so none is sent. */
 function leftNeypotzli(player) {
+  failRun(player, "Back to Our Roots");
   const stay = stayKills(player);
   if (stay === 0) return;
   player.setAttribute(STAY_ATTRIBUTE, 0);

@@ -299,6 +299,34 @@ test("another weapon fails Back to Our Roots once a run, and a swap before the h
   assert.equal(done(client, "Perilous Dancer"), true, "the other tasks go on");
 });
 
+test("leaving Neypotzli in mid-run fails Back to Our Roots without a line, and only that task of the run", (t) => {
+  const client = login(t);
+  const out = () => {
+    client.player.moveTo(new core.Location(3222, 3218, 0));
+    tick(client, 2);
+    client.player.moveTo(new core.Location(...NEYPOTZLI));
+    tick(client, 2);
+  };
+  wield(client, Items.DRAGON_SCIMITAR);
+  kill(client, "blood");
+  kill(client, "blue");
+  out();
+  kill(client, "eclipse");
+  assert.equal(done(client, "Back to Our Roots"), false);
+  assert.equal(failures(client, "Back to Our Roots").length, 0, "no line of its own was recorded");
+  assert.equal(done(client, "Perilous Dancer"), true, "the run itself goes on");
+  assert.equal(done(client, "Moons of Peril Speed-Chaser"), true);
+  // The next run is judged afresh, and leaving once its third Moon is down costs nothing.
+  claim(client);
+  kill(client, "blood");
+  kill(client, "blue");
+  enter(client, "eclipse");
+  finish(client, "eclipse");
+  out();
+  land(client);
+  assert.equal(done(client, "Back to Our Roots"), true);
+});
+
 test("a spell cast with the scimitar in hand is not an attack with it, and only the caster fails", (t) => {
   const caster = login(t);
   const other = login(t);

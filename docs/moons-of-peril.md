@@ -530,7 +530,7 @@ so the shared tracker of NPC deaths has nothing to go on. Descriptions are the c
 | High Hitter | Fewer than two specials begun with the player inside; one already running on the way in isn't counted. | Wiki; 1693 (in at 2637 during Frost Storm, Weapon Freeze from 2711, down at 2805, done) |
 | The Clone Zone | The Eclipse Moon itself never attacked. Parried clones are fine. Fails as the hit lands. | 1693 tick 3245; Wiki |
 | Fat of the Land | 30 Moons subdued without leaving Neypotzli. The count is saved, so a logout keeps it. Fails on leaving with 1 to 29. | Wiki; 1693 tick 3636 (left with three) |
-| Back to Our Roots | Every attack on a Moon or a clone in the run is melee with a dragon scimitar, the (or) included, judged by the weapon the attack was made with. Fails as the first other hit lands. | Wiki; 1693 tick 2674 |
+| Back to Our Roots | Every attack on a Moon or a clone in the run is melee with a dragon scimitar, the (or) included, judged by the weapon the attack was made with, and Neypotzli isn't left before the third Moon falls. Fails as the first other hit lands, or on leaving. A logout inside isn't leaving. | Wiki ([oldid 14958248](https://oldschool.runescape.wiki/w/Back_to_Our_Roots?oldid=14958248): "without leaving Neypotzli"); 1693 tick 2674 |
 | Perilous Dancer | No damage in the run but the regular attacks'. The off-glyph burn fails it, the jaguars' first drain doesn't. Fails a tick after the damage. | Wiki; 1693 ticks 2867-2868 (a burn of 1); 2278 ticks 335-336 |
 | Speed-Trialist, Speed-Chaser | All three Moons down in under 8:00 (800 ticks) or 6:00 (600), to the third kill. | 1693 (704 ticks: Trialist and no Chaser) |
 | Lunar Triplet | The chest opened with all three down, told right after the count. | 1693 tick 3604 |
@@ -545,13 +545,14 @@ statue's room instead. The run is saved, but its clock isn't read after a server
 tick count again.
 
 Failure lines go through `combat-achievements:failed`, worded as in 1693. That recording has none for High
-Hitter or the speed tasks, so those send none.
+Hitter, the speed tasks or leaving Neypotzli during Back to Our Roots, so those send none.
 
 Ours, with no source either way:
 
 - Walking in with no Moon subdued also clears the run's failures, as it does the clock.
 - The clock stops at the kill, not at the line 8 ticks later: 1693's 704 ticks fit both.
-- Leaving Neypotzli with a Moon down doesn't end the run, as the subdued Moons are kept too.
+- Leaving Neypotzli with a Moon down fails only Back to Our Roots. Perilous Dancer and the speed tasks go on,
+  as the subdued Moons are kept too.
 - A missed attack counts as an attack. Punching the ice blocks and hitting the jaguars don't.
 
 ## Our choices and estimates

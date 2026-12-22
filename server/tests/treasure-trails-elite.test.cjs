@@ -141,11 +141,13 @@ test("one shared elite challenge scroll holds each anagram's own question; a wro
     assert.equal(f.items[0].getId(), step.itemId);
     f.actions.get("Challenge scroll (elite)").Read(f.event(scroll));
     assert.ok(f.sent.some(([name, text]) => name === "sendString" && text === step.challenge.question), step.key);
+    // The scroll takes the answer; the NPC only the answered scroll.
+    answer.execute(Number(step.challenge.answer) + 1);
     f.talk(step.npcIds[0]); f.finish();
-    answer.execute(Number(step.challenge.answer) + 1); f.finish();
     assert.equal(f.state().completed, 1, `${step.key} a wrong answer`);
+    answer.execute(step.challenge.answer);
+    assert.equal(f.state().completed, 1, `${step.key} not handed back yet`);
     f.talk(step.npcIds[0]); f.finish();
-    answer.execute(step.challenge.answer); f.finish();
     assert.equal(f.state().completed, 2, step.key);
     assert.equal(f.scrollSlot(step.challenge.itemId), -1, `${step.key} the scroll goes with the step`);
   }

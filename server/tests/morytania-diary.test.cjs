@@ -206,13 +206,11 @@ test("medium: swamp lizard, bark, cannonballs, ectophial and the Slayer Tower de
 test("hard: advanced spike chain, the Salve rocks, farming patches, mithril and the POH portal", () => {
   const player = createPlayer();
   emit("agility:obstacle", { player, shortcut: "Spikey chain (Slayer Tower)", location: { x: 3447, y: 3576, z: 2 } });
-  emit("agility:obstacle", { player, shortcut: "Rocks (Mort Myre, down)", location: { x: 3423, y: 3476, z: 0 } });
   emit("farming:harvested", { player, crop: "WATERMELON", patch: { id: 21950 } });
   emit("farming:harvested", { player, crop: "MUSHROOM", patch: { id: 8337 } });
   emit("farming:spell-fertilized", { player, spell: "fertile soil", patch: { id: 8153 } });
   emit("construction:portal", { player, destination: "kharyrll teleport" });
   assert.ok(has(player, "climb-the-advanced-spike-chain-within-slayer-tow"));
-  assert.ok(has(player, "use-the-shortcut-to-get-to-the-bridge-over-the-s"));
   assert.ok(has(player, "harvest-some-watermelon-from-the-allotment-patch"));
   assert.ok(has(player, "harvest-some-bittercap-mushrooms-from-the-patch"));
   assert.ok(has(player, "fertilize-the-morytania-herb-patch-using-lunar-m"));
@@ -246,6 +244,34 @@ test("hard: mithril counts at the Abandoned Mine's veins, not at the Mining Guil
   assert.ok(!has(coal, TASK));
 });
 
+test("hard: the Salve shortcut is the railing, the rocks and the second railing, in order (rsprox 227/1846)", () => {
+  const TASK = "use-the-shortcut-to-get-to-the-bridge-over-the-s";
+  const stage = (n) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${n}.</col>`;
+  const walk = (steps) => {
+    const player = createPlayer();
+    const states = steps.map(([shortcut, x, y]) => {
+      player.getLocation = () => new Location(x, y, 0);
+      emit("agility:obstacle", { player, shortcut, location: { x, y, z: 0 } });
+      return has(player, TASK);
+    });
+    return { player, states };
+  };
+  const RAILING = ["Ornate railing", 3424, 3476], ROCKS = ["Rocks (Mort Myre, down)", 3427, 3477], NORTH = ["Ornate railing (north)", 3425, 3484];
+  const live = walk([RAILING, ROCKS, NORTH]);
+  assert.deepEqual(live.states, [false, false, true]);
+  assert.deepEqual(live.player.messages.filter((message) => message.includes("Stage Task")), [stage(1), stage(2)]);
+  assert.deepEqual(walk([ROCKS, NORTH]).states, [false, false], "the rocks alone are not the shortcut");
+  assert.deepEqual(walk([["Ornate railing (north)", 3425, 3483], ["Rocks (Mort Myre, up)", 3424, 3476], ["Ornate railing", 3423, 3476]]).states,
+    [false, false, false], "the way back");
+});
+
+test("hard: mahogany counts at the island's eastern tree (rsprox 227/1846 at 3826,3058)", () => {
+  const player = createPlayer({ x: 3827, y: 3058 });
+  emit("woodcutting:success", { player, logId: ItemIdentifiers.MAHOGANY_LOGS, logAmount: 1 });
+  emit("firemaking:success", { player, itemId: ItemIdentifiers.MAHOGANY_LOGS });
+  assert.ok(has(player, "chop-and-burn-some-mahogany-logs-on-mos-le-harml"));
+});
+
 test("hard: mahogany needs the chop before the burn, both on Mos Le'Harmless", () => {
   const player = createPlayer({ x: 3700, y: 3000 });
   emit("firemaking:success", { player, itemId: ItemIdentifiers.MAHOGANY_LOGS });
@@ -264,13 +290,13 @@ test("hard: mahogany needs the chop before the burn, both on Mos Le'Harmless", (
 
 test("elite: magic/redwood cremation, Canifis d'hide body and a full Barrows set", () => {
   const player = createPlayer();
-  emit("shades-of-mortton:cremated", { player, wood: "magic" });
+  emit("shades-of-mortton:burning", { player, wood: "magic" });
   assert.ok(has(player, "cremate-any-shade-remains-on-a-magic-or-redwood"));
   const redwood = createPlayer();
-  emit("shades-of-mortton:cremated", { player: redwood, wood: "redwood" });
+  emit("shades-of-mortton:burning", { player: redwood, wood: "redwood" });
   assert.ok(has(redwood, "cremate-any-shade-remains-on-a-magic-or-redwood"));
   const otherWood = createPlayer();
-  emit("shades-of-mortton:cremated", { player: otherWood, wood: "logs" });
+  emit("shades-of-mortton:burning", { player: otherWood, wood: "logs" });
   assert.ok(!has(otherWood, "cremate-any-shade-remains-on-a-magic-or-redwood"));
 
   const body = createPlayer({ x: 3510, y: 3480 });

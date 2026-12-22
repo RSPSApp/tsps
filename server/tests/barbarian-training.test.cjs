@@ -486,12 +486,12 @@ test("bow firemaking publishes brut_fire, and Otto's pyre ship talk opens the An
   assert.ok(!shown.options.includes(T.TOPIC.pyreShips), "the ship told of in its place");
   shown = pick(who, shown, T.TOPIC.pyreShipDone);
   assert.deepEqual(shown.said.slice(0, 2), ["I've created a pyre ship!", "Hail to you, saviour of my ancestors. The spirits herald your presence with a spectral fanfare."]);
-  assert.ok(shown.said.at(-1).startsWith("And with that, your training is done."), "the transcript's last line");
+  assert.ok(shown.said.at(-1).startsWith("On this great day you have my eternal thanks."), "other sections are open, so the training is not done (rsprox 224/01533 tick 131)");
   assert.equal(varbit(T.VARBITS.pyreShips), 3);
   assert.equal(T.state(who).pyreShips, 3, "saved");
-  // Done: the explanation is on offer again, a later chewed-bones ship changes nothing.
+  // Told: neither is on offer (rsprox 224/01533 tick 138), and a later chewed-bones ship changes nothing.
   shown = topicsOf(who);
-  assert.ok(shown.options.includes(T.TOPIC.pyreShips) && !shown.options.includes(T.TOPIC.pyreShipDone));
+  assert.ok(!shown.options.includes(T.TOPIC.pyreShips) && !shown.options.includes(T.TOPIC.pyreShipDone));
   api.emitCustomEvent("barbarian-pyre:built", { player: who, logsId: core.ItemIdentifiers.LOGS, bonesId: core.ItemIdentifiers.CHEWED_BONES });
   assert.equal(varbit(T.VARBITS.pyreShips), 3);
 
@@ -548,7 +548,7 @@ test("no menu of Otto's has more than five options", () => {
   const hasta = player([core.ItemIdentifiers.BROKEN_DRAGON_HASTA]);
   const services = talk(hasta);
   within(services.options, "hastae offered");
-  assert.deepEqual(services.options, [T.TOPIC.training, NOTES, "Can you help me with hastae?", SPIRITS, T.TOPIC.leave]);
+  assert.deepEqual(services.options, [T.TOPIC.training, "Can you help me with hastae?", T.TOPIC.leave]);
   within(pick(hasta, services, "Can you help me with hastae?").options, "hastae services");
 
   const talkTo = { npc: otto, npcId: core.NpcIdentifiers.OTTO_GODBLESSED, event: {} };

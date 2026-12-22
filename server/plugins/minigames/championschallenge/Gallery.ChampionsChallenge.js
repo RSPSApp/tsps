@@ -328,4 +328,4 @@ function attachGallery(api) {
   api.onCustomEvent("gravestones:grave-location", graveByTrapdoor);
 }
 
-module.exports = { attachGallery, rescueScrolls, sessionOf, sessionOfNpc };
+module.exports = { attachGallery, climbDownTrapdoor, rescueScrolls, sessionOf, sessionOfNpc };

@@ -56,6 +56,7 @@ class Game {
     const [x, y, z] = Common.BASE[team].spawn;
     player.moveTo(new Common.core.Location(x, y, z));
     this.contribution.set(player, 0);
+    player.setAttribute(Common.IN_GAME_ATTRIBUTE, true);
   }
 
   teamOf(player) {
@@ -310,6 +311,7 @@ class Game {
       Common.api.emitCustomEvent("trouble-brewing:completed", {
         player, team, winner, score: scores[team], otherScore: scores[Common.other(team)], pieces,
       });
+      player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
       clearItems(player);
       player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
       this.teams.delete(player);
@@ -334,6 +336,7 @@ class Game {
     this.teams.delete(player);
     this.members[team].delete(player);
     this.contribution.delete(player);
+    player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
     clearItems(player);
   }
 }
@@ -353,12 +356,17 @@ function newState() {
 }
 
 function clearItems(player) {
+  // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
+  // fit lands in the lobby they are sent to.
+  const ids = gameItems();
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.has(id), keepOpen: true });
   const inventory = player.getInventory();
-  for (const id of gameItems()) {
+  for (const id of ids) {
     const amount = inventory.getAmount(id);
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
   inventory.refreshItems?.();
+  Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: Common.toLocation(Common.LOBBY_RETURN) });
 }
 
 /** Every game item, for the station units. */

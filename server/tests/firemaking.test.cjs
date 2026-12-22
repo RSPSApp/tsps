@@ -517,6 +517,19 @@ test("bow lighting requires 65 Firemaking for maple logs and retains the bow thr
   assert.equal(h.xp(), 135);
 });
 
+test("a shortbow lights logs with its own animation (6714), a tinderbox with 733 (rsprox 243/970002, 970004)", async t => {
+  const h = await campfireHarness(t);
+  h.inventory.set(h.I.OAK_LOGS, 2);
+  h.inventory.set(h.I.SHORTBOW, 1);
+  h.hooks.combine({ player: h.player, usedItemId: h.I.SHORTBOW, usedWithItemId: h.I.OAK_LOGS });
+  assert.equal(h.animations.at(-1), 6714);
+  h.tick(4);
+  h.animations.length = 0;
+  h.inventory.set(h.I.TINDERBOX, 1);
+  h.hooks.combine({ player: h.player, usedItemId: h.I.TINDERBOX, usedWithItemId: h.I.OAK_LOGS });
+  assert.equal(h.animations.at(-1), 733);
+});
+
 test("dropping the bow or losing the boosted bow level cancels a pending fire", async t => {
   const h = await campfireHarness(t);
   let level = 65;

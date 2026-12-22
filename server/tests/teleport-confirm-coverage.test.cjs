@@ -18,6 +18,7 @@ const ASKS = /TeleportHandler\.confirm\(|"spell:teleport-confirm"/;
 const NOT_ASKED = new Map([
   ["plugins/combat/HomeTeleportSequence.js", "the home-teleport cast itself; its callers ask"],
   ["plugins/accounts/setup/Actions.AccountSetup.js", "account setup's teleport action: the test-account tool places the player, it is not a player's own cast"],
+  ["plugins/areas/strongholdofsecurity/CountCheck.StrongholdOfSecurity.js", "Count Check's one trip, an NPC's teleport"],
   ["plugins/bosses/abyssalsire/Nexus.AbyssalSire.js", "the Abyssal Nexus's own exits"],
   ["plugins/commands/PlayerCommands.plugin.js", "::home, a server command"],
   ["plugins/interface/TeleportInterface.plugin.js", "::teleports, the server's own teleport list"],

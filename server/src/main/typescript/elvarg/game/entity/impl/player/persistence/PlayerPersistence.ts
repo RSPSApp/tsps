@@ -28,6 +28,8 @@ export abstract class PlayerPersistence {
     public static readonly profileStorageKey = profileStorageKey;
 
     private readonly requestedSaves = new Map<Player, Set<string>>();
+    /** Players among the requested whose saves go in one write (requestSaveTogether); no player is in two sets. */
+    private requestedTogether: Set<Player>[] = [];
     private readonly requestErrors = new Map<Player, Error>();
     /** While saves are held (holdSaves): the players who asked for one, with the reasons; else null. */
     private heldSaves: Map<Player, Set<string>> | null = null;
@@ -265,22 +267,50 @@ export abstract class PlayerPersistence {
         this.requestedSaves.set(player, reasons);
     }
 
+    /**
+     * As requestSave, for players whose items just changed hands: the snapshots, taken after the current operation, go
+     * to `saveTogether`. Requests that share a player become one write.
+     */
+    public requestSaveTogether(players: Player[], reason: string): void {
+        for (const player of players) this.requestSave(player, reason);
+        let together = new Set(players.filter((player) => this.requestedSaves.has(player)));
+        if (together.size < 2) return;
+        const others = this.requestedTogether.filter((set) => {
+            if (![...set].some((player) => together.has(player))) return true;
+            together = new Set([...together, ...set]);
+            return false;
+        });
+        this.requestedTogether = [...others, together];
+    }
+
+    /** Before a direct save of `players`: one asked for together with others goes first, or their own would reach the disk ahead of it. */
+    protected saveJoinedFirst(players: Player[]): void {
+        if (this.requestedTogether.some((set) => players.some((player) => set.has(player)))) this.saveRequested();
+    }
+
     /** Logout and full-world saves already snapshot the final state themselves. */
     public cancelRequestedSave(player: Player): void {
+        this.saveJoinedFirst([player]);
         this.requestedSaves.delete(player);
         this.requestErrors.delete(player);
     }
 
     protected saveRequested(): void {
         const pending = [...this.requestedSaves];
+        const requested = new Map(pending);
+        const together = this.requestedTogether;
         this.requestedSaves.clear();
-        for (const [player, reasons] of pending) {
+        this.requestedTogether = [];
+        const alone = pending.map(([player]) => player).filter((player) => !together.some((set) => set.has(player)));
+        for (const players of [...together.map((set) => [...set]), ...alone.map((player) => [player])]) {
+            const reason = [...new Set(players.flatMap((player) => [...(requested.get(player) ?? [])]))].join(",");
             try {
-                this.save(player, [...reasons].join(","));
-                this.requestErrors.delete(player);
+                if (players.length > 1) this.saveTogether(players, reason);
+                else this.save(players[0], reason);
+                for (const player of players) this.requestErrors.delete(player);
             } catch (error) {
-                this.requestErrors.set(player, error instanceof Error ? error : new Error(String(error)));
-                console.error(`[persistence] Could not snapshot ${player.getUsername()}`, error);
+                for (const player of players) this.requestErrors.set(player, error instanceof Error ? error : new Error(String(error)));
+                console.error(`[persistence] Could not snapshot ${players.map((player) => player.getUsername()).join(" and ")}`, error);
             }
         }
     }

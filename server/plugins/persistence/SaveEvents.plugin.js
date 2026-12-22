@@ -4,8 +4,10 @@ let api;
 
 function bind(pluginApi) { api = pluginApi; }
 
-function request({ player, reason }) {
-  if (player) api.core.GameConstants.PLAYER_PERSISTENCE.requestSave(player, reason);
+/** `players` instead of `player`: items changed hands between them, so they are stored in one write. */
+function request({ player, players, reason }) {
+  if (players) api.core.GameConstants.PLAYER_PERSISTENCE.requestSaveTogether(players, reason);
+  else if (player) api.core.GameConstants.PLAYER_PERSISTENCE.requestSave(player, reason);
 }
 
 function questCompleted({ player }) {

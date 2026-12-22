@@ -196,6 +196,13 @@ function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
 }
 
+/** `agility-dispenser:rules`: no fee, and a death keeps the lap count (Raging Echoes' and Demonic Pacts' Wilderness). */
+function wildernessAgility(rules) {
+  if (!passive(rules.player, "wildernessAgilityFree")) return;
+  rules.fee = 0;
+  rules.deathKeepsStreak = true;
+}
+
 /** `agility:mark-overlevel`: marks of grace are not cut for out-levelling a course. */
 function markOverlevel(request) {
   if (passive(request.player, "noMarkOverlevelPenalty")) request.applies = false;
@@ -255,13 +262,19 @@ function faster(ticks, recorded) {
 }
 
 /**
- * "npc:respawn-ticks" { npc, ticks }, from removal to return: the main game's whole cycle is a tick longer than that wait,
- * and a league world takes a third of the cycle, rounded down (49 -> 15, 29 -> 9, 24 -> 7, 14 -> 4). Every NPC recorded
- * returning on both kinds of world follows it (docs/npc-respawns.md).
+ * "npc:respawn-ticks" { npc, ticks, leagueTicks? }, from removal to return. `leagueTicks` is what a league world recorded for
+ * this NPC (the Alchemical Hydra's lair), and is used as it is. Otherwise the main game's whole cycle is a tick longer than
+ * that wait, and a league world takes a third of the cycle, rounded down (49 -> 15, 29 -> 9, 24 -> 7, 14 -> 4). Every NPC
+ * recorded returning on both kinds of world follows it (docs/npc-respawns.md).
  */
 function respawnNpc(request) {
   const rule = respawnRule();
-  if (!(rule?.divisor > 1) || !Number.isFinite(request.ticks)) return;
+  if (!rule) return;
+  if (Number.isFinite(request.leagueTicks)) {
+    request.ticks = Math.max(1, request.leagueTicks);
+    return;
+  }
+  if (!(rule.divisor > 1) || !Number.isFinite(request.ticks)) return;
   request.ticks = Math.max(1, Math.floor((request.ticks + 1) / rule.divisor) - 1);
 }
 
@@ -364,6 +377,7 @@ module.exports = function attach(api) {
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
   api.onCustomEvent("agility:mark-overlevel", markOverlevel);
   api.onCanShop(disabledShop);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);

@@ -931,6 +931,68 @@ test('A door walk does not hold the quest action token, so a ship repair clicked
   assert.ok(p.animations.includes(3676), 'the repair began while the door walk was under way');
 });
 
+function klarenseOffer(coins = 2000) {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.items.set(I.COINS, coins);
+  h.talk(p, N.KLARENSE);
+  continueToMenu(h, p);
+  h.choose(p, "I'd like to buy her.");
+  continueToMenu(h, p);
+  h.choose(p, 'Yep, sounds good.');
+  assert.equal(p.text, 'Yep, sounds good.');
+  return { h, p };
+}
+
+test('Klarense sale matches the recorded speeches and charges on confirmation', () => {
+  const { h, p } = klarenseOffer();
+  assert.equal(p.items.get(I.COINS), 2000);
+  assert.equal(h.quest.getStage(p), 2);
+  p.manager.advance();
+  assert.equal(p.items.get(I.COINS), 0);
+  assert.equal(h.quest.getStage(p), 3);
+  const lines = [
+    [231,590,"Hello there! Interested in buying this fine ship? I'm<br>sure I can offer her to you for a much better price<br>than any of those shipwrights ask for!"],
+    [217,554,"A much better price? What's the catch?"],
+    [231,588,"Well, she's not quite seaworthy right now..."],
+    [217,554,"Not seaworthy? Why would I want to buy her then?"],
+    [231,569,"Because this isn't just any ship! This is the Lady<br>Lumbridge, one of the last Crandorian ships! Despite her<br>size, she's one of the most agile ship around!"],
+    [217,554,"Except she's not seaworthy..."],
+    [231,567,"No, but a bit of work will quickly sort that out!"],
+    [217,554,"I'd like to buy her."],
+    [231,569,"Of course! How does 2,000 coins sound? I'll even<br>throw in my cabin boy, Jenkins, for free! He'll swab the<br>decks and splice the mainsails for you!"],
+    [217,567,"Yep, sounds good."],
+    [231,567,"Okey-dokey! She's all yours!"],
+  ];
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    lines.map(([group, seq]) => ['sendInterfaceAnimation', (group << 16) | 2, seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && (uid & 65535) === 6).map(row => row[2]),
+    lines.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => (group === 217 ? 'Parity|' : 'Klarense|') + text.replaceAll('<br>', ' ')));
+});
+
+test('Klarense cannot confirm a stale purchase or take another fee', () => {
+  for (const [coins, stage] of [[1999, 2], [2000, 3]]) {
+    const { h, p } = klarenseOffer();
+    p.items.set(I.COINS, coins);
+    h.quest.setStage(p, stage);
+    p.manager.advance();
+    assert.equal(p.manager.getCurrent(), undefined);
+    assert.equal(p.items.get(I.COINS), coins);
+    assert.equal(h.quest.getStage(p), stage);
+    assert.ok(!p.text.includes('all yours'));
+  }
+});
+
+test('Klarense keeps the insufficient funds response', () => {
+  const { h, p } = klarenseOffer(1999);
+  p.manager.advance();
+  assert.match(p.text, /don't have that kind of money/);
+  assert.equal(p.items.get(I.COINS), 1999);
+  assert.equal(h.quest.getStage(p), 2);
+});
+
 test('Dragon Slayer assembles the map before Continue and shows the completed map once (rev 243 tick 19594)', () => {
   const h = harness('DragonSlayer');
   const parts = [I.MAP_PART, I.MAP_PART_2, I.MAP_PART_3];

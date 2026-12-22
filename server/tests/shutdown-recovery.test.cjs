@@ -219,6 +219,7 @@ for (const [name, backend, recovery, saves, inUse] of BACKENDS) {
     set(healthy, 60);
     healthy.saveLast();
     await assert.rejects(backend.flush(healthy), /disk full/);
+    if (backend === json) assert.deepEqual(fs.readdirSync(JsonPlayerPersistence.SAVE_DIRECTORY).filter((file) => file.endsWith(".tmp")), []);
     assert.equal(coins(backend, healthy), 60);
     assert.equal(backend.exists(healthy.getUsername()), true);
 
@@ -537,6 +538,172 @@ test("players whose trade the disk failed are only stored together, whoever save
   }), [9, 10, 5], "the newest of each, sent already or not");
 });
 
+test("a save made before the trade's answer is back is stored with both sides, or not at all", async (t) => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const [a, b] = [player(1), player(1)];
+  for (const p of [a, b]) sqlite.save(p, "autosave");
+  await sqlite.flush();
+  sqlite.database.exec("CREATE TRIGGER once BEFORE UPDATE ON player_saves WHEN NEW.updated_at = 'failing' BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+  try {
+    const post = sqlite.writer.postMessage.bind(sqlite.writer);
+    const sent = t.mock.method(sqlite.writer, "postMessage", (message) => post(sent.mock.callCount() === 0 ? { ...message, savedAt: "failing" } : message));
+    for (const p of [a, b]) set(p, 2);
+    sqlite.saveTogether([a, b], "trade");
+    set(a, 3);
+    sqlite.save(a, "autosave");
+    await sqlite.flush();
+    assert.equal(sent.mock.callCount(), 2);
+    assert.deepEqual([a, b].map((p) => storedCoins(sqlite, p)), [3, 2]);
+    assert.deepEqual([sqlite.unstored.size, sqlite.failedWrites.size], [0, 0]);
+  } finally {
+    sqlite.database.exec("DROP TRIGGER once");
+  }
+});
+
+for (const brokenFirst of [true, false]) {
+  test(`a trade the disk failed is stored whole at a shutdown though one side's save is refused since (${brokenFirst ? "that one" : "the other"} saved first)`, async (t) => {
+    GameConstants.PLAYER_PERSISTENCE = sqlite;
+    const [broken, healthy] = [player(1), player(1)];
+    for (const p of [broken, healthy]) sqlite.save(p, "autosave");
+    await sqlite.flush();
+    const full = fullDisk(t, sqlite, healthy);
+    for (const p of [broken, healthy]) set(p, 2);
+    sqlite.saveTogether([broken, healthy], "trade");
+    await assert.rejects(sqlite.flush(), /disk full/);
+    full.end();
+    set(broken, NaN, 1);
+    set(broken, 3);
+    set(healthy, 3);
+    online = brokenFirst ? [broken, healthy] : [healthy, broken];
+    await Server.gracefulShutdown("test");
+    assert.equal(exit.mock.callCount(), 1);
+    assert.deepEqual([broken, healthy].map((p) => storedCoins(sqlite, p)), [2, 3], "the traded state of one, the last of the other");
+    const files = unusedRecoveryFiles(BACKENDS[0][2]);
+    assert.deepEqual(files.map((file) => readRecoveryFile(file).key), [broken.getUsername()]);
+    // It follows on from what is stored now.
+    assert.equal((await recover([files[0], ...BACKENDS[0][3], "--apply", "--repair"])).restored, true);
+    assert.equal(storedCoins(sqlite, broken), 3);
+  });
+}
+
+test("one whose save was refused only for a partner's waits until theirs is stored", async (t) => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const [broken, healthy, third] = [player(1), player(1), player(1)];
+  for (const p of [broken, healthy, third]) sqlite.save(p, "autosave");
+  await sqlite.flush();
+  const full = fullDisk(t, sqlite, healthy);
+  for (const p of [broken, healthy]) set(p, 2);
+  sqlite.saveTogether([broken, healthy], "trade");
+  await assert.rejects(sqlite.flush(), /disk full/);
+  full.end();
+  set(broken, NaN);
+  sqlite.save(broken, "autosave");
+  for (const p of [healthy, third]) set(p, 5);
+  sqlite.saveTogether([healthy, third], "trade");
+  await sqlite.flush(healthy);
+  assert.deepEqual([broken, healthy, third].map((p) => storedCoins(sqlite, p)), [2, 5, 5], "that trade is whole too");
+  await assert.rejects(sqlite.flush(broken), /finite number/);
+  assert.deepEqual([...sqlite.failedWrites.keys()], [broken.getUsername()]);
+  assert.equal(sqlite.unstored.size, 0);
+});
+
+test("deleting a character doesn't depend on a partner's save", async (t) => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const [broken, healthy] = [player(1), player(1)];
+  for (const p of [broken, healthy]) sqlite.save(p, "autosave");
+  await sqlite.flush();
+  const full = fullDisk(t, sqlite, healthy);
+  sqlite.saveTogether([broken, healthy], "trade");
+  await assert.rejects(sqlite.flush(), /disk full/);
+  full.end();
+  set(broken, NaN);
+  sqlite.save(broken, "autosave");
+  await sqlite.delete(healthy.getUsername());
+  assert.equal(sqlite.exists(healthy.getUsername()), false);
+});
+
+test("a trade held up by a third player's refused save stays whole when one side is refused next", async (t) => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const [a, b, third] = [player(10), player(10), player(10)];
+  for (const p of [a, b, third]) sqlite.save(p, "autosave");
+  await sqlite.flush();
+  const full = fullDisk(t, sqlite, b);
+  sqlite.saveTogether([b, third], "trade");
+  await assert.rejects(sqlite.flush(), /disk full/);
+  full.end();
+  set(third, NaN);
+  sqlite.save(third, "autosave");
+  set(a, 3);
+  set(b, 17);
+  sqlite.saveTogether([a, b], "trade");
+  set(b, NaN, 1);
+  sqlite.save(b, "autosave");
+  await assert.rejects(sqlite.flush(), /finite number/);
+  assert.deepEqual([a, b, third].map((p) => storedCoins(sqlite, p)), [3, 17, 10]);
+});
+
+test("what a refused save held stays unsaved while the state before it is stored with a partner's", async (t) => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const [broken, healthy] = [player(1), player(1)];
+  for (const p of [broken, healthy]) sqlite.save(p, "autosave");
+  await sqlite.flush();
+  const full = fullDisk(t, sqlite, healthy);
+  for (const p of [broken, healthy]) set(p, 2);
+  sqlite.saveTogether([broken, healthy], "trade");
+  await assert.rejects(sqlite.flush(), /disk full/);
+  full.end();
+  set(broken, 3);
+  set(broken, NaN, 1);
+  sqlite.save(broken, "autosave");
+  // The trade is on its way again as the healthy one saves once more.
+  const { onWritten } = sqlite;
+  sqlite.onWritten = (answer) => {
+    delete sqlite.onWritten;
+    onWritten.call(sqlite, answer);
+    set(healthy, 4);
+    sqlite.save(healthy, "autosave");
+  };
+  await sqlite.flush().catch(() => {});
+  assert.deepEqual([broken, healthy].map((p) => storedCoins(sqlite, p)), [2, 4]);
+  assert.equal(JSON.parse(sqlite.failedWrites.get(broken.getUsername()).unsaved.json).inventory[0].amount, 3);
+});
+
+test("a trade with a side that can't be stored is stored on neither", async () => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const [broken, healthy] = [player(1), player(1)];
+  for (const p of [broken, healthy]) sqlite.save(p, "autosave");
+  await sqlite.flush();
+  set(broken, NaN);
+  set(healthy, 2);
+  sqlite.saveTogether([broken, healthy], "trade");
+  await assert.rejects(sqlite.flush(), /finite number/);
+  assert.equal(storedCoins(sqlite, healthy), 1);
+  assert.equal(sqlite.failedWrites.size, 2);
+});
+
+test("a database that is full reports that, stores nothing of the write, and saves again once there is room", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const { createWriter } = require("../plugins/persistence/SaveWorker.SqlitePlayerPersistence");
+  const database = new DatabaseSync(path.join(directory, "full.sqlite"));
+  try {
+    database.exec("PRAGMA journal_mode = WAL; CREATE TABLE player_saves (username TEXT PRIMARY KEY, save_json TEXT NOT NULL, updated_at TEXT NOT NULL)");
+    const write = createWriter(database, SkillManager.AMOUNT_OF_SKILLS);
+    const message = (seq, p, padding = "") => ({ seq, savedAt: "x", players: [{ username: p.getUsername(), writes: [{ kind: "row", json: sqlite.serialize(p) + padding }] }] });
+    const [a, b] = [player(1), player(1)];
+    assert.equal(write(message(1, a)).ok, true);
+    const { page_count: pages } = database.prepare("PRAGMA page_count").get();
+    database.exec(`PRAGMA max_page_count = ${pages + 4}`);
+    const answers = write.all([message(2, a), message(3, b, " ".repeat(200_000)), message(4, a)]);
+    assert.deepEqual(answers.map(({ seq, ok }) => [seq, ok]), [[2, false], [3, false], [4, false]]);
+    for (const { error } of answers) assert.match(error, /full/);
+    assert.equal(database.prepare("SELECT count(*) AS n FROM player_saves").get().n, 1);
+    database.exec("PRAGMA max_page_count = 1000000");
+    assert.equal(write(message(5, b, " ".repeat(200_000))).ok, true);
+  } finally {
+    database.close();
+  }
+});
+
 test("saves sent again after the writer died are stored in one go, a failed one left out", async () => {
   const { DatabaseSync } = require("node:sqlite");
   const { createWriter } = require("../plugins/persistence/SaveWorker.SqlitePlayerPersistence");
@@ -606,6 +773,14 @@ test("the browser backend has no recovery files: a refused save still cancels", 
   assert.equal(exit.mock.callCount(), 0);
   assert.equal(fs.existsSync(path.join(directory, "browser", "recovery")), false);
   browser.failedWrites.clear();
+});
+
+test("both scripts run through a linked folder", () => {
+  const link = path.join(directory, "linked");
+  fs.symlinkSync(path.join(__dirname, "../scripts"), link, "junction");
+  const script = (name, ...args) => spawnSync(process.execPath, [path.join(link, name), "--database", DATABASE, ...args], { encoding: "utf8", timeout: 30_000 });
+  assert.match(script("recover-saves.mjs", "--characters", JsonPlayerPersistence.SAVE_DIRECTORY).stdout, /0 recovery file\(s\)/);
+  assert.match(script("rollback-saves.mjs").stderr, /--before <time> is required/);
 });
 
 test("the script runs from the command line", () => {

@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
+import { isRunDirectly } from "./is-run-directly.mjs";
 
 const require = createRequire(import.meta.url);
 const { DISMISSED, NAME, USED, hashOf, mark, readRecoveryFile, unusedRecoveryFiles, writeWhole } = require("../plugins/persistence/RecoveryFile.js");
@@ -240,7 +240,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isRunDirectly(import.meta.url)) {
   try {
     run(process.argv.slice(2));
   } catch (error) {

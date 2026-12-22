@@ -1314,10 +1314,14 @@ export class World {
 
     /**
      * Logs a player out and takes them out of the world in this call, whatever would keep them in it (a fight, a death,
-     * rewards due). They do nothing more: the rest of their turn and of their input is dropped.
+     * rewards due). They do nothing more: the rest of their turn and of their input is dropped. All they own stays with
+     * them: nothing goes on the floor, and "player:removing-now" `{ player }` comes first, for an activity that holds
+     * items of two players at once (a stake) to call it off and give each their own back.
      */
     public static removeNow(player: Player): void {
         player.requestLogout();
+        player.setRemovingNow();
+        PluginManager.emitCustomEvent("player:removing-now", { player });
         World.removePlayerQueue.splice(World.removePlayerQueue.indexOf(player), 1);
         World.deregister(player);
         World.refreshActiveRegions();

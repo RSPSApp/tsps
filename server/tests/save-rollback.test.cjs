@@ -14,6 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
 const { GameConstants } = require("../dist/game/GameConstants");
+const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
 
 const WHIP = 4151, COINS = 995, LOGS = 1511;
 const DEATH_TICKS = 5, WILDERNESS = [3100, 3600];
@@ -24,6 +25,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
+  new InterfaceLayoutDefinitionLoader().load(); // the duel's confirm screen
   PM.emitServerStartup({});
 });
 afterEach(async () => {
@@ -147,6 +149,91 @@ async function trading(a, b) {
   both[1].acceptTrade();
   assert.equal(a.player.getInterfaceId(), 334, "the second screen");
 }
+
+const fill = (client) => { while (client.player.getInventory().getFreeSlots() > 0) client.player.getInventory().add(new core.Item(LOGS, 1), false); };
+const waiting = (client) => (client.player.getAttribute("inventory:window-items") ?? []).map(({ id, amount }) => [id, amount]);
+/** Everything of theirs on the floor, wherever it is. */
+const floor = (client) => core.ItemOnGroundManager.ownedBy(client.name).map((item) => item.getItem().getId());
+
+test("a staked duel is called off: each has their own stake, whoever is ahead", async () => {
+  const { accept, sessions, legacyChallenge } = require("../plugins/minigames/DuelArena.plugin")._test;
+  const admin = await owner();
+  const [client, opponent] = [await withCopy([3366, 3270]), await enter([3367, 3270])];
+  client.player.getInventory().deleteNumber(LOGS, 1);
+  opponent.player.getInventory().resetItems();
+  opponent.player.getInventory().adds(COINS, 700);
+  for (const { player } of [client, opponent]) player.getPacketSender().sendInterfaceRemoval(); // the new character's looks
+  legacyChallenge(client.player, opponent.player);
+  legacyChallenge(opponent.player, client.player);
+  const session = sessions.get(client.player);
+  for (const [{ player }, itemId] of [[client, WHIP], [opponent, COINS]]) PM.emitInterfaceActionClick({
+    player, groupId: 85, childId: 0, buttonId: 85 << 16, action: 4, opId: 4, slot: player.getInventory().getSlotForItemId(itemId), itemId, handled: false,
+  });
+  for (let round = 0; round < 2; round++) for (const { player } of [client, opponent]) accept(player, session);
+  assert.equal(session.stage, "fight");
+  assert.deepEqual([held(client, WHIP), held(opponent, COINS)], [0, 0]);
+  fight(client, opponent);
+  fill(client);
+  await turn([admin, rollback(client)]);
+  await restored(client);
+  assert.deepEqual([held(opponent, COINS), held(opponent, WHIP)], [700, 0]);
+  assert.deepEqual(waiting(client), [[WHIP, 1]], "beside their full pack, so in the history");
+  assert.deepEqual([floor(client), floor(opponent)], [[], []]);
+  assert.equal(sessions.size, 0);
+  ticks(2);
+  assert.equal(online(opponent), true);
+  assert.equal(held(opponent, COINS), 700);
+});
+
+test("a rat pit match is called off: each has their own bet back", async (t) => {
+  const Match = require("../plugins/minigames/ratpits/Match.RatPits");
+  const Common = require("../plugins/minigames/ratpits/Common.RatPits");
+  const admin = await owner();
+  const [client, opponent] = [await withCopy([2650, 9640]), await enter([2651, 9640])];
+  opponent.player.getInventory().resetItems();
+  opponent.player.getInventory().adds(COINS, 1000);
+  const both = [client, opponent].map(({ player }) => player);
+  for (const player of both) {
+    const cat = core.NPC.create(5591, player.getLocation().clone().add(1, 0));
+    cat.setPet(true);
+    cat.setOwner(player);
+    World.getNpcs().add(cat);
+    player.setAttribute("pets:current", cat);
+    t.after(() => { if (cat.isRegistered()) World.getNpcs().remove(cat); });
+  }
+  require("../plugins/quests/QuestRuntime").questNamed("Ratcatchers").setStage(client.player, 7);
+  require("../plugins/quests/QuestRuntime").questNamed("Ratcatchers").setStage(opponent.player, 7);
+  assert.equal(Match.startSession({
+    pit: Common.playerPit(client.player), players: both,
+    strategies: both.map((player) => [player, Common.STRATEGIES.none]), cats: both.map((player) => [player, Common.followerCat(player)]),
+  }), true);
+  assert.equal(Match.startFight(Match.sessionOf(client.player)), true);
+  assert.deepEqual([held(client, COINS), held(opponent, COINS)], [0, 900]);
+  fill(client);
+  fight(client, opponent);
+  await turn([admin, rollback(client)]);
+  await restored(client);
+  assert.deepEqual([waiting(client), floor(client)], [[[COINS, 100]], []]);
+  assert.equal(held(opponent, COINS), 1000);
+  assert.equal(Match.sessionOf(opponent.player), null);
+});
+
+test("what the price checker has no room for isn't left on the floor", async () => {
+  const admin = await owner(WILDERNESS);
+  const [client, killer] = [await withCopy(WILDERNESS), await enter(WILDERNESS)];
+  const { player } = client;
+  await client.connection.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 3, groupId: 387, childId: 3, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
+  client.connection.processTurnPackets();
+  assert.equal(player.getInterfaceId(), 464);
+  const checker = player.__priceCheckerContainer;
+  player.getInventory().switchItem(checker, new core.Item(WHIP, 1), false, player.getInventory().getSlotForItemId(WHIP), true);
+  assert.equal(checker.getAmount(WHIP), 1);
+  fill(client);
+  fight(client, killer);
+  await turn([admin, rollback(client)]);
+  await restored(client);
+  assert.deepEqual([floor(client), waiting(client)], [[], [[WHIP, 1]]]);
+});
 
 test("a trade about to be accepted is off, and the items stay with their owners", async () => {
   const admin = await owner();

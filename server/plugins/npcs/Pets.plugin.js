@@ -1101,6 +1101,7 @@ const CAT_RAT_CHANCE = {
  * hell form comes from growing a hellcat or from hell-rat behemoths, not from here.
  */
 const CAT_HELL_RATS = 7;
+const CAT_INTO_HELLCAT_SOUND = 1008; // 100_cat_into_hellcat
 const CAT_HELL_OF = { cat: "hellcat", wily: "wily_hellcat", lazy: "lazy_hellcat" };
 const CAT_BASE_OF = { hellkitten: "kitten", hellcat: "cat", overgrown_hellcat: "overgrown", wily_hellcat: "wily", lazy_hellcat: "lazy" };
 /** Felkrash's training (Wiki "Wily cat"): an overgrown cat, or an overgrown hellcat, becomes wily. */
@@ -1409,7 +1410,10 @@ function countHellRat(player, npc, info, state) {
   state.hellRats = 0;
   setCatState(player, state);
   replaceFollowerNpc(player, npc, npcId, itemId);
-  player.sendMessage("Your cat catches the hell-rat and turns into a hellcat.");
+  // RFD-EvilDave capture tick 1583: the line, the new form's call and its sound, in the tick the hell-rat dies.
+  player.sendMessage("Your cat suddenly transforms!");
+  player.getAttribute(CURRENT_PET_ATTRIBUTE)?.forceChat?.("Meoooooow!");
+  player.getPacketSender().sendSoundEffect(CAT_INTO_HELLCAT_SOUND, 1, 0);
   return true;
 }
 
@@ -2490,7 +2494,7 @@ module.exports = {
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
-    Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
+    Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
       catchChance: (stage) => CAT_RAT_CHANCE[stage] ?? 0.1, nameOf: (npc) => npc.getDefinition?.()?.getName?.() ?? ""});
     TaskClass = api.core?.Task ?? null;
     TaskManagerRef = api.core?.TaskManager ?? null;

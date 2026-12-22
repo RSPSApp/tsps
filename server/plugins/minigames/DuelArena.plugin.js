@@ -384,6 +384,7 @@ function end(session, loser) {
             && inventory.getAmount(item.getId()) + item.getAmount() <= 2147483647
           : inventory.getFreeSlots() >= item.getAmount();
         if (fits) inventory.add(item.clone(), false);
+        else if (player.isLeavingWorld?.()) player.keepForNextLogin([item]); // Both leave: the second still has the winnings.
         else {
           ItemOnGroundManager.registerNonGlobal(player, item.clone());
           player.sendMessage("Your inventory is full. Your duel stake is on the ground beneath you.");
@@ -399,6 +400,11 @@ function end(session, loser) {
     updateMenu({ player });
     pluginApi.emitCustomEvent("persistence:save", { player, reason: "duel-settlement" });
   }
+}
+/** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
+function savedStake({ player, items }) {
+  const session = sessions.get(player);
+  if (session?.stage === "fight") items.push(...session.offers.get(player).values());
 }
 function snapshot(player) {
   return [player.getInventory(), player.getEquipment()].map(container =>
@@ -823,6 +829,7 @@ module.exports = {
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
     api.onPlayerDeath(handleDeath);
+    api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);
     api.onCustomEvent("combat:safe-pvp", describeSafePvp);
     api.onShouldDropItemsOnDeath(shouldDrop);

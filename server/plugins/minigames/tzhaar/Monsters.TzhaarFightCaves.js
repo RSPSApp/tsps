@@ -35,11 +35,14 @@ module.exports = function registerTzhaarMonsters(api) {
   // graphic 444 at height 64, a heal hitsplat and the selfheal sound, not Jad, as near. It had stepped beside the
   // player for it, as every healer fighting the player did for each of its visible heals (83 in the ninth run, both
   // of the first). Recordings 83 (t8787) and 3276 (t18883) show a healer beside the player heal itself the same way,
-  // and in a public run all four fighting healers attacked at least twice between heals, as a Yt-MejKot does. One
-  // heal in that run came from 2 tiles; ours keeps the Wiki's adjacent. A healer fighting the player heals Jad on the
-  // same every-third-action turn once no healer under half health is beside it (below).
+  // and in a public run all four fighting healers attacked at least twice between heals, as a Yt-MejKot does. Its
+  // reach for another healer beats the Wiki's "adjacent": of 21 recorded heals (83, 3276 and 911524) 15 came from 1
+  // tile, 5 from 2 with both standing still (911524 t5931, 5943, 5955, 5972, 5984) and 1 from 3 (83 t8817), counted
+  // from where the healer stepped to on its turn. None passed over a living healer under half 2 or 3 tiles off; no
+  // turn shows one farther, so the end at 3 is ours. A healer fighting the player heals Jad on the same
+  // every-third-action turn once no healer under half health is that near (below).
   const HURKOT_HEAL = 5;
-  const HURKOT_HEAL_RANGE = 1;
+  const HURKOT_HEAL_RANGE = 3;
   const HURKOT_HEAL_GRAPHIC = Graphic.atHeight(444, 64); // TZHAAR_HEAL
   // Recorded (rev 243, the ninth live run, wave 63, and the first): Jad is healed only under half health, and only
   // with the healer's own tile within 6 tiles of his south-west tile. Every one of the 76 recorded heals of him came
@@ -205,7 +208,7 @@ module.exports = function registerTzhaarMonsters(api) {
 
   // A Yt-HurKot fighting the player swaps an attack on them for a heal, so only with them in its reach (the combat
   // method's turn), then attacks twice before it can heal again: at its speed-4 attack a heal lands every 12 ticks.
-  // It heals itself or a healer beside it under half health, one of them at random, and failing that Jad. A heal of
+  // It heals itself or a healer within HURKOT_HEAL_RANGE under half health, one at random, and failing that Jad. A heal of
   // Jad shows graphic 444 at height 256 on him with a heal hitsplat and the selfheal sound, a heal of a healer the
   // same at height 64.
   function hurKotHeal(npc, player) {

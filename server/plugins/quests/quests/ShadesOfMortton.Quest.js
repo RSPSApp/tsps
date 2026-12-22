@@ -903,7 +903,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     if (stepId === "BYUtF3") {
       if (!player.getAttribute(OLIVE_OIL_ATTRIBUTE)) {
-        player.getInventory().adds(ItemIdentifiers.OLIVE_OIL_3_, 1);
+        // Given once: with no room it lies by the player.
+        give(player, ItemIdentifiers.OLIVE_OIL_3_, 1);
         player.setAttribute(OLIVE_OIL_ATTRIBUTE, true);
       }
       event.handled = true;
@@ -1186,7 +1187,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (is208 && !player.getAttribute(PERM_GIFT_ATTRIBUTE)) {
       player.setAttribute(PERM_GIFT_ATTRIBUTE, true);
       const coins = 180 + Math.floor(Math.random() * 41);
-      player.getInventory().adds(ItemIdentifiers.COINS, coins);
+      // Given once: with no room they lie by the player.
+      give(player, ItemIdentifiers.COINS, coins);
       player.sendMessage(`You've been given ${coins} coins.`);
     }
   }

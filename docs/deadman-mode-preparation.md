@@ -152,3 +152,7 @@ Sourced from Wiki Deadman Mode (Level brackets, Risk, Beginning protection, Town
 Also: a kill in a single-combat zone gives the killer 1 minute (100 ticks) in which they cannot be attacked, lost on attacking, dying or logging out; the skull countdown pauses in instances and after 100 ticks on one tile (the Wiki says "around a minute", so the tile threshold is approximate). Guard ids, lines and the guard/Wizguard timings were re-read against the Wiki pages Guard (Deadman Mode) and Wizguard.
 
 Not done: the 500,000 risk near a Deadman chest (chest slice), the Barbarian Assault and raid-dungeon no-PvP areas, guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, teleporting away also ending the kill grace period (Wiki update history), the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
+
+## No eating or drinking after banking (`deadman/Consume.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). A withdrawal or a banker un-noting outside the guarded zones (`data/guarded-zones.json`, the Wiki's town protection polygons) blocks eating and drinking for 5 ticks (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal is the usual "You cannot eat here."

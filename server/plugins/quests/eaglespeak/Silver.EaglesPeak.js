@@ -151,12 +151,17 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
       ep.afterArrival(player, () => search(player, () => player.sendMessage(TEXT.TUNNEL_TOO_THIN)));
       return true;
     }
-    ep.afterArrival(player, () => search(player, () => {
-      // A second search before the first one's answer.
-      if (state.has(player, ITEM.SILVER_FEATHER)) return;
-      player.getInventory().forceAdd(player, new Item(ITEM.SILVER_FEATHER, 1));
-      ep.mesbox(player, TEXT.SILVER_RECLAIMED);
-    }));
+    ep.afterArrival(player, () => {
+      // One at a time: a second search before the answer cannot see a feather that lands on the ground (a full inventory).
+      if (scene.reclaiming) return;
+      scene.reclaiming = true;
+      search(player, () => {
+        scene.reclaiming = false;
+        if (state.has(player, ITEM.SILVER_FEATHER)) return;
+        player.getInventory().forceAdd(player, new Item(ITEM.SILVER_FEATHER, 1));
+        ep.mesbox(player, TEXT.SILVER_RECLAIMED);
+      });
+    });
     return true;
   }
 

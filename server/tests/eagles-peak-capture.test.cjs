@@ -893,6 +893,33 @@ test("the opening searched twice, a tick apart, with the feather lost: one feath
   assert.equal(amount(f, ITEM.SILVER), 1);
 });
 
+for (const [when, gap, walk] of [["in one tick", 0, false], ["in one tick, walking up", 0, true], ["a tick apart", 1, false]]) {
+  test(`the opening searched twice ${when}, with the feather lost and a full inventory: one feather, on the ground`, async (t) => {
+    const { f, at } = await inside(t, "silver", { varbits: { TRACKING: 6 }, items: Array(28).fill(ITEM.BEAK) });
+    assert.equal(f.player.getInventory().getFreeSlots(), 0);
+    const opening = click(f, 19456, at(1971, 4886));
+    const feathers = () => H.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === ITEM.SILVER).length;
+    if (walk) {
+      await walkUp(f, async () => { await opening(); await opening(); });
+    } else {
+      place(f, [...at(1971, 4885), 2]);
+      H.ticks(f, 3);
+      await opening();
+      H.ticks(f, gap);
+      await opening();
+    }
+    H.ticks(f, 6);
+    assert.equal(feathers(), 1);
+    assert.equal(boxes(f).filter((text) => text.startsWith("Upon closer inspection you find a small silver")).length, 1);
+    assert.equal(amount(f, ITEM.SILVER), 0);
+    // The first search is over: with the feather lost again, the next one answers.
+    await H.finishChat(f);
+    await opening();
+    H.ticks(f, 6);
+    assert.equal(boxes(f).filter((text) => text.startsWith("Upon closer inspection you find a small silver")).length, 2);
+  });
+}
+
 for (const [how, stop] of [
   ["a teleport", (f) => f.player.moveTo(new H.core.Location(2607, 3265, 0))],
   ["a logout", (f) => f.player.getArea().leave(f.player, true)],

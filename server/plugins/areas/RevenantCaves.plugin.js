@@ -107,9 +107,12 @@ function itemBox(player, itemId, text, then) {
 // ------------------------------------------------------------------ the entry fee
 
 /** The configured entry fee in coins: 100,000 as in OSRS, 0 for free entry, at most a coin stack. */
-function entryFee() {
-  const fee = Number(api?.getPluginConfig(FEE_CONFIG, FEE));
-  return Number.isSafeInteger(fee) && fee >= 0 ? Math.min(fee, MAX_FEE) : FEE;
+function entryFee(player) {
+  const configured = Number(api?.getPluginConfig(FEE_CONFIG, FEE));
+  // `revenant-caves:fee` { player, fee }: content may waive or change it (a league's Wilderness).
+  const request = { player, fee: Number.isSafeInteger(configured) && configured >= 0 ? Math.min(configured, MAX_FEE) : FEE };
+  api?.emitCustomEvent("revenant-caves:fee", request);
+  return request.fee;
 }
 
 function feePaid(player) {
@@ -121,7 +124,7 @@ function feePaid(player) {
  * other two are ours (docs/revenant-caves.md).
  */
 function payFee(player) {
-  const fee = entryFee();
+  const fee = entryFee(player);
   const inventory = player.getInventory();
   const bank = player.getBank(core.Bank.getTabForItem(player, COINS));
   const carried = Math.min(inventory.getAmount(COINS), fee);
@@ -150,7 +153,7 @@ function enterCaves(player, entrance) {
  * without a fee lets everyone straight in.
  */
 function feeThenEnter(player, entrance) {
-  const fee = entryFee();
+  const fee = entryFee(player);
   if (fee === 0) {
     enterCaves(player, entrance);
     return;
@@ -341,7 +344,7 @@ function configOption({ player }) {
  * where they died. A world without a fee has none to lose.
  */
 function onDeath({ player, killer }) {
-  const fee = entryFee();
+  const fee = entryFee(player);
   if (fee === 0 || !feePaid(player)) return;
   const location = player.getLocation();
   const byPlayer = !!killer?.isPlayer?.();

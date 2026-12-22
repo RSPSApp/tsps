@@ -221,6 +221,13 @@ function resolveEmote(player, slot, action, api) {
     };
 }
 
+/** `player:emote-in-combat` { player, slot, allow }: a plugin whose fight has a place for an emote allows it. */
+function allowedInCombat(player, slot) {
+    const request = { player, slot, allow: false };
+    api.emitCustomEvent("player:emote-in-combat", request);
+    return request.allow === true;
+}
+
 function performEmote({ player, slot, action }) {
     const { Animation, Graphic, Equipment } = api.core;
     const CombatFactory = api.getCombatFactory();
@@ -234,7 +241,7 @@ function performEmote({ player, slot, action }) {
         return true;
     }
 
-    if (player.busy() || CombatFactory.inCombat(player)
+    if (player.busy() || (CombatFactory.inCombat(player) && !allowedInCombat(player, slot))
         || (EMOTES[slot].skillcape && player.getMovementQueue().isMovementBlocked())) {
         player.sendMessage("You cannot do this right now.");
         return true;

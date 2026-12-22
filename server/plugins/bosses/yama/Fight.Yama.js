@@ -23,6 +23,7 @@ const Flares = require("./Flares.Yama");
 const Judge = require("./Judge.Yama");
 const PhaseThree = require("./PhaseThree.Yama");
 const Contracts = require("./Contracts.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
@@ -44,6 +45,7 @@ class Fight {
     this.contract = Contracts.take(session);
     this.rules = Common.rulesFor(this.contract?.key ?? null);
     Hits.bind(this.player, this);
+    this.record = CombatAchievements.newRecord();
     this.yama = null;
     this.flames = [];
     this.tick = 0;
@@ -173,6 +175,7 @@ class Fight {
   process() {
     if (this.stopped) return;
     this.tick++;
+    CombatAchievements.settle(this);
     // His attacks aren't the combat engine's: refresh the combat stopwatch so he counts as
     // fighting.
     if (this.yama?.isRegistered()) this.yama.getCombat().getLastAttack().reset();
@@ -298,6 +301,7 @@ class Fight {
   /** Yama falls (his death starting): the kill's captured timeline. */
   won() {
     if (this.over) return;
+    CombatAchievements.settle(this);
     this.over = true;
     this.state = "over";
     const { kill, varbits } = Common.data;
@@ -313,6 +317,7 @@ class Fight {
       sender.sendVarbit(varbits.throneState, 0);
       Contracts.fulfil(this);
       this.count(ticks);
+      CombatAchievements.award(this, ticks);
       const throne = this.session.throne;
       throne?.performAnimation(new Common.core.Animation(kill.throneAnim));
       throne?.performGraphic(Hits.graphic(kill.throneSpot));
@@ -372,9 +377,10 @@ class Fight {
     }
   }
 
-  /** Yama's damage on the challenger, as it lands (Hits.Yama). */
-  hurt(amount) {
+  /** Yama's damage on the challenger, as it lands (Hits.Yama); `source` when they could have kept it off. */
+  hurt(amount, source) {
     Contracts.hurt(this, amount);
+    CombatAchievements.hurt(this, amount, source);
   }
 
   /** The player flees through the flames: an escape, and Yama back on his throne. */

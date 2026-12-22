@@ -412,25 +412,40 @@ function stockFor(shop, itemId) {
     ?? shop.stock.find((entry) => entry.itemId === itemId) ?? null;
 }
 
-function canSell(player, shop, entry) {
-  if (!entry?.sellable) return false;
+/**
+ * Whether the shop takes this stock row back. The cache's flag decides unless the owner answers `omnishop:can-sell`: it may set
+ * `sellable` (a row the cache does not sell back, the Deadman Skull Store's sigils) and `refund` (the price paid per unit,
+ * instead of the shop's rate), or `cancel`. Returns the request, or null.
+ */
+function sellRequest(player, shop, entry) {
+  if (!entry) return null;
   const request = {
     player, shop: shop.name, stock: cache().getDbRowName(entry.row), itemId: entry.itemId, cancel: false,
+    sellable: entry.sellable, refund: null,
   };
   pluginApi.emitCustomEvent("omnishop:can-sell", request);
-  return !request.cancel;
+  return request.sellable === true && !request.cancel ? request : null;
+}
+
+function canSell(player, shop, entry) {
+  return sellRequest(player, shop, entry) !== null;
 }
 
 function sell(player, shop, slot, quantity) {
   const inventory = player.getInventory();
   const item = inventory.getItems()[slot];
   const entry = item ? stockFor(shop, item.getId()) : null;
-  if (!canSell(player, shop, entry)) {
+  const request = sellRequest(player, shop, entry);
+  if (!request) {
     player.sendMessage(MESSAGE.NOT_SELLABLE);
     return;
   }
   for (let unit = 0; unit < quantity && inventory.getItems()[slot]?.getId?.() === entry.itemId; unit++) {
-    const payments = entry.costs.filter((cost) => cost.refund > 0)
+    // Each unit asks again: the owner's answer can change as the stack shrinks (a sigil is a duplicate only while another is held).
+    const asked = unit === 0 ? request : sellRequest(player, shop, entry);
+    if (!asked) break;
+    const payments = entry.costs.map((cost) => (Number.isInteger(asked.refund) ? { ...cost, refund: asked.refund } : cost))
+      .filter((cost) => cost.refund > 0)
       .map((cost) => ({ cost, wallet: wallet(player, shop, cost.currency) }));
     const preview = new core.Inventory(player).setItems(inventory.getCopiedItems());
     preview.deleteAtSlot(slot, 1, false);

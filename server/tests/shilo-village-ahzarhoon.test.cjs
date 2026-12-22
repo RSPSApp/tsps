@@ -106,11 +106,153 @@ test("the dug fissure turns back into the mound 49 ticks on (t2521), and a dig o
   assert.equal(h.stage(f), 4);
 });
 
-test("a dig before the mound is searched is not this quest's (the spade's own answer)", async (t) => {
-  const f = h.actor(t, { at: BY_THE_MOUND, stage: 2, items: [SPADE] });
-  await dig(f);
+const BUSY = 12393;
+const NO_SEQUENCE = 65535;
+const DIG_LINE = /digging|small hole|excavate the hole|small fissure|crawl through it/;
+const digTicks = (f) => f.messages.filter((m) => DIG_LINE.test(m.text)).map((m) => m.tick);
+const digSounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === 1470).length;
+const busyChanges = (f) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === BUSY).map((c) => [c.tick, c.args[1]]);
+const spadeOnMound = (f) => ({
+  type: "item_on_object", itemId: SPADE, slot: slot(f, SPADE), widgetId: 149 << 16, objectId: MOUND, x: MOUND_TILE[0], y: MOUND_TILE[1],
+});
+/** A tick of the player's own turn (h.turn), noting when the player first stops beside the mound and when stage 4 comes. */
+function turn(f) {
+  const from = String(h.at(f));
+  h.turn(f);
+  const [x, y] = h.at(f);
+  const beside = x >= 2920 && x <= 2924 && y >= 2998 && y <= 3002;
+  if (f.arrived == null && beside && String([x, y]) !== from) f.arrived = f.tick;
+  if (f.dug == null && h.stage(f) === 4) f.dug = f.tick;
+}
+/** The recordings' first dig, in ticks from its first line. */
+function assertRecordedDig(f, busyFrom) {
+  assert.deepEqual(digTicks(f).map((tick) => tick - f.dug), [0, 2, 4, 6, 8]);
+  assert.deepEqual(busyChanges(f).map(([tick, value]) => [tick - f.dug, value]), [[busyFrom, 1], [11, 0]]);
+  assert.deepEqual(f.animations.map((a) => [a.tick - f.dug, a.id]), [[0, 831], [10, NO_SEQUENCE]]);
+  assert.deepEqual(f.locs.filter(([, , id]) => id === FISSURE).map(([tick, kind]) => [tick - f.dug, kind]), [[8, "add"]]);
+  assert.equal(digSounds(f), 0, "no sound");
+}
+
+for (const [from, running] of [[[2926, 2995], true], [[2927, 2994], true], [[2926, 2995], false]]) {
+  test(`the spade used on the mound after a ${running ? "run" : "walk"} from ${from}: two ticks after arriving, no search, no sound, BUSY from 0 to 11 (0854cee5 t27003-27016, 491323d8 t2830-2843)`, async (t) => {
+    const f = h.actor(t, { at: from, stage: 1, items: [SPADE] });
+    h.watchLocs(f);
+    f.player.setRunning(running);
+    for (let i = 0; i < 2; i++) turn(f);
+    await f.connection.dispatch([spadeOnMound(f)]);
+    for (let i = 0; i < 26; i++) turn(f);
+    assert.ok(f.arrived > 2, "control: walked there");
+    assert.equal(f.dug, f.arrived + 2);
+    assertRecordedDig(f, 0);
+  });
+}
+
+for (const stage of [1, 2, 3]) {
+  test(`the spade used on the mound from beside it at stage ${stage}: on the click's tick, no sound, BUSY from 1 to 11 (be4024c7 t946-957, c01f812a t4146-4157)`, async (t) => {
+    const f = h.actor(t, { at: BY_THE_MOUND, stage, items: [SPADE] });
+    h.watchLocs(f);
+    for (let i = 0; i < 3; i++) turn(f);
+    await f.connection.dispatch([spadeOnMound(f)]);
+    for (let i = 0; i < 14; i++) turn(f);
+    assert.equal(f.dug, 4);
+    assertRecordedDig(f, 1);
+  });
+}
+
+/** Runs up to the mound with the spade used on it, up to the tick of the arrival. */
+async function arriveWithSpade(t) {
+  const f = h.actor(t, { at: [2926, 2995], stage: 1, items: [SPADE] });
+  f.player.setRunning(true);
+  for (let i = 0; i < 2; i++) turn(f);
+  await f.connection.dispatch([spadeOnMound(f)]);
+  for (let i = 0; i < 12 && f.arrived == null; i++) turn(f);
+  assert.ok(f.arrived, "control: arrived");
+  return f;
+}
+
+// Pinning tests: they also pass on main, which never digs before the search.
+for (const wait of [0, 1]) {
+  for (const [name, between] of [
+    ["the spade dropped", (f) => h.drop(f, SPADE)],
+    ["a move elsewhere", (f) => f.player.moveTo(new h.core.Location(3222, 3218, 0))],
+    ["a logout", (f) => { f.player.onLogout(); h.core.World.getPlayers().remove(f.player); }],
+  ]) {
+    test(`the spade used on the mound: ${name} ${wait} ticks after arriving, before the dig, leaves it undug`, async (t) => {
+      const f = await arriveWithSpade(t);
+      for (let i = 0; i < wait; i++) turn(f);
+      assert.equal(f.dug, undefined, "control: not dug yet");
+      await between(f);
+      h.ticks(f, 14);
+      assert.equal(h.stage(f), 1);
+      assert.deepEqual(digTicks(f), []);
+      assert.ok(busyChanges(f).every(([, value]) => value === 0));
+    });
+  }
+}
+
+test("the spade used on the mound: a walk click and a second use on the dig's tick are ignored, and two uses on one tick are one dig", async (t) => {
+  const f = await arriveWithSpade(t);
+  turn(f);
+  await f.connection.dispatch([{ type: "move", worldX: 2926, worldY: 2995, modifierFlags: 0 }, spadeOnMound(f)]);
+  const at = h.at(f);
+  for (let i = 0; i < 14; i++) turn(f);
+  assert.equal(f.dug, f.arrived + 2);
+  assert.deepEqual(h.at(f), at);
+  assert.equal(digTicks(f).length, 5);
+
+  const twice = h.actor(t, { at: BY_THE_MOUND, stage: 1, items: [SPADE] });
+  for (let i = 0; i < 3; i++) turn(twice);
+  await twice.connection.dispatch([spadeOnMound(twice), spadeOnMound(twice)]);
+  for (let i = 0; i < 14; i++) turn(twice);
+  assert.equal(digTicks(twice).length, 5);
+  assert.equal(twice.animations.filter((a) => a.id === 831).length, 1);
+});
+
+for (const [name, between, opened] of [
+  ["the spade dropped", (f) => h.drop(f, SPADE), true],
+  ["a move elsewhere", (f) => f.player.moveTo(new h.core.Location(3222, 3218, 0)), false],
+  ["a logout", (f) => f.player.onLogout(), false],
+]) {
+  test(`the first dig with the spade used: ${name} half-way keeps stage 4, clears BUSY, and the mound can be dug again`, async (t) => {
+    const f = h.actor(t, { at: BY_THE_MOUND, stage: 1, items: [SPADE] });
+    h.ticks(f, 2);
+    await use(f, SPADE, [MOUND, ...MOUND_TILE]);
+    h.ticks(f, 2);
+    assert.equal(busyChanges(f).at(-1)?.[1], 1, "control: BUSY");
+    await between(f);
+    h.ticks(f, 10);
+    assert.equal(h.stage(f), 4);
+    assert.equal(fissure(f), opened ? FISSURE : null);
+    assert.equal(busyChanges(f).at(-1)[1], 0);
+    if (name === "a logout") return;
+    // Back with a spade once the mound is whole again.
+    f.player.moveTo(new h.core.Location(...BY_THE_MOUND, 0));
+    if (slot(f, SPADE) < 0) f.player.getInventory().add(new h.core.Item(SPADE, 1), false);
+    h.ticks(f, 50);
+    assert.equal(fissure(f), null);
+    await dig(f);
+    assert.equal(fissure(f), FISSURE);
+  });
+}
+
+// Pinning tests: the spade's own Dig option at the mound is as on main.
+for (const stage of [1, 2]) {
+  test(`Dig at stage ${stage}, the mound not searched: still the spade's own answer (no public recording)`, async (t) => {
+    const f = h.actor(t, { at: BY_THE_MOUND, stage, items: [SPADE] });
+    await dig(f);
+    h.ticks(f, 3);
+    assert.equal(h.stage(f), stage);
+    assert.deepEqual(h.lines(f).filter((text) => DIG_LINE.test(text)), []);
+    assert.ok(h.lines(f).includes("Nothing interesting happens."));
+  });
+}
+
+// Pinning test: also passes on main.
+test("the spade used on the mound before the quest starts is not this quest's", async (t) => {
+  const f = h.actor(t, { at: BY_THE_MOUND, stage: 0, items: [SPADE] });
+  await use(f, SPADE, [MOUND, ...MOUND_TILE]);
   h.ticks(f, 3);
-  assert.equal(h.stage(f), 2);
+  assert.equal(h.stage(f), 0);
   assert.ok(h.lines(f).includes("Nothing interesting happens."));
 });
 

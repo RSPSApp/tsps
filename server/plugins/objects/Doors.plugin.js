@@ -585,6 +585,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
+    // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own
+    // model. areas/TempleOfMarimbo.plugin.js decides who may go in and opens it through door:open.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mm_door_unopenable"), 2777, 9195, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2777, 9195, 0, 0],
+        [core.CacheDefinitions.getLocId("mm_jail_door_inactive"), 2776, 9195, 0, 1],
+      ],
+      crossX: 2777,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 38,
+    }),
     // Ali the Mayor's front door in Pollnivneach (recording 243/930113, revision 243, t2690-2692). The Feud keeps it locked
     // (door:toggle) until the keys have been used.
     Object.freeze({

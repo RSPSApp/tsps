@@ -303,7 +303,7 @@ and its units in `server/plugins/quests/inaid/`.
 - Ours: in the live capture, the first scoop moved the bucket to another slot (t838). Ours fills it in place.
 - Not covered: "trying to put food on the table" (E5uljt): the table loc isn't identified.
 - Not covered: reading the plaster and scroll (t2800+, later stages).
-- Not covered: the block sound with the 0 hitsplat (2966/2963 delay 20); that's left to the hit system.
+- The block sound with the 0 hitsplat (2966/2963 delay 20) comes from the hit system: [block sounds](../../block-sounds.md).
 - The old plugin's owner-only Razvan (and every other runtime spawn) is gone. A test checks that no owned Razvan exists.
 
 ### Store

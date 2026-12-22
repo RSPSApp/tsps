@@ -361,6 +361,13 @@ module.exports = function registerBelowIceMountainQuest(api) {
     return Number(player.getAttribute(attribute)) || 0;
   }
 
+  /** Wiki (Update: Leagues IV - Post-Launch): the Flex emote unlocks with the Desert in Trailblazer Reloaded. */
+  function desertUnlocked({ player, league, area }) {
+    if (league !== 4 || area !== 6) return;
+    setFlag(player, FLEX_UNLOCKED_ATTRIBUTE, true);
+    syncVariables(player);
+  }
+
   function setFlag(player, attribute, on = true) {
     player.setAttribute(attribute, on ? 1 : 0);
   }
@@ -2210,6 +2217,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onCustomEvent("player:emote", handleFlex);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("player:bootstrap-complete", syncBootstrap);
+  api.onCustomEvent("league:area-unlocked", desertUnlocked);
   api.onCustomEvent("interface:closed", handleRewardClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handlePlayerLogout);

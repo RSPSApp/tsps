@@ -1304,12 +1304,13 @@ export class Combat {
         const movement = this.character.getMovementQueue();
         movement.reset();
         if (state.method.canStepOffOverlappingTarget(this.character) === false) return;
-        if (state.target.isPlayer() && Combat.holdsRedX(this.character.getAsNpc(), state.target.getAsPlayer())) return;
         // One that can't move (blocked, scripted, built into scenery) stays put and can't attack.
         if (!movement.getMobility().canMove() || movement.isMovementBlocked()) return;
         if (this.character.getAsNpc().isScriptedMovement() === true) return;
         if (this.character.hasFlag?.(CombatRange.BUILT_INTO_SCENERY_FLAG)) return;
-        const [offsetX, offsetY] = Combat.pickStepOffDirection();
+        const direction = this.stepOffDirection(state.target);
+        if (!direction) return;
+        const [offsetX, offsetY] = direction;
         const step = this.character.getLocation().transform(offsetX, offsetY);
         // A large NPC's own footprint still covers the target mid-step, so the target alone doesn't block it.
         movement.ignoreOccupantThisCycle(state.target);
@@ -1318,6 +1319,15 @@ export class Combat {
             return;
         }
         movement.setPursuitCheckpoint(step);
+    }
+
+    /**
+     * The step this NPC tries off `target`, which stands under it, or null while that player holds it (red X).
+     * Public for content that walks its own boss without an engine combat target (the Abyssal Sire).
+     */
+    public stepOffDirection(target: Mobile): readonly [number, number] | null {
+        if (target.isPlayer() && Combat.holdsRedX(this.character.getAsNpc(), target.getAsPlayer())) return null;
+        return Combat.pickStepOffDirection();
     }
 
     /**

@@ -86,6 +86,9 @@ stats. The only text the server sends is the start sentence, which it gets from:
   for every quest that has both;
 - otherwise, the quest's own not-started journal line, `I can start this quest by ...`.
 
+A quest a world mode keeps shut (`quest:closed`, the Sailing quests in the leagues) gets " It can't be started on this
+world." after the start sentence; that wording is ours.
+
 "Show on Map" (content_inner slot 1) opens the world map and runs `script3331
 [worldmap:map_noclick, startcoord, mapelement]` from the quest's row.
 
@@ -97,3 +100,36 @@ is black, so live OSRS colours each line itself: navy `<col=000080>` text, with 
 in `<col=800000>` and then back to `<col=000080>`. Finished steps are `<str>`, and the
 completion line is `<col=ff0000>QUEST COMPLETE!`. The runtime adds the navy to each line, so
 quest journals write plain text with `<col=800000>...</col>` highlights.
+
+## What a row click closes
+
+The journal takes the place of an open chat, scroll, book or bank, and a row does nothing while a scene
+holds its chat box: [dialogue-click-close.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/dialogue-click-close.md#quest-list-rows).
+
+## A journal that asks which part to read
+
+Recipe for Disaster's own row shows the council's eight portraits while any guest is still frozen
+(rsprox captures RFD-Start ticks 1022-1056 and 1186-1216 (all eight guests), RFD-MountainDwarf ticks
+296-310, RFD-LumbridgeGuide ticks 141-148; revision 243.1). On the click, live sends:
+
+1. `latest_quest_journal`, `qj_lines` 0 and `busy` (varbit 12393) 1;
+2. the title "Recipe for Disaster", `quest_journal_reset` and the journal (119) on the floater;
+3. script `recipe_for_disaster_subquests` (3757), no arguments. It draws the portraits in the text
+   layer, names from enum 1540, coloured from the subquests' varps;
+4. `if_setevents questjournal:textlayer` slots 0-7, PAUSEBUTTON.
+
+A portrait resumes `questjournal:textlayer` with its slot (0 Mountain Dwarf, 1 Wartface & Bentnoze,
+2 Pirate Pete, 3 Lumbridge Guide, 4 Evil Dave, 5 Skrach Uglogwee, 6 Sir Amik Varze, 7 King Awowogei).
+`busy` goes back to 0 and that guest's journal opens, titled "Recipe for Disaster - <name>".
+`latest_quest_journal` stays on the parent's row.
+
+A quest asks for this with `journalSelector(player, quest, { row })`, which returns
+`{ script, rows }`: the script and the quest table display name each slot opens, or null for the
+ordinary journal. The portraits are mounted as an overlay, as live does, so walking or talking leaves
+them open. That follows from the mount type: no recording has a walk or an NPC click with them up.
+
+**Differs from live:** closing the portraits without picking leaves `busy` at 1 on live (RFD-Start: closed
+at tick 1026, still 1 when reopened at tick 1032). No recording shows what ends it without a pick, and
+the client's buff timers read it, so tsps clears it when the journal is closed or replaced. Anything
+that shares the close button (119:8, as `::staff` does) must close it with `closeInterface(119)`, which
+reports the close.

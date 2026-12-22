@@ -15,7 +15,7 @@ const MOS = [3811, 3021, 0];
 before(() => h.setup([
   [3165, 3487], [2834, 3335], [2822, 9774], [3050, 4976], [3811, 3021], [3800, 2970], [2400, 9520], [2425, 9520],
   [2400, 3100], [2442, 3090], [2671, 10098], [2634, 3662], [2555, 9844], [3191, 9758], [2526, 9809],
-  [3048, 3235], [2938, 3421], [2808, 3354],
+  [3048, 3235], [2938, 3421], [2808, 3354], [3139, 3631],
 ]));
 after(() => h.teardown());
 
@@ -95,6 +95,20 @@ test("the Rogues' Den maze: shut during a run, open in the lobby", (t) => {
   Run.start(f.player);
   assert.equal(Run.runOf(f.player) !== null, true);
   assert.deepEqual(opens(f), []);
+});
+
+test("Pete Kayer's challenges: shut in the arena, open again after it", (t) => {
+  const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
+  const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
+  const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
+  const f = visitor(t);
+  t.after(() => Session.end(f.player));
+  Session.start(f.player, Common.row(Combo.NAME), Combo.begin);
+  assert.deepEqual(opens(f), []);
+  assert.equal(raresRefused(f), true);
+  Session.end(f.player);
+  place(f, OUTSIDE);
+  assert.deepEqual(opens(f), ALL);
 });
 
 test("Trouble Brewing: shut in the waiting room and the round, open in the lobby", (t) => {

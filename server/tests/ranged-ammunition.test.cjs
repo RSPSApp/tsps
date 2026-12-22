@@ -100,6 +100,7 @@ let avaRecovery = null;
 require('../plugins/items/AvasAccumulator.plugin').register({
   core: { Equipment: Slots, ItemIdentifiers: Items, CacheDefinitions },
   registerRangedAmmoRecovery(resolver) { avaRecovery = resolver; },
+  onCustomEvent() {},
   // The Skillcapes plugin answers this; a worn Ranging cape recovers as an accumulator.
   emitCustomEvent(name, request) {
     if (name === 'skillcape:ammo-recovery' && request.player.getEquipment().get(Slots.CAPE_SLOT).getId() === Items.RANGING_CAPE) {

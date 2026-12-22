@@ -255,6 +255,8 @@ const known = knownSounds();
  * a plugin that starts playing one of the table's sounds cannot quietly make the table unreproducible.
  */
 const SCOPED_SOUNDS = new Map([
+    // The quest Elvarg plays her own area sounds. Other dragons keep their private death sound.
+    [409, [816, 8033]],
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it
     // Vorkath's ranged shot landing (bosses/vorkath), then the Inferno's four, whose plugin sends the
     // rock, magic and arrow sounds itself, the arrow 50 cycles late (plugins/minigames/inferno).

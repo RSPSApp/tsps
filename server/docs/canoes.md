@@ -39,6 +39,19 @@ does not move the player away from their normal respawn or logout position.
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
   3128,3503. Their sinking canoes sit at 3197,3342 and 3127,3504; 1723 also shows another
   player's log sinking at Lumbridge, 3239,3240 (all rotation 1). Decode errors later in these older recordings do not affect the canoe sections.
+- River Lum on [rsprox.com](https://rsprox.com), revision 243, 18-20 December 2026, normal world 498: nine
+  trips from Lumbridge and the Champions' Guild, all on the same ticks. T is the tick the click takes effect.
+
+  | Step | Live | Recording and ticks |
+  | --- | --- | --- |
+  | Chop-down | `canoe_startfrom` on T; walks one tile a tick from T+1 to the chop tile; first swing 3 ticks after reaching it; the tree falls a tick later | [9bb0c6e2](https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=1113&to=1121#t1113) 1113-1121, [08ff605c](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2056&to=2062#t2056) 2056-2062 |
+  | Shape-Canoe | walks the same way to the shape tile; the menu opens on the last step, or on T from the tile itself | 9bb0c6e2 1126-1129, [2548e99e](https://rsprox.com/recordings/2548e99ed5fc44d0a82776f1de48dede/?from=8712&to=8732#t8731) 8731 |
+  | Carving | starts at T+1; done at T+5; each failed attempt adds 6 | 9bb0c6e2 1130-1141 (1 failed), 08ff605c 2071-2094 (3) and [2787-2828](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2787&to=2828#t2787) (6) |
+  | Ride | fade on T; moved to the river, side tabs closed at T+2; rowing at T+3; fade clears at T+4; black at T+25; landing at T+28; arrival line, sinking canoe, side tabs back and fade-in at T+29 | 9bb0c6e2 1160-1192, [df89a2d4](https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=538&to=570#t538) 538-570 |
+
+  In one ride of the nine (08ff605c 2122-2153) the rowing and the arrival each came a tick later. Chop and shape tiles:
+  Lumbridge 3243,3235 and 3243,3237, facing west; Champions' Guild 3204,3343 and 3202,3343, facing south. The Lumbridge
+  landing 3240,3242 and its sinking canoe at 3239,3240: 9bb0c6e2 5223-5224 and df89a2d4 4174-4175.
 - Wilderness cave ride (issue [#7630](https://github.com/RSPSApp/tsps/issues/7630)), rsprox captures
   local 1002252, 1002291 and 1002297, revision 242: five Ferox Enclave -> Edgeville Waka rides, all
   the same scene. The copied map is 1832-1855, 4480-4511; the player rows at 1845,4492 facing
@@ -70,7 +83,7 @@ checked inside the enclave boundary. Server build and 20 focused/adjacent tests 
 
 ## Limits
 
-Lumbridge, Ferox and pond arrivals are adjacent cache-bank tiles checked for collision,
+Ferox and pond arrivals are adjacent cache-bank tiles checked for collision,
 not recorded OSRS landing coordinates. Ferox and pond sinking positions are likewise
 provisional. Live shows a sinking canoe to nearby players too; here only the traveller sees it.
 The rowing scene uses the captured source map, camera, west-facing rowing animation, the
@@ -82,7 +95,9 @@ distance. Trips that start or end at Ferox Enclave or the Wilderness pond play t
 instead (Evidence above). Only Ferox -> Edgeville is recorded; that trips into Ferox and to the pond
 use the cave too comes from the issue's live screenshot and report. Both scenes move the player to
 the landing on the arrival tick rather than a few ticks earlier under the black fade (river +25,
-cave +15), so the player sees no difference. The first Chop-down swing waits three ticks after the click lands, and the tree falls
-with sound 2734, as captured. The station walk-to-chop-tile live does before swinging is not reproduced. The Wilderness confirmation uses the existing chatbox prompt with a
+cave +15), so the player sees no difference. The rowing always starts a tick after the move to the scene. That tick, the closed side
+tabs and the fade-in at the landing are recorded for the river ride only; the cave ride does the same. The tree falls
+with sound 2734, as captured. The walk to the chop and shape tiles is built for Lumbridge and the Champions' Guild, the two
+stations recorded so far; at the others the player acts where they stand. No recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.

@@ -212,6 +212,7 @@ function walkToSpot(player, station, spot, then) {
   const target = station[spot];
   let steps = 0;
   function advance() {
+    if (!near(player, station)) { finishJob(player, jobs.get(player)); return; }
     const at = player.getLocation();
     const step = steps++ < MAX_STATION_STEPS ? stepTowards(player, target) : null;
     if (!step) { then(); return; }

@@ -465,14 +465,15 @@ test("carving starts a tick after the choice, finishes on the 5th, and each fail
   } finally { Math.random = oldRandom; }
 });
 
-test("a logout or death on the way to the chop or shape tile stops the walk", () => {
-  for (const [use, spot, from] of [["chop", 0, [3201, 3343]], ["shape", 10, [3204, 3343]]]) for (const interruption of ["death", "logout"]) {
+test("a logout, death or teleport on the way to the chop or shape tile stops the walk", () => {
+  for (const [use, spot, from] of [["chop", 0, [3201, 3343]], ["shape", 10, [3204, 3343]]]) for (const interruption of ["death", "logout", "teleport"]) {
     const p = at(champions, ...from);
     p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(champions.state), spot);
     plugin._test[use]({ player: p, object: object(champions) });
     advance(1);
     if (interruption === "death") p.getHitpoints = () => 0;
-    else plugin._test.logout({ player: p });
+    else if (interruption === "logout") plugin._test.logout({ player: p });
+    else p.location = new Location(3222, 3218, 0);
     const stopped = tile(p);
     advance(8);
     assert.deepEqual(tile(p), stopped, `${use}, ${interruption}`);

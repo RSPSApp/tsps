@@ -559,7 +559,9 @@ for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) li
 // Short key-carrier fights in Melzar's Maze, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4.
 // Require each event and its own synth together. The skeleton slashes (2548) at 19202–19230
 // every four ticks, one tick before the player's stab (2549). Death 19233. Ghost 19164–19169.
+// The Eagles' Peak kebbit, rsprox 243/930060: hits 1267/1271, attacks 1269/1273. Its death isn't recorded.
 for (const [id, cues] of [
+    [1494, { hit: 1504, attack: 1502 }],
     [3972, { hit: 779, attack: 2548, death: 777 }],
     [3975, { hit: 3757, attack: 3755, death: 3756 }],
     [3980, { hit: 3765, attack: 3763, death: 3764 }], // Zombie hits 19293/19297/19301, attack 19295, death 19302.

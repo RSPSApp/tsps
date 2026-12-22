@@ -74,8 +74,9 @@ module.exports = function registerMonksFriendQuest(api) {
    * The party as live plays it (RSProx 105422 ticks 984-1020, 105691 2237-2267): the overheads of
    * the transcript's "brother-cedric-dancing-cutscene", each with the dance, three ticks apart from
    * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. The
-   * player is busy throughout (varbit 12393): the balloon clicked at 105422 tick 1011 is popped only after the
-   * scroll, by another click at 1024.
+   * player is busy throughout (varbit 12393), until the scroll closes. Public rsprox.com recordings show live ignore
+   * a balloon (29dea326 t1011), Read journal (29dea326 t989) and Talk-to Omad (35a6a565 t880-904, 64d3e30e t730-740),
+   * while a side tab still answers (29dea326 t988). Nobody walks, uses an item or casts: those are inferred.
    */
   const PARTY_LINES = [
     ["omad", "Party!"], ["player", "Woop!"], ["monk", "Yeah!"],
@@ -121,6 +122,10 @@ module.exports = function registerMonksFriendQuest(api) {
   const RUNE_REWARD_PAID_ATTRIBUTE = "monks-friend:rune-reward-paid";
   const BALLOON_KEY = {};
   const CIRCLE_KEY = {};
+  const BUSY_VARBIT = 12393;
+  const COMPLETION_SCROLL = 153;
+  const QUEST_LIST = (399 << 16) | 7;
+  const READ_JOURNAL = 2; // the option's op on a quest list row
 
   let quest;
   let hiddenLadder = null;
@@ -130,8 +135,8 @@ module.exports = function registerMonksFriendQuest(api) {
   const balloons = new Map();
   /** Players whose party overheads are playing. */
   const partying = new Set();
-  /** The world cycle each player's party ends on: until then their world clicks do nothing. */
-  const partyEnds = new WeakMap();
+  /** Players busy with their party: the tile they stand on and the world cycle it ends on. */
+  const partyHolds = new WeakMap();
 
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const hasWood = (player) => hasItem(player, LOGS_ITEM_ID) || hasItem(player, PLANK_ITEM_ID);
@@ -328,7 +333,7 @@ module.exports = function registerMonksFriendQuest(api) {
   function startParty(player, omad) {
     if (partying.has(player)) return;
     partying.add(player);
-    partyEnds.set(player, api.core.World.getProcessCycle() + PARTY_LINES.length * PARTY_LINE_TICKS);
+    holdAtParty(player);
     releaseBalloons();
     PARTY_LINES.forEach(([who, text], index) => {
       const say = () => {
@@ -346,12 +351,52 @@ module.exports = function registerMonksFriendQuest(api) {
     later(player, PARTY_LINES.length * PARTY_LINE_TICKS, () => {
       partying.delete(player);
       if (!isRegistered(player)) return;
+      const atParty = heldAtParty(player);
       if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FIXED_CART) quest.complete(player);
+      if (!atParty) return;
+      if (player.getInterfaceId() !== COMPLETION_SCROLL) {
+        releaseFromParty(player);
+        return;
+      }
+      // Clicks work again; the busy varbit goes off as the scroll closes, as live (29dea326 t1023).
+      partyHolds.delete(player);
+      player.getPacketSender().setBusyModal(true);
     });
   }
 
+  function holdAtParty(player) {
+    const ends = api.core.World.getProcessCycle() + PARTY_LINES.length * PARTY_LINE_TICKS;
+    const hold = { ends, tile: player.getLocation().clone() };
+    partyHolds.set(player, hold);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    const watch = () => { if (heldAtParty(player)) later(hold, 1, watch); };
+    later(hold, 1, watch);
+  }
+
+  function releaseFromParty(player) {
+    partyHolds.delete(player);
+    if (isRegistered(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  }
+
+  /** Whether the party still holds the player. A held player cannot walk, so one on another tile has left it. */
+  function heldAtParty(player) {
+    const hold = partyHolds.get(player);
+    if (!hold) return false;
+    const there = isRegistered(player) && player.getHitpoints() > 0 && player.getLocation().equals(hold.tile);
+    if (there && api.core.World.getProcessCycle() <= hold.ends) return true;
+    releaseFromParty(player);
+    return false;
+  }
+
   function holdPartyInput(input) {
-    if (api.core.World.getProcessCycle() < (partyEnds.get(input.player) ?? 0)) input.handled = true;
+    if (heldAtParty(input.player)) input.handled = true;
+  }
+
+  /** The quest list's Read journal is no world click. */
+  function holdPartyJournal(event) {
+    const { player, packet } = event;
+    if (packet?.widgetId !== QUEST_LIST || (packet.opId ?? packet.buttonNum) !== READ_JOURNAL) return;
+    if (heldAtParty(player)) event.handled = true;
   }
 
   function omadVariant(stage, player) {
@@ -603,6 +648,7 @@ module.exports = function registerMonksFriendQuest(api) {
   });
 
   api.onCustomEvent("player:world-input", holdPartyInput);
+  api.onCustomEvent("player:widget-action", holdPartyJournal);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);

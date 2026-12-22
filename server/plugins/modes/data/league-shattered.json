@@ -129,7 +129,7 @@
       "unlockItems": {
         "7416": { "item": 20754, "amount": 5 },
         "8195": { "item": 22374, "amount": 5 },
-        "7286": { "item": 19686, "amount": 5 }
+        "7286": { "item": 19685, "amount": 5 }
       },
       "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks: their doors and boat ask `league:boss-locked`, as the Gauntlet's entrance and Zulrah's boat do. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
       "messageCooldownMs": 6000,
@@ -361,7 +361,7 @@
   "_minigameEffects": "The minigame fragments (Wiki /Fragments and each fragment's page), used by plugins/modes/league/FragmentMinigames.LeagueMode.js. Each level's number in the cache (params 1456-1458: 100/200/300) is the percent more of a minigame's points (`minigame:points`) or chance (`minigame:chance`): x2/x3/x4. `points` names the minigames whose `minigame:points` { player, minigame, points } a fragment raises (the tier passives' event), `chances` the minigame and kind of each find. Rogues' Chompy Farm's chompy kills a kill counts for are only in its level texts (2/3/4). Barbarian Assault's honour points count with Barbarian Pest Wars (`minigame:points`). Not here: the Rogues' Den safe (this server has none). Fossil Island's fossils here are Hunter's drift nets' and the Volcanic Mine's side finds; numulite is no fossil.",
   "minigameEffects": {
     "barbarianPestWars": { "fragment": 51, "points": ["pest-control", "soul-wars", "barbarian-assault"] },
-    "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4] },
+    "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4], "mazeSafeChance": [10, 20, 40] },
     "mothersMagicFossils": {
       "fragment": 53,
       "points": ["mage-training-arena"],

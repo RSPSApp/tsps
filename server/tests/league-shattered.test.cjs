@@ -771,6 +771,11 @@ test("unlocks: tabs, entries, and Accept paid in renown", () => {
   assert.equal(emit("league:renown", { player }).renown, 2);
   assert.deepEqual(emit("league:unlocks", { player }).bosses, [7416]);
   assert.equal(player.getInventory().getAmount(20754), 5, "Obor comes with 5 giant keys (Wiki /Guide)");
+  const skotizo = bosses.findIndex((params) => params.get(1437) === "Skotizo");
+  emit("league:award-renown", { player, amount: 100 });
+  click(player, UNLOCKS, 18, { slot: 4 * skotizo });
+  click(player, UNLOCKS, 47);
+  assert.equal(player.getInventory().getAmount(19685), 5, "the dark totem the altar takes");
 });
 
 test("Catherby: a new character starts beside the Sage, and home teleports go there", () => {

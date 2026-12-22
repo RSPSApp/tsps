@@ -34,8 +34,18 @@ function createArena() {
   return new TroubleBrewingArena();
 }
 
+/** Saved mid-game and the game is over (the server stopped): its items go, and the player is back in the lobby. */
+function recoverOnLogin({ player }) {
+  const at = player.getLocation();
+  const { minX, maxX, minY, maxY } = Common.ARENA;
+  if (at.getX() < minX || at.getX() > maxX || at.getY() < minY || at.getY() > maxY || at.getZ() > 2 || Game.gameOf(player)) return;
+  Game.clearItems(player);
+  player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
+}
+
 module.exports = function attachAreas(api) {
   api.registerArea(createArena());
+  api.onPlayerLogin(recoverOnLogin);
 };
 
 module.exports.createArena = createArena;

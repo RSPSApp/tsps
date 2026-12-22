@@ -30,10 +30,7 @@ function hits(f, t) {
 }
 
 function itemOnItem(f, used, usedWith) {
-  return h.PM.emitItemOnItem({
-    player: f.player, usedItemId: used, usedItem: inv(f).getItems()[slot(f, used)], usedItemSlot: slot(f, used),
-    usedWithItemId: usedWith, usedWithItem: inv(f).getItems()[slot(f, usedWith)], usedWithItemSlot: slot(f, usedWith), handled: false,
-  });
+  return h.dispatch(f, { type: "inventory_use_on", slot: slot(f, used), itemId: used, target: { kind: "inventory", slot: slot(f, usedWith) } });
 }
 
 function itemAction(f, id, option) {
@@ -77,7 +74,7 @@ test("bridge: a run across its middle rolls once, a tick on; a success is the li
   assert.equal(lines(f).filter((line) => /keep your balance/.test(line)).length, 1);
 });
 
-test("bridge: a fall carries the player through the river to 2782,2971 and, 12 ticks on, the two lines and three hits of floor(HP/11) (t3398-3410; Wiki)", async (t) => {
+test("bridge: a fall carries the player through the river to 2782,2971 and, 12 ticks on, the two lines and three hits of floor(HP / 10) (t3398-3410)", async (t) => {
   const f = h.actor(t, { at: [2782, BRIDGE_Y], stage: STAGE.LEFT_TEMPLE, levels: { HITPOINTS: 54 } });
   const damage = hits(f, t);
   t.mock.method(Math, "random", () => 0.999);
@@ -90,8 +87,21 @@ test("bridge: a fall carries the player through the river to 2782,2971 and, 12 t
   const ashore = f.messages.find((m) => m.text === "You just manage to drag your pitiful frame onto the river bank.");
   assert.ok(ashore && lines(f).includes("Though you nearly drowned in the river!"));
   assert.equal(ashore.tick - fell.tick, 12);
-  assert.deepEqual(damage, [4, 4, 4], "floor(54 / 11) each (the capture's floor(HP / 10) is the recorded difference)");
+  assert.deepEqual(damage, [5, 5, 5], "54 HP");
   assert.ok(f.graphics.some((g) => g.id === 68 && g.at.join() === "2778,2978"), "the splash");
+});
+
+test("bridge: the fall's hits follow the current hitpoints, not the level (c01f812a: one player, 64 at t4769 and 59 at t5000)", async (t) => {
+  for (const [current, each] of [[64, 6], [59, 5]]) {
+    const f = h.actor(t, { at: [2782, BRIDGE_Y], stage: STAGE.LEFT_TEMPLE, levels: { HITPOINTS: 73 } });
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, current, false);
+    const damage = hits(f, t);
+    const random = t.mock.method(Math, "random", () => 0.999);
+    runOverTheMiddle(f);
+    h.ticks(f, 15);
+    random.mock.restore();
+    assert.deepEqual(damage, [each, each, each], `${current} HP`);
+  }
 });
 
 // ------------------------------------------------------------------ the crawl-way
@@ -173,36 +183,53 @@ test("climbing rocks: a fall is 'You fall!', the yell, back on 2764,9376 and a 1
 
 // ------------------------------------------------------------------ crafting
 
-test("chisel on the pommel: the pommel becomes the bone beads in its slot on the second box, 3 Crafting XP (t3614-3616; Wiki)", async (t) => {
+test("chisel on the pommel: the pommel becomes the bone beads in its slot on the second box, 3.5 Crafting XP (t3614-3616; 4 at be4024c7 t1610, 3 at c01f812a t5573)", async (t) => {
   const f = h.actor(t, { at: [2766, 9366], stage: STAGE.ENTERED_BERVIRIUS, items: [I().CHISEL, I().SWORD_POMMEL] });
   const pommelSlot = slot(f, I().SWORD_POMMEL);
-  const before = xp(f, "CRAFTING");
-  itemOnItem(f, I().CHISEL, I().SWORD_POMMEL);
-  h.tick(f);
+  const before = h.xp(f, "CRAFTING");
+  await itemOnItem(f, I().CHISEL, I().SWORD_POMMEL);
   assert.equal(inv(f).getAmount(I().SWORD_POMMEL), 1, "kept through the first box");
   await h.continueLine(f);
   assert.equal(slot(f, I().BONE_BEADS), pommelSlot);
-  assert.equal(xp(f, "CRAFTING") - before, 3);
+  assert.equal(h.xp(f, "CRAFTING") - before, 3.5);
 });
 
-test("bronze wire on the beads: the Beads of the Dead in the wire's slot, 4 Crafting XP (t3620; Wiki); 20 Crafting needed", async (t) => {
+for (const [name, between] of [
+  ["the chisel dropped", (f) => h.drop(f, I().CHISEL)],
+  ["a teleport", (f) => h.leave(f)],
+  ["a logout", (f) => f.player.onLogout()],
+]) {
+  test(`chisel on the pommel: ${name} behind the first box leaves the pommel uncut and pays nothing`, async (t) => {
+    const f = h.actor(t, { at: [2766, 9366], stage: STAGE.ENTERED_BERVIRIUS, items: [I().CHISEL, I().SWORD_POMMEL] });
+    const before = h.xp(f, "CRAFTING");
+    await itemOnItem(f, I().CHISEL, I().SWORD_POMMEL);
+    assert.match(h.shown(f)?.text ?? "", /^You prepare the ivory pommel/, "control: the first box");
+    await between(f);
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(inv(f).getAmount(I().SWORD_POMMEL), 1);
+    assert.equal(inv(f).getAmount(I().BONE_BEADS), 0);
+    assert.equal(h.xp(f, "CRAFTING"), before);
+  });
+}
+
+test("bronze wire on the beads: the Beads of the Dead in the wire's slot, 3.5 Crafting XP (t3620; 3 at be4024c7 t1617, 4 at c01f812a t5581); 20 Crafting needed", async (t) => {
   const f = h.actor(t, { at: [2766, 9366], stage: STAGE.ENTERED_BERVIRIUS, items: [I().BONE_BEADS, I().BRONZE_WIRE] });
   const wireSlot = slot(f, I().BRONZE_WIRE);
-  const before = xp(f, "CRAFTING");
-  itemOnItem(f, I().BRONZE_WIRE, I().BONE_BEADS);
+  const before = h.xp(f, "CRAFTING");
+  await itemOnItem(f, I().BRONZE_WIRE, I().BONE_BEADS);
   assert.equal(slot(f, I().BEADS_OF_THE_DEAD), wireSlot);
   assert.equal(inv(f).getAmount(I().BONE_BEADS), 0);
-  assert.equal(xp(f, "CRAFTING") - before, 4);
+  assert.equal(h.xp(f, "CRAFTING") - before, 3.5);
 
   const low = h.actor(t, { at: [2766, 9366], stage: STAGE.ENTERED_BERVIRIUS, items: [I().BONE_BEADS, I().BRONZE_WIRE], levels: { CRAFTING: 19 } });
-  itemOnItem(low, I().BRONZE_WIRE, I().BONE_BEADS);
+  await itemOnItem(low, I().BRONZE_WIRE, I().BONE_BEADS);
   assert.equal(inv(low).getAmount(I().BEADS_OF_THE_DEAD), 0);
 });
 
 test("chisel on the bone shard: not before the lock is seen; after it, the key in the shard's slot, 3 Crafting XP (t4011; Wiki)", async (t) => {
   const f = h.actor(t, { at: [2766, 9366], stage: STAGE.ENTERED_BERVIRIUS, items: [I().CHISEL, I().BONE_SHARD] });
-  itemOnItem(f, I().CHISEL, I().BONE_SHARD);
-  h.tick(f);
+  await itemOnItem(f, I().CHISEL, I().BONE_SHARD);
   assert.ok(lines(f).some((line) => /not quite sure what to make/.test(line)), JSON.stringify(lines(f)));
   assert.equal(inv(f).getAmount(I().BONE_KEY), 0);
 
@@ -210,8 +237,7 @@ test("chisel on the bone shard: not before the lock is seen; after it, the key i
   sv.mechSet(f.player, sv.MECH.FOUND_BONE_DOOR, true);
   const shardSlot = slot(f, I().BONE_SHARD);
   const before = xp(f, "CRAFTING");
-  itemOnItem(f, I().CHISEL, I().BONE_SHARD);
-  h.tick(f);
+  await itemOnItem(f, I().CHISEL, I().BONE_SHARD);
   assert.equal(h.shown(f)?.who, "StatementDialogue");
   assert.equal(slot(f, I().BONE_KEY), shardSlot);
   assert.equal(xp(f, "CRAFTING") - before, 3);

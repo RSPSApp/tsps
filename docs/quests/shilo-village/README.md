@@ -87,7 +87,9 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   Dropping the corpse is the same as burying it in the wrong place (t2763).
 - **Cairn Isle's bridge.** The roll comes a tick after crossing x 2779 (all four captured rolls). A fall is "You
   fall!", sound 2493, a walk through the river to 2782,2971 with a splash (68) and sound 1658, then twelve ticks
-  later two lines and three hits (t3394-3410).
+  later two lines and three hits (t3394-3410), each a tenth of the player's current hitpoints, rounded down: 54 HP
+  5,5,5 (t3410), 39 HP 3,3,3 (t3457), 74 HP 7,7,7 (be4024c7 t1478, t2656; f4b5faa8 t2208), and one player at 64 HP
+  6,6,6 and at 59 HP 5,5,5 (c01f812a t4769, t5000). The Wiki says floor(HP / 11).
 - **Bervirius' tomb.** The crawl's teleport comes on the third box, with 827 on the second (t3513-3519, t5224-5227);
   the dolmen gives each item as its object box shows (t3600-3604); Bervirius' notes open interface 222
   (t3679); the locating crystal asks first and drains a prayer point (t3660-3666).
@@ -112,11 +114,27 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   her two lines, then "Without warning the spirit of Rashiliyia disappears.", the mist again and the completion
   (t5245-5257). The scroll lists "2 Quest Points", "Access to Shilo Village", "3,875 Crafting XP".
 - **Yanni Salika.** He pays on the continue of his line with "You sell the <name> for <N> gold." (t5598-5646).
+- **The strange looking stone.** The chisel on it plays 827, and a tick later the plaque comes with its object box
+  and 5 Crafting XP (be4024c7 t1029-1030). The Wiki's 9 Crafting is needed; after the quest it is only "You notice
+  nothing significant about this."
+- **XP.** The drops are whole points, so a fraction shows as the number above or below it. The bone beads drop 4 or 3
+  and the Beads of the Dead 3 or 4 (be4024c7 t1610, t1617; c01f812a t5573, t5581): 3.5 Crafting XP each. The narrow
+  gap is 1 Agility XP, the loose rocks 1.5 (2 at be4024c7 t1086, 1 at c01f812a t4358 and 491323d8 t3110) and the rocks
+  in Rashiliyia's tomb 0.5 each way (0 then 1 at be4024c7 t2036, t2485; 1 then 0 at 491323d8 t4453, t4957). The
+  recordings, by their first eight letters, all of normal worlds on rsprox.com:
+  [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) (revision 243),
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) (243),
+  [c01f812a](https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/) (243),
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) (243),
+  [f4b5faa8](https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/) (243),
+  [0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/) (243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) (242).
 
 ## Recorded differences (Wiki values kept)
 
-- Cairn Isle's bridge fall: the Wiki's three hits of floor(HP / 11); the capture shows floor(HP / 10) (54 HP: 5,5,5
-  at t3410; 39 HP: 3,3,3 at t3457).
+- The bone key's 3 Crafting XP: all four recorded keys drop 4 (be4024c7 t1987, 59a6ff70 t5265, 491323d8 t4407,
+  961aabd8 t525), which 3 can't, but they fit 3.5 and 4 alike.
+- Cairn Isle's bridge fall pays 1 Agility XP and the climb down the fissure 3 (be4024c7 t1478, t1008); ours pay none.
 - Crafting the beads, the necklace and the bone key: the Wiki's 20 Crafting.
 
 ## Not covered
@@ -124,8 +142,9 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - Ours: the courtyard mist's and the zombie gas's chances (the capture shows one of each; the Wiki says "a
   chance"); the number of Mosol's undead (1-3: the capture shows three and one); his undead going after 500 ticks;
   "Don't warn me again" being remembered; the crystal's brighter tiers and their distances.
-- Not captured: the strange looking stone, the smashed table and raft, the waterfall rocks, the stone-plaque,
-  dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
+- Ours, with no public recording: refusing the plaque and the tattered scroll to a full inventory before anything is
+  taken, and the words for too low a Crafting level at the stone.
+- Not captured: the smashed table and raft, the waterfall rocks, reading or dropping the stone-plaque, dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
 - Yanni's fifth quote-menu option ("Is there anything else interesting to do around here?") lives on One Small
   Favour's page; the stage-9 Trufitus lines that differ from stage 8 are not split out.
 - Live keeps a dead Nazastarool form standing until its box; ours removes it at the death.

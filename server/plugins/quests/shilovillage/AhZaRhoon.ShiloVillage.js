@@ -23,14 +23,14 @@
  *   apart with human_dig (830) and then 827, the box, the Spirit of Zadimus rising in smoke for his line,
  *   and on its continue the corpse turned into the bone shard in its slot (t3199-3227); stage 8 stays;
  * - leaving Ah Za Rhoon at stage 7 by any way out is stage 8 (a glory teleport at t2885).
- * The strange looking stone, the smashed table, the waterfall rocks and the stone-plaque were not played
- * in the capture: their transcript lines and the old handling are kept.
+ * The strange looking stone's chisel is as rsprox.com be4024c7 t1029-1030 shows it. The smashed table and
+ * the waterfall rocks were not played: their transcript lines and the old handling are kept.
  */
 const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
 module.exports = function attachAhZaRhoon(api, sv) {
   const { ObstacleRunner, STAGE, MECH, NPC, ITEM, LOC } = sv;
-  const { Location, GameObject, ObjectManager, CacheDefinitions, Graphic, Area, Boundary } = api.core;
+  const { Location, GameObject, ObjectManager, CacheDefinitions, Graphic, Area, Boundary, Skill } = api.core;
 
   const MOUND_TILE = { x: 2921, y: 2999, z: 0 };
   const MOUND_SIZE = 3;
@@ -39,6 +39,15 @@ module.exports = function attachAhZaRhoon(api, sv) {
   /** The dug fissure turns back into the mound (2218 at t2472, the mound at t2521). */
   const FISSURE_REVERT_TICKS = 49;
   const FISSURE_IDS = new Set([LOC.FISSURE, LOC.ROPE_FISSURE]);
+
+  /** Agility XP: the narrow gap (Wiki, Cave in; be4024c7 t1051) and the loose rocks (Wiki; 2 or 1 a drop, be4024c7 t1086, c01f812a t4358). */
+  const GAP_XP = 1;
+  const LOOSE_ROCKS_XP = 1.5;
+  /** The plaque: 5 Crafting XP (be4024c7 t1030), and the Wiki's level for a chisel (Strange looking stone). */
+  const PLAQUE_XP = 5;
+  const PLAQUE_LEVEL = 9;
+  /** Ours: the Bone shard's refusal with this level (no source words the stone's). */
+  const PLAQUE_REFUSAL = `You need to have a Crafting level of at least ${PLAQUE_LEVEL} to work this material.`;
 
   const DIG_LONG = 831; // human_dig_long
   const DIG = 830; // human_dig
@@ -72,6 +81,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
     "KQb6l2", "mMnKe7", // "You search the gallows..."
     "h7oBf7", "SZVWc5", "rNzYF1", "9wZ4y3", // the burial's chat lines
   ]);
+  const CHOICE_MOVE_ROCKS = "Yes, I'll carefully move the rocks to see what's behind them.";
   const STEP_SCROLL_FROM_ROCKS = "kT_QSL";
   const STEP_CORPSE_FROM_GALLOWS = "7-ya_6";
   const STEP_SPIRIT_RISES = "qOlYQB";
@@ -402,13 +412,39 @@ module.exports = function attachAhZaRhoon(api, sv) {
       : "visiting-ah-za-rhoon-craft-smashed-table");
   }
 
+  /** Ours: a full inventory is refused before anything is taken (no source shows one). True when there is room. */
+  function hasRoom(player) {
+    if (sv.freeSlots(player) > 0) return true;
+    player.getInventory().full();
+    return false;
+  }
+
+  /** The chisel: seq 827, and a tick later the plaque, its object box and the XP (be4024c7 t1029-1030). */
   function cutPlaque(player) {
+    if (sv.complete(player)) {
+      sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-using-items-on-strange-looking-stone");
+      return;
+    }
+    if (ObstacleRunner.isBusy(player)) return;
     if (sv.held(player, ITEM.STONE_PLAQUE)) {
       player.sendMessage("It looks as if something has been cut from this stone.");
       return;
     }
-    sv.give(player, ITEM.STONE_PLAQUE);
-    sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-use-chisel-on-strange-looking-stone");
+    if (sv.craftingLevel(player) < PLAQUE_LEVEL) {
+      player.sendMessage(PLAQUE_REFUSAL);
+      return;
+    }
+    if (!hasRoom(player)) return;
+    ObstacleRunner.run({ player }, [
+      { anim: PICK_UP },
+      { wait: 1 },
+      { run: () => {
+        if (!sv.held(player, ITEM.CHISEL) || !hasRoom(player)) return;
+        sv.give(player, ITEM.STONE_PLAQUE);
+        player.getSkillManager().addExperiences(Skill.CRAFTING, PLAQUE_XP);
+        sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-use-chisel-on-strange-looking-stone");
+      } },
+    ], { keepAnimation: true });
   }
 
   function openScroll(player, scroll) {
@@ -533,6 +569,9 @@ module.exports = function attachAhZaRhoon(api, sv) {
       climbDown(player);
     } else if (option === "Yes, I'll wriggle through.") {
       sv.teleport(player, player.getLocation().getY() > 9344 ? CAVE_IN_UPPER_TILE : CAVE_IN_LOWER_TILE);
+      player.getSkillManager().addExperiences(Skill.AGILITY, GAP_XP);
+    } else if (option === CHOICE_MOVE_ROCKS && !hasRoom(player)) {
+      event.end = true;
     }
   }
 
@@ -566,7 +605,15 @@ module.exports = function attachAhZaRhoon(api, sv) {
       return;
     }
     if (stepId === STEP_SCROLL_FROM_ROCKS) {
-      if (!sv.held(player, ITEM.TATTERED_SCROLL)) sv.give(player, ITEM.TATTERED_SCROLL);
+      if (sv.held(player, ITEM.TATTERED_SCROLL)) return;
+      if (!hasRoom(player)) {
+        // The inventory filled up behind the first box.
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      sv.give(player, ITEM.TATTERED_SCROLL);
+      player.getSkillManager().addExperiences(Skill.AGILITY, LOOSE_ROCKS_XP);
       return;
     }
     if (stepId === STEP_CORPSE_FROM_GALLOWS) {

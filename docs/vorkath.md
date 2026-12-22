@@ -57,6 +57,8 @@ kill on this server. What they show, and what the code now does:
 - **Crumble Undead** hit the spawn for 38 on all five casts. The plugin read the spell from the
   caster's combat after it had been cleared, so the spawn took an ordinary roll. It also always hits
   the spawn (Wiki: with a magic attack bonus above -64).
+- **While the spawn is out** each attack on Vorkath does nothing and is told so as it is made; a shot
+  already in flight lands in full (227/00100, 227/00543). No thrall ever hurts her (Wiki infobox).
 - **Killing the spawn**: the player is unfrozen with the green line as its death animation starts,
   and her next attack is the tick after.
 - **Her health bar** is headbar 21 (140 wide).

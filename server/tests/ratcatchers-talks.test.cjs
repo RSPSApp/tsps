@@ -104,6 +104,13 @@ test("the sisters give another rat pole only to a player without one", async (t)
   silent(has, "another rat pole");
 });
 
+test("Jimmy hands the lost directions out again, and not while the player still owns them", async (t) => {
+  const lost = await meet(t, N.JIMMY_DAZZLER, { stage: 4, at: ARDOUGNE, items: [CAT], picks: ["Yes."] });
+  assert.equal(amount(lost, I.DIRECTIONS), 1);
+  const has = await meet(t, N.JIMMY_DAZZLER, { stage: 4, at: ARDOUGNE, items: [CAT, I.DIRECTIONS], picks: ["Yes."] });
+  assert.equal(amount(has, I.DIRECTIONS), 1);
+});
+
 test("the menus of names offer only the ratcatchers met so far", async (t) => {
   const f = await meet(t, N.JIMMY_DAZZLER, { stage: 7, at: ARDOUGNE, picks: ["Can you tell me where I can find..."] });
   const menu = h.MultiChatboxPrompt.getPending(f.player).options;

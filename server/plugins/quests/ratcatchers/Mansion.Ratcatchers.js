@@ -138,7 +138,8 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
     });
     Scenes.later(player, 4, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(new Location(...CHECKPOINTS[checkpoint(player)]));
+      // A teleport under way when the guard cried out has carried the player off already.
+      if (inMansion(player.getLocation())) player.moveTo(new Location(...CHECKPOINTS[checkpoint(player)]));
       state.varbit(player, VARBIT.CAUGHT, 0);
       state.varbit(player, VARBIT.BUSY, 0);
       Scenes.fade(player, false);

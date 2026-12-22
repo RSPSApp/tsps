@@ -48,6 +48,17 @@ test("a guard spots a thief within 6 tiles in sight; four ticks later the player
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+test("a teleport that lands while the guard's spell is under way is not undone", (t) => {
+  const f = actor(t, { stage: 4, at: [2846, 5067, 0] });
+  h.spawn(f, 1000, [2840, 5067, 0]);
+  h.ticks(f, 2);
+  f.player.moveTo(new h.core.Location(3267, 3379, 0));
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [3267, 3379, 0]);
+  assert.equal(varbit(f, 14605), 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("seven tiles away, or upstairs, nobody is spotted", (t) => {
   const far = actor(t, { stage: 4, at: [2847, 5067, 0] });
   h.spawn(far, 1000, [2840, 5067, 0]);
@@ -264,4 +275,50 @@ test("the directions lead from Ardougne to the mansion's gates, and nowhere from
   assert.deepEqual(tile(await read([2563, 3320, 0])), [2848, 5064, 0]);
   assert.deepEqual(tile(await read([3267, 3379, 0])), [3267, 3379, 0]);
   assert.deepEqual(tile(await read([2563, 3320, 0], [])), [2563, 3320, 0], "not without a grown cat");
+});
+
+// ---- the mansion's ways in and out ----
+
+const click = (f, id, [x, y], clickType = 1) => h.dispatch(f, { type: "object_option", id, x, y, clickType });
+
+test("climbing a trellis lands upstairs, sends 30 and moves the checkpoint north", async (t) => {
+  const f = actor(t, { stage: 4, at: [2844, 5106, 0] });
+  await click(f, 10323, [2844, 5105]);
+  h.ticks(f, 5);
+  assert.deepEqual(tile(f), [2844, 5104, 1]);
+  assert.equal(h.stage(f), 5);
+  assert.equal(varbit(f, 1404), 30);
+  h.spawn(f, 1008, [2846, 5104, 1]);
+  h.ticks(f, 7);
+  assert.deepEqual(tile(f), [2846, 5111, 0], "caught upstairs: back to the trellis, not to the gates");
+});
+
+test("the gates ask first; staying says so, leaving goes back to Ardougne", async (t) => {
+  const stay = actor(t, { stage: 4, at: [2848, 5065, 0] });
+  await h.converse(stay, () => click(stay, 10318, [2848, 5064]), ["No I've changed my mind."]);
+  assert.ok(texts(stay).includes("You decide to stay in the garden."));
+  const leave = actor(t, { stage: 4, at: [2848, 5065, 0] });
+  await h.converse(leave, () => click(leave, 10318, [2848, 5064]), ["Yes, let's get out of here!"]);
+  h.ticks(leave, 6);
+  assert.deepEqual(tile(leave), [2662, 3304, 0]);
+  assert.equal(leave.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a tree in the garden is not chopped", async (t) => {
+  const f = actor(t, { stage: 4, at: [2841, 5071, 0], items: [I.BRONZE_AXE] });
+  await click(f, 1276, [2841, 5072]);
+  h.ticks(f, 4);
+  assert.ok(texts(f).some((text) => text.startsWith("If you cut down this tree")), JSON.stringify(texts(f)));
+});
+
+test("Ali Morrisane looks away for a player who has finished The Feud, and only then", (t) => {
+  const seen = (done) => {
+    const f = actor(t, { stage: 4, at: [2846, 5067, 0], done: ["gertrudes_cat", "ictlharins_little_helper", ...done] });
+    const ali = h.spawn(f, 4585, [2844, 5067, 0]);
+    h.ticks(f, 3);
+    h.core.World.getNpcs().remove(ali);
+    return texts(f);
+  };
+  assert.ok(seen(["the_feud"]).some((text) => text.startsWith("Ali Morrisane spots you")));
+  assert.ok(!seen([]).some((text) => text.startsWith("Ali Morrisane spots you")));
 });

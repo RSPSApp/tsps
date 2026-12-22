@@ -76,7 +76,7 @@ function enter(player) {
     area.enter(player);
     const plots = new Map();
     for (const base of [...Data.CACHE.scenery.filter(p => p.id === core.ObjectIdentifiers.TITHE_PATCH && p.y >= 3485), ALCOVE_PLOT]) plots.set(`${base.x}:${base.y}`, { base });
-    GAMES.set(player, { area, plots });
+    GAMES.set(player, { area, plots, sacks: new Map() });
     core.PluginManager.emitCustomEvent("tithe-farm:entered", { player });
     player.getPacketSender().sendVarbit(4909, 1);
     sync(player);
@@ -99,17 +99,20 @@ function redraw(game, plot) {
     const b = plot.base;
     plot.object = place(game, plot.object, id, new core.Location(b.x, b.y, b.z), b.shape, b.face);
 }
-/** Shows the sack full or empty again, for everyone in the run's own area as live's zone packet does. */
-function showSack(game, id) {
-    const { object } = game.sack;
+/** The farm has three sacks, each full on its own: `game.sacks` holds the used ones by tile. */
+function sackKey(object) { return `${object.getLocation().getX()}:${object.getLocation().getY()}`; }
+/** Shows a sack full or empty again, for everyone in the run's own area as live's zone packet does. */
+function showSack(game, sack, id) {
+    const { object } = sack;
     if (object.getId() === id) return;
-    game.sack.object = place(game, object.getPrivateArea() === game.area ? object : null, id, object.getLocation().clone(), object.getType(), object.getFace());
+    sack.object = place(game, object.getPrivateArea() === game.area ? object : null, id, object.getLocation().clone(), object.getType(), object.getFace());
 }
 /** The sack turns full as a deposit lands; another deposit meanwhile starts the time again (ours: not recorded). */
 function fillSack(game, object) {
-    game.sack ??= { object };
-    game.sack.filledAt = core.World.getProcessCycle();
-    showSack(game, core.ObjectIdentifiers.SACK_17);
+    const key = sackKey(object), sack = game.sacks.get(key) ?? { object };
+    game.sacks.set(key, sack);
+    sack.filledAt = core.World.getProcessCycle();
+    showSack(game, sack, core.ObjectIdentifiers.SACK_17);
 }
 /** Busy goes off unless an open screen (PacketSender.setBusyModal) holds it too; closing that one sends it. */
 function clearBusy(player, game) {
@@ -156,7 +159,7 @@ function titheProcess({ player }) {
         if (Model.advanceTithe(plot.plant, Date.now())) plot.plant = undefined;
         redraw(game, plot);
     }
-    if (game.sack && core.World.getProcessCycle() - game.sack.filledAt >= FULL_SACK_TICKS) showSack(game, core.ObjectIdentifiers.SACK_16);
+    for (const sack of game.sacks.values()) if (core.World.getProcessCycle() - sack.filledAt >= FULL_SACK_TICKS) showSack(game, sack, core.ObjectIdentifiers.SACK_16);
     if (game.box && player.getDialogueManager().getCurrent() !== game.box) clearBusy(player, game);
 }
 /**
@@ -176,8 +179,8 @@ function onArrival(player, game, action) {
 /**
  * The tick after a plant, water, harvest or deposit swing, when live changes the plot or sack and hands over what it gave
  * (recording above: 322/323, 325/326, 1425/1426, 4691/4692). The farm takes no other click until then; nothing lands
- * once the run is over. After a walk (`waited`) the busy varbit is on from the swing to the landing (520/521, 1425/1426,
- * 5359/5360), or until the box the action opened and returns has closed (4691/4693).
+ * once the run is over or the player is dying. After a walk (`waited`) the busy varbit is on from the swing to the
+ * landing (520/521, 1425/1426, 5359/5360), or until the box the action opened and returns has closed (4691/4693).
  */
 function land(player, game, waited, action) {
     game.busy = true;
@@ -188,6 +191,7 @@ function land(player, game, waited, action) {
     Patches.after(player, 1, () => {
         game.busy = false;
         if (GAMES.get(player) !== game) return;
+        if (player.isDyingReturn() || player.getHitpoints() <= 0) { clearBusy(player, game); return; }
         const box = action();
         if (box && game.busyShown) game.box = box;
         else clearBusy(player, game);
@@ -329,7 +333,7 @@ function titheObject(event) {
     if ([core.ObjectIdentifiers.SACK_16, core.ObjectIdentifiers.SACK_17].includes(id)) {
         event.handled = true;
         // A click sent for the sack as it looked before is ignored: 4692's second click left the last 5 fruit in the pack.
-        if (id !== (game.sack?.object.getId() ?? core.ObjectIdentifiers.SACK_16)) return;
+        if (id !== (game.sacks.get(sackKey(object))?.object.getId() ?? core.ObjectIdentifiers.SACK_16)) return;
         if (!game.busy) onArrival(player, game, waited => deposit(player, game, object, waited));
         return;
     }

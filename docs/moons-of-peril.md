@@ -31,6 +31,7 @@ there, not the quest's own copies (#6552).
 | `River.MoonsOfPeril.js` | Bream from the two river spots, and (a spot's `method`) Vampyrium's leechfin: [docs/leechfin-fishing.md](leechfin-fishing.md). |
 | `Chest.MoonsOfPeril.js` | The Lunar Chest and its loot, and Eyatlalli's offerings. |
 | `Scoreboard.MoonsOfPeril.js` | Eyatlalli's Scoreboard: chests opened and deaths, the player's and the world's. |
+| `CombatAchievements.MoonsOfPeril.js` | The ten Combat Achievements judged from the fights and the chest. |
 | `Commands.MoonsOfPeril.js` | `::moon <moon>`, `::moonphase <moon> <focus>`, `::moonhp <hitpoints>`, `::moonreset`, `::moondead [moon]`. |
 
 The foods heal through `plugins/items/data/food.json` (a new `lowestOf` heal) and the moonlight
@@ -394,8 +395,7 @@ Where the player lands depends on which Moons are already dead (Wiki):
 Captured landings: Blue kill (+74, +14) from the Blue Moon, Eclipse kill (+26, +62) from the
 Eclipse Moon, Blood kill (-39, -48) from the Blood Moon.
 
-The Combat Achievement messages seen were Perilous Dancer, Betrayal, The Clone Zone and Fortified.
-They complete or fail through the existing combat-achievements plugin.
+The Combat Achievements a kill earns or fails are below.
 
 Dying with the Moon: the player leaves with 1 hitpoint and the kill counts (Wiki). A normal death
 sends unprotected items to a grave outside, and anything left on the arena floor is lost.
@@ -515,6 +515,43 @@ and again on completion. The Wiki's two 12869 pins at the shrine are a lasting s
 chest's own) and deaths in a Moon's arena, then the world's, kept in
 `data/saves/moons-of-peril-scoreboard.json`. No recording reads it; numbers are written as the
 other boss boards' recordings show them.
+
+## Combat Achievements
+
+All twelve can be earned. Perilous Novice and Perilous Champion finish from the Lunar Chest's count. The other
+ten are `CombatAchievements.MoonsOfPeril.js`'s, which the fights report to: a Moon is shared and never dies,
+so the shared tracker of NPC deaths has nothing to go on. Descriptions are the cache's.
+
+| Task | How it is judged | Source |
+| --- | --- | --- |
+| Fortified | Nothing eaten or drunk from walking in to the kill. Fails on the bite or sip. | 1693 tick 2764 (failed on the tick of eating), 3042; Wiki |
+| Betrayal | The Moon's own weapon worn as it falls: the dual macuahuitl, Blue Moon spear or Eclipse atlatl, whatever did the damage before. Fails on the kill. | Wiki (it can be equipped just before the death); 1693 ticks 2805, 3037, 3341 |
+| High Hitter | Fewer than two specials begun with the player inside; one already running on the way in isn't counted. | Wiki; 1693 (in at 2637 during Frost Storm, Weapon Freeze from 2711, down at 2805, done) |
+| The Clone Zone | The Eclipse Moon itself never attacked. Parried clones are fine. Fails as the hit lands. | 1693 tick 3245; Wiki |
+| Fat of the Land | 30 Moons subdued without leaving Neypotzli. The count is saved, so a logout keeps it. Fails on leaving with 1 to 29. | Wiki; 1693 tick 3636 (left with three) |
+| Back to Our Roots | Every attack on a Moon or a clone in the run is melee with a dragon scimitar, the (or) included, judged by the weapon the attack was made with. Fails as the first other hit lands. | Wiki; 1693 tick 2674 |
+| Perilous Dancer | No damage in the run but the regular attacks'. The off-glyph burn fails it, the jaguars' first drain doesn't. Fails a tick after the damage. | Wiki; 1693 ticks 2867-2868 (a burn of 1); 2278 ticks 335-336 |
+| Speed-Trialist, Speed-Chaser | All three Moons down in under 8:00 (800 ticks) or 6:00 (600), to the third kill. | 1693 (704 ticks: Trialist and no Chaser) |
+| Lunar Triplet | The chest opened with all three down, told right after the count. | 1693 tick 3604 |
+
+A kill's own tasks are told 5 ticks after it and the run's 8 ticks after the third (1693 ticks 2805/2810,
+3037/3042 and 3341/3349). One earned but not told before a logout is told at the next login.
+
+**A run** starts each time the player walks into an arena with no Moon subdued. That is when live sets
+`ca_pmoon_time` (varp 4206): 1104 has it on ticks 23633, 24182, 25350 and 26924, its values as far apart as
+the ticks, and not on the entries with a Moon down (24354, 25953, 26646). The Wiki starts the clock in the
+statue's room instead. The run is saved, but its clock isn't read after a server restart, which starts the
+tick count again.
+
+Failure lines go through `combat-achievements:failed`, worded as in 1693. That recording has none for High
+Hitter or the speed tasks, so those send none.
+
+Ours, with no source either way:
+
+- Walking in with no Moon subdued also clears the run's failures, as it does the clock.
+- The clock stops at the kill, not at the line 8 ticks later: 1693's 704 ticks fit both.
+- Leaving Neypotzli with a Moon down doesn't end the run, as the subdued Moons are kept too.
+- A missed attack counts as an attack. Punching the ice blocks and hitting the jaguars don't.
 
 ## Our choices and estimates
 

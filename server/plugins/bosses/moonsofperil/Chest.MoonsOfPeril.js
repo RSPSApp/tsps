@@ -14,6 +14,7 @@
  * Eyatlalli (Wiki): an undamaged Moon armour piece used on her is sacrificed for a 1/50 chance at
  * any of the twelve pieces (no duplicate protection); sulphurous essence gives 50 Runecraft xp each.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Scoreboard = require("./Scoreboard.MoonsOfPeril");
 
@@ -121,6 +122,7 @@ function claim({ player, objectId, object }) {
   }
   for (const moon of moons) Common.setDead(player, moon, false);
   count(player);
+  CombatAchievements.chestOpened(player, moons);
   const loot = roll(player, moons);
   const tracked = [];
   for (const entry of loot) {

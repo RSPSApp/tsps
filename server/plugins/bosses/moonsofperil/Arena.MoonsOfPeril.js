@@ -9,6 +9,7 @@
  * The arenas are shared rooms (not instances), multi-combat. Logging out or dying inside puts the
  * player in the antechamber; a grave from a death there is left there too.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Cycle = require("./Cycle.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
@@ -223,6 +224,7 @@ function hitMoon({ npc, hit }) {
     hit.updateTotalDamage();
     return;
   }
+  CombatAchievements.attacked(fight, hit);
   const damage = Curses.onPlayerHit(fight, hit);
   const sound = arena.spec.hitSound;
   if (sound) Common.sound(fight.player, sound);

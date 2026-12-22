@@ -22,6 +22,7 @@
  * The quest opens all of this (moons-of-peril:camps-open) from its camp stage on: the crates hold the
  * tools the quest asks for, and nothing here is kept back for the Moons.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 
 const supplies = () => Common.data.supplies;
@@ -332,8 +333,14 @@ function sourceOf(player, location) {
   return typeof area?.toSource === "function" && area.contains?.(location) ? area.toSource(location) : location;
 }
 
+/** The player is out of Neypotzli: its resources go, and the count of Moons subdued in one stay. */
+function leave(player) {
+  fizzle(player);
+  CombatAchievements.leftNeypotzli(player);
+}
+
 function onMapSquare({ player, location }) {
-  if (location && !inNeypotzli(sourceOf(player, location))) fizzle(player);
+  if (location && !inNeypotzli(sourceOf(player, location))) leave(player);
 }
 
 /** A tick on: a save made inside a quest's copy of Neypotzli is first put back on its real landing. */
@@ -341,7 +348,7 @@ function onLogin({ player }) {
   const { CountdownTask, TaskManager } = Common.core;
   TaskManager.submit(new CountdownTask(player, 1, () => {
     if (player.isRegistered?.() === false) return;
-    if (!inNeypotzli(sourceOf(player, player.getLocation()))) fizzle(player);
+    if (!inNeypotzli(sourceOf(player, player.getLocation()))) leave(player);
   }));
 }
 

@@ -3,6 +3,7 @@ import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import { WidgetLoader } from "./WidgetLoader";
 import type { WidgetNode } from "./WidgetNode";
 import { runCs1 } from "./cs1/runCs1";
+import { isLivePlayerModel, usesLocalPlayerPose } from "./gl/widgetsGl/playerPose";
 import { hasWidgetInteraction } from "./hasWidgetInteraction";
 import { layoutSingleWidget, layoutWidgets, setWidgetLayoutAdjuster, type WidgetLike } from "./layout/WidgetLayout";
 import {
@@ -116,6 +117,8 @@ export type WidgetDirtyRect = { x: number; y: number; w: number; h: number };
 
 /** Rounding slack around a rect computed ahead of the draw, plus a text shadow's pixel. */
 const REBUILD_RECT_PAD = 2;
+/** Room around a live player model's last drawing for how far the next pose moves. */
+const LIVE_MODEL_RECT_PAD = 6;
 /** Past this many separate rects, one around them all is cheaper than a tree walk for each. */
 const REBUILD_MAX_RECTS = 16;
 
@@ -863,6 +866,31 @@ export class WidgetManager {
     }
 
     /**
+     * Redraw a live player model where it was last drawn, not the whole interface under it. False
+     * when it has not been drawn yet: whatever shows it draws it first.
+     */
+    private invalidateLiveModel(w: WidgetNode): boolean {
+        const bounds = w._liveModelBounds;
+        if (!bounds) return false;
+        if (this.isEffectivelyHidden(w.uid)) return true;
+        const rect = {
+            x: Math.floor(bounds.x) - LIVE_MODEL_RECT_PAD,
+            y: Math.floor(bounds.y) - LIVE_MODEL_RECT_PAD,
+            w: Math.ceil(bounds.width) + LIVE_MODEL_RECT_PAD * 2,
+            h: Math.ceil(bounds.height) + LIVE_MODEL_RECT_PAD * 2,
+        };
+        // Several client cycles can pass before the next draw.
+        const queued = this.preciseDirtyRects.some(
+            (r) => r.x === rect.x && r.y === rect.y && r.w === rect.w && r.h === rect.h,
+        );
+        if (!queued) {
+            this.noteWidgetInvalidation("widget-model-live");
+            this.preciseDirtyRects.push(rect);
+        }
+        return true;
+    }
+
+    /**
      * Advance type-6 widget model animations (modelFrame/modelFrameCycle).
      *
      * This must run on the 20ms client tick, not the render frame.
@@ -899,6 +927,11 @@ export class WidgetManager {
                 w.rotationX = ((w.rotationX ?? 0) + speedX * delta) & 2047;
                 this.invalidateWidgetRender(w, "widget-model-rotation");
             }
+
+            // A player preview turns and breathes as it is drawn; its own frame is only shown when
+            // it isn't in the player's pose.
+            if (isLivePlayerModel(w) && this.invalidateLiveModel(w) &&
+                usesLocalPlayerPose(w, (w.sequenceId ?? -1) >= 0 ? w.sequenceId : undefined)) continue;
 
             const seqId0 = (w.sequenceId ?? -1) | 0;
             const seqId2 = (w.sequenceId2 ?? -1) | 0;

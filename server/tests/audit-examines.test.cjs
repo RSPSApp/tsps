@@ -42,3 +42,20 @@ test("the audit filters noted and placeholder variants by default", async () => 
   assert.deepEqual(all.items.missing.map((row) => row.id), [0, 1, 2]);
   assert.deepEqual(all.items.missing.map((row) => row.kind), ["normal", "noted", "placeholder"]);
 });
+
+test("--without-gaps reports the IDs needed by the osrsreboxed generator", (t) => {
+  const { execFileSync } = require("node:child_process");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "examine-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const out = path.join(dir, "baseline.json");
+  execFileSync(process.execPath, [require.resolve("../scripts/audit-examines.mjs"), "--without-gaps", "--out", out]);
+  const audit = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.equal(audit.withoutGaps, true);
+  for (const kind of ["object", "npc"]) {
+    const gaps = require(`../data/definitions/${kind}-examine-gaps.json`);
+    const missing = new Set(audit[kind + "s"].missing.map((row) => row.id));
+    for (const id of Object.keys(gaps)) assert.ok(missing.has(Number(id)), `${kind} ${id}`);
+  }
+});

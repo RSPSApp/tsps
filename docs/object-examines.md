@@ -48,24 +48,33 @@ cp docs/npc-examines.json ../tsps/server/data/definitions/npc-examines.json
 
 ## The gap fill
 
-The Wiki dumps only describe pages that carry an examine, and the monster dump only describes
-attackable NPCs. The gap files fill every remaining **named** cache id from the osrs-examines
-capture, which covers all but four named NPCs in this revision. The import is pinned to a source
-revision and checks the CSV hashes:
+TSPS identifies missing IDs using its target cache and existing sources. The
+[RSPSApp/osrsreboxed-db](https://github.com/RSPSApp/osrsreboxed-db) generator verifies
+the capture hashes and writes both gap files. An ordinary audit already counts the gap
+files as coverage, so the generator requires an audit made with `--without-gaps`.
+
+Start in the TSPS root with the server built, its target cache available and both
+repositories below checked out beside TSPS. Use the capture revision listed below.
 
 ```sh
-# from the repository root, with the osrs-examines checkout beside it
-node server/scripts/import-osrs-examines.mjs --source ../osrs-examines
-node server/scripts/import-osrs-examines.mjs --source ../osrs-examines --check
+node server/scripts/audit-examines.mjs --without-gaps --out /tmp/examine-baseline.json
+(
+  cd ../osrsreboxed-db || exit 1
+  python3 -m scripts.examines.gaps --source ../osrs-examines --audit /tmp/examine-baseline.json &&
+  python3 -m scripts.examines.gaps --source ../osrs-examines --audit /tmp/examine-baseline.json --check
+) && cp ../osrsreboxed-db/docs/{object,npc}-examine-gaps.json server/data/definitions/
 ```
+
+Keep the generated files local until maintainers confirm permission to redistribute the capture.
+Never edit generated JSON by hand.
 
 - **Only gaps are written.** An id that already has a Wiki examine, captured override,
   `monsters-complete.json` examine or cache `desc` is skipped, so disagreements in the sources
   never change an existing examine.
 - **Named ids only.** Cache entries named `null` are not imported, and HTML line breaks in the
   capture (`<br>`) become spaces.
-- **The dataset:** `Joshua-F/osrs-examines@771afcf` (2026-11-25), `locs.csv` +
-  `npcs.csv`. Update `SOURCE_PIN` in the script after auditing a newer export.
+- **The dataset:** `Joshua-F/osrs-examines@771afcf0e0661d6f3ea72a5b5090e58099e73afd` (2026-11-25), `locs.csv` +
+  `npcs.csv`. Update `REVISION` and `HASHES` in the fork’s `scripts/examines/gaps.py` after auditing a newer export.
 - **Four known holes:** both Hallowed Sepulchre coffins (12110, 12111) and both Hunter guild
   members (13423, 13424) have an empty examine in the capture, so they still fall back.
 - **Pruning:** `tests/osrs-examines-import.test.cjs` fails if a gap id gains text from another

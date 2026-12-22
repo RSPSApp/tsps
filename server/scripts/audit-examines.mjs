@@ -18,6 +18,7 @@
  *
  * Usage:
  *   node scripts/audit-examines.mjs
+ *   node scripts/audit-examines.mjs --without-gaps --out /tmp/examine-baseline.json
  *   node scripts/audit-examines.mjs --json --out /tmp/examines.json
  *   node scripts/audit-examines.mjs --include-noted --include-placeholders --examples 0
  *
@@ -116,16 +117,16 @@ export function auditExamines({ counts, cache, examines, includeNoted = false, i
     return { summary, items, objects, npcs };
 }
 
-function loadExamines() {
+function loadExamines(withoutGaps) {
     // The gap files are loaded first (lowest precedence) exactly as the definitions do.
     return {
         objects: {
-            ...readJson("object-examine-gaps.json"),
+            ...(withoutGaps ? {} : readJson("object-examine-gaps.json")),
             ...readJson("object-examines.json"),
             ...readJson("object-examine-overrides.json"),
         },
         npcs: {
-            ...readJson("npc-examine-gaps.json"),
+            ...(withoutGaps ? {} : readJson("npc-examine-gaps.json")),
             ...readJson("npc-examines.json"),
         },
         monsters: readJson("monsters-complete.json"),
@@ -181,6 +182,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
     await CachePipeline.initialize(server);
 
+    const withoutGaps = args.includes("--without-gaps");
     const result = auditExamines({
         counts: CacheDefinitions.getCounts(),
         cache: {
@@ -188,11 +190,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             getObject: (id) => CacheDefinitions.getObject(id),
             getNpc: (id) => CacheDefinitions.getNpc(id),
         },
-        examines: loadExamines(),
+        examines: loadExamines(withoutGaps),
         includeNoted: args.includes("--include-noted"),
         includePlaceholders: args.includes("--include-placeholders"),
     });
 
+    if (withoutGaps) result.withoutGaps = true;
     if (args.includes("--json")) console.log(JSON.stringify(result, null, 2));
     else printSummary(result, examples);
     if (out) fs.writeFileSync(path.resolve(out), JSON.stringify(result, null, 2) + "\n");

@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/league-region-rules.test.cjs
-// Trailblazer Reloaded's region rules (Wiki): no Revenant Caves fee, no marks of grace over-level penalty, the Blast
-// Furnace Ore seller disabled. Real engine: every plugin, real Players.
+// The leagues' region rules (Wiki): no Revenant Caves fee in Trailblazer Reloaded, Raging Echoes and Demonic Pacts;
+// in Trailblazer Reloaded also no marks of grace over-level penalty and the Blast Furnace Ore seller disabled. Real
+// engine: every plugin, real Players.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -30,8 +31,9 @@ function character(t, type) {
 }
 const asked = (name, payload) => { PM.emitCustomEvent(name, payload); return payload; };
 
-test("only a Trailblazer Reloaded character has the fee waived and the marks uncut", (t) => {
-  for (const [type, fee, applies] of [[4, 0, false], [2, 100_000, true], [null, 100_000, true]]) {
+test("the caves are free from Trailblazer Reloaded on, and only its own characters have the marks uncut", (t) => {
+  const paid = [[null, 100_000, true], [1, 100_000, true], [2, 100_000, true], [3, 100_000, true]];
+  for (const [type, fee, applies] of [...paid, [4, 0, false], [5, 0, true], [6, 0, true]]) {
     const player = character(t, type);
     assert.equal(asked("revenant-caves:fee", { player, fee: 100_000 }).fee, fee, `${type}`);
     assert.equal(asked("agility:mark-overlevel", { player, applies: true }).applies, applies, `${type}`);

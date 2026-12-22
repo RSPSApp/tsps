@@ -21,6 +21,10 @@ module.exports = {
     require("./deadman/PjTimer.DeadmanMode")(api);
     require("./deadman/Closed.DeadmanMode")(api);
     require("./deadman/Logout.DeadmanMode")(api);
+    require("./deadman/Charms.DeadmanMode")(api);
+    require("./deadman/Gathering.DeadmanMode")(api);
+    require("./deadman/CharmLoot.DeadmanMode")(api);
+    require("./deadman/Chest.DeadmanMode")(api);
     require("./deadman/Rules.DeadmanMode")(api);
     require("./deadman/Consume.DeadmanMode")(api);
     require("./deadman/Perks.DeadmanMode")(api);

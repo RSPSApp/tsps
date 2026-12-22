@@ -196,6 +196,13 @@ function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
 }
 
+/** `agility-dispenser:rules`: no fee, and a death keeps the lap count (Raging Echoes' and Demonic Pacts' Wilderness). */
+function wildernessAgility(rules) {
+  if (!passive(rules.player, "wildernessAgilityFree")) return;
+  rules.fee = 0;
+  rules.deathKeepsStreak = true;
+}
+
 /** `agility:mark-overlevel`: marks of grace are not cut for out-levelling a course. */
 function markOverlevel(request) {
   if (passive(request.player, "noMarkOverlevelPenalty")) request.applies = false;
@@ -364,6 +371,7 @@ module.exports = function attach(api) {
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
   api.onCustomEvent("agility:mark-overlevel", markOverlevel);
   api.onCanShop(disabledShop);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);

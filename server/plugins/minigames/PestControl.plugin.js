@@ -545,7 +545,7 @@ class PestControlMatch {
     this.portals = new Map();
     this.structures = new Map();
     this.elapsedTicks = 0;
-    this.lastCycle = -1;
+    this.lastCycle = World.getProcessCycle(); // Match starts on the launch cycle; do not count remaining players processed later on the same tick.
     this.ended = false;
     this.shieldOrder = choosePortalOrder();
     this.shieldsDropped = 0;
@@ -1121,7 +1121,7 @@ class PestControlWaitingArea extends Area {
   process(mobile) {
     if (!mobile.isPlayer?.()) return;
     this.state.processOnce();
-    this.updateOverlay(mobile.getAsPlayer());
+    if (mobile.getArea?.() === this) this.updateOverlay(mobile.getAsPlayer());
   }
 
   updateOverlay(player) {

@@ -225,6 +225,84 @@ test("first shield drops at tick 27 with plain colour-before-direction chat and 
   }
 });
 
+test("multi-player lander launch drops the first shield at arrival + 27 ticks, shouts at +2, and drops the second at +50", () => {
+  const boat = plugin._test.BOATS.find((entry) => entry.key === "novice");
+  const waitingArea = areaManager.areas.find((entry) => entry.state?.boat === boat);
+  const state = waitingArea.state;
+  const origGetProcessCycle = World.getProcessCycle;
+  const origQueue = state.queue;
+  const origCountdown = state.countdown;
+  const origLastCycle = state.lastCycle;
+  const players = Array.from({ length: 5 }, () => makePlayer(99));
+  let cycle = 45;
+  let arrivalTick = null;
+  const dropTicks = [];
+  const shoutTicks = [];
+  let match = null;
+  let hookedKnight = false;
+  let staleLanderOverlayAfterLaunch = false;
+
+  World.getProcessCycle = () => cycle;
+  state.queue = [];
+  state.lastCycle = -1;
+  try {
+    for (const { player } of players) {
+      player.setLocation(boat.returnLocation.clone());
+      const event = { player, objectId: boat.gangplankId, handled: false };
+      objectHandler(event);
+      assert.equal(event.handled, true);
+    }
+    assert.equal(state.queue.length, 5, "all five players boarded the novice lander");
+    state.countdown = 2;
+
+    for (let tickCount = 0; tickCount < 90; tickCount++) {
+      cycle++;
+      for (const { sent } of players) sent.length = 0;
+      for (const { player } of players) {
+        player.getArea()?.process(player);
+      }
+      if (!match) {
+        const started = players[0].player.getAttribute("pest-control:match");
+        if (started) {
+          match = started;
+          const opened = players[0].sent.findIndex(([name, , id]) => name === "sendSubInterface" && id === 408);
+          assert.ok(opened !== -1, "408 opens on the launch tick");
+          arrivalTick = cycle;
+          // No stale lander 407 string updates should follow 408 on the launch tick.
+          const afterOpen = players[0].sent.slice(opened + 1);
+          if (afterOpen.some(([name, , child]) => name === "sendString" && (child >>> 16) === 407)) {
+            staleLanderOverlayAfterLaunch = true;
+          }
+          if (!hookedKnight) {
+            hookedKnight = true;
+            const origForceChat = match.knight.forceChat.bind(match.knight);
+            match.knight.forceChat = (text) => { shoutTicks.push([cycle, text]); return origForceChat(text); };
+          }
+        }
+      }
+      if (players[0].sent.some(([name, text]) => name === "sendMessage" && /portal shield has dropped!$/.test(text))) {
+        dropTicks.push(cycle);
+      }
+    }
+
+    assert.ok(match, "the five-player lander launched a match");
+    assert.equal(staleLanderOverlayAfterLaunch, false, "no stale 407 strings after 408 opens on launch tick");
+    assert.ok(dropTicks.length >= 2, `expected at least 2 shield drops, got ${dropTicks.length}`);
+    assert.equal(dropTicks[0] - arrivalTick, 27, "first shield drops exactly 27 ticks after arrival");
+    assert.equal(shoutTicks[0][0] - dropTicks[0], 2, "Void Knight shout fires 2 ticks after first shield drop");
+    assert.equal(dropTicks[1] - dropTicks[0], 50, "second shield drops 50 ticks after first shield drop");
+  } finally {
+    World.getProcessCycle = origGetProcessCycle;
+    if (match && !match.ended) match.finish(false, "test over");
+    for (const { player } of players) {
+      if (player.getArea() === waitingArea) waitingArea.leave(player, false);
+    }
+    state.queue = origQueue;
+    state.countdown = origCountdown;
+    state.lastCycle = origLastCycle;
+  }
+});
+
 test("rewarded win plays jingle 145 and chains the boat Squire (569) into the coloured points mesbox", () => {
   const boat = plugin._test.BOATS.find((entry) => entry.key === "intermediate");
   const { player, sent } = makePlayer(99);

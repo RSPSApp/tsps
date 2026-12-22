@@ -26,6 +26,7 @@
 //   - Inside, minimap_state (6719) is 2; it goes back to 0 as the closing conversation by Sir Tiffy
 //     ends (ticks 339, 468, 3593).
 const { loadTranscripts, startTranscript } = require("../QuestRuntime");
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 
 const PAGE = "Recruitment Drive";
 const ROOMS_PER_RUN = 5;
@@ -243,7 +244,7 @@ module.exports = function createCourse(api, hooks) {
   }
 
   function clearItems(player) {
-    api.emitCustomEvent("price-checker:close", { player });
+    api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: () => true });
     player.getInventory().resetItems().refreshItems();
     const equipment = player.getEquipment();
     if (equipment.getValidItems().length > 0) {
@@ -538,9 +539,7 @@ module.exports = function createCourse(api, hooks) {
     api.onObjectInteraction("Portal", { Use: handlePortal });
     api.onItemOnObject(handleKeyOnDoor);
     // The grounds are entered empty-handed and left so: nothing is collected there.
-    api.onCustomEvent("grand-exchange:can-open", (event) => {
-      if (run(event.player)) event.allow = false;
-    });
+    shutRemoteSupplies(api, (player) => Boolean(run(player)));
   }
 
   /** Using an item on an exit door is opening it (Miss Cheevers' key, tick 2265). */

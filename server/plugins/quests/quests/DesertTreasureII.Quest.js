@@ -9,6 +9,7 @@ module.exports = function registerDesertTreasureII(api) {
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
   const CameraShake = require("../../interface/CameraShake.plugin");
+  const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -7043,13 +7044,12 @@ module.exports = function registerDesertTreasureII(api) {
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
   }
   /**
-   * The Grand Exchange stays shut in Ghorrock Prison and the last cell until the chest there gives the
-   * player's things back. Outside (a death, a teleport) it opens as anywhere else.
+   * In Ghorrock Prison or the last cell until the chest there gives the player's things back: the Grand
+   * Exchange and the like stay shut. Outside (a death, a teleport) they open as anywhere else.
    */
-  function exchangeInCells(event) {
-    const { player } = event;
-    const inPrison = player.getAttribute(SUCELLUS_PRISON_GEAR) && player.getPrivateArea() instanceof SucellusArea;
-    if (inPrison || (player.getAttribute(FINAL_CELL_GEAR) && inFinalCell(player.getLocation()))) event.allow = false;
+  function heldInCells(player) {
+    if (player.getAttribute(SUCELLUS_PRISON_GEAR) && player.getPrivateArea() instanceof SucellusArea) return true;
+    return Boolean(player.getAttribute(FINAL_CELL_GEAR)) && inFinalCell(player.getLocation());
   }
   function allowScarFood(request) {
     if (request?.area !== "the-scar" || !request.player) return;
@@ -7492,7 +7492,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDialogueCondition(resolveSucellusCellCondition);
   api.onNpcDialogueCondition(resolveOtherQuestCondition);
   api.onCustomEvent("food:area", allowScarFood);
-  api.onCustomEvent("grand-exchange:can-open", exchangeInCells);
+  shutRemoteSupplies(api, heldInCells);
   api.onCustomEvent("dt2:sucellus-prison-return-stash", returnSucellusPrisonStash);
   api.onCustomEvent("dt2:sucellus-prison-complete", completeSucellusPrison);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
@@ -7628,7 +7628,7 @@ module.exports = function registerDesertTreasureII(api) {
   const lassarCity = require("../dt2/Lassar.DesertTreasureII")(api, {
     LASSAR, setLassar, inChapter, has, talk, nextTicks, showChapterTitle, statement, doubleItemStatement,
     markBossStarted: (p) => markBossStarted(p, "whisperer"), syncWhispererRemains, medallionOpen: whispererMedallionOpen,
-    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem,
+    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem, finished: (p) => stage(p) >= S.COMPLETE,
     CISTERN_DRAIN: LASSAR_CISTERN_DRAIN_LOC, KETLA_WORKBENCH: LASSAR_KETLA_WORKBENCH,
   });
   // Read by the finale's handlers above at run time, after registration.

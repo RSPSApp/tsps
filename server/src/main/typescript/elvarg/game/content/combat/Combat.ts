@@ -193,9 +193,13 @@ export class Combat {
         if (!location) return this.PVP_TIMER_MS;
         // Multi-combat has no PJ lock; leave its existing retarget hold alone.
         if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return this.PVP_TIMER_MS;
-        if (Wilderness.isGeographicPvp(location)) return this.WILDERNESS_PVP_TIMER_MS;
-        if (pvpWorld) return this.PVP_WORLD_TIMER_MS;
-        return this.PVP_TIMER_MS;
+        const window = Wilderness.isGeographicPvp(location) ? this.WILDERNESS_PVP_TIMER_MS
+            : pvpWorld ? this.PVP_WORLD_TIMER_MS : this.PVP_TIMER_MS;
+        // `pvp:pj-timer` { character, ms }: a game mode's own single-way window (Deadman). Loaded
+        // lazily: PluginManager imports Player, which imports Combat.
+        const query = { character, ms: window };
+        require("../../../plugins/PluginManager").PluginManager.emitCustomEvent("pvp:pj-timer", query);
+        return query.ms;
     }
 
     public preserveMovementForTicks(ticks = 1): void {
@@ -737,6 +741,17 @@ export class Combat {
     /** Who the last attack went at (PluginAttackTimingEvent.newTarget). */
     private lastAttackTarget: Mobile | null = null;
     private lastSwingCycle = -Infinity;
+    private lastPlayerSwingCycle = -Infinity;
+
+    /** Ticks since this character last swung at a player, or Infinity when it never has. */
+    public ticksSinceSwingAtPlayer(): number {
+        return World.getProcessCycle() - this.lastPlayerSwingCycle;
+    }
+
+    /** Ticks since this character last swung at someone, or Infinity when it never has. */
+    public ticksSinceSwing(): number {
+        return World.getProcessCycle() - this.lastSwingCycle;
+    }
 
     /** Queue a special against the last opponent actually struck at, within ordinary melee reach. */
     public tryHomeSpecial(ticks: number): boolean {
@@ -868,6 +883,11 @@ export class Combat {
         else (this.damageMap ??= new Map()).set(player, new HitDamageCache(amount));
     }
 
+    /** An attack of `attacker`'s landed on this character; a splash or a 0 counts. Kept for those whose damage counts. */
+    public noteAttackBy(attacker: Mobile): void {
+        if (attacker.isPlayer()) this.damageMap?.get(attacker as Player)?.noteAttack();
+    }
+
     /** A character's own fight state; null for stand-ins without one. */
     private static of(character: Mobile): Combat | null {
         const combat = character.getCombat?.();
@@ -954,6 +974,23 @@ export class Combat {
             player.isRegistered() && cached.getDamage() > 0 && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT
                 ? [player] : []
         );
+    }
+
+    /** Ticks since an attack of `player`'s last landed on this character (HitDamageCache); Infinity when none counts. */
+    public ticksSinceAttackBy(player: Player): number {
+        return this.damageMap?.get(player)?.ticksSinceAttack() ?? Infinity;
+    }
+
+    /** Of the players whose damage counts, the one whose attack landed last; a burn, recoil or thrall is no attack. */
+    public getLastAttacker(): Player | null {
+        let last: Player | null = null;
+        let order = 0;
+        for (const [player, cached] of this.damageMap ?? []) {
+            if (cached.getAttackOrder() <= order || !player.isRegistered() || !this.damageMapContains(player)) continue;
+            order = cached.getAttackOrder();
+            last = player;
+        }
+        return last;
     }
 
     public getRecentDamagerEntries(): Array<{ player: Player; damage: number }> {
@@ -1402,6 +1439,7 @@ export class Combat {
         }
         this.lastAttackTarget = target;
         this.lastSwingCycle = cycle;
+        if (target.isPlayer?.()) this.lastPlayerSwingCycle = cycle;
         if (target.isPlayer?.()) Combat.of(target)?.noteRecordedIn(this);
 
         // The swing's own animation is what may stall the character; specials override start() and

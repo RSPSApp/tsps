@@ -318,13 +318,11 @@ function tendJad(player, session) {
   for (const healer of session.healers) {
     const fighting = healer.getCombat().getTarget() != null;
     if (fighting) {
-      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat is also the one healing Jad,
-      // on its own attack turn.
+      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat heals in place of an attack on
+      // the player, its combat method's (Monsters' hurKotHeal), so only with them in its reach.
       if (healer.calculateDistance(player) >= HEALER_LOSES_PLAYER_AT
           && cycle - Number(healer.getAttribute(ATTR_HEALER_LAST_HIT) ?? 0) >= HEALER_LOSES_PLAYER_TICKS) {
         healer.getCombat().reset();
-      } else {
-        Monsters.hurKotTurn?.(healer, player);
       }
       continue;
     }
@@ -421,7 +419,6 @@ function processRun({ player }) {
     if (npc.isRegistered()) {
       if (npc.getHitpoints() <= 0) continue;
       keepAfterPlayer(player, npc);
-      if (Monsters.isMejKot?.(npc)) Monsters.mejKotTurn(npc, player);
       continue;
     }
     session.npcs.delete(npc);

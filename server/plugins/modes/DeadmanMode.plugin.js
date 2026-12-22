@@ -13,11 +13,32 @@ module.exports = {
   },
   register(api) {
     require("./deadman/WorldType.DeadmanMode")(api);
+    require("./deadman/Survival.DeadmanMode")(api);
     require("./deadman/Preparation.DeadmanMode")(api);
     require("./deadman/Safezones.DeadmanMode")(api);
+    require("./deadman/Loot.DeadmanMode")(api);
     require("./deadman/Attack.DeadmanMode")(api);
+    require("./deadman/PjTimer.DeadmanMode")(api);
     require("./deadman/Closed.DeadmanMode")(api);
     require("./deadman/Logout.DeadmanMode")(api);
+    require("./deadman/Features.DeadmanMode")(api);
+    require("./deadman/Charms.DeadmanMode")(api);
+    require("./deadman/Runecraft.DeadmanMode")(api);
+    require("./deadman/Planks.DeadmanMode")(api);
+    require("./deadman/Clues.DeadmanMode")(api);
+    require("./deadman/Shortcuts.DeadmanMode")(api);
+    require("./deadman/Marks.DeadmanMode")(api);
+    require("./deadman/Pickpocket.DeadmanMode")(api);
+    require("./deadman/Gathering.DeadmanMode")(api);
+    require("./deadman/CharmLoot.DeadmanMode")(api);
+    require("./deadman/Chest.DeadmanMode")(api);
+    require("./deadman/Rules.DeadmanMode")(api);
+    require("./deadman/Consume.DeadmanMode")(api);
+    require("./deadman/Perks.DeadmanMode")(api);
     require("./deadman/Fees.DeadmanMode")(api);
+    require("./deadman/Death.DeadmanMode")(api);
+    require("./deadman/Gates.DeadmanMode")(api);
+    require("./deadman/Drops.DeadmanMode")(api);
+    require("./deadman/Spells.DeadmanMode")(api);
   },
 };

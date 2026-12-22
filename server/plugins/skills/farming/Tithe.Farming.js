@@ -31,9 +31,11 @@ class TitheArea extends core.PrivateArea {
 const GAMES = new WeakMap();
 const OUTSIDE_DOOR = { x: 1804, y: 3501, z: 0 };
 function scoreFor(player) { return Patches.farmFor(player).tithe ??= { points: 0, score: 0 }; }
+/** The farm's floor, [minX, maxX, minY, maxY]: the field, its south alcove and the rooms at the two ends. The path round it is outside. */
+const FIELD = [[1807, 1835, 3486, 3516], [1819, 1822, 3485, 3485], [1805, 1806, 3498, 3504], [1836, 1840, 3493, 3507]];
 function inField(player) {
     const p = player.getLocation();
-    return p.getX() >= 1805 && p.getX() <= 1840 && p.getY() >= 3485 && p.getY() <= 3518 && p.getZ() === 0;
+    return p.getZ() === 0 && FIELD.some(([minX, maxX, minY, maxY]) => p.getX() >= minX && p.getX() <= maxX && p.getY() >= minY && p.getY() <= maxY);
 }
 function sync(player) {
     const score = scoreFor(player);

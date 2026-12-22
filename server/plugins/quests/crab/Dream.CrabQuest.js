@@ -1,14 +1,14 @@
 /**
  * Crab Quest's dream: the private copy of Dognose Island the bottle sends the player into.
  *
- * Live (RSProx capture 20261103T014803-ee79c12, revision 241) builds it with rebuild_region:
+ * Live (rsprox local 1003242, revision 243, and 20261103T014803-ee79c12, revision 241) builds it with rebuild_region:
  * 12x12 zones copied unturned from 3008,2592 (planes 0-3), the player kept on the same source
  * tile. The quest's scenery, NPCs and shells are added for the owner only (loc_add_change,
  * npc adds, obj_add_specific with ownership self). Everything here is in source coordinates;
  * `tile` and `toSource` translate to and from the instance.
  */
-module.exports = function createCrabDream(api, { onLeave } = {}) {
-  const { GameObject, Item, ItemOnGroundManager, Location, TemplatedInstanceArea } = api.core;
+module.exports = function createCrabDream(api, { onLeave, onTick } = {}) {
+  const { GameObject, Item, ItemOnGroundManager, Location, Task, TaskManager, TemplatedInstanceArea } = api.core;
 
   const SOURCE_X = 3008;
   const SOURCE_Y = 2592;
@@ -75,22 +75,33 @@ module.exports = function createCrabDream(api, { onLeave } = {}) {
 
   function enter(player, { x, y }) {
     if (dreams.has(player)) return dreams.get(player);
-    const dream = { player, area: null, locs: new Map(), npcs: new Map(), items: new Map() };
+    // `entry`: the tile the player drank on, where they wake up again; `clock` counts the dream's ticks.
+    const dream = { player, area: null, entry: { x, y }, clock: 0, locs: new Map(), npcs: new Map(), items: new Map() };
     dream.area = new CrabDreamArea(player);
     dreams.set(player, dream);
     dream.area.enter(player);
     player.moveTo(dream.area.sourceTile(x, y, 0));
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, dream); }
+      execute() {
+        if (dreams.get(player) !== dream) return this.stop();
+        dream.clock++;
+        onTick?.(player, dream);
+      }
+    })());
     return dream;
   }
 
-  /** Leaves the dream for the same source tile in the real world (or wherever `to` says). */
+  /**
+   * Leaves the dream for the real beach: the tile the player drank on (the recording drinks on 3054,2639,
+   * drinks again on 3056,2639 and wakes on 3054,2639), or wherever `to` says.
+   */
   function leave(player, to) {
     const dream = dreams.get(player);
     if (!dream) return;
-    const from = toSource(player, player.getLocation());
     if (player.getPrivateArea?.() === dream.area) dream.area.leave(player, false);
     close(player, false);
-    const target = to ?? from;
+    const target = to ?? dream.entry;
     player.moveTo(new Location(target.x, target.y, target.z ?? 0));
   }
 
@@ -121,15 +132,14 @@ module.exports = function createCrabDream(api, { onLeave } = {}) {
     return dreams.get(player)?.locs.get(`${x},${y},${z},${shape}`) ?? null;
   }
 
-  /** One owner-only NPC per key, replaced when its id or tile changes. */
+  /** One owner-only NPC per key, replaced when it is asked for with another id or tile (it may have wandered off its own). */
   function npc(player, key, { id, x, y, z = 0, face, wanderRadius = 0 }) {
     const dream = dreams.get(player);
     if (!dream) return null;
     const existing = dream.npcs.get(key);
     if (existing?.isRegistered?.()) {
-      const at = toSource(player, existing.getLocation());
-      const realId = existing.getRealId?.() ?? existing.getId?.();
-      if (realId === id && at.x === x && at.y === y) return existing;
+      const asked = existing.__crabDreamSpawn;
+      if (asked.id === id && asked.x === x && asked.y === y) return existing;
       api.removeNpc(existing);
     }
     const tileAt = dream.area.sourceTile(x, y, z);
@@ -141,6 +151,7 @@ module.exports = function createCrabDream(api, { onLeave } = {}) {
       return null;
     }
     spawned.__skipDefaultRespawn = true;
+    spawned.__crabDreamSpawn = { id, x, y, clock: dream.clock };
     dream.area.add(spawned);
     if (face) spawned.setPositionToFace(dream.area.sourceTile(face[0], face[1], z));
     dream.npcs.set(key, spawned);
@@ -166,7 +177,7 @@ module.exports = function createCrabDream(api, { onLeave } = {}) {
     if (!dream) return null;
     const key = `${itemId}`;
     const existing = dream.items.get(key);
-    if (existing && World().getItems().includes(existing)) return existing;
+    if (existing && !existing.isPendingRemoval() && World().getItems().includes(existing)) return existing;
     const item = ItemOnGroundManager.registerLocation(player, new Item(itemId, 1), dream.area.sourceTile(x, y, 0),
       dream.area, { goesGlobal: false });
     dream.items.set(key, item);

@@ -16,7 +16,10 @@
  *     Miscellania Flower Girl sold or gave nothing, Fritz handed over no bucket, and the hunting
  *     experts' free Hunter kit never arrived;
  *   - Selim's Keris, Leon's kebbit bolts, Malignius Mortifer's brown apron, the Apothecary's lost hat and
- *     Junior Jim's replacement captain's log were announced and never handed over.
+ *     Junior Jim's replacement captain's log were announced and never handed over;
+ *   - the Varrock tramp thanked the player for a coin he never got, Gardener Gunnhild's rake and iron sickle,
+ *     Stankers' poison chalice and the Strange Old Man's crumbling tome never arrived, and Bast offered the stew
+ *     he has only in a league.
  *
  * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
  * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
@@ -105,7 +108,7 @@ function coinTest(text) {
 
 /** Heals: page -> { stepId, flat, percent }. */
 const HEALS = new Map([
-  ["Monk", { stepId: "prJy2t", flat: 2, percent: 20 }],
+  ["Monk", { stepId: "prJy2t", flat: 2, percent: 20, closable: true }],
   ["Abbot Langley", { stepId: "SEVAB_", flat: 4, percent: 12 }],
 ]);
 
@@ -139,6 +142,8 @@ function owns(player, ...keys) {
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
 
+const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
+
 /**
  * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
@@ -146,6 +151,7 @@ const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) ===
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
  * `box` draws a message step as an item box with these items ([one] or [left, right]). `offer` is the page's own
  * gate on a menu entry the dump lists without a condition: its text -> whether this player gets it.
+ * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
 const SCRIPTED = new Map([
   // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
@@ -236,6 +242,29 @@ const SCRIPTED = new Map([
     conditions: { "sG-kBP": (p) => !owns(p, "CAPTAINS_LOG_2"), "87eQY_": (p) => owns(p, "CAPTAINS_LOG_2") },
     steps: { "59uVyL": { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] } },
   }],
+  // Varrock: the coin goes as he thanks for it (rsprox 232/03216 tick 2632).
+  ["Tramp", {
+    conditions: { "eC-QW0": coinsAtLeast(1), oNd1jQ: coinsBelow(1) },
+    steps: { YcvhmA: { pay: 1 } },
+  }],
+  // Miscellania: 15 coins each; the line without them is rsprox 227/910365 tick 2302, a sale 227/910438 tick 651.
+  ["Gardener Gunnhild", {
+    conditions: {},
+    steps: {
+      "PQ6-FG": { pay: 15, give: [["RAKE", 1]], poor: GUNNHILD_POOR },
+      r7VTts: { pay: 15, give: [["IRON_SICKLE", 1]], poor: GUNNHILD_POOR },
+    },
+  }],
+  // The coal trucks: free, as many as asked for (Wiki: Stankers, Poison chalice).
+  ["Stankers", { conditions: {}, steps: { "DaUoz-": { give: [["POISON_CHALICE", 1]] } } }],
+  // Barrows: one of his talks (Wiki: Crumbling tome, 1/4). The box is the one he gives the same book with in
+  // His Faithful Servants (rsprox 242/930019, 227/910449 tick 24234).
+  ["Strange Old Man", {
+    conditions: {},
+    steps: { gzPl7a: { give: [["CRUMBLING_TOME", 1]], box: ["CRUMBLING_TOME"], says: "The Strange Old Man gives you a book." } },
+  }],
+  // His stew is a Trailblazer Reloaded League option.
+  ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],
 ]);
 
 /** Glasses each player handed over in this conversation, paid on the next "2 coins" step. */
@@ -270,6 +299,10 @@ function answerCondition(event) {
   const { player } = event;
   const page = pageOf(event);
   if (!player || !page) return null;
+  // Where healing is closed, the monk's own "On a PvP or Deadman world" branch ("Sorry, no.").
+  if (page === "Monk" && /non-deadman world|or deadman world/i.test(event.text ?? "") && !healingAllowed(player)) {
+    return !/non-deadman/i.test(event.text);
+  }
   if (page === MUSEUM) {
     // Kudos skill rewards are not built here, so the clerk never has one to give.
     if (event.stepId === MUSEUM_HAS_REWARDS) return false;
@@ -360,7 +393,16 @@ function onPubStep(event, pub) {
   if (bought) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, bought);
 }
 
-function heal(player, { flat, percent }) {
+/** "npc-healing:allowed" { player, allowed }: content that stops NPC healing (Deadman). Inert with no listener. */
+function healingAllowed(player) {
+  const request = { player, allowed: true };
+  pluginApi.emitCustomEvent?.("npc-healing:allowed", request);
+  return request.allowed;
+}
+
+/** `closable`: monks don't heal where healing is closed; Abbot Langley still does (Wiki: Abbot Langley). */
+function heal(player, { flat, percent, closable }) {
+  if (closable && !healingAllowed(player)) return;
   const skills = player.getSkillManager();
   const { Skill } = core();
   const max = skills.getMaxLevel(Skill.HITPOINTS);
@@ -401,13 +443,20 @@ function onAction(event) {
 
   // Message steps are emitted twice (as an action, then as kind "message"); act once.
   if (step.type === "message" && event.kind !== "message") return;
+  if (step.saysBox) { event.box = { items: step.saysBox.map((key) => ids()[key]) }; return; }
   const scripted = SCRIPTED.get(page)?.steps[step.id];
   if (scripted) {
+    if (scripted.poor && coins(player) < scripted.pay) {
+      event.handled = true;
+      event.steps = [{ player: scripted.poor }, { type: "end" }];
+      return;
+    }
     const done = runScripted(player, scripted);
     if (step.type === "action") event.handled = true;
     // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
     // message step also skips its "gives you" line (handled), as the refusal message was sent.
     if (!done && !scripted.continueIfRefused) event.handled = event.end = true;
+    else if (done && scripted.says) event.steps = [{ type: "message", id: step.id, text: scripted.says, saysBox: scripted.box }];
     else if (done && scripted.box && step.type === "message") event.box = { items: scripted.box.map((key) => ids()[key]) };
     return;
   }

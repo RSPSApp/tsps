@@ -12,9 +12,23 @@ const PUZZLE_HOLDING_SUFFIXES = ["while-holding-the-puzzle-box", "when-holding-t
 const UNTIERED_PUZZLE_HOLDING = ["treasure-trails-while-holding-the-puzzle-box", "treasure-trails-when-talked-to-again",
   "treasure-trails-talking-again-while-holding-the-light-or-puzzle-box", "treasure-trails-talking-again"];
 const AGAIN_SUFFIXES = ["when-talked-to-again", "when-spoken-to-again", "talking-again", "spoken-to-again", "talked-to-again",
-  "talked-to-when-talked-to-again", "speaking-to-him-again-with-the-challenge-scroll-in-the-inventory", "answering-the-clue", "solving-the-challenge"];
+  "talked-to-when-talked-to-again", "speaking-to-him-again-with-the-challenge-scroll-in-the-inventory", "answering-the-clue", "solving-the-challenge",
+  "answering-the-challenge-scroll", "when-holding-the-scroll", "while-holding-the-challenge-scroll", "talking-to-him-again",
+  "talking-again-while-holdiing-the-challenge-scroll"];
+const UNTIERED_AGAIN = ["when-talked-to-again", "when-talked-to-when-talked-to-again", "when-spoken-to-again", "talking-to-him-again",
+  "talking-to-her-with-the-challenge-scroll"].map(suffix => `treasure-trails-${suffix}`);
+// The first talk. Some transcripts name no tier.
+const FIRST_SUFFIXES = ["", "-receiving-a-challenge-scroll", "-getting-the-challenge"];
+const UNTIERED_FIRST = ["treasure-trails", "treasure-trails-when-talked-to", "standard-dialogue-treasure-trails", "clue-scroll"];
+// Elite: the talk with the answered challenge scroll.
+const ANSWERED = ["elite-after-solving-the-challenge-scroll", "elite-after-answering-correctly", "elite-when-given-the-correct-answer",
+  "elite-when-talked-to-with-a-completed-challenge-scroll", "after-solving-the-challenge-scroll", "after-answering-correctly"]
+  .map(suffix => `treasure-trails-${suffix}`);
 // The Wiki's words where every recording has others (rsprox 227/00559 tick 2262).
 const LIVE_WORDS = new Map([["The examiner gives you another clue scroll!", "The examiner has given you another clue scroll!"]]);
+// Live captures (rsprox.net) of puzzle boxes, light boxes and elite challenge scrolls.
+const SOLVED = "Well done, hand this back!";
+const ALREADY_SOLVED = "You've already solved this challenge! Go hand it back.";
 let api;
 let core;
 
@@ -42,7 +56,17 @@ function firstTranscript(player, npc, npcId, variants) {
 }
 
 function againTranscript(player, npc, npcId, tier) {
-  return firstTranscript(player, npc, npcId, AGAIN_SUFFIXES.map(suffix => `treasure-trails-${tier}-${suffix}`));
+  return firstTranscript(player, npc, npcId, [...AGAIN_SUFFIXES.map(suffix => `treasure-trails-${tier}-${suffix}`), ...UNTIERED_AGAIN]);
+}
+
+/** What the NPC says to a player who comes with the clue. */
+function firstTalkTranscript(player, npc, npcId, tier) {
+  return firstTranscript(player, npc, npcId, [...FIRST_SUFFIXES.map(suffix => `treasure-trails-${tier}${suffix}`), ...UNTIERED_FIRST]);
+}
+
+/** What an elite NPC says to a player whose challenge scroll is answered. */
+function answeredTranscript(player, npc, npcId) {
+  return firstTranscript(player, npc, npcId, ANSWERED);
 }
 
 /** Spoken lines up to the first action, message, condition or end; a random step picks one option. */
@@ -75,6 +99,14 @@ function speech(steps, random = Math.random) {
     else if (step.type !== "action" && step.type !== "message") break;
   }
   return spoken;
+}
+
+/** The words of a hand-over written as "When given another clue scroll:" / "a reward casket:" branches. */
+function rewardSpeech(steps, casket) {
+  const wanted = casket ? /casket/i : /clue scroll/i;
+  const said = speech(branch(steps, text => wanted.test(text)));
+  // Most casket branches only point back to the clue branch's words.
+  return said.length || !casket ? said : rewardSpeech(steps, false);
 }
 
 /**
@@ -178,4 +210,4 @@ function itemBox(player, itemId, text) {
     .add(new core.ItemStatementDialogue(0, itemId, text)).add(new core.EndDialogue(1)));
 }
 
-module.exports = { attach, transcript, againTranscript, puzzleTranscript, lines, speech, branch, wrongBranch, correctBranch, message, play, playHandOver, itemBox, mesbox };
+module.exports = { SOLVED, ALREADY_SOLVED, attach, transcript, againTranscript, firstTalkTranscript, answeredTranscript, rewardSpeech, puzzleTranscript, lines, speech, branch, wrongBranch, correctBranch, message, play, playHandOver, itemBox, mesbox };

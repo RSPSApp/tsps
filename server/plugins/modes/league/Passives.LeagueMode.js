@@ -228,8 +228,9 @@ function faster(ticks, recorded) {
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
 
+/** "npc:respawn-ticks" { npc, ticks, leagueTicks? }: `leagueTicks`, the ticks recorded on a league world for this NPC. */
 function respawnNpc(request) {
-  request.ticks = faster(request.ticks);
+  request.ticks = faster(request.ticks, request.leagueTicks);
 }
 
 function respawnRock(request) {

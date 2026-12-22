@@ -669,6 +669,7 @@
     "8513": {"name": "Tormented Soul", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
     "8610": {"name": "Wyrm", "anims": {"attack": 8270, "block": -1, "death": 8272}, "sounds": {"hit": 4084}, "deathTicks": 4},
     "8611": {"name": "Wyrm", "anims": {"attack": 8270, "block": -1, "death": 8272}, "sounds": {"hit": 4084}, "deathTicks": 4},
+    "8621": {"name": "Alchemical Hydra", "deathTicks": 9},
     "8633": {"anims": {"attack": 8308, "block": -1, "death": 8310}, "deathTicks": 4, "blockWalk": "none"},
     "8636": {"projectile": 1574},
     "8637": {"projectile": 165},

@@ -1,5 +1,5 @@
 // A bank deposit box through the SDK: openDepositBox, then depositItem / depositAll into it
-// (plugins/player-sdk/PlayerActions.PlayerSdk.js, plugins/objects/BankDepositBooth.plugin.js).
+// (plugins/player-sdk/runtime/PlayerActions.PlayerSdk.js, plugins/objects/BankDepositBooth.plugin.js).
 // Run after `yarn build`: node --test tests/player-sdk-deposit-box.test.cjs
 
 const assert = require("node:assert/strict");

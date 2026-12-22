@@ -19,7 +19,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Chambers of Xeric | counts per mode, deathless raids, Solo, Trio and 5-scale speed tasks, Dust Seeker, Putting It Olm on the Line, and every room task: the Ice Demon, Crabs, Tightrope, Tekton, Muttadile, Vanguards, Vasa, Vespula, Guardian and Shaman tasks, Perfect Olm, A Not So Special Lizard |
 | Tombs of Amascut | all 51 tasks wired, failure lines as captured where a capture has them (`CombatAchievements.TombsOfAmascut.js`). Seen failing in play: Perfect Crondis, Zebak, Het, Scabaras, Ba-Ba and Akkha, Chompington, All Praise Zebak. No completion was checked in play; the unit tests cover the modes, the composites and the speed tasks |
 | Theatre of Blood | all 50, Entry and Hard included: counts per mode (`EM:`/`HM:` monsters), the speed tasks, Back in My Day, Morytania Only, Perfect Theatre and Pack Like a Yak from the raid's end; each room's own from that room. Rooms call `raid.failTask` / `raid.completeTask`; failures say "You have failed Task: reason", as captured. See [theatre-of-blood.md](theatre-of-blood.md) |
-| Doom of Mokhaiotl | depth (3, 8, 16), Doom Crawler, Doom Chaser, Doom Racer; count = delves completed |
+| Doom of Mokhaiotl | all 15: depth (3, 8, 16), Doom Crawler, Doom Chaser, Doom Racer, Exposed Doom, Mokhaiotl Drift, Mopping up, and what a run through delves 1–8 kept to: Grub Patrol, Perfect Doom, The Praying Mantis, Duel of Mokhaiotl, Darkness Is Your Ally?, Mine's Better; count = delves completed. Rules and readings: [doom-of-mokhaiotl.md](doom-of-mokhaiotl.md#combat-achievements) |
 | Fortis Colosseum | count, speed (total of every wave), One-off, Reinforcements |
 | Barrows | chest count, Pray for Success, Faithless Crypt Run, Can't Touch Me |
 | Obor, Bryophyta | chest counts, Fighting as Intended (I and II) on a free-to-play world, Back to the Wall, Sleeping Giant, Quick Cutter (as the third growthling falls) |
@@ -35,6 +35,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |
 | Skotizo | counts, Demonic Weakening, Demonbane Weaponry, Up for the Challenge, Demon Evasion, Precise Positioning |
+| Grotesque Guardians | the three speed tasks (from the statues coming down to Dusk finished; an Echo kill's time counts too), Don't Look at the Eclipse, Prison Break, Granite Footwork, Heal No More, Static Awareness, Done before Dusk, Perfect Grotesque Guardians (I and II), From Dusk... and ... 'til Dawn (10 and 20 kills in one visit to the roof) |
 
 That's 397 of the 655 tasks: Easy 27/41, Medium 40/64, Hard 42/89, Elite 107/166, Master 102/173, Grandmaster 79/122 (the Chambers of Xeric's 40 and the Theatre of Blood's 50 on the 305 before them). Most of the rest belong to content this server doesn't have yet (the Nightmare, the Desert Treasure II bosses) or need a boss's own mechanics reported (ToA's rooms, Doom's grubs, the GWD instances).
 

@@ -165,11 +165,12 @@
     "_calibrated": "how often he tramples someone who stays under him",
     "every": 4
   },
+  "_prison": "rsprox 2215, 2216 and 2217: ticks from one prison to the next. The second came 67, 81 and 80 ticks after the first (no kill inside 74 saw one: 1143, 1144, 1754, 1863), later ones 173 to 299 after the last. A gap is rolled here, and his first attack from then on is the prison.",
   "prison": {
     "max": 65,
     "escapeTicks": 5,
-    "_calibrated": "how often it comes back",
-    "every": 8
+    "second": [67, 81],
+    "later": [173, 299]
   },
   "kill": {
     "monster": "Grotesque Guardians",

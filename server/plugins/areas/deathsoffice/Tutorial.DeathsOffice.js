@@ -61,6 +61,8 @@ function option(player, bit, text) {
 
 /** Whether a plugin answers that this player skips the tutorial (`deaths-office:skip-tutorial` { player, skip }). */
 function skipsTutorial(player) {
+  // An account the plan set up as onboarded (`onboarded` in an account setup) has met Death already.
+  if (player.getAttribute?.("account:onboarded") === true) return true;
   const request = { player, skip: false };
   Common.api().emitCustomEvent("deaths-office:skip-tutorial", request);
   return request.skip === true;

@@ -111,6 +111,20 @@ osrs-docs lists these as excluded; recorded, they act as ordinary NPCs and are l
 osrs-docs has only players lower a player's hold on a tile; recorded, an NPC stepping off the
 tile lowers it too ("Players" above).
 
+## Personal NPCs
+
+A personal NPC (`ownerOnly`: a quest's own stray dog, guard, scene actor or monster) is out of the
+world for every player but its owner, so collision goes by who sees whom (`World.seenTogether`):
+
+- It neither stops nor is stopped by another player's personal NPCs.
+- Players who cannot see it do not stop it, and its steps off their tile do not lower their hold;
+  its steps off another player's personal NPC do not lower that NPC's flag.
+- Shared NPCs and its owner's other personal NPCs stop it, and it stops shared NPCs: its owner
+  sees both.
+
+Recordings do not mark which NPCs are personal, and other players' personal NPCs are never sent,
+so these rules follow from what each player can see, not from a recording.
+
 ## The full flag
 
 `blockWalk: "all"`, or `NPC.BLOCKS_PLAYERS_FLAG` (with `NPC.BLOCKS_PROJECTILES_FLAG` for shots)
@@ -138,6 +152,11 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
   its own rule, and every pest but the brawler passes players (the item above). So in a match a
   brawler stops players and shots only. Sending
   ordinary pests round brawlers needs routes that go round what stands in the way.
+- A personal NPC passes its own owner (a quest dog leading the way), unless it is fighting them: a
+  chase still ends beside its target. In 60 recordings of escorts (Mudfoot following, Lucien's spy) 38
+  steps ended beside or on the player and none on the player's tile; the quest dog stepped onto its
+  player's tile twice in four recordings, on the tick the player moved. Live, a player standing on
+  the dog's next step held it there for good (A Ruff Situation, 2026-12-22).
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
 - Players stop Scurrius: no recording has a player standing in his way. He stepped onto a standing
   player 4 times in recording 1845 (of 181 steps ending beside one), below an ordinary rat's 30 of 724.

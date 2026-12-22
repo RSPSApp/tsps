@@ -241,10 +241,11 @@ function handleRingAction(event, action) {
  * 50,000 coins. Lost to a player, they are the killer's (an Ironman killer's go on the floor for the victim,
  * PlayerDeathTask.lootOwner). Any other death puts them with what the death loses (`extraDrops`): the grave, or the
  * floor where there is none. They used to go straight on the floor on every PvM death.
+ * A death that keeps everything (an owner's or a developer's) keeps the imbue too.
  */
 function removeImbueOnDeath(event, itemOnGroundManager) {
   const unimbuedId = UNIMBUED_RING_IDS.get(event.item?.getId?.());
-  if (!unimbuedId) {
+  if (!unimbuedId || event.shouldDropItems === false) {
     return;
   }
   event.item.setId(unimbuedId);

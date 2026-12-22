@@ -15,6 +15,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 
 const GAP = [1313, 9555];
+const SUN_KISSED_BONES = 29378;
 let core, Run, Rewards, Loot;
 let nextIndex = 1900;
 
@@ -76,11 +77,16 @@ function makePlayer(t) {
   return { player, messages };
 }
 
-/** Every delve's roll also gives a logged item (Mokhaiotl cloth), as collection-log-popup-tick does. */
-function rollCloth(t) {
+/** Random numbers for the real loot roll: the table entry, then its quantity (the last one repeats, and wins nothing else). */
+const GOLD_ORE = [0.5]; // noted, one slot
+const FULL_OF_BONES = [0.82, 0.999]; // Sun-kissed bones, one slot each: the most a first delve gives, 38
+
+/** Every delve's roll goes as `luck` says, and also gives a logged item (Mokhaiotl cloth), as collection-log-popup-tick does. */
+function rollCloth(t, luck) {
   const roll = Loot.roll;
-  t.mock.method(Loot, "roll", (...args) => {
-    const rolled = roll(...args);
+  t.mock.method(Loot, "roll", (level, _random, boost) => {
+    let next = 0;
+    const rolled = roll(level, () => luck[Math.min(next++, luck.length - 1)], boost);
     rolled.items.push({ id: Loot.ITEM.MOKHAIOTL_CLOTH, amount: 1 });
     return rolled;
   });
@@ -99,8 +105,8 @@ function beat(player, run) {
 }
 
 /** Into a run, the first Doom beaten, and its burrow hole open with the delve's loot. */
-function atTheHole(t) {
-  rollCloth(t);
+function atTheHole(t, luck = GOLD_ORE) {
+  rollCloth(t, luck);
   const made = makePlayer(t);
   const { player } = made;
   Run.start(player);
@@ -176,4 +182,25 @@ test("leaving without claiming leaves the loot in the lobby chest, logged once",
   assert.deepEqual(Rewards.unclaimed(player), []);
   for (const { id, amount } of loot) assert.equal(player.getInventory().getAmount(id), amount);
   assert.equal(obtained(player, Loot.ITEM.MOKHAIOTL_CLOTH), 1, "not logged again by Take-all");
+});
+
+test("Take-all at the lobby chest leaves what doesn't fit there, until there is room", (t) => {
+  const { player, messages, run, loot } = atTheHole(t, FULL_OF_BONES);
+  const [bones] = loot;
+  assert.deepEqual(ids(loot), [`${SUN_KISSED_BONES}x38`, `${Loot.ITEM.MOKHAIOTL_CLOTH}x1`].sort());
+  run.end("exit");
+  player.setLocation(new core.Location(1307, 9549, 0));
+  assert.equal(Rewards.lookInChest({ player }), true);
+  const inventory = player.getInventory();
+  Rewards.clickTakeAll({ player });
+  assert.equal(inventory.getAmount(bones.id), 28, "a full inventory");
+  assert.deepEqual(ids(Rewards.unclaimed(player)), [`${bones.id}x10`, `${Loot.ITEM.MOKHAIOTL_CLOTH}x1`].sort());
+  assert.ok(messages.includes("You don't have enough inventory space."), JSON.stringify(messages));
+  Rewards.clickTakeAll({ player });
+  assert.deepEqual(ids(Rewards.unclaimed(player)), [`${bones.id}x10`, `${Loot.ITEM.MOKHAIOTL_CLOTH}x1`].sort(), "still full: nothing moves");
+  inventory.resetItems();
+  Rewards.clickTakeAll({ player });
+  assert.deepEqual([inventory.getAmount(bones.id), inventory.getAmount(Loot.ITEM.MOKHAIOTL_CLOTH)], [10, 1], "the rest");
+  assert.deepEqual(Rewards.unclaimed(player), []);
+  assert.equal(obtained(player, Loot.ITEM.MOKHAIOTL_CLOTH), 1, "logged once");
 });

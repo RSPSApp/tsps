@@ -718,12 +718,6 @@ function avaRecovery(player) {
 
 // ------------------------------------------------------------------ death
 
-function wildernessLevel(player) {
-  const location = player.getLocation?.();
-  if (!location) return 0;
-  return Number(core().Wilderness.levelAt(location.getX(), location.getY())) || 0;
-}
-
 function dropCoins(event, amount) {
   if (!event.location || !PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
   PlayerDeathTask.dropLoot(event, new (core().Item)(COINS, amount));
@@ -749,7 +743,7 @@ function maxCapeDeathAmmo(event) {
   const I = itemIdentifiers();
   if (item?.getId?.() !== I.DIZANAS_MAX_CAPE && item?.getId?.() !== I.DIZANAS_MAX_CAPE_L_) return;
   const locked = item.getId() === I.DIZANAS_MAX_CAPE_L_;
-  const level = wildernessLevel(player);
+  const level = PlayerDeathTask.deathWildernessLevel(player, killedByPlayer(event));
   const ammo = stored(player);
   if (level <= 0 || !ammo || event.shouldDropItems === false) return;
   if (locked && !killedByPlayer(event)) return; // a death to no player leaves a locked cape as it is
@@ -795,7 +789,7 @@ function deathItemDrop(event) {
     maxCapeDeathAmmo(event);
     return;
   }
-  const level = wildernessLevel(player);
+  const level = PlayerDeathTask.deathWildernessLevel(player, byPlayer);
   if (level <= 0) return;
   const ammo = stored(player);
   const pays = byPlayer && item.isPresetItem?.() !== true && item.isUntradeable?.() !== true;

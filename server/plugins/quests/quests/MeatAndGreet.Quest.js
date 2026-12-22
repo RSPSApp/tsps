@@ -905,7 +905,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
    * Ours: no recording tries it.
    */
   function watchAdvert(player, scene) {
-    if (stage(player) !== STAGE_ADVERT) return;
+    if (stage(player) !== STAGE_ADVERT || player.getHitpoints() <= 0) return;
     if (scene.line && !player.getDialogueManager().isActive()) playAdvert(player, scene.line);
     later(scene, 1, () => watchAdvert(player, scene));
   }

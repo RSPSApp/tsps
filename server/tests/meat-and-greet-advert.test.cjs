@@ -99,3 +99,15 @@ test("a line lost to Escape, the run orb or a prayer opens again, and the advert
     assert.equal(s.p.getMovementQueue().getMobility().canMove(), true, `${name}: free to fight`);
   }
 });
+
+test("a death during the advert ends it: the lobby, no line left up, and the side tabs back", async (t) => {
+  const s = advert(t); await arrive(s); await s.ticks(8);
+  assert.equal(s.active(), true);
+  const tabs = t.mock.method(s.p.getPacketSender(), "sendTabInterface");
+  s.p.setHitpoints(0);
+  await s.until(() => s.y() > 9000); await s.ticks(3);
+  assert.equal(s.active(), false, "the line does not follow them out, where it would lead into the fight");
+  assert.ok(tabs.mock.callCount() >= 9, "the side tabs are back");
+  assert.equal(quest.getStage(s.p), 18);
+  assert.equal(s.p.getMovementQueue().getMobility().canMove(), true);
+});

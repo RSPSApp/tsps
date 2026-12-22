@@ -47246,6 +47246,7 @@
             "server/plugins/bosses/abyssalsire/Overseer.AbyssalSire.js",
             "server/plugins/bosses/abyssalsire/Tentacles.AbyssalSire.js",
             "server/plugins/bosses/data/abyssal-sire.json",
+            "server/tests/abyssal-sire-follow.test.cjs",
             "server/tests/abyssal-sire.test.cjs",
             "docs/abyssal-sire.md"
           ],
@@ -47255,7 +47256,8 @@
             "Main 3b61a15a8 (6 November 2026): #2570 Stop rewards being lost to a full inventory or a level-up. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4344 Poison sources: pass severity (hit x 5) to poisonEntity. #4226 Settings: dialogues, messages and switches follow their All Settings rows.",
             "2026-11-24, main 74609edfe: The Abyssal Sire stun now shows on the buff bar (https://github.com/RSPSApp/tsps/pull/4486). Verified by server/tests/abyssal-sire.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-08: checked against a live rev 243 recording of three kills (see docs/abyssal-sire.md). The Sire leaves its alcove and walks to the middle by teleports without the jump flag, so the client walks it instead of running it. Its transitions and explosion follow the recorded ticks. A lung destroyed by a demonbane hit now shows its hitsplat as a max hit, and its vent dies on the recorded ticks. Tentacles strike only a player inside their footprint. In phase 2 melee reach it sometimes pools the player. Verified by server/tests/abyssal-sire.test.cjs. Existing task statuses are unchanged."
+            "2026-12-08: checked against a live rev 243 recording of three kills (see docs/abyssal-sire.md). The Sire leaves its alcove and walks to the middle by teleports without the jump flag, so the client walks it instead of running it. Its transitions and explosion follow the recorded ticks. A lung destroyed by a demonbane hit now shows its hitsplat as a max hit, and its vent dies on the recorded ticks. Tentacles strike only a player inside their footprint. In phase 2 melee reach it sometimes pools the player. Verified by server/tests/abyssal-sire.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22: in phase 2 the Sire now follows the player, as recorded (rev 227-228 Leagues V, see docs/abyssal-sire.md, Following the player): a tile a tick until within 3 tiles, off a player under it, letting go of one 24 tiles from its alcove. Verified by server/tests/abyssal-sire-follow.test.cjs and in game. Remaining: no normal-world recording of it after Poll 84, and an ordinary attack still lands on the pull's double hook tick (live: 4 ticks later). Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -47352,7 +47354,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world rev 243 post-Poll-84 Abyssal Sire kill (phase 2 tile shuffling, halberd on respiratory systems, Unsired drop & Font of Consumption). Public captures 572/1762/2188 are pre-Poll-84 Leagues V."
+                "Record a qualifying normal-world rev 243 post-Poll-84 Abyssal Sire kill (phase 2 following with the player 4 or more tiles away, halberd on respiratory systems, Unsired drop & Font of Consumption). Public captures 572/1762/2188 are pre-Poll-84 Leagues V."
               ]
             },
             "aspects": [

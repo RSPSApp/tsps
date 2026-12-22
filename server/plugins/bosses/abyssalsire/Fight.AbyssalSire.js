@@ -9,7 +9,8 @@
  * - The last lung gone, it walks out (its puppet form, sire_mobilising) and fights in melee within
  *   2 tiles of its body, now and then pooling the player there, or throws spawns and pools at a
  *   player further off; attacked from there,
- *   it pulls the player in and hits them with its double hook. It starts phase 2 with at least 40%
+ *   it pulls the player in and hits them with its double hook. It walks after the player to stay
+ *   within 3 tiles, and steps off one under it (follow). It starts phase 2 with at least 40%
  *   of its hitpoints (Wiki, June 2025); hits on it while it walks are halved (Wiki, Poll 84).
  * - Below half, it walks to the middle (at least 20% when it gets there), panics with four spawns
  *   and its tentacles awake, and pools the player instead of fighting. Below 35% it pulls the
@@ -39,6 +40,8 @@ const WALKING = new Set([PHASE.TO_PHASE_2, PHASE.TO_PHASE_3]);
 const REMINDER_TICKS = 10;
 /** Captured: back from a stun, its next pool or spawn comes about 4 ticks later. */
 const UNSTUN_ATTACK_TICKS = 4;
+/** A tile's walls in RegionManager's clip flags, by the side they stand on. */
+const WALL = Object.freeze({ NORTH: 0x2, EAST: 0x8, SOUTH: 0x20, WEST: 0x80 });
 const EXPLOSION_HIT = "abyssal-sire:explosion";
 
 let SireMethod = null;
@@ -91,6 +94,10 @@ class Fight {
     this.attackAt = 0;
     this.pullNext = false;
     this.pulling = false;
+    /** Fight tick until which a pull holds it where it stands. */
+    this.heldUntil = 0;
+    /** Phase 2: the player is out of its range, and it stands facing nobody until they are back. */
+    this.lostPlayer = false;
     this.lastHitAt = 0;
     this.remindedAt = -REMINDER_TICKS;
     this.poolsAfterExplosion = 0;
@@ -306,7 +313,8 @@ class Fight {
   // ------------------------------------------------------------------ the Sire's attacks
 
   attack() {
-    if (this.tick < this.attackAt || !this.playerHere()) return;
+    // In phase 2 it also walks, between its attacks.
+    if ((this.tick < this.attackAt && this.phase !== PHASE.PHASE_2) || !this.playerHere()) return;
     switch (this.phase) {
       case PHASE.AWAKE:
         if (this.stunned()) return;
@@ -315,6 +323,8 @@ class Fight {
         else this.poolAttack(Common.data.anims.miasmaAwake);
         return;
       case PHASE.PHASE_2:
+        if (!this.follow()) return;
+        if (this.tick < this.attackAt) return;
         this.attackAt = this.tick + Common.data.phase2.attackTicks;
         this.phase2Attack();
         return;
@@ -326,6 +336,83 @@ class Fight {
         return;
       default:
     }
+  }
+
+  /**
+   * Phase 2, each tick, from where the player stood as it began (captured, docs/abyssal-sire.md):
+   * - further than 3 tiles from its body it walks a tile towards them, like any NPC in combat;
+   * - over them it steps off like one too (Combat.stepOffDirection), without attacking;
+   * - a player too far from its alcove is let go: it stands, facing nobody, until they are back.
+   * Returns whether it is in range to attack this tick, its step taken.
+   */
+  follow() {
+    const { attackRange, chaseRange } = Common.data.phase2;
+    const { sire, player } = this;
+    if (this.tick < this.heldUntil) return false;
+    const playerAt = player.getLocation();
+    const lost = Common.distanceToFootprint(playerAt, sire, this.lair.sireTile) > chaseRange;
+    if (lost !== this.lostPlayer) {
+      this.lostPlayer = lost;
+      sire.setMobileInteraction(lost ? null : player);
+    }
+    const movement = sire.getMovementQueue();
+    movement.reset();
+    if (lost) return false;
+    const distance = Common.distanceToFootprint(playerAt, sire);
+    if (distance > 0 && distance <= attackRange) return true;
+    if (!movement.getMobility().canMove()) return false;
+    const step = distance === 0 ? this.stepOffPlayer() : this.stepTowardsPlayer();
+    if (!step) return false;
+    movement.setPursuitCheckpoint(step);
+    return distance > 0 && Common.distanceToFootprint(playerAt, sire, step) <= attackRange;
+  }
+
+  stepOffPlayer() {
+    const direction = this.sire.getCombat().stepOffDirection(this.player);
+    return direction && this.canStep(...direction) ? this.sire.getLocation().transform(...direction) : null;
+  }
+
+  /** The tile its next step towards the player takes: diagonal, else east or west, else north or south. */
+  stepTowardsPlayer() {
+    const here = this.sire.getLocation();
+    const goal = this.core.PathFinder.naiveEntityDestination(this.sire, this.player);
+    const dx = Math.sign(goal.getX() - here.getX());
+    const dy = Math.sign(goal.getY() - here.getY());
+    const step = [[dx, dy], [dx, 0], [0, dy]].find(([x, y]) => (x !== 0 || y !== 0) && this.canStep(x, y));
+    return step ? here.transform(...step) : null;
+  }
+
+  /**
+   * Whether a step is open to it. Only walls stop it: live it walks over the alcove's blocked floor
+   * and its tentacles, where an ordinary NPC can't, but a step into the row or column a wall runs
+   * through is refused (captured, docs/abyssal-sire.md).
+   */
+  canStep(dx, dy) {
+    const { RegionManager } = this.core;
+    const size = this.sire.getSize();
+    const here = this.sire.getLocation();
+    const x = here.getX() + dx;
+    const y = here.getY() + dy;
+    const wall = (tileX, tileY, side) => (RegionManager.getClipping(tileX, tileY, here.getZ(), null) & side) !== 0;
+    for (let i = 0; i < size; i++) {
+      const last = i === size - 1;
+      if (dy !== 0) {
+        const row = dy > 0 ? y + size - 1 : y;
+        if (wall(x + i, row, dy > 0 ? WALL.SOUTH : WALL.NORTH) || (!last && wall(x + i, row, WALL.EAST))) return false;
+      }
+      if (dx !== 0) {
+        const column = dx > 0 ? x + size - 1 : x;
+        if (wall(column, y + i, dx > 0 ? WALL.WEST : WALL.EAST) || (!last && wall(column, y + i, WALL.NORTH))) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Phase 2 lets it walk; it stands where it is put in every other one. */
+  setWalking(walking) {
+    const movement = this.sire.getMovementQueue();
+    movement.reset();
+    movement.setBlockMovement(!walking);
   }
 
   phase2Attack() {
@@ -386,6 +473,8 @@ class Fight {
     this.player.getMovementQueue().reset();
     Common.busyFor(this.player, phase2.teleport.busyTicks);
     this.pulling = true;
+    this.heldUntil = this.tick + phase2.teleport.busyTicks;
+    this.sire.getMovementQueue().reset();
     this.at(phase2.teleport.busyTicks, () => {
       if (!this.playerHere() || this.phase !== PHASE.PHASE_2) {
         this.pulling = false;
@@ -476,10 +565,11 @@ class Fight {
   }
 
   /**
-   * Walks the Sire straight to `target`, `tilesPerTick` a tick, and calls `arrived` on the tick of
-   * its last step. Live moves it with a teleport each tick that clears the jump flag (rsprox:
-   * `teleport`), not a run: clients walk it over at their walking pace, so it trails its tile out
-   * of the alcove rather than running there. No routing: a 6x6 NPC has no route out of its alcove.
+   * Walks the Sire to `target`, `tilesPerTick` a tick, and calls `arrived` on the tick of its last
+   * step. Off `target`'s column it goes east or west to it first, then along it (captured, 16 of 16).
+   * Live moves it with a teleport each tick that clears the jump flag (rsprox: `teleport`), not a
+   * run: clients walk it over at their walking pace, so it trails its tile out of the alcove rather
+   * than running there. No routing: a 6x6 NPC has no route out of its alcove.
    */
   walk(target, tilesPerTick, arrived) {
     const atTarget = (tile) => tile.getX() === target.getX() && tile.getY() === target.getY();
@@ -491,7 +581,8 @@ class Fight {
         return;
       }
       for (let i = 0; i < tilesPerTick && !atTarget(here); i++) {
-        here = here.transform(Math.sign(target.getX() - here.getX()), Math.sign(target.getY() - here.getY()));
+        const dx = Math.sign(target.getX() - here.getX());
+        here = here.transform(dx, dx === 0 ? Math.sign(target.getY() - here.getY()) : 0);
       }
       this.sire.teleportInView(here);
       if (atTarget(here)) arrived();
@@ -507,6 +598,7 @@ class Fight {
     this.sire.setHitpoints(Math.max(this.sire.getHitpoints(), Math.floor(this.maxHitpoints * phase2.phase1Floor)));
     this.sire.setNpcTransformationId(npcs.wandering);
     this.sire.setMobileInteraction(this.player);
+    this.setWalking(true);
     this.attackAt = this.tick;
   }
 
@@ -516,6 +608,7 @@ class Fight {
     const { Animation } = this.core;
     this.phase = PHASE.TO_PHASE_3;
     this.pullNext = false;
+    this.setWalking(false);
     this.sire.setNpcTransformationId(npcs.puppet);
     this.sire.setMobileInteraction(null);
     const { tilesPerTick, panicModeTicks, panicTicks } = phase2.toPhase3;

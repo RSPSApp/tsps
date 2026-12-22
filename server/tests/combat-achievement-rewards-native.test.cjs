@@ -455,30 +455,31 @@ test("the Leagues Tutor works through every unclaimed tier in one conversation",
   assert.equal(menu, null, "the claim ends the conversation");
 });
 
-test("the Trailblazer Reloaded Sage hands out the next unclaimed tier", async (t) => {
-  const f = actor(t);
-  f.p.setProfile("league");
-  f.p.setAttribute("league:type", 4);
-  const tier = Data.tiers()[1];
-  earned(f, tier.tier);
-  const sage = core.NPC.create(14144, new core.Location(2860, 3543, 0));
-  core.World.getNpcs().add(sage);
-  t.after(() => core.World.getNpcs().remove(sage));
-  talk(f, sage);
-  // Her own transcript (Transcript:The Sage (Trailblazer Reloaded League)).
-  await resume(f); // closes the collect question
-  PluginManager.emitCustomEvent("npc-dialogue:start", {
-    player: f.p, npc: sage, npcId: 14144, variant: { page: "The Sage (Trailblazer Reloaded League)", variant: "standard-dialogue" }, handled: false,
+for (const [type, page] of [[4, "Trailblazer Reloaded"], [5, "Raging Echoes"]]) {
+  test(`the ${page} Sage hands out the next unclaimed tier`, async (t) => {
+    const f = actor(t);
+    f.p.setProfile("league");
+    f.p.setAttribute("league:type", type);
+    const tier = Data.tiers()[1];
+    earned(f, tier.tier);
+    const sage = core.NPC.create(14144, new core.Location(2860, 3543, 0));
+    core.World.getNpcs().add(sage);
+    t.after(() => core.World.getNpcs().remove(sage));
+    talk(f, sage);
+    await resume(f); // closes the collect question
+    PluginManager.emitCustomEvent("npc-dialogue:start", {
+      player: f.p, npc: sage, npcId: 14144, variant: { page: `The Sage (${page} League)`, variant: "standard-dialogue" }, handled: false,
+    });
+    let { menu } = await linesUntilMenu(f);
+    while (!menu.options.includes(TUTOR_OPTION)) {
+      const more = menu.options.findIndex((option) => option.startsWith("More"));
+      assert.ok(more >= 0, JSON.stringify(menu.options));
+      await resume(f, more + 1);
+      ({ menu } = await linesUntilMenu(f));
+    }
+    await resume(f, menu.options.indexOf(TUTOR_OPTION) + 1);
+    for (let i = 0; i < 30 && f.p.getDialogueManager().getCurrent(); i++) await resume(f);
+    assert.equal(Progress.tierStatus(f.p, tier) !== 1, true, "claimed");
+    assert.ok(f.p.getInventory().getAmount(tier.hilt) > 0);
   });
-  let { menu } = await linesUntilMenu(f);
-  while (!menu.options.includes(TUTOR_OPTION)) {
-    const more = menu.options.findIndex((option) => option.startsWith("More"));
-    assert.ok(more >= 0, JSON.stringify(menu.options));
-    await resume(f, more + 1);
-    ({ menu } = await linesUntilMenu(f));
-  }
-  await resume(f, menu.options.indexOf(TUTOR_OPTION) + 1);
-  for (let i = 0; i < 30 && f.p.getDialogueManager().getCurrent(); i++) await resume(f);
-  assert.equal(Progress.tierStatus(f.p, tier) !== 1, true, "claimed");
-  assert.ok(f.p.getInventory().getAmount(tier.hilt) > 0);
-});
+}

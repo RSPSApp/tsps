@@ -193,13 +193,20 @@ function talk({ player, npc, npcId }) {
   return true;
 }
 
+/** The league tutor's "Check-pets" (NPC 15609): Pet Insurance there (rsprox 237/01107). */
+function checkPets({ player, npc }) {
+  if (Common.leagueOf(player) === null) return false;
+  Common.api.emitCustomEvent("pets:reclaim-open", { player, npc });
+  return true;
+}
+
 module.exports = function attach(api) {
   api.onServerStartup(spawn);
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("npc-dialogue:line", dialogueLine);
   api.onNpcInteraction("The Sage", { "Talk-to": talk });
-  api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk });
+  api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk, "Check-pets": checkPets });
 };
 
 Object.assign(module.exports, { isSage, spawn, handOver });

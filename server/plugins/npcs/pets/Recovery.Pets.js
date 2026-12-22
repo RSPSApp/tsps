@@ -92,13 +92,16 @@ function openNow(player, context) {
   SESSIONS.set(player, context);
   player.getPacketSender().sendInterface(group());
   sync(player, context);
-  if (context.area === null && !context.insurer) {
-    api.emitCustomEvent("diary:task", {
-      player,
-      diary: "ardougne",
-      task: "check-what-pets-you-have-insured-with-probita-in",
-    });
-  }
+  if (!context.insurer) awardDiary(player, context);
+}
+/** Probita's task counts on opening her screen; at a league's tutor on the reclaim (rsprox 227/01753, 237/01098). */
+function awardDiary(player, context) {
+  if (context.area !== null) return;
+  api.emitCustomEvent("diary:task", {
+    player,
+    diary: "ardougne",
+    task: "check-what-pets-you-have-insured-with-probita-in",
+  });
 }
 function open(event) {
   const {player, npc} = event;
@@ -137,6 +140,7 @@ function confirm(player, context) {
   player.sendMessage(`You reclaim your ${services.getPetDisplayName(services.getPetForItemId(live.itemId))}.`);
   services.syncCollectionLog(player);
   api.emitCustomEvent("persistence:save", {player, reason: "pet-retrieval"});
+  if (context.insurer) awardDiary(player, context);
   sync(player, context);
 }
 function resumeConfirmation(player, context) {

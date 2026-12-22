@@ -72391,7 +72391,8 @@
             "Missing: primordial/eternal crystal combinations (using primordial/eternal crystals on dragon boots), the avernic treads combination, and any boots passives; the crystals are item-on-item in the same style as pegasian.",
             "PR #751 (f9354e6b): remaining definitions, effects, feedback and edge cases completed.",
             "Main 3b61a15a8 (6 November 2026): #2231 Add Primordial and Eternal boots crafting; #2255 Refuse preset items in Cerberus boots infusion. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3024 PegasianBoots: register is attach-only (AGENTS.md rule 3)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3024 PegasianBoots: register is attach-only (AGENTS.md rule 3).",
+            "2026-12-22 (branch pr/l5-echo-boots): echo boots (plugins/items/EchoBoots.plugin.js): made from guardian boots and an echo crystal, 6,000 recoil charges a crystal to 60,000, 1 recoil to an adjacent attacker, Check/Toggle-activity/Revert (Wiki: Echo boots; lines rsprox 1150). Verified by server/tests/echo-boots.test.cjs. Not done: the bank Configure-Charges option."
           ],
           "taskDetails": [
             {

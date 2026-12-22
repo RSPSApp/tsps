@@ -151,6 +151,11 @@ test("Rogues' Chompy Farm: the Tithe Farm's points x2-x4, a chompy kill counted 
   level(owner, F.roguesChompyFarm, 2);
   assert.equal(emit("big-chompy-bird-hunting:kill-credit", { player: owner, kills: 1 }).kills, 3);
   for (const player of others) assert.equal(emit("big-chompy-bird-hunting:kill-credit", { player, kills: 1 }).kills, 1);
+  const safe = (player) => emit("minigame:chance", { player, minigame: "rogues-den", kind: "maze-safe", multiplier: 1 }).multiplier;
+  assert.equal(safe(owner), 1.2, "level 2: the maze safe 20% likelier");
+  level(owner, F.roguesChompyFarm, 3);
+  assert.equal(safe(owner), 1.4);
+  for (const player of others) assert.equal(safe(player), 1);
 });
 
 test("Mother's Magic Fossils: the Mage Training Arena's own points x2; the Motherlode Mine's own nugget roll and fossils twice as likely", () => {

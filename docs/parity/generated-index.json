@@ -3732,7 +3732,7 @@
       }
     },
     "Quests/Dragon Slayer II": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Dragon_Slayer_II",
         "revid": 15430767,
@@ -3740,8 +3740,8 @@
         "latestChangeDate": "2024-07-10"
       },
       "publicArchive": {
-        "query": "text:Dragon Slayer II",
-        "totalHits": 1,
+        "query": "varbit:6104 OR npc:8095 OR npc:8057 OR obj:22087",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4128,7 +4128,7 @@
       }
     },
     "Minigames/Temple Trekking": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Temple_Trekking",
         "revid": 15432235,
@@ -4136,13 +4136,13 @@
         "latestChangeDate": "2024-09-04"
       },
       "publicArchive": {
-        "query": "text:Temple Trekking",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:You reach your destination. OR varbit:1958 OR interface:329 OR interface:274 OR npc:5643",
+        "totalHits": 8,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1637",
+        "newestQualifyingDate": "2024-10-20",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/TzHaar Fight Cave": {
@@ -4200,7 +4200,7 @@
       }
     },
     "Minigames/Archery Competition": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Archery_Competition",
         "revid": null,
@@ -4208,13 +4208,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Archery Competition",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:6070 OR loc:11663 OR obj:1464 OR interface:325 OR varp:156 OR varp:157 OR message:You carefully aim at the target...",
+        "totalHits": 3,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3142",
+        "newestQualifyingDate": "2025-08-14",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/Brimhaven Agility Arena": {
@@ -4344,7 +4344,7 @@
       }
     },
     "Minigames/Hallowed Sepulchre": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Hallowed_Sepulchre",
         "revid": 15436418,
@@ -4352,8 +4352,8 @@
         "latestChangeDate": "2026-10-28"
       },
       "publicArchive": {
-        "query": "text:Hallowed Sepulchre",
-        "totalHits": 104,
+        "query": "varbit:10413 OR loc:38452 OR loc:39544 OR npc:9639 OR obj:24711",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4578,7 +4578,7 @@
       }
     },
     "Minigames/Trouble Brewing": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Trouble_Brewing",
         "revid": 15432058,
@@ -4586,8 +4586,8 @@
         "latestChangeDate": "2025-01-15"
       },
       "publicArchive": {
-        "query": "text:Trouble Brewing",
-        "totalHits": 110,
+        "query": "varp:4218 OR loc:15936 OR obj:8940",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4650,7 +4650,7 @@
       }
     },
     "Minigames/Intelligence Gathering": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Intelligence_Gathering",
         "revid": 15414239,
@@ -4658,7 +4658,7 @@
         "latestChangeDate": "2026-08-19"
       },
       "publicArchive": {
-        "query": "text:Intelligence Gathering",
+        "query": "npc:6896 OR npc:6900 OR npc:6902 OR obj:13395 OR obj:13394 OR loc:27230 OR message:We've received reports of a gang meeting",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -4668,7 +4668,7 @@
       }
     },
     "Minigames/Golem crafting": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Golem_crafting",
         "revid": 15429189,
@@ -4676,8 +4676,8 @@
         "latestChangeDate": "2026-08-12"
       },
       "publicArchive": {
-        "query": "text:Golem crafting",
-        "totalHits": 0,
+        "query": "loc:62351 OR loc:62352 OR varbit:15728 OR npc:16304",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4704,7 +4704,7 @@
       }
     },
     "Minigames/Burthorpe Games Room": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Burthorpe_Games_Room",
         "revid": 15375095,
@@ -4712,13 +4712,13 @@
         "latestChangeDate": "2026-09-02"
       },
       "publicArchive": {
-        "query": "text:Burthorpe Games Room",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:Runelink OR text:Runeversi OR text:Runesquares OR text:Draughts",
+        "totalHits": 1,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "3024",
+        "newestQualifyingDate": "2025-06-19",
+        "newestQualifyingRevision": 231,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/Rat Pits": {
@@ -8322,7 +8322,7 @@
       }
     },
     "World, NPCs & transport/Eagle transport": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Eagle_transport_system",
         "revid": 15435024,
@@ -8330,7 +8330,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Eagle transport",
+        "query": "npc:1491 OR npc:1492 OR npc:1493 OR varbit:3109 OR seq:5210",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,

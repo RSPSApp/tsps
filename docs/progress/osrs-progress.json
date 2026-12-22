@@ -27268,7 +27268,7 @@
               "npc:882",
               "obj:4818"
             ],
-            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/quests/zogre-flesh-eaters/README.md",
@@ -33048,7 +33048,7 @@
               "npc:603",
               "obj:6714"
             ],
-            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/quests/rum-deal/README.md"
@@ -37834,66 +37834,500 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Dragon Slayer II"
+              "varbit:6104",
+              "npc:8095",
+              "npc:8057",
+              "obj:22087"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "b909f3b5eebb672940b12547de377e5708ebc286",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/galvek.md",
+              "docs/vorkath.md",
+              "docs/ds2-barriers.md",
+              "docs/lithkren-vault-notes.md"
+            ],
+            "wikiConflicts": [
+              "Quest Vorkath fireball: the Dragon Slayer II page says 48-72, Vorkath/Strategies (cited by the code) says 80-120."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Dragon Slayer II core flows, refusal/failure states, and logout/recovery edge cases."
+                "Record the whole Galvek fight (standard attacks, fire traps, earth bind) and Robert the Strong with Protect from Missiles on, including a re-entry to the dream.",
+                "Destroy the dragon key and, separately, the unread Aivas' diary, then recover each; destroy the locator orb after the quest and ask Ava.",
+                "Record the fleet waves, the Varrock meeting, the quest Vorkath, the map puzzle and the completion scroll and journal."
               ]
             },
             "aspects": [
               {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "The pyre ship part of Barbarian Training (Ancient Cavern access) is not checked."
+                ]
               },
               {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
+                "id": "dallas-and-crandor",
+                "name": "Dallas at Musa Point and Crandor, the blockage",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Only a bronze or iron pickaxe in the inventory works.",
+                  "A second Dallas talk at any location advances past meeting Dallas in Elvarg's lair."
+                ]
               },
               {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "id": "mural-and-spawn",
+                "name": "Mural, Spawn fight and report",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [],
+                "notes": "OSRS Wiki \"Starting off\" and the Spawn page; DragonSlayerII.Quest.js:2549-2562, 2463-2468, 676-681; monsters-complete 8056 (80 HP, max 11, slash)"
               },
               {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
+                "id": "crandor-lab-notes",
+                "name": "Old notes in the Crandor laboratory",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: inspect the machinery for old notes; no item is given."
+                ]
+              },
+              {
+                "id": "house-map-pieces",
+                "name": "24 map pieces: sources, hand-in, getting lost pieces again",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki \"The House on the Hill\"; DragonSlayerII.Quest.js:270-276, 756-789 (5/3/4/7/5; a lost piece can be searched again)"
+              },
+              {
+                "id": "house-map-puzzle",
+                "name": "Fossil Island map puzzle",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "31 movable cells in code; the Wiki says 24 tiles with five fixed. Starting layout is a fixed cyclic shift."
+                ]
+              },
+              {
+                "id": "rowboat-and-lithkren",
+                "name": "Jardric, rowboat and Lithkren",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The rowboat can be built before speaking to Jardric; nails never bend."
+                ]
+              },
+              {
+                "id": "aivas-diary",
+                "name": "Aivas' diary and getting it again",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "A diary destroyed before it is read cannot be taken again."
+                ]
+              },
+              {
+                "id": "bob-and-sphinx",
+                "name": "Bob, the Sphinx and catspeak",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No catspeak amulet (e) check in these handlers; whether another handler gates it was not checked."
+                ]
+              },
+              {
+                "id": "dream-potion",
+                "name": "Oneiromancer and the dream potion",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The potion is removed before the Yes/No choice; No loses it."
+                ]
+              },
+              {
+                "id": "dream-re-entry",
+                "name": "Re-entering the dream after leaving or dying",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: talk to Bob, the potion is not remade. The code needs a new potion.",
+                  "Beating Robert is not saved if the memory dialogue is broken off (DragonSlayerII.Quest.js:2469-2474)."
+                ]
+              },
+              {
+                "id": "robert-fight",
+                "name": "Robert the Strong fight",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No special arrow, no pillar mechanic, no teleport back.",
+                  "Protect from Missiles blocks all damage; the Wiki says he hits partly through it.",
+                  "Not checked: whether his defence bonuses make ranged and magic ineffective."
+                ]
+              },
+              {
+                "id": "karamja-key",
+                "name": "Karamja temple and key piece",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The plinth does not transport from the entrance back to the centre.",
+                  "A lost piece is given again (DragonSlayerII.Quest.js:418-421). Trap odds are the code's own."
+                ]
+              },
+              {
+                "id": "stone-guardians",
+                "name": "Stone guardians",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki \"Karamja key piece\"; npc-spawns 8064-8066, monsters-complete crush/ranged/magic; DragonSlayerII.Quest.js:425 multi"
+              },
+              {
+                "id": "morytania-key",
+                "name": "Reldo, census, Sarah, Ava, locator orb and dig",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Five dig spots in code against the Wiki's 24; dig accepts one tile away.",
+                  "No ghostspeak amulet check in talkSarah (DragonSlayerII.Quest.js:1367)."
+                ]
+              },
+              {
+                "id": "ungael-vorkath",
+                "name": "Brundt, Torfinn and the quest Vorkath",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Fireball rolls 80-120; the quest page says 48-72 for this fight.",
+                  "She must be poked; the Wiki says she attacks on entry."
+                ]
+              },
+              {
+                "id": "ungael-laboratory",
+                "name": "Laboratory: notes, lever, chest, ancient key",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No venomous spiders.",
+                  "At the forge stage the crater refuses entry (Area.Vorkath.js:42-48); whether the cave can then be reached for a lost key was not checked."
+                ]
+              },
+              {
+                "id": "kourend-bust-puzzle",
+                "name": "Camorra's tomb bust puzzle",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki \"Kourend key piece\"; DragonSlayerII.Quest.js:2012-2017, 2065-2214 (clues, people, wrong answer returns upstairs and reshuffles; lost piece re-taken)"
+              },
+              {
+                "id": "crypt-light-source",
+                "name": "Crypt light source",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki lists a light source; no darkness or check."
+                ]
+              },
+              {
+                "id": "forge-and-key",
+                "name": "Lighting the forge and reforging the key",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Any anvil in the game works once the heads are lit.",
+                  "Imcando hammer refused.",
+                  "A lost dragon key cannot be remade."
+                ]
+              },
+              {
+                "id": "vault-cutscene",
+                "name": "Ancient doors and the Zorgoth scene",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The scene is optional: the leaders accept the player without it."
+                ]
+              },
+              {
+                "id": "a-world-united",
+                "name": "Leaders and the Varrock meeting",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The fourth talk starts the fleet: no return to Roald, no meeting, no Bob talk; Roald need not be first.",
+                  "King Thoros is not handled by name."
+                ]
+              },
+              {
+                "id": "ship-defence",
+                "name": "Four-minute ship defence",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki \"Part I\"; DragonSlayerII.Quest.js:1421-1441, 1705-1766 (400 ticks, four supplies, restart at 0%)"
+              },
+              {
+                "id": "fleet-dragons",
+                "name": "Dragon order and checkpoints",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Order agrees. Green and blue come one at a time.",
+                  "A return resumes at the exact dragon, not at the Wiki's checkpoint."
+                ]
+              },
+              {
+                "id": "fleet-hazards",
+                "name": "Galvek's fireballs, allies and failable crossings in the fleet",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No Galvek fireballs during the dragon waves, no allies fighting, no obstacle failure or damage."
+                ]
+              },
+              {
+                "id": "galvek-standard-attacks",
+                "name": "Galvek's melee, ranged, magic and dragonfire attacks",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Scripted movement pauses his combat, so he never makes a standard attack."
+                ]
+              },
+              {
+                "id": "galvek-phases",
+                "name": "Four phases of 300, fireball, hurricane, tsunami",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Phase hitpoints, fireball, stat drain and tsunami damage agree as read.",
+                  "No movement between ship sides, pull attack or defence reset."
+                ]
+              },
+              {
+                "id": "galvek-fire-traps",
+                "name": "Phase I fire traps",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No fire traps."
+                ]
+              },
+              {
+                "id": "galvek-earth",
+                "name": "Phase IV earth attack",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Deals 30 damage and does not bind; the Wiki says bind, no damage."
+                ]
+              },
+              {
+                "id": "ending-and-report",
+                "name": "After Galvek, Alec and completion",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The player is left on the ship's map tile after the win; Torfinn can spawn Galvek again before the report.",
+                  "Burthorpe scene and While Guthix Sleeps epilogue not checked."
+                ]
+              },
+              {
+                "id": "item-recovery",
+                "name": "Getting lost quest items again",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Broken: dragon key, unread Aivas' diary; locator orb after the quest.",
+                  "Working: map pieces, four key pieces, census, ancient key (see laboratory), vial."
+                ]
+              },
+              {
+                "id": "item-retrieval",
+                "name": "Item retrieval for Robert, the fleet and Vorkath",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki instance templates; Retrieval.DragonSlayerII.js:17-40 (100,000; chest; Torfinn)"
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points, experience, locator orb",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki Rewards, Changes 30 Nov 2022; DragonSlayerII.Quest.js:2779-2786, 2914-2922 (5 QP, 80k/60k/50k/50k, granted once)"
+              },
+              {
+                "id": "ellen-experience",
+                "name": "Ellen's four 25,000 XP rewards",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki Rewards; DragonSlayerII.Quest.js:294, 1196-1226"
+              },
+              {
+                "id": "guild-and-vault-access",
+                "name": "Myths' Guild and Lithkren Vault barriers, stronger Vorkath, Uhld, super antifire",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "OSRS Wiki Rewards; MythsGuildBarrier.plugin.js; Area.Vorkath.js:42-48; Recharge.Jewellery.js:104; herblore.json:173"
+              },
+              {
+                "id": "pool-of-dreams",
+                "name": "Pool of Dreams",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Safe Galvek rematch exists (with the same missing attacks); no cutscene replay."
+                ]
+              },
+              {
+                "id": "wrath-altar",
+                "name": "Wrath Altar",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No quest gate found."
+                ]
+              },
+              {
+                "id": "other-unlocks",
+                "name": "Ferocious gloves, Ava's assembler, dragon forge shields, Digsite teleport, cape shop, guardian",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not compared point by point."
+                ]
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Lines and branches were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The reward lines list items the Wiki's scroll image was not checked against."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "One line per stage; not compared with a source."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values and object ids used as numbers were not all checked."
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "notes": "generated identifiers and gameval: NPCs 8056, 8057, 8060, 8095-8098, items 22009-22091, varbits 6104-6111, 6152-6155"
               }
             ]
           }
@@ -41918,66 +42352,307 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Temple Trekking"
+              "text:You reach your destination.",
+              "varbit:1958",
+              "interface:329",
+              "interface:274",
+              "npc:5643"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "b909f3b5eebb672940b12547de377e5708ebc286",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/temple-trekking.md"
+            ],
+            "wikiConflicts": [
+              "Swamp snake bones: main page says after the snake attacks the follower; the drop data's note says when the follower damaged it."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Temple Trekking core flows, refusal/failure states, and logout/recovery edge cases."
+                "Trek each route with a hard follower, including a nail beast event with Sanfew serum.",
+                "Fill the follower inventory and take one item back out.",
+                "Poison one tentacle on the boat."
               ]
             },
             "aspects": [
               {
-                "id": "entry-route-and-follower-rules",
-                "name": "Entry, route and follower rules",
-                "state": "unverified",
+                "id": "entry",
+                "name": "Requirements, followers, no pets",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": []
               },
               {
-                "id": "route-state-machine",
-                "name": "Route state machine",
+                "id": "difficulty",
+                "name": "Follower difficulty, monster count",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Follower combat levels not compared."
+                ]
               },
               {
-                "id": "objectives-and-rewards",
-                "name": "Objectives and rewards",
+                "id": "events",
+                "name": "Route walk and event rolls",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Weights are not published."
+                ]
               },
               {
-                "id": "event-mechanics-and-cleanup",
-                "name": "Event mechanics and cleanup",
+                "id": "evade-fail",
+                "name": "Evade, escape, failure",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Escape landing tiles matched by hand."
+                ]
+              },
+              {
+                "id": "supply",
+                "name": "Supplying the follower",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Food list, 15 spaces, 10 hp in events, lost on logout match; snail meat and eel heal a fixed value (Wiki: a range)"
+                ]
+              },
+              {
+                "id": "supply-ui",
+                "name": "Follower inventory interface",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: interface, food can be taken back out; Followers.TempleTrekking.js:111-123 only adds"
+                ]
+              },
+              {
+                "id": "juvinates",
+                "name": "Vampyre juvinates",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "silver rule and poison/venom immunity present; cure rewards not compared"
+                ]
+              },
+              {
+                "id": "ghasts",
+                "name": "Ghasts",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Hidden/pouch/rot match; a revealed ghast that gets stuck can switch to the follower (Combat.TempleTrekking.js:189-196). Wiki: \"Only hidden ghasts will attack your follower\""
+                ]
+              },
+              {
+                "id": "snails",
+                "name": "Giant snails",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "shell and perfect-shell table present; healing and distraction not compared"
+                ]
+              },
+              {
+                "id": "snakes",
+                "name": "Swamp snakes",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki sources disagree."
+                ]
+              },
+              {
+                "id": "nail-beasts",
+                "name": "Nail beasts and drops",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Combat.TempleTrekking.js:339-349 big bones and nails; counts and rare drops not re-read on the Wiki"
+                ]
+              },
+              {
+                "id": "sanfew",
+                "name": "Sanfew serum on nail beasts",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "OSRS Wiki \"Events\": 20-40 damage and Attack XP; no handler"
+                ]
+              },
+              {
+                "id": "shades",
+                "name": "Shades at Mort'ton",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Only the Riyl table was opened."
+                ]
+              },
+              {
+                "id": "boat",
+                "name": "Boat: head and tentacles",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "4,000 points match; head heals when it would fall under 25% (Boat.TempleTrekking.js:108-119)"
+                ]
+              },
+              {
+                "id": "boat-poison",
+                "name": "Poison spreading across parts",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "OSRS Wiki \"Events\": poison/venom on one part afflicts all; no code"
+                ]
+              },
+              {
+                "id": "bridge",
+                "name": "Bridge puzzle",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Lumberjack-version share and outfit rate are estimates."
+                ]
+              },
+              {
+                "id": "river",
+                "name": "River puzzle",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "abidor",
+                "name": "Abidor Crank",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Boost formula below the cap is a guess."
+                ]
+              },
+              {
+                "id": "points",
+                "name": "Trek points and token",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rewards",
+                "name": "Reward choices and amounts",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Interface not exercised."
+                ]
+              },
+              {
+                "id": "tomes",
+                "name": "Tomes of experience",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "lumberjack",
+                "name": "Lumberjack outfit and boost",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Drop rate is unpublished."
+                ]
+              },
+              {
+                "id": "signs",
+                "name": "Signs counting escorts",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "OSRS Wiki \"Mechanics\": sign at each end; no code"
+                ]
+              },
+              {
+                "id": "death",
+                "name": "Player death and items",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "dangerous on the Wiki; server death handling not read"
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "NPC, loc, item and varbit ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Animations and sounds not checked."
+                ]
+              },
+              {
+                "id": "messages",
+                "name": "Messages and dialogue",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not compared."
+                ]
               }
             ]
           }
@@ -42577,62 +43252,149 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Archery Competition"
+              "npc:6070",
+              "loc:11663",
+              "obj:1464",
+              "interface:325",
+              "varp:156",
+              "varp:157",
+              "message:You carefully aim at the target..."
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "cac78994b588181e3927f687d5896ec0b4fe91eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Archery Competition core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to the Competition Judge on an account that has never played and again after a finished round; open every option.",
+                "Play one round, ask \"How am I doing so far?\" mid-round, finish, then accept a replay with fewer than 200 coins.",
+                "Fire at a target with no bow, with the wrong arrows, from outside the hay bales and with no round.",
+                "Lose some of the judge's arrows and ask to buy more; leave the guild mid-round and return; log out mid-round and return."
               ]
             },
             "aspects": [
               {
-                "id": "entry-and-competition-rules",
-                "name": "Entry and competition rules",
-                "state": "unverified",
+                "id": "entry-fee-and-arrows",
+                "name": "Level 40, 200 coin fee and 10 bronze arrows",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The judge's under-40 refusal line and the full-inventory refusal are not on the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Fee, arrow count, level and the payment message match the transcript and the Target page."
               },
               {
-                "id": "round-state-machine",
-                "name": "Round state machine",
+                "id": "judge-dialogue",
+                "name": "Competition Judge dialogue",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Replay without money says \"Oops, I don't have enough coins on me...\" and a come-back line; the Wiki's finishing branch says \"I haven't got the money.\" and ends.",
+                  "A \"Hello again, do you need reminding of the rules?\" greeting with the entry options is used between rounds; the Wiki transcript shows no such greeting.",
+                  "Score 81-89 has no Wiki line."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               },
               {
-                "id": "objectives-scoring-and-rewards",
-                "name": "Objectives, scoring and rewards",
-                "state": "unverified",
+                "id": "shot-accuracy-model",
+                "name": "Ring values and chance of each ring",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The attack roll itself (boosts, prayer, gear, style) comes from the core and was not checked."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Points 10/20/30/50/100 match; at attack roll 51,185 the code's formula gives 893.2 average points and an 18.3 percent perfect game, the Wiki's figures."
               },
               {
-                "id": "arena-mechanics-and-cleanup",
-                "name": "Arena mechanics and cleanup",
+                "id": "shot-requirements-and-messages",
+                "name": "Bow, judge's arrows, firing pen and refusal lines",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The Wiki only says a bow that fires bronze arrows is needed. The refusal lines, pen rectangle and approach range rest on a capture the code cites as local 1003245, which was not read for this audit."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "ranged-experience",
+                "name": "1 Ranged XP per 2 points",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "XP rate multipliers of the server were not checked."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Session.ArcheryCompetition.js xpFor matches the Target page."
+              },
+              {
+                "id": "archery-tickets",
+                "name": "1 Archery ticket per 10 points",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Payout with a full inventory is not described by the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Matches the Target page and judge transcript."
+              },
+              {
+                "id": "ticket-exchange",
+                "name": "Ranging Guild Ticket Exchange stock and prices",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Buying was not run."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. All six items, prices and set sizes in ranging-guild-ticket-exchange.json match the Wiki shop table."
+              },
+              {
+                "id": "arrow-replacement",
+                "name": "Buying replacement arrows for 100 coins",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki (Target): players who lose any of the 10 arrows may buy more for 100 coins. No code offers this."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "leaving-and-cleanup",
+                "name": "Leaving, logout and death during a round",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki does not say what happens to the round or the arrows."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "ids",
+                "name": "NPC, object and item ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Judge 6070, target object 11663 and ticket 1464 checked against identifier data; interface 325, varps 156-158 and animation ids were not checked."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               }
             ]
           }
@@ -44020,66 +44782,312 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Hallowed Sepulchre"
+              "varbit:10413",
+              "loc:38452",
+              "loc:39544",
+              "npc:9639",
+              "obj:24711"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "b909f3b5eebb672940b12547de377e5708ebc286",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/hallowed-sepulchre.md"
+            ],
+            "wikiConflicts": [
+              "Floor XP: main page table 575/925/1600/2875/5725; Stairs and Magical Obelisk pages 500/850/1425/2625/5850.",
+              "Grand Hallowed Coffin: coffin page 'Thieving 84, or Thieving 66 with Agility 92'; main page '92 Agility or 84 Thieving'."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Hallowed Sepulchre core flows, refusal/failure states, and logout/recovery edge cases."
+                "Run floors 1-5 on a normal world, failing a grapple, bridge and portal if it happens.",
+                "Use the Magical Obelisk with no god item, then with a Zamorak item, and exit with low run energy.",
+                "Loot the grand coffin, noting Agility and Thieving levels."
               ]
             },
             "aspects": [
               {
-                "id": "entry-floor-and-item-rules",
-                "name": "Entry, floor and item rules",
+                "id": "entry",
+                "name": "Entry requirements",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Warning dialogue not compared."
+                ]
               },
               {
-                "id": "run-state-machine",
-                "name": "Run state machine",
+                "id": "shards-token",
+                "name": "Crystal shards, timer token",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Activation messages not compared."
+                ]
               },
               {
-                "id": "objectives-and-rewards",
-                "name": "Objectives and rewards",
-                "state": "unverified",
+                "id": "timer",
+                "name": "Run timer and expiry",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Tick-level timing not checked."
+                ]
               },
               {
-                "id": "floor-mechanics-and-cleanup",
-                "name": "Floor mechanics and cleanup",
+                "id": "floor-reqs",
+                "name": "Floor Agility levels",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "floor-xp",
+                "name": "Floor completion XP",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Code is 500/850/1525/2800/5575. Main page table: 575/925/1600/2875/5725. Stairs and Magical Obelisk pages: 500/850/1425/2625/5850."
+                ]
+              },
+              {
+                "id": "obstacle-xp",
+                "name": "Skill-obstacle XP",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Fixed drop/platform XP is in the floor-XP aspect."
+                ]
+              },
+              {
+                "id": "traps",
+                "name": "Traps and ring",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Trap positions and damage not all compared."
+                ]
+              },
+              {
+                "id": "agility-course",
+                "name": "Platforms, stones, stairs, gates",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Routes and failure behaviour not compared."
+                ]
+              },
+              {
+                "id": "grapple",
+                "name": "Grapple pillars",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki puts the hallowed grapple in the ammo slot; code accepts it in the inventory or weapon slot (Skills.HallowedSepulchre.js:73-79)."
+                ]
+              },
+              {
+                "id": "bridge-portal",
+                "name": "Bridge repair and portal",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Hallowed hammer and focus therefore protect against nothing."
+                ]
+              },
+              {
+                "id": "brazier",
+                "name": "Saradomin brazier, barriers",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "coffins",
+                "name": "Coffins: chance and loot",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Third floor-3 coffin not confirmed against the cache."
+                ]
+              },
+              {
+                "id": "grand-coffin",
+                "name": "Grand Hallowed Coffin",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki pages give two different requirements."
+                ]
+              },
+              {
+                "id": "clues",
+                "name": "Clue scrolls from coffins",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No clue roll."
+                ]
+              },
+              {
+                "id": "pages",
+                "name": "Mysterious pages / hallowed tome",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No page roll."
+                ]
+              },
+              {
+                "id": "knight-spirit",
+                "name": "Knight spirits",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No knight spirit."
+                ]
+              },
+              {
+                "id": "obelisk",
+                "name": "Magical Obelisk",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Armadyl/Bandos/Guthix 25% energy and 1 hp, Zamorak 100% and 3 hp on the Wiki; no drain in code."
+                ]
+              },
+              {
+                "id": "exit",
+                "name": "Leaving the Sepulchre",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Exit, quick exit and logout recovery otherwise not compared."
+                ]
+              },
+              {
+                "id": "death",
+                "name": "Death and retrieval",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Docs page still lists death handling as missing."
+                ]
+              },
+              {
+                "id": "pet",
+                "name": "Giant squirrel pet",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Only the dark-acorn recolour exists."
+                ]
+              },
+              {
+                "id": "instance",
+                "name": "Private-instance unlock",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No unlock to buy or toggle."
+                ]
+              },
+              {
+                "id": "noticeboards",
+                "name": "Noticeboards / run stats",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "no code"
+                ]
+              },
+              {
+                "id": "shop",
+                "name": "Mark shop and hallowed sack",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Dye and acorn uses not compared."
+                ]
+              },
+              {
+                "id": "tool-storage",
+                "name": "Tool storage",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Caps not compared with the Wiki."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Loc, NPC and item ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Animations, sounds and interfaces not checked."
+                ]
+              },
+              {
+                "id": "messages",
+                "name": "Messages and dialogue",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not compared."
+                ]
               }
             ]
           }
@@ -46349,61 +47357,262 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Trouble Brewing"
+              "varp:4218",
+              "loc:15936",
+              "obj:8940"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "b909f3b5eebb672940b12547de377e5708ebc286",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/trouble-brewing.md"
+            ],
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Trouble Brewing core flows, refusal/failure states, and logout/recovery edge cases."
+                "Play one full round: load each ingredient, brew, collect a bottle and hand it in.",
+                "Sabotage and repair once each, and note XP drops during and after the round.",
+                "Join a round late."
               ]
             },
             "aspects": [
               {
-                "id": "entry-lobby-and-team-rules",
-                "name": "Entry, lobby and team rules",
+                "id": "entry",
+                "name": "Entry requirements",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "lobby",
+                "name": "Waiting rooms, teams, start",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Countdown length not judged."
                 ]
               },
               {
-                "id": "match-state-machine",
-                "name": "Match state machine",
-                "state": "unverified",
+                "id": "late-join",
+                "name": "Joining mid-game, half pieces",
+                "state": "unimplemented",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "No mid-game join."
                 ]
               },
               {
-                "id": "objectives-scoring-and-rewards",
-                "name": "Objectives, scoring and rewards",
+                "id": "gathering",
+                "name": "Gathering ingredients",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "Several refusals are silent."
                 ]
               },
               {
-                "id": "brewery-mechanics-and-cleanup",
-                "name": "Brewery mechanics and cleanup",
+                "id": "gather-xp",
+                "name": "Hunter/Fletching/Firemaking XP",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "hopper",
+                "name": "Hopper loading",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "Stations.TroubleBrewing.js:51-73 one bucket per click; the Wiki's Changes of 21 Feb 2024: all buckets from one click"
+                ]
+              },
+              {
+                "id": "deposit-xp",
+                "name": "Cooking XP for ingredients",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No Cooking XP anywhere in the game."
+                ]
+              },
+              {
+                "id": "brewing",
+                "name": "Boilers and recipe",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Recipe, logs, kettle, flowers, store and 20-minute round match; deposits do not skip the brew cooldown (Wiki: they do)"
+                ]
+              },
+              {
+                "id": "collect",
+                "name": "Collecting and scoring rum",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Any contribution above 0 allows unlimited bottles."
+                ]
+              },
+              {
+                "id": "contribution",
+                "name": "Contribution points",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Only hopper deposits count; Wiki also counts lighting, repairs, sabotage, dousing"
+                ]
+              },
+              {
+                "id": "pieces",
+                "name": "Pieces of eight at the end",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Inputs differ: see contribution and collection."
+                ]
+              },
+              {
+                "id": "end-xp",
+                "name": "End-of-game XP",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: 100 Crafting, 250 Cooking, 150 Firemaking to contributors; not in the finish in Game.TroubleBrewing.js"
+                ]
+              },
+              {
+                "id": "sabotage",
+                "name": "Sabotage, fires and dousing",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Hopper, pipe, pump and bridge sabotage and dousing."
+                ]
+              },
+              {
+                "id": "repairs",
+                "name": "Workbench and repairs",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Includes the Crafting XP."
+                ]
+              },
+              {
+                "id": "pressure",
+                "name": "Boiler pressure pump/vent",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Includes the Strength XP."
+                ]
+              },
+              {
+                "id": "overlay",
+                "name": "Score and ingredient overlay",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "no interface sent"
+                ]
+              },
+              {
+                "id": "rum-item",
+                "name": "Red/blue rum teleport",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "no handler"
+                ]
+              },
+              {
+                "id": "shop",
+                "name": "Honest Jimmy's shop",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Purchases not exercised."
+                ]
+              },
+              {
+                "id": "clue",
+                "name": "Clue scroll for 5,000 pieces",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Rewards.TroubleBrewing.js:51-110; transcript not compared"
+                ]
+              },
+              {
+                "id": "leaving",
+                "name": "Leaving and safety",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Server default death rule not read."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Loc, item and var ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Only a sample matched."
+                ]
+              },
+              {
+                "id": "messages",
+                "name": "Messages and dialogue",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not compared."
                 ]
               }
             ]
@@ -47096,62 +48305,195 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Intelligence Gathering"
+              "npc:6896",
+              "npc:6900",
+              "npc:6902",
+              "obj:13395",
+              "obj:13394",
+              "loc:27230",
+              "message:We've received reports of a gang meeting"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "cac78994b588181e3927f687d5896ec0b4fe91eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Intelligence Gathering core flows, refusal/failure states, and logout/recovery edge cases."
+                "Check the information board in Captain Ginea's tent before and after talking to Ginea, during a meeting and between meetings; choose both answers to the note prompt and read the note.",
+                "Ask Ginea about current meetings before, just before and during a meeting, then hand in one intelligence document and later several.",
+                "Attend two meetings in a row, one in a Port Piscarilius single-way location: attack one gang member, note who turns aggressive, and stay past the five-minute mark both in combat and out of combat.",
+                "Read a training manual, pick one skill, and try to bank intelligence and a manual."
               ]
             },
             "aspects": [
               {
-                "id": "implement-entry-lobby-and-team-rules",
-                "name": "Implement entry, lobby and team rules",
+                "id": "meeting-schedule-and-locations",
+                "name": "Thirty-minute rotation, board messages and map pins",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The order of the rotation and its phase within the hour are not on the Wiki; the code walks the table order from the Unix epoch.",
+                  "The five-minute start on the half-hour boundary is an assumption."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. All 34 messages, x/y pins and combat labels in gang-meetings.json match the Wiki table (compared by script); planes are not in the Wiki table."
               },
               {
-                "id": "implement-the-match-state-machine",
-                "name": "Implement the match state machine",
+                "id": "information-board",
+                "name": "Information board and meeting note",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
+                  "Board does not require talking to Captain Ginea first; Wiki transcript has \"Come over here and talk to me before you mess around with that.\"",
+                  "No \"There are no gang meetings listed at the moment.\" state: the board always names the next meeting.",
+                  "The note is added without the \"Take a note to remind you of the location?\" choice.",
+                  "In-progress line reads \"We believe the meeting is in progress now.\"; Wiki: \"The meeting is expected to be in progress now.\""
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               },
               {
-                "id": "implement-objectives-scoring-and-rewards",
-                "name": "Implement objectives, scoring and rewards",
-                "state": "unverified",
+                "id": "gang-meeting-note",
+                "name": "Gang meeting info item (Read, contents, cleanup)",
+                "state": "unimplemented",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No Read handler for item 13394, so the recorded location cannot be read back.",
+                  "Deleting banked notes when no meeting is listed is not built."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               },
               {
-                "id": "implement-arena-mechanics-and-cleanup",
-                "name": "Implement arena mechanics and cleanup",
+                "id": "captain-ginea-dialogue",
+                "name": "Captain Ginea meeting questions",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
+                  "The \"[in location]\" line is replaced by the whole board message; live wording not checked.",
+                  "Which branches the generic transcript reaches was not run."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "gang-composition-and-stats",
+                "name": "One gang boss and 4-10 gangsters, stats and boss style",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki pages disagree on group size: the activity page says 4-10, the Gang boss and Gangster pages say 4-14.",
+                  "Members spawn at fixed offsets round the pin with no walkability check visible in the plugin (Wiki Changes 19 August 2026: gangsters can no longer spawn on water).",
+                  "Spawn tiles, gangster variant mix, the per-world boss choice odds and the male boss's thrown-knife attack were not checked."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Hitpoints, max hit, attack speed and attack style for ids 6896-6903 in monsters-complete.json match the Wiki infoboxes; the per-server boss gender matches \"determined per world\"."
+              },
+              {
+                "id": "aggression",
+                "name": "Attacking one member turns the whole group",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The group is alerted from the dealt-damage hook; whether a miss or splash alerts them was not checked."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "multi-and-single-combat",
+                "name": "Multicombat and single-way locations",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki marks four Port Piscarilius meetings Single (1840,3745; 1850,3735; 1752,3761; 1749,3732); world.json covers all four with multi-combat zones and the plugin's combat field is unused."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "meeting-end",
+                "name": "Five-minute end, overtime and wounded gangsters",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The code removes every member at five minutes. Wiki: aggressive gangsters stay while one is in combat, non-aggressive ones become unattackable and then disappear, and wounded ones may die and drop their items."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "drop-tables",
+                "name": "Gangster and gang boss drops",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Grimy kwuarm and lantadyme weights are stored as 31 and 19 of 1024 against the Wiki's 31.25 and 18.75.",
+                  "Drop behaviour was not run."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. npc-drops.json tables compared row by row with the Gangster and Gang boss pages, including Intelligence 1/5 and Always."
+              },
+              {
+                "id": "intelligence-hand-in",
+                "name": "Exchange intelligence for training manuals",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The exchange line is sent as a chat message; the Wiki shows it as a dialogue box with item pictures.",
+                  "The singular form of the line for one document is unsourced.",
+                  "Follow-up lines that depend on having talked to Ginea were not run."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. One manual per document, by talk or item use, agrees with the Wiki."
+              },
+              {
+                "id": "training-manual-reading",
+                "name": "Reading a training manual for combat XP",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "No Read handler for item 13396: no skill menu and no XP. Wiki: floor(5/4 * (level^2/4 + 7*level)) below level 72, floor(5/4 * 25 * level) from 72, to Attack, Strength, Defence or Hitpoints."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "item-restrictions",
+                "name": "Banking rules for intelligence and manuals",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: neither item can be banked (\"A magical force prevents you from banking this item!\" for intelligence); no rule for ids 13395 or 13396 was found.",
+                  "A manual being lost for good on death was not checked."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "ids",
+                "name": "NPC, item and object ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Only names against the repository's identifier and item definition data: NPCs 6895-6903, items 13394-13396, object 27230."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               }
             ]
           }
@@ -47259,66 +48601,186 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Golem crafting"
+              "loc:62351",
+              "loc:62352",
+              "varbit:15728",
+              "npc:16304"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/golem-crafting.md",
+              "docs/mining.md"
+            ],
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Golem crafting core flows, refusal/failure states, and logout/recovery edge cases."
+                "Mine sunstone rocks with and without momentum, and the monolith, at a noted Mining level.",
+                "Build golems at both plinths, one click and spam, with fur in both a pouch and the inventory; record XP drops and messages.",
+                "Try each refusal (no tool, stones, core, fur, wrong side), leave mid-side and return, and receive gifts with the gem bag open and closed."
               ]
             },
             "aspects": [
               {
-                "id": "implement-entry-lobby-and-team-rules",
-                "name": "Implement entry, lobby and team rules",
-                "state": "unverified",
+                "id": "entry-and-requirements",
+                "name": "Entry and requirements",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [],
+                "notes": "Fallen From Grace, 60 unboosted Crafting, chisel, hammer, four sunstones agree. The code also refuses a current level drained below 60; the Wiki says nothing on that."
               },
               {
-                "id": "implement-the-match-state-machine",
-                "name": "Implement the match state machine",
-                "state": "unverified",
+                "id": "sunstone-core",
+                "name": "Making a sunstone core",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [],
+                "notes": "Chisel on sunstone, 60 Crafting boostable, 10 XP."
               },
               {
-                "id": "implement-objectives-scoring-and-rewards",
-                "name": "Implement objectives, scoring and rewards",
-                "state": "unverified",
+                "id": "sunstone-monolith",
+                "name": "Sunstone monolith",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [],
+                "notes": "53 Mining, 15 XP, never depletes, no momentum, enhancers, inspect-only early in the quest. Success chance is an estimate (docs)."
               },
               {
-                "id": "implement-arena-mechanics-and-cleanup",
-                "name": "Implement arena mechanics and cleanup",
+                "id": "sunstone-rocks-momentum",
+                "name": "Sunstone rocks and momentum",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                  "Every roll uses the Wiki's momentum success rate (75% at 53, 100% at 80), so momentum gives no higher chance to succeed."
+                ]
+              },
+              {
+                "id": "shape-four-sides",
+                "name": "Shaping four sides and rubble",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Each side once, any order, rubble per finished side; structure only, not timing."
+              },
+              {
+                "id": "shaping-rhythm",
+                "name": "Shaping speed",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Tick timing is not accepted from the Wiki; the fast-input window is a TSPS convention."
+                ]
+              },
+              {
+                "id": "powering",
+                "name": "Powering with a core and fur",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Takes inventory fur before pouch fur; the Wiki says pouch furs are prioritised.",
+                  "Which side is the front was not checked."
+                ]
+              },
+              {
+                "id": "crafting-xp-totals",
+                "name": "Crafting XP totals",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Base 1,560 and all 14 fur values agree. No Hunter XP."
+              },
+              {
+                "id": "xp-during-shaping",
+                "name": "XP drop while shaping",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki describes an XP drop during shaping; the code awards nothing until completion. The per-stroke amount is not published."
+                ]
+              },
+              {
+                "id": "gift-rates",
+                "name": "Gem and jeweller's chisel gift",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Weights 15/5/2/1 and 1/300 agree; gem goes to an open gem bag, else on the ground. Whether a closed bag should take it was not settled."
+              },
+              {
+                "id": "collection-log",
+                "name": "Collection log entry for the Jeweller's chisel",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The activity emits no collection-log:obtain, and the log counts only NPC drop rolls and that kind of event."
+                ]
+              },
+              {
+                "id": "completed-golem",
+                "name": "Finished golem activation and removal",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The 30-tick lifetime is timing."
+                ]
+              },
+              {
+                "id": "leaving",
+                "name": "Interrupting and leaving",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says nothing on saving paid or partly shaped golems."
+                ]
+              },
+              {
+                "id": "messages",
+                "name": "Messages",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "All ten lines on Transcript:Golem (sunstone) differ or are absent: none is used verbatim, and the side-finished line is not sent."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Station locs 62351-62358, monolith 62216, varbits 15728-15746, NPC 16304, items 34020/34022 and sequences matched by name against client/runelite/api/gameval and server identifiers; the binary cache was not opened."
               }
             ]
           }
@@ -47592,62 +49054,193 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Burthorpe Games Room"
+              "text:Runelink",
+              "text:Runeversi",
+              "text:Runesquares",
+              "text:Draughts"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "cac78994b588181e3927f687d5896ec0b4fe91eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Burthorpe Games Room core flows, refusal/failure states, and logout/recovery edge cases."
+                "Go down the castle stairs, also arrive by games necklace and minigame teleport, and buy a drink from Sam or Rachael.",
+                "With a second account, challenge in the lobby and play each of the four games to a normal finish; note who moves first, the messages, the rank before and after, and the room entered afterwards.",
+                "Resign one ranked game within the first three turns, offer and accept a draw, let a turn clock run out, close the board and log out mid-game.",
+                "Climb an upstairs ladder below 1500 rank; watch a game with View-game; drop an item inside the room."
               ]
             },
             "aspects": [
               {
-                "id": "implement-entry-lobby-and-team-rules",
-                "name": "Implement entry, lobby and team rules",
+                "id": "entry-and-travel",
+                "name": "Stairs, games necklace and minigame teleport",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Landing tiles are not on the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               },
               {
-                "id": "implement-the-match-state-machine",
-                "name": "Implement the match state machine",
-                "state": "unverified",
+                "id": "challenge-flow",
+                "name": "Challenging, game choice and post-game rematch room",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
+                  "Invitation prompts, messages and distance limit are unsourced; upstairs rooms stay open to any opponent."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Four games from the lobby, two players, and the opponent-only room after a game match the Wiki."
               },
               {
-                "id": "implement-objectives-scoring-and-rewards",
-                "name": "Implement objectives, scoring and rewards",
-                "state": "unverified",
+                "id": "draughts-rules",
+                "name": "Draughts rules",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
+                  "Which side starts is random and unsourced.",
+                  "How multi-jumps count towards the forty-move draw is unsourced."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. English draughts plus the forty-move draw, as the Wiki and the 24 November 2004 update page describe."
               },
               {
-                "id": "implement-arena-mechanics-and-cleanup",
-                "name": "Implement arena mechanics and cleanup",
+                "id": "runelink-rules",
+                "name": "Runelink rules",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Board size 7x6 and starting side are not stated by the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Drop to the lowest space; four in a row or diagonal wins."
+              },
+              {
+                "id": "runeversi-rules",
+                "name": "Runeversi rules",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Forced pass, end with empty squares and tie handling are not on the OSRS Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Trapping captures and most runes wins."
+              },
+              {
+                "id": "runesquares-rules",
+                "name": "Runesquares rules",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Board size rests on the interface, not the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Closing a square claims it and gives another turn; ends when all are filled."
+              },
+              {
+                "id": "rank-formula",
+                "name": "Starting rank, change formula and limits",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Rounding down is checked only against the Wiki's worked examples."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Start 1,000; 50 + (loser - winner)/16 bounded 1-100; rank 1-60,000."
+              },
+              {
+                "id": "ranked-conditions",
+                "name": "When a result changes rank",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The code changes rank only after four completed turns; the Wiki states no such minimum."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "experienced-rooms",
+                "name": "1500 rank for upstairs rooms",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Refusal message, door sides and return tiles are unsourced."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run. The 1,500 requirement per game matches."
+              },
+              {
+                "id": "match-controls",
+                "name": "Turn clock, auto-move, resign and draw offers",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not described by the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "leaving-and-cleanup",
+                "name": "Logout, leaving and closing the board",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not described by the Wiki."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "spectating-and-presentation",
+                "name": "View-game, seating, results and messages",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Not described by the Wiki; jingle ids, animations and interface drawing are not graded."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "bar-drinks",
+                "name": "Sam and Rachael sell drinks for 2 coins",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Both are spawned, but no plugin sells Asgarnian ale, Wizard's mind bomb or Dwarven stout there."
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
+              },
+              {
+                "id": "drop-warning",
+                "name": "Warning when dropping an item in the Games Room",
+                "state": "unimplemented",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: \"Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.\""
+                ],
+                "notes": "Wiki and code comparison only; no public recording read, no test run."
               }
             ]
           }
@@ -83715,62 +85308,175 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Eagle transport"
+              "npc:1491",
+              "npc:1492",
+              "npc:1493",
+              "varbit:3109",
+              "seq:5210"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "cac78994b588181e3927f687d5896ec0b4fe91eb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [],
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Eagle transport core flows, refusal/failure states, and logout/recovery edge cases."
+                "Fly each route both ways, with and without a rope, and pick up a rope in the Uzer eyrie.",
+                "Guide the Feldip vine, time it across a logout, and try the cave entrance before it is grown.",
+                "Push the Uzer boulder below and at 45 Strength."
               ]
             },
             "aspects": [
               {
-                "id": "add-world-definitions",
-                "name": "Add world definitions",
-                "state": "unverified",
+                "id": "unlock",
+                "name": "Eagles' Peak requirement",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rope",
+                "name": "Rope needed to fly, and kept",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "uzer-rope-spawn",
+                "name": "Rope spawn in the Uzer eyrie",
+                "state": "unimplemented",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The Wiki says ropes spawn in the Rellekka and Uzer eyries; ground-items.json has two in Rellekka and none in Uzer."
                 ]
               },
               {
-                "id": "implement-interactions-and-routing",
-                "name": "Implement interactions and routing",
+                "id": "network",
+                "name": "Hub-and-spoke routes",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rellekka-cliff",
+                "name": "Rellekka cliff, 35 Agility",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "vine-guiding",
+                "name": "Feldip vine: guiding it",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Garden cane, thatching spar or teasing stick, quest required, the grown line, climbing down."
+              },
+              {
+                "id": "vine-growth-and-entry",
+                "name": "Feldip vine growth and cave entry",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "About 40 minutes is timing; growth counts only while logged in.",
+                  "Cave Enter has no vine check; whether that loc is reachable from the ground without climbing was not checked."
                 ]
               },
               {
-                "id": "connect-dialogue-animation-and-ui",
-                "name": "Connect dialogue, animation and UI",
+                "id": "uzer-boulder",
+                "name": "Uzer boulder, 45 Strength (boostable)",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "flight-presentation",
+                "name": "Flight animation, fade and arrival",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Built from an unpublished capture that was not read."
                 ]
               },
               {
-                "id": "handle-world-state-edge-cases",
-                "name": "Handle world-state edge cases",
+                "id": "necklace-of-passage",
+                "name": "Necklace of passage to the desert eyrie",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "diaries",
+                "name": "Desert, Fremennik and Western diary credit",
+                "state": "wiki-verified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "leaving",
+                "name": "Death or logout mid-flight",
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The Wiki says nothing on it."
                 ]
+              },
+              {
+                "id": "peak-eyrie-access",
+                "name": "Peak eyrie through the dungeon and stone door",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Belongs to the quest plugin; not checked."
+                ]
+              },
+              {
+                "id": "messages",
+                "name": "Refusal and cave messages",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [
+                  "Only the vine line was compared with the Wiki."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Ids",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
+                "targetMode": "normal",
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "NPCs 1487-1496, cave and vine locs, varbits 2780/3088/3109, rope 954 and sequences 5210/5311 matched by name against client/runelite/api/gameval (and asserted in server/tests/eagle-transport.test.cjs, not run)."
               }
             ]
           }

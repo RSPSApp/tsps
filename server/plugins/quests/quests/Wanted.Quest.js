@@ -944,8 +944,8 @@ module.exports = function registerWantedQuest(api) {
   function grantCommorbFromTiffy(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_MISSION || quest.isComplete(player) || hasItem(player, COMMORB_ITEM_ID)) return true;
-    // The transcript checks for space when Buy One is picked (Pih8D4), but worn gear taken off since can fill the
-    // slot; paying first would then lose the coins. The caller refuses with Tiffy's line from that check.
+    // The transcript checks for space when Buy One is picked (Pih8D4); should the bag fill after that, paying first
+    // would lose the coins. The caller refuses with Tiffy's line from that check. (Taking off worn gear closes the chat.)
     if (!roomForCommorb(player, stage === STAGE_MISSION ? orbPathByPlayer.get(player) : null)) return false;
     if (stage === STAGE_MISSION) {
       const path = orbPathByPlayer.get(player);

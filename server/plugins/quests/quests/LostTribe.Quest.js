@@ -1415,11 +1415,12 @@ module.exports = function registerLostTribeQuest(api) {
       ];
     }
     if (stage === STAGE_TELL_DUKE) {
+      const witness = witnessOf(player);
       return [
-        "<col=800000>Bob</col> saw a goblin-like creature in the cellar",
+        `<col=800000>${witness.subject}</col> saw a goblin-like creature in the cellar`,
         "with big bulging eyes and a helmet with a light on it.",
         "",
-        "I should tell <col=800000>Duke Horacio</col> what Bob saw.",
+        `I should tell <col=800000>Duke Horacio</col> what ${witness.midSentence} saw.`,
       ];
     }
     if (stage === STAGE_ASK_PEOPLE) {

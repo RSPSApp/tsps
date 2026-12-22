@@ -60,8 +60,8 @@ Community-reported completion accepted for scheduling (skip full manual replay).
     captured), or kicks (423) when beside the player. He used to only melee.
   - His four overhead lines come from the transcript on a 1/3 roll each tick in combat (6 lines in 18 ticks;
     silent out of combat).
-  - He respawns 30 ticks after removal, the Wiki's figure (sources.md: on behaviour the Wiki wins). The
-    capture shows 29 (removed tick 2609, back at 2638).
+  - He respawns 29 ticks after removal, as in 7 of 7 recorded returns (removed tick 2609, back at 2638 here;
+    [npc-respawns.md](../../npc-respawns.md)). The Wiki gives 30.
   - Each spell's hit and effect land with its own projectile (3 ticks for Curse from one tile, its captured
     90-cycle flight), not on the generic NPC spell timing.
   - **Not from OSRS** (server/AGENTS.md rule 10): which attack he picks, the stat gating and the cabbage

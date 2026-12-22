@@ -64,3 +64,19 @@ test('the league hall builds its furniture from the Wiki list, and a house has o
   });
   assert.equal(Data.BUILDABLE_BY_KEY.get('TRAILBLAZER_GLOBE').materials.length, 2);
 });
+
+test('every pedestal can be removed, the globe comes back, and the room\'s rug is not the Raging Echoes one', t => {
+  const house = enter(t, {
+    LEAGUE_PEDESTAL_1: 'TROPHY_PEDESTAL', LEAGUE_PEDESTAL_2: 'ORNATE_TROPHY_PEDESTAL', LEAGUE_PEDESTAL_3: 'TROPHY_PEDESTAL',
+    LEAGUE_STATUE: 'TRAILBLAZER_GLOBE', LEAGUE_RUG: 'LEAGUE_HALL_RUG',
+  });
+  const found = house.furnitureObjects.filter(o => [41035, 41080, 41095, 41181].includes(o.getId()))
+    .map(o => house.getFurnitureAt(o.getLocation(), o.getId(), o.getType())?.buildableKey).sort();
+  assert.deepEqual(found, ['ORNATE_TROPHY_PEDESTAL', 'TRAILBLAZER_GLOBE', 'TROPHY_PEDESTAL', 'TROPHY_PEDESTAL']);
+  assert.equal(Data.BUILDABLE_BY_KEY.get('TRAILBLAZER_GLOBE').requiresItem, 25093);
+  assert.equal(Data.BUILDABLE_BY_KEY.get('TRAILBLAZER_GLOBE').returnsItem, true);
+  assert.equal(Data.BUILDABLE_BY_KEY.get('LEAGUE_RUG').requiresItem, 30554, 'the Raging Echoes rug keeps its key');
+  const query = { player: house.owner, owner: null };
+  PM.emitCustomEvent('poh:owner', query);
+  assert.equal(query.owner, house.owner);
+});

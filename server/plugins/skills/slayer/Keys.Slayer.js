@@ -15,7 +15,9 @@
  *   task it guarantees a Larran's key only inside the Wilderness Slayer Cave.
  *
  * The key lands with the kill's loot, on "slayer:task-kill" (Tasks.Slayer.js), which is only
- * sent for kills that count: Konar's in her area, Krystilia's in the Wilderness.
+ * sent for kills that count: Konar's in her area, Krystilia's in the Wilderness. It lies where that loot
+ * does ("npc-drops:location"). A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its
+ * key rolled with the credit and put down with the loot, as its death event comes.
  */
 const Superiors = require("./Superiors.Slayer");
 const Tasks = require("./Tasks.Slayer");
@@ -34,6 +36,8 @@ const KEYS = {
 
 let api = null;
 let core = null;
+/** NPC -> the keys waiting for its loot: [{ player, itemId, npcId }]. */
+const waiting = new WeakMap();
 
 function init(pluginApi) {
   api = pluginApi;
@@ -77,7 +81,7 @@ function chance(key, npc) {
 }
 
 /** "slayer:task-kill" { player, npc }: sent before the kill is taken off the task (a kill only counted as on task, `offTask`, is no task's). */
-function taskKill({ player, npc, offTask }, random = Math.random) {
+function taskKill({ player, npc, npcId, offTask, lootLater }, random = Math.random) {
   // A kill that only counts as on task has no master's key, unless a relic gives them (Raging Echoes' Slayer Master:
   // "slayer:keys-anywhere" lists the masters whose key may drop from any kill, on task or not: Wiki "killing monsters").
   const query = { player, masters: [] };
@@ -89,12 +93,28 @@ function taskKill({ player, npc, offTask }, random = Math.random) {
     if (!key || random() >= chance(key, npc)) continue;
     const itemId = core.CacheDefinitions.getObjId(key.obj);
     if (itemId == null) continue;
-    api.emitCustomEvent("npc-drops:place", { player, drops: [{ itemId, amount: 1 }], location: npc.getLocation() });
+    if (lootLater) waiting.set(npc, [...(waiting.get(npc) ?? []), { player, itemId, npcId }]);
+    else place(player, npc, npcId, itemId);
   }
+}
+
+function place(player, npc, npcId, itemId) {
+  const where = { player, npc, npcId: npcId ?? npc.getId?.(), location: npc.getLocation(), public: false };
+  api.emitCustomEvent("npc-drops:location", where);
+  api.emitCustomEvent("npc-drops:place", { player, drops: [{ itemId, amount: 1 }], location: where.location });
+}
+
+/** The death event of a kill credited before it: its key comes with its loot. */
+function npcDied({ npc }) {
+  const keys = waiting.get(npc);
+  if (!keys) return;
+  waiting.delete(npc);
+  for (const { player, itemId, npcId } of keys) place(player, npc, npcId, itemId);
 }
 
 function attach(pluginApi) {
   pluginApi.onCustomEvent("slayer:task-kill", taskKill);
+  pluginApi.onNpcDeath(npcDied);
 }
 
 module.exports = { init, attach, taskKill, chance, brimstoneDenominator, larranDenominator };

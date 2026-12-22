@@ -1757,6 +1757,7 @@ function attach(api) {
     api.onCustomEvent("player:interaction-cleared", cancelWork);
     api.onCustomEvent("npc-drops:generated", Hespori.hesporiLoot);
     Hespori.attachEcho(api);
+    Hespori.attachAchievements(api);
     Commands.attach(api);
     Gardeners.attach(api);
     api.onCustomEvent("bestiary:encounters", Hespori.describeEncounters);

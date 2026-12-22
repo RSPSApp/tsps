@@ -1564,10 +1564,15 @@ Tier 1 counts once the character chose its first relic.
   the time, as recorded), oak, willow, teak and mahogany 2, maple 14, yew and magic 19 (maple is recorded in Leagues VI only,
   mahogany in Leagues V only; both leagues use the one time). Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
   "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
-  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  Respawning ground items take a third too, as recorded in both leagues: a 100-tick item is back in 22 to 28 ticks in Leagues V
+  (rsprox 227/00069, 227/01718 and 227/01788) and 23 to 29 in Leagues VI (237/01098, 237/01102 and 237/01108), a 30-tick one in
+  6 to 7 (227/00086, 227/01710) and 7 to 8 (237/01104, 237/01108). Live also shortens every wait by the players on the world
+  ([Wiki](https://oldschool.runescape.wiki/w/Item_spawn)), which no world here does.
+  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`), `npc:respawn-ticks` and
+  `ground-item:respawn` (`item`, `ticks`).
   A tree on a farming patch keeps the main game's wait (`patchTicks` of `woodcutting:deplete-tree`): in Leagues V a magic
   patch's stump stood at least 96 ticks (rsprox 910435 ticks 4324-4420) and a yew's 43 until it was dug up (910375 ticks 831-874).
-  Ground items are not covered. In the Mining Guild's members' area the guild's halving runs first: a
+  In the Mining Guild's members' area the guild's halving runs first: a
   recorded rock time replaces it (coal stays 11), while an unrecorded rock takes half and then a third
   (ours: no recording of a league character in the guild).
 - **Minigame experience** (Raging Echoes, always): Soul Wars and Pest Control sell none
@@ -1642,9 +1647,10 @@ Tier 1 counts once the character chose its first relic.
   (`Vale offerings`; 1/100 times the uniques' boosts averaged by their weights, so each keeps its
   share), each high-tier seed pack roll's Hespori seed (`Seed pack`; its own chance that many
   times, the other seeds sharing the rest), a silver chest's runescroll roll (`Shades of
-  Mort'ton`) and a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`).
-  Sources in the data that nothing asks for yet: the Shrine, chewed bones (no dragon full helm
-  from them here) and the Volcanic Mine ore pack.
+  Mort'ton`), a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`), the Volcanic Mine
+  ore pack's 1/100 dragon pickaxe (`Ore pack (Volcanic Mine)`) and the 1/256 dragon full helm from
+  chewed bones on a funeral pyre (`Chewed bones`).
+  The one source in the data that nothing asks for yet is the Shrine.
 - **Minigame points** (Trailblazer Reloaded 3x/5x/8x from tiers 2/5/7; Raging Echoes and Demonic
   Pacts 4x/8x from tiers 1/4): a minigame asks `minigame:points { player, minigame, points }` as it awards and
   the league multiplies `points` (floored) when the passive's `minigames` (leagues.json) lists it. Other

@@ -16,6 +16,8 @@ const { DonatorRights } = require("../../src/main/typescript/elvarg/game/model/r
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
+const { MOVED_ON, describeSave, hashOf, refusedSaves, warnUnused, writeRefused } = require("./RecoveryFile");
+const { markInUse } = require("./SavesInUse");
 const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
 /** Consecutive startup failures before flushing reports an unavailable writer. */
@@ -63,7 +65,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     );
     // This connection only reads once the writer starts (SaveWorker.SqlitePlayerPersistence.js owns the writes).
     this.history = new SqliteSaveHistory(this.database);
-    this.markInUse();
+    markInUse(SqlitePlayerPersistence.DATABASE_PATH);
     /** Restores waiting for an online player's next save: username -> { json, recorded }. */
     this.pendingRestores = new Map();
     if (SqlitePlayerPersistence.IMPORT_LEGACY_JSON) {
@@ -77,6 +79,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.deleted = new Map();
     /** Messages the writer hasn't answered, by seq, to resend if it dies. */
     this.inFlight = new Map();
+    /** username -> the error of the newest failed save, with its `seq`, and for a refused one the `unsaved` state (RecoveryFile). */
     this.failedWrites = new Map();
     /** Callers waiting for one message's answer: seq -> [{ resolve, reject }] (see waitForWrite). */
     this.writeWaiters = new Map();
@@ -167,18 +170,26 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     if (this.failedWrites.has(key)) throw this.failedWrites.get(key);
   }
 
-  onWritten({ seq, ok, error }) {
-    const names = (this.inFlight.get(seq)?.players ?? []).map((player) => player.username);
+  onWritten({ seq, ok, error, refused }) {
+    const players = this.inFlight.get(seq)?.players ?? [];
     this.inFlight.delete(seq);
     const waiters = this.writeWaiters.get(seq) ?? [];
     this.writeWaiters.delete(seq);
     // Nothing of a failed message was written: each player's previous save stays.
-    if (!ok) console.error(`[persistence] Failed to save ${names.join(" and ")}: ${error}`);
-    for (const username of names) {
+    if (!ok) console.error(`[persistence] Failed to save ${players.map((player) => player.username).join(" and ")}: ${error}`);
+    for (const { username, writes, offline } of players) {
       if (this.unwritten.get(username)?.seq === seq) this.unwritten.delete(username);
       if (this.deleted.get(username) === seq) this.deleted.delete(username);
+      const failed = this.failedWrites.get(username);
+      // Neither an older answer nor an offline update settles what the player has unsaved. A refused update is its caller's.
+      if (failed?.seq > seq || (offline && (failed?.unsaved || refused))) continue;
       if (ok) this.failedWrites.delete(username);
-      else this.failedWrites.set(username, new Error(error));
+      else {
+        const row = refused && writes.find((write) => write.kind === "row");
+        // An offline update sent meanwhile was made to the stored save, not to this state: the file doesn't follow on from it.
+        const base = this.unwritten.has(username) ? MOVED_ON : undefined;
+        this.failedWrites.set(username, Object.assign(new Error(error), { seq, unsaved: row ? { key: username, json: row.json, base } : undefined }));
+      }
     }
     for (const waiter of waiters) {
       if (ok) waiter.resolve();
@@ -236,9 +247,52 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   saveTogether(players, reason = "save") {
     const saves = players
       .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
-      .map((player) => this.writesOf(player, reason));
+      .map((player) => {
+        try {
+          return this.writesOf(player, reason);
+        } catch (error) {
+          this.noteRefused(player, error);
+          throw error;
+        }
+      });
     if (saves.length === 1) this.enqueue(saves[0].username, saves[0].writes);
     else if (saves.length > 1) this.enqueueTogether(saves);
+  }
+
+  /** A save that couldn't even be made: what the player has unsaved is kept for a shutdown, as for one the writer refuses. */
+  noteRefused(player, error) {
+    const key = this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
+    let unsaved;
+    try {
+      unsaved = { key, ...describeSave(PlayerSave.fromPlayer(player), this.replacer.bind(this)) };
+    } catch {
+      // Nothing to write to a file: a shutdown is cancelled instead.
+    }
+    this.failedWrites.set(key, Object.assign(new Error(error?.message ?? String(error)), { seq: ++this.sequence, unsaved }));
+  }
+
+  async refusedAtShutdown() {
+    this.settleRequests();
+    try {
+      await this.flush();
+    } catch (error) {
+      if (!error?.unsaved) throw error;
+    }
+    return refusedSaves(this.failedWrites);
+  }
+
+  writeRecoveryFiles(refused) {
+    return writeRefused(SqlitePlayerPersistence.recoveryDirectory(), refused, {
+      backend: "sqlite", skillCount: SkillManager.AMOUNT_OF_SKILLS, storedText: (key) => this.findSave.get(key)?.saveJson,
+    });
+  }
+
+  opened() {
+    warnUnused(SqlitePlayerPersistence.recoveryDirectory(), "sqlite");
+  }
+
+  static recoveryDirectory() {
+    return path.join(path.dirname(SqlitePlayerPersistence.DATABASE_PATH), "recovery");
   }
 
   writesOf(player, reason) {
@@ -265,25 +319,13 @@ class SqlitePlayerPersistence extends PlayerPersistence {
 
   saveOffline(username, save, reason, profile = MAIN_PROFILE) {
     const serialized = JSON.stringify(save, this.replacer.bind(this));
-    this.enqueue(this.saveKey(username, profile), [
-      { kind: "row", json: serialized }, { kind: "history", json: serialized, reason },
-    ]);
-  }
-
-  /**
-   * Writes `<database>.pid` while this server has the database open, so the rollback script
-   * (scripts/rollback-saves.mjs) can refuse to run under it.
-   */
-  markInUse() {
-    const pidFile = `${SqlitePlayerPersistence.DATABASE_PATH}.pid`;
-    fs.writeFileSync(pidFile, String(process.pid));
-    process.once("exit", () => {
-      try {
-        if (fs.readFileSync(pidFile, "utf8") === String(process.pid)) fs.unlinkSync(pidFile);
-      } catch {
-        // Already gone.
-      }
-    });
+    const key = this.saveKey(username, profile);
+    // The unsaved state follows on from the save as it is before this update.
+    const unsaved = this.failedWrites.get(key)?.unsaved;
+    if (unsaved && unsaved.base === undefined) unsaved.base = hashOf(this.currentJson(key) ?? "");
+    this.enqueueTogether([{
+      username: key, offline: true, writes: [{ kind: "row", json: serialized }, { kind: "history", json: serialized, reason }],
+    }]);
   }
 
   supportsHistory() {

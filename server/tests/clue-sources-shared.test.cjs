@@ -90,7 +90,9 @@ const SOURCES = {
   "Tombs of Amascut": ["elite", "Clue scroll", (p) => {
     const Loot = require("../plugins/minigames/toa/Loot.TombsOfAmascut");
     drawing(() => Loot.rollRaidLoot({ players: [p], raidLevel: 300, totalDeaths: 1, lootPoints: () => 20000, settings: { isActive: () => false } }));
-    return Loot.lootOf(p).map((item) => [item.id, item.amount]);
+    const loot = Loot.lootOf(p).map((item) => [item.id, item.amount]);
+    Loot.setLoot(p, []);
+    return loot;
   }],
   "Theatre of Blood": ["elite", "Clue scroll", (p) => require("../plugins/minigames/tob/Rewards.TheatreOfBlood").rollRaid({ players: [p], mode: "normal", size: 1,
     overallTicks: 1e9, member: () => ({ deaths: 0, rooms: { MAIDEN: { damage: 500 } } }) }, () => 0).loot.get(p).map((item) => [item.id, item.amount])],
@@ -239,3 +241,141 @@ test("a stack of scroll boxes needs a free slot to open one", (t) => {
   assert.deepEqual(p.lines, ["The clue box refuses to open - you don't have enough space for a clue."]);
   assert.equal(inventory.getAmount(SCROLL_BOX_EASY_), 2);
 });
+
+const HARD_BOX = () => core.ItemIdentifiers.SCROLL_BOX_HARD_;
+const packed = (p, free) => {
+  while (p.getInventory().getFreeSlots() > free) p.getInventory().add(new core.Item(core.ItemIdentifiers.POT, 1), false);
+};
+
+test("an intricate pouch names a boxed clue and shows it beside the other item", (t) => {
+  const lines = [];
+  const shown = [];
+  const open = (p) => {
+    t.mock.method(p.getPacketSender(), "sendTypedMessage", (type, line) => { lines.push(line); return p.getPacketSender(); });
+    t.mock.method(p.getDialogueManager(), "startDialogues", (chain) => { shown.push([...chain.getDialogues().values()][0]); });
+    SOURCES["intricate pouch"][2](p);
+  };
+  const p = character(t, "quest");
+  open(p);
+  assert.deepEqual(lines, ["You find a clue scroll at the bottom of the pouch."]);
+  assert.equal(shown[0].getItemIds()[1], HARD_BOX());
+  assert.equal(shown[0].getText(), "You open the intricate pouch and find something inside!");
+  p.getInventory().add(new core.Item(HARD_BOX(), 2), false);
+  open(p);
+  assert.equal(lines.length, 1, "no line without a clue");
+  assert.equal(shown[1].constructor.name, "ItemStatementDialogue");
+});
+
+test("a Tempoross casket's clue falls to the floor when the casket's item takes the last slot", (t) => {
+  const p = character(t, "quest");
+  const { CASKET } = require("../plugins/minigames/tempoross/Shared.Tempoross").ITEM;
+  p.getInventory().add(new core.Item(CASKET, 2), false);
+  packed(p, 1);
+  const dropped = [];
+  t.mock.method(core.ItemOnGroundManager, "registers", (_, item) => { dropped.push(item.getId()); });
+  const { Casket } = handlers(require("../plugins/minigames/tempoross/Rewards.Tempoross").attachRewards);
+  drawing(() => Casket.Open({ player: p, itemId: CASKET }));
+  const { SCROLL_BOX_EASY_, SCROLL_BOX_MEDIUM_, SCROLL_BOX_HARD_ } = core.ItemIdentifiers;
+  assert.equal(p.getInventory().getFreeSlots(), 0);
+  assert.deepEqual(dropped, [SCROLL_BOX_EASY_, SCROLL_BOX_MEDIUM_, SCROLL_BOX_HARD_]);
+});
+
+/** Opens the bronze chest of the red key, its first draw at `first`; the chest itself stays shut on the map. */
+function shadeChest(t, p, first) {
+  const { chest } = require("../plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton");
+  const object = new core.GameObject(core.CacheDefinitions.getLocId("shadechest_bronze_bloodred"), new core.Location(3480, 9720, 0), 10, 0, null);
+  t.mock.method(core.ObjectManager, "register", () => {});
+  p.lines.length = 0;
+  drawing(() => chest({ player: p, object }), first);
+}
+const shadeKey = () => core.CacheDefinitions.getObjId("shadekey_bronze_bloodred");
+const CLUE_ROW = 46 / 98.56;
+
+test("a shade chest keeps its reward for the key until there is room for it", (t) => {
+  const p = character(t, "quest");
+  const inventory = p.getInventory();
+  inventory.add(new core.Item(shadeKey(), 1), false);
+  packed(p, 0);
+  const noRoom = require("../plugins/minigames/shadesofmortton/Common.ShadesOfMortton").message("noRoom");
+  shadeChest(t, p, CLUE_ROW);
+  assert.deepEqual(p.lines, [noRoom]);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  assert.ok(PlayerSave.persistentAttributeKeys.has("shades-of-mortton:chest-rewards"));
+  const saved = JSON.stringify(p.getAttribute("shades-of-mortton:chest-rewards"));
+  p.setAttribute("shades-of-mortton:chest-rewards", JSON.parse(saved));
+  shadeChest(t, p, 0);
+  assert.equal(JSON.stringify(p.getAttribute("shades-of-mortton:chest-rewards")), saved);
+  inventory.deleteNumber(core.ItemIdentifiers.POT, 5);
+  shadeChest(t, p, 0);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.SCROLL_BOX_EASY_), 1);
+  assert.equal(inventory.getAmount(shadeKey()), 0);
+  assert.deepEqual(p.getAttribute("shades-of-mortton:chest-rewards"), {});
+});
+
+test("a shade chest mentions a clue past the cap once, as it opens", (t) => {
+  const p = character(t, "quest");
+  const inventory = p.getInventory();
+  p.getPacketSender().sendVarbit(10694, 1);
+  inventory.add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_EASY_, 2), false);
+  inventory.add(new core.Item(shadeKey(), 1), false);
+  packed(p, 0);
+  const suspicions = () => p.lines.filter((line) => /suspicion/.test(line)).length;
+  shadeChest(t, p, CLUE_ROW);
+  assert.equal(suspicions(), 0);
+  inventory.deleteNumber(core.ItemIdentifiers.POT, 5);
+  shadeChest(t, p, CLUE_ROW);
+  assert.equal(suspicions(), 1);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.SCROLL_BOX_EASY_), 2);
+  assert.equal(inventory.getAmount(shadeKey()), 0);
+});
+
+/** Each place where won loot waits, holding `items` for the player. */
+const WAITING = {
+  "the Doom of Mokhaiotl's run": (p, items, t) => {
+    const Run = require("../plugins/bosses/doom/Run.DoomOfMokhaiotl");
+    const Shared = require("../plugins/bosses/doom/Shared.DoomOfMokhaiotl");
+    t.mock.method(Run.DoomRun.prototype, "enter", () => {});
+    t.mock.method(Shared, "fadeMove", () => {});
+    Run.start(p).loot = items;
+  },
+  "the Doom of Mokhaiotl's lobby chest": (p, items) => p.setAttribute("doom:unclaimed", items),
+  "the Tombs of Amascut's chest": (p, items) => p.setAttribute("toa:loot", items),
+  "the Theatre of Blood's chest": (p, items) => p.setAttribute("tob:loot", items),
+  "the Chambers of Xeric's private storage": (p, items) => p.setAttribute("cox:private-storage", items),
+  "the Chambers of Xeric's chest": (p, items, t) => {
+    const Raid = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+    const raid = { rewards: new Map([[p.getUsername(), items]]) };
+    t.mock.method(Raid, "raidOf", () => raid);
+  },
+  "the Fractured Archive's chest": (p, items, t) => {
+    const Raid = require("../plugins/minigames/tfa/RaidState.FracturedArchive");
+    const { VaultRoom } = require("../plugins/minigames/tfa/Vault.FracturedArchive");
+    const room = Object.assign(Object.create(VaultRoom.prototype), { loot: new Map([[p.getUsername(), { entries: items }]]) });
+    const raid = { id: -1, room };
+    Raid.raids.set(raid.id, raid);
+    t.after(() => Raid.raids.delete(raid.id));
+    p.setAttribute(Raid.ATTR_RAID, raid);
+  },
+  "the Fractured Archive's owed loot": (p, items) => p.setAttribute("tfa:unclaimed-held", items),
+  "a harvested drift net": (p, items) => p.setAttribute("hunter.drift-nets",
+    { nets: { 1: { count: 1, rewards: items.map((item) => [item.id, item.amount]) } }, stored: 0, until: 0 }),
+  "a shade chest": (p, items) => p.setAttribute("shades-of-mortton:chest-rewards", { bronze_bloodred: { loot: items[0] } }),
+};
+
+for (const [place, hold] of Object.entries(WAITING)) {
+  test(`clues waiting in ${place} count towards the cap`, (t) => {
+    const p = character(t, "quest");
+    const { SCROLL_BOX_ELITE_, CLUE_SCROLL_ELITE_ } = core.ItemIdentifiers;
+    const allowed = () => {
+      const request = { player: p, tier: "elite", allowed: null };
+      PM.emitCustomEvent("treasure-trails:can-receive", request);
+      const drops = [{ itemId: CLUE_SCROLL_ELITE_, amount: 1 }];
+      PM.emitCustomEvent("npc-drops:roll", { player: p, drops });
+      return [request.allowed, drops.length];
+    };
+    hold(p, [{ id: SCROLL_BOX_ELITE_, amount: 1 }], t);
+    assert.deepEqual(allowed(), [true, 1], "one waiting, two allowed");
+    p.getInventory().add(new core.Item(SCROLL_BOX_ELITE_, 1), false);
+    assert.deepEqual(allowed(), [false, 0], "one waiting and one held");
+  });
+}

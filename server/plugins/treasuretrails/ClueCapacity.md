@@ -17,8 +17,18 @@ An opened box swaps one box for the tier's clue scroll and shows that clue in an
 item box (objectbox) reading "You open the clue box and find a clue scroll
 inside!", with the same line copied to the chat as a message-box line. Live
 recordings show this on normal and Leagues worlds; the Wiki gives
-no wording for it. The Wiki confirms the already-have-a-clue refusal; neither
-source gives wording for the full-inventory refusal, which is ours.
+no wording for it. The Wiki confirms the already-have-a-clue refusal. The
+full-inventory refusal, "The clue box refuses to open - you don't have enough
+space for a clue.", is recorded (rsprox 243/960002, tick 569).
+
+The capacity counts clues of a tier in any form: carried, banked, and waiting
+in loot the player has won but not taken. Each place with such loot answers
+`treasure-trails:unclaimed`: the Doom of Mokhaiotl's pile (the run's and the
+lobby chest's), the chests of the Tombs of Amascut, the Theatre of Blood, the
+Chambers of Xeric (and its private storage) and the Fractured Archive, a
+harvested drift net and a shade chest's kept reward. The Gauntlet's reward is
+rolled as its chest is opened, so none waits there. Ours: no source says
+whether waiting loot counts.
 
 Vessel opening reserves every output before consuming the clicked nest, bottle
 or geode. Outputs have no metadata: a tagged box stack needs a separate slot,
@@ -46,10 +56,12 @@ Custom events:
 - `treasure-trails:capacity`: `{player, tier, capacity:null}`.
 - `treasure-trails:can-receive`: `{player, tier, allowed:null}`, with an optional `pending`: clues
   of the tier already won in the same reward (a drift net's), counted towards the cap.
+- `treasure-trails:unclaimed`: `{player, items:[]}`; a listener adds the player's waiting loot, as
+  `{id or itemId, amount}`.
 - `treasure-trails:clue-item`: `{player, itemId, box:false}` resolves a reward
   into its post-quest box, without granting it.
 - `Award.ClueCapacity.js` asks both for a source that rolls its own clue: the box or scroll to give,
-  or null (after `treasure-trails:missed-clue`) at the cap. A source asks as it rolls the reward, so a
+  or null (after `treasure-trails:missed-clue`) at the cap; a source may give the missed line itself later. A source asks as it rolls the reward, so a
   raid's chest holds the box: live's cap line comes on the tick the Chambers of Xeric end (rsprox
   239/930011 tick 4032), and the Tombs of Amascut's chest inventory holds it (234/03280).
 - `treasure-trails:open-vessel`: an item-action event; recognized requests are

@@ -263,6 +263,13 @@ function harvest({ player, object }) {
   return true;
 }
 
+/** "treasure-trails:unclaimed": the catch a harvested net still holds counts towards the clue cap. */
+function unclaimed({ player, items }) {
+  for (const net of Object.values(player.getAttribute(ATTRIBUTE)?.nets ?? {})) {
+    for (const [id, amount] of net?.rewards ?? []) items.push({ id, amount });
+  }
+}
+
 function finish(player, id, net, mode) {
   const session = sessions.get(player);
   if (state(player).nets[id] !== net || !session || player.getPrivateArea() !== session.area || !C.active(player)) return;
@@ -363,5 +370,5 @@ function process() {
   }
 }
 
-module.exports = { ATTRIBUTE, initialize, state, enter, levels, permitted, hasAccess, buyDay, buyPermanent, setup, chase, harvest, inspect, takeDown, use, exit,
+module.exports = { ATTRIBUTE, initialize, state, enter, levels, permitted, hasAccess, buyDay, buyPermanent, setup, chase, harvest, unclaimed, inspect, takeDown, use, exit,
   graveOutside, cleanup, process, login, sync, experience, rewards, fossil, bases };

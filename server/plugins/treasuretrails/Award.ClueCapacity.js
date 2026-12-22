@@ -6,13 +6,13 @@
  * player can hold no more of the tier (`treasure-trails:can-receive`). Live decides both as the reward is
  * rolled: "You have a sneaking suspicion that you would have received an elite scroll box." comes on the tick the
  * Chambers of Xeric end (rsprox 239/930011 t4032), and the Tombs of Amascut's chest holds the box itself
- * (inventory toa_chests, 234/03280).
+ * (inventory toa_chests, 234/03280). `missed` runs in place of the warning, for a source that gives it later.
  */
-module.exports = function awardClue(api, player, tier, itemId) {
+module.exports = function awardClue(api, player, tier, itemId, missed = () => api.emitCustomEvent("treasure-trails:missed-clue", { player, tier })) {
   const receive = { player, tier, allowed: null };
   api?.emitCustomEvent?.("treasure-trails:can-receive", receive);
   if (receive.allowed === false) {
-    api.emitCustomEvent("treasure-trails:missed-clue", { player, tier });
+    missed();
     return null;
   }
   const clue = { player, itemId, box: false };

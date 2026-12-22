@@ -102,7 +102,7 @@ function openChestName({ metal, colour }) {
 const value = (id) => Number(Common.core.CacheDefinitions.getItem(id)?.price) || 0;
 
 /** One roll on the metal's table (its weights over the page's denominator), or nothing. */
-function rollLoot(metal, player, colour = "bloodred") {
+function rollLoot(metal, player, colour = "bloodred", missed = undefined) {
   if (metal === "silver") {
     if (!player) throw new Error("Silver chest loot requires player context");
     return Rewards.rollSilver(player, colour);
@@ -112,7 +112,7 @@ function rollLoot(metal, player, colour = "bloodred") {
   for (const [id, min, max, weight, name] of items) {
     if (roll < weight) {
       const tier = /^Clue scroll \((\w+)\)$/.exec(name)?.[1];
-      const won = tier ? awardClue(Common.api, player, tier, id) : id;
+      const won = tier ? awardClue(Common.api, player, tier, id, missed && (() => missed(tier))) : id;
       // Ours: a clue the player can hold no more of leaves only the coins and paste.
       return won === null ? null : { id: won, amount: Common.randomInt(min, max) };
     }
@@ -188,6 +188,21 @@ function talk(player, pages) {
   manager.startDialogues(chain);
 }
 
+/** What a chest without room for its reward holds for its key, by metal and trim, until it is opened. */
+const ATTR_KEPT = "shades-of-mortton:chest-rewards";
+
+const kept = (player) => player.getAttribute?.(ATTR_KEPT) ?? {};
+
+function rollChest(player, { metal, colour }) {
+  let missed = null;
+  const loot = rollLoot(metal, player, colour, (tier) => { missed = tier; });
+  const [pasteLow, pasteHigh] = Common.data.chests.swampPaste[metal];
+  return {
+    loot, missed, coins: coinsFor(metal, loot), paste: Common.randomInt(pasteLow, pasteHigh),
+    secondary: metal === "silver" ? Rewards.rollSecondary(player) : null,
+  };
+}
+
 function chest({ player, object }) {
   const found = chestOf(object);
   if (!found) return false;
@@ -199,20 +214,22 @@ function chest({ player, object }) {
     sound(player, cat().sounds.locked);
     return true;
   }
-  const loot = rollLoot(found.metal, player, found.colour);
+  const key = `${found.metal}_${found.colour}`;
+  const { [key]: waiting, ...others } = kept(player);
+  const reward = waiting ?? rollChest(player, found);
+  const { loot, coins, paste, secondary } = reward;
   // Use noted ids only for delivery; coins use the unnoted item's value.
   const lootId = loot?.noted ? Common.core.ItemDefinition.forId(loot.id).getNoteId() : loot?.id;
-  const coins = coinsFor(found.metal, loot);
-  const [pasteLow, pasteHigh] = Common.data.chests.swampPaste[found.metal];
-  const paste = Common.randomInt(pasteLow, pasteHigh);
-  const secondary = found.metal === "silver" ? Rewards.rollSecondary(player) : null;
   const extra = secondary ?? { id: Common.objId(SWAMP_PASTE), amount: paste };
   const rewards = [loot && [lootId, loot.amount], coins > 0 && [COINS, coins], [extra.id, extra.amount]].filter(Boolean);
   if (!fits(inventory, rewards)) {
+    player.setAttribute(ATTR_KEPT, { ...others, [key]: reward });
     player.sendMessage(Common.message("noRoom"));
     return true;
   }
   inventory.delete(keyId, 1);
+  if (waiting) player.setAttribute(ATTR_KEPT, others);
+  if (reward.missed) Common.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: reward.missed });
   if (loot) {
     give(player, lootId, loot.amount);
     if (loot.receivedAttribute) player.setAttribute(loot.receivedAttribute, true);
@@ -259,6 +276,9 @@ function bonesOnAltar(event) {
 }
 
 function attachCatacombs(api) {
+  api.persistAttribute(ATTR_KEPT);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
+    items.push(...Object.values(kept(player)).flatMap(({ loot }) => loot ?? [])));
   api.onItemOnObject(bonesOnAltar);
   api.onPlayerLogout(forgetZealots);
   api.onObjectInteraction("Wooden doors", { Open: entrance });

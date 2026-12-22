@@ -549,6 +549,9 @@ module.exports = function registerVault(api) {
   api.persistAttribute(HELD_ATTRIBUTE, null);
   api.persistAttribute(OWED_ATTRIBUTE, null);
   api.onPlayerLogin(deliverHeld);
+  // The vault's chest, and what neither the bank nor the inventory could take, count towards the clue cap.
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
+    items.push(...(vaultOf(player)?.loot.get(player.getUsername())?.entries ?? []), ...held(player)));
 };
 
 Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });

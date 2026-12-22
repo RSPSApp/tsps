@@ -246,7 +246,8 @@ function openCasket(event) {
   for (const [tier, numerator, denominator] of DATA.casketLoot.clues) {
     if (Math.random() * denominator >= numerator) continue;
     const clue = awardClue(Shared.api(), player, tier.toLowerCase(), ids()[`CLUE_SCROLL_${tier.toUpperCase()}_`]);
-    if (clue !== null && inventory.getAddableAmount(new (Shared.core().Item)(clue, 1)) > 0) inventory.adds(clue, 1);
+    // Without a slot left it falls to the floor, as a fished clue does.
+    if (clue !== null) inventory.forceAdd(player, new (Shared.core().Item)(clue, 1));
   }
   inventory.refreshItems();
   return true;

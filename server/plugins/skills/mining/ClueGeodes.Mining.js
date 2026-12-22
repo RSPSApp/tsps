@@ -1,6 +1,6 @@
 /**
  * Clue geodes (https://oldschool.runescape.wiki/w/Clue_geode): every successful mining action
- * rolls each clue tier the player does not already own, at
+ * rolls each clue tier the player can hold another clue of, at
  * 1 in floor(floor(floor(base * 0.7) * CA) / (100 + Mining) * tier modifier), where base is the rock's
  * rock golem base. Anything that emits "mining:success" with a petBase (rocks, crashed stars)
  * rolls them. Opening a geode gives the clue scroll.

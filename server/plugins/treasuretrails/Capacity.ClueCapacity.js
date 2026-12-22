@@ -56,8 +56,20 @@ function capacity(player, tier = "beginner") {
     .filter(key => player.getAttribute(key) === true).length;
 }
 
+/**
+ * `treasure-trails:unclaimed` {player, items:[]}: each place where a player's won loot waits (a raid's chest, the
+ * Doom of Mokhaiotl's pile, a drift net) adds its items, {id or itemId, amount}.
+ */
+function unclaimed(player, tier) {
+  const request = {player, items: []};
+  api.emitCustomEvent("treasure-trails:unclaimed", request);
+  return request.items.reduce((sum, item) =>
+    sum + (classify(item?.itemId ?? item?.id)?.tier === tier ? Math.max(0, item.amount) : 0), 0);
+}
+
+/** The player's clues of a tier, in any form: carried, banked, or waiting in loot they have won. */
 function count(player, tier = "beginner") {
-  return containers(player).reduce((total, container) => total + (container?.getItems?.() ?? []).reduce((sum, item) =>
+  return unclaimed(player, tier) + containers(player).reduce((total, container) => total + (container?.getItems?.() ?? []).reduce((sum, item) =>
     sum + (item && classify(item.getId())?.tier === tier ? Math.max(0, item.getAmount()) : 0), 0), 0);
 }
 

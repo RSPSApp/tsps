@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const SWORD = 1319; // Rune 2h sword, the player's own
 
-before(() => h.setup([[3812, 2954], [3812, 3027], [3816, 3808], [2870, 3540], [4142, 4850]]));
+before(() => h.setup([[3773, 3005], [3812, 2954], [3812, 3027], [3816, 3808], [2870, 3540], [4142, 4850]]));
 after(() => h.teardown());
 
 const rows = (container) => container.getItems().filter((item) => item.getId() > 0).map((item) => `${item.getId()}x${item.getAmount()}`);
@@ -51,6 +51,18 @@ test("Trouble Brewing: back in the lobby without the game's items", (t) => {
   const next = relogin(t, f);
   assert.deepEqual(at(next), Common.LOBBY_RETURN);
   assert.deepEqual(carried(next), [`${SWORD}x1`]);
+});
+
+test("Trouble Brewing: beside the arena without a game, nothing is taken and nobody is moved", (t) => {
+  // Both are walked to from the lobby, inside the arena's bounds: the west shore and the strip south of the waiting rooms.
+  for (const tile of [[3773, 3005, 0], [3820, 3009, 0]]) {
+    const f = actor(t, tile);
+    give(f, [[1925, 1], [1511, 2], [946, 1], [590, 1], [1351, 1], [1923, 1]]); // Bucket, logs, knife, tinderbox, axe, bowl
+    const own = carried(f);
+    const next = relogin(t, f);
+    assert.deepEqual(at(next), tile);
+    assert.deepEqual(carried(next), own);
+  }
 });
 
 test("Volcanic Mine: back at the entrance without the vessel, rocks and fragments", (t) => {

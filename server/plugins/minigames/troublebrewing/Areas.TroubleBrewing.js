@@ -36,15 +36,15 @@ function createArena() {
 
 /** Saved mid-game and the game is over (the server stopped): its items go, and the player is back in the lobby. */
 function recoverOnLogin({ player }) {
-  const at = player.getLocation();
-  const { minX, maxX, minY, maxY } = Common.ARENA;
-  if (at.getX() < minX || at.getX() > maxX || at.getY() < minY || at.getY() > maxY || at.getZ() > 2 || Game.gameOf(player)) return;
+  if (!player.getAttribute(Common.IN_GAME_ATTRIBUTE) || Game.gameOf(player)) return;
+  player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
   Game.clearItems(player);
   player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
 }
 
 module.exports = function attachAreas(api) {
   api.registerArea(createArena());
+  api.persistAttribute(Common.IN_GAME_ATTRIBUTE);
   api.onPlayerLogin(recoverOnLogin);
 };
 

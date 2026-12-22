@@ -26597,7 +26597,7 @@
             "Main 3e9ee2d67 (11 November 2026): #3044 wires Honest Jimmy’s reward shop to earned pieces of eight. #4172 corrects waiting-room entry. The runtime gates entry on Cabin Fever and 40 Cooking, runs team rounds and pays out on finish. Full station, sabotage and scoring parity still need verification.",
             "2026-11-24, main 74609edfe: Honest Jimmy's Talk-to plays his conversation and sells his medium clue, Join-Team joins (https://github.com/RSPSApp/tsps/pull/5771), and Trade asks \"Are you here for the stuff?\" above 5,000 pieces of eight (https://github.com/RSPSApp/tsps/pull/5828); the water pump fills a bucket a tick and refuses bowls (https://github.com/RSPSApp/tsps/pull/6449). Scoring and brewery mechanics remain in-progress per their earlier notes. Existing task statuses are unchanged.",
             "2026-12-22: Guide prices is closed before the game takes its own items back, so the items in it are handled with the rest. The player's own that don't fit lie outside within reach, after a logout too. Verified by server/tests/activity-items-open-window.test.cjs. Task statuses unchanged.",
-            "2026-12-22: a login inside the arena with no game running (the server stopped mid-game) puts the player back in the lobby without the game's items; their own stay. Verified by server/tests/activity-items-login.test.cjs. Task statuses unchanged."
+            "2026-12-22: a player saved in a game that is over by the next login (the server stopped) is back in the lobby without the game's items; their own stay. Verified by server/tests/activity-items-login.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {

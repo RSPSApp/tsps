@@ -710,7 +710,7 @@ function farmingNpc(event) {
             const training = Patches.farmFor(player).barbarian ??= { planting: 0, smashing: 0, autoSmash: false };
             // BarbarianTraining counts both Farming sections in brut_miniquest (9613).
             const miniquest = () => core.PluginManager.emitCustomEvent("barbarian-training:farming-stage", { player });
-            if (!training.planting) { training.planting = 1; miniquest(); player.sendMessage("Plant a seed bare-handed, without carrying a seed dibber, then return to Otto."); }
+            if (!training.planting) { training.planting = 1; player.getPacketSender().sendVarbit(9609, 1); miniquest(); player.sendMessage("Plant a seed bare-handed, without carrying a seed dibber, then return to Otto."); }
             else if (training.planting === 1) player.sendMessage("First successfully plant a seed bare-handed. Grapes do not count.");
             else {
                 training.planting = 3;
@@ -718,7 +718,7 @@ function farmingNpc(event) {
                 miniquest();
                 if (player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 15) { player.sendMessage("You need level 15 Farming to learn pot-smashing."); return; }
                 if (!training.smashing) {
-                    training.smashing = 1; training.autoSmash = true;
+                    training.smashing = 1; // smashing pots by itself starts with the first one (Patches.Farming)
                     player.sendMessage("Plant a sapling and smash its empty pot, then return. Spirit trees do not count for training.");
                 } else if (training.smashing === 1) player.sendMessage("Plant a sapling and smash its empty pot before returning.");
                 else { training.smashing = 3; player.sendMessage("You have completed your barbarian Farming training."); }

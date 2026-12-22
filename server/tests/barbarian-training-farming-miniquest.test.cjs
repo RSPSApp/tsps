@@ -52,12 +52,14 @@ test("Otto's Farming lessons move brut_miniquest: begun at 1, then one more per 
 
     learn(t, player);
     assert.equal(Patches.farmFor(player).barbarian.planting, 1);
+    assert.equal(player.getPacketSender().getVarbit(9609), 1, 'asked to plant (243/970002 tick 1317)');
     assert.equal(miniquest(), 4, 'tasked only');
     Patches.farmFor(player).barbarian.planting = 2;
     learn(t, player);
     assert.equal(player.getPacketSender().getVarbit(9609), 3);
     assert.equal(miniquest(), 5, 'planting told');
     assert.equal(Patches.farmFor(player).barbarian.smashing, 1);
+    assert.equal(player.getPacketSender().getVarbit(9614), 0, 'pots are smashed from the first one on, not from the task');
     Patches.farmFor(player).barbarian.smashing = 2;
     learn(t, player);
     assert.equal(player.getPacketSender().getVarbit(9610), 3);

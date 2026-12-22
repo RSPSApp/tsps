@@ -81,8 +81,24 @@ function isDemiBossRoom(gridX, gridY) {
 const GUARANTEED_DEMI_ROOMS = [[CENTRE, GRID - 1], [GRID - 1, CENTRE], [CENTRE, 0], [0, CENTRE]];
 const DEMI_BOSS_ROOMS = 6;
 
+/**
+ * Wiki (The Gauntlet, Resource nodes; changes of 2 July 2020): the inner 3x3 around the boss room "is guaranteed to
+ * include 4 rooms containing each at least 3 Crystal Deposits, Linum Tirinum, Phren Roots and weak monsters
+ * respectively"; "this does not apply to the Corrupted Gauntlet", where one room is guaranteed 3 fishing spots.
+ * The start room and the boss room are not resource rooms, so the pick is among the other seven.
+ */
+const GUARANTEES = { regular: ["deposit", "linum", "roots", "monsters"], corrupted: ["fishing"] };
+
+function assignGuarantees(rooms, random, corrupted) {
+  const pool = rooms.flat().filter((room) => !room.special
+    && Math.abs(room.gridX - CENTRE) <= 1 && Math.abs(room.gridY - CENTRE) <= 1);
+  for (const kind of GUARANTEES[corrupted ? "corrupted" : "regular"]) {
+    pool.splice(randomInt(random, pool.length), 1)[0].guarantee = kind;
+  }
+}
+
 /** The plan of a run's maze: what each room is, before any of it is drawn. */
-function planLayout(random) {
+function planLayout(random, corrupted = false) {
   const side = SIDES[randomInt(random, SIDES.length)];
   const start = { x: CENTRE + side.dx, y: CENTRE + side.dy };
   const rooms = [];
@@ -114,6 +130,7 @@ function planLayout(random) {
   // The kinds stay random (22 July 2026: "the specific demi-bosses that you encounter will still be random").
   const kinds = [...DEMI_BOSSES, ...DEMI_BOSSES];
   for (const room of chosen) room.demiBoss = kinds.splice(randomInt(random, kinds.length), 1)[0];
+  assignGuarantees(rooms, random, corrupted);
   return { start, rooms };
 }
 
@@ -124,7 +141,7 @@ function mapClass() {
     constructor({ corrupted = false, random = Math.random } = {}) {
       super(GRID * ROOM_CHUNKS, GRID * ROOM_CHUNKS);
       this.corrupted = corrupted;
-      const { start, rooms } = planLayout(random);
+      const { start, rooms } = planLayout(random, corrupted);
       this.start = start;
       this.rooms = rooms;
       this.lightRoom(CENTRE, CENTRE);
@@ -224,5 +241,5 @@ function createMap(options) {
 
 module.exports = {
   GRID, CENTRE, ROOM_TILES, SIDES, FLOOR_ITEM_TICKS,
-  roomType, roomRotation, isDemiBossRoom, planLayout, createMap,
+  roomType, roomRotation, isDemiBossRoom, planLayout, GUARANTEES, createMap,
 };

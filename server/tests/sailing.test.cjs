@@ -3366,6 +3366,18 @@ function buildWithMaterials(h, part, row, sailing, construction) {
   return materials;
 }
 
+/** An inventory that only counts items: this harness has no item definitions, so nothing stacks in the real one. */
+function countingInventory(h) {
+  const held = new Map();
+  const inventory = {
+    add: (item) => held.set(item.getId(), (held.get(item.getId()) ?? 0) + item.getAmount()),
+    getAmount: (id) => held.get(id) ?? 0,
+    delete: (id, count) => held.set(id, (held.get(id) ?? 0) - count),
+  };
+  h.player.getInventory = () => inventory;
+  return held;
+}
+
 function shownShipyardBoat(h) {
   return [...Array(1000).keys()].map((i) => BoatManager.getBoat(3000 + i)).find((boat) => boat?.ownerPlayerId === h.player.getIndex());
 }
@@ -3412,6 +3424,106 @@ test("a trim is painted with the cache's paint, and No trim takes it off again",
   assert.deepEqual(h.xp, [], "taking the paint off gives no XP");
 });
 
+test("a sail pattern is dyed at the schematics: ten dye for the coloured cloth, and Plain sail takes it off", () => {
+  const h = shipyardHarness();
+  const [SKIFF_PLAIN, SKIFF_BLACK, SKIFF_YELLOW] = [16289, 16292, 16293]; // the first three on the skiff's list
+  const [BLACK_DYE, YELLOW_DYE] = [4622, 1765];
+  const varbit = () => h.varbits.get(13313); // sailing_boat_1_sail_pattern, which script 9067 reads as the list position
+  const cloth = () => BoatManager.getSpec(shownShipyardBoat(h)).locs.filter((loc) => loc.sailCloth).map((loc) => loc.id);
+  countingInventory(h); // the mast's nails stack in game
+  assert.equal(varbit(), 0);
+  assert.deepEqual(cloth(), [29516], "a new skiff's linen sail");
+
+  h.openSchematics();
+  h.buildRow(SKIFF_BLACK);
+  assert.match(h.player.messages.at(-1), /Sailing level of 41 and a Construction level of 27/);
+  h.levels.set(h.Skill.SAILING, 41);
+  h.levels.set(h.Skill.CONSTRUCTION, 27);
+  h.player.getInventory().add(new Item(BLACK_DYE, 9), false);
+  h.buildRow(SKIFF_BLACK);
+  assert.equal(h.player.messages.at(-1), "You don't have the materials needed to build that.");
+  assert.equal(h.player.getInventory().getAmount(BLACK_DYE), 9, "a refused build uses nothing up");
+  h.player.getInventory().delete(BLACK_DYE, 9);
+
+  assert.deepEqual(buildWithMaterials(h, "sailPattern", SKIFF_BLACK, 41, 27), [[BLACK_DYE, 10]]);
+  assert.equal(h.player.getInventory().getAmount(BLACK_DYE), 0, "the dye is used up (Wiki: Sail patterns)");
+  assert.equal(h.boat().parts.sailPattern, 1);
+  assert.equal(varbit(), 1);
+  assert.deepEqual(cloth(), [29519], "the black cloth, in the plain one's place");
+  assert.deepEqual(h.xp, [["Construction", 10]]);
+  h.openSchematics();
+  h.buildRow(SKIFF_BLACK);
+  assert.equal(h.player.messages.at(-1), "Your boat already has that.");
+
+  // It stays through a sail swap, whatever the new sails are made of, and one pattern replaces another.
+  buildWithMaterials(h, "sails", 8308, 99, 99); // teak mast and canvas sails
+  assert.equal(h.boat().parts.sails, 2, "the sails were swapped");
+  assert.deepEqual([varbit(), cloth()], [1, [29519]]);
+  buildWithMaterials(h, "sailPattern", SKIFF_YELLOW, 41, 27);
+  assert.equal(h.player.getInventory().getAmount(YELLOW_DYE), 0);
+  assert.deepEqual([varbit(), cloth()], [2, [29520]]);
+
+  // Plain sail is free, and gives back the built sails' own cloth.
+  assert.deepEqual(buildWithMaterials(h, "sailPattern", SKIFF_PLAIN, 1, 1), []);
+  assert.deepEqual([varbit(), cloth()], [0, [29517]], "canvas, as the teak mast's sails are");
+  assert.deepEqual(h.xp, [["Construction", 1]], "1 XP (Wiki: Sail patterns)");
+  h.openSchematics();
+  h.buildRow(SKIFF_PLAIN);
+  assert.equal(h.player.messages.at(-1), "Your boat already has that.");
+});
+
+test("every sail pattern on every boat type is built from its own cache row", () => {
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  const parts = require("../plugins/skills/sailing/BoatParts.Sailing");
+  // The Wiki's Sail patterns table: each pattern's material and how many.
+  const MATERIALS = {
+    "Plain sail": [], "Black sail": [[4622, 10]], "Yellow sail": [[1765, 10]], "Purple sail": [[1773, 10]], "Green sail": [[1771, 10]],
+    "Blue sail": [[1767, 10]], "Pink sail": [[6955, 10]], "Red sail": [[1763, 10]],
+    "Fremennik sail": [[35029, 1]], "Ghostly sail": [[35031, 1]],
+  };
+  const cloths = new Set();
+  for (const type of ["raft", "skiff", "sloop"]) {
+    const rows = parts.cosmeticOptions(type, "sailPattern");
+    assert.deepEqual(rows.map((row) => CacheDefinitions.getDbRow(row).string(0)), Object.keys(MATERIALS), type);
+    rows.forEach((row, position) => {
+      const boat = { type, parts: { hull: 0, keel: 0, sails: 6, helm: 0 } };
+      const option = parts.optionFor(boat, row);
+      assert.deepEqual(option, { part: "sailPattern", tier: position });
+      const { name, sailing, construction, materials } = parts.requirementsOf("sailPattern", row);
+      assert.deepEqual(materials, MATERIALS[name], `${type}: ${name}`);
+      assert.deepEqual([sailing, construction], position === 0 ? [1, 1] : [41, 27], `${type}: ${name}`);
+      assert.equal(parts.constructionXp(type, "sailPattern", position), position === 0 ? 1 : 10);
+      const built = { ...boat, parts: parts.withOption(boat, option) };
+      const base = boatType(type);
+      const [cloth] = parts.specFor(built, base).locs.filter((loc) => loc.sailCloth);
+      if (position === 0) assert.equal(cloth.id, base.sailCloths.cotton, `${type}: rosewood's plain cotton`);
+      else {
+        // [id, coord, rotation, shape, seq]: the plain cloth's own tile, so only the loc id changes.
+        const [id, coord, rotation, shape] = CacheDefinitions.getDbRow(row).column(12);
+        const plain = base.locs.find((loc) => loc.sailCloth);
+        assert.deepEqual(cloth, { ...plain, id }, `${type}: ${name}`);
+        assert.deepEqual([((coord >> 14) & 0x3fff) - base.templateChunkX * 8, (coord & 0x3fff) - base.templateChunkY * 8, coord >>> 28, rotation, shape],
+          [plain.x, plain.y, plain.level, plain.rotation, plain.shape], `${type}: ${name}`);
+      }
+      // The cloth's clicks are matched by name and option (Helm.Sailing.js).
+      const { name: locName, actions } = CacheDefinitions.getObject(cloth.id);
+      assert.deepEqual([locName, actions.filter(Boolean)], ["Sails", ["Trim", "Set", "Un-set"]], `${type}: ${name}`);
+      cloths.add(cloth.id);
+    });
+  }
+  assert.equal(cloths.size, 30, "a cloth of its own for each pattern and size");
+});
+
+test("each boat slot sends its own sail pattern", () => {
+  const { slotVarbits } = require("../plugins/skills/sailing/BoatVarbits.Sailing");
+  const boat = (slot, sailPattern) => ({ slot, type: "sloop", name: [0, 0, 0], damage: 0, facilities: [], location: { kind: "sunk" },
+    parts: { hull: 0, keel: 0, sails: 0, helm: 0, sailPattern } });
+  assert.deepEqual([0, 1, 2, 3, 4].map((slot) => slotVarbits(slot, boat(slot, slot + 5)).get(13313 + slot)), [5, 6, 7, 8, 9]);
+  assert.equal(slotVarbits(2, boat(2, undefined)).get(13315), 0, "a plain sail");
+  assert.equal(slotVarbits(3, undefined).get(13316), 0, "an empty slot");
+});
+
 test("a flag is flown for its logs and rope, keeping the fabric roll", () => {
   const h = shipyardHarness();
   const SKIFF_SWAMP_CRUISERS_FLAG = 8350;
@@ -3429,13 +3541,7 @@ test("a flag is flown for its logs and rope, keeping the fabric roll", () => {
 test("the eternal brazier is built from the cache's materials and makes the boat icy-seas resistant", () => {
   const h = shipyardHarness();
   const SKIFF_BRAZIER = 8524; // Sailing 78, Construction 72
-  // Its rune nails and salts stack in game; this harness has no item definitions, so count them.
-  const held = new Map();
-  h.player.getInventory = () => ({
-    add: (item) => held.set(item.getId(), (held.get(item.getId()) ?? 0) + item.getAmount()),
-    getAmount: (id) => held.get(id) ?? 0,
-    delete: (id, count) => held.set(id, (held.get(id) ?? 0) - count),
-  });
+  const held = countingInventory(h); // its rune nails and salts stack in game
   const materials = buildWithMaterials(h, "brazier", SKIFF_BRAZIER, 78, 72);
   assert.equal(materials.length, 7, "ironwood planks, rune nails, runite and cupronickel bars, three salts");
   assert.equal(h.boat().parts.brazier, 1);
@@ -3470,9 +3576,9 @@ test("every facility in the cache has its Construction XP", () => {
 });
 
 test("the cosmetic parts are saved with the boat", () => {
-  const state = normalizeSailingState({ boats: [{ slot: 0, type: "sloop", parts: { hull: 3, trim: 10, flag: 2, brazier: 1 } },
-    { slot: 1, type: "skiff", parts: { hull: 1, trim: 3, flag: "x", brazier: 2 } }] });
-  assert.deepEqual(state.boats[0].parts, { hull: 3, keel: 0, sails: 0, helm: 0, trim: 10, flag: 2, brazier: 1 });
+  const state = normalizeSailingState({ boats: [{ slot: 0, type: "sloop", parts: { hull: 3, trim: 10, sailPattern: 9, flag: 2, brazier: 1 } },
+    { slot: 1, type: "skiff", parts: { hull: 1, trim: 3, sailPattern: 0, flag: "x", brazier: 2 } }] });
+  assert.deepEqual(state.boats[0].parts, { hull: 3, keel: 0, sails: 0, helm: 0, trim: 10, sailPattern: 9, flag: 2, brazier: 1 });
   assert.deepEqual(state.boats[1].parts, { hull: 1, keel: 0, sails: 0, helm: 0 });
 });
 

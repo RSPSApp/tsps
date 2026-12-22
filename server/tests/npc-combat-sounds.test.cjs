@@ -154,3 +154,11 @@ test('blue dragon 267 keeps its hit sound and sends one private death synth (#47
   NpcCombatSounds.death(npc(267), [p]);
   assert.deepEqual(p.sent, [[410, 0, 0], [409, 0, 0]]);
 });
+
+test('mithril dragon 2919 keeps its hit, leaves attacks to the plugin and sends one death sound (#4745)', () => {
+  const p = player();
+  NpcCombatSounds.hit(npc(2919), p);
+  NpcCombatSounds.attack(npc(2919), p);
+  NpcCombatSounds.death(npc(2919), [p]);
+  assert.deepEqual(p.sent, [[410, 0, 0], [409, 0, 0]]);
+});

@@ -822,11 +822,6 @@ test('Lumbridge tutors hand out what their transcripts say', () => {
   };
   const transcript = (name, variant) => data[name].variants[variant];
 
-  const melee = player({ [I.TRAINING_SHORTSWORD]: 1 });
-  play(melee, N.CAPTAIN_HARLAN, transcript('Melee combat tutor', 'standard-dialogue'), "I'd like a training"); // his successor (rev 242)
-  assert.equal(melee.inventory.getAmount(I.TRAINING_SHIELD), 1);
-  assert.equal(melee.inventory.getAmount(I.TRAINING_SHORTSWORD), 0);
-
   // No runes and room for both: mind and air runes, then the shared 30-minute cooldown.
   const mage = player();
   hooks['Magic combat tutor'].Claim({ player: mage, npcId: 3218 });

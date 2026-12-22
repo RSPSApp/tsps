@@ -1192,12 +1192,39 @@ export class PluginManager {
     }
   }
 
+  /** Players whose loc or NPC option handlers are running right now (`inLocOrNpcInteraction`). */
+  private static readonly locOrNpcInteractions = new Map<any, number>();
+
+  /**
+   * Whether `player`'s loc or NPC option is being handled at this moment: what a handler does now (not in a task it
+   * starts) happens inside the interaction, as live's collection log popup tells apart (docs/collection-log.md).
+   */
+  public static inLocOrNpcInteraction(player: any): boolean {
+    return (PluginManager.locOrNpcInteractions.get(player) ?? 0) > 0;
+  }
+
+  private static duringLocOrNpcInteraction<T>(player: any, run: () => T): T {
+    const map = PluginManager.locOrNpcInteractions;
+    map.set(player, (map.get(player) ?? 0) + 1);
+    try {
+      return run();
+    } finally {
+      const left = (map.get(player) ?? 1) - 1;
+      if (left > 0) map.set(player, left);
+      else map.delete(player);
+    }
+  }
+
   public static emitObjectInteraction(
     event: PluginObjectInteractionEvent
   ): boolean {
     if (!event || !event.player || !event.object || event.handled) {
       return false;
     }
+    return PluginManager.duringLocOrNpcInteraction(event.player, () => PluginManager.runObjectInteraction(event));
+  }
+
+  private static runObjectInteraction(event: PluginObjectInteractionEvent): boolean {
     if (PluginManager.nextObjectHookOrder === 0 && !PluginManager.beforeObjectInteractionHooks.length) {
       return false;
     }
@@ -1272,6 +1299,10 @@ export class PluginManager {
     if (!event || !event.player || !event.npc) {
       return false;
     }
+    return PluginManager.duringLocOrNpcInteraction(event.player, () => PluginManager.runNpcInteraction(event));
+  }
+
+  private static runNpcInteraction(event: PluginNpcInteractionEvent): boolean {
 
     event.definition ??= event.npc.getCurrentDefinition?.(event.player);
 
@@ -4840,6 +4871,7 @@ export class PluginManager {
       emitFiremakingBlocked: (event) => PluginManager.emitFiremakingBlocked(event),
       emitObjectInteraction: (event) => PluginManager.emitObjectInteraction(event),
       emitNpcInteraction: (event) => PluginManager.emitNpcInteraction(event),
+      inLocOrNpcInteraction: (player) => PluginManager.inLocOrNpcInteraction(player),
       emitWorldEntityInteraction: (event) => PluginManager.emitWorldEntityInteraction(event),
       emitNpcAttackOption: (event) => PluginManager.emitNpcAttackOption(event),
       emitItemOnObject: (event) => PluginManager.emitItemOnObject(event),

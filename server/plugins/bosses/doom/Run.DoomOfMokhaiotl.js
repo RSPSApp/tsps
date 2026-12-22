@@ -13,8 +13,8 @@
  * - The Doom doesn't appear until the player exits the prompt, moves or prays.
  * - Beaten, it burrows down and leaves a burrow hole: Investigate shows the rewards so far
  *   (claim and leave), Descend follows it to the next delve.
- * - Claiming, dying or teleporting out resets the delve level to 1; dying after the first
- *   delve loses the run's rewards. Death returns the player to the lobby.
+ * - Claiming, dying or teleporting out resets the delve level to 1; any death in the run
+ *   (at a burrow hole too) loses the run's rewards. Death returns the player to the lobby.
  * Guesses, to check against a deeper capture: the Doom's death animation and graphic
  *   (dom_despawn), the burrow hole's place (where the Doom was) and how long it takes to
  *   appear, where descending puts the player (back at the arrival tile), the completion message.
@@ -120,10 +120,9 @@ class DoomRun {
     this.runTicks = 0;
     this.arrivedAt = null;
     this.task = null;
-    /** Levels completed this run, the loot so far, and whether this delve's loot has a unique. */
+    /** Levels completed this run and the loot so far (uniqueWaiting reads it). */
     this.completed = [];
     this.loot = [];
-    this.uniqueWaiting = false;
     this.startedAt = 1;
     this.immuneUntil = 0;
     this.hazards = new Hazards.HazardSet(this);
@@ -351,12 +350,11 @@ class DoomRun {
     this.announce(ticks);
     CombatAchievements.defeated(this, ticks);
     const { items } = Loot.roll(this.level, this.random, Loot.dropBoost(this.player));
-    const dom = items.some((item) => item.id === Loot.ITEM.DOM);
     // Pets turns a rolled Dom into a follower/backpack item and removes it from the pile; a league may
     // drop the cloth as the confliction gauntlets, which the descent does not warn about (Wiki, Demonic Pacts).
-    Shared.api().emitCustomEvent("npc-drops:roll", { player: this.player, drops: items });
+    // The roll is not logged here: live logs the loot when it is claimed (keepLoot).
+    Shared.api().emitCustomEvent("npc-drops:roll", { player: this.player, drops: items, collectionLog: false });
     Loot.merge(this.loot, items);
-    this.uniqueWaiting = dom || items.some((item) => Loot.UNIQUES.some(([id]) => id === item.id));
     this.hideHud();
     const tile = Shared.tileOf(boss);
     Shared.later(this, HOLE_DELAY, () => this.openHole(tile));
@@ -406,16 +404,18 @@ class DoomRun {
     this.hole = null;
   }
 
-  /** Wiki: descending with a unique waiting asks first. */
-  askToDescend() {
-    if (this.stage !== "hole") return;
-    if (!this.uniqueWaiting) {
-      this.descend();
-      return;
-    }
-    Shared.options(this.player, "You have a unique reward waiting. Risk it and delve deeper?",
-      "Yes, delve deeper.", () => this.descend(),
-      "No.", () => {});
+  /**
+   * The first unique in the run's whole loot so far (cloth, eye, treads), or null. Live warns on every
+   * descent while one is in the pile, not just the delve that rolled it (235/03342 t243-t493: six descents
+   * in a row with the same Eye of ayak). A Dom is not in the pile: Pets has already given it.
+   */
+  waitingUnique() {
+    for (const [id] of Loot.UNIQUES) if (this.loot.some((item) => item.id === id && item.amount > 0)) return id;
+    return null;
+  }
+
+  get uniqueWaiting() {
+    return this.waitingUnique() !== null;
   }
 
   /** The burrow hole's Descend: after the Doom, to the next delve. */
@@ -441,22 +441,30 @@ class DoomRun {
     this.stage = "claimed";
   }
 
-  /** The run's loot joins what the lobby's chest holds. */
+  /**
+   * The run's loot joins what the lobby's chest holds, and only then reaches the collection log: live logs
+   * it as the claim is confirmed, with the popup on the same tick (235/03340 t3322, t4189, t4711; 235/03342
+   * t520; 234/03285 t9700; 237/01164 t661), not on the kill. Loot lost to a death is never logged.
+   */
   keepLoot() {
     if (this.loot.length === 0) return;
     const player = this.player;
+    for (const item of this.loot) {
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: item.id, amount: item.amount ?? 1 });
+    }
     const pile = Array.isArray(player.getAttribute(ATTR.UNCLAIMED)) ? player.getAttribute(ATTR.UNCLAIMED).map((item) => ({ ...item })) : [];
     player.setAttribute(ATTR.UNCLAIMED, Loot.merge(pile, this.loot));
     this.loot = [];
   }
 
   /**
-   * Wiki: dying after descending loses the run's loot; leaving any other way without claiming
-   * leaves it in the lobby's chest.
+   * Wiki (Doom of Mokhaiotl, death): "The delve level is reset to 1, and all drops from that run are lost." Any death
+   * in a run loses its loot, at a burrow hole too; leaving any other way without claiming leaves it in the lobby's
+   * chest.
    */
   settleLoot(reason) {
     if (this.loot.length === 0) return;
-    if (reason === "death" && this.stage !== "hole") {
+    if (reason === "death") {
       this.loot = [];
       this.player.sendMessage("The loot you had earned is lost.");
       return;

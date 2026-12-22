@@ -150,7 +150,7 @@ class GauntletRun {
         this.end("entry-failed", { fade: false });
         console.warn("[gauntlet] entry failed", player.getUsername(), error);
       }
-    }));
+    }, Shared.RUN_FADE.move, Shared.RUN_FADE.lift));
   }
 
   giveStartingItems() {
@@ -333,7 +333,8 @@ class GauntletRun {
       if (reward) player.sendMessage("Your reward awaits you in the nearby chest.");
     };
     this.finishLeave = leave;
-    if (fade) Shared.fadeMove(player, leave, reason === "completed" ? LEAVE_AFTER_TIMES : undefined);
+    if (fade && reason === "completed") Shared.fadeMove(player, leave, LEAVE_AFTER_TIMES, Shared.RUN_FADE.lift);
+    else if (fade) Shared.fadeMove(player, leave);
     else leave();
   }
 }

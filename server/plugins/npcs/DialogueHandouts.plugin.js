@@ -10,7 +10,8 @@
  *   - Edgeville monks and Abbot Langley said "Ok." and healed nothing;
  *   - the Varrock Museum information clerk offered every visitor a Kudos reward and "taught" them
  *     Mining, and his museum map was never handed over;
- *   - the Lumbridge Guide's security book and a gnome woman's worm were promised but not given;
+ *   - a gnome woman's worm was promised but not given (the Lumbridge Guide's security book is only in his
+ *     transcript's Historical section since the revision 242 rework, so it is not handed out);
  *   - Aggie fined an insult without taking anything, the Al Kharid silk trader, Smoggy and the
  *     Miscellania Flower Girl sold or gave nothing, Fritz handed over no bucket, and the hunting
  *     experts' free Hunter kit never arrived.
@@ -109,9 +110,6 @@ const MUSEUM_HAS_REWARDS = "bU8ZZL";
 const MUSEUM_NO_REWARDS = "XVrZwL";
 const MUSEUM_MAP_STEP = "SBlG_X";
 
-const GUIDE = "Lumbridge Guide";
-const GUIDE_NO_BOOK = "LD-Lcq";
-const GUIDE_BOOK_STEP = "LJLRfA";
 
 const GNOME_WOMAN = "Gnome woman";
 const GNOME_WORM_MESSAGE = "cWfr94";
@@ -187,12 +185,6 @@ const isDefaultVariant = (event) => !event.playing?.variant || /^standard/.test(
 const coins = (player) => player.getInventory().getAmount(ids().COINS);
 const glasses = (player) => player.getInventory().getAmount(ids().BEER_GLASS);
 
-function owns(player, itemId) {
-  const has = (container) => !!container && container.contains(itemId);
-  return has(player.getInventory()) || has(player.getEquipment?.())
-    || (player.getBanks?.() ?? []).some((bank) => has(bank));
-}
-
 /** Whether the inventory can take the item, counting the slot freed by paying with every coin. */
 function hasRoom(player, itemId, price = 0) {
   const inventory = player.getInventory();
@@ -221,7 +213,6 @@ function answerCondition(event) {
     if (event.stepId === MUSEUM_NO_REWARDS) return true;
     return null;
   }
-  if (page === GUIDE && event.stepId === GUIDE_NO_BOOK) return !owns(player, ids().SECURITY_BOOK);
   const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
   if (scripted) return scripted(player);
   const pub = PUBS.get(page);
@@ -352,11 +343,6 @@ function onAction(event) {
   }
   if (page === MUSEUM && step.id === MUSEUM_MAP_STEP) {
     if (!player.getInventory().contains(ids().MUSEUM_MAP)) give(player, ids().MUSEUM_MAP);
-    event.handled = true;
-    return;
-  }
-  if (page === GUIDE && step.id === GUIDE_BOOK_STEP) {
-    if (!owns(player, ids().SECURITY_BOOK)) give(player, ids().SECURITY_BOOK);
     event.handled = true;
     return;
   }

@@ -382,8 +382,10 @@ export class World {
                 if (World.playerTileOccupants.get(key)?.some((player) => player && player !== ignoredPlayer &&
                     (privateArea === undefined || player.getPrivateArea() === privateArea) &&
                     (!blockingNpcsOnly || player.isOccupyingTile?.() !== false) &&
-                    // A personal NPC walks through its owner (a quest dog leading the way) and past players who cannot see it.
-                    (!mover || (mover.canBeObservedBy(player) && !(mover.isOwnerOnly?.() && mover.getOwner() === player))))) {
+                    // A personal NPC walks past players who cannot see it, and through its owner (a quest dog leading the way)
+                    // unless it is fighting them: a chase ends beside its target (docs/entity-collision.md, "Personal NPCs").
+                    (!mover || (mover.canBeObservedBy(player) && !(mover.isOwnerOnly?.() && mover.getOwner() === player &&
+                        mover.getCombat().getTarget() !== player))))) {
                     return true;
                 }
             }
@@ -426,6 +428,8 @@ export class World {
         if (leaving && (!leaving.holdsNpcFlag() || !leaving.isVisible())) return;
         for (const npc of World.npcTileOccupants.get(key) ?? []) {
             if (npc === leaving || !npc.holdsNpcFlag() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
+            // An NPC no one sees together with this one never stood in its way, so it lowers nothing (World.seenTogether).
+            if (leaving && !World.seenTogether(leaving, npc)) continue;
             let cleared = World.clearedNpcFlags.get(npc);
             if (!cleared) World.clearedNpcFlags.set(npc, cleared = new Set());
             cleared.add(key);
@@ -440,7 +444,8 @@ export class World {
         if (!leaving.holdsNpcFlag() || !leaving.isVisible()) return;
         const privateArea = leaving.getPrivateArea() ?? null;
         for (const player of World.playerTileOccupants.get(key) ?? []) {
-            if ((player.getPrivateArea?.() ?? null) === privateArea) player.deferTileOccupancy?.();
+            // A player who cannot see the NPC (another player's personal spawn) keeps their hold.
+            if ((player.getPrivateArea?.() ?? null) === privateArea && leaving.canBeObservedBy(player)) player.deferTileOccupancy?.();
         }
     }
 
@@ -535,11 +540,6 @@ export class World {
     }
 
     /**
-     * Pets stay spatially indexed for visibility and lifecycle, but never hold a tile. For movement
-     * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
-     * holds the full flag.
-     */
-    /**
      * Whether some player sees both NPCs, so they can stand in each other's way. A personal spawn
      * (ownerOnly: a quest's own stray dog, guard or scene actor) is out of the world for everyone but
      * its owner, so it neither stops nor is stopped by another player's personal spawns: forty
@@ -552,6 +552,11 @@ export class World {
         return true;
     }
 
+    /**
+     * Pets stay spatially indexed for visibility and lifecycle, but never hold a tile. For movement
+     * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
+     * holds the full flag.
+     */
     public static isNpcOccupyingTile(
         location: Location | null | undefined,
         ignoredNpc: NPC | null = null,

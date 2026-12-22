@@ -292,3 +292,30 @@ test("a shared NPC is still stopped by a personal NPC: its owner sees both", (t)
   privateNpcAt(t, 1, 0, owner);
   assert.equal(stopped(guard, 1, 0), true);
 });
+
+test("a personal NPC fighting its owner is stopped by its owner, so a chase ends beside them (review #9197)", (t) => {
+  // A quest's own monster (an abyssal demon, a black demon) chasing its owner walked onto them once the owner no longer stopped it.
+  const owner = playerAt(t, 0, 1);
+  const demon = privateNpcAt(t, 0, 0, owner);
+  demon.getCombat().attack(owner);
+  assert.equal(demon.getCombat().getTarget(), owner, "fighting its owner");
+  assert.equal(stopped(demon, 0, 1), true, "its owner's tile");
+});
+
+test("an NPC a player cannot see lowers nobody's hold on the tiles it leaves (review #9197)", (t) => {
+  // Another player's dog walking across a standing player left that player's tile open to every ordinary NPC.
+  const owner = playerAt(t, 5, 5), stander = playerAt(t, 0, 1);
+  const mover = npcAt(t, 0, 0);
+  const dog = privateNpcAt(t, 1, 1, owner);
+  dog.setLocation(at(0, 1));
+  dog.setLocation(at(0, 2));
+  assert.equal(stopped(mover, 0, 1), true, "the player it crossed still stops an ordinary NPC");
+  // ...nor that of another player's personal NPC it crosses.
+  const other = playerAt(t, 6, 6);
+  const theirs = privateNpcAt(t, 2, 0, other);
+  const theirMover = privateNpcAt(t, 3, 0, other);
+  dog.setLocation(at(2, 0));
+  dog.setLocation(at(2, 1));
+  assert.equal(stopped(theirMover, 2, 0), true, "their own NPC still holds its tile for them");
+  assert.equal(theirs.getLocation().getX(), X + 2);
+});

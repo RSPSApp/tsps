@@ -1671,7 +1671,11 @@ test("pest-control: a real match won on the novice boat (Novice or higher, not I
   const match = new plugin._test.PestControlMatch(boat, [f.player], () => {});
   match.players.get(f.player).activity = 100;
   match.finish(true, "won");
-  assert.ok(f.messages.some((text) => /Void Knight commendation points/.test(text)), `rewarded: ${f.messages}`);
+  assert.match(
+    String(f.player.getDialogueManager().getCurrent()?.getText() ?? ""),
+    /Void Knight Commendation points/,
+    "rewarded Squire dialogue"
+  );
   assert.ok(done(f, "complete-a-game-of-novice-pest-control"));
   assert.ok(!done(f, "complete-a-game-of-intermediate-pest-control"));
 });

@@ -31,7 +31,7 @@ module.exports = function attachTamayu(api, t) {
   /** SPEAR key bits: 1 an iron or better spear, 2 poisoned, 4 Karambwan-poisoned. */
   const spearFlags = (id) => (isSpear(id) ? 1 : 0) | (POISONED.has(id) || KARAMBWAN_POISONED.has(id) ? 2 : 0) | (KARAMBWAN_POISONED.has(id) ? 4 : 0);
 
-  const MONKEY_TOO_EARLY = "VCVA5S";
+  const MONKEY_TOO_EARLY = "k3nu17";
   const POTION_BEFORE_SPEAR = "eCCdOQ";
   const NOT_FOUR_DOSES = "00nHbC";
   const NEXT_BATTLE = "llAaP1";

@@ -4,14 +4,16 @@ The four Fossil Island bird house spaces (multilocs 30565-30568, varps 1626-1629
 `birdhouse_transmit_a`-`d`), built from the OSRS Wiki
 ([Bird house trapping](https://oldschool.runescape.wiki/w/Bird_house_trapping) and its
 [seed table](https://oldschool.runescape.wiki/w/Bird_house_trapping/Seeds)) and checked against
-rsprox captures (<https://rsprox.net/database>). The code is
-`server/plugins/skills/hunter/Birdhouses.Hunter.js`; its test is the bird house part of
+rsprox captures (<https://rsprox.net/database> and <https://rsprox.com/>). The code is
+`server/plugins/skills/hunter/Birdhouses.Hunter.js`; its tests are
+`server/tests/birdhouses.test.cjs` and the bird house part of
 `server/tests/skill-max-level.test.cjs`.
 
-Recording 716 (rev 231) is the one main-game recording. The others (rev 227: 545, 549, 550, 551,
-552, 553, 554, 559, 566, 571, 572, 1835, 1839, 1843, 1844, 1849, 1851, 1853, 1863, 1875) are
-Leagues V; they are used for what Leagues does not change (menus, messages, varps, loot shape),
-not for XP.
+On `rsprox.net`, recording 716 (rev 231) is the one main-game recording; the others (rev 227: 545,
+549, 550, 551, 552, 553, 554, 559, 566, 571, 572, 1835, 1839, 1843, 1844, 1849, 1851, 1853, 1863,
+1875) are Leagues V and are used for what Leagues does not change (menus, messages, varps, loot
+shape), not for XP. On `rsprox.com`, the dismantle summary and scroll-box nest behaviour below are
+checked against normal-world rev 241–243 captures.
 
 ## What the Wiki says
 
@@ -44,9 +46,27 @@ not for XP.
   rebuild my trap." / "Do nothing." (recording 716).
 - Empty: `human_pickupfloor` and synth 2433 a tick after arrival, ten raw bird meat on the floor
   one tile south of the house, where the player stands facing it (the code drops them under the
-  player), the clockwork, feathers and nests in the inventory, the varp back to 0, and
-  "You dismantle and discard the trap, retrieving # nests, # dead birds, # feathers and # Hunter
-  XP." ("a nest" for one).
+  player), the clockwork, feathers and nests in the inventory, the varp back to 0, and a
+  filterable (`ChatType.SPAM`) summary line (rev 241–242 normal-world captures on `rsprox.com`:
+  [`fbeb42e0`](https://rsprox.com/recordings/fbeb42e043424fc28341e0daa0598370/?from=8466&to=8468#t8467)
+  t8467/t8650,
+  [`835c79e4`](https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=4180&to=4182#t4181)
+  t4181,
+  [`0b5d4661`](https://rsprox.com/recordings/0b5d4661861b49e6befd05377d173c81/?from=6306&to=6308#t6307)
+  t6307,
+  [`aef823aa`](https://rsprox.com/recordings/aef823aa5c4a4eda8628931661927485/?from=361&to=363#t362)
+  t362): `"You dismantle and discard the trap, retrieving # dead birds, # feathers and # Hunter XP."`
+  when zero nests drop (omitting `"0 nests, "`), `"retrieving a nest, # dead birds, ..."` for one
+  nest, and `"retrieving # nests, # dead birds, ..."` for two or more. When `X Marks the Spot`
+  replaces a clue nest with a scroll box, the accompanying empty bird nest (`5075`) enters the
+  inventory (falling back to the floor only when full, unlike the Wiki note that it drops to the
+  floor) and counts once toward the summary nest count (rev 241–242 normal-world captures:
+  [`3a01727a`](https://rsprox.com/recordings/3a01727a1a714ead809d311fa7e1ed97/?from=2658&to=2660#t2659)
+  t2659/t22950,
+  [`f25e2442`](https://rsprox.com/recordings/f25e24421fd04274975bcbc9cc9dfa95/?from=587&to=589#t588)
+  t588,
+  [`b5d86f7d`](https://rsprox.com/recordings/b5d86f7de4cb48b5b2da602037b4677b/?from=5608&to=5610#t5609)
+  t5609).
 - Reset with no logs (recording 716): the house is emptied as above, then two ticks later "You
   need logs to make a birdhouse."
 - Build holding only houses above the player's Hunter level: "You do not have a birdhouse with

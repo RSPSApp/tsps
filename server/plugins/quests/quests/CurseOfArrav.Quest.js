@@ -216,6 +216,11 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CONDITION_JAR_EMPTY = "qRYEJO";
   const CONDITION_JAR_PARTIAL = "2_tSJQ";
   const CONDITION_ARRAV_DOOR_ATTEMPT = "xAKtDX";
+  // The heart heist's three searches, "With a full inventory:" (Wiki transcript, re-fetched 2026-12-22).
+  const CONDITION_LOST_JAR_FULL = "_28xV1"; // Elias at the base: the jar lost and no room for another
+  const CONDITION_EAST_TABLE_FULL = "YED9Y0";
+  const CONDITION_WEST_TABLE_FULL = "c5PL-8";
+  const CONDITION_CHEST_FULL = "QBtMuS";
 
   const CONDITION_IDS = new Set([
     CONDITION_LEVER_NO_KEY,
@@ -236,6 +241,10 @@ module.exports = function registerCurseOfArravQuest(api) {
     CONDITION_JAR_EMPTY,
     CONDITION_JAR_PARTIAL,
     CONDITION_ARRAV_DOOR_ATTEMPT,
+    CONDITION_LOST_JAR_FULL,
+    CONDITION_EAST_TABLE_FULL,
+    CONDITION_WEST_TABLE_FULL,
+    CONDITION_CHEST_FULL,
   ]);
 
   // Action / message step ids.
@@ -250,6 +259,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const ACTION_JAR_GIFT_BASE = "Gkvvt9"; // "Elias gives you a canopic jar."
   const ACTION_JAR_GIFT_AGAIN = "4QJiv7"; // "Elias gives you a canopic jar."
   const ACTION_NOTES_FOUND = "4cfDVS"; // notes on the east table
+  const ACTION_STRIPS_FOUND = "O5mqcZ"; // "You search the table and find some strange pieces of paper with holes in."
   const ACTION_CODE_KEY_FOUND = "g3M02d"; // "You unlock the chest and find a code key inside."
   const ACTION_QUEST_COMPLETE = "zKzGTb"; // "Congratulations! Quest complete!"
 
@@ -265,6 +275,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     ACTION_JAR_GIFT_BASE,
     ACTION_JAR_GIFT_AGAIN,
     ACTION_NOTES_FOUND,
+    ACTION_STRIPS_FOUND,
     ACTION_CODE_KEY_FOUND,
     ACTION_QUEST_COMPLETE,
   ]);
@@ -651,6 +662,13 @@ module.exports = function registerCurseOfArravQuest(api) {
       // Arrav's "east door before talking" prelude
       case CONDITION_ARRAV_DOOR_ATTEMPT:
         return false;
+      // The heart heist searches: a full pack plays the transcript's "not enough room" line and takes nothing.
+      case CONDITION_LOST_JAR_FULL:
+        return !held(player, CANOPIC_JAR_FULL_ITEM_ID) && player.getInventory().getFreeSlots() === 0;
+      case CONDITION_EAST_TABLE_FULL:
+      case CONDITION_WEST_TABLE_FULL:
+      case CONDITION_CHEST_FULL:
+        return player.getInventory().getFreeSlots() === 0;
       default:
         return null;
     }
@@ -778,6 +796,9 @@ module.exports = function registerCurseOfArravQuest(api) {
         return;
       case ACTION_NOTES_FOUND:
         setBit(player, BIT_TABLE_NOTES);
+        return;
+      case ACTION_STRIPS_FOUND:
+        if (!held(player, DECODER_STRIPS_ITEM_ID)) player.getInventory().adds(DECODER_STRIPS_ITEM_ID, 1);
         return;
       case ACTION_CODE_KEY_FOUND:
         if (held(player, CODE_KEY_ITEM_ID)) return;
@@ -969,7 +990,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     event.handled = true;
     if (!questActive(player)) return;
     if (objectId === ObjectIdentifiers.TABLE_406) {
-      if (!held(player, DECODER_STRIPS_ITEM_ID)) player.getInventory().adds(DECODER_STRIPS_ITEM_ID, 1);
+      // The strips come with the transcript's own line (ACTION_STRIPS_FOUND), after its full-pack check.
       startPageTranscript(player, "heart-heist-searching-the-west-table");
       return;
     }
@@ -983,7 +1004,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!questActive(player)) return;
     if (quest.getStage(player) < STAGE_MET_AT_BASE) return;
     if (held(player, CODE_KEY_ITEM_ID)) return;
-    if (!hasRoom(player)) return;
+    // A full pack is the transcript's own "not enough room" branch (CONDITION_CHEST_FULL).
     startPageTranscript(player, "heart-heist-searching-the-chest");
   }
 

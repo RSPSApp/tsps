@@ -140,8 +140,13 @@ function variantFor({ player, definition }) {
   return `${VARIANT}initial-dialogue-if-the-player-${done}-completed-the-blood-moon-rises`;
 }
 
-function answerCondition({ player, definition, text }) {
+function answerCondition({ player, definition, text, stepId }) {
   if (!isNoranna(definition)) return null;
+  // Where converted essence goes (re-fetched Wiki): an Ultimate Ironman's unnoted to the pack, anyone else's to the bank.
+  // The noted delivery toggle is not built, so its branch is off.
+  if (stepId === "1ihJX1") return isUltimate(player);
+  if (stepId === "I64ie9") return !isUltimate(player);
+  if (stepId === "2dc69A") return false;
   switch (text) {
     case UIM_CONDITION: return isUltimate(player);
     case NOT_UIM_CONDITION: return !isUltimate(player);

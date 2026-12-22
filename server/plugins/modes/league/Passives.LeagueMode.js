@@ -191,7 +191,7 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
-/** `revenant-caves:fee`: waived (Trailblazer Reloaded's Wilderness). */
+/** `revenant-caves:fee`: waived in the Wilderness of Trailblazer Reloaded, Raging Echoes and Demonic Pacts. */
 function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
 }

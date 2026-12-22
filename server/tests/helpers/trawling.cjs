@@ -39,8 +39,8 @@ const prompts = [];
 let fleet = [];
 let ready = false;
 
-/** Loads the cache, registers the units and puts the shoals to sea, once a file. */
-function start() {
+/** Loads the cache, registers the units and puts the shoals to sea, once a file; `withoutCooking` runs before Cooking registers. */
+function start({ withoutCooking } = {}) {
   if (ready) return;
   ready = true;
   CachePipeline.initialize();
@@ -70,7 +70,9 @@ function start() {
   shoals.spawnAll();
   fleet = [...shoals.all()];
   for (const { fish } of fleet) for (const one of fish) one.wanders = false;
-  return api;
+  withoutCooking?.();
+  // What a chum station cuts, and the knife's cut beside a net.
+  require("../../plugins/skills/Cooking.plugin").register(api);
 }
 
 let nextIndex = 700;
@@ -270,6 +272,17 @@ function onFeet(player, boat) {
   return click;
 }
 
+/** An item from the inventory used on a deck loc. */
+function useOnLoc(player, boat, loc, itemId) {
+  const definition = CacheDefinitions.getObject(loc.id);
+  const event = {
+    player, objectId: loc.id, itemId, itemSlot: player.getInventory().getItems().findIndex((item) => item?.getId() === itemId),
+    location: { x: boat.deckBaseX + loc.x, y: boat.deckBaseY + loc.y, z: 0 }, handled: false,
+    object: { getDefinition: () => ({ getName: () => definition.name }) },
+  };
+  return PluginManager.emitItemOnObject(event);
+}
+
 /** The click on Disembark at the dock's gangplank. */
 function disembark(player) {
   const dock = require(`${SAILING_DIRECTORY}/SailingContent.Sailing`).dockById(DOCK);
@@ -349,6 +362,6 @@ function worldSpeed(t, skill) {
 const plain = (chat) => chat.map((line) => line.replace(/<[^>]*>/g, ""));
 
 module.exports = {
-  start, sailor, atShoal, crewmates, assign, build, clickLoc, onFeet, clickAshore, dockAtShoal, clickPanel, boardGuest, withRandom, worldSpeed, plain, prompts,
+  start, sailor, atShoal, crewmates, assign, build, clickLoc, onFeet, useOnLoc, clickAshore, dockAtShoal, clickPanel, boardGuest, withRandom, worldSpeed, plain, prompts,
   BoatManager, PluginManager, Sailing, TaskManager, World, Location, CacheDefinitions, OPTIONS, shoals, nets, DOCK,
 };

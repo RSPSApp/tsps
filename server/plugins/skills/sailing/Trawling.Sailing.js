@@ -5,6 +5,7 @@ const chumCrew = require("./crew/Chum.Crew");
 const trawlCrew = require("./crew/Trawl.Crew");
 const access = require("./trawling/Access.Trawling");
 const chum = require("./trawling/Chum.Trawling");
+const chumCut = require("./trawling/ChumCut.Trawling");
 const operate = require("./trawling/Operate.Trawling");
 const shoals = require("./trawling/Shoals.Trawling");
 const storage = require("./trawling/Storage.Trawling");
@@ -32,6 +33,7 @@ module.exports = {
     api.onServerStartup(shoals.spawnAll);
     access.attach(api);
     chum.attach(api);
+    chumCut.attach(api);
     operate.attach(api);
     storage.attach(api);
     startTicking(api);

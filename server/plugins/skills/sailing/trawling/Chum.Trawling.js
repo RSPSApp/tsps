@@ -12,7 +12,7 @@ const FIRST_STATION = 59743;
 const LOCS_A_KIND = 4;
 /**
  * The chum station, the advanced one and the spreader (Wiki 15369742, 15369270 and 15404297): the
- * offcuts it spreads, how many fish it cuts a tick and the Fishing level it takes.
+ * offcuts it spreads, how many fish it cuts a tick (ChumCut.Trawling.js) and the Fishing level it takes.
  */
 const KINDS = Object.freeze([
   { spreads: ["plain"], cuts: 2, fishing: 64 },
@@ -147,4 +147,4 @@ function attach(api) {
   for (const name of STATION_NAMES) api.onObjectInteraction(name, { Operate: operate });
 }
 
-module.exports = { attach, stationOn, baitsFor, takeOffcut, takeFromHold, spread, refusal, NAMES };
+module.exports = { attach, clickedStation, stationOn, baitsFor, takeOffcut, takeFromHold, spread, refusal, NAMES };

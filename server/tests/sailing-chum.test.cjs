@@ -1,20 +1,28 @@
 // Run after `yarn build`: node --test tests/sailing-chum.test.cjs
-// Chum stations: baiting a shoal, by a player and by a crewmate (docs/deep-sea-trawling.md, Chum stations).
+// Chum stations: baiting a shoal, by a player and by a crewmate, and cutting fish (docs/deep-sea-trawling.md, Chum stations).
 const assert = require("node:assert/strict");
-const { before, test } = require("node:test");
+const { before, mock, test } = require("node:test");
 const {
-  start, sailor, atShoal, boardGuest, clickLoc, clickPanel, withRandom, plain, crewmates, assign, BoatManager, PluginManager,
+  start, sailor, atShoal, boardGuest, clickLoc, useOnLoc, clickPanel, withRandom, worldSpeed, plain, crewmates, assign, BoatManager, PluginManager,
+  Sailing, TaskManager,
 } = require("./helpers/trawling.cjs");
 const { Item } = require("../dist/game/model/Item");
 const { hookTile } = require("../plugins/skills/sailing/Salvaging.Sailing");
 const storage = require("../plugins/skills/sailing/trawling/Storage.Trawling");
 const { mixed } = require("../plugins/skills/sailing/data/shoals.json");
-before(start);
 
 const FISH_OFFCUTS = 11334;
 const FINE_FISH_OFFCUTS = 32307;
+const RAW_MARLIN = 32349;
+const RAW_SHARK = 383;
+const RAW_KRILL = 32309;
+const MARLIN_SCALES = 32362;
 const JOLLY_JIM = 4;
 const JENKINS = 10;
+
+/** What comes of a fish used on a station on a world with Cooking off. */
+let withoutCooking;
+before(() => start({ withoutCooking: () => { withoutCooking = cutShark(); } }));
 
 const operate = (at, player, hotspot) =>
   clickLoc(player, at.boat, BoatManager.getSpec(at.boat).locs.find((loc) => loc.hotspot === hotspot), 1);
@@ -314,5 +322,195 @@ test("baiting leaves the crewmate at the station, and ends the baiter's own work
     } finally {
       at.leave();
     }
+  }
+});
+
+test("a raw fish used on a station cuts its kind two, three or four a tick, with one XP drop a lot", () => {
+  let produced = [];
+  PluginManager.createApi("test").onCustomEvent("skills:produced", ({ itemId, amount, xp, kind }) => produced.push([itemId, amount, xp, kind]));
+  const cutAt = (name, count) => {
+    produced = [];
+    const at = atShoal("Sunset Bay", { facilities: [name], phase: 1110 });
+    const { captain, boat, hotspots: [station] } = at;
+    const loc = BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station);
+    try {
+      captain.getInventory().addItem(new Item(RAW_MARLIN, count));
+      withRandom([0.999], () => {
+        assert.equal(useOnLoc(captain, boat, loc, RAW_MARLIN), true);
+        // Used again while they cut: no faster.
+        useOnLoc(captain, boat, loc, RAW_MARLIN);
+        assert.equal(captain.xp.length, 1, "the first lot at once");
+        at.tick(1);
+        assert.equal(captain.xp.length, 2, "and one a tick");
+        at.tick(5);
+      });
+      assert.equal(captain.getInventory().getAmount(FINE_FISH_OFFCUTS), count);
+      // What counts the offcuts, as a league task does, has each lot's number and XP.
+      assert.deepEqual(captain.xp, produced.map(([, , xp]) => ["Cooking", xp]));
+      return produced;
+    } finally {
+      at.leave();
+    }
+  };
+  // P27vxnrrLTI at 425 s: lots of four for 8 XP, and the last two for 4.
+  const lot = (count) => [FINE_FISH_OFFCUTS, count, 2 * count, "fish-offcuts"];
+  assert.deepEqual(cutAt("Chum spreader", 10), [lot(4), lot(4), lot(2)]);
+  assert.deepEqual(cutAt("Advanced chum station", 6), [lot(3), lot(3)]);
+  assert.deepEqual(cutAt("Chum station", 4), [lot(2), lot(2)]);
+});
+
+test("a station cuts one lot a tick, whatever is used on it", () => {
+  const at = atShoal("Sunset Bay", { facilities: ["Chum station"], phase: 1110 });
+  const { captain, boat, hotspots: [station] } = at;
+  const loc = BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station);
+  const raw = [RAW_MARLIN, RAW_SHARK, RAW_KRILL];
+  try {
+    for (const id of raw) captain.getInventory().addItem(new Item(id, 2));
+    const left = () => raw.map((id) => captain.getInventory().getAmount(id));
+    withRandom([0.999], () => {
+      for (const id of raw) useOnLoc(captain, boat, loc, id);
+      assert.deepEqual(left(), [0, 2, 2]);
+      at.tick(1);
+      assert.deepEqual(left(), [0, 2, 0], "the last one used");
+      useOnLoc(captain, boat, loc, RAW_SHARK);
+      assert.deepEqual(left(), [0, 2, 0]);
+      at.tick(1);
+      assert.deepEqual(left(), [0, 0, 0]);
+    });
+  } finally {
+    at.leave();
+  }
+});
+
+test("a world's Cooking speed can slow a station's lots down, and not make them come sooner than each tick", (t) => {
+  const world = worldSpeed(t, "Cooking");
+  for (const [rate, wait] of [[1, 1], [2, 1], [0.5, 2], [10, 1]]) {
+    world.rate = rate;
+    const at = atShoal("Sunset Bay", { facilities: ["Chum station"], phase: 1110 });
+    const { captain, boat, hotspots: [station] } = at;
+    const loc = BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station);
+    try {
+      captain.getInventory().addItem(new Item(RAW_SHARK, 2));
+      captain.getInventory().addItem(new Item(RAW_MARLIN, 6));
+      const lots = [];
+      withRandom([0.999], () => {
+        // The sharks are one lot; the marlin used next waits its turn.
+        for (const id of [RAW_SHARK, RAW_MARLIN]) useOnLoc(captain, boat, loc, id);
+        assert.equal(captain.xp.splice(0).length, 1);
+        for (let tick = 1; tick <= 3 * wait + 1; tick++) {
+          at.tick();
+          if (captain.xp.splice(0).length) lots.push(tick);
+        }
+      });
+      assert.deepEqual(lots, [wait, 2 * wait, 3 * wait], `${rate}`);
+    } finally {
+      at.leave();
+    }
+  }
+});
+
+test("a station rolls a secondary once a lot, and it pays for every fish in it", () => {
+  const at = atShoal("Sunset Bay", { facilities: ["Chum spreader"], phase: 1110 });
+  const { captain, boat, hotspots: [station] } = at;
+  const loc = BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station);
+  const scales = () => captain.getInventory().getAmount(MARLIN_SCALES);
+  let boost = 0;
+  PluginManager.createApi("test").onCustomEvent("skills:level-boost", (request) => { request.boost += boost; });
+  try {
+    captain.levels.Cooking = 1;
+    captain.getInventory().addItem(new Item(RAW_MARLIN, 12));
+    // 51 in 256 at level 1. A second roll for one lot would take the next lot's.
+    withRandom([50.9 / 256, 51 / 256, 0.999], () => {
+      useOnLoc(captain, boat, loc, RAW_MARLIN);
+      assert.equal(scales(), 12, "three scales for each of the four");
+      at.tick(1);
+      assert.equal(scales(), 12);
+      // Raised as the skill's other rolls are: always at 99.
+      boost = 98;
+      at.tick(1);
+      assert.equal(scales(), 24);
+    });
+    assert.equal(captain.getInventory().getAmount(FINE_FISH_OFFCUTS), 12);
+  } finally {
+    boost = 0;
+    at.leave();
+  }
+});
+
+/** Uses one of two raw sharks on a basic station: whether that was answered, then the sharks, offcuts and errors after it. */
+function cutShark() {
+  const at = atShoal("Sunset Bay", { facilities: ["Chum station"], phase: 1110 });
+  const { captain, boat, hotspots: [station] } = at;
+  const logged = mock.method(console, "error", () => {});
+  try {
+    captain.getInventory().addItem(new Item(RAW_SHARK, 2));
+    const answered = useOnLoc(captain, boat, BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station), RAW_SHARK);
+    at.tick(2);
+    return [answered, ...[RAW_SHARK, FINE_FISH_OFFCUTS].map((id) => captain.getInventory().getAmount(id)), logged.mock.callCount()];
+  } finally {
+    logged.mock.restore();
+    at.leave();
+  }
+}
+
+test("a station takes ordinary raw fish too, and without the Cooking plugin none", () => {
+  assert.deepEqual(cutShark(), [true, 0, 2, 0]);
+  assert.deepEqual(withoutCooking, [false, 2, 0, 0]);
+});
+
+test("cutting goes on when the player eats or their tasks are cancelled, and ends with an attack, a logout, a death, the station or the boat", () => {
+  const stationLoc = ({ boat, hotspots: [station] }) => BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station);
+  const ends = {
+    // The advanced one's loc in its place, and one that is no station.
+    "another station": (at) => BoatManager.updateDeckLoc(at.boat, { ...stationLoc(at), id: stationLoc(at).id + 4 }),
+    "no station": (at) => BoatManager.updateDeckLoc(at.boat, { ...stationLoc(at), id: 1 }),
+    "tasks cancelled": ({ captain }) => TaskManager.cancelTasks(captain),
+    eating: ({ captain }) => PluginManager.emitCustomEvent("player:interaction-cleared", { player: captain, reason: "item" }),
+    // As Combat.attack does for an Attack click and an auto-retaliation.
+    attack: ({ captain }) => {
+      TaskManager.cancelTasks(captain.getIndex());
+      PluginManager.emitCustomEvent("player:interaction-cleared", { player: captain, reason: "attack" });
+    },
+    logout: ({ captain }) => {
+      captain.isRegistered = () => false;
+      PluginManager.emitPlayerLogout({ player: captain, username: "sailor" });
+      TaskManager.cancelTasks(captain);
+    },
+    death: ({ captain }) => { captain.getHitpoints = () => 0; },
+    sinking: ({ captain }) => Sailing.escape(captain),
+  };
+  for (const [name, end] of Object.entries(ends)) {
+    const at = atShoal("Sunset Bay", { facilities: ["Chum station"], phase: 1110 });
+    const { captain, boat } = at;
+    const left = () => captain.getInventory().getAmount(RAW_MARLIN);
+    try {
+      captain.getInventory().addItem(new Item(RAW_MARLIN, 12));
+      withRandom([0.999], () => {
+        useOnLoc(captain, boat, stationLoc(at), RAW_MARLIN);
+        at.tick(1);
+        assert.equal(left(), 8);
+        end(at);
+        at.tick(3);
+      });
+      assert.equal(left(), ["tasks cancelled", "eating"].includes(name) ? 2 : 8, name);
+    } finally {
+      at.leave();
+    }
+  }
+});
+
+test("cutting ends when the player walks off, and leaves a crewmate at the station to their work", () => {
+  const at = atShoal("Sunset Bay", { facilities: ["Chum spreader"], crew: [JENKINS], phase: 1110 });
+  const { captain, boat, hotspots: [station] } = at;
+  try {
+    const { member } = at.assign(0, station);
+    captain.getInventory().addItem(new Item(RAW_MARLIN, 12));
+    useOnLoc(captain, boat, BoatManager.getSpec(boat).locs.find((one) => one.hotspot === station), RAW_MARLIN);
+    assert.notEqual(member.position, 0);
+    captain.setLocation(captain.getLocation().transform(1, 0));
+    at.tick(5);
+    assert.equal(captain.getInventory().getAmount(RAW_MARLIN), 8);
+  } finally {
+    at.leave();
   }
 });

@@ -372,8 +372,9 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   - each fish gives one plain or fine offcut and 2 Cooking XP, at any level. Members only;
   - one fish every 3 ticks, going on with the same kind. Using the knife again does not cut faster;
   - a haddock, yellowfin or marlin can also give a haddock eye, 3 yellow fin or 3 marlin scales, from
-    50/256 at level 1 to 255/256 at 99; a swordtip squid a beak 1 time in 1,024, a jumbo squid 1 in 512.
-    With a full inventory that item takes the fish's place and the offcuts fall to the floor.
+    51/256 at level 1 to every time at 99; a swordtip squid a beak 1 time in 1,024, a jumbo squid 1 in 512.
+    With a full inventory that item takes the fish's place and the offcuts fall to the floor;
+  - a boat's chum station cuts the same fish faster ([deep-sea-trawling.md](deep-sea-trawling.md)).
 
 ### Infernal eels
 

@@ -65,6 +65,8 @@ function grouped(ironman, leader, member, run) {
 
 const RAW_KRILL = 32309;
 const RAW_MARLIN = 32349;
+const FINE_FISH_OFFCUTS = 32307;
+const KNIFE = 946;
 /** Never catches; every other roll of the dice comes up high. */
 const MISS = [0.999];
 
@@ -729,6 +731,31 @@ test("what a player does at a net shows on its tick, and a teleport ends the wor
   } finally {
     captain.isTeleporting = false;
     captain.animation = null;
+    at.leave();
+  }
+});
+
+test("a knife cuts fish beside a net, and both go on (video _sWbT4kc-DU, 221 to 236 s)", () => {
+  const at = sloopAt("Sunset Bay", { phase: 1110 });
+  const { captain, hotspots: [starboard] } = at;
+  try {
+    at.click(captain, starboard, "Operate");
+    clickPanel(captain, starboard, 1);
+    withRandom(MISS, () => at.tick(1));
+    const [knife, marlin] = [new Item(KNIFE, 1), new Item(RAW_MARLIN, 4)];
+    for (const item of [knife, marlin]) captain.getInventory().addItem(item);
+    captain.xp.length = 0;
+    withRandom(MISS, () => {
+      PluginManager.emitItemOnItem({
+        player: captain, usedItem: knife, usedItemId: KNIFE, usedWithItem: marlin, usedWithItemId: RAW_MARLIN, handled: false,
+      });
+      at.tick(9);
+    });
+    const count = (skill, xp) => captain.xp.filter(([name, amount]) => name === skill && amount === xp).length;
+    assert.deepEqual([count("Cooking", 2), count("Sailing", 15), captain.xp.length], [4, 3, 7], "every three ticks each");
+    assert.equal(captain.getInventory().getAmount(FINE_FISH_OFFCUTS), 4);
+    assert.equal(operateUnit.isWorking(captain), true);
+  } finally {
     at.leave();
   }
 });

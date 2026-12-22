@@ -218,8 +218,8 @@ Ours, where no source has it:
 
 ## Chum stations
 
-The chum station, the advanced one and the spreader; a boat has one. Code: `Chum.Trawling.js` and
-`crew/Chum.Crew.js`; tests: `server/tests/sailing-chum.test.cjs`.
+The chum station, the advanced one and the spreader; a boat has one. Code: `Chum.Trawling.js`,
+`ChumCut.Trawling.js` and `crew/Chum.Crew.js`; tests: `server/tests/sailing-chum.test.cjs`.
 
 - **Baiting.** Operate spreads one offcut into the shoal nearby, and whoever did it catches more until the
   shoal next stops: one offcut a stop, and each player for themselves (Wiki, since 15 July 2026). Giant krill,
@@ -236,6 +236,11 @@ The chum station, the advanced one and the spreader; a boat has one. Code: `Chum
   counts for the new stop.
 - **Levels.** The station's Sailing level, and Fishing 64 for the basic one and 68 for the advanced (Wiki, their
   pages). The spreader's page names no Fishing level.
+- **Cutting.** A raw fish used on the station cuts all of its kind the player carries, two, three or four a tick by the
+  station and never more, with one Cooking XP drop for each lot (`60dQi92DAH4`, 4 December 2025, 129; `P27vxnrrLTI`,
+  5 April 2026, 425). What each fish gives is the knife's ([cooking.md](cooking.md)). A secondary is rolled once a lot and pays for
+  every fish in it (Wiki, Chum station 15369742). It leaves a crewmate at the station to their work (`P27vxnrrLTI`).
+  Sequence 13137, restarted each tick, is inferred: it fits the filmed chop best.
 - **Crewmates** bait for the captain with offcuts from the hold and choose the kind the shoal takes. Without any they
   ask for them every 11 ticks (`w-AbsPku-TM` 56 to 168). They play 13436 with sound 2444, as recorded (907). The order to
   one names no side, as a net's does: "Jobless Jim, take control of the advanced chum station!" (`6JUnwo6c70g`,
@@ -249,6 +254,9 @@ Ours, where no source has it:
 - Baiting leaves a crewmate at the station to their work, since it is a single action that holds nothing. It ends the
   player's own other work, and a refused bait ends nothing.
 - The lines for a second offcut, for having none and for levels that are too low, worded after the game's nearest ones.
+- Cutting at a station ends the player's work at a net, a hook or a cannon, sorting salvage and a line that is out, and each
+  of these ends the cutting: all of them take the player's hands. An attack ends the cutting too, as it does a knife's.
+  Baiting and eating do not. A knife does not end the work at a net (`_sWbT4kc-DU` 221 to 236).
 - A crewmate on the station needs the captain to have its Fishing level too; the Sailing level is the Wiki's. One on
   the basic station says that there are no offcuts also beside a shoal that wants fine ones, which it cannot spread.
 - Jolly Jim, whose transcript has a line for the station, says it about once in 360 ticks by a shoal, as often as one

@@ -21,7 +21,9 @@ const CUT_ANIMATION = "human_cut_food";
 
 let fishById = null;
 
+/** Every raw fish that can be cut, by its item ({ fishId, offcutsId, extra }); none before Common's init. */
 function fishTable() {
+  if (!Common.core) return new Map();
   if (fishById) return fishById;
   const obj = (name) => Common.gameval("obj", name);
   fishById = new Map(DATA.kinds.flatMap(({ offcuts, fish }) => fish.map((name) => {
@@ -49,21 +51,28 @@ function extraChance(extra, level) {
   return extra.oneIn ? 1 / extra.oneIn : Common.successChance(extra.chart[0], extra.chart[1], level);
 }
 
+/** Turns `count` of a fish the player carries into offcuts and XP; one roll for the extra item pays for them all. */
+function cutUp(player, fish, count) {
+  const { Item, Skill } = Common.core;
+  const inventory = player.getInventory();
+  inventory.deleteNumber(fish.fishId, count);
+  if (fish.extra && Math.random() < extraChance(fish.extra, Common.level(player))) {
+    inventory.forceAdd(player, new Item(fish.extra.itemId, fish.extra.amount * count));
+  }
+  inventory.forceAdd(player, new Item(fish.offcutsId, count));
+  const xp = DATA.xp * count;
+  Common.addXp(player, xp);
+  Common.api.emitCustomEvent("skills:produced", {
+    player, skill: Skill.COOKING, itemId: fish.offcutsId, amount: count, xp, kind: "fish-offcuts",
+  });
+}
+
 /** Cuts one fish; false once there is no such fish or no knife. */
 function cutOne(player, fish) {
-  const { Animation, Item, Skill } = Common.core;
   const inventory = player.getInventory();
   if (!inventory.contains(fish.fishId) || ![...knives()].some((id) => inventory.contains(id))) return false;
-  player.performAnimation(new Animation(Common.gameval("seq", CUT_ANIMATION)));
-  inventory.deleteNumber(fish.fishId, 1);
-  if (fish.extra && Math.random() < extraChance(fish.extra, Common.level(player))) {
-    inventory.forceAdd(player, new Item(fish.extra.itemId, fish.extra.amount));
-  }
-  inventory.forceAdd(player, new Item(fish.offcutsId, 1));
-  Common.addXp(player, DATA.xp);
-  Common.api.emitCustomEvent("skills:produced", {
-    player, skill: Skill.COOKING, itemId: fish.offcutsId, amount: 1, xp: DATA.xp, kind: "fish-offcuts",
-  });
+  player.performAnimation(new Common.core.Animation(Common.gameval("seq", CUT_ANIMATION)));
+  cutUp(player, fish, 1);
   return true;
 }
 
@@ -86,4 +95,4 @@ function useKnife(event) {
 
 module.exports = Object.assign(function attachRawFish(api) {
   api.onItemOnItem(useKnife, { noted: false });
-}, { _test: { fishTable, extraChance } });
+}, { fishTable, cutUp, _test: { fishTable, extraChance } });

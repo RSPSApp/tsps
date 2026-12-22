@@ -166,6 +166,7 @@ test("a PKer re-engages a skeleton after losing its target with Auto Retaliate o
     assert.equal(bot.autoRetaliateReturn(), false);
     bot.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
     bot.getEquipment().refreshItems();
+    npc.setHitpoints(500); // one bolt can deal a skeleton's 29, and a dead one is nobody's target
     npc.getCombat().attack(bot);
     for (let i = 0; i < 8 && bot.getCombat().getTarget() !== npc; i++) step();
     assert.equal(bot.getCombat().getTarget() === npc, true);

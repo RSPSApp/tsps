@@ -3354,6 +3354,7 @@ for (const [label, league, picks, module, option, itemId] of [
   require(`../plugins/modes/leaguerelics/${module}.LeagueRelics`)(nativeApi);
   // The Guardian horn is a custom item, named by data/definitions/custom-items.json.
   require('../dist/game/cache/CacheDefinitions').CacheDefinitions.registerCustomItems(require('../data/definitions/custom-items.json'));
+  core.ItemDefinition.registerCustom(50001, -1, {});
   const item = itemId();
   p.getInventory().setItem(20, new core.Item(item, 1)); const before = originals(p);
   assert.equal(core.World.getPlayers().add(p), true);

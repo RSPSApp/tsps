@@ -105,6 +105,13 @@ const COSMETIC_CASTS = new Map([
     lockTick: 16,
     landTick: 19,
   }],
+  // Trailblazer Reloaded: home_teleport_human_fire_1..5, with league_4_home_teleport_spotanim_3..5
+  // (their sequences are spotanim_fire_3..5), chained; lands at the Wiki's 21 ticks.
+  [7, {
+    steps: [[1, 8811], [4, 8812], [9, 8813, 2619], [14, 8815, 2620], [18, 8817, 2621]],
+    lockTick: 18,
+    landTick: 20,
+  }],
 ]);
 
 /** A random one of the player's enabled animations (the standard cast for the default and for Twisted). */

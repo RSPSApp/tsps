@@ -745,6 +745,30 @@ test('the White Tree shoot: her line, then on continue garden_cut_shoot and the 
   assert.equal(f.amount(6461), 1);
 });
 
+test('with several cans carried, the shoot is watered from the one used, and an empty one waters nothing', async (t) => {
+  const EMPTY = 'You need to fill the watering can first.';
+  for (const [cans, used, after, watered] of [
+    [[5335, 5340], 1, [5335, 5339], true], // can(3) first, can(8) used
+    [[5335, 5340], 0, [5334, 5340], true],
+    [[5340, 5331], 1, [5340, 5331], false], // an empty can used with a full one carried
+    [[5331], 0, [5331], false],
+  ]) for (const shootFirst of [false, true]) {
+    const f = fixture(t, [3007, 3496, 0]);
+    setStage(f, 40);
+    const inv = f.p.getInventory();
+    cans.forEach((id, slot) => inv.setItem(slot, new core.Item(id, 1)));
+    inv.setItem(5, new core.Item(6462, 1));
+    const [from, to] = shootFirst ? [5, used] : [used, 5];
+    const start = f.tick();
+    await f.send({ type: 'inventory_use_on', slot: from, itemId: inv.getItems()[from].getId(), target: { kind: 'inventory', slot: to } });
+    f.step();
+    const label = `${cans} used ${used} shootFirst ${shootFirst}`;
+    assert.deepEqual(cans.map((_, slot) => inv.getItems()[slot].getId()), after, label);
+    assert.equal(f.amount(6463), watered ? 1 : 0, label);
+    assert.equal(f.since(start).some((e) => e[1] === 'sendMessage' && e[2] === EMPTY), !watered, label);
+  }
+});
+
 test('potting and watering the shoot: a spam line each, the can a charge lighter (ticks 2454, 2457)', async (t) => {
   const f = fixture(t, [3007, 3496, 0]);
   setStage(f, 40);
@@ -762,6 +786,19 @@ test('potting and watering the shoot: a spam line each, the can a charge lighter
   assert.equal(f.amount(6463), 1, 'watered');
   assert.equal(f.amount(5339), 1, 'watering can(7)');
   assert.deepEqual(f.spam(start), ['You sow a White Tree shoot in the plantpot.<br>It needs watering before it will grow.', 'You water the plantpot.']);
+});
+
+test("Gricoller's can waters the potted shoot for one of its doses (#8336)", async (t) => {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  const can = new core.Item(13353, 1);
+  can.setMetaValue('farming:water', 1000);
+  f.p.getInventory().add(new core.Item(6462, 1));
+  f.p.getInventory().add(can);
+  await f.send({ type: 'inventory_use_on', slot: f.slot(13353), itemId: 13353, target: { kind: 'inventory', slot: f.slot(6462) } });
+  f.step();
+  assert.equal(f.amount(6463), 1, 'watered');
+  assert.equal(f.p.getInventory().getItems()[f.slot(13353)].getMetaValue('farming:water'), 999);
 });
 
 test('"What I am supposed to be getting again?" with the List: "Well read it then!" (ticks 163-167)', async (t) => {

@@ -47,12 +47,14 @@ const MAX_AMOUNT = {
 const MESSAGE = {
   OPEN: "You open the pack and find some ores.",
   PICKAXE: "You also find a broken dragon pickaxe!",
+  REPAIRED: "You also find a dragon pickaxe!",
   SPACE: (slots) => slots === 1
     ? "You need another free inventory space to open the pack."
     : `You need another ${slots} free inventory spaces to open the pack.`,
 };
 
 let prices = null;
+let emit = null;
 
 /** Petrified Pete's shop prices by ore name; the Wiki's cap is priced at the same shop. */
 function orePrices() {
@@ -116,7 +118,10 @@ function openOrePack({ player, itemId }) {
   const inventory = player.getInventory();
   const { ores, pickaxe } = rollPack();
   const rewards = [...ores].map(([name, amount]) => [notedId(name), amount]);
-  if (pickaxe) rewards.push([BROKEN_PICKAXE_ID, 1]);
+  // "drops:rolled" { player, source, drops }: content may change the pickaxe before it is given (Raging Echoes' comes repaired).
+  const drops = pickaxe ? [{ id: BROKEN_PICKAXE_ID, amount: 1 }] : [];
+  if (pickaxe) emit?.("drops:rolled", { player, source: "Ore pack", drops });
+  rewards.push(...drops.map((drop) => [drop.id, drop.amount]));
   // Opening frees the pack's own slot. A reward needs another slot unless it stacks onto one
   // already held: noted ores do, but the broken pickaxe never stacks, even beside another one.
   const needed = rewards.filter(([id]) =>
@@ -129,11 +134,12 @@ function openOrePack({ player, itemId }) {
   for (const [id, amount] of rewards) inventory.adds(id, amount);
   inventory.refreshItems();
   player.sendMessage(MESSAGE.OPEN);
-  if (pickaxe) player.sendMessage(MESSAGE.PICKAXE);
+  if (pickaxe) player.sendMessage(drops[0]?.id === BROKEN_PICKAXE_ID ? MESSAGE.PICKAXE : MESSAGE.REPAIRED);
   return true;
 }
 
 function attachOrePack(api) {
+  emit = api.emitCustomEvent?.bind(api) ?? null;
   api.onItemAction("Ore pack", { Open: openOrePack });
 }
 

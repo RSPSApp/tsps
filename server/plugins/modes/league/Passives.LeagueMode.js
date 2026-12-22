@@ -211,6 +211,12 @@ function zulrahDamageCap(request) {
   if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
 }
 
+/** `scythe:blood-cost` { player, runesPerCharge }: Raging Echoes' and Demonic Pacts' scythe of vitur charges with blood runes only. */
+function scytheBloodCost(request) {
+  const cost = passive(request.player, "scytheBloodRunes");
+  if (cost) request.runesPerCharge = cost.runesPerCharge;
+}
+
 /** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
 function wildernessBossGate(request) {
   if (passive(request.player, "wildernessBossesOpen")) request.open = true;
@@ -251,6 +257,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("scythe:blood-cost", scytheBloodCost);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 

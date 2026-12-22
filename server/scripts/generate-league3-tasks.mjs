@@ -16,6 +16,14 @@ const PREFIX = "Shattered Relics League/Tasks/";
 const TIERS = { Beginner: 1, Easy: 1, Medium: 2, Hard: 3, Elite: 4, Master: 5 };
 const POINTS = { 1: 5, 2: 25, 3: 50, 4: 125, 5: 250 };
 const OPEN = "{{SRLTaskRow|";
+// The tier pages' rows that the skill pages (/Tasks/Combat, /Tasks/Thieving, /Tasks/Attack) corrected in January and
+// February 2022 (task amounts, the Dragon 2H sword's dropped desert requirement); the skill pages' values, by Wiki id.
+const CORRECTIONS = {
+  325: { description: "Help the Shayzien house by killing 1250 Lizardmen shamans." },
+  326: { description: "Help the Shayzien house by killing 1500 Lizardmen shamans." },
+  427: { name: "Steal 150 Artefacts", description: "Steal 150 artefacts for Captain Khaled, in Piscarilius." },
+  1200: { description: "Equip a Dragon 2h sword." },
+};
 const CATEGORY = { skill: 1, quest: 3, other: 6 };
 
 /** The arguments of the `{{SRLTaskRow|...}}` starting at `at`, split at top-level pipes. */
@@ -42,15 +50,16 @@ export function parsePages(pages) {
     for (let at = text.indexOf(OPEN); at >= 0; at = text.indexOf(OPEN, at + OPEN.length)) {
       const [nameText, descText, ...options] = rowArgs(text, at);
       const extra = new Map(options.map((part) => part.split("=")).map(([k, ...v]) => [k.trim(), v.join("=").trim()]));
-      const name = plain(nameText);
+      const wikiId = Number(extra.get("id"));
+      const corrected = CORRECTIONS[wikiId] ?? {};
+      const name = corrected.name ?? plain(nameText);
       if (!name) throw new Error(`${title}: row with no name`);
       if (extra.get("difficulty") !== tierName) throw new Error(`${title}: "${name}" is ${extra.get("difficulty")}`);
-      const wikiId = Number(extra.get("id"));
       if (!Number.isInteger(wikiId)) throw new Error(`${title}: "${name}" has no id`);
       const skills = plain(extra.get("s") ?? ""), other = plain(extra.get("other") ?? "");
       const tier = TIERS[tierName];
       tasks.push({
-        wikiId, name, description: plain(descText), tier, points: POINTS[tier],
+        wikiId, name, description: corrected.description ?? plain(descText), tier, points: POINTS[tier],
         category: skills ? CATEGORY.skill : /\{\{SCP\|Quest/i.test(extra.get("other") ?? "") ? CATEGORY.quest : CATEGORY.other,
         requirements: [skills, other].filter(Boolean).join("; "),
       });

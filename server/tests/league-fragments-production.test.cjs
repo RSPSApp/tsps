@@ -24,7 +24,7 @@ const FRAGMENTS = 735;
 const F = {
   plankStretcher: 28, smithingDouble: 31, rumpleBowString: 32, dragonOnABit: 33, imcandosApprentice: 34,
   enchantedJeweler: 35, alchemaniac: 36, profletchional: 37, proTips: 38, dineAndDash: 40, mixologist: 43,
-  justDruid: 44, rootyTooty: 47,
+  justDruid: 44, rootyTooty: 47, runeEscape: 48,
   // Unchained Talent pieces that do nothing to production themselves.
   catchOfTheDay: 22, slashAndBurn: 25,
 };
@@ -189,6 +189,7 @@ test("The Alchemist: cooking, cleaning and mixing all at once with three pieces;
   assert.equal(actions(player, "COOKING", "cook"), 1, "two pieces are no set");
   equip(player, F.justDruid);
   assert.equal(actions(player, "COOKING", "cook"), 28);
+  assert.equal(actions(player, "COOKING", "wine"), 28, "jugs of wine");
   assert.equal(actions(player, "HERBLORE", "clean"), 28);
   assert.equal(actions(player, "HERBLORE", "mix"), 28);
   assert.equal(actions(player, "SMITHING", "smelt"), 1, "The Craftsman's");
@@ -415,6 +416,13 @@ test("through Herblore's own mixing: Mixologist makes the 4-dose potion and keep
 });
 
 // ---- Runes, planks, enchanting, Spin Flax, High Alchemy ----
+
+test("Rune Escape: no mind, body or elemental runes from the Ourania Altar", () => {
+  const { owner, others } = cases(F.runeEscape);
+  const weights = (player) => emit("runecrafting:ourania-weights", { player, runes: ["SOUL_RUNE", "MIND_RUNE", "AIR_RUNE", "LAW_RUNE"], weights: [1, 2, 3, 4] }).weights;
+  assert.deepEqual(weights(owner), [1, 0, 0, 4]);
+  for (const player of others) assert.deepEqual(weights(player), [1, 2, 3, 4], player.getUsername());
+});
 
 test("Rooty Tooty 2x Runeys: each rune crafted has its chance of another", () => {
   const { owner, others } = cases(F.rootyTooty);

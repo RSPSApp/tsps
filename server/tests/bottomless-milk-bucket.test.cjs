@@ -301,7 +301,8 @@ test("Cook's Assistant: a bucket of regular milk counts as the milk, and the han
   const handlers = hooks.events['npc-dialogue:line'];
   handlers[handlers.length - 1](line);
   assert.equal(line.skip, undefined, 'the milk line is said');
-  line.after();
+  // Live takes it on the tick the line opens (rsprox 105335 tick 2452).
+  line.before();
   assert.equal(uses(p), 2);
   assert.equal(p.getAttribute('cooks-assistant:delivered-ingredients') & 1, 1, 'the milk is delivered');
 });

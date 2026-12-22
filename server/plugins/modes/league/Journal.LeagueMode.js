@@ -40,7 +40,11 @@ function openLeagueTab({ player }) {
   const sender = player.getPacketSender();
   sender.sendSubInterface(uid(journal.group, journal.container), panel);
   sender.sendVarbit(varbits.journalTab, journal.tabIndex);
-  if (panel !== journal.sidePanel) return true;
+  if (panel !== journal.sidePanel) {
+    // A league with its own panel has no tutorial to pay this (Shattered Relics).
+    Common.api.emitCustomEvent("league:complete-task", { player, id: "open-the-leagues-menu" });
+    return true;
+  }
   panelOpen.add(player);
   fillPanel(player);
   return true;

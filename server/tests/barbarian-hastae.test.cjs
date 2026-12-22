@@ -64,7 +64,7 @@ function fixture(t, {trained = true, items = [], coins = 0} = {}) {
   p.setLocation(new core.Location(2502, 3487, 0));
   assert.equal(core.World.getPlayers().add(p), true);
   p.needsPlacement = false;
-  if (trained) p.setAttribute('barbarian-training', {fishingRod: 3, harpoon: 3, spear: 3, hasta: 3});
+  if (trained) p.setAttribute('barbarian-training', {fishingRod: 3, harpoon: 3, spear: 3, hasta: 3, firemaking: 3, pyreShips: 1});
   for (const id of items) p.getInventory().adds(id, 1);
   if (coins) p.getInventory().adds(core.ItemIdentifiers.COINS, coins);
   const connection = new ClientConnection(channel); connection.player = p;
@@ -225,7 +225,7 @@ test('No. keeps the spear; untrained players get no spear conversion, but anyone
   assert.ok(!options.includes(TRAINING), 'untrained players keep the topics menu');
   untrained.p.getPacketSender().sendInterfaceRemoval();
   untrained.p.getInventory().adds(I.ZAMORAKIAN_HASTA, 1);
-  assert.deepEqual(await untrained.talk(), [TRAINING, NOTES, TEXT.top, SPIRITS, LEAVE]);
+  assert.deepEqual(await untrained.talk(), [TRAINING, TEXT.top, LEAVE], 'notes and the spirits come with the pyre ship lesson');
   await untrained.choose(TEXT.top); await untrained.readTo();
   assert.deepEqual(untrained.current().getOptions(), [TEXT.hasta, TEXT.forget]);
 });
@@ -233,7 +233,7 @@ test('No. keeps the spear; untrained players get no spear conversion, but anyone
 test('broken dragon hasta: untrained players hear the warning, then Otto repairs it for free', async t => {
   const I = core.ItemIdentifiers;
   const f = fixture(t, {trained: false, items: [I.BROKEN_DRAGON_HASTA]}), p = f.p;
-  assert.deepEqual(await f.talk(), [TRAINING, NOTES, TEXT.top, SPIRITS, LEAVE]);
+  assert.deepEqual(await f.talk(), [TRAINING, TEXT.top, LEAVE]);
   await f.choose(TEXT.top); await f.readTo();
   assert.deepEqual(f.current().getOptions(), [TEXT.broken, TEXT.forget]);
   await f.choose(TEXT.broken);

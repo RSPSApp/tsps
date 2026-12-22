@@ -161,12 +161,23 @@ test("Morytania diary: the five new actions emit their catalogue tasks", () => {
   assert.equal(emitted.filter((task) => task === t.TASKS.snelm).length, 1, "dedupe is left to the Progress store");
   assert.equal(t.swampBoaty({ player, from: "mortton" }), undefined);
 
-  // Wiki: the Snelm must be made outside Mort Myre Swamp; the Guthix mix counts on any floor.
+  // The River Salve is the west border: the Mage Training Arena, Emir's Arena, Digsite, Citharede Abbey and
+  // Paterdomus are not Morytania; Canifis, the Slayer Tower, the Abandoned Mine and both ends of the bank are.
+  const counts = (x, y, z = 0) => {
+    emitted.length = 0;
+    t.guthixBalance({ player: playerAt(x, y, z), itemId: 7660 });
+    return emitted.includes(t.TASKS.guthixBalance);
+  };
+  for (const [x, y, z] of [[3363, 3318, 1], [3362, 3222], [3385, 3204], [3354, 3408], [3399, 3417], [3395, 3158],
+    [3417, 3489, 2], [3410, 3493], [3409, 3500], [3423, 3478], [3404, 3222]]) assert.equal(counts(x, y, z), false, `${x},${y} is west of the Salve`);
+  for (const [x, y, z] of [[3495, 3491], [3412, 3512], [3422, 3490], [3431, 3469], [3405, 3560, 1], [3402, 3390],
+    [3441, 3232], [3424, 3258], [3490, 3290], [3500, 3190], [3676, 3467]]) assert.equal(counts(x, y, z), true, `${x},${y} is Morytania`);
   emitted.length = 0;
-  t.snelm({ player: playerAt(3440, 3400), skill: core.Skill.CRAFTING, kind: "snelms" });
-  assert.equal(emitted.includes(t.TASKS.snelm), false, "no Snelm task inside the swamp");
-  // Canifis bank booth, Canifis square and the tile north of the swamp gate are outside it.
-  for (const [x, y] of [[3512, 3479], [3494, 3475], [3444, 3459]]) {
+  t.snelm({ player: playerAt(3362, 3222), skill: core.Skill.CRAFTING, kind: "snelms" });
+  assert.equal(emitted.includes(t.TASKS.snelm), false, "no Snelm task at the Emir's Arena");
+
+  // The Snelm counts in Mort Myre as well (rsprox 237/1134 at 3458,3426); the Guthix mix counts on any floor.
+  for (const [x, y] of [[3458, 3426], [3440, 3400], [3512, 3481], [3494, 3475], [3444, 3459]]) {
     emitted.length = 0;
     t.snelm({ player: playerAt(x, y), skill: core.Skill.CRAFTING, kind: "snelms" });
     assert.ok(emitted.includes(t.TASKS.snelm), `Snelm at (${x}, ${y}) counts`);

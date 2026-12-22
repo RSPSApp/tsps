@@ -20,9 +20,14 @@ the Dwarven Ferrymen across the river and the Keldagrim tasks
 
   The tile does not follow where the player stood. Ours: one of the two is picked at random.
 
-Not done yet: live sets `dwarfrock_ferryman1_beenbefore` (varbit 310) / `dwarfrock_ferryman2_beenbefore`
-(311) from 0 to 1 on a ferryman's first crossing (rsprox captures: local 1002261 ticks 145, 182);
-nothing in tsps reads or writes them.
+- Each ferryman has a longer talk until the player has crossed with him, by his talk or by Travel. South:
+  "Hello there, want a ride?" to "It's just 2 gold pieces! Want to go?" (rsprox captures: 930021 ticks 99-145,
+  970631 ticks 694-716), which the Wiki files as historical. North: "Hello, want to cross the river?" (970631 tick
+  893). After that both open with "Want to cross the river? It's just 2 gold pieces!" (930021 tick 1479).
+
+Not done yet: live keeps this in `dwarfrock_ferryman1_beenbefore` (varbit 310, south) and
+`dwarfrock_ferryman2_beenbefore` (311, north), set on the first crossing (rsprox captures: local 1002261 ticks
+145, 182). tsps saves it with the player and does not send the varbits.
 
 ## Tasks
 

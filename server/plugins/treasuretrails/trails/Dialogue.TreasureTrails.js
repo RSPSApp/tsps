@@ -6,11 +6,15 @@
 // The transcripts name the "talk again with the scroll" variant several ways.
 // Master's light-or-puzzle-box NPCs add their own names for it, some with no tier in them.
 const PUZZLE_HOLDING_SUFFIXES = ["while-holding-the-puzzle-box", "when-holding-the-puzzle-box", "talking-again-while-holding-the-puzzle-box",
+  "talking-while-holding-the-puzzle-box",
   "while-holding-the-light-or-puzzle-box", "talking-while-holding-the-light-or-puzzle-box", "while-holding-the-light-puzzle-box",
   "talking-again", "with-inventory-space-available-talking-again"];
-const UNTIERED_PUZZLE_HOLDING = ["treasure-trails-talking-again-while-holding-the-light-or-puzzle-box", "treasure-trails-talking-again"];
+const UNTIERED_PUZZLE_HOLDING = ["treasure-trails-while-holding-the-puzzle-box", "treasure-trails-when-talked-to-again",
+  "treasure-trails-talking-again-while-holding-the-light-or-puzzle-box", "treasure-trails-talking-again"];
 const AGAIN_SUFFIXES = ["when-talked-to-again", "when-spoken-to-again", "talking-again", "spoken-to-again", "talked-to-again",
   "talked-to-when-talked-to-again", "speaking-to-him-again-with-the-challenge-scroll-in-the-inventory", "answering-the-clue", "solving-the-challenge"];
+// The Wiki's words where every recording has others (rsprox 227/00559 tick 2262).
+const LIVE_WORDS = new Map([["The examiner gives you another clue scroll!", "The examiner has given you another clue scroll!"]]);
 let api;
 let core;
 
@@ -79,11 +83,16 @@ function speech(steps, random = Math.random) {
  */
 function puzzleTranscript(player, npc, npcId, tier, solved) {
   const having = solved ? "having" : "without-having";
-  const own = firstTranscript(player, npc, npcId, [`treasure-trails-${tier}-when-talked-to-${having}-solved-the-puzzle-box`,
-    `treasure-trails-${tier}-if-talked-to-${having}-solved-the-puzzle-box`]);
+  const own = firstTranscript(player, npc, npcId, ["when-talked-to", "if-talked-to", "when-spoken-to-again"]
+    .map(talk => `treasure-trails-${tier}-${talk}-${having}-solved-the-puzzle-box`));
   if (own) return own;
   const holding = firstTranscript(player, npc, npcId, [...PUZZLE_HOLDING_SUFFIXES.map(suffix => `treasure-trails-${tier}-${suffix}`), ...UNTIERED_PUZZLE_HOLDING]);
-  return branch(holding, text => /solved/i.test(text) && /\bnot\b/i.test(text) !== solved);
+  const about = wanted => text => /solved/i.test(text) && /\b(?:not|without)\b/i.test(text) !== wanted;
+  const found = branch(holding, about(solved));
+  if (found || !solved) return found;
+  // Arnold Lydspor and Captain Bruce: the solved words simply follow the unsolved branch.
+  const unsolved = (holding ?? []).findIndex(step => step.type === "condition" && about(false)(step.text ?? ""));
+  return unsolved < 0 ? null : holding.slice(unsolved + 1);
 }
 
 function branch(steps, test) {
@@ -99,7 +108,12 @@ const correctBranch = steps => branch(steps, text => /correct/i.test(text) && !/
  */
 function message(steps, casket = false) {
   for (const step of steps ?? []) {
-    if (step.type === "message" && typeof step.text === "string") return step.text.replace(/\[([^\]/]+)\/([^\]]+)\]/g, (_, a, b) => casket ? b : a);
+    if (step.type === "message" && typeof step.text === "string") {
+      const words = (LIVE_WORDS.get(step.text) ?? step.text).replace(/\[([^\]/]+)\/([^\]]+)\]/g, (_, a, b) => casket ? b : a);
+      // Lammy Langle and Brambickle: only the next clue's message is written down.
+      if (casket && /\banother clue scroll\b/i.test(words)) continue;
+      return words;
+    }
     if (step.type === "condition" && (/casket/i.test(step.text ?? "") ? !casket : /clue scroll/i.test(step.text ?? "") && casket)) continue;
     const nested = message(step.steps, casket);
     if (nested) return nested;
@@ -119,7 +133,9 @@ function named(text, player) {
   const fremennik = request.name ?? name;
   let out = String(text);
   if (fremennik) out = out.replace(FREMENNIK_NAME, (_, period) => `${fremennik}${period ?? ""}`);
-  return name ? out.replace(PLAYER_NAME, (_, period) => `${name}${period ?? ""}`) : out;
+  if (name) out = out.replace(PLAYER_NAME, (_, period) => `${name}${period ?? ""}`);
+  // "Thanks [mister/miss]!" (Wilough), as in any other talk.
+  return require("../../npcs/NpcDialogues.plugin").formatPlayerText(out, player);
 }
 
 /** Plays spoken lines, then `onEnd` (if any) once the player has continued past them. */

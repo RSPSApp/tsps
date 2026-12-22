@@ -188,6 +188,8 @@ function completed(raid) {
     const count = (Number(player.getAttribute(attribute)) || 0) + 1;
     player.setAttribute(attribute, count);
     player.sendMessage(`Your completed Chambers of Xeric${raid.challenge ? " Challenge Mode" : ""} count is: <col=ff0000>${count}</col>.`);
+    // For content that asks how the raid went (a league's timed raid tasks).
+    Shared.api().emitCustomEvent("cox:completed", { player, challenge: raid.challenge === true, solo: size === 1, ticks: raid.duration, inTime });
     Shared.api().emitCustomEvent("diary:task", { player, diary: "kourend", task: "complete-a-raid-in-the-chambers-of-xeric" });
   }
   generate(raid, inTime);
@@ -338,6 +340,12 @@ function claimPetLoot(player, raid) {
   }
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.TWISTED_BOW : id;
+}
+
 /**
  * The chest's loot reaches the collection log when it is opened, as the Tombs' and Theatre's do.
  * The Olmlet is left to the pet delivery (`npc-drops:roll`), which already logs it, so it is not
@@ -351,7 +359,7 @@ function logRewards(player, raid) {
     const amount = entry.amount - seen;
     if (amount > 0 && entry.id !== ITEM.OLMLET) {
       tracked.push([entry.id, amount]);
-      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount });
     }
     entry.loggedAmount = entry.amount;
   }

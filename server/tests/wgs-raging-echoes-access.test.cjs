@@ -53,8 +53,9 @@ for (const [league, open] of [[5, true], [null, false]]) test(`league ${league}:
   PM.emitCustomEvent("wgs:enter-chasm", { player: arriving, tile: new core.Location(4063, 4557, 0) });
   assert.deepEqual(at(arriving), open ? [4063, 4557, 0] : [3229, 9527, 2], "the temple teleport's arrival");
 
-  const climbing = player(t, `wgsclimb${league}`, league, 3229, 9527, 2);
-  PM.emitCustomEvent("npc-dialogue:action", { player: climbing, stepId: "uRkrGI" });
-  assert.equal(climbing.getLocation().getX() >= 4032, open, "the light creature carries them into the chasm");
-  assert.equal(stage(climbing), 0, "the quest is not started by it");
+  // The light creatures offer the way down (light-creature-travel.test.cjs plays the whole trip).
+  const journey = { player: player(t, `wgsclimb${league}`, league, 3229, 9527, 2), menu: false, into: false, refusal: null };
+  PM.emitCustomEvent("tears-of-guthix:journey", journey);
+  assert.equal(journey.menu, open, "the light creature offers to take them into the chasm");
+  assert.equal(stage(journey.player), 0, "the quest is not started by it");
 });

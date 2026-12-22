@@ -23,9 +23,10 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
   p.getPacketSender().sendVarbit(10820,open(p)||stage(p)>=760?0:(orbs&8)?(blocks&4?1:2):(blocks&4?3:4));
  }
  class ChasmArea extends PrivateArea{
-  constructor(p){super([0,1,2].map(z=>new Boundary(4032,4095,4544,4607,z)).concat([new Boundary(4096,4159,5056,5119,0)]));this.player=p;this.cast=[];}
+  constructor(p){super([0,1,2].map(z=>new Boundary(4032,4095,4544,4607,z)).concat([new Boundary(4096,4159,5056,5119,0),new Boundary(4095,4095,4607,4607,3)]));this.player=p;this.cast=[];}
   canAttack(){return false;}
-  postLeave(m,logout){if(m===this.player){for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout&&!open(m))m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
+  canTeleport(p){return descent.active(p)?false:null;}
+  postLeave(m,logout){if(m===this.player){for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout&&!descent.logout(m)&&!open(m))m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
  }
  function enter(p,tile=loc(4064,4600)){
   let area=sessions.get(p);if(!area){area=new ChasmArea(p);sessions.set(p,area);area.enter(p);}
@@ -33,7 +34,8 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
    const order=[0,1,3];for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
    p.setAttribute(ROUTE_ATTRIBUTE,1+order[0]+order[1]*4+order[2]*16);
   }
-  p.moveTo(tile);if(!open(p))advance(p,720);sync(p);
+  // On the way down the stage moves on as they land (1698 t6900), not over the drop.
+  p.moveTo(tile);if(!open(p)&&!descent.active(p))advance(p,720);sync(p);
   // These quest locs are created by OSRS scripts and have no static map placement.
   if(!area.scenery){
    for(const[id,x,y,z,type=10,face=0]of [[53809,4067,4600,0,22,2],[53810,4070,4605,0,22,3],[53727,4072,4604,0,10,3],[53731,4056,4602,0,10,3],[53819,4053,4589,0,10,3],[53820,4073,4588,0,10,3],[53615,4062,4554,0],[53616,4056,4557,0],[53617,4068,4557,0],[CUBE,4063,4552,2],[53625,4147,5094,0],[53627,4137,5071,0],[53629,4113,5098,0],[53830,4126,5081,0],[53831,4143,5103,0],[53832,4109,5113,0]])replace(p,id,[x,y,z],type,face);
@@ -50,7 +52,8 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  function clear(p){for(const n of actors.get(p)||[])api.removeNpc(n);actors.delete(p);}
  function mapChange({player:p}){
   clear(p);const l=p.getLocation();if((open(p)||stage(p)>=700)&&l.getZ()===2&&l.getX()>=3200&&l.getX()<3264&&l.getY()>=9472&&l.getY()<9536){
-   actors.set(p,(open(p)?[[LIGHT,3228,9525]]:[[MOVARIO,3229,9528],[DARVE,3228,9528],[LIGHT,3228,9525]]).map(([id,x,y])=>api.spawnNpc({id,x,y,z:2,wanderRadius:0,owner:p,ownerOnly:true})));
+   // The light creatures here are the chasm's own (TearsOfGuthix.Quest.js); live has no other.
+   actors.set(p,(open(p)?[]:[[MOVARIO,3229,9528],[DARVE,3228,9528]]).map(([id,x,y])=>api.spawnNpc({id,x,y,z:2,wanderRadius:0,owner:p,ownerOnly:true})));
   }sync(p);
  }
  function talk({player:p,npcId}){
@@ -60,9 +63,17 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
   const v=stage(p)>700?'talking-to-movario-in-disguise-talking-to-him-again-'+(dressed(p)?'in-disguise':'undisguised'):'talking-to-movario-in-disguise'+(dressed(p)?'':'-talking-to-him-undisguised');play(p,npcId,prefix+v);return true;
  }
  function line(e){if(stage(e.player)===700&&e.npcId===MOVARIO&&e.text.startsWith('Okay, fine! Given I have no choice'))e.after=()=>advance(e.player,710);}
- function light(e){if(e.itemId!==LANTERN||e.target.getId()!==LIGHT||e.target.getLocation().getZ()===2&&e.target.getLocation().getY()<9524||!open(e.player)&&stage(e.player)<700)return;e.handled=true;if(!open(e.player)&&stage(e.player)===700){e.player.sendMessage('Speak to Movario about reaching the bottom first.');return;}play(e.player,LIGHT,prefix+'attracting-a-light-creature');}
- function attract({player:p,npcId,npc}){if(npcId!==LIGHT||npc.getLocation().getZ()===2&&npc.getLocation().getY()<9524||!open(p)&&stage(p)<710)return false;if(p.getLocation().getZ()===0){p.moveTo(loc(3229,9527,2));return true;}if(!held(p,LANTERN)){p.sendMessage('You need a lit sapphire lantern to attract the creature.');return true;}play(p,LIGHT,prefix+'attracting-a-light-creature');return true;}
- function action({player:p,stepId}){if(stepId==='uRkrGI'&&(open(p)||stage(p)>=710)){enter(p);play(p,MOVARIO,prefix+'arriving-at-the-bottom-of-the-chasm');}if(stepId==='Q7DQ2x'&&(open(p)||stage(p)>=700))p.moveTo(loc(3250,9530,2));}
+ // What a light creature at the top offers: the first time down it goes straight there (1698, wgs 710); from the stage the
+ // landing sets, or with the chasm open, the menu with both ways (1696 wgs 780, 3308 wgs 900, and four Leagues V recordings).
+ function journey(e){const s=stage(e.player);if(open(e.player)||s>=720)e.menu=true;else if(s>=710)e.into=true;else if(s>=700)e.refusal='Speak to Movario about reaching the bottom first.';}
+ // The one at the bottom carries players back up (no recording shows it).
+ function up(p,npc){if(npc?.getId()!==LIGHT||npc.getLocation().getZ()!==0||!sessions.has(p)||descent.active(p))return false;p.moveTo(loc(3229,9527,2));return true;}
+ function light(e){if(e.itemId===LANTERN&&up(e.player,e.target))e.handled=true;}
+ function attract({player:p,npc}){return up(p,npc);}
+ function landed(p){if(!open(p))advance(p,720);}
+ landed.speak=p=>play(p,MOVARIO,prefix+'arriving-at-the-bottom-of-the-chasm');
+ const descent=require('./Descent.WhileGuthixSleeps')({api,enter,landed,isFirst:p=>!open(p)&&stage(p)===710,inChasm:p=>sessions.has(p),
+  movario:p=>(actors.get(p)||[]).find(n=>n.getId()===MOVARIO)});
  function remains(e){const id=visible(e);if(!sessions.has(e.player)||!REMAINS.includes(id))return false;for(const item of id===REMAINS[1]?[SPADE]:[HAMMER,CHISEL])give(e.player,item);return true;}
  function search(e){
   if(!sessions.has(e.player))return false;const id=visible(e),element=ELEMENTS.find(a=>a.recess===id||(id===SKULL||[53619,53620,53621].includes(id))&&a.name==='water');
@@ -106,8 +117,10 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
   const hole=HOLES.indexOf(id);if(hole>=0){const element=ELEMENTS.findIndex(a=>a.hole===id),route=val(p,ROUTE_ATTRIBUTE)-1;const cavity=[0,1,2].find(i=>((route>>(i*2))&3)===element);p.moveTo(loc([4069,4063,4057][cavity],cavity===1?4555:4558));return true;}
   if(id===OPENING&&(open(p)||stage(p)>=760)){api.emitCustomEvent('wgs:enter-temple',{player:p});return true;}return false;
  }
- function login(e){const l=e.player.getLocation();if(open(e.player)&&l.getX()>=4032&&l.getX()<=4095&&l.getY()>=4544&&l.getY()<=4607){enter(e.player,l.clone());mapChange(e);return;}if((l.getX()>=4032&&l.getX()<=4095&&l.getY()>=4544&&l.getY()<=4607)||(l.getX()>=4096&&l.getX()<=4159&&l.getY()>=5056&&l.getY()<=5119))e.player.moveTo(loc(3229,9527,2));mapChange(e);}
- function logout({player}){clear(player);}
+ function login(e){const l=e.player.getLocation();
+  if(l.getZ()===3&&l.getX()===4095&&l.getY()===4607){e.player.moveTo(loc(3229,9527,2));mapChange(e);return;} // the server stopped on the way down
+  if(open(e.player)&&l.getX()>=4032&&l.getX()<=4095&&l.getY()>=4544&&l.getY()<=4607){enter(e.player,l.clone());mapChange(e);return;}if((l.getX()>=4032&&l.getX()<=4095&&l.getY()>=4544&&l.getY()<=4607)||(l.getX()>=4096&&l.getX()<=4159&&l.getY()>=5056&&l.getY()<=5119))e.player.moveTo(loc(3229,9527,2));mapChange(e);}
+ function logout({player}){descent.logout(player);clear(player);}
  api.onNpcInteraction('Movario',{'Talk-to':talk});
  api.onNpcInteraction('Darve',{'Talk-to':talk});
  api.onNpcInteraction('Light creature',{Attract:attract});
@@ -124,7 +137,7 @@ module.exports=function registerChasm({api,stage,open,advance,held,give,val,play
  api.onCustomEvent('wgs:enter-chasm',({player:p,tile})=>{if(open(p))enter(p,tile);});
  api.onCustomEvent('wgs:return-chasm',({player:p})=>{if(open(p)||stage(p)>=760){enter(p);p.moveTo(loc(4063,4553,2));}});
  api.onCustomEvent('npc-dialogue:line',line);
- api.onCustomEvent('npc-dialogue:action',action);
+ api.onCustomEvent('tears-of-guthix:journey',journey);
  api.onPlayerMapSquareChange(mapChange);
  api.onPlayerLogin(login);
  api.onPlayerLogout(logout);

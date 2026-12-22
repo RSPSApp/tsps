@@ -28,9 +28,8 @@ const JOE = "smokin-joe-talking-to-joe-again-before-smoking-out-the-rats";
 const DRAUGHT = `${JOE}-using-a-smouldering-pot-on-the-other-side-of-the-rat-hole`;
 const ACTION = { fails: "z2BtKt", failsAgain: "uMDWim", ambush: "qh1SIt" };
 
-module.exports = function attachSmoke(api, { state, talk, cats, Scenes }) {
+module.exports = function attachSmoke(api, { state, talk, cats, Scenes, show }) {
   const { Animation, Graphic, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const playing = new WeakSet();
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSoundEffect(id, 1, delay);
   const shoot = (player, { move, look }) => Scenes.camera(player, move, look, CAMERA.rates);
   const know = (player, bit) => {
@@ -39,15 +38,15 @@ module.exports = function attachSmoke(api, { state, talk, cats, Scenes }) {
   };
 
   function play(player, ambush, resume) {
-    if (playing.has(player)) return;
-    playing.add(player);
+    if (!show.begin(player)) return;
     const cat = cats.follower(player);
     const catId = cat?.getId?.() ?? cats.headId(player);
     if (cat) know(player, SMOKE.SEEN);
     Scenes.controls(player, true, true);
+    show.closeTabs(player);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
-      const scene = Scenes.open(player, "smoke", BOUNDS, { barsFollowers: true, allowSummonPet: false },
+      const scene = Scenes.open(player, "smoke", BOUNDS, show.rules,
         { instance: { sourceChunk: SOURCE_CHUNK }, at: FIRE_SIDE, exit: FIRE_SIDE });
       Scenes.controls(player, true, true);
       if (ambush) state.advance(player, STAGE.JOE_TASK, STAGE.RATS_SMOKED);
@@ -91,7 +90,6 @@ module.exports = function attachSmoke(api, { state, talk, cats, Scenes }) {
     const over = ambush ? 19 : 14;
     at(over, () => Scenes.fade(player, true));
     at(over + 4, () => {
-      playing.delete(player);
       Scenes.end(player, false);
       Scenes.place(player, FIRE_SIDE);
       Scenes.fade(player, false);
@@ -120,7 +118,7 @@ module.exports = function attachSmoke(api, { state, talk, cats, Scenes }) {
     if (objectId !== HOLE || itemId !== ItemIdentifiers.SMOULDERING_POT || !player) return;
     if (state.stage(player) !== STAGE.JOE_TASK) return;
     event.handled = true;
-    if (playing.has(player)) return;
+    if (show.on(player)) return;
     const y = location?.getY?.() ?? location?.y;
     if (y !== undefined && y < 10210) return talk.talk(player, NpcIdentifiers.SMOKIN_JOE, DRAUGHT);
     const seen = (state.smoke(player) & SMOKE.SEEN) !== 0;
@@ -169,5 +167,4 @@ module.exports = function attachSmoke(api, { state, talk, cats, Scenes }) {
   api.onItemOnItem("Weeds", "Pot", fillPot);
   api.onItemOnItem("Tinderbox", "Pot of weeds", lightPot);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onPlayerLogout?.(({ player }) => playing.delete(player));
 };

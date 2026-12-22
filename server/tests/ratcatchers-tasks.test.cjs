@@ -40,7 +40,7 @@ test("a guard spots a thief within 6 tiles in sight; four ticks later the player
   h.tick(f);
   const guard = h.spawn(f, 1000, [2840, 5067, 0]);
   h.tick(f);
-  assert.equal(guard.getForcedChat?.() ?? "Halt thief!", "Halt thief!");
+  assert.equal(guard.getForcedChat(), "Halt thief!");
   assert.equal(varbit(f, 14605), 1);
   h.ticks(f, 5);
   assert.deepEqual(tile(f), [2848, 5064, 0]);
@@ -182,6 +182,12 @@ async function fight(t, order, lands = () => false) {
   f.messages.length = 0;
   return f;
 }
+function bottomless(f, uses) {
+  const item = new h.core.Item(I.BOTTOMLESS_MILK_BUCKET, 1);
+  item.setMetaValue("bottomless-milk", { uses, type: I.BUCKET_OF_MILK });
+  f.player.getInventory().add(item, false);
+}
+const usesLeft = (f) => f.player.getInventory().getItems().find((item) => item?.getId?.() === I.BOTTOMLESS_MILK_BUCKET)?.getMetaValue("bottomless-milk")?.uses;
 const catsLeft = (f) => amount(f, CAT) + (f.player.getAttribute("pets:current")?.isRegistered?.() ? 1 : 0);
 
 test("the accuracy and damage of a blow", () => {
@@ -234,6 +240,37 @@ test("a bucket of milk heals the cat too, and the bucket comes back; bread is re
   await use(f, I.BUCKET_OF_MILK, Warehouse.WALL_HOLE);
   await use(f, I.BREAD, Warehouse.WALL_HOLE);
   assert.deepEqual([I.BUCKET_OF_MILK, I.BUCKET, I.BREAD].map((id) => amount(f, id)), [0, 1, 1]);
+});
+
+test("a bottomless bucket heals it for one use", async (t) => {
+  const f = await fight(t, NASTY, (who) => who === "rat");
+  h.ticks(f, 16);
+  bottomless(f, 10);
+  await use(f, I.BOTTOMLESS_MILK_BUCKET, Warehouse.WALL_HOLE);
+  assert.ok(texts(f).includes("You drop some supplies through the broken wall to help your cat."));
+  assert.equal(usesLeft(f), 9);
+});
+
+test("leaving before the box says the cat died forgets the cat as the box does", async (t) => {
+  const record = { stage: "cat", growth: 5, ratsCaught: 44 };
+  const doomed = async () => {
+    const f = await fight(t, NASTY, (who) => who === "rat");
+    f.player.setRegistered(true);
+    f.player.setAttribute("pets:cat", record);
+    return f;
+  };
+  const known = (f) => f.player.getAttribute("pets:cat") ?? null;
+  const first = await doomed();
+  let ticks = 0;
+  while (known(first) && ticks < 80) { h.tick(first); ticks++; }
+  assert.equal(known(first), null, "forgotten with the box");
+  const f = await doomed();
+  h.ticks(f, ticks - 1);
+  assert.ok(known(f), "a tick before the box");
+  f.player.getArea().leave(f.player, false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(known(f), null);
+  assert.equal(catsLeft(f), 0);
 });
 
 test("Call follower on the worn tab calls the cat out of the fight", async (t) => {

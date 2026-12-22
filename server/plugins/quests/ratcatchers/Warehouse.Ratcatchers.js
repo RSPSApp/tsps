@@ -343,6 +343,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     if (fight.outcome === "died") {
       fights.delete(player);
       player.setAttribute(ATTRIBUTE.FIGHTING_CAT, 0);
+      api.emitCustomEvent("pets:cat-lost", { player });
       return;
     }
     if (fight.outcome === "won") state.advance(player, STAGE.JACK_TOLD, STAGE.KING_RAT_KILLED);
@@ -356,8 +357,13 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     const request = { itemId, food: false };
     api.emitCustomEvent("pets:is-cat-food", request);
     const milk = itemId === ItemIdentifiers.BUCKET_OF_MILK;
-    if (!fight?.started || fight.finished || (!request.food && !milk)) return false;
-    player.getInventory().deleteNumber(itemId, 1);
+    const bottomless = itemId === ItemIdentifiers.BOTTOMLESS_MILK_BUCKET;
+    if (!fight?.started || fight.finished || (!request.food && !milk && !bottomless)) return false;
+    if (bottomless) {
+      const use = { player, type: ItemIdentifiers.BUCKET_OF_MILK, spent: false };
+      api.emitCustomEvent("bottomless-milk:spend", use);
+      if (!use.spent) return false;
+    } else player.getInventory().deleteNumber(itemId, 1);
     if (milk) player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
     player.sendMessage(FED);
     Scenes.later(fight.scene, 1, () => {

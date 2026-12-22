@@ -8,6 +8,7 @@
  * Dialogue     who says what, and what it moves on      Warehouse    the rat holes and the King Rat
  * Chase        the rats a cat catches, the rat pole     Smoke        smoking out the red-axe rats
  * Journal      the quest log                            Flute        the snake charm and the pier
+ * Show         a scene's lock and closed tabs           Cats         the player's cats
  * CatNaming    Felkrash's naming window                 Items, Idle  the manual, the pole; Smokin' Joe's cough
  */
 const createState = require("../ratcatchers/State.Ratcatchers");
@@ -43,7 +44,8 @@ module.exports = function register(api) {
   });
   state.attach(quest);
 
-  const parts = { state, talk, cats, Scenes };
+  const show = require("../ratcatchers/Show.Ratcatchers")(api, { Scenes });
+  const parts = { state, talk, cats, Scenes, show };
   const mansion = require("../ratcatchers/Mansion.Ratcatchers")(api, parts);
   require("../ratcatchers/Chase.Ratcatchers")(api, { ...parts, inMansion: require("../ratcatchers/Mansion.Ratcatchers").inMansion });
   const warehouse = require("../ratcatchers/Warehouse.Ratcatchers")(api, parts);

@@ -32,6 +32,7 @@ const JINGLE = 147; // pied piper
 const RAT = 4594;
 const PIER = [3040, 3203, 0];
 const RATS = 8;
+const HERALD = 2854, HERALDS = 3;
 const EDGE = [3048, 3202, 0];
 const BOUNDS = [[3018, 3062, 3190, 3220, 0]];
 const SOURCE_CHUNK = [374, 395];
@@ -48,11 +49,10 @@ function soundOf(note) {
 }
 const isTune = (notes) => TUNE.every((note, index) => notes[index] === note);
 
-module.exports = function attachFlute(api, { state, talk, Scenes }) {
-  const { Animation, CacheDefinitions, ItemIdentifiers, NpcIdentifiers } = api.core;
+module.exports = function attachFlute(api, { state, talk, Scenes, show }) {
+  const { Animation, CacheDefinitions, ItemIdentifiers, Location, NpcIdentifiers, RegionManager } = api.core;
   const ALI = NpcIdentifiers.ALI_THE_SNAKE_CHARMER;
   const flutes = new WeakMap();
-  const charming = new WeakSet();
   const varbit = state.varbit;
   const seq = (name) => new Animation(CacheDefinitions.getSeqId(name));
   const sound = (player, id) => { if (id !== null) player.getPacketSender().sendSoundEffect(id, 1, 0); };
@@ -85,7 +85,7 @@ module.exports = function attachFlute(api, { state, talk, Scenes }) {
     const { player } = event;
     if (!player || state.stage(player) < STAGE.STORY_HEARD) return;
     event.handled = true;
-    if (charming.has(player)) return;
+    if (show.on(player)) return;
     if (state.stage(player) < STAGE.HAS_CHARM) return player.sendMessage(NOT_DEXTEROUS);
     const flute = { notes: TUNE.map(() => 0), page: 0, note: 0 };
     flutes.set(player, flute);
@@ -151,21 +151,39 @@ module.exports = function attachFlute(api, { state, talk, Scenes }) {
 
   // ---- the rats ----
 
+  /** A rat out of nowhere: 2 to 4 tiles from the player in both recordings (1003249 ticks 6518-6520, 1003250 ticks 7584-7586). */
+  function herald(player) {
+    const at = player.getLocation(), tiles = [];
+    for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) {
+      const tile = new Location(at.getX() + x, at.getY() + y, at.getZ());
+      if (Math.max(Math.abs(x), Math.abs(y)) >= 2 && !RegionManager.blocked(tile, null)) tiles.push(tile);
+    }
+    const tile = tiles[Math.floor(Math.random() * tiles.length)];
+    if (!tile) return null;
+    const rat = api.spawnNpc({ id: HERALD, x: tile.getX(), y: tile.getY(), z: tile.getZ(), owner: player, ownerOnly: true, wanderRadius: 1 });
+    if (rat) rat.__skipDefaultRespawn = true;
+    return rat;
+  }
+
   function charm(player) {
-    charming.add(player);
+    const heralds = [];
+    if (!show.begin(player, () => { for (const rat of heralds.splice(0)) if (rat?.isRegistered?.()) api.removeNpc(rat); })) return;
     const from = player.getLocation();
     const back = [from.getX(), from.getY(), from.getZ()];
     state.advance(player, STAGE.HAS_CHARM, STAGE.RATS_CHARMED);
     Scenes.controls(player, true);
     const say = (start) => player.sendMessage(talk.pick(CHARM, start).text);
+    for (let tick = 4; tick < 4 + HERALDS; tick++) Scenes.later(player, tick, () => heralds.push(herald(player)));
     Scenes.later(player, 7, () => {
       say("Rats appear");
       Scenes.fade(player, true);
     });
     Scenes.later(player, 10, () => {
-      const scene = Scenes.open(player, "charm", BOUNDS, { barsFollowers: true, allowSummonPet: false },
+      const scene = Scenes.open(player, "charm", BOUNDS, show.rules,
         { instance: { sourceChunk: SOURCE_CHUNK }, at: PIER, exit: back });
       Scenes.controls(player, true, true);
+      show.closeTabs(player);
+      for (const rat of heralds.splice(0)) if (rat?.isRegistered?.()) api.removeNpc(rat);
       player.getPacketSender().sendJingle(JINGLE);
       const rats = Array.from({ length: RATS }, (_, index) => {
         const rat = Scenes.actor(scene, RAT, [PIER[0] - 1 - index, PIER[1], 0], [PIER[0], PIER[1]]);
@@ -207,7 +225,6 @@ module.exports = function attachFlute(api, { state, talk, Scenes }) {
       Scenes.fade(player, true);
     });
     at(50, () => {
-      charming.delete(player);
       Scenes.end(player, false);
       Scenes.place(player, back);
       player.performAnimation(new Animation(-1));
@@ -222,6 +239,5 @@ module.exports = function attachFlute(api, { state, talk, Scenes }) {
     event.handled = true;
     event.player.getPacketSender().sendInterfaceRemoval();
   });
-  api.onPlayerLogout?.(({ player }) => charming.delete(player));
 };
 Object.assign(module.exports, { TUNE, NOTES, soundOf, isTune, FLUTE, BUTTON, VARBIT });

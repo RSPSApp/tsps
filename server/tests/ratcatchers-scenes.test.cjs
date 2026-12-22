@@ -22,11 +22,31 @@ const texts = (f) => f.messages.map((m) => m.text);
 const amount = (f, id) => f.player.getInventory().getAmount(id);
 function actor(t, options) {
   const f = h.actor(t, { done: ["gertrudes_cat", "ictlharins_little_helper"], ...options });
+  // The tabs' and the camera's packets too, which the harness does not note.
+  const sender = f.player.getPacketSender();
+  for (const name of ["closeSubInterface", "sendTabInterface", "sendCameraReset"]) {
+    const send = sender[name];
+    sender[name] = function (...args) { f.calls.push({ tick: f.tick, name, args }); return send.apply(this, args); };
+  }
   f.calls.length = 0; f.messages.length = 0;
   return f;
 }
+const INVENTORY_TAB = 79; // the inventory in our gameframe (161)
+/** The packets that set a scene up and take it down, in order: cutscene status, minimap, the inventory tab, camera reset. */
+const staging = (f) => f.calls.flatMap(({ name, args }) => {
+  if (name === "sendVarbit" && [542, 6719, 4606, 18141].includes(args[0])) return [`${args[0]}=${args[1]}`];
+  if (name === "closeSubInterface" && (args[0] & 0xffff) === INVENTORY_TAB) return ["inventory closed"];
+  if (name === "sendTabInterface" && args[0] === INVENTORY_TAB) return ["inventory open"];
+  if (name === "sendCameraReset") return ["camera reset"];
+  return [];
+});
 /** What a scene leaves behind: nothing. */
 function restored(f, at) {
+  const packets = staging(f), last = (start) => packets.filter((packet) => packet.startsWith(start)).at(-1);
+  assert.deepEqual(["542", "6719", "4606", "18141"].map(last), ["542=0", "6719=0", "4606=0", "18141=0"]);
+  assert.ok(packets.includes("inventory closed"), "the tabs were closed");
+  assert.equal(last("inventory"), "inventory open");
+  assert.ok(packets.indexOf("camera reset") > packets.indexOf("inventory closed"));
   assert.deepEqual(tile(f), at);
   assert.ok(f.player.getPrivateArea() === null, "back in the shared world");
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free to walk");
@@ -141,4 +161,48 @@ test("the charm cannot be played for rats before the snake charmer's lesson", as
   await h.dispatch(f, { type: "inventory_action", slot: 0, itemId: I.SNAKE_CHARM, widgetId: 149 << 16, option: "Play", optionIndex: 1 });
   assert.notEqual(f.player.getInterfaceId(), FLUTE);
   assert.ok(texts(f).some((text) => /not dexterous enough/.test(text)));
+});
+
+/** Dies as the server has it: the death event, then the respawn's move. */
+function die(f, at) {
+  h.PM.emitCustomEvent("player:died", { player: f.player, itemsLost: false, area: f.player.getArea() });
+  if (f.player.getArea() && f.player.getPrivateArea()) f.player.getArea().leave(f.player, false);
+  f.player.moveTo(new h.core.Location(...at));
+}
+
+for (const ticks of [1, 8]) test(`a death ${ticks} ticks into the smoke hands everything back, and the hole can be smoked again`, async (t) => {
+  const f = actor(t, { stage: 15, at: [2933, 10213, 0], items: [I.SMOULDERING_POT] });
+  await h.converse(f, async () => { await use(f, I.SMOULDERING_POT, HOLE, [2933, 10212]); for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f); });
+  for (let i = 0; i < 20 && !staging(f).includes("inventory closed"); i++) h.tick(f);
+  h.ticks(f, ticks);
+  die(f, [2933, 10213, 0]);
+  h.ticks(f, 8);
+  restored(f, [2933, 10213, 0]);
+  f.calls.length = 0;
+  await smoke(f);
+  assert.ok(staging(f).includes("inventory closed"), "it plays again");
+});
+
+test("three rats come as the tune ends, for the player alone, and are gone with the pier", async (t) => {
+  const near = () => [...h.core.World.getNpcs()].filter((npc) => npc?.getId?.() === 2854 && npc.isRegistered() && npc.getOwner?.() === f.player).length;
+  const f = await open(t, 20);
+  await play(f, TUNE);
+  const seen = [];
+  for (let i = 0; i < 11; i++) { h.tick(f); seen.push(near()); }
+  assert.equal(Math.max(...seen), 3);
+  assert.equal(seen.at(-1), 0);
+  h.ticks(f, 60);
+  restored(f, [3040, 3203, 0]);
+});
+
+test("a death before the pier leaves no rats and the charm can be played", async (t) => {
+  const f = await open(t, 20);
+  await play(f, TUNE);
+  h.ticks(f, 6);
+  die(f, [3040, 3203, 0]);
+  h.ticks(f, 12);
+  assert.ok(f.player.getPrivateArea() === null);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  await h.dispatch(f, { type: "inventory_action", slot: 0, itemId: I.SNAKE_CHARM, widgetId: 149 << 16, option: "Play", optionIndex: 1 });
+  assert.equal(f.player.getInterfaceId(), FLUTE);
 });

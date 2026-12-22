@@ -35,6 +35,6 @@ module.exports = function createCats(api) {
     isSpeaker: (definition) => SPEAKERS.has(definition?.getName?.()),
     /** The amulet, or Dragon Slayer II's own gift (Wiki, Ratcatchers, Trivia). */
     understands: (player) => wearing(player, Equipment.AMULET_SLOT, "catspeak amulet") || questComplete(player, "dragon_slayer_ii"),
-    wearsCharos: (player) => wearing(player, Equipment.RING_SLOT, "ring of charos"),
+    wearsCharos: (player) => wearing(player, Equipment.RING_SLOT, "ring of charos(a)"),
   };
 };

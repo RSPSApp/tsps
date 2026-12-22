@@ -200,6 +200,29 @@ test("a Ring of Charos(a) gets the lesson for half", async (t) => {
   assert.deepEqual([I.COINS, I.SNAKE_CHARM, I.MUSIC_SCROLL].map((id) => amount(f, id)), [949, 1, 1]);
 });
 
+test("the plain Ring of Charos has no [Charm] for him (Wiki: Ring of Charos(a))", async (t) => {
+  const f = await coin(t, { stage: 19, coins: 1000 });
+  f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_CHAROS, 1));
+  await assert.rejects(f.coin([CHARMING, "What if I offered you some money?", "(Charm) How about I give you 50 coins?"]));
+});
+
+test("the Apothecary takes one use of a bottomless milk bucket", async (t) => {
+  const f = actor(t, { stage: 11, at: VARROCK, items: [I.UNICORN_HORN_DUST, I.MARRENTILL] });
+  const bucket = new h.core.Item(I.BOTTOMLESS_MILK_BUCKET, 1);
+  bucket.setMetaValue("bottomless-milk", { uses: 10, type: I.BUCKET_OF_MILK });
+  f.player.getInventory().add(bucket, false);
+  const npc = h.spawn(f, N.APOTHECARY, [3151, 3400, 0]);
+  f.lines = await h.converse(f, () => h.talk(f, npc), ["Talk about something else.", "Talk about the Ratcatchers Quest."]);
+  assert.equal(amount(f, I.CAT_ANTIPOISON), 1, JSON.stringify(f.lines));
+  assert.equal(f.player.getInventory().getItems().find((item) => item?.getId?.() === I.BOTTOMLESS_MILK_BUCKET).getMetaValue("bottomless-milk").uses, 9);
+});
+
+test("Gertrude keeps to A Tail of Two Cats while Bob is found", async (t) => {
+  const f = await meet(t, N.GERTRUDE_2, { stage: 0, at: VARROCK, attributes: { ...DWARF, "quest.a_tail_of_two_cats.stage": 3 } });
+  silent(f, "before I forget");
+  silent(f, "Start the Ratcatchers quest?");
+});
+
 test("a beer is taken for nothing", async (t) => {
   const f = await coin(t, { stage: 19, coins: 1000 });
   f.player.getInventory().add(new h.core.Item(I.BEER, 1), false);

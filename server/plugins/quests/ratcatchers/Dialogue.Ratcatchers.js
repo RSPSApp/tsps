@@ -49,8 +49,15 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const isPole = (id) => id >= EMPTY_POLE && id <= FULL_POLE;
   const hasPole = (player) => isPole(player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() ?? -1)
     || (player.getInventory().getItems?.() ?? []).some((item) => item && isPole(item.getId()));
+  /** A bucket of milk, or one use of a bottomless bucket holding regular milk (Wiki, Ratcatchers: Items required). */
+  const hasMilk = (player) => {
+    const request = { player, type: I.BUCKET_OF_MILK, holds: held(player, I.BUCKET_OF_MILK) };
+    if (!request.holds) api.emitCustomEvent("bottomless-milk:holds", request);
+    return request.holds;
+  };
+  const hasCure = (player) => hasMilk(player) && holdsAll(player, cureParts);
   const poisonParts = [I.VIAL, I.KWUARM, I.RED_SPIDERS_EGGS];
-  const cureParts = [I.BUCKET_OF_MILK, I.UNICORN_HORN_DUST, I.MARRENTILL];
+  const cureParts = [I.UNICORN_HORN_DUST, I.MARRENTILL];
   const ownsTools = (player) => owned(player, I.SNAKE_CHARM) && owned(player, I.MUSIC_SCROLL);
   const beer = (player) => [I.BEER, I.BEER_2].find((id) => held(player, id));
   const training = (player) => {
@@ -152,7 +159,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const has = (id) => (player) => held(player, id);
   const speaks = cats.understands;
   const ingredients = (milk, dust, herb) => (player) =>
-    held(player, I.BUCKET_OF_MILK) === milk && held(player, I.UNICORN_HORN_DUST) === dust && held(player, I.MARRENTILL) === herb;
+    hasMilk(player) === milk && held(player, I.UNICORN_HORN_DUST) === dust && held(player, I.MARRENTILL) === herb;
   const hasPoison = (player) => held(player, I.RAT_POISON) || held(player, I.RAT_POISON_2);
   const inArdougne = (player) => mansion.inArdougne(player);
   const full = (player) => player.getInventory().isFull();
@@ -180,7 +187,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     FNXjCb: (player) => state.stage(player) >= STAGE.JIMMY_TOLD,
     vQqpQQ: hasPoison, "D8_-jY": not(hasPoison),
     "5oihvY": (player) => holdsAll(player, poisonParts), wtHzOM: (player) => !holdsAll(player, poisonParts),
-    PU8SsX: (player) => holdsAll(player, cureParts), "35pa5j": (player) => holdsAll(player, cureParts), jxmWwl: (player) => !holdsAll(player, cureParts),
+    PU8SsX: hasCure, "35pa5j": hasCure, jxmWwl: not(hasCure),
     "8I4xiD": has(I.CAT_ANTIPOISON), BjUxQ6: not(has(I.CAT_ANTIPOISON)),
     "f-gOyn": (player) => held(player, I.CAT_ANTIPOISON) || handedOver(player),
     zOKZ9O: (player) => !held(player, I.CAT_ANTIPOISON) && !handedOver(player),
@@ -335,7 +342,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   }
 
   function mixCure(player) {
-    if (!holdsAll(player, cureParts)) return;
+    if (!hasCure(player)) return;
+    if (held(player, I.BUCKET_OF_MILK)) player.getInventory().deleteNumber(I.BUCKET_OF_MILK, 1);
+    else api.emitCustomEvent("bottomless-milk:spend", { player, type: I.BUCKET_OF_MILK, spent: false });
     for (const id of cureParts) player.getInventory().deleteNumber(id, 1);
     player.getInventory().adds(I.CAT_ANTIPOISON, 1);
     player.setAttribute(ATTRIBUTE.CURED, 1);

@@ -228,8 +228,15 @@ function faster(ticks, recorded) {
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
 
+/**
+ * "npc:respawn-ticks" { npc, ticks }, from removal to return: the main game's whole cycle is a tick longer than that wait,
+ * and a league world takes a third of the cycle, rounded down (49 -> 15, 29 -> 9, 24 -> 7, 14 -> 4). Every NPC recorded
+ * returning on both kinds of world follows it (docs/npc-respawns.md).
+ */
 function respawnNpc(request) {
-  request.ticks = faster(request.ticks);
+  const rule = respawnRule();
+  if (!(rule?.divisor > 1) || !Number.isFinite(request.ticks)) return;
+  request.ticks = Math.max(1, Math.floor((request.ticks + 1) / rule.divisor) - 1);
 }
 
 function respawnRock(request) {

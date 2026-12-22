@@ -137,6 +137,7 @@ test("Barbarian Pest Wars: Pest Control's commendation points and Soul Wars' zea
   const { owner, others } = cases(F.barbarianPestWars);
   assert.equal(points(owner, "pest-control", 4), 8);
   assert.equal(points(owner, "soul-wars", 5), 10);
+  assert.equal(points(owner, "barbarian-assault", 80), 160, "honour points");
   assert.equal(points(owner, "tithe-farm", 5), 5, "Rogues' Chompy Farm's");
   level(owner, F.barbarianPestWars, 3);
   assert.equal(points(owner, "pest-control", 4), 16);

@@ -495,17 +495,18 @@ function handOutChallenge(player, npc, npcId, trail) {
 /**
  * A puzzle box remains linked to the held clue, like its question challenge. Master's NPCs hand
  * over a puzzle or a light box (the cache's "puzzle_or_light"); the Wiki doesn't say how one is
- * chosen, so it is even. Each master image has its own box item.
+ * chosen, so it is even. Each master image has its own box item. A hard box comes with the NPC's last
+ * line and master's with the item box after it (every handover in the rsprox recordings).
  */
 function handOutPuzzle(player, npc, npcId, trail, random = Math.random) {
   const steps = Dialogue.transcript(player, npc, npcId, `treasure-trails-${trail.tier.name}`);
-  Dialogue.play(player, npcId, Dialogue.speech(steps), () => {
+  const give = () => {
     const current = stillHeld(player, trail);
-    if (!current || boxSlot(player, current) >= 0) return;
+    if (!current || boxSlot(player, current) >= 0) return null;
     const inventory = player.getInventory(), slot = inventory.getItems().findIndex(item => !item || item.getAmount() <= 0);
     const light = current.step.light?.itemId != null && (current.step.puzzle?.itemId == null || random() < 0.5);
     const kind = light ? "light box" : "puzzle box";
-    if (slot < 0) { player.sendMessage(`You need a free inventory space to receive a ${kind}.`); return; }
+    if (slot < 0) return () => player.sendMessage(`You need a free inventory space to receive a ${kind}.`);
     let box;
     if (light) box = new core.Item(current.step.light.itemId, 1).setMetaValue(metaKey(current.tier), { ...current.state, solved: false });
     else {
@@ -516,8 +517,16 @@ function handOutPuzzle(player, npc, npcId, trail, random = Math.random) {
     inventory.setItem(slot, box);
     player.getInventory().refreshItems();
     // Master's NPCs (live captures): "Wingstone hands you a light puzzle box." or "… a puzzlebox!", with the box shown.
-    if (current.step.light) Dialogue.itemBox(player, box.getId(), `${npcName(npcId)} hands you a ${light ? "light puzzle box." : "puzzlebox!"}`);
-    else player.sendMessage(Dialogue.message(steps) ?? `${npcName(npcId)} has given you a ${kind}!`);
+    const words = current.step.light ? `${npcName(npcId)} hands you a ${light ? "light puzzle box." : "puzzlebox!"}` :
+      Dialogue.message(steps) ?? `${npcName(npcId)} has given you a ${kind}!`;
+    return () => Dialogue.itemBox(player, box.getId(), words);
+  };
+  const spoken = Dialogue.speech(steps);
+  if (trail.step.light) { Dialogue.play(player, npcId, spoken, () => give()?.()); return; }
+  const last = spoken.splice(-1);
+  Dialogue.play(player, npcId, spoken, () => {
+    const show = give();
+    Dialogue.play(player, npcId, last, () => show?.());
   });
 }
 

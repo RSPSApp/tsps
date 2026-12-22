@@ -329,8 +329,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Farming's `farming:use-water`), plays synth 2446 and gives Farming experience equal to the
   Construction experience (Wiki: Bagged plants). With no water: "You need a watering can with
   water in order to plant garden plants." The menagerie's habitats water in too but give no
-  Farming experience (Wiki: Pet house). The hammer and saw are still asked for; the captures
-  don't show a planting without them.
+  Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
+  can (Wiki: Formal garden, Hedging); other furniture still asks for both.
 - **Topiary bush:** Clip, on the plain bush or any shape, needs secateurs or magic secateurs
   (carried; magic secateurs also wielded): without them "You'll need some secateurs to clip the
   topiary bush." (rsprox.net recs 2581 tick 295, 2884 tick 10243). With them it opens menu 187

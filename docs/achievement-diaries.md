@@ -9,7 +9,8 @@ The diary framework lives in `server/plugins/achievements/diaries/`, and its dat
 
 Gameplay integrations are added per action through `diary:task`. `Actions.AchievementDiaries.js`
 handles successful Varrock tea thefts, Lumbridge pickpockets and Draynor sewer Zombie kills;
-Runecrafting credits Sedridor's essence-mine teleport on its final travel tick.
+Runecrafting credits the essence-mine teleports of Sedridor, Aubury, Wizard Cromperty and Brimstail as
+they are cast (rsprox 95, 70, 911540 and 923339).
 `WesternProvincesDiary.AchievementDiaries.js` credits the Western Provinces tasks from the successful
 actions other plugins emit. Other content plugins also emit task completions directly; the
 catalogue alone does not wire an action.

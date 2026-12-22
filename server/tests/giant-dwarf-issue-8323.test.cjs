@@ -55,7 +55,7 @@ test("the right boot cannot be picked up by hand", (t) => {
   const p = player();
   p.setAttribute("quest.giant_dwarf.boots", 2);
   t.mock.method(Math, "random", () => 0.9);
-  const event = { player: p, groundItem: {}, groundItemId: 5063, clickType: 3, location: { x: 2836, y: 10226, z: 0 }, handled: false };
+  const event = { player: p, groundItem: { getItem: () => ({ getId: () => 5063 }) }, groundItemId: 5063, clickType: 3, location: { x: 2836, y: 10226, z: 0 }, handled: false };
   PM.emitGroundItemPickup(event);
   assert.equal(event.handled, true);
 });

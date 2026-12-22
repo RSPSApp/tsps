@@ -2077,7 +2077,6 @@ module.exports = function registerGiantDwarfQuest(api) {
       return;
     }
     if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) return;
-    if (groundItemId === RIGHT_BOOT_ITEM && hasItem(player, RIGHT_BOOT_ITEM)) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;

@@ -707,12 +707,14 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (npcId === FRANKLIN_NPC_ID) {
-      if (text.startsWith("Anyway,")) setFlag(player, FRANKLIN_MET_ATTRIBUTE);
+      // Without a tinderbox he is met as he gives one (0s9YAn), so a chat closed before that keeps the offer.
+      if (text.startsWith("Anyway, off you go")) setFlag(player, FRANKLIN_MET_ATTRIBUTE);
       return;
     }
 
     if (npcId === ARNOLD_NPC_ID) {
-      if (text.includes("You go catch 5 fresh monkfish")) setFlag(player, ARNOLD_MET_ATTRIBUTE);
+      // Without a net he is met as he gives one (49LcQc), so a chat closed before that keeps the offer.
+      if (text.includes("You go catch 5 fresh monkfish") && held(player, SMALL_FISHING_NET_ITEM_ID)) setFlag(player, ARNOLD_MET_ATTRIBUTE);
       return;
     }
 
@@ -815,7 +817,7 @@ module.exports = function registerSwanSongQuest(api) {
         if (npcId !== FRANKLIN_NPC_ID) return;
         event.handled = true;
         setFlag(player, FRANKLIN_MET_ATTRIBUTE);
-        if (!held(player, TINDERBOX_ITEM_ID)) player.getInventory().adds(TINDERBOX_ITEM_ID, 1);
+        if (!held(player, TINDERBOX_ITEM_ID)) player.getInventory().forceAdd(player, new api.core.Item(TINDERBOX_ITEM_ID, 1));
         return;
 
       case "OH9j54": // Receive Hammer.
@@ -829,7 +831,7 @@ module.exports = function registerSwanSongQuest(api) {
         event.handled = true;
         setFlag(player, ARNOLD_MET_ATTRIBUTE);
         if (!held(player, SMALL_FISHING_NET_ITEM_ID)) {
-          player.getInventory().adds(SMALL_FISHING_NET_ITEM_ID, 1);
+          player.getInventory().forceAdd(player, new api.core.Item(SMALL_FISHING_NET_ITEM_ID, 1));
         }
         return;
 

@@ -457,6 +457,13 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+- **Pollnivneach, The Feud (#9007):** nine rows now hold the multinpc parent live adds, on the tiles they had, in place of the
+  bare visible NPC, and one row is new; all with `wanderRadius` 0. Recording 243/930113 adds each parent (tick of its first
+  `add`): Ali the Operator 11888 (630), Ali the Camel 11884 (442) and 11885 (443), Ali the Hag 11880 (376), Ali the Camel Man
+  11877 (430), Ali the Kebab seller 11875 (426), Ali the Snake Charmer 11882 (438), Drunken Ali 11871 (436) and Ali The barman
+  11873 (437). The Operator, camels, hag, camel man, kebab seller and barman wander a few tiles there; ours stand still, as
+  before. New: the second Menaphite Leader `feud_menap_boss2` (6137) at 3334,2956 (4658), beside the first, 6136 (4508), whose
+  row was already there. See [The Feud](quests/the-feud/README.md).
 - **Wandering dogs (#7698):** nine rows, one multinpc per lost dog: Border Collie (16399), Corgi (16401), Greyhound
   (16403), Samoyed (16405), Bernese Mountain Dog (16407), Shiba (16409) and Yorkie (16413) from normal-world recordings of
   revisions 241-243 and their Wiki rectangles, Chihuahua (16397) and Husky (16411) from their Wiki rectangles alone. Each

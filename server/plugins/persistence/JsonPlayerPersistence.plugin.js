@@ -71,20 +71,25 @@ async function writeFileAtomicallyAsync(filePath, content) {
   );
   let tempFd = null;
   try {
-    tempFd = await openAsync(tempFilePath, "w");
-    await writeFileAsync(tempFd, content, "utf8");
-    await fsyncFileSafeAsync(tempFd);
-  } finally {
-    if (tempFd !== null) {
-      try {
-        await closeAsync(tempFd);
-      } catch (_error) {
-        // no-op
+    try {
+      tempFd = await openAsync(tempFilePath, "w");
+      await writeFileAsync(tempFd, content, "utf8");
+      await fsyncFileSafeAsync(tempFd);
+    } finally {
+      if (tempFd !== null) {
+        try {
+          await closeAsync(tempFd);
+        } catch (_error) {
+          // no-op
+        }
       }
     }
+    await fsp.rename(tempFilePath, filePath);
+  } catch (error) {
+    // Best effort: the write's own error is the one to report.
+    await fsp.rm(tempFilePath, { force: true }).catch(() => undefined);
+    throw error;
   }
-
-  await fsp.rename(tempFilePath, filePath);
   await fsyncDirectorySafeAsync(directory);
 }
 

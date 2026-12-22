@@ -3,7 +3,7 @@
  * the disk. It owns the only connection that writes: each message is the writes (save row and history
  * copies) of one player, or of several whose items changed hands, validated, then committed in one
  * transaction, so all of it is stored or none, and answered with `{ seq, ok, error?, refused? }`:
- * `refused` when the save itself failed validation, not the disk. Messages are handled in the order they were sent;
+ * `refused` when a save itself failed validation, not the disk: the usernames it is about. Messages are handled in the order they were sent;
  * those sent again after a writer died come as one, `{ resent }`, and are stored in one transaction.
  * See SqlitePlayerPersistence.plugin.js and docs/player-saves.md.
  */
@@ -37,12 +37,16 @@ function createWriter(database, skillCount) {
       updated_at = excluded.updated_at
   `);
   const deleteRow = database.prepare("DELETE FROM player_saves WHERE username = ?");
-  function validate({ players }) {
-    for (const { username, writes } of players) {
-      for (const write of writes) {
-        if (write.kind === "row") validateSerializedSave(write.json, username, skillCount);
+  /** The players whose save can't be stored, each with the error. */
+  function refusals({ players }) {
+    return players.flatMap(({ username, writes }) => {
+      try {
+        for (const write of writes) if (write.kind === "row") validateSerializedSave(write.json, username, skillCount);
+        return [];
+      } catch (error) {
+        return [{ username, error }];
       }
-    }
+    });
   }
   function apply({ savedAt, players }) {
     for (const { username, writes } of players) {
@@ -57,18 +61,19 @@ function createWriter(database, skillCount) {
   }
   const failure = (message, error) => ({ seq: message.seq, ok: false, error: error?.message ?? String(error) });
   function one(message) {
-    try {
-      validate(message);
-    } catch (error) {
-      return { ...failure(message, error), refused: true };
-    }
+    const refused = refusals(message);
+    if (refused.length > 0) return { ...failure(message, refused[0].error), refused: refused.map(({ username }) => username) };
     database.exec("SAVEPOINT message");
     try {
       apply(message);
       database.exec("RELEASE message");
       return { seq: message.seq, ok: true };
     } catch (error) {
-      database.exec("ROLLBACK TO message; RELEASE message");
+      try {
+        database.exec("ROLLBACK TO message; RELEASE message");
+      } catch {
+        throw error; // A full disk ended the whole transaction: nothing of any message is stored.
+      }
       return failure(message, error);
     }
   }

@@ -132,7 +132,7 @@ function tick(player, guardian) {
     Minion.follow(guardian, player);
     return true;
   }
-  const style = Minion.weakestStyle(target);
+  const style = DATA.styleAgainst[target.getDefinition().getName()] ?? Minion.weakestStyle(target);
   if (style !== guardian.style) setStyle(guardian, style);
   if (!Minion.approach(guardian, target, DATA.styles[style].reach) || guardian.attackIn > 0) return true;
   attack(player, guardian, target);

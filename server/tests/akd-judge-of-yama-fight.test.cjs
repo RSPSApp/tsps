@@ -394,7 +394,12 @@ test("killed: the boss bar empties, the fires go and the quest moves on outside 
   j.setHitpoints(1);
   await send(f, { type: "npc_option", index: j.getIndex(), clickType: 1 });
   calm.mock.restore();
-  for (let i = 0; i < 300 && j.getHitpoints() > 0; i++) process_(f);
+  for (let i = 0; i < 300 && j.getHitpoints() > 0; i++) {
+    process_(f);
+    if (tileOf(f)[0] !== 1676) continue;
+    stand(f, 1662, 5920); // he threw the player back
+    await send(f, { type: "npc_option", index: j.getIndex(), clickType: 1 });
+  }
   assert.equal(j.getHitpoints(), 0, "a real melee attack reaches him over the locs");
   const killed = f.tick - f.start;
   assert.equal(varbit(f, HUD_HP), 0);
@@ -436,10 +441,10 @@ for (const before of [0, 1, 2, 3, 4]) {
     const j = await enter(t, f);
     carry(f);
     h.PM.emitCustomEvent("gravestones:met-death", { player: f.player }); // so not to Death's Office, as a first death goes
-    j.setHitpoints(1);
     stand(f, 1670, 5919);
     f.player.setHitpoints(5);
     process_(f, 9 - before);
+    j.setHitpoints(1); // only now: his next turn with so few would be a throw
     strike(f, 5);
     process_(f);
     assert.equal(j.getHitpoints(), 0, "he is killed");
@@ -481,6 +486,152 @@ test("a teleport out while he dies: the kill counts, and the player stays where 
   gone(f, "teleported as he died");
   assert.equal(h.stage(f), 24);
   assert.deepEqual(real(f), at);
+});
+
+/** Beside him with Protect from Melee, his turns at 2, 6, 10...; from 3 on he has `left` hitpoints. */
+async function besideHim(t, f, left) {
+  const j = await enter(t, f);
+  stand(f, 1662, 5919);
+  pray(f, "PROTECT_FROM_MELEE");
+  process_(f, 3); // his swing on 2
+  j.setHitpoints(left);
+  return j;
+}
+
+test("three times, on his turn at a quarter less of his hitpoints, he throws the player up the pier past Protect from Melee", async (t) => {
+  steady(t);
+  for (const [above, below] of [[196, 195], [131, 130], [66, 65]]) {
+    const f = actor(t);
+    const j = await besideHim(t, f, above);
+    if (above < 190) {
+      until(f, () => tileOf(f)[0] === 1676, 8, "the throw for the quarters above this one");
+      stand(f, 1662, 5919);
+    }
+    const swings = sounds(f, 5018).length;
+    until(f, () => sounds(f, 5018).length === swings + 1, 5, `a swing, not a throw, at ${above}`);
+    const casts = sounds(f, 201).length;
+    j.setHitpoints(below);
+    until(f, () => sounds(f, 201).length === casts + 1, 5, `the throw at ${below}`);
+    const cast = f.tick - f.start;
+    assert.deepEqual(f.judgeAnimations.at(-1), [cast, 69]);
+    assert.deepEqual(tileOf(f), [1662, 5919], "a tick before it lands");
+    process_(f);
+    assert.deepEqual(tileOf(f), [1676, 5920]);
+    assert.equal(sounds(f, 198).at(-1), f.tick);
+    process_(f, 2);
+    assert.deepEqual(f.judgeAnimations.at(-1), [cast + 3, 69], "a wave 3 ticks after the cast");
+    assert.equal(npcs(f, WAVE).length, 3);
+    process_(f, 13);
+    assert.ok(hp(f) === 99 && sounds(f, 201).length === casts + 1, "once each, and safe only in the gap's row");
+    stand(f, 1670, 5919);
+    until(f, () => hp(f) < 99, 10, "the fires reach a player who prays");
+  }
+});
+
+test("a hit that lands on his turn does not count for that turn", async (t) => {
+  steady(t);
+  const f = actor(t);
+  const j = await besideHim(t, f, 200);
+  process_(f, 2);
+  strike(f, 20);
+  process_(f); // 6: recorded, fight B tick 4058
+  assert.equal(j.getHitpoints(), 180);
+  assert.deepEqual(f.judgeAnimations.at(-1), [6, 9043]);
+  process_(f, 4);
+  assert.deepEqual(f.judgeAnimations.at(-1), [10, 69]);
+  assert.equal(sounds(f, 201).length, 1);
+});
+
+test("a hit past two of the quarters is one throw, and the last one still comes", async (t) => {
+  steady(t);
+  const f = actor(t);
+  const j = await besideHim(t, f, 260);
+  strike(f, 135);
+  until(f, () => tileOf(f)[0] === 1676, 6, "the throw");
+  stand(f, 1662, 5919);
+  process_(f, 14);
+  assert.equal(j.getHitpoints(), 125);
+  assert.equal(sounds(f, 201).length, 1);
+  strike(f, 60);
+  until(f, () => tileOf(f)[0] === 1676, 6, "the last throw");
+  stand(f, 1662, 5919);
+  strike(f, 60);
+  process_(f, 14);
+  assert.equal(j.getHitpoints(), 5);
+  assert.equal(sounds(f, 201).length, 2);
+});
+
+test("thrown on any of the four rows, an attack or a walk under way is over", async (t) => {
+  const rows = new Set();
+  for (let i = 0; i < 60 && rows.size < 4; i++) {
+    const f = actor(t);
+    const j = await besideHim(t, f, 195);
+    f.player.setHitpoints(99);
+    await send(f, { type: "npc_option", index: j.getIndex(), clickType: 1 });
+    until(f, () => sounds(f, 201).length === 1, 6, "the cast");
+    await walk(f, 1664, 5919);
+    process_(f);
+    const at = tileOf(f);
+    assert.equal(at[0], 1676);
+    rows.add(at[1]);
+    process_(f, 2);
+    assert.deepEqual(tileOf(f), at, "stays there until told otherwise");
+  }
+  assert.deepEqual([...rows].sort(), ROWS);
+});
+
+test("thrown over the fires on the pier: they go on, and only one that reaches the player burns", async (t) => {
+  const calm = steady(t);
+  const f = actor(t);
+  const j = await enter(t, f);
+  stand(f, 1689, 5920);
+  process_(f, 6); // a wave on 2, on 1667 at 6
+  j.setHitpoints(195);
+  process_(f, 2); // 8: he throws a player who isn't beside him too
+  assert.deepEqual(f.judgeAnimations.at(-1), [8, 69]);
+  assert.equal(sounds(f, 201).length, 1);
+  stand(f, 1665, 5919); // behind the fire on this row, and thrown over it
+  calm.mock.mockImplementation(() => 0.3);
+  process_(f);
+  calm.mock.mockImplementation(() => 0.5);
+  assert.deepEqual(tileOf(f), [1676, 5919]);
+  assert.deepEqual(npcs(f, WAVE).map((n) => tileOf(f, n)[0]), [1670, 1670, 1670]);
+  process_(f, 6);
+  assert.equal(hp(f), 99, "not burnt by the one passed over");
+  process_(f); // it is on 1676 at 15, and hits the tick after
+  assert.equal(sounds(f, 5020).length, 1);
+  assert.equal(hp(f), 99 - 18);
+});
+
+test("dead, logged out or him killed before the throw lands: no throw", async (t) => {
+  steady(t);
+  const dead = actor(t);
+  await besideHim(t, dead, 195);
+  until(dead, () => sounds(dead, 201).length === 1, 6, "the cast");
+  const at = tileOf(dead);
+  dead.player.setHitpoints(0);
+  process_(dead);
+  assert.deepEqual(tileOf(dead), at, "dies where they stand");
+  assert.equal(sounds(dead, 198).length, 0);
+
+  const out = actor(t);
+  await besideHim(t, out, 195);
+  until(out, () => sounds(out, 201).length === 1, 6, "the cast");
+  h.PM.emitPlayerLogout({ player: out.player, username: out.player.getUsername() });
+  assert.deepEqual(real(out), DOCKS);
+  process_(out, 4);
+  assert.deepEqual(real(out), DOCKS);
+  gone(out, "logged out as thrown");
+
+  const won = actor(t);
+  const j = await besideHim(t, won, 65);
+  until(won, () => sounds(won, 201).length === 1, 6, "the cast");
+  j.setHitpoints(1);
+  strike(won, 5);
+  process_(won);
+  assert.deepEqual(tileOf(won), [1662, 5919]);
+  until(won, () => h.stage(won) === 24, 8, "the kill counts");
+  assert.deepEqual(real(won), AFTER_KILL);
 });
 
 test("dead: the grave is by the portal, the stage stays, and the portal opens a new fight", async (t) => {
@@ -541,6 +692,119 @@ test("a teleport out ends the fight and the portal still leads back in", async (
   assert.equal(varbit(f, HUD_BOSS), 0);
   assert.equal(h.stage(f), 18);
   assert.equal(hp(f), 99);
+});
+
+test("moved out on the tick a throw lands, or on any tick around it, the player stays out", async (t) => {
+  steady(t);
+  // He swings on 2, 6 and 10, casts on 14 and the throw lands on 15.
+  const outAt = [];
+  for (let broken = 8; broken <= 13; broken++) {
+    const f = actor(t);
+    const j = await enter(t, f);
+    stand(f, 1662, 5919);
+    pray(f, "PROTECT_FROM_MELEE");
+    let out = null;
+    for (let at = 1; at <= 24; at++) {
+      process_(f);
+      if (at === 11) j.setHitpoints(195);
+      if (at === broken) await breakTablet(f);
+      if (area(f)) assert.equal(out, null, `broken on ${broken}: put back on the pier`);
+      else out ??= at;
+    }
+    assert.notEqual(out, null, `broken on ${broken}: the teleport works`);
+    assert.ok(real(f)[0] > 3000 && real(f)[1] < 3500, `broken on ${broken}: in Varrock, not ${real(f)}`);
+    outAt.push(out);
+    gone(f, "teleported");
+  }
+  for (const at of [14, 15, 16]) assert.ok(outAt.includes(at), `out on ${at}: ${outAt}`);
+
+  // Moved by anything else before his turn on that tick.
+  const moved = actor(t);
+  await besideHim(t, moved, 195);
+  until(moved, () => sounds(moved, 201).length === 1, 6, "the cast");
+  moved.player.moveTo(new h.core.Location(...DOCKS));
+  process_(moved);
+  assert.deepEqual(real(moved), DOCKS);
+  assert.equal(sounds(moved, 198).length, 0);
+  process_(moved, 3);
+  gone(moved, "moved out");
+});
+
+test("back from a death on the tick of his turn, the player is left alone", async (t) => {
+  steady(t);
+  // Six deaths a tick apart, so one comes back on every tick of his six between two waves.
+  for (let dies = 3; dies <= 8; dies++) {
+    const f = actor(t);
+    const j = await enter(t, f);
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    stand(f, 1689, 5920);
+    process_(f, dies);
+    j.setHitpoints(195);
+    f.player.setHitpoints(0);
+    until(f, () => !area(f), 12, "back from the death");
+    const at = real(f), back = f.tick;
+    process_(f, 4);
+    assert.deepEqual(real(f), at, `dead on ${dies}: stays where they came back`);
+    for (const id of [201, 198, 5007, 5018]) assert.ok(sounds(f, id).every((tick) => tick < back), `dead on ${dies}: sound ${id} after it`);
+    gone(f, "dead");
+  }
+});
+
+test("back from a death, no fire or burn that was due then hurts the player", async (t) => {
+  steady(t);
+  // On the row of a fire that comes by every 6 ticks, dead a tick later each time.
+  const heard = new Set();
+  for (let dies = 3; dies <= 14; dies++) {
+    const f = actor(t);
+    await enter(t, f);
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    stand(f, 1670, 5919);
+    process_(f, dies);
+    f.player.setHitpoints(0);
+    until(f, () => !area(f), 12, "back from the death");
+    const back = f.tick;
+    assert.equal(hp(f), 99, `dead on ${dies}: whole on the tick they are back`);
+    process_(f, 8);
+    assert.equal(hp(f), 99, `dead on ${dies}: and after it`);
+    assert.ok([5020, 4827].every((id) => sounds(f, id).every((tick) => tick < back)), `dead on ${dies}: and hears no fire`);
+    for (const tick of sounds(f, 5020)) heard.add(back - tick);
+    gone(f, "dead");
+  }
+  assert.ok(heard.has(1) && heard.has(5), `fires met just before the return, and burns due on it: ${[...heard]}`);
+});
+
+test("a fire and its burn count as combat for a logout, as his melee does", async (t) => {
+  steady(t);
+  const f = actor(t);
+  await enter(t, f);
+  stand(f, 1670, 5919);
+  process_(f, 9);
+  assert.equal(f.player.inLogoutCombat(), false, "not hurt yet");
+  process_(f);
+  assert.equal(hp(f), 81, "the fire");
+  assert.equal(f.player.inLogoutCombat(), true);
+  stand(f, 1689, 5920); // the row left out
+  until(f, () => sounds(f, 4827).length === 5, 8, "the burn's last");
+  process_(f);
+  const last = hp(f), burnt = f.tick;
+  assert.equal(last, 99 - 18 - 5 * 2);
+  process_(f, 15);
+  assert.equal(hp(f), last);
+  assert.ok(area(f), "still in the fight");
+  assert.equal(f.player.inLogoutCombat(), true, "15 ticks after the last burn");
+  process_(f);
+  assert.equal(f.player.inLogoutCombat(), false, `16 ticks after the last burn, on ${burnt}`);
+  assert.equal(f.player.getCombat().getAttacker(), null, "no one to hit back");
+
+  const lost = actor(t);
+  await enter(t, lost);
+  stand(lost, 1670, 5919);
+  process_(lost, 10);
+  assert.equal(hp(lost), 81);
+  lost.player.requestLogout(); // the connection drops
+  process_(lost, 3);
+  assert.ok(h.core.World.getPlayers().contains?.(lost.player) ?? lost.player.isRegistered(), "still in the world");
+  assert.ok(area(lost) && hp(lost) < 81, "in the fight, and burning");
 });
 
 test("a logout is saved by the portal, and a login there starts nothing by itself", async (t) => {

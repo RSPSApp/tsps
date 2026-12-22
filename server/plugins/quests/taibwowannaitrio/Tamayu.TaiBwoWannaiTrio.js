@@ -19,7 +19,7 @@ module.exports = function attachTamayu(api, t) {
   const { STAGE, NPC, ITEM, KEY, TAMAYU } = t;
   const { Skill, Location, Animation, ItemIdentifiers: I } = api.core;
   const { createQuestScenes } = require("../QuestScenes");
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, { onEnd: huntEnded });
   const IDS = new Set(NPC.TAMAYU);
   const POTIONS = ITEM.AGILITY_POTIONS;
 
@@ -80,6 +80,8 @@ module.exports = function attachTamayu(api, t) {
   // The captured hunts (local 1001562 ticks 7097-7122 and 7223-7253; 75 ticks 4523-4548).
   const PLAYER_TILE = new Location(2520, 4568, 0);
   const ARENA = [[2500, 2560, 4540, 4600, 0]];
+  /** Beside Tamayu at the mine, for a save taken in the arena with no logout. */
+  const AT_TAMAYU = new Location(2845, 3041, 0);
   const CAMERA = [[2518, 4571, 350], [2524, 4575, 350], [2525, 4563, 350], [2529, 4567, 350], [2530, 4571, 350], [2528, 4564, 350]];
   const LOOK = [2523, 4567, 160];
   const RATES = { rate: 232, rate2: 232 };
@@ -346,12 +348,23 @@ module.exports = function attachTamayu(api, t) {
     if (npcId === NPC.SHAIKAHAN && killer?.isPlayer?.()) t.setState(killer, KEY.SHAIKAHAN_SLAIN, 1);
   }
 
-  function logout({ player }) {
-    if (!player || !Scenes.get(player)) return;
-    Scenes.end(player, true);
+  function inArena(player) {
+    const at = player.getLocation();
+    return ARENA.some(([minX, maxX, minY, maxY, z]) => at.getZ() === z
+      && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
+  }
+
+  /** A logout ends the hunt before the logout hooks run; it is saved where the player set off from. */
+  function huntEnded(player, _scene, logout) {
+    if (!logout) return;
     const back = returnTiles.get(player);
-    if (back) player.moveTo(back);
     returnTiles.delete(player);
+    if (back && inArena(player)) player.setLocation(back);
+  }
+
+  /** Nothing leads out of the arena on foot: a player saved in it starts beside Tamayu. */
+  function login({ player }) {
+    if (player && !Scenes.get(player) && inArena(player)) player.moveTo(AT_TAMAYU);
   }
 
   t.pauseAfter("Tamayu", READY, 4, ({ player, npc }) => t.npcAnimation(npc, DRINK), ({ player }) => POTIONS.has(used(player)));
@@ -363,6 +376,6 @@ module.exports = function attachTamayu(api, t) {
   api.onCustomEvent("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   api.onNpcDeath(shaikahanDied);
-  api.onPlayerLogout(logout);
+  api.onPlayerLogin(login);
   return { VARIANT, playHunt };
 };

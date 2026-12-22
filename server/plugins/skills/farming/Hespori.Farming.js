@@ -6,6 +6,7 @@ const Patches = require("./Patches.Farming");
 const Services = require("./Services.Farming");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const EchoHespori = require("./EchoHespori.Farming");
+const Achievements = require("./HesporiAchievements.Farming");
 const { takeLost } = require("../../world/gravestones/Extras.Gravestones");
 const ANIMATION = { SPAWN: 8221, SPECIAL: 8223, RANGED: 8224 };
 const PROJECTILE = { RANGE: 1639, MAGIC: 1640, VINES: 1642 };
@@ -138,6 +139,7 @@ function flowers(fight) {
     fight.flowers = [[-3, -3], [-3, 5], [5, -3], [5, 5]].map(([x, y]) =>
         spawn(fight, fight.quest ? core.NpcIdentifiers.FLOWER_2 : core.NpcIdentifiers.FLOWER, fight.patch.x + x, fight.patch.y + y));
     fight.phase++;
+    Achievements.flowersAppeared(fight);
 }
 // The wild quest Hespori shares the farming boss's attacks and flower shields.
 function challengeHespori(event) {
@@ -216,6 +218,7 @@ function startFight(player, patch, acceptedWarning = false) {
     fight.maxHitpoints = 300;
     fight.boss.performAnimation(new core.Animation(ANIMATION.SPAWN));
     flowers(fight);
+    Achievements.started(fight);
     beginBossAttacks(fight);
     state.hesporiFight = true;
     Patches.syncPatch(player, patch);
@@ -410,9 +413,11 @@ function hesporiHit(event) {
         else if (fatal && fight.echo.isAwake(event.target)) fight.echo.flowerFatal(event.target);
         return;
     }
-    if (fight.flowers.includes(event.target) && !fight.quest) event.target.setHitpoints(0);
-    // The next flowers wake once the last ones are dead (Wiki: three sets, at the start and at 66% and 33% health).
-    else if (event.target === fight.boss && fight.phase < 3 && !shieldedByFlowers(fight.boss)) {
+    if (fight.flowers.includes(event.target) && !fight.quest) {
+        event.target.setHitpoints(0);
+        Achievements.flowerDied(fight, event.target);
+    } else if (event.target === fight.boss && fight.phase < 3 && !shieldedByFlowers(fight.boss)) {
+        // The next flowers wake once the last ones are dead (Wiki: three sets, at the start and at 66% and 33% health).
         const remaining = fight.boss.getHitpoints() - fight.boss.getCombat().getHitQueue().getQueuedDamage();
         if (remaining > 0 && remaining <= fight.maxHitpoints * (1 - fight.phase / 3)) flowers(fight);
     }
@@ -579,6 +584,7 @@ function announceKill(fight) {
     // 48/36 seconds.", are judged from the fight-duration clock, 0.6 s a tick as the derived rule did.
     const complete = (task) => core.PluginManager.emitCustomEvent("combat-achievements:complete", { player, task });
     for (const [task, seconds] of SPEED_TASKS) if (ticks * 0.6 < seconds) complete(task);
+    Achievements.killed(fight);
 }
 function finishQuestHespori(fight) {
     if (!FIGHTS.has(fight.player)) return;
@@ -852,6 +858,10 @@ function attachEcho(pluginApi) {
     api.onServerShutdown(echoShutdown);
 }
 
-Object.assign(module.exports, { attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
+/** The fight a player is in, or an NPC belongs to. */
+const fightOf = (mobile) => FIGHTS.get(mobile) ?? NPC_FIGHTS.get(mobile) ?? null;
+const attachAchievements = (pluginApi) => Achievements.attach(pluginApi, fightOf);
+
+Object.assign(module.exports, { attachAchievements, attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
 Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

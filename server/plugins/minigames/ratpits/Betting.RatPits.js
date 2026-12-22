@@ -289,7 +289,10 @@ function settle(session, result) {
     for (const player of session.players) payouts.set(player, refundStake(session, player));
   }
   session.settlement = { winner: result?.winner ?? null, draw: result?.draw === true, payouts };
-  for (const player of session.players) persist(player);
+  // Without a winner each has only their own bet back.
+  if (payouts.get(session.players[result?.winner]) > 0 && !result.draw) {
+    api?.emitCustomEvent?.("persistence:save", { players: session.players, reason: "rat-pits-settlement" });
+  } else for (const player of session.players) persist(player);
   return session.settlement;
 }
 

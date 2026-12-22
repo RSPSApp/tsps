@@ -101,7 +101,7 @@ function tip(player, house, itemId, noun, amount) {
   player.getInventory().delete(itemId, given);
   const jar = jarOf(house);
   jar[itemId === COINS ? "coins" : "platinum"] += given;
-  House.saveHouse(house);
+  House.saveHouse(house, player);
   player.sendMessage(`You tip ${given.toLocaleString("en-US")} ${noun}.`);
   if (!jar.muted) house.owner.sendMessage(`${player.getDisplayName()} has tipped you ${given.toLocaleString("en-US")} ${noun}.`);
 }

@@ -230,7 +230,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   for Larran's). Monsters with a Slayer level are 20% likelier, and Larran's keys a further 15%
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
-  a brimstone key from every superior kill, on task or not.
+  a brimstone key from every superior kill, on task or not. A key lies where the kill's loot does
+  (`npc-drops:location`), and with it: the Alchemical Hydra's comes 10 ticks after the Slayer credit.
 - **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
   mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
   dragons. A bonus that only counts them as on task does not note the bars.

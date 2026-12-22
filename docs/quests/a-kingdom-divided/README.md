@@ -36,12 +36,21 @@ note below). A full native route was not replayed.
 | In view | he and every fire, from the arrival tick to the pier's far end (the large NPC update); a fire moves by an in-view teleport each tick |
 | The kill | B: 0 hitpoints 4174, death 9042 at 4175, the quest moves on at 4179 |
 
-**Not modelled: he throws the player back up the pier.** On his next turn once his hitpoints are low
-enough he casts (69, sound 201) and the player is on x 1676 a tick later, three times in each fight.
-The hitpoints he does it at are only bounded: the first between 189 and 211 of 260, the second between
-129 and 134, the third between 64 and 67. These are his hitpoints before a hit that lands on the same tick: fight A's
-third throw (3138) comes as a hit takes him from 64 to 51. A fight with a weak weapon, in which his hitpoints fall in
-small steps, would settle it.
+**He throws the player back up the pier**, three times in each fight. On his turn he casts (69, sound 201); a tick later
+the player is on x 1676 with 1911 and sound 198, on row 5918, 5921 and 5918 in A and 5919, 5920 and 5919 in B, and whatever
+they were doing is over; his next turn, a wave, is 3 ticks after the cast (A 2888, 2987, 3138; B 3997, 4062, 4107).
+
+He does it on his first turn at 75%, 50% or 25% of his 260 hitpoints or less. **The quarters are fitted, not read**: the
+throws bound the three to 189-211, 129-134 and 64-67, and the quarters are 195, 130 and 65. A hit that lands on the tick
+of his turn does not count for that turn: he still swings at A 3134 (80 to 64), B 3993 (212 to 189) and B 4058 (143 to 124),
+and throws on the next. A fight with a weak weapon would settle the exact hitpoints.
+
+Ours, for the throws: a hit that passes two quarters is one throw; the row is any of the four, evenly; a player who isn't
+beside him on that turn is thrown too; fires already on the pier go on (none was on it at a recorded throw); and there is no throw if
+the player or he is dead by the tick it would land.
+
+Ours, for the fires: a fire and its burn count as combat for a logout, as his melee does. A player who has left the pier earlier
+in the tick (a teleport, a respawn) is hurt by nothing more.
 
 Ours, not recorded: that no prayer but the recorded Protect from Melee softens a fire, that a run
 through the wall is judged on the row of its first step (three passes recorded), what a logout

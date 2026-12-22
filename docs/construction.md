@@ -25,7 +25,7 @@ covers something, this page says so.
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
-| `Ornaments` | League reward scrolls on the ornate pool, spirit trees, scrying pool, portal nexus and marble portals |
+| `Ornaments` | League reward scrolls on the ornate pool, spirit trees, scrying pool, portal nexus and marble portals; Raging Echoes rugs and curtains are ordinary furniture |
 | `GardenPlants`, `Pumpkin`, `Topiary` | Building with water, the pumpkin's candy, clipping the topiary bush |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
@@ -82,8 +82,8 @@ Hotspot locs are shared between some rooms (the hall and dungeon stair spaces), 
 resolved to a hotspot through its room (`Data.hotspotIn`). Building on a hotspot furnishes every
 placement of it in the room (all tiles of a rug, every window's curtains); Remove takes them all.
 A curtain whose window has become a wall, because the room across it is indoors, stays in the
-save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2` or
-`poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
+save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2`,
+`poh_wall_deco_3` or `poh_wall_deco_league05`). In building mode, Remove on that decoration removes the curtains. Removing
 that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
 stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
@@ -788,8 +788,18 @@ fiery pool clears the theme from every ornate pool and returns one scroll. Varbi
 `poh_decor_leagues_4_pool` follows the house. Removing a garden returns the scroll only when no
 ornate rejuvenation pool is left. The Raging Echoes spirit tree, scrying pool, portal nexus and
 marble portal scrolls stay one piece per scroll: use consumes it, Remove gives it back. After a
-view on a decorated scrying pool, the player returns to the house entrance portal. Not done: the
-Raging Echoes rug and curtains.
+view on a decorated scrying pool, the player returns to the house entrance portal.
+
+The Raging Echoes rug and curtains are ordinary furniture (Wiki: Raging echoes rug (Construction),
+Raging echoes curtains (Construction); cache rows 5528 and 5538). The rug is 73 Construction, 82
+experience, 4 bolts of cloth and a Raging echoes rug (item 30554); the curtains are 65, 487
+experience, 3 mahogany planks, 3 bolts of cloth and Raging echoes curtains (item 30557). Each
+menu row appears only while that League item is in the inventory. Building fills the rug or
+curtain spaces of the room being built in. Remove returns only the League item. The rug also
+goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
+on the centre, `56077` on the edge, `56076` on the corner. A walled League curtain draws `poh_wall_deco_league05`.
+Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
+corridor and junction still have no rug space. No capture; Wiki and cache.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

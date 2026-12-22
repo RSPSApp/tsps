@@ -116,10 +116,10 @@ const ADVERT_WARNING_TICKS = 100;
 // Expand the named furniture groups used by parlour hotspot menus.
 const FURNITURE_GROUPS = {
   PARLOUR_CHAIRS: ["CRUDE_WOODEN_CHAIR", "WOODEN_CHAIR", "ROCKING_CHAIR", "OAK_CHAIR", "OAK_ARMCHAIR", "TEAK_ARMCHAIR", "MAHOGANY_ARMCHAIR"],
-  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG"],
+  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "LEAGUE_RUG"],
   BOOKCASES: ["WOODEN_BOOKCASE", "OAK_BOOKCASE", "MAHOGANY_BOOKCASE"],
   FIREPLACES: ["CLAY_FIREPLACE", "STONE_FIREPLACE", "MARBLE_FIREPLACE"],
-  CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS"],
+  CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS", "LEAGUE_CURTAINS"],
   // Dungeon spaces, in the house viewer's order (cache table 111/112).
   GUARDS: ["SKELETON_GUARD", "GUARD_DOG", "HOBGOBLIN", "BABY_RED_DRAGON", "HUGE_SPIDER", "TROLL_GUARD", "HELLHOUND"],
   DUNGEON_TRAPS: ["SPIKE_TRAP", "MAN_TRAP", "TANGLE_VINE", "MARBLE_TRAP", "TELEPORT_TRAP"],
@@ -127,8 +127,8 @@ const FURNITURE_GROUPS = {
   DUNGEON_LIGHTINGS: ["CANDLES", "TORCH", "SKULL_TORCH"],
   DUNGEON_DECORATIONS: ["DECORATIVE_BLOOD", "DECORATIVE_PIPE", "HANGING_SKELETON"],
   // The hall and dungeon stair spaces take a rug or a staircase (cache hotspot row stair_hotspot).
-  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE"],
-  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE"],
+  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
 };
 
 const HOUSE_OPTIONS_INTERFACE = Ids.iface("poh_options");
@@ -1669,7 +1669,9 @@ function chooseFurniture(player, house, target) {
   // The cache hides some rows from build menus; they are reached as an upgrade of what's there.
   const existing = house.getFurnitureAtTarget(target)?.buildableKey;
   const choices = hotspotChoices(target.hotspotKey)
-    .filter((buildable) => !buildable.hidden || buildable.materials.some((material) => material.source === existing));
+    .filter((buildable) => !buildable.hidden || buildable.materials.some((material) => material.source === existing))
+    // League rugs and curtains appear only while that piece is in the inventory (user; Wiki).
+    .filter((buildable) => buildable.requiresItem == null || player.getInventory().getAmount(buildable.requiresItem) > 0);
   if (choices.length === 0) {
     player.getPacketSender().sendInterfaceRemoval();
     player.sendMessage("This construction hotspot does not have a buildable configured yet.");
@@ -1731,11 +1733,16 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
-/** What removing a piece gives back (`returnsMaterials`): the Greenman statue (Wiki: Greenman statue (Construction)). */
+/** What removing a piece gives back: the Greenman statue's materials, or a League rug/curtains item. */
 function returnedMaterials(furniture) {
   // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
   if (furniture?.free) return [];
   const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
+  // Wiki (Raging echoes rug/curtains (Construction)): Remove returns only the League item.
+  if (buildable?.returnsItem) {
+    const material = buildable.materials.find((entry) => entry.itemId === buildable.requiresItem);
+    return material ? [material] : [];
+  }
   return buildable?.returnsMaterials ? buildable.materials : [];
 }
 

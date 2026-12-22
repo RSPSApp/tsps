@@ -298,3 +298,125 @@ test("Trailblazer Reloaded's Desert unlocks the Flex emote (Wiki, Leagues IV pos
   PM.emitCustomEvent("league:area-unlocked", { player: p, league: 4, area: 6, slot: 2 });
   assert.equal(p.getAttribute("quest.below_ice_mountain.flex-unlocked"), 1);
 });
+
+// Leagues V (rsprox 227/01710 t8167, 910219, 910392) and VI (Wiki), with II and IV: a real area unlock.
+const AREA_GLOVES = { 2: "Lumbridge", 4: "Lumbridge", 5: "Lumbridge", 6: "Yama's Lair" };
+const bankedLine = (place) => `Some Ice gloves have been added to your bank!<br>If lost, you can reclaim the Ice gloves from the Leagues Tutor in ${place}.`;
+const allBanked = (p, id) => Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => tab)
+  .filter((tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX).reduce((sum, tab) => sum + p.getBank(tab).getAmount(id), 0);
+
+/** A character of the league with its starting areas and enough tasks to pick any other. */
+function picker(t, type) {
+  const made = leaguer(t, type);
+  const AreaCommon = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  const { defaults, firstPick } = AreaCommon.league(type);
+  made.p.setAttribute("league:areas", [...new Set([...defaults, ...(Number.isInteger(firstPick) ? [firstPick] : [])])]);
+  const slot = AreaCommon.nextSlot(type, made.p);
+  for (let n = AreaCommon.tasks(made.p); n < slot.tasks; n++) PM.emitCustomEvent("league:award-task", { player: made.p, id: `pick-${n}`, points: 0, name: `pick ${n}` });
+  made.pick = (area) => {
+    assert.equal(require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks").unlock(made.p, area), true, `league ${type} picks area ${area}`);
+    made.atOnce = allBanked(made.p, core.ItemIdentifiers.ICE_GLOVES);
+    for (let i = 0; i < 16; i++) core.TaskManager.process(); // the unlock's second half, fourteen ticks on
+  };
+  return made;
+}
+
+/** Asks the league's own tutor for the owed items: the Sage's menu, or the Leagues Tutor's Collect-items. */
+function ask(p, type) {
+  if (type === 6) {
+    const npcId = core.CacheDefinitions.getNpcId("league_6_tutor");
+    const npc = new core.NPC(npcId, p.getLocation().clone());
+    const definition = npc.getDefinition();
+    const event = { player: p, npc, npcId, definition, action: "Collect-items", clickType: definition.getActions().indexOf("Collect-items") + 1, handled: false };
+    PM.emitNpcInteraction(event);
+    assert.equal(event.handled, true);
+    p.getDialogueManager().advance();
+    return;
+  }
+  const npcId = data.leagues[String(type)].sage.npc;
+  const [x, y] = data.leagues[String(type)].sage.near ?? [3223, 3214];
+  const event = { player: p, npc: new core.NPC(npcId, new core.Location(x, y, 0)), npcId, action: "Talk-to", clickType: 1, handled: false };
+  PM.emitNpcInteraction(event);
+  assert.equal(event.handled, true);
+  choose(p, 1);
+}
+
+test("picking the Fremennik Province banks one pair of ice gloves with the recorded line, before the area's own", (t) => {
+  const GLOVES = core.ItemIdentifiers.ICE_GLOVES;
+  for (const [type, place] of Object.entries(AREA_GLOVES)) {
+    const made = picker(t, Number(type));
+    const { p, messages } = made;
+    messages.length = 0;
+    made.pick(8);
+    assert.equal(made.atOnce, 1, `league ${type}: in the bank before the second half`);
+    assert.deepEqual([allBanked(p, GLOVES), count(p, GLOVES)], [1, 0], `league ${type}: one pair, banked`);
+    const line = messages.indexOf(bankedLine(place));
+    assert.ok(line >= 0, `league ${type}: ${JSON.stringify(messages)}`);
+    assert.match(messages[line + 1], /unlocked a new area/, "then the area's line");
+  }
+});
+
+test("another area banks nothing, and a pair owned anywhere is not given again", (t) => {
+  const GLOVES = core.ItemIdentifiers.ICE_GLOVES;
+  const places = {
+    carried: (p) => p.getInventory().adds(GLOVES, 1),
+    worn: (p) => p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(GLOVES, 1)),
+    banked: (p) => p.getBank(3).add(new core.Item(GLOVES, 1), false),
+  };
+  for (const type of [5, 6]) {
+    const other = picker(t, type);
+    other.pick(5);
+    assert.equal(core.Bank.owns(other.p, GLOVES), false, `league ${type}: Morytania gives none`);
+    for (const [where, give] of Object.entries(places)) {
+      const { p, messages, pick } = picker(t, type);
+      give(p);
+      const held = allBanked(p, GLOVES);
+      pick(8);
+      assert.equal(allBanked(p, GLOVES), held, `league ${type}, ${where}: no second pair`);
+      assert.ok(!messages.some((text) => /Ice gloves/.test(text)), "and no line");
+    }
+  }
+});
+
+test("a full bank takes no ice gloves and says so; the tutor gives them once there is room to carry them", (t) => {
+  const GLOVES = core.ItemIdentifiers.ICE_GLOVES;
+  for (const type of [5, 6]) {
+    const { p, messages, pick } = picker(t, type);
+    for (let id = 1; core.Bank.freeSlots(p) > 0; id++) if (id !== GLOVES && !core.ItemDefinition.forId(id).isNoted()) p.getBank(0).add(new core.Item(id, 1), false);
+    messages.length = 0;
+    pick(8);
+    assert.equal(core.Bank.owns(p, GLOVES), false, `league ${type}: no room`);
+    assert.ok(messages.includes(`There is no room in your bank for the Ice gloves. You can claim them from the Leagues Tutor in ${AREA_GLOVES[type]}.`), JSON.stringify(messages));
+    assert.ok(!messages.some((text) => /added to your bank/.test(text)));
+    p.getInventory().resetItems(); // Demonic Pacts' quest rewards fill it
+    ask(p, type);
+    assert.equal(count(p, GLOVES), 1, "claimed");
+  }
+});
+
+test("a character that had the Fremennik Province before asks its tutor for ice gloves: one pair, not while one is owned", (t) => {
+  const GLOVES = core.ItemIdentifiers.ICE_GLOVES;
+  for (const type of [2, 4, 5, 6]) {
+    const { p } = leaguer(t, type);
+    p.setLocation(new core.Location(3225, 3214, 0));
+    p.setAttribute("league:areas", [1, 2]);
+    ask(p, type);
+    assert.equal(count(p, GLOVES), 0, `league ${type}: not without the area`);
+    p.setAttribute("league:areas", [1, 2, 8]);
+    ask(p, type);
+    assert.equal(count(p, GLOVES), 1, `league ${type}: given`);
+    ask(p, type);
+    assert.equal(count(p, GLOVES), 1, "once");
+    p.getInventory().delete(GLOVES, 1);
+    ask(p, type);
+    assert.equal(count(p, GLOVES), 1, "lost: given again");
+  }
+});
+
+test("smiths gloves (i) are not a pair of ice gloves (rsprox 227/00551 t13702, 01750 t264)", (t) => {
+  const { p } = leaguer(t, 5);
+  p.setAttribute("league:areas", [1, 2, 8]);
+  p.getBank(0).add(new core.Item(core.CacheDefinitions.getObjId("smithing_uniform_gloves_ice"), 1), false);
+  ask(p, 5);
+  assert.equal(count(p, core.ItemIdentifiers.ICE_GLOVES), 1);
+});

@@ -111,7 +111,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:rank` | `{ player } -> { rank, name, next }` (ranks reached 0-7, the next threshold) | LeagueMode (Rank) |
 | `league:statistics` | `{ player } -> { counters }` (the summary's rows by name) | LeagueMode (Statistics) |
 | `league:joined` | `{ player, league }` the first time a character joins its league | LeagueMode (Tutorial) listens |
-| `league:area-unlocked` | `{ player, league, area, slot }` when an area is unlocked | Area unlocks (#1352) emits; Tutorial listens |
+| `league:area-unlocked` | `{ player, league, area, slot, lines }` when an area is unlocked; chat lines pushed to `lines` are sent just before the area's own | Area unlocks (#1352) emits; Tutorial and the area items listen |
 | `league:tutorial-stage` | `{ player } -> { stage }` (league_tutorial_completed while a tutorial runs) | LeagueMode (Tutorial) |
 | `screen-highlight:show` / `:close` / `:finished` | a walkthrough in an interface (see Tutorial) | ScreenHighlight |
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
@@ -2140,6 +2140,16 @@ AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation,
 `league:varlamore-visited` (varbits are not saved) and sent again at every login, so a character
 made before the rule gets it too; any other character's first visit still comes from the
 quetzals' first Fortis landing.
+
+**Items an area gives.** Unlocking the Fremennik Province puts a pair of ice gloves in the bank in
+Trailblazer (2020), Reloaded, Raging Echoes and Demonic Pacts (Wiki, each league's Fremennik page),
+with the line recorded in Raging Echoes (227/01710, 910219, 910392: "Some Ice gloves have been added
+to your bank!..."), sent fourteen ticks on, just before the area's own line. A character that owns a pair gets none; smiths gloves (i) are not a pair (227/00551,
+01750: the Sage gives one to a character with those in the bank). With no room in the bank nothing is added and
+the line says so (ours). The Sage or Leagues Tutor gives a pair to anyone with the area who owns none.
+The data is `areaItems` (area id to items) in league-relics.json, under the league's `sage` or, for
+Demonic Pacts, its `tutor`. The other areas recorded being unlocked in those two leagues (Karamja,
+Asgarnia, Kandarin, Morytania, the Kharidian Desert, Tirannwn, Kourend) name no item.
 
 **The way to Vardorvis.** The Stranglewood counts as Varlamore in Raging Echoes and Demonic Pacts, so
 on those worlds the League Navigator (14145, `plugins/areas/LeagueNavigator.plugin.js`) takes players

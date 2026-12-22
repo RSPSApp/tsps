@@ -25,16 +25,25 @@ function owns(player, itemId) {
   return query.owned;
 }
 
-/** The league's `sage.areaItems` for `areaId`: items the region's unlock hands out (ice gloves in the Fremennik Province). */
+/** The `areaItems` of the league's Sage or tutor for `areaId`: items the region's unlock hands out (ice gloves in the Fremennik Province). */
 function areaItems(type, areaId) {
-  return Unlock.grantedItems({ grants: Common.data.leagues[String(type)]?.sage?.areaItems?.[areaId] });
+  const giver = Common.data.leagues[String(type)]?.sage ?? Common.cacheLeague(type)?.tutor;
+  return Unlock.grantedItems({ grants: giver?.areaItems?.[areaId] });
 }
 
-/** The unlock's own handover: into the bank, unless the character has one already. */
-function bankAreaItems({ player, league, area }) {
-  const { Bank, Item } = Common.core;
+/**
+ * The unlock's own handover: into the bank at once, unless the character has one already, with the
+ * recorded line for the unlock's second half (`lines`). A bank without room takes nothing; the
+ * tutor then owes it (`owed`).
+ */
+function bankAreaItems({ player, league, area, lines }) {
+  const { Bank, Item, ItemDefinition } = Common.core;
   for (const id of areaItems(league, area).filter((item) => !owns(player, item))) {
-    player.getBank(Bank.getTabForItem(player, id)).add(new Item(id, 1), false);
+    const bank = player.getBank(Bank.getTabForItem(player, id));
+    const item = new Item(id, 1);
+    const fits = bank.getAddableAmount(item) > 0;
+    if (fits) bank.add(item, false);
+    lines?.push(Common.message(fits ? "areaItemBanked" : "areaItemNoRoom", { item: ItemDefinition.forId(id).getName() }, league));
   }
 }
 

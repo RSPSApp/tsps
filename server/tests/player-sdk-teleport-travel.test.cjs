@@ -53,7 +53,7 @@ test("Varrock to Lumbridge with no runes: Lumbridge Home Teleport, cast and land
 test("every imported teleport is a spell the SDK can click: its name resolves in the cache (no spell options, no name on two books)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { CacheDefinitions } = bot.core;
-  const names = [...new Set(require("../plugins/player-sdk/Travel.PlayerSdk").teleports().map((teleport) => teleport.name))];
+  const names = [...new Set(require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk").teleports().map((teleport) => teleport.name))];
   assert.ok(names.length > 40);
   assert.deepEqual(names.filter((name) => !(CacheDefinitions.getSpellByName(name) ?? CacheDefinitions.getSpellByLooseName(name))), []);
 });

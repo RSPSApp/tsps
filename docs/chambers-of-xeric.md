@@ -178,6 +178,8 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Stat restore** (Wiki, Mod Ash): each monster's drained stats come back at its own rate.
 
+**Immunity** (`Room.immune`, asked through `api.onNpcImmune`): a hit rolled at a boss that can't be hurt just then is a 0, with no damage XP and no points; a hit rolled before that still lands in full. The 0 stays one whatever writes the damage later (`HitDamage.block`: a scythe's later hits, a bounce, a life leech). Recorded for Vasa Nistirio at a crystal (234/00820, 239/930011), the vanguards' shells (234/00843, 234/03285, 235/03389, 239/930011, 239/930012), the Olm's left claw clenching or under its infinity sign (234/00820, 234/03282, 239/930011, 239/930012; the healing hits pay no XP) and Tekton reaching his anvil (234/00820). The same rule covers Vasa preparing his spell, his crystals, Tekton against Ranged, a landed Vespula or vespine soldier against Ranged and Magic, the large Muttadile in the water, a fallen claw, and Guardians without a pickaxe; no recording shows those struck. Burns and other status damage are rolled by the same rule (Wiki, Burn: a burn is Ranged damage, and Tekton takes none). A ranged thrall doesn't hurt a crystal, and no thrall hurts a Guardian (Wiki); a crystal Vasa isn't at takes nothing from any thrall. The dragon warhammer's special still lowers a Guardian's Defence (Wiki, Mod Ash). At a crystal Vasa takes no rebounds either (Wiki: recoil works in his combat form), and the clenched claw takes no direct damage.
+
 **Drops** from the raid's monsters are everyone's at once (captures: timeUntilPublic 0). Bosses announce them: "As Tekton is slain by X, his supplies are dropped for all."
 
 **Rooms** share the `Room` base: exit crystals (`blockExit`/`clearExit`), the room's raiders, template objects, and death, before-death and hit hooks dispatched from `Raid.ChambersOfXeric`. Each room's header comment lists what comes from the Wiki and what is unverified. In short:
@@ -266,7 +268,7 @@ All five recordings have the room (four solo, one duo).
 
 - The tendrils, meat tree and both muttadiles are there from the start; passing the tendrils is a two-tile walk with sound 3728.
 - Submerged, the large one fires projectile 393 every 6 ticks. The small one spits (7421, projectile 1291, sound 385) about every 4 ticks and bites up close.
-- The small one dies and goes 3 ticks later; the large one then crawls out a tile a tick for 5 ticks, turns, and attacks 2 ticks later with spits, magic (7422, projectile 393), bites and slams (7424, sound 163).
+- The small one dies and goes 3 ticks later; the large one then crawls out a tile a tick for 5 ticks, turns (it can be attacked from then on), and attacks 2 ticks later with spits, magic (7422, projectile 393), bites and slams (7424, sound 163).
 - Below half health they eat from the tree: 3 bites on consecutive ticks, 15% of their hitpoints each (35 at 236, 37 at 250), at most three meals. Heals show as hitsplat 6.
 - Chopping the tree rolls every 5 ticks: "You swing your axe...", then "You hack away some of the meat." with a hitsplat on the tree.
 
@@ -275,7 +277,7 @@ All five recordings have the room (four solo, one duo).
 Recordings 843, 3285 and 3389.
 
 - Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
-- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that.
+- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later).
 
 ## Vasa Nistirio, from rsprox captures
 
@@ -332,6 +334,8 @@ Recording 3389 (solo).
 
 - The orb fizzles at the end of its path (gfx 119, sound 219) and the next comes as it goes a tick later; meeting a crab it takes its colour (sound 3274). At the wrong crystal it bursts as a bolt, on a player as a wave.
 - Lighting a crystal turns it white (29762, sound 1476), gives 400 points, and the dark crystal brightens a step 1-3 ticks later; with all four the crabs go at 4 ticks and the dark crystal shatters at 5 (gfx 1326).
+- Every hitsplat on a crab is a 0 and pays no damage XP (3389, 236/911325, 239/930011, 239/930012). They take no damage from anything (`NPC.setTakesNoDamage`), recoil, Vengeance and League reflects included; those rebounds on a crab are not recorded.
+- A thrall's attack colours a crab like a player's: zombified red, skeletal green, ghostly blue (Wiki, 16 September 2026; no recording has it).
 - Struck crabs keep their colour about 12 ticks; smashing: player 1755, crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
 
 ## Thieving, from rsprox captures

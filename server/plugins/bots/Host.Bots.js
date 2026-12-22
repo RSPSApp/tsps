@@ -4,8 +4,7 @@
 // game tick. A bot's turn, in the order the game's players get theirs:
 //
 //   1. its walking (scripts/movement): the pending movement request, a ditch crossing;
-//   2. its support, for every bot: boosts, defence and retreat, eating when hit (the PvP engine's);
-//   3. its script: a tick script plays one tick, any other keeps running on its own.
+//   2. its script: a tick script plays one tick, any other keeps running on its own.
 //
 // A director script (one with `next`) plays other scripts in turn: the host
 // asks it what to play, runs that as the bot's action for as long as it says, then asks again. The
@@ -15,27 +14,21 @@
 // starts again after a back-off, its status and parameters are kept on the bot, and a run started
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
-const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { ClientQueries, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
-const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
-const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
-const { createPvpRuntime } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
+const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
+// What the plan says a failing script does (its `retry`): the supervisor asks, the host decides nothing.
+const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
+const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
+const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
 const POOL_ATTRIBUTE = "bots:pool";
 const TRAITS_ATTRIBUTE = "bots:traits";
-const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
-const { kitAccountSetup, stateKitSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
-
-/** The bots' mode names (state.mode), as the PvP engine reads them. */
-const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
+const { applySetup, planSetup, ONBOARDED_ATTRIBUTE } = require("../accounts/setup/Setup.AccountSetup");
 
 const host = {
   api: null,
   entries: new Map(),
-  statesByName: new Map(),
-  pvp: null,
   scripts: null,
   started: false,
 };
@@ -59,7 +52,7 @@ function refreshScripts() {
 
 /** The script by id, as the SDK's runtime runs it. */
 function scriptById(id) {
-  const { getScript } = require("../player-sdk/Script.PlayerSdk");
+  const { getScript } = require("../player-sdk/runtime/Script.PlayerSdk");
   scripts();
   const script = getScript(id);
   if (!script) throw new Error(`No bot script '${id}'; scripts: ${[...scripts().keys()].join(", ")}`);
@@ -72,7 +65,7 @@ function scriptById(id) {
 // bot's `bots:params` keep only what it was given, so describe, setParams and a draft's re-assign see it empty), and a
 // change to the setting reaches running bots on the next tick (refreshWorldDefaults).
 const RETREAT_CHANCE_CONFIG = "Bots:retreatTeleportChance";
-const { DEFAULT_RETREAT_TELEPORT_CHANCE: DEFAULT_RETREAT_CHANCE } = require("./bot-scripts/pvp/PvpDefensiveActionNode.BotScripts");
+const DEFAULT_RETREAT_CHANCE = 25;
 
 /** The world's retreat teleport chance: its setting when that is a whole percentage, else the default. */
 function worldRetreatChance() {
@@ -107,8 +100,8 @@ function refreshWorldDefaults(entries) {
   if (host.worldRetreatChance === undefined) host.worldRetreatChance = chance;
   if (chance === host.worldRetreatChance) return;
   host.worldRetreatChance = chance;
-  const { applyLiveParams } = require("../player-sdk/Script.PlayerSdk");
-  const Runner = require("../player-sdk/Runner.PlayerSdk");
+  const { applyLiveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
+  const Runner = require("../player-sdk/runtime/Runner.PlayerSdk");
   for (const entry of entries) {
     const script = entry.playing ? scriptById(entry.playing.script) : entry.script;
     const own = entry.playing ? entry.playing.params : entry.player?.getAttribute?.(PARAMS_ATTRIBUTE) ?? {};
@@ -121,20 +114,13 @@ function createSdk(options) {
   return require("../player-sdk/PlayerSdk.plugin").createSdk(options);
 }
 
-/** Starts the host: the object index the bots search, the PvP engine, the bots' tick. */
-function startHost(api, { pvpConfig = {}, eatOptions = {} } = {}) {
+/** Starts the host: the object index the bots search, the bots' tick. */
+function startHost(api) {
   host.api = api;
   startObjectIndex(api);
-  host.pvp = createPvpRuntime({
-    statesByName: host.statesByName,
-    entrySource: entryList,
-    behaviorMode: BEHAVIOR_MODE,
-    config: pvpConfig,
-    eatOptions,
-  });
 }
 
-/** Once the world is up: the PvP engine's world events and the bots' tick task. */
+/** Once the world is up: the bots' tick task. */
 function startWorld() {
   if (host.started) return;
   host.started = true;
@@ -144,38 +130,17 @@ function startWorld() {
 
 function newEntry(player, script, params, { home, source, setup }) {
   const username = player.getUsername();
-  const state = createInitialState(home, BEHAVIOR_MODE);
-  if (script.pvpEngine === true) {
-    // A PvP bot plays PvP alone: it seeks a fight from its first turn.
-    state.mode = BEHAVIOR_MODE.PVP;
-    state.autonomy.allowedAutonomousModes = [BEHAVIOR_MODE.PVP];
-    state.pvp.phase = "seeking";
-    state.pvp.nextActionAt = Date.now();
-  }
-  script.prepare?.({ state, params: withWorldDefaults(script, params) });
+  // What a director keeps about its bot between picks; a script's own state is the runtime's (ctx.state).
+  const state = { home };
   player.setAttribute(PARAMS_ATTRIBUTE, params);
   // A bot with an `owner` (follow_player) belongs to that player: sdk.admin.owner, its kills' blood money.
   player.setAttribute(ATTR_BOT_OWNER, typeof params.owner === "string" && params.owner ? params.owner : null);
   const entry = {
-    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) }),
+    player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script), retry: retryOf }),
     source, setup, deployedAt: Date.now(), held: null, ready: false, playing: null,
   };
   host.entries.set(username, entry);
-  host.statesByName.set(username, state);
   return entry;
-}
-
-/** The PvP engine's mode for a bot about to play `script`. */
-function setMode(state, script) {
-  if (script.pvpEngine === true) {
-    state.mode = BEHAVIOR_MODE.PVP;
-    state.autonomy.allowedAutonomousModes = [BEHAVIOR_MODE.PVP];
-    state.pvp.phase = "seeking";
-    state.pvp.nextActionAt = Date.now();
-  } else {
-    state.mode = BEHAVIOR_MODE.ROAMING;
-    state.autonomy.allowedAutonomousModes = null;
-  }
 }
 
 /**
@@ -183,7 +148,7 @@ function setMode(state, script) {
  * time is up or it ends; `entry.playing` says what it plays (the window and the MCP show it).
  */
 function directNext(entry, nowMs) {
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   const previous = entry.playing ? { ...entry.playing, playedMs: nowMs - entry.playing.since } : null;
   entry.action?.stop?.({ player: entry.player });
   entry.action = null;
@@ -193,11 +158,7 @@ function directNext(entry, nowMs) {
   const child = scriptById(pick.script);
   if (child.style === "director") throw new Error(`${entry.script.id} cannot play another director (${child.id})`);
   const params = resolveParams(child, pick.params ?? {});
-  clearAllBehaviorStates(entry.state);
-  setMode(entry.state, child);
-  child.prepare?.({ state: entry.state, params: withWorldDefaults(child, params) });
-  child.enter?.({ player: ClientQueries.handleOf(entry.player), state: entry.state });
-  entry.action = scriptAction(child, createSdk, { params: () => withWorldDefaults(child, params) });
+  entry.action = scriptAction(child, createSdk, { params: () => withWorldDefaults(child, params), retry: retryOf });
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
 
@@ -225,27 +186,27 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   activity = String(source).split(":")[0] === "population" ? "world" : "developer" }) {
   checkActivityAllowed(activity);
   const script = scriptById(scriptId);
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   const resolved = resolveParams(script, params);
   if (!at) throw new Error("Give a tile to log the bots in at");
   // What the plan hands out (sdk.plan: the script's default plan and the row's own): checked once here,
   // before anyone logs in, then rolled per bot so each `pvpKit` and generated account is its own.
-  setupPlans(setup, host.api.core);
+  const checked = setupPlans(setup, host.api.core);
+  // The plan's `onboarded` (an account setup field) is set before the bot logs in: the welcome screen reads it at login.
+  const onboarded = checked.map((plan) => plan.onboarded).filter((value) => value !== undefined).pop();
   const saved = persistent ? savedAccounts(script, resolved).filter((name) => !takenName(name)) : [];
   const spawned = [];
   for (let i = 0; i < count; i++) {
     const returning = names?.[i] ? null : saved.shift() ?? null;
-    const rolled = returning ? { plans: [], name: null } : rollSetups(setup, host.api.core);
+    const rolled = returning ? { plans: [], name: null, params: {} } : rollSetups(setup, host.api.core);
     const username = returning ?? names?.[i] ?? rolled.name ?? freeName(prefix);
     const player = spawnBot(host.api.core, username, openTile(at), { persistent, resume: !!returning });
     if (!player) continue;
+    if (onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, onboarded);
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
-    const entry = newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
-    // A PvP bot's kit is its assignment's: the account it logs in with (never the script's doing), unless the plan names a `pvpKit`.
-    if (!loaded && script.pvpEngine === true && ![].concat(setup ?? []).some((part) => part?.pvpKit !== undefined)) {
-      entry.setup = [planSetup(stateKitSetup(entry.state, script.adjustKit), host.api.core), ...entry.setup];
-    }
+    // What a setup roll drew for this bot (a PvP draw's profile and kit) is pinned on its parameters.
+    newEntry(player, script, { ...resolved, ...rolled.params }, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
     spawned.push(player.getUsername());
   }
   return spawned;
@@ -285,6 +246,7 @@ function resumeSetups(given, username, core) {
  */
 function rollSetups(given, core) {
   let name = null;
+  const params = {};
   const plans = [].concat(given ?? []).filter((part) => part && typeof part === "object").map((part) => {
     const { pvpKit, generate, ...rest } = part;
     let made = null;
@@ -294,10 +256,13 @@ function rollSetups(given, core) {
       made = maker(generate, { taken: takenName });
       name ??= made.name;
     }
-    const kit = pvpKit === undefined ? {} : kitAccountSetup(pvpKit === "random" || pvpKit == null ? null : pvpKit);
+    // A kit draw is the plan's (sdk.plan): the host applies the setup it rolled, and pins what it drew on the bot's parameters.
+    const rolled = pvpKit === undefined ? { setup: {}, params: {} } : require("../player-sdk/plan/Plan.PlayerSdk").rollKit(pvpKit);
+    Object.assign(params, rolled.params);
+    const kit = rolled.setup;
     return planSetup({ ...(made?.setup ?? {}), ...kit, ...rest }, core);
   });
-  return { plans, name };
+  return { plans, name, params };
 }
 
 const setupPlans = (given, core) => rollSetups(given, core).plans;
@@ -339,16 +304,13 @@ function freeName(prefix) {
 function assign(username, scriptId, params = {}) {
   const entry = entryOf(username);
   const script = scriptById(scriptId);
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   entry.action?.stop?.({ player: entry.player });
   if (entry.script !== script) leaveHook(entry);
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
-  entry.action = script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script) });
+  entry.action = script.style === "director" ? null : scriptAction(script, createSdk, { params: runParams(script), retry: retryOf });
   entry.playing = null;
-  clearAllBehaviorStates(entry.state);
-  setMode(entry.state, script);
-  script.prepare?.({ state: entry.state, params: withWorldDefaults(script, entry.player.getAttribute(PARAMS_ATTRIBUTE)) });
   if (entry.ready) rememberLoadout(entry);
   return entry;
 }
@@ -373,7 +335,6 @@ function remove(username) {
 
 function forget(username) {
   host.entries.delete(username);
-  host.statesByName.delete(username);
 }
 
 /** The entry of a bot by its username or display name. */
@@ -385,13 +346,9 @@ function entryOf(username) {
   return entry;
 }
 
-/**
- * A bot's turn, run as its own player's: everything in it (the script, the host's walk of the
- * bot's own movement request) acts on this bot alone (one script = one player's brain).
- */
+/** A bot's turn: its script, which acts on this bot alone (one script = one player's brain). */
 function turn(entry, nowMs) {
-  entry.server ??= playerServer(entry.player);
-  return asTurn(entry.server, () => turnHere(entry, nowMs));
+  return turnHere(entry, nowMs);
 }
 
 // The host only keeps what a bot logged in with and puts it back when the plan says so (a plan's `onKill` / `onDeath` "restore", through
@@ -401,12 +358,6 @@ function rememberLoadout(entry) {
     inventory: entry.player.getInventory().getCopiedItems(),
     equipment: entry.player.getEquipment().getCopiedItems(),
   };
-}
-
-/** The plan is waiting to restore this bot (or has stopped waiting): the script may hold still meanwhile (`restoreWait`). */
-function restoreWait(username, waiting) {
-  const entry = host.entries.get(username);
-  entry?.script.restoreWait?.({ state: entry.state }, waiting);
 }
 
 /** Puts a bot back as it logged in: full health, its inventory and worn gear. False for anyone the host does not run. */
@@ -419,8 +370,6 @@ function restoreLoadout(username) {
   player.getInventory().setItems(loadout.inventory.map(item => item.clone())).refreshItems();
   player.getEquipment().setItems(loadout.equipment.map(item => item.clone())).refreshItems();
   require("../accounts/setup/Actions.AccountSetup").refreshLook(player);
-  entry.script.afterRestore?.({ state: entry.state });
-  entry.script.restoreWait?.({ state: entry.state }, false);
   return true;
 }
 
@@ -439,7 +388,6 @@ function turnHere(entry, nowMs) {
     host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: false });
     host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
-    entry.script.enter?.({ player: ClientQueries.handleOf(player), state: entry.state });
     rememberLoadout(entry);
   }
   if (entry.held) return;
@@ -489,7 +437,7 @@ function tickAll() {
   require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
   refreshWorldDefaults(entries);
   // A client sees every tick whether or not its player acts: the scene remembers health bars and who faced whom.
-  const scenes = require("../player-sdk/ClientScene.PlayerSdk");
+  const scenes = require("../player-sdk/client/mirror/ClientScene.PlayerSdk");
   for (const entry of entries) if (entry.player) scenes.clientScene(host.api.core, entry.player);
   for (const entry of entries) turn(entry, nowMs);
   walkRunners(nowMs);
@@ -507,7 +455,6 @@ function onLogout({ player }) {
 }
 
 module.exports = {
-  setupPlans, restoreLoadout, restoreWait,
+  setupPlans, restoreLoadout,
   host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, withWorldDefaults, refreshWorldDefaults, paramsOf, RETREAT_CHANCE_CONFIG, DEFAULT_RETREAT_CHANCE, onLogout, tickAll, turn, directNext,
-  BEHAVIOR_MODE,
 };

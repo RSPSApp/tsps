@@ -298,3 +298,36 @@ test("Trailblazer Reloaded's Desert unlocks the Flex emote (Wiki, Leagues IV pos
   PM.emitCustomEvent("league:area-unlocked", { player: p, league: 4, area: 6, slot: 2 });
   assert.equal(p.getAttribute("quest.below_ice_mountain.flex-unlocked"), 1);
 });
+
+// Wiki (Transcript:The Sage (Raging Echoes League)): "Could I buy a max cape off you?"
+const BUY = "Could I buy a max cape off you?";
+const YES = "Yes.";
+
+const maxed = (p) => {
+  for (const skill of core.Skill.values()) if (skill !== core.Skill.SAILING) p.getSkillManager().setMaxLevel(skill, 99);
+};
+const COINS = 995, CAPE = 13280, HOOD = 13281;
+
+test("Raging Echoes: a maxed character buys the max cape and hood for 2,277,000 coins", async (t) => {
+  const { p } = leaguer(t);
+  maxed(p);
+  p.getInventory().adds(COINS, 3_000_000);
+  await converse(p, "More options...", BUY, YES);
+  assert.deepEqual([count(p, CAPE), count(p, HOOD), count(p, COINS)], [1, 1, 723_000]);
+});
+
+test("Raging Echoes: too few coins buys nothing, and below 2,277 total it is not offered", async (t) => {
+  const lines = [];
+  PM.createApi("SageLines").onCustomEvent("npc-dialogue:line", ({ text }) => lines.push(text));
+  const { p } = leaguer(t);
+  maxed(p);
+  p.getInventory().adds(COINS, 2_276_999);
+  await converse(p, "More options...", BUY);
+  assert.ok(lines.includes("You don't have enough gold."), lines.join("|"));
+  assert.deepEqual([count(p, CAPE), count(p, COINS)], [0, 2_276_999]);
+
+  const low = leaguer(t).p;
+  await converse(low, "More options...");
+  const options = core.MultiChatboxPrompt.getPending(low).options;
+  assert.ok(options.length > 1 && !options.includes(BUY), options.join("|"));
+});

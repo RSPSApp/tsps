@@ -60521,7 +60521,8 @@
             "2026-12-21: Raging Echoes: reading the Echo home teleport scroll (Demonic Pacts: the Impish ritual scroll) unlocks its home teleport animation.",
             "2026-12-21: Raging Echoes and Demonic Pacts: a unique in Theatre of Blood Hard Mode or a 500+ Tombs of Amascut raid gives every raider their own (passive teamUniques, event raid:team-uniques).",
             "2026-12-21: Demonic Pacts: CoX Challenge Mode, ToB Hard Mode and 500+ ToA have +50% hitpoints, +25% Defence and +25% damage.",
-            "2026-12-22 (branch fix/league-tree-respawn-times): Raging Echoes and Demonic Pacts: teak and mahogany trees come back in 2 ticks, maple in 14, yew and magic in 19, as recorded (rsprox 70, 75, 559, 1098, 1104); before they took a third of the main game's time. A tree on a farming patch keeps the main game's time (rsprox 910435 ticks 4324-4420)."
+            "2026-12-22 (branch fix/league-tree-respawn-times): Raging Echoes and Demonic Pacts: teak and mahogany trees come back in 2 ticks, maple in 14, yew and magic in 19, as recorded (rsprox 70, 75, 559, 1098, 1104); before they took a third of the main game's time. A tree on a farming patch keeps the main game's time (rsprox 910435 ticks 4324-4420).",
+            "2026-12-22 (branch pr/l5-sage-max-cape): Raging Echoes' Sage sells a max cape and hood for 2,277,000 coins at a total level of 2,277 without Sailing (Wiki: Transcript:The Sage (Raging Echoes League)). Verified by server/tests/league-sage-reclaim.test.cjs; no recording of the sale."
           ],
           "taskDetails": [
             {

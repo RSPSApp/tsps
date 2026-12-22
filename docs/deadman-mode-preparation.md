@@ -177,4 +177,4 @@ Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadm
 
 ## Healing and trade (`deadman/Rules.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). Monks, Abbot Langley and the Emir's Arena nurses don't heal a Deadman character (`npc-healing:allowed`), and a trade is refused within 20 ticks of either side being hit (Wiki: Deadman Mode#Other disabled content and restrictions).
+Iteration: permanent Deadman (world 345). Monks and the Emir's Arena nurses don't heal a Deadman character, in their transcripts' Deadman words (`npc-healing:allowed`), and the Elidinis statuette gives no Hitpoints boost (Abbot Langley still heals). A trade is refused within 20 ticks of either side hitting or being hit, except in multi-combat (Wiki: Deadman Mode#Other disabled content and restrictions).

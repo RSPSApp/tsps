@@ -41,11 +41,16 @@ function healMessage(name, amount) {
 }
 
 /** "npc-healing:allowed" { player, allowed }: content that stops NPC healing (Deadman). Inert with no listener. */
-function refused(player) {
+function allowed(player) {
   const request = { player, allowed: true };
-  pluginApi.emitCustomEvent("npc-healing:allowed", request);
-  if (!request.allowed) player.sendMessage("That isn't available on this world.");
-  return !request.allowed;
+  pluginApi.emitCustomEvent?.("npc-healing:allowed", request);
+  return request.allowed;
+}
+
+function refused(player) {
+  if (allowed(player)) return false;
+  player.sendMessage("That isn't available on this world.");
+  return true;
 }
 
 /** The Heal right-click option: silent at full health, the same heal as the dialogue otherwise. */
@@ -79,7 +84,9 @@ function answerCondition(event) {
   const text = String(event.text ?? "");
   // A PvP Arena world is the world config's (docs/world-configuration.md); no PvP or Deadman worlds here.
   if (/pvp arena world/i.test(text)) return pluginApi.getPluginConfig(PVP_ARENA_WORLD, false) === true;
-  if (/pvp world|deadman world/i.test(text)) return false;
+  // A Deadman character hears the transcripts' own Deadman refusal.
+  if (/deadman world/i.test(text)) return !allowed(event.player);
+  if (/pvp world/i.test(text)) return false;
   const full = event.player.getHitpoints() >= event.player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
   if (/does not have full hitpoints/i.test(text)) return !full;
   if (/has full hitpoints/i.test(text)) return full;

@@ -108,7 +108,7 @@ function coinTest(text) {
 
 /** Heals: page -> { stepId, flat, percent }. */
 const HEALS = new Map([
-  ["Monk", { stepId: "prJy2t", flat: 2, percent: 20 }],
+  ["Monk", { stepId: "prJy2t", flat: 2, percent: 20, closable: true }],
   ["Abbot Langley", { stepId: "SEVAB_", flat: 4, percent: 12 }],
 ]);
 
@@ -299,6 +299,10 @@ function answerCondition(event) {
   const { player } = event;
   const page = pageOf(event);
   if (!player || !page) return null;
+  // Where healing is closed, the monk's own "On a PvP or Deadman world" branch ("Sorry, no.").
+  if (page === "Monk" && /non-deadman world|or deadman world/i.test(event.text ?? "") && !healingAllowed(player)) {
+    return !/non-deadman/i.test(event.text);
+  }
   if (page === MUSEUM) {
     // Kudos skill rewards are not built here, so the clerk never has one to give.
     if (event.stepId === MUSEUM_HAS_REWARDS) return false;
@@ -389,11 +393,16 @@ function onPubStep(event, pub) {
   if (bought) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, bought);
 }
 
-function heal(player, { flat, percent }) {
-  // "npc-healing:allowed" { player, allowed }: content that stops NPC healing (Deadman). Inert with no listener.
+/** "npc-healing:allowed" { player, allowed }: content that stops NPC healing (Deadman). Inert with no listener. */
+function healingAllowed(player) {
   const request = { player, allowed: true };
   pluginApi.emitCustomEvent?.("npc-healing:allowed", request);
-  if (!request.allowed) return void player.sendMessage("That isn't available on this world.");
+  return request.allowed;
+}
+
+/** `closable`: monks don't heal where healing is closed; Abbot Langley still does (Wiki: Abbot Langley). */
+function heal(player, { flat, percent, closable }) {
+  if (closable && !healingAllowed(player)) return;
   const skills = player.getSkillManager();
   const { Skill } = core();
   const max = skills.getMaxLevel(Skill.HITPOINTS);

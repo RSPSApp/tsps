@@ -742,6 +742,11 @@ export class Combat {
     private lastAttackTarget: Mobile | null = null;
     private lastSwingCycle = -Infinity;
 
+    /** Ticks since this character last swung at someone, or Infinity when it never has. */
+    public ticksSinceSwing(): number {
+        return World.getProcessCycle() - this.lastSwingCycle;
+    }
+
     /** Queue a special against the last opponent actually struck at, within ordinary melee reach. */
     public tryHomeSpecial(ticks: number): boolean {
         const target = this.lastAttackTarget;

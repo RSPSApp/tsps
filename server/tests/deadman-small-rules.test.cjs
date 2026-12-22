@@ -85,3 +85,16 @@ test("monks and nurses don't heal a Deadman character, and nobody trades within 
   other.getCombat().ticksSinceAttacked = () => 20;
   assert.notEqual(PM.emitCanTrade(p, other), false);
 });
+
+test("the healers take their transcripts' Deadman branches, and attacking or multi-combat decides the trade", (t) => {
+  const p = character(t);
+  const Hospital = require("../plugins/minigames/duelarena/Hospital.DuelArena");
+  const nurse = (player) => Hospital.answerCondition({ player, definition: { getName: () => "Jaraah" }, text: "If the player is on a Deadman world:" });
+  assert.equal(nurse(p), true);
+  assert.equal(nurse(character(t, [], "main")), false);
+  const other = character(t);
+  p.getCombat().ticksSinceSwing = () => 1;
+  assert.equal(PM.emitCanTrade(p, other), false);
+  t.mock.method(core.AreaManager, "inMulti", () => true);
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+});

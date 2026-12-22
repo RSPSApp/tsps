@@ -91,8 +91,8 @@ test("a chopped oak and normal tree return in their recorded ticks on league 5 a
   assert.equal(stumpWait(t, "oak", AT), 2, "league 5: oak 2");
   let roll = 0;
   t.mock.method(Math, "random", () => roll);
-  const bounds = [0, 0.999].map((value) => (roll = value, stumpWait(t, "normal tree", AT)));
-  assert.deepEqual(bounds, [14, 19], "normal tree 14 to 19");
+  const waits = [0, 0.3, 0.5, 0.999].map((value) => (roll = value, stumpWait(t, "normal tree", AT)));
+  assert.deepEqual(waits, [14, 17, 19, 19], "normal tree 14 to 19, the upper half of the main roll all 19");
 });
 
 test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {

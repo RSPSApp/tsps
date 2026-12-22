@@ -564,6 +564,8 @@ test('the ceremony waits for the player, then the beach, the stage, the scroll a
   h.tick(100);
   assert.equal(h.showing().text, box, 'and still is');
   playCeremony(h, 3);
+  assert.deepEqual(h.spawned.filter((npc) => npc.definition.id === 16481).flatMap((npc) => npc.teleports.map(([x, y]) => [x - 5200, y + 1000])),
+    [[3046, 2641], [3045, 2642], [3044, 2642], [3043, 2642], [3042, 2641], [3042, 2640]], 'he goes over in view (ticks 4749-4780)');
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3056, 2639]);
   assert.equal(quest.isComplete(h.player), false);
   assert.equal(h.varValues.get(15868), 0);

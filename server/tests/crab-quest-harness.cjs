@@ -92,6 +92,8 @@ function setup() {
         animations: [],
         animationTicks: [],
         moveTo() {},
+        teleports: [],
+        teleportInView(at) { npc.teleports.push([at.getX(), at.getY()]); definition.x = at.getX(); definition.y = at.getY(); return npc; },
         telejump(at) { definition.x = at.getX(); definition.y = at.getY(); },
         forceChat(text) { npc.said = text; },
         performGraphic() {},

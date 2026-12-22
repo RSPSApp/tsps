@@ -22679,6 +22679,7 @@
           "devNotes": [
             "Landed on tsps main in PR #198 (f17647f9): server/plugins/quests/quests/ShiloVillage.Quest.js is loaded by Quests.plugin.js and owns persisted quest stages, transcript variants/conditions, gameplay hooks, journal and completion rewards.",
             "Remaining parity: no world object hot-swapping (rope on the fissure, opened doors) and no raft/waterfall/cave-in cinematic - the waterfall exit and Bervirius crawl teleport straight to the next tile; Shilo's roaming undead and Rashiliyia's timed summon are only spawned by the transcript's own action markers; the locating crystal's leading \"missing\" export step aborts that transcript, so its glow tiers are sent directly and the always-draw option is not offered; reading the scrolls/notes plays their messages but the nested reference pages are not opened; Trufitus is shared with Jungle Potion, so once this quest has started the plugin plays his Shilo variant itself from a Talk-to interaction instead of relying on selector registration order; the requirements condition only checks combat level.",
+            "2026-12-22, branch fix/shilo-village-messages-rsprox-parity: the spade used on the mound of earth digs it as soon as the quest has started, without a search or a sound, two ticks after a walk there, with BUSY set and cleared on the recorded ticks (the spade's own Dig option is unchanged: no public recording), and Nazastarool's curse is split over its two chat lines as live splits it; normal-world recordings on rsprox.com, rev 243 be4024c7, 59a6ff70, c01f812a, 961aabd8, 0854cee5 and rev 242 491323d8. Verified by server/tests/shilo-village-ahzarhoon.test.cjs, server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
             "Main 3b61a15a8 (6 November 2026): #2554 Restore Shilo Village fissure progression and confirmation handling; #2592 Shilo Village scrolls and the way into Rashiliyia's tomb; #2651 Finish the Shilo Village followup: cart, gate, Mosol Rei, Yanni, drops, rocks, bridge. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3375 Yanni Salika and the Biohazard courier refund pay only coins that fit.",
@@ -22819,7 +22820,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: digging before searching the mound is refused instead of advancing varp 116 from 1 to 4.",
+                  "The spade's Dig option beside the mound before it is searched answers \"Nothing interesting happens.\": no public recording (all four first digs use the spade on the mound).",
                   "Refusals below the skill levels, and logout part-way through: no public recording."
                 ]
               },
@@ -22845,8 +22846,7 @@
                 ],
                 "uncovered": [
                   "Lines for the smashed table, raft and waterfall: no public recording, Wiki transcript only.",
-                  "Trufitus's stage 9 words that differ from stage 8 are not told apart.",
-                  "On main: Nazastarool's curse is split over its chat lines at other words than in live (be4024c7 t2412, 59a6ff70 t5577, 961aabd8 t938, 491323d8 t4851)."
+                  "Trufitus's stage 9 words that differ from stage 8 are not told apart."
                 ]
               },
               {

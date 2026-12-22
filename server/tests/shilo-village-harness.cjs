@@ -133,6 +133,11 @@ h.watchLocs = function watchLocs(f) {
 h.at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
 h.lines = (f) => f.messages.map((m) => m.text);
 
+/** Drops an item with the inventory's own Drop packet, without a tick passing. */
+h.drop = (f, itemId) => f.connection.dispatch([{
+  type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(itemId), itemId, widgetId: 3214, option: "Drop",
+}]).then(() => f.connection.processTurnPackets());
+
 h.tick = function tick(f) {
   const { core } = h;
   f.tick++;
@@ -147,6 +152,17 @@ h.tick = function tick(f) {
   const line = h.shown(f);
   const last = f.said.at(-1);
   if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
+};
+/** A tick through Player.process itself, where a walk's click acts as live's does: the tick after the player arrives. */
+h.turn = function turn(f) {
+  const { core } = h;
+  f.tick++;
+  core.World.processCycle++;
+  core.TaskManager.process();
+  f.connection.processTurnPackets();
+  f.player.process();
+  f.player.getSession().flushClient(core.World.processCycle);
+  f.player.resetUpdating();
 };
 h.ticks = (f, count) => { for (let i = 0; i < count; i++) h.tick(f); };
 

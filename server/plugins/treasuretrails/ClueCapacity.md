@@ -25,10 +25,11 @@ The capacity counts clues of a tier in any form: carried, banked, and waiting
 in loot the player has won but not taken. Each place with such loot answers
 `treasure-trails:unclaimed`: the Doom of Mokhaiotl's pile (the run's and the
 lobby chest's), the chests of the Tombs of Amascut, the Theatre of Blood, the
-Chambers of Xeric (and its private storage) and the Fractured Archive, a
-harvested drift net and a shade chest's kept reward. The Gauntlet's reward is
-rolled as its chest is opened, so none waits there. Ours: no source says
-whether waiting loot counts.
+Chambers of Xeric (and its private storage) and the Fractured Archive, and a
+harvested drift net. The Gauntlet's reward is rolled as its chest is opened, so
+none waits there. A shade chest without room keeps its roll, and a clue in it is
+asked about only as the chest opens, so it takes no place until then. Ours: no
+source says whether waiting loot counts.
 
 Vessel opening reserves every output before consuming the clicked nest, bottle
 or geode. Outputs have no metadata: a tagged box stack needs a separate slot,

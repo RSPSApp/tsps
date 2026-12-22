@@ -101,8 +101,11 @@ function openChestName({ metal, colour }) {
 
 const value = (id) => Number(Common.core.CacheDefinitions.getItem(id)?.price) || 0;
 
-/** One roll on the metal's table (its weights over the page's denominator), or nothing. */
-function rollLoot(metal, player, colour = "bloodred", missed = undefined) {
+/**
+ * One roll on the metal's table (its weights over the page's denominator), or nothing. A clue is the plain scroll
+ * with its `tier`: settle() decides on it as the chest opens.
+ */
+function rollLoot(metal, player, colour = "bloodred") {
   if (metal === "silver") {
     if (!player) throw new Error("Silver chest loot requires player context");
     return Rewards.rollSilver(player, colour);
@@ -112,19 +115,17 @@ function rollLoot(metal, player, colour = "bloodred", missed = undefined) {
   for (const [id, min, max, weight, name] of items) {
     if (roll < weight) {
       const tier = /^Clue scroll \((\w+)\)$/.exec(name)?.[1];
-      const won = tier ? awardClue(Common.api, player, tier, id, missed && (() => missed(tier))) : id;
-      // Ours: a clue the player can hold no more of leaves only the coins and paste.
-      return won === null ? null : { id: won, amount: Common.randomInt(min, max) };
+      return { id, amount: Common.randomInt(min, max), ...(tier && { tier }) };
     }
     roll -= weight;
   }
   return null;
 }
 
+const rollCoins = (metal) => Common.randomInt(...Common.data.chests.coinRolls[metal]);
+
 /** Wiki: coins are what the roll leaves over the loot's value, a third of it. */
-function coinsFor(metal, loot) {
-  const [low, high] = Common.data.chests.coinRolls[metal];
-  const roll = Common.randomInt(low, high);
+function coinsFor(metal, loot, roll = rollCoins(metal)) {
   const worth = loot ? value(loot.id) * loot.amount : 0;
   return worth >= roll ? 0 : Math.floor((roll - worth) / Common.data.chests.coinDivisor);
 }
@@ -188,18 +189,38 @@ function talk(player, pages) {
   manager.startDialogues(chain);
 }
 
-/** What a chest without room for its reward holds for its key, by metal and trim, until it is opened. */
+/** The roll a chest without room for its reward holds for its key, by metal and trim, until it is opened. */
 const ATTR_KEPT = "shades-of-mortton:chest-rewards";
 
 const kept = (player) => player.getAttribute?.(ATTR_KEPT) ?? {};
 
 function rollChest(player, { metal, colour }) {
-  let missed = null;
-  const loot = rollLoot(metal, player, colour, (tier) => { missed = tier; });
+  const loot = rollLoot(metal, player, colour);
   const [pasteLow, pasteHigh] = Common.data.chests.swampPaste[metal];
   return {
-    loot, missed, coins: coinsFor(metal, loot), paste: Common.randomInt(pasteLow, pasteHigh),
+    loot, coinRoll: rollCoins(metal), paste: Common.randomInt(pasteLow, pasteHigh),
     secondary: metal === "silver" ? Rewards.rollSecondary(player) : null,
+  };
+}
+
+/**
+ * What a roll gives as the chest opens. A kept roll may be older than the player's other rewards, so a clue is
+ * checked against the cap here, a first book already received is its runescroll, and a Flamtaer bag already owned
+ * is the paste. Ours: a clue past the cap leaves only the coins and paste.
+ */
+function settle(player, metal, { loot: rolled, coinRoll, paste, secondary }) {
+  let loot = rolled;
+  let missed = null;
+  if (rolled?.tier) {
+    const id = awardClue(Common.api, player, rolled.tier, rolled.id, () => { missed = rolled.tier; });
+    loot = id === null ? null : { id, amount: rolled.amount };
+  } else if (rolled?.receivedAttribute) {
+    const book = Rewards.BOOKS.find(({ received }) => received === rolled.receivedAttribute);
+    if (Rewards.hasBook(player, book)) loot = { id: Common.objId(book.scroll), amount: 1 };
+  }
+  return {
+    loot, missed, coins: coinsFor(metal, loot, coinRoll), paste,
+    secondary: secondary && !Rewards.owns(player, secondary.id) ? secondary : null,
   };
 }
 
@@ -216,20 +237,20 @@ function chest({ player, object }) {
   }
   const key = `${found.metal}_${found.colour}`;
   const { [key]: waiting, ...others } = kept(player);
-  const reward = waiting ?? rollChest(player, found);
-  const { loot, coins, paste, secondary } = reward;
+  const roll = waiting ?? rollChest(player, found);
+  const { loot, missed, coins, paste, secondary } = settle(player, found.metal, roll);
   // Use noted ids only for delivery; coins use the unnoted item's value.
   const lootId = loot?.noted ? Common.core.ItemDefinition.forId(loot.id).getNoteId() : loot?.id;
   const extra = secondary ?? { id: Common.objId(SWAMP_PASTE), amount: paste };
   const rewards = [loot && [lootId, loot.amount], coins > 0 && [COINS, coins], [extra.id, extra.amount]].filter(Boolean);
   if (!fits(inventory, rewards)) {
-    player.setAttribute(ATTR_KEPT, { ...others, [key]: reward });
+    player.setAttribute(ATTR_KEPT, { ...others, [key]: roll });
     player.sendMessage(Common.message("noRoom"));
     return true;
   }
   inventory.delete(keyId, 1);
   if (waiting) player.setAttribute(ATTR_KEPT, others);
-  if (reward.missed) Common.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: reward.missed });
+  if (missed) Common.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: missed });
   if (loot) {
     give(player, lootId, loot.amount);
     if (loot.receivedAttribute) player.setAttribute(loot.receivedAttribute, true);
@@ -277,8 +298,6 @@ function bonesOnAltar(event) {
 
 function attachCatacombs(api) {
   api.persistAttribute(ATTR_KEPT);
-  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
-    items.push(...Object.values(kept(player)).flatMap(({ loot }) => loot ?? [])));
   api.onItemOnObject(bonesOnAltar);
   api.onPlayerLogout(forgetZealots);
   api.onObjectInteraction("Wooden doors", { Open: entrance });

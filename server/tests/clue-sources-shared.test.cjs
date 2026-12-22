@@ -75,6 +75,14 @@ function handlers(attach) {
   return items;
 }
 
+const shades = () => ({
+  Common: require("../plugins/minigames/shadesofmortton/Common.ShadesOfMortton"),
+  Catacombs: require("../plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton"),
+  Rewards: require("../plugins/minigames/shadesofmortton/Rewards.ShadesOfMortton"),
+});
+const shadeChestLoc = (metal, colour) =>
+  new core.GameObject(core.CacheDefinitions.getLocId(`shadechest_${metal}_${colour}`), new core.Location(3480, 9720, 0), 10, 0, null);
+
 /** Each source with a certain clue: [tier, plain form, player => [[id, amount], ...]]. */
 const SOURCES = {
   "impling jar": ["hard", "Clue scroll", (p) => drawing(() => require("../plugins/skills/hunter/Catching.Hunter").rewards(p, { key: "NINJA" }))],
@@ -131,8 +139,13 @@ const SOURCES = {
   }],
   // The clue's row starts 45 into the bronze table's 98.56.
   "shade chest": ["easy", "Clue scroll", (p) => {
-    const loot = drawing(() => require("../plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton").rollLoot("bronze", p), 46 / 98.56);
-    return loot ? [[loot.id, loot.amount]] : [];
+    const { Common, Catacombs } = shades();
+    p.getInventory().add(new core.Item(Common.objId("shadekey_bronze_bloodred"), 1), false);
+    const { register } = core.ObjectManager;
+    core.ObjectManager.register = () => {};
+    try {
+      return taken(p, () => drawing(() => Catacombs.chest({ player: p, object: shadeChestLoc("bronze", "bloodred") }), 46 / 98.56));
+    } finally { core.ObjectManager.register = register; Catacombs.forgetZealots({ player: p }); }
   }],
   // Their rows name the item `id`; the drop goes through npc-drops:roll.
   "Gauntlet and Doom rows": ["elite", "Clue scroll", (p) => {
@@ -280,15 +293,19 @@ test("a Tempoross casket's clue falls to the floor when the casket's item takes 
   assert.deepEqual(dropped, [SCROLL_BOX_EASY_, SCROLL_BOX_MEDIUM_, SCROLL_BOX_HARD_]);
 });
 
-/** Opens the bronze chest of the red key, its first draw at `first`; the chest itself stays shut on the map. */
-function shadeChest(t, p, first) {
-  const { chest } = require("../plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton");
-  const object = new core.GameObject(core.CacheDefinitions.getLocId("shadechest_bronze_bloodred"), new core.Location(3480, 9720, 0), 10, 0, null);
+/** Opens a shade chest with its first draws at `draws`; the chest itself stays shut on the map. */
+function openShadeChest(t, p, metal, colour, ...draws) {
+  const { chest, forgetZealots } = shades().Catacombs;
   t.mock.method(core.ObjectManager, "register", () => {});
   p.lines.length = 0;
-  drawing(() => chest({ player: p, object }), first);
+  drawing(() => chest({ player: p, object: shadeChestLoc(metal, colour) }), ...draws);
+  forgetZealots({ player: p });
 }
-const shadeKey = () => core.CacheDefinitions.getObjId("shadekey_bronze_bloodred");
+/** The bronze chest of the red key. */
+const shadeChest = (t, p, ...draws) => openShadeChest(t, p, "bronze", "bloodred", ...draws);
+const shadeKey = (metal = "bronze", colour = "bloodred") => core.CacheDefinitions.getObjId(`shadekey_${metal}_${colour}`);
+const suspicions = (p) => p.lines.filter((line) => /suspicion/.test(line)).length;
+const makeRoom = (p) => p.getInventory().deleteNumber(core.ItemIdentifiers.POT, 5);
 const CLUE_ROW = 46 / 98.56;
 
 test("a shade chest keeps its reward for the key until there is room for it", (t) => {
@@ -319,14 +336,101 @@ test("a shade chest mentions a clue past the cap once, as it opens", (t) => {
   inventory.add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_EASY_, 2), false);
   inventory.add(new core.Item(shadeKey(), 1), false);
   packed(p, 0);
-  const suspicions = () => p.lines.filter((line) => /suspicion/.test(line)).length;
   shadeChest(t, p, CLUE_ROW);
-  assert.equal(suspicions(), 0);
-  inventory.deleteNumber(core.ItemIdentifiers.POT, 5);
+  assert.equal(suspicions(p), 0);
+  makeRoom(p);
   shadeChest(t, p, CLUE_ROW);
-  assert.equal(suspicions(), 1);
+  assert.equal(suspicions(p), 1);
   assert.equal(inventory.getAmount(core.ItemIdentifiers.SCROLL_BOX_EASY_), 2);
   assert.equal(inventory.getAmount(shadeKey()), 0);
+});
+
+test("a shade chest's kept clue is decided as the chest opens, and takes no place under the cap until then", (t) => {
+  const { SCROLL_BOX_EASY_, CLUE_SCROLL_EASY_ } = core.ItemIdentifiers;
+  const refused = (unlocked) => {
+    const p = character(t, unlocked);
+    p.getPacketSender().sendVarbit(10694, 1);
+    p.getInventory().add(new core.Item(shadeKey(), 1), false);
+    packed(p, 0);
+    shadeChest(t, p, CLUE_ROW);
+    makeRoom(p);
+    return p;
+  };
+  const allowed = (p) => {
+    const request = { player: p, tier: "easy", allowed: null };
+    PM.emitCustomEvent("treasure-trails:can-receive", request);
+    return request.allowed;
+  };
+  const coins = (p) => p.getInventory().getAmount(995);
+
+  const filled = refused("quest");
+  filled.getInventory().add(new core.Item(SCROLL_BOX_EASY_, 1), false);
+  assert.equal(allowed(filled), true, "one held and one kept: another can still be received");
+  filled.getInventory().add(new core.Item(SCROLL_BOX_EASY_, 1), false);
+  shadeChest(t, filled);
+  assert.equal(filled.getInventory().getAmount(SCROLL_BOX_EASY_), 2, "the cap was reached in the meantime");
+  assert.ok(coins(filled) > 0);
+  assert.equal(suspicions(filled), 1);
+  assert.equal(filled.getInventory().getAmount(shadeKey()), 0);
+
+  const freed = refused(null);
+  freed.getInventory().add(new core.Item(CLUE_SCROLL_EASY_, 1), false);
+  packed(freed, 0);
+  shadeChest(t, freed);
+  assert.equal(suspicions(freed), 0, "refused at the cap too, without the line");
+  freed.getInventory().deleteNumber(CLUE_SCROLL_EASY_, 1);
+  makeRoom(freed);
+  shadeChest(t, freed);
+  assert.equal(freed.getInventory().getAmount(CLUE_SCROLL_EASY_), 1, "a plain clue while boxes are locked");
+  assert.equal(suspicions(freed), 0);
+
+  const unlocked = refused(null);
+  unlocked.setProfile("league");
+  unlocked.setAttribute("league:type", 4);
+  unlocked.setAttribute("league:relics", { 0: 1 });
+  shadeChest(t, unlocked);
+  assert.equal(unlocked.getInventory().getAmount(SCROLL_BOX_EASY_), 1, "a box once boxes are unlocked");
+});
+
+test("a silver shade chest's kept clue is decided as the chest opens too", (t) => {
+  const { Rewards, Common } = shades();
+  const rows = Rewards.mainRows("bloodred", false, true);
+  const clue = rows.findIndex((row) => row.id === Common.objId("trail_clue_hard_map001"));
+  const weigh = (list) => list.reduce((sum, row) => sum + row.weight, 0);
+  const draws = [0.99, 0.99, (weigh(rows.slice(0, clue)) + 0.5) / weigh(rows)];
+  for (const held of [1, 2]) {
+    const p = character(t, "quest");
+    p.getPacketSender().sendVarbit(10723, 1);
+    p.getInventory().add(new core.Item(shadeKey("silver"), 1), false);
+    packed(p, 0);
+    openShadeChest(t, p, "silver", "bloodred", ...draws);
+    makeRoom(p);
+    p.getInventory().add(new core.Item(HARD_BOX(), held), false);
+    openShadeChest(t, p, "silver", "bloodred");
+    assert.equal(p.getInventory().getAmount(HARD_BOX()), 2, `${held} held`);
+    assert.equal(suspicions(p), held - 1);
+  }
+});
+
+test("two silver shade chests' kept rewards give the first book and the Flamtaer bag once", (t) => {
+  const { Rewards, Common } = shades();
+  const [{ book, scroll }] = Rewards.BOOKS;
+  const p = character(t, null);
+  const inventory = p.getInventory();
+  for (const colour of ["bloodred", "brown"]) inventory.add(new core.Item(shadeKey("silver", colour), 1), false);
+  packed(p, 0);
+  // Past the locks, onto the first book; then the lowest coins and paste, and the bag.
+  for (const colour of ["bloodred", "brown"]) openShadeChest(t, p, "silver", colour, 0.99);
+  makeRoom(p);
+  const amounts = () => [book, scroll, "flamtaer_bag", "swamppaste"].map((name) => inventory.getAmount(Common.objId(name)));
+  openShadeChest(t, p, "silver", "bloodred");
+  assert.deepEqual(amounts(), [1, 0, 1, 0]);
+  const coins = inventory.getAmount(995);
+  openShadeChest(t, p, "silver", "brown");
+  assert.deepEqual(amounts(), [1, 1, 1, 25]);
+  const [lowest] = Common.data.chests.coinRolls.silver;
+  const worth = core.CacheDefinitions.getItem(Common.objId(scroll)).price;
+  assert.equal(inventory.getAmount(995) - coins, Math.max(0, Math.floor((lowest - worth) / 3)), "the coins left over the runescroll's value");
 });
 
 /** Each place where won loot waits, holding `items` for the player. */
@@ -359,7 +463,6 @@ const WAITING = {
   "the Fractured Archive's owed loot": (p, items) => p.setAttribute("tfa:unclaimed-held", items),
   "a harvested drift net": (p, items) => p.setAttribute("hunter.drift-nets",
     { nets: { 1: { count: 1, rewards: items.map((item) => [item.id, item.amount]) } }, stored: 0, until: 0 }),
-  "a shade chest": (p, items) => p.setAttribute("shades-of-mortton:chest-rewards", { bronze_bloodred: { loot: items[0] } }),
 };
 
 for (const [place, hold] of Object.entries(WAITING)) {

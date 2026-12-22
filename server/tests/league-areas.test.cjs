@@ -260,6 +260,19 @@ test("Demonic Pacts completes Thurgo's pie, the rum and the aether runes with th
   assert.ok(require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["5"].some(([, , task]) => task === "use-an-ectophial-to-return-to-port-phasmatys"));
 });
 
+test("Raging Echoes completes Conrad King with Kourend and The Garden of Death with the Desert (Wiki, 10 December 2024)", () => {
+  worldLeague = 5;
+  const old = character("echoestasks", "league", { login: false });
+  old.setAttribute("league:areas", [6, 20]);
+  old.setAttribute("league:area-content", [6, 20]);
+  hooks.onPlayerLogin({ player: old, username: "echoestasks", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
+  assert.deepEqual(done.sort(), ["brutally-murder-conrad-king", "complete-the-garden-of-death"]);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues["5"].tasks.map((task) => task.id);
+  for (const id of done) assert.ok(tasks.includes(id), id);
+});
+
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {
   worldLeague = 5;
   const league = character("echoesquests");

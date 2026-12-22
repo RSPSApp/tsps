@@ -85,6 +85,10 @@ in osrsreboxed-db's `capture-sources.json`.
 - **The container** (t3577): sound 3278, 50 Crafting XP, no animation or message.
 - **Destroy notes** of the crone-made amulet, the blessed axe and the twigs are recorded (t1451, t3184,
   t3443); the other items' are their Wiki pages'.
+- **The scroll** shows the accumulator (10499) at zoom 400, placed at 78,128, whichever device is handed out. On
+  rsprox.com (revision 243, normal worlds) 6a2e12566b9e46298af1fce846130f3c gives the attractor under it (t2449);
+  c8aad1271f484ae8b7d09803c79f8a0d (t7183), bddf481588aa420ea6249abd7f2f843b (t9076) and
+  31a9052e37cf465e86c9ec9226ab5ea1 (t19596) give the accumulator.
 - **Journal.** The capture opened it at stages 10, 100 and 190; those pages are sent as recorded.
 
 ## Public recordings of the chase

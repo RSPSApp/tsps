@@ -39,12 +39,18 @@ function actor(t, who, stage, { items = [], amulet = true, done = REQUIRED, leve
   f.npc = who in SPAWN ? h.spawn(f, SPAWN[who], AT[who]) : null;
   f.sent = [];
   const sender = f.player.getPacketSender();
-  for (const name of ["sendInterfaceDisplayState", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendAreaSound", "sendInterface", "sendClientScript"]) {
+  for (const name of ["sendInterfaceDisplayState", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendAreaSound", "sendInterface", "sendClientScript", "sendInterfacePosition"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.sent.push({ tick: f.tick, name, args }); return original(...args); };
   }
   return f;
 }
+/** The completion scroll's model: [item, zoom] and where it is placed. */
+const SCROLL_MODEL = (153 << 16) | 5;
+const scrollModel = (f) => ({
+  item: f.calls.filter((call) => call.name === "sendItemOnInterfaces" && call.args[0] === SCROLL_MODEL).map((call) => call.args.slice(1)),
+  place: f.sent.filter((call) => call.name === "sendInterfacePosition" && call.args[0] === SCROLL_MODEL).map((call) => call.args.slice(1)),
+});
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 const xp = (f, skill) => f.player.getSkillManager().getExperience(skill);
@@ -876,6 +882,8 @@ test("the pattern, the container (3577) and the reward (3580-3582)", async (t) =
   const scroll = f.calls.filter((call) => call.name === "sendString" && (call.args[1] >> 16) === 153).map((call) => call.args[0]).filter(Boolean);
   assert.deepEqual(scroll.slice(-6), ["1 Quest Point", "2,500 Woodcutting XP", "1,000 Crafting XP", "1,000 Fletching XP", "1,000 Slayer XP", "An Ava's Device"]);
   assert.ok(texts(f).some((text) => /Congratulations, you've completed a quest/.test(text)));
+  // rsprox.com c8aad1271f484ae8b7d09803c79f8a0d, tick 7183.
+  assert.deepEqual(scrollModel(f), { item: [[I.AVAS_ACCUMULATOR, 400]], place: [[78, 128]] });
 });
 
 test("below 50 Ranged the reward is the attractor; missing container parts are named", async (t) => {
@@ -886,6 +894,8 @@ test("below 50 Ranged the reward is the attractor; missing container parts are n
   assert.equal(h.stage(f), 240);
   assert.equal(count(f, I.AVAS_ATTRACTOR), 1);
   assert.equal(count(f, I.AVAS_ACCUMULATOR), 0);
+  // rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 2449: the attractor in the pack, the accumulator on the scroll.
+  assert.deepEqual(scrollModel(f), { item: [[I.AVAS_ACCUMULATOR, 400]], place: [[78, 128]] });
 
   const parts = actor(t, "ava", 220, { items: [I.A_PATTERN, I.POLISHED_BUTTONS] });
   await useItems(parts, I.A_PATTERN, I.POLISHED_BUTTONS);

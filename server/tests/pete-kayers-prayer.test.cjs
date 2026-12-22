@@ -11,6 +11,9 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+const Dragonfire = require("../plugins/combat/DragonfireProtection");
 
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
@@ -225,24 +228,92 @@ test("Start from away from Pete does nothing, even with his menu open", async (t
   assert.equal(inChallenge(f), false);
 });
 
-test("any other way off the arena gives everything back too, and so does the next login", async (t) => {
+test("logging out gives everything back too", async (t) => {
   const f = actor(t);
   f.inv.setItem(0, new core.Item(core.ItemIdentifiers.SHARK, 1));
   const session = await startPrayer(t, f);
   session.area.leave(f.p, true);
-  assert.equal(f.inv.getItems()[0].getId(), core.ItemIdentifiers.SHARK, "logging out");
+  assert.equal(f.inv.getItems()[0].getId(), core.ItemIdentifiers.SHARK);
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], data.exit, "saved beside Pete, not on the copy");
   assert.equal(inChallenge(f), false);
+});
+
+/** What a world that restarts now would read back: the save as its file holds it. */
+function written(p) {
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(p), codec.replacer.bind(codec));
+  return { text, save: codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))) };
+}
+
+/** Loaded with no login event, so nothing of any plugin's runs. */
+function reloaded(t, save) {
+  const g = actor(t);
+  save.applyToPlayer(g.p);
+  return g;
+}
+
+test("a save made in a challenge holds the player's own character, and needs no plugin to be read", async (t) => {
+  const f = actor(t);
+  const { Item, ItemIdentifiers: Ids, Equipment, MagicSpellbook, Skill } = core;
+  const skills = f.p.getSkillManager();
+  const worn = Equipment.WEAPON_SLOT;
+  f.inv.setItem(5, new Item(Ids.SHARK, 1));
+  f.p.getEquipment().setItem(worn, new Item(Ids.ABYSSAL_WHIP, 1, { note: "kept" }));
+  skills.setMaxLevels(Skill.PRAYER, 31, false);
+  skills.setCurrentLevel(Skill.PRAYER, 12, false);
+  f.p.setSpellbook(MagicSpellbook.LUNAR);
+  f.p.setSpecialPercentage(40);
+  f.p.setRunEnergy(33);
+  f.p.setPoisonDamage(6);
+  f.p.setHasVengeance(true);
+  Dragonfire.setDragonfireProtection(f.p, { tier: Dragonfire.DragonfireProtectionTier.ANTIFIRE, seconds: 300, label: "antifire potion" });
+  await startPrayer(t, f);
+  // What the challenge leaves on them instead, none of which may be saved.
+  f.p.setPoisonDamage(3);
+  f.p.setSpellbook(MagicSpellbook.ANCIENT);
+  Dragonfire.setDragonfireProtection(f.p, { tier: Dragonfire.DragonfireProtectionTier.SUPER_ANTIFIRE, seconds: 90, label: "super antifire" });
+  const { text, save } = written(f.p);
+  assert.equal(text.includes("pete-kayer"), false, "nothing in it is this plugin's");
+  assert.equal(inChallenge(f), true, "a save doesn't end the challenge");
+  assert.equal(f.inv.getFreeSlots(), 28);
+
+  const { p, inv } = reloaded(t, save);
+  assert.equal(inv.getItems()[5].getId(), Ids.SHARK, "in its own slot");
+  assert.equal(inv.getFreeSlots(), 27);
+  assert.deepEqual([p.getEquipment().getItems()[worn].getId(), p.getEquipment().getItems()[worn].getMeta()], [Ids.ABYSSAL_WHIP, { note: "kept" }]);
+  assert.deepEqual([p.getSkillManager().getCurrentLevel(Skill.PRAYER), p.getSkillManager().getMaxLevel(Skill.PRAYER)], [12, 31]);
+  assert.equal(p.getSpellbook() === MagicSpellbook.LUNAR, true);
+  assert.deepEqual([p.getSpecialPercentage(), p.getRunEnergy(), p.getPoisonDamage(), p.hasVengeanceReturn()], [40, 33, 6, true]);
+  assert.equal(Dragonfire.getDragonfireProtectionTier(p), Dragonfire.DragonfireProtectionTier.ANTIFIRE);
+  assert.equal(save.attributes[Dragonfire.ATTR_DRAGONFIRE_TIER]?.tier, Dragonfire.DragonfireProtectionTier.ANTIFIRE, "the tier a login rebuilds it from");
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], data.exit);
+});
+
+test("an item that reached the player in the arena is in the save as well, or in the bank when there's no room", async (t) => {
+  const { Item, ItemIdentifiers: Ids } = core;
+  const NOTED_SHARK = core.ItemDefinition.forId(Ids.SHARK).getNoteId();
+  const bankOf = (g) => g.p.getBank(0).getValidItems().map((item) => [item.getId(), item.getAmount()]);
+  const f = actor(t);
+  f.inv.setItem(0, new Item(Ids.COINS, 5));
+  await startPrayer(t, f);
+  f.inv.adds(Ids.COINS, 500);
+  f.inv.adds(NOTED_SHARK, 20);
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  const roomy = reloaded(t, written(f.p).save);
+  assert.deepEqual([roomy.inv.getAmount(Ids.COINS), roomy.inv.getAmount(NOTED_SHARK)], [505, 20]);
+  assert.equal(roomy.inv.getFreeSlots(), 26, "one stack of coins");
+  assert.deepEqual(bankOf(roomy), []);
 
   const g = actor(t);
-  g.inv.setItem(0, new core.Item(core.ItemIdentifiers.SHARK, 1));
+  for (let slot = 0; slot < 28; slot++) g.inv.setItem(slot, new Item(Ids.LOBSTER, 1));
+  g.p.getBank(0).setItem(0, new Item(Ids.SHARK, 7));
   await startPrayer(t, g);
-  const held = g.p.getAttribute("pete-kayer:stash");
-  const back = actor(t);
-  back.p.setAttribute("pete-kayer:stash", JSON.parse(JSON.stringify(held)));
-  Session.login({ player: back.p });
-  assert.equal(back.inv.getItems()[0].getId(), core.ItemIdentifiers.SHARK, "a restart in the middle");
-  assert.equal(Session.stashed(back.p), null);
+  g.inv.adds(Ids.COINS, 500);
+  g.inv.adds(NOTED_SHARK, 20);
+  const full = reloaded(t, written(g.p).save);
+  assert.equal(full.inv.getAmount(Ids.LOBSTER), 28);
+  assert.deepEqual(bankOf(full), [[Ids.SHARK, 27], [Ids.COINS, 500]], "unnoted, on the stack that is there");
+  assert.deepEqual(bankOf(g), [[Ids.SHARK, 7]], "the running world's bank is untouched");
 });
 
 test("the Pete in the arena leads out, and the arena's NPCs go with it", async (t) => {

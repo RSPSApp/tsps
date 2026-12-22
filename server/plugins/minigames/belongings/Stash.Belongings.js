@@ -2,8 +2,10 @@
  * A player's own belongings while a minigame plays with its own (Last Man Standing, Pete Kayer's Challenges):
  * - save: the inventory, the equipment (with each item's meta), the combat skills, the spellbook, special and run
  *   energy and the timers go into one saved attribute, and the inventory and equipment are emptied;
- * - restore: everything is put back as it was.
- * Each minigame has its own attribute, so a save made in the middle of one is given back by that minigame at login.
+ * - restore: everything is put back as it was;
+ * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
+ * Each minigame has its own attribute. One that saves it (Last Man Standing) gives a save made in the middle back at
+ * login; one that writes a snapshot (Pete Kayer) must not, and its saves need no plugin to be read.
  */
 const Dragonfire = require("../../combat/DragonfireProtection");
 const { afflictionOf, restoreAffliction } = require("./Affliction.Belongings");
@@ -11,6 +13,10 @@ const { afflictionOf, restoreAffliction } = require("./Affliction.Belongings");
 const COMBAT_SKILLS = ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC"];
 /** A divine potion's effect (Potions.plugin.js): when it ends it drops the boosted levels back to their maximums. */
 const DIVINE_STATE_ATTRIBUTE = "potions:divine:state";
+const INVENTORY_SIZE = 28;
+const EQUIPMENT_SIZE = 14;
+const MAX_AMOUNT = 2147483647;
+const MAIN_TAB = 0;
 
 /**
  * @param source what holds the plugin api's `core` once the minigame has it
@@ -127,12 +133,86 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     player.getEquipment().resetItems().refreshItems();
   }
 
-  function fill(container, items) {
+  function itemOf(entry) {
     const { Item } = source.core;
-    items.forEach((entry, slot) => {
-      container.setItem(slot, entry ? new Item(entry[0], entry[1], entry[2] ? { ...entry[2] } : null) : new Item(-1, 0));
-    });
+    return entry ? new Item(entry[0], entry[1], entry[2] ? { ...entry[2] } : null) : new Item(-1, 0);
+  }
+
+  function fill(container, items) {
+    items.forEach((entry, slot) => container.setItem(slot, itemOf(entry)));
     container.refreshItems();
+  }
+
+  /** Adds to a stack of the same item in `items`; false when there is none, or no room on it. */
+  function stackOnto(items, item) {
+    const meta = JSON.stringify(item.getMeta() ?? null);
+    const held = items.find((entry) => entry.getId() === item.getId() && JSON.stringify(entry.getMeta() ?? null) === meta);
+    if (!held || held.getAmount() + item.getAmount() > MAX_AMOUNT) return false;
+    held.setAmount(held.getAmount() + item.getAmount());
+    return true;
+  }
+
+  /** Into the save's inventory, or its bank once that is full: a save has no ground to drop anything on. */
+  function pack(save, item) {
+    const inventory = save.getInventory();
+    if (item.getDefinition().isStackable() && stackOnto(inventory, item)) return;
+    const free = inventory.findIndex((entry) => entry.getId() <= 0);
+    if (free >= 0) {
+      inventory[free] = item.clone();
+      return;
+    }
+    const banked = new source.core.Item(item.getDefinition().unNote(), item.getAmount(), item.getMeta());
+    const tab = save.getBanks().get(MAIN_TAB) ?? [];
+    if (!stackOnto(tab, banked)) tab.push(banked);
+    save.getBanks().set(MAIN_TAB, tab);
+  }
+
+  /**
+   * Writes the player's own character into a save made while it is held, standing at `exit` ([x, y]), as the PvP Arena
+   * does (duelarena/Stash.DuelArena.js), with what the game leaves them besides (`gained`). The live player is untouched.
+   */
+  function snapshot(player, save, { exit, gained = [] }) {
+    const stash = stashed(player);
+    if (!stash) return;
+    const { Skill, MagicSpellbook, Location } = source.core;
+    const items = (entries, size) => Array.from({ length: size }, (_, slot) => itemOf(entries[slot]));
+    save.setInventory(items(stash.inventory, INVENTORY_SIZE));
+    save.setEquipment(items(stash.equipment, EQUIPMENT_SIZE));
+    const skills = save.getSkills();
+    COMBAT_SKILLS.forEach((name, index) => {
+      const [level, max, experience] = stash.skills[index] ?? [];
+      if (max == null) return;
+      const at = Skill[name].getIndex();
+      skills.level[at] = level;
+      skills.maxLevel[at] = max;
+      skills.experience[at] = experience;
+    });
+    save.setSpellBook(MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL);
+    save.setSpecPercentage(stash.special ?? 100);
+    save.setRunEnergy(stash.run ?? 100);
+    snapshotEffects(save, stash);
+    save.setPosition(new Location(exit[0], exit[1], 0));
+    gained.forEach((item) => pack(save, item));
+  }
+
+  /** The player's own timers and effects, not the game's. A save never carries a Tele Block (PlayerSave). */
+  function snapshotEffects(save, { timers, effects }) {
+    save.setHasVengeance(effects?.vengeance === true);
+    save.setLastVengeanceTimer(timers?.vengeance ?? 0);
+    save.fireImmunityTimer = timers?.fire ?? 0;
+    save.poisonClock = timers?.poison ?? undefined;
+    // Without a held clock the legacy immunity seconds would rebuild the game's anti-venom on load.
+    save.setPoisonImmunityTimer(0);
+    const affliction = effects?.affliction;
+    save.setPoisonDamage(affliction?.poison ?? 0);
+    save.setVenomed(affliction?.venomed === true);
+    save.lastVenomDamage = affliction?.venomed ? affliction.lastVenom : undefined;
+    const own = timers?.dragonfire;
+    save.attributes = {
+      ...(save.attributes ?? {}),
+      [Dragonfire.ATTR_DRAGONFIRE_STATE]: own ? { tier: own.tier, label: own.label, endsAt: Date.now() + own.seconds * 1000, warned: false } : null,
+      [Dragonfire.ATTR_DRAGONFIRE_TIER]: own ? { tier: own.tier, label: own.label } : null,
+    };
   }
 
   /** Everything back as it was before the game; nothing to do when nothing is held. */
@@ -168,7 +248,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     return true;
   }
 
-  return { save, restore, stashed, clear };
+  return { save, restore, stashed, clear, snapshot };
 }
 
 module.exports = { createStash, COMBAT_SKILLS };

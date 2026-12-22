@@ -1,7 +1,7 @@
 /**
  * One player in one challenge: a private copy of the arena, their own things held (belongings/Stash.Belongings) and
- * the challenge's stats in their place, and all of it undone however they leave - Quick-exit, a teleport, logging out,
- * or a restart in the middle, which their next login gives back.
+ * the challenge's stats in their place, and all of it undone however they leave - Quick-exit, a teleport or logging out.
+ * A save made in the middle (a timed one, a restart, a crash) holds their own character, beside Pete.
  * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
  */
 const Common = require("./Common.PeteKayer");
@@ -213,18 +213,15 @@ function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
 
-/** A save made mid-challenge (a restart) gives the things back; combat/PvpTutorial.plugin.js clears the varp at login. */
-function login({ player }) {
-  if (!stash.stashed(player)) return;
-  stash.restore(player);
-  player.moveTo(exitTile());
+/** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
+function snapshot({ player, save }) {
+  if (sessionOf(player)) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player) });
 }
 
 function attachSession(api) {
-  api.persistAttribute(STASH_KEY, null);
-  api.onPlayerLogin(login);
+  api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, sessionOf, stashed: stash.stashed, login };
+module.exports = { attachSession, besidePete, start, end, spawn, sessionOf, stashed: stash.stashed };

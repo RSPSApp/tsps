@@ -48,7 +48,8 @@ function character(t, charms = [], profile = "deadman") {
 const LMS = "Last Man Standing is not available on this world.";
 const MINIGAME = "This minigame is unavailable on this world.";
 const PORTAL = "This portal is unavailable on this world.";
-const ALL = [LMS, MINIGAME, PORTAL, "That isn't available on this world."];
+const PETE_KAYER = "You can only talk to Pete Kayer on a non-Deadman world.";
+const ALL = [LMS, MINIGAME, PORTAL, PETE_KAYER, "That isn't available on this world."];
 /** Whether the dialogue chain `node` holds the text somewhere in its fields. */
 function holds(node, text, seen = new Set()) {
   if (typeof node === "string") return node === text;
@@ -90,7 +91,7 @@ test("the closed minigames' entrances refuse a Deadman character with the record
     const r = click(p, e);
     assert.deepEqual([r.handled, r.sent], [true, [line]], JSON.stringify(e));
   }
-  for (const [name, line] of [["Dominic Onion", MINIGAME], ["Lisa", LMS], ["Pete Kayer", MINIGAME], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME], ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME]]) {
+  for (const [name, line] of [["Dominic Onion", MINIGAME], ["Lisa", LMS], ["Pete Kayer", PETE_KAYER], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME], ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME]]) {
     const r = talk(p, name);
     assert.deepEqual([r.handled, r.sent], [true, [line]], name);
   }

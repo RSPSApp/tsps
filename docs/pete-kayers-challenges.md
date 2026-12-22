@@ -5,8 +5,9 @@ The safe, solo PvP tutorial in the Ferox Enclave
 the session every challenge runs in, Prayer Protection, and the rewards. The other five basic challenges
 and the two fights are not, so nothing in the game completes the final challenge or hands out vouchers yet.
 
-No public rsprox recording has any of this, so the behaviour is the Wiki's and the cache's (revision
-243), and the lines marked "ours" are placeholders for a recording's.
+Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
+the reviewer of #9101; they are not on rsprox.net). None shows his menu or a challenge, so that behaviour is the
+Wiki's and the cache's (revision 243), and the lines marked "ours" are placeholders for a recording's.
 
 ## The menu
 
@@ -25,10 +26,15 @@ challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp
 prayer levels and shows the scoreboard (972) from it.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
-copy, logging out, and the next login after a restart. Teleports are refused, as in Last Man Standing. An item
-that reaches the player in the arena, such as one from the Grand Exchange's collection box, leaves with them.
+copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
+arena, such as one from the Grand Exchange's collection box, leaves with them.
 
-Deadman worlds refuse Pete (Wiki: "The challenges are not accessible on Deadman Mode worlds").
+A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
+the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
+bank when the inventory has no room.
+
+Deadman worlds refuse Pete (Wiki: "The challenges are not accessible on Deadman Mode worlds") with his own
+message box. What he says before it is not in yet.
 
 ## Prayer Protection
 
@@ -73,7 +79,8 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Pete's Talk-to, Information and Reclaim-items: his lines are not written down in anything we can read yet.
+- Pete's Talk-to, Information and Reclaim-items. The Wiki has his lines (Transcript:Pete Kayer); they come in a
+  later change.
 - Freeze, special attack, gear switch, combo eating, vengeance, both fights, and the load-out menu (971).
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.

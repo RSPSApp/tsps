@@ -208,17 +208,23 @@ class GuardiansRoom extends Raid.Room {
     this.stomp(npc, player);
   }
 
-  /** Wiki: only pickaxes, scaled by Mining and the pickaxe; nothing once crumbled. */
-  modifyHit(npc, hit) {
-    if (!this.guardians.includes(npc)) return;
+  /** Wiki: only pickaxes hurt them, so a burn doesn't either. */
+  immune(npc, hit) {
+    if (!this.guardians.includes(npc)) return false;
     const attacker = hit.getAttacker?.();
-    const factor = attacker?.isPlayer?.() && !npc.__coxCrumbled ? pickaxeFactor(attacker.getAsPlayer()) : 0;
-    // A pickaxe's scaling is already on the rolled hitsplats (Room.resistance); no pickaxe, nothing.
-    if (factor > 0 && hit.rolledResistance) return;
+    return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer()) === 0;
+  }
+
+  /** What lands once it has crumbled does nothing: its remains are kept at 1 hitpoint. */
+  modifyHit(npc, hit) {
+    if (!this.guardians.includes(npc) || (!npc.__coxCrumbled && hit.rolledResistance)) return;
+    const factor = npc.__coxCrumbled ? 0 : this.resistance(npc, hit);
+    if (factor === 1) return;
     for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
     hit.updateTotalDamage();
   }
 
+  /** A pickaxe's scaling (Wiki: by Mining and the pickaxe), on the rolled hitsplats (Room.resistance). */
   resistance(npc, hit) {
     const attacker = hit.getAttacker?.();
     if (!this.guardians.includes(npc) || npc.__coxCrumbled || !attacker?.isPlayer?.()) return 1;
@@ -311,9 +317,27 @@ function guardianCombat(api) {
   };
 }
 
+/** "magic:thrall-attack": no thrall hurts a Guardian (its Wiki infobox: immunethrall = Yes). */
+function thrallAttack(event) {
+  const room = event.target?.__coxRoom;
+  if (room instanceof GuardiansRoom && room.guardians.includes(event.target)) event.cancelled = true;
+}
+
+/**
+ * "combat-special:missed-drain": the dragon warhammer still lowers a Guardian's Defence with the hit its immunity
+ * makes a 0 (Wiki, Guardian, from Mod Ash: it "applies before the attack's damage roll is reduced to zero").
+ */
+function missedDrain(event) {
+  const room = event.hit.getTarget().__coxRoom;
+  if (event.specialId !== "dragon_warhammer" || !(room instanceof GuardiansRoom) || !room.guardians.includes(event.hit.getTarget())) return;
+  if (event.hit.isAccurate() && event.hit.getBlockedDamage() > 0) event.fraction = event.drain;
+}
+
 module.exports = function registerCoxGuardians(api) {
   Shared.bind(api);
+  api.onCustomEvent("combat-special:missed-drain", missedDrain);
+  api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.registerNpcCombatMethodProvider(NPC.GUARDIANS, guardianCombat(api));
 };
 
-Object.assign(module.exports, { GuardiansRoom, guardianHitpoints, pickaxeFactor, maxHitOf });
+Object.assign(module.exports, { GuardiansRoom, guardianHitpoints, pickaxeFactor, maxHitOf, missedDrain });

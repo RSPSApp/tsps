@@ -213,7 +213,8 @@ death animation 10260:
 - 12204's `deathTicks` is hand-set to 6. The captured 5 (`npc-captured-death-ticks.json`) is the tick the player changes
   realm and loses sight of her, not her removal.
 - After the quest's kill the private cathedral ends a tick after the count while the player stays standing there. What
-  they own on its floor now stays, with its owner and its remaining time, instead of being removed with the instance.
+  they own in her arena now stays, with its owner and its remaining time, instead of being removed with the instance.
+  The instance's copies of the quest's keys and schematics, all outside the arena, still go with it.
 - Not changed: live lays the loot up to 3 tiles from her south-west tile, in a direction that varies between kills
   (3281 2761 at +1,+3; 3851 at +3,+1; 4563 at -1,+3). Ours lies on her south-west tile. The rule is not known.
 

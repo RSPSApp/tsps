@@ -16,7 +16,7 @@
  * A logout mid-scene ends it: the player is put back on the scene's exit tile and the quest
  * keeps whichever stage the scene had reached (its `action`s are the checkpoints).
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, standsIn } = require("../QuestScenes");
 const SCENES = require("./data/scenes.json").scenes;
 
 module.exports = function createValeTotemsScenes(api) {
@@ -168,6 +168,7 @@ module.exports = function createValeTotemsScenes(api) {
     const { player } = scene;
     for (const key of [...scene.actors.keys()]) removeActor(scene, key);
     const area = scene.area;
+    const inside = !area || standsIn(area, player);
     scene.area = null;
     if (area) {
       scene.leaving = true;
@@ -176,7 +177,8 @@ module.exports = function createValeTotemsScenes(api) {
       scene.leaving = false;
     }
     const exitTile = scene.exitTile ?? scene.definition.segments.flat().find((event) => event.exit)?.exit;
-    if (exitTile && (area || logout)) {
+    // A death's respawn has already put them somewhere else, which stays.
+    if (exitTile && inside && (area || logout)) {
       const at = new Location(exitTile.player[0], exitTile.player[1], 0);
       if (logout) player.setLocation?.(at);
       else player.moveTo(at);

@@ -8,7 +8,7 @@ const { markInUse } = require("./SavesInUse");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
 const { PlayerPersistence } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerPersistence");
-const { MAIN_PROFILE, profileStorageKey } = PlayerPersistence;
+const { MAIN_PROFILE, profileStorageKey, SaveLinks } = PlayerPersistence;
 const { PlayerSave } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -110,6 +110,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
     /** The newest state of a character whose write the disk failed: file -> { sequence, serialized, username }. Loads read it; a shutdown writes it again. */
     this.unstored = new Map();
     this.failedWrites = new Map();
+    this.links = new SaveLinks();
     this.pendingWriteChain = Promise.resolve();
     this.nextWriteSequence = 0;
     for (const prayer of PrayerData.values()) {
@@ -131,19 +132,34 @@ class JsonPlayerPersistence extends PlayerPersistence {
   /**
    * Every save is made and checked before any is written, so a refused one leaves all of them as they were. The
    * files are still written one after another: a crash or a disk error in between can leave only the first.
+   * Players linked with them (SaveLinks) are written first; one of those whose save is refused is left out.
    */
   saveTogether(players, reason = "save") {
-    const saves = players
-      .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
-      .map((player) => {
-        try {
-          return { player, serialized: this.serialize(PlayerSave.fromPlayer(player), player.getUsername()) };
-        } catch (error) {
-          this.noteRefused(player, error);
-          throw error;
-        }
-      });
-    for (const { player, serialized } of saves) {
+    this.saveJoinedFirst(players);
+    const asked = this.savable(players, reason);
+    if (asked.length === 0) return;
+    const make = (player) => ({ player, serialized: this.serialize(PlayerSave.fromPlayer(player), player.getUsername()) });
+    const saves = asked.map((player) => {
+      try {
+        return make(player);
+      } catch (error) {
+        this.noteRefused(player, error);
+        this.links.drop(player);
+        throw error;
+      }
+    });
+    const linked = this.linkedWith(asked).filter((player) => !player.hasLeftWorld?.());
+    const along = linked.flatMap((player) => {
+      try {
+        return [make(player)];
+      } catch (error) {
+        this.noteRefused(player, error);
+        console.error(`[persistence] Could not save ${player.getUsername()}, linked with a player being saved`, error);
+        return [];
+      }
+    });
+    for (const state of this.saveSent([...asked, ...linked]).values()) state.player = null;
+    for (const { player, serialized } of [...along, ...saves]) {
       const username = player.getUsername();
       this.enqueueSerializedWrite(this.resolveFilePath(username, player.getProfile?.() ?? MAIN_PROFILE), serialized, username);
     }

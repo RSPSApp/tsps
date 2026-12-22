@@ -150,7 +150,10 @@ test("an awakened kill leaves its loot in the cathedral too", async (t) => {
 test("Desert Treasure II's kill counts in the Shadow Realm, with its loot already in the cathedral (rsprox 1703, 16251-16252)", async (t) => {
   const v = await fight(t, {
     quests: { all: "complete", "Desert Treasure II - The Fallen Empire": CHAPTERS_STAGE },
-    prepare: ({ player }) => player.setAttribute("desert-treasure-ii:lassar", { entered: true, cathedralEntered: true, sanity: 100 }),
+    prepare: ({ player, tick }) => {
+      player.setAttribute("desert-treasure-ii:lassar", { entered: true, cathedralEntered: true, sanity: 100 });
+      tick(); // in the city before the fight, where the quest lays its finds
+    },
   });
   begin(v);
   assert.equal(v.session.quest, true, "the quest's fight");
@@ -165,6 +168,12 @@ test("Desert Treasure II's kill counts in the Shadow Realm, with its loot alread
   const remains = v.player.getAttribute("desert-treasure-ii:lassar").remains;
   assert.deepEqual(remains, [died[0] + site.realmOffset, died[1]], "the entrails lie on her tile in the cathedral, moved once");
   assert.deepEqual(tile(piles[0].getPosition()).slice(0, 2), remains);
+  // The quest lays its own keys and schematics in the city and again in the fight's instance: only the first ones are left.
+  v.until(() => v.player.getPrivateArea() === null, 5, "the instance ends");
+  const finds = [...v.core.World.getItems()].filter((item) => item?.getOwner() === v.player.getUsername() && !item.isPendingRemoval())
+    .map((item) => [item.getItem().getId(), ...tile(item.getPosition())].join());
+  assert.ok(finds.length > 0, "the quest's finds lie in the city");
+  assert.deepEqual(finds.filter((find, i) => finds.indexOf(find) !== i), [], "none lies there twice");
 });
 
 test("a kill made before she pulls the player in drops its loot where she fell, with no fade", async (t) => {

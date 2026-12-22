@@ -43,6 +43,7 @@ const pvpFighter = {
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
     briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
     retreatChance: { type: "number", label: "Chance (percent) it teleports away when it retreats; empty for the default", min: 0, max: 100 },
+    smarterPrayer: { type: "choice", label: "Smarter prayer (protects only against a player who protects, else Smite)", choices: ["default", "on", "off"], default: "default" },
     fightsPerHour: { type: "number", label: "Fights it starts per hour with the plan's bots; empty for its hotspot's", min: 0, max: 3600, integer: false },
   },
   onStart(ctx) {
@@ -64,6 +65,7 @@ const pvpFighter = {
       roster: params.briefing?.bots ?? [],
       fightsPerHour: Number.isFinite(params.fightsPerHour) ? params.fightsPerHour : settings.fightsPerHour ?? null,
       retreatChance: params.retreatChance,
+      smarterPrayer: params.smarterPrayer === "on",
       smiteOnly: settings.smite === true,
       bounds: boundsFor(sdk, params.hotspot, state.home),
       nowMs: nowMs ?? Date.now(),

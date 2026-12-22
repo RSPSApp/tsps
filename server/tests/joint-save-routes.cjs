@@ -21,6 +21,8 @@ h.setup = async () => {
   I = h.core.ItemIdentifiers;
   h.core.ObjectDefinition.init();
   h.core.RegionManager.init();
+  new (require("../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load();
+  require("../dist/game/model/container/shop/ShopManager").ShopManager.initialize();
   PM.emitServerStartup({});
   h.persistence = h.core.GameConstants.PLAYER_PERSISTENCE;
 };
@@ -45,6 +47,28 @@ h.useOn = (player, target, itemId) => {
   PM.emitItemOnPlayer({
     player, target, targetIndex: target.getIndex(), itemId, slot, item: player.getInventory().getItems()[slot], interfaceId: 149, handled: false,
   });
+};
+
+/** Drops the stack, seen by everyone at once (the players stand in the Wilderness), and returns what now lies there. */
+h.drop = (player, itemId) => {
+  const { DropItemPacketListener } = require("../dist/net/packet/impl/DropItemPacketListener");
+  const before = h.floor(itemId).reduce((sum, stack) => sum + stack.getItem().getAmount(), 0);
+  DropItemPacketListener.drop(player, itemId, h.core.Inventory.INTERFACE_ID, player.getInventory().getSlotForItemId(itemId), true);
+  const stack = h.floor(itemId).at(-1);
+  if (!(h.floor(itemId).reduce((sum, each) => sum + each.getItem().getAmount(), 0) > before)) throw new Error("not dropped");
+  return stack;
+};
+h.floor = (itemId) => h.core.World.getItems().filter((stack) => stack.getItem().getId() === itemId && !stack.isPendingRemoval());
+h.take = (player, stack) => h.core.ItemOnGroundManager.transferToInventory(player, stack);
+h.shop = () => {
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopIdentifiers } = require("../dist/util/ShopIdentifiers");
+  const shop = ShopManager.shopsById.get(ShopIdentifiers.GENERAL_STORE);
+  return {
+    shop,
+    sell: (player, itemId, amount = 1) => ShopManager.sellItem(player, shop, player.getInventory().getItems().find((item) => item.getId() === itemId), amount),
+    buy: (player, itemId, amount = 1) => ShopManager.buyItem(player, shop, itemId, amount),
+  };
 };
 
 const carried = (save, ...ids) => save.inventory.reduce((sum, item) => sum + (item && ids.includes(item.id) ? item.amount : 0), 0);
@@ -73,6 +97,31 @@ const kill = ([victim, killer]) => {
   victim.__recentDeathFight = null;
   Object.assign(death, { killer, ticks: 0 });
   death.execute();
+};
+
+/** Exchanges that go through the floor or a shop: stored with the next save of either, here a logout of the last. */
+h.throughFloor = {
+  "drop and pick up": {
+    make: () => [h.player("dropper", [[I.DRAGON_BONES, 1]]), h.player("picker")],
+    run: ([giver, taker]) => h.take(taker, h.drop(giver, I.DRAGON_BONES)),
+    worth: (save) => carried(save, I.DRAGON_BONES),
+  },
+  "sell and buy": {
+    make: () => [h.player("seller", [[I.RUNE_PLATEBODY, 1]]), h.player("buyer", [[I.COINS, 1_000_000]])],
+    run: ([giver, taker]) => {
+      h.shop().sell(giver, I.RUNE_PLATEBODY);
+      h.shop().buy(taker, I.RUNE_PLATEBODY);
+    },
+    worth: (save) => carried(save, I.RUNE_PLATEBODY),
+  },
+  "chain of three": {
+    make: () => [h.player("first", [[I.DRAGON_BONES, 1]]), h.player("second"), h.player("third")],
+    run: ([first, second, third]) => {
+      h.take(second, h.drop(first, I.DRAGON_BONES));
+      h.take(third, h.drop(second, I.DRAGON_BONES));
+    },
+    worth: (save) => carried(save, I.DRAGON_BONES),
+  },
 };
 
 /**

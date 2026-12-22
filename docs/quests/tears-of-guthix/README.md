@@ -26,8 +26,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
   timed mining, the chisel animation and sound, the rock climbs and the scroll's bowl. See below.
 - **fixed** Juna wakes and sleeps, from the rsprox.com recordings below.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
-  attracting a creature that is already carrying someone, and Attract after the quest. Ours for
-  each is in `TearsOfGuthix.Quest.js`.
+  attracting a creature that is already carrying someone, and Attract after this quest but before
+  While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
 
 ## Live captures
 
@@ -87,6 +87,9 @@ the other five send none, so ours stays without it.
   creature shrinks (`light_creature_shrink`, synth 1792) two ticks after the last step, 28 ticks
   after the float-up (30 from 3231,9529 in 1002071). The tick after, the player can move again
   and the creature is the plain creature, two tiles north-east, drifting north.
+- Later, While Guthix Sleeps answers `tears-of-guthix:journey` and the creatures also carry the
+  player down into the chasm: the menu, the way over the drop and the fall are in
+  [its notes](../while-guthix-sleeps/README.md#into-the-chasm).
 
 ### The shelf and the rocks
 

@@ -1,4 +1,5 @@
 import { GameConstants } from "../../GameConstants";
+import { World } from "../../World";
 import { MORTAL_DEVELOPER_ATTRIBUTE } from "../../entity/impl/Mobile";
 import { CombatFactory } from "../../content/combat/CombatFactory";
 import { ItemOnGroundManager } from "../../entity/impl/grounditem/ItemOnGroundManager";
@@ -36,6 +37,7 @@ export class PlayerDeathTask extends Task {
     /** The death hooks (`onPlayerDeath`) have run, and the respawn they or the default made is done. */
     private hooksRan = false;
     private respawnDone = false;
+    private respawnCycle = -1;
     /** False when a plugin says the death line itself (onPlayerBeforeDeath's announce). */
     private announce: boolean;
     /** The respawn tick's line: a plugin's own (onPlayerBeforeDeath's message), or the usual one. */
@@ -92,6 +94,11 @@ export class PlayerDeathTask extends Task {
     }
 
     private static readonly besideItems = new WeakMap<object, Item>();
+
+    /** Whether the player came back from this death on this tick. */
+    public respawnedNow(): boolean {
+        return this.respawnCycle === World.getProcessCycle();
+    }
 
     /** The killer and everyone else who fought them: loot, kill rewards and counts come as the death ends. */
     public owes(player: Player): boolean {
@@ -195,6 +202,7 @@ export class PlayerDeathTask extends Task {
                         }
                     }
                     this.respawnDone = true;
+                    this.respawnCycle = World.getProcessCycle();
                     // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
                     PluginManager.emitCustomEvent("window-items:return", { player: this.player });
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
@@ -375,6 +383,7 @@ export class PlayerDeathTask extends Task {
                 despawnDelay: options.despawnDelay,
                 ...(botsOnly ? { goesGlobal: false } : {}),
             });
+            ItemOnGroundManager.cameFrom(player, groundItem);
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
             dropped = true;
         }
@@ -460,8 +469,8 @@ export class PlayerDeathTask extends Task {
         const at = death.location ?? death.player.getLocation();
         // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller says otherwise.
         const settled = options.goesGlobal === undefined && PlayerDeathTask.botKillsBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
-        ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at,
-            PlayerDeathTask.dropArea(death), settled);
+        ItemOnGroundManager.cameFrom(death.player, ItemOnGroundManager.registerLocation(
+            PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at, PlayerDeathTask.dropArea(death), settled));
     }
 
     /**

@@ -20,6 +20,9 @@
  * - The swamp paste goes on "You give Holgart the swamp paste." (1 -> 3), then the boat
  *   repair cutscene plays (seaslug/Scenes.SeaSlug.js), as do Kent's grab, the panel kick and
  *   the crane.
+ * - The quest starts, and Kennith's talks move it (3 -> 4, 7 -> 8, 9 -> 10), when the line in
+ *   STAGE_AFTER_LINE is continued, not when the talk opens: a talk left early changes nothing. The start
+ *   brings "You've started a new quest".
  * - The platform's and cabin's doors are ordinary doors (Doors.plugin.js): live opens them
  *   in place (18168 -> 11617) and walks the player through.
  * - The platform Holgart is the world's 6241, which shows 5070 while slug2_npc_track1 is 0.
@@ -28,7 +31,7 @@
  */
 module.exports = function registerSeaSlugQuest(api) {
   const { Animation, Graphic, HitDamage, HitMask, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const createSeaSlugScenes = require("../seaslug/Scenes.SeaSlug");
 
   const CAROLINE_NPC_ID = NpcIdentifiers.CAROLINE; // 5067
@@ -113,7 +116,13 @@ module.exports = function registerSeaSlugQuest(api) {
   const TORCH_BOX_STEP_IDS = new Set(["05RBJj", "wKrin9"]);
   const CRANE_FAR_VARIANT = "freeing-kennith-using-the-crane";
 
-  const START_HOOK = "quest:sea-slug:start";
+  // A line's text -> the stage before it and the one its Continue brings.
+  const STAGE_AFTER_LINE = new Map([
+    ["Ok, I'll go and see if they're ok.", [0, STAGE_STARTED]],
+    ["That's good advice, you stay here and I'll go try and find your father.", [STAGE_BOAT_REPAIRED, STAGE_SPOKEN_TO_KENNITH]],
+    ["Okay, you wait here and I'll go figure another way to get you out.", [STAGE_LIT_TORCH, STAGE_KENNITH_NEEDS_ESCAPE]],
+    ["Ok, when you have I'll come out.", [STAGE_PANEL_OPENED, STAGE_NEEDS_CRANE]],
+  ]);
   const COMPLETE_ACTION_ID = "U0muMo";
   const KENT_ACTION_ID = "EkOxin";
   const KENT_FIRST_VARIANT = "at-the-shipwreck-island-talking-to-kent";
@@ -291,12 +300,7 @@ module.exports = function registerSeaSlugQuest(api) {
     }
     if (npcId === CAROLINE_NPC_ID) return carolineVariant(stage);
     if (HOLGART_NPC_IDS.has(npcId)) return holgartVariant(stage, player);
-    if (KENNITH_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_BOAT_REPAIRED) quest.setStage(player, STAGE_SPOKEN_TO_KENNITH);
-      if (stage === STAGE_LIT_TORCH) quest.setStage(player, STAGE_KENNITH_NEEDS_ESCAPE);
-      if (stage === STAGE_PANEL_OPENED) quest.setStage(player, STAGE_NEEDS_CRANE);
-      return kennithVariant(stage);
-    }
+    if (KENNITH_NPC_IDS.has(npcId)) return kennithVariant(stage);
     if (npcId === BAILEY_NPC_ID) return baileyVariant(stage, player);
     if (npcId === KENT_NPC_ID) return kentVariant(stage);
     return null;
@@ -335,9 +339,19 @@ module.exports = function registerSeaSlugQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== CAROLINE_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** Continuing one of STAGE_AFTER_LINE's lines moves the quest on. */
+  function moveOnAfterLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { player, step } = request;
+    const stages = STAGE_AFTER_LINE.get(step.player ?? step.npc ?? step.text);
+    if (!stages) return;
+    const { after } = request;
+    request.after = () => {
+      after?.();
+      const starting = quest.getStage(player) === 0;
+      advance(player, ...stages);
+      if (starting && quest.isStarted(player)) player.sendMessage(questStartMessage(player, "Sea Slug"));
+    };
   }
 
   /** Register a player-owned quest item when a dialogue handout cannot fit. */
@@ -636,7 +650,7 @@ module.exports = function registerSeaSlugQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", moveOnAfterLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("ladders:climb", climbPlatformLadder);
   api.onObjectInteraction(handleObjectInteraction);

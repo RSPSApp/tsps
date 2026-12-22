@@ -316,7 +316,7 @@ class Fight {
     // Counted by event, not by the NPC's death: an awakened kill is not one of these.
     const own = Math.max(this.baselineKills, Common.kills(this.player)) + 1;
     let announced = false;
-    const announce = kills => { announced = true; sendBossKillCount(this.player, `Your Duke Sucellus kill count is: ${kills}.`); };
+    const announce = kills => { announced = true; sendBossKillCount(this.player, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`); };
     const request = { player: this.player, monster: "Duke Sucellus", count: own, announce };
     Common.api.emitCustomEvent('combat-achievements:kill', request);
     const count = Number.isInteger(request.total) ? request.total : own;

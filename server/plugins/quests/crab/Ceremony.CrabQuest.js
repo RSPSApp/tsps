@@ -13,7 +13,7 @@
  *   A segment's `pause` and `resume` stop and restart the loops of the dancers the player steps on.
  */
 const TIMELINE = require("./data/ceremony-timeline.json");
-const { cinematicState, hideSideTabs, restoreSideTabs } = require("../QuestScenes");
+const { cinematicState, hideSideTabs, restoreSideTabs, standsIn } = require("../QuestScenes");
 /** Live rebuilds the real beach two ticks after the last Continue. */
 const EXIT_TICKS = 2;
 /** The player's captured chathead animation on both of their lines (ticks 4651, 4657). */
@@ -346,12 +346,14 @@ module.exports = function createCrabCeremony(api) {
     const played = ceremony.starts.length > LAST_SEGMENT;
     for (const key of [...ceremony.actors.keys()]) removeActor(ceremony, key);
     const area = ceremony.area;
+    const inside = !area || standsIn(area, player);
     ceremony.area = null;
     if (area && player.getPrivateArea?.() === area) area.leave(player, logout);
     area?.destroy();
     const exit = new Location(ceremony.exitTile.x, ceremony.exitTile.y, 0);
-    if (logout) player.setLocation?.(exit);
-    else player.moveTo(exit);
+    // A death's respawn has already put them somewhere else, which stays.
+    if (inside && logout) player.setLocation?.(exit);
+    else if (inside) player.moveTo(exit);
     player.setUntargetable(false);
     if (logout || !played) {
       const sender = player.getPacketSender();

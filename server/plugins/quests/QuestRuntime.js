@@ -521,6 +521,8 @@ const completionScrolls = new WeakMap();
 const pendingCompletedScrolls = new WeakMap();
 /** Players whose completion rewards are being applied just before their completion scroll opens. */
 const preparingCompletionScrolls = new WeakSet();
+/** The cycle a player closed their completion scroll by its button, until its IF_CLOSE is in. */
+const scrollButtonCloses = new WeakMap();
 
 /**
  * Which quest's completion scroll the player has (or last had) open: a quest that acts once its
@@ -655,6 +657,20 @@ function holdLevelUpForCompletionScroll(request) {
 }
 
 /**
+ * The scroll's button also sends IF_CLOSE. Live's client sends that first (rsprox 243/1003231 t1309); the web client
+ * defers if_close to the end of the script, so it comes after the button, when the conversation the scroll held back may
+ * already be up. That close was the scroll's, not the conversation's.
+ */
+function keepTalkAfterScroll(event) {
+  const { player } = event;
+  const cycle = scrollButtonCloses.get(player);
+  if (cycle === undefined) return;
+  scrollButtonCloses.delete(player);
+  if (coreApi.World.getProcessCycle() - cycle <= 1 && player.getInterfaceId?.() !== COMPLETED_GROUP
+    && player.getDialogueManager?.()?.isActive?.()) event.handled = true;
+}
+
+/**
  * quest:is-complete / quest:is-started { player, key | name, complete | started }: answered for
  * quests registered here, by each quest's own stage values, looked up by key or (as the cache's
  * music unlock hints name them) by name. An unknown quest is left unanswered (null).
@@ -766,6 +782,7 @@ function registerQuestWidgets(api) {
     // IF_CLOSE can arrive a turn before the scroll's own button. A resumed
     // conversation now owns the chatbox and must not be closed by that late button.
     if (event.player.getInterfaceId?.() !== COMPLETED_GROUP && event.player.getDialogueManager?.()?.isActive?.()) return;
+    if (event.player.getInterfaceId?.() === COMPLETED_GROUP) scrollButtonCloses.set(event.player, coreApi.World.getProcessCycle());
     event.player.getPacketSender().sendInterfaceRemoval();
     api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
   });
@@ -773,6 +790,7 @@ function registerQuestWidgets(api) {
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);
   api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
+  api.onCustomEvent("interface:close", keepTalkAfterScroll);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);

@@ -11,6 +11,7 @@ import { ItemIdentifiers } from "../../../../util/ItemIdentifiers";
 import { Misc } from "../../../../util/Misc";
 import { ShopIdentifiers } from "../../../../util/ShopIdentifiers";
 import { encodeShopClose, encodeShopOpen } from "../../../../net/protocol/ClientProtocol";
+import type { UnsavedState } from "../../../entity/impl/player/persistence/SaveLinks";
 import { PlayerSave } from "../../../entity/impl/player/persistence/PlayerSave";
 import { Inventory } from "../impl/Inventory";
 import { examineItem } from "../../../content/ExaminePrice";
@@ -50,6 +51,8 @@ interface RuntimeShop {
     order: number[];
     originalSlotCount: number;
     changeTimers: Map<number, number>;
+    /** Item id -> the players whose sale of it is in the stock and not stored yet (SaveLinks). */
+    givers: Map<number, UnsavedState[]>;
     /** The shop whose stock this one shows and trades (see shareStock), or null when it keeps its own. */
     stockOwner: number | null;
 }
@@ -242,6 +245,7 @@ export class ShopManager {
                 shop.order = owner.order;
                 shop.originalSlotCount = owner.originalSlotCount;
                 shop.changeTimers = owner.changeTimers;
+                shop.givers = owner.givers;
                 shop.stockOwner = owner.definition.getId();
                 break;
             }
@@ -533,6 +537,7 @@ export class ShopManager {
             order,
             originalSlotCount: definition.getOriginalStock().length,
             changeTimers: new Map(),
+            givers: new Map(),
             stockOwner: null,
         };
     }
@@ -850,10 +855,12 @@ export class ShopManager {
             }
         }
 
+        const givers = shop.givers.get(itemId);
         const removed = this.takeStock(player, shop, itemId, quantity);
         if (removed <= 0) {
             return;
         }
+        if (givers) GameConstants.PLAYER_PERSISTENCE.received(player, givers);
         const due = unitPrices.slice(0, removed).reduce((total, each) => total + each, 0);
         const payment = {
             player, shopId: shop.definition.getId(), shopName: shop.definition.getName(),
@@ -988,7 +995,10 @@ export class ShopManager {
         // league's shops whose stock never changes): the item is paid for and not added.
         const keep = { player, shopId: shop.definition.getId(), itemId: stockId, amount: quantity, keep: false, selling: true };
         PluginManager.emitCustomEvent("shop:keep-stock", keep);
-        if (!keep.keep) this.addStock(shop, stockId, quantity);
+        if (!keep.keep && this.addStock(shop, stockId, quantity)) {
+            const givers = GameConstants.PLAYER_PERSISTENCE?.withGiver?.(shop.givers.get(stockId), player);
+            if (givers) shop.givers.set(stockId, givers);
+        }
         PluginManager.emitCustomEvent("shop:sale", { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId: stockId, amount: quantity });
         Sounds.sendSound(player, Sound.DROP_ITEM);
         this.refresh(shop.definition.getId());
@@ -1106,6 +1116,7 @@ export class ShopManager {
         const remaining = current - removed;
         if (remaining <= 0) {
             shop.stock.delete(itemId);
+            shop.givers.delete(itemId);
             if (!shop.originalAmounts.has(itemId)) {
                 // In place: versions sharing a stock (shareStock) hold this same array.
                 const slot = shop.order.indexOf(itemId);

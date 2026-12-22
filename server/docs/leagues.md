@@ -1730,6 +1730,10 @@ Amascut raid at level 500 or more, gives every raider a unique of their own (`te
 rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). In the Tombs a teammate's is in
 their own chest and only the finder's is in the sarcophagus (rsprox 227/01759 ticks 2695-2737).
 
+In Demonic Pacts the elven rabbit cave is instanced (`instancedRabbitCave`, event `prif-rabbit:instanced`;
+[Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)): walking in opens a private cave with a fresh rabbit,
+which goes when the player leaves. No recording; a death inside takes the default instance grave.
+
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
 the uncharged scythe's Charge asks how many charges to apply

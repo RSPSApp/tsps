@@ -316,6 +316,7 @@
         "wildernessBossesOpen": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
+        "instancedRabbitCave": { "fromTier": 0 },
         "farmingTicks": { "fromTier": 1, "multiplier": 5 },
         "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing", "vale-totems"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },

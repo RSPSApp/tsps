@@ -63880,6 +63880,7 @@
             "2026-12-22, branch pr/l6-task-item-variants: black (g)/(t), avernic treads, pegasian/primordial boots and magic-for-redwood totem count for their Demonic Pacts tasks (Wiki changes). Verified by league-tasks.",
             "2026-12-22, branch pr/l6-here-first: joining Demonic Pacts completes the I was here first! combat achievement (Wiki), silently (rsprox 238/01219). Verified by league-passives.",
             "2026-12-22, branch pr/l6-paddewwa-task: a Paddewwa Teleport cast in the desert completes its task without moving the caster (Wiki). Verified by league-areas.",
+            "2026-12-22 (branch pr/l6-rabbit-cave-instance): Demonic Pacts' elven rabbit cave is instanced, each entry with its own rabbit (Wiki: Demonic Pacts League). Verified by server/tests/prifddinas-rabbit.test.cjs; no recording.",
             "2026-12-22, branch pr/l6-bare-hands-guardians: Barbarian Gathering's empty hands damage the Chambers of Xeric Great Guardians as a dragon pickaxe or better (Wiki). Zalcano and Het already used the hand tool. Verified by league-relics-demonic-pacts.",
             "2026-12-22, branch pr/l6-minion-echo-refusal: offering the minion whistle an echo item has the minion say the Wiki's refusal and keeps the item. Verified by league-relics-demonic-pacts."
           ],

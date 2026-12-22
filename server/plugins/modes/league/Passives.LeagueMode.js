@@ -46,6 +46,11 @@ function farmingTicks(request) {
   if (ticks) request.rate *= ticks.multiplier;
 }
 
+/** `prif-rabbit:instanced`: the leagues whose elven rabbit cave is private (Demonic Pacts). */
+function rabbitCave(request) {
+  if (passive(request.player, "instancedRabbitCave")) request.instanced = true;
+}
+
 /** Raging Echoes tier 3: the combat skills' XP, Hitpoints and Prayer included, x2 on top of the league's rate. */
 function combatExperience(event) {
   const combat = passive(event.player, "combatXp");
@@ -326,6 +331,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("prif-rabbit:instanced", rabbitCave);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
   api.onCustomEvent("raid:difficulty", raidDifficulty);
   api.onCustomEvent("raid:team-uniques", teamUniques);

@@ -24521,62 +24521,219 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Tree Gnome Village"
+              "varp:111",
+              "varbit:598",
+              "varbit:599",
+              "varbit:600",
+              "varbit:601",
+              "varbit:602",
+              "varbit:3460",
+              "npc:7622",
+              "npc:4972",
+              "npc:4963",
+              "loc:2181",
+              "loc:2183",
+              "loc:2185"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "3a17ff57ec2e2b5d8d84a6860d5fc83b23998388",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Tree Gnome Village core flows, refusal/failure states, and logout/recovery edge cases."
+                "At the ballista enter a wrong coordinate, then the right one.",
+                "During the quest talk to Remsai, Kalron, Bolkoy and a local gnome after the start, after taking the first orb, after handing it in, and after completion.",
+                "Open the quest journal at each stage.",
+                "Challenge the warlord, stand out of his reach without attacking for at least 40 seconds, then challenge him again.",
+                "Drop the first orb after leaving the stronghold and return to the chest for another; log out and in part-way."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b9e15fc81e874479a697afdb35598566",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start as \"I would be glad to help.\" is continued (t580); varp 111 stages 2, 3 and 4 with Commander Montai (t663, t684, t743), 5 at the ballista (t993), 6 at the chest (t1059), completion (t1676)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=580&to=1676"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Logout and login part-way through the quest: no recording.",
+                  "Losing the first orb or the two later orbs, and getting them back: no recording.",
+                  "The last_quest_id varbits live sends with a quest start are not sent."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tree-gnome-village/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b9e15fc81e874479a697afdb35598566",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Bolren, Montai, the trackers, Elkoy, the warlord and the ceremony on the shortest route, line by line (t580-t1676)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=580&to=1676"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Remsai, Kalron, Bolkoy and the local gnomes during and after the quest: no recording, Wiki transcripts only. They say the wrong stage's words on main until branch fix/tree-gnome-village-rsprox-parity merges.",
+                  "Refusals, repeat talks and post-quest talks with Bolren, Montai, the trackers and Elkoy: no recording.",
+                  "Elkoy's line waits for the client's map to load in live (4 to 8 ticks after the guide box); a fixed 4 or 5 here."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tree-gnome-village/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b9e15fc81e874479a697afdb35598566",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ballista hit: loc animation 730 and sound 3488 (t986), hit box and sound 3487 (t988), stage 5 (t993).",
+                      "Crumbled wall and the commander's shout (t1033-t1035); the upstairs commander attacks an idle player (t1051); chest open, both of the commander's chest shouts (t1055-t1063); front door out (t1077-t1079).",
+                      "Warlord: fighter and hint arrow (t1352), backs away from hits out of his range and turns on hits from inside it (t1367-t1390)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=971&to=1390"
+                  },
+                  {
+                    "id": "rsprox.com:885e3d5b022c47b7b33b0f2f78374532",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Upstairs commander attacks (t1540); both chest shouts (t1543-t1552); the warlord backs away as far as 10 tiles from his spawn and stands there (t1854-t1860)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/885e3d5b022c47b7b33b0f2f78374532/?from=1531&to=1860"
+                  },
+                  {
+                    "id": "rsprox.com:d115d0cf7b14429588b04990ab586599",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-05",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Second search of the chest: \"You search the chest, but find nothing.\" (t8043); no chest shout with the commanders dead; warlord fought from a safespot, where he stands (t8322-t8381)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d115d0cf7b14429588b04990ab586599/?from=8030&to=8381"
+                  },
+                  {
+                    "id": "rsprox.com:ca4bb6bb85f44d9db1b9510d8a718e33",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-20",
+                    "worldActivity": "normal world 347",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Upstairs commander attacks (t6258); chest searched with the commanders dead, no shout (t6296)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ca4bb6bb85f44d9db1b9510d8a718e33/?from=6249&to=6300"
+                  },
+                  {
+                    "id": "rsprox.com:2ac658b79cca4c9da1e29898d79450c2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 464",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Second search of the chest finds nothing (t10981)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2ac658b79cca4c9da1e29898d79450c2/?from=10970&to=10985"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Upstairs commander attacks 9 ticks after the ground-floor one's last hit (t20669)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=20655&to=20675"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The commander's chest shouts, the second search's message, the upstairs commander's attack and the warlord's 10-tile range and retreat differ on main until branch fix/tree-gnome-village-rsprox-parity merges.",
+                  "A wrong ballista coordinate (messages, flight and sounds): no recording.",
+                  "The warlord giving up after 30 seconds without a blow (\"Bah, enough of you!\"): Wiki only.",
+                  "Full inventory at the chest or at the warlord's orbs: no recording.",
+                  "The ground-floor commander attacks 2 ticks later than live after the climb.",
+                  "The warlord's home is the tile beside his spawn; live's is the spawn tile."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tree-gnome-village/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b9e15fc81e874479a697afdb35598566",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 389",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The ceremony's lines, chants, orb and tree animations and boxes (t1603-t1653); completion message, scroll (interface 153) and jingle 154 (t1676); the spirit tree menu opens for the player afterwards (t1681-t1687)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b9e15fc81e874479a697afdb35598566/?from=1603&to=1687"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The quest journal's text at each stage: no recording, no transcript; ours is paraphrased.",
+                  "Buying back a lost gnome amulet from Bolren: Wiki only.",
+                  "Full inventory at the reward: no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/tree-gnome-village/README.md",
+                  "date": "2026-12-22"
+                }
               }
             ]
           }

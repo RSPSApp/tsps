@@ -2562,7 +2562,7 @@
       }
     },
     "Quests/Tree Gnome Village": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tree_Gnome_Village",
         "revid": 15351851,
@@ -2570,12 +2570,12 @@
         "latestChangeDate": "2005-07-05"
       },
       "publicArchive": {
-        "query": "text:Tree Gnome Village",
-        "totalHits": 48,
-        "qualifyingHits": 27,
-        "newestQualifyingId": "4287",
-        "newestQualifyingDate": "2026-07-12",
-        "newestQualifyingRevision": 239,
+        "query": "varp:111 OR varbit:598 OR varbit:599 OR varbit:600 OR varbit:601 OR varbit:602 OR varbit:3460 OR npc:7622 OR npc:4972 OR npc:4963 OR loc:2181 OR loc:2183 OR loc:2185",
+        "totalHits": 8,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "3998",
+        "newestQualifyingDate": "2026-04-02",
+        "newestQualifyingRevision": 237,
         "newestQualifyingWorldActivity": "-"
       }
     },

@@ -1,8 +1,9 @@
 /**
  * Settings > Gameplay > "Rune-picking behaviour" (setting 306, varbit `take_runes_toggle`; the
- * Magic combat tutor sets it too). While it is on, runes picked up from the ground or made by
- * Runecrafting go into the carried pouch when it already holds that rune and has room for all
- * of them (cache row text; Wiki: Rune pouch). Otherwise they go to the inventory as usual.
+ * Magic combat tutor's menu set it too, a menu the Wiki now files as historical on Mikasi's
+ * page). While it is on, runes picked up from the ground or made by Runecrafting go into the
+ * carried pouch when it already holds that rune and has room for all of them (cache row text;
+ * Wiki: Rune pouch). Otherwise they go to the inventory as usual.
  *
  * Runes from pickpocketing and Hallowed Sepulchre coffins go into the pouch the same way whatever
  * the setting; those from looting Sailing creatures only while it is on (Wiki: Rune pouch,

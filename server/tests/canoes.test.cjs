@@ -85,7 +85,7 @@ function player(station = stations[0], woodcutting = 99) {
     getArea: () => p.area,
     setUntargetable() {}, setPositionToFace() {},
     setInterfaceId: (id) => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId,
-    sendMessage: (text) => p.messages.push(text), isRegistered: () => true, getHitpoints: () => 99,
+    sendMessage: (text) => p.messages.push(text), isRegistered: () => true, getHitpoints: () => 99, isTeleportingReturn: () => false,
     performAnimation: (animation) => { p.animation = animation.getId(); p.animations.push([tick, animation.getId()]); },
     animations: [], held: null,
     step: () => { if (p.held) p.location = new Location(p.location.getX() + p.held[0], p.location.getY() + p.held[1], 0); p.held = null; },
@@ -142,10 +142,11 @@ test("all route pairs enforce distance, separate rivers and Waka-only Wilderness
 });
 
 test("level, axe and membership requirements stop construction without state changes", () => {
-  for (const [woodcutting, hasAxe] of [[11, true], [99, false]]) {
-    const p = player(stations[0], woodcutting); p.hasAxe = hasAxe;
-    plugin._test.chop({ player: p, object: object(stations[0]) });
-    assert.equal(plugin._test.state(p, stations[0]), 0); assert.equal(p.blocked, false);
+  // Barbarian Village: no walk is recorded there, so the missing axe is refused at once too.
+  for (const [station, woodcutting, hasAxe] of [[stations[0], 11, true], [stations[2], 99, false]]) {
+    const p = player(station, woodcutting); p.hasAxe = hasAxe;
+    plugin._test.chop({ player: p, object: object(station) });
+    assert.equal(plugin._test.state(p, station), 0); assert.equal(p.blocked, false);
     assert.equal(p.messages.length, 1);
   }
   members = false;
@@ -227,8 +228,10 @@ test("Waka travel from Lumbridge to Edgeville emits the Lumbridge diary task", (
     && event.diary === "lumbridge"
     && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can").length;
   const before = credits();
-  advance(3);
-  assert.equal(credits() - before, 1, "as the ride opens, not on arrival (RSProx 227/1723 tick 9331)");
+  advance(2);
+  assert.equal(credits() - before, 0, "not before the rowing starts");
+  advance(1);
+  assert.equal(credits() - before, 1, "as the rowing starts, not on arrival (RSProx 227/1723 tick 9331)");
   advance(26);
   assert.equal(credits() - before, 1);
 });
@@ -311,7 +314,10 @@ test("the Wilderness pond choice offers paired confirmation options and rows the
   advance(2);
   assert.equal(p.blocked, true);
   assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "the pond is rowed to through the cave");
-  advance(22);
+  advance(21);
+  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "still rowing 23 ticks after the choice");
+  assert.deepEqual(spam(p), []);
+  advance(1);
   assert.deepEqual([p.location.getX(), p.location.getY()], to.landing);
   assert.equal(p.blocked, false); assert.equal(plugin._test.state(p, from), 0);
   assert.match(spam(p).at(-1), /Your canoe sinks/);
@@ -326,7 +332,7 @@ test("a second station clears the previous canoe; logout cancels work and an int
   p.location = new Location(...stations[6].tree, 0); make(p, stations[6], TYPES[3]);
   plugin._test.paddle({ player: p, object: object(stations[6]) }); choose(p, 952, 12); advance(2);
   plugin._test.logout({ player: p }); advance(30);
-  assert.deepEqual([p.location.getX(), p.location.getY()], stations[6].tree);
+  assert.deepEqual([p.location.getX(), p.location.getY()], stations[6].shape, "back where the canoe was launched");
   assert.equal(p.blocked, false); assert.equal(p.area, null);
 });
 
@@ -406,33 +412,46 @@ function at(station, x, y) {
   p.setPositionToFace = (to) => { p.faced = [to.getX(), to.getY()]; };
   return p;
 }
-const [lumbridge, champions] = stations;
+const [lumbridge, champions, , edgeville, , , castleWars, gnomeVillage, zoo, druidTower, stronghold] = stations;
+const treeBeside = (station, spot) => [station[spot][0] + station.facing[0], station[spot][1] + station.facing[1]];
 const tile = (p) => [p.location.getX(), p.location.getY()];
 
 test("Chop-down walks to the chop tile and swings 3 ticks after reaching it", () => {
-  for (const [station, from, chopTile, tree, swingAt] of [
-    [champions, [3201, 3343], [3204, 3343], [3204, 3342], 6], // rsprox.com 9bb0c6e2 ticks 1113-1119, 08ff605c ticks 2771-2777
-    [champions, [3202, 3343], [3204, 3343], [3204, 3342], 5], // df89a2d4 ticks 492-497
-    [lumbridge, [3243, 3236], [3243, 3235], [3242, 3235], 4], // 08ff605c ticks 2056-2060
+  for (const [station, from, chopTile, swingAt] of [
+    [champions, [3201, 3343], [3204, 3343], 6], // rsprox.com 9bb0c6e2 ticks 1113-1119, 08ff605c ticks 2771-2777
+    [champions, [3202, 3343], [3204, 3343], 5], // df89a2d4 ticks 492-497
+    [lumbridge, [3243, 3236], [3243, 3235], 4], // 08ff605c ticks 2056-2060
+    [edgeville, [3132, 3509], [3132, 3508], 4], // rsprox.net 3996 ticks 2893-2897
+    [castleWars, [2437, 3135], [2441, 3135], 7], // 4005 ticks 2151-2158
+    [gnomeVillage, [2485, 3190], [2485, 3190], 3], // 4005 ticks 2739-2742
+    [zoo, [2577, 3260], [2579, 3260], 5], // 4005 ticks 6874-6879
+    [druidTower, [2575, 3358], [2573, 3358], 5], // 4005 ticks 6506-6511
+    [stronghold, [2527, 3408], [2525, 3408], 5], // 4005 ticks 5191-5196
   ]) {
     const p = at(station, ...from);
     const start = tick;
     plugin._test.chop({ player: p, object: object(station) });
     advance(1);
-    assert.equal(Math.abs(tile(p)[0] - from[0]) + Math.abs(tile(p)[1] - from[1]), 1, "one tile, on the tick after the click");
+    assert.equal(Math.abs(tile(p)[0] - from[0]) + Math.abs(tile(p)[1] - from[1]), swingAt === CHOP_DELAY_TICKS ? 0 : 1, "one tile, on the tick after the click");
     advance(swingAt - 1);
     assert.deepEqual(tile(p), chopTile);
-    assert.deepEqual(p.faced, tree);
+    assert.deepEqual(p.faced, treeBeside(station, "chop"));
     assert.deepEqual(p.animations, [[start + swingAt, axe.animationId]]);
     plugin._test.logout({ player: p });
   }
 });
 
 test("Shape-Canoe walks to the shape tile and opens the menu on the last step, or at once from the tile", () => {
-  for (const [station, from, shapeTile, tree, opensAt] of [
-    [champions, [3204, 3343], [3202, 3343], [3202, 3342], 2], // rsprox.com 9bb0c6e2 ticks 1126-1129
-    [lumbridge, [3243, 3235], [3243, 3237], [3242, 3237], 2], // 08ff605c ticks 2067-2070
-    [champions, [3202, 3343], [3202, 3343], [3202, 3342], 0], // 2548e99e tick 8731
+  for (const [station, from, shapeTile, opensAt] of [
+    [champions, [3204, 3343], [3202, 3343], 2], // rsprox.com 9bb0c6e2 ticks 1126-1129
+    [lumbridge, [3243, 3235], [3243, 3237], 2], // 08ff605c ticks 2067-2070
+    [champions, [3202, 3343], [3202, 3343], 0], // 2548e99e tick 8731
+    [edgeville, [3132, 3508], [3132, 3510], 2], // rsprox.net 3996 ticks 2901-2904
+    [castleWars, [2441, 3135], [2439, 3135], 2], // 4005 ticks 2171-2174
+    [gnomeVillage, [2485, 3190], [2485, 3192], 2], // 4005 ticks 2745-2748
+    [zoo, [2579, 3260], [2577, 3260], 2], // 4005 ticks 3007-3010
+    [druidTower, [2573, 3358], [2575, 3358], 2], // 4005 ticks 1587-1590
+    [stronghold, [2527, 3408], [2527, 3408], 0], // 4005 tick 6138
   ]) {
     const p = at(station, ...from);
     p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(station.state), 10);
@@ -441,8 +460,24 @@ test("Shape-Canoe walks to the shape tile and opens the menu on the last step, o
     assert.deepEqual(tile(p), shapeTile);
     assert.equal(p.blocked, false, "the menu holds nobody");
     if (opensAt > 0) advance(1);
-    assert.deepEqual(p.faced, tree);
+    assert.deepEqual(p.faced, treeBeside(station, "shape"));
   }
+});
+
+test("Chop-down without an axe walks to the chop tile and refuses 2 ticks after reaching it (rsprox.net 4045 ticks 50-54)", () => {
+  const p = at(edgeville, 3132, 3510);
+  p.hasAxe = false;
+  plugin._test.chop({ player: p, object: object(edgeville) });
+  advance(3);
+  assert.deepEqual(tile(p), [3132, 3508]);
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.blocked, true);
+  advance(1);
+  assert.match(p.messages[0], /^You need an axe/);
+  assert.equal(p.blocked, false);
+  advance(4);
+  assert.equal(p.messages.length, 1);
+  assert.deepEqual(p.animations.filter(([, id]) => id !== -1), []);
 });
 
 test("carving starts a tick after the choice, finishes on the 5th, and each failed attempt adds 6 (rsprox.com 9bb0c6e2 ticks 1130-1141, 08ff605c ticks 2787-2828)", () => {
@@ -500,11 +535,15 @@ function worldTick(p) {
   p.getMovementQueue().process();
 }
 
-test("on the real map every tile beside the two recorded stations leads to their chop and shape tiles", () => {
+test("on the real map every tile beside the eight recorded stations leads to their chop and shape tiles", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   RegionManager.init();
   let walks = 0;
-  for (const [station, sizeX, sizeY] of [[lumbridge, 2, 5], [champions, 5, 2]]) {
+  const cutOff = [];
+  const recorded = stations.filter((station) => station.chop);
+  assert.deepEqual(recorded.map((station) => station.id), [1, 2, 4, 6, 7, 8, 9, 10]);
+  for (const station of recorded) {
+    const [sizeX, sizeY] = station.facing[0] ? [2, 5] : [5, 2]; // the tree is 5 by 2, turned per station
     const [treeX, treeY] = station.tree;
     RegionManager.loadMapFiles(treeX, treeY);
     for (let x = treeX - 1; x <= treeX + sizeX; x++) for (let y = treeY - 1; y <= treeY + sizeY; y++) {
@@ -514,17 +553,20 @@ test("on the real map every tile beside the two recorded stations leads to their
         const p = realPlayer(x, y);
         p.getMovementQueue().setBlockMovement(true);
         const steps = [[x, y]];
-        for (let step; steps.length < 12 && (step = plugin._test.stepTowards(p, station[spot]));) {
+        for (let step; steps.length < 22 && tile(p).join() !== station[spot].join() && (step = plugin._test.stepTowards(p, station, spot));) {
           p.getMovementQueue().stepWhileHeld(...step);
           worldTick(p);
           steps.push(tile(p));
         }
+        if (steps.length === 1 && steps[0].join() !== station[spot].join()) { cutOff.push(`${station.name} ${x},${y}`); continue; }
         assert.deepEqual(steps.at(-1), station[spot], `${station.name} ${spot} from ${steps.join(" ")}`);
         walks++;
       }
     }
   }
-  assert.ok(walks >= 20, `${walks} walks`);
+  assert.ok(walks >= 80, `${walks} walks`);
+  // A walled-in tile at the zoo: no way out, so the player acts from there.
+  assert.deepEqual([...new Set(cutOff)], ["Ardougne Zoo 2574,3259"]);
 });
 
 // Last in the file: it attaches the plugin to the real core.

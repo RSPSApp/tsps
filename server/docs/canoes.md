@@ -22,8 +22,8 @@ does not move the player away from their normal respawn or logout position.
   Dougne journeys in both directions. Confirms `canoe_river`, `canoe_startfrom`, player-specific
   station states `0 -> 9 -> 10 -> type -> type+4 -> type+10 -> 0`, shaping widget 416 and map
   952. Log/dugout/stable/waka buttons are 20/18/12/11; map buttons 7/12/17/22/27.
-  Carving uses the axe-specific `human_canoeing_carve_*` animation for four ticks per attempt;
-  pushing uses `canoeing_pushing_into_water` and `canoeing_station_animations`, then becomes
+  Carving uses the axe-specific `human_canoeing_carve_*` animation from the tick after the choice and is done 4 ticks later
+  (T+1 to T+5 in the table below; no attempt fails here); pushing uses `canoeing_pushing_into_water` and `canoeing_station_animations`, then becomes
   ready after two ticks. Captured landings: Castle Wars 2436,3134; Tree Gnome Village
   2485,3188; zoo 2577,3261; Chaos Druid Tower 2571,3360; stronghold 2523,3408. All five sinking
   object placements come from the same recording.
@@ -40,17 +40,51 @@ does not move the player away from their normal respawn or logout position.
   3128,3503. Their sinking canoes sit at 3197,3342 and 3127,3504; 1723 also shows another
   player's log sinking at Lumbridge, 3239,3240 (all rotation 1). Decode errors later in these older recordings do not affect the canoe sections.
 - River Lum on [rsprox.com](https://rsprox.com), revision 243, 18-20 December 2026, normal world 498: nine
-  trips from Lumbridge and the Champions' Guild, all on the same ticks. T is the tick the click takes effect.
+  trips from Lumbridge and the Champions' Guild. All four recordings are one world and one account, tagged as a bot. T is the tick
+  the click takes effect. The ride's ticks are the shortest seen; the trips below differ.
 
   | Step | Live | Recording and ticks |
   | --- | --- | --- |
-  | Chop-down | `canoe_startfrom` on T; walks one tile a tick from T+1 to the chop tile; first swing 3 ticks after reaching it; the tree falls a tick later | [9bb0c6e2](https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=1113&to=1121#t1113) 1113-1121, [08ff605c](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2056&to=2062#t2056) 2056-2062 |
+  | Chop-down | `canoe_startfrom` on T; walks one tile a tick from T+1 to the chop tile; first swing 3 ticks after reaching it; the tree falls a tick later. Without an axe the walk is the same and the refusal comes 2 ticks after it | [9bb0c6e2](https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=1113&to=1121#t1113) 1113-1121, [08ff605c](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2056&to=2062#t2056) 2056-2062; without an axe: rsprox.net 4045 50-54 |
   | Shape-Canoe | walks the same way to the shape tile; the menu opens on the last step, or on T from the tile itself | 9bb0c6e2 1126-1129, [2548e99e](https://rsprox.com/recordings/2548e99ed5fc44d0a82776f1de48dede/?from=8712&to=8732#t8731) 8731 |
   | Carving | starts at T+1; done at T+5; each failed attempt adds 6 | 9bb0c6e2 1130-1141 (1 failed), 08ff605c 2071-2094 (3) and [2787-2828](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2787&to=2828#t2787) (6) |
   | Ride | fade on T; moved to the river, side tabs closed at T+2; rowing at T+3; fade clears at T+4; black at T+25; landing at T+28; arrival line, sinking canoe, side tabs back and fade-in at T+29 | 9bb0c6e2 1160-1192, [df89a2d4](https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=538&to=570#t538) 538-570 |
 
-  In one ride of the nine (08ff605c 2122-2153) the rowing and the arrival each came a tick later. Chop and shape tiles:
-  Lumbridge 3243,3235 and 3243,3237, facing west; Champions' Guild 3204,3343 and 3202,3343, facing south. The Lumbridge
+  The recorded carving is a steel axe on the stable dugout (eight times) and the dugout (once) in these four, and a dragon or
+  infernal axe on the waka in rsprox.net 3996, 4005 and 4045 (eleven times, none failed). The same ticks for the log, for every
+  other axe, and for a failed attempt with any axe but steel are inference.
+
+  Live waits for the client to load the map after each of the ride's two moves, then goes on a tick later: `map_build_complete`
+  comes before the rowing and before the arrival in 08ff605c 2124-2126 and 2151-2153. The rsprox.net transcripts don't show
+  that packet; that their later arrivals have the same cause is inference. Every trip, by the tick T of the destination:
+
+  | Recording | T | Rowing | Arrival |
+  | --- | --- | --- | --- |
+  | rsprox.com 9bb0c6e2 | 1160, 2617, 5195 | T+3 | T+29 |
+  | rsprox.com 08ff605c | 2122 | T+4 | T+31 |
+  | rsprox.com 08ff605c | 2881, 5876 | T+3 | T+29 |
+  | rsprox.com 2548e99e | 8782 | T+3 | T+29 |
+  | rsprox.com df89a2d4 | 538, 4146 | T+3 | T+29 |
+  | rsprox.net 4005 | 1631, 2229, 2770, 3026, 3222, 6154, 6531, 6901, 7251 | T+3 | T+29 |
+  | rsprox.net 4045 | 156 | T+3 | T+30 |
+  | rsprox.net 3996 | 3177 | T+3 | T+30 |
+
+  This server doesn't receive the client's report, so every ride here takes the minimum, T+3 and T+29.
+
+  Chop and shape tiles, and the way the player then faces:
+
+  | Station | Chop | Shape | Faces | Recording and ticks |
+  | --- | --- | --- | --- | --- |
+  | Lumbridge | 3243,3235 | 3243,3237 | west | 08ff605c 2056-2070 |
+  | Champions' Guild | 3204,3343 | 3202,3343 | south | 9bb0c6e2 1113-1129 |
+  | Edgeville | 3132,3508 | 3132,3510 | west | 3996 2893-2904, 4045 125-137 |
+  | Castle Wars | 2441,3135 | 2439,3135 | south | 4005 2151-2174 |
+  | Tree Gnome Village | 2485,3190 | 2485,3192 | west | 4005 2738-2748, 7229-7239 |
+  | Ardougne Zoo | 2579,3260 | 2577,3260 | south | 4005 2998-3010, 6874-6887 |
+  | Chaos Druid Tower | 2573,3358 | 2575,3358 | north | 4005 1579-1590, 3197-3209, 6506-6517 |
+  | Tree Gnome Stronghold | 2525,3408 | 2527,3408 | north | 4005 5191-5196, 6137-6138 |
+
+  Barbarian Village and Ferox Enclave have no public recording of a chop or shape. The Lumbridge
   landing 3240,3242 and its sinking canoe at 3239,3240: 9bb0c6e2 5223-5224 and df89a2d4 4174-4175.
 - Wilderness cave ride (issue [#7630](https://github.com/RSPSApp/tsps/issues/7630)), rsprox captures
   local 1002252, 1002291 and 1002297, revision 242: five Ferox Enclave -> Edgeville Waka rides, all
@@ -71,7 +105,7 @@ Raw recordings and decoded account details stay outside the repository.
 
 ## Checking
 
-Run `yarn build` in `server`, then `node --test tests/canoes.test.cjs`. Coverage includes all
+Run `yarn build` in `server`, then `node --test tests/canoes.test.cjs tests/canoes-packets.test.cjs`. Coverage includes all
 440 route/type pairs, current-cache identifiers, requirements, construction/XP, duplicate
 clicks, interruption, private rowing/arrival, logout recovery and stored-item metadata.
 Live checks on this worktree's agent MCP (49808) completed Edgeville Waka to Barbarian Village
@@ -95,9 +129,10 @@ distance. Trips that start or end at Ferox Enclave or the Wilderness pond play t
 instead (Evidence above). Only Ferox -> Edgeville is recorded; that trips into Ferox and to the pond
 use the cave too comes from the issue's live screenshot and report. Both scenes move the player to
 the landing on the arrival tick rather than a few ticks earlier under the black fade (river +25,
-cave +15), so the player sees no difference. The rowing always starts a tick after the move to the scene. That tick, the closed side
+cave +15), so the player sees no difference. The rowing starts a tick after the move to the scene and the arrival 26 ticks later, live's minimum (see the
+trips above). That tick, the closed side
 tabs and the fade-in at the landing are recorded for the river ride only; the cave ride does the same. The tree falls
-with sound 2734, as captured. The walk to the chop and shape tiles is built for Lumbridge and the Champions' Guild, the two
-stations recorded so far; at the others the player acts where they stand. No recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
+with sound 2734, as captured. The walk to the chop and shape tiles is built for the eight
+stations with a recording; at Barbarian Village and Ferox Enclave the player acts where they stand. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.

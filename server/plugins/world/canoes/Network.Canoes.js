@@ -28,12 +28,23 @@ const CHOP_CHANCES = [[70, 200], [96, 296], [144, 360], [128, 496]];
 // shortcut: the Wiki only charts bronze through black tree rolls; higher axes fell the tree on their first attempt.
 /** Ticks from standing at the chop tile to the first swing (rsprox 4005, and rsprox.com 9bb0c6e2 ticks 1116-1119). */
 const CHOP_DELAY_TICKS = 3;
-/** Shaping starts the tick after the choice, rolls 4 ticks into each attempt, and a failed attempt starts over 2 ticks later (9bb0c6e2 ticks 1130-1141). */
+/** Ticks from standing at the chop tile to the refusal without an axe (rsprox 4045 ticks 52-54). */
+const CHOP_CHECK_TICKS = 2;
+/**
+ * Shaping starts the tick after the choice, rolls 4 ticks into each attempt, and a failed attempt starts over 2 ticks later
+ * (9bb0c6e2 ticks 1130-1141). Recorded with a steel axe (dugout, stable dugout) and, without a failed attempt, with a dragon
+ * and an infernal axe (waka: rsprox 3996, 4005, 4045); the same for every other axe and canoe by inference.
+ */
 const CARVE_START_TICKS = 1;
 const CARVE_ROLL_TICKS = 4;
 const CARVE_RETRY_TICKS = 2;
-/** The longest walk along a station to its chop or shape tile. */
-const MAX_STATION_STEPS = 10;
+/** The Woodcutting level every station needs, and the station varbit's values for the standing and the felled tree. */
+const CHOP_LEVEL = 12;
+const STATE_TREE = 0;
+const STATE_FELLED = 10;
+/** The longest walk round a station to its chop or shape tile. */
+const MAX_STATION_STEPS = 20;
+const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 const TREE_FALL_SOUND = 2734;
 /** Pushing the canoe into the water, on the Float click. */
 const FLOAT_SOUND = 2731;
@@ -43,7 +54,7 @@ const RIDE_SOUND = 2728;
 const RIDE_VARBITS = ["fov_clamp", "draw_distance_max_override"];
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /**
- * The two rowing scenes. The player is moved to `tile` a tick before the rowing starts. Ticks count from the rowing start, with
+ * The two rowing scenes. The player is moved to `tile` a tick before the rowing starts (see `row`). Ticks count from the rowing start, with
  * its animation, camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut` and the canoe arrives on
  * `arrive`. Scenery pieces are NPCs that step one tile north per tick, ignoring the map, from `delay`
  * ticks after the rowing starts: to `endY`, then (with `respawn`) one tick later they are deleted and come back
@@ -107,7 +118,10 @@ function stationOf(object) {
 }
 
 function near(player, station) {
-  const at = player.getLocation();
+  return inReach(player.getLocation(), station);
+}
+
+function inReach(at, station) {
   return at.getZ() === 0 && Math.max(Math.abs(at.getX() - station.tree[0]), Math.abs(at.getY() - station.tree[1])) <= 8;
 }
 
@@ -144,6 +158,14 @@ function requireAxe(player) {
   return axe;
 }
 
+/** The axe the player can use now. Ends the job when they have none, lost the level, left, or the station is not in `stage` any more. */
+function axeToContinue(player, station, minLevel, stage) {
+  const fit = near(player, station) && level(player) >= minLevel && state(player, station) === stage;
+  const axe = fit ? requireAxe(player) : null;
+  if (!axe) finishJob(player, jobs.get(player));
+  return axe;
+}
+
 function clearCanoe(player) {
   const old = player.getAttribute(CANOE_ATTRIBUTE);
   if (old) setVar(player, old.state, 0);
@@ -175,6 +197,8 @@ function finishJob(player, job) {
     scenes.closeFade(player);
   }
   setVar(player, "canoe_avoid_if", 0);
+  // A teleport that began meanwhile holds the player and plays its own animation until it lands.
+  if (player.isTeleportingReturn()) return;
   player.getMovementQueue().setBlockMovement(false);
   player.performAnimation(new core.Animation(-1));
 }
@@ -183,7 +207,7 @@ function later(player, ticks, run) {
   const job = jobs.get(player);
   core.TaskManager.submit(new core.CountdownTask(job, ticks, () => {
     if (jobs.get(player) !== job) return;
-    if (!player.isRegistered() || player.getHitpoints() <= 0) { finishJob(player, job); return; }
+    if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isTeleportingReturn()) { finishJob(player, job); return; }
     run(job);
   }));
 }
@@ -195,18 +219,29 @@ function startJob(player) {
   return job;
 }
 
-/** The next step towards `[x, y]`: straight at it, or along one axis where the tree is in the way. */
-function stepTowards(player, [x, y]) {
+/** The first step of the shortest walk to the station's `spot` within its reach, straight where it can be; undefined without one. */
+function stepTowards(player, station, spot) {
   const at = player.getLocation();
-  const dx = Math.sign(x - at.getX());
-  const dy = Math.sign(y - at.getY());
-  return [[dx, dy], [dx, 0], [0, dy]].find(([stepX, stepY]) => (stepX || stepY) &&
-    player.getMovementQueue().canWalkTo(new core.Location(at.getX() + stepX, at.getY() + stepY, at.getZ())));
+  const [targetX, targetY] = station[spot];
+  const seen = new Set([`${targetX},${targetY}`]);
+  // Outwards from the spot, so the tile that first meets the player is their next one.
+  const queue = [new core.Location(targetX, targetY, 0)];
+  for (const to of queue) {
+    for (const [dx, dy] of DIRECTIONS) {
+      const from = new core.Location(to.getX() + dx, to.getY() + dy, 0);
+      const key = `${from.getX()},${from.getY()}`;
+      if (seen.has(key) || !inReach(from, station) || !player.getMovementQueue().canWalkTo(to, from)) continue;
+      if (from.getX() === at.getX() && from.getY() === at.getY()) return [-dx, -dy];
+      seen.add(key);
+      queue.push(from);
+    }
+  }
 }
 
 /**
  * Walks the held player to the station's `spot` ("chop" or "shape"), one tile a tick from the tick after the click, and runs
- * `then` on the tick of the last step (at once when already there). Stations without recorded tiles act where the player stands.
+ * `then` on the tick of the last step (at once when already there). A player at a station without recorded tiles, or with no
+ * way to the spot, acts where they stand.
  */
 function walkToSpot(player, station, spot, then) {
   const target = station[spot];
@@ -214,7 +249,7 @@ function walkToSpot(player, station, spot, then) {
   function advance() {
     if (!near(player, station)) { finishJob(player, jobs.get(player)); return; }
     const at = player.getLocation();
-    const step = steps++ < MAX_STATION_STEPS ? stepTowards(player, target) : null;
+    const step = steps++ < MAX_STATION_STEPS ? stepTowards(player, station, spot) : null;
     if (!step) { then(); return; }
     player.getMovementQueue().stepWhileHeld(...step);
     if (at.getX() + step[0] === target[0] && at.getY() + step[1] === target[1]) then();
@@ -233,25 +268,32 @@ function faceTree(player, station, spot) {
   player.setPositionToFace(new core.Location(target[0] + station.facing[0], target[1] + station.facing[1], 0));
 }
 
+/** Gives up the canoe at any other station for this one. */
+function claimStation(player, station) {
+  clearCanoe(player);
+  player.setAttribute(CANOE_ATTRIBUTE, station);
+}
+
 function chop({ player, object }) {
   const station = stationOf(object);
   if (!usable(player, station)) return false;
-  if (level(player) < 12) {
+  if (level(player) < CHOP_LEVEL) {
     player.sendMessage("You must have at least level 12 woodcutting to start making canoes.");
     return;
   }
-  if (!requireAxe(player)) return;
-  clearCanoe(player);
-  player.setAttribute(CANOE_ATTRIBUTE, station);
+  if (axeFor(player)) claimStation(player, station);
+  // Without an axe the player still walks to the tree and is refused there (rsprox 4045 ticks 48-54); where no walk is recorded, at once.
+  else if (!station.chop) { requireAxe(player); return; }
   setVar(player, "canoe_river", station.river);
   setVar(player, "canoe_startfrom", station.id);
   startJob(player);
   function attempt() {
-    const axe = requireAxe(player);
-    if (!axe || !near(player, station)) { finishJob(player, jobs.get(player)); return; }
-    player.performAnimation(new core.Animation(axe.animationId));
+    const swung = axeToContinue(player, station, CHOP_LEVEL, STATE_TREE);
+    if (!swung) return;
+    player.performAnimation(new core.Animation(swung.animationId));
     later(player, 1, () => {
-      if (!near(player, station) || level(player) < 12 || !requireAxe(player)) { finishJob(player, jobs.get(player)); return; }
+      const axe = axeToContinue(player, station, CHOP_LEVEL, STATE_TREE);
+      if (!axe) return;
       if (Math.random() >= (axe.tier >= CHOP_CHANCES.length ? 1 : chance(level(player), CHOP_CHANCES[axe.tier]))) {
         later(player, 3, attempt);
         return;
@@ -261,13 +303,16 @@ function chop({ player, object }) {
       player.getPacketSender().sendSound(TREE_FALL_SOUND, 1, 0);
       player.getPacketSender().sendObjectAnimation(object, new core.Animation(core.CacheDefinitions.getSeqId("canoeing_station_animations")));
       later(player, 1, (job) => {
-        setVar(player, station.state, 10);
+        setVar(player, station.state, STATE_FELLED);
         finishJob(player, job);
       });
     });
   }
   walkToSpot(player, station, "chop", () => {
     later(player, 1, () => faceTree(player, station, "chop"));
+    later(player, CHOP_CHECK_TICKS, () => {
+      if (axeToContinue(player, station, CHOP_LEVEL, STATE_TREE) && player.getAttribute(CANOE_ATTRIBUTE) !== station) claimStation(player, station);
+    });
     later(player, CHOP_DELAY_TICKS, attempt);
   });
 }
@@ -275,9 +320,10 @@ function chop({ player, object }) {
 function shape({ player, object }) {
   const station = stationOf(object);
   if (!usable(player, station)) return false;
-  if (state(player, station) !== 10 || !requireAxe(player)) return;
+  if (state(player, station) !== STATE_FELLED || !requireAxe(player)) return;
   startJob(player);
   walkToSpot(player, station, "shape", () => {
+    if (!axeToContinue(player, station, CHOP_LEVEL, STATE_FELLED)) return;
     finishJob(player, jobs.get(player));
     openMenu(player, station, SHAPE_INTERFACE, [...TYPES.map((t) => t.button), 9], SHAPE_MODAL_ARGS);
     // On the click's tick when already on the shape tile, a tick after the last step otherwise (rsprox.com 2548e99e ticks 8712-8731).
@@ -287,22 +333,19 @@ function shape({ player, object }) {
 }
 
 function carve(player, station, type) {
-  if (state(player, station) !== 10 || level(player) < type.level || !requireAxe(player)) return;
+  if (state(player, station) !== STATE_FELLED || level(player) < type.level || !requireAxe(player)) return;
   setVar(player, "canoe_type", type.id);
   setVar(player, "canoe_avoid_if", 1);
   startJob(player);
   function attempt() {
-    const axe = requireAxe(player);
-    if (!axe || !near(player, station) || level(player) < type.level) {
-      setVar(player, "canoe_avoid_if", 0);
-      finishJob(player, jobs.get(player));
-      return;
-    }
+    const carving = axeToContinue(player, station, type.level, STATE_FELLED);
+    if (!carving) return;
     faceTree(player, station, "shape");
-    const animation = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
+    const animation = core.CacheDefinitions.getSeqName(carving.animationId)?.replace("woodcutting", "canoeing_carve");
     player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(animation)));
     later(player, CARVE_ROLL_TICKS, (job) => {
-      if (!near(player, station) || level(player) < type.level || !requireAxe(player)) { finishJob(player, job); return; }
+      const axe = axeToContinue(player, station, type.level, STATE_FELLED);
+      if (!axe) return;
       if (Math.random() >= chance(level(player), SHAPE_CHANCES[axe.tier])) { later(player, CARVE_RETRY_TICKS, attempt); return; }
       setVar(player, station.state, type.id);
       setVar(player, "canoe_avoid_if", 0);
@@ -409,7 +452,10 @@ function travel(player, from, to, type) {
   });
 }
 
-/** The rowing starts the tick after the player is moved to the scene (rsprox.com 9bb0c6e2 ticks 1162-1163). */
+/**
+ * Live starts the rowing, and later the arrival, once the client reports its map loaded: 1 or 2 ticks after each move
+ * (docs/canoes.md lists every trip). This server doesn't receive that report, so both take live's minimum of 1 tick.
+ */
 function row(player, scene, ride, from, to, type) {
   // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the rowing starts: live awards the
   // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).

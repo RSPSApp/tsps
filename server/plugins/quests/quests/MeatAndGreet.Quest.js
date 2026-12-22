@@ -797,10 +797,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       // No opFlags, as live: both Exit and Quick-exit are offered during the fight.
       scene.exit = sceneLoc(scene, DEN_EXIT_LOC);
       // Both fighters open the fight themselves (rsprox 1695, ticks 8200 and 8608).
-      later(scene, 2, () => {
-        scene.alpha?.forceChat("Grrr!");
-        scene.alpha?.getCombat().attack(player);
-      });
+      later(scene, 2, () => scene.alpha?.forceChat("Grrr!"));
+      later(scene, 3, () => scene.alpha?.getCombat().attack(player));
     });
     return true;
   }
@@ -882,6 +880,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       // Wiki, Minotaur (Meat and Greet): "this minotaur CANNOT be safespotted, as he can path
       // around the pillars in the corner of the arena" (Combat.SMART_PATHING_FLAG).
       scene.minotaur?.setFlag?.("combat:smart-pathing");
+      // It runs (rsprox 1695, 911779).
+      scene.minotaur?.setMovementSteps?.(2);
       scene.gate = sceneLoc(scene, ARENA_GATE);
       player.getPacketSender().sendCameraReset().sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
       hideOps(player, false);

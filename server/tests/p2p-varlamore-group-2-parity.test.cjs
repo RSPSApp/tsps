@@ -514,7 +514,8 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   const exitFrame = () => p.log.filter(row => row[0] === 'sendObject' && row[1].getId() === 54691).at(-1)?.[1];
   assert.ok(exitFrame(), 'the instance Cave is placed over the map one, as live');
   assert.equal(exitFrame().getOpFlags?.(), undefined, 'Exit and Quick-exit during the fight, as live');
-  h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!'); assert.equal(alpha.target, p, 'it attacks unprompted (#8252)');
+  h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  h.tick(1); assert.equal(alpha.target, p, 'it attacks unprompted, a tick after the growl (#8252)');
   // Exit during the fight asks first (Wiki); No stays inside.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');

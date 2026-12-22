@@ -1,10 +1,10 @@
 const { ItemContainer } = require("../../src/main/typescript/elvarg/game/model/container/ItemContainer");
 const { StackType } = require("../../src/main/typescript/elvarg/game/model/container/StackType");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
-const { ItemOnGroundManager } = require("../../src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager");
 const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
+const { takeOut, giveBack } = require("./WindowItems");
 
 // OpenRune cache names: interface.ge_pricechecker and interface.ge_pricechecker_side.
 const PRICE_CHECKER_INTERFACE_ID = 464;
@@ -213,13 +213,12 @@ class PriceCheckerContainer extends ItemContainer {
 // "price-checker:remove-temporary-items" { player, discard(id, item), keepOpen? }: what `discard` accepts is taken out of
 // the window (it may read the item first); the window then closes, unless `keepOpen` (the caller closes it itself, with
 // "price-checker:close", once its own clean-up has made room). The same items as a save kept them beside a full inventory
-// go too (OpenWindowItems), so an activity's clean-up at login needs only this event.
+// go too (OpenWindowItems), so an activity's clean-up at login needs only this event. An open trade's offer is treated the
+// same on both events (Trading): the activity's items go, then the trade is declined.
 function removeTemporaryItems({ player, discard, keepOpen }) {
   const checker = player.__priceCheckerContainer;
   if (!checker) return;
-  for (const item of checker.getValidItems()) {
-    if (discard(item.getId(), item)) checker.deleteAtSlot(checker.getItems().indexOf(item), item.getAmount(), false);
-  }
+  takeOut(checker, discard);
   if (!keepOpen && player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
 }
 
@@ -231,24 +230,8 @@ function closeIfOpen({ player, overflowAt }) {
   const open = player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID;
   if (!open && !player.isLoggingOut?.()) return;
   const checker = player.__priceCheckerContainer;
-  if (overflowAt && checker) {
-    const inventory = player.getInventory();
-    // Often called before the player has left an instance: outside it, the items must not belong to it.
-    const instance = player.getPrivateArea();
-    const area = instance?.contains?.(overflowAt) ? instance : null;
-    let dropped = false;
-    for (const item of checker.getValidItems()) {
-      const returned = item.clone();
-      const fits = Math.max(0, Math.min(returned.getAmount(), inventory.getAddableAmount(returned)));
-      checker.deleteAtSlot(checker.getItems().indexOf(item), returned.getAmount(), false);
-      if (fits > 0) inventory.add(returned.clone().setAmount(fits), false);
-      if (fits < returned.getAmount()) {
-        ItemOnGroundManager.registerLocation(player, returned.clone().setAmount(returned.getAmount() - fits), overflowAt, area);
-        dropped = true;
-      }
-    }
-    inventory.refreshItems();
-    if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
+  if (overflowAt && checker && giveBack(player, checker, overflowAt)) {
+    player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
   }
   if (open) player.getPacketSender().sendInterfaceRemoval();
 }

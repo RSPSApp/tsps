@@ -305,7 +305,7 @@ class Game {
       }
       // Before the first trade closes, as that gives both sides' offers back: into the room this makes, and what still
       // does not fit lands in the lobby, not behind the walls.
-      clearPack(player);
+      takeBack(player);
       player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
     }
 
@@ -367,34 +367,19 @@ function wieldsBronzeAxe(player) {
   return player.getEquipment().getItems()[Common.core.Equipment.WEAPON_SLOT]?.getId() === itemIds().axe;
 }
 
-/** The game's items in the pack go. Returns how many bronze axes of the player's own are still to be found elsewhere. */
-function clearPack(player) {
+/** The game's items out of the pack, and out of Guide prices or a trade offer, which stay open. */
+function takeBack(player) {
+  const ids = gameItems();
   const axe = itemIds().axe;
   const inventory = player.getInventory();
   // A player who came in with a bronze axe leaves with exactly one, wherever it is by then: wielded, in the pack or in
   // the window. The table's axe looks the same, so one is kept and the rest go; none is handed out if theirs is gone.
   let keep = player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === true && !wieldsBronzeAxe(player) ? 1 : 0;
-  for (const id of gameItems()) {
+  for (const id of ids) {
     let amount = inventory.getAmount(id);
     if (id === axe && keep > 0 && amount > 0) { amount -= 1; keep -= 1; }
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
-  return keep;
-}
-
-function clearItems(player) {
-  // An open trade gives its offer back first, into the room the pack's game items leave, so the items in it are
-  // handled with the rest.
-  if (player.getTrading?.().getInteract?.()) {
-    clearPack(player);
-    player.getTrading().closeTrade();
-  }
-  // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
-  // fit lands in the lobby they are sent to.
-  const ids = gameItems();
-  const axe = itemIds().axe;
-  const inventory = player.getInventory();
-  let keep = clearPack(player);
   Common.api.emitCustomEvent("price-checker:remove-temporary-items", {
     player,
     discard: (id) => {
@@ -404,6 +389,12 @@ function clearItems(player) {
     keepOpen: true,
   });
   inventory.refreshItems?.();
+}
+
+function clearItems(player) {
+  // Before the window or trade closes, into the room this makes; what still does not fit lands in the lobby they are
+  // sent to.
+  takeBack(player);
   // The table's axe can be wielded; one the player came in with stays theirs.
   if (player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === false && wieldsBronzeAxe(player)) {
     const { BonusManager, Equipment, Flag, Item, WeaponInterfaceManager } = Common.core;

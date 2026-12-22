@@ -297,6 +297,13 @@ class Game {
     this.over = true;
     if (current === this) current = null;
     for (const hook of endHooks) hook(this);
+    // Everyone's game items and place first: the first trade to close gives a teammate's offer back too, into the room
+    // this makes, and what still does not fit must not lie in the arena.
+    for (const player of this.players()) {
+      takeBack(player);
+      if (player.getArea?.() === this.area) this.area.leave(player, false);
+      player.moveTo(Common.toLocation(Common.data.lobby.afterGame));
+    }
     for (const player of this.players()) {
       const team = this.teamOf(player);
       if (winner) player.sendMessage(Common.message("won", { colour: Common.COLOURS[winner], team: winner }));
@@ -375,20 +382,31 @@ class Game {
   }
 }
 
-/** Every Soul Wars item goes when a game ends or is left (Wiki: bandages vanish; recorded: cleared slots). */
-function clearGameItems(player) {
-  player.setAttribute(IN_GAME_ATTRIBUTE, false);
+function gameItems() {
   const { items, barricades } = Common.data;
-  const ids = [items.fragment, items.bones, items.bandages, items.explosive, ...items.potions, items.capes.blue, items.capes.red,
+  return [items.fragment, items.bones, items.bandages, items.explosive, ...items.potions, items.capes.blue, items.capes.red,
     barricades.items.blue, barricades.items.red];
-  // What Guide prices holds of the game's goes too, before the window closes: the player's own then come back into
-  // the room it leaves and, when that is not enough, onto the ground in the lobby they are sent to.
+}
+
+/** The game's items out of the pack, and out of Guide prices or a trade offer, which stay open. */
+function takeBack(player) {
+  const ids = gameItems();
   Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.includes(id), keepOpen: true });
   const inventory = player.getInventory();
   for (const id of ids) {
     const amount = inventory.getAmount(id);
     if (amount > 0) inventory.delete(id, amount);
   }
+}
+
+/** Every Soul Wars item goes when a game ends or is left (Wiki: bandages vanish; recorded: cleared slots). */
+function clearGameItems(player) {
+  player.setAttribute(IN_GAME_ATTRIBUTE, false);
+  const { items } = Common.data;
+  // Before the window or trade closes: the player's own then come back into the room this makes and, when that is not
+  // enough, onto the ground in the lobby they are sent to.
+  takeBack(player);
+  const inventory = player.getInventory();
   const equipment = player.getEquipment();
   const capeSlot = CAPE_SLOT;
   const cape = equipment.getItems?.()[capeSlot];

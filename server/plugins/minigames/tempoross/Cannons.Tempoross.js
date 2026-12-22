@@ -137,7 +137,8 @@ class Cannons {
     crate.getupTask = Shared.later(this.fight, F.torrentGetupTicks, () => {
       crate.getupTask = null;
       const cannoneer = crate.cannoneer;
-      if (this.fight.stopped || this.cove.ended || !cannoneer || cannoneer.isRegistered?.() === false) return;
+      // After a win he is already on his feet, cheering; the fight itself only stops when the boat leaves.
+      if (this.fight.result || this.fight.stopped || this.cove.ended || !cannoneer || cannoneer.isRegistered?.() === false) return;
       Shared.animate(cannoneer, ANIM.GETUP);
     });
     crate.stunTask?.stop();

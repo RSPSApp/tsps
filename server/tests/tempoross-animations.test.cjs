@@ -631,8 +631,8 @@ test("the knocked-down cannoneer stands up 27 ticks after the impact; a second t
     pending.action();
     assert.equal(getups(), 0, "fight stopped");
 
-    // The cove ended, or the cannoneer is gone: nothing plays.
-    for (const end of [(c) => { c.cannons.cove.ended = true; }, (c) => { c.crate.cannoneer.isRegistered = () => false; }, (c) => { c.crate.cannoneer = null; }]) {
+    // The fight was won (he is cheering), the cove ended, or the cannoneer is gone: nothing plays.
+    for (const end of [(c) => { c.cannons.fight.result = "won"; }, (c) => { c.cannons.cove.ended = true; }, (c) => { c.crate.cannoneer.isRegistered = () => false; }, (c) => { c.crate.cannoneer = null; }]) {
       played.length = 0; timers.length = 0;
       const set = make();
       set.cannons.disable(set.crate);

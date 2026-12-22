@@ -346,7 +346,7 @@ test('Dragon Slayer start warns and changes stage when Guildmaster actually sets
 });
 
 
-test('Dragon Slayer low wall plays one delayed climb sound on accepted entry', () => {
+test('Dragon Slayer low wall plays one delayed climb sound per crossing', () => {
   const h = harness('DragonSlayer'), p = player();
   const location = new core.Location(2846, 9635, 0);
   const click = () => h.clicks.get(core.ObjectIdentifiers.WALL_161)({ player: p, location });
@@ -362,6 +362,13 @@ test('Dragon Slayer low wall plays one delayed climb sound on accepted entry', (
   click();
   h.tick(4);
   assert.deepEqual(sounds(), [['sendSoundEffect', 2453, 1, 30]], 'no second sound on retry or arrival');
+  assert.equal(p.getLocation().getX(), 2847);
+  click();
+  assert.deepEqual(sounds().slice(1), [['sendSoundEffect', 2453, 1, 30]], 'exit plays the same sound immediately');
+  click();
+  h.tick(4);
+  assert.equal(p.getLocation().getX(), 2845);
+  assert.equal(sounds().length, 2, 'no duplicate on exit retry or arrival');
 });
 
 test('Dragon Slayer logout releases an interrupted wall crossing without a stale exact move', () => {

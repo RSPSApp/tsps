@@ -1375,8 +1375,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.moveTo(start); player.getMovementQueue().reset().setBlockMovement(true);
     const movement = new ForceMovement(start, new Location(end.getX() - start.getX(), 0), 30, 94, entering ? 1 : 3, 839);
     player.setForceMovement(movement); player.performAnimation(new Animation(839, 30));
-    // RSProx ad3d17b3 @20286: private climb_wall starts with sequence 839. Only entry is recorded.
-    if (entering) player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
+    // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
+    player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
     if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});

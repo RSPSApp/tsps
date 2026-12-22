@@ -352,11 +352,10 @@ test('Fishing Contest runs the mandatory route from stage 0 to completion', () =
   assert.equal(h.items.get(I.COINS), 5, 'the rod costs 5 coins');
   assert.equal(h.items.get(I.FISHING_ROD), 1);
 
-  // Morris/gate route accepts the pass and records it.
+  // Requesting a route does not grant entry before the player reaches Morris.
   const gate = h.route(GATE, { x: 2642, y: 3441 });
   assert.equal(gate.handled, false);
-  assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), true);
-  assert.equal(h.transcripts.at(-1).variant, 'entering-the-competition-clicking-on-the-gate');
+  assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), undefined);
 
   // Bonzo's entry fee.
   assert.equal(h.variant(N.BONZO).variant, 'the-contest-speaking-to-bonzo');
@@ -621,7 +620,7 @@ test('Fishing Contest only shows Morris the pass when the player owns one', () =
   assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), true);
 });
 
-test('Fishing Contest gate opens through the registered Doors dispatch only with the pass', () => {
+test('Fishing Contest gate asks for the pass through the registered Doors dispatch', () => {
   const h = setup({ withDoors: true });
   const N = core.NpcIdentifiers;
   const I = core.ItemIdentifiers;
@@ -634,37 +633,11 @@ test('Fishing Contest gate opens through the registered Doors dispatch only with
   assert.equal(refused.opened, true, 'Doors treats the quest claim as handled');
   assert.equal(h.doorOps.length, 0, 'no hinge/extension is replaced while the gate stays shut');
 
-  // With the pass, the quest leaves the interaction to Doors, which opens canonically.
   h.items.set(I.FISHING_PASS, 1);
-  const opened = h.clickGate(GATE, 2642, 3441);
-  assert.equal(opened.opened, true, 'the quest leaves a valid pass click to Doors');
-  assert.deepEqual(h.doorOps.filter(([op]) => op === 'register').map(([, id]) => id).sort(), [49, 50],
-    'Doors swings both Hemenster gate panels');
-});
-
-test('Fishing Contest gate lets a passless player leave from the field side', () => {
-  const h = setup({ withDoors: true });
-  const I = core.ItemIdentifiers;
-
-  h.placeGate(GATE_HINGE, 2642, 3442);
-  h.setStage(S.STARTED);
-  h.items.set(I.FISHING_PASS, 1);
-
-  // Enter with the pass, then lose it inside the field.
-  const entered = h.clickGate(GATE, 2642, 3441);
-  assert.equal(entered.opened, true);
-  assert.deepEqual(h.doorOps.filter(([op]) => op === 'register').map(([, id]) => id).sort(), [49, 50]);
-  h.doorOps.length = 0;
-  h.messages.length = 0;
-  h.items.delete(I.FISHING_PASS);
-  h.setLocation(2641, 3441);
-
-  const exited = h.clickGate(GATE, 2642, 3441);
-  assert.equal(exited.opened, true, 'the field-side gate click is left to Doors');
-  assert.deepEqual(h.doorOps.filter(([op]) => op === 'register').map(([, id]) => id).sort(), [49, 50],
-    'Doors still swings both panels to let the player out');
-  assert.equal(h.messages.some((text) => /need a fishing pass/.test(text)), false,
-    'the exit is not refused for the lost pass');
+  h.setLocation(2643, 3441);
+  assert.equal(h.clickGate(GATE, 2642, 3441).opened, true);
+  assert.equal(h.transcripts.at(-1).variant, 'entering-the-competition-clicking-on-the-gate');
+  assert.equal(h.doorOps.length, 0, 'Morris has not finished speaking');
 });
 
 test('Fishing Contest only claims the canonical Hemenster gate tiles', () => {
@@ -1158,6 +1131,123 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
       }
     });
   }
+  const gateAt = (id, x, y) => core.MapObjects.get(id, new Location(x, y, 0), null);
+  const gateInput = (p, y) => sendInput(p, { type: 'object_option', id: y === 3441 ? 48 : 47, x: 2642, y, action: 'Open' });
+  const nextGateLine = (p, group) => sendInput(p, { type: 'dialogue_continue',
+    widgetId: (group << 16) | (group === 231 ? 5 : 0), childIndex: 0 });
+  const gatePlayer = (name, x, y) => {
+    const p = actor(name, S.STARTED);
+    p.setLocation(new Location(x, y, 0));
+    p.getInventory().adds(I.FISHING_PASS, 1);
+    return p;
+  };
+  for (const y of [3441, 3442]) {
+    await t.test('Morris keeps the gate closed through the pass box on row ' + y, async () => {
+      const p = gatePlayer('gate' + y, 2643, y);
+      const facesMorris = () => p.getPositionToFace()?.equals(new Location(2643, 3440, 0));
+      const sounds = [];
+      t.mock.method(p.getPacketSender(), 'sendSoundEffect', (...args) => sounds.push(args.slice(0, 3)));
+      await gateInput(p, y);
+      World.process();
+      const current = () => p.getDialogueManager().getCurrent()?.getText();
+      const closed = () => !!gateAt(47, 2642, 3442) && !!gateAt(48, 2642, 3441);
+      assert.deepEqual(sounds, []);
+      assert.equal(current(), 'Competition pass please.');
+      assert.ok(facesMorris());
+      assert.equal(closed(), true);
+      assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+      await nextGateLine(p, 231);
+      itemBox(p, I.FISHING_PASS, 'You show Morris your pass.');
+      await nextGateLine(p, 193);
+      assert.equal(current(), 'Move on through. Talk to Bonzo to enter the competition.');
+      assert.ok(facesMorris());
+      assert.equal(closed(), true);
+      assert.equal(p.getLocation().getX(), 2643);
+      await nextGateLine(p, 231);
+      assert.ok(gateAt(49, 2643, 3442) && gateAt(50, 2644, 3442));
+      assert.ok(gateAt(38848, 2642, 3441) && gateAt(38848, 2642, 3442));
+      assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+      assert.equal(p.getAttribute('fishing-contest:gate-pass-shown'), true);
+      assert.equal(core.RegionManager.canMove(2643, y, 2642, y, 0, 1, 1), false, 'the shared doorway still blocks ordinary movement');
+      World.process();
+      assert.ok(p.getLocation().equals(new Location(2642, y, 0)));
+      assert.equal(closed(), false);
+      World.process();
+      assert.equal(closed(), true);
+      assert.deepEqual(sounds.filter(([id]) => id === 67), [[67, 0, 0]]);
+    });
+  }
+  await t.test('two entrants can finish during one opening without admitting a bystander', async () => {
+    const first = gatePlayer('gatefirst', 2643, 3441);
+    const second = gatePlayer('gatesecond', 2643, 3442);
+    const bystander = actor('gateother', S.STARTED);
+    bystander.setLocation(new Location(2643, 3441, 0));
+    for (const p of [first, second]) {
+      await gateInput(p, p.getLocation().getY());
+      World.process();
+      await nextGateLine(p, 231);
+      await nextGateLine(p, 193);
+    }
+    await nextGateLine(first, 231);
+    await nextGateLine(second, 231);
+    await sendInput(bystander, { type: 'move', worldX: 2642, worldY: 3441, modifierFlags: 0 });
+    World.process();
+    assert.equal(first.getLocation().getX(), 2642);
+    assert.equal(second.getLocation().getX(), 2642);
+    assert.ok(bystander.getLocation().getX() >= 2643);
+    World.process();
+    assert.ok(gateAt(47, 2642, 3442) && gateAt(48, 2642, 3441));
+    assert.ok(!bystander.getAttribute('fishing-contest:gate-pass-shown'));
+  });
+  await t.test('a distant gate click waits for arrival and walking away cancels the pass box', async () => {
+    const p = gatePlayer('gateroute', 2646, 3441);
+    await gateInput(p, 3441);
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+    for (let i = 0; i < 6; i++) World.process();
+    assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'Competition pass please.');
+    await nextGateLine(p, 231);
+    itemBox(p, I.FISHING_PASS, 'You show Morris your pass.');
+    await sendInput(p, { type: 'move', worldX: 2645, worldY: 3441, modifierFlags: 0 });
+    await nextGateLine(p, 193);
+    for (let i = 0; i < 3; i++) World.process();
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+    assert.ok(gateAt(48, 2642, 3441));
+    assert.equal(p.getInventory().getAmount(I.FISHING_PASS), 1);
+  });
+  await t.test('switching leaves repeats the question, and losing the pass before the last Continue prevents entry', async () => {
+    const p = gatePlayer('gateswitch', 2643, 3442);
+    await gateInput(p, 3442);
+    World.process();
+    assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'Competition pass please.');
+    await gateInput(p, 3441);
+    for (let i = 0; i < 3; i++) World.process();
+    assert.ok(p.getLocation().equals(new Location(2643, 3441, 0)));
+    assert.equal(p.getDialogueManager().getCurrent()?.getText(), 'Competition pass please.');
+    await nextGateLine(p, 231);
+    itemBox(p, I.FISHING_PASS, 'You show Morris your pass.');
+    await nextGateLine(p, 193);
+    p.getInventory().deleteNumber(I.FISHING_PASS, 1);
+    await nextGateLine(p, 231);
+    World.process();
+    assert.ok(!p.getAttribute('fishing-contest:gate-pass-shown'));
+    assert.ok(gateAt(48, 2642, 3441));
+    assert.equal(p.getLocation().getX(), 2643);
+    await gateInput(p, 3441);
+    World.process();
+    assert.ok(messages.get(p).includes('You need a fishing pass to enter the competition.'));
+    assert.ok(gateAt(48, 2642, 3441));
+  });
+  await t.test('a player can leave the field without a pass or a conversation', async () => {
+    const p = actor('gateexit', S.WON);
+    p.setLocation(new Location(2642, 3441, 0));
+    await gateInput(p, 3441);
+    for (let i = 0; i < 4; i++) World.process();
+    assert.ok(p.getLocation().equals(new Location(2643, 3441, 0)));
+    assert.equal(p.getDialogueManager().isActive(), false);
+    assert.ok(gateAt(48, 2642, 3441));
+  });
   await t.test('a step holds animation 622 one tick before the two-tick wait', () => {
     const p = actor('cntarrival', S.GARLIC);
     const movement = p.getMovementQueue();

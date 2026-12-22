@@ -34,13 +34,21 @@ function walk(dir) {
 
 const literal = (text) => /^(["'])((?:\\.|(?!\1).)*)\1/.exec(text)?.[2]?.replace(/\\(.)/g, "$1");
 
-/** A registerQuest field: a string, or a constant declared in the same file (`key: QUEST_KEY`). */
-function field(source, body, name) {
+/** The value of `const name = "..."` in a file, or in the file it takes `name` from: `const { name } = require("./x")`. */
+function constant(file, source, name) {
+  const declared = new RegExp(`\\bconst\\s+${name}\\s*=\\s*(["'][^\\n]*)`).exec(source)?.[1];
+  if (declared) return literal(declared);
+  const from = new RegExp(`\\{[^}]*\\b${name}\\b[^}]*\\}\\s*=\\s*require\\(["'](\\.[^"']+)["']\\)`).exec(source)?.[1];
+  const target = from && resolve(dirname(file), from.endsWith(".js") ? from : `${from}.js`);
+  return target && existsSync(target) ? constant(target, readFileSync(target, "utf8"), name) : undefined;
+}
+
+/** A registerQuest field: a string, or a constant (`key: QUEST_KEY`). */
+function field(file, source, body, name) {
   const value = new RegExp(`\\b${name}:\\s*([^,\\n}]+)`).exec(body)?.[1]?.trim() ?? "";
   if (literal(value) !== undefined) return literal(value);
   if (!/^[A-Za-z_$][\w$]*$/.test(value)) return undefined;
-  const declared = new RegExp(`\\bconst\\s+${value}\\s*=\\s*(["'][^\\n]*)`).exec(source)?.[1];
-  return declared ? literal(declared) : undefined;
+  return constant(file, source, value);
 }
 
 /** key -> { name, file } for every registerQuest call. */
@@ -50,8 +58,8 @@ function registeredQuests() {
     const source = readFileSync(file, "utf8");
     for (const match of source.matchAll(/registerQuest\(\s*api\s*,\s*\{/g)) {
       const body = source.slice(match.index, match.index + 800);
-      const key = field(source, body, "key");
-      const name = field(source, body, "name");
+      const key = field(file, source, body, "key");
+      const name = field(file, source, body, "name");
       if (key && name && !quests.has(key)) quests.set(key, { name, file: relative(ROOT, file) });
     }
   }

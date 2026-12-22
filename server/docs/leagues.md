@@ -3389,3 +3389,7 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 `generate-league2-tasks.mjs` still needs the offline Wiki database. The 7474 regeneration uses
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
+
+Echo boss kills count towards the Combat Achievements kill-count tasks (Wiki, Raging Echoes, 10 December
+2024): `echo-boss:credited` adds to the boss's monster (Sol Heredit and the Corrupted Hunllef are reported by
+the Colosseum and Gauntlet themselves).

@@ -93,6 +93,23 @@ function onNpcDeath(event) {
   addKill(player, monster);
 }
 
+/**
+ * The monsters an Echo boss's kill counts for (Raging Echoes, 10 December 2024: "Echo boss kills now count
+ * towards the Kill Count tasks of Combat Achievements"), by echo-boss key. Sol Heredit and the Corrupted
+ * Hunllef are not here: the Colosseum and the Gauntlet report their Echo kills themselves.
+ */
+const ECHO_MONSTERS = {
+  cerberus: ["Cerberus"], "kalphite-queen": ["Kalphite Queen"],
+  "dagannoth-kings": ["DK: Rex", "DK: Prime", "DK: Supreme"],
+  "thermonuclear-smoke-devil": ["Thermonuclear Smoke Devil"], "grotesque-guardians": ["Grotesque Guardians"],
+  "king-black-dragon": ["King Black Dragon"], hespori: ["Hespori"], amoxliatl: ["Amoxliatl"],
+};
+
+/** "echo-boss:credited" { player, boss }: the kill count only; an Echo's death earns no other task here. */
+function onEchoKill({ player, boss }) {
+  for (const name of ECHO_MONSTERS[boss] ?? []) addKill(player, Data.monsterNamed(name));
+}
+
 function onKill(request) {
   const monster = Data.monsterNamed(request?.monster ?? "");
   if (!request?.player || !monster) return;
@@ -254,8 +271,9 @@ module.exports = function attachKills(api) {
   api.persistAttribute(KILLS_ATTRIBUTE, {});
   api.onNpcDeath(onNpcDeath);
   api.onCustomEvent("combat-achievements:kill", onKill);
+  api.onCustomEvent("echo-boss:credited", onEchoKill);
   api.onCustomEvent("combat-achievements:count", onCount);
   api.onCustomEvent("collection-log:category-count", onCollectionLogCount);
 };
 
-Object.assign(module.exports, { KILLS_ATTRIBUTE, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });
+Object.assign(module.exports, { KILLS_ATTRIBUTE, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onEchoKill, ECHO_MONSTERS, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });

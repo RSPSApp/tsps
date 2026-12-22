@@ -9,6 +9,7 @@ const common = require("./Common.Crew");
 const helmCrew = require("./Helm.Crew");
 const salvageCrew = require("./Salvage.Crew");
 const cannonCrew = require("./Cannon.Crew");
+const chumCrew = require("./Chum.Crew");
 const trawlCrew = require("./Trawl.Crew");
 const repairCrew = require("./Repair.Crew");
 const lines = require("./Lines.Crew");
@@ -98,13 +99,15 @@ function crewFacilities(owned) {
     const requirement = requirementOf(FACILITY_TABLE, row);
     if (!requirement) continue;
     const name = facilities.facilityRequirements(row).name;
-    const side = sided ? SIDE_NAMES[hotspot.side] : undefined;
+    const kind = crewColumn === null ? 0 : cache().getDbRow(row)?.int(crewColumn, 0) ?? 0;
+    // "take control of the advanced chum station!" beside "the starboard side linen trawling net" (video 6JUnwo6c70g, 2368 s).
+    const side = sided && kind !== chumCrew.CREW_FACILITY_CHUM ? SIDE_NAMES[hotspot.side] : undefined;
     jobs.push({
       label: side ? `${side} ${name.toLowerCase()}` : name,
       position: POSITION.HOTSPOT0 + hotspot.id,
       requirement,
       hotspot: hotspot.id,
-      kind: crewColumn === null ? 0 : cache().getDbRow(row)?.int(crewColumn, 0) ?? 0,
+      kind,
       side: hotspot.side,
     });
   }
@@ -327,13 +330,14 @@ function isHelm(position) {
   return position === POSITION.HELM || position === POSITION.HELM_AND_SAILS || position === POSITION.SAILS;
 }
 
-/** The work itself, once there: the helm, repairs, salvaging hooks, cannons and nets; other facilities are manned only. */
+/** The work itself, once there: the helm, repairs, salvaging hooks, cannons, nets and chum stations; other facilities are manned only. */
 function beginJob(player, boat, owned, member, resumed) {
   if (isHelm(member.position)) return helmCrew.work(player, boat, member, { setSail: !resumed });
   if (member.position === POSITION.REPAIRS) return checkRepairKits(player, boat, owned, member, resumed);
   const job = jobAt(owned, member.position);
   if (job?.kind === salvageCrew.CREW_FACILITY_HOOK) return salvageCrew.work(player, boat, owned, member, job.hotspot);
   if (job?.kind === cannonCrew.CREW_FACILITY_CANNON) return cannonCrew.work(player, boat, owned, member, job.hotspot);
+  if (job?.kind === chumCrew.CREW_FACILITY_CHUM) return chumCrew.work(player, boat, owned, member);
   if (job?.kind === trawlCrew.CREW_FACILITY_NET) return trawlCrew.work(player, boat, owned, member, job.hotspot);
   return undefined;
 }

@@ -215,3 +215,41 @@ Ours, where no source has it:
 - A catch for which the nets have no room gives no Fishing XP, no paint and no pet or clue bottle roll. The Wiki
   has only its line and the lost rare fish; the rest follows the live bug above, which stops at the same line.
 - A Group Ironman's group may put their fish into that boat's hold, as the group shares what it owns.
+
+## Chum stations
+
+The chum station, the advanced one and the spreader; a boat has one. Code: `Chum.Trawling.js` and
+`crew/Chum.Crew.js`; tests: `server/tests/sailing-chum.test.cjs`.
+
+- **Baiting.** Operate spreads one offcut into the shoal nearby, and whoever did it catches more until the
+  shoal next stops: one offcut a stop, and each player for themselves (Wiki, since 15 July 2026). Giant krill,
+  haddock and yellowfin take either kind and halibut, bluefin and marlin only fine offcuts; a mixed shoal goes
+  by the species it was. The basic station spreads no fine ones. Without a shoal in reach: "There are no nearby
+  shoals to bait." (`BGE2sEDJqII` 214).
+- **Where the offcut comes from.** The player's inventory first (`milPBoWij0E`, 26 November 2025, 52 to 53: 492 carried, then
+  491), then for the captain the hold, at all three stations. Each station's Wiki page says that its offcuts are "stored in a
+  cargo hold"; the game's own description says so only of the spreader (cache; Wiki, Transcript:Boat schematics 15230651).
+- **Reach.** The same eight tiles as a net's, from the station's own tile: in 907 the crewmate's first bait falls on the
+  tick the net beside it first reaches the shoal (3881). That both share the rule is inferred.
+- **How long.** A crewmate baits a shoal they meet on its way and again on the tick after it stops (907 ticks 3881 and
+  3885), and not as it leaves, so bait is taken to last from one stop to the next. What a player spreads on that tick
+  counts for the new stop.
+- **Levels.** The station's Sailing level, and Fishing 64 for the basic one and 68 for the advanced (Wiki, their
+  pages). The spreader's page names no Fishing level.
+- **Crewmates** bait for the captain with offcuts from the hold and choose the kind the shoal takes. Without any they
+  ask for them every 11 ticks (`w-AbsPku-TM` 56 to 168). They play 13436 with sound 2444, as recorded (907). The order to
+  one names no side, as a net's does: "Jobless Jim, take control of the advanced chum station!" (`6JUnwo6c70g`,
+  10 April 2026, 2368).
+
+Ours, where no source has it:
+
+- A guest's offcut comes from their inventory only, since they cannot open the hold.
+- Only the captain is told of a crewmate's bait, since it counts for them alone. A guest was told too while bait was the
+  whole boat's (`P27vxnrrLTI` 398, before 15 July 2026).
+- Baiting leaves a crewmate at the station to their work, since it is a single action that holds nothing. It ends the
+  player's own other work, and a refused bait ends nothing.
+- The lines for a second offcut, for having none and for levels that are too low, worded after the game's nearest ones.
+- A crewmate on the station needs the captain to have its Fishing level too; the Sailing level is the Wiki's. One on
+  the basic station says that there are no offcuts also beside a shoal that wants fine ones, which it cannot spread.
+- Jolly Jim, whose transcript has a line for the station, says it about once in 360 ticks by a shoal, as often as one
+  at a salvaging hook talks.

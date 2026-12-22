@@ -68,7 +68,7 @@ function caught(player, who, itemId, amount) {
 }
 
 module.exports = {
-  spam, fishName, netDepth, netMoved, shoalMoved, caught,
+  BLUE, coloured, spam, fishName, netDepth, netMoved, shoalMoved, caught,
   OPERATE: "You begin operating the trawling net...",
   NEEDS_LOWERING: "The net will need lowering to begin catching fish from any nearby shoals.",
   /** Its colour is the Wiki's (Deep sea trawling 15435465, Changes). */

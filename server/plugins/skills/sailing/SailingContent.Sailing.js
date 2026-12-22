@@ -89,7 +89,7 @@ function facilityRowSlot(hotspot, button) {
 /**
  * What says that a player's hands go to something else, which ends the facility they work: { player, by = player,
  * boat, hotspot }, `player` being the captain whose crewmate leaves that hotspot and `by` whoever takes it. A
- * "sailing:hands-taken" has the player alone and leaves the crew be.
+ * "sailing:hands-taken" is about the player alone and leaves the crew be.
  */
 const HANDS_TAKEN_EVENTS = Object.freeze(["sailing:helm-taken", "sailing:hook-taken", "sailing:cannon-taken", "sailing:hands-taken"]);
 const COMBAT_TAB_UID = (161 << 16) | 76;

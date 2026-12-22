@@ -385,6 +385,10 @@ test("a sloop names its sides: starboard before port, facilities by crew_facilit
   const labels = assign.crewFacilities(owned).map((job) => assign.optionLabel(job, false));
   assert.deepEqual(labels, ["Starboard side adamant salvaging hook (D2).", "Port side adamant salvaging hook (D2)."]);
   assert.deepEqual(assign.helmJob(owned).requirement, [1, 3], "a sloop's helm needs H3 (table 181)");
+  build(owned, "advanced chum station", 1);
+  const chum = assign.crewFacilities(owned).find(({ label }) => /chum/.test(label));
+  assert.equal(assign.orderLine({ crew: { name: "Jobless Jim" } }, chum), "Jobless Jim, take control of the advanced chum station!",
+    "without one (video 6JUnwo6c70g, 2368 s)");
 });
 
 test("a crewmate below a facility's stat is refused: 'Your crewmate requires N <stat> to use that facility.'", () => {

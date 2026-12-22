@@ -1,8 +1,10 @@
 // Deep sea trawling (docs/deep-sea-trawling.md): shoals of fish swim fixed routes at sea, and a boat near
 // one catches from it.
 const common = require("./trawling/Common.Trawling");
+const chumCrew = require("./crew/Chum.Crew");
 const trawlCrew = require("./crew/Trawl.Crew");
 const access = require("./trawling/Access.Trawling");
+const chum = require("./trawling/Chum.Trawling");
 const operate = require("./trawling/Operate.Trawling");
 const shoals = require("./trawling/Shoals.Trawling");
 const storage = require("./trawling/Storage.Trawling");
@@ -13,6 +15,7 @@ function tick() {
   shoals.tick();
   operate.tick();
   trawlCrew.tick();
+  chumCrew.tick();
 }
 
 /** Hooked once however often the unit registers (tests register again). */
@@ -28,6 +31,7 @@ module.exports = {
     common.init(api);
     api.onServerStartup(shoals.spawnAll);
     access.attach(api);
+    chum.attach(api);
     operate.attach(api);
     storage.attach(api);
     startTicking(api);

@@ -144,6 +144,10 @@ module.exports = function attach(api) {
   api.persistAttribute(Common.LEAGUE_TYPE_ATTRIBUTE);
   api.onPlayerLogin(login);
   api.onCustomEvent("league:profile", profile);
+  // Wiki (Update:Revenant Cave Tweaks and Leagues II Fixes): on League Worlds a God Wars kill count is never reduced.
+  api.onCustomEvent("godwars:keep-essence", (query) => {
+    if (Common.isLeagueProfile(query.player)) query.keep = true;
+  });
   api.onCustomEvent("world:map-flags", mapFlags);
   api.onCustomEvent("ironman:change-mode", refuseModeChange);
   api.onCanGainExperience(experienceRate);

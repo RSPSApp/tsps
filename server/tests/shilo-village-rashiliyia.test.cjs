@@ -214,8 +214,8 @@ test("Nazastarool: the dolmen box shakes the camera; six ticks after it the zomb
   // The boxes' text also goes to the chat as mesbox lines, as live's message_game does: only the chat lines here.
   assert.deepEqual(f.messages.slice(before).map((m) => m.text).filter((text) => !/^You hear a disembodied/.test(text)).slice(0, 3), [
     "You see something appear on the dolmen.",
-    "Nazastarool: May you perish in the fires of Zamorak's furnace! Rashiliyia's",
-    "Nazastarool: curse is upon you!",
+    "Nazastarool: May you perish in the fires of Zamorak's furnace!",
+    "Nazastarool: Rashiliyia's curse is upon you!",
   ]);
   assert.match(h.shown(f)?.text ?? "", /^You hear a disembodied voice/);
   await h.continueLine(f);

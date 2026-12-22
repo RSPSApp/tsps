@@ -76,6 +76,21 @@ Notes:
   `young_dark_wizard` has `huntrange=3`, which the recordings above match). That is RSPS data,
   not evidence of OSRS behaviour; replace it when a capture shows the range.
 
+### Rivals: the Ice Troll Caves' militia
+
+rsprox 3026, ticks 2925-3120, one recording: every turn of one fighter to another while a player
+only runs past, with the distance between their tiles at the start of that tick.
+
+| Fighter | Id | huntRange | Turns | At 5 tiles | Beyond |
+| --- | --- | ---: | ---: | ---: | --- |
+| Honour guard | 1892 | 5 | 160 | 15 | one, at 6 |
+| Frenzied ice troll runt | 5823 | 5 | 147 | 8 | none |
+
+The other frenzied trolls have too few turns to show a ceiling (grunt 25, at most 4 tiles; female 3;
+male 2) and stay on the fallback. Recorded difference: the runts change target about every attack and
+the guards every seventh tick, to any enemy in range; here a fighter keeps its target until one of
+them dies.
+
 ## Attack range
 
 The attack range is per NPC too

@@ -12,6 +12,7 @@
  */
 const Common = require("./Common.GiantLairs");
 const Lair = require("./Lair.GiantLairs");
+const CombatAchievements = require("./CombatAchievements.GiantLairs");
 
 let DATA = null;
 let LAIR = null;
@@ -83,6 +84,7 @@ function maybeSummon(npc, target, hitpoints = npc.getHitpoints()) {
   const now = core.World.getProcessCycle();
   if (liveGrowthlings(session).length > 0 || now - growth.lastSummon < DATA.growthlings.cooldown) return;
   growth.lastSummon = now;
+  const summoned = [];
   for (let i = 0; i < DATA.growthlings.count; i++) {
     const tile = freeTileNear(npc, session);
     if (!tile) continue;
@@ -91,8 +93,10 @@ function maybeSummon(npc, target, hitpoints = npc.getHitpoints()) {
     growthling.__skipDefaultRespawn = true;
     session.area.add(growthling);
     growth.growthlings.push(growthling);
+    summoned.push(growthling);
     if (target?.isPlayer?.()) growthling.getCombat().attack(target);
   }
+  CombatAchievements.growthlingsSummoned(session.player, summoned);
 }
 
 function defineBryophytaCombatMethod() {

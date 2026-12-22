@@ -2312,6 +2312,8 @@ function attach(api) {
   api.onCustomEvent("construction:house-tablet", houseTablet);
   api.onCustomEvent("construction:group-house", groupHouse);
   api.onCustomEvent("construction:owns-house", ownsHouse);
+  // "poh:owner" { player, owner }: whose house `player` stands in (the League hall's scroll).
+  api.onCustomEvent("poh:owner", (query) => { query.owner = houseFor(query.player)?.owner ?? query.owner; });
   api.onCustomEvent("construction:grant-house", grantHouse);
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);

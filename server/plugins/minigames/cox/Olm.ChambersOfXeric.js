@@ -63,8 +63,9 @@
  *   ticks, the Fire NPCs at 4, all gone at 10. Dousing is the Fire NPC's own option (7558, op1
  *   "Douse", in the cache and all 8 captured douses): the player's spell plays from where they stand
  *   (ice rush, ice blitz, water strike and Humidify's 6294 + projectile 1669 are all seen), sound 1876
- *   60 cycles in beside the spell's own impact sound (its cast sound at once, to the raider only),
- *   "You douse the flame." The loc goes a tick later, the NPC 2. No XP or inventory change in any.
+ *   60 cycles in beside the spell's impact sound (its cast sound at once, to the raider only; Water
+ *   Surge has Water Wave's two), "You douse the flame." The loc goes a tick later, the NPC 2. No XP
+ *   or inventory change in any.
  * - Falling crystals: every 2 ticks gfx 246 on the target and projectile 1352 from a tile beside,
  *   from height 1000; 2 ticks on gfx 1353, sound 3821. Bombs: projectile 1357, sound 3120 on landing,
  *   11 ticks to gfx 40, sound 1021; as many as raiders, sometimes one more (1 or 2 solo, 4 or 5 with
@@ -946,7 +947,7 @@ class OlmRoom extends Raid.Room {
    * captures: no XP or inventory change), or failing that a vessel of water (Wiki) is used.
    */
   douse(player, fire, vessel = null) {
-    const { Animation, MagicCombatMethod, Projectile } = Shared.core();
+    const { Animation, CombatSpells, MagicCombatMethod, Projectile } = Shared.core();
     const tile = fire.getLocation();
     const spell = vessel ? null : this.dousingSpell(player);
     const humidify = !vessel && !spell && this.canHumidify(player);
@@ -965,9 +966,12 @@ class OlmRoom extends Raid.Room {
     if (spell) {
       spell.startCast(player, fire);
       // rsprox 3389 tick 5024, 3282 tick 7286, 3285 tick 16864: the cast to its caster, the impact at the flame.
-      const castSound = MagicCombatMethod.castSoundFor(spell);
+      // Water Surge is heard here as Water Wave (213, 214), under its own graphics; its 4030 and 4029 are for combat
+      // (rsprox 239/930012 tick 3131, a normal world).
+      const sounds = spell === CombatSpells.WATER_SURGE ? CombatSpells.WATER_WAVE : spell;
+      const castSound = MagicCombatMethod.castSoundFor(sounds);
       if (castSound) Shared.sound(player, castSound.getId());
-      const impactSound = MagicCombatMethod.impactSoundFor(spell);
+      const impactSound = MagicCombatMethod.impactSoundFor(sounds);
       if (impactSound) Shared.areaSound(this.viewers(), impactSound.getId(), tile, { delay: 60 });
       const impact = spell.endGraphic?.()?.getId?.();
       if (impact) Shared.graphicAt(this.viewers(), impact, tile, { delay: 60 });

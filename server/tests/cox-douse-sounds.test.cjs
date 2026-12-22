@@ -1,13 +1,15 @@
 // Run after `yarn build`: node --test tests/cox-douse-sounds.test.cjs
 // Douse on the Great Olm's flame is heard as the spell it plays: its cast sound at once for the raider alone, and its
 // impact beside the flame's hiss (1876) 60 cycles later for everyone in the chamber (rsprox.net 3389, 3282, 3285 and
-// 820; another raider's douse in 820, ticks 6427, 6729 and 9095). Every plugin loaded, a real fire wall, and the click
-// sent as a packet.
+// 820; another raider's douse in 820, ticks 6427, 6729 and 9095). Water Surge is heard as Water Wave there
+// (rsprox 239/930012). Every plugin loaded, a real fire wall, and the click sent as a packet.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const OLM_FIRE = 7558, WATER_GOURD = 20801, HISS = 1876;
+const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+
+const OLM_FIRE = 7558, WATER_GOURD = 20801, HISS = 1876, GOBLIN = 655;
 let core;
 
 before(async () => {
@@ -100,6 +102,7 @@ for (const [name, book, cast, impact] of [
   ["Water Strike", "NORMAL", 211, 212], // 3282 tick 7286
   ["Ice Rush", "ANCIENT", 171, 173], // 3389 tick 5024
   ["Ice Blitz", "ANCIENT", 171, 169], // 3285 ticks 16864 and 16942
+  ["Water Surge", "NORMAL", 213, 214], // Water Wave's, not its own: rsprox 239/930012 tick 3131, a normal world
 ]) {
   test(`dousing with ${name} plays its cast sound to the raider, and its impact beside the hiss to all`, async (t) => {
     const f = trapped(t);
@@ -130,4 +133,26 @@ test("Douse with nothing to douse with plays no sound", async (t) => {
   const f = trapped(t);
   await douse(f, REFUSED);
   assertHeard(f, [], []);
+});
+
+// Only the flame takes Water Wave's sounds: cast at an NPC, Water Surge keeps its own (rsprox 226/01698, 228/02283).
+test("Water Surge cast in combat keeps its own sounds", async (t) => {
+  t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => true); // the dice only: a splash has another sound
+  const f = h.actor(t, { at: [1234, 3566, 0], done: [] });
+  f.player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevels(core.Skill.MAGIC, 99, false);
+  const npc = h.spawn(f, GOBLIN, [1236, 3566, 0]);
+  const spell = core.CombatSpells.getCombatSpellByName("Water Surge");
+  const widget = core.CacheDefinitions.getSpellByName("Water Surge");
+  for (const rune of spell.itemsRequired(f.player)) f.player.getInventory().add(rune.clone(), false);
+  h.ticks(f, 2); // a player who has just arrived casts nothing yet
+  const heard = listen(f.player);
+  await f.connection.dispatch([{ type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: widget.widgetId, spellChild: -1, spellItemId: widget.itemId }]);
+  for (let i = 0; i < 3; i++) {
+    h.tick(f);
+    f.player.getCombat().preMovementProcess();
+    f.player.getCombat().postMovementProcess();
+  }
+  const tile = npc.getLocation();
+  assert.deepEqual(heard.synths.map(({ id }) => id), [4030], "its cast sound to the caster");
+  assert.deepEqual(heard.areas.map(({ id, at }) => ({ id, at })), [{ id: 4029, at: [tile.getX(), tile.getY(), tile.getZ()] }], "its impact at the target");
 });

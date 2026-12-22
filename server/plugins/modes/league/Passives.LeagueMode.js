@@ -276,6 +276,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("ground-item:respawn", respawnNpc);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);

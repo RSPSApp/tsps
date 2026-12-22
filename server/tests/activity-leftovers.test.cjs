@@ -164,3 +164,38 @@ test("Trouble Brewing: an axe carried into the waiting room is theirs too", (t) 
   game.finish();
   assert.equal(axes(f), 1);
 });
+
+test("Trouble Brewing: an own axe offered in a trade when the round ends is one axe, and the game's items stay behind", (t) => {
+  const BUCKET = 1925;
+  const mate = h.actor(t, { at: [3812, 3021, 0], done: [] });
+  h.tick(mate);
+  const { f, game } = brewing(t, AXE);
+  takeOff(f);
+  mate.player.moveTo(new h.core.Location(3813, 2957, 0));
+  h.tick(mate);
+  f.player.getTrading().requestTrade(mate.player);
+  mate.player.getTrading().requestTrade(f.player);
+  const inventory = f.player.getInventory();
+  for (const id of [AXE, BUCKET]) {
+    f.player.getTrading().handleItem(id, 1, inventory.getSlotForItemId(id), inventory, f.player.getTrading().getContainer());
+  }
+  assert.equal(amount(f, AXE), 1, "one offered, one left");
+  assert.equal(amount(f, BUCKET), 0, "offered");
+  game.finish();
+  h.ticks(f, 3);
+  f.player.getPacketSender().sendInterfaceRemoval(); // The player closes whatever is still open.
+  assert.equal(axes(f), 1);
+  assert.equal(amount(f, BUCKET), 0);
+  assert.equal(axes(mate), 0);
+});
+
+test("Trouble Brewing: a death during the round leaves the game's items out of the grave", (t) => {
+  const { f } = brewing(t, AXE);
+  takeOff(f);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 15);
+  const grave = f.player.getAttribute("gravestones:grave")?.items ?? [];
+  assert.deepEqual(grave.map(({ id }) => id).filter((id) => id !== AXE), []);
+  assert.equal(axes(f) + grave.filter(({ id }) => id === AXE).length, 1);
+});

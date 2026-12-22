@@ -361,6 +361,8 @@ function wieldsBronzeAxe(player) {
 }
 
 function clearItems(player) {
+  // An open trade gives its offer back first, so the items in it are handled with the rest.
+  player.getTrading?.().closeTrade();
   // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
   // fit lands in the lobby they are sent to.
   const ids = gameItems();

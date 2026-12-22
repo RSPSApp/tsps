@@ -105,7 +105,7 @@ const MAX_FLOWERS = 5;
 const STORE_LOGS = 75;
 
 const PIECES_ATTRIBUTE = "trouble-brewing:pieces-of-eight";
-/** Whether the player came into the round wielding a bronze axe of their own. */
+/** Whether the player came into the round with a bronze axe of their own. */
 const OWN_AXE_ATTRIBUTE = "trouble-brewing:own-axe";
 /** Saved while in a game, so the next login knows the player was in one: the arena's edge is open island. */
 const IN_GAME_ATTRIBUTE = "trouble-brewing:in-game";

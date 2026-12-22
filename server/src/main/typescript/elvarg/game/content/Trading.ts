@@ -43,6 +43,8 @@ class PlayerItemContainer extends ItemContainer {
 export class Trading {
     /** PlayerSave.WINDOW_ITEMS_ATTRIBUTE: a player's items that wait beside a full inventory for the next login. */
     private static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
+    /** How far apart the two may be as they accept: as far as players see each other. */
+    private static readonly MAX_DISTANCE = 15;
     public static readonly INVENTORY_CONTAINER_INTERFACE: number = 3322;
     private static readonly OFFER_INTERFACE = 335;
     private static readonly CONFIRM_INTERFACE = 334;
@@ -153,6 +155,12 @@ export class Trading {
             if (area && PluginManager.callArea(area, "canTrade", player, target) === false) return false;
         }
         return PluginManager.emitCanTrade(player, target) !== false;
+    }
+
+    /** Whether the two still stand together: a game or raid that starts moves its players with their trades open. */
+    private static together(player: Player, target: Player): boolean {
+        return (player.getPrivateArea?.() ?? null) === (target.getPrivateArea?.() ?? null)
+            && player.getLocation?.()?.isWithinDistance(target.getLocation(), Trading.MAX_DISTANCE) !== false;
     }
 
     public requestTrade(t_: Player) {
@@ -272,7 +280,7 @@ export class Trading {
     }
 
     public acceptTrade() {
-        if (this.interact && !Trading.canTrade(this.player, this.interact)) {
+        if (this.interact && (!Trading.canTrade(this.player, this.interact) || !Trading.together(this.player, this.interact))) {
             this.closeTrade();
             return;
         }

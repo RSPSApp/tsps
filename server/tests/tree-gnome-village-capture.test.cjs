@@ -4,7 +4,7 @@
 // revision 242; docs/quests/tree-gnome-village/README.md). Real Player, PlayerSession and ClientConnection, the
 // real plugins, cache and map: talks and clicks are packets, each tick runs as World.process does.
 const assert = require("node:assert/strict");
-const { before, after, test } = require("node:test");
+const { before, beforeEach, after, afterEach, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const KEY = "tree_gnome_village";
@@ -28,11 +28,23 @@ let I;
 let N;
 before(async () => {
   h.key = KEY;
-  await h.setup([[2542, 3169], [2523, 3211], [2496, 3235], [2508, 3210], [2504, 3191], [2509, 3253]]);
+  await h.setup([[2542, 3169], [2523, 3211], [2496, 3235], [2508, 3210], [2504, 3191], [2509, 3253], [2457, 3302]], { definitions: true });
   I = h.core.ItemIdentifiers;
   N = h.core.NpcIdentifiers;
 });
 after(() => h.teardown());
+
+/** PluginManager logs a hook that throws and carries on: here it fails the test. */
+let hookErrors;
+const logError = console.error;
+beforeEach(() => {
+  hookErrors = [];
+  console.error = (...args) => { if (/hook failed/.test(String(args[0]))) hookErrors.push(args); logError(...args); };
+});
+afterEach(() => {
+  console.error = logError;
+  assert.deepEqual(hookErrors, []);
+});
 
 const quest = () => h.quest(KEY);
 const stage = (f) => quest().getStage(f.player);
@@ -254,4 +266,297 @@ test("the chest's \"Oi! You!\" is not said with no commander left, and the orb's
   assert.ok(!messages(f).some((text) => text.includes("Oi! You!")));
   assert.equal(stage(f), 6);
   assert.equal(f.player.getInventory().getAmount(I.ORB_OF_PROTECTION), 1);
+});
+
+/** The first `count` lines of a Talk-to at `value`, as the player reads them. */
+async function firstLines(t, npcId, value, items = [], count = 2) {
+  const f = actor(t, { stage: value, tile: [2525, 3165, 0], items });
+  const npc = h.spawn(f, npcId, [2526, 3165, 0]);
+  await h.talk(f, npc);
+  const lines = [];
+  while (lines.length < count && h.shown(f)) {
+    lines.push(h.shown(f).text);
+    await h.continueLine(f);
+    for (let i = 0; i < 4 && !h.shown(f); i++) h.tick(f);
+  }
+  return lines.join(" / ");
+}
+
+test("the villagers' words follow the quest, and thank the player once it is done (Wiki transcripts)", async (t) => {
+  const orb = [[I.ORB_OF_PROTECTION, 1]];
+  const expected = [
+    [N.BOLKOY, 0, [], "Hello stranger, new to these parts?"],
+    [N.BOLKOY, 1, [], "Hello stranger, new to these parts?"],
+    [N.BOLKOY, 6, orb, "Amazing, you recovered the orb."],
+    [N.BOLKOY, 7, [], "They took the other orbs, it's terrible."],
+    [N.BOLKOY, 8, [], "You're that hero who saved the orbs."],
+    [N.BOLKOY, 9, [], "The village is much safer now you have returned the orbs."],
+    [N.REMSAI, 0, [], "Not many find their way in here."],
+    [N.REMSAI, 4, [], "Oh my, oh my!"],
+    [N.REMSAI, 7, [], "Khazard's men came."],
+    [N.REMSAI, 8, [], "well done brave adventurer"],
+    [N.REMSAI, 9, [], "You're a legend around these parts."],
+    [N.KALRON, 6, orb, "I'll never find my way back"],
+    [N.KALRON, 7, [], "the village has been pillaged"],
+    [N.KALRON, 8, [], "It's getting cold."],
+    [N.KALRON, 9, [], "Are you trying to be funny?"],
+    [N.LOCAL_GNOME_2, 0, [], "Lardi dee, lardi da."],
+    [N.LOCAL_GNOME_2, 6, orb, "Little man stronger than big man."],
+    [N.LOCAL_GNOME_2, 7, [], "Must save the orbs"],
+    [N.LOCAL_GNOME_2, 8, [], "sacred ceremony"],
+    [N.LOCAL_GNOME_2, 9, [], "You're the best!"],
+    [N.COMMANDER_MONTAI, 7, [], "this battle is going to take longer"],
+    [6266, 6, [], "You're back! And the orb?"],
+    [4971, 6, orb, "You think you're so clever. You know nothing!"],
+  ];
+  for (const [npcId, value, items, text] of expected) {
+    const said = await firstLines(t, npcId, value, items);
+    assert.ok(said.includes(text), `npc ${npcId} at stage ${value}: ${said}`);
+  }
+});
+
+test("without the orb, Remsai and Elkoy hear so (Wiki transcript)", async (t) => {
+  assert.match(await firstLines(t, N.REMSAI, 6, [], 3), /No, I'm afraid not\./);
+  assert.match(await firstLines(t, N.REMSAI, 6, [[I.ORB_OF_PROTECTION, 1]], 3), /I have it here\./);
+  assert.match(await firstLines(t, 6266, 6, [], 3), /No, I'm afraid not\./);
+  assert.match(await firstLines(t, 6266, 6, [[I.ORB_OF_PROTECTION, 1]], 1), /I have the orb\./);
+});
+
+/** What `npc` shouts, with the tick of each. */
+function shoutsOf(f, npc) {
+  const shouts = [];
+  const say = npc.forceChat.bind(npc);
+  npc.forceChat = (text) => { shouts.push({ tick: f.tick, text }); return say(text); };
+  return shouts;
+}
+
+const CHEST = [2506, 3259];
+const openChest = async (f) => {
+  await h.dispatch(f, { type: "object_option", id: 2183, x: CHEST[0], y: CHEST[1], clickType: 1 });
+  h.ticks(f, 5);
+};
+/** Shuts the chest, for the next test: the map is shared. */
+const shutChest = async (f) => {
+  await h.dispatch(f, { type: "object_option", id: 2182, x: CHEST[0], y: CHEST[1], clickType: 2 });
+  h.ticks(f, 5);
+};
+
+test("the commander shouts as the chest opens and again once the orb's box is continued; a second search finds nothing (rsprox.com b9e15fc8 t1055-1063, d115d0cf t8043)", async (t) => {
+  const f = actor(t, { stage: 5, tile: [2506, 3258, 1] });
+  const commander = h.spawn(f, N.KHAZARD_COMMANDER, [2504, 3256, 1]);
+  const shouts = shoutsOf(f, commander);
+  f.player.getLocalNpcs = () => [commander];
+  await openChest(f);
+  const opened = f.animations.find((entry) => entry.id === 536)?.tick;
+  assert.ok(opened, "the chest is opened");
+  assert.deepEqual(shouts, [{ tick: opened + 1, text: "Oi! You! Get out of there." }], "the tick after the player's animation");
+  await h.clickObject(f, 2182, CHEST);
+  assert.equal(h.shown(f).text, "You search the chest. Inside you find the gnomes' stolen orb of protection.");
+  assert.equal(group(f), MESSAGEBOX);
+  assert.equal(shouts.length, 1, "not again at the search");
+  await h.continueLine(f);
+  assert.deepEqual(shouts.slice(1).map((entry) => entry.text), ["Oi! You! Hands off the property of General Khazard."]);
+  assert.equal(stage(f), 6);
+  await h.dispatch(f, { type: "object_option", id: 2182, x: CHEST[0], y: CHEST[1], clickType: 1 });
+  h.ticks(f, 3);
+  assert.equal(messages(f).at(-1), "You search the chest, but find nothing.");
+  assert.equal(shouts.length, 2);
+  assert.equal(f.player.getInventory().getAmount(I.ORB_OF_PROTECTION), 1);
+  await shutChest(f);
+});
+
+/** Ticks of World.process for `f`, each after sending it `packets`: its clicks, the NPCs, casts and hits are all real. */
+function worldOf(f) {
+  f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
+  return async (...packets) => {
+    if (packets.length) await f.connection.dispatch(packets);
+    f.tick++;
+    h.core.World.process();
+  };
+}
+
+test("no \"Oi! You!\" as the chest opens with the orb in hand, or once it no longer qualifies on arrival", async (t) => {
+  const closed = h.core.MapObjects.get(2183, new h.core.Location(...CHEST, 1), null);
+  /** Opens the chest from two tiles away; `delayed` runs in live's arrive delay, the tick before it opens. */
+  const open = async (orb, delayed) => {
+    const f = actor(t, { stage: 6, tile: [2506, 3256, 1], items: orb ? [[I.ORB_OF_PROTECTION, 1]] : [] });
+    const commander = h.spawn(f, N.KHAZARD_COMMANDER, [2504, 3256, 1]);
+    const shouts = shoutsOf(f, commander);
+    const world = worldOf(f);
+    const opened = () => f.animations.some((entry) => entry.id === 536);
+    await world();
+    await world({ type: "object_option", id: 2183, x: CHEST[0], y: CHEST[1], clickType: 1 }); // they reach it
+    await world(); // the click acts, and having just stepped, waits a tick
+    assert.ok(!opened());
+    delayed?.(f);
+    for (let i = 0; i < 4; i++) await world();
+    if (opened()) await world({ type: "object_option", id: 2182, x: CHEST[0], y: CHEST[1], clickType: 2 });
+    for (let i = 0; i < 4; i++) await world();
+    h.core.World.getNpcs().remove(commander); // or the next player's nearest might be him
+    return { opened: opened(), shouts: shouts.map((entry) => entry.text) };
+  };
+  assert.deepEqual(await open(false), { opened: true, shouts: ["Oi! You! Get out of there."] }, "control: the orb lost, he shouts");
+  assert.deepEqual(await open(false, () => {}), { opened: true, shouts: ["Oi! You! Get out of there."] }, "control: and to the next player");
+  assert.deepEqual(await open(true), { opened: true, shouts: [] }, "the orb held: a Search finds nothing");
+  assert.deepEqual(await open(false, (f) => f.player.getInventory().add(new h.core.Item(I.ORB_OF_PROTECTION, 1), false)),
+    { opened: true, shouts: [] }, "the orb in hand by the time it opens");
+  const swapped = new h.core.GameObject(2182, closed.getLocation().clone(), closed.getType(), closed.getFace(), null);
+  assert.deepEqual(await open(false, () => h.core.ObjectManager.replaceInPlace(closed, swapped)),
+    { opened: false, shouts: [] }, "someone else has opened it");
+  h.core.ObjectManager.replaceInPlace(swapped, closed);
+});
+
+const place = (x, y) => new h.core.Location(x, y, 0);
+const tile = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+
+/**
+ * The warlord's fighter with `home` as his home, brought on by talking to the talking warlord, for a player with
+ * Fire Strike on autocast.
+ */
+async function challenge(t, home) {
+  const talkingAt = [home[0] + 1, home[1], 0];
+  const f = actor(t, { stage: 7, tile: [talkingAt[0], talkingAt[1] + 1, 0], items: [[I.MIND_RUNE, 1000], [I.AIR_RUNE, 1000]] });
+  const { player } = f;
+  for (const skill of h.core.Skill.values()) player.getSkillManager().setMaxLevel(skill, 99).setCurrentLevel(skill, 99, false);
+  player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(I.STAFF_OF_FIRE, 1));
+  h.core.WeaponInterfaceManager.assign(player);
+  h.core.BonusManager.update(player);
+  player.getCombat().setAutocastSpell(h.core.CombatSpells.FIRE_STRIKE.getSpell());
+  const talking = h.spawn(f, 4971, talkingAt);
+  await h.talk(f, talking);
+  await until(f, "Ha, you really think you stand a chance?");
+  await h.continueLine(f);
+  const world = worldOf(f);
+  await world();
+  const fighter = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 7622 && npc.getOwner() === player);
+  assert.ok(fighter, "he fights");
+  f.npcs.push(fighter);
+  fighter.setHitpoints(5000);
+  player.setHitpoints(99);
+  assert.ok(fighter.getSpawnPosition().equals(place(...home)));
+  const attack = { type: "npc_option", index: fighter.getIndex(), clickType: 2 };
+  const walk = (x, y) => ({ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: true });
+  return { f, player, fighter, world, attack, walk };
+}
+
+/** Every roll of the player's spells hits, or splashes once `dice.splash` is set. */
+function loadDice(t) {
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  const dice = { splash: false };
+  t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracy", () => !dice.splash);
+  return dice;
+}
+
+const targets = (fighter, player) => fighter.getCombat().getTarget() === player;
+
+test("in the server's boot order the warlord's range is 10 tiles: he chases to the 10th from his home", async (t) => {
+  assert.equal(h.core.NpcDefinition.forId(7622).getCombatFollowDistance(), 10);
+  const { player, fighter, world, walk } = await challenge(t, [2457, 3302]);
+  await world(walk(2446, 3302));
+  for (let i = 0; i < 15; i++) await world();
+  assert.deepEqual(tile(fighter), [2447, 3302]);
+  assert.ok(targets(fighter, player));
+});
+
+test("a hit from out of the warlord's range makes him back away; one from inside turns him back (rsprox.com b9e15fc8 t1364-1390)", async (t) => {
+  const { player, fighter, world, attack, walk } = await challenge(t, [2457, 3302]);
+  loadDice(t);
+  // Where they stood at t1363, with that player's clicks from there.
+  player.setLocation(place(2446, 3301));
+  fighter.setLocation(place(2450, 3301));
+  const clicks = { 1365: walk(2444, 3302), 1366: attack, 1378: walk(2444, 3302), 1380: attack };
+  /** Each hit as it lands: how far the player stood from his home, whether he fights a tick later, and whether he stepped away. */
+  const hits = [];
+  for (let k = 1364; k <= 1390; k++) {
+    const hitpoints = fighter.getHitpoints();
+    const from = place(...tile(player)).getDistance(fighter.getSpawnPosition());
+    const gap = fighter.getLocation().getDistance(player.getLocation());
+    await world(...(clicks[k] ? [clicks[k]] : []));
+    if (hits.length && hits.at(-1).fights === null) hits.at(-1).fights = targets(fighter, player);
+    if (fighter.getHitpoints() < hitpoints) hits.push({ from, fights: null, away: fighter.getLocation().getDistance(place(2444, 3302)) > gap });
+  }
+  assert.ok(hits.length >= 4, JSON.stringify(hits));
+  for (const hit of hits.slice(0, 4)) assert.equal(hit.fights, hit.from <= 11, JSON.stringify(hits));
+  assert.deepEqual(hits.slice(0, 4).map((hit) => hit.from), [13, 9, 13, 9], "as t1370, t1376, t1381 and t1386");
+});
+
+/** The player of 885e3d5b at t1867: he backs away from them at 2458,3292, 10 tiles south of his home. */
+async function kite(t) {
+  const scene = await challenge(t, [2458, 3302]);
+  const { player, fighter, world, attack, walk } = scene;
+  const dice = loadDice(t);
+  player.setLocation(place(2449, 3302));
+  await world(attack);
+  for (let i = 0; i < 10 && !fighter.getCombat().getHitQueue().hasPendingWork(); i++) await world();
+  await world(walk(2444, 3302));
+  for (let i = 0; i < 15 && fighter.getMovementCoordinator().getRetreatTarget() !== player; i++) await world();
+  assert.ok(fighter.getMovementCoordinator().getRetreatTarget() === player, "a hit from out of range set him backing away");
+  player.setLocation(place(2445, 3301));
+  fighter.setLocation(place(2458, 3292));
+  // Their clicks, every 12 ticks: back a step, attack (which runs in and casts on the 4th tick), run out.
+  const clicks = {};
+  for (let k = 1871; k <= 2027; k += 12) Object.assign(clicks, { [k]: walk(2444, 3302), [k + 1]: attack, [k + 5]: walk(2445, 3301) });
+  return { ...scene, dice, tick: (k) => world(...(clicks[k] ? [clicks[k]] : [])) };
+}
+
+test("kited, the warlord does not come back until a spell splashes from inside his range (rsprox.com 885e3d5b t1867-2036)", async (t) => {
+  const { player, fighter, dice, tick } = await kite(t);
+  const casts = [], landed = [];
+  for (let k = 1868; k <= 2031; k++) {
+    dice.splash = k > 2023;
+    const pending = fighter.getCombat().getHitQueue().hasPendingWork();
+    const hitpoints = fighter.getHitpoints();
+    await tick(k);
+    if (!pending && fighter.getCombat().getHitQueue().hasPendingWork()) casts.push([k, ...tile(player)]);
+    if (fighter.getHitpoints() < hitpoints) landed.push(k);
+    assert.ok(!fighter.getCombat().getTarget(), `t${k}: he does not fight back`);
+    // Live's stays at 3292. Ours steps home for the last two ticks before a hit, the core's hold on a retreat being 8 ticks.
+    assert.ok(fighter.getLocation().getX() === 2458 && fighter.getLocation().getY() <= 3294, `t${k}: at ${fighter.getLocation()}`);
+  }
+  const every12 = (from, to) => Array.from({ length: (to - from) / 12 + 1 }, (_, i) => from + i * 12);
+  assert.deepEqual(casts, every12(1875, 2031).map((k) => [k, 2452, 3299]), "the casts, on live's ticks and tile");
+  assert.deepEqual(landed.filter((k) => !every12(1879, 2023).includes(k)), [], "the hits land on live's ticks");
+  const path = [];
+  for (let k = 2032; k <= 2036; k++) {
+    await tick(k);
+    path.push(tile(fighter));
+    if (k === 2032) assert.ok(targets(fighter, player), "he turns the tick after the splash");
+  }
+  assert.deepEqual(path, [[2457, 3293], [2456, 3294], [2455, 3295], [2455, 3295], [2455, 3296]], "live's steps, t2032-2036");
+});
+
+test("home again, the warlord does not take the fight up while his challenger's spell is on its way", async (t) => {
+  const { fighter, tick } = await kite(t);
+  for (let k = 1868; k <= 1876; k++) await tick(k);
+  fighter.setLocation(fighter.getSpawnPosition().clone());
+  assert.ok(fighter.getCombat().getHitQueue().hasPendingWork());
+  for (let k = 1877; k <= 1881; k++) {
+    await tick(k);
+    assert.ok(!fighter.getCombat().getTarget(), `t${k}`);
+  }
+});
+
+test("left behind, or his target dropped, the warlord walks home and fights again once his challenger is in range", async (t) => {
+  const { player, fighter, world, walk } = await challenge(t, [2457, 3302]);
+  const home = [2457, 3302];
+  await world(walk(2444, 3302));
+  for (let i = 0; i < 25; i++) await world();
+  assert.deepEqual(tile(fighter), home);
+  assert.ok(!fighter.getCombat().getTarget(), "he waits, his challenger 13 tiles off");
+  assert.equal(varbit({ player }, 3460), 1, "and is not despawned");
+  await world(walk(2446, 3302));
+  await world();
+  await world();
+  assert.ok(targets(fighter, player), "11 tiles off");
+  for (let i = 0; i < 3; i++) await world();
+  assert.notDeepEqual(tile(fighter), home);
+  fighter.getCombat().reset();
+  for (let i = 0; i < 12 && String(tile(fighter)) !== String(home); i++) {
+    await world();
+    assert.ok(!fighter.getCombat().getTarget(), "not on the way");
+  }
+  assert.deepEqual(tile(fighter), home);
+  await world();
+  await world();
+  assert.ok(targets(fighter, player));
 });

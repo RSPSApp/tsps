@@ -29,7 +29,7 @@ const { storedKey } = require("../../items/KeyAvailability");
 
 module.exports = function attachRashiliyia(api, sv) {
   const { ObstacleRunner, STAGE, MECH, NPC, ITEM, LOC } = sv;
-  const { Animation, Location, GameObject, ObjectManager, ItemOnGroundManager, Item, Sounds } = api.core;
+  const { Animation, Location, GameObject, ObjectManager, ItemOnGroundManager, Item, Sounds, World } = api.core;
 
   const STARTED_ON_LOGIN = "player:bootstrap-complete";
 
@@ -101,7 +101,7 @@ module.exports = function attachRashiliyia(api, sv) {
     [-2, -1], [3, -2], [1, -3], [2, -2], [2, -3], [-2, 2], [-1, -1],
     [-1, -3], [0, -2], [2, 2], [-1, -2], [-1, 0], [1, -2],
   ];
-  /** The tomb's map square: a rise, a death box or the curse still to come is off once the player has left it. */
+  /** The tomb's map square: a rise, a death box or the curse still to come is off once the player has left it or died. */
   const TOMB = { minX: 2880, maxX: 2943, minY: 9472, maxY: 9535, z: 0 };
   const FORM_SAYS = [
     ["Who dares disturb Rashiliyia's rest?", "I am Nazastarool! Prepare to die!"],
@@ -130,6 +130,14 @@ module.exports = function attachRashiliyia(api, sv) {
   /** The remains on the ground (obj_add 609 at 2893,9487, despawn 200, owned). */
   const REMAINS_OFFSET = [1, 0];
   const REMAINS_DESPAWN = 200;
+  /**
+   * Between a form's death and its box the dolmen opens its own box or is silent, and only the ticks since the form rose
+   * tell the seven recorded clicks apart: the box at 54, 58, 84 and 98 (be4024c7 t2319, t2410; 961aabd8 t814, t746),
+   * silence at 114, 119 and 122 (961aabd8 t937; be4024c7 t2254, t2257). The exact tick between is ours.
+   */
+  const DOLMEN_SILENT_TICKS = 100;
+  /** The shake ends this long after the box when the box has not raised him (be4024c7 t2330, t2421; 961aabd8 t757, t825). */
+  const SHAKE_TICKS = 11;
   /** Remains taken from the ground: stage 14 and the box two ticks later (t4848 -> t4850). */
   const TAKEN_TICKS = 2;
   /** Wiki (Nazastarool): "Each form has a 5 minute despawn timer." */
@@ -143,10 +151,14 @@ module.exports = function attachRashiliyia(api, sv) {
   const MESSAGE_LOCKED = "VKFDeo";
   const MESSAGE_GLOW = "j85hPR";
 
-  /** player -> { npc, index, dolmen: [x, y] } while a form stands. */
+  /** player -> { npc, index, dolmen: [x, y], roseAt } while a form stands. */
   const forms = new Map();
+  /** player -> the same for a form that has died, until its death box or the curse. */
+  const fallen = new Map();
   /** Players whose dolmen box is continued and whose form has yet to rise. */
   const rising = new Set();
+  /** Players whose screen the dolmen shakes. */
+  const shaking = new Set();
   /** player -> owned door leaves shown for the bones placed. */
   const shownLeaves = new Map();
   /** player -> the gate they opened, until the glow line lets them through. */
@@ -157,9 +169,10 @@ module.exports = function attachRashiliyia(api, sv) {
   const inArea = (area, x, y) => x >= area.minX && x <= area.maxX && y >= area.minY && y <= area.maxY;
   const xy = (location) => [location?.getX?.() ?? location?.x, location?.getY?.() ?? location?.y];
 
+  /** Alive in the tomb: a rise, a death box or the curse still comes. */
   function inTomb(player) {
     const location = player.getLocation();
-    return location.getZ() === TOMB.z && inArea(TOMB, location.getX(), location.getY());
+    return player.getHitpoints() > 0 && location.getZ() === TOMB.z && inArea(TOMB, location.getX(), location.getY());
   }
 
   /**
@@ -472,7 +485,7 @@ module.exports = function attachRashiliyia(api, sv) {
     const y = dolmen[1] + dy;
     const npc = api.spawnNpc({ id: FORMS[index], x, y, z: TOMB.z, wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return null;
-    forms.set(player, { npc, index, dolmen });
+    forms.set(player, { npc, index, dolmen, roseAt: World.getProcessCycle() });
     npc.forceChat?.(FORM_SAYS[index][0]);
     areaSound(player, ZOMBIE_SOUND, x + 1, y - 1);
     soon(player, SECOND_SHOUT_TICKS, () => npc.forceChat?.(FORM_SAYS[index][1]));
@@ -497,11 +510,14 @@ module.exports = function attachRashiliyia(api, sv) {
       return;
     }
     if (sv.stage(player) < STAGE.UNLOCKED_TOMB_DOOR) return;
-    if (forms.has(player) || rising.has(player)) {
-      player.sendMessage("The dolmen remains silent."); // Ours: no capture searches it mid-fight or as a form rises
+    const standing = forms.get(player);
+    const dead = standing?.npc.getHitpoints() <= 0 ? standing : fallen.get(player);
+    // Ours: silent mid-fight and as a form rises too, which no recording clicks.
+    if (rising.has(player) || (dead ? World.getProcessCycle() - dead.roseAt >= DOLMEN_SILENT_TICKS : standing)) {
+      player.sendMessage("The dolmen remains silent.");
       return;
     }
-    if (defeated(player) >= 3) {
+    if (!dead && defeated(player) >= 3) {
       // Ours: the remains are gone from the ground (despawned) and not carried, so they appear again.
       if (!sv.held(player, ITEM.RASHILIYIA_CORPSE) && !remainsOnGround(player, dolmen)) {
         placeRemains(player, dolmen);
@@ -516,24 +532,35 @@ module.exports = function attachRashiliyia(api, sv) {
 
   /**
    * The form fell: its death box seven ticks on, the next a tick after its continue (t4671-4682). Ours: none of it for
-   * a player who has left the tomb; the form counts as beaten, and the dolmen goes on from it.
+   * a player who has left the tomb or died; the form counts as beaten, and the dolmen goes on from it. Returns the
+   * ticks to the box.
    */
   function formDied(player, index, deathTicks) {
     const state = forms.get(player);
     forms.delete(player);
+    if (state) fallen.set(player, state);
     const dolmen = state?.dolmen ?? [2892, 9487];
     const wait = Math.max(1, (index === 2 ? CURSE_TICKS : DEATH_BOX_TICKS) - deathTicks);
     if (index === 2) {
-      soon(player, wait, () => { if (inTomb(player)) curse(player, dolmen); });
-      return;
+      soon(player, wait, () => {
+        fallen.delete(player);
+        if (inTomb(player)) curse(player, dolmen);
+      });
+      return wait;
     }
     soon(player, wait, () => {
+      fallen.delete(player);
       if (!inTomb(player)) return;
       sv.statement(player, FORM_DEATH_BOXES[index], () => soon(player, 1, () => {
         // The dolmen, touched before this box, may have the next form up or rising already.
         if (inTomb(player) && !forms.has(player) && !rising.has(player)) riseForm(player, index + 1, dolmen);
       }));
     });
+    return wait;
+  }
+
+  function stopShake(player) {
+    if (shaking.delete(player)) player.getPacketSender().sendCameraReset();
   }
 
   function placeRemains(player, dolmen) {
@@ -563,7 +590,8 @@ module.exports = function attachRashiliyia(api, sv) {
     if (sv.stage(player) < STAGE.UNLOCKED_TOMB_DOOR || sv.complete(player)) return;
     sv.mechSet(player, [MECH.DEFEATED_1, MECH.DEFEATED_2, MECH.DEFEATED_3][index], true);
     const deathTicks = event.npc?.getCurrentDefinition?.()?.getDeathTicks?.() ?? 0;
-    formDied(player, index, deathTicks);
+    // The dead form lies there until its box (be4024c7 t2258, t2321, t2412; 961aabd8 t750, t817, t938).
+    event.remains = { ticks: formDied(player, index, deathTicks) };
   }
 
   /** No form drops the remains: they appear on the ground by the dolmen after the ghost (t4837). */
@@ -614,19 +642,22 @@ module.exports = function attachRashiliyia(api, sv) {
       case MESSAGE_DOLMEN_BOX:
         CameraShake.send(player.getPacketSender(), "atmospheric", 0, 10, 0, 0);
         sound(player, RUMBLE_SOUND);
+        shaking.add(player);
+        soon(player, SHAKE_TICKS, () => { if (!rising.has(player)) stopShake(player); });
         return;
       case ACTION_NAZASTAROOL_RISES: {
         event.handled = true;
         event.end = true;
         const dolmen = pendingDolmen.get(player) ?? [2892, 9487];
         pendingDolmen.delete(player);
-        const index = defeated(player);
         rising.add(player);
         soon(player, RISE_TICKS, () => {
           rising.delete(player);
-          if (inTomb(player) && !forms.has(player) && !sv.complete(player)) riseForm(player, index, dolmen);
+          // Read now: the dolmen may have been touched before the last form's death counted. After the ghost, none.
+          const index = defeated(player);
+          if (index < FORMS.length && inTomb(player) && !forms.has(player) && !sv.complete(player)) riseForm(player, index, dolmen);
           // Whether he rose or not, or the screen would shake on.
-          soon(player, CAMERA_RESET_TICKS, () => player.getPacketSender().sendCameraReset());
+          soon(player, CAMERA_RESET_TICKS, () => stopShake(player));
         });
         return;
       }
@@ -723,7 +754,9 @@ module.exports = function attachRashiliyia(api, sv) {
     const state = forms.get(player);
     if (state?.npc) api.removeNpc(state.npc);
     forms.delete(player);
+    fallen.delete(player);
     rising.delete(player);
+    shaking.delete(player);
     pendingDolmen.delete(player);
   }
 

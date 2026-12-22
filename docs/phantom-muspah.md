@@ -299,11 +299,12 @@ How it all looks (graphics, the overlay, spikes rising and moving) is left to pl
 `CombatAchievements.PhantomMuspah.js` keeps one record per fight and judges it between the kill-count
 line and the fight's length, where live prints these tasks. The failure lines, their order (the
 Manipulator's first) and their missing full stops are rsprox.net 227/1762's, 39 fights on a Leagues V
-world. The rules are the Wiki's.
+world. The rules are the Wiki's, but for Can't Escape's.
 
-- **Can't Escape** fails when the player turns Run on during the fight, or takes any step with it on
-  (Wiki, revision 15118524). In 227/1762 turning Run on fails nothing and the first run step does, 12
-  times of 12, but that is a Leagues V world, which ranks below the Wiki.
+- **Can't Escape** fails when the player takes any step with Run on. In 227/1762 turning Run on fails
+  nothing by itself and the first run step does, 12 times of 12 (on at tick 12986, stood until 12987,
+  ran at 12988, the line at 12990). The Wiki (revision 15118524) has turning it on during the fight
+  fail it too. The recording is of a Leagues V world, whose league doesn't change this rule.
 - **Walk Straight Pray True** fails when a cloud, a spike, the shockwave, the melee hit, the magic
   orb or an unprayed ranged hit does damage, or when Protect from Magic wasn't on as the orb was
   launched.

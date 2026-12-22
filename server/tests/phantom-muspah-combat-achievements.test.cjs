@@ -137,9 +137,19 @@ const OTHER_WEAPON = 'More than just a ranged weapon: You used a non-salamander 
 const failures = (player) => player.failed.filter((line) => line !== OTHER_WEAPON);
 const RAN = ['Phantom Muspah Manipulator: You ran.', "Can't Escape: You ran."];
 
-test('a kill without running, unhurt, with spikes all around it earns all four', (t) => {
+/** Clicks the Run orb: the client sends its varp. */
+const runOrb = async (player, on) => {
+  await World.send(player, { type: 'varp_transmit', varpId: RUN_VARP, value: on ? 1 : 0 });
+  World.tick();
+  assert.equal(player.isRunningReturn(), on);
+};
+
+test('a kill without running, unhurt, with spikes all around it earns all four', async (t) => {
   const player = enter(t);
   pray(player, 'PROTECT_FROM_MISSILES');
+  // Turned on and off again without a step: no running.
+  await runOrb(player, true);
+  await runOrb(player, false);
   walk(player, [2857, 4259]);
   World.tick(2);
   toTheShield(player);
@@ -153,13 +163,7 @@ test('a kill without running, unhurt, with spikes all around it earns all four',
   }
 });
 
-/** Clicks the Run orb: the client sends its varp. */
-const runOrb = async (player, on) => {
-  await World.send(player, { type: 'varp_transmit', varpId: RUN_VARP, value: on ? 1 : 0 });
-  World.tick();
-};
-
-test("Can't Escape: Run left on from before is no failure until a step is taken, of one tile too", async (t) => {
+test("Can't Escape: Run left on or turned on is no failure until a step is taken, of one tile too", async (t) => {
   const player = World.player(t, CREVICE);
   player.setRunning(true);
   comeIn(player);
@@ -173,12 +177,11 @@ test("Can't Escape: Run left on from before is no failure until a step is taken,
   const still = enter(t);
   pray(still, 'PROTECT_FROM_MISSILES');
   await runOrb(still, true);
-  assert.deepEqual(failures(still), RAN, 'turned on during the fight');
-  Lair.leave(still);
   World.tick(2);
-  await runOrb(still, false);
-  await runOrb(still, true);
-  assert.equal(failures(still).length, 2, 'nothing to fail once outside');
+  assert.deepEqual(failures(still), [], 'turned on, and stood still');
+  walk(still, [2855, 4259]);
+  World.tick(3);
+  assert.deepEqual(failures(still), RAN);
 });
 
 test("running fails Can't Escape and the Manipulator, once, but not Walk Straight Pray True", (t) => {

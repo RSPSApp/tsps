@@ -4,9 +4,9 @@
  * order and their (missing) full stops from recording 227/1762's 39 fights. Each fight keeps a
  * record (`fight.achievements`) the other units report to, judged at the kill between the
  * kill-count line and the fight's length, where live prints them:
- * - Can't Escape: no step was taken with Run on, and Run wasn't turned on during the fight (Wiki).
- *   Recording 227/1762 fails it on the first run step and not on turning Run on, but it is of a
- *   Leagues V world, which ranks below the Wiki.
+ * - Can't Escape: no step was taken with Run on. Turning Run on fails nothing by itself, only the
+ *   first step after it (227/1762, 12 times of 12: on at tick 12986, stood until 12987, ran at 12988).
+ *   The Wiki has turning it on during the fight fail it too (revision 15118524).
  * - Walk Straight Pray True: nothing avoidable hurt the player: a cloud, a spike, the shockwave,
  *   the melee hit, a magic hit (Protect from Magic must be on before the orb is launched) or a
  *   ranged hit off prayer.
@@ -48,12 +48,9 @@ const REASONS = {
 
 /** Hits on a Muspah -> what the player swung: { salamander, ancientMace }. */
 const swings = new WeakMap();
-/** Player -> their latest fight. */
-const fights = new WeakMap();
 
 /** A fight's record; none for the quest's Strange Creature, which isn't the boss. */
 function track(fight) {
-  fights.set(fight.player, fight);
   if (fight.session.quest) return null;
   return { failed: new Set(), drains: new Set(), hurt: false, splats: new WeakSet(), surrounded: false };
 }
@@ -96,11 +93,6 @@ function watchRunning(fight) {
   const { player } = fight;
   const movement = player.getMovementQueue();
   if (movement.didRunThisCycle() || (movement.didMoveThisCycle() && player.isRunningReturn())) ran(fight);
-}
-
-function runToggled({ player, running }) {
-  const fight = fights.get(player);
-  if (fight && running) ran(fight);
 }
 
 /** Something drained the prayer shield. */
@@ -180,7 +172,6 @@ function judge(fight) {
 function attachCombatAchievements(api) {
   api.onPlayerDealtDamage(noteSwing);
   api.onCustomEvent("combat:damage-apply", otherDamage);
-  api.onCustomEvent("player:run-toggled", runToggled);
 }
 
 module.exports = {

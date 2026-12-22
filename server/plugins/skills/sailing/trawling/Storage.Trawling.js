@@ -5,6 +5,7 @@
 const common = require("./Common.Trawling");
 const access = require("./Access.Trawling");
 const cargo = require("../Cargo.Sailing");
+const { packIntoHold } = require("./Crates.Trawling");
 const netsOnBoat = require("./Nets.Trawling");
 
 const CAPACITY = 250;
@@ -85,12 +86,15 @@ function toInventory(player) {
   player.sendMessage(moved === 0 ? NO_ROOM : count(player) > 0 ? TAKEN : TAKEN_ALL);
 }
 
-/** Puts the player's fish into the hold of the boat they are on: how many went in. */
+/** Puts the player's fish into the hold of the boat they are on, by tens into its empty crates: how many went in. */
 function storeInHold(player, boat) {
   const { PluginManager, Sailing } = common.core();
   const [owned, captain] = [Sailing.ownedOf(boat), Sailing.ownerOf(boat)];
   if (!owned || !captain) return 0;
-  const moved = moveOut(player, (itemId, amount) => cargo.store(owned, itemId, amount));
+  const moved = moveOut(player, (itemId, amount) => {
+    const packed = packIntoHold(owned, itemId, amount);
+    return packed + cargo.store(owned, itemId, amount - packed);
+  });
   if (moved > 0) PluginManager.emitCustomEvent("sailing:cargo-changed", { player: captain, boat: owned });
   return moved;
 }

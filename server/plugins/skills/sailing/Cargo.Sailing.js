@@ -51,7 +51,9 @@ const categoryCache = new Map();
 function categoryOf(itemId) {
   if (categoryCache.has(itemId)) return categoryCache.get(itemId);
   const definition = ItemDefinition.forId(itemId);
-  const name = definition?.isNoted?.() ? "" : definition?.getName?.() ?? "";
+  // Part-emptied fish crates: a hold keeps only ids and amounts, so their fish would be lost.
+  const unstorable = definition?.isNoted?.() || content().cargo.unstorable.includes(itemId);
+  const name = unstorable ? "" : definition?.getName?.() ?? "";
   let found = null;
   for (const [category, rule] of Object.entries(content().cargo.categories)) {
     if (rule.names?.includes(name) || rule.namePrefixes?.some((prefix) => name.startsWith(prefix))) {

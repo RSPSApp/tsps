@@ -261,3 +261,38 @@ Ours, where no source has it:
   the basic station says that there are no offcuts also beside a shoal that wants fine ones, which it cannot spread.
 - Jolly Jim, whose transcript has a line for the station, says it about once in 360 ticks by a shoal, as often as one
   at a salvaging hook talks.
+
+## Fish crates
+
+Ten of one deep sea fish in one slot. Code: `Crates.Trawling.js`; tests: `server/tests/sailing-crates.test.cjs`.
+
+- **Icing.** Ice coolers used on camphor crates make up to ten empty fish crates at a use, at once and with no box or
+  animation (`QWWRnVCkE3Q`, 22 May 2026, 1118). "You pack some ice into the crates, making them suitable for holding deep
+  sea fish." (`jQSgW57nehw` 1242, with Game on) is on the spam channel, since the other video has Game filtered and no line.
+- **Packing.** A raw fish used on the empty crates fills one with ten of it (`ZK0lDdHe2es`, 23 May 2026, 73). With
+  fewer: "Deep sea fish can only be stored within the crate in sets of 10." (`ZK0lDdHe2es` 108, `jQSgW57nehw` 1230).
+  Fish sent from the nets to a hold with empty crates in it are packed by tens, the rest as they are (Wiki, Fish crate
+  (empty) 15349966).
+- **Emptying.** With the bank open: "You empty 10 raw marlin into the bank." (`_sWbT4kc-DU`, 12 May 2026, 396). Near a
+  bank with it closed: "You empty the crate and receive 10 raw bluefin." (`QWWRnVCkE3Q` 1329). Ashore, a crate used
+  on a bank booth, a banker or a bank chest is emptied as by its option (Jagex's news of 18 March 2026;
+  `BankBooths.plugin.js` asks over `bank:item-used`). Away from a bank: "This
+  crate can only be emptied at a bank." (`BGE2sEDJqII`, 10 December 2025, 196), as the Wiki has it too. What has no room
+  stays in the crate, and it is one Empty a tick (`sCZ3GxKuYZw`, 8 March 2026).
+- **Unlike the Wiki: the camphor crate comes back with the bank closed.** The Wiki says that "if emptying the fish crate
+  otherwise, the crate will be lost" (Fish crate (empty) 15349966, Fish crate (marlin) 15209239). That sentence is of
+  3 February 2026 (15119426 and 15119446), cites no source and has not been touched since. The videos are newer. The same
+  player empties full bluefin crates with the bank closed in two sessions six weeks apart, both on a deck at Deepfin
+  Point's dock (`6JUnwo6c70g`, 10 April 2026, 2566, and `QWWRnVCkE3Q`, 22 May 2026, 1329), and has the camphor crate after it
+  both times. Another player's full crates, emptied step by step for want of room, all come back too
+  (`sCZ3GxKuYZw`, 8 March 2026), which is all that the Wiki's own bug note of 4 March 2026 (15142598) covers. The game may
+  have changed since the sentence was written; no update post that was read says so.
+
+Ours, where no source has it:
+
+- Near a bank is within sixteen tiles of one, the reach a deck has to a banker ashore. `6JUnwo6c70g` is refused off
+  Deepfin Point (2557) and empties its crate beside the dock (2566), up to sixteen tiles from the bank chest. The question is
+  `league:near-bank`, which the LeagueMode plugin answers: without it Empty needs the bank open, or the crate used on a bank.
+- A part-emptied crate does not go into a cargo hold, which keeps only ids and amounts and would lose its fish.
+- Emptying or icing without room says "You don't have enough inventory space.", as the nets do here, and emptying
+  into a full bank the bank's own "Not enough space in bank.".

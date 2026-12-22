@@ -289,6 +289,7 @@
       },
       "_passives": "The tier structs' passive text in the rev 241 cache (struct 6436's tier enum, param 1020), as the relic interface shows it: tier 1 boosted drops x2, farming ticks every minute, minigame points x4, no run energy drain, clue scrolls as scroll boxes with saved step progress; tier 3 combat skills (Hitpoints and Prayer included) x1.5, Bigger and Badder free, Slayer task points x5 from the first task, superiors 1/50; tier 4 drops x5, minigame points x8. docs/leagues.md (Tier passives) lists the two left out.",
       "passives": {
+        "forestry": { "multiplier": 3 },
         "raidDifficulty": { "fromTier": 0, "toaRaidLevel": 500, "hitpoints": 1.5, "defence": 1.25, "damage": 1.25 },
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 },

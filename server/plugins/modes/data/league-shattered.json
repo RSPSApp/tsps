@@ -351,6 +351,11 @@
         "BRUMA_ROOT": "hard", "BRUMA_KINDLING": "hard", "ARCTIC_PINE_LOGS": "hard", "YEW_LOGS": "hard", "PURPLE_LOGS": "hard",
         "BLISTERWOOD_LOGS": "elite", "MAGIC_LOGS": "elite",
         "RED_LOGS": "master", "REDWOOD_LOGS": "master"
+      },
+      "_pyreWoods": "Burning pyre logs at Mort'ton counts too (the fragment's page), by the wood's tier above (shades-of-mortton:burning's `wood`).",
+      "pyreWoods": {
+        "logs": "beginner", "oak": "beginner", "willow": "easy", "teak": "easy", "maple": "medium", "mahogany": "medium",
+        "arctic_pine": "hard", "yew": "hard", "magic": "elite", "redwood": "master"
       }
     },
     "goldenBrickRoad": { "fragment": 45 },
@@ -419,6 +424,7 @@
     "sageInventoryFull": "You don't have enough inventory space for the Sage's items.",
     "fragmentFound": "You break the fragment open and find {name}.",
     "fragmentDuplicate": "You break the fragment open and find {name} again: it gains {xp} experience.",
+    "deeperPocketsStacked": "... and your Deeper Pockets Fragment quadruples it!",
     "fragmentsMastered": "You have mastered every fragment this could hold.",
     "fragmentUsage": "Use ::fragment <id|harvesting|production|skilling|combat|misc> [tier].",
     "_classNoRoom": "No message is recorded for this; it is this server's.",

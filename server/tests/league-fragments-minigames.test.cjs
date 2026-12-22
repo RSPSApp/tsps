@@ -187,3 +187,11 @@ test("Mother's Magic Fossils: the Mage Training Arena's own points x2; the Mothe
   Math.random = () => numulite * 1.5;
   assert.equal(DriftNets.fossil(owner, 3, 14, 2), null, "numulite's chance is not raised");
 });
+
+test("Mother's Magic Fossils: no mushrooms from a sulliuscep while equipped", () => {
+  const owner = shattered("mushroomless");
+  const ask = () => emit("woodcutting:sulliuscep-mushroom", { player: owner, blocked: false }).blocked;
+  assert.equal(ask(), false);
+  equip(owner, 53);
+  assert.equal(ask(), true);
+});

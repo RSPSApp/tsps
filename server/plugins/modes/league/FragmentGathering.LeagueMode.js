@@ -247,6 +247,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("storage:room", room);
   api.onCustomEvent("farming:pick", pick);
   api.onCustomEvent("farming:plant-rules", planting);
+  api.onCustomEvent("farming:sow-pot", planting);
   api.onCustomEvent("mining:deplete-rock", keepRock);
   api.onCustomEvent("woodcutting:nest-chance", nestChance);
   api.onCustomEvent("woodcutting:nest-drop", nestDrop);

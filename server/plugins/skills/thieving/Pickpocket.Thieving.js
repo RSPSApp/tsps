@@ -294,13 +294,16 @@ function storedGems(player, id, amount) {
  * What the inventory has no room for (a doubled pouch's coins, a doubled item) falls to the floor.
  * Returns the loot as given (amounts doubled), for its lines.
  */
-function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false) {
+function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false, stackedLine = null) {
   // `single` loot is never doubled.
   const rogueDoubled = !target.single && random() < rogueDoubleChance(player);
   const times = target.single ? 1 : (rogueDoubled ? 2 : 1) * Math.max(1, multiplier | 0);
   // After the success line, before the loot (https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031).
   // Ours: nothing is said when there is only a clue, which is never doubled.
-  if (rogueDoubled && loot.some(({ clue }) => !clue)) say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
+  if (rogueDoubled && loot.some(({ clue }) => !clue)) {
+    say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
+    if (stackedLine) say(player, target, stackedLine);
+  }
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {
@@ -453,7 +456,7 @@ function succeed(player, npc, target, name, npcId) {
   pluginApi.emitCustomEvent("thieving:loot", loot);
   // RuneLite snapshots the inventory when it sees the success message.
   say(player, target, target.successLine ?? `You pick ${name}'s pocket.`);
-  const given = giveLoot(player, target, loot.loot, Math.random, loot.multiplier, coinOnly && loot.extraPouchCoins === true);
+  const given = giveLoot(player, target, loot.loot, Math.random, loot.multiplier, coinOnly && loot.extraPouchCoins === true, loot.stackedLine);
   // `thieving:looted` { player, npc, target, loot }: the loot as handed over, after every "thieving:loot" listener
   // has changed it (a wealthy citizen's dry-streak key, a relic's doubling).
   pluginApi.emitCustomEvent("thieving:looted", { player, npc, target: target.name, loot: given.map((item) => ({ id: item.id, amount: item.amount })) });

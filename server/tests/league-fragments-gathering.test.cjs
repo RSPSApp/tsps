@@ -453,3 +453,10 @@ test("Message In A Bottle: clue vessels x3 at level 1; Catch Of The Day rolls th
   const ferret = emit("hunter:rewards", { player: hunter.owner, kind: "box", npcId: core.NpcIdentifiers.FERRET, rewards: [[I.FERRET, 1]], xp: 115 });
   assert.equal(ferret.xp, 115, "not a chinchompa");
 });
+
+test("Seedy Business: a seed sown in a plant pot may be kept (farming:sow-pot)", () => {
+  const { owner, unequipped } = cases(F.seedyBusiness);
+  Math.random = () => 0;
+  assert.equal(emit("farming:sow-pot", { player: owner, keepSeed: false }).keepSeed, true);
+  assert.equal(emit("farming:sow-pot", { player: unequipped, keepSeed: false }).keepSeed, false);
+});

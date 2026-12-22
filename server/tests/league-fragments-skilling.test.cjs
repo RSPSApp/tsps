@@ -297,3 +297,20 @@ test("Golden Brick Road: coins beside a mark of grace; Grave Robber: more hallow
   assert.ok(!rules[0].pattern.test("Looting bag"), "not another tertiary");
   assert.equal(emit("npc-drops:tertiary-chance", { player: clued.others[0], rules: [] }).rules.length, 0);
 });
+
+test("Hot On The Trail: pyre logs alight at Mort'ton count, by their wood", () => {
+  const { owner } = cases(F.hotOnTheTrail, 3);
+  Math.random = () => 0;
+  emit("shades-of-mortton:burning", { player: owner, wood: "yew" });
+  assert.equal(owner.getInventory().getAmount(I.SCROLL_BOX_HARD_), 1);
+});
+
+test("Deeper Pockets: with the rogue outfit's doubling, its line follows the rogue one", () => {
+  const { owner } = cases(F.deeperPockets, 3);
+  Math.random = () => 0;
+  const target = Pickpocket.TARGETS.find((entry) => entry.coinPouch);
+  const request = emit("thieving:loot", { player: owner, loot: [{ id: I.BREAD, amount: 1 }], multiplier: 1 });
+  owner.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.CacheDefinitions.getObjId("roguesden_helm"), 1));
+  Pickpocket._test.giveLoot(owner, { ...target, channel: "game" }, request.loot, () => 0, request.multiplier, false, request.stackedLine);
+  assert.match(owner.messages.slice(-2).join("\n"), /twice as much loot!\n\.\.\. and your Deeper Pockets Fragment quadruples it!/);
+});

@@ -119,7 +119,8 @@ test("an npc's 0 sounds the same for the struck player, and for nobody else", (t
   assert.deepEqual(heard(f), { attacker: [], target: [synth(2746, 20)], bystander: [] });
 });
 
-for (const [name, npc, id] of [["an aberrant spectre's goo", 2, 273], ["a thrower troll's rock", 4136, 860], ["an ice troll female's rock", 5830, 860]]) {
+for (const [name, npc, id] of [["an aberrant spectre's goo", 2, 273], ["a thrower troll's rock", 4136, 860], ["an ice troll female's rock", 5830, 860],
+  ["a frenzied ice troll female's rock", 5825, 860]]) {
   test(`${name} lands with its own sound, and no block sound or hurt voice`, (t) => {
     const f = fight(t, { npcAttacker: npc });
     f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
@@ -131,6 +132,33 @@ for (const [name, npc, id] of [["an aberrant spectre's goo", 2, 273], ["a throwe
     }
   });
 }
+
+test("a frenzied ice troll female's melee, if it lands one, has the ordinary sounds", (t) => {
+  const f = fight(t, { npcAttacker: 5825 });
+  f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
+  f.land([0]);
+  assert.deepEqual(f.target.sounds(), [synth(2746, 20)]);
+});
+
+test("the Whisperer's ranged and magic attacks: her impact sound alone", (t) => {
+  const Common = require("../plugins/bosses/whisperer/Common.Whisperer");
+  const { Fight } = require("../plugins/bosses/whisperer/Fight.Whisperer");
+  const f = fight(t, { npcAttacker: Common.data.npcs.boss });
+  f.wear("SHIELD_SLOT", RUNE_KITESHIELD);
+  const encounter = Object.assign(Object.create(Fight.prototype), { boss: f.source, player: f.target.p, alive: () => true });
+  for (const [style, id] of [["ranged", 7316], ["magic", 7343]]) {
+    for (const damage of [0, 3]) {
+      t.mock.method(core.CombatFactory, "applyStyleDamage", (hit) => { hit.getHits()[0].setDamage(damage); hit.updateTotalDamage(); });
+      f.target.clear();
+      core.World.processCycle++;
+      f.target.p.getCombat().getHitQueue().process(core.World.processCycle); // areas run after the hit queue
+      const before = f.target.p.getHitpoints();
+      encounter.impact(style);
+      assert.equal(before - f.target.p.getHitpoints(), damage, "it landed");
+      assert.deepEqual(f.target.sounds().map((frame) => frame.toString("hex")), [synth(id).toString("hex")], `${style}, damage ${damage}`);
+    }
+  }
+});
 
 test("the Tok-Xil's spines and the Ice Troll King's rock: the impact sound alone, once", (t) => {
   for (const [npc, id] of [[core.NpcIdentifiers.TOK_XIL_4, 1184], [core.NpcIdentifiers.ICE_TROLL_KING, 860]]) {

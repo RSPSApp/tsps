@@ -1746,7 +1746,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       case "YgkOvV":
         // 1106 tick 6296 (1695 tick 6272): the case file comes in a fade that moves only the guards.
         fadeStep(event, () => {
-          if (!hasItem(player, CASE_FILE)) addItem(player, CASE_FILE);
+          // Given once: with no room it lies by the player.
+          if (!hasItem(player, CASE_FILE)) player.getInventory().forceAdd(player, new api.core.Item(CASE_FILE, 1));
           if (stageOf(player) < STAGE_CELLAR_DONE) quest.setStage(player, STAGE_CELLAR_DONE);
         });
         return;

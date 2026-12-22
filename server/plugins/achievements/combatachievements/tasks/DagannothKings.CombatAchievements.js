@@ -1,7 +1,7 @@
 /**
  * The Dagannoth Kings: all three dead within 9 seconds of the first (Rapid Succession), and Rex
- * dying on the same tick as another king (Toppling the Diarchy). The kills a player took part
- * in are kept for the 9 seconds.
+ * dying on the same tick as another king (Toppling the Diarchy). The kills a player got
+ * are kept for the 9 seconds.
  */
 const KINGS = ["Dagannoth Rex", "Dagannoth Prime", "Dagannoth Supreme"];
 const RAPID_SUCCESSION_TICKS = 15; // 9 seconds

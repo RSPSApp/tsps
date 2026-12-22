@@ -254,7 +254,8 @@ function returnItems({ player, interfaceId }) {
   // nor before it while they are held there without a connection: the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
   // inventory (as a save with the window open keeps it) and comes back at that login, wherever it puts the player.
   const inventory = player.getInventory();
-  const keep = player.keepsOverflow?.() && (!!player.getPrivateArea?.() || sailing(player));
+  // A dying player's waits for the death to count it.
+  const keep = player.keepsOverflow?.() && (player.isFinishingDeath?.() || !!player.getPrivateArea?.() || sailing(player));
   const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {

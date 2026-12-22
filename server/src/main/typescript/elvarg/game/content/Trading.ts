@@ -240,11 +240,11 @@ export class Trading {
         this.abort("Trade declined.");
         if (partner != null && partner.getTrading().getInteract() == this.player
             && partner.getTrading().getState() >= TradeState.TRADE_SCREEN) {
-            // The other one is leaving the world, not declining: in an instance, whose floor goes with it, what doesn't fit
-            // waits for room (their own connection may be next).
+            // The other one is leaving the world or dying, not declining: in an instance, whose floor goes with it, what
+            // doesn't fit waits for room (their own connection may be next).
             const area = partner.getPrivateArea?.();
             partner.getTrading().abort("Other player declined trade.",
-                this.player.isQueuedToLeave?.() === true && area != null && !area.countsAsMainWorld());
+                (this.player.isQueuedToLeave?.() === true || this.player.isFinishingDeath?.() === true) && area != null && !area.countsAsMainWorld());
         }
     }
 
@@ -274,7 +274,7 @@ export class Trading {
             this.player.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
         }
         this.player.getPacketSender().sendInterfaceRemoval();
-        if (waiting.length > 0 && !this.player.isQueuedToLeave()) {
+        if (waiting.length > 0 && !this.player.isQueuedToLeave() && !this.player.isFinishingDeath()) {
             this.player.sendMessage("Your inventory is full, so some of your offered items will be returned once there is room.");
             PluginManager.emitCustomEvent("window-items:return", { player: this.player });
         }

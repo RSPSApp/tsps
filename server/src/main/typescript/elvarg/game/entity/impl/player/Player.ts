@@ -975,10 +975,11 @@ export class Player extends Mobile {
 
     /**
      * Whether what a closing window has no room for waits for the next login (`keepForNextLogin`) and not on the floor: as
-     * they leave the world, and already while they are held in an instance, whose floor may be gone by then.
+     * they leave the world, and already while they are held in an instance, whose floor may be gone by then. A dying
+     * player's waits for the death, which counts it with the rest of what they own.
      */
     public keepsOverflow(): boolean {
-        return this.isLeavingWorld() || this.isHeldInInstance();
+        return this.isLeavingWorld() || this.isHeldInInstance() || this.isFinishingDeath();
     }
 
     /**

@@ -45,10 +45,10 @@ function takeOut(container, discard) {
 
 /**
  * Back into the inventory; what it cannot take goes on the ground at `overflowAt`, or waits for the next login of a player
- * who is held in an instance without a connection. Returns whether anything went on the ground.
+ * who is held in an instance without a connection, or for the death of one who is dying. Returns whether anything went on the ground.
  */
 function giveBack(player, container, overflowAt) {
-  if (player.isHeldInInstance?.()) {
+  if (player.isHeldInInstance?.() || player.isFinishingDeath?.()) {
     holdContents(player, container);
     return false;
   }

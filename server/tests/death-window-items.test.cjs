@@ -170,3 +170,81 @@ test("a safe death in the Tombs: what waits is outside once the player leaves", 
   assert.equal(waiting(f), null);
   for (const item of h.core.ItemOnGroundManager.ownedBy(f.player.getUsername())) if (item.getItem().getId() !== 526) assert.ok(!item.getPrivateArea());
 });
+
+/** Both have an offer in one trade and a full inventory: `a` WINDOW, `b` a whip. */
+async function bothOffer(t, at, prepare) {
+  const WHIP = 4151;
+  const [a, b] = [0, 1].map(() => h.actor(t, { at, done: [] }));
+  prepare?.(a);
+  const inventory = b.player.getInventory();
+  inventory.resetItems();
+  a.player.getInventory().resetItems();
+  for (const [id, amount] of WINDOW) a.player.getInventory().add(new h.core.Item(id, amount), false);
+  inventory.add(new h.core.Item(WHIP, 1), false);
+  if (a.player.getPrivateArea()) a.player.getPrivateArea().enter(b.player);
+  b.player.moveTo(a.player.getLocation().clone());
+  h.ticks(b, 1);
+  const trades = [a, b].map((f) => f.player.getTrading());
+  for (const own of trades) own.request_delay.finished = own.button_delay.finished = () => true;
+  trades[0].requestTrade(b.player);
+  trades[1].requestTrade(a.player);
+  for (const [f, items] of [[a, WINDOW], [b, [[WHIP, 1]]]]) {
+    const own = f.player.getTrading(), carried = f.player.getInventory();
+    for (const [id, amount] of items) own.handleItem(id, amount, carried.getSlotForItemId(id), carried, own.getContainer());
+    assert.equal(own.getContainer().getValidItems().length, items.length);
+    for (const id of FILLER) carried.add(new h.core.Item(id, 1), false);
+  }
+  return { a, b, theirs: { [WHIP]: 1, ...Object.fromEntries(FILLER.map((id) => [id, 1])) }, WHIP };
+}
+
+for (const order of [[0, 1], [1, 0]]) {
+  test(`both sides of a trade die in an instance in the same tick, ${order[0] === 0 ? "one" : "the other"} first`, async (t) => {
+    const { a, b, theirs } = await bothOffer(t, [2909, 10319, 0], muspah);
+    for (const i of order) [a, b][i].player.setHitpoints(0);
+    h.ticks(a, 14);
+    for (const [f, own] of [[a, ALL], [b, theirs]]) {
+      assert.deepEqual(total(pack(f), lot(f, GRAVE)), own);
+      assert.deepEqual(floor(f), {});
+      assert.equal(waiting(f), null);
+    }
+  });
+
+  test(`both sides of a trade die skulled to a player in the same tick, ${order[0] === 0 ? "one" : "the other"} first`, async (t) => {
+    const { a, b, theirs } = await bothOffer(t, WILDERNESS);
+    const k = h.actor(t, { at: WILDERNESS, done: [] });
+    for (const f of [a, b]) {
+      skull(f);
+      f.player.getCombat().addDamage(k.player, 99);
+    }
+    for (const i of order) [a, b][i].player.setHitpoints(0);
+    h.ticks(a, 14);
+    assert.deepEqual(floor(k), total(ALL, theirs), "all of it is the killer's");
+    for (const f of [a, b]) assert.deepEqual([pack(f), floor(f), waiting(f)], [{}, {}, null]);
+  });
+}
+
+for (const [name, close, window] of [
+  ["the partner declines", (a, b) => b.player.getTrading().closeTrade(), "a trade"],
+  ["Guide prices closes", (a) => a.player.getPacketSender().sendInterfaceRemoval(), "Guide prices"],
+]) test(`${name} on the tick of the killing blow: the death still counts it`, async (t) => {
+  const f = h.actor(t, { at: FIELD, done: [] });
+  await open(t, f, window);
+  const partner = f.player.getTrading().getInteract();
+  f.player.setHitpoints(0);
+  close(f, { player: partner });
+  h.ticks(f, 14);
+  assert.deepEqual(total(pack(f), lot(f, GRAVE)), ALL);
+  assert.deepEqual([floor(f), waiting(f)], [{}, null]);
+  assert.equal(pack(f)[GODSWORD], 1, "the most valuable is kept");
+});
+
+test("a trade partner who lives on in the instance gets their offer back once there is room", async (t) => {
+  const { a, b, theirs, WHIP } = await bothOffer(t, [2909, 10319, 0], muspah);
+  a.player.setHitpoints(0);
+  h.ticks(a, 14);
+  assert.deepEqual([pack(b)[WHIP], floor(b), waiting(b)?.length], [undefined, {}, 1]);
+  b.player.getInventory().delete(FILLER[0], 1);
+  h.ticks(b, 2);
+  const { [FILLER[0]]: _, ...rest } = theirs;
+  assert.deepEqual([pack(b), floor(b), waiting(b)], [rest, {}, null]);
+});

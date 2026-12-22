@@ -44,6 +44,7 @@ After a question, the move comes on the response's continue.
 ## Getting around
 
 - **The entrance** (20790, Barbarian Village): a move to 1859,5243, then "You squeeze through the hole and find a ladder a few feet down leading into the Stronghold of Security."
+- **Count Check's teleport** (`CountCheck.StrongholdOfSecurity.js`): in a league or Grid Master he offers one trip to the entrance (3081,3421) to a player who has never been inside: the standard teleport on the click, the arrival three ticks later with `sos_teleported_by_count` (varbit 5371) set (rsprox 234/03275 ticks 361-364, 227/910391 ticks 4737-4740). On a main game world he answers "No!" (Wiki, since 3 November 2026). A character who went inside before this was recorded, and claimed no reward, can still take the trip once.
 - **Down** (Ladder 20785, Ladder 19004, Dripping vine 23706):
   1. the warning (579, "Are you sure you want to climb down?"); `cws_warning_4` (varbit 3854) counts up each time it's shown;
   2. on "Yes": animation 828;

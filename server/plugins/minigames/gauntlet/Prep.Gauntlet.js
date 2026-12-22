@@ -368,6 +368,30 @@ function grindShards(event) {
   return true;
 }
 
+/**
+ * A spare spike, orb or bowstring ground into shards, after a confirmation (Wiki). Live's wording,
+ * animation and sound for this aren't recorded.
+ */
+function grindComponent(event) {
+  const { player } = event;
+  const run = Run.runInside(player);
+  if (!run) return false;
+  const items = itemsOf(run);
+  const ids = [event.usedItemId, event.usedWithItemId];
+  const component = Object.values(Items.WEAPON_COMPONENT).map((key) => items[key]).find((id) => ids.includes(id));
+  if (!ids.includes(items.pestle) || !component) return false;
+  Shared.options(player, "Grind it into shards?", "Yes.", () => {
+    const inventory = player.getInventory();
+    if (Run.runInside(player) !== run || !inventory.contains(items.pestle) || !inventory.contains(component)) return;
+    // The component's slot takes the shards, so this always fits.
+    inventory.delete(component, 1);
+    inventory.adds(items.shards, Items.SHARDS_PER_COMPONENT);
+    inventory.refreshItems();
+    animate(player, ANIMATION.GRIND);
+  }, "No.");
+  return true;
+}
+
 function finishPotion(event) {
   const { player } = event;
   const run = Run.runInside(player);
@@ -425,8 +449,17 @@ module.exports = function registerGauntletPrep(api) {
   api.onItemOnItem("Grym leaf", "Water-filled vial", addLeaf);
   api.onItemOnItem("Pestle and mortar", "Crystal shards", grindShards);
   api.onItemOnItem("Pestle and mortar", "Corrupted shards", grindShards);
+  for (const component of ["Crystal spike", "Crystal orb", "Crystalline bowstring",
+    "Corrupted spike", "Corrupted orb", "Corrupted bowstring"]) {
+    api.onItemOnItem("Pestle and mortar", component, grindComponent);
+  }
   api.onItemOnItem("Crystal dust", "Grym potion (unf)", finishPotion);
   api.onItemOnItem("Corrupted dust", "Grym potion (unf)", finishPotion);
   api.onItemAction("Water-filled vial", { Empty: emptyVial });
   api.onItemAction("Grym potion (unf)", { Empty: emptyVial });
+  // The Egniol potion's last dose leaves the run's own vial (Potions registers the regular one).
+  api.onCustomEvent("potions:dose", (dose) => {
+    const run = dose.name === "Egniol potion" && Run.runInside(dose.player);
+    if (run) dose.emptyItemId = itemsOf(run).vial;
+  });
 };

@@ -220,6 +220,12 @@ function harness() {
       objectInteraction.forEach((handler) => handler(event));
       return event;
     },
+    /** What Doors.plugin asks the quests before it swings a quest-locked gate; handled means refused. */
+    toggle(objectId, location) {
+      const event = { player, objectId, location, handled: false };
+      (events["door:toggle"] ?? []).forEach((handler) => handler(event));
+      return event;
+    },
     enterZone() { zoneHandlers.forEach((handler) => handler({ player })); },
     liveSpawn(id) { return spawned.filter((npc) => !npc.removed && npc.id === id).at(-1); },
     login() { logins.forEach((handler) => handler({ player })); },
@@ -280,13 +286,14 @@ test('fresh stage 0 completes the mandatory route and replays varp 60 = 3', () =
   assert.equal(p.items.get(I.PLAGUE_TROUSERS), 1);
   assert.equal(h.quest.getStage(p), 2, 'buying the suit advances to disposal');
 
-  // Gate crossing needs the suit; the gate ids are the cache left/right gates.
+  // Gate crossing needs the suit; the gate ids are the cache left/right gates. Doors.plugin owns the
+  // swing and asks the quest first (door:toggle): without the suit the gate is refused, with it the quest
+  // lets it through (quest-door-toggle-native.test.cjs drives the crossing itself with a real player).
+  p.setLocation(2593, 3362, 0);
+  assert.equal(h.toggle(O.GATE_14, { x: 2594, y: 3362, z: 0 }).handled, true, 'without the suit the left enclosure gate is refused');
   p.setEquipment(core.Equipment.BODY_SLOT, I.PLAGUE_JACKET);
   p.setEquipment(core.Equipment.LEG_SLOT, I.PLAGUE_TROUSERS);
-  p.setLocation(2593, 3362, 0);
-  const gate = h.object(O.GATE_14, { x: 2594, y: 3362, z: 0 });
-  assert.equal(gate.handled, true, 'the left enclosure gate is owned');
-  assert.deepEqual(p.moves.at(-1), [2595, 3362, 0]);
+  assert.equal(h.toggle(O.GATE_14, { x: 2594, y: 3362, z: 0 }).handled, false, 'with the suit the gate swings as usual');
   p.setEquipment(core.Equipment.WEAPON_SLOT, I.CATTLEPROD);
 
   // Entering the farm zone spawns one owner-only sheep of each colour.

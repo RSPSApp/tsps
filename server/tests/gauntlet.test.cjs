@@ -613,7 +613,7 @@ function startedRun(name, options = {}) {
   return { player, run };
 }
 
-test('lit rooms are stocked by the walls, clear of the doorways, and their nodes on both sides light up', () => {
+test('lit rooms are stocked on their pads, and their nodes on both sides light up', () => {
   bindPrep();
   let stocked = 0;
   for (let seed = 1; seed <= 12; seed++) {
@@ -624,19 +624,20 @@ test('lit rooms are stocked by the walls, clear of the doorways, and their nodes
         if (room.special) continue;
         run.lightRoom(room.gridX, room.gridY); // already lit by lightAll: no second stocking
         const placed = Resources.stockRoom(run.map, room, seeded(seed * 100 + room.gridX * 7 + room.gridY));
-        if (room.demiBoss) assert.equal(placed.length, 0, 'a demi-boss room holds only its demi-boss');
+        const pads = Resources.nodePads(room);
+        const taken = new Set();
         for (const { key, object } of placed) {
           stocked++;
           const origin = run.map.roomTile(room, 0, 0);
           const x = object.getLocation().getX() - origin.getX();
           const y = object.getLocation().getY() - origin.getY();
-          assert.ok(x >= 2 && y >= 2 && x + Resources.RESOURCES[key].size - 1 <= 13 && y + Resources.RESOURCES[key].size - 1 <= 13,
-            `${key} on the inner floor (${x}, ${y})`);
+          const slack = 2 - Resources.RESOURCES[key].size;
+          const pad = pads.find((spot) => x >= spot.x && x <= spot.x + slack && y >= spot.y && y <= spot.y + slack);
+          assert.ok(pad && !taken.has(pad), `${key} on a pad of its own (${x}, ${y})`);
+          taken.add(pad);
           const clip = RegionManager.getClipping(object.getLocation().getX(), object.getLocation().getY(), 1, run.map);
           assert.notEqual(clip & 0x100, 0, `${key} blocks its tile`);
         }
-        assert.ok(Resources.staysConnected(run.map, room, new Set()),
-          `seed ${seed}: (${room.gridX}, ${room.gridY}) keeps every doorway reachable`);
       }
       // The passage between the start and boss rooms is lit on the start room's side.
       const start = run.map.room(run.map.start.x, run.map.start.y);
@@ -1095,6 +1096,27 @@ test('an Egniol potion: water-filled vial, grym leaf, 10 shards ground to dust',
   }
 });
 
+test('a spare component grinds into 80 shards after a confirmation, and the run names its Egniol vial', () => {
+  bindPrep();
+  const { player, run } = startedRun('Grinder', { random: seeded(47), corrupted: true });
+  try {
+    const items = Items.itemsFor('corrupted');
+    player.inventory.adds(items.spike);
+    hooks.itemOnItem['Pestle and mortar|Corrupted spike']({ player, usedItemId: items.pestle, usedWithItemId: items.spike });
+    assert.ok(player.inventory.contains(items.spike), 'nothing before the confirmation');
+    const yes = hooks.prompts.at(-1).args[1];
+    yes();
+    yes();
+    assert.equal(player.inventory.getAmount(items.spike), 0);
+    assert.equal(player.inventory.getAmount(items.shards), 80, 'a second confirmation grinds nothing');
+    const dose = { player, name: 'Egniol potion' };
+    hooks.custom['potions:dose'](dose);
+    assert.equal(dose.emptyItemId, items.vial);
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('with a full inventory the bowl and the pestle take nothing they have no room to give back', () => {
   bindPrep();
   const { player, run } = startedRun('Packed', { random: seeded(43) });
@@ -1252,7 +1274,7 @@ test("a demi-boss appears on its room's pad, clear of the vines (issue 8878; rsp
       const { map } = run;
       for (const room of map.rooms.flat()) {
         if (!room.demiBoss) continue;
-        run.lightRoom(room.gridX, room.gridY);
+        map.lightRoom(room.gridX, room.gridY); // the scenery alone: a node on its pad can take a square here
         for (const size of [4, 5, 6]) {
           const free = (x, y) => {
             for (let dx = 0; dx < size; dx++) {
@@ -1403,7 +1425,13 @@ test('its max hit follows the armour tier and the protection prayer (Wiki)', () 
     player.equipment.setItem(0, { getId: () => items.helm[2] });
     player.equipment.setItem(4, { getId: () => items.body[2] });
     player.equipment.setItem(7, { getId: () => items.legs[1] });
-    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'the lowest piece counts');
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'tiers 3 + 3 + 2');
+    player.equipment.setItem(4, { getId: () => items.body[0] });
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'one of each tier counts as full attuned');
+    player.equipment.setItem(4, { getId: () => items.body[2] });
+    player.equipment.setItem(7, { getId: () => -1 });
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'two perfected pieces count as full attuned');
+    player.equipment.setItem(7, { getId: () => items.legs[1] });
     assert.equal(Hunllef.MAX_HIT.regular.prayed[3], 6);
     assert.deepEqual(Hunllef.MAX_HIT.corrupted.unprayed, [68, 55, 45, 35]);
     // Praying correctly against ranged with attuned gear: never above 8.
@@ -3240,8 +3268,11 @@ test('real JSON writes preserve original gear and the recovery record across a f
     persistence.save(p, 'gauntlet-mid-run'); await persistence.flush();
     TaskManager.cancelTasks(p); Run.forgetRun(run); run.map.destroy(); p.setRegistered(false); // An interrupted process cannot finish its old fade or write again.
     const freshBackend = new plugin.JsonPlayerPersistence(), saved = freshBackend.load(p.getUsername());
-    assert.ok(saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE], 'the real backend committed escrow before the kit');
-    assert.equal(saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE].stored, true);
+    assert.equal(EquipmentStore.ESCROW_ATTRIBUTE in saved.attributes, false, 'a save made in a run holds the original gear itself');
+    const whole = new Player(null); saved.applyToPlayer(whole); assert.deepEqual(originals(whole), before);
+    // A save from before that holds the kit, with the original gear in its recovery record.
+    saved.setInventory(p.getInventory().getCopiedItems()); saved.setEquipment(p.getEquipment().getCopiedItems());
+    saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE] = JSON.parse(JSON.stringify(p.getAttribute(EquipmentStore.ESCROW_ATTRIBUTE)));
     const fresh = new Player(null); fresh.setUsername(p.getUsername()); saved.applyToPlayer(fresh);
     const sender = new Proxy({}, { get: () => () => sender }); fresh.getPacketSender = () => sender;
     const refreshedWeapons = [], assign = Shared.core().WeaponInterfaceManager.assign;

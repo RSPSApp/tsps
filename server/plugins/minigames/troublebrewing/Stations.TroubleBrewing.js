@@ -354,6 +354,9 @@ function attachStations(api) {
   api.onNpcInteraction("Monkey", { Catch: catchMonkey });
   api.onGroundItemPickup(Game.pickupRum);
   api.onCustomEvent("agent:advance-time", Game.advanceTime);
+  api.onCustomEvent("price-checker:logout", ({ player }) => {
+    if (Game.gameOf(player)) Game.clearItems(player);
+  });
   api.onCustomEvent("woodcutting:validate-tree", validateChopping);
 }
 

@@ -605,8 +605,8 @@ This table lists bundled plugins that have a description. The world config page 
 | `KillCountMessages` | KillCountMessages | bosses | yes | Tells the kill count on a kill for bosses whose count is kept only by Combat Achievements. (members only) |
 | `KingBlackDragon` | KingBlackDragon | bosses | yes | The King Black Dragon: the Lava Maze ladder, the spider room's lever into the lair and the lair's lever out, and the fight with dragonfire checked against antifire protection. (members only) |
 | `Kraken` | Kraken | bosses | yes | The Kraken and cave krakens in Kraken Cove: disturb the whirlpool to surface them, four tentacles beside the boss, and Magic-only damage. (members only) |
-| `LizardmanShaman` | LizardmanShaman | bosses | yes | The Kourend lizardman shamans' attacks: ranged, melee, acid spit, jump and exploding spawns. (members only) |
 | `Leviathan` | Leviathan | bosses | yes | The Leviathan: its site, the fight and the rewards. (members only) |
+| `LizardmanShaman` | LizardmanShaman | bosses | yes | The Kourend lizardman shamans' attacks: ranged, melee, acid spit, jump and exploding spawns. (members only) |
 | `MadAngel` | MadAngel | bosses | yes | The Mad Angel in Ardeaglais on Wyrmscraig: the cathedral doors and pew, a private cathedral, the fight and the kill. (members only) |
 | `MaggotKing` | MaggotKing | bosses | yes | The solo Maggot King lair, entered through Vampyrium's darkwood trees after The Blood Moon Rises. (members only) |
 | `Mimic` | Mimic | bosses | yes | The Mimic, the elite clue casket boss: the Strange casket dialogue and the fight. (members only) |
@@ -646,6 +646,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Disease` | Disease | combat | yes | Disease: the disease varp, its skill drain every 18 seconds, its immunity, and the cures that end it. (members only) |
 | `ElementalSpells` | Elemental Spells | combat | yes | Elemental combat spells: strike to wave casting, elemental weaknesses and the fragment effects. |
 | `EnchantedBolts` | EnchantedBolts | combat | yes | Enchanted crossbow bolt effects: gem proc chances, graphics, sounds, poison, drains and leech, plus a ::boltproc testing command. (members only) |
+| `AnimationOverrides` | AnimationOverrides | combat | yes | The Trailblazer Reloaded scrolls' death, Vengeance and alchemy animation overrides, and their animation picker. |
 | `EquipmentEffects` | EquipmentEffects | combat | yes | Worn-gear combat effects: Dharok's, obsidian, Inquisitor's, Justiciar, the Salve amulet, dragon hunter, demonbane and golembane gear, the confliction gauntlets, the smoke staves' standard-spellbook bonus, the Virtus robes' Ancient Magicks damage, the bloodbark armour's Blood spell healing, the Aquanite hopper's second crossbow shot, and similar sets. |
 | `FlatArmour` | FlatArmour | combat | yes | NPC flat armour from the Wiki: each landed melee or ranged hitsplat a player deals to a listed monster loses its flat armour (to no less than 0), or gains it when the value is negative; magic, thralls and recoil are unaffected. |
 | `Freezes` | Freezes | combat | yes | Freeze aftermath: red messages for ice spells, expiry warnings, and releasing a player-applied freeze when the two stray over 10 tiles apart. |
@@ -1080,7 +1081,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Osten` | Osten | npcs | yes | Lets Osten recolour graceful pieces to the Kourend house colours for 15 marks of grace each, after each house's quest, and revert them for free. (members only) |
 | `Patchy` | Patchy | npcs | yes | Patchy's sewing interface on Mos Le'Harmless: Sew and Talk-to open it, Confirm sews the picked costume piece for 500 coins, and a sewn piece used on him is separated for 600. (members only) |
 | `Pellem` | Pellem | npcs | yes | Lets Pellem make mixed-hide armour for the transcript's fur and coin costs. (members only) |
-| `Pennant` | Pennant | npcs | yes | Pennant the seedsman trades a crystal weapon, armour or tool seed for a crystal acorn. (members only) |
+| `Pennant` | Pennant | npcs | yes | Pennant the seedsman trades crystal weapon, armour or tool seeds for crystal acorns. (members only) |
 | `Peter` | Peter | npcs | yes | Peter at the Fossil Island Museum Camp turns rare or normal fossil drops off and on for the player, through his fossils talk and the Toggle Fossils option. (members only) |
 | `Pets` | Pets | npcs | yes | Pet followers: summoning, dismissing, item-backed ownership, storage, Probita reclaim, Metamorphosis variants and pet-specific behaviour. |
 | `PossessedChairs` | PossessedChairs | npcs | yes | Draynor Manor's possessed chairs follow a player who walks into their line of sight. |

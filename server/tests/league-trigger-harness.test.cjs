@@ -678,6 +678,8 @@ for (const league of LEAGUES) {
     };
     walk(path.resolve(__dirname, "../plugins"));
     walk(path.resolve(__dirname, "../src/main/typescript"));
+    // The task list's own file sends an event too; the rest of its folder only names them.
+    sources.push(fs.readFileSync(path.resolve(__dirname, "../plugins/modes/leaguetasks/Interface.LeagueTasks.js"), "utf8"));
     const text = sources.join("\n");
     const missing = [...new Set(tasksOf(league.type).filter((task) => task.trigger?.kind === "deed").map((task) => task.trigger.event))]
       .filter((event) => !text.includes(`"${event}"`) && !text.includes(`'${event}'`) && !text.includes(`\`${event}\``));

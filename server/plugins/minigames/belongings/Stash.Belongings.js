@@ -4,8 +4,8 @@
  *   energy and the timers go into one saved attribute, and the inventory and equipment are emptied;
  * - restore: everything is put back as it was;
  * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
- * Each minigame has its own attribute. One that saves it (Last Man Standing) gives a save made in the middle back at
- * login; one that writes a snapshot (Pete Kayer) must not, and its saves need no plugin to be read.
+ * Each minigame has its own attribute. Last Man Standing writes its own snapshot (Snapshot.LastManStanding.js), and
+ * still gives back at login what a save from before that holds.
  */
 const Dragonfire = require("../../combat/DragonfireProtection");
 const { afflictionOf, restoreAffliction } = require("./Affliction.Belongings");

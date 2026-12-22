@@ -71,6 +71,23 @@ class SdkQueriesProgress {
   }
 
   /**
+   * The open warning screen (the cache's cws_warning_<n>: Shantay Pass's desert, a dark cellar, a boss's ladder), or null:
+   * `{ warning, interfaceId, question, yes, no }`. `question`: it holds the click until it is answered (actions.answerWarning), with
+   * the widget uids of its two answers; a notice (Death Plateau) only informs. The Wilderness's own screen is not one of these.
+   */
+  getWarning() {
+    for (const { groupId } of this.getInterfaces()) {
+      const name = this.interfaceName(groupId);
+      const warning = Number(/^cws_warning_(\d+)$/.exec(name ?? "")?.[1]);
+      if (!warning) continue;
+      const yes = this.componentId(`${name}:warn1`) ?? null;
+      const no = this.componentId(`${name}:warn2`) ?? null;
+      return { warning, interfaceId: groupId, question: yes !== null && no !== null, yes, no };
+    }
+    return null;
+  }
+
+  /**
    * The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a
    * transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary
    * tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills:

@@ -542,7 +542,15 @@ class PlayerActions {
     for (let click = 0; click < 2; click++) {
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
-      await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
+      // A warning screen (Shantay Pass's desert) holds the click until it is answered. A way into the Wilderness is not agreed to here:
+      // the screen is closed as before, and a script that means to go answers it (answerWarning).
+      const { queries } = this.sdk.client;
+      const asks = () => queries.getWarning?.()?.question === true;
+      await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog() || asks(), ride);
+      if (asks() && !(queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0)) {
+        await this.sdk.client.actions.answerWarning(true);
+        await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
+      }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
       const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();

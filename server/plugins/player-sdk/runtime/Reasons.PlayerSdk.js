@@ -14,6 +14,7 @@
 const REASONS = Object.freeze({
   "actions.acceptTrade": "composes reads: tick, getTradeState; actions: waitForTicks; waits",
   "actions.activatePrayer": "composes writes: togglePrayer; reads: isPrayerActive; actions: waitForCondition; waits",
+  "actions.answerWarning": "composes writes: clickComponent; queries: getWarning; actions: waitForTicks; waits",
   "actions.attack": "composes writes: interactNpc; reads: getPlayer; actions: attackPlayer, waitForCondition; waits",
   "actions.attackPlayer": "composes writes: interactPlayer; reads: getPlayer; actions: waitForCondition; waits",
   "actions.blockDoorTemporarily": "composes reads: tick",
@@ -175,6 +176,7 @@ const REASONS = Object.freeze({
   "queries.attackDelay": "a rule over constants, the cache and the map (no live read)",
   "queries.accountMode": "derived from read.getVarbit",
   "queries.getGroup": "derived from read.getClan",
+  "queries.getWarning": "derived from read.getInterfaces, read.interfaceName, read.componentId",
   "queries.getGroupStorage": "derived from read.isInterfaceOpen, read.getWidgetItems",
   "queries.attackReach": "derived from read.casting, read.autocastSpell",
   "queries.attackReadyIn": "derived from queries.attackDelay",

@@ -2173,7 +2173,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const canCatchWhitefish = (player) =>
     questActive(player) && quest.getStage(player) >= STAGE_KEYS && hasBit(player, BIT_KNOWS_WHITEFISH);
 
-  /** rsprox 1694 ticks 1486-1489: the eel becomes the fish three ticks after the cast. One fish a click, clicking again recasts. */
+  /**
+   * rsprox 1694 ticks 1486-1489: the eel becomes the fish three ticks after the cast. Ours, not recorded: one fish for each
+   * click, and a second click starts the cast again. 1694 has one eel and one click.
+   */
   function catchWhitefish(player) {
     if (!held(player, FISHING_ROD_ITEM_ID)) {
       player.sendMessage("You need a fishing rod to catch a whitefish.");

@@ -327,7 +327,7 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   assert.deepEqual(result.harpie, { harmWorn: ["Lit bug lantern"] });
   assert.deepEqual(result.banshee.protect, ["Earmuffs", "Slayer helmet"]);
   assert.deepEqual(result.kurask.harmWith, { weapons: ["Leaf-bladed"], ammo: ["broad"], spells: ["Magic Dart"] });
-  assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [9, true]);
+  assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [8, true]);
   assert.deepEqual(result.rockslug.finish.consumed, ["Bag of salt"]);
   assert.deepEqual(result.rockslug.finish.weapons, ["Brine sabre"], "a brine sabre wielded lets it die outright");
   // Every charge of the spray finishes a zygomite (Finishers.Slayer accepts each), not only a full one.

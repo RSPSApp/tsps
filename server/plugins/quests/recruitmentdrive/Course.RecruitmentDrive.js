@@ -536,6 +536,10 @@ module.exports = function createCourse(api, hooks) {
     api.onObjectInteraction("Door", { Open: handleDoor });
     api.onObjectInteraction("Portal", { Use: handlePortal });
     api.onItemOnObject(handleKeyOnDoor);
+    // The grounds are entered empty-handed and left so: nothing is collected there.
+    api.onCustomEvent("grand-exchange:can-open", (event) => {
+      if (run(event.player)) event.allow = false;
+    });
   }
 
   /** Using an item on an exit door is opening it (Miss Cheevers' key, tick 2265). */

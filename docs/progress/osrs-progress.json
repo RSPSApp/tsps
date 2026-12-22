@@ -23684,6 +23684,7 @@
             "server/plugins/bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots.js",
             "server/plugins/minigames/pestcontrol/DodgySquire.PestControl.js",
             "server/tests/pest-control-dodgy-squire.test.cjs",
+            "server/tests/pest-control-overlays.test.cjs",
             "docs/pest-control.md"
           ],
           "devNotes": [
@@ -23694,15 +23695,16 @@
             "Main 3b61a15a8 (6 November 2026): #2337 fix: recover stuck wilderness bots (#2241). Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4001 PvP bots: a rare bot wears F2P cosmetic armour.",
             "2026-11-24, main 74609edfe: Repair plays pest_repair with live's refusal lines and +8 activity (https://github.com/RSPSApp/tsps/pull/5277); ravagers keep breaking gates/barricades when hit (https://github.com/RSPSApp/tsps/pull/6196); the Void seal's Rub hits nearby pests (https://github.com/RSPSApp/tsps/pull/5273); players return to their boat's jetty and the Squire talks (https://github.com/RSPSApp/tsps/pull/4868), with Leave teleporting two ticks after the op (https://github.com/RSPSApp/tsps/pull/5385); the score board shows wins per lander (https://github.com/RSPSApp/tsps/pull/5222); Combat Achievement tiers add 1-3 points a game (https://github.com/RSPSApp/tsps/pull/5665); an XP reward blocked by an XP gate spends no points (https://github.com/RSPSApp/tsps/pull/4778); a stale death mark no longer makes a later death safe (https://github.com/RSPSApp/tsps/pull/4796). All tasks stay done.",
-            "2026-12-11, issue #7742: Dodgy Squire refuses free preset-tagged Void during Talk-to selection and item-use offers, then rechecks the actual slot metadata at Accept, including a same-ID replacement. Ordinary earned untradeable Void, recorded dialogue, rates and the 4,000-point cap remain unchanged. The real Void Ranger preset producer and exchange regression is in server/tests/pest-control-dodgy-squire.test.cjs; public behaviour is documented in docs/pest-control.md. Existing task statuses are preserved; this is a persistent-point conversion guard, not new preset policy or a full Pest Control playthrough."
+            "2026-12-11, issue #7742: Dodgy Squire refuses free preset-tagged Void during Talk-to selection and item-use offers, then rechecks the actual slot metadata at Accept, including a same-ID replacement. Ordinary earned untradeable Void, recorded dialogue, rates and the 4,000-point cap remain unchanged. The real Void Ranger preset producer and exchange regression is in server/tests/pest-control-dodgy-squire.test.cjs; public behaviour is documented in docs/pest-control.md. Existing task statuses are preserved; this is a persistent-point conversion guard, not new preset policy or a full Pest Control playthrough.",
+            "2026-12-21, branch fix/pest-control-rev241-parity: Matched Pest Control lander overlay (407), match HUD (408), portal shield drops, and match start/end dialogues and jingles to rev 241-243 World 344 RSProx captures (4f31d74a, 09750be9, 4cd67af4, da2b210f, 0ced99ab, ef221014, de2c5eae, 9855a47e): combat-level refusal uses a mesbox ('to use this lander'), boarding opens 407 silently with 407:7 banner seq 6874, 'Pest Points: <n>' and boat tier name; match start opens Squire dialogue (2949/617); 408 shows whole-minute countdown, bare Knight HP/damage/portal HP with green/red colours (< 65 red, 65+ green) and 408:13-16 dead-portal visibility; first shield drops at tick 27 with plain colour-before-direction chat and a +2t Void Knight overhead shout; win/inactivity/loss play jingles 145/144 and open the live Squire/mesbox dialogues (displaying post-clamp points capped at 4,000). Regression tests are in server/tests/pest-control-overlays.test.cjs and documented in docs/pest-control.md. All task statuses remain done."
           ],
           "taskDetails": [
             {
               "name": "Entry, lobby and team rules",
               "steps": [
-                "Gangplanks map to boats (BOATS, PestControl.plugin.js:60) with combat-level gates and a waiting queue; boarding validates level and follower restrictions in joinBoat (PestControl.plugin.js:1094).",
-                "The lander auto-launches at MAX_PLAYERS or after MIN_PLAYERS with a five-minute countdown (state.processOnce, PestControl.plugin.js:1048).",
-                "Leaving the lander/match is handled by postLeave/onPlayerLeave and logoutBot for bots (PestControl.plugin.js:976, :619)."
+                "Gangplanks map to boats (BOATS, PestControl.plugin.js:103) with combat-level gates and a waiting queue; boarding validates level and follower restrictions in joinBoat (PestControl.plugin.js:1179).",
+                "The lander auto-launches at MAX_PLAYERS or after MIN_PLAYERS with a five-minute countdown (state.processOnce, PestControl.plugin.js:1153).",
+                "Leaving the lander/match is handled by postLeave/onPlayerLeave (PestControl.plugin.js:1112, :698)."
               ],
               "acceptanceCriteria": [
                 "A player below the lander's combat level cannot board.",
@@ -23710,15 +23712,15 @@
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Pest_Control",
-                "server/plugins/minigames/PestControl.plugin.js:1094"
+                "server/plugins/minigames/PestControl.plugin.js:1179"
               ]
             },
             {
               "name": "Match state machine",
               "steps": [
-                "Each launch constructs a PestControlMatch (PestControl.plugin.js:428) owning elapsedTicks, the knight/portal NPCs, structures and bot controllers; processOnce drives shields, waves and activity decay.",
-                "The match ends on knight death (loss), all portals dead or the 20-minute ritual (win), or every player leaving (PestControl.plugin.js:635-646, :625).",
-                "finish() tears down structures, NPCs and the PrivateArea exactly once and removes the match from the set (PestControl.plugin.js:916)."
+                "Each launch constructs a PestControlMatch (PestControl.plugin.js:537) owning elapsedTicks, the knight/portal NPCs and structures; processOnce drives shields, waves and activity decay.",
+                "The match ends on knight death (loss), all portals dead or the 20-minute ritual (win), or every player leaving (PestControl.plugin.js:715-727, :704).",
+                "finish() tears down structures, NPCs and the PrivateArea exactly once and removes the match from the set (PestControl.plugin.js:1039)."
               ],
               "acceptanceCriteria": [
                 "A match ends exactly once under win, loss, timeout and all-left paths.",
@@ -23726,31 +23728,31 @@
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Pest_Control",
-                "server/plugins/minigames/PestControl.plugin.js:628"
+                "server/plugins/minigames/PestControl.plugin.js:707"
               ]
             },
             {
               "name": "Objectives, scoring and rewards",
               "steps": [
-                "Portals start shielded and drop in a chosen order; shield status gates onCanAttack (PestControl.plugin.js:656, :1139).",
-                "Activity rises with damage (double for portals/spinners) and decays every 5 ticks; only activity >= MIN_REWARD_ACTIVITY earns the boat's commendation points plus combat-level-scaled coins (PestControl.plugin.js:783, :651, :923).",
-                "Void Knight commendation points are a registered shop currency spent in VOID_KNIGHT_SHOP (PestControl.plugin.js:1010, :1194)."
+                "Portals start shielded and drop in a chosen order; shield status gates onCanAttack (PestControl.plugin.js:748, :1221).",
+                "Activity rises with damage (double for portals/spinners) and decays every 3 ticks from tick 27; only activity >= MIN_REWARD_ACTIVITY earns the boat's commendation points plus combat-level-scaled coins (PestControl.plugin.js:883, :739, :1044).",
+                "Void Knight commendation points are a registered shop currency spent in VOID_KNIGHT_SHOP (Rewards.PestControl.js)."
               ],
               "acceptanceCriteria": [
-                "Shielded portals reject attacks and unshield with the coloured message.",
+                "Shielded portals reject attacks and unshield with the plain shield-drop chat message and Void Knight overhead shout.",
                 "A won match awards points once and a low-activity player gets none."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Pest_Control#Rewards",
-                "server/plugins/minigames/PestControl.plugin.js:916"
+                "server/plugins/minigames/PestControl.plugin.js:1039"
               ]
             },
             {
               "name": "Arena mechanics and cleanup",
               "steps": [
-                "Gate/barricade structures are derived from map objects and repaired with a hammer plus logs for Crafting XP and activity (initializeStructures/handleObject, PestControl.plugin.js:522, :847).",
-                "Pest behaviours are per type: spinners heal portals, splatters explode, shifters teleport, brawlers/torchers/defilers attack the knight (processPest, PestControl.plugin.js:692).",
-                "cleanupMatchNpcs/cleanupStructures and area.destroy remove all NPCs, object replacements and private clipping on finish (PestControl.plugin.js:948, :592, :943)."
+                "Gate/barricade structures are derived from map objects and repaired with a hammer plus logs for Crafting XP and activity (initializeStructures/handleObject, PestControl.plugin.js:601, :950).",
+                "Pest behaviours are per type: spinners heal portals, splatters explode, shifters teleport, brawlers/torchers/defilers attack the knight (processPest, PestControl.plugin.js:786).",
+                "cleanupMatchNpcs/cleanupStructures and area.destroy remove all NPCs, object replacements and private clipping on finish (PestControl.plugin.js:1087, :671, :1082)."
               ],
               "acceptanceCriteria": [
                 "Every portal, gate, barricade and pest type has a handler.",
@@ -23758,7 +23760,7 @@
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Pest_Control",
-                "server/plugins/minigames/PestControl.plugin.js:592"
+                "server/plugins/minigames/PestControl.plugin.js:671"
               ]
             }
           ]

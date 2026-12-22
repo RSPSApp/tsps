@@ -255,7 +255,8 @@ function logLoot(player) {
     const amount = entry.amount - seen;
     if (amount > 0 && entry.id !== LIL_ZIK) {
       tracked.push([entry.id, amount]);
-      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
+      // The popup a tick after the line, as for other loot (227/01779 t8334-8335, 227/01837 t7061-7062).
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount, popupLater: true });
     }
     if (entry.loggedAmount !== entry.amount) {
       entry.loggedAmount = entry.amount;

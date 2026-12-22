@@ -556,13 +556,14 @@
     {
       "page": "Transcript:Lumbridge Guide",
       "variants": [
-        "standard-dialogue-if-the-player-lost-the-amulet-of-the-eye",
-        "standard-dialogue-if-the-player-still-has-the-amulet-of-the-eye-or-has-not-unlocked-it",
+        "standard-dialogue",
         "contacting-through-astral-contacts-random-option",
         "treasure-trails-hard",
         "treasure-trails-hard-while-holding-the-puzzle-box",
         "giving-him-the-tarnished-locket-first-time",
-        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet"
+        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet",
+        "claiming-owed-experience",
+        "historical"
       ]
     },
     {
@@ -8589,13 +8590,14 @@
     {
       "page": "Transcript:Lumbridge Guide",
       "variants": [
-        "standard-dialogue-if-the-player-lost-the-amulet-of-the-eye",
-        "standard-dialogue-if-the-player-still-has-the-amulet-of-the-eye-or-has-not-unlocked-it",
+        "standard-dialogue",
         "contacting-through-astral-contacts-random-option",
         "treasure-trails-hard",
         "treasure-trails-hard-while-holding-the-puzzle-box",
         "giving-him-the-tarnished-locket-first-time",
-        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet"
+        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet",
+        "claiming-owed-experience",
+        "historical"
       ]
     },
     {
@@ -8615,13 +8617,14 @@
     {
       "page": "Transcript:Lumbridge Guide",
       "variants": [
-        "standard-dialogue-if-the-player-lost-the-amulet-of-the-eye",
-        "standard-dialogue-if-the-player-still-has-the-amulet-of-the-eye-or-has-not-unlocked-it",
+        "standard-dialogue",
         "contacting-through-astral-contacts-random-option",
         "treasure-trails-hard",
         "treasure-trails-hard-while-holding-the-puzzle-box",
         "giving-him-the-tarnished-locket-first-time",
-        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet"
+        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet",
+        "claiming-owed-experience",
+        "historical"
       ]
     },
     {
@@ -24930,13 +24933,14 @@
     {
       "page": "Transcript:Lumbridge Guide",
       "variants": [
-        "standard-dialogue-if-the-player-lost-the-amulet-of-the-eye",
-        "standard-dialogue-if-the-player-still-has-the-amulet-of-the-eye-or-has-not-unlocked-it",
+        "standard-dialogue",
         "contacting-through-astral-contacts-random-option",
         "treasure-trails-hard",
         "treasure-trails-hard-while-holding-the-puzzle-box",
         "giving-him-the-tarnished-locket-first-time",
-        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet"
+        "giving-him-the-tarnished-locket-after-not-giving-him-the-amulet",
+        "claiming-owed-experience",
+        "historical"
       ]
     },
     {
@@ -134532,9 +134536,10 @@
   ],
   "16807": [
     {
-      "page": "Transcript:Crafting tutor",
+      "page": "Transcript:Cadmus",
       "variants": [
-        "standard-dialogue"
+        "standard-dialogue",
+        "historical-dialogue"
       ]
     },
     {
@@ -134546,10 +134551,11 @@
   ],
   "16808": [
     {
-      "page": "Transcript:Woodsman tutor",
+      "page": "Transcript:Wilfred",
       "variants": [
-        "before-99-woodcutting",
-        "99-woodcutting"
+        "standard-dialogue",
+        "historical-before-99-woodcutting",
+        "historical-99-woodcutting"
       ]
     },
     {
@@ -134618,14 +134624,16 @@
   ],
   "16821": [
     {
-      "page": "Transcript:Melee combat tutor",
+      "page": "Transcript:Captain Harlan",
       "variants": [
         "standard-dialogue",
-        "with-99-defence",
-        "deadman-mode",
-        "using-items-on-melee-combat-tutor-training-shield",
-        "using-items-on-melee-combat-tutor-training-sword",
-        "using-items-on-melee-combat-tutor-any-other-item"
+        "claiming-weapons",
+        "historical-dialogue",
+        "historical-dialogue-with-99-defence",
+        "historical-dialogue-deadman-mode",
+        "historical-dialogue-using-items-on-melee-combat-tutor-training-shield",
+        "historical-dialogue-using-items-on-melee-combat-tutor-training-sword",
+        "historical-dialogue-using-items-on-melee-combat-tutor-any-other-item"
       ]
     },
     {

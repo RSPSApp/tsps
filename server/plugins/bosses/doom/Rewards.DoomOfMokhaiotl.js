@@ -13,7 +13,7 @@
  * "You jump further into the burrow...".
  * Wiki: Investigate shows the rewards so far, to claim and leave or to risk by descending,
  * with a warning when a unique is waiting; leaving without claiming leaves the loot in the
- * chest across from the scoreboard (50938); dying after descending loses it.
+ * chest across from the scoreboard (50938); any death in the run loses it.
  * Guesses: how script 7927's second and third arguments map to the hole, claiming and the
  * chest; the chest's messages; Leave ending the run.
  */

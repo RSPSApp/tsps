@@ -11,7 +11,7 @@ const I = {
   POT_OF_FLOUR: 1933, SILK: 950, NEWSPAPER: 11169, TINDERBOX: 590, MIXED_FLOWERS: 2472, BUCKET: 1925, HUNTER_KIT: 11159,
   KEBAB: 1971, JUG_OF_WINE: 1993, CIDER: 5763, ELVEN_DAWN: 23948, BLOOD_PINT: 24774,
   COINS: 995, BEER: 1917, BEER_GLASS: 1919, WIZARDS_MIND_BOMB: 1907, ASGARNIAN_ALE: 1905, DWARVEN_STOUT: 1913,
-  MEAT_PIE: 2327, STEW: 2003, MUSEUM_MAP: 11184, SECURITY_BOOK: 9003, KING_WORM: 2162,
+  MEAT_PIE: 2327, STEW: 2003, MUSEUM_MAP: 11184, KING_WORM: 2162,
 };
 class Item { constructor(id, amount) { this.id = id; this.amount = amount; } }
 const HITPOINTS = { name: "hitpoints" };
@@ -60,13 +60,12 @@ const action = (p, page, step, kind) => {
 
 test("every page, step id and condition named here is in the dialogue dump", () => {
   const dump = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/definitions/npc-dialogues.json"), "utf8"));
-  for (const page of [...T.PUBS.keys(), ...T.HEALS.keys(), ...T.SCRIPTED.keys(), "Information clerk", "Lumbridge Guide", "Gnome woman"]) {
+  for (const page of [...T.PUBS.keys(), ...T.HEALS.keys(), ...T.SCRIPTED.keys(), "Information clerk", "Gnome woman"]) {
     assert.ok(dump[page], page);
   }
   const pageText = (page) => JSON.stringify(dump[page]);
   for (const id of ["prJy2t", "SEVAB_"]) assert.ok(JSON.stringify(dump).includes(`"id":"${id}"`), id);
-  for (const [page, id] of [["Information clerk", "bU8ZZL"], ["Information clerk", "XVrZwL"], ["Information clerk", "SBlG_X"],
-    ["Lumbridge Guide", "LD-Lcq"], ["Lumbridge Guide", "LJLRfA"], ["Gnome woman", "cWfr94"]]) {
+  for (const [page, id] of [["Information clerk", "bU8ZZL"], ["Information clerk", "XVrZwL"], ["Information clerk", "SBlG_X"], ["Gnome woman", "cWfr94"]]) {
     assert.ok(pageText(page).includes(`"id":"${id}"`), `${page} ${id}`);
   }
   for (const [page, { conditions, steps }] of T.SCRIPTED) {
@@ -160,12 +159,8 @@ test("the museum clerk has no Kudos reward to give, and hands over his map", () 
   assert.equal(p.held.get(I.MUSEUM_MAP), 1);
 });
 
-test("the Lumbridge Guide gives a security book once; a gnome woman's worm is a king worm", () => {
+test("a gnome woman's worm is a king worm", () => {
   const p = player();
-  assert.equal(condition(p, "Lumbridge Guide", "If the player doesn't have a security book yet:", "LD-Lcq"), true);
-  action(p, "Lumbridge Guide", { type: "action", action: "receive", text: "security book", id: "LJLRfA" });
-  assert.equal(p.held.get(I.SECURITY_BOOK), 1);
-  assert.equal(condition(p, "Lumbridge Guide", "If the player doesn't have a security book yet:", "LD-Lcq"), false);
   const event = action(p, "Gnome woman", { type: "message", text: "The gnome gives you a worm", id: "cWfr94" }, "message");
   assert.equal(p.held.get(I.KING_WORM), 1);
   assert.deepEqual(event.box, { items: [I.KING_WORM] });

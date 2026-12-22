@@ -37,6 +37,7 @@ test("a patrol goes back and forth over its stops", () => {
 
 test("a guard spots a thief within 6 tiles in sight; four ticks later the player is at the gates and can walk on", (t) => {
   const f = actor(t, { stage: 4, at: [2846, 5067, 0] });
+  h.tick(f);
   const guard = h.spawn(f, 1000, [2840, 5067, 0]);
   h.tick(f);
   assert.equal(guard.getForcedChat?.() ?? "Halt thief!", "Halt thief!");
@@ -50,6 +51,7 @@ test("a guard spots a thief within 6 tiles in sight; four ticks later the player
 
 test("a teleport that lands while the guard's spell is under way is not undone", (t) => {
   const f = actor(t, { stage: 4, at: [2846, 5067, 0] });
+  h.tick(f);
   h.spawn(f, 1000, [2840, 5067, 0]);
   h.ticks(f, 2);
   f.player.moveTo(new h.core.Location(3267, 3379, 0));
@@ -61,11 +63,40 @@ test("a teleport that lands while the guard's spell is under way is not undone",
 
 test("seven tiles away, or upstairs, nobody is spotted", (t) => {
   const far = actor(t, { stage: 4, at: [2847, 5067, 0] });
+  h.tick(far);
   h.spawn(far, 1000, [2840, 5067, 0]);
   const above = actor(t, { stage: 4, at: [2846, 5067, 1] });
   h.ticks(far, 3);
   h.ticks(above, 3);
   assert.deepEqual(texts(far).concat(texts(above)).filter((text) => text.startsWith("You've been spotted")), []);
+});
+
+test("the first player on a floor finds its guards on their rounds, a tick before any of them can see", (t) => {
+  const f = actor(t, { stage: 4, at: [2860, 5060, 0] });
+  const guard = h.spawn(f, 1001, [2850, 5062, 0]);
+  h.tick(f);
+  const clock = h.core.World.processCycle, leg = Math.floor(clock / Mansion.LEG_TICKS);
+  const [x, y] = Mansion.onTheWay(Mansion.stopAt(Mansion.PATROLS[1001], leg - 1), Mansion.stopAt(Mansion.PATROLS[1001], leg), clock % Mansion.LEG_TICKS);
+  assert.deepEqual([guard.getLocation().getX(), guard.getLocation().getY()], [2800 + x, 5000 + y]);
+  assert.deepEqual(Mansion.onTheWay([40, 74], [27, 67], 3), [37, 71]);
+  assert.deepEqual(Mansion.onTheWay([40, 74], [40, 67], 30), [40, 67]);
+});
+
+test("a guard put back at the start of a leg walks it from the next tick", () => {
+  const { World, Location, NPC } = h.core;
+  const { LEG_TICKS, PATROLS, stopAt } = Mansion;
+  const guard = NPC.create(1001, new Location(2841, 5079, 0));
+  World.getNpcs().add(guard);
+  const area = h.core.AreaManager?.get?.(guard.getLocation()) ?? require("../dist/game/model/areas/AreaManager").AreaManager.get(guard.getLocation());
+  while (World.processCycle % LEG_TICKS !== 0) World.processCycle++;
+  const leg = World.processCycle / LEG_TICKS, at = () => [guard.getLocation().getX() - 2800, guard.getLocation().getY() - 5000];
+  area.process(guard);
+  assert.deepEqual(at(), stopAt(PATROLS[1001], leg - 1));
+  guard.resetUpdating?.();
+  guard.setNeedsPlacement?.(false);
+  for (let i = 0; i < 12; i++) { World.processCycle++; area.process(guard); guard.getMovementQueue().process(); }
+  World.getNpcs().remove(guard);
+  assert.deepEqual(at(), stopAt(PATROLS[1001], leg));
 });
 
 // ---- the warehouse ----
@@ -107,6 +138,18 @@ test("poisoned cheese at the four holes sets their bits, takes the cheese and en
   }
   assert.equal(varbit(f, 1405), 15);
   assert.equal(varbit(f, 1404), 55);
+  assert.equal(h.stage(f), 9);
+});
+
+test("a logout before the player's line keeps the hole poisoned; the fourth one ends the job at login", async (t) => {
+  const f = await upstairs(t, 8, [I.POISONED_CHEESE]);
+  f.player.setAttribute("quest.ratcatchers.holes", 7);
+  f.messages.length = 0;
+  await use(f, I.POISONED_CHEESE, 10349);
+  assert.equal(h.stage(f), 8);
+  f.player.getArea().leave(f.player, true);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.equal(h.stage(f), 9);
 });
 
@@ -195,6 +238,10 @@ test("climbing down withdraws the cat", async (t) => {
   assert.ok(f.player.getPrivateArea() === null);
   assert.equal(catsLeft(f), 1);
   assert.equal(f.player.getAttribute("quest.ratcatchers.fighting-cat") || 0, 0);
+  const cat = f.player.getAttribute("pets:current");
+  await h.dispatch(f, { type: "npc_option", index: cat.getIndex(), clickType: cat.getCurrentDefinition(f.player).getActions().indexOf("Pick-up") + 1 });
+  h.ticks(f, 6);
+  assert.equal(amount(f, CAT), 1, "picked up at once");
 });
 
 test("a logout in the fight keeps the cat for the next login, and leaves none behind in the world", async (t) => {
@@ -288,6 +335,7 @@ test("climbing a trellis lands upstairs, sends 30 and moves the checkpoint north
   assert.deepEqual(tile(f), [2844, 5104, 1]);
   assert.equal(h.stage(f), 5);
   assert.equal(varbit(f, 1404), 30);
+  h.tick(f);
   h.spawn(f, 1008, [2846, 5104, 1]);
   h.ticks(f, 7);
   assert.deepEqual(tile(f), [2846, 5111, 0], "caught upstairs: back to the trellis, not to the gates");
@@ -314,6 +362,7 @@ test("a tree in the garden is not chopped", async (t) => {
 test("Ali Morrisane looks away for a player who has finished The Feud, and only then", (t) => {
   const seen = (done) => {
     const f = actor(t, { stage: 4, at: [2846, 5067, 0], done: ["gertrudes_cat", "ictlharins_little_helper", ...done] });
+    h.tick(f);
     const ali = h.spawn(f, 4585, [2844, 5067, 0]);
     h.ticks(f, 3);
     h.core.World.getNpcs().remove(ali);

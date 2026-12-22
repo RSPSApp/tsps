@@ -24,13 +24,14 @@ const CAST_SEQ = "human_castheal";
 const SHRUG_SEQ = 856; // emote_no
 const APOTHECARY_TOPIC = "Talk about the Ratcatchers Quest.";
 const APOTHECARY_TOPIC_CONDITION = "t1XORf";
+const CHARMER_PAGE = "Ali the Snake Charmer", COIN_TALK = "standard-dialogue-using-a-coin-on-the-money-pot";
 const PRICE = 100, CHARMED_PRICE = 50;
 /** The names the ratcatchers' "Can you tell me where I can find" menus offer, and the stage each joins at. */
 const KNOWN_FROM = { "Hooknosed Jack": STAGE.JIMMY_TOLD, "Smokin' Joe": STAGE.JACK_TOLD_2, "The Face": STAGE.JOE_TOLD, Felkrash: STAGE.FELKRASH_TASK };
 
 module.exports = function attachDialogue(api, { state, talk, cats, mansion, warehouse, naming }) {
   const { Animation, Bank, CacheDefinitions, Equipment, ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
-  const { giveReward } = require("../QuestRuntime");
+  const { giveReward, questStartMessage } = require("../QuestRuntime");
 
   const GERTRUDE = new Set([N.GERTRUDE, N.GERTRUDE_2]);
   const SISTERS = new Set([N.GRIMESQUIT, N.PHINGSPET]);
@@ -38,6 +39,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const POX = new Set([N.POX, N.POX_2]);
   const MONEY_BOWL = 6230;
   const accepted = new WeakSet();
+  const soldTo = new WeakMap();
   /** The page's own step ids: the Apothecary plays the quest's steps from a menu on his own page. */
   const ownSteps = talk.stepIds();
 
@@ -156,6 +158,8 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const full = (player) => player.getInventory().isFull();
   const handedOver = (player) => state.progress(player) === 75;
   const noDirections = (player) => !owned(player, I.DIRECTIONS);
+  /** Whether the charm was the player's before this sale: the line about it comes after the hand-over. */
+  const keptCharm = (player) => soldTo.get(player) ?? held(player, I.SNAKE_CHARM);
   const lostCharm = (player) => !owned(player, I.SNAKE_CHARM);
   const lostScroll = (player) => !owned(player, I.MUSIC_SCROLL);
 
@@ -182,7 +186,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     zOKZ9O: (player) => !held(player, I.CAT_ANTIPOISON) && !handedOver(player),
     "urtVm-": (player) => beer(player) !== undefined, t5vHT4: (player) => beer(player) === undefined,
     IiDjIT: cats.wearsCharos, bdEDyk: not(cats.wearsCharos),
-    ycyeAF: has(I.SNAKE_CHARM), hsahNP: has(I.SNAKE_CHARM),
+    ycyeAF: keptCharm, hsahNP: keptCharm,
+    WbGJHc: (player) => lostScroll(player) && state.stage(player) >= STAGE.HAS_CHARM,
+    v8GKhp: (player) => !lostScroll(player) || state.stage(player) < STAGE.HAS_CHARM,
     SpbdeZ: (player) => lostCharm(player) && !lostScroll(player),
     NqCxPD: (player) => lostScroll(player) && !lostCharm(player),
     nqrJQU: (player) => lostCharm(player) && lostScroll(player),
@@ -211,7 +217,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const mark = (value) => (player) => state.mark(player, value);
   /** stage, the start of the line, what continuing it does. */
   const MOVES = [
-    [0, "Very well. Is there anything else I can do for you?", (player) => { if (accepted.delete(player)) state.advance(player, 0, STAGE.STARTED); }],
+    [0, "Very well. Is there anything else I can do for you?", (player) => {
+      if (accepted.delete(player) && state.advance(player, 0, STAGE.STARTED)) player.sendMessage(questStartMessage(player, "Ratcatchers"));
+    }],
     [STAGE.STARTED, "Sound fair?", move(STAGE.STARTED, STAGE.SISTERS_TASK)],
     [STAGE.SISTERS_TASK, "Where do I find this... Jimmy?", move(STAGE.SISTERS_TASK, STAGE.RATS_CAUGHT)],
     [STAGE.RATS_CAUGHT, "Off I go then...", move(STAGE.RATS_CAUGHT, STAGE.JIMMY_TASK)],
@@ -243,6 +251,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   function buyTools(player) {
     if (state.stage(player) !== STAGE.STORY_HEARD) return;
     const cost = cats.wearsCharos(player) ? CHARMED_PRICE : PRICE;
+    soldTo.set(player, owned(player, I.SNAKE_CHARM));
     if (!ownsTools(player)) {
       if (!held(player, I.COINS, cost)) return;
       player.getInventory().deleteNumber(I.COINS, cost);
@@ -256,6 +265,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     if (!player || typeof event.text !== "string") return;
     const stage = state.stage(player);
     const quest = event.playing?.page === PAGE;
+    if (GERTRUDE.has(npcId) && event.playing?.page === "Gertrude") gertrudeLine(event, stage);
     if (quest && cats.isSpeaker({ getName: () => step?.speaker })) {
       const cat = warehouse.fighter(player);
       event.speakerId = cat?.getId?.() ?? cats.headId(player);
@@ -283,6 +293,20 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     const REPLACED = ["Can I have another rat pole please?", "Here you go.", "Stick the ratsies your cat splats on it!", "Er... will do.", "Anything else?"];
     if (again && REPLACED.includes(event.text) && hasPole(event.player)) event.skip = true;
     else if (event.text === "Here you go." && stage > STAGE.SISTERS_TASK) after(event, (player) => { if (!hasPole(player)) giveReward(player, EMPTY_POLE, 1); });
+  }
+
+  /** Her own page asks after ratcatchers she may not have mentioned yet, or whom the player has yet to meet (Transcript:Ratcatchers). */
+  const SENT_TO_SEWERS = {
+    "Did you ever get to talk to those ratcatchers I told you about?": "Oh yes, before I forget I think there are some people you should meet.",
+    "Yes, they were... interesting...": "The two ladies you said I could find in Varrock's sewers? Yes, you told me about them.",
+    "Well, my dear. Is there anything I can do for you?":
+      "Oh good. You can go and see them in the sewers whenever you're not too busy. Now, is there anything else I can do for you?",
+  };
+  function gertrudeLine(event, stage) {
+    const line = SENT_TO_SEWERS[event.text];
+    if (!line || stage > STAGE.STARTED) return;
+    if (stage === STAGE.STARTED) event.text = line;
+    else if (!event.text.startsWith("Well, my dear.")) event.skip = true;
   }
 
   function charmerLine(event) {
@@ -320,6 +344,11 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   function handleAction(event) {
     const { player, stepId, text } = event;
     if (!player || typeof stepId !== "string") return;
+    if (KIT[stepId] && !event.handled && !feudUnderWay(player)) {
+      event.handled = true;
+      for (const id of KIT[stepId]) if (!held(player, id)) giveReward(player, id, 1);
+      return;
+    }
     if (event.playing?.page !== PAGE && !ownSteps.has(stepId)) {
       if (/^You are handed the rat pits manual/.test(text ?? "")) handManual(event);
       return ownPageAction(event);
@@ -347,6 +376,14 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     if (!owned(event.player, MANUAL)) giveReward(event.player, MANUAL, 1);
   }
 
+  /** What the charmer's own page hands over (1003250 tick 6893); during The Feud that quest hands it over. */
+  const KIT = { Y3IL4b: [I.SNAKE_BASKET], YJYlWt: [I.SNAKE_CHARM], wXgto_: [I.SNAKE_CHARM, I.SNAKE_BASKET], RUEg7H: [I.MUSIC_SCROLL] };
+  function feudUnderWay(player) {
+    const request = { player, key: "the_feud", started: null };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true && !cats.questComplete(player, "the_feud");
+  }
+
   /** The snake charmer's trance is a message box (1003249 tick 5527); after the quest Felkrash trains on her own page. */
   function ownPageAction(event) {
     const { player, stepId } = event;
@@ -372,7 +409,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     if (npcId === N.APOTHECARY && option === APOTHECARY_TOPIC && (stage === STAGE.POX_POISONED || stage === STAGE.HAS_ANTIPOISON)) {
       choice.steps = apothecarySteps(player, stage);
     } else if (CHARMERS.has(npcId) && choice.playing?.page === PAGE && option.startsWith("Wow, a snake charmer!")) {
-      const [, menu] = talk.pageSteps("Ali the Snake Charmer", "standard-dialogue-using-a-coin-on-the-money-pot");
+      const [, menu] = talk.pageSteps(CHARMER_PAGE, COIN_TALK);
       choice.steps = menu?.options?.find((entry) => entry.text === option)?.steps;
     }
   }
@@ -444,9 +481,15 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     const { player, itemId, objectId } = event;
     if (objectId !== MONEY_BOWL || itemId !== I.COINS || !player) return;
     const stage = state.stage(player);
-    if (stage < STAGE.STORY_HEARD || stage > STAGE.HAS_CHARM) return;
+    const about = stage >= STAGE.STORY_HEARD && stage <= STAGE.HAS_CHARM;
+    if (event.handled || (!about && feudUnderWay(player))) return;
     event.handled = true;
     player.getInventory().deleteNumber(I.COINS, 1);
+    soldTo.delete(player);
+    if (!about) {
+      talk.play(player, N.ALI_THE_SNAKE_CHARMER, talk.pageSteps(CHARMER_PAGE, COIN_TALK));
+      return;
+    }
     const part = ownsTools(player) ? "talking-to-the-snake-charmer-again"
       : stage === STAGE.STORY_HEARD ? "using-a-coin-on-the-snake-charmer-s-money-pot" : "reclaiming-the-snake-charm-if-lost";
     talk.talk(player, N.ALI_THE_SNAKE_CHARMER, `learning-to-charm-animals-${part}`);

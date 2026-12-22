@@ -74,6 +74,12 @@ function stopAt({ stops, phase = 0 }, leg) {
   return stops[index < stops.length ? index : period - index];
 }
 
+/** A tile a tick from one stop towards the next, diagonally first, as the movement queue steps. */
+function onTheWay([x, y], [toX, toY], ticks) {
+  const step = (from, to) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), ticks);
+  return [step(x, toX), step(y, toY)];
+}
+
 const within = ({ minX, maxX, minY, maxY }, at) => at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
 const inMansion = (at) => within(BOUNDS, at);
 
@@ -83,6 +89,7 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
   /** Players being caught or carried off: nobody spots them again until they stand somewhere new. */
   const away = new WeakSet();
   const winks = new WeakMap();
+  const floors = new WeakMap();
 
   const seq = (name) => new Animation(CacheDefinitions.getSeqId(name));
   const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
@@ -150,7 +157,12 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
   function watch(player) {
     const at = player.getLocation();
     if (at.getZ() === 0 && within(INSIDE, at)) reach(player, 2);
-    if (away.has(player) || !inMansion(at) || player.getHitpoints() <= 0) return;
+    const floor = inMansion(at) ? at.getZ() : -1;
+    if (floors.get(player) !== floor) {
+      floors.set(player, floor);
+      if (floor >= 0) return wake(player);
+    }
+    if (away.has(player) || floor < 0 || player.getHitpoints() <= 0) return;
     for (const npc of World.getNpcsNear(at, Math.max(GUARD_RANGE, ...Object.values(LONG_RANGE)), null)) {
       const id = npc.getId();
       const guard = PATROLS[id] !== undefined;
@@ -179,6 +191,27 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
 
   const mutters = talk.variant("jimmy-dazzler-s-task-at-the-manor-guards")[0].options.map((option) => option.steps[0].text);
 
+  const jumped = new WeakSet();
+  function put(npc, tile) {
+    npc.getMovementQueue().reset();
+    npc.telejump(tile);
+    jumped.add(npc);
+  }
+
+  /** Ours: guards stand still while nobody is on their floor, so the first to come finds them where their rounds have them. */
+  function wake(player) {
+    const at = player.getLocation(), plane = at.getZ();
+    if ([...World.getPlayers()].some((other) => other && other !== player && inMansion(other.getLocation()) && other.getLocation().getZ() === plane)) return;
+    const clock = World.getProcessCycle(), leg = Math.floor(clock / LEG_TICKS);
+    for (const npc of World.getNpcsNear(at, 64, null)) {
+      const round = PATROLS[npc.getId()];
+      if (!round || npc.getLocation().getZ() !== plane) continue;
+      const [x, y] = onTheWay(stopAt(round, leg - 1), stopAt(round, leg), clock % LEG_TICKS);
+      const tile = new Location(2800 + x, 5000 + y, plane);
+      if (!npc.getLocation().equals(tile)) put(npc, tile);
+    }
+  }
+
   function patrol(npc) {
     const round = PATROLS[npc.getId()];
     if (!round) return;
@@ -192,9 +225,11 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
       if (clock % LEG_TICKS === 0) npc.setPositionToFace(new Location(2800 + round.face[0], 5000 + round.face[1], at.getZ()));
       return;
     }
+    // A jumped NPC takes no step on the same tick: it walks on from the next (1003249 ticks 1374-1377).
+    if (jumped.delete(npc) && !at.equals(stop) && clock % LEG_TICKS !== 0) npc.getMovementQueue().addCheckpoint(stop);
     if (clock % LEG_TICKS !== 0 || at.equals(stop)) return;
     const from = tile(stopAt(round, leg - 1));
-    if (!at.equals(from)) npc.telejump(from);
+    if (!at.equals(from)) return put(npc, from);
     npc.getMovementQueue().reset();
     npc.getMovementQueue().addCheckpoint(stop);
   }
@@ -204,7 +239,7 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
       if (mobile.isPlayer()) watch(mobile);
       else if (mobile.isNpc()) patrol(mobile);
     }
-    postLeave(mobile) { if (mobile.isPlayer()) winks.delete(mobile); }
+    postLeave(mobile) { if (mobile.isPlayer()) { winks.delete(mobile); floors.delete(mobile); } }
     canTeleport() { return null; }
     getMusicTrack() { return RAT_HUNT; }
   }
@@ -269,4 +304,4 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
     inArdougne: (player) => player.getLocation().getZ() === 0 && within(DIRECTIONS_FROM, player.getLocation()),
   };
 };
-Object.assign(module.exports, { inMansion, stopAt, PATROLS, LEG_TICKS, CHECKPOINTS, GUARD_RANGE });
+Object.assign(module.exports, { inMansion, stopAt, onTheWay, PATROLS, LEG_TICKS, CHECKPOINTS, GUARD_RANGE });

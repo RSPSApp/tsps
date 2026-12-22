@@ -41,6 +41,7 @@ test("Gertrude's question starts the quest once her conversation is over; No. le
   assert.equal(h.stage(yes), 1);
   assert.equal(wires(yes).at(-1), 5);
   says(yes, "Is there anything else I can do for you?");
+  assert.equal(yes.messages.filter((m) => /^You've started a new quest: .*Ratcatchers/.test(m.text)).length, 1);
   const no = await meet(t, N.GERTRUDE_2, { stage: 0, at: VARROCK, attributes: DWARF, picks: ["No."] });
   assert.equal(h.stage(no), 0);
 });
@@ -150,8 +151,37 @@ test("a coin in the bowl opens the talk; the price asked is one coin more than t
   await f.coin(HAGGLE);
   says(f, "I'll teach you for 1,000 coins.");
   assert.deepEqual([I.COINS, I.SNAKE_CHARM, I.MUSIC_SCROLL].map((id) => amount(f, id)), [899, 1, 1]);
+  silent(f, "kept the last one I gave you");
   assert.equal(h.stage(f), 20);
   assert.equal(wires(f).at(-1), 120);
+});
+
+test("his starter kit is a flute and a basket (1003250 tick 6893), and the sale then says he sees the flute was kept", async (t) => {
+  const f = await coin(t, { stage: 19, coins: 1000 });
+  await f.coin(["Wow, a snake charmer! Can I have a go? Can I have a go? Please?"]);
+  assert.deepEqual([I.SNAKE_CHARM, I.SNAKE_BASKET].map((id) => amount(f, id)), [1, 1]);
+  await f.coin(HAGGLE);
+  says(f, "kept the last one I gave you");
+  assert.deepEqual([I.SNAKE_CHARM, I.MUSIC_SCROLL].map((id) => amount(f, id)), [1, 1]);
+});
+
+test("the bowl works before The Face's story too, and he has nothing to teach yet", async (t) => {
+  const f = await coin(t, { stage: 18, coins: 10 });
+  await f.coin([CHARMING]);
+  assert.equal(amount(f, I.COINS), 9);
+  says(f, "I believe your talents lie in other areas.");
+  assert.equal(h.stage(f), 18);
+});
+
+test("Gertrude asks after the ratcatchers only once the player has met them", async (t) => {
+  const asks = "Did you ever get to talk to those ratcatchers";
+  const none = await meet(t, N.GERTRUDE_2, { stage: 0, at: VARROCK });
+  silent(none, asks);
+  says(none, "Is there anything I can do for you?");
+  const started = await meet(t, N.GERTRUDE_2, { stage: 1, at: VARROCK });
+  silent(started, asks);
+  says(started, "I think there are some people you should meet.");
+  says(await meet(t, N.GERTRUDE_2, { stage: 22, at: VARROCK }), asks);
 });
 
 test("a beer is taken for nothing", async (t) => {

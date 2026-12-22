@@ -23,6 +23,7 @@ const LADDER = { up: 11794, down: 11795, foot: [3267, 3379, 0], head: [3269, 337
 const FLOOR = [[3262, 3275, 3374, 3388, 1]];
 const SOURCE_CHUNK = [402, 416];
 const HOLES = [10346, 10347, 10348, 10349]; // ratcatchers_rathole1..4
+const ALL_HOLES = (1 << HOLES.length) - 1;
 const WALL_HOLE = 10320; // vc_blank_walldecor
 const NPC = Object.freeze({ RAT: 4594, POX: 4575, KING: 4595 });
 const RATS = [[3270, 3379], [3270, 3377], [3267, 3377], [3265, 3376], [3272, 3382], [3272, 3379], [3273, 3384]];
@@ -136,14 +137,15 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     player.getInventory().deleteNumber(ItemIdentifiers.POISONED_CHEESE, 1);
     player.performAnimation(seq("human_pickupfloor"));
     player.sendMessage(PLACE);
+    // Saved with the cheese it cost; the client hears of it with the player's line.
+    player.setAttribute(ATTRIBUTE.HOLES, state.holes(player) | (1 << index));
     Scenes.later(player, 2, () => player.sendMessage(SCUTTLE));
     Scenes.later(player, 5, () => {
       busy.delete(player);
       if (state.stage(player) !== STAGE.JACK_TASK) return;
-      const mask = state.holes(player) | (1 << index);
-      player.setAttribute(ATTRIBUTE.HOLES, mask);
+      const mask = state.holes(player);
       state.syncTask(player);
-      const last = mask === (1 << HOLES.length) - 1;
+      const last = mask === ALL_HOLES;
       if (last) state.setStage(player, STAGE.HOLES_POISONED);
       talk.speak(player, JACK, "hooknosed-jack-poisoning-the-rat-holes", last ? "Hmm, that should" : "Well that's one");
     });
@@ -392,7 +394,10 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
 
   api.onCustomEvent("ladders:climb", climb);
   api.onCustomEvent("follower:call", callBack);
-  api.onPlayerLogin(({ player }) => giveBack(player));
+  api.onPlayerLogin(({ player }) => {
+    giveBack(player);
+    if (state.holes(player) === ALL_HOLES) state.advance(player, STAGE.JACK_TASK, STAGE.HOLES_POISONED);
+  });
   api.onItemOnObject((event) => { useOnHole(event); if (!event.handled) useOnWall(event); });
   api.onItemOnItem("Rat poison", "Cheese", poisonCheese);
   api.onItemAction("Poisoned cheese", { Eat: eatCheese });

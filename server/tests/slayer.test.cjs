@@ -1349,6 +1349,24 @@ test("a bag of salt or ice cooler is consumed when used too early, and salt work
   }
 });
 
+test("a rock hammer cracks a gargoyle at 8 hitpoints or lower, not 9 (Wiki: Gargoyle; 9 is the Gargoyle Smasher perk's)", () => {
+  const player = createPlayer();
+  player.inventory.push([4162, 1]);
+  player.performAnimation = () => {};
+  const gargoyle = npcNamed("Gargoyle");
+  let hitpoints = 9;
+  Object.assign(gargoyle, {
+    getAttribute: () => undefined, setAttribute() {},
+    getHitpoints: () => hitpoints, setHitpoints: (value) => { hitpoints = value; },
+    getCombat: () => ({ getKiller: () => player }),
+  });
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle isn't weak enough to be affected by the rock hammer.");
+  hitpoints = 8;
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle cracks apart.");
+});
+
 test("the rock hammer also finishes the Grotesque Guardians, each with its own line ('Dusk cracks apart.')", () => {
   const player = createPlayer();
   player.inventory.push([4162, 1]);

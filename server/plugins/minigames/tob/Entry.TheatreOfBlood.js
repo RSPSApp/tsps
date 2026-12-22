@@ -602,6 +602,10 @@ function enter({player,objectId}) {
   if(objectId!==RAID_ENTRANCE)return false;
   if(player.getAttribute(TREASURE_READY_ATTRIBUTE)===true){restoreCompletedRaid(player);return true;}
   if(!player.getAttribute(PARTY_ATTRIBUTE))return false;
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
+  api.emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   if(!ensureEscapeCrystal(player))return true;
   const area=createArea(),raid={player,area,npcs:new Set(),objects:new Set(),effects:[],pools:[],room:0};
   RAIDS.set(player,raid);area.enter(player);player.getPacketSender().sendVarbit(6440,2);enterRoom(raid,0);return true;
@@ -788,4 +792,4 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
 };
 /** The player has a solo raid here: a completed one restored at login keeps them in its reward room. */
 module.exports.hasRaid=player=>RAIDS.has(player);
-module.exports._test={ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};
+module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};

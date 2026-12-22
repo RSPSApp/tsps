@@ -46,6 +46,15 @@ export class RegionManager {
 
     public static init(): void {
         ObjectDefinition.init();
+        // Indexing again drops every loaded region, so take their map objects out as reloadRegion
+        // does: the next load adds them again, and kept ones would pile up as duplicates.
+        for (const region of RegionManager.regions.values()) {
+            if (region.isLoaded() || RegionManager.loadingRegions.has(region.getRegionId())) {
+                RegionManager.clearRegionMapObjects(region.getRegionId());
+            }
+        }
+        RegionManager.loadingRegions.clear();
+        RegionManager.loadRemovals.clear();
         RegionManager.regions.clear();
         for (const regionId of CacheMaps.getRegionIds()) {
             const files = CacheMaps.getArchiveIds(regionId)!;

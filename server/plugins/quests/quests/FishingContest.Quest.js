@@ -46,6 +46,7 @@ module.exports = function registerFishingContestQuest(api) {
   const PIPE_CAST_TICKS = 2;
   const PIPE_REPEAT_TICKS = 6;
   const activeCasts = new WeakMap();
+  const manualHandoverWaits = new WeakSet();
   const FISHING_ANIMATION = 622;
   const DIG_ANIMATION = 830;
   const DIG_SOUND = 1470;
@@ -57,6 +58,9 @@ module.exports = function registerFishingContestQuest(api) {
   const COMPLETE_ACTION_ID = "VGuVO2";
   /** Bonzo's "you are given the trophy" message after catching the winning carp. */
   const TROPHY_MESSAGE_ID = "jUkdtL";
+  const WAIT_MESSAGE_ID = "3xCeSp";
+  const CARP_BOX_ID = "YAG_64";
+  const TAKE_CARP = "fishing-contest:take-carp";
   /** Vestri/Austri hand over the pass while starting the quest. */
   const PASS_MESSAGE_ID = "DMXLo9";
   /** "Your fishing competition spot is now beside the pipes." after the stranger moves. */
@@ -349,11 +353,39 @@ module.exports = function registerFishingContestQuest(api) {
     return [...steps.filter(step => step.type !== "jump" || step.reference !== "above"), ...tail];
   }
 
+  // The manual raw-carp branch settles on Continue from the handover,
+  // before Bonzo announces the winner. Leave cached transcript steps intact.
+  function manualResultSteps(steps, player) {
+    if (!has(player, RAW_GIANT_CARP_ITEM_ID)) return withoutWinningOption(steps, player);
+    const generation = round(player).generation;
+    function prepareOption(option) {
+      if (!option.steps?.some(child => child.id === CARP_BOX_ID)) return option;
+      const branch = [];
+      for (const step of option.steps) {
+        branch.push({ ...step, generation });
+        if (step.id === CARP_BOX_ID) branch.push({ type: "message", id: TAKE_CARP, generation });
+      }
+      return { ...option, steps: branch };
+    }
+    return steps.map(step => step.type === "choice"
+      ? { ...step, options: step.options.map(prepareOption) } : step);
+  }
+
   /** Without a carp the "big fish" hand-over option must not be offered. */
   function withoutWinningOption(steps, player) {
     if (has(player, RAW_GIANT_CARP_ITEM_ID) || has(player, GIANT_CARP_ITEM_ID)) return steps;
     return steps.filter((step) =>
       !(step.type === "choice" && step.options?.some((option) => /big fish/i.test(option.text))));
+  }
+
+  // World clicks normally close the conversation before the NPC handler runs.
+  // Bonzo's Talk-to at t928 leaves the t929 handover intact. Other inputs still interrupt.
+  function protectManualWait(input) {
+    const { packet, player } = input;
+    if (packet.type !== "npc_option" || packet.clickType !== 1 ||
+        !manualHandoverWaits.has(player.getDialogueManager().getCurrent())) return;
+    const npc = api.core.World.getNpcs().get(packet.index);
+    if (npc?.getContentId(player) === BONZO_NPC_ID) input.handled = true;
   }
 
   /**
@@ -375,7 +407,7 @@ module.exports = function registerFishingContestQuest(api) {
         return;
       }
       startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-speaking-to-bonzo-after-catching-a-fish",
-        (steps) => withoutWinningOption(steps, player));
+        (steps) => manualResultSteps(steps, player));
       return;
     }
     if (stage >= STAGE_STARTED) {
@@ -439,15 +471,40 @@ module.exports = function registerFishingContestQuest(api) {
       if (quest.getStage(player) < STAGE_GARLIC) quest.setStage(player, STAGE_GARLIC);
       return;
     }
-    if (npcId === BONZO_NPC_ID && stepId === TROPHY_MESSAGE_ID) {
-      if (quest.getStage(player) >= STAGE_WON) return;
+    // Normal rev 243, 4562c610668e49d4937365bd039b972d t920-937 and
+    // 8fc558e67cb544009dd0cb5b1fbbb1ec t2874-2883: nine ticks from box close.
+    if (npcId === BONZO_NPC_ID && stepId === WAIT_MESSAGE_ID && event.step?.generation !== undefined) {
+      event.box = { statement: true, pauseTicks: 9, onPause: waiting => manualHandoverWaits.add(waiting) };
+      return;
+    }
+    if (npcId === BONZO_NPC_ID && (stepId === CARP_BOX_ID || stepId === TAKE_CARP)) {
+      if (event.step?.generation === undefined) return;
       const state = round(player);
-      saveRound(player, { ...state, closed: true, generation: state.generation + 1 });
-      // Bonzo takes every raw giant carp the player carries.
-      const carps = amount(player, RAW_GIANT_CARP_ITEM_ID);
-      if (carps > 0) player.getInventory().deleteNumber(RAW_GIANT_CARP_ITEM_ID, carps);
-      if (!has(player, FISHING_TROPHY_ITEM_ID)) player.getInventory().adds(FISHING_TROPHY_ITEM_ID, 1);
-      quest.setStage(player, STAGE_WON);
+      const stage = quest.getStage(player);
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || state.closed ||
+          stage < STAGE_COMPETING || stage >= STAGE_WON ||
+          state.generation !== event.step.generation || !has(player, RAW_GIANT_CARP_ITEM_ID)) {
+        event.end = true;
+        return;
+      }
+      if (stepId === CARP_BOX_ID) {
+        player.performAnimation(new Animation(HANDOVER_ANIMATION));
+        event.box = { statement: true };
+        return;
+      }
+      event.handled = true;
+      awardManualTrophy(player);
+      return;
+    }
+    if (npcId === BONZO_NPC_ID && stepId === TROPHY_MESSAGE_ID) {
+      if (event.step?.generation !== undefined) {
+        event.box = { items: [FISHING_TROPHY_ITEM_ID] };
+      } else if (quest.getStage(player) < STAGE_WON && has(player, GIANT_CARP_ITEM_ID)) {
+        // Keep the existing cooked-fish path.
+        awardManualTrophy(player);
+      } else {
+        event.end = true;
+      }
       return;
     }
     if (npcId === MORRIS_NPC_ID && MORRIS_SHOWS_PASS_IDS.has(stepId)) {
@@ -459,6 +516,16 @@ module.exports = function registerFishingContestQuest(api) {
       if (has(player, FISHING_TROPHY_ITEM_ID)) player.getInventory().deleteNumber(FISHING_TROPHY_ITEM_ID, 1);
       quest.complete(player);
     }
+  }
+
+  function awardManualTrophy(player) {
+    const state = round(player);
+    saveRound(player, { ...state, closed: true, generation: state.generation + 1 });
+    // Bonzo takes every raw giant carp the player carries.
+    const carps = amount(player, RAW_GIANT_CARP_ITEM_ID);
+    if (carps > 0) player.getInventory().deleteNumber(RAW_GIANT_CARP_ITEM_ID, carps);
+    if (!has(player, FISHING_TROPHY_ITEM_ID)) player.getInventory().adds(FISHING_TROPHY_ITEM_ID, 1);
+    quest.setStage(player, STAGE_WON);
   }
 
   /** Bonzo replaces a lost trophy during the "after winning" chat. */
@@ -607,7 +674,7 @@ module.exports = function registerFishingContestQuest(api) {
       const regular = steps.find((step) => step.id === "H12Vw3")?.steps ?? [];
       const choices = steps.find((step) => step.type === "choice")?.options ?? [];
       const winning = choices.find((option) => /big fish/i.test(option.text))?.steps ?? [];
-      const handover = carps ? winning.findIndex((step) => step.id === "YAG_64") :
+      const handover = carps ? winning.findIndex((step) => step.id === CARP_BOX_ID) :
         regular.findIndex((step) => step.id === REGULAR_FISH_HANDOVER_ID);
       const tail = handover < 0 ? [] : (carps ? winning : regular).slice(handover);
       // The transaction has already happened: message IDs would run it again.
@@ -685,7 +752,7 @@ module.exports = function registerFishingContestQuest(api) {
     const steps = loadTranscripts(api)[PAGE].variants["the-contest-speaking-to-bonzo-after-catching-a-fish"];
     const options = steps.find(step => step.type === "choice").options;
     const winning = options.find(option => /big fish/i.test(option.text)).steps;
-    const handover = winning.findIndex(step => step.id === "YAG_64");
+    const handover = winning.findIndex(step => step.id === CARP_BOX_ID);
     const [statement, winner, trophy] = winning.slice(handover);
     const { DialogueChainBuilder, NpcDialogue, StatementDialogue, ActionDialogue, ItemStatementDialogue } = api.core;
     const manager = player.getDialogueManager();
@@ -970,6 +1037,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.persistAttribute(GARLIC_ATTRIBUTE);
   api.persistAttribute(ROUND_ATTRIBUTE, EMPTY_ROUND);
+  api.onCustomEvent("player:world-input", protectManualWait);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handlePassMessage);

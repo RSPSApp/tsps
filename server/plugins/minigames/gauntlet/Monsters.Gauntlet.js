@@ -156,8 +156,10 @@ function populateRoom(run, room, random = run.random) {
   }
   if (!room.monsters) return spawned;
   const rim = room.gridX === 0 || room.gridY === 0 || room.gridX === 6 || room.gridY === 6;
-  const weak = !rim && random() < 0.75;
-  const count = weak ? randomInt(random, 1, 4) : 2;
+  // The inner rooms' guarantee (Map.Gauntlet.js): one room holds at least three weak monsters.
+  const forced = room.guarantee === "monsters";
+  const weak = (!rim && random() < 0.75) || forced;
+  const count = forced ? randomInt(random, 3, 4) : weak ? randomInt(random, 1, 4) : 2;
   const taken = [];
   for (let i = 0; i < count; i++) {
     const key = pick(weak ? WEAK : STRONG, random);

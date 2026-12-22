@@ -78,10 +78,12 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
   recording 930057 (Captain Harlan's menu there is his own: "If you lead the Lumbridge Guard, where are the other
   guards?", "Could you give me some combat advice?", and so on). The page gives most of these menus' options no answer,
   and the NPC's own page has them.
-- **open** The NPCs' own pages are older than the recording. 930057's menus for Cadmus, Wilfred, Captain Harlan, the
-  Cook and the Lumbridge Guide match the quest page, not the NPC's own page (Crafting tutor, Woodsman tutor, Melee
-  combat tutor, Cook (Lumbridge), Lumbridge Guide), so the menu after Zanik's lines is the older one. Feoras's own page
-  (Smithing apprentice) has no menu and plays whole. These go once osrsreboxed-db reads those pages again.
+- **fixed** The NPCs' own pages were older than the recording. osrsreboxed-db now reads Transcript:Cadmus,
+  Transcript:Wilfred, Transcript:Captain Harlan, Transcript:Cook (Lumbridge) and Transcript:Lumbridge Guide, so after
+  Zanik's lines Cadmus, Wilfred, the Cook and the Guide go on with their live menus. Captain Harlan's menu comes from
+  Mudfoot's Big Adventure, which owns his talk (`captain-harlan:menu`), not from his transcript.
+- **open** Feoras's own page is still the Smithing apprentice's (no menu, plays whole), and Monlum's and Finlay's are
+  the Mining and Fishing tutors'. These go once osrsreboxed-db reads those pages again.
 - **fixed** The cellar trapdoor landed in the wall beside the ladder; it now lands on the walkable store-room tile (2568, 5185). A second Zanik stood in the cellar once the follower took over (NPC 4507 resolves through varbit 2264, now cleared after the start stage). Both wall cracks (15731 at 2569, 5190/5194) and the four lock-pick doors (15759, 23 Thieving; Open says "The door is locked.") cross to the far side of their wall edge. [Quick guide](https://oldschool.runescape.wiki/w/Death_to_the_Dorgeshuun/Quick_guide). Fixed in #3796.
 - **fixed (source and test level, not played in game in this pass)** The goblin tour stop now fires by walking into the
   goblin field east of Lumbridge, as the Quick guide says ("Walk near a goblin. Zanik will talk to one"); the

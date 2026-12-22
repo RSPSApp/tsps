@@ -1597,6 +1597,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               const open = packets.getChatboxGroupId?.() ?? -1;
               if (open >= 0) packets.closeInterface(open);
               startChain(idle);
+              // Let the caller recognise this exact pause until the conversation moves on.
+              message.box.onPause?.(waiting);
               api.core.TaskManager.submit(new api.core.CountdownTask(player, pause, () => {
                 if (cancelled || manager.getCurrent?.() !== waiting) return;
                 run(rest, currentRecord);

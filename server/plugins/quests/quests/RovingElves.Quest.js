@@ -228,7 +228,8 @@ module.exports = function registerRovingElvesQuest(api) {
     // The partly used form and its saved count, as CrystalBowAndShield.plugin.js keeps them.
     const reward = new Item(shield ? ItemIdentifiers.CRYSTAL_SHIELD : ItemIdentifiers.CRYSTAL_BOW, 1);
     reward.setMetaValue(shield ? "crystal-shield" : "crystal-bow", { charges: REWARD_CHARGES });
-    player.getInventory().add(reward, true);
+    // What does not fit lands under the player, as every quest reward does (QuestRuntime.giveReward).
+    player.getInventory().forceAdd(player, reward);
   }
 
   function chosenRewardItemId(player) {

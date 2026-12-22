@@ -298,7 +298,7 @@ function readScoreboardParent(event) {
 }
 function attach(api) {
   Records.attach(api);
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onObjectInteraction('Rowboat', { Travel: travel, Escape: escape, 'Quick-escape': quickEscape });
   api.onObjectRoute(boatFromArena);
   api.onObjectInteraction('Handholds', { Climb: climb });

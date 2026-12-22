@@ -29,22 +29,11 @@ function canReceive(request) {
   request.allowed = count(request.player) < capacity(request.player);
 }
 
-function filterDrops(request) {
-  if (!request.player || !Array.isArray(request.drops)) return;
-  let remaining = Math.max(0, capacity(request.player) - count(request.player));
-  for (let i = request.drops.length - 1; i >= 0; i--) {
-    const drop = request.drops[i];
-    if (drop.itemId !== Runtime.data().scroll && drop.itemId !== Runtime.data().box) continue;
-    if (remaining < 1) request.drops.splice(i, 1);
-    else { drop.amount = Math.min(drop.amount, remaining); remaining -= drop.amount; }
-  }
-}
-
 function openBox(event) {
   const inventory = event.player.getInventory();
   const item = inventory.getItems()[event.slot];
   if (!item || item.getId() !== Runtime.data().box || item.getAmount() < 1 || event.item && item !== event.item) return false;
-  if (item.getAmount() > 1 && inventory.isFull()) { event.player.sendMessage("You need an inventory space to open the scroll box."); return true; }
+  if (item.getAmount() > 1 && inventory.isFull()) { event.player.sendMessage("The clue box refuses to open - you don't have enough space for a clue."); return true; }
   inventory.deleteAtSlot(event.slot, 1);
   inventory.adds(Runtime.data().scroll, 1);
   return true;
@@ -86,11 +75,11 @@ module.exports = function attachCapacity(pluginApi) {
     request.drops.push(...milestoneRewards(request.player, request.completed, request.milestones));
     request.handled = true;
   });
-  api.onCustomEvent("npc-drops:roll", filterDrops);
+  // Beginner clues in a kill's drops belong to ClueCapacity too: it knows a cap lifted by content (a league's passive).
   // "Scroll box (beginner)" Open belongs to ClueCapacity alone: it registers after this plugin, and a handler here
   // took the click first and skipped its refusal while a beginner clue is held (bank, grave or retrieval included).
   api.onItemAction("Minor beginner scroll case", { Open: openCase });
   api.onItemAction("Major beginner scroll case", { Open: openCase });
   api.onPlayerLogin(sync);
 };
-Object.assign(module.exports, { MINOR_ATTRIBUTE, MAJOR_ATTRIBUTE, capacity, count, canReceive, filterDrops, openBox, openCase, milestoneRewards });
+Object.assign(module.exports, { MINOR_ATTRIBUTE, MAJOR_ATTRIBUTE, capacity, count, canReceive, openBox, openCase, milestoneRewards });

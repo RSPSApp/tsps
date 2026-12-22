@@ -247,14 +247,17 @@ function removeRaidItems(player) {
 function returnOnLogin({ player }) {
   Raid.raidDeaths.delete(player);
   const raid = Raid.takeRejoin(player.getUsername());
-  if (raid) {
+  // Somewhere else than they left the raid: only what it lent them goes.
+  const away = Shared.api().displacedAttribute(player, Shared.ATTR.INSIDE);
+  if (raid && !away) {
     raid.admit(player);
     return;
   }
-  if (!player.getAttribute(Shared.ATTR.INSIDE)) return;
+  if (!away && !player.getAttribute(Shared.ATTR.INSIDE)) return;
   player.setAttribute(Shared.ATTR.INSIDE, null);
   removeRaidItems(player);
   Shared.restoreStats(player);
+  if (away) return;
   player.moveTo(Shared.loc(Shared.OUTSIDE));
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
@@ -293,9 +296,18 @@ function roomNpcRolledHit({ target, hit, damage }) {
   hit.rolledResistance = true;
 }
 
+/** The bosses' forms, from the vanguards (7525) to the guardians' remains (7572). */
+const BOSS_FORMS = Array.from({ length: 7572 - 7525 + 1 }, (_, index) => 7525 + index);
+
+/** A hit rolled at a raid boss its room holds immune (Room.immune). */
+function roomNpcImmune(event) {
+  const room = event.npc.__coxRoom;
+  if (room && !room.raid.destroyed && room.immune(event.npc, event.hit)) event.immune = true;
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Shared.ATTR.INSIDE);
+  api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
   api.onInterfaceActionButton(uid(TAB.REFRESH), refreshTab);
   api.onInterfaceActionButton(uid(TAB.START), startRaid);
   api.onObjectInteraction("Steps", { Climb: climbSteps, Reload: reloadRaid });
@@ -322,6 +334,7 @@ module.exports = function registerCoxRaid(api) {
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);
   api.onCombatHitDamage(roomNpcRolledHit);
+  api.onNpcImmune(BOSS_FORMS, roomNpcImmune);
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 

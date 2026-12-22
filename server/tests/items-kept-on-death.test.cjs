@@ -247,6 +247,7 @@ test('the guide risk value counts Perdu repair costs for what a PvP Wilderness d
     getPluginConfig: (_key, fallback) => fallback,
     onInterfaceActionButton: (uid, handler) => handlers.set(uid, handler),
     onPlayerDeathDrops() {},
+    onShouldKeepItemOnDeath() {},
     onPlayerDeathItemDrop() {},
     onCustomEvent: (name, handler) => custom.set(name, handler),
     emitCustomEvent: (name, query) => custom.get(name)?.(query),
@@ -348,10 +349,10 @@ test('the death preview does not protect unkept untradeables that a PvM grave ta
   t.after(() => { PluginManager.emitShouldKeepItemOnDeath = keep; });
   PluginManager.emitShouldKeepItemOnDeath = (owner, item) => item === items[4] ? true : keep(owner, item);
   handlers.get((387 << 16) | 5)({ player });
-  assert.equal(sent.args[5], 4, 'an always-kept hook adds a legitimate protected item beyond the normal three');
-  assert.ok(sent.args.slice(6).includes(items[4].getId()));
-  assert.ok(!sent.inventories[584].slots.some(slot => slot.itemId === items[4].getId()), 'the always-kept item has no lost marker');
-  assert.deepEqual(untradeableStates(), new Array(5).fill(367), 'the other unprotected defenders still go to the grave');
+  assert.equal(sent.args[5], 3, 'an always-kept item takes none of the top row');
+  assert.ok(!sent.args.slice(6).includes(items[4].getId()));
+  assert.deepEqual(untradeableStates(), [323, ...new Array(5).fill(367)],
+    'it is listed with the rest, marked kept; the other unprotected defenders still go to the grave');
 });
 
 test('the Items Kept on Death markers: grave with its fee on PvM, lost on PvP or with no grave, deleted for the looting bag', (t) => {

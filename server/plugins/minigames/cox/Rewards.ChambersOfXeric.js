@@ -36,6 +36,7 @@ const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Timeboard = require("./Timeboard.ChambersOfXeric");
 const Storage = require("./Storage.ChambersOfXeric");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const INTERFACE = { REWARDS: 539, ITEMS: 5, BANK_ALL: 6, TAKE_ALL: 8, DISCARD_ALL: 10 };
 const INVENTORY = 581;
@@ -298,7 +299,10 @@ function generate(raid, inTime) {
       const loot = commonLoot(raid.pointsOf(player));
       if (Shared.random(1, 10) === 1 && !player.getAttribute(ATTR_TABLET) && !owns(player, ITEM.TABLET)) loot[1] = { id: ITEM.TABLET, amount: 1, noted: false };
       for (const drop of loot) give(raid, name, drop.noted ? notedId(drop.id) : drop.id, drop.amount);
-      if (Shared.random(1, 12) === 1) give(raid, name, ITEM.ELITE_CLUE);
+      if (Shared.random(1, 12) === 1) {
+        const clue = awardClue(Shared.api(), player, "elite", ITEM.ELITE_CLUE);
+        if (clue !== null) give(raid, name, clue);
+      }
     }
     if (!owns(player, ITEM.DARK_JOURNAL)) give(raid, name, ITEM.DARK_JOURNAL);
     if (inTime) {
@@ -555,6 +559,8 @@ module.exports = function registerCoxRewards(api) {
   Raid.onComplete(completed);
   Raid.onLeave(unclaimedLoot);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
+    items.push(...(Raid.raidOf(player)?.rewards?.get(player.getUsername()) ?? [])));
   api.onObjectInteraction("Ancient chest", { Search: openChest });
   api.onCustomEvent("interface:closed", chestClosed);
   api.onInterfaceActionButton((INTERFACE.REWARDS << 16) | INTERFACE.ITEMS, clickReward);

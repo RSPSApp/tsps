@@ -50,6 +50,11 @@ function registerTrigger(trigger) {
   return trigger;
 }
 
+/** A trigger whose plan is gone can no longer be named. */
+function unregisterTrigger(id) {
+  registry.delete(id);
+}
+
 /** Every trigger a plan can name. */
 function list() {
   return [...registry.values()].map(({ id, name, description, question }) => ({ id, name, description, question }));
@@ -226,6 +231,6 @@ function reset() {
 }
 
 module.exports = {
-  defineTrigger, registerTrigger, list, triggerById, tick, stop, isTriggerSource, sourceOf, inBox, reset,
+  defineTrigger, registerTrigger, unregisterTrigger, list, triggerById, tick, stop, isTriggerSource, sourceOf, inBox, reset,
   QUESTION, YES, NO, _test: { records, context, recordOf },
 };

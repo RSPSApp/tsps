@@ -1205,6 +1205,7 @@ module.exports = {
   QUEST_POINTS_ATTRIBUTE,
   EXPERIENCE_WITHHELD_ATTRIBUTE,
   QUEST_COMPLETE_JINGLE,
+  stageAttribute,
   registerQuestWidgets,
   registerQuest,
   giveReward,

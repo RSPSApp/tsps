@@ -87,6 +87,7 @@ function makePlayer() {
   };
   let full = false;
   let location = new core.Location(1542, 3560, 0);
+  let area = null;
   const inventory = {
     getAmount: (id) => items.get(id) ?? 0,
     contains: (id) => (items.get(id) ?? 0) > 0,
@@ -135,7 +136,11 @@ function makePlayer() {
     getEquipment: () => ({ get: () => null }),
     getSkillManager: () => skillManager,
     getUsername: () => `q111-test-${harnesses}`,
-    getPrivateArea: () => null,
+    getIndex: () => 1,
+    getArea: () => area,
+    setArea: (next) => { area = next; },
+    getPrivateArea: () => area,
+    getAsPlayer: () => player,
     getPacketSender: () => proxy,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,
@@ -145,6 +150,7 @@ function makePlayer() {
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
     isPlayer: () => true,
+    isNpc: () => false,
     isPlayerBot: () => false,
   };
   return player;
@@ -179,6 +185,12 @@ function harness() {
       getLocation: () => new core.Location(definition.x, definition.y, definition.z),
       getId: () => definition.id,
       isRegistered() { return !npc.removed; },
+      area: null,
+      setArea(area) { npc.area = area; },
+      getPrivateArea: () => npc.area,
+      isPlayer: () => false,
+      isNpc: () => true,
+      getAsNpc: () => npc,
     };
     spawns.push(npc);
     return npc;
@@ -198,6 +210,7 @@ function harness() {
     onPlayerLogin: (handler) => logins.push(handler),
     onPlayerLogout: (handler) => logouts.push(handler),
     onCustomEvent: addEvent,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     emitCustomEvent: (key, event) => (events.get(key) ?? []).forEach((handler) => handler(event)),
     spawnNpc: spawn,
     removeNpc: (npc) => { if (npc) { npc.removed = true; removed.push(npc); } },

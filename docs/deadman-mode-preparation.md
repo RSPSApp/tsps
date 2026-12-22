@@ -188,8 +188,43 @@ Iteration: permanent Deadman (world 345). Loot keys are off for a Deadman charac
 Iteration: permanent Deadman (world 345).
 
 Sourced (Wiki Deadman Mode#Charms, #Global loot table, #Deadman's chest, #Drop rate; the four charm pages; Archaic emblem; Deadman's chest (scenery)): while a charm is in the inventory or in a looting bag in it, Vulnerability gives +50% accuracy against monsters in all styles, 25% less monster damage, thrall max hits x5 and heals 10% of the damage dealt; Nimbleness gives unlimited run energy and no natural Prayer drain; Accumulation triples Mining, Woodcutting, Fishing and Farming yields and chinchompa catches (with the XP) and Stockpiling notes the gathered resources, Farming's included. A monster of combat level 200+ may drop a charm; a Wilderness monster rolls the Ancient Warriors' weapon table (rate by combat level, a boss Slayer task monster four times as often), neither with PvP protection left or in an instance; a monster of combat level 100+ drops a tier 5 archaic emblem 1 in 300. The chest appears once an hour at a pinned place (data/chest-locations.json, the Wiki's pinned rows), announced in purple; opening takes 60 seconds (30 in multicombat), restarted by combat or an inventory action; it wants no instance, 250,000 in alchemy value at risk and no protection; the first to open it gets a tier 5 archaic emblem, rarely an Ancient Warriors' armour piece. Recordings show the chest's announcements (rsprox 1403, 3915, 911399, 911400, 911420, 911421, 911423-911427): 6000 ticks between spawns, matched, and the spawn line's wording; nothing else here was recorded.
-**Not sourced or not built:** the charm drop rate (1 in 200 is ours), the chest's armour rate (1 in 10 is ours), how long an unopened chest stays (until opened), the refusal lines. Not built: the charms' other effects (marks of grace, auto-pickpocketing, clues, Runecraft, minigame rewards, planks), Zemouregal at the chest, the dogsword (no item in the cache), chests from kills, the Wilderness Slayer tier 1 emblem and the Warriors' Guild defender rates, and breaches (the spawners, boss spawns and 15 monster kinds with their loot, and the rule that protection cannot attack them) not at all.
+**Not sourced or not built:** the charm drop rate (1 in 200 is ours), the chest's armour rate (1 in 10 is ours), how long an unopened chest stays (until opened), the refusal lines. Not built: the charms' other effects (minigame rewards), Zemouregal at the chest, the dogsword (no item in the cache), chests from kills, the Wilderness Slayer tier 1 emblem and the Warriors' Guild defender rates, and breaches (the spawners, boss spawns and 15 monster kinds with their loot, and the rule that protection cannot attack them) not at all.
 
 ## Nimbleness: shortcuts (`deadman/Shortcuts.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). With the charm held, a shortcut skips its Agility level only; items, quests and other skills still apply (Wiki: Nimbleness charm). Agility asks `agility:waive-level`. Course entrances are not shortcuts. Where a shortcut can fail, the chance still follows the character's own level (the Wiki says nothing on it).
+
+## Nimbleness: marks of grace and auto-pickpocket (`deadman/Marks`, `Pickpocket.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345).
+
+- **Nimbleness, marks of grace** (Wiki: Nimbleness charm: "Boosts the number of marks of grace on the floor from one to five"): with the charm held (inventory or looting bag), a lap's mark spawns as five, through Agility's existing `agility:mark` event (`Marks.DeadmanMode.js`).
+- **Nimbleness, auto-pickpocket** (Wiki: Nimbleness charm: "automatically pickpocket NPCs until you no longer can do so, e.g. get stunned or hit your coin pouch limit"): with the charm held, a successful pickpocket asks Thieving for another go through its existing `thieving:done` (`again`) event (`Pickpocket.DeadmanMode.js`); a stun or the pouch limit ends the chain (a failure that brings no stun does not), as does any click.
+
+## Charms: clue scrolls (`deadman/Clues.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). Wiki: Accumulation charm (clue scroll drop rates tripled: kill tertiary rolls, impling jars, clue geodes, nests and bottles) and Stockpiling charm (clue drops become stackable scroll boxes past the clue cap; every source that rolls its own clue follows it, raids, minigame rewards and chests included, through `treasuretrails/Award.ClueCapacity.js` or the same shared events).
+
+Not built, so at the normal rate (the choice of sources is ours): pickpocketing, salvaging, the Agility dispenser, thieving chests (Rogues', picklocked, Dorgesh-Kaan, soul), Barrows, the Gauntlet, Doom of Mokhaiotl, raids and the Barbarian Assault gamble. Also not built (Wiki: Stockpiling charm, without the charm): picking a box stack back up reduced by one, and direct sources giving boxes past the cap.
+
+## Accumulation: planks (`deadman/Planks.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). Wiki: Accumulation charm. The charm's Toggle option flips `deadman:planks`; with it on, a Woodcutting yield outside the guarded zones (`Safezones.DeadmanMode.js`) becomes three planks of that log's kind for half the sawmill price each (3 oak planks, 375 coins); logs when coins or room are short. The plank sack, vouchers and coupons are not used.
+
+## Accumulation: Runecraft (`deadman/Runecraft.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). With the charm held, each altar craft and Ourania's make five times the runes (Wiki: Accumulation charm), through `runecrafting:rune-multiplier`. The raiments' bonus follows the multiplied count; so are Guardians of the Rift's guardian essence, combination runes and chaos cores, for the same experience. Blood essence and extract bonus runes are not multiplied (our choice: the Wiki names neither).
+
+## Iterations (`DeadmanMode:iteration`)
+
+Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit; the others load only what their Wiki page supports (Annihilation: the disabled content, guards and looting bag; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
+
+Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.
+
+**Annihilation's protection and safezones** (Wiki: Deadman: Annihilation, "one hour of PvP protection"; Module:DeadmanAnnihilationSafezones.json): `protectionHours` and `zones` in `data/iterations.json`. Protection: permanent 12 hours, Reborn 15 minutes, the others 1 hour. `data/guarded-zones-annihilation.json` holds the module's own polygons; guards in zones the permanent world lacks use Varrock's (ours). The hour on each new combat bracket is not built.
+
+**Annihilation's closed content** (Wiki: Deadman: Annihilation#Disabled content and restrictions): Pest Control's gangplanks, Temple Trekking's followers, the Arceuus Library customers and pickpocketing inside safezones, keyed in `data/iterations.json` (`closed`, `pickpocketClosedInGuardedZones`). The refusal line for the first three is the minigame one (ours here).
+
+Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.
+
+Using food on a follower or the requested book on a library customer is refused too (`content:closed`), and a refused Hero pickpocket with 80 Thieving still completes the Ardougne diary task (Wiki, 11 February 2026).

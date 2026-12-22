@@ -1935,19 +1935,44 @@
       "name": "Rope bridge (Ice troll caves, Fremennik Isles)",
       "object": [21316,21317],
       "level": 1,
-      "note": "rsprox capture 3026 tick 2917: no Agility level, XP or message; a step onto the bridge end, then a three-tile Agility Pyramid gap jump, the same as the cave's other rope bridge (21318/21319, ticks 2291, 2440, 2449). Both ends (2385,10260 and 2385,10263) are blocked in the map's collision, so the player is routed beside them and stepped on",
+      "note": "rsprox capture 3026 tick 2917: no Agility level, XP or message; a step onto the bridge end, a three-tile Agility Pyramid gap jump, then (tick 2920, with no click) a step off the far end, the same as the cave's other rope bridge (21318/21319, ticks 2291, 2440, 2449). Both ends (2385,10260 and 2385,10263) are blocked in the map's collision, so the player is routed beside them and stepped on",
       "between": {
         "ends": [[2385,10259,1],[2385,10264,1]],
         "cross": {
           "forward": [
             {"walk":[[2385,10260]]},
             {"sound":2465,"delay":20},
-            {"move":[2385,10263],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3}
+            {"move":[2385,10263],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2385,10264]]}
           ],
           "back": [
             {"walk":[[2385,10263]]},
             {"sound":2465,"delay":20},
-            {"move":[2385,10260],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3}
+            {"move":[2385,10260],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2385,10259]]}
+          ]
+        }
+      }
+    },
+    {
+      "name": "Rope bridge (Ice Troll King's lair, Fremennik Isles)",
+      "object": [21318,21319],
+      "level": 1,
+      "note": "rsprox capture 3026 ticks 2291 (west), 2440 (east) and 2449 (west): the same step on, three-tile gap jump and step off as the caves' north bridge (21316/21317), sound 2465 with delay 20, no Agility level, XP or message. Both ends (2394,10258 and 2397,10258) are blocked in the map's collision, so the player is routed beside them and stepped on",
+      "between": {
+        "ends": [[2393,10258,1],[2398,10258,1]],
+        "cross": {
+          "forward": [
+            {"walk":[[2394,10258]]},
+            {"sound":2465,"delay":20},
+            {"move":[2397,10258],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2398,10258]]}
+          ],
+          "back": [
+            {"walk":[[2397,10258]]},
+            {"sound":2465,"delay":20},
+            {"move":[2394,10258],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2393,10258]]}
           ]
         }
       }

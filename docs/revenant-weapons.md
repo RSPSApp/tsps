@@ -21,7 +21,7 @@
 - The passive multiplies the applicable Salve bonus. A Salve bonus and Slayer helmet bonus do not combine. For Craw's bow with an imbued Slayer helmet on task, damage adds the 50% weapon boost to the 15% task boost (33/20 total); accuracy still multiplies them. This ordering follows the [Wiki DPS calculator](https://github.com/weirdgloop/osrs-dps-calc/blob/701b2dac5264756a31b08bb3ef8e41907b3925de/src/lib/PlayerVsNPCCalc.ts). Plain/enchanted Salves affect melee; only their imbued variants also affect Ranged and Magic.
 
 ## Death
-Dying to a player in the Wilderness drops all the ether to the killer even when the weapon is protected, and the weapon comes back uncharged.
+Dying to a player in the Wilderness, on a PvP world or in Bounty Hunter's arena ([PvP deaths](items-kept-on-death.md#which-deaths-are-pvp-deaths)) drops all the ether to the killer even when the weapon is protected, and the weapon comes back uncharged.
 
 ## Not covered
 - The Ursine chainmace's special attack, Bear Down: it needs a charged mace, 50% energy, doubled accuracy against slash defence, 20 damage over 6 seconds, a 6-tick run block and 20 Agility drained (Wiki: Ursine chainmace). Not implemented.

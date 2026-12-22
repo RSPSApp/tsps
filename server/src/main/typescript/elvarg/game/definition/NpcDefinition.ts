@@ -6,6 +6,8 @@ import { Misc } from "../../util/Misc";
 
 /** Examine text by npc id from the Wiki's Infobox NPC pages (osrsreboxed-db `scripts.examines --kind npc`). */
 const EXAMINES_FILE = "data/definitions/npc-examines.json";
+/** Gap examines for named ids the Wiki and monster dumps miss (Joshua-F/osrs-examines). */
+const EXAMINE_GAPS_FILE = "data/definitions/npc-examine-gaps.json";
 
 /** One max hit the Wiki infobox lists for an NPC (osrsreboxed-db docs/npc-max-hits.json). */
 export interface NpcMaxHit {
@@ -171,14 +173,18 @@ export class NpcDefinition {
     /**
      * OSRS keeps NPC examine text server-side, so the cache carries none of it -
      * the real text comes from monsters-complete.json via NpcDefinitionLoader
-     * (attackable NPCs only) or npc-examines.json (every Infobox NPC page).
-     * Everything neither covers gets a generic line rather than the
-     * bare name the examine packet used to echo back.
+     * (attackable NPCs only), npc-examines.json (every Infobox NPC page) or the
+     * osrs-examines gap file. Everything none of them covers gets a generic line
+     * rather than the bare name the examine packet used to echo back.
      */
     public getExamine(): string {
         if (this.examine) return this.examine;
-        // Read on the first examine that needs it, not at boot.
-        NpcDefinition.npcExamines ??= JSON.parse(fs.readFileSync(path.resolve(EXAMINES_FILE), "utf8"));
+        // Read on the first examine that needs it, not at boot. The gap file is lowest
+        // precedence: it only holds ids the Wiki dump does not, which wins if it catches up.
+        NpcDefinition.npcExamines ??= {
+            ...JSON.parse(fs.readFileSync(path.resolve(EXAMINE_GAPS_FILE), "utf8")),
+            ...JSON.parse(fs.readFileSync(path.resolve(EXAMINES_FILE), "utf8")),
+        };
         const wiki = NpcDefinition.npcExamines![String(this.id)];
         if (wiki) return wiki;
         if (!this.name || this.name === "null") return "It's nothing special.";
@@ -194,18 +200,28 @@ export class NpcDefinition {
     }
     
     public isAttackable(): boolean {
-        return this.attackable || (this.actions ?? []).some((action) => NpcDefinition.isCombatOption(action));
+        return this.attackable || (this.actions ?? []).some((action) => NpcDefinition.isCombatOption(action, this.id));
     }
 
-    /** Menu options that start a fight, as "Attack" does: ones plugins add, such as the Nightmare's totems' "Charge". */
-    private static combatOptions = new Set<string>(["attack"]);
+    /**
+     * Menu options that start a fight, as "Attack" does on every NPC: ones plugins add, each with the
+     * NPC ids it counts for, such as the Nightmare's totems' "Charge". Other NPCs can have an option of
+     * the same name that starts none (the Royal Titans' and the Great Olm's fires both have "Douse").
+     */
+    private static combatOptions = new Map<string, Set<number>>();
 
-    public static addCombatOption(option: string): void {
-        if (option) NpcDefinition.combatOptions.add(option.toLowerCase());
+    public static addCombatOption(option: string, npcIds: readonly number[]): void {
+        const name = option.toLowerCase();
+        const ids = NpcDefinition.combatOptions.get(name) ?? new Set<number>();
+        for (const id of npcIds) ids.add(id);
+        NpcDefinition.combatOptions.set(name, ids);
     }
 
-    public static isCombatOption(option: string | null | undefined): boolean {
-        return option != null && NpcDefinition.combatOptions.has(option.toLowerCase());
+    /** Whether `option` starts a fight on this NPC (its definition's id, as the player sees it). */
+    public static isCombatOption(option: string | null | undefined, npcId: number | undefined): boolean {
+        const name = option?.toLowerCase();
+        if (!name) return false;
+        return name === "attack" || (npcId !== undefined && NpcDefinition.combatOptions.get(name)?.has(npcId) === true);
     }
 
     public getActions(): string[] {

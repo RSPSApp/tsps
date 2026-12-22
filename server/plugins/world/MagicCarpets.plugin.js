@@ -14,9 +14,8 @@
  * rider's equipment never changes.
  *
  * Fares follow the Wiki (200 coins, 100 with a Ring of Charos(a), free after the hard Desert
- * Diary); no capture of a paid ride exists, so the paid menu title and the "not enough coins"
- * message are this server's wording. Rogue Trader's discount (100 coins, 75 with the ring) follows its 914 varbit,
- * asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
+ * Diary). Rogue Trader's discount (100 coins, 75 with the ring) follows its 914 varbit, and both paid titles are recorded with
+ * it (1003246 t1364, t3717); the "not enough coins" message is this server's wording. The discount is asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
  */
 const DATA = require("./data/magic-carpets.json");
 
@@ -108,11 +107,20 @@ function destinations(player, station) {
   return station.travel.filter((key) => questComplete(player, STATIONS.get(key).quest));
 }
 
+function wearsCharm(player) {
+  return player.getEquipment().get(core.Equipment.RING_SLOT)?.getId?.() === core.ItemIdentifiers.RING_OF_CHAROS_A_;
+}
+
+function fareTitle(player, fare) {
+  if (fare === 0) return FREE_TITLE;
+  return wearsCharm(player) ? `Your charm gets you a fee of ${fare} coins.` : `Carpet rides cost ${fare} coins.`;
+}
+
 function fareFor(player) {
   const diary = { player, diary: DESERT_DIARY, tier: FREE_RIDES_TIER, complete: null };
   pluginApi.emitCustomEvent("diary:is-complete", diary);
   if (diary.complete === true) return 0;
-  const ring = player.getEquipment().get(core.Equipment.RING_SLOT)?.getId?.() === core.ItemIdentifiers.RING_OF_CHAROS_A_;
+  const ring = wearsCharm(player);
   // Rogue Trader's reward (Wiki): 100 instead of 200, and 75 instead of 100 with the ring.
   const cheap = { player, cheap: false };
   pluginApi.emitCustomEvent("rogue-trader:cheap-flights", cheap);
@@ -151,9 +159,8 @@ function openTravelMenu(event) {
   if (!station) return false;
   if (riding(player)) return true;
   const fare = fareFor(player);
-  const title = fare > 0 ? `Carpet rides cost ${fare} coins.` : FREE_TITLE;
   const pairs = destinations(player, station).flatMap((key) => [STATIONS.get(key).label, () => depart(player, station, key)]);
-  pluginApi.sendMultiChatboxPrompt(player, title, ...pairs, "Cancel", closeChat);
+  pluginApi.sendMultiChatboxPrompt(player, fareTitle(player, fare), ...pairs, "Cancel", closeChat);
   return true;
 }
 
